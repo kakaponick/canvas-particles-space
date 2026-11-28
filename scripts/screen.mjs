@@ -84,10 +84,12 @@ async function waitFor (port, seconds) {
   return false
 }
 
-// The screen's server, started detached the first time it is needed
+// The screen's server, started detached the first time it is needed. It outlives the worktree that started
+// it, so it runs in the temporary folder: a process standing in a folder keeps Windows from removing it, and
+// a screen started from a worktree left that worktree's folder behind once worktree.mjs had emptied it
 async function ensureScreen () {
   if (await answers(SCREEN_PORT)) return false
-  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], { detached: true, stdio: 'ignore', windowsHide: true })
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.tmpdir() })
   child.unref()
   if (!(await waitFor(SCREEN_PORT, 10))) throw new Error(`The screen did not come up on ${SCREEN}`)
   return true
