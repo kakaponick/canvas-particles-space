@@ -2,6 +2,10 @@
 // scene, plays it on the stage, and saves it as a file or an mp4. The engine (film_live.ts) and the
 // renderer behind it load when the first film is opened, so a visitor who never opens one downloads neither.
 import { useFilmStore, type FilmEntry } from '../store/film_store'
+import { useParticleStore } from '../store/particle_store'
+import { holdSettingsPersistence } from '../store/settings_persistence'
+import { SIMULATION_SETTING_KEYS } from './simulation_presets'
+import type { Patch } from './agent_values'
 import { LIBRARY, addressName, baseName, libraryAudio, libraryFilmOf, libraryText, resolveLibraryFilm } from './film_library'
 import type { GivenFile, LivePlayer, LoadedFilm } from './film_live'
 
@@ -11,6 +15,10 @@ const PROGRESS_MS = 250
 // ?film=kerr_around&t=12. A film's folder names it, a part its path in films/ (fourth_dimension_pop/clips/01_down)
 const FILM_PARAM = 'film'
 const TIME_PARAM = 't'
+// The settings a film takes from the Settings panel: all of the scene's, but the cursor a film has none of
+const TWEAK_KEYS = SIMULATION_SETTING_KEYS.filter(key => key !== 'blackHoleFollowing')
+// How often the panel is shown the film's own values as its tracks move them, in ms, while it is open
+const MIRROR_MS = 250
 // After the viewer lets go of the camera it waits this long, in ms, then eases back to the film's own at
 // this rate (the share of the way left it goes in a second, as 1 - e^-rate)
 const LOOK_BACK_AFTER_MS = 1000
@@ -112,6 +120,7 @@ async function startPlayer () {
       return
     }
     player = made
+    made.setOverrides(overrides)
     made.canvas.className = 'h-full w-full object-contain'
     made.canvas.setAttribute('role', 'img')
     made.canvas.setAttribute('aria-label', `The film ${useFilmStore.getState().entry?.name ?? ''}`)
@@ -131,7 +140,9 @@ export async function openFilm (entry: FilmEntry) {
   const mine = ++loads
   stopPlayer()
   loaded = null
-  useFilmStore.setState({ open: true, entry, status: 'loading', facts: null, problem: '', needs: [], playing: false, ended: false, time: 0, seekTo: null, seekDone: 0, saveProblem: '', resumedAt: null })
+  // The settings taken over belong to the film they were changed in
+  overrides = {}
+  useFilmStore.setState({ open: true, entry, status: 'loading', facts: null, problem: '', needs: [], playing: false, ended: false, time: 0, seekTo: null, seekDone: 0, saveProblem: '', resumedAt: null, changed: [] })
   nameInAddress(entry.origin === 'library' ? addressName(entry.name) : null)
   try {
     const { loadFilm, MissingFiles } = await engine()
@@ -282,6 +293,115 @@ export function togglePlaying () {
   else player.play()
 }
 
+// The film's settings in the Settings panel. While the mode is open the page's own settings are put aside
+// (and not written down), the panel shows the film's values as its tracks move them, and a setting the
+// viewer moves there is taken over: it wins over the film and its tracks at every step, a seek included,
+// until the viewer gives it back. Leaving the mode puts the page's settings back as they were
+let pageSettings: Record<string, unknown> | null = null
+let overrides: Record<string, unknown> = {}
+// The panel is being shown the film's values: those writes are not the viewer's
+let mirroring = false
+let mirrorTimer = 0
+let offSettings: (() => void) | null = null
+
+const settingsState = () => useParticleStore.getState() as unknown as Record<string, unknown>
+
+function writeSettings (values: Record<string, unknown>) {
+  if (Object.keys(values).length === 0) return
+  mirroring = true
+  try {
+    useParticleStore.setState(values)
+  } finally {
+    mirroring = false
+  }
+}
+
+function showOverrides () {
+  player?.setOverrides(overrides)
+  useFilmStore.setState({ changed: Object.keys(overrides) })
+}
+
+// The mode opens: the page's settings are kept aside, and a change the viewer makes in the panel while it
+// stands for the film is taken over
+export function startFilmSettings () {
+  const state = settingsState()
+  pageSettings = Object.fromEntries(TWEAK_KEYS.map(key => [key, state[key]]))
+  holdSettingsPersistence(true)
+  offSettings = useParticleStore.subscribe((next, before) => {
+    if (mirroring || !useFilmStore.getState().tweaking) return
+    const now = next as unknown as Record<string, unknown>
+    const was = before as unknown as Record<string, unknown>
+    let moved = false
+    for (const key of TWEAK_KEYS) {
+      if (now[key] === was[key]) continue
+      overrides[key] = now[key]
+      moved = true
+    }
+    if (!moved) return
+    overrides = { ...overrides }
+    showOverrides()
+  })
+}
+
+// The mode closes: the page's own settings come back as they were and are written down again
+export function stopFilmSettings () {
+  offSettings?.()
+  offSettings = null
+  mirrorFilmSettings(false)
+  overrides = {}
+  useFilmStore.setState({ changed: [] })
+  if (pageSettings) writeSettings(pageSettings)
+  pageSettings = null
+  holdSettingsPersistence(false)
+}
+
+// Shows the panel the film's own values of the settings not taken over, where they differ from what it shows
+function mirror () {
+  const values = player?.filmValues(TWEAK_KEYS)
+  if (!values) return
+  const state = settingsState()
+  const differ: Record<string, unknown> = {}
+  for (const key of TWEAK_KEYS) {
+    if (key in overrides || values[key] === undefined || values[key] === state[key]) continue
+    differ[key] = values[key]
+  }
+  writeSettings(differ)
+}
+
+// While the Settings panel stands for the film it follows the film's values a few times a second
+export function mirrorFilmSettings (on: boolean) {
+  window.clearInterval(mirrorTimer)
+  if (!on) return
+  mirror()
+  mirrorTimer = window.setInterval(mirror, MIRROR_MS)
+}
+
+// Every setting taken over goes back to the film
+export function resetFilmSettings () {
+  overrides = {}
+  showOverrides()
+  mirror()
+}
+
+// The film with the viewer's settings written into it, for a video or a file of what is on the screen: each
+// becomes the film's own starting value and its track, if it had one, goes. Null with nothing changed, or
+// for a fractal film, which has no simulation
+function bakedSource (film: LoadedFilm): Patch | null {
+  if (Object.keys(overrides).length === 0 || film.kind === 'fractal') return null
+  const copy = JSON.parse(JSON.stringify(film.source)) as Patch
+  const bake = (part: Patch) => {
+    part.settings = { ...(part.settings as Patch | undefined ?? {}), ...overrides }
+    const tracks = part.tracks as Patch | undefined
+    if (tracks) for (const key of Object.keys(overrides)) delete tracks[key]
+  }
+  if (film.kind === 'film') bake(copy)
+  else for (const clip of (copy.clips as Patch[] | undefined) ?? []) if (typeof clip.film === 'object' && clip.film !== null) bake(clip.film as Patch)
+  return copy
+}
+
+// The name a changed film is saved under, beside the film it was changed from
+const editedName = (name: string, extension: string) => `${baseName(name).replace(/\.(json|m?js)$/i, '')}-edited.${extension}`
+
 // The viewer's own turn of a 3D film's camera, in degrees over the film's Orbit and Elevation: view only, as
 // film_render.ts says, and never in a saved video
 const look = { yaw: 0, pitch: 0 }
@@ -407,22 +527,31 @@ export function leaveFilms () {
   nameInAddress(null)
 }
 
-export function saveFilmFile () {
+// The film's text as it is on the screen: with the viewer's settings written in, as JSON, or as it came
+function filmText () {
   const entry = useFilmStore.getState().entry
-  if (!entry) return
-  const type = /\.json$/i.test(entry.name) ? 'application/json' : 'text/javascript'
+  if (!entry) return null
+  const baked = loaded ? bakedSource(loaded) : null
+  if (baked) return { name: editedName(entry.name, 'json'), text: JSON.stringify(baked, null, 2) + '\n', json: true }
+  return { name: baseName(entry.name), text: entry.text, json: /\.json$/i.test(entry.name) }
+}
+
+export function saveFilmFile () {
+  const file = filmText()
+  if (!file) return
+  const type = file.json ? 'application/json' : 'text/javascript'
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([entry.text], { type }))
-  link.download = baseName(entry.name)
+  link.href = URL.createObjectURL(new Blob([file.text], { type }))
+  link.download = file.name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
 export async function copyFilmText () {
-  const entry = useFilmStore.getState().entry
-  if (!entry) return false
+  const file = filmText()
+  if (!file) return false
   try {
-    await navigator.clipboard.writeText(entry.text)
+    await navigator.clipboard.writeText(file.text)
     return true
   } catch {
     return false
@@ -443,7 +572,10 @@ export async function saveVideo () {
     if (progress.frames > 0) useFilmStore.setState({ saving: { frame: progress.frame, frames: progress.frames, startedAt } })
   }, PROGRESS_MS)
   try {
-    await renderLoaded(film, quality, `${baseName(entry.name).replace(/\.(json|m?js)$/i, '')}.mp4`)
+    // What is on the screen is what is saved: the viewer's settings go into the video
+    const baked = bakedSource(film)
+    const name = baked ? editedName(entry.name, 'mp4') : `${baseName(entry.name).replace(/\.(json|m?js)$/i, '')}.mp4`
+    await renderLoaded(baked ? { ...film, source: baked } : film, quality, name)
   } catch (error) {
     const message = messageOf(error)
     if (!/cancelled/i.test(message)) useFilmStore.setState({ saveProblem: message.split('\n')[0] })

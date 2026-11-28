@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronRight, Clapperboard, Copy, Download, FileDown, FolderOpen, Link2, Play, Search, WandSparkles, X } from 'lucide-react'
+import { Check, ChevronRight, Clapperboard, Copy, Download, FileDown, FolderOpen, Link2, Play, RotateCcw, Search, SlidersHorizontal, WandSparkles, X } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { cn, isTextEntry } from '@/lib/utils'
@@ -10,12 +10,12 @@ import { useIntroDebugStore } from '../store/intro_debug_store'
 import { closeIntroDebugger } from '../lib/intro_dock'
 import { LIBRARY, libraryDetails, libraryFilmOf, loadLibraryDetails, type LibraryFilm } from '../lib/film_library'
 import {
-  cancelVideo, copyFilmLink, copyFilmText, leaveFilms, openFiles, openFilm, openFromAddress, openFromScene, openLibraryFilm, openPasted,
-  saveFilmFile, saveVideo, seekFilm
+  cancelVideo, copyFilmLink, copyFilmText, leaveFilms, mirrorFilmSettings, openFiles, openFilm, openFromAddress, openFromScene, openLibraryFilm,
+  openPasted, resetFilmSettings, saveFilmFile, saveVideo, seekFilm, startFilmSettings, stopFilmSettings
 } from '../lib/film_session'
 import ToggleButton from './controls/toggle_button'
 import { LIBRARY_SEARCH_ID, Stage } from './film_player'
-import { clock, pickFiles, playerHoldsEscape, saveLeft } from '../lib/film_ui'
+import { clock, pickFiles, playerHoldsEscape, saveLeft, titleOf } from '../lib/film_ui'
 
 // The page's film mode: a film played live on a stage beside its panel, from a file, a drop, a paste, the
 // library of this repository's films or the scene itself, and saved as its file or an mp4. The stage and its
@@ -228,6 +228,66 @@ function NowLoaded () {
         <ul id={notesId} className="mt-1 flex list-disc flex-col gap-1 pl-4 font-mono text-xs text-text-light/70">
           {notes.map((note, index) => <li key={index}>{note}</li>)}
         </ul>
+      )}
+    </div>
+  )
+}
+
+// The film's simulation: its settings open in the Settings panel, which then changes the film as it plays;
+// what was changed is counted here, with the way back to the film's own. A fractal film has no simulation
+function SimulationActions () {
+  const headingId = useId()
+  const changed = useFilmStore(state => state.changed.length)
+  const kind = useFilmStore(state => state.facts?.kind)
+  const ready = useFilmStore(state => state.status === 'ready')
+  const setTweaking = useFilmStore(state => state.setTweaking)
+  if (kind === 'fractal') return null
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-1">
+      <Heading id={headingId}>SIMULATION</Heading>
+      <div className="flex gap-1">
+        <div className="min-w-0 flex-1" data-hint="Change this film's settings as it plays" data-hint-label="Change settings">
+          <Button variant="outline" disabled={!ready} onClick={() => setTweaking(true)} className={cn(ACTION, 'w-full')}>
+            <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+            CHANGE SETTINGS
+          </Button>
+        </div>
+        {changed > 0 && (
+          <div data-hint="Gives every setting back to the film" data-hint-label="Reset">
+            <Button variant="outline" onClick={resetFilmSettings} className={QUIET_ACTION}>
+              <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+              RESET
+            </Button>
+          </div>
+        )}
+      </div>
+      <p className="pl-3 font-mono text-[11px] leading-5 text-text-light/70">
+        {changed > 0
+          ? `${changed} ${changed === 1 ? 'setting' : 'settings'} changed · in the MP4 and the file`
+          : 'The film\'s own settings'}
+      </p>
+    </section>
+  )
+}
+
+// Over the Settings panel while it stands for the film: which film it changes, how many settings are the
+// viewer's, and the way back to the film's own. The Settings or Films button returns to the films panel
+export function FilmSettingsNote () {
+  const shown = useFilmStore(state => state.open && state.tweaking)
+  const entry = useFilmStore(state => state.entry)
+  const changed = useFilmStore(state => state.changed.length)
+  if (!shown || !entry) return null
+  return (
+    <div className="mb-1 flex items-center gap-2 border border-neon-cyan/30 bg-neon-cyan/[0.08] py-1.5 pl-3 pr-1.5">
+      <p className="min-w-0 flex-1 font-mono text-xs leading-5 text-text-light/90">
+        Changing <span className="text-neon-cyan">{titleOf(entry)}</span>
+        {changed > 0 && <span className="text-text-light/70"> · {changed} changed</span>}
+      </p>
+      {changed > 0 && (
+        <Button variant="outline" onClick={resetFilmSettings} className={QUIET_ACTION}>
+          <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+          RESET
+        </Button>
       )}
     </div>
   )
@@ -603,6 +663,7 @@ function ExportActions () {
 
 function FilmMode () {
   const open = useFilmStore(state => state.open)
+  const tweaking = useFilmStore(state => state.tweaking)
   const setOpen = useFilmStore(state => state.setOpen)
 
   // The particle scene rests while the mode is open, and comes back as it was; the Mandelbrot mode and the
@@ -613,7 +674,9 @@ function FilmMode () {
     useParticleStore.setState({ isPaused: true })
     useFractalStore.getState().setOpen(false)
     closeIntroDebugger()
+    startFilmSettings()
     return () => {
+      stopFilmSettings()
       leaveFilms()
       useParticleStore.setState({ isPaused: wasPaused })
       // A video still being saved goes with the mode
@@ -631,6 +694,12 @@ function FilmMode () {
       offDebugger()
     }
   }, [])
+
+  // The Settings panel follows the film's values while it stands for the film
+  useEffect(() => {
+    mirrorFilmSettings(open && tweaking)
+    return () => mirrorFilmSettings(false)
+  }, [open, tweaking])
 
   // While the mode is open a film pasted onto the page opens; the player's keys are film_player.tsx's
   useEffect(() => {
@@ -651,7 +720,8 @@ function FilmMode () {
   return (
     <>
       {open && <Stage />}
-      <Sheet open={open} onOpenChange={setOpen} modal={false}>
+      {/* The Settings panel takes this one's place while it changes the film */}
+      <Sheet open={open && !tweaking} onOpenChange={setOpen} modal={false}>
         <SheetContent
           id={PANEL_ID}
           side="left"
@@ -692,6 +762,7 @@ function FilmMode () {
             </SheetDescription>
           </SheetHeader>
           <NowLoaded />
+          <SimulationActions />
           <ExportActions />
           <OpenActions />
           <Library />

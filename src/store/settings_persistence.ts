@@ -83,6 +83,13 @@ function settingsChanged (state: ParticleState, previous: ParticleState) {
   return false
 }
 
+// While the film mode lends the Settings panel to a film (film_session.ts), the page's own settings stand
+// in the store for the film's and are not written down; the mode puts the page's back before it lets go
+let held = false
+export function holdSettingsPersistence (hold: boolean) {
+  held = hold
+}
+
 // Applies the stored settings and keeps them up to date; call before the first render
 export function startSettingsPersistence () {
   restoreSettings()
@@ -113,7 +120,7 @@ export function startSettingsPersistence () {
   }
 
   useParticleStore.subscribe((state, previous) => {
-    if (settingsChanged(state, previous)) scheduleSave()
+    if (!held && settingsChanged(state, previous)) scheduleSave()
   })
   usePresetStore.subscribe((state, previous) => {
     if (state.activeId !== previous.activeId) scheduleSave()

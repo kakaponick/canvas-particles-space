@@ -78,6 +78,8 @@ function titleStyle (plan: FilmPlan, words = plan.title, set: Partial<FilmPlan['
   }
 }
 
+const settingsNumber = (value: unknown) => typeof value === 'number' ? value : 0
+
 // The Elevation a viewer's turn may take the camera to, as the slider's range (simulation_specs.ts)
 const MAX_LOOK_PITCH = 89
 
@@ -152,17 +154,36 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // they would; a render never sets it, and with it at 0 every frame is the render's
   const look = { yaw: 0, pitch: 0 }
   const lookAdded = { yaw: 0, pitch: 0 }
+  // Settings the viewer has taken over from the film (setOverrides): their values win over the film's and
+  // its tracks at every step. `kept` holds the film's own values under them, put back before the tracks
+  // move, so a setting given back to the film is the film's again
+  let overrides: Record<string, unknown> = {}
+  let overridden = 0
+  const kept: Record<string, unknown> = {}
+  let keptAny = false
+  const own = plan.settings as unknown as Record<string, unknown>
   const track = (time: number) => {
-    // Untouched, the camera is left to the tracks alone, so a render's arithmetic is the same as ever
-    if (look.yaw === 0 && look.pitch === 0 && lookAdded.yaw === 0 && lookAdded.pitch === 0) {
+    // Untouched, the scene is left to the tracks alone, so a render's arithmetic is the same as ever
+    if (look.yaw === 0 && look.pitch === 0 && lookAdded.yaw === 0 && lookAdded.pitch === 0 && !keptAny && overridden === 0) {
       applyTracks(plan, time)
       return
     }
     const settings = plan.settings
-    // A track that does not move the camera leaves the turn added last time: it is taken off first
+    // A track that does not move the camera leaves the turn added last time: it is taken off first, and the
+    // film's own values come back from under the viewer's
     settings.cameraYaw -= lookAdded.yaw
     settings.cameraPitch -= lookAdded.pitch
+    for (const key in kept) {
+      own[key] = kept[key]
+      delete kept[key]
+    }
+    keptAny = false
     applyTracks(plan, time)
+    for (const key in overrides) {
+      kept[key] = own[key]
+      own[key] = overrides[key]
+      keptAny = true
+    }
     const pitch = Math.max(-MAX_LOOK_PITCH, Math.min(MAX_LOOK_PITCH, settings.cameraPitch + look.pitch))
     lookAdded.yaw = look.yaw
     lookAdded.pitch = pitch - settings.cameraPitch
@@ -224,8 +245,22 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     look.pitch = pitch
   }
   const looks = () => plan.settings.threeD === true
+  // The settings the viewer has taken over, by key, from the next step on; an empty object gives them back
+  const setOverrides = (values: Record<string, unknown>) => {
+    overrides = values
+    overridden = Object.keys(values).length
+  }
+  // The film's own value of each of `keys` at the frame last drawn: its tracks', without the viewer's
+  // settings or turn, for a panel that shows them
+  const filmValues = (keys: readonly string[]) => {
+    const values: Record<string, unknown> = {}
+    for (const key of keys) values[key] = key in kept ? kept[key] : own[key]
+    if (!('cameraYaw' in kept)) values.cameraYaw = settingsNumber(values.cameraYaw) - lookAdded.yaw
+    if (!('cameraPitch' in kept)) values.cameraPitch = settingsNumber(values.cameraPitch) - lookAdded.pitch
+    return values
+  }
 
-  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks }
+  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, setOverrides, filmValues }
 }
 
 // One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film

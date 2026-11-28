@@ -71,6 +71,10 @@ interface FilmState {
   // The frame on screen has a 3D camera the viewer can turn, and the viewer has it turned now
   looks: boolean
   turned: boolean
+  // The Settings panel stands in for the films panel and changes the film (film_session.ts), and the settings
+  // the viewer has taken over from the film so far
+  tweaking: boolean
+  changed: string[]
   // The person's mute and loudness (0 to 1), kept across films and reloads
   muted: boolean
   volume: number
@@ -87,6 +91,7 @@ interface FilmState {
   // The second a long film was taken up at as it opened, while the stage says so
   resumedAt: number | null
   setOpen: (open: boolean) => void
+  setTweaking: (tweaking: boolean) => void
   setQuality: (quality: FilmQualityChoice) => void
   setMuted: (muted: boolean) => void
   setVolume: (volume: number) => void
@@ -143,12 +148,16 @@ export const useFilmStore = create<FilmState>((set, get) => ({
   sound: 'none',
   looks: false,
   turned: false,
+  tweaking: false,
+  changed: [],
   rate: 1,
   resumedAt: null,
   ...(typeof window === 'undefined' ? STORED_DEFAULTS : readStored()),
   saving: null,
   saveProblem: '',
-  setOpen: (open) => set({ open }),
+  // Leaving the mode leaves its Settings too
+  setOpen: (open) => set(open ? { open } : { open, tweaking: false }),
+  setTweaking: (tweaking) => set({ tweaking }),
   setQuality: (quality) => {
     set({ quality })
     store(get())

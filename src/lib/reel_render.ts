@@ -27,6 +27,9 @@ interface ClipPlayer {
   // A film clip's camera turned by the viewer, and whether it has a 3D camera to turn (film_render.ts)
   setLook?: (yaw: number, pitch: number) => void
   looks?: () => boolean
+  // Settings the viewer took over, and the film's own values for a panel (film_render.ts)
+  setOverrides?: (values: Record<string, unknown>) => void
+  filmValues?: (keys: readonly string[]) => Record<string, unknown>
 }
 
 // The playing half of a kind of clip (its reading half is CLIP_READERS in reel.ts): how its player is made
@@ -34,7 +37,7 @@ const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kin
   // A scene only goes forward, so every frame before the one shown is stepped
   film: async (clip, pixel, images) => {
     const player = await createFilmPlayer(clip.plan, pixel, images)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks }
+    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, setOverrides: player.setOverrides, filmValues: player.filmValues }
   },
   // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
   fractal: async (clip, pixel) => {
@@ -61,11 +64,13 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
 
   // The viewer's turn of the camera, given to every film clip, those opened later too
   const look = { yaw: 0, pitch: 0 }
+  let overrides: Record<string, unknown> = {}
   // The clip the last frame drawn was of
   let current = 0
   const open = async (index: number) => {
     const made = players[index] ?? (players[index] = await makePlayer(clips[index], pixel, options.images))
     made.setLook?.(look.yaw, look.pitch)
+    made.setOverrides?.(overrides)
     return made
   }
   const close = (index: number) => {
@@ -185,8 +190,14 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     for (const player of players) player?.setLook?.(yaw, pitch)
   }
   const looks = () => players[current]?.looks?.() ?? false
+  const setOverrides = (values: Record<string, unknown>) => {
+    overrides = values
+    for (const player of players) player?.setOverrides?.(values)
+  }
+  // A fractal clip has no simulation: null, and the panel keeps what it shows
+  const filmValues = (keys: readonly string[]) => players[current]?.filmValues?.(keys) ?? null
 
-  return { canvas, drawFrame, dispose, notes, setLook, looks }
+  return { canvas, drawFrame, dispose, notes, setLook, looks, setOverrides, filmValues }
 }
 
 // What a reel will be, without drawing it
