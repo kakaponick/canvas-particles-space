@@ -24,16 +24,23 @@ export interface BeamSettings extends PhotonSettings {
   // sheet's dent takes them
   depth: number
   star: number
+  // Well Shape and the sheet's edge in throat radii, as the surface is drawn
+  shape: number
+  rim: number
 }
 
 export function createBeamSettings (): BeamSettings {
-  return { ...createPhotonSettings(), start: -12, near: 1.3, far: 8, depth: 0, star: 0 }
+  return { ...createPhotonSettings(), start: -12, near: 1.3, far: 8, depth: 0, star: 0, shape: 0, rim: 1 }
 }
 
 // The depth of the sheet at a place, in throat radii, as SHEET_GLSL's sheetDepth gives it for the main hole
 function depthAt (x: number, y: number, depth: number, star: number) {
-  return depth * sheetDent(Math.hypot(x, y), 1, star)
+  return depth * sheetDent(Math.hypot(x, y), 1, star, wellShape, wellRim)
 }
+
+// The beams being walked: Well Shape and the sheet's edge, in throat radii
+let wellShape = 0
+let wellRim = 1
 
 // One beam into table row `row`: its place across the plane at every tick of run along the surface, starting
 // at (start, lane) and running along the plane's first direction. A beam that meets the throat stops there
@@ -79,6 +86,8 @@ function walk (table: Float32Array, row: number, start: number, lane: number, de
 
 /** Both beams into the table: row 0 the near one, row 1 the far one on the other side of the hole, so it never runs across the near one's dip on the screen */
 export function traceBeams (table: Float32Array, count: number, beams: BeamSettings) {
+  wellShape = beams.shape
+  wellRim = beams.rim
   walk(table, 0, beams.start, beams.near, beams.depth, beams.star)
   if (count > 1) walk(table, 1, beams.start, -beams.far, beams.depth, beams.star)
 }

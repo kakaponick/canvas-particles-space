@@ -14,7 +14,7 @@ import { stepSpring, type Spring2D } from './black_hole_motion'
 import { renderTitleSprite, waitForTitleFont, type TitleSprite, type TitleStyle } from './title_sprite'
 export type { TitleSprite } from './title_sprite'
 import { clearRingEnergy, createRingEnergy, feedRing, stepRingEnergy } from './ring_energy'
-import { layFlatSheet, laySpaceSheet, orbitOnSheet, placeSheet, waveSheet } from './space_grid'
+import { layFlatSheet, laySpaceSheet, orbitOnSheet, placeSheet, shapeWell, waveSheet } from './space_grid'
 import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
 import { createBeamSettings } from './beams'
@@ -1646,6 +1646,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The flash's photons ride the sheet too, drawn or not
     if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0) {
       const shared = threeD ? eased : 0
+      // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
+      grid.shape = state.gridWellShape
+      shapeWell(state.gridWellShape, state.gridSpan * Math.max(viewportWidth, viewportHeight) / Math.max(horizon * holeScale * wellWidth, 0.000001))
       // Wave Turn: the second hole along its orbit laid flat onto each layout's plane, the flat one the
       // scene's x and y, the 3D one the equator
       const orbitShare = companionRadius > 0 ? state.gridWaveOrbit : 0
@@ -2518,12 +2521,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       beams.width = state.gridBeamWidth
       beams.fade = 1
       const depth = grid.depth / grid.throat
-      if (beams.start !== state.gridBeamX || beams.near !== state.gridBeamNear || beams.far !== state.gridBeamFar || beams.depth !== depth || beams.star !== grid.star) {
+      const rim = grid.span / Math.max(grid.throat, 0.000001)
+      if (beams.start !== state.gridBeamX || beams.near !== state.gridBeamNear || beams.far !== state.gridBeamFar || beams.depth !== depth || beams.star !== grid.star ||
+        beams.shape !== grid.shape || beams.rim !== rim) {
         beams.start = state.gridBeamX
         beams.near = state.gridBeamNear
         beams.far = state.gridBeamFar
         beams.depth = depth
         beams.star = grid.star
+        beams.shape = grid.shape
+        beams.rim = rim
         beams.version++
       }
       readSceneColor(beams.color, state.gridBeamColor)

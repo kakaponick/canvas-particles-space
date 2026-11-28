@@ -64,6 +64,7 @@ export const SHEET_GLSL = `  uniform vec4 u_sheetU;      // the sheet's pose: wh
   uniform vec4 u_sheetPairWave;   // the pair's spiral wave: height (0 = none), the pair's angle on the sheet, turn of its arms per unit of distance, radius beyond which it weakens
   uniform vec4 u_sheetPairAt;     // the centre the two turn around, from the main hole; unused
   uniform vec4 u_sheetPairFront;  // once the two are one: seconds since then (negative = not yet), how far the wave travels a second, seconds the old wave takes to give way to the new; unused
+  uniform vec4 u_sheetShape;  // the share of the way the wells are drawn from slowed time to curved space (Well Shape), the sheet's edge, where the well of space stands at no depth, from the main hole; unused
 
 ${DENT_GLSL}
   // dent() for the well of a star instead of a hole, its surface seen "star" throat radii from its middle
@@ -76,7 +77,7 @@ ${DENT_GLSL}
   // dr / db = (R - 1.5) / (R - 1) * R / b in rs, with the same slope, so the sheet has no crease at the
   // surface; a stays at 0 or more, the most a star at the photon sphere can match. A surface at the throat's
   // edge or beyond keeps R at 1.5 rs or more, well clear of 9/8 rs, below which no star stands
-  float sheetDent (float away, float edge, float star) {
+  float sheetSlow (float away, float edge, float star) {
     if (star < 1.0 || away >= star * edge) return dent(away, edge);
     float x = 1.0 / star;
     float shallow = x / (3.0 * cos(acos(-x) / 3.0));
@@ -87,12 +88,48 @@ ${DENT_GLSL}
     return (1.0 - rate) * 2.3660254;
   }
 
+  // The well of curved space, in the same measure as the well of time and as a share of its depth at the
+  // shadow's edge: Flamm's paraboloid, the hole's space in its equator laid out along one more direction,
+  // w = 2 sqrt(rs (r - rs)) for the nearest approach r of light seen at "away", or within a star of even
+  // density, whose space is a cap of a sphere, w = w(R) - sqrt(a - r^2) + sqrt(a - R^2) with a = R^3 / rs
+  // (r a share of the way out in the star as sheetSlow puts it). The paraboloid has no bottom far away: it
+  // rises as sqrt(r) for ever, so it is cut at the sheet's edge ("rim"), where it stands at no depth, and
+  // the shadow's edge stands at the whole depth
+  float sheetSpace (float away, float edge, float star, float rim) {
+    float xRim = min(edge / max(rim, edge * 1.01), 1.0);
+    float top = sqrt(max(3.0 * cos(acos(-xRim) / 3.0) / xRim - 1.0, 0.0));
+    float span = max(top - 0.70710678, 0.0001);
+    float x = min(edge / max(away, edge), 1.0);
+    float rise;
+    if (star < 1.0 || away >= star * edge) {
+      rise = sqrt(max(3.0 * cos(acos(-x) / 3.0) / x - 1.0, 0.0));
+    } else {
+      float xs = 1.0 / star;
+      float shallow = xs / (3.0 * cos(acos(-xs) / 3.0));
+      float share = away / (star * edge);
+      float a = max(2.0 - (1.0 - shallow) / max(1.0 - 1.5 * shallow, 0.001), 0.0);
+      float within = share * (a + (1.0 - a) * share);
+      float surface = 1.0 / shallow;
+      float cap = surface * surface * surface;
+      float inside = within * surface;
+      rise = sqrt(max(surface - 1.0, 0.0)) - 0.5 * (sqrt(max(cap - inside * inside, 0.0)) - sqrt(max(cap - surface * surface, 0.0)));
+    }
+    return (top - rise) / span;
+  }
+
+  // How deep a well lies at "away" from it as a share of its depth at the shadow's edge: Well Shape of the
+  // way from the well of slowed time to the well of curved space
+  float sheetDent (float away, float edge, float star) {
+    float slow = sheetSlow(away, edge, star);
+    return u_sheetShape.x > 0.0 ? mix(slow, sheetSpace(away, edge, star, u_sheetShape.y), u_sheetShape.x) : slow;
+  }
+
   // How deep the wells lie at a place of the plane
   float sheetDepth (vec2 at) {
     float depth = 0.0;
     if (u_sheetWell.y > 0.0) depth = u_sheetWell.y * sheetDent(length(at), u_sheetWell.x, u_sheetWell.w);
     // A second black hole dents the sheet the same way, and the dents add up
-    if (u_sheetWell2.w > 0.0) depth += u_sheetWell2.w * dent(length(at - u_sheetWell2.xy), u_sheetWell2.z);
+    if (u_sheetWell2.w > 0.0) depth += u_sheetWell2.w * sheetDent(length(at - u_sheetWell2.xy), u_sheetWell2.z, 0.0);
     return depth;
   }
 
@@ -2381,11 +2418,27 @@ ${SHEET_GLSL}
     return vec2(flashTrain(run - straight - delay * throat, lead, tail), ghost);
   }
 
+  // Halvings of the search for a ring of a well drawn toward curved space: 2^-18 of four sheets' edges
+  const int CONTOUR_HALVINGS = 18;
+
   // The radius of ring k of the n the sheet is drawn with, at k / (n + 1) of the way down the well, so the
   // rings are its contour lines. dent() turned inside out gives it: a share of the depth is a slowing of
   // time, 1 - sqrt(1 - rs / nearest), and light that comes that near is seen at
   // b = nearest / sqrt(1 - rs / nearest), with the shadow's edge at sqrt(27) / 2 rs
+  // For a well drawn toward curved space (Well Shape) the contour is found by halving, out to four times the
+  // sheet's edge
   float contour (float k) {
+    if (u_sheetShape.x > 0.0) {
+      float share = k / (u_rings.x + 1.0);
+      float low = u_sheetWell.x;
+      float high = max(u_sheetShape.y, low * 1.01) * 4.0;
+      for (int i = 0; i < CONTOUR_HALVINGS; i++) {
+        float middle = 0.5 * (low + high);
+        if (sheetDent(middle, u_sheetWell.x, 0.0) > share) low = middle;
+        else high = middle;
+      }
+      return 0.5 * (low + high);
+    }
     float kept = 1.0 - k / (u_rings.x + 1.0) / 2.3660254;
     float sunk = 1.0 - kept * kept;
     return u_sheetWell.x * 0.3849002 / (sunk * kept);
@@ -2406,7 +2459,7 @@ ${SHEET_GLSL}
     // At a throat the line glows by the slowing of time there, the share dent() gives: 1 at the shadow's
     // edge, where the sheet stands vertical, and falling as 1 / r far off, with no depth needed to show it
     if (u_glow.x > 0.0) {
-      float slowed = u_sheetWell.x > 0.0 ? sheetDent(r, u_sheetWell.x, u_sheetWell.w) : 0.0;
+      float slowed = u_sheetWell.x > 0.0 ? sheetSlow(r, u_sheetWell.x, u_sheetWell.w) : 0.0;
       if (u_sheetWell2.z > 0.0) slowed = max(slowed, dent(length(fromHole - u_sheetWell2.xy), u_sheetWell2.z));
       glow.x += u_glow.x * pow(clamp(slowed, 0.0, 1.0), u_glow.y);
     }

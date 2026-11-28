@@ -102,6 +102,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext): FieldFeedback 
     sheetPairWave: uniform('u_sheetPairWave'),
     sheetPairAt: uniform('u_sheetPairAt'),
     sheetPairFront: uniform('u_sheetPairFront'),
+    sheetShape: uniform('u_sheetShape'),
     rideShape: uniform('u_rideShape')
   }
   gl.useProgram(stepProgram)

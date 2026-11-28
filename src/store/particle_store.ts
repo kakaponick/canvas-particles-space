@@ -301,6 +301,7 @@ export interface ParticleState extends FlowState {
   gridWell2Bottom: number
   gridLift: number
   gridWellWidth: number
+  gridWellShape: number
   neutronSurface: number
   neutronStar: number
   neutronGlow: number
@@ -785,6 +786,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridWell2Bottom: 1,
   gridLift: 1,
   gridWellWidth: 1,
+  gridWellShape: 0,
   neutronSurface: 0,
   neutronStar: 0,
   neutronGlow: 0.35,

@@ -7,7 +7,9 @@
 // passing the hole at that distance is seen, and lies as deep as time is slowed at the nearest that light
 // comes to the hole. Far away that is the Newtonian well. At the
 // shadow's edge the light skims the photon sphere, where a clock runs at 58% of its rate, and the sheet
-// stands vertical, because light seen any closer never came back (dent() in webgl_shaders.ts).
+// stands vertical, because light seen any closer never came back (dent() in webgl_shaders.ts). Well Shape
+// draws it a share of the way toward the curving of space instead, Flamm's paraboloid in the same measure,
+// which has no bottom far away and is cut at the sheet's edge (sheetSpace()).
 // The sheet is seen through a pose, as a particle is: in 3D the scene's own camera, so it moves, turns and
 // comes near with everything else; in the flat mode, which has no camera to move, a camera of its own
 // tipped by Sheet Tilt and set so that the well's bottom lands on the hole. While 3D eases in, the one pose
@@ -107,6 +109,8 @@ export interface GridSettings {
   throat: number
   // A star's surface in place of the hole's horizon, in throat radii from the middle (0: a hole)
   star: number
+  // The share of the way the wells are drawn from slowed time to curved space (Well Shape)
+  shape: number
   depth: number
   holeDepth: number
   // A second black hole's well where its place falls on the plane, from the main hole; a depth of 0 is none
@@ -175,6 +179,7 @@ export function createGridSettings (): GridSettings {
     pose: new Float32Array([1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]),
     throat: 0,
     star: 0,
+    shape: 0,
     depth: 0,
     holeDepth: 0,
     well2X: 0,
@@ -252,6 +257,18 @@ let wellAway = 0
 let wellThroat = 0
 let wellDepth = 0
 let wellScale = 1
+// Well Shape and the sheet's edge in the main well's throat radii, for the layouts' depths (shapeWell)
+let shapeShare = 0
+let shapeRim = 1
+
+/**
+ * Sets how the wells are drawn before the layouts are laid: `shape` of the way from slowed time to curved
+ * space, the well of space cut at the sheet's edge, `rim` throat radii from the main hole
+ */
+export function shapeWell (shape: number, rim: number) {
+  shapeShare = Math.min(Math.max(shape, 0), 1)
+  shapeRim = rim
+}
 
 // Puts a well where the point `lift` of the way down it lands, through the flat camera, on a black hole
 // standing at this place of the screen, measured from the screen's centre, with its mouth as wide as the
@@ -316,7 +333,7 @@ export function layFlatSheet (
   star: number
 ) {
   // Lifted by a share of the well's bottom, which a star holds at its own depth
-  lift *= sheetDent(0, 1, star)
+  lift *= sheetDent(0, 1, star, shapeShare, shapeRim)
   const distance = cameraSides * Math.max(width, height)
   const tilt = tiltDegrees * Math.PI / 180
   const sin = Math.sin(tilt)
@@ -372,7 +389,7 @@ export function layFlatSheet (
     flat.well2Y = wellAway - wellY
     flat.throat2 = wellThroat
     // Its own depth, from which reaching its hole takes away what the main well has already dented there
-    const reached = Math.max(wellDepth - flat.depth * sheetDent(Math.hypot(flat.well2X, flat.well2Y), flat.throat, star), 0)
+    const reached = Math.max(wellDepth - flat.depth * sheetDent(Math.hypot(flat.well2X, flat.well2Y), flat.throat, star, shapeShare, shapeRim * flat.throat), 0)
     flat.depth2 = mix(wellDepth, reached, bottom)
     // The centre of the pair lies on the flat sheet
     settleWell(pairX - centerX, pairY - centerY, 0, 0, 0, distance, sin, cos)
@@ -442,7 +459,7 @@ export function laySpaceSheet (
   space.unit = 1
   space.throat = horizon
   space.depth = depthInRadii * horizon
-  space.holeDepth = space.depth * lift * sheetDent(0, 1, star)
+  space.holeDepth = space.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim)
   // The well's bottom stands at the hole, as the flat camera sets it: the plane is lifted along the way it
   // faces by the depth there, so its flat part lies that much nearer a camera looking down the flight; by
   // a share of it, the hole stands that share of the way down the well
@@ -464,7 +481,7 @@ export function laySpaceSheet (
     // Its own depth, or as deep as its bottom must go to reach the hole: from the lifted plane, less what the
     // main well has dented there, down to the hole's height off the equator the way the well goes
     const height = onPlane(equator, 6, companionX - holeX, companionY - holeY, companionZ - holeZ) * down * scale
-    const reached = Math.max(height + space.holeDepth - space.depth * sheetDent(Math.hypot(space.well2X, space.well2Y), horizon, star), 0)
+    const reached = Math.max(height + space.holeDepth - space.depth * sheetDent(Math.hypot(space.well2X, space.well2Y), horizon, star, shapeShare, shapeRim * horizon), 0)
     space.depth2 = mix(depthInRadii * companionRadius, reached, bottom)
     space.pairX = onPlane(equator, 0, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
     space.pairY = onPlane(equator, 3, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
@@ -508,9 +525,9 @@ function dent (away: number, edge: number) {
   return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
 }
 
-// sheetDent() of SHEET_GLSL: dent() for the well of a star whose surface is seen `star` throat radii from
+// sheetSlow() of SHEET_GLSL: dent() for the well of a star whose surface is seen `star` throat radii from
 // its middle (0: a hole), which closes in a round bottom within the surface
-export function sheetDent (away: number, edge: number, star: number) {
+function sheetSlow (away: number, edge: number, star: number) {
   if (!(star >= 1) || away >= star * edge) return dent(away, edge)
   const x = 1 / star
   const shallow = x / (3 * Math.cos(Math.acos(-x) / 3))
@@ -518,6 +535,39 @@ export function sheetDent (away: number, edge: number, star: number) {
   const a = Math.max(2 - (1 - shallow) / Math.max(1 - 1.5 * shallow, 0.001), 0)
   const within = share * (a + (1 - a) * share)
   return (1 - (1.5 * Math.sqrt(1 - shallow) - 0.5 * Math.sqrt(Math.max(1 - shallow * within * within, 0)))) * 2.3660254
+}
+
+// sheetSpace() of SHEET_GLSL: the well of curved space, Flamm's paraboloid cut at the sheet's edge `rim`
+// (the unit of `away` and `edge`), as a share of its depth at the shadow's edge
+function sheetSpace (away: number, edge: number, star: number, rim: number) {
+  if (!(edge > 0)) return 0
+  const xRim = Math.min(edge / Math.max(rim, edge * 1.01), 1)
+  const top = Math.sqrt(Math.max(3 * Math.cos(Math.acos(-xRim) / 3) / xRim - 1, 0))
+  const span = Math.max(top - Math.SQRT1_2, 0.0001)
+  const x = Math.min(edge / Math.max(away, edge), 1)
+  let rise: number
+  if (!(star >= 1) || away >= star * edge) {
+    rise = Math.sqrt(Math.max(3 * Math.cos(Math.acos(-x) / 3) / x - 1, 0))
+  } else {
+    const xs = 1 / star
+    const shallow = xs / (3 * Math.cos(Math.acos(-xs) / 3))
+    const share = away / (star * edge)
+    const a = Math.max(2 - (1 - shallow) / Math.max(1 - 1.5 * shallow, 0.001), 0)
+    const within = share * (a + (1 - a) * share)
+    const surface = 1 / shallow
+    const cap = surface * surface * surface
+    const inside = within * surface
+    rise = Math.sqrt(Math.max(surface - 1, 0)) - 0.5 * (Math.sqrt(Math.max(cap - inside * inside, 0)) - Math.sqrt(Math.max(cap - surface * surface, 0)))
+  }
+  return (top - rise) / span
+}
+
+// sheetDent() of SHEET_GLSL: how deep a well lies `away` from it as a share of its depth at the shadow's
+// edge, `shape` of the way from slowed time to curved space, the well of space cut at `rim` (in the unit of
+// `away` and `edge`)
+export function sheetDent (away: number, edge: number, star: number, shape = 0, rim = 1) {
+  const slow = sheetSlow(away, edge, star)
+  return shape > 0 ? slow + (sheetSpace(away, edge, star, rim) - slow) * shape : slow
 }
 
 /**
@@ -532,8 +582,8 @@ export function sheetPoint (grid: GridSettings, x: number, y: number): { x: numb
   const pose = grid.pose
   const alongX = x * grid.throat
   const alongY = -y * grid.throat
-  const depth = grid.depth * sheetDent(Math.hypot(alongX, alongY), grid.throat, grid.star) +
-    (grid.depth2 > 0 ? grid.depth2 * dent(Math.hypot(alongX - grid.well2X, alongY - grid.well2Y), grid.throat2) : 0)
+  const depth = grid.depth * sheetDent(Math.hypot(alongX, alongY), grid.throat, grid.star, grid.shape, grid.span) +
+    (grid.depth2 > 0 ? grid.depth2 * sheetDent(Math.hypot(alongX - grid.well2X, alongY - grid.well2Y), grid.throat2, 0, grid.shape, grid.span) : 0)
   const seenX = pose[0] * alongX + pose[4] * alongY + pose[8] * depth + pose[12]
   const seenY = pose[1] * alongX + pose[5] * alongY + pose[9] * depth + pose[13]
   const seenZ = pose[2] * alongX + pose[6] * alongY + pose[10] * depth + pose[14]
@@ -794,11 +844,11 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
 
 // The uniforms SHEET_GLSL reads, by their names without u_, as a program holds them
 type SheetUniforms<U> = Record<'sheetU' | 'sheetV' | 'sheetN' | 'sheetO' | 'sheetWell' | 'sheetWell2' | 'sheetWave' | 'sheetWaveSpread' |
-  'sheetWaveTurn' | 'sheetPairWave' | 'sheetPairAt' | 'sheetPairFront', U>
+  'sheetWaveTurn' | 'sheetPairWave' | 'sheetPairAt' | 'sheetPairFront' | 'sheetShape', U>
 
 // The names of those uniforms, for a program to look them up
 export const SHEET_UNIFORMS = [
-  'sheetU', 'sheetV', 'sheetN', 'sheetO', 'sheetWell', 'sheetWell2', 'sheetWave', 'sheetWaveSpread', 'sheetWaveTurn', 'sheetPairWave', 'sheetPairAt', 'sheetPairFront'
+  'sheetU', 'sheetV', 'sheetN', 'sheetO', 'sheetWell', 'sheetWell2', 'sheetWave', 'sheetWaveSpread', 'sheetWaveTurn', 'sheetPairWave', 'sheetPairAt', 'sheetPairFront', 'sheetShape'
 ] as const
 
 // Hands the surface, its pose and its waves to a program that reads SHEET_GLSL, through that program's setter
@@ -817,4 +867,5 @@ export function sendSheet<U> (set: (uniform: U, x: number, y: number, z: number,
   set(u.sheetPairWave, wave[12], wave[13], wave[14], wave[15])
   set(u.sheetPairAt, wave[16], wave[17], wave[18], wave[19])
   set(u.sheetPairFront, wave[20], wave[21], wave[22], wave[23])
+  set(u.sheetShape, grid.shape, grid.span, 0, 0)
 }

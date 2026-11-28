@@ -64,7 +64,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The lens | `lensingTraced` on, `lensingAbsorption` 0 | the stylized lens and its keys; and in the flat mode the particles, seen through the lens as if they lay behind the hole (section 5) |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
 | A pair | `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1; the waves' shape | the waves' size (`companionWaves`) |
-| Curved space | the shape of the sheet's well and the grid's pull: the slowing of time | their size (`gridDepth`, `gridSkyPull`), a diagram's |
+| Curved space | the shape of the sheet's well and the grid's pull: the slowing of time, or with `gridWellShape` 1 the curving of space itself (Flamm's paraboloid) | their size (`gridDepth`, `gridSkyPull`), a diagram's; the well of space cut at the sheet's edge |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
 
 The field on nature's values alone, `threeD`, `gravityInertia` 1, `gravityFalloff` 2, `orbitalStrength` 0,
@@ -859,7 +859,7 @@ straight-on (section 11).
 | The flat mode's sheet camera: its distance, and how near it the sheet is cut off; how far the sheet reaches and the share of that it fades over | `gridDistance`, `gridNear`, `gridSpan`, `gridFade` |
 | How high a gravitational wave lifts the sheet | `gridWaveLift` |
 | What a pair's spiral wave turns with: 0 the line between the wells, 1 the orbit laid flat | `gridWaveOrbit` |
-| The sheet's shape: where its rings stand (equal steps of depth to equal radii), the share of the well's depth it is lifted by, how much wider than the real one the main well is drawn, a star's round-bottomed well in place of the hole's throat, how far a second well reaches toward its own hole | `gridRingSpacing`, `gridLift`, `gridWellWidth`, `neutronSurface`, `gridWell2Bottom` |
+| The sheet's shape: what its depth draws (slowed time to curved space), where its rings stand (equal steps of depth to equal radii), the share of the well's depth it is lifted by, how much wider than the real one the main well is drawn, a star's round-bottomed well in place of the hole's throat, how far a second well reaches toward its own hole | `gridWellShape`, `gridRingSpacing`, `gridLift`, `gridWellWidth`, `neutronSurface`, `gridWell2Bottom` |
 | The sheet in the picture: the share of it behind the holes drawn through the lens, and how its pose turns while 3D eases in | `gridLensed`, `gridEaseTurn` |
 | The sheet's light: how many times brighter a line is at a throat and how close to it that glow keeps; the light the holes shed on it, where it falls to half, and its colour | `gridThroatGlow`, `gridThroatCurve`, `gridLight`, `gridLightReach`, `gridLightColor` |
 | A flash running over the sheet's lines: its band's brightness (0 is off), where it flashed (the main well's radii, x right, y away, as a film's sheet places), how long its light has run, the band's width and its rising share, a ghost ring where the light would be with no hole, a train of flashes and the run between them, the hole's pull on light, the zone it ends at and that zone's dashed edge, and its colour | `gridFront`, `gridFrontX`, `gridFrontY`, `gridFrontRun`, `gridFrontWidth`, `gridFrontLead`, `gridFrontGhost`, `gridFrontPulses`, `gridFrontPulseGap`, `gridFrontStrength`, `gridFrontField`, `gridFrontFieldEven`, `gridFrontFieldLine`, `gridFrontColor` |
@@ -891,6 +891,16 @@ straight-on (section 11).
   density and closes in a round bottom instead of ending at the horizon's ring: the well of a neutron star
   (section 4, which draws one there), about 1.4 for a typical star. `gridLift` then lifts by a share of the
   round bottom: below 1 the bottom shows under the star, a bowl it sits in.
+- `gridWellShape` says what the depth draws. At 0 the slowing of time, the potential: flat far out, falling
+  as 1 / r, vertical at the shadow's edge, so matter on the sheet sits in a tube and the slope is its pull.
+  At 1 the curving of space, Flamm's paraboloid, 2 sqrt(rs (r - rs)): the hole's space in its equator laid
+  out along one more direction, the textbook's W taken literally. It never flattens, so it is cut at the
+  sheet's edge (`gridSpan`), which stands at no depth while the shadow's edge keeps `gridDepth`: from the
+  side at `gridTilt` 66 a wide funnel sloping out to the edge, its rings spread evenly over it, a short
+  vertical lip at the shadow (seen at `gridDepth` 6, `gridSpan` 0.6). 0.5 lies half way, a tube flaring
+  into a cone. Changing `gridSpan` reshapes the well of space, since its edge is where it is cut. Real
+  Flamm depth from an edge 13 radii out to the shadow's edge is about 3.9 radii; `gridDepth` above that is
+  a diagram's. The throat glow keeps the slowing of time, the lattice is not touched.
 - `gridWellWidth` 1 is the real well: its wall stands vertical at the shadow's edge and the dent falls as
   1 / r, so round a compact star it reads as a narrow tube under the star, whatever `gridDepth` is. The
   textbook's wide bowl with a star resting on its bottom is `gridWellWidth` 2.5, `gridDepth` 4 and

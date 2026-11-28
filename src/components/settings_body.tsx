@@ -606,6 +606,7 @@ function SettingsBody () {
             <SettingSlider field="gridRingSpacing" />
             <SettingSlider field="gridLift" />
             <SettingSlider field="gridWellWidth" />
+            <SettingSlider field="gridWellShape" />
             <SettingSlider field="gridWell2Bottom" />
             <SettingSlider field="gridLensed" />
             <SettingSlider field="gridEaseTurn" />
