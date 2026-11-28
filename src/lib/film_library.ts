@@ -99,6 +99,9 @@ const folderNames = [...byFolder(FILES).keys()]
 // A folder's own file, by the folder's name
 const entries = new Map(Object.entries(FILES).map(([path, file]) => [folderOf(path), `${folderOf(path)}/${file}`.toLowerCase()]))
 
+// Where a title files on the shelf: "The Fourth Dimension" under F, "A reel" under R
+const shelfKey = (title: string) => title.replace(/^(?:the|an?)\s+/i, '').toLowerCase()
+
 function libraryFilms (): LibraryFilm[] {
   const films: LibraryFilm[] = folderNames.map(folder => {
     const own = entries.get(folder) ?? ''
@@ -112,7 +115,8 @@ function libraryFilms (): LibraryFilm[] {
     if (key.includes('/')) continue
     films.push({ name: withoutExtension(key), title: key, kind: null, path: key, parts: [] })
   }
-  return films.sort((a, b) => a.name.localeCompare(b.name))
+  // In the order of the titles the list shows, as a shelf is: a leading article is not where a title files
+  return films.sort((a, b) => shelfKey(a.title).localeCompare(shelfKey(b.title)) || a.name.localeCompare(b.name))
 }
 
 // What the page reads of a meta.json beyond the three keys it holds
