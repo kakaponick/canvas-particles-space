@@ -2,6 +2,7 @@
 // fixed step with no clock, so a slow machine draws the same frames as a fast one, only later. The frames
 // go to an mp4 (WebCodecs through mediabunny, loaded only when a film is rendered, or the encoder the
 // film server's browser brings) or onto one contact sheet an agent can look at before it renders.
+import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { useParticleStore } from '../store/particle_store'
 import { REFERENCE_FPS } from './particle_simulation'
 import { getRenderingContext } from './particle_renderer'
@@ -82,6 +83,8 @@ const settingsNumber = (value: unknown) => typeof value === 'number' ? value : 0
 
 // The Elevation a viewer's turn may take the camera to, as the slider's range (simulation_specs.ts)
 const MAX_LOOK_PITCH = 89
+// The camera's Zoom the viewer's zoom keeps within: the slider's own range
+const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
 
 // The film's own scene and the canvas its finished frames land on, captions included
 export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>) {
@@ -154,10 +157,12 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // The viewer's own turn of a 3D film's camera, in degrees over the film's Orbit and Elevation, as the film
   // mode's player lets one look around (setLook). The pose only sees the scene, so the particles go on as
   // they would; a render never sets it, and with it at 0 every frame is the render's. A globe turns by the
-  // same degrees, its surface following the drag, and grows by the viewer's zoom
+  // same degrees, its surface following the drag. The viewer's zoom multiplies the film's camera Zoom after
+  // its tracks, within the slider's range, and grows a globe that stands on the frame, which the camera does
+  // not carry
   const look = { yaw: 0, pitch: 0, zoom: 1 }
   const viewer = { tilt: input.tilt, look }
-  const lookAdded = { yaw: 0, pitch: 0 }
+  const lookAdded = { yaw: 0, pitch: 0, zoom: 1 }
   // Settings the viewer has taken over from the film (setOverrides): their values win over the film's and
   // its tracks at every step. `kept` holds the film's own values under them, put back before the tracks
   // move, so a setting given back to the film is the film's again
@@ -168,7 +173,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const own = plan.settings as unknown as Record<string, unknown>
   const track = (time: number) => {
     // Untouched, the scene is left to the tracks alone, so a render's arithmetic is the same as ever
-    if (look.yaw === 0 && look.pitch === 0 && lookAdded.yaw === 0 && lookAdded.pitch === 0 && !keptAny && overridden === 0) {
+    if (look.yaw === 0 && look.pitch === 0 && look.zoom === 1 && lookAdded.yaw === 0 && lookAdded.pitch === 0 && lookAdded.zoom === 1 && !keptAny && overridden === 0) {
       applyTracks(plan, time)
       return
     }
@@ -177,6 +182,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     // film's own values come back from under the viewer's
     settings.cameraYaw -= lookAdded.yaw
     settings.cameraPitch -= lookAdded.pitch
+    settings.cameraZoom /= lookAdded.zoom
     for (const key in kept) {
       own[key] = kept[key]
       delete kept[key]
@@ -193,6 +199,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     lookAdded.pitch = pitch - settings.cameraPitch
     settings.cameraYaw += lookAdded.yaw
     settings.cameraPitch = pitch
+    const zoom = Math.max(ZOOM_RANGE.min, Math.min(ZOOM_RANGE.max, settings.cameraZoom * look.zoom))
+    lookAdded.zoom = zoom / settings.cameraZoom
+    settings.cameraZoom = zoom
   }
 
   // Draws frame `index`, the film at index / fps seconds. Frames come in order; `show` false only moves
@@ -243,8 +252,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd)
   }
 
-  // The turn takes effect at the next step; only a 3D camera and a globe have one to take, and a globe alone
-  // a zoom
+  // The turn and the zoom take effect at the next step; only a 3D camera and a globe have a turn to take.
+  // A globe holds the viewer's turn instead of easing back (holds)
   const setLook = (yaw: number, pitch: number, zoom = 1) => {
     look.yaw = yaw
     look.pitch = pitch
@@ -252,7 +261,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
   const hasGlobe = plan.graphics.some(graphic => graphic.kind === 'globe')
   const looks = () => plan.settings.threeD === true || hasGlobe
-  const zooms = () => hasGlobe
+  const zooms = () => true
+  const holds = () => hasGlobe
   // The viewer's tilt of a phone, -1..1 each way: the sky slides by Tilt Parallax and a globe turns by its
   // parallax from the next frame on. View only, as the turn is: a render and a save never set it
   const setTilt = (x: number, y: number) => {
@@ -271,10 +281,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     for (const key of keys) values[key] = key in kept ? kept[key] : own[key]
     if (!('cameraYaw' in kept)) values.cameraYaw = settingsNumber(values.cameraYaw) - lookAdded.yaw
     if (!('cameraPitch' in kept)) values.cameraPitch = settingsNumber(values.cameraPitch) - lookAdded.pitch
+    if (!('cameraZoom' in kept)) values.cameraZoom = settingsNumber(values.cameraZoom) / lookAdded.zoom
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, zooms, setTilt, setOverrides, filmValues }
+  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, zooms, holds, setTilt, setOverrides, filmValues }
 }
 
 // One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film

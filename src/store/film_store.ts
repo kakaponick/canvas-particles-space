@@ -68,10 +68,11 @@ interface FilmState {
   seekTo: number | null
   seekDone: number
   sound: FilmSound
-  // The frame on screen has a 3D camera or a globe the viewer can turn, a globe to zoom, and the viewer has
-  // one turned or zoomed now
+  // The frame on screen has a 3D camera or a globe the viewer can turn, a camera to zoom, a globe that holds
+  // the viewer's turn, and the viewer has it turned or zoomed now
   looks: boolean
   zooms: boolean
+  holds: boolean
   turned: boolean
   // The Settings panel stands in for the films panel and changes the film (film_session.ts), and the settings
   // the viewer has taken over from the film so far
@@ -150,6 +151,7 @@ export const useFilmStore = create<FilmState>((set, get) => ({
   sound: 'none',
   looks: false,
   zooms: false,
+  holds: false,
   turned: false,
   tweaking: false,
   changed: [],

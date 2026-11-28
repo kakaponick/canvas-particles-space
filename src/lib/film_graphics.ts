@@ -399,7 +399,8 @@ export function drawGraphics (
         drawGlobe(ctx, picture, {
           x: center.x,
           y: center.y,
-          radius: Math.max(read(graphic.imageWidth), 0) * center.unit / 2 * (viewer?.look.zoom ?? 1),
+          // The camera's zoom carries a globe at a black hole; one on the frame grows by the viewer's zoom itself
+          radius: Math.max(read(graphic.imageWidth), 0) * center.unit / 2 * (graphic.center.anchor === 'frame' ? viewer?.look.zoom ?? 1 : 1),
           latitude: read(graphic.face[0]),
           longitude: read(graphic.face[1]),
           turn: read(graphic.turn),

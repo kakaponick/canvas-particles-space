@@ -173,7 +173,7 @@ const SHORTCUTS: { group: string, keys: { keys: string[], does: string }[] }[] =
     keys: [
       { keys: ['W', 'A', 'S', 'D'], does: 'Turn the camera or a globe; or drag the film' },
       { keys: ['Shift'], does: 'With W A S D: a finer turn' },
-      { keys: ['+', '-'], does: 'Zoom a globe; or pinch, or the wheel' },
+      { keys: ['+', '-'], does: 'Zoom in or out; or pinch, or the wheel' },
       { keys: ['R'], does: 'Back to the film\'s own view' }
     ]
   },
@@ -295,7 +295,7 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
         flash(level === 0 ? 'muted' : 'volume', `${Math.round(level * 100)}%`)
         return
       }
-      // A globe zooms while it plays
+      // The camera zooms while the film plays
       if ((key === '+' || key === '=' || key === '-' || key === '_') && state.zooms && state.playing) {
         take()
         zoomFilm(key === '-' || key === '_' ? 1 / ZOOM_KEY_STEP : ZOOM_KEY_STEP)
@@ -304,7 +304,7 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
       }
       // The camera of a 3D film turns while it plays, and goes back to the film's a moment after the last key
       const turn = LOOK_KEYS[key.toLowerCase()]
-      if ((turn || key.toLowerCase() === 'r') && state.looks && state.playing) {
+      if (((turn && state.looks) || (key.toLowerCase() === 'r' && (state.looks || state.zooms))) && state.playing) {
         take()
         if (turn) {
           const degrees = event.shiftKey ? LOOK_FINE_KEY_DEGREES : LOOK_KEY_DEGREES
@@ -1308,7 +1308,7 @@ export function Stage () {
   const [turning, setTurning] = useState(false)
   const looks = useFilmStore(state => state.looks && state.playing && state.saving === null)
   const zooms = useFilmStore(state => state.zooms && state.playing && state.saving === null)
-  // The fingers on a film with a globe, and the distance between two of them while they pinch it
+  // The fingers on a film that zooms, and the distance between two of them while they pinch it
   const fingers = useRef(new Map<number, { x: number, y: number }>())
   const pinch = useRef<{ distance: number } | null>(null)
   const spread = () => {
@@ -1320,7 +1320,7 @@ export function Stage () {
     pointerKind.current = event.pointerType
     wokeControls.current = event.pointerType === 'touch' && hideControls
     dragged.current = false
-    // A second finger on a globe pinches it: the drag the first began stops turning it
+    // A second finger pinches the film: the drag the first began stops turning it
     if (event.pointerType === 'touch' && zooms && onTheFilm(event)) {
       fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
       if (fingers.current.size === 2) {
@@ -1347,7 +1347,7 @@ export function Stage () {
       finger.x = event.clientX
       finger.y = event.clientY
     }
-    // Two fingers apart grow the globe by the ratio of their spread, together shrink it
+    // Two fingers apart zoom in by the ratio of their spread, together zoom out
     if (pinch.current && finger && fingers.current.size >= 2) {
       const distance = Math.max(1, spread())
       zoomFilm(distance / pinch.current.distance)
@@ -1384,7 +1384,7 @@ export function Stage () {
     drag.current = null
     setTurning(false)
   }
-  // The wheel zooms a globe, as a pinch does; elsewhere it is the page's
+  // The wheel zooms the film, as a pinch does; on a fractal film it is the page's
   useEffect(() => {
     const element = picture.current
     if (!element) return
@@ -1481,8 +1481,9 @@ export function Stage () {
         className={cn(
           'relative min-h-0 flex-1 select-none',
           !fullscreen && 'px-3 pb-3 pt-[60px]',
-          // A finger drags a 3D film round; on another the page keeps its own gestures
-          looks ? 'touch-none' : 'touch-manipulation',
+          // A finger drags a 3D film round and two pinch a film's camera; on a fractal film the page keeps its
+          // own gestures
+          looks || zooms ? 'touch-none' : 'touch-manipulation',
           turning ? 'cursor-grabbing' : looks && !hideControls && 'cursor-grab'
         )}
       >

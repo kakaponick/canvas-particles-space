@@ -28,6 +28,7 @@ interface ClipPlayer {
   setLook?: (yaw: number, pitch: number, zoom: number) => void
   looks?: () => boolean
   zooms?: () => boolean
+  holds?: () => boolean
   // The viewer's tilt of a phone (film_render.ts)
   setTilt?: (x: number, y: number) => void
   // Settings the viewer took over, and the film's own values for a panel (film_render.ts)
@@ -40,7 +41,7 @@ const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kin
   // A scene only goes forward, so every frame before the one shown is stepped
   film: async (clip, pixel, images) => {
     const player = await createFilmPlayer(clip.plan, pixel, images)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues }
+    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues }
   },
   // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
   fractal: async (clip, pixel) => {
@@ -197,6 +198,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   }
   const looks = () => players[current]?.looks?.() ?? false
   const zooms = () => players[current]?.zooms?.() ?? false
+  const holds = () => players[current]?.holds?.() ?? false
   const setTilt = (x: number, y: number) => {
     tilt.x = x
     tilt.y = y
@@ -209,7 +211,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // A fractal clip has no simulation: null, and the panel keeps what it shows
   const filmValues = (keys: readonly string[]) => players[current]?.filmValues?.(keys) ?? null
 
-  return { canvas, drawFrame, dispose, notes, setLook, looks, zooms, setTilt, setOverrides, filmValues }
+  return { canvas, drawFrame, dispose, notes, setLook, looks, zooms, holds, setTilt, setOverrides, filmValues }
 }
 
 // What a reel will be, without drawing it

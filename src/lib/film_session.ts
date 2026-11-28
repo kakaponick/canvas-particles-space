@@ -28,9 +28,10 @@ const LOOK_BACK_RATE = 5
 const LOOK_SETTLED = 0.05
 // How far up or down a viewer can turn: from any Elevation to either end of its range (film_render.ts)
 const LOOK_PITCH_REACH = 178
-// How far a viewer can zoom a globe out and in, as a share of the size the film draws it at
+// How far a viewer can zoom out and in, as a share of the film's own camera Zoom (and of the size a globe on
+// the frame is drawn at); the slider's range bounds the camera too (film_render.ts)
 const ZOOM_LEAST = 0.5
-const ZOOM_MOST = 4
+const ZOOM_MOST = 8
 // The step of the seek keys and buttons, in seconds, and of J and L
 const SEEK_STEP = 5
 const SEEK_LONG_STEP = 10
@@ -144,7 +145,7 @@ async function startPlayer (play = true) {
   const { entry, positions } = useFilmStore.getState()
   const kept = entry && film.duration >= RESUME_LONGER && startSecond === 0 ? positions[entry.name] ?? 0 : 0
   if (kept > 0) startSecond = kept
-  useFilmStore.setState({ waiting: true, playing: false, ended: false, time: 0, seekTo: null, seekDone: 0, sound: 'none', looks: false, zooms: false })
+  useFilmStore.setState({ waiting: true, playing: false, ended: false, time: 0, seekTo: null, seekDone: 0, sound: 'none', looks: false, zooms: false, holds: false })
   const ratio = window.devicePixelRatio || 1
   // Drawn for the larger of the stage and the screen, so the film stays sharp when it goes full screen; never
   // above the film's own size (livePixel)
@@ -490,7 +491,7 @@ export function turnFilm (yaw: number, pitch: number) {
   showLook()
 }
 
-// Zooms a film's globes by this factor, within ZOOM_LEAST..ZOOM_MOST of the size the film draws them at
+// Zooms the film's camera (and a globe on the frame) by this factor, within ZOOM_LEAST..ZOOM_MOST of the film's own
 export function zoomFilm (factor: number) {
   window.clearTimeout(lookTimer)
   cancelAnimationFrame(lookFrame)
@@ -498,9 +499,10 @@ export function zoomFilm (factor: number) {
   showLook()
 }
 
-// The viewer has let go: after a moment the camera eases back to the film's, the short way round; with
-// reduced motion asked for, or `now`, it is back at once. A globe stays where the viewer left it, turned and
-// zoomed, as a globe in the hand does, until `now` (R, or a double tap at the middle) puts it back
+// The viewer has let go: after a moment the camera's turn eases back to the film's, the short way round;
+// with reduced motion asked for, or `now`, it is back at once. The zoom stays, since a viewer zooms in to look
+// at something, and so does a globe's turn, as a globe in the hand does, until `now` (R, or the transport's
+// button) puts them back
 export function releaseLook (now = false) {
   window.clearTimeout(lookTimer)
   cancelAnimationFrame(lookFrame)
@@ -509,7 +511,7 @@ export function releaseLook (now = false) {
     settleLook()
     return
   }
-  if (useFilmStore.getState().zooms) return
+  if (useFilmStore.getState().holds || (look.yaw === 0 && look.pitch === 0)) return
   // A whole turn is the same camera: the way back is never longer than half of one
   look.yaw -= 360 * Math.round(look.yaw / 360)
   lookTimer = window.setTimeout(() => {
@@ -519,9 +521,10 @@ export function releaseLook (now = false) {
       last = at
       look.yaw *= keep
       look.pitch *= keep
-      look.zoom = Math.exp(Math.log(look.zoom) * keep)
-      if (Math.abs(look.yaw) < LOOK_SETTLED && Math.abs(look.pitch) < LOOK_SETTLED && Math.abs(look.zoom - 1) < LOOK_SETTLED / 100) {
-        settleLook()
+      if (Math.abs(look.yaw) < LOOK_SETTLED && Math.abs(look.pitch) < LOOK_SETTLED) {
+        look.yaw = 0
+        look.pitch = 0
+        showLook()
         return
       }
       showLook()
