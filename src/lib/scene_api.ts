@@ -26,6 +26,7 @@ import { FRACTAL_GUIDE } from './fractal'
 import { checkFractal, previewFractal, renderFractal } from './fractal_render'
 import { REEL_GUIDE, isReel } from './reel'
 import { checkReel, previewReel, renderReel, type ReelOptions } from './reel_render'
+import { INTRO_PARAM_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS } from './setting_descriptions'
 
 // Defaults of the switches that are kept per device and so are not in the Default preset
 const DEVICE_TOGGLE_DEFAULTS: Record<string, boolean> = { fpsCounter: false }
@@ -83,18 +84,22 @@ const matches = (filter: string | undefined, ...texts: string[]) =>
 
 // Simulation settings
 
+// What each setting means at length (setting_descriptions.ts), by its key
+const settingText = SIMULATION_SETTING_DESCRIPTIONS as Record<string, string>
+const colorText = SIMULATION_COLOR_DESCRIPTIONS as Record<string, string>
+
 function describeSettings (filter?: string) {
   const state = useParticleStore.getState() as unknown as Record<string, unknown>
   const defaults = DEFAULT_PRESET.settings as unknown as Record<string, unknown>
   const sliders = Object.entries(SLIDERS)
-    .filter(([key, spec]) => matches(filter, key, sliderName(spec), spec.description))
-    .map(([key, spec]) => ({ key, label: sliderName(spec), value: state[key], default: defaults[key], min: spec.min, max: spec.max, step: spec.step, hint: spec.hint, description: spec.description }))
+    .filter(([key, spec]) => matches(filter, key, sliderName(spec), settingText[key]))
+    .map(([key, spec]) => ({ key, label: sliderName(spec), value: state[key], default: defaults[key], min: spec.min, max: spec.max, step: spec.step, hint: spec.hint, description: settingText[key] }))
   const toggles = Object.entries(TOGGLES)
     .filter(([key, description]) => matches(filter, key, description))
     .map(([key, description]) => ({ key, value: state[key], default: defaults[key] ?? DEVICE_TOGGLE_DEFAULTS[key], description }))
   const colors = Object.entries(COLORS)
-    .filter(([key, spec]) => matches(filter, key, sliderName(spec), spec.description))
-    .map(([key, spec]) => ({ key, label: sliderName(spec), value: state[key], default: defaults[key], type: 'colour', hint: spec.hint, description: spec.description }))
+    .filter(([key, spec]) => matches(filter, key, sliderName(spec), colorText[key]))
+    .map(([key, spec]) => ({ key, label: sliderName(spec), value: state[key], default: defaults[key], type: 'colour', hint: spec.hint, description: colorText[key] }))
   const other = [
     { key: 'colorPalette', value: state.colorPalette, description: 'Star colours: array of { r, g, b (0-255), enabled, percent }.' },
     { key: 'backgroundR', value: state.backgroundR, description: 'Background red, 0-255 (also backgroundG, backgroundB).' },
@@ -137,7 +142,7 @@ function introValue (key: IntroParamKey, value: number) {
 function describeIntro (filter?: string) {
   const { params } = useIntroDebugStore.getState()
   return INTRO_KEYS
-    .filter(key => matches(filter, key, introParamName(INTRO_PARAM_SPECS[key]), INTRO_PARAM_SPECS[key].description))
+    .filter(key => matches(filter, key, introParamName(INTRO_PARAM_SPECS[key]), INTRO_PARAM_DESCRIPTIONS[key]))
     .map(key => {
       const spec = INTRO_PARAM_SPECS[key]
       return {
@@ -148,7 +153,7 @@ function describeIntro (filter?: string) {
         default: introValue(key, DEFAULT_INTRO_PARAMS[key]),
         ...(spec.color ? { type: 'colour' } : spec.options ? { options: spec.options } : { min: spec.min, max: spec.max, step: spec.step, unit: spec.unit }),
         hint: spec.hint,
-        description: spec.description
+        description: INTRO_PARAM_DESCRIPTIONS[key]
       }
     })
 }
