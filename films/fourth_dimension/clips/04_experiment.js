@@ -88,16 +88,14 @@ film({
     numParticles: 10000,
     lensingEnabled: false,
     ringEnabled: false,
-    // Space falling inward along every spoke, as the hypothesis has it: strokes over the whole sheet, each into
-    // the well, gently, for a planet. They are few, thin and of the sheet's own colour, so that the rings of
-    // the well show through them: many wide white ones cover its far wall like a veil
+    // Space falling inward along every spoke, as the hypothesis has it: matter on the sheet born at rest
+    // (Sheet Orbit 0), each particle straight into the well, gently, for a planet. They are few, thin and of
+    // the sheet's own colour, so that the rings of the well show through them: many wide white ones cover its
+    // far wall like a veil
     colorPalette: [{ r: 120, g: 222, b: 255, enabled: true, percent: 70 }, { r: 235, g: 246, b: 255, enabled: true, percent: 30 }],
-    orbitalStrength: 0,
-    gravityInertia: 0.3,
+    gridRideOrbit: 0,
     gravityStrength: 3,
     gravityReach: 14,
-    gravityDepth: 100,
-    baseSpeed: 0,
     speedGlowKnee: 0.02,
     trailIntensity: 0.2,
     depthFade: 0,
@@ -119,11 +117,6 @@ film({
     gridTilt: TILT,
     gridSpokes: 24,
     gridRide: 1,
-    // Laid wholly on the sheet: at the default softness the matter the Earth gathers from every depth is laid
-    // only part of the way and hangs as a white haze round its throat, off the wall
-    gridRideSoft: 0.01,
-    // The field is born round the Earth, which stands off the centre of the frame in most of the clip
-    fieldAtHole: 1,
     gridFade: 0.3
   }
 })

@@ -21,19 +21,17 @@ const SOFT = '#c9d4f0'
 const GRID = '#4de3ff'
 const GOLD = '#ffd27a'
 
-// What falls toward the hole on the sheet: the whole field, at any depth, so that what the hole takes is made
-// up again; it is swung round as it comes, a whirl that drains down the well's wall. Its trails are short: a
-// camera that tilts moves every particle on the screen, and a long trail would draw that as rain. Every
-// particle is drawn as wide and as bright as the next, near or far in the field, and dimly, so that the well
-// fills with a veil of matter the sheet's lines show through
+// The matter on the sheet (Particles on Sheet): a disc in the hole's equator, circling, that Viscosity winds
+// in until it crosses the last stable orbit, a ring on the throat's wall, and plunges down the wall into the
+// shadow, as gas round a real hole does. It reaches over the sheet, 12 radii. Its trails are short: a camera
+// that tilts moves every particle on the screen, and a long trail would draw that as rain. Every particle is
+// drawn as wide and as bright as the next, and dimly, so that the sheet's lines show through the disc
 const WHIRL = {
-  gravityInertia: 0.75, orbitalStrength: 80, gravityStrength: 4, gravityReach: 16, gravityDepth: 100, baseSpeed: 0, speedGlowKnee: 0.03, trailIntensity: 0.5,
+  gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, speedGlowKnee: 0.03, trailIntensity: 0.5,
   depthFade: 0, minOpacity: 0.1, particleSize: 2, particleSizeMin: 2, baseBrightness: 0.6
 }
 // The sheet as a textbook draws it, seen from the side, with that matter on it
-// gridRideSoft 0.01 lays the ridden matter wholly on the sheet: at the default the matter the hole gathers
-// from every depth is laid only part of the way and hangs as dust round the throat's bottom, off the wall
-const TEXTBOOK = { gridRings: 40, gridCell: 4, gridTilt: 66, gridRide: 1, gridRideSoft: 0.01, fieldAtHole: 1, blackHoleSize: 8, companionSize: 0, companionWaves: 0, ...WHIRL }
+const TEXTBOOK = { gridRings: 40, gridCell: 4, gridTilt: 66, gridRide: 1, blackHoleSize: 8, companionSize: 0, companionWaves: 0, ...WHIRL }
 
 film({
   fps: 60,
@@ -74,11 +72,8 @@ set({ letterbox: 0.11, filmHold: 1, vignette: 0.4, filmGrain: 0.04 })
 const cap = (text, seconds, look) => { if (seconds > 0.15) caption(text, seconds, look) }
 const sketch = (shape, seconds) => { if (seconds > 0.15) draw(shape, seconds) }
 
-// ---- the sheet as the scene lays it out, so that a drawing can lie on it (fourth_dimension_well.js) ----
+// ---- keyframes the clip drives its values along ----
 
-const LONG = 1920
-const SHORT = 1080
-const SHADOW = 0.08 * SHORT
 const EASES = { ease: share => share * share * (3 - 2 * share), out: share => 1 - (1 - share) ** 3, in: share => share ** 3 }
 const track = keys => second => {
   if (second <= keys[0][0]) return keys[0][1]
@@ -89,31 +84,6 @@ const track = keys => second => {
     return until === from ? value : before + (value - before) * EASES[how]((second - from) / (until - from))
   }
   return keys[keys.length - 1][1]
-}
-const dent = (away, edge) => {
-  const x = away > edge ? edge / away : 1
-  return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
-}
-function laySheet (tilt, radii, holeY) {
-  const distance = 2.5 * LONG
-  const sin = Math.sin(tilt * Math.PI / 180)
-  const cos = Math.cos(tilt * Math.PI / 180)
-  const down = (holeY - 0.5) * SHORT
-  let throat = SHADOW
-  let depth = 0
-  let away = 0
-  for (let round = 0; round < 3; round++) {
-    depth = radii * throat
-    away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
-    if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
-  }
-  return (across, toward, level) => {
-    const x = across * throat
-    const y = toward * throat + away
-    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
-    const scale = distance / (distance + deep * cos - y * sin)
-    return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
-  }
 }
 const part = value => +value.toFixed(4)
 
@@ -126,39 +96,32 @@ shot('not curved: stretched', () => {
   const spoken = say('stretch', 7.7)
   const stretches = said + heard('stretch', 'stretches', 5.9)
   const end = said + spoken + 1.4
-  // The well grows deeper under the word, and the camera goes down with its bottom
+  // The well grows deeper under the word, and the camera goes down with its bottom; and it turns from the
+  // textbook's well of slowed time into space itself stretched along W, Flamm's funnel, which slopes all the
+  // way out to the sheet's edge
   const depth = track([[start, 3], [stretches - 0.2, 3], [stretches + 3.2, 9, 'out']])
   const holeY = track([[start, 0.66], [stretches - 0.2, 0.66], [stretches + 3.2, 0.78, 'out']])
-  meanwhile(() => { drive({ gridDepth: s => depth(start + s), blackHoleY: s => holeY(start + s) }, end - start) })
-  const sheetAt = at => laySheet(66, depth(at), holeY(at))
+  const shape = track([[start, 0], [stretches - 0.2, 0], [stretches + 3.2, 1]])
+  meanwhile(() => { drive({ gridDepth: s => depth(start + s), blackHoleY: s => holeY(start + s), gridWellShape: s => shape(start + s) }, end - start) })
   // The words stand beside the well, clear of the line of W that runs down its other wall
   const SIDE = [0.77, 0.43]
   cap('Einstein: mass *{curves} space', stretches - 0.5 - said, { at: SIDE, width: 0.34, size: 0.042, font: 'noto', accent: GRID, plate: 0.55 })
   at(stretches - 0.2, () => {
     cap('this hypothesis: mass *{stretches} space, along *{W}', end - now(), { at: SIDE, width: 0.34, size: 0.042, font: 'noto', accent: W, plate: 0.55 })
-    // The line of W runs down the wall of the well and grows with it
+    // The line of W runs down the wall of the well and grows with it, laid on the sheet as it is drawn
     const PIECES = 14
     const radius = index => 1 + (4 - 1) * (1 - index / PIECES) ** 2
     for (let index = 0; index < PIECES; index++) {
       const late = index * 0.05
       at(now() + late, () => {
-        const born = now()
-        const from = [-radius(index), 0]
-        const next = [-radius(index + 1), 0]
         sketch({
-          kind: 'line', points: [{ hole: ['ax', 'ay'] }, { hole: ['bx', 'by'] }], color: W, width: 0.0075, fade: 0.25,
-          values: {
-            ax: s => part(sheetAt(born + s)(...from)[0]),
-            ay: s => part(sheetAt(born + s)(...from)[1]),
-            bx: s => part(sheetAt(born + s)(...next)[0]),
-            by: s => part(sheetAt(born + s)(...next)[1])
-          }
-        }, end - born)
+          kind: 'line', points: [{ sheet: [part(-radius(index)), 0] }, { sheet: [part(-radius(index + 1)), 0] }], color: W, width: 0.0075, fade: 0.25
+        }, end - now())
       })
     }
   })
-  // More of the matter round the mouth goes down the longer wall
-  at(stretches, () => { to({ gravityStrength: 6, baseBrightness: 0.8 }, 3) })
+  // More of the disc plunges down the longer wall
+  at(stretches, () => { to({ fieldViscosity: 0.1, baseBrightness: 0.8 }, 3) })
   wait(end - start - 0.45)
   to({ fade: 1 }, 0.45)
 })
@@ -238,7 +201,7 @@ let well = 0
 
 shot('a neutron star', () => {
   const start = now()
-  set({ ...TEXTBOOK, gridDepth: 2.5, blackHoleY: 0.62, gridWaveLift: 4, gridSpan: 0.6, gridFade: 0.3, ringGlow: 1.3 })
+  set({ ...TEXTBOOK, gridWellShape: 1, gridDepth: 2.5, blackHoleY: 0.62, gridWaveLift: 4, gridSpan: 0.6, gridFade: 0.3, ringGlow: 1.3 })
   meanwhile(() => { to({ fade: 0 }, 0.7) })
   wait(0.3)
   const said = now()

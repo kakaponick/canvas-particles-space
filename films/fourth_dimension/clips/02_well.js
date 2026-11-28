@@ -65,9 +65,6 @@ film({
     // The field is born round the hole, which stands low in the frame over a tilted sheet: fed from the
     // frame's centre, the well would fill on one side only
     fieldAtHole: 1,
-    // What rides the sheet rides it wholly: at the default softness the matter the hole gathers from every
-    // depth is laid only part of the way, and hangs as dust round the throat's bottom, off the wall
-    gridRideSoft: 0.01,
     gridSpokes: 24,
     // The sheet is a disc of space round the well, as a textbook draws it, so nothing of it lies under the hole
     gridSpan: 0.6,
@@ -268,23 +265,25 @@ function onSheet (from, to, look, seconds) {
   }, seconds)
 }
 
-// What falls toward the hole on the sheet: the whole field, at any depth, so that what the hole takes is made
-// up again; it is swung round as it comes, a whirl that drains down the well's wall. Its trails are short: a
-// camera that tilts moves every particle on the screen, and a long trail would draw that as rain. Every
-// particle is drawn as wide and as bright as the next, near or far in the field, and dimly, so that the well
-// fills with a veil of matter the sheet's lines show through
+// The matter on the sheet (Particles on Sheet): a disc in the hole's equator, circling, that Viscosity winds
+// in until it crosses the last stable orbit, a ring on the throat's wall, and plunges down the wall into the
+// shadow, as gas round a real hole does. It reaches over the sheet, 12 radii. Its trails are short: a camera
+// that tilts moves every particle on the screen, and a long trail would draw that as rain. Every particle is
+// drawn as wide and as bright as the next, and dimly, so that the sheet's lines show through the disc
 const WHIRL = {
-  gravityInertia: 0.75, orbitalStrength: 80, gravityStrength: 4, gravityReach: 16, gravityDepth: 100, baseSpeed: 0, speedGlowKnee: 0.03, trailIntensity: 0.5,
+  gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, speedGlowKnee: 0.03, trailIntensity: 0.5,
   depthFade: 0, minOpacity: 0.1, particleSize: 2, particleSizeMin: 2, baseBrightness: 0.6
 }
-// and matter with nothing to swing it round, which goes straight in along the spokes
-const INFALL = { gravityInertia: 0.3, orbitalStrength: 0, gravityStrength: 6, gravityReach: 14, speedGlowKnee: 0.02, trailIntensity: 0.05, minOpacity: 0.2, baseBrightness: 0.5 }
+// and matter with nothing to swing it round: born at rest, it goes straight in along the spokes, and what
+// still circles loses its turn to a thick Viscosity and follows
+const INFALL = { gridRideOrbit: 0, fieldViscosity: 0.2, gravityStrength: 6, speedGlowKnee: 0.02, trailIntensity: 0.05, minOpacity: 0.2, baseBrightness: 0.5 }
 
 shot('the textbook well', () => {
   const spoken = say('textbook', 7.7)
-  // The lens belongs to the picture we have; the textbook's has none, and its matter lies on the sheet
-  set({ orbitCount: 0, gridRide: 1 })
-  meanwhile(() => { to({ lensingRadius: 0, cameraZoom: 1, ...WHIRL }, 1.5) })
+  // The lens belongs to the picture we have; the textbook's has none, and its matter comes to live on the
+  // sheet, particle by particle
+  set({ orbitCount: 0 })
+  meanwhile(() => { to({ lensingRadius: 0, cameraZoom: 1, gridRide: 1, ...WHIRL }, 1.5) })
   at(SHEET + 1.5, () => { set({ lensingEnabled: false }) })
   at(tipAt + 0.3, () => { to({ gridSheet: 0.85 }, 1.8) })
   wait(spoken + 1.3)
@@ -328,8 +327,9 @@ shot('X, Y and W', () => {
 
 shot('taken literally', () => {
   const spoken = say('literally', 5.1)
-  // Taken literally, the well is where things go: more of the matter round its mouth goes down it
-  meanwhile(() => { to({ gravityStrength: 6, baseBrightness: 0.8 }, spoken) })
+  // Taken literally, the well is where things go: the disc loses its turn faster, and more of it plunges
+  // down the throat
+  meanwhile(() => { to({ fieldViscosity: 0.1, gridRideOrbit: 0.7, baseBrightness: 0.8 }, spoken) })
   cap('*{W}: not a picture, a direction', spoken + 0.3, { at: [0.5, 0.86], size: 0.036, font: 'unbounded', accent: W, plate: 0.6 })
   wait(spoken + 0.8)
 })
@@ -349,7 +349,7 @@ shot('down into what?', () => {
 
 shot('rise above the sheet', () => {
   say('rise', 5.1)
-  meanwhile(() => { to({ gravityStrength: WHIRL.gravityStrength, baseBrightness: WHIRL.baseBrightness }, 3) })
+  meanwhile(() => { to({ fieldViscosity: WHIRL.fieldViscosity, gridRideOrbit: WHIRL.gridRideOrbit, baseBrightness: WHIRL.baseBrightness }, 3) })
   wait(tVanished - now())
 })
 
@@ -452,7 +452,7 @@ shot('a flat creature', () => {
     if (slideAt - 0.2 - now() > 1.2) cap('what it cannot see', slideAt - 0.2 - now(), { at: [0.5, 0.86], size: 0.034, font: 'unbounded', color: INK, plate: 0.6 })
   })
   // Everything slides the same way, and the matter of the sheet hardest of all
-  at(slideAt, () => { to({ gravityStrength: 7, baseBrightness: 0.8 }, 2.6) })
+  at(slideAt, () => { to({ gravityStrength: 7, fieldViscosity: 0.1, baseBrightness: 0.8 }, 2.6) })
   wait(spoken + 0.9)
 })
 

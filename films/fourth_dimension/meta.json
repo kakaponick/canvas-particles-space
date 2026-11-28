@@ -24,6 +24,12 @@
       "agent": "Claude Code (T3 Code)",
       "at": "2026-11-28",
       "did": "clips 2-4: gridRideSoft 0.01, the ridden matter laid wholly on the sheet, no dust round the throat's bottom"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-11-28",
+      "did": "clips 2-4: matter lives on the sheet (Sheet Orbit, Viscosity); clip 3 turns the well into curved space (Well Shape) on 'stretches', its line of W on { sheet } places"
     }
   ],
   "audio": {

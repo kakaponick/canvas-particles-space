@@ -20,6 +20,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### A clip's own copy of the sheet's sums (2026-11-28)
+- Wanted / got: the line of W down the wall of clip 3's well to follow the well as Well Shape turned it into
+  curved space; the clip laid it with laySheet(), its own copy of the scene's dent(), which knew only the
+  well of slowed time, so the line would have left the wall.
+- Cause: `fourth_dimension` clips 2 to 4 and `fourth_dimension_pop` clips 6, 8 and 10 each carry a copy of
+  the sheet's layout and dent, written before `{ sheet: [x, y] }` places existed; a change to the scene's
+  law of the sheet does not reach them.
+- Now: lay a drawing on the sheet with `{ sheet: [x, y] }` places, which read the sheet as it is drawn
+  (`sheetPoint`). Still missing: those copies moved onto `{ sheet }` places.
+- Where: `laySheet` in the clips named; clip 3's line of W now uses `{ sheet }`.
+
 ### A galaxy laid on a black hole's well (2026-11-27)
 - Wanted / got: a spinning galaxy on the sheet; got the operator's "what are these crooked settings?": the
   disc a solid record at 9000 particles, its core a lit ball at the bottom of a narrow throat, hanging under
