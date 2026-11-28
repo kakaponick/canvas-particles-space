@@ -5,7 +5,7 @@
 // draws the same frames.
 import { REFERENCE_FPS, createParticleField, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings } from './particle_simulation'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
-import { createParticleRenderer, type FrameInput, type ParticleRenderer } from './particle_renderer'
+import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererPrograms } from './particle_renderer'
 import { createIntroFrame, getRingdownTiming, ringdownWobble, sampleIntro, type IntroFrame, type RingdownTiming } from './intro_timeline'
 import { INTRO_LAYERS, type IntroLayer } from './intro_tracks'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, type IntroParams } from './intro_params'
@@ -206,8 +206,18 @@ export interface Scene {
   // looking beside it. The page lays a pointer over the hole with it
   holeShiftX: number
   holeShiftY: number
-  // False while the WebGL context is lost
-  ready: () => boolean
+  // Whether the renderer is up: false while the WebGL context is lost, and while the driver still compiles
+  // the programs, which it does on threads of its own while the page goes on (startRendererPrograms). The
+  // renderer is made the first time this is asked after they are done; with `wait` it is made now, waiting
+  // for what is left. A film's render waits, and so does advance(); drawIdle() does not
+  ready: (wait?: boolean) => boolean
+  // True while the programs compile, until ready() makes the renderer
+  starting: () => boolean
+  // True when the programs did not build: the page can show nothing
+  failed: () => boolean
+  // Lets the driver compile, while the scene runs, the programs made only when an effect first turns on,
+  // so that frame does not wait for them; the page asks once the scene is up
+  prepare: () => void
   // Returns whether the size changed
   resize: (width: number, height: number, pixelRatio: number, force?: boolean) => boolean
   // Draws the title's words for the lens; resolves once they are in place or the wait for the face is over
@@ -236,9 +246,11 @@ export interface Scene {
   dispose: () => void
 }
 
-export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput): Scene | null {
-  let renderer: ParticleRenderer | null = createParticleRenderer(gl)
-  if (!renderer) return null
+export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput): Scene {
+  // The programs compile while the page goes on; the renderer is made from them once they are done (ready)
+  let programs: RendererPrograms | null = startRendererPrograms(gl)
+  let renderer: ParticleRenderer | null = null
+  let failed = false
 
   let disposed = false
   let titleSprite: TitleSprite | null = null
@@ -795,16 +807,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // Rebuilds the title mask when its text, face, layout or the view changes, once the face has the
   // glyphs. Only the latest request draws, so fast typing never shows an older text
   function rebuildTitle (force = false) {
-    if (!renderer || !titleStyle) return titleReady
+    if (!titleStyle) return titleReady
     const style = titleStyle
     const key = `${JSON.stringify(style)}|${scene.width}|${scene.pixelRatio}`
     if (!force && key === titleKey) return titleReady
     titleKey = key
     const build = ++titleBuild
     titleReady = waitForTitleFont(style, titleFontTimeoutMs).then(() => {
-      if (disposed || !renderer || build !== titleBuild) return
+      if (disposed || build !== titleBuild) return
       titleSprite = renderTitleSprite(style, scene.width, scene.pixelRatio)
-      renderer.setTitle(titleSprite)
+      renderer?.setTitle(titleSprite)
     })
     return titleReady
   }
@@ -817,7 +829,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   // World coordinates do not depend on the view, so a resize only reallocates GPU buffers
   function resize (width: number, height: number, pixelRatio: number, force = false) {
-    if (!renderer || (!force && width === scene.width && height === scene.height && pixelRatio === scene.pixelRatio)) return false
+    if (!force && width === scene.width && height === scene.height && pixelRatio === scene.pixelRatio) return false
 
     // Keep the anchored black hole at the same relative spot
     if (scene.width > 0 && scene.height > 0) {
@@ -832,8 +844,24 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     scene.width = width
     scene.height = height
     scene.pixelRatio = pixelRatio
-    renderer.resize(width, height, pixelRatio)
+    renderer?.resize(width, height, pixelRatio)
     void rebuildTitle()
+    return true
+  }
+
+  // Makes the renderer from the started programs once the driver is done with them, or at once with `wait`
+  function build (wait: boolean) {
+    if (renderer) return true
+    // A lost context reports every program done and none linked: the restored context builds its own
+    if (!programs || gl.isContextLost() || (!wait && !rendererProgramsDone(gl, programs))) return false
+    renderer = createParticleRenderer(gl, programs)
+    programs = null
+    if (!renderer) {
+      failed = true
+      return false
+    }
+    if (titleSprite) renderer.setTitle(titleSprite)
+    if (scene.width > 0 && scene.height > 0) renderer.resize(scene.width, scene.height, scene.pixelRatio)
     return true
   }
 
@@ -848,7 +876,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   }
 
   function drawIdle () {
-    if (!renderer) return
+    if (!build(false) || !renderer) return
     // Nothing is stepped and the ring's light keeps what it has: only the picture is put together again
     frame.fieldCount = 0
     frame.ringKeep = 1
@@ -859,7 +887,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   }
 
   function advance (frameScale: number, dt: number, from: SceneInput, present = true) {
-    if (!renderer) return
+    if (!build(true) || !renderer) return
     const { settings: state, params, hidden, reducedMotion } = from
     const viewportWidth = scene.width
     const viewportHeight = scene.height
@@ -2633,7 +2661,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     ringdown: 0,
     holeShiftX: 0,
     holeShiftY: 0,
-    ready: () => renderer !== null,
+    ready: (wait = false) => build(wait),
+    starting: () => programs !== null,
+    failed: () => failed,
+    prepare: () => renderer?.prepare(),
     resize,
     setTitle,
     makeTitle,
@@ -2649,9 +2680,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     drawIdle,
     loseContext: () => {
       renderer = null
+      // Programs still compiling went with the context: the restored one builds its own
+      programs = null
     },
     restoreContext: (from) => {
+      programs = null
       renderer = createParticleRenderer(gl)
+      failed = renderer === null
       if (renderer && titleSprite) renderer.setTitle(titleSprite)
       // The field's particles were on the card that was lost: they go up again as they were born
       frame.fieldBorn = 0
@@ -2662,6 +2697,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       disposed = true
       renderer?.dispose()
       renderer = null
+      if (programs) dropRendererPrograms(gl, programs)
+      programs = null
     }
   }
   return scene

@@ -5,7 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn, isTextEntry, prefersReducedMotion } from '@/lib/utils'
 import { useIntroDebugStore } from '../../store/intro_debug_store'
 import { getCachedIntroMarkers } from '../../lib/intro_tracks'
-import { INTRO_DOCK_ID, focusIntroToggle, isInDock, toggleIntroDebugger } from '../../lib/intro_dock'
+import { INTRO_DOCK_ID, focusIntroToggle, isInDock, isToggleShortcut, toggleIntroDebugger } from '../../lib/intro_dock'
 import type { IntroParams } from '../../lib/intro_params'
 import SliderControl from './slider_control'
 import ToggleButton from './toggle_button'
@@ -99,12 +99,6 @@ function isInDebuggerScope (target: EventTarget | null) {
 // Single keys with no modifier act only while the focus is in the debugger, so a stray key press elsewhere on
 // the page never restarts or pauses the intro
 const SINGLE_KEYS = new Set(['Space', 'KeyR', 'KeyL', 'Period', 'BracketLeft', 'BracketRight'])
-
-// The page-wide open and close: it has modifiers, so it works from a text field too. Matched by the physical
-// key, since Option+Shift+D types a character on a Mac and leaves `key` useless
-function isToggleShortcut (event: KeyboardEvent) {
-  return event.code === 'KeyD' && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey
-}
 
 function publishHeight (dock: HTMLElement) {
   document.documentElement.style.setProperty('--intro-dock-height', `${dock.offsetHeight}px`)

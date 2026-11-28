@@ -102,10 +102,14 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     tilt: { x: 0, y: 0 }
   }
   const scene = createScene(gl, plan.seed, input)
-  if (!scene) fail('The scene could not start: its shaders did not build')
   const dispose = () => {
     scene.dispose()
     gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  // A render waits for the programs here, so the first frame is drawn like every other
+  if (!scene.ready(true)) {
+    dispose()
+    fail('The scene could not start: its shaders did not build')
   }
   scene.resize(plan.width, plan.height, pixel, true)
   // What crowds the film's words on the frames drawn, gathered as they are drawn

@@ -3,7 +3,7 @@
 The rules for the code that makes films. `CLAUDE.md` holds the words *gated* and *deterministic* and the invariants of the scene a film draws, `docs/scene.md` the laws of its parts. Fractal films reuse the readers, captions, caption text and script engine described here, and a reel plays fractal clips; their own rules are in `docs/fractal_films.md`. Read the section of the code you change:
 
 - The film and its plan: `src/lib/film.ts`, `agent_values.ts`, `intro_tracks.ts`, the scene's `fire`, `makeTitle` and `useTitle`.
-- The film's scene: `film_render.ts`, `film_live.ts`, `film_session.ts`, `film_mode.tsx`, `film_player.tsx`, `film_ui.ts`, `film_library.ts`.
+- The film's scene: `film_render.ts`, `film_live.ts`, `film_session.ts`, `film_mode.tsx`, `film_player.tsx`, `film_ui.ts`, `film_library.ts`, and what the page holds of the mode before its chunk loads: `mode_shell.tsx`, `film_page.ts`.
 - The films of the repository: `films/README.md`, `scripts/films.mjs`.
 - Scripts: `film_script.ts`.
 - Reels: `reel.ts`, `reel_render.ts`.

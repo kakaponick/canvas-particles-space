@@ -44,12 +44,6 @@ export const playerHoldsEscape = () => menuHoldsEscape
 export const setMenuHoldsEscape = (holds: boolean) => { menuHoldsEscape = holds }
 
 
-// The stage while the mode is open: the toolbar's full screen button (control_panel.tsx) takes it then, so
-// full screen from anywhere shows the film
-let filmStage: HTMLElement | null = null
-export const setFilmStage = (stage: HTMLElement | null) => { filmStage = stage }
-export const fullscreenTarget = () => filmStage ?? document.documentElement
-
 // A save's guess at its time left needs this much behind it first: a share of the frames and some seconds
 const GUESS_AFTER_SHARE = 0.03
 const GUESS_AFTER_MS = 3000

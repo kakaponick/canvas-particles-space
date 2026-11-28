@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_RATES, useFilmStore } from '../store/film_store'
-import { clock, pickFiles, saveLeft, setFilmStage, setMenuHoldsEscape, titleOf } from '../lib/film_ui'
+import { clock, pickFiles, saveLeft, setMenuHoldsEscape, titleOf } from '../lib/film_ui'
+import { setFilmStage } from '../lib/film_page'
 import {
   FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openNeighbour, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
   stepFilm, toggleLoop, toggleMuted, togglePlaying

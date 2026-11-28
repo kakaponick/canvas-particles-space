@@ -306,18 +306,27 @@ async function openStudio () {
       } catch (error) {
         return refuse(error)
       }
+      // Each piece is written without holding the server, whose one thread also answers the agent and times
+      // the progress; the request waits while a piece is written, so pieces stay in order and memory flat
+      let writing = Promise.resolve()
       request.on('data', piece => {
-        try {
-          fs.writeSync(target.file, piece, 0, piece.length, position)
-          position += piece.length
-        } catch (error) {
-          refuse(error)
-        }
+        const at = position
+        position += piece.length
+        request.pause()
+        writing = writing
+          .then(() => new Promise((resolve, reject) => fs.write(target.file, piece, 0, piece.length, at, error => error ? reject(error) : resolve())))
+          .then(() => request.resume(), refuse)
       })
       request.on('end', () => {
-        if (target.error) return
-        target.written = true
-        response.writeHead(204).end()
+        void writing.then(() => {
+          // A piece of this file that failed before, in this request or another, is answered too
+          if (target.error) {
+            if (!response.headersSent) response.writeHead(500).end(String(target.error))
+            return
+          }
+          target.written = true
+          response.writeHead(204).end()
+        })
       })
       return
     }

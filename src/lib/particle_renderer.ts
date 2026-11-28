@@ -3,6 +3,10 @@ import {
   QUAD_VERTICES,
   QUAD_VERTEX_COUNT,
   createProgram,
+  finishProgram,
+  startProgram,
+  dropProgram,
+  type ProgramBuild,
   fadeVertexShaderSource,
   fadeFragmentShaderSource,
   particleVertexShaderSource,
@@ -22,7 +26,7 @@ import {
   STARS_PER_CELL,
   STAR_RINGS
 } from './webgl_shaders'
-import { RING_LIGHT_TEXTURE_UNIT, SHADOW_TEXTURE_UNIT, createFieldFeedback, type FieldFeedback, type FieldInput } from './field_feedback'
+import { RING_LIGHT_TEXTURE_UNIT, SHADOW_TEXTURE_UNIT, createFieldFeedback, startFieldPrograms, type FieldFeedback, type FieldPrograms, type FieldInput } from './field_feedback'
 import type { SceneColor } from './scene_color'
 import type { StepSettings } from './particle_simulation'
 import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_SECONDS } from './orbiters'
@@ -35,7 +39,7 @@ import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_SEED_FLOATS, FLOW_VERTEX_COUNT,
 import { DISC_MAP_SIZE } from './disc_trace'
 import { CRITICAL_IMPACT } from './lens_trace'
 import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, type FrontField } from './light_front'
-import { createPhotonDrawer, type PhotonDrawer, type PhotonSettings } from './photon_program'
+import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { traceBeams, type BeamSettings } from './beams'
 import { traceFieldRing, type FieldRingSettings } from './field_ring'
 
@@ -682,6 +686,9 @@ export interface ParticleRenderer {
   setTitle: (sprite: TitleSprite) => void
   clearScene: () => void
   render: (frame: FrameInput) => void
+  // Hands the programs built only when an effect first turns on (the traced disc's composite) to the driver,
+  // so they compile on its threads while the scene runs and that first frame does not wait for them
+  prepare: () => void
   dispose: () => void
 }
 
@@ -709,6 +716,12 @@ const LOG2_E = Math.fround(Math.LOG2E)
 const expRate = (factor: number) => Math.fround(Math.fround(factor) * LOG2_E)
 // The same for e^(-x / seconds), a fall to about a third in that time
 const decayRate = (seconds: number) => -Math.fround(Math.fround(1 / Math.fround(seconds)) * LOG2_E)
+
+// Whether two byte rows of one length hold the same bytes
+function sameBytes (a: Uint8Array, b: Uint8Array) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
 
 // Uniform setters skip the GL call when the value has not changed since the last frame
 function setUniform1f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number) {
@@ -773,38 +786,91 @@ function getUniforms<T extends string> (gl: WebGL2RenderingContext, program: Web
  * 4. while the space sheet is on, draws its lines over the frame, keeping the brighter of the two.
  * Returns null when a program fails to build.
  */
-export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRenderer | null {
+// The renderer's programs, handed to the driver and not yet waited for (startRendererPrograms)
+export interface RendererPrograms {
+  fade: ProgramBuild | null
+  particle: ProgramBuild | null
+  orbit: ProgramBuild | null
+  composite: ProgramBuild | null
+  grid: ProgramBuild | null
+  lattice: ProgramBuild | null
+  flow: ProgramBuild | null
+  bloomDown: ProgramBuild | null
+  bloomUp: ProgramBuild | null
+  bloomFinal: ProgramBuild | null
+  field: FieldPrograms
+}
+
+// Hands every program of the renderer to the driver at once, so they compile side by side, on the driver's
+// threads where it has KHR_parallel_shader_compile. Nothing here waits: createParticleRenderer does
+export function startRendererPrograms (gl: WebGL2RenderingContext): RendererPrograms {
   const position = { a_position: ATTRIBUTE_LOCATIONS.position }
-  const fadeProgram = createProgram(gl, fadeVertexShaderSource, fadeFragmentShaderSource, position)
-  const particleProgram = createProgram(gl, particleVertexShaderSource, particleFragmentShaderSource, {
-    ...position,
-    a_segment: ATTRIBUTE_LOCATIONS.segment,
-    a_style: ATTRIBUTE_LOCATIONS.style,
-    a_color: ATTRIBUTE_LOCATIONS.color
-  })
-  // A trace's start and end take the places of a stroke's segment and style
-  const orbitProgram = createProgram(gl, orbitVertexShaderSource, particleFragmentShaderSource, {
-    ...position,
-    a_from: ATTRIBUTE_LOCATIONS.segment,
-    a_to: ATTRIBUTE_LOCATIONS.style,
-    a_color: ATTRIBUTE_LOCATIONS.color
-  })
-  const compositeProgram = createProgram(gl, compositeVertexShaderSource, compositeFragmentShaderSource, position)
-  const gridProgram = createProgram(gl, gridVertexShaderSource, gridFragmentShaderSource, {
-    ...position,
-    a_gridLine: ATTRIBUTE_LOCATIONS.gridLine
-  })
-  const latticeProgram = createProgram(gl, latticeVertexShaderSource, particleFragmentShaderSource, {
-    a_position: ATTRIBUTE_LOCATIONS.position,
-    a_latticeLine: ATTRIBUTE_LOCATIONS.latticeLine
-  })
-  const flowProgram = createProgram(gl, flowVertexShaderSource, particleFragmentShaderSource, {
-    a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
-    a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
-  })
-  const bloomDownProgram = createProgram(gl, compositeVertexShaderSource, bloomDownFragmentShaderSource, position)
-  const bloomUpProgram = createProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position)
-  const bloomFinalProgram = createProgram(gl, compositeVertexShaderSource, bloomFinalFragmentShaderSource, position)
+  return {
+    fade: startProgram(gl, fadeVertexShaderSource, fadeFragmentShaderSource, position),
+    particle: startProgram(gl, particleVertexShaderSource, particleFragmentShaderSource, {
+      ...position,
+      a_segment: ATTRIBUTE_LOCATIONS.segment,
+      a_style: ATTRIBUTE_LOCATIONS.style,
+      a_color: ATTRIBUTE_LOCATIONS.color
+    }),
+    // A trace's start and end take the places of a stroke's segment and style
+    orbit: startProgram(gl, orbitVertexShaderSource, particleFragmentShaderSource, {
+      ...position,
+      a_from: ATTRIBUTE_LOCATIONS.segment,
+      a_to: ATTRIBUTE_LOCATIONS.style,
+      a_color: ATTRIBUTE_LOCATIONS.color
+    }),
+    composite: startProgram(gl, compositeVertexShaderSource, compositeFragmentShaderSource, position),
+    grid: startProgram(gl, gridVertexShaderSource, gridFragmentShaderSource, {
+      ...position,
+      a_gridLine: ATTRIBUTE_LOCATIONS.gridLine
+    }),
+    lattice: startProgram(gl, latticeVertexShaderSource, particleFragmentShaderSource, {
+      a_position: ATTRIBUTE_LOCATIONS.position,
+      a_latticeLine: ATTRIBUTE_LOCATIONS.latticeLine
+    }),
+    flow: startProgram(gl, flowVertexShaderSource, particleFragmentShaderSource, {
+      a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
+      a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
+    }),
+    bloomDown: startProgram(gl, compositeVertexShaderSource, bloomDownFragmentShaderSource, position),
+    bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
+    bloomFinal: startProgram(gl, compositeVertexShaderSource, bloomFinalFragmentShaderSource, position),
+    field: startFieldPrograms(gl)
+  }
+}
+
+// Whether the driver has finished every program, so createParticleRenderer will not wait. Without
+// KHR_parallel_shader_compile there is no asking, and it says yes: the renderer is then made at once
+export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: RendererPrograms) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  if (!parallel) return true
+  // The composite first: it is by far the longest to compile, and the others are done before it
+  const builds = [programs.composite, ...Object.values(programs.field), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomDown, programs.bloomUp, programs.bloomFinal]
+  for (const build of builds) {
+    if (build && !gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)) return false
+  }
+  return true
+}
+
+// Throws started programs away without waiting for them: a scene closed before its renderer was made
+export function dropRendererPrograms (gl: WebGL2RenderingContext, programs: RendererPrograms) {
+  const { field, ...own } = programs
+  for (const build of [...Object.values(own), ...Object.values(field)]) dropProgram(gl, build)
+}
+
+export function createParticleRenderer (gl: WebGL2RenderingContext, built: RendererPrograms = startRendererPrograms(gl)): ParticleRenderer | null {
+  const position = { a_position: ATTRIBUTE_LOCATIONS.position }
+  const fadeProgram = finishProgram(gl, built.fade)
+  const particleProgram = finishProgram(gl, built.particle)
+  const orbitProgram = finishProgram(gl, built.orbit)
+  const compositeProgram = finishProgram(gl, built.composite)
+  const gridProgram = finishProgram(gl, built.grid)
+  const latticeProgram = finishProgram(gl, built.lattice)
+  const flowProgram = finishProgram(gl, built.flow)
+  const bloomDownProgram = finishProgram(gl, built.bloomDown)
+  const bloomUpProgram = finishProgram(gl, built.bloomUp)
+  const bloomFinalProgram = finishProgram(gl, built.bloomFinal)
   const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, bloomDownProgram, bloomUpProgram, bloomFinalProgram]
 
   if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram ||
@@ -812,11 +878,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRen
     for (const program of programs) {
       if (program) gl.deleteProgram(program)
     }
+    for (const build of Object.values(built.field)) dropProgram(gl, build)
     return null
   }
 
   // The particle field: its buffers and the passes that step it
-  const madeField = createFieldFeedback(gl)
+  const madeField = createFieldFeedback(gl, built.field)
   if (!madeField) {
     for (const program of programs) gl.deleteProgram(program)
     return null
@@ -905,9 +972,23 @@ export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRen
   let discProgram: WebGLProgram | null = null
   let discUniforms: typeof compositeUniforms | null = null
   let discFailed = false
+  // The disc's program while the driver compiles it (prepare); the first traced frame waits for what is left
+  let discBuild: ProgramBuild | null = null
+  // The photons' program, started by prepare; the first drawer made takes it
+  let photonBuild: ProgramBuild | null = null
+  function takePhotonBuild () {
+    const build = photonBuild
+    photonBuild = null
+    return build
+  }
+  function prepare () {
+    if (!discProgram && !discBuild && !discFailed) discBuild = startProgram(gl, compositeVertexShaderSource, compositeDiscFragmentShaderSource, position)
+    if (!photonBuild && photonDrawer === undefined && beamDrawer === undefined && ringDrawer === undefined) photonBuild = startPhotonProgram(gl)
+  }
   function discComposite () {
     if (!discProgram && !discFailed) {
-      discProgram = createProgram(gl, compositeVertexShaderSource, compositeDiscFragmentShaderSource, position)
+      discProgram = discBuild ? finishProgram(gl, discBuild) : createProgram(gl, compositeVertexShaderSource, compositeDiscFragmentShaderSource, position)
+      discBuild = null
       if (discProgram) {
         discUniforms = getUniforms(gl, discProgram, COMPOSITE_UNIFORMS)
         bindCompositeTextures(discProgram)
@@ -982,6 +1063,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRen
   const ringTexture = createLinearTexture(RING_TEXTURE_UNIT)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, RING_BINS, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, null)
+  // What the ring's texture holds (zeros, as made), so a ring that did not change, as one nothing feeds
+  // stays all zero, is not sent to the graphics card again every frame
+  const ringSent = new Uint8Array(RING_BINS)
   // The outline of a spinning hole's shadow, its radius all the way round, a row for the main hole and one
   // for the second; it repeats so the outline has no seam. Half floats are filterable in WebGL2, and a
   // radius needs more than 8 bits
@@ -2052,7 +2136,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRen
       frontLinesShown = inFront && anyLines
       if (!frontLinesShown) clearLayer(frontLines)
 
-      if (frame.ringFed) {
+      if (frame.ringFed && !sameBytes(ringSent, frame.ringTexels)) {
+        ringSent.set(frame.ringTexels)
         gl.activeTexture(gl.TEXTURE0 + RING_TEXTURE_UNIT)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, RING_BINS, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, frame.ringTexels)
         gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
@@ -2116,15 +2201,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRen
       photonShadow[3] = radius * Math.max(frame.grid.clearTo, frame.grid.clearFrom)
       const front = sheetFront(frame)
       if (photonsShown) {
-        if (photonDrawer === undefined) photonDrawer = createPhotonDrawer(gl)
+        if (photonDrawer === undefined) photonDrawer = createPhotonDrawer(gl, undefined, false, takePhotonBuild())
         photonDrawer?.draw(frame.photons, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
       }
       if (beamsShown) {
-        if (beamDrawer === undefined) beamDrawer = createPhotonDrawer<BeamSettings>(gl, traceBeams)
+        if (beamDrawer === undefined) beamDrawer = createPhotonDrawer<BeamSettings>(gl, traceBeams, false, takePhotonBuild())
         beamDrawer?.draw(frame.beams, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
       }
       if (ringShown) {
-        if (ringDrawer === undefined) ringDrawer = createPhotonDrawer<FieldRingSettings>(gl, traceFieldRing, true)
+        if (ringDrawer === undefined) ringDrawer = createPhotonDrawer<FieldRingSettings>(gl, traceFieldRing, true, takePhotonBuild())
         ringDrawer?.draw(frame.fieldRing, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
       }
     }
@@ -2279,7 +2364,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRen
     gl.deleteBuffer(flowCornerBuffer)
     for (const program of programs) gl.deleteProgram(program)
     if (discProgram) gl.deleteProgram(discProgram)
+    dropProgram(gl, discBuild)
+    dropProgram(gl, photonBuild)
   }
 
-  return { resize, setTitle, clearScene, render, dispose }
+  return { resize, setTitle, clearScene, render, prepare, dispose }
 }

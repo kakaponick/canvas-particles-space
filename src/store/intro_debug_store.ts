@@ -157,6 +157,39 @@ function saveParams (params: IntroParams) {
   }
 }
 
+// Writes the latest value to storage once the edits stop, in idle time, and at once when the page is left:
+// a slider's drag or a typed title would otherwise build and write the JSON on every step while the scene runs
+const SAVE_DELAY_MS = 250
+const SAVE_IDLE_TIMEOUT_MS = 1000
+function saveLater<T> (write: (value: T) => void) {
+  let pending: { value: T } | null = null
+  let timer = 0
+  const flush = () => {
+    window.clearTimeout(timer)
+    if (!pending) return
+    const { value } = pending
+    pending = null
+    write(value)
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flush()
+    })
+  }
+  return (value: T) => {
+    pending = { value }
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => {
+      // Safari has no idle callback
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(flush, { timeout: SAVE_IDLE_TIMEOUT_MS })
+      else flush()
+    }, SAVE_DELAY_MS)
+  }
+}
+const saveParamsLater = saveLater(saveParams)
+const saveTitleLater = saveLater(saveTitle)
+
 const allShown = Object.fromEntries(INTRO_LAYERS.map(layer => [layer, false])) as Record<IntroLayer, boolean>
 
 // How the debugger was left: open or closed, looping and its speed, and the layers the intro hides
@@ -256,31 +289,31 @@ export const useIntroDebugStore = createWithEqualityFn<IntroDebugState>((set, ge
   },
   setParam: (key, value) => set((state) => {
     const params = { ...state.params, [key]: value }
-    saveParams(params)
+    saveParamsLater(params)
     return { params }
   }),
   resetParams: (keys) => set((state) => {
     const params = { ...state.params }
     for (const key of keys ?? (Object.keys(params) as IntroParamKey[])) params[key] = DEFAULT_INTRO_PARAMS[key]
-    saveParams(params)
+    saveParamsLater(params)
     return { params }
   }),
   // The readout follows at once, so a seek straight after another starts from the new time
   setTitle: (patch) => set((state) => {
     const title = { ...state.title, ...patch }
     title.text = title.text.slice(0, TITLE_TEXT_MAX_LENGTH)
-    saveTitle(title)
+    saveTitleLater(title)
     return { title }
   }),
   resetTitle: () => set(() => {
-    saveTitle(DEFAULT_TITLE_TEXT)
+    saveTitleLater(DEFAULT_TITLE_TEXT)
     return { title: { ...DEFAULT_TITLE_TEXT } }
   }),
   applySetup: (params, title, hiddenLayers) => {
     const hidden = Object.fromEntries(INTRO_LAYERS.map(layer => [layer, hiddenLayers.includes(layer)])) as Record<IntroLayer, boolean>
     const next = { params: { ...params }, title: { ...title }, hidden }
-    saveParams(next.params)
-    saveTitle(next.title)
+    saveParamsLater(next.params)
+    saveTitleLater(next.title)
     set(next)
     saveSession(get())
   },

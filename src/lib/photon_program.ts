@@ -5,7 +5,7 @@
 // table again when the place the scene traces from (followFlash in photons.ts) or the count changes, and
 // draws it moved to where the flash stands; a frame hands over a few uniforms and one instanced draw. Off (Photons 0), nothing of it is traced, bound or drawn
 
-import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, createProgram } from './webgl_shaders'
+import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_SAMPLES, PHOTON_TICK, tracePhotons } from './photons'
 import { createSceneColor, type SceneColor } from './scene_color'
@@ -195,14 +195,21 @@ function traceFlash (table: Float32Array, count: number, photons: PhotonSettings
   tracePhotons(table, count, photons.traceX, photons.traceY)
 }
 
+// Hands the photons' program to the driver ahead of the first drawer, which takes it (createPhotonDrawer)
+export function startPhotonProgram (gl: WebGL2RenderingContext) {
+  return startProgram(gl, photonVertexShaderSource, photonFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
+}
+
 /**
  * The photon program and its table; null when it does not build. Made inside createParticleRenderer. `fill`
  * fills the table for the settings it is drawn with: the flash's photons by default, Sheet Beams' walk along the
  * surface for the beams, the field's dashes for its circle; `even` draws each trail at one brightness (dashes)
  */
 export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (gl: WebGL2RenderingContext,
-  fill: (table: Float32Array, count: number, settings: S) => void = traceFlash, even = false): PhotonDrawer<S> | null {
-  const program = createProgram(gl, photonVertexShaderSource, photonFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
+  fill: (table: Float32Array, count: number, settings: S) => void = traceFlash, even = false,
+  // The program, if startPhotonProgram already handed it to the driver
+  started: ProgramBuild | null = null): PhotonDrawer<S> | null {
+  const program = started ? finishProgram(gl, started) : createProgram(gl, photonVertexShaderSource, photonFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
   if (!program) return null
   const names = ['table', 'frame', 'lens', 'jolt', 'run', 'place', 'color', 'hole', 'shadow', ...SHEET_UNIFORMS] as const
   const u = {} as Record<(typeof names)[number], Uniform>

@@ -1,11 +1,11 @@
+import { useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 import ParticleCanvas from './components/particle_canvas'
 import ControlPanel from './components/control_panel'
-import IntroDebugger from './components/controls/intro_debugger'
 import BlackHoleIndicator from './components/controls/blackhole_indicator'
 import InteractionHints from './components/controls/interaction_hints'
-import FractalMode from './components/fractal_mode'
-import FilmMode, { FilmDrop } from './components/film_mode'
+import { FilmDrop, FilmMode, FractalMode, IntroDebugger } from './components/mode_shell'
+import { prefetchModes } from './lib/mode_chunks'
 import { useFractalStore } from './store/fractal_store'
 import { useFilmStore } from './store/film_store'
 
@@ -24,6 +24,7 @@ function SceneOverlays () {
 }
 
 function App () {
+  useEffect(prefetchModes, [])
   return (
     <div className="min-h-screen">
       <Analytics />

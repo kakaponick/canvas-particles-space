@@ -2664,62 +2664,85 @@ export const gridFragmentShaderSource = `
   }
 `
 
-function createShader (
-  gl: WebGL2RenderingContext,
-  type: number,
-  source: string
-): WebGLShader | null {
-  const shader = gl.createShader(type)
-  if (!shader) return null
-
-  gl.shaderSource(shader, source)
-  gl.compileShader(shader)
-
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    return shader
-  }
-
-  console.error('Shader compilation error:', gl.getShaderInfoLog(shader))
-  gl.deleteShader(shader)
-  return null
+// A program handed to the driver and not yet asked how it went (startProgram, finishProgram)
+export interface ProgramBuild {
+  program: WebGLProgram
+  vertex: WebGLShader
+  fragment: WebGLShader
 }
 
-// Compiles and links a program with fixed attribute locations; shader objects are released after linking
-export function createProgram (
+// Hands a program to the driver with fixed attribute locations and asks nothing back, so the driver compiles
+// it while the next ones are handed over: a status asked right after a compile or a link makes the page wait
+// for that one shader alone. finishProgram asks; null only when WebGL could not make the objects
+export function startProgram (
   gl: WebGL2RenderingContext,
   vertexSource: string,
   fragmentSource: string,
   attributes: Record<string, number>,
   // What a transform feedback keeps of the vertex shader's outputs, in the order they are written
   feedback?: readonly string[]
-): WebGLProgram | null {
-  const vertexShader = createShader(gl, gl.VERTEX_SHADER, vertexSource)
-  const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, fragmentSource)
-  const program = vertexShader && fragmentShader ? gl.createProgram() : null
+): ProgramBuild | null {
+  // Lets the driver compile on threads of its own (KHR_parallel_shader_compile); asking for it is enough
+  gl.getExtension('KHR_parallel_shader_compile')
+  const vertex = gl.createShader(gl.VERTEX_SHADER)
+  const fragment = gl.createShader(gl.FRAGMENT_SHADER)
+  const program = gl.createProgram()
+  if (!vertex || !fragment || !program) {
+    gl.deleteShader(vertex)
+    gl.deleteShader(fragment)
+    gl.deleteProgram(program)
+    return null
+  }
+  gl.shaderSource(vertex, vertexSource)
+  gl.compileShader(vertex)
+  gl.shaderSource(fragment, fragmentSource)
+  gl.compileShader(fragment)
+  gl.attachShader(program, vertex)
+  gl.attachShader(program, fragment)
+  for (const [name, location] of Object.entries(attributes)) gl.bindAttribLocation(program, location, name)
+  if (feedback) gl.transformFeedbackVaryings(program, [...feedback], gl.INTERLEAVED_ATTRIBS)
+  gl.linkProgram(program)
+  return { program, vertex, fragment }
+}
 
-  if (program && vertexShader && fragmentShader) {
-    gl.attachShader(program, vertexShader)
-    gl.attachShader(program, fragmentShader)
-    for (const [name, location] of Object.entries(attributes)) {
-      gl.bindAttribLocation(program, location, name)
+// Waits for a started program and releases its shaders; logs why it failed and returns null when it did
+export function finishProgram (gl: WebGL2RenderingContext, build: ProgramBuild | null): WebGLProgram | null {
+  if (!build) return null
+  const { program, vertex, fragment } = build
+  const linked = gl.getProgramParameter(program, gl.LINK_STATUS) as boolean
+  if (!linked) {
+    for (const shader of [vertex, fragment]) {
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error('Shader compilation error:', gl.getShaderInfoLog(shader))
     }
-    if (feedback) gl.transformFeedbackVaryings(program, [...feedback], gl.INTERLEAVED_ATTRIBS)
-    gl.linkProgram(program)
-    gl.detachShader(program, vertexShader)
-    gl.detachShader(program, fragmentShader)
+    console.error('Program linking error:', gl.getProgramInfoLog(program))
   }
-
-  if (vertexShader) gl.deleteShader(vertexShader)
-  if (fragmentShader) gl.deleteShader(fragmentShader)
-  if (!program) return null
-
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    return program
-  }
-
-  console.error('Program linking error:', gl.getProgramInfoLog(program))
+  gl.detachShader(program, vertex)
+  gl.detachShader(program, fragment)
+  gl.deleteShader(vertex)
+  gl.deleteShader(fragment)
+  if (linked) return program
   gl.deleteProgram(program)
   return null
+}
+
+// Throws a started program away without waiting for the driver to finish it
+export function dropProgram (gl: WebGL2RenderingContext, build: ProgramBuild | null) {
+  if (!build) return
+  gl.deleteShader(build.vertex)
+  gl.deleteShader(build.fragment)
+  gl.deleteProgram(build.program)
+}
+
+// Compiles and links one program and waits for it; a set of programs built together is started with
+// startProgram, all of them, before the first is finished
+export function createProgram (
+  gl: WebGL2RenderingContext,
+  vertexSource: string,
+  fragmentSource: string,
+  attributes: Record<string, number>,
+  feedback?: readonly string[]
+): WebGLProgram | null {
+  return finishProgram(gl, startProgram(gl, vertexSource, fragmentSource, attributes, feedback))
 }
 
 // The lines of the space lattice (space_lattice.ts): each piece is bent towards the black holes and set in

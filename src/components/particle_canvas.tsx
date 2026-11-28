@@ -45,6 +45,9 @@ const READOUT_INTERVAL_MS = 66
 // With the debugger closed the intro plays at the debugger's speed; once it is over the scene eases back
 // to full speed over about this long, instead of jumping
 const SPEED_RETURN_MS = 800
+// How long after the scene is up the programs an effect builds on first use start compiling (scene.prepare):
+// past the opening's first seconds, so they do not take the driver's threads while it plays
+const PREPARE_DELAY_MS = 8000
 // What the canvas is, for a screen reader and for an agent that reads the page instead of seeing it
 const SCENE_LABEL = 'Particles flying through space around a black hole that bends their light. To script the scene, open the page with ?agent and call space.help().'
 
@@ -331,8 +334,8 @@ function ParticleCanvas () {
       const yaw = Math.round(orbitFromYaw + (x - orbitFromX) * ORBIT_DEGREES_PER_PIXEL)
       const wrapped = ((yaw + 180) % 360 + 360) % 360 - 180
       const pitch = Math.round(Math.min(Math.max(orbitFromPitch + (y - orbitFromY) * ORBIT_DEGREES_PER_PIXEL, -MAX_CAMERA_PITCH), MAX_CAMERA_PITCH))
-      if (wrapped !== state.cameraYaw) useParticleStore.setState({ cameraYaw: wrapped })
-      if (pitch !== state.cameraPitch) useParticleStore.setState({ cameraPitch: pitch })
+      // One write for both angles: each write wakes every subscriber of the store
+      if (wrapped !== state.cameraYaw || pitch !== state.cameraPitch) useParticleStore.setState({ cameraYaw: wrapped, cameraPitch: pitch })
     }
 
     const endOrbit = () => {
@@ -544,6 +547,9 @@ function ParticleCanvas () {
       input.reducedMotion = motionQuery.matches
     }
 
+    // The programs an effect builds on first use, started a while after the scene is up (awaitPrograms)
+    let prepareId = 0
+
     const handleContextLost = (event: Event) => {
       event.preventDefault()
       scene.loseContext()
@@ -553,6 +559,8 @@ function ParticleCanvas () {
     const handleContextRestored = () => {
       scene.restoreContext(readInput())
       syncLoop()
+      window.clearTimeout(prepareId)
+      prepareId = window.setTimeout(() => scene.prepare(), PREPARE_DELAY_MS)
     }
 
     applyViewportSize(true)
@@ -593,7 +601,22 @@ function ParticleCanvas () {
     document.addEventListener('visibilitychange', syncLoop)
     motionQuery.addEventListener('change', handleMotionChange)
 
-    syncLoop()
+    // The scene's programs compile on the driver's threads (scene.ready) while the page stays live; the loop
+    // starts once they are done. Then the programs an effect builds on first use compile in idle time, so
+    // turning it on does not hold a frame
+    let buildFrameId = 0
+    function awaitPrograms () {
+      buildFrameId = 0
+      if (!scene.ready()) {
+        if (scene.starting()) buildFrameId = requestAnimationFrame(awaitPrograms)
+        else if (scene.failed()) setUnsupported(true)
+        return
+      }
+      if (!frameId) scene.drawIdle()
+      syncLoop()
+      prepareId = window.setTimeout(() => scene.prepare(), PREPARE_DELAY_MS)
+    }
+    awaitPrograms()
 
     return () => {
       disposed = true
@@ -619,6 +642,8 @@ function ParticleCanvas () {
       motionQuery.removeEventListener('change', handleMotionChange)
       if (frameId) cancelAnimationFrame(frameId)
       if (resizeFrameId) cancelAnimationFrame(resizeFrameId)
+      if (buildFrameId) cancelAnimationFrame(buildFrameId)
+      window.clearTimeout(prepareId)
       scene.dispose()
     }
   }, [])

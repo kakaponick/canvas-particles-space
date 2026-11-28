@@ -9,12 +9,12 @@ import type { Patch } from './agent_values'
 import { LIBRARY, addressName, baseName, libraryAudio, libraryFilmOf, libraryText, resolveLibraryFilm } from './film_library'
 import type { GivenFile, LivePlayer, LoadedFilm } from './film_live'
 import { askDeviceTilt, watchDeviceTilt } from './device_tilt'
+import { FILM_PARAM } from './film_page'
 
 const engine = () => import('./film_live')
 const PROGRESS_MS = 250
 // The address that opens a film of the library straight away, at a second when it names one:
 // ?film=kerr_around&t=12. A film's folder names it, a part its path in films/ (fourth_dimension_pop/clips/01_down)
-const FILM_PARAM = 'film'
 const TIME_PARAM = 't'
 // The settings a film takes from the Settings panel: all of the scene's, but the cursor a film has none of
 const TWEAK_KEYS = SIMULATION_SETTING_KEYS.filter(key => key !== 'blackHoleFollowing')

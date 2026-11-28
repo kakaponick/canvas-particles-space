@@ -66,6 +66,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### Timing a pass on the graphics card (2026-11-28)
+- Wanted / got: what the composite pass and its effects cost a frame; got one state measuring 0.30 ms and
+  0.68 ms a second apart, and a frame's `TIME_ELAPSED` round `advance` reading 4 ms for 1.5 ms of draws.
+- Cause: the card's clock boosts and falls with the load, and a query round the whole frame counts the time
+  the card waits for Chrome's commands as well as the time it draws.
+- Now: time each draw call on its own (wrap `drawArrays`/`drawArraysInstanced` with a query, in the dev page
+  through chrome-devtools), alternate the two states several times in one run, and trust only a difference
+  larger than the spread between runs of one state. Still missing: a bench that pins the clock.
+- Where: `EXT_disjoint_timer_query_webgl2`, `sceneHooks` in `src/lib/scene_hooks.ts`.
+
 ### Rings at equal steps along the well's surface (2026-11-27)
 - Wanted / got: two cells of one well, a wide one and a thin one, the same length along the surface; the
   scene's rings are contour lines (equal steps of depth) or, with Ring Spacing, equal radii, and between two

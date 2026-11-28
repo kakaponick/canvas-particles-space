@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { ArrowLeft, Check, ChevronRight, Clapperboard, Copy, Download, FileDown, FolderOpen, Link2, Play, RotateCcw, Search, SlidersHorizontal, WandSparkles, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Copy, Download, FileDown, FolderOpen, Link2, Play, RotateCcw, Search, SlidersHorizontal, WandSparkles, X } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { cn, isTextEntry } from '@/lib/utils'
@@ -10,19 +10,21 @@ import { useIntroDebugStore } from '../store/intro_debug_store'
 import { closeIntroDebugger } from '../lib/intro_dock'
 import { LIBRARY, libraryDetails, libraryFilmOf, loadLibraryDetails, type LibraryFilm } from '../lib/film_library'
 import {
-  cancelVideo, copyFilmLink, copyFilmText, leaveFilms, mirrorFilmSettings, openFiles, openFilm, openFromAddress, openFromScene, openLibraryFilm,
+  cancelVideo, copyFilmLink, copyFilmText, leaveFilms, mirrorFilmSettings, openFiles, openFilm, openFromScene, openLibraryFilm,
   openPasted, resetFilmSettings, saveFilmFile, saveVideo, startFilmSettings, stopFilmSettings
 } from '../lib/film_session'
 import ToggleButton from './controls/toggle_button'
+import { FILMS_PANEL_ID } from '../lib/film_page'
 import { LIBRARY_SEARCH_ID, Stage } from './film_player'
 import { clock, pickFiles, playerHoldsEscape, saveLeft, titleOf } from '../lib/film_ui'
 
 // The page's film mode: a film played live on a stage beside its panel, from a file, a drop, a paste, the
 // library of this repository's films or the scene itself, and saved as its file or an mp4. The stage and its
 // transport are film_player.tsx, what they do film_session.ts; the engine loads with the first film. The
-// button that opens it sits in the scene toolbar (control_panel.tsx)
+// button that opens it, the drop and the places it stands in are mode_shell.tsx, which loads this chunk the
+// first time the mode opens
 
-const PANEL_ID = 'films-panel'
+const PANEL_ID = FILMS_PANEL_ID
 const TOGGLE_SELECTOR = '[data-films-toggle]'
 const QUALITY_LABELS = { medium: 'Medium', high: 'High', max: 'Max' } as const
 const KIND_LABELS = { film: 'Film', fractal: 'Fractal film', reel: 'Reel' } as const
@@ -33,85 +35,6 @@ const canSaveVideo = typeof window !== 'undefined' && typeof window.VideoEncoder
 // The panel's one main action, the MP4, stands out by its fill; every other action is quiet until it is pointed at
 const PRIMARY_ACTION = 'h-8 gap-1.5 uppercase border-neon-cyan bg-neon-cyan/10 px-2 font-mono text-xs text-neon-cyan hover:bg-neon-cyan/25 hover:text-neon-cyan [@media(pointer:coarse)]:h-10'
 const QUIET_ACTION = 'h-7 gap-1.5 uppercase border-text-light/40 px-2 font-mono text-xs text-text-light/80 hover:bg-neon-cyan/20 hover:text-neon-cyan [@media(pointer:coarse)]:h-10'
-
-// The toolbar button, the one place the mode opens and closes. While Settings stands for the film the
-// films panel is not shown, so the button is not lit and brings the panel back. A leaf: opening the mode
-// re-renders this button and nothing else of the toolbar
-export function FilmToggle ({ className }: { className: string }) {
-  const open = useFilmStore(state => state.open)
-  const tweaking = useFilmStore(state => state.tweaking)
-  const setOpen = useFilmStore(state => state.setOpen)
-  const setTweaking = useFilmStore(state => state.setTweaking)
-  const shown = open && !tweaking
-  return (
-    <Button
-      variant="outline"
-      size="icon"
-      data-films-toggle=""
-      aria-label="Films"
-      aria-expanded={shown}
-      aria-controls={shown ? PANEL_ID : undefined}
-      title={shown ? 'Close films' : open ? 'Back to the films' : 'Films'}
-      onClick={() => { if (open && tweaking) setTweaking(false); else setOpen(!open) }}
-      className={className}
-    >
-      <Clapperboard aria-hidden="true" className="h-4 w-4" />
-    </Button>
-  )
-}
-
-// A film dropped anywhere on the page opens in the mode. Always mounted, and it opens the film the
-// address names when the page starts with one
-export function FilmDrop () {
-  const [over, setOver] = useState(false)
-
-  useEffect(() => {
-    openFromAddress()
-    // dragenter and dragleave fire for every element crossed; the count says whether the drag is still over the page
-    let depth = 0
-    const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
-    const enter = (event: DragEvent) => {
-      if (!carriesFiles(event)) return
-      depth++
-      setOver(true)
-    }
-    const leave = (event: DragEvent) => {
-      if (!carriesFiles(event)) return
-      depth = Math.max(0, depth - 1)
-      if (depth === 0) setOver(false)
-    }
-    const overPage = (event: DragEvent) => {
-      if (!carriesFiles(event)) return
-      event.preventDefault()
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
-    }
-    const drop = (event: DragEvent) => {
-      if (!carriesFiles(event)) return
-      event.preventDefault()
-      depth = 0
-      setOver(false)
-      const files = [...(event.dataTransfer?.files ?? [])]
-      if (files.length > 0) void openFiles(files)
-    }
-    window.addEventListener('dragenter', enter)
-    window.addEventListener('dragleave', leave)
-    window.addEventListener('dragover', overPage)
-    window.addEventListener('drop', drop)
-    return () => {
-      window.removeEventListener('dragenter', enter)
-      window.removeEventListener('dragleave', leave)
-      window.removeEventListener('dragover', overPage)
-      window.removeEventListener('drop', drop)
-    }
-  }, [])
-
-  if (!over) return null
-  return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-3 z-[80] flex items-center justify-center border-2 border-dashed border-neon-cyan bg-[rgba(10,10,15,0.96)]">
-      <p className="font-orbitron text-sm tracking-[1px] text-neon-cyan">DROP TO PLAY THE FILM</p>
-    </div>
-  )
-}
 
 // A heading of the panel, on the same edge as the rows below it
 function Heading ({ id, children }: { id: string, children: ReactNode }) {

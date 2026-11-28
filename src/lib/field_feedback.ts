@@ -4,7 +4,7 @@
 // them again with the rest.
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
 // those newborns go up once (`fieldBorn`). After that a particle is the card's: nothing of it is read back.
-import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, createProgram } from './webgl_shaders'
+import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
@@ -65,16 +65,31 @@ const COVER_VERTEX = `#version 300 es
   }
 `
 
-export function createFieldFeedback (gl: WebGL2RenderingContext): FieldFeedback | null {
-  const stepProgram = createProgram(gl, fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL), fieldStepFragmentShaderSource, {
-    a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
-    a_drift: ATTRIBUTE_LOCATIONS.fieldDrift,
-    a_look: ATTRIBUTE_LOCATIONS.fieldLook
-  }, FIELD_VARYINGS)
-  const depositProgram = createProgram(gl, ringDepositVertexShaderSource, ringDepositFragmentShaderSource, {
-    a_deposit: ATTRIBUTE_LOCATIONS.fieldDeposit
-  })
-  const coverProgram = createProgram(gl, COVER_VERTEX, fieldStepFragmentShaderSource, {})
+// The field's programs, handed to the driver (startProgram) so they compile beside the renderer's own
+export interface FieldPrograms {
+  step: ProgramBuild | null
+  deposit: ProgramBuild | null
+  cover: ProgramBuild | null
+}
+
+export function startFieldPrograms (gl: WebGL2RenderingContext): FieldPrograms {
+  return {
+    step: startProgram(gl, fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL), fieldStepFragmentShaderSource, {
+      a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
+      a_drift: ATTRIBUTE_LOCATIONS.fieldDrift,
+      a_look: ATTRIBUTE_LOCATIONS.fieldLook
+    }, FIELD_VARYINGS),
+    deposit: startProgram(gl, ringDepositVertexShaderSource, ringDepositFragmentShaderSource, {
+      a_deposit: ATTRIBUTE_LOCATIONS.fieldDeposit
+    }),
+    cover: startProgram(gl, COVER_VERTEX, fieldStepFragmentShaderSource, {})
+  }
+}
+
+export function createFieldFeedback (gl: WebGL2RenderingContext, programs: FieldPrograms): FieldFeedback | null {
+  const stepProgram = finishProgram(gl, programs.step)
+  const depositProgram = finishProgram(gl, programs.deposit)
+  const coverProgram = finishProgram(gl, programs.cover)
   if (!stepProgram || !depositProgram || !coverProgram) {
     for (const program of [stepProgram, depositProgram, coverProgram]) if (program) gl.deleteProgram(program)
     return null
