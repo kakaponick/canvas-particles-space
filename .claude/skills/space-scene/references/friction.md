@@ -20,6 +20,15 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### One clip of a reel given a new Earth, the others left with the old one (2026-11-28)
+- Wanted / got: the operator, at 9:20 of `fourth_dimension_pop`: "the Earth here is the outdated one".
+  Clip 1 had become a 3D globe; clips 11 and 13 still drew the flat Apollo 17 photograph.
+- Cause: each clip carries its own copy of the Earth's shape, and the change that made the globe touched
+  the clip it was asked for alone.
+- Now: before changing how a thing looks in one clip, grep the reel's clips (and its sibling films) for the
+  same thing (`grep -n "earth" films/<reel>/clips/*.js`) and carry the change to each.
+- Where: `fourth_dimension_pop` clips 1, 11, 13; `films/scale/clips/01_space.js` still draws the photograph.
+
 ### A clip's own copy of the sheet's sums (2026-11-28)
 - Wanted / got: the line of W down the wall of clip 3's well to follow the well as Well Shape turned it into
   curved space; the clip laid it with laySheet(), its own copy of the scene's dent(), which knew only the

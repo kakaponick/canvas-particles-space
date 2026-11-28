@@ -57,6 +57,10 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- this chapter's own drawing ----
 
 const COLD = '#aeeeff'
+// The Earth, the globe of chapter 01: NASA's Blue Marble with its clouds, facing Africa, lit from the upper
+// left, swung round by a phone's tilt; 2.27 radii wide, since the camera that flies down to the well sees
+// the shadow's edge round a ball as narrow as chapter 01's 2.04
+const EARTH = { kind: 'globe', src: 'films/earth/earth_map.jpg', width: 2.27, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
 const GRID = '#4de3ff'
 const part = value => +value.toFixed(4)
 const sketch = (shape, seconds) => { if (seconds > 0.15) draw(shape, seconds) }
@@ -154,6 +158,8 @@ film({
     // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
     starsBrightness: 1.6,
     starDensity: 0.22,
+    // The far sky slides the other way to the globe as a phone tilts, as in chapter 01
+    skyParallax: 0.07,
     gridColor: GRID,
     gridSheet: 0.8,
     // The sheet in the scene, seen by the 3D camera from above the well's mouth, so that it can fly down to it
@@ -193,14 +199,12 @@ film({
 set({ letterbox: 0, filmGrain: 0 })
 chapter('11', 'HOW TO PROVE IT WRONG')
 
-// The Earth, NASA's Apollo 17 photograph, stands over the hole for the whole clip. The hole is the scene's
-// way of giving the Earth a well and a pull, and is never to be seen as one: the photograph comes up with
-// the picture as the chapter's card leaves, covering the shadow from the card's last second on, and is
-// drawn a little wider than elsewhere, since the camera that flies down to the well sees the shadow's
-// edge round the photograph's at the default width
+// The Earth's globe stands over the hole for the whole clip. The hole is the scene's way of giving the Earth
+// a well and a pull, and is never to be seen as one: the globe comes up with the picture as the chapter's
+// card leaves, covering the shadow from the card's last second on
 at(CARD - CARD_FADE, () => {
   // its light keyed to the picture's own fade in and out, so the hole under it never shows through
-  draw({ kind: 'image', src: 'films/fourth_dimension/earth.png', center: { hole: [0, 0] }, width: 2.9, opacity: 'lit', fade: 0, values: { lit: [[CARD - CARD_FADE, 0], [CARD, 1], [END - LEAVE, 1], [END, 0]] } }, END - now())
+  draw({ ...EARTH, center: { hole: [0, 0] }, opacity: 'lit', fade: 0, values: { lit: [[CARD - CARD_FADE, 0], [CARD, 1], [END - LEAVE, 1], [END, 0]] } }, END - now())
 })
 
 shot('fail', () => {

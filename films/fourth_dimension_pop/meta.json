@@ -23,6 +23,12 @@
       "agent": "Claude Code",
       "at": "2026-11-28",
       "did": "Clip 1: the Earth a 3D globe that a phone's tilt turns against the sliding stars"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-28",
+      "did": "Clips 11 and 13: the Earth the globe of clip 1, not the Apollo 17 photograph"
     }
   ],
   "audio": {

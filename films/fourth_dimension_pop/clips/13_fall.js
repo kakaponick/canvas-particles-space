@@ -51,10 +51,11 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// The Earth stands over the hole, as in fourth_dimension_pop_11_test.js: NASA's photograph, a little wider
-// than the shadow it covers, with the lens and the ring off and space falling in on it from every side. The
+// The Earth stands over the hole, the globe of chapter 01 (NASA's Blue Marble with its clouds, facing Africa,
+// lit from the upper left, swung round by a phone's tilt), a little wider than the shadow it covers, with the
+// lens and the ring off and space falling in on it from every side. The
 // scene is in 3D from the start, so that the camera can really go down into the Earth's well: it starts
-// near, face on to the Earth (the photograph as large as a hole of SEEN would be), backs off and turns down
+// near, face on to the Earth (the globe as large as a hole of SEEN would be), backs off and turns down
 // as the sheet comes up, and flies down the well to the Earth at its bottom. The Earth is never taken away:
 // the hole under it is the scene's way of giving it a well, never to be seen as one
 const SIZE = 4
@@ -65,6 +66,9 @@ const DISTANCE = 0.5 * 1920 / (SIZE / 100 * 1080)
 const NEAR = +(DISTANCE * (1 - SIZE / SEEN)).toFixed(2)
 const EARTH_TOP = 0.5 - 1.31 * SEEN / 100
 const COLD = '#aeeeff'
+// 2.27 radii wide: the camera that flies down the well sees the shadow's edge round a ball as narrow as
+// chapter 01's 2.04
+const EARTH = { kind: 'globe', src: 'films/earth/earth_map.jpg', width: 2.27, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
 film({
   fps: 60,
   seed: 12,
@@ -95,6 +99,8 @@ film({
     // Stars on black, no nebula: its dust muddied the frame round the Earth, as in chapter 01
     starsBrightness: 1.6,
     starDensity: 0.22,
+    // The far sky slides the other way to the globe as a phone tilts, as in chapter 01
+    skyParallax: 0.07,
     gridColor: '#4de3ff',
     // The sheet is not there until the Earth gives way to the picture of its well
     gridSheet: 0,
@@ -149,7 +155,7 @@ const TURN = 3
 // title over it has mostly gone, while the picture is still too dark for the hole under it to show)
 at(CARD - CARD_FADE, () => {
   // its light keyed to the picture's own fade in and out, so the hole under it never shows through
-  draw({ kind: 'image', src: 'films/fourth_dimension/earth.png', center: { hole: [0, 0] }, width: 2.9, opacity: 'lit', fade: 0, values: { lit: [[CARD - 0.4, 0], [CARD, 1], [END, 1], [END + LEAVE, 0]] } }, END + LEAVE - now())
+  draw({ ...EARTH, center: { hole: [0, 0] }, opacity: 'lit', fade: 0, values: { lit: [[CARD - 0.4, 0], [CARD, 1], [END, 1], [END + LEAVE, 0]] } }, END + LEAVE - now())
 })
 
 // The ball: it drops from high over the Earth straight down the frame and slows to a hang while the arrows
@@ -234,7 +240,7 @@ shot('credits', () => {
   wait(1.6)
   caption('Every picture in this film is a real-time particle simulation, directed from code', CREDITS - 3.3, { at: [0.5, 0.875], size: 0.026, font: 'noto', color: INK, plate: 0.4, fade: 0.8 })
   wait(0.8)
-  caption('Earth photograph: NASA, Apollo 17, AS17-148-22727', CREDITS - 4.1, { at: [0.5, 0.925], size: 0.024, font: 'noto', color: SOFT, plate: 0.4, fade: 0.8 })
+  caption('Earth: NASA Blue Marble', CREDITS - 4.1, { at: [0.5, 0.925], size: 0.024, font: 'noto', color: SOFT, plate: 0.4, fade: 0.8 })
   wait(CREDITS - 3.5)
 })
 
