@@ -37,8 +37,8 @@ export const READ_PACE = 17
 export const MIN_FPS = 12
 // Up to 60 for the web; above it for a fast display, or to slow the film down afterwards
 export const MAX_FPS = 240
-const MIN_SIDE = 240
-const MAX_SIDE = 3840
+export const MIN_SIDE = 240
+export const MAX_SIDE = 3840
 // Device pixels of one frame: 4K
 const MAX_PIXELS = 3840 * 2160
 // Seconds a film without the intro runs before its first frame, so the trails are already drawn
@@ -309,6 +309,9 @@ export interface FilmPlan {
   width: number
   height: number
   scale: number
+  // The film mode gives the frame the shape of the screen it plays on, turning with the phone; a render keeps
+  // width and height
+  fitScreen: boolean
   seed: number
   // Second of the film the intro starts at; null leaves the intro out
   introAt: number | null
@@ -370,7 +373,7 @@ function faceFor<Face extends string> (text: string, face: Face, where: string, 
   return 'unbounded'
 }
 
-export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'seed', 'preset', 'settings', 'intro', 'warmup', 'speed', 'fade', 'tracks', 'layers', 'cues', 'captions', 'graphics', 'shots']
+export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'intro', 'warmup', 'speed', 'fade', 'tracks', 'layers', 'cues', 'captions', 'graphics', 'shots']
 // What every shape takes, and what each kind takes besides
 export const GRAPHIC_COMMON = ['kind', 'from', 'to', 'fade', 'color', 'opacity', 'width', 'dash', 'glow', 'fill', 'fillOpacity', 'fillTo', 'values', 'draw']
 export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
@@ -959,6 +962,7 @@ export function planFilm (source: unknown): FilmPlan {
   const duration = attempt(() => inRange('duration', source.duration ?? 10, MIN_DURATION, MAX_DURATION, notes), 10)
   const fps = attempt(() => Math.round(inRange('fps', source.fps ?? 30, MIN_FPS, MAX_FPS, notes)), 30)
   const { width, height, scale } = attempt(() => readFrame(source, notes), { width: 1920, height: 1080, scale: 1 })
+  const fitScreen = source.fitScreen === undefined ? false : attempt(() => asBoolean('fitScreen', source.fitScreen), false)
   const seed = attempt(() => source.seed === undefined ? 1 : Math.round(asNumber('seed', source.seed)), 1)
 
   // The scene's settings: the defaults, then what an intro preset carries, a preset, and the film's own
@@ -1158,6 +1162,7 @@ export function planFilm (source: unknown): FilmPlan {
     width,
     height,
     scale,
+    fitScreen,
     seed,
     introAt,
     introTime,
@@ -1364,6 +1369,10 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
   "fps": 30,                 ${MIN_FPS}-${MAX_FPS}; above 60 for a fast display or slow motion, and the file grows with it
   "size": "1080p",           ${Object.keys(FILM_SIZES).join(' | ')}; or "width" and "height"
   "scale": 1,                video pixels per scene pixel: ${FILM_SCALES.join(' | ')} (2 on 1080p gives 4K)
+  "fitScreen": true,         in the film mode the frame takes the shape of the screen and turns with a phone:
+                             its long side stays the film's, the short one follows the screen; a render keeps
+                             width and height. Place things in shares of the frame and size them by its short
+                             side, so they stand in any shape
   "seed": 1,                 another seed, another field of stars
   "preset": "Schwarzschild", a simulation preset to start from (omit for the default look)
   "settings": { ... },       simulation settings on top of it, as in describe

@@ -25,7 +25,7 @@ const BAKE_RATE = 60
 const VALUE_RATE = 30
 // Calls a script may make before it is taken for one that never ends
 const MAX_CALLS = 50000
-const HEAD_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'seed', 'preset', 'settings', 'warmup']
+const HEAD_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup']
 const OPENING_KEYS = ['preset', 'params', 'title', 'font', 'uppercase', 'hide']
 const TITLE_KEYS = ['font', 'uppercase', 'params']
 const BACKGROUND = ['backgroundR', 'backgroundG', 'backgroundB']
@@ -695,8 +695,8 @@ the script as a string wherever a film is taken; film.script(source, input) retu
 is the film above. It is plain JavaScript: functions, loops, Math. The same script is the same film.
 
   film({ size: 'vertical', fps: 60, seed: 8, preset: 'Schwarzschild', settings: { gridSheet: 0.5 } })
-                             first and once, all optional: size, width, height, scale, fps, seed, preset,
-                             settings, warmup as in the JSON (warmup only in a script that never calls
+                             first and once, all optional: size, width, height, scale, fitScreen, fps, seed,
+                             preset, settings, warmup as in the JSON (warmup only in a script that never calls
                              opening). No duration: the film ends where the script does
   opening({ title: 'ACT ONE', preset: 'Nebula', params: { ... }, hide: ['camera'] })
                              the opening, as "intro" takes it; time moves to its end. A script that never

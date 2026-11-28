@@ -4,7 +4,7 @@
 // frame the machine has no time for is stepped and not shown, and when even that falls behind, the film
 // slows down rather than jumping.
 import { fail, type Patch } from './agent_values'
-import { FILM_KEYS, PICTURE_KINDS, planFilm } from './film'
+import { FILM_KEYS, MAX_SIDE, MIN_SIDE, PICTURE_KINDS, planFilm } from './film'
 import { writeFilm, writeFractal } from './film_script'
 import { FRACTAL_KEYS, planFractal } from './fractal'
 import { isReel, planReel } from './reel'
@@ -173,6 +173,20 @@ export async function loadFilm (name: string, text: string, files: GivenFiles, a
     audio,
     chapters: 'clips' in plan && plan.clips.length > 1 ? plan.clips.map(clip => ({ name: clip.name, start: clip.start / plan.fps })) : []
   }
+}
+
+// The film as the film mode plays it in a box of this shape: a film with fitScreen takes the box's shape, its
+// long side the film's own and the short one cut to the box's sides (a multiple of 4, as an encoder's), so a
+// phone held upright plays it upright; any other film is itself. The box's sides are in any one unit
+export function fitFrame (film: LoadedFilm, boxWidth: number, boxHeight: number): LoadedFilm {
+  if (film.kind !== 'film' || film.source.fitScreen !== true || !(boxWidth > 0 && boxHeight > 0)) return film
+  const long = Math.max(film.width, film.height) / film.scale
+  const short = Math.max(MIN_SIDE, Math.min(MAX_SIDE, Math.round(long * Math.min(boxWidth, boxHeight) / Math.max(boxWidth, boxHeight) / 4) * 4))
+  const [width, height] = boxWidth >= boxHeight ? [long, short] : [short, long]
+  if (width === film.width / film.scale && height === film.height / film.scale) return film
+  const source: Patch = { ...film.source, width, height }
+  delete source.size
+  return { ...film, source, width: Math.round(width * film.scale), height: Math.round(height * film.scale) }
 }
 
 // What the live player needs of a film's own player. A particle film steps every frame before the one it

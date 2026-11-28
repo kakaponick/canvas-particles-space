@@ -97,24 +97,57 @@ function followTilt () {
   stopTilt = watchDeviceTilt(tilt => player?.setTilt(tilt.x, tilt.y))
 }
 
-// Makes the player for the loaded film on the stage, paused on its first frame unless it may start
-async function startPlayer () {
+// The frame a film with fitScreen was last made for, in film pixels, and the video pixels it was drawn at:
+// the stage that turns or resizes into another of either makes the player anew (refit)
+let fitted = { width: 0, height: 0, pixel: 0 }
+let refitTimer = 0
+const REFIT_WAIT_MS = 250
+let watchStage: ResizeObserver | null = null
+
+// A film with fitScreen whose stage took another shape or size is made anew for it, at the second it had
+// reached and playing as it was; the stage settles first, since a phone turning resizes it several times
+function refit () {
+  window.clearTimeout(refitTimer)
+  if (!loaded || !stage || loaded.source.fitScreen !== true || !player) return
+  refitTimer = window.setTimeout(async () => {
+    const host = stage
+    const film = loaded
+    if (!host || !film || !player) return
+    const { fitFrame, livePixel } = await engine()
+    const ratio = window.devicePixelRatio || 1
+    const shaped = fitFrame(film, host.clientWidth, host.clientHeight)
+    const pixel = livePixel(shaped, host.clientWidth * ratio, host.clientHeight * ratio)
+    if (shaped.width === fitted.width && shaped.height === fitted.height && Math.abs(pixel - fitted.pixel) < fitted.pixel * 0.15) return
+    const { time, playing } = useFilmStore.getState()
+    startSecond = time
+    void startPlayer(playing)
+  }, REFIT_WAIT_MS)
+}
+
+// Makes the player for the loaded film on the stage, paused on its first frame unless it may start (and
+// `play` lets it)
+async function startPlayer (play = true) {
   stopPlayer(false)
-  const film = loaded
   const host = stage
-  if (!film || !host) return
+  if (!loaded || !host) return
   const mine = players
+  const { createLivePlayer, livePixel, fitFrame } = await engine()
+  if (mine !== players) return
+  // A film with fitScreen takes the stage's shape, and is drawn for the stage alone: a stage that grows (full
+  // screen) makes it anew
+  const film = fitFrame(loaded, host.clientWidth, host.clientHeight)
+  const fits = loaded.kind === 'film' && loaded.source.fitScreen === true
   // A long film starts where it was left, unless the address names a second
   const { entry, positions } = useFilmStore.getState()
   const kept = entry && film.duration >= RESUME_LONGER && startSecond === 0 ? positions[entry.name] ?? 0 : 0
   if (kept > 0) startSecond = kept
   useFilmStore.setState({ waiting: true, playing: false, ended: false, time: 0, seekTo: null, seekDone: 0, sound: 'none', looks: false })
-  const { createLivePlayer, livePixel } = await engine()
   const ratio = window.devicePixelRatio || 1
   // Drawn for the larger of the stage and the screen, so the film stays sharp when it goes full screen; never
   // above the film's own size (livePixel)
-  const width = Math.max(host.clientWidth, window.screen.width) * ratio
-  const height = Math.max(host.clientHeight, window.screen.height) * ratio
+  const width = (fits ? host.clientWidth : Math.max(host.clientWidth, window.screen.width)) * ratio
+  const height = (fits ? host.clientHeight : Math.max(host.clientHeight, window.screen.height)) * ratio
+  fitted = { width: film.width, height: film.height, pixel: livePixel(film, width, height) }
   const { muted, volume, rate, loop } = useFilmStore.getState()
   try {
     const made = await createLivePlayer(
@@ -143,7 +176,7 @@ async function startPlayer () {
     if (startSecond > 0) made.seek(startSecond)
     startSecond = 0
     // Motion waits for Play when reduced motion is asked for
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) made.play()
+    if (play && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) made.play()
   } catch (error) {
     if (mine === players) useFilmStore.setState({ status: 'failed', problem: messageOf(error), waiting: false })
   }
@@ -263,11 +296,16 @@ export function openFromAddress () {
 // The stage the film plays on: given when the mode opens, taken back when it closes
 export function attachStage (host: HTMLElement | null) {
   stopPlayer()
+  watchStage?.disconnect()
+  watchStage = null
+  window.clearTimeout(refitTimer)
   if (!host) {
     stage = null
     return
   }
   stage = host
+  watchStage = new ResizeObserver(refit)
+  watchStage.observe(host)
   if (loaded) void startPlayer()
 }
 

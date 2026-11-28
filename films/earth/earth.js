@@ -10,6 +10,9 @@ const LENGTH = 60
 film({
   fps: 60,
   seed: 1,
+  // The film mode gives the frame the screen's shape, so a phone held upright plays it upright; the ball is
+  // sized by the short side and stands in the middle, so it fills any shape
+  fitScreen: true,
   warmup: 0,
   settings: {
     // Nothing but the Earth and the stars: no hole, no field, no lens
@@ -24,7 +27,7 @@ film({
   }
 })
 
-// The ball 96% of the frame's height, so its whole limb shows; it faces Africa and Europe from 15 degrees
+// The ball 96% of the frame's short side, so its whole limb shows; it faces Africa and Europe from 15 degrees
 // north, and turns 30 degrees east over the film, slow enough to read as the Earth's own turn
 draw({
   kind: 'globe',

@@ -9,6 +9,12 @@
       "agent": "Claude Code",
       "at": "2026-11-28",
       "did": "wrote the film"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-28",
+      "did": "The frame takes the screen's shape in the film mode (fitScreen)"
     }
   ]
 }
