@@ -547,7 +547,8 @@ function Timeline () {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      onLostPointerCapture={() => setScrub(null)}
+      // A finger is first held by what it landed on; that losing it to the bar ends nothing
+      onLostPointerCapture={event => { if (event.target === event.currentTarget) setScrub(null) }}
       onPointerLeave={() => setHover(null)}
       onKeyDown={onKeyDown}
       style={{ '--seek-line': '14px' } as CSSProperties}
@@ -1470,7 +1471,9 @@ export function Stage () {
         onPointerMove={onPictureMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
-        onLostPointerCapture={endDrag}
+        // A finger is first held by what it landed on (the film's canvas): that losing it to this picture, as a
+        // drag takes it, ends nothing; only this picture losing it does
+        onLostPointerCapture={event => { if (event.target === event.currentTarget) endDrag(event) }}
         onClick={onPicture}
         onDoubleClick={onPictureDouble}
         // The right button turns a 3D film's camera, so the browser's menu stays away from the film
