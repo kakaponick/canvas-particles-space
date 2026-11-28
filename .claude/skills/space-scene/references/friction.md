@@ -95,6 +95,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Dropping a worktree whose dev server was started by hand (2026-11-28)
+- Wanted / got: `node scripts/worktree.mjs drop <worktree>` to take a UI task's worktree away; got it half
+  done: git no longer listed the worktree, but its folder stayed ("Device or resource busy") with the
+  merged branch, and a second run stopped at "not a git repository".
+- Cause: the worktree's dev server was `npx vite --port …` run by hand, not `scripts/screen.mjs live`, and
+  `drop` stops only the server screen.mjs knows; stopping the background shell on Windows leaves its
+  node child (vite) and esbuild running, holding the folder.
+- Now: start a worktree's dev server with `screen.mjs`, or before `drop` stop the node and esbuild
+  processes whose command line names the worktree. Still missing: `drop` stopping any such process, and
+  finishing on a worktree git has already forgotten (folder and branch left).
+- Where: `drop` in `scripts/worktree.mjs`, `scripts/screen.mjs stop`.
+
 ### Checking the film mode on the dev server (2026-11-28)
 - Wanted / got: the film playing on after an edit of `film_mode.tsx`; got a black stage with the transport
   still counting, which read as a bug of the change.
