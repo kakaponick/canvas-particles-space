@@ -153,8 +153,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
 
   // The viewer's own turn of a 3D film's camera, in degrees over the film's Orbit and Elevation, as the film
   // mode's player lets one look around (setLook). The pose only sees the scene, so the particles go on as
-  // they would; a render never sets it, and with it at 0 every frame is the render's
-  const look = { yaw: 0, pitch: 0 }
+  // they would; a render never sets it, and with it at 0 every frame is the render's. A globe turns by the
+  // same degrees, its surface following the drag, and grows by the viewer's zoom
+  const look = { yaw: 0, pitch: 0, zoom: 1 }
+  const viewer = { tilt: input.tilt, look }
   const lookAdded = { yaw: 0, pitch: 0 }
   // Settings the viewer has taken over from the film (setOverrides): their values win over the film's and
   // its tracks at every step. `kept` holds the film's own values under them, put back before the tracks
@@ -237,16 +239,20 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       ctx.globalAlpha = 1
     }
     crowd.strokes.length = 0
-    if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd, input.tilt)
+    if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd, viewer)
     if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd)
   }
 
-  // The turn takes effect at the next step; only a 3D camera has one to take
-  const setLook = (yaw: number, pitch: number) => {
+  // The turn takes effect at the next step; only a 3D camera and a globe have one to take, and a globe alone
+  // a zoom
+  const setLook = (yaw: number, pitch: number, zoom = 1) => {
     look.yaw = yaw
     look.pitch = pitch
+    look.zoom = zoom
   }
-  const looks = () => plan.settings.threeD === true
+  const hasGlobe = plan.graphics.some(graphic => graphic.kind === 'globe')
+  const looks = () => plan.settings.threeD === true || hasGlobe
+  const zooms = () => hasGlobe
   // The viewer's tilt of a phone, -1..1 each way: the sky slides by Tilt Parallax and a globe turns by its
   // parallax from the next frame on. View only, as the turn is: a render and a save never set it
   const setTilt = (x: number, y: number) => {
@@ -268,7 +274,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, setTilt, setOverrides, filmValues }
+  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, zooms, setTilt, setOverrides, filmValues }
 }
 
 // One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film

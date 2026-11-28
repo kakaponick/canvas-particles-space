@@ -8,6 +8,13 @@ import { drawMarked, placeOnFrame, plainFont, type FrameCrowd } from './film_cap
 import { drawGlobe } from './film_globe'
 import type { GridSettings } from './space_grid'
 import type { ViewerTilt } from './scene'
+
+// What the viewer does to a film's globes in the film mode: tilts the phone (-1..1 each way), turns them by
+// a drag (degrees, right and down positive, as the film mode's look) and zooms them (1 as the film draws)
+export interface GlobeViewer {
+  tilt: ViewerTilt
+  look: { yaw: number, pitch: number, zoom: number }
+}
 import { clamp, fail } from './agent_values'
 
 type Point = readonly [number, number]
@@ -197,11 +204,11 @@ const short = (value: number) => String(+value.toPrecision(4))
  * Draws the shapes shown at `time` over `ctx`, whose canvas holds the frame at `pixel` video pixels per scene
  * pixel. `composite` is the frame as the scene drew it: where the holes are and how the camera stands; `sheet`
  * the space sheet as it laid it, for shapes that lie on it; `tilt` the viewer's tilt of a phone, which swings
- * a globe's camera (none in a render).
+ * a globe's camera, and the viewer's own turn and zoom of a globe in the film mode (none in a render).
  */
 export function drawGraphics (
   ctx: CanvasRenderingContext2D, plan: FilmPlan, time: number, composite: CompositeSettings, pixel: number, images: FilmImages, sheet: GridSettings | null = null,
-  crowd: FrameCrowd | null = null, tilt: ViewerTilt | null = null
+  crowd: FrameCrowd | null = null, viewer: GlobeViewer | null = null
 ) {
   const width = plan.width * pixel
   const height = plan.height * pixel
@@ -392,7 +399,7 @@ export function drawGraphics (
         drawGlobe(ctx, picture, {
           x: center.x,
           y: center.y,
-          radius: Math.max(read(graphic.imageWidth), 0) * center.unit / 2,
+          radius: Math.max(read(graphic.imageWidth), 0) * center.unit / 2 * (viewer?.look.zoom ?? 1),
           latitude: read(graphic.face[0]),
           longitude: read(graphic.face[1]),
           turn: read(graphic.turn),
@@ -401,8 +408,9 @@ export function drawGraphics (
           night: read(graphic.night),
           haze: read(graphic.haze),
           hazeColor: [1, 3, 5].map(start => parseInt(graphic.color.slice(start, start + 2), 16) / 255) as [number, number, number],
-          swingX: (tilt?.x ?? 0) * graphic.parallax,
-          swingY: (tilt?.y ?? 0) * graphic.parallax
+          // A drag to the right carries the surface to the right: the camera swings the other way
+          swingX: (viewer?.tilt.x ?? 0) * graphic.parallax - (viewer?.look.yaw ?? 0),
+          swingY: (viewer?.tilt.y ?? 0) * graphic.parallax + (viewer?.look.pitch ?? 0)
         })
       }
     } else if (graphic.kind === 'plot') {

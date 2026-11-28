@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  ChevronsLeft, ChevronsRight, Clapperboard, FolderOpen, Gauge, Keyboard, LoaderCircle, Maximize, Minimize, Pause, Play, Repeat, RotateCcw,
+  ChevronsLeft, ChevronsRight, Clapperboard, FolderOpen, Gauge, Keyboard, LoaderCircle, LocateFixed, Maximize, Minimize, Pause, Play, Repeat, RotateCcw,
   RotateCw, SkipForward, Volume1, Volume2, VolumeX, type LucideIcon
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,7 @@ import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_RATES, useFilmStore } from '../store/film_store'
 import { clock, pickFiles, saveLeft, setFilmStage, setMenuHoldsEscape, titleOf } from '../lib/film_ui'
 import {
-  FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, releaseLook, turnFilm, libraryNeighbour, openNeighbour, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
+  FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openNeighbour, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
   stepFilm, toggleLoop, toggleMuted, togglePlaying
 } from '../lib/film_session'
 
@@ -40,6 +40,9 @@ const LOOK_KEY_DEGREES = 5
 const LOOK_FINE_KEY_DEGREES = 1
 // The keys that turn the camera, as the page's arrows do: right and up are positive
 const LOOK_KEYS: Record<string, [number, number]> = { a: [-1, 0], d: [1, 0], w: [0, 1], s: [0, -1] }
+// A globe's zoom: the factor a key press gives, and how far a wheel's pixel of scroll goes (as e^-pixels)
+const ZOOM_KEY_STEP = 1.15
+const ZOOM_PER_WHEEL_PIXEL = 0.0015
 // The seconds the end of a film counts down before the next film of the library starts
 const UP_NEXT_S = 5
 // How long the word that a long film was taken up where it was left stays, in ms
@@ -168,9 +171,10 @@ const SHORTCUTS: { group: string, keys: { keys: string[], does: string }[] }[] =
   {
     group: 'Camera of a 3D film, while it plays',
     keys: [
-      { keys: ['W', 'A', 'S', 'D'], does: 'Turn the camera; or drag the film' },
+      { keys: ['W', 'A', 'S', 'D'], does: 'Turn the camera or a globe; or drag the film' },
       { keys: ['Shift'], does: 'With W A S D: a finer turn' },
-      { keys: ['R'], does: 'Back to the film\'s own camera' }
+      { keys: ['+', '-'], does: 'Zoom a globe; or pinch, or the wheel' },
+      { keys: ['R'], does: 'Back to the film\'s own view' }
     ]
   },
   {
@@ -289,6 +293,13 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
         const level = Math.round(Math.max(0, Math.min(1, state.volume + (key === 'ArrowUp' ? VOLUME_STEP : -VOLUME_STEP))) * 100) / 100
         setFilmVolume(level)
         flash(level === 0 ? 'muted' : 'volume', `${Math.round(level * 100)}%`)
+        return
+      }
+      // A globe zooms while it plays
+      if ((key === '+' || key === '=' || key === '-' || key === '_') && state.zooms && state.playing) {
+        take()
+        zoomFilm(key === '-' || key === '_' ? 1 / ZOOM_KEY_STEP : ZOOM_KEY_STEP)
+        releaseLook()
         return
       }
       // The camera of a 3D film turns while it plays, and goes back to the film's a moment after the last key
@@ -857,6 +868,17 @@ function LoopButton () {
   )
 }
 
+// Puts a globe the viewer turned or zoomed back as the film draws it: a finger's R
+function ResetViewButton () {
+  const shown = useFilmStore(state => state.zooms && state.turned)
+  if (!shown) return null
+  return (
+    <TransportButton label="Back to the film's own view" keys="R" shown="R" onClick={() => releaseLook(true)}>
+      <LocateFixed aria-hidden="true" className="h-[18px] w-[18px]" />
+    </TransportButton>
+  )
+}
+
 // The next film of the library, for a film of the library that has one
 function NextFilmButton () {
   useFilmStore(state => state.entry)
@@ -913,6 +935,7 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
         <TimeReadout />
         <ChapterMenu />
         <span className="min-w-0 flex-1" />
+        <ResetViewButton />
         <SpeedMenu />
         <LoopButton />
         <TransportButton label="Keyboard shortcuts" keys="Shift+Slash" shown="?" onClick={onShortcuts} className="[@media(pointer:coarse)]:hidden">
@@ -1283,17 +1306,53 @@ export function Stage () {
   const dragged = useRef(false)
   const [turning, setTurning] = useState(false)
   const looks = useFilmStore(state => state.looks && state.playing && state.saving === null)
+  const zooms = useFilmStore(state => state.zooms && state.playing && state.saving === null)
+  // The fingers on a film with a globe, and the distance between two of them while they pinch it
+  const fingers = useRef(new Map<number, { x: number, y: number }>())
+  const pinch = useRef<{ distance: number } | null>(null)
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()]
+    return Math.hypot(a.x - b.x, a.y - b.y)
+  }
 
   const onPicturePress = (event: ReactPointerEvent<HTMLDivElement>) => {
     pointerKind.current = event.pointerType
     wokeControls.current = event.pointerType === 'touch' && hideControls
     dragged.current = false
+    // A second finger on a globe pinches it: the drag the first began stops turning it
+    if (event.pointerType === 'touch' && zooms && onTheFilm(event)) {
+      fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (fingers.current.size === 2) {
+        pinch.current = { distance: Math.max(1, spread()) }
+        drag.current = null
+        dragged.current = true
+        setTurning(false)
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        } catch {
+          // A finger already gone: the pinch still follows it while it moves over the film
+        }
+        return
+      }
+    }
     // Any button turns the camera, the right one too, as on the page in 3D
     drag.current = looks && onTheFilm(event) && (event.button === 0 || event.button === 2)
       ? { id: event.pointerId, x: event.clientX, y: event.clientY, turning: false }
       : null
   }
   const onPictureMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const finger = fingers.current.get(event.pointerId)
+    if (finger) {
+      finger.x = event.clientX
+      finger.y = event.clientY
+    }
+    // Two fingers apart grow the globe by the ratio of their spread, together shrink it
+    if (pinch.current && finger && fingers.current.size >= 2) {
+      const distance = Math.max(1, spread())
+      zoomFilm(distance / pinch.current.distance)
+      pinch.current.distance = distance
+      return
+    }
     const press = drag.current
     if (!press || press.id !== event.pointerId) return
     const dx = event.clientX - press.x
@@ -1313,11 +1372,32 @@ export function Stage () {
     press.y = event.clientY
     turnFilm(dx * LOOK_DEGREES_PER_PIXEL, dy * LOOK_DEGREES_PER_PIXEL)
   }
-  const endDrag = () => {
+  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    fingers.current.delete(event.pointerId)
+    if (pinch.current && fingers.current.size < 2) {
+      pinch.current = null
+      releaseLook()
+    }
+    if (drag.current && drag.current.id !== event.pointerId) return
     if (drag.current?.turning) releaseLook()
     drag.current = null
     setTurning(false)
   }
+  // The wheel zooms a globe, as a pinch does; elsewhere it is the page's
+  useEffect(() => {
+    const element = picture.current
+    if (!element) return
+    const onWheel = (event: WheelEvent) => {
+      const state = useFilmStore.getState()
+      if (!state.zooms || !state.playing || state.saving !== null) return
+      event.preventDefault()
+      // A wheel that counts in lines moves about 16 pixels a line
+      zoomFilm(Math.exp(-event.deltaY * (event.deltaMode === 1 ? 16 : 1) * ZOOM_PER_WHEEL_PIXEL))
+      releaseLook()
+    }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [])
   const onTheFilm = (event: ReactMouseEvent<HTMLDivElement>) => {
     const target = event.target as Node
     return target === event.currentTarget || picture.current?.contains(target) === true
