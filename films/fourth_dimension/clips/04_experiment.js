@@ -119,6 +119,9 @@ film({
     gridTilt: TILT,
     gridSpokes: 24,
     gridRide: 1,
+    // Laid wholly on the sheet: at the default softness the matter the Earth gathers from every depth is laid
+    // only part of the way and hangs as a white haze round its throat, off the wall
+    gridRideSoft: 0.01,
     // The field is born round the Earth, which stands off the centre of the frame in most of the clip
     fieldAtHole: 1,
     gridFade: 0.3

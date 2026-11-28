@@ -20,6 +20,15 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### A fix made in one film and not in its sibling (2026-11-28)
+- Wanted / got: the textbook well of `fourth_dimension` without the dust that the operator had sent back;
+  the operator found it again at 1:53: strokes hanging round the throat's bottom, off the wall.
+- Cause: the cure (`gridRideSoft` 0.01) went into `fourth_dimension_pop` alone on 2026-11-27, and
+  `fourth_dimension`'s clips 2 and 3 ride the same sheet at the default softness.
+- Now: a defect cured by a knob is looked for in every film that sets the same law up: `grep` `films/` for
+  the gate (here `gridRide: 1`) and fix each hit in the same task.
+- Where: `films/fourth_dimension/clips/02_well.js` (from 1:48), `03_ripple.js` (`TEXTBOOK`).
+
 ### A galaxy laid on a black hole's well (2026-11-27)
 - Wanted / got: a spinning galaxy on the sheet; got the operator's "what are these crooked settings?": the
   disc a solid record at 9000 particles, its core a lit ball at the bottom of a narrow throat, hanging under

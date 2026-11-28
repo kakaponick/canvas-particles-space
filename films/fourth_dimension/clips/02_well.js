@@ -65,6 +65,9 @@ film({
     // The field is born round the hole, which stands low in the frame over a tilted sheet: fed from the
     // frame's centre, the well would fill on one side only
     fieldAtHole: 1,
+    // What rides the sheet rides it wholly: at the default softness the matter the hole gathers from every
+    // depth is laid only part of the way, and hangs as dust round the throat's bottom, off the wall
+    gridRideSoft: 0.01,
     gridSpokes: 24,
     // The sheet is a disc of space round the well, as a textbook draws it, so nothing of it lies under the hole
     gridSpan: 0.6,

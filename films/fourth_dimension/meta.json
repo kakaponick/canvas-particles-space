@@ -18,6 +18,12 @@
       "commits": 3,
       "last": "2026-11-27",
       "from": "git"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-11-28",
+      "did": "clips 2-4: gridRideSoft 0.01, the ridden matter laid wholly on the sheet, no dust round the throat's bottom"
     }
   ],
   "audio": {

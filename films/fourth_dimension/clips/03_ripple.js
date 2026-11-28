@@ -31,7 +31,9 @@ const WHIRL = {
   depthFade: 0, minOpacity: 0.1, particleSize: 2, particleSizeMin: 2, baseBrightness: 0.6
 }
 // The sheet as a textbook draws it, seen from the side, with that matter on it
-const TEXTBOOK = { gridRings: 40, gridCell: 4, gridTilt: 66, gridRide: 1, fieldAtHole: 1, blackHoleSize: 8, companionSize: 0, companionWaves: 0, ...WHIRL }
+// gridRideSoft 0.01 lays the ridden matter wholly on the sheet: at the default the matter the hole gathers
+// from every depth is laid only part of the way and hangs as dust round the throat's bottom, off the wall
+const TEXTBOOK = { gridRings: 40, gridCell: 4, gridTilt: 66, gridRide: 1, gridRideSoft: 0.01, fieldAtHole: 1, blackHoleSize: 8, companionSize: 0, companionWaves: 0, ...WHIRL }
 
 film({
   fps: 60,
