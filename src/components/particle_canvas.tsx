@@ -3,6 +3,7 @@ import { useParticleStore } from '../store/particle_store'
 import { toFrameScale, REFERENCE_FPS } from '../lib/particle_simulation'
 import { getRenderingContext } from '../lib/particle_renderer'
 import { createScene, type Scene, type SceneInput } from '../lib/scene'
+import { watchDeviceTilt } from '../lib/device_tilt'
 import { sceneHooks } from '../lib/scene_hooks'
 import { getIntroDuration } from '../lib/intro_timeline'
 import { getIntroPhase } from '../lib/intro_tracks'
@@ -76,8 +77,14 @@ function ParticleCanvas () {
       settings: initialState,
       params: initialDebug.params,
       hidden: initialDebug.hidden,
-      reducedMotion: motionQuery.matches
+      reducedMotion: motionQuery.matches,
+      // The viewer's tilt of a phone, for Tilt Parallax; the scene holds the sky still with reduced motion
+      tilt: { x: 0, y: 0 }
     }
+    const stopTilt = watchDeviceTilt(tilt => {
+      input.tilt.x = tilt.x
+      input.tilt.y = tilt.y
+    })
 
     const gl = getRenderingContext(canvas)
     const created = gl ? createScene(gl, randomSeed(), input) : null
@@ -590,6 +597,7 @@ function ParticleCanvas () {
 
     return () => {
       disposed = true
+      stopTilt()
       unsubscribeStore()
       unsubscribeTitle()
       window.removeEventListener('pointerdown', handlePointerDown)

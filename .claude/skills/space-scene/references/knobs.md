@@ -1182,6 +1182,7 @@ Gate: `starsBrightness` and `starDensity` above 0, and the `stars` layer shown.
 | How stars fill their cells: the share of a cell a star stands in, the most stars a cell holds, the rings of neighbouring cells a star is drawn from | `starsPlacement`, `starsPerCell`, `starsNeighbors` |
 | The 3D sky's star cells: from equal lengths to equal angles on a face, and how far a cell's chance follows the sky it covers | `starsCellWarp`, `starsSkyEven` |
 | The sky itself: its centre from the middle of the screen to the field's vanishing point, its sphere's radius (0 the focal length), and whether the flat backdrop turns with the camera while 3D eases in | `skyCenter`, `skySize`, `skyEaseBend` |
+| How far the flat sky slides as the viewer tilts a phone, against a globe's own parallax | `skyParallax` |
 
 - Fixed stars behind everything, bent by the lens and rippled by the waves, the same size at any zoom.
 - A star lives in a cell of the star grid. `starsPlacement` 0 sets them on a square lattice, 1 scatters
@@ -1199,6 +1200,10 @@ Gate: `starsBrightness` and `starDensity` above 0, and the `stars` layer shown.
   frame's sides they stand further apart on the screen. Switching `threeD` turns the flat backdrop into
   the sphere over `threeDEase`; `skyEaseBend` 1 turns the backdrop with the camera meanwhile, so the whole
   sky moves as one, and 0 cross-fades it on the screen.
+- `skyParallax` slides the flat stars and clouds against a phone's tilt, on the page and in the film mode;
+  a render has no tilt, so its frames are the same at any value, and a still cannot test it. Paired with a
+  globe shape's parallax, the near ball turns one way and the far sky slides the other: 0.07 with a
+  parallax of 25 reads as strong in the first clip of The Fourth Dimension, popular science.
 - `starsTwinkleSpeed` along a track shifts every swing at once, a flicker: change it at a cut, or with
   `starsTwinkle` at 0.
 - The same colour in `starsColorWarm` and `starsColorCool` gives a sky of one colour.

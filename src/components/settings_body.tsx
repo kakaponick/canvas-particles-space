@@ -671,7 +671,7 @@ function SettingsBody () {
         <SettingSlider field="starDensity" />
         <SettingSlider field="starCell" />
         <SettingsFine id="stars">
-          {/* A star's tints, its size and spread of brightness, then its twinkle; how stars fill their cells; the sky's centre, its sphere and how the flat backdrop turns into it */}
+          {/* A star's tints, its size and spread of brightness, then its twinkle; how stars fill their cells; the sky's centre, its sphere, how the flat backdrop turns into it and how it slides as a phone tilts */}
           <SettingColor field="starsColorWarm" />
           <SettingColor field="starsColorCool" />
           <div className="mt-3 flex flex-col gap-1">
@@ -691,6 +691,7 @@ function SettingsBody () {
             <SettingSlider field="skyCenter" />
             <SettingSlider field="skySize" />
             <SettingSlider field="skyEaseBend" />
+            <SettingSlider field="skyParallax" />
           </div>
         </SettingsFine>
       </SettingsSection>

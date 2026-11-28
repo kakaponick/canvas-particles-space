@@ -3,9 +3,11 @@
 // hole, and any of its numbers can be read from the film as it plays, so a ring follows the setting it marks
 // and a dot walks along a curve with the number a caption counts. A film without shapes never comes here.
 import type { CompositeSettings } from './particle_renderer'
-import { captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
+import { PICTURE_KINDS, captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 import { drawMarked, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
+import { drawGlobe } from './film_globe'
 import type { GridSettings } from './space_grid'
+import type { ViewerTilt } from './scene'
 import { clamp, fail } from './agent_values'
 
 type Point = readonly [number, number]
@@ -30,7 +32,7 @@ export type FilmImages = Map<string, ImageBitmap>
  */
 export async function loadGraphicImages (plan: FilmPlan, urls: Record<string, string> = {}): Promise<FilmImages> {
   const images: FilmImages = new Map()
-  const sources = [...new Set(plan.graphics.filter(graphic => graphic.kind === 'image').map(graphic => graphic.src))]
+  const sources = [...new Set(plan.graphics.filter(graphic => PICTURE_KINDS.includes(graphic.kind)).map(graphic => graphic.src))]
   await Promise.all(sources.map(async src => {
     const name = src.startsWith('data:') ? 'a picture given as data' : `the picture "${src}"`
     let blob: Blob
@@ -194,11 +196,12 @@ const short = (value: number) => String(+value.toPrecision(4))
 /**
  * Draws the shapes shown at `time` over `ctx`, whose canvas holds the frame at `pixel` video pixels per scene
  * pixel. `composite` is the frame as the scene drew it: where the holes are and how the camera stands; `sheet`
- * the space sheet as it laid it, for shapes that lie on it.
+ * the space sheet as it laid it, for shapes that lie on it; `tilt` the viewer's tilt of a phone, which swings
+ * a globe's camera (none in a render).
  */
 export function drawGraphics (
   ctx: CanvasRenderingContext2D, plan: FilmPlan, time: number, composite: CompositeSettings, pixel: number, images: FilmImages, sheet: GridSettings | null = null,
-  crowd: FrameCrowd | null = null
+  crowd: FrameCrowd | null = null, tilt: ViewerTilt | null = null
 ) {
   const width = plan.width * pixel
   const height = plan.height * pixel
@@ -380,6 +383,27 @@ export function drawGraphics (
         const tall = wide * picture.height / picture.width
         ctx.imageSmoothingQuality = 'high'
         ctx.drawImage(picture, center.x - wide / 2, center.y - tall / 2, wide, tall)
+      }
+    } else if (graphic.kind === 'globe' && graphic.center) {
+      const center = at(graphic.center)
+      const picture = images.get(graphic.src)
+      if (center && picture) {
+        // The glow, the canvas's shadow, lies round the ball as a halo of its air
+        drawGlobe(ctx, picture, {
+          x: center.x,
+          y: center.y,
+          radius: Math.max(read(graphic.imageWidth), 0) * center.unit / 2,
+          latitude: read(graphic.face[0]),
+          longitude: read(graphic.face[1]),
+          turn: read(graphic.turn),
+          lightX: read(graphic.light[0]),
+          lightY: read(graphic.light[1]),
+          night: read(graphic.night),
+          haze: read(graphic.haze),
+          hazeColor: [1, 3, 5].map(start => parseInt(graphic.color.slice(start, start + 2), 16) / 255) as [number, number, number],
+          swingX: (tilt?.x ?? 0) * graphic.parallax,
+          swingY: (tilt?.y ?? 0) * graphic.parallax
+        })
       }
     } else if (graphic.kind === 'plot') {
       const [left, top, wide, tall] = [graphic.box[0] * width, graphic.box[1] * height, graphic.box[2] * width, graphic.box[3] * height]

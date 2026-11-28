@@ -53,10 +53,16 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// The Earth is NASA's photograph from Apollo 17 (films/fourth_dimension/earth.png), centred on the hole and
-// 2.62 radii wide; its disc is 0.78 of the picture's half side, so the limb stands 1.02 radii out (the ball
-// rests on it, the falls and the downs end at it). The hole's lens and ring stay off beneath it
+// The Earth is a globe wrapped in NASA's Blue Marble with its clouds (films/earth/earth_map.jpg),
+// centred on the hole, 2.04 radii wide, so its limb stands 1.02 radii out (the ball rests on it, the falls and
+// the downs end at it). It faces Africa, as Apollo 17's photograph did, turned so Tokyo lies just over the
+// limb along its arrow at 40 degrees and Buenos Aires along the other at 220: the two cities are 165 degrees
+// apart, and this face is the middle of the long way between them. Tilting a phone swings the camera round
+// it by its parallax and slides the stars the other way by the scene's Tilt Parallax, so the near ball and the
+// far sky part. No air round it: the operator sent its blue haze and halo back. The hole's lens and ring stay
+// off beneath it
 const EDGE = 1.03
+const EARTH = { kind: 'globe', src: 'films/earth/earth_map.jpg', width: 2.04, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
 const hole = (x, y) => ({ hole: [x, y] })
 // A point at this distance from the middle along a direction given in degrees (0 right, 90 up)
 const out = (degrees, r) => hole(+(Math.cos(degrees * Math.PI / 180) * r).toFixed(3), +(Math.sin(degrees * Math.PI / 180) * r).toFixed(3))
@@ -78,14 +84,16 @@ film({
     ringEnabled: false,
     // Stars on black, no nebula: its dust muddied the frame round the Earth and the signs
     starsBrightness: 1.4,
-    starDensity: 0.22
+    starDensity: 0.22,
+    // The far sky slides the other way to the globe as a phone tilts: 7% of the short side at the fullest tilt
+    skyParallax: 0.07
   }
 })
 // The chapter's card takes CARD; the clip's shots follow it
 const END = CARD + ['drop', 'which', 'opposite', 'serious', 'need'].reduce((sum, name) => sum + long(name) + 0.6, 0) + LEAVE
 // The Earth for the whole clip: it comes up with the picture as the card leaves, so the hole beneath it is
 // never seen bare
-at(CARD - CARD_FADE, () => draw({ kind: 'image', src: 'films/fourth_dimension/earth.png', center: hole(0, 0), width: 2.62, fade: CARD_FADE }, END - now()))
+at(CARD - CARD_FADE, () => draw({ ...EARTH, center: hole(0, 0), fade: CARD_FADE }, END - now()))
 chapter('01', 'WHICH WAY IS DOWN?')
 
 shot('drop', () => {

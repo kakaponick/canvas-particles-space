@@ -177,6 +177,7 @@ export interface ParticleState extends FlowState {
   skyCenter: number
   skySize: number
   skyEaseBend: number
+  skyParallax: number
   pulseIntensity: number
   blackHoleFollowing: boolean
   // Where the black hole rests when it does not follow the cursor, as shares of the viewport's width
@@ -699,6 +700,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   skyCenter: 0,
   skySize: 0,
   skyEaseBend: 0,
+  skyParallax: 0,
   pulseIntensity: 1,
   blackHoleFollowing: true,
   blackHoleX: 0.5,

@@ -346,6 +346,10 @@ export interface CompositeSettings {
   skyVanishY: number
   skySize: number
   skyBend: number
+  // CSS pixels the flat backdrop is read away from where it stands, as the viewer's tilt slides it (Tilt
+  // Parallax)
+  skyShiftX: number
+  skyShiftY: number
   backgroundStars: number
   starCell: number
   starDensity: number
@@ -846,7 +850,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRen
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
-    'holeOval', 'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveOmega', 'gravityWaveInvDecay', 'gravityWaveRadius', 'gravityWaveCenter', 'gravityWaveTurn', 'companion', 'companionLens', 'companionSpin', 'companionRing', 'waveLens', 'pair', 'pairWave', 'pairFront', 'pairDepth', 'pairPlane', 'turnRight', 'turnDown', 'turnAhead', 'skySphere', 'skyLens', 'skyBend', 'backgroundStars',
+    'holeOval', 'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveOmega', 'gravityWaveInvDecay', 'gravityWaveRadius', 'gravityWaveCenter', 'gravityWaveTurn', 'companion', 'companionLens', 'companionSpin', 'companionRing', 'waveLens', 'pair', 'pairWave', 'pairFront', 'pairDepth', 'pairPlane', 'turnRight', 'turnDown', 'turnAhead', 'skySphere', 'skyLens', 'skyBend', 'skyShift', 'backgroundStars',
     'starCell', 'starDensity', 'starGrid', 'starSphere', 'starFlare', 'starWarm', 'starCool', 'starLook', 'dustScale', 'dustThreshold', 'lightDustContrast',
     'titleCenter', 'titleHalfSize', 'titleAlpha', 'titleReveal', 'titleDissolve', 'titleDrift', 'titleGlow',
     'titleFlash', 'titleCooling', 'titleDust', 'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
@@ -1756,6 +1760,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext): ParticleRen
       skyMiddleY + (settings.skyVanishY - skyMiddleY) * settings.skyCenter, skyFocal, skyRadius)
     // The flat backdrop is bent onto the plane ahead only while both skies are drawn
     setUniform1f(gl, u.skyBend, settings.skySphere > 0 && settings.skySphere < 1 ? settings.skyBend : 0)
+    setUniform2f(gl, u.skyShift, settings.skyShiftX, settings.skyShiftY)
     if (settings.pairWave > 0) {
       const pairRatio = Math.max(ratio * settings.pairScale, 0.0001)
       setUniform4f(gl, u.pairWave, settings.pairWave * pairRatio, settings.pairPhase, settings.pairPitch / pairRatio, Math.max(settings.gravityWaveRadius * pairRatio, 1))

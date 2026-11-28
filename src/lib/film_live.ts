@@ -4,7 +4,7 @@
 // frame the machine has no time for is stepped and not shown, and when even that falls behind, the film
 // slows down rather than jumping.
 import { fail, type Patch } from './agent_values'
-import { FILM_KEYS, planFilm } from './film'
+import { FILM_KEYS, PICTURE_KINDS, planFilm } from './film'
 import { writeFilm, writeFractal } from './film_script'
 import { FRACTAL_KEYS, planFractal } from './fractal'
 import { isReel, planReel } from './reel'
@@ -143,7 +143,7 @@ async function resolvePictures (sources: string[], files: GivenFiles, missing: s
   return images
 }
 
-const pictures = (graphics: { kind: string, src: string }[]) => graphics.filter(graphic => graphic.kind === 'image').map(graphic => graphic.src)
+const pictures = (graphics: { kind: string, src: string }[]) => graphics.filter(graphic => (PICTURE_KINDS as readonly string[]).includes(graphic.kind)).map(graphic => graphic.src)
 
 // Reads a film from its text, finds the files it names, and checks it with the planner the renderer uses,
 // so a film that loads here renders. Throws the planner's problems, or MissingFiles
@@ -188,6 +188,8 @@ interface FramePlayer {
   // The viewer's turn of a 3D camera, and whether the frame now has one to turn; a fractal film has none
   setLook: (yaw: number, pitch: number) => void
   looks: () => boolean
+  // The viewer's tilt of a phone, -1..1 each way (device_tilt.ts); a fractal film has nothing it moves
+  setTilt: (x: number, y: number) => void
   // Settings the viewer took over, and the film's own values for the Settings panel; null with no scene
   setOverrides: (values: Record<string, unknown>) => void
   filmValues: (keys: readonly string[]) => Record<string, unknown> | null
@@ -198,13 +200,13 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
   if (film.kind === 'film') {
     // A fresh plan each time: a player writes the tracks into its plan as it plays
     const player = await createFilmPlayer(planFilm(film.source), pixel, film.images)
-    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, setOverrides: player.setOverrides, filmValues: player.filmValues }
+    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues }
   }
   if (film.kind === 'fractal') {
     const plan = planFractal(film.source)
     await loadFonts(plan)
     const player = createFractalPlayer(plan, pixel)
-    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, setOverrides: () => {}, filmValues: () => null }
+    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, setTilt: () => {}, setOverrides: () => {}, filmValues: () => null }
   }
   const plan = planReel(film.source)
   const player = await createReelPlayer(plan, pixel, { images: film.images }, Math.min(first, plan.frames - 1))
@@ -216,6 +218,7 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
     dispose: player.dispose,
     setLook: player.setLook,
     looks: player.looks,
+    setTilt: player.setTilt,
     setOverrides: player.setOverrides,
     filmValues: player.filmValues
   }
@@ -420,11 +423,13 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   // A new player, made for frame `first`: the way back, since a scene only goes forward
   // The viewer's turn of the camera, kept for a player made anew
   const look = { yaw: 0, pitch: 0 }
+  const tilt = { x: 0, y: 0 }
   let overrides: Record<string, unknown> = {}
   const renew = async (first: number) => {
     player.dispose()
     player = await makePlayer(film, pixel, first)
     player.setLook(look.yaw, look.pitch)
+    player.setTilt(tilt.x, tilt.y)
     player.setOverrides(overrides)
     if (disposed) player.dispose()
     drawn = -1
@@ -575,6 +580,12 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       look.yaw = yaw
       look.pitch = pitch
       player.setLook(yaw, pitch)
+    },
+    // The viewer's tilt of a phone: the frames that follow slide the sky and turn a globe by it
+    setTilt (x: number, y: number) {
+      tilt.x = x
+      tilt.y = y
+      player.setTilt(x, y)
     },
     // Settings the viewer took over from the film, from the next frame on; a seek finds the film with them
     setOverrides (values: Record<string, unknown>) {

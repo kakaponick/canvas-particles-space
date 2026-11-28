@@ -165,6 +165,15 @@ export interface SceneInput {
   params: IntroParams
   hidden: Record<IntroLayer, boolean>
   reducedMotion: boolean
+  // The viewer's tilt of a phone (device_tilt.ts), each way -1..1; zero in a render and wherever none is fed
+  tilt: ViewerTilt
+}
+
+// Where the viewer's eye has moved to beside the screen, as a phone's tilt says: x to the right, y up, -1..1
+// at the fullest tilt. The flat sky slides by Tilt Parallax against it, and a film's globe turns by its own
+export interface ViewerTilt {
+  x: number
+  y: number
 }
 
 // Where the black hole heads, in CSS pixels, while it follows a pointer or is carried by one
@@ -543,6 +552,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       skyVanishY: 0,
       skySize: 0,
       skyBend: 0,
+      skyShiftX: 0,
+      skyShiftY: 0,
       gravityWaveX: 0,
       gravityWaveY: 0,
       companionX: 0,
@@ -2290,6 +2301,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.skyVanishY = settings.vanishY
     composite.skySize = state.skySize
     composite.skyBend = state.skyEaseBend
+    // The eye moved beside the screen sees the far sky slide the other way to the near globe, which it sees
+    // from that side: the sky is read that far the way the eye went, so it moves the other way
+    const skySlide = reducedMotion ? 0 : state.skyParallax * shortSide
+    composite.skyShiftX = -from.tilt.x * skySlide
+    composite.skyShiftY = from.tilt.y * skySlide
     composite.starFlare = params.starFlare
     // The nebula is part of the sky: it shows as the opening lets the stars show
     composite.nebula = intro.backgroundStars * state.nebula

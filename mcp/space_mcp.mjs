@@ -573,7 +573,7 @@ async function filmPictures (page, film, input) {
   const missing = []
   const tokens = []
   for (const [index, graphic] of graphics.entries()) {
-    const src = graphic?.kind === 'image' && typeof graphic.src === 'string' ? graphic.src.trim() : ''
+    const src = ['image', 'globe'].includes(graphic?.kind) && typeof graphic.src === 'string' ? graphic.src.trim() : ''
     if (src === '' || src in images || ['data:', 'blob:', 'http://', 'https://'].some(start => src.toLowerCase().startsWith(start))) continue
     const file = path.resolve(process.cwd(), src)
     if (!PICTURES.includes(path.extname(file).toLowerCase())) {

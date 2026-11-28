@@ -94,7 +94,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     settings: plan.settings,
     params: plan.params,
     hidden: plan.hidden,
-    reducedMotion: false
+    reducedMotion: false,
+    // The viewer's tilt of a phone in the film mode (setTilt); a render has none, and every frame is its own
+    tilt: { x: 0, y: 0 }
   }
   const scene = createScene(gl, plan.seed, input)
   if (!scene) fail('The scene could not start: its shaders did not build')
@@ -235,7 +237,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       ctx.globalAlpha = 1
     }
     crowd.strokes.length = 0
-    if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd)
+    if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd, input.tilt)
     if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd)
   }
 
@@ -245,6 +247,12 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     look.pitch = pitch
   }
   const looks = () => plan.settings.threeD === true
+  // The viewer's tilt of a phone, -1..1 each way: the sky slides by Tilt Parallax and a globe turns by its
+  // parallax from the next frame on. View only, as the turn is: a render and a save never set it
+  const setTilt = (x: number, y: number) => {
+    input.tilt.x = x
+    input.tilt.y = y
+  }
   // The settings the viewer has taken over, by key, from the next step on; an empty object gives them back
   const setOverrides = (values: Record<string, unknown>) => {
     overrides = values
@@ -260,7 +268,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, setOverrides, filmValues }
+  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, setTilt, setOverrides, filmValues }
 }
 
 // One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film

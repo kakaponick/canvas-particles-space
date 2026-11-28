@@ -8,6 +8,7 @@ import { SIMULATION_SETTING_KEYS } from './simulation_presets'
 import type { Patch } from './agent_values'
 import { LIBRARY, addressName, baseName, libraryAudio, libraryFilmOf, libraryText, resolveLibraryFilm } from './film_library'
 import type { GivenFile, LivePlayer, LoadedFilm } from './film_live'
+import { askDeviceTilt, watchDeviceTilt } from './device_tilt'
 
 const engine = () => import('./film_live')
 const PROGRESS_MS = 250
@@ -79,9 +80,21 @@ function stopPlayer (keep = true) {
   if (keep) keepPosition(true)
   settleLook()
   players++
+  stopTilt?.()
+  stopTilt = null
   player?.dispose()
   player = null
   stage?.replaceChildren()
+}
+
+// The viewer's tilt of a phone, handed to the player as it comes: the film's sky slides by its Tilt Parallax
+// and its globes turn by their parallax. View only, as the turn is; reduced motion keeps the picture still
+let stopTilt: (() => void) | null = null
+function followTilt () {
+  stopTilt?.()
+  stopTilt = null
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  stopTilt = watchDeviceTilt(tilt => player?.setTilt(tilt.x, tilt.y))
 }
 
 // Makes the player for the loaded film on the stage, paused on its first frame unless it may start
@@ -121,6 +134,7 @@ async function startPlayer () {
     }
     player = made
     made.setOverrides(overrides)
+    followTilt()
     made.canvas.className = 'h-full w-full object-contain'
     made.canvas.setAttribute('role', 'img')
     made.canvas.setAttribute('aria-label', `The film ${useFilmStore.getState().entry?.name ?? ''}`)
@@ -288,6 +302,8 @@ export function toggleLoop () {
 }
 
 export function togglePlaying () {
+  // A click or a tap is the only time Safari may ask for the phone's tilt
+  askDeviceTilt()
   if (!player) return
   if (useFilmStore.getState().playing) player.pause()
   else player.play()

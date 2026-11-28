@@ -62,8 +62,9 @@ export const CAPTION_FONTS: readonly CaptionFont[] = [...(Object.keys(TITLE_FONT
 export const CAPTION_REVEALS = ['letters', 'words', 'lines'] as const
 export const CAPTION_ALIGNS = ['left', 'center', 'right'] as const
 
-// What a film draws over its picture besides words: lines and arrows, circles, boxes, small charts, pictures
-export const GRAPHIC_KINDS = ['line', 'circle', 'rect', 'plot', 'image'] as const
+// What a film draws over its picture besides words: lines and arrows, circles, boxes, small charts, pictures,
+// and a globe, a ball wrapped in a map that the viewer's tilt of a phone turns
+export const GRAPHIC_KINDS = ['line', 'circle', 'rect', 'plot', 'image', 'globe'] as const
 export type GraphicKind = typeof GRAPHIC_KINDS[number]
 export const GRAPHIC_ARROWS = ['end', 'start', 'both', 'middle'] as const
 // What a place rides with: the frame, one of the two black holes, or the space sheet
@@ -161,9 +162,18 @@ export interface FilmGraphic {
   // The curve is drawn only up to this x, and a dot stands on it at this one
   upTo: FilmNumber | null
   marker: FilmNumber | null
-  // A picture: where it is read from, and how wide it is drawn
+  // A picture: where it is read from, and how wide it is drawn; a globe's map, and the ball's width
   src: string
   imageWidth: FilmNumber
+  // A globe: the place of its world that faces the camera, degrees north and east; where its sun stands, in
+  // shares of its radius from its middle (x right, y up; 1 out the terminator crosses the middle, 2 is behind
+  // it); the share of light its night side keeps; how much of its edge the air hazes, in the shape's colour;
+  // and the degrees the camera swings round it when the viewer tilts the phone fully (film_globe.ts)
+  face: readonly [FilmNumber, FilmNumber]
+  light: readonly [FilmNumber, FilmNumber]
+  night: FilmNumber
+  haze: FilmNumber
+  parallax: number
 }
 
 export interface FilmCaption {
@@ -368,8 +378,19 @@ export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   circle: ['center', 'radius', 'radiusY', 'arc', 'turn', 'arrow', 'fillAt'],
   rect: ['center', 'size', 'round'],
   plot: ['box', 'x', 'y', 'points', 'series', 'xLabel', 'yLabel', 'labelSize', 'plate', 'upTo', 'marker'],
-  image: ['src', 'center']
+  image: ['src', 'center'],
+  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'haze', 'parallax']
 }
+// The kinds read from a picture before the first frame
+export const PICTURE_KINDS: readonly GraphicKind[] = ['image', 'globe']
+// A globe's defaults: its sun high on the left, a night that keeps a trace of light, no air at its edge (a
+// tinted rim read as a glow), and the degrees its camera swings round it at the viewer's fullest tilt, of at
+// most MAX_PARALLAX
+const GLOBE_LIGHT = [-0.4, 0.35] as const
+const GLOBE_NIGHT = 0.06
+const GLOBE_HAZE = 0
+const GLOBE_PARALLAX = 20
+export const MAX_PARALLAX = 60
 const GRAPHIC_WIDTH = 0.004
 const GRAPHIC_DASH = [0.012, 0.009] as const
 // The weight a caption's letters are drawn at when it names none
@@ -748,7 +769,7 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       fade: clamp(entry.fade === undefined ? CAPTION_FADE : asNumber(`${where}.fade`, entry.fade), 0, (to - from) / 2),
       color,
       opacity: number('opacity', 1),
-      width: kind === 'image' ? 0 : clamp(entry.width === undefined ? GRAPHIC_WIDTH : asNumber(`${where}.width`, entry.width), 0, 0.1),
+      width: PICTURE_KINDS.includes(kind) ? 0 : clamp(entry.width === undefined ? GRAPHIC_WIDTH : asNumber(`${where}.width`, entry.width), 0, 0.1),
       dash,
       glow: number('glow', 0),
       fill: entry.fill === undefined ? null : colorOf('fill', entry.fill, ''),
@@ -779,7 +800,12 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       upTo: null,
       marker: null,
       src: '',
-      imageWidth: 1
+      imageWidth: 1,
+      face: [0, 0],
+      light: [0, 0],
+      night: 0,
+      haze: 0,
+      parallax: 0
     }
 
     if (kind === 'line') {
@@ -811,6 +837,23 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       graphic.src = entry.src.trim()
       graphic.center = place('center')
       graphic.imageWidth = number('width', 0.3)
+    } else if (kind === 'globe') {
+      if (typeof entry.src !== 'string' || entry.src.trim() === '') fail(`${where}.src takes the globe's map: an equirectangular picture, longitude -180..180 left to right and latitude 90..-90 top to bottom`)
+      graphic.src = entry.src.trim()
+      graphic.center = place('center')
+      graphic.imageWidth = number('width', 0.3)
+      const twoNumbers = (key: string, what: string, fallback: readonly [number, number]) => {
+        const two = entry[key]
+        if (two === undefined) return fallback
+        if (!Array.isArray(two) || two.length !== 2) fail(`${where}.${key} takes ${what}`)
+        return [number(`${key}[0]`, fallback[0], two[0]), number(`${key}[1]`, fallback[1], two[1])] as const
+      }
+      graphic.face = twoNumbers('face', '[north, east] in degrees: the place of the world that faces the camera', [0, 0])
+      graphic.light = twoNumbers('light', '[dx, dy] in shares of the radius: where the sun stands over the ball', GLOBE_LIGHT)
+      if (entry.turn !== undefined) graphic.turn = number('turn', 0)
+      graphic.night = number('night', GLOBE_NIGHT)
+      graphic.haze = number('haze', GLOBE_HAZE)
+      graphic.parallax = entry.parallax === undefined ? GLOBE_PARALLAX : inRange(`${where}.parallax`, entry.parallax, -MAX_PARALLAX, MAX_PARALLAX, notes)
     } else {
       const box = entry.box
       if (!Array.isArray(box) || box.length !== 4) fail(`${where}.box takes [left, top, width, height] in shares of the frame, e.g. [0.62, 0.12, 0.3, 0.3]`)
@@ -1222,9 +1265,11 @@ function describeTimeline (plan: FilmPlan) {
       ? `${graphic.arrow ? 'an arrow' : graphic.smooth ? 'a curve' : 'a line'} through ${graphic.points.length} places ${where(graphic.points[0])}`
       : graphic.kind === 'plot'
         ? `a plot of ${graphic.series.length === 1 ? `${graphic.series[0].points.length} points` : `${graphic.series.length} curves`}, x ${graphic.xRange.join('..')}, y ${graphic.yRange.join('..')}`
-        : graphic.kind === 'image'
-          ? `the picture ${graphic.src.startsWith('data:') ? 'given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
-          : `${graphic.kind === 'circle' ? (graphic.arc ? 'an arc' : 'a circle') + ` of radius ${amount(graphic.radius)}` : 'a box'} ${where(graphic.center)}`
+        : graphic.kind === 'globe'
+          ? `a globe of ${graphic.src.startsWith('data:') ? 'a map given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
+          : graphic.kind === 'image'
+            ? `the picture ${graphic.src.startsWith('data:') ? 'given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
+            : `${graphic.kind === 'circle' ? (graphic.arc ? 'an arc' : 'a circle') + ` of radius ${amount(graphic.radius)}` : 'a box'} ${where(graphic.center)}`
     entries.push({ at: graphic.from, text: `${span(graphic.from, graphic.to)}  draws ${what}${graphic.draw > 0 ? `, drawn over ${seconds(graphic.draw)} s` : ''}` })
   }
   return entries.sort((a, b) => a.at - b.at).map(entry => entry.text)
@@ -1417,6 +1462,16 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              image: "src", "center", "width" (its height follows the picture). src is a URL
                                or a data URL; through the film server also a path on its machine, from the
                                folder the server runs in. Read before the first frame
+                             globe: a ball in 3D wrapped in a map. "src" an equirectangular map, read as an
+                               image's (longitude -180..180 left to right, latitude 90..-90 top to bottom),
+                               "center", "width" (the ball's), "face": [north, east] degrees facing the camera,
+                               "turn" (degrees about the line of sight; 0 has north up), "light": [dx, dy]
+                               where the sun stands in shares of the radius (default [-0.4, 0.35]; 1 out lights
+                               half, 2 lights it from behind), "night" (light its night side keeps, 0.06),
+                               "haze" (air tinting its edge in "color", 0 none to 1), "parallax": degrees the camera
+                               swings round it as a viewer tilts a phone fully in the film mode (20, up to
+                               ${MAX_PARALLAX}; a render has no tilt). "glow" is a halo of air round it; face and light
+                               take names, so a values track spins it
                              Every kind: from, to, fade, "color" and "fill" '#rrggbb', "opacity",
                              "fillOpacity", "fillTo" '#rrggbb' (the fill turns to it: from fillAt to the edge
                              of a circle, from the top to the bottom of any other outline), "width" (the stroke, a share of the short side, so a zoom does not

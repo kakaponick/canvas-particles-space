@@ -665,6 +665,7 @@ export const compositeFragmentShaderSource = `
   uniform float u_skySphere;     // how far the sky has turned from the flat mode's backdrop (0) to the sphere round the 3D camera (1)
   uniform vec4 u_skyLens;        // the sky's centre on the picture and the focal length the camera sees it through, then the radius of its sphere, CSS pixels
   uniform float u_skyBend;       // while 3D eases in, the share by which the flat backdrop is read where the camera's ray meets the plane ahead rather than on the screen
+  uniform vec2 u_skyShift;       // CSS pixels the flat backdrop is read away from its place, as the viewer's tilt slides it (Tilt Parallax)
   uniform float u_backgroundStars;
   uniform float u_starCell;        // CSS pixels per background-star cell
   uniform float u_starDensity;     // share of cells holding a star
@@ -1188,15 +1189,15 @@ ${DENT_GLSL}
   // into 3D, by Ease Bend (u_skyBend), where the camera's ray meets the plane of the box's face ahead, so the
   // backdrop turns with the camera as the sphere comes in, as the Lensed Grid does. A point of that plane seen
   // at a slant is farther, and its light falls as a star's does with the square of its distance; nothing of
-  // it is behind the plane. shown is the share of its light kept
+  // it is behind the plane. shown is the share of its light kept. The viewer's tilt slides it by u_skyShift
   vec2 flatAt (vec2 cssPx, out float shown) {
     shown = 1.0;
-    if (u_skyBend <= 0.0) return cssPx;
+    if (u_skyBend <= 0.0) return cssPx + u_skyShift;
     vec3 ray = skyRay(cssPx);
     float ahead = ray.z / length(ray);
     shown = 1.0 - u_skyBend + u_skyBend * max(ahead, 0.0) * max(ahead, 0.0);
-    if (ray.z <= 0.0) return cssPx;
-    return mix(cssPx, u_skyLens.xy + ray.xy * (u_skyLens.z / ray.z), u_skyBend);
+    if (ray.z <= 0.0) return cssPx + u_skyShift;
+    return mix(cssPx, u_skyLens.xy + ray.xy * (u_skyLens.z / ray.z), u_skyBend) + u_skyShift;
   }
 
   // The light of a star, by the key of its cell, the draw that put it there, and its distance from the
