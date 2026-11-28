@@ -1505,11 +1505,10 @@ Recipes
                              "gravityStrength": 5, "gravityReach": 8, "baseSpeed": 1, "trailIntensity": 0.08 }
                            (a grown look: inertia keeps the speed gravity gives, the swirl turns it, and near passes
                            close into a bright ring round the shadow; the warm-up gathers it before the first frame)
-  Matter on the sheet:     "intro": false, "warmup": 10, "settings": { "gridSheet": 0.85, "gridTilt": 66, "gridDepth": 6,
-                             "blackHoleY": 0.7, "gridRide": 1, "gridRideSoft": 0.01, "fieldAtHole": 1,
-                             "lensingEnabled": false }
-                           (a grown look: the particles lie on the surface as the vectors of space; the setup that
-                           keeps the well full and the motions on it are in
+  Matter on the sheet:     "intro": false, "warmup": 8, "settings": { "gridSheet": 0.85, "gridTilt": 66, "gridDepth": 6,
+                             "blackHoleY": 0.7, "gridRide": 1, "gravityReach": 9, "lensingEnabled": false }
+                           (a grown look: matter lives in the hole's equator, a disc circling on the sheet that
+                           plunges down the throat; the setup and the motions on it are in
                            .claude/skills/space-scene/references/films.md, "On the sheet")
   Lens made visible:       "settings": { "gridSky": 0.5 }
   Stars on tight orbits:   "settings": { "orbitCount": 12, "orbitEccentricity": 0.7, "orbitTrail": 10 }

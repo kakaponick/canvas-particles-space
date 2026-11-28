@@ -1011,47 +1011,57 @@ straight-on (section 11).
   wells as they land on the sheet and stalls where the orbit is seen edge-on; at 1 it turns at the pair's
   own even pace.
 
-### Particles on the sheet: the vectors of space
+### Particles on the sheet: matter that lives in the equator
 
-Gate: `gridRide` above 0, and the setup that makes the well fill and read, each knob with its cause
-(`gridRideSoft` 0.01, `baseSpeed` 0, `lensingEnabled` false, `fieldAtHole` 1, `particleSizeMin` raised to
-`particleSize`): films.md, "On the sheet".
+Gate: `gridRide` above 0 (the share of the field that lives on the sheet) with a hole and `gravityStrength`
+above 0, `lensingEnabled` false (the lens bends the sky round the hole, not the sheet), and the sheet's
+setup of films.md, "On the sheet".
 
 | What | Keys |
 |---|---|
-| The share of the way the particles are moved onto the sheet (0 leaves them where they fly), and the half thickness in radii of the slab round the equator whose particles are | `gridRide`, `gridRideDepth` |
-| The slab: the share it fades over, its depth on the far side, the share of the sheet's waves its particles go with, the most of a stroke cut at the near plane rather than dropped | `gridRideSoft`, `gridRideFar`, `gridRideWave`, `gridRideCut` |
-| How far a stroke the sheet stretches or squeezes keeps the light of its own move | `gridRideStretch` |
+| The share of the field that lives on the sheet (0 leaves it all in flight), and its speed round the hole at birth, a share of a circular orbit's | `gridRide`, `gridRideOrbit` |
+| What moves it: the pull, the last stable orbit, the spiral in, the scatter of its orbits, which way round | `gravityStrength`, `gravityRelativity`, `fieldViscosity`, `fieldOrbitScatter`, the sign of `orbitalStrength` |
+| Where it is born, between the last stable orbit and this many radii | `gravityReach` |
+| Its light: its speed across the screen, its climb out of the well, its own motion | `speedGlow`, `speedGlowKnee`, `gravityRedshift`, `particleDoppler`, `particleBeam` |
+| How far a stroke the sheet stretches or squeezes keeps the light of its move in the plane | `gridRideStretch` |
+| The share of the sheet's waves it goes with; the most of a stroke cut at the near plane rather than dropped | `gridRideWave`, `gridRideCut` |
+| The slab round the equator whose flows are laid on the sheet: its half thickness in radii, the share it fades over, its depth on the far side | `gridRideDepth`, `gridRideSoft`, `gridRideFar` |
 
-- `gridRide` makes the particles the sheet's vectors: each stroke lies on the surface and shows where
-  matter, or space, goes on it. What falls goes down the well's wall, what circles wraps its mouth, and from
-  above the same matter is the disc round the shadow. Only where they are drawn changes; their motion is
-  set as without the sheet. With `gridRide` 0 they stay in the plane of the screen and float in front of a
-  tilted sheet.
-- The steep throat is where a small step toward the hole is a long fall down the wall, and seen from
-  above that wall is foreshortened into a thin ring round the shadow. `gridRideStretch` 1 spreads each
-  stroke's light over the length the sheet gives it, so the matter on the sheet is bright and fades down
-  the wall in a gradient, the throat's grid showing through, instead of a tube of long white strokes that
-  stands out of the sheet at a hard line (from the side) or a solid white ring (from above). 0 is the
-  diagram's look, every stroke as bright as its own move.
-- In the flat mode `gridTilt` is the camera: tilting it streaks the trails as a camera move does. In 3D
-  the particles stand on the sheet where it lies, and every move of the camera sees the two together.
-  There the field's gravity ends at a sphere, so the field lines only a band round the well's mouth; a flow
-  lines the wall (films.md, "On the sheet").
-- `gridRideDepth` decides which particles ride: those within it of the equator, wholly in the plane and
-  fading to none at its edge (`gridRideSoft` shapes that fade, `gridRideFar` the depth behind the plane).
-  The default reaches the whole column, but at the default `gridRideSoft` only what flies in the plane
-  rides wholly: the rest is drawn part of the way between its flight and the surface, a dusting over the
-  flat part that, where gravity gathers it at the hole from every depth, hangs as a white ball over the
-  shadow from the side. `gridRideSoft` 0.01 lays the whole slab on the surface, and the gathered matter
-  then streaks the well's wall. A low value (2) rides only the matter near the hole's depth, and the
-  flight streams across the sheet and hides it: lower it only for a shot about a thin disc. It is in hole radii, so a small hole (`blackHoleSize` 4) has a thin
-  slab and its gathered matter hangs as a cloud off the well: raise it to 400, with `gridRideSoft` 0.01.
-- `gridRideWave` 1, the default, lifts the riders (the field's and the flows') with the sheet's waves by
+- A particle on the sheet is matter in the main hole's equator, with a place and a speed of its own there,
+  moved by the field's gravity: the Paczynski-Wiita pull the orbiting stars and matter in orbit feel, a
+  second hole's pull, and `fieldViscosity`, which takes its angular momentum. It is born evenly in radius
+  between the last stable orbit and `gravityReach`, so the disc is denser toward the hole. Base Speed,
+  Inertia and Orbital Force do not move it; the sign of `orbitalStrength` says which way round it goes.
+- It is drawn on the surface where the sheet's own measure puts it (docs/scene.md, "Particles on the
+  sheet"): as deep as its own clock is slowed. So the last stable orbit, three Schwarzschild radii, is a
+  ring on the throat's wall about two fifths of the way down, and inside it the plunge runs down the wall
+  to the throat's bottom, where the shadow takes it and it is born again.
+- `gridRideOrbit` is the sentence of the shot: 1 is a disc, circling, that `fieldViscosity` winds in (at
+  its default 0.01 slowly, the tube below the ring thin; 0.04 to 0.05 a steady stream down the throat);
+  0.8 a disc of ellipses whose low ends dip in; 0.4 matter swinging in from every side and streaming down
+  the wall; 0 a fall from rest straight down the spokes.
+- The plunge moves at about half the speed of light, so at the default Doppler and Beaming its side coming
+  toward the camera is bright and the side going away nearly dark, and Redshift dims it near the shadow:
+  from the side the throat shows a bright plume on one wall, as an image of a real disc does. Doppler 0
+  and Redshift 0 light the whole tube alike, the diagram's look.
+- The steep throat is where a small step in the plane is a long fall down the wall, and seen from above
+  that wall is foreshortened into a thin ring round the shadow. `gridRideStretch` 1 spreads each stroke's
+  light over the length the sheet gives it, so the matter fades down the wall instead of filling it with
+  long white strokes, or from above closing into a solid white ring; 0 lights a stroke by its length on
+  the screen, so the plunge streaks white.
+- The count is the shot's: the disc covers the sheet out to `gravityReach`, and from the side the flat
+  part's strokes crowd. Sweep `numParticles` and `baseBrightness` at the shot's framing until the sheet's
+  lines show through the streaks.
+- In the flat mode `gridTilt` is the camera: tilting it streaks the trails as a camera move does
+  (`trailIntensity` 0.5 for the move). In 3D the matter stands on the sheet where it lies, and every move of
+  the camera sees the two together.
+- `gridRideWave` 1, the default, lifts the matter on the sheet and the flows with the sheet's waves by
   `gridWaveLift`, and their motion on the moving surface lights them, so a ringdown sweeps a bright ring
   across the matter; 0 holds them on a still sheet while it ripples beneath them.
-- `gridRideCut` 1 cuts each ridden stroke at the sheet camera's near plane, so the matter runs right up to
-  the camera; 0 drops every stroke that crosses it, a ragged edge.
+- `gridRideCut` 1 cuts each stroke on the sheet at the sheet camera's near plane, so the matter runs right
+  up to the camera; 0 drops every stroke that crosses it, a ragged edge.
+- `gridRideDepth`, `gridRideSoft` and `gridRideFar` are the flows' alone: a flow within the slab is laid on
+  the surface, wholly in the plane and fading to none at the slab's edge.
 
 ### The lensed grid
 

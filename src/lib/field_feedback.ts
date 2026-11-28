@@ -258,7 +258,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext): FieldFeedback 
       gl.uniform2f(stepUniforms.paletteSize, colors, input.palette.totalWeight)
     }
     gl.uniform1ui(stepUniforms.tick, (Math.imul(input.fieldSeed | 0, 0x9e3779b1) + input.fieldTick) >>> 0)
-    // Particles on Sheet: the surface, the pose it is seen through and the slab whose particles ride
+    // Particles on Sheet: the surface and the pose it is seen through, which the matter on it is drawn on
     const sheet = settings.sheet
     if (settings.ride > 0) {
       gl.uniform4f(stepUniforms.ride, settings.ride, Math.max(settings.rideDepth, 0.001), sheet.unit, sheet.shared)

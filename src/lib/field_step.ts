@@ -6,8 +6,9 @@
 // The laws are the two loops this shader took over, the flat one and the one in space (3D): the flight
 // towards the camera, the pull of the holes within Gravity Reach, the orbital force, the spin's drag, the
 // speed Inertia keeps, capture at the horizon and rebirth beyond it, the light a capture leaves in the
-// photon ring, the stroke's width and opacity, the reveal of the opening and Particles on Sheet. A new law
-// of the particles is a few lines of stepFlat and of stepSpace.
+// photon ring, the stroke's width and opacity and the reveal of the opening. A new law of the particles is
+// a few lines of stepFlat and of stepSpace. A third loop, stepSheet, moves what lives on the sheet
+// (Particles on Sheet): matter in the main hole's equator, drawn on the sheet's surface where it stands.
 // A random number is drawn from the particle's own number and the step's, so the same seed and the same
 // steps give the same field on the same machine.
 import { RING_BINS } from './ring_energy'
@@ -47,7 +48,7 @@ const STEP_KEYS = [
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'speedGlow', 'speedKnee', 'revealRadius', 'revealX',
   'revealY', 'revealFeather', 'opacityScale', 'threeD', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
   'companionWorldY', 'companionWorldZ', 'endFade', 'frontAway', 'frontDepth', 'frontReach', 'holeSeen', 'companionSeen', 'holeFront', 'companionFront',
-  'frontLetGo', 'frontPower', 'frontBend', 'frontBetween', 'holeEinstein', 'companionEinstein', 'spinShape', 'spinTurn', 'redshift', 'lightSpread', 'sizeSpread', 'rideStretch',
+  'frontLetGo', 'frontPower', 'frontBend', 'frontBetween', 'holeEinstein', 'companionEinstein', 'spinShape', 'spinTurn', 'redshift', 'lightSpread', 'sizeSpread', 'rideStretch', 'sheetOrbit',
   'relativity', 'orbitShare', 'orbitRadius', 'orbitSpread', 'orbitThick', 'orbitScatter', 'orbitSecond', 'orbitEscape', 'orbitSense', 'viscosity',
   'holeVelX', 'holeVelY', 'holeVelZ', 'companionVelX', 'companionVelY', 'companionVelZ', 'doppler', 'beam', 'shiftTint',
   'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstSpread', 'burstSeed'
@@ -154,6 +155,16 @@ ${STEP_DEFINES}
   // The fastest a particle is taken to move for its light, as a share of the speed of light: past it the
   // Doppler factor has no end
   const float MOST_BETA = 0.98;
+  // The speed share that marks a particle living on the sheet (stepSheet): its place is then where it stands
+  // in the main hole's equator, in the hole's radii, and its speed is in those radii per 60 Hz frame
+  const float SHEET_PLACE = -2.0;
+  // The most pieces a frame of a particle on the sheet is stepped in (a bound the shader's time holds), and
+  // the share of its distance from the nearer hole a piece may carry it: near the hole an orbit takes a few
+  // frames, and longer pieces cut its curve into a polygon and fling what passes close out of the field
+  const int SHEET_STEPS = 24;
+  const float SHEET_PIECE = 0.04;
+  // A particle on the sheet that flies this many times Gravity Reach from the hole is made anew
+  const float SHEET_ESCAPE = 1.6;
 
   vec4 place;
   vec4 drift;
@@ -182,6 +193,8 @@ ${STEP_DEFINES}
   vec3 rideTo;
   vec2 strokeLook;
   vec2 strokeMeasure;
+  // The particle lives on the sheet (stepSheet): its stroke lies on the surface whole
+  bool sheetLaid;
 
   // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
   // Falloff 2, Newton's law, and the power the knob names otherwise
@@ -277,6 +290,177 @@ ${STEP_DEFINES}
   float ownSecond () {
     return drawn(uint(gl_VertexID) * 1597334677u + 2654435769u);
   }
+  // A number in [0, 1) of this particle alone, the same in every step: below Particles on Sheet it lives on
+  // the sheet
+  float ownSheet () {
+    return drawn(uint(gl_VertexID) * 2166136261u + 16777619u);
+  }
+
+  // ---- Particles on Sheet: matter that lives in the main hole's equator ----
+  // A particle on the sheet has a place in the equator and a speed there, in the main hole's radii, and moves
+  // by the law the flight's matter in orbit moves by: the Paczynski-Wiita pull (wellPull), whose last stable
+  // orbit stands at three Schwarzschild radii and inside which matter plunges, a second hole's pull, and
+  // Viscosity, which takes its angular momentum so that it spirals in. It is drawn on the sheet where the
+  // sheet's own measure puts it: the sheet stands where light passing the hole at a distance is seen and lies
+  // as deep as time is slowed at the nearest that light comes (dent() in webgl_shaders.ts), so a body at r
+  // stands where light whose nearest approach is r is seen, b = r / sqrt(1 - r_s / r), and lies as deep as
+  // its own clock is slowed. Its last stable orbit is then a ring on the wall of the throat, and inside it
+  // the plunge runs down the wall to the throat's bottom at the photon sphere, where the shadow takes it.
+
+  // The main hole's well on the sheet in the hole's radii: the share of the hole's radius its throat stands
+  // at (Well Width), and the distance from the hole inside which the well's bottom takes a particle: the
+  // photon sphere of the hole the well is drawn for, or the surface of a star in its stead
+  vec2 sheetWell () {
+    float width = u_sheetWell.x / max(u_ride.z * s_holeRadius, 0.000001);
+    float bottom = 1.5 / SHADOW_RADII;
+    if (u_sheetWell.w >= 1.0) {
+      // The star's radius is the nearest approach of light seen grazing its surface (sheetDent)
+      float x = 1.0 / u_sheetWell.w;
+      bottom = 1.0 / SHADOW_RADII / (x / (3.0 * cos(acos(-x) / 3.0)));
+    }
+    return vec2(width, bottom * width);
+  }
+
+  // Where the sheet draws a body at "at" (the hole's radii, in the equator): the place of the plane, CSS pixels
+  // seen straight on at the hole's distance, where light whose nearest approach is that distance is seen
+  vec2 sheetSpot (vec2 at, float width) {
+    float r = length(at);
+    if (r <= 0.000001) return vec2(0.0);
+    float own = max(r / width, 1.5 / SHADOW_RADII);
+    float seen = own / sqrt(max(1.0 - 1.0 / (SHADOW_RADII * own), 0.000001));
+    return at * (seen * width * s_holeRadius / r);
+  }
+
+  // The pull at "at" (the hole's radii) in radii per 60 Hz frame squared: the main hole's and the second's,
+  // the same law the flight's matter in orbit feels, in its own measure
+  vec2 sheetPull (vec2 at, vec2 second, float secondRadius) {
+    float toRadii = s_gravityStrength * 0.6 / max(s_holeRadius, 0.000001);
+    float r = max(length(at), 0.000001);
+    vec2 pull = -at / r * (toRadii * pullFall(1.0 / (r * r)) * wellPull(r, 1.0));
+    if (secondRadius > 0.0) {
+      vec2 toSecond = second - at;
+      float d = max(length(toSecond), 0.000001);
+      pull += toSecond / d * (toRadii * pullFall(secondRadius * secondRadius / (d * d)) * wellPull(d, secondRadius));
+    }
+    return pull;
+  }
+
+  // A particle born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc fed from
+  // outside is, between the last stable orbit (or just outside the well's
+  // bottom, if that is wider) and Gravity Reach, moving round the hole the way Orbital Force turns at Sheet
+  // Orbit of a circular orbit's speed there, scattered by Orbit Scatter. At Sheet Orbit 1 it circles and
+  // Viscosity winds it in; below 1 it falls in on an ellipse, at 0 straight down the well
+  void sheetBirth (float alpha) {
+    vec2 well = sheetWell();
+    float inner = max(3.0 / SHADOW_RADII, well.y * 1.2);
+    float outer = max(s_gravityReach / max(s_holeRadius, 0.000001), inner * 1.5);
+    float r = mix(inner, outer, chance());
+    float angle = chance() * TWO_PI;
+    vec2 outward = vec2(cos(angle), sin(angle));
+    vec2 at = outward * r;
+    float circular = sqrt(length(sheetPull(at, vec2(0.0), 0.0)) * r);
+    float scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
+    // The flat orbital force turns a particle toward (-toHole.y, toHole.x), as orbitBirth sets it going
+    vec2 along = vec2(outward.y, -outward.x) * s_orbitSense;
+    place = vec4(at, 0.0, SHEET_PLACE);
+    drift = vec4(along * (circular * s_sheetOrbit * scatter), 0.0, alpha);
+  }
+
+  // The loop on the sheet: the particle moves in the equator by the pull of the holes in pieces each short
+  // beside its distance from the nearer hole, never faster than light,
+  // loses angular momentum to Viscosity, is taken at the well's bottom (or a second hole's throat) and made
+  // anew, and its stroke is laid on the surface from where the sheet drew it to where it draws it now
+  void stepSheet () {
+    vec2 well = sheetWell();
+    bool hasHole = s_hasHole > 0.5;
+    vec2 at = place.xy;
+    vec2 was = at;
+    vec2 speed = drift.xy;
+    float toRadii = 1.0 / max(u_ride.z * s_holeRadius, 0.000001);
+    vec2 second = u_sheetWell2.xy * toRadii;
+    float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2.w > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;
+    bool taken = false;
+    if (hasHole && s_gravityStrength > 0.0) {
+      float light = MOST_BETA * lightSpeed(1.0, 1.0 / max(s_holeRadius, 0.000001));
+      float left = s_frameScale;
+      for (int i = 0; i < SHEET_STEPS; i++) {
+        if (left <= 0.0) break;
+        float near = length(at);
+        if (secondRadius > 0.0) near = min(near, length(at - second));
+        vec2 pull = sheetPull(at, second, secondRadius);
+        float fast = max(length(speed), sqrt(length(pull) * max(near, 0.000001)));
+        float piece = i == SHEET_STEPS - 1 ? left : min(left, SHEET_PIECE * near / max(fast, 0.000001));
+        speed += pull * piece;
+        float fastest = length(speed);
+        if (fastest > light) speed *= light / fastest;
+        at += speed * piece;
+        left -= piece;
+        if (length(at) < well.y || (secondRadius > 0.0 && length(at - second) < secondRadius)) {
+          taken = true;
+          break;
+        }
+      }
+    } else {
+      at += speed * s_frameScale;
+    }
+    float r = length(at);
+    vec2 hole = vec2(s_holeX, s_holeY);
+    if (hasHole && taken) {
+      if (s_ringFed > 0.5) {
+        vec2 seen = u_sheetU.xy * at.x + u_sheetV.xy * at.y;
+        bool byMain = r < well.y;
+        deposit = vec3(seen, byMain ? s_ringCaptureEnergy : -s_ringCaptureEnergy);
+        if (!byMain && s_companionFed < 0.5) deposit = vec3(0.0);
+      }
+      reborn = 2;
+      return;
+    }
+    if (r > SHEET_ESCAPE * max(s_gravityReach / max(s_holeRadius, 0.000001), 3.0)) {
+      reborn = 1;
+      return;
+    }
+    // Viscosity round the nearer hole, as matter in orbit loses it in the other two loops
+    if (s_viscosity > 0.0 && r > 0.000001) {
+      vec2 centre = secondRadius > 0.0 && length(at - second) < r ? second : vec2(0.0);
+      vec2 outward = at - centre;
+      float away = length(outward);
+      if (away > 0.000001) {
+        outward /= away;
+        float radial = dot(speed, outward);
+        vec2 around = speed - outward * radial;
+        float turned = length(around) / away * s_frameScale;
+        speed = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
+      }
+    }
+    place.xy = at;
+    drift.xy = speed;
+
+    vec2 from = sheetSpot(was, well.x);
+    vec2 to = sheetSpot(at, well.x);
+    moved = to != from;
+    sheetLaid = true;
+    // Seen straight on at the hole's distance, which stroke() lays on the surface
+    strokeEnds = vec4(hole + from, hole + to);
+    rideFrom = vec3(from, 0.0);
+    rideTo = vec3(to, 0.0);
+    // Light from near the hole climbs out of its well, by the particle's own distance
+    float light = 1.0;
+    if (hasHole && s_redshift > 0.0) {
+      light = wellLight(r, 1.0);
+      if (secondRadius > 0.0) light *= wellLight(length(at - second), secondRadius);
+    }
+    // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
+    // camera bluer and brighter, the side going away redder and dimmer
+    if (s_doppler > 0.0 && hasHole && s_gravityStrength > 0.0) {
+      vec3 velocity = u_sheetU.xyz * speed.x + u_sheetV.xyz * speed.y;
+      vec3 place3 = u_sheetU.xyz * (to.x * u_ride.z) + u_sheetV.xyz * (to.y * u_ride.z) + u_sheetO.xyz;
+      float shift = dopplerShift(velocity, -normalize(place3), lightSpeed(1.0, 1.0 / max(s_holeRadius, 0.000001)));
+      light *= exp2(s_beam * shift);
+      strokeShift = shift * s_shiftTint;
+    }
+    strokeLook = vec2(0.0, light);
+    strokeMeasure = vec2(length(to - from), length(hole + to - vec2(s_revealX, s_revealY)));
+  }
 
   // A particle born in orbit (Orbit Birth): in the band Orbit Radius and Orbit Spread lay round the main
   // hole, or round the second by Around Second, evenly by area, in the main hole's equator (the plane
@@ -357,7 +541,7 @@ ${STEP_DEFINES}
   // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette
   // by its weight. One a horizon took comes back outside it, so a horizon wider than the birth disc cannot
   // swallow the whole field: a few places are tried, then it is put on the horizon's rim
-  void rebirth () {
+  void rebirth (bool onSheet) {
     bool inSpace = s_threeD > 0.5;
     // What a place at the far end is multiplied by to stand beside the horizon, and how far behind the
     // horizon's centre the far end lies
@@ -400,6 +584,10 @@ ${STEP_DEFINES}
     // 99% of particles stay near the base speed, 1% reach up to 100x
     float r = chance();
     look = vec3(phase, rate, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
+    if (onSheet) {
+      sheetBirth(alpha);
+      return;
+    }
     if (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && orbitBirth(alpha)) return;
     place = vec4(at, s_farZ, 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0));
     drift = vec4(0.0, 0.0, 0.0, alpha);
@@ -452,11 +640,11 @@ ${STEP_DEFINES}
     }
     if (opacity <= 0.0) return;
 
-    // Particles on Sheet: only what flies in the slab round the equator rides, the more the nearer the plane
-    if (u_ride.x > 0.0) {
-      float shareFrom = rideShare(inFrom.z);
-      float shareTo = rideShare(inTo.z);
-      if (shareFrom + shareTo > 0.0) {
+    // Particles on Sheet: what lives on the sheet is drawn on its surface, whole
+    if (sheetLaid) {
+      float shareFrom = 1.0;
+      float shareTo = 1.0;
+      {
         vec3 laidFrom = underneath(inFrom.xy);
         vec3 laidTo = underneath(inTo.xy);
         // An end nearer than the sheet camera's near plane is cut back to it, the stroke with it
@@ -726,14 +914,6 @@ ${STEP_DEFINES}
     // A particle that did not move draws nothing
     moved = end != start;
     strokeEnds = vec4(start, end);
-    // The flat mode sees the field straight on and its sheet through a camera of its own, so a stroke is
-    // laid on the sheet as it is seen: its place on the screen round the hole, and its height off the
-    // hole's depth in pixels there
-    if (u_ride.x > 0.0) {
-      float heightScale = s_focal / max(s_holeDepth, 1.0);
-      rideFrom = vec3(start - hole, (startZ - s_holeDepth) * heightScale);
-      rideTo = vec3(end - hole, (pz - s_holeDepth) * heightScale);
-    }
     // Light from near a hole is seen dimmed by its climb out of the well, by the distance on the screen: the
     // flat mode sees the field as if in the hole's plane
     float light = 1.0;
@@ -917,17 +1097,10 @@ ${STEP_DEFINES}
       float toEnd = min(s_farZ - at.z, at.z) / (s_farZ * s_endFade);
       if (toEnd < 1.0) shown = 1.0 - endWeight * (1.0 - max(toEnd, 0.0));
     }
-    // Width and the fade with distance follow the distance from the camera. On the sheet the particle
-    // stands where its place falls on the main hole's equator, in pixels at the hole's distance
+    // Width and the fade with distance follow the distance from the camera
     moved = true;
     strokeEnds = vec4(start, end);
     strokeAway = vec2(seenFrom.z, seenTo.z) / worldPerPixel;
-    if (u_ride.x > 0.0) {
-      vec3 fromHole = (was - hole) / worldPerPixel;
-      vec3 toHole = (at - hole) / worldPerPixel;
-      rideFrom = vec3(dot(u_equator[0], fromHole), dot(u_equator[1], fromHole), dot(u_equator[2], fromHole));
-      rideTo = vec3(dot(u_equator[0], toHole), dot(u_equator[1], toHole), dot(u_equator[2], toHole));
-    }
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance
     if (hasHole && s_redshift > 0.0) {
       shown *= wellLight(length(at - hole), radius);
@@ -961,25 +1134,32 @@ ${STEP_DEFINES}
     strokeAway = vec2(1.0);
     rideFrom = vec3(0.0);
     rideTo = vec3(0.0);
+    sheetLaid = false;
     horizonAt = vec3(0.0);
     horizonRadius = 0.0;
     seed = (uint(gl_VertexID) * 2654435761u) ^ (u_tick * 2246822519u + 3266489917u);
     chance();
 
     bool held = s_hasHole > 0.5;
-    if (s_burst > 0.0 && held && drawn((uint(gl_VertexID) * 2891336453u) ^ (uint(s_burstSeed) * 747796405u + 1013904223u)) < s_burst) {
+    // Particles on Sheet: this share of the field lives on the sheet, chosen by each particle's own number,
+    // and passes between the sheet and the flight as it changes, made anew where it now belongs
+    bool onSheet = u_ride.x > 0.0 && ownSheet() < u_ride.x;
+    if (!onSheet && s_burst > 0.0 && held && drawn((uint(gl_VertexID) * 2891336453u) ^ (uint(s_burstSeed) * 747796405u + 1013904223u)) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();
     } else {
       // Matter passes between the flight and orbit as Orbit Birth changes, made anew where it now belongs (with
       // no pull to orbit in, all of it flies); what a star left stays until a horizon takes it
       bool inOrbit = held && s_orbitShare > 0.0 && s_gravityStrength > 0.0 && ownOrbit() < s_orbitShare;
-      if (place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit)) reborn = 1;
+      bool sheetPlace = place.w == SHEET_PLACE;
+      if (onSheet != sheetPlace) reborn = 1;
+      else if (onSheet) stepSheet();
+      else if (place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit)) reborn = 1;
       else if (s_threeD > 0.5) stepSpace();
       else stepFlat();
-      // Each of the two is called in this one place: a card's compiler writes a function out again wherever
-      // it is called, and the page waits for it
-      if (reborn > 0) rebirth();
+      // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
+      // called, and the page waits for it
+      if (reborn > 0) rebirth(onSheet);
       else if (moved) stroke(strokeEnds.xy, strokeEnds.zw, strokeAway, strokeLook.x, rideFrom, rideTo, strokeLook.y, strokeMeasure.x, strokeMeasure.y);
     }
 

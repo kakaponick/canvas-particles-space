@@ -2798,11 +2798,11 @@ ${DENT_GLSL}
   }
 `
 
-// Particles on Sheet: the sheet's surface and pose (SHEET_GLSL), and how what is laid on it, the particle
-// field (field_step.ts) and the flows, stands there. A particle near the main hole's equator is dropped along
-// the way the plane faces onto the plane; its two coordinates there give the point of the surface it is
-// drawn at, seen through the sheet's pose. Only matter within a slab round the plane rides, the more the
-// nearer the plane. Places are in CSS pixels seen straight on at the black hole's distance
+// Particles on Sheet: the sheet's surface and pose (SHEET_GLSL), and how what is laid on it stands there:
+// the particle field's matter in the equator (stepSheet in field_step.ts), and the flows. A flow near the
+// main hole's equator is dropped along the way the plane faces onto the plane, and only within a slab round
+// the plane, the more the nearer it; its two coordinates there give the point of the surface it is drawn at,
+// seen through the sheet's pose. Places are in CSS pixels seen straight on at the black hole's distance
 export const RIDE_GLSL = `  uniform vec4 u_ride;        // the share of the way a particle is laid on the sheet (0 = none), the half thickness of the slab whose particles ride, the plane's units in a CSS pixel, how far the sheet is seen by the scene's own camera (0-1)
   uniform vec4 u_rideShape;   // the share of the slab the ride fades over, the slab's half thickness on the side the well goes down as a multiple of the other's, the share of the sheet's waves the riders go with, the most of a stroke nearer than the near plane that is cut there rather than dropped
 ${SHEET_GLSL}

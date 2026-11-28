@@ -683,7 +683,7 @@ the flat mode unless the row sets `threeD`):
 | stream past one way | No hole, so the flight alone moves the field, along the line the camera is turned to -> parallel strokes | `threeD`, `blackHoleSize` 0, `cameraYaw` 90 runs it across the frame, `cameraPitch` 80 up it, both at 0 straight at the viewer | 2 s (the default) | One direction of space, shown by everything moving along it. A move of 0.7 s from one to the next is a whip that smears the trails |
 | fold into a tunnel | A zoom below 1 shows the frame's mirror images round it, and a fast flight is tinted ahead and at the edges -> strokes folded into a kaleidoscope of two colours | `baseSpeed` 70, `flightTintFrom` 0, `cameraZoom` 0.5, `trailIntensity` 0.05 | 2 s (the default) | The flight folded round into a tube of two colours |
 | stand still | A particle that does not move draws no stroke | `baseSpeed` 0 and `gravityStrength` 0 | none | A dark field: the stars and the nebula alone |
-| ride the well | The particles' own laws, drawn on the sheet's surface | the setup and the motions of "On the sheet" below | 10 s | The particles lying on the well and moving on it |
+| ride the well | Matter in the hole's equator, moved by its gravity and drawn on the sheet's surface | the setup and the motions of "On the sheet" below | 8 s | A disc circling on the well, plunging down its throat |
 
 ### Flows: a look that is said
 
@@ -736,9 +736,7 @@ What decides whether a field look shows:
 - With `baseSpeed` 0 the hole uses the field up (knobs.md section 4), so the look thins over a long shot;
   judge it at the shot's last second. Every particle alike (`gravityDepth` 100, `depthFade` 0, `particleSizeMin` raised to
   `particleSize`, all three) keeps it full, and heaps the whole depth's fall into a bright band at the
-  shadow's edge, on the Einstein ring with the lens on (on the sheet, see "On the sheet": laid only part
-  of the way, it is a white ball over the shadow); any two of the
-  three leave no band. Take every particle alike for a shot seen from afar, where the band reads as matter
+  shadow's edge, on the Einstein ring with the lens on; any two of the three leave no band. Take every particle alike for a shot seen from afar, where the band reads as matter
   gathered at the hole; keep the defaults for a shot about what happens close to the shadow (frame
   dragging, the lens, a ring at a zoom), where the band would cover it.
 - Before a 3D shot that follows a long `baseSpeed` 0 look, the field is one cloud at its far end: set
@@ -751,78 +749,60 @@ What decides whether a field look shows:
   long trail draws that as rain. Shorten the trails for the move (`trailIntensity` 0.5), and make the
   swing into 3D a cut for them (`cameraCutTurn` 0 for the seconds of `threeDEase`).
 
-### On the sheet: the particles as the vectors of space
+### On the sheet: matter in the equator
 
-A sheet shows how space lies; the particles laid on it (knobs.md, "Particles on the sheet") show where it
-goes. So a shot with a tilted sheet has its particles on the sheet, and its sentence says which way they
-go: down the well along a spoke, round its throat, or held in a band. This is the one home of the setup; the guide's recipe "Matter on the
-sheet" and knobs.md section 9 point here.
+A sheet shows how space lies; the matter on it (knobs.md, "Particles on the sheet") shows where it goes.
+So a shot with a tilted sheet has its particles on the sheet, and its sentence says how they move: a disc
+circling the throat, a stream draining down it, matter swinging in from every side. This is the one home of
+the setup; the guide's recipe "Matter on the sheet" and knobs.md section 9 point here.
 
-The setup, framed as in `films/fourth_dimension/clips/02_well.js` and `fourth_dimension_ripple.js`, at `gridTilt`
-66 with `gridDepth` 5 to 10 and the hole at `blackHoleY` 0.6 to 0.78, and from above at `gridTilt` 0 with
-the hole at 0.5:
+The setup, framed as in `films/fourth_dimension/clips/02_well.js` and `03_ripple.js`, at `gridTilt` 66 with
+`gridDepth` 5 to 10 and the hole at `blackHoleY` 0.6 to 0.78, and from above at `gridTilt` 0 with the hole
+at 0.5:
 
 - The surface: `gridSheet` 0.85, `gridRings` 40 with `gridSpokes` 24 and `gridCell` 4, the textbook's
-  drawing, whose spokes are the lines a straight fall follows; `gridSpan` 0.6 with `gridFade` 0.3 ends the
-  sheet before its near side runs under the hole.
-- The gate, five knobs beside `gridRide` 1, each with its cause:
-  - `gridRideSoft` 0.01: at the default (1) the matter gravity gathers at the hole rides only the share
-    its depth leaves, a white ball over the shadow from the side, half-laid particles, not matter on the
-    well (knobs.md, "Particles on the sheet");
-  - `baseSpeed` 0: the flat flight would run outward along the sheet;
-  - `lensingEnabled` false: the lens bends the particles round the hole on the screen, off the surface;
-  - `fieldAtHole` 1: over a tilted sheet the hole stands low, and fed from the frame's centre the well
-    fills on one wall;
-  - `particleSizeMin` raised to `particleSize`, both 2: what the hole took comes back at the far end of
-    the field, drawn there as a hairline.
-- Every particle alike, so the well stays fed: `gravityDepth` 100, `depthFade` 0, `minOpacity` 0.1,
-  `speedGlowKnee` 0.03. A `warmup` of 10, the most there is, gathers the matter before the first frame.
-  Laid wholly, the gathered matter crowds the throat, whose steep wall the tilt folds into a narrow strip
-  of the screen: too many bright particles there are a solid white tube that hides the sheet, too few leave
-  the wall bare. **The count is the shot's, never this page's**: how many read as matter on the wall depends
-  on how much of the frame the well fills (the zoom, the 3D camera's distance, `gridDepth`, the tilt) and
-  on how bright each stroke is. Find it at the shot's own framing with one still per count (20000, 60000,
-  120000, 200000), each with the full `warmup` of 10: a count changed on a track sows the field anew, and a
-  step of seconds shows matter that has not had time to gather. Start at `baseBrightness` 0.3 and
-  `trailIntensity` 0.15, take the most particles at which the wall's lines still show through the streaks,
-  and when even the fewest burn white lower `baseBrightness` and draw them again. Seen on 2026-11-27 at `gridTilt` 66, `gridDepth` 6 with
-  the drain row below: at every count up to 200000 the field lay on the flat as still dots and the wall and
-  throat stayed bare, so this setup no longer draws matter on the wall; until it is mended, line the wall with
-  a flow (the row "lines the wall" below, or the 3D paragraph after the table).
-- `gridRideDepth` stays at its default, the whole column (lowered: knobs.md, "Particles on the sheet").
+  drawing; `gridSpan` 0.6 with `gridFade` 0.3 ends the sheet before its near side runs under the hole.
+- The gate: `gridRide` 1 and `lensingEnabled` false (the lens bends the sky round the hole, not the sheet).
+  The flight's knobs (`baseSpeed`, `gravityInertia`, `orbitalStrength` beyond its sign, `gravityDepth`,
+  `fieldAtHole`) do not move matter on the sheet.
+- The disc reaches `gravityReach` radii: 9 keeps it on a sheet of `gridSpan` 0.6 at `blackHoleSize` 8.
+  `particleSize` and `particleSizeMin` both 2 and `depthFade` 0 draw every particle alike.
+- **The count is the shot's, never this page's**: how many read as matter on the sheet depends on how much
+  of the frame the well fills and how bright each stroke is. At 720p, `gridTilt` 66, `gridDepth` 6, 20000
+  particles at `baseBrightness` 0.6 and `trailIntensity` 0.15 streak the flat part densely and hide the
+  lines under it: sweep the count and `baseBrightness` at the shot's framing until the lines show through.
+- The disc is born full at once; the stream down the throat needs Viscosity's seconds to form, so a
+  `warmup` of 8 before a shot that opens on it.
 
 The motion is the sentence of the shot. Each row was seen in a tracer of the setup at `gridDepth` 6, from
-the side at `gridTilt` 66 with `blackHoleY` 0.7 and from above at `gridTilt` 0 with the hole at 0.5. The
-field on the sheet lights the throat and the flat part; the wall from the mouth to the hole, and a ring
-round the mouth, are drawn by flows (the last two rows):
+the side at `gridTilt` 66 with `blackHoleY` 0.7 (rows 1 to 3 also with the sheet's lines off), and from above
+at `gridTilt` 0 with the hole at 0.5:
 
 | The matter | Law: cause -> stroke | Settings | Grown, warm-up | From the side | From above |
 |---|---|---|---|---|---|
-| falls inward along the spokes | No swirl and little speed kept: each particle goes straight in along its radius -> strokes down the spokes | `orbitalStrength` 0, `gravityInertia` 0.3, `gravityStrength` 6, `gravityReach` 14, `trailIntensity` 0.05, `speedGlowKnee` 0.02, `minOpacity` 0.2 | 10 s | A faint veil down the throat from its mouth to the hole, the flat part nearly dark | A bright collar round the shadow |
-| drains into the throat | Some speed kept and a swirl: a particle spirals in rather than orbiting -> short curved strokes crowding the throat | `gravityInertia` 0.75, `orbitalStrength` 80, `gravityStrength` 4, `gravityReach` 16 | 10 s | Short streaks winding down the whole throat to the hole; `orbitalStrength` -80 turns them the other way | A wider collar round the shadow |
-| circles in the throat | More speed kept and a stronger swirl: the spiral slows into near-orbits -> strokes round the throat | `gravityInertia` 0.82, `orbitalStrength` 100 | 10 s | A translucent band circling high in the throat, its bottom empty | A thin ring close round the shadow, a dark gap inside it |
-| orbits at the mouth | Most of the speed kept: passes close into orbits a little farther out -> strokes round the mouth | `gravityInertia` 0.9, `orbitalStrength` 90 | 10 s | A ring lying round the mouth of the well, the throat below it empty | A ring about one and a half radii out, dark between it and the shadow |
-| goes deeper with more mass | A deeper well lays the same fall over a longer throat, and the stronger pull speeds it | the drain with `gridDepth` up along a track to 10, `blackHoleY` to 0.78, `gravityStrength` 6, `baseBrightness` 0.5 | 10 s | The throat lengthens, streaked from its mouth down to the hole | |
+| circles, a disc on the sheet | Born on circular orbits, wound in slowly by Viscosity -> strokes round the hole, faster inward | `gridRideOrbit` 1, `fieldViscosity` 0.01 | 8 s | The flat part streaked round, the disc's inner edge a ring at the throat's mouth (the last stable orbit), one thin bright plume down the wall on the side coming toward the camera | Rings of streaks round the shadow, closest at the throat |
+| drains down the throat | Viscosity takes angular momentum faster, so more matter crosses the last stable orbit and plunges -> a steady stream down the wall | `fieldViscosity` 0.05 | 8 s | The plume thickens into a stream winding down the near wall to the shadow | |
+| swings in from every side | Born slower than circular, every particle falls in on an ellipse -> strokes crossing the disc and pouring down the wall | `gridRideOrbit` 0.4 | 5 s | Streaks cut across the disc and pour down the throat over its whole near side | |
 | lines the wall from mouth to hole | A flow told to fall, laid on the sheet: its path runs down the surface -> strokes down the wall, wound by its swirl | `fieldEnabled` false, `gridTilt` 66, `gridDepth` 7, `blackHoleY` 0.7, `flowA` 1.5, `flowACount` 9000, `flowAFrom` 9, `flowATo` 0.8, `flowASpread` 6, `flowASwirl` 0.7, `flowALife` 8, `flowATrail` 0.6, `flowASize` 1.2 | said, 0 | The wall lined from the mouth to the hole, all the way round, turning as it goes | |
 | rings the mouth of the well | A flow told to circle at 4 radii, laid on the sheet -> strokes round the mouth | with the row above, `flowB` 1.5, `flowBCount` 3000, `flowBFrom` and `flowBTo` 4, `flowBSpread` 1, `flowBSwirl` 1, `flowBLife` 10, `flowBTrail` 0.9 | said, 0 | A bright ring lying on the sheet round the mouth | |
 
-A flow on the sheet needs `gridRide` 1 and `lensingEnabled` false and nothing else of the setup: it is said,
-so it has no far end to come back from and no side of the frame to be fed from.
+The plume lies on one wall because the plunge moves at about half the speed of light: at the default
+Doppler and Beaming its side coming toward the camera is bright and the other nearly dark (knobs.md,
+"Particles on the sheet"). A flow on the sheet needs `gridRide` 1 and `lensingEnabled` false and nothing
+else of the setup: it is said, so it has no far end to come back from.
 
 In 3D what each place of the camera shows of the sheet (the familiar view at `cameraPitch` -20 to -50,
 the textbook's cut at -89, the far side at `cameraYaw` 180) is knobs.md section 11, "The sheet seen by the
 3D camera":
 
 - From `cameraPitch` -40 the picture is near the flat mode's at `gridTilt` 66.
-- In 3D the field's gravity ends at a sphere, so at `baseSpeed` 0 the warm-up drains it and nothing refills
-  it, and with the flight on only a band round the mouth and streaks over the flat part are lit. There the
-  matter on the well is flows, with the field off or dim: `flowA` 1.5, `flowAFrom` 8, `flowATo` 1,
-  `flowASpread` 6, `flowALife` 8, `flowASwirl` 0.4, `flowATrail` 0.6, `flowASize` 1.2 at `cameraPitch` -40
-  lines the well from its mouth to the hole, all the way round and turning, from the first frame (seen in a
-  tracer at `gridDepth` 6). `flowACount` is the shot's, as the field's count is: a flow is said, so sweep it
-  every second (5000, 10000, 20000, 40000) at the shot's framing and take the count at which the wall reads
-  lined without turning into a white sheet. A ring (`flowBFrom` and `flowBTo` 4, `flowBSpread` 1) lies round
-  the mouth.
+- The matter on the sheet is the same in 3D: it stands where the sheet lies (seen at `cameraYaw` 40,
+  `cameraPitch` -42, `fieldViscosity` 0.04). A flow lines the well as in the flat mode: `flowA` 1.5,
+  `flowAFrom` 8, `flowATo` 1, `flowASpread` 6, `flowALife` 8, `flowASwirl` 0.4, `flowATrail` 0.6,
+  `flowASize` 1.2 at `cameraPitch` -40 lines it from its mouth to the hole, all the way round, from the
+  first frame (seen in a tracer at `gridDepth` 6). `flowACount` is the shot's: sweep it every second (5000,
+  10000, 20000, 40000) at the shot's framing and take the count at which the wall reads lined without
+  turning into a white sheet. A ring (`flowBFrom` and `flowBTo` 4, `flowBSpread` 1) lies round the mouth.
 
 What keeps the picture on the sheet right:
 

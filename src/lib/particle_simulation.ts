@@ -148,6 +148,9 @@ export interface StepSettings {
   sizeSpread: number
   // How far a stroke the sheet stretches keeps the light of its own move (Ride Keeps Light)
   rideStretch: number
+  // Particles on Sheet: a particle's speed round the hole at its birth on the sheet, as a share of a
+  // circular orbit's there (Sheet Orbit)
+  sheetOrbit: number
   // Only particles within this distance of the explosion are drawn (the intro shockwave): on the screen in
   // the flat step, in space from the blast's place at the hole's depth in the 3D one, in CSS pixels there
   revealRadius: number
@@ -219,9 +222,10 @@ export interface StepSettings {
   // outline (kerr_shadow.ts), turned spinTurn radians on the picture
   spinShape: number
   spinTurn: number
-  // Particles on Sheet (RIDE_GLSL in webgl_shaders.ts): the share of the way a particle in the slab round
-  // the main hole's equator is laid on the sheet, 0 leaving it alone and the rest unread; the slab's half
-  // thickness, CSS pixels at the hole's distance; the sheet as it is laid out this frame (space_grid.ts)
+  // Particles on Sheet: the share of the field that lives on the sheet, in the main hole's equator (stepSheet
+  // in field_step.ts), 0 leaving it alone and the rest unread; the half thickness of the slab whose flows
+  // are laid on the sheet (RIDE_GLSL in webgl_shaders.ts), CSS pixels at the hole's distance; the sheet as
+  // it is laid out this frame (space_grid.ts)
   ride: number
   rideDepth: number
   sheet: GridSettings
@@ -458,6 +462,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     lightSpread: 0,
     sizeSpread: 0,
     rideStretch: 0,
+    sheetOrbit: 1,
     revealRadius: 0,
     revealX: 0,
     revealY: 0,

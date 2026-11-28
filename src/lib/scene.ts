@@ -1369,6 +1369,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.lightSpread = state.particleLightSpread
     settings.sizeSpread = state.particleSizeSpread
     settings.rideStretch = state.gridRideStretch
+    settings.sheetOrbit = state.gridRideOrbit
     // Flat, the opening reveals what lies within the front on the screen. In 3D it reveals a sphere round
     // the blast's place, which goes on growing after the front has left the screen, until it holds the
     // whole field
@@ -1691,9 +1692,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       )
       grid.waveLift = state.gridWaveLift
     }
-    // Particles on Sheet: what flies within Ride Depth of the equator is laid on the sheet as it lies now.
-    // Seen through the sheet of the frame before, as a stroke of the 3D camera is, every slow particle would
-    // be drawn as a long line while the camera moves
+    // Particles on Sheet: that share of the field lives on the sheet (stepSheet in field_step.ts), and the
+    // flows within Ride Depth of the equator are laid on it, as it lies now. Seen through the sheet of the
+    // frame before, as a stroke of the 3D camera is, every slow particle would be drawn as a long line while
+    // the camera moves
     settings.ride = onSheet ? state.gridRide : 0
     settings.rideDepth = state.gridRideDepth * horizon
     grid.rideSoft = state.gridRideSoft

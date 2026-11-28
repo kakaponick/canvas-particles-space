@@ -263,6 +263,7 @@ export interface ParticleState extends FlowState {
   // The share of the way the particles are moved from where they fly onto the sheet's surface, and the half
   // thickness of the slab round the main hole's equator whose particles are, in black hole radii
   gridRide: number
+  gridRideOrbit: number
   gridRideDepth: number
   gridSky: number
   // How far the Lensed Grid is drawn in towards the hole (0 leaves it flat), and the colour of every grid
@@ -756,6 +757,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridRings: 0,
   gridSpokes: 24,
   gridRide: 0,
+  gridRideOrbit: 1,
   gridRideDepth: 40,
   gridSky: 0,
   gridSkyPull: 0,
