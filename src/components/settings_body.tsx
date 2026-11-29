@@ -194,7 +194,7 @@ function SettingsBody () {
         </ThreeDSection>
 
         <ParticlesSection>
-          {/* The field, then its motion, then the look of a particle */}
+          {/* The field, then its motion, then the look of a particle and the colors it is drawn in */}
           <SettingSlider field="numParticles" />
           <SettingSlider field="farZ" />
           <SettingSlider field="spawnRadius" />
@@ -208,6 +208,11 @@ function SettingsBody () {
             <SettingSlider field="particleSize" />
             <SettingSlider field="particleSizeSpread" />
             <SettingSlider field="trailIntensity" />
+          </SettingsGroup>
+          <SettingsGroup label="Colors">
+            <SettingsSearchable label="Particle Colors" hint="Palette of particle colors and how often each">
+              <ColorPalette />
+            </SettingsSearchable>
           </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />
@@ -276,23 +281,17 @@ function SettingsBody () {
             <SettingSlider field="speedGlowKnee" />
             <SettingSlider field="particleBeam" />
             <SettingSlider field="particleDopplerTint" />
-          </SettingsFine>
-        </SettingsSection>
-
-        <SettingsSection id="colors">
-          <SettingsSearchable label="Particle Colors" hint="Palette of particle colors and how often each">
-            <ColorPalette />
-          </SettingsSearchable>
-          <BackgroundColorControl />
-          <SettingsFine>
-            {/* The tint of a fast flight: its two colors, then where and when it shows */}
-            <SettingColor field="flightTintAhead" />
-            <SettingColor field="flightTintEdge" />
-            <SettingColor field="flightTintBehind" />
-            <SettingSlider field="flightTintGradient" />
-            <SettingSlider field="flightTintLimit" />
-            <SettingSlider field="flightTintFrom" />
-            <SettingSlider field="flightTintFull" />
+            {/* The tint of a fast flight, the same shift seen over the whole field: its colors, then where and
+              when it shows */}
+            <SettingsGroup label="Flight Tint">
+              <SettingColor field="flightTintAhead" />
+              <SettingColor field="flightTintEdge" />
+              <SettingColor field="flightTintBehind" />
+              <SettingSlider field="flightTintGradient" />
+              <SettingSlider field="flightTintLimit" />
+              <SettingSlider field="flightTintFrom" />
+              <SettingSlider field="flightTintFull" />
+            </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
 
@@ -785,6 +784,8 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="stars">
+          {/* The color of the sky itself first, which shows with the stars off too */}
+          <BackgroundColorControl />
           <SettingSlider field="starsBrightness" />
           <SettingSlider field="starDensity" />
           <SettingSlider field="starCell" />

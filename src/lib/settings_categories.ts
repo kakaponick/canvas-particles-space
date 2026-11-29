@@ -1,5 +1,5 @@
 import {
-  Aperture, Blend, BookMarked, Cloud, Eclipse, Flame, Gauge, Grid3x3, Lightbulb, Network, Orbit, Palette, Rotate3d,
+  Aperture, Blend, BookMarked, Cloud, Eclipse, Flame, Gauge, Grid3x3, Lightbulb, Network, Orbit, Rotate3d,
   Shapes, Sparkles, Star, Sun, Torus, Wind, type LucideIcon
 } from 'lucide-react'
 import type { ParticleState } from '../store/particle_store'
@@ -14,7 +14,7 @@ export interface SettingsCategory {
   // What the whole category is for: in its tab's context menu (hint_menu.tsx), and read with the tab
   help?: string
   // Whether the category's effect draws anything now; its tab says so with a dot, and a tab whose effect is
-  // off is drawn dim. A category without it (the hole itself, the colours) is always there
+  // off is drawn dim. A category without it (the hole itself, the particles' lighting) is always there
   on?: (state: ParticleState) => boolean
   // What the pane says while it is off, and how to bring it back; a category switched by an ON/OFF in its bar
   // says that its changes wait for the switch
@@ -32,10 +32,9 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'three-d', title: '3D View', icon: Rotate3d, help: 'Drag the scene or use arrows to circle', on: state => state.threeD, off: SWITCHED }
   ],
   [
-    { id: 'particles', title: 'Particles', icon: Sparkles, help: 'The field that flies at you', on: state => state.fieldEnabled, off: SWITCHED },
+    { id: 'particles', title: 'Particles', icon: Sparkles, help: 'The field that flies at you, its colors', on: state => state.fieldEnabled, off: SWITCHED },
     { id: 'shape', title: 'Shape', icon: Shapes, help: 'Particles gather into words or a picture', on: state => state.shape > 0, off: 'OFF · raise Shape to gather the field' },
-    { id: 'lighting', title: 'Particle Lighting', icon: Lightbulb, help: 'How bright each particle shines' },
-    { id: 'colors', title: 'Colors', icon: Palette, help: 'Swatch: color · bar: how often · eye: hide' }
+    { id: 'lighting', title: 'Particle Lighting', icon: Lightbulb, help: 'How each particle shines and shifts color' }
   ],
   [
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
@@ -54,7 +53,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
       on: state => state.gridSheet > 0 || state.gridLattice > 0 || state.gridSky > 0 || state.gridHorizon > 0,
       off: 'OFF · raise Sheet, Lattice or a grid'
     },
-    { id: 'stars', title: 'Background Stars', icon: Star, help: 'The stars far behind the hole', on: state => state.starsBrightness > 0, off: 'OFF · raise Brightness to show them' },
+    { id: 'stars', title: 'Background Stars', icon: Star, help: 'The sky color and the stars far behind', on: state => state.starsBrightness > 0, off: 'OFF · raise Brightness to show them' },
     { id: 'nebula', title: 'Nebula', icon: Cloud, help: 'Glowing clouds behind the stars', on: state => state.nebula > 0, off: 'OFF · raise Brightness to show it' },
     { id: 'web', title: 'Cosmic Web', icon: Network, help: 'Galaxies strung along filaments', on: state => state.cosmicWeb > 0, off: 'OFF · raise Brightness to show it' },
     { id: 'plasma', title: 'Primordial Plasma', icon: Flame, help: 'The young universe glowing beyond it all', on: state => state.plasma > 0, off: 'OFF · raise Brightness to show it' }
