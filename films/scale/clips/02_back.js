@@ -9,7 +9,7 @@
 // Looking further is looking back: past the galaxies stands the wall where the young universe's light was let
 // go, and beyond it hotter plasma to the Big Bang's horizon (the Primordial Plasma layer). Going back, the
 // galaxies go out, the wall closes in, and the plasma heats from an orange 3000 K through white to blue.
-/* global film, drive, wait, caption, draw, meanwhile, at, mark, to, powers */
+/* global film, drive, wait, caption, draw, meanwhile, at, to, powers */
 film({
   size: '1080p', fps: 60, seed: 61, preset: 'Schwarzschild',
   settings: {
@@ -19,22 +19,6 @@ film({
     plasma: 1, plasmaGrain: 60, plasmaMottle: 0.3, plasmaBoil: 0, plasmaColor: '#ff7a2e', plasmaHotColor: '#ffc88a'
   }
 })
-
-// --- The narration ----------------------------------------------------------------------------------------
-
-const LINES = {
-  wall: 'За галактиками — стена реликтового излучения. Дальше Вселенная была раскалённой плазмой, и её свет до нас не доходит.',
-  back: 'Запустим время назад. Вселенная сжимается и нагревается, галактики гаснут.',
-  plasma380: 'Триста восемьдесят тысяч лет. Вся Вселенная — светящаяся плазма в три тысячи градусов.',
-  helium: 'Три минуты. Миллиард градусов: рождаются ядра гелия.',
-  quarks: 'Десять микросекунд. Протонов ещё нет: кварки свободны.',
-  inflation: 'Конец инфляции. Всё, что мы видим сегодня, размером примерно с метр.',
-  before: 'А до инфляции — меньше протона.',
-  planckEra: 'Планковская эпоха. Здесь кончается известная физика — там же, где начался наш путь.',
-  orders: 'Шестьдесят один порядок туда — и обратно.'
-}
-const SAID = { wall: 0.5, back: 8.6, plasma380: 17.2, helium: 24, quarks: 31, inflation: 40, before: 49.2, planckEra: 55, orders: 63.4 }
-for (const [name, second] of Object.entries(SAID)) at(second, () => mark('say:' + name))
 
 // --- Time, back ---------------------------------------------------------------------------------------------
 
