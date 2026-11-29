@@ -1,21 +1,18 @@
-// Переход в 4D, clip 1 of films/meditation_4d/meditation_4d.json: the whole universe narrows to one warm
-// point, "you", and the dive goes on inward, through a cell to an atom: inside is where matter is made.
-// The image kept: the observable universe, a galaxy of particles, the Sun and the Earth falling away into one
-// warm ball, the field streaking past as fast as the dive goes and standing still where it stops.
+// Переход в 4D, clip 1 of films/meditation_4d/meditation_4d.json: the universe narrows to "you", a gold point,
+// and the field that stood dark all the way down gathers round it; then the camera goes into the ring and the
+// dive goes on inward, to an atom.
+// The image kept: thousands of streaks out of a black frame converging on one gold point, the only thing lit.
 // The question: where does what you want come from?
-// The turn: the dive does not stop at "you": it goes inside, through a cell, down to an atom.
-// The climax: the atom, held, as the line says that what is not made inside has nowhere to come from.
-// The ending: the atom's cloud fades to black; the next clip opens on its chapter card.
-// Made blind (no browser, at the operator's word). The scale is films/scale/clips/01_space.js's run the other
-// way, every thing at its own size: L(t), the base-10 logarithm of the frame's short side in metres, a
-// monotone curve through keys the voice's seconds set; a thing of R metres is R / 10^L of the short side. The
-// ruler is the lensed grid in powers of ten with its counter, as there. The particles carry the scale: the
-// field's flight runs as fast as the frame falls through the powers of ten (Base Speed follows the slope of
-// L), so it streaks between the stops and stands dark at each; the Milky Way is three flows at its own size
-// (films/scale's old disc, young arms and bulge, their radii in Lattice Units read from L); the atom is flow B
-// as its electron's cloud.
+// The turn: the field was there all along, standing still and so unseen; it lights only as it gathers to you.
+// The climax: the camera enters the ring, which passes out past the frame's edges as a grey rustle: inside.
+// The ending: the atom, held, as the line says that what is not made inside has nowhere to come from; black.
+// The whole reel keeps one law of the engine as its grammar: the field's flight is off, so a particle is lit
+// only while something moves it, here the shape it gathers into; a camera that moves streaks it and lights
+// nothing. The dive is the engine's journey through the powers of ten (powers), shot straight down the line of
+// sight for the whole clip: the ruler's grid lies on the sky's box, square only on its front face, and the
+// reel's first turn off the axis is saved for clip 2.
 //   node .claude/skills/space-scene/scripts/plan.mjs films/meditation_4d/clips/01_only.js
-/* global film, wait, at, set, caption, draw, mark, meanwhile, drive, input */
+/* global film, wait, at, caption, draw, mark, now, meanwhile, drive, powers, input */
 const LINES = {
   title: 'Переход в четыре-дэ реальность.',
   only: 'В четыре-дэ реальности есть только ты.',
@@ -25,7 +22,7 @@ const LINES = {
 // ---- the film's kit: the same text in every clip of films/meditation_4d/meditation_4d.json ----
 const lines = input.lines ?? {}
 const cues = input.cues ?? {}
-// The colours: the ink, a quieter ink, and the warm gold of "you": the core and every word about it
+// The colours: the ink, a quieter ink, and the warm gold of "you"
 const INK = '#eef2ff'
 const SOFT = '#9fb0c4'
 const GOLD = '#ffc46b'
@@ -33,30 +30,75 @@ const GOLD = '#ffc46b'
 const PALE = [{ r: 232, g: 238, b: 252, enabled: true, percent: 80 }, { r: 190, g: 214, b: 255, enabled: true, percent: 20 }]
 // Until the voice has spoken a line it takes what its words would at 125 a minute, the author's calm pace
 const long = name => lines[name] ?? +(LINES[name].split(/\s+/).length * 60 / 125).toFixed(1)
-// Marks where a line starts, which is where the voice is laid, and tells its length
+// Marks where a line starts, which is where the voice is laid and its subtitles shown, and tells its length
 const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
+// The second a word of a line is said at, as the voice's own words give it, or this share of the line
+const spokenAt = (name, word, share) => {
+  const found = (input.words?.[name] ?? []).find(each => each[0].toLowerCase().replace(/[^a-zа-яё-]/g, '') === word)
+  return found ? found[1] : +(long(name) * share).toFixed(2)
+}
+const until = second => wait(Math.max(0, second - now()))
 // A breath between two lines
 const GAP = 0.7
-// "You": a warm core, a neutron star's ball drawn in the hole's stead (its lens and ring are a hole's, so off)
-const CORE = {
+// The field in every clip: no flight (Base Speed 0, Scale Flight 0) and no pull, so it stands still and dark
+// until a shape moves it, and a particle is lit only while something moves it; all of it goes to the shape.
+// The 3D camera is held still in the hand (no float, no bank): "you" is drawn over the frame, and a sway or a
+// lean would turn the picture under it. The forms stand in space (Face Camera 0), so a turn shows them as bodies
+const FIELD = {
+  baseSpeed: 0,
+  scaleFlight: 0,
+  gravityStrength: 0,
+  horizonScale: 0,
   lensingEnabled: false,
   ringEnabled: false,
-  neutronStar: 1.4,
-  neutronSurface: 1.4,
-  neutronColor: '#5a2600',
-  neutronVeinColor: '#ffc46b',
-  neutronCoreColor: '#fff6e0',
-  neutronGlow: 1.2,
-  neutronGlowLight: 0.8,
-  neutronTurn: 0.03
+  blackHoleSize: 0,
+  numParticles: 24000,
+  trailIntensity: 0.1,
+  baseBrightness: 3,
+  colorPalette: PALE,
+  shapeShare: 1,
+  shapeStirRate: 2.5,
+  cameraFloat: 0,
+  cameraBank: 0,
+  shapeFace: 0
+}
+// The drain, the reel's only hole, opened once (clip 3) to take a thought and its words: its shadow drawn round
+// by its photon ring's own glow on black; no lens (it would mirror the frame's edge and bend the forms), no
+// swirl (in 3D a turning particle orbits instead of falling), no Doppler (the fall is a picture, not a body
+// near the speed of light)
+const DRAIN = { horizonScale: 1, ringEnabled: true, ringBase: 0.8, ringGlow: 0.35, ringDoppler: 0, orbitalStrength: 0, particleDoppler: 0 }
+// The two states: the ring round "you", a band whose inner edge is 0.8 of its outer, and the doorway, an arch
+// open at the foot
+const RING = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40 40 0 1 0 90 50 A40 40 0 1 0 10 50 Z'
+const DOOR = 'path:M0 100 V30 A30 30 0 0 1 60 30 V100 Z M52 100 V30 A22 22 0 0 0 8 30 V100 Z'
+// The banknote, the author's own example of an offer from outside: a frame, an oval medallion and a mark in two
+// corners, in a square box as the ring's (two specks above and below it), so the two share one size and the
+// note stands inside the ring with its medallion on "you"
+const NOTE = 'path:M0 0 H220 V100 H0 Z M10 10 V90 H210 V10 Z M110 22 A28 28 0 0 1 110 78 A28 28 0 0 1 110 22 Z ' +
+  'M27 30 A8 8 0 1 1 43 30 A8 8 0 1 1 27 30 Z M177 70 A8 8 0 1 1 193 70 A8 8 0 1 1 177 70 Z ' +
+  'M110 -60 h1 v1 h-1 Z M110 159 h1 v1 h-1 Z'
+// "You": a gold point, the one thing of the reel no particle draws, over whatever stands at its place. Shapes
+// lie over the fade, so it fades with the picture by its own opacity (with no seconds it lasts the shot it is
+// in; an opacity is a function of its own seconds). A form round it stays round it while the camera only turns
+// about the vertical through it (pitch 0), or while it stands at the camera's pivot, the frame's middle
+const you = (center, seconds, opacity) => draw({ kind: 'circle', center, radius: 0.008, fill: GOLD, color: GOLD, glow: 0.02, fade: 0, ...(opacity ? { opacity: 'o', values: { o: opacity } } : {}) }, seconds)
+// A chapter's card on black: its number in gold over its name
+const card = (number, name, seconds) => {
+  caption(`*{${number}}`, seconds, { at: [0.5, 0.4], size: 0.07, font: 'unbounded', accent: GOLD, fade: 0.4 })
+  caption(name, seconds, { at: [0.5, 0.5], size: 0.06, font: 'unbounded', color: INK, fade: 0.4, width: 0.74 })
+}
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
+const smooth = u => {
+  const c = clamp(u, 0, 1)
+  return c * c * (3 - 2 * c)
 }
 // ---- end of the kit ----
 
-// Where every thing stands: the frame's middle a little high, so the words below keep clear
+// Where "you" stands, the bodies of the dive with it: the frame's middle, the camera's pivot
 const CX = 0.5
-const CY = 0.45
+const CY = 0.5
 // A share of the short side (the width, in a vertical frame) as a share of the frame's height
 const TALL = 1080 / 1920
 
@@ -67,66 +109,21 @@ film({
   warmup: 0,
   calm: true,
   settings: {
-    ...CORE,
-    // No core yet: it grows in once "you" is larger than a point
-    neutronStar: 0,
-    blackHoleSize: 0,
+    ...FIELD,
+    // Straight down the line of sight: the map of the world in powers of ten
+    cameraYaw: 0,
+    cameraPitch: 0,
     blackHoleX: CX,
     blackHoleY: CY,
-    followFrequency: 60,
-    cameraFloat: 0,
-    cameraBank: 0,
-    // The field: the flight alone moves it (no pull, nothing taken), so its light is the dive's pace
-    baseSpeed: 0,
-    gravityStrength: 0,
-    horizonScale: 0,
-    trailIntensity: 0.08,
-    colorPalette: PALE,
-    // The ruler: the lensed grid drawn in powers of ten, one cell one power of ten of metres
-    gridLatticeUnit: 0.01,
-    gridSky: 0.3,
-    gridCell: 40,
-    gridSkyDecades: 1,
-    gridSkyLine: 1.4,
-    starsBrightness: 0,
-    starDensity: 0.25,
-    // The Milky Way, films/scale's: flow A its old disc on circular orbits at a flat rotation curve, flow C its
-    // young stars born on two arms they then drift through, flow B its bulge turning as a wheel
-    flowA: 0,
-    flowACount: 14000,
-    flowAFalloff: 1,
-    flowALife: 40,
-    flowATrail: 1,
-    flowASize: 1,
-    flowAColor: '#ffe2bd',
-    flowB: 0,
-    flowBCount: 7000,
-    flowBFalloff: 0,
-    flowBSwirl: 0.08,
-    flowBLife: 14,
-    flowBTrail: 1.2,
-    flowBSize: 1.3,
-    flowBColor: '#ffd9a0',
-    flowC: 0,
-    flowCCount: 12000,
-    flowCFalloff: 1,
-    flowCLife: 2.2,
-    flowCTrail: 0.8,
-    flowCSize: 1,
-    flowCColor: '#cfe0ff',
-    flowCArms: 2,
-    flowCArmWidth: 0.1,
-    flowCArmPitch: 13,
-    // The cosmic web's galaxies; its brightness and voids are driven below
-    cosmicWebGalaxies: 16,
-    cosmicWebSize: 0.14,
-    // The young universe's plasma past the wall of the microwave background, the edge of all we can see
-    plasma: 1,
-    plasmaGrain: 60,
-    plasmaMottle: 0.3,
-    plasmaBoil: 0,
-    plasmaColor: '#ff7a2e',
-    plasmaHotColor: '#ffc88a'
+    // The ring the field gathers into, round "you", sized below by the frame as the dive lands
+    shapeA: RING,
+    shapeX: CX,
+    shapeY: CY,
+    shapeSize: 0.05,
+    shapeGather: 1.2,
+    shapeBounce: 0,
+    // A released particle stops where it stands, and so goes dark there
+    gravityInertia: 0
   }
 })
 
@@ -138,10 +135,9 @@ const T_GAL = T_TITLE_END + 1.8
 const T_ONLY = T_GAL + 3.4
 const T_INSIDE = T_ONLY + long('only') + GAP
 const END = T_INSIDE + long('inside') + 2.4
+const T_IN = T_INSIDE + heard('inside', 'внутри', 0.12)
 
-// ---- the dive: one number, L(t) ----
-
-// [second, log10 of the frame's short side in metres], each stop where the voice reaches it
+// ---- the dive: the frame's short side in metres, a power of ten, each stop where the voice reaches it ----
 const KEYS = [
   [0, 27.3], // the observable universe, its wall of the microwave background a ring round the middle
   [T_TITLE_END + 0.3, 24.6], // into the cosmic web and the map of real galaxies
@@ -150,274 +146,85 @@ const KEYS = [
   [T_ONLY - 0.2, 9.5], // through the Sun's neighbours down to the Sun
   [T_ONLY + heard('only', 'реальности', 0.4), 7.4], // the Earth
   [T_ONLY + long('only') + 0.3, 1.0], // you, on "ты"
-  [T_INSIDE + heard('inside', 'внутри', 0.12) + 0.2, 0.85], // a breath at you, then inward on "внутри"
-  // slowly through the ball while its light goes, so it darkens over half a second rather than flashing gold
-  // across the frame (the first render: 30 to 108 and back to 20 in 0.5 s)
-  [T_INSIDE + heard('inside', 'внутри', 0.12) + 1.1, 0.25],
+  [T_IN + 0.2, 0.85], // a breath at you, then inward on "внутри"
+  [T_IN + 1.1, 0.25],
   [T_INSIDE + heard('inside', 'материи', 0.62), -9.85], // a cell, then an atom on "в материи"
   [END, -10.05] // the atom, held
 ]
 // Keys at least 0.3 s apart, so a voice faster than the guess never folds the curve back
 for (let k = 1; k < KEYS.length; k++) KEYS[k][0] = Math.max(KEYS[k][0], KEYS[k - 1][0] + 0.3)
 
-// A monotone cubic through the keys (Fritsch and Carlson): it never overshoots, so the dive never turns back
-const L = (() => {
-  const n = KEYS.length
-  const x = KEYS.map(k => k[0])
-  const y = KEYS.map(k => k[1])
-  const d = []
-  for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i]))
-  const m = [d[0]]
-  for (let i = 1; i < n - 1; i++) {
-    const h0 = x[i] - x[i - 1]
-    const h1 = x[i + 1] - x[i]
-    const w1 = 2 * h1 + h0
-    const w2 = h1 + 2 * h0
-    m.push((w1 + w2) / (w1 / d[i - 1] + w2 / d[i]))
-  }
-  m.push(d[n - 2])
-  return t => {
-    const at = Math.min(Math.max(t, x[0]), x[n - 1])
-    let i = 0
-    while (i < n - 2 && x[i + 1] < at) i++
-    const h = x[i + 1] - x[i]
-    const u = (at - x[i]) / h
-    const u2 = u * u
-    const u3 = u2 * u
-    return (2 * u3 - 3 * u2 + 1) * y[i] + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * y[i + 1] + (u3 - u2) * h * m[i + 1]
-  }
-})()
+const scale = powers({
+  keys: KEYS,
+  at: [CX, CY],
+  // Not the man ("you" is the gold point), nor the Sun and the cell: each grows to fill the frame across a
+  // spoken line, its outline running through the subtitles (the render's Crowded lines at 8.7 and 16.1 s)
+  bodies: ['plasma', 'web', 'galaxies', 'milkyWay', 'neighbours', 'stars', 'earth', 'atom'],
+  // The counter comes in once the title has gone, so the opening holds one line of type at a time, and stands
+  // below the platforms' headers (Instagram's reaches 0.115 of the height, where powers puts it by default)
+  ruler: { at: [0.07, 0.15], from: T_TITLE_END + 0.8, to: END - 0.9, unit: 'м', label: 'одна клетка сетки' }
+})
 
-const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
-const smooth = u => {
-  const c = clamp(u, 0, 1)
-  return c * c * (3 - 2 * c)
-}
-const rad = a => a * Math.PI / 180
-// A length of R metres as a share of the frame's short side at second t
-const share = (R, t) => R / Math.pow(10, L(t))
-// The place on the frame R metres from the middle at `a` degrees (0 right, 90 up)
-const placeAt = (R, a, t) => [CX + share(R, t) * Math.cos(rad(a)), CY - share(R, t) * Math.sin(rad(a)) * TALL]
-// The second at which the frame's log has fallen to `value` (L only falls)
-const atL = value => {
-  let lo = 0
-  let hi = END
-  for (let k = 0; k < 50; k++) {
-    const mid = (lo + hi) / 2
-    if (L(mid) > value) lo = mid
-    else hi = mid
-  }
-  return (lo + hi) / 2
-}
-// The second at which R metres have grown to `s` of the short side
-const grown = (R, s) => atL(Math.log10(R / s))
-// How lit a thing of R metres is at second t: in as it grows out of a point (`lo` of the short side), out as
-// it grows past `hi`, which the dive goes through
-const litBy = (R, t, lo, hi) => smooth(Math.log(share(R, t) / lo) / Math.log(2.5)) * (1 - smooth(Math.log(share(R, t) / (hi / 2)) / Math.log(2)))
-// On over [from, to]: in over `rise` seconds, out over `fall` before `to`
-const lit = (t, from, to, rise, fall) => smooth((t - from) / rise) * (1 - smooth((t - (to - fall)) / fall))
-const POINT = 0.0018 // the radius of a thing smaller than a point, a share of the short side: two pixels
+// The ring round "you" is 3.5 m across, a person's reach and some: it grows as the dive lands on you
+const REACH = 1.77
+const ringSize = t => clamp(2 * scale.share(REACH, t) * TALL, 0.02, 3)
 
-// ---- lengths, in metres ----
-const MPC = 3.086e22
-const SUN = 6.957e8
-const EARTH = 6.371e6
-const CELL = 3.9e-6 // a red blood cell's radius
-const BOHR = 5.29e-11
-const GALAXY = 4.73e20 // the Milky Way's disc, 50 000 light years
-const SUN_FROM_CENTRE = 2.46e20 // 26 000 light years
-const VOID = 50 * MPC // the gap between two voids' middles
-const OBSERVABLE = 4.40e26 // the Big Bang's horizon, 46.5 billion light years
-const LAST_SCATTERING = 4.32e26 // the wall of the microwave background
-// "You": a ball as tall as a person, 1.7 m; the hole under the core is its 1.4th, which the neutron star's
-// ball covers
-const YOU = 0.85 / 1.4
-// Going in, its light goes while the ball grows from 0.15 to 0.3 of the short side (0.42 to 0.84 of the
-// width): a neutron star's ball darkens toward black as its brightness falls and never lets through what is
-// behind it, so a gold ball left lit until it filled the frame was a flash
-const youLight = t => litBy(YOU, t, 0.002, 0.3)
-// As it darkens, its surface comes down from 1.4 radii to the shadow's own edge (1), so the dark disc holds its
-// size instead of growing; once the light is out, the hole under it, as black and as large, closes like an iris
-// onto the inside instead of vanishing on a frame
-const youSurface = t => 1 + 0.4 * (1 - smooth(Math.log(share(YOU, t) / 0.22) / Math.log(0.3 / 0.22)))
-const T_ENTER = grown(YOU, 0.3)
-const youSize = t => t >= T_ENTER ? 30 * (1 - smooth((t - T_ENTER) / 0.7)) : youLight(t) > 0 ? Math.min(60, 100 * share(YOU, t)) : 0
-
-// The galaxy: in once its disc is more than a speck, out once its middle leaves the frame. The flows turn round
-// the hole, which stands at the galaxy's middle while they are lit (it has no size then): the Sun, at the
-// frame's middle, is 26 000 light years out from there
-const GAL_IN = grown(GALAXY, 0.004)
-const GAL_OUT = grown(SUN_FROM_CENTRE, 0.889)
-const GAL_ANGLE = 200
-const galaxyLight = t => lit(t, GAL_IN, GAL_OUT, 0.8, 0.6)
-const galaxyCentre = t => placeAt(SUN_FROM_CENTRE, GAL_ANGLE, clamp(t, GAL_IN, GAL_OUT))
-const holePlace = (t, k) => {
-  const base = k === 0 ? CX : CY
-  const there = clamp(galaxyCentre(t)[k], 0, 1)
-  return base + (there - base) * smooth((t - (GAL_IN - 0.6)) / 0.6) * (1 - smooth((t - GAL_OUT) / 1.2))
-}
-// The atom's cloud: in once the atom is more than a few pixels
-const ATOM_IN = grown(BOHR, 0.004)
-// over a power of ten of its growth, so the fast dive lights it over a few frames, not one
-const atomLight = t => smooth(Math.log(share(BOHR, t) / 0.004) / Math.log(10))
-// Flow radii with no hole are in Lattice Unit, 1% of the short side
-const units = R => t => clamp(share(R, t) / 0.01, 0.2, 200)
-// Flow B is the bulge, then the atom's cloud: between the two, while it is dark, its radii pass from one to
-// the other on a log scale, so no track leaps
-const B_SWITCH = (GAL_OUT + ATOM_IN) / 2
-const blend = (first, second) => t => {
-  const u = smooth((t - (GAL_OUT + 0.6)) / Math.max(ATOM_IN - 0.6 - (GAL_OUT + 0.6), 0.1))
-  return Math.exp(Math.log(first(t)) * (1 - u) + Math.log(second(t)) * u)
-}
-// The galaxy's pace: turns a second at the Sun's orbit. At a flat rotation curve (Falloff 1) Swirl is the pace at
-// one Lattice Unit, so it is driven as this pace times the orbit's radius, and the zoom leaves the pace alone
-const GALAXY_PACE = 0.03
-const discRadius = units(SUN_FROM_CENTRE)
-// The dive's pace, powers of ten a second
-const pace = t => Math.abs(L(t + 0.02) - L(t - 0.02)) / 0.04
+// ---- the field: dark through the whole dive, gathered round "you" on "есть только ты" ----
+const T_GATHER = T_ONLY + heard('only', 'реальности', 0.4) + 0.5
+const T_HELD = T_ONLY + long('only') + 0.2
+// After the gather the ring holds its size, and the camera goes into it instead: growing the ring moved its
+// particles and flooded the frame white (the first cut), while a camera that moves streaks them and lights
+// nothing. The camera stands D units of Move In from its pivot (with no hole the unit is Lattice Unit, 0.08 of
+// the short side, and the pivot half the long side away: scene.ts, moveUnit), so the ring stands S0 D / (D - m)
+// on the screen, as large as the dive would have grown it
+const D = 11.1
+const S0 = ringSize(T_HELD)
+// The ring is let go once its inner edge has passed the frame's corners, six times its held size, where its
+// particles stop unseen; the camera then goes back to its place before the dive's cell and atom, while nothing
+// it could show moves (the sky and its grid are at infinity, the field is dark)
+const PASSED = 6
+const T_LET = scale.when(REACH, PASSED * scale.share(REACH, T_HELD), T_HELD) ?? T_IN + 1.2
+const M_LET = D * (1 - 1 / PASSED)
+const inward = s => s < T_HELD ? 0 : s < T_LET ? clamp(D * (1 - S0 / ringSize(s)), 0, M_LET) : M_LET * (1 - smooth((s - T_LET - 0.4) / 0.8))
 
 meanwhile(() => drive({
   fade: s => Math.max(1 - smooth((s - 0.1) / 1.2), smooth((s - (END - 0.9)) / 0.9)),
-  // The field flies as fast as the frame falls through the powers of ten: streaks while it dives, dark where it
-  // stops (at the galaxy, at you, at the atom), since a particle's light is its own speed
-  baseSpeed: s => Math.min(10, 1.8 * pace(s)),
-  blackHoleSize: s => youSize(s),
-  neutronStar: s => 1.4 * youLight(s),
-  neutronSurface: s => youSurface(s),
-  blackHoleX: s => holePlace(s, 0),
-  blackHoleY: s => holePlace(s, 1),
-  flowA: s => 0.7 * galaxyLight(s),
-  flowAFrom: discRadius,
-  flowATo: discRadius,
-  flowASpread: units(0.85 * GALAXY),
-  flowASwirl: s => Math.min(GALAXY_PACE * discRadius(s), 5),
-  flowC: s => 1.1 * galaxyLight(s),
-  flowCFrom: discRadius,
-  flowCTo: discRadius,
-  flowCSpread: units(0.85 * GALAXY),
-  flowCSwirl: s => Math.min(GALAXY_PACE * discRadius(s), 5),
-  flowB: s => s < B_SWITCH ? 2 * galaxyLight(s) : 1.1 * atomLight(s),
-  flowBFrom: blend(units(0.07 * GALAXY), units(0.9 * BOHR)),
-  flowBTo: blend(units(0.07 * GALAXY), units(0.9 * BOHR)),
-  flowBSpread: blend(units(0.14 * GALAXY), units(1.8 * BOHR)),
-  // The cosmic web round the catalogues' map, gone as the frame comes down to one galaxy
-  cosmicWeb: s => 1.6 * smooth((L(s) - 24.9) / 0.4),
-  cosmicWebHole: s => Math.min(100 * share(250 * MPC, s), 400),
-  cosmicWebCell: s => clamp(100 * VOID / Math.pow(10, L(s)), 0.05, 2000),
-  // The wall of the microwave background and the hotter plasma past it, out to the Big Bang's horizon
-  plasmaRadius: s => Math.min(100 * share(LAST_SCATTERING, s), 400),
-  plasmaDepth: s => Math.min(100 * share(OBSERVABLE - LAST_SCATTERING, s), 100),
-  // The ruler: Grid Zoom is the log of the frame itself, which only falls, so the scene folds the cell back
-  // with no jump on any track; brighter in the small, where there are no stars
-  gridSkyZoom: s => L(s) + Math.log10(0.4) + 40,
-  gridSky: s => 0.2 + 0.1 * (1 - smooth((L(s) + 0.5) / 2)),
-  // The stars come in over four powers of ten, so the fast dive past them brightens them over a few frames
-  starsBrightness: s => 1.3 * smooth((L(s) - 0.5) / 2) * (1 - smooth((L(s) - 14) / 4))
+  // Each particle leaves the dark for its place in the ring at its own moment of the ramp, so the streaks come
+  // in over a second and a half from the whole column of the field, from the near half and from the depth
+  shape: s => s < T_LET ? smooth((s - T_GATHER) / (T_HELD - T_GATHER)) : 1 - smooth((s - T_LET) / 0.4),
+  shapeSize: s => s < T_HELD ? ringSize(s) : S0,
+  cameraMoveIn: inward,
+  // A settled ring is lit by its Stir alone: brighter while it is held round you, and down to a grey rustle as
+  // the camera passes through it
+  shapeStir: s => s < T_IN ? 0.004 + 0.003 * smooth((s - T_HELD) / 0.8) : 0.007 - 0.0058 * smooth((s - T_IN) / 0.6),
+  // Short trails while the camera passes, so the strokes it streaks do not stack into a tunnel
+  trailIntensity: s => 0.1 + 0.25 * smooth((s - (T_IN - 0.3)) / 0.3) * (1 - smooth((s - (T_LET + 0.3)) / 0.5))
 }, END))
 
-// Flow B becomes the atom's cloud while it is dark: a quick, short-lived blur round the nucleus
-at(B_SWITCH, () => set({ flowBSwirl: 1.2, flowBLife: 0.5, flowBTrail: 0.02, flowBSize: 1.2, flowBColor: '#9fd0ff', flowBCount: 9000 }))
-
-// ---- what is passed on the way, each at its own size round the middle ----
-
-// The real galaxies: films/scale's map of the nearby universe in eleven levels a power of two apart, each
-// strongest where its pixel is the frame's (films/scale/clips/01_space.js says how it is drawn)
-const MAPS = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
-const native = E => Math.log10(2 * E * MPC / (2048 / 1080))
-const OCTAVE = Math.log10(2)
-MAPS.forEach((E, k) => {
-  const first = k === 0
-  const last = k === MAPS.length - 1
-  const into = first ? 21.75 : native(MAPS[k - 1])
-  const away = last ? 26.3 : native(MAPS[k + 1])
-  const from = atL(away)
-  const to = atL(into)
-  const weight = l => {
-    if (l < native(E)) return first ? smooth((l - 21.75) / 0.25) : 1 - (native(E) - l) / OCTAVE
-    return last ? 1 - smooth((l - 26.0) / 0.3) : 1 - (l - native(E)) / OCTAVE
-  }
-  if (to - from < 0.05) return
-  at(from, () => draw({
-    kind: 'image', src: `films/pictures/map_${E}.png`, center: [CX, CY], width: 'w', opacity: 'o',
-    values: { w: s => share(2 * E * MPC, from + s), o: s => clamp(weight(L(from + s)), 0, 1) }
-  }, to - from))
+// "You" comes in as the Earth falls away, and goes out as the camera goes inside; named the first time it shows,
+// while the field gathers round it
+at(T_GATHER - 0.4, () => {
+  you([CX, CY], T_IN + 1.2 - (T_GATHER - 0.4), s => smooth(s / 0.8) * (1 - smooth((s - (T_IN + 0.2 - (T_GATHER - 0.4))) / 1)))
+})
+at(T_GATHER - 0.2, () => {
+  caption('ты', T_HELD + 0.8 - (T_GATHER - 0.2), { at: [CX + 0.03, CY - 0.012], anchor: 'left', size: 0.032, font: 'noto', weight: 600, color: GOLD, fade: 0.5, plate: 'auto' })
 })
 
-// A photograph of a body R metres in radius at the middle, its disc `disc` of the picture's half side, from a
-// point until it fills the frame
-function picture (R, src, disc, lo, hi) {
-  const from = grown(R, lo)
-  const to = grown(R, hi)
-  at(from, () => draw({
-    kind: 'image', src, center: [CX, CY], width: 'w', opacity: 'o',
-    values: { w: s => 2 * share(R, from + s) / disc, o: s => litBy(R, from + s, lo, hi) }
-  }, to - from))
-}
-// The Sun from SDO and the Earth from Apollo 17, NASA's, as films/scale has them
-picture(SUN, 'films/pictures/sun.png', 1, 0.0005, 0.9)
-picture(EARTH, 'films/fourth_dimension/earth.png', 0.78, 0.002, 0.9)
-
-// Inside: a red blood cell's outline, then the atom's nucleus, a point in the middle of its cloud
-{
-  const from = grown(CELL, 0.004)
-  const to = grown(CELL, 1.2)
-  at(from, () => draw({
-    kind: 'circle', center: [CX, CY], radius: 'r', color: '#ff7a7a', fill: '#ff5a5a', fillOpacity: 0.2, width: 0.003, opacity: 'o',
-    values: { r: s => share(CELL, from + s), o: s => litBy(CELL, from + s, 0.004, 1.2) }
-  }, to - from))
-}
-at(ATOM_IN, () => draw({
-  kind: 'circle', center: [CX, CY], radius: POINT, fill: '#ffb38a', color: '#ffb38a', glow: 1.6 * POINT, opacity: 'o',
-  values: { o: s => smooth(s / 0.6) * (1 - smooth((ATOM_IN + s - (END - 0.9)) / 0.9)) }
-}, END - ATOM_IN))
-
-// The counter: one cell of the grid as a power of ten of metres, a bar one cell long under it. Each power is a
-// caption and a bar of its own, from the second the cell becomes it to the second it falls past it
-{
-  const START = 1.6
-  const STOP = END - 0.9
-  const cellPower = t => Math.floor(L(t) + Math.log10(0.4))
-  const steps = [START]
-  for (let t = START; t < STOP; t += 1 / 240) {
-    if (cellPower(t) !== cellPower(steps[steps.length - 1])) steps.push(t)
-  }
-  steps.push(STOP)
-  const o = (a, s) => smooth((a + s - START) / 0.8)
-  const ruler = { kind: 'line', color: INK, width: 0.003, opacity: 'o' }
-  for (let k = 0; k < steps.length - 1; k++) {
-    const a = steps[k]
-    const n = cellPower(a + 1e-6)
-    const cell = s => 0.07 + Math.pow(10, n - L(a + s))
-    const span = steps[k + 1] - a - 1e-4
-    at(a, () => {
-      caption(`10^{${n}} м`, span, { at: [0.07, 0.135], anchor: 'left', align: 'left', font: 'unbounded', size: 0.05, fade: 0, opacity: 'o', plate: 0.35, values: { o: s => o(a, s) } })
-      draw({ ...ruler, points: [[0.07, 0.17], ['x', 0.17]], values: { x: cell, o: s => o(a, s) } }, span)
-      draw({ ...ruler, points: [['x', 0.163], ['x', 0.177]], values: { x: cell, o: s => o(a, s) } }, span)
-    })
-  }
-  at(START, () => {
-    draw({ ...ruler, points: [[0.07, 0.163], [0.07, 0.177]], values: { o: s => o(START, s) } }, STOP - START)
-    caption('одна клетка сетки', STOP - START, { at: [0.07, 0.195], anchor: 'left', align: 'left', font: 'noto', size: 0.026, color: SOFT, fade: 0, plate: 0.35, opacity: 'o', values: { o: s => smooth(s / 0.8) } })
-  })
-}
-
-// ---- the words ----
-
+// ---- the words: the voice's lines are its subtitles; the display type is the title and the names ----
 const label = (text, from, to) => at(from, () => caption(text, to - from, { at: [0.5, 0.29], size: 0.032, font: 'noto', color: SOFT, fade: 0.4, plate: 0.3 }))
 at(T_TITLE, () => {
   const spoken = say('title')
-  caption('ПЕРЕХОД\nВ 4D РЕАЛЬНОСТЬ', spoken + 0.8, { at: [0.5, 0.31], size: 0.075, font: 'unbounded', color: INK, fade: 0.5 })
-  caption('наблюдаемая Вселенная', spoken + 0.6, { at: [0.5, 0.6], size: 0.03, font: 'noto', color: SOFT, fade: 0.5, plate: 0.3 })
+  // A plate as dark as each frame needs: over the young universe's plasma the words read at 1.4:1 without one
+  caption('ПЕРЕХОД\nВ 4D РЕАЛЬНОСТЬ', spoken + 0.8, { at: [0.5, 0.31], size: 0.075, font: 'unbounded', color: INK, fade: 0.5, plate: 'auto' })
 })
 label('Млечный Путь', T_GAL - 0.2, T_GAL + 1.8)
 at(T_ONLY, () => {
   say('only')
 })
 at(T_INSIDE, () => {
-  const spoken = say('inside')
-  const from = T_INSIDE + heard('inside', 'материи', 0.62) - 0.3
+  say('inside')
   // The atom named once the dive has slowed on it
-  label('атом водорода', from + 0.8, END - 1)
+  label('атом водорода', T_INSIDE + heard('inside', 'материи', 0.62) + 0.5, END - 1)
 })
 
 wait(END)

@@ -20,6 +20,38 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### A subtitle cannot be handed to the hole (2026-11-29)
+- Wanted / got: the operator's rule for a film, the hole as a drain that "sucks in thoughts (the subtitles)":
+  a line's subtitle swallowed by the hole at its last word; got a layer that cannot move: every piece of a
+  subtitle stands at the film's one `subtitles.at`, opacity 1, no values in time.
+- Cause: `planSubtitles` in `src/lib/film.ts` cuts the speech into pieces and places each where the style
+  says; the scene's laws (the title's fall, gravity) do not reach the caption layer.
+- Now: a clip whose one line is the thought turns its subtitles off (`film({ subtitles: false })`) and
+  draws the line as the scene's own title in its place (`titleOffset` 0.3 at 9:16), solid letters
+  (`titleDust` 0, `titleGlow` 1.5, `titleSize` 0.7), falling into the hole on its word (`titleExit`
+  'Falls into the black hole'; the pull is Gravity / 2.5, so the hole needs Gravity). Still missing: a
+  piece of the subtitles handed to the title's fall at its last word, which a clip of several lines needs.
+- Where: `films/meditation_4d/clips/03_not.js`.
+
+### A gold point stayed lit while the picture faded to black (2026-11-29)
+- Wanted / got: "you" as a small gold point drawn with `draw` at the clip's middle, gone with the picture at
+  a fade; got it standing on the black card and on the black at the clip's end.
+- Cause: shapes and captions lie over the fade (`docs/films.md`, "Over the frame": from below the fade,
+  the shapes, the captions), so `fade` darkens the scene alone.
+- Now: give a shape that belongs to the picture an opacity that follows the fade (`1 - dark(s)`, the same
+  curve the fade's track is driven by). It does not move with the 3D camera either: keep the form round it
+  at the camera's pivot, or turn the camera only about the vertical through it (pitch 0, no float, no
+  bank). Still missing: a shape that lies under the fade and in the scene.
+- Where: `films/meditation_4d/clips/*.js`, `you()` in the kit.
+
+### Two forms of the field side by side read as a word (2026-11-29)
+- Wanted / got: the reel's two states as a ring and a doorway arch gathered side by side; got "оп", the arch
+  an п and the ring an о, level as letters.
+- Cause: a ring and an arch of one height at one level are letter shapes to a Russian reader.
+- Now: set two forms apart down the frame's diagonal, or give the arch a step under it, before the first
+  preview.
+- Where: `films/meditation_4d/clips/02_calm.js`, `TWO`.
+
 ### A picture over the frame hid the scene's arrowhead (2026-11-29)
 - Wanted / got: the infographic's traced light ending in its arrowhead at the observatory's slit; got the
   path stopping at the dome's edge with no head, the picture laid over it.
@@ -76,6 +108,26 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `films/infographic_style/infographic_style.js`, the well (`gridDepth`, `gridLift`).
 
 ## The scene
+
+### A banknote let go into a pull went dark halfway down (2026-11-29)
+- Wanted / got: a shape released into a pull below the frame (Pull Falloff 0, Inertia 0.97) pouring down as
+  a waterfall; got the particles browning and going out a third of the way down.
+- Cause: inertia 0.97 keeps 33 times the pull's push as the top speed, past 20 px a 60th of a second, near
+  the scene's speed of light (1.2 short sides a second, about 21.6 px a 60th at 1080), where the Doppler
+  factor (`particleDoppler`) dims and reddens a stroke.
+- Now: hold the top speed under about half of that (Inertia 0.92 at Gravity 2), and turn `particleDoppler`
+  to 0 for a fall that is a picture, not a body near the speed of light.
+- Where: `films/meditation_4d/clips/03_not.js`.
+
+### A gather filled the frame with crossing streaks (2026-11-29)
+- Wanted / got: the standing field gathering into a wide shape; got one to two seconds of a frame full of
+  long streaks crossing in every direction, the shape lost in them.
+- Cause: each particle flies to a place anywhere in the shape, not the nearest one, so paths cross, and
+  Trail Intensity 0.1 keeps every path on screen; 40 000 particles draw all of it.
+- Now: shorten the trails while it gathers (Trail Intensity 0.3), lengthen Shape Gather to 2 s or more and
+  spread the ramp of `shape` over 2 to 3 s, at 24 000 particles. A small shape at the middle gathers as a
+  clean radial burst at any count.
+- Where: `films/meditation_4d/clips/02_calm.js`, `04_breath.js`.
 
 ### Timing a pass on the graphics card (2026-11-28)
 - Wanted / got: what the composite pass and its effects cost a frame; got one state measuring 0.30 ms and

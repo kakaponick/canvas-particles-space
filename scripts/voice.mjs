@@ -283,6 +283,8 @@ export function linesOfReel (film) {
         clock = end
       },
       now: () => clock,
+      // The journey through the powers of ten takes no time; its frame's size is asked only by what plays
+      powers: () => ({ L: () => 0, share: () => 0, when: () => null }),
       random: () => 0.5,
       pick: list => list[0],
       spring: share => share
