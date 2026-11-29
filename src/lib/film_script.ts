@@ -12,7 +12,8 @@ import { createRandom, nextRandom } from './random'
 
 export const SCRIPT_WORDS = [
   'film', 'opening', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
-  'hide', 'show', 'fire', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input'
+  'hide', 'show', 'fire', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input',
+  'breathe'
 ] as const
 // The words that belong to the particle scene alone: a fractal film has no opening, events, layers, scene time or shapes
 const SCENE_WORDS = ['opening', 'slow', 'hide', 'show', 'fire', 'title', 'draw'] as const
@@ -23,12 +24,16 @@ const BAKE_RATE = 60
 // Keys a caption's own number gets for each second when it follows a function: a written number changes
 // no faster than it can be read
 const VALUE_RATE = 30
-// Calls a script may make before it is taken for one that never ends
-const MAX_CALLS = 50000
-const HEAD_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup']
+// Calls a script may make before it is taken for one that never ends: an hour's film that sets a value
+// every second in a few places stays well inside it
+const MAX_CALLS = 1_000_000
+const HEAD_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup',
+  'calm']
 const OPENING_KEYS = ['preset', 'params', 'title', 'font', 'uppercase', 'hide']
 const TITLE_KEYS = ['font', 'uppercase', 'params']
 const BACKGROUND = ['backgroundR', 'backgroundG', 'backgroundB']
+// The four parts of a breath, in the order it takes them
+const BREATH_PARTS = ['in', 'hold', 'out', 'rest']
 const VALUE_KEYS = ['speed', 'fade', ...new Set([...Object.keys(SLIDERS), ...SETTING_KEYS.filter(key => key !== 'blackHoleFollowing'), ...INTRO_KEYS])]
 
 type Shape = (share: number) => number
@@ -60,6 +65,19 @@ interface Op {
   value?: unknown
   ease?: string | Shape
   path?: Path
+  // A breath: the value swings between two ends from this second to the film's end
+  breath?: Breath
+}
+
+// The two ends a breath swings between and the seconds of its four parts: in (to the second end), held,
+// out (back to the first) and at rest
+interface Breath {
+  low: unknown
+  high: unknown
+  in: number
+  hold: number
+  out: number
+  rest: number
 }
 
 const isObject = (value: unknown): value is Patch => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -151,6 +169,7 @@ function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes
   let last = -1
   let busyUntil = 0
   let busyLine = 0
+  let every: number | undefined
   // A key holding the present value at this second, so what follows starts from here and not from the last key
   const anchor = (time: number) => {
     if (keys.length > 0 && last >= time) return
@@ -173,10 +192,39 @@ function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes
   }
 
   for (const op of [...ops].sort((a, b) => a.at - b.at)) {
+    if (every !== undefined) {
+      fail(`line ${op.line}: ${key} breathes from ${busyUntil} s to the film's end (line ${busyLine}); a breath is a value's last move, so write this one before it`)
+    }
     if (op.at < busyUntil - 1e-6) {
       fail(`line ${op.line}: ${key} is still moving until ${busyUntil} s (line ${busyLine}); two moves of one value cannot overlap, start this one at that second or later`)
     }
     const state = { told: false }
+    if (op.breath) {
+      // One round from where the value stands; when it does not stand at the first end, the first round is a
+      // lead-in from there and a second, from the first end, is the round that repeats
+      const breath = op.breath
+      const number = kind.kind === 'number'
+      const end = (target: unknown) => number ? held(target as number, op, state) : target
+      const low = end(breath.low)
+      const high = end(breath.high)
+      const same = number ? value === low : String(value).toLowerCase() === String(low).toLowerCase()
+      anchor(op.at)
+      const parts: [number, unknown, string][] = [[breath.in, high, 'ease'], [breath.hold, high, 'linear'], [breath.out, low, 'ease'], [breath.rest, low, 'linear']]
+      let offset = 0
+      let roundStarts = op.at
+      for (let round = 0; round < (same ? 1 : 2); round++) {
+        roundStarts = tidy(op.at + offset)
+        for (const [seconds, target, ease] of parts) {
+          if (seconds <= 0) continue
+          offset += seconds
+          push(tidy(op.at + offset), target, ease)
+        }
+      }
+      every = fine(last - roundStarts)
+      busyUntil = op.at
+      busyLine = op.line
+      continue
+    }
     if (op.path) {
       const begins = held(op.path(0, 0), op, state)
       if (keys.length === 0 && op.at === 0) {
@@ -218,8 +266,11 @@ function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes
     busyUntil = tidy(op.at + op.seconds)
     busyLine = op.line
   }
-  return { keys, changed, first }
+  return { keys, changed, first, every }
 }
+
+// A value's keys as a film takes them: a list, or a list that repeats
+const keysOf = (written: { keys: unknown[][], every?: number }) => written.every === undefined ? written.keys : { keys: written.keys, every: written.every }
 
 // Runs a script and gathers what it played: the head, every value's moves, the layers, events, captions,
 // shots and marks, and the film's length. What the gathered things come to is the kind's own film
@@ -427,6 +478,32 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       move(length)
     },
 
+    breathe (source: unknown, parts: unknown) {
+      begin()
+      const line = here()
+      if (!isObject(parts)) fail('breathe() takes the values and the seconds of a breath: breathe({ particleSize: [1, 1.8] }, { in: 4, hold: 7, out: 8, rest: 0 })')
+      known('breathe()', parts, BREATH_PARTS)
+      const seconds = (part: string, least: number) => {
+        const value = parts[part] ?? 0
+        if (typeof value !== 'number' || !Number.isFinite(value) || value < least) fail(`breathe(): ${part} takes seconds, ${least > 0 ? 'more than 0' : '0 or more'}`)
+        return value
+      }
+      const breath = { in: seconds('in', 1e-3), hold: seconds('hold', 0), out: seconds('out', 1e-3), rest: seconds('rest', 0) }
+      for (const [key, ends] of values('breathe()', source)) {
+        const kind = script.kindOf(key)
+        if (kind.kind === 'switch') fail(`${key} is a switch: it flips, and cannot breathe`)
+        if (kind.kind === 'once') fail(`${key} cannot move along a film: it is set once, with set() at second 0`)
+        if (!Array.isArray(ends) || ends.length !== 2) fail(`breathe(): ${key} takes its two ends, [out, in]: ${kind.kind === 'color' ? '["#203040", "#ffd27a"]' : '[1, 1.8]'}`)
+        for (const one of ends) {
+          if (kind.kind === 'number' && (typeof one !== 'number' || !Number.isFinite(one))) fail(`breathe(): ${key} takes two numbers`)
+          if (kind.kind === 'color' && (typeof one !== 'string' || !/^#[0-9a-f]{6}$/i.test(one))) fail(`breathe(): ${key} is a colour and takes two '#rrggbb'`)
+        }
+        record(key, { at: time, line, seconds: 0, breath: { low: ends[0], high: ends[1], ...breath } })
+      }
+      end = Math.max(end, time)
+      return breath.in + breath.hold + breath.out + breath.rest
+    },
+
     slow (rate: unknown, play: unknown, ramp: unknown = 0.5) {
       begin()
       sceneOnly('slow')
@@ -623,11 +700,11 @@ export function writeFilm (source: unknown, input: unknown = {}): { film: Patch,
       : (kind.home === 'settings' ? start.settings : start.params)[key as never] as unknown
     const written = writeKeys(key, kind, list, before, notes)
     if (kind.home === 'speed' || kind.home === 'fade') {
-      if (written.keys.length > 0) film[kind.home] = written.keys
+      if (written.keys.length > 0) film[kind.home] = keysOf(written)
       else if (written.changed) film[kind.home] = written.first
       continue
     }
-    if (written.keys.length > 0) tracks[key] = written.keys
+    if (written.keys.length > 0) tracks[key] = keysOf(written)
     if (!written.changed) continue
     // What was set at second 0 is the film's own start, said where a film says it
     if (kind.home === 'settings') settings[key] = written.first
@@ -673,10 +750,10 @@ export function writeFractal (source: unknown, input: unknown = {}): { film: Pat
     const written = writeKeys(key, kind, list, start[key as keyof typeof start], notes)
     // A value with keys moves along the film from the value it holds; one only set at second 0 is the film's own
     if (kind.home === 'fade') {
-      if (written.keys.length > 0) film.fade = written.keys
+      if (written.keys.length > 0) film.fade = keysOf(written)
       else if (written.changed) film.fade = written.first
     } else if (written.keys.length > 0) {
-      tracks[key] = written.keys
+      tracks[key] = keysOf(written)
     } else if (written.changed) {
       film[key] = written.first
     }
@@ -696,8 +773,8 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
 
   film({ size: 'vertical', fps: 60, seed: 8, preset: 'Schwarzschild', settings: { gridSheet: 0.5 } })
                              first and once, all optional: size, width, height, scale, fitScreen, fps, seed,
-                             preset, settings, warmup as in the JSON (warmup only in a script that never calls
-                             opening). No duration: the film ends where the script does
+                             preset, settings, warmup, calm as in the JSON (warmup only in a script that never
+                             calls opening). No duration: the film ends where the script does
   opening({ title: 'ACT ONE', preset: 'Nebula', params: { ... }, hide: ['camera'] })
                              the opening, as "intro" takes it; time moves to its end. A script that never
                              calls it has no opening and starts on the running scene
@@ -713,6 +790,14 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
   drive({ blackHoleX: s => 0.5 + 0.2 * Math.cos(s), blackHoleY: s => 0.5 + 0.2 * Math.sin(s) }, 8)
                              a value follows a function of the seconds since the call (and the share, 0 to 1,
                              as the second argument): circles, pulses, a list of numbers from input
+  const round = breathe({ particleSize: [1, 1.8] }, { in: 4, hold: 7, out: 8, rest: 0 })
+                             each value swings between its two ends (two numbers, or two colours) as a breath
+                             goes in to the second end, is held, goes out and rests, from now to the film's
+                             end: one track that repeats, worked out as the film plays. It takes no time and
+                             returns the seconds of a round, so wait(10 * round) is ten breaths; hold and rest
+                             0 make a plain sway. A value away from its first end breathes in from where it
+                             stands for the first round. Moves of the value written before it are its lead-in;
+                             a move of it after it is refused
   caption('Event horizon', 4, { at: 'hole', angle: 35 })   for 4 s from now; options as in "captions"
   caption('Slow motion', () => { ... })                    for as long as what the function plays
   caption('*{#{years:1}} billion years', 8, { at: 'top', values: { years: [0, 13.8] } })
@@ -732,7 +817,7 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              0.5 s (a third argument); 0 is a still frame. The seconds stay film seconds
   set({ fade: 1 }); to({ fade: 0 }, 1.5)   "fade" and "speed" are values like any other
 
-Captions, shapes, titles, events and switches take no time: they are laid at the current second. What takes time
+Captions, shapes, titles, events, switches and breaths take no time: they are laid at the current second. What takes time
 is wait, to, drive, opening and what is played inside shot and slow. Inside at, shot and slow a to moves that
 function's own second on too, so what is written after it starts when the move ends: put a move that should run
 beside the rest in meanwhile. The seconds of a caption's or a shape's own numbers (values, a function of its
@@ -754,6 +839,7 @@ One value cannot be moved by two calls at once; the error names both lines. Ever
 Example
   film({ seed: 4, settings: { gridSheet: 0.5 } })
   set({ fade: 1 })
+  breathe({ gridSheet: [0.5, 0.65] }, { in: 4, hold: 2, out: 6 })
   meanwhile(() => { to({ gridTilt: 68 }, 20) })
   shot('arrival', () => {
     to({ fade: 0 }, 2)
@@ -783,6 +869,7 @@ particle scene (opening, slow, hide, show, fire, title, draw): ${FRACTAL_SCRIPT_
   to({ rate: 2 }, 5, 'in')   values move from where they are: ${FRACTAL_TRACK_KEYS.join(', ')} and fade
   set({ rate: 0 })           the camera hovers at the depth it reached; to({ rate: -1 }, 2) pulls it back
   drive({ glow: s => 0.3 + 0.3 * Math.sin(s) }, 10)
+  breathe({ glow: [0.2, 0.5] }, { in: 4, out: 6 })   a value that breathes to the film's end, as in a film's script
   shot('dive', () => { ... }), wait, meanwhile, together, mark, at, caption, random, pick, spring, input
                              as in a film's script; a caption's #{depth:0} shows the powers of ten reached
 

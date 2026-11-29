@@ -158,7 +158,7 @@ opening's timeline. The API is a separate chunk that visitors without `?agent` n
 
 ## Films
 
-The scene can be rendered to a short mp4 (1-180 s, H.264, up to 4K and 240 fps) from one JSON description: its length and
+The scene can be rendered to an mp4 (1 s to an hour, H.264, up to 4K and 240 fps) from one JSON description: its length and
 frame, a seed, starting settings, and a timeline: keyframes for any setting, layers of the scene switched on
 and off, the opening as a clip, its events (the flash, the light front, the ringing, the gravitational wave)
 fired again at any second, slow motion and still frames, a camera that zooms and pans, shapes drawn over

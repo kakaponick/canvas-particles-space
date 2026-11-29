@@ -38,7 +38,7 @@ export { STYLIZED_LENS_KEYS } from ${source('lib/simulation_specs.ts')}
 export { INTRO_PARAM_SPECS, DEFAULT_INTRO_PARAMS } from ${source('lib/intro_params.ts')}
 export { INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS } from ${source('lib/intro_tracks.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
-export { planFilm, applyTracks, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON } from ${source('lib/film.ts')}
+export { planFilm, applyTracks, trackValue, CALM_LIGHT_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON } from ${source('lib/film.ts')}
 export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE, writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
 export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS, FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS } from ${source('lib/fractal.ts')}
 export { FRACTAL_TARGETS, FRACTAL_PALETTES } from ${source('lib/fractal_catalog.ts')}
@@ -83,7 +83,7 @@ const {
   writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE, planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS,
   FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
-  STYLIZED_LENS_KEYS
+  STYLIZED_LENS_KEYS, trackValue, CALM_LIGHT_KEYS, MAX_DURATION
 } = registries
 
 const state = useParticleStore.getState()
@@ -341,6 +341,60 @@ lineOf('a script with an unknown key', 'wait(1)\nto({ nope: 1 }, 1)', 2)
 lineOf('a script with an unknown word', 'wait(1)\n\nzoomIn(2)', 3)
 lineOf('a script that moves one value twice at once', 'meanwhile(() => {\n  to({ cameraZoom: 3 }, 5)\n})\nwait(1)\nto({ cameraZoom: 2 }, 1)', 5)
 lineOf('a script that fires an event inside the opening', 'opening()\nat(1, () => {\n  fire("glare")\n})', 3)
+
+// 7b. A long calm film: a track repeats, worked out as the film plays, and a breath is one such track; a
+// round that leaps is told; a calm film is told what startles; a film of an hour with a baked track plans
+samePlan('a script with a breath', `
+  film({ calm: true })
+  set({ particleSize: 1 })
+  const round = breathe({ particleSize: [1, 1.8] }, { in: 4, hold: 7, out: 8 })
+  wait(3 * round)
+`, { duration: 57, calm: true, intro: false, settings: { particleSize: 1 }, tracks: { particleSize: { keys: [[0, 1], [4, 1.8], [11, 1.8, 'linear'], [19, 1]], every: 19 } } })
+const breathing = scriptPlan('a script with a breath from another value', `
+  film({ duration: 600 })
+  to({ particleSize: 2 }, 2)
+  breathe({ particleSize: [1, 1.8] }, { in: 4, out: 6 })
+`)
+if (breathing) {
+  const track = breathing.tracks.find(entry => entry.key === 'particleSize')
+  const at = time => trackValue(track, time)
+  if (!track || track.every !== 10 || Math.abs(at(2 + 10 + 4) - 1.8) > 1e-9 || Math.abs(at(2 + 10 + 10 * 50 + 4) - 1.8) > 1e-9 || Math.abs(at(599) - at(599 - 10 * 30)) > 1e-9) {
+    problem('a breath from another value does not lead in for one round and then repeat its round from the first end')
+  }
+  if (breathing.notes.length > 0) problem(`a breath: ${breathing.notes.join('; ')}`)
+  if (!breathing.timeline.some(line => line.includes('repeats every 10 s'))) problem('the timeline of a breath does not say how often it repeats')
+}
+lineOf('a script that moves a value after its breath', 'breathe({ particleSize: [1, 2] }, { in: 2, out: 2 })\nwait(5)\nto({ particleSize: 3 }, 1)', 3)
+refused('a repeating track whose round is longer than its keys', { duration: 30, intro: false, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 8 } } })
+refused('a repeating track of no length', { duration: 30, intro: false, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 0 } } })
+const leaping = attempt('a repeating track that leaps', () => planFilm({ duration: 30, intro: false, fade: { keys: [[0, 0], [4, 0.5]], every: 4 } }))
+if (leaping && !leaping.notes.some(note => note.includes('leaps once a round'))) problem('a repeating track whose round ends on another value is not told it leaps')
+const startling = attempt('a calm film that startles', () => planFilm({
+  duration: 60, calm: true, cues: [{ at: 50, play: ['star', 'gravityWave'] }],
+  tracks: { bloom: [[30, 0.2], [35, 0.6, 'hold']], cameraZoom: [[30, 1], [32, 2, 'hold']] }
+}))
+if (startling) {
+  for (const what of ['the opening', 'fires star', 'bloom steps', 'cameraZoom jumps']) {
+    if (!startling.notes.some(note => note.startsWith('calm:') && note.includes(what))) problem(`a calm film is not told of ${what}`)
+  }
+}
+const quiet = scriptPlan('a calm script', `
+  film({ calm: true })
+  set({ fade: 1 })
+  breathe({ particleSize: [1, 1.6] }, { in: 4, hold: 7, out: 8 })
+  to({ fade: 0 }, 6)
+  meanwhile(() => { to({ cameraZoom: 1.4 }, 120) })
+  wait(140)
+  fire('gravityWave', 'echo')
+  to({ fade: 1 }, 8)
+`)
+if (quiet && quiet.notes.length > 0) problem(`a calm film that startles nothing is told: ${quiet.notes.join('; ')}`)
+for (const key of CALM_LIGHT_KEYS) {
+  if (!(key in SLIDERS) && !INTRO_KEYS.includes(key)) problem(`CALM_LIGHT_KEYS names "${key}", which is neither a slider nor an intro parameter`)
+}
+const hourKeys = Array.from({ length: MAX_DURATION * 60 + 1 }, (_, index) => [index / 60, 1 + 0.4 * Math.sin(index / 60)])
+const hour = attempt('a film of an hour with a track baked 60 keys a second', () => planFilm({ duration: MAX_DURATION, intro: false, tracks: { particleSize: hourKeys } }))
+if (hour && Math.abs(trackValue(hour.tracks[0], 1800.5) - (1 + 0.4 * Math.sin(1800.5))) > 1e-3) problem('a track of an hour is read wrong in its middle')
 
 // 8. A caption's text: every face, way of arriving and way of standing is taken; the marks are read and a
 // broken one is refused; a number in the text is the caption's own, the film's second or any number of the

@@ -20,7 +20,7 @@ A JSON object with `clips`; the same tools take it wherever they take a film, an
   with the same place and size.
 - The frame and the rate are the reel's: a clip written for another frame is drawn in the reel's, so place
   each clip's captions for the reel's frame.
-- A reel is at most 900 s.
+- A reel is at most 3600 s, an hour.
 - A reel's `input` keeps the cues of the take each line was spoken from until the line is voiced again, so a
   rewritten line's surviving cue words land at their old seconds. Voice a rewritten line before judging its
   timing; where two captions must keep an order, key the second to `Math.max(its word, the first + a beat)`.

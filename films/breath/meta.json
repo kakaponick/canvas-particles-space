@@ -1,0 +1,14 @@
+{
+  "title": "Breath",
+  "about": "Three calm minutes at a black hole's ring of matter, which breathes 4-7-8 with the viewer.",
+  "kind": "film",
+  "film": "breath.js",
+  "made": [
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-29",
+      "did": "wrote the film: a calm 4-7-8 breath under the whole film"
+    }
+  ]
+}

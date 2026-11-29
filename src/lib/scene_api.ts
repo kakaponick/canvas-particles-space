@@ -44,7 +44,7 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
   debug(open?)             open or close the intro debugger; the intro readout is live only while it is open
   readout()                fps, particles, pause state, intro time and phase
   frames(n)                wait for n drawn frames, e.g. after a change and before a screenshot
-  film.guide()             how to write a film: the scene as a 1-180 s video on a timeline: keyframes for every
+  film.guide()             how to write a film: the scene as a 1-3600 s video on a timeline: keyframes for every
                            setting, layers switched on and off, the opening's events fired again, slow motion,
                            captions; as one JSON object, or as a script that plays the film forward
   film.check(film) / film.preview(film, { at?, frames? }) / film.render(film, { quality?, audio?, download? })

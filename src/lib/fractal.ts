@@ -9,7 +9,7 @@
 // (film_script.ts, writeFractal) is a shorter way to write the same object.
 import {
   FILM_SIZES, MAX_DURATION, MIN_DURATION, inRange, readCaptions, readFrame, readKeyframes, readPace, readShots,
-  takeKnown, trackValue, type Attempt, type FilmCaption, type FilmShot, type FilmTrack
+  takeKnown, trackValue, noteRounds, repeatWords, trackEnds, type Attempt, type FilmCaption, type FilmShot, type FilmTrack
 } from './film'
 import { asBoolean, asNumber, clamp, fail, unknownKey, type Patch } from './agent_values'
 import {
@@ -301,6 +301,7 @@ export function planFractal (source: unknown): FractalPlan {
   const fade = attempt(() => readPace('fade', source.fade, duration, 1, 0, notes), null)
   const captions = attempt(() => readCaptions(source.captions, duration, notes, attempt, { places: FRACTAL_CAPTION_PLACES, numbers: FRACTAL_NUMBERS }), [])
   const shots = attempt(() => readShots(source.shots, duration, attempt), [])
+  noteRounds([...tracks.map(entry => [`tracks.${entry.key}`, entry] as [string, FilmTrack]), ...(fade ? [['fade', fade] as [string, FilmTrack]] : [])], notes)
 
   if (loop && target && target.kind !== 'misiurewicz') {
     attempt(() => fail('loop needs a Misiurewicz target (a name, or re and im with preperiod and period): only its picture repeats as it shrinks'), undefined)
@@ -523,9 +524,9 @@ function describeFractal (plan: FractalPlan): string[] {
     const keys = track.values.length > 24
       ? `${track.values.length} keys from ${track.values[0]} to ${track.values[track.values.length - 1]}`
       : track.values.map(value => +value.toFixed(3)).join(' > ')
-    lines.push(`${seconds(track.times[0])}-${seconds(track.times[track.times.length - 1])} s  ${track.key}: ${keys}`)
+    lines.push(`${seconds(track.times[0])}-${seconds(trackEnds(track, plan.duration))} s  ${track.key}: ${keys}${repeatWords(track)}`)
   }
-  if (plan.fade) lines.push(`fade: ${plan.fade.times.map((time, index) => `${seconds(time)} s ${plan.fade?.values[index]}`).join(', ')}`)
+  if (plan.fade) lines.push(`fade: ${plan.fade.times.map((time, index) => `${seconds(time)} s ${plan.fade?.values[index]}`).join(', ')}${repeatWords(plan.fade)}`)
   for (const shot of plan.shots) lines.push(`${seconds(shot.from)}-${seconds(shot.to)} s  shot "${shot.name}"`)
   for (const caption of plan.captions) lines.push(`${seconds(caption.from)}-${seconds(caption.to)} s  caption "${caption.text.replace(/\n/g, ' / ')}"`)
   lines.push(`steps a pixel: ${begin.maxIter} at the start, ${end.maxIter} at the end; ${plan.samples}×${plan.samples} samples a pixel`)
@@ -568,7 +569,8 @@ Tracks: keyframes [[seconds, value], [seconds, value, ease], ...], eases ease | 
 ${FRACTAL_TRACK_KEYS.map(key => `  ${key}  ${FRACTAL_TRACKS[key].min}..${FRACTAL_TRACKS[key].max}: ${FRACTAL_TRACKS[key].about}`).join('\n')}
 rate, spin and drift are paces: the film shows their sum over time, so a rate track that slows to 0 holds the camera
 at the depth it reached, and one below 0 pulls it back. With tracks.rate the depth follows from it: leave out rate,
-depth and easeIn.
+depth and easeIn. Keyframes may repeat, as a particle film's do: { "keys": [...], "every": seconds } plays its last
+"every" seconds again to the film's end (a glow that breathes).
 
 Captions are a particle film's captions (film.guide()): text with marks, places, fades, reveals, plates. They stand at
 ${FRACTAL_CAPTION_PLACES.join(' | ')} (the target, at the centre) or [x, y], and #{key} shows a number of the film:

@@ -23,6 +23,7 @@ tracer, gate, said and grown, vectors and radii are SKILL.md's.
 15. A reel: several films in one video
 16. The particle field: a look for every shot
 17. The poster: a YouTube thumbnail planned with the film
+18. A long calm film: a meditation
 
 ## 1. Start from the idea
 
@@ -287,7 +288,7 @@ flows cannot drift apart.
 - The background stars are at infinity, right while the frame is the Solar System's; among the stars
   themselves they must close in with the zoom, so fade them and set the real neighbours as dots by their
   distance and galactic longitude, with longitude 0 pointing where the Galaxy's centre will come in.
-- Budget the stops before writing them: a film is at most 180 s, and every order of magnitude wants a
+- Budget the stops before writing them: a film is at most an hour (3600 s), but a dive held to a few minutes keeps its pace, and every order of magnitude wants a
   subject, so a stretch of several orders crossed in seconds with nothing named in it is a gap the viewer
   sees (the Milky Way to the universe was once five seconds over six orders).
 - Past the Milky Way the galaxies are real: a catalogue map (`films/scale/galaxy_map.py` draws one from
@@ -357,6 +358,8 @@ Tours and language:
   weaving, leaning and changing lanes inward while the hole spins up and the inner lane falls in, then thrown out
   over the pole on an outflow to look down at the lanes; about 8 200 keys, 64 % of them the simulation's own.
   Written without a preview, at the operator's word: check it before the first render.
+- `breath.js`: a calm film of a few minutes for a meditation (section 18): a 4-7-8 breath under the whole
+  film, written once with `breathe()`, `calm` on (ring of matter).
 - `horizon.js`: a film carried by its text: words on black, a definition, a formula, a label, counters
   read from the film, a list that builds.
 - `graphics.js`: everything drawn over the picture: rings that mark radii, an arrow with a label, a chart
@@ -824,3 +827,27 @@ What keeps the picture on the sheet right:
 
 A film to be published is planned from its poster, drawn with `still` before the timeline is written:
 [poster.md](poster.md).
+
+## 18. A long calm film: a meditation
+
+A film to breathe with runs minutes, up to an hour, and nothing in it may startle. `films/breath/breath.js`
+is the one to start from: a ring of matter whose camera moves in a little on the in-breath, two rounds of
+4-7-8 named in words, then the hole keeping the rhythm alone.
+
+- **The breath under the whole film.** One `breathe()` near the top, before any shot: a value or two swing
+  with it to the film's end as one repeating track, so an hour costs a few keys. Breathe what the eye reads
+  as the frame swelling: `cameraZoom` 1 to 1.12 swells a ring of matter and its streaks visibly, while
+  `ringBrightness` 1 to 1.6 alone is hardly seen behind it. 4-7-8 is in 4, hold 7, out 8, rest 0: 19 s a
+  round. Cut the film into whole rounds (`wait(n * round)`, a fade over a round), so a word always lands on
+  its part of the breath.
+- **Words only to start.** Name the parts for two rounds (вдох, задержка, выдох), low on the frame, with a
+  fade of a second and a light `plate`: a ring's streaks run through a bare caption. Then leave the words
+  out; the longest stretch is the one without any.
+- **Slow moves.** A move under a breath lasts minutes (`meanwhile(() => { to({ gridTilt: 70 }, 300) })`), on
+  another value than the breath's: a value that breathes takes no other move after its breath.
+- **What calm forbids.** `"calm": true` in `film()` makes the plan note each startle with its second: the
+  opening (a star exploding: write no `opening()`), a cue that flashes, blasts or shakes (`gravityWave`,
+  `echo`, `remnant` and a title are calm), a step of the light or of `fade` (a hold key, or a change within a
+  frame), and a camera cut. A check of a calm film prints no `calm:` line.
+- **Check a long film without drawing all of it**: `space.mjs check` reads an hour in about 2 s, and a
+  preview steps every frame before the last one asked, about 26 s to reach the end of an hour at 30 fps.

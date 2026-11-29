@@ -29,7 +29,8 @@ export const FILM_SIZES: Record<string, readonly [number, number]> = {
 }
 const FILM_SCALES = [0.5, 1, 1.5, 2]
 export const MIN_DURATION = 0.5
-export const MAX_DURATION = 180
+// An hour: long enough for a meditation, whose motion repeats ("every") rather than baking an hour of keys
+export const MAX_DURATION = 3600
 // Reading a caption: seconds for the eye to find it, then letters a second at a quick reader's pace (about
 // 200 words a minute)
 export const READ_FIND = 0.8
@@ -236,6 +237,9 @@ export interface FilmTrack {
   // A camera's key glides: the speed it passes each key at, in units a second (glideSlopes); absent for
   // every other key, whose "ease" starts and ends each move at rest
   slopes?: number[]
+  // A track that repeats: after its last key it plays its last `every` seconds again and again, to the
+  // film's end (trackValue folds the time); absent for a track that holds its last value
+  every?: number
 }
 
 // The keys that move the camera. Their "ease" is a camera operator's: a move starts and lands with no jolt
@@ -261,27 +265,60 @@ function edgeSlope (ease: Ease, slope: number, end: 'start' | 'end') {
  * own speed at the key, held to three times the "ease" segment's slope so that one does not overshoot
  * either. The track starts and ends at rest.
  */
-export function glideSlopes (times: number[], values: number[], eases: Ease[]) {
+export function glideSlopes (times: number[], values: number[], eases: Ease[], every?: number) {
   const count = times.length
   const slopes = new Array<number>(count).fill(0)
   const slope = (k: number) => (values[k + 1] - values[k]) / Math.max(times[k + 1] - times[k], 1e-9)
-  for (let k = 1; k < count - 1; k++) {
-    const before = slope(k - 1)
-    const after = slope(k)
-    const easeBefore = eases[k]
-    const easeAfter = eases[k + 1]
+  // The speed at a key between the segment before it (ending at key `k0 + 1`) and the one after it
+  // (starting at key `k1`); the two are one key apart except where a repeating track joins its round's end
+  // to its start
+  const through = (k0: number, k1: number) => {
+    const before = slope(k0)
+    const after = slope(k1)
+    const easeBefore = eases[k0 + 1]
+    const easeAfter = eases[k1 + 1]
     if (easeBefore === 'ease' && easeAfter === 'ease') {
-      if (before * after <= 0) continue
-      const h0 = times[k] - times[k - 1]
-      const h1 = times[k + 1] - times[k]
-      slopes[k] = 3 * (h0 + h1) / ((2 * h1 + h0) / before + (h1 + 2 * h0) / after)
-    } else if (easeBefore === 'ease' || easeAfter === 'ease') {
+      if (before * after <= 0) return 0
+      const h0 = times[k0 + 1] - times[k0]
+      const h1 = times[k1 + 1] - times[k1]
+      return 3 * (h0 + h1) / ((2 * h1 + h0) / before + (h1 + 2 * h0) / after)
+    }
+    if (easeBefore === 'ease' || easeAfter === 'ease') {
       const own = easeBefore === 'ease' ? edgeSlope(easeAfter, after, 'start') : edgeSlope(easeBefore, before, 'end')
       const eased = easeBefore === 'ease' ? before : after
-      if (own * eased > 0) slopes[k] = Math.sign(own) * Math.min(Math.abs(own), 3 * Math.abs(eased))
+      if (own * eased > 0) return Math.sign(own) * Math.min(Math.abs(own), 3 * Math.abs(eased))
+    }
+    return 0
+  }
+  for (let k = 1; k < count - 1; k++) slopes[k] = through(k - 1, k)
+  // A repeating track whose round starts on a key and ends on that key's value flows through the joint at
+  // one speed, as through any key, instead of resting at the end of every round. A round that starts on the
+  // track's first key after second 0 starts from rest, since the value stood still before it
+  if (every !== undefined && count > 2) {
+    const last = count - 1
+    const start = roundStart(times, every)
+    if (start < last && (start > 0 || times[0] <= 0) && Math.abs(times[start] - (times[last] - every)) < ROUND_SLACK && values[start] === values[last]) {
+      slopes[start] = slopes[last] = through(last - 1, start)
     }
   }
   return slopes
+}
+
+// Seconds by which a repeating track's round may miss its keys' own seconds: a script writes its keys'
+// seconds to a ten-thousandth
+const ROUND_SLACK = 1e-3
+
+// The first key at or after the second a repeating track's round starts at
+function roundStart (times: number[], every: number) {
+  const from = times[times.length - 1] - every - ROUND_SLACK
+  let low = 0
+  let high = times.length - 1
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (times[middle] < from) low = middle + 1
+    else high = middle
+  }
+  return low
 }
 
 // Events of the opening played again at this second of the film
@@ -373,7 +410,8 @@ function faceFor<Face extends string> (text: string, face: Face, where: string, 
   return 'unbounded'
 }
 
-export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'intro', 'warmup', 'speed', 'fade', 'tracks', 'layers', 'cues', 'captions', 'graphics', 'shots']
+export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'intro', 'warmup', 'speed', 'fade', 'tracks', 'layers', 'cues', 'captions', 'graphics', 'shots',
+  'calm']
 // What every shape takes, and what each kind takes besides
 export const GRAPHIC_COMMON = ['kind', 'from', 'to', 'fade', 'color', 'opacity', 'width', 'dash', 'glow', 'fill', 'fillOpacity', 'fillTo', 'values', 'draw']
 export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
@@ -456,15 +494,38 @@ function readTitle (intro: Patch, title: TitleText, where = 'intro.'): TitleText
   return next
 }
 
-export function readKeyframes (where: string, source: unknown, duration: number, read: (value: unknown) => number) {
-  if (!Array.isArray(source) || source.length === 0) fail(`${where} takes keyframes: [[seconds, value], [seconds, value, "ease"], ...]`)
-  const keys = source.map((entry, index) => {
+export const REPEAT_KEYS = ['keys', 'every']
+
+// Keyframes, or keyframes that repeat: { "keys": [...], "every": seconds } plays its last `every` seconds
+// again and again after its last key. A repeating track's keys are not held to the film's length, since a
+// round may end after a short film does
+export function readKeyframes (where: string, source: unknown, duration: number, read: (value: unknown) => number): { times: number[], values: number[], eases: Ease[], every?: number } {
+  let list = source
+  let every: number | undefined
+  if (isObject(source)) {
+    for (const key of Object.keys(source)) if (!REPEAT_KEYS.includes(key)) unknownKey(`${where}.${key}`, REPEAT_KEYS)
+    if (source.every === undefined) fail(`${where}: a track given as an object repeats, and takes "every": the seconds of its round`)
+    every = asNumber(`${where}.every`, source.every)
+    if (!(every > 0)) fail(`${where}.every takes the seconds of the round it repeats, more than 0`)
+    list = source.keys
+    where = `${where}.keys`
+  }
+  if (!Array.isArray(list) || list.length === 0) fail(`${where} takes keyframes: [[seconds, value], [seconds, value, "ease"], ...], or { "keys": [...], "every": seconds } for a track that repeats`)
+  const latest = every === undefined ? duration : Infinity
+  const keys = list.map((entry, index) => {
     if (!Array.isArray(entry) || entry.length < 2 || entry.length > 3) fail(`${where}[${index}] takes [seconds, value] or [seconds, value, ease]`)
     const ease = entry[2] === undefined ? 'ease' : String(entry[2])
     if (!(EASES as readonly string[]).includes(ease)) fail(`${where}[${index}]: ease takes one of ${EASES.join(', ')}`)
-    return { time: clamp(asNumber(`${where}[${index}] time`, entry[0]), 0, duration), value: read(entry[1]), ease: ease as Ease }
+    return { time: clamp(asNumber(`${where}[${index}] time`, entry[0]), 0, latest), value: read(entry[1]), ease: ease as Ease }
   }).sort((a, b) => a.time - b.time)
-  return { times: keys.map(entry => entry.time), values: keys.map(entry => entry.value), eases: keys.map(entry => entry.ease) }
+  const times = keys.map(entry => entry.time)
+  if (every !== undefined) {
+    // The round is the keys' own last seconds: it starts no earlier than the first key
+    const span = times[times.length - 1] - times[0]
+    if (every > span + ROUND_SLACK) fail(`${where.slice(0, -5)}.every: the round of ${seconds(every)} s is longer than its keys, which span ${seconds(span)} s; it repeats the keys' own last seconds`)
+    return { times, values: keys.map(entry => entry.value), eases: keys.map(entry => entry.ease), every: Math.min(every, Math.max(span, 1e-6)) }
+  }
+  return { times, values: keys.map(entry => entry.value), eases: keys.map(entry => entry.ease) }
 }
 
 function readTracks (source: unknown, duration: number, notes: string[], attempt: Attempt): FilmTrack[] {
@@ -476,7 +537,7 @@ function readTracks (source: unknown, duration: number, notes: string[], attempt
     if (slider) {
       const read = (value: unknown) => inRange(`tracks.${key}`, value, slider.min, slider.max, notes)
       const keys = readKeyframes(`tracks.${key}`, keyframes, duration, read)
-      return { key, target: 'settings' as const, color: false, toggle: false, ...keys, ...(CAMERA_KEYS.has(key) ? { slopes: glideSlopes(keys.times, keys.values, keys.eases) } : {}) }
+      return { key, target: 'settings' as const, color: false, toggle: false, ...keys, ...(CAMERA_KEYS.has(key) ? { slopes: glideSlopes(keys.times, keys.values, keys.eases, keys.every) } : {}) }
     }
     if (TRACK_SWITCHES.includes(key)) {
       return { key, target: 'settings' as const, color: false, toggle: true, ...readKeyframes(`tracks.${key}`, keyframes, duration, value => asBoolean(`tracks.${key}`, value) ? 1 : 0) }
@@ -920,11 +981,25 @@ const CAMERA_PAN = ['cameraX', 'cameraY', 'cameraPair'] as const
 // between those two keys, which the live page draws at any time, shows the value on its way back, a pulse the
 // eye reads as a fake. A hold key is a step meant and is left alone
 const JUMP_SPAN = 0.05
+
+// The lowest and highest of a track's values, in a loop: a spread into Math.min overflows the engine's
+// limit on arguments for a track baked over an hour
+function extent (values: readonly number[]): [number, number] {
+  let lowest = Infinity
+  let highest = -Infinity
+  for (const value of values) {
+    if (value < lowest) lowest = value
+    if (value > highest) highest = value
+  }
+  return [lowest, highest]
+}
+
 function noteJumps (tracks: FilmTrack[], notes: string[]) {
   for (const track of tracks) {
     if (track.toggle || track.color || track.values.length < 4) continue
     const { times, values, eases } = track
-    const range = Math.max(...values) - Math.min(...values)
+    const [lowest, highest] = extent(values)
+    const range = highest - lowest
     if (!(range > 0)) continue
     const jumps: number[] = []
     for (let k = 1; k < values.length; k++) {
@@ -940,6 +1015,134 @@ function noteJumps (tracks: FilmTrack[], notes: string[]) {
     notes.push(`${track.key} leaps from ${+values[k - 1].toFixed(3)} to ${+values[k].toFixed(3)} between ${seconds(times[k - 1])} and ${seconds(times[k])} s${more}: ` +
       'a frame drawn between those two keys (the live page draws at any time) shows the way between them; a value that falls back is ' +
       'one that only rises folded by the scene (gridSkyZoom), a step meant is a hold key, and a change while nothing shows it glides')
+  }
+}
+
+// A repeating track whose round ends on another value than it starts with leaps back once a round. A switch
+// is left alone: a blink is a step meant
+export function noteRounds (tracks: [string, FilmTrack][], notes: string[]) {
+  for (const [name, track] of tracks) {
+    if (track.every === undefined || track.toggle) continue
+    const last = track.times.length - 1
+    const begins = trackValue(track, track.times[last] - track.every)
+    const ends = track.values[last]
+    if (Math.abs(begins - ends) <= 1e-6 * Math.max(1, Math.abs(begins), Math.abs(ends))) continue
+    const word = (value: number) => track.color ? '#' + Math.round(value).toString(16).padStart(6, '0') : String(+value.toFixed(3))
+    notes.push(`${name} repeats every ${seconds(track.every)} s, and its round ends at ${word(ends)} where it starts at ${word(begins)}: it leaps once a round, ` +
+      `first at ${seconds(track.times[last])} s; end the round on the value it starts with`)
+  }
+}
+
+// What a calm film leaves out (`calm`, for a meditation): every flash and shake of the opening, steps of the
+// light and cuts of the camera. The events that flash, blast or shake the frame; the ripple of a wave, the
+// echo, the remnant and a title are calm
+const CALM_REFUSED_CUES: readonly CueLayer[] = ['star', 'glare', 'light', 'shockwave', 'burst', 'camera', 'ringdown']
+// The numbers that set how much light the frame holds, chosen by hand from the registries: the field's own
+// light, the sky, the photon ring, the flows, the grids' light, the bloom, and the opening's light that a
+// cue's params or a track can raise. A key added here must be a slider or an intro parameter (the audit holds
+// it); a switch that turns a lit thing on or off is a step the eye sees too, and is the author's
+export const CALM_LIGHT_KEYS = [
+  'baseBrightness', 'speedGlow', 'pulseIntensity',
+  'starsBrightness', 'nebula', 'cosmicWeb', 'plasma',
+  'ringBrightness', 'ringGlow', 'ringBase',
+  'flowA', 'flowB', 'flowC',
+  'gridSheet', 'gridSky', 'gridLattice', 'gridFront',
+  'bloom', 'bloomThreshold',
+  'exposureDip', 'starPeakGlow', 'titleGlow', 'titleFlash'
+]
+// The camera's keys a jump of which in one step of the scene is a cut, by the threshold the scene cuts at:
+// its turns in degrees against Cut at Turn (radians), its zoom against Cut at Zoom. Its moves and pans are
+// cut by Cut at Move in pixels of the screen, which the plan does not know: a step of one of them in one
+// step of the scene is taken for a cut unless Cut at Move is at its top, where nothing cuts
+const CALM_TURN_KEYS = ['cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch']
+const CALM_SHIFT_KEYS = ['cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraX', 'cameraY', 'cameraPair']
+
+// Where a track steps: a hold key that changes the value, or a change within less than `span` seconds that
+// is a large part of the track's whole way (a baked path is a run of small changes, not a step)
+function trackSteps (track: FilmTrack, span: number) {
+  const { times, values, eases } = track
+  const [lowest, highest] = extent(values)
+  const steps: number[] = []
+  for (let k = 1; k < values.length; k++) {
+    if (values[k] === values[k - 1]) continue
+    if (eases[k] === 'hold' || (times[k] - times[k - 1] < span && Math.abs(values[k] - values[k - 1]) > 0.1 * (highest - lowest))) steps.push(k)
+  }
+  return steps
+}
+
+function noteCalm (plan: FilmPlan, notes: string[]) {
+  const where = (track: FilmTrack, steps: number[], what: string) => {
+    const k = steps[0]
+    const word = (value: number) => String(+value.toFixed(3))
+    const more = steps.length > 1 ? `, and ${steps.length - 1} more time${steps.length > 2 ? 's' : ''}` : ''
+    return `calm: ${track.key} steps from ${word(track.values[k - 1])} to ${word(track.values[k])} at ${seconds(track.times[k])} s${more}: ${what}`
+  }
+  if (plan.introAt !== null) notes.push(`calm: the opening plays from ${seconds(Math.max(0, plan.introAt))} s, and it is a star exploding; a calm film leaves it out ("intro": false)`)
+  for (const cue of plan.cues) {
+    const loud = cue.layers.filter(layer => CALM_REFUSED_CUES.includes(layer))
+    if (loud.length > 0) notes.push(`calm: at ${seconds(cue.at)} s a cue fires ${loud.join(', ')}, which ${loud.length > 1 ? 'flash or shake' : 'flashes or shakes'} the frame; a calm film fires only ${CUE_LAYERS.filter(layer => !CALM_REFUSED_CUES.includes(layer)).join(', ')}`)
+  }
+  const frame = 1 / plan.fps
+  for (const track of plan.tracks) {
+    if (track.target === 'layers' || track.toggle || track.color || !CALM_LIGHT_KEYS.includes(track.key)) continue
+    const steps = trackSteps(track, frame)
+    if (steps.length > 0) notes.push(where(track, steps, 'a calm film changes its light gradually; give the key an ease and seconds'))
+  }
+  if (plan.fade) {
+    const steps = trackSteps(plan.fade, frame)
+    if (steps.length > 0) notes.push(where(plan.fade, steps, 'a calm film fades over seconds; give the key an ease and seconds'))
+  }
+
+  // The camera, step by step as the renderer moves it (film_render.ts): about 60 steps a second
+  const perFrame = Math.max(1, Math.round(60 / plan.fps))
+  const step = 1 / (plan.fps * perFrame)
+  const count = plan.frames * perFrame
+  const settings = plan.settings as unknown as Record<string, number | boolean>
+  const valueOf = (key: string) => {
+    const track = plan.tracks.find(entry => entry.key === key && entry.target === 'settings')
+    return (time: number) => track ? trackValue(track, time) : Number(settings[key])
+  }
+  const threeD = settings.threeD === true || plan.tracks.some(track => track.key === 'threeD' && track.values.includes(1))
+  const cutZoom = valueOf('cameraCutZoom')
+  const cutTurn = valueOf('cameraCutTurn')
+  const shiftNever = SLIDERS.cameraCutShift.max
+  const cutShift = valueOf('cameraCutShift')
+  for (const track of plan.tracks) {
+    if (track.target !== 'settings' || !CAMERA_KEYS.has(track.key)) continue
+    const turn = CALM_TURN_KEYS.includes(track.key)
+    if ((turn && !threeD) || !(turn || track.key === 'cameraZoom' || CALM_SHIFT_KEYS.includes(track.key))) continue
+    const [lowest, highest] = extent(track.values)
+    if (!(highest > lowest)) continue
+    if (CALM_SHIFT_KEYS.includes(track.key)) {
+      const steps = trackSteps(track, step).filter(k => cutShift(track.times[k]) < shiftNever)
+      if (steps.length > 0) notes.push(where(track, steps, 'the camera jumps in one step of the scene, a cut that starts the trails afresh; a calm film moves its camera over seconds'))
+      continue
+    }
+    // A run of cutting steps (a move too fast throughout) is one cut, at its first step
+    const cuts: number[] = []
+    let lastCut = -Infinity
+    let before = trackValue(track, 0)
+    for (let index = 1; index <= count; index++) {
+      const time = index * step
+      const value = trackValue(track, time)
+      let cut: boolean
+      if (turn) {
+        let turned = value - before
+        if (track.key === 'cameraYaw') turned -= 360 * Math.round(turned / 360)
+        cut = Math.abs(turned) * Math.PI / 180 > cutTurn(time)
+      } else {
+        cut = value > 0 && before > 0 && Math.max(value / before, before / value) > 1 + cutZoom(time)
+      }
+      if (cut) {
+        if (time - lastCut > step * 1.5) cuts.push(time)
+        lastCut = time
+      }
+      before = value
+    }
+    if (cuts.length === 0) continue
+    const more = cuts.length > 1 ? `, and ${cuts.length - 1} more time${cuts.length > 2 ? 's' : ''}` : ''
+    notes.push(`calm: ${track.key} jumps at ${seconds(cuts[0])} s${more}, by more in one step of the scene than ${turn ? 'cameraCutTurn' : 'cameraCutZoom'} lets streak: ` +
+      'a cut that starts the trails afresh; a calm film moves its camera over seconds')
   }
 }
 
@@ -1074,6 +1277,14 @@ export function planFilm (source: unknown): FilmPlan {
   noteJumps(tracks, notes)
   const captions = attempt(() => readCaptions(source.captions, duration, notes, attempt), [])
   const graphics = attempt(() => readGraphics(source.graphics, duration, notes, attempt), [])
+  noteRounds([
+    ...tracks.map(track => [`${track.target === 'layers' ? 'layer ' : 'tracks.'}${track.key}`, track] as [string, FilmTrack]),
+    ...(speed ? [['speed', speed] as [string, FilmTrack]] : []),
+    ...(fade ? [['fade', fade] as [string, FilmTrack]] : []),
+    ...captions.flatMap((caption, index) => Object.values(caption.values).map(track => [`captions[${index}].values.${track.key}`, track] as [string, FilmTrack])),
+    ...graphics.flatMap((graphic, index) => Object.values(graphic.values).map(track => [`graphics[${index}].values.${track.key}`, track] as [string, FilmTrack]))
+  ], notes)
+  const calm = source.calm === undefined ? false : attempt(() => asBoolean('calm', source.calm), false)
 
   if (problems.length === 1) fail(problems[0])
   if (problems.length > 1) fail(`${problems.length} things in this film cannot be read:\n${problems.map((problem, index) => `${index + 1}. ${problem}`).join('\n')}`)
@@ -1182,6 +1393,7 @@ export function planFilm (source: unknown): FilmPlan {
     timeline: [],
     notes
   }
+  if (calm) noteCalm(plan, notes)
   plan.timeline = describeTimeline(plan)
   return plan
 }
@@ -1209,11 +1421,21 @@ function trackWords (track: FilmTrack) {
     : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
   // A path drawn by a function is hundreds of keys: its ends and how far it goes say more than its first six
   const drawn = track.values.length > LONG_TRACK && !track.toggle && !track.color
+  const [lowest, highest] = drawn ? extent(track.values) : [0, 0]
   const shown = drawn
-    ? `${word(track.values[0])} > ... > ${word(track.values[track.values.length - 1])} (${track.values.length} keys between ${word(Math.min(...track.values))} and ${word(Math.max(...track.values))})`
+    ? `${word(track.values[0])} > ... > ${word(track.values[track.values.length - 1])} (${track.values.length} keys between ${word(lowest)} and ${word(highest)})`
     : track.values.slice(0, 6).map(word).join(' > ') + (track.values.length > 6 ? ' > ...' : '')
-  return `${track.target === 'layers' ? 'layer ' : ''}${track.key}: ${shown}`
+  return `${track.target === 'layers' ? 'layer ' : ''}${track.key}: ${shown}${repeatWords(track)}`
 }
+
+// What a repeating track's line adds: how often it repeats, and from which second
+export const repeatWords = (track: { times: number[], every?: number }) => track.every === undefined
+  ? ''
+  : `, then repeats every ${seconds(track.every)} s to the end (a round is its ${seconds(track.times[track.times.length - 1] - track.every)}-${seconds(track.times[track.times.length - 1])} s)`
+
+// The second a track's line ends at: its last key, or the film's end for a track that repeats
+export const trackEnds = (track: { times: number[], every?: number }, duration: number) =>
+  track.every === undefined ? track.times[track.times.length - 1] : Math.max(duration, track.times[0])
 
 // The film in the order things happen, one line each, for whoever wrote it to check against what was meant
 function describeTimeline (plan: FilmPlan) {
@@ -1229,24 +1451,27 @@ function describeTimeline (plan: FilmPlan) {
     else if (plan.introEnds !== null) entries.push({ at: plan.introEnds, text: `${span(plan.introEnds, plan.introEnds)}  the opening is over` })
   }
   for (const shot of plan.shots) entries.push({ at: shot.from, text: `${span(shot.from, shot.to)}  shot "${shot.name}"` })
-  const few = (values: number[], unit: string) => values.length > LONG_TRACK
-    ? `${seconds(values[0])}${unit} > ... > ${seconds(values[values.length - 1])}${unit} (${values.length} keys between ${seconds(Math.min(...values))}${unit} and ${seconds(Math.max(...values))}${unit})`
-    : values.slice(0, 6).map(value => seconds(value) + unit).join(' > ') + (values.length > 6 ? ' > ...' : '')
+  const few = (values: number[], unit: string) => {
+    if (values.length <= LONG_TRACK) return values.slice(0, 6).map(value => seconds(value) + unit).join(' > ') + (values.length > 6 ? ' > ...' : '')
+    const [lowest, highest] = extent(values)
+    return `${seconds(values[0])}${unit} > ... > ${seconds(values[values.length - 1])}${unit} (${values.length} keys between ${seconds(lowest)}${unit} and ${seconds(highest)}${unit})`
+  }
   if (plan.speed) {
     const { times, values } = plan.speed
-    entries.push({ at: times[0], text: `${span(times[0], times[times.length - 1])}  time runs at ${few(values, 'x')}` })
+    entries.push({ at: times[0], text: `${span(times[0], trackEnds(plan.speed, plan.duration))}  time runs at ${few(values, 'x')}${repeatWords(plan.speed)}` })
   }
   if (plan.fade) {
     const { times, values } = plan.fade
-    entries.push({ at: times[0], text: `${span(times[0], times[times.length - 1])}  the picture is dark by ${few(values, '')}` })
+    entries.push({ at: times[0], text: `${span(times[0], trackEnds(plan.fade, plan.duration))}  the picture is dark by ${few(values, '')}${repeatWords(plan.fade)}` })
   }
   for (const track of plan.tracks) {
     const { times, values } = track
     // A track that only steps (a switch, or keys that all hold) changes at its keys' seconds: each value is a
-    // line of its own at its second, since a span "0-17.57 s: 0 > 40" reads as a ramp from second 0
-    const steps = times.length > 1 && (track.toggle || track.eases.slice(1).every(ease => ease === 'hold'))
+    // line of its own at its second, since a span "0-17.57 s: 0 > 40" reads as a ramp from second 0. A track
+    // that repeats is one line, which says how often
+    const steps = times.length > 1 && track.every === undefined && (track.toggle || track.eases.slice(1).every(ease => ease === 'hold'))
     if (!steps) {
-      entries.push({ at: times[0], text: `${span(times[0], times[times.length - 1])}  ${trackWords(track)}` })
+      entries.push({ at: times[0], text: `${span(times[0], trackEnds(track, plan.duration))}  ${trackWords(track)}` })
       continue
     }
     for (let key = 0; key < times.length; key++) {
@@ -1294,12 +1519,22 @@ function mixColor (from: number, to: number, share: number) {
 }
 
 export function trackValue (track: FilmTrack, time: number) {
-  const { times, values, eases } = track
+  const { times, values, eases, every } = track
   const last = times.length - 1
+  // After its last key a repeating track plays its round again: the time folds back into the round's
+  // seconds, the round's own start where a round ends
+  if (every !== undefined && time > times[last]) time = times[last] - every + (time - times[last]) % every
   if (time <= times[0]) return values[0]
   if (time >= times[last]) return values[last]
-  let next = 1
-  while (times[next] < time) next++
+  // The first key at or after the time: films of an hour carry tracks of hundreds of thousands of keys
+  let low = 1
+  let high = last
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (times[middle] < time) low = middle + 1
+    else high = middle
+  }
+  const next = low
   if (track.toggle) return time < times[next] ? values[next - 1] : values[next]
   const span = times[next] - times[next - 1]
   const along = span > 0 ? (time - times[next - 1]) / span : 1
@@ -1374,6 +1609,12 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              width and height. Place things in shares of the frame and size them by its short
                              side, so they stand in any shape
   "seed": 1,                 another seed, another field of stars
+  "calm": true,              a film for a meditation: the plan adds a note for each thing that startles, with
+                             its second: the opening left in (a star exploding), a cue that fires
+                             ${CALM_REFUSED_CUES.join(', ')}, a hold key or a step within a frame of a value that
+                             sets the frame's light (${CALM_LIGHT_KEYS.slice(0, 6).join(', ')} and the like)
+                             or of fade, and a camera cut (a jump in one step of the scene beyond cameraCutZoom,
+                             cameraCutTurn or cameraCutShift). Without it nothing is checked
   "preset": "Schwarzschild", a simulation preset to start from (omit for the default look)
   "settings": { ... },       simulation settings on top of it, as in describe
   "intro": { "at": 0, "preset": "Nebula", "params": { ... }, "title": "TWO\\nLINES", "hide": ["camera"] },
@@ -1391,7 +1632,14 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              each other the same way flow through the key between them.
                              A switch takes true or false and flips at its second; a colour (describe lists
                              them) takes '#rrggbb' and moves channel by channel. "cameraZoom" here is the
-                             Zoom setting; the opening's own camera of that name is set in intro.params
+                             Zoom setting; the opening's own camera of that name is set in intro.params.
+                             Any keyframes in a film (tracks, layers, speed, fade, a caption's or a shape's
+                             values) may repeat: { "keys": [[0, 1], [4, 1.8], [11, 1.8], [19, 1]], "every": 19 }
+                             plays its last "every" seconds again and again after its last key, to the film's
+                             end, worked out as the film plays; before the last key it is an ordinary track,
+                             so a lead-in comes first. "every" is more than 0 and no longer than the keys
+                             span; a repeating track's keys may run past the film's end. A round that ends on
+                             another value than it starts with leaps once a round, and the plan says so
   "speed": [[0, 1], [9, 1], [10, 0.1], [14, 0.1], [15, 1]],
                              how fast the scene's time runs, as keyframes or one number: 1 is real time, 0.1
                              slow motion, 0 a still frame, up to ${MAX_SPEED}. Every second written in a film
@@ -1522,7 +1770,10 @@ Recipes
                            "cues": [{ "at": 4, "play": ["ringdown", "gravityWave"] }]
   A second explosion:      "cues": [{ "at": 14, "play": ["star", "glare", "light", "echo", "shockwave", "camera"] }]
   Gravity cut off and back: "layers": { "gravity": [[0, true], [5, false], [9, true]] }
-  Letterbox for a whole film: "tracks": { "letterbox": [[0, 0.12]], "filmHold": [[0, 1]] }
+  A breath under the film: "calm": true, "intro": false,
+                           "tracks": { "particleSize": { "keys": [[0, 1], [4, 1.8], [11, 1.8, "linear"], [19, 1]], "every": 19 } }
+                           (4 s in, 7 held, 8 out, to the film's end, however long; breathe() in a script writes it)
+  Letterbox for a whole film:"tracks": { "letterbox": [[0, 0.12]], "filmHold": [[0, 1]] }
   The camera pulls back:   "tracks": { "cameraZoom": [[0, 1], [6, 0.5]] }
   A chapter title:         "cues": [{ "at": 12, "title": "ACT TWO",
                              "params": { "titleEntrance": "Fades in", "titleExit": "Fades out", "titleInAt": 0, "dissolveAt": 3 } }]
