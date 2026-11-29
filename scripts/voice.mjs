@@ -74,6 +74,22 @@ const loudness = ({ mono }) => {
   for (const sample of mono) power += sample * sample
   return Math.sqrt(power / Math.max(1, mono.length))
 }
+const decibels = level => 20 * Math.log10(level + 1e-9)
+
+// How loud a sound's pauses are, in dB: the 5th percentile of its 20 ms frames. A clean recording falls below
+// -50 dB between phrases (the 34 s sample of meditation_4d: -70); music, hiss or another voice under the speech
+// keeps them above it (pink noise at a tenth of that sample's loudness: -46)
+function pausesOf ({ rate, mono }) {
+  const hop = Math.round(rate * 0.02)
+  const levels = []
+  for (let start = 0; start + hop <= mono.length; start += hop) {
+    let power = 0
+    for (let i = start; i < start + hop; i++) power += mono[i] * mono[i]
+    levels.push(10 * Math.log10(power / hop + 1e-12))
+  }
+  levels.sort((a, b) => a - b)
+  return levels[Math.floor(levels.length * 0.05)] ?? -120
+}
 
 // The median pitch of a voice, in hertz, by autocorrelation over its voiced stretches (40 ms frames every
 // 20 ms, 70 to 400 Hz): about 85 to 155 Hz for most men's voices and 165 to 255 for most women's, so a clone
@@ -361,7 +377,7 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
       // back in a man's voice). So a sample is heard before anything is spoken or rented, plan included
       const file = path.join(root, VOICE.sample.audio)
       const sound = readWav(file)
-      if (loudness(sound) < 0.003) throw new Error(`${VOICE.sample.audio} is silent (${(20 * Math.log10(loudness(sound) + 1e-9)).toFixed(0)} dB): cut it again before speaking`)
+      if (loudness(sound) < 0.003) throw new Error(`${VOICE.sample.audio} is silent (${decibels(loudness(sound)).toFixed(0)} dB): cut it again before speaking`)
       return 'sample:' + crypto.createHash('sha1').update(fs.readFileSync(file)).update(VOICE.sample.text).digest('hex').slice(0, 12)
     }
     const profiles = await (await studio('/profiles')).json()
@@ -568,6 +584,13 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     const left = Object.entries(LINES).filter(([, text]) => !fs.existsSync(takeFile(profile, text)))
     const count = text => text.split(/\s+/).filter(Boolean).length
     const total = left.reduce((sum, [, text]) => sum + count(text), 0)
+    // What is checked of a sample is the file it became (the film-voice skill, "A voice from someone's video")
+    if (VOICE.sample) {
+      const sound = readWav(path.join(root, VOICE.sample.audio))
+      const pauses = pausesOf(sound)
+      const pitch = pitchOf(sound)
+      console.log(`The sample: ${(sound.mono.length / sound.rate).toFixed(1)} s, ${decibels(loudness(sound)).toFixed(0)} dB, its pauses at ${pauses.toFixed(0)} dB, pitch ${pitch ? `${pitch.toFixed(0)} Hz` : 'none'}${pauses > -50 ?' — something sounds under its pauses (music, noise, another voice): choose another stretch before renting' : ''}`)
+    }
     console.log(`${VOICE_NAME}: ${left.length} of ${Object.keys(LINES).length} lines to speak, ${total} words`)
     for (const [name, text] of left) console.log(`  ${name} (${count(text)}): ${text}`)
   }

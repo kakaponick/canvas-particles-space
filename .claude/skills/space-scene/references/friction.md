@@ -127,6 +127,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Speaking a film's lines from a worktree (2026-11-29)
+- Wanted / got: a re-speak of `meditation_4d` in a worktree of its own, as CLAUDE.md asks of every change; the
+  `film-voice` skill says "Work from the main checkout, not a worktree", and the takes landed in the
+  worktree's own `films/voice/`, out of git, gone with the worktree unless copied back by hand.
+- Cause: `scripts/voice.mjs` keeps takes in `films/voice/` beside itself (`takes`), so every checkout has its
+  own; the sample had to be copied in before the rent too.
+- Now: copy the sample into the worktree's `films/voice/` before speaking, and the new takes and their
+  `.words.json` back to the main checkout's before dropping it. Still missing: `voice.mjs` keeping takes in
+  the main checkout's `films/voice/` from any worktree (git's common dir), and the skill saying so.
+- Where: `takes` in `scripts/voice.mjs`; `.claude/skills/film-voice/SKILL.md`, its third paragraph.
+
 ### A screenshot of a live film lands seconds after the wait (2026-11-29)
 - Wanted / got: the settled shape at 5.4 s of a `?live=` lab film in chrome-devtools; twice got a picture
   smeared with radial strokes and took it for a defect of the shape. It was the morph that began at 6 s.

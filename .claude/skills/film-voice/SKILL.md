@@ -50,7 +50,8 @@ move and the old wav no longer lies under the picture. It takes seconds. Then re
 
 Read the global `runpod-rent` skill before the first rent of a session: the key, the money, the rules.
 **Every rent waits for the operator's yes in the current turn**: run `--dry`, then ask with the lines to be
-spoken, the voices and the expected minutes and dollars, and rent only after the answer. A yes covers that one
+spoken, the voices, a cloned sample's numbers ("A voice from someone's video") and the expected minutes and
+dollars, and rent only after the answer. A yes covers that one
 run, not the next re-speak.
 
 ```
@@ -101,19 +102,41 @@ without its tags.
 - A VoiceStudio profile is cloned by its recording and its words (`profile`). A recording kept in the
   repository's `films/voice/` is a `sample: { audio, text }`, its text word for word what is said: Drama 3 is
   given those words, and a profile whose words are wrong (half in another alphabet) clones badly.
-- A sample cut from someone's video runs about 35 s (the operator's length), one speaker, between two words.
-  Cut it with the seek before the input, `ffmpeg -ss <start> -i <source> -t <length> -af
-  "afade=t=in:d=0.03,afade=t=out:st=<length - 0.04>:d=0.04" ...`: with `-ss` after `-i` the fade's `st` counts
-  from the source's start, the whole cut fades to nothing, and a silent sample clones as the model's own voice
-  (a man's, for a woman's film). The script refuses a silent sample at `plan`, before a pod is rented; write
-  its words from what the recognizer hears in the cut, not from the source's transcript.
-- A cloned voice can still be someone else's: verify ends with `The voice:`, the takes' median pitch against
-  the sample's, and warns past 4 semitones. Read it before mixing, and name the voice by it in the report.
+- A voice taken from someone's video: the next section.
 - Another language: its lines in a module beside the film (`films/fourth_dimension_pop/ru.mjs`), its cues as
   `'word|слово'` in the order the line says them, and `language` for the recognizer. The picture keeps its
   English captions unless they are translated in the clips.
 
+## A voice from someone's video
+
+The sample is chosen, cut, and then checked as the file it became: what was heard in the source says nothing
+about the cut. A sample of `meditation_4d` was chosen clean in the source, its words taken from the source's
+transcript, and cut with a fade that counted from the source's start: 12.8 s of silence went to a rented
+machine, Drama 3 spoke all 66 takes in its own man's voice, and the report called them hers.
+
+1. **Choose** about 35 s (the operator's length) where the speaker alone talks, in the film's mood, with
+   nothing under the voice: no music, no room noise, no second voice. Measure the source's loudness every
+   20 ms: in a clean stretch it falls below -50 dB between phrases; pauses that stay above it carry music,
+   hiss or another voice, and the clone takes them along. Start and end in a pause, after a word's tail has died.
+2. **Cut** with the seek before the input: `ffmpeg -ss <start> -i <source> -t <length> -af
+   "afade=t=in:d=0.03,afade=t=out:st=<length - 0.04>:d=0.04" -ac 1 -c:a pcm_s16le <sample>.wav`. With `-ss`
+   after `-i` the fade's `st` counts from the source's start and the whole cut fades to nothing.
+3. **Check the cut file**, each of these, before any rent:
+   - `node films/<film>/voice.mjs plan <voice>` opens with `The sample:`, the cut's length, loudness, the
+     loudness of its pauses and its pitch. It refuses a silent sample, and warns when the pauses are above
+     -50 dB: choose another stretch rather than rent with it.
+   - Its pitch within two semitones of the whole video's, measured the same way: further off, the cut holds
+     someone else or something else.
+   - Its words as large-v3 hears them in the cut file (switched for that and back, the `voicestudio-api`
+     skill), written word for word into the sample's `text`, the speaker's own forms kept.
+4. **Ask for the rent with the sample's numbers** beside the lines, the voices and the dollars.
+5. **After the takes**, verify ends with `The voice:`, the takes' median pitch against the sample's, and warns
+   past 4 semitones: a clone that fell back on the model's own voice. Read it before mixing; a take is called
+   the speaker's voice in a report only with that line beside it.
+
 ## What to report
 
-The voice and engine, the lines spoken and re-spoken, what verify found and what was done about it, the wav
-and the reel it paces, and for a rented machine its minutes and dollars and that it was deleted.
+The voice and engine; for a sample, its source, its seconds there, and the numbers `plan` printed; the lines
+spoken and re-spoken, what verify found (words, and the takes' pitch against the sample's) and what was done
+about it; the wav and the reel it paces; for a rented machine its minutes and dollars and that it was
+deleted.
