@@ -13,11 +13,11 @@ import { createRandom, nextRandom } from './random'
 export const SCRIPT_WORDS = [
   'film', 'opening', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
   'hide', 'show', 'fire', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input',
-  'breathe', 'powers'
+  'breathe', 'powers', 'speak'
 ] as const
 // The words that belong to the particle scene alone: a fractal film has no opening, events, layers, scene time,
-// shapes or powers of ten
-const SCENE_WORDS = ['opening', 'slow', 'hide', 'show', 'fire', 'title', 'draw', 'powers'] as const
+// shapes, powers of ten or speech
+const SCENE_WORDS = ['opening', 'slow', 'hide', 'show', 'fire', 'title', 'draw', 'powers', 'speak'] as const
 export const FRACTAL_SCRIPT_WORDS = SCRIPT_WORDS.filter(word => !(SCENE_WORDS as readonly string[]).includes(word))
 
 // Keys a moving value gets for each second when its path is a function: the rate the scene is stepped at
@@ -32,6 +32,10 @@ const HEAD_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitSc
   'calm']
 // A film whose end runs into its start, as the JSON's "loop"
 HEAD_KEYS.push('loop')
+// How its subtitles look, and the platforms it is made for, as the JSON's
+HEAD_KEYS.push('subtitles', 'platforms')
+// The mark a clip sets where a line of the narration starts (say() in the clips' kits, read by voice.mjs)
+const SAY_MARK = 'say:'
 const OPENING_KEYS = ['preset', 'params', 'title', 'font', 'uppercase', 'hide']
 const TITLE_KEYS = ['font', 'uppercase', 'params']
 const BACKGROUND = ['backgroundR', 'backgroundG', 'backgroundB']
@@ -295,6 +299,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
   const captions: Patch[] = []
   const graphics: Patch[] = []
   const shots: Patch[] = []
+  const speech: Patch[] = []
   const marks: Record<string, number> = {}
   const notes: string[] = []
   // Captions waiting for the shot they are in to end; the first list waits for the film's end
@@ -417,7 +422,22 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       begin()
       if (typeof name !== 'string' || name.trim() === '') fail('mark() takes a name for this second')
       marks[name.trim()] = time
+      // A line of the narration starts here: what the voice said in it, word by word, when the caller gave it
+      if (script.name === 'film' && name.trim().startsWith(SAY_MARK)) heardLine(name.trim().slice(SAY_MARK.length))
       return time
+    },
+
+    speak (text: unknown, seconds: unknown, said?: unknown) {
+      begin()
+      sceneOnly('speak')
+      if (typeof text !== 'string' || text.trim() === '') fail('speak() takes the words said and the seconds they take, and when each word is said if that is known: speak("Look closer", 1.4, [0, 0.6])')
+      const length = span('speak()', seconds)
+      if (length === 0) fail('speak() takes the seconds the line is said over, more than 0')
+      const line: Patch = { text, from: time, to: tidy(time + length) }
+      if (said !== undefined) line.words = said
+      speech.push(line)
+      end = Math.max(end, line.to as number)
+      return length
     },
 
     at (when: unknown, play: unknown) {
@@ -635,6 +655,26 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
     input: input ?? {}
   }
 
+  // The words of a line of the narration as the voice said them, which voice.mjs hands a clip as
+  // input.words: { line: [[word, second], ...] }, each second after the line's start, and input.lines its length
+  function heardLine (name: string) {
+    // The very object the script reads as input
+    const given = isObject(words.input) ? words.input : {}
+    const said = isObject(given.words) ? given.words[name] : undefined
+    if (said === undefined) return
+    const list = Array.isArray(said) ? said : []
+    const read = list.filter(word => Array.isArray(word) && typeof word[0] === 'string' && typeof word[1] === 'number') as [string, number, number?][]
+    if (read.length === 0 || read.length !== list.length) fail(`input.words.${name} takes [word, second] for each word of the line, as voice.mjs writes it`)
+    const length = isObject(given.lines) ? given.lines[name] : undefined
+    const line: Patch = {
+      text: read.map(word => word[0]).join(' '),
+      from: time,
+      words: read.map(word => typeof word[2] === 'number' ? [word[1], word[2]] : word[1])
+    }
+    if (typeof length === 'number' && length > 0) line.to = tidy(time + length)
+    speech.push(line)
+  }
+
   function switchLayers (what: string, names: unknown[], shown: boolean) {
     if (names.length === 0) fail(`${what} takes layers: ${INTRO_LAYERS.join(', ')}`)
     for (const name of names) {
@@ -694,7 +734,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
     }))
   }
 
-  return { head, duration, opening: opening as Patch | null, ops, layers, cues, captions, graphics, shots, marks, notes }
+  return { head, duration, opening: opening as Patch | null, ops, layers, cues, captions, graphics, shots, speech, marks, notes }
 }
 
 // The frame's size along a film as powers({ keys }) will play it, the same glide through the keys the plan
@@ -744,7 +784,7 @@ function scaleOf (film: Patch) {
  * `input` is what the script reads as `input`: one script, several films.
  */
 export function writeFilm (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: string[] } {
-  const { head, duration, opening: intro, ops, layers, cues, captions, graphics, shots, marks, notes } = playScript(source, input, FILM_KIND)
+  const { head, duration, opening: intro, ops, layers, cues, captions, graphics, shots, speech, marks, notes } = playScript(source, input, FILM_KIND)
   // What every value is before the script touches it: the film's head and the opening, as the plan reads them
   const start = planFilm({ ...head, duration, intro: intro ? { ...intro, at: 0 } : false })
   const film: Patch = { ...head, duration }
@@ -790,6 +830,7 @@ export function writeFilm (source: unknown, input: unknown = {}): { film: Patch,
   if (captions.length > 0) film.captions = captions
   if (graphics.length > 0) film.graphics = graphics
   if (shots.length > 0) film.shots = shots
+  if (speech.length > 0) film.speech = speech
   return { film, marks, notes }
 }
 
@@ -834,6 +875,8 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              preset, settings, warmup, calm as in the JSON (warmup only in a script that never
                              calls opening). No duration: the film ends where the script does
                              loop as in the JSON: a script without opening whose end runs into its start
+                             subtitles and platforms as in the JSON: how the narration's subtitles look, and
+                             the vertical platforms whose interface the words keep out of
   opening({ title: 'ACT ONE', preset: 'Nebula', params: { ... }, hide: ['camera'] })
                              the opening, as "intro" takes it; time moves to its end. A script that never
                              calls it has no opening and starts on the running scene
@@ -874,6 +917,15 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
   draw({ kind: 'line', arrow: 'end', points: [{ hole: ['r', 0] }, { hole: [1, 0] }], values: { r: [9, 4] } }, 5)
                              its own numbers the short way a caption's are: two ends, or a function of its
                              seconds, s => 4 + 2 * Math.cos(s). A plot's points are a list the script works out
+  caption('это входит в мою новую реальность?', 3, { reveal: 'words', revealAt: [0, 0.3, 0.5, 0.8, 1.2, 1.6] })
+                             each word (or line) arrives at its own second after the caption's start, a
+                             second the voice gives: cues[line][word] less the second the caption starts at
+  speak('Look closer at the ring', 2.1, [0, 0.4, 0.8, 1.1, 1.5])
+                             a line of the narration said from now over 2.1 s, each word at its second
+                             (spread by its letters when left out): the "speech" of the JSON, drawn as
+                             subtitles. It takes no time and returns its seconds. mark('say:<line>') does it
+                             by itself when input.words holds that line, as scripts/voice.mjs writes it: a
+                             voiced film's subtitles follow its voice with no word of the script
   title('ACT TWO', 3)        a title card for 3 s, the title cue of the JSON; without seconds it lives by
                              the intro's own title parameters. Options: { font, uppercase, params }
   fire('ringdown', 'gravityWave', { gravityWaveGain: 2 })   events of the opening again, with their params
@@ -882,7 +934,7 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              0.5 s (a third argument); 0 is a still frame. The seconds stay film seconds
   set({ fade: 1 }); to({ fade: 0 }, 1.5)   "fade" and "speed" are values like any other
 
-Captions, shapes, titles, events, switches and breaths take no time: they are laid at the current second. What takes time
+Captions, speech, shapes, titles, events, switches and breaths take no time: they are laid at the current second. What takes time
 is wait, to, drive, opening and what is played inside shot and slow. Inside at, shot and slow a to moves that
 function's own second on too, so what is written after it starts when the move ends: put a move that should run
 beside the rest in meanwhile. The seconds of a caption's or a shape's own numbers (values, a function of its

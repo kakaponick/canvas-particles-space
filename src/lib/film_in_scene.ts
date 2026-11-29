@@ -29,6 +29,9 @@ const LIVE_PARAM = 'live'
 
 interface Playing {
   plan: FilmPlan
+  // The plan as the page stands in for its frame: its width and height are the page's, set in place each
+  // frame, so the overlay makes no object a frame
+  view: FilmPlan
   images: FilmImages
   // The settings that move, written each frame; the rest is written once at every start
   moving: string[]
@@ -111,7 +114,7 @@ function before () {
 function after (scene: Scene) {
   const state = playing
   if (!state) return
-  const { overlay, plan } = state
+  const { overlay, plan, view } = state
   state.width = scene.width
   state.height = scene.height
   const ratio = scene.pixelRatio
@@ -124,8 +127,10 @@ function after (scene: Scene) {
   const ctx = overlay.getContext('2d')
   if (!ctx) return
   ctx.clearRect(0, 0, width, height)
-  // The page stands in for the film's frame: shares of the frame are shares of the page
-  const view = { ...plan, width: scene.width, height: scene.height }
+  // The page stands in for the film's frame: shares of the frame are shares of the page. A subtitle keeps the
+  // lines it was cut into for the film's frame, its letters shrinking on a page too narrow for them
+  view.width = scene.width
+  view.height = scene.height
   const dark = plan.fade ? filmFade(plan, state.second) : 0
   if (dark > 0) {
     ctx.globalAlpha = dark
@@ -134,7 +139,7 @@ function after (scene: Scene) {
     ctx.globalAlpha = 1
   }
   drawGraphics(ctx, view, state.second, scene.frame.composite, ratio, state.images, scene.frame.grid, null, null, scene.frame.marks)
-  if (plan.captions.length > 0) drawCaptions(ctx, view, state.second, scene.frame.composite, ratio, scene.frame.grid, null, scene.frame.marks)
+  if (plan.captions.length > 0) drawCaptions(ctx, view, state.second, scene.frame.composite, ratio, scene.frame.grid, null, scene.frame.marks, false)
 }
 
 function makeOverlay () {
@@ -167,7 +172,7 @@ export async function playInScene (source: unknown, options: SceneFilmOptions = 
   // What the tracks move, and what a journey through the powers of ten moves after them
   const moving = [...new Set([...plan.tracks.filter(track => track.target === 'settings').map(track => track.key), ...(plan.powers?.moves ?? [])])]
   playing = {
-    plan, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, layers: '', overlay: makeOverlay(),
+    plan, view: { ...plan }, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, layers: '', overlay: makeOverlay(),
     width: window.innerWidth, height: window.innerHeight, before, hiddenBefore
   }
   startAt(playing, Math.max(0, Math.min(options.from ?? 0, plan.duration)))

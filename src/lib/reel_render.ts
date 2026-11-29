@@ -16,6 +16,8 @@ const STEPS_PER_BREATH = 120
 export interface ReelOptions {
   // Never hold two scenes: every dissolve is played through black
   oneScene?: boolean
+  // Whether the clips measure what crowds their words (crowded): a preview and a render tell it, the film mode does not
+  measure?: boolean
 }
 
 // What a reel needs of a clip's player: the canvas its frames land on, and a way to draw frame `index` of the
@@ -34,14 +36,16 @@ interface ClipPlayer {
   // Settings the viewer took over, and the film's own values for a panel (film_render.ts)
   setOverrides?: (values: Record<string, unknown>) => void
   filmValues?: (keys: readonly string[]) => Record<string, unknown>
+  // What crowded a film clip's words on the frames it drew, its seconds moved on by `shift` (film_captions.ts)
+  crowded?: (shift: number) => string[]
 }
 
 // The playing half of a kind of clip (its reading half is CLIP_READERS in reel.ts): how its player is made
-const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kind: Kind }>, pixel: number, images?: Record<string, string>) => Promise<ClipPlayer> } = {
+const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kind: Kind }>, pixel: number, images?: Record<string, string>, measure?: boolean) => Promise<ClipPlayer> } = {
   // A scene only goes forward, so every frame before the one shown is stepped
-  film: async (clip, pixel, images) => {
-    const player = await createFilmPlayer(clip.plan, pixel, images)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues }
+  film: async (clip, pixel, images, measure = true) => {
+    const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
+    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded }
   },
   // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
   fractal: async (clip, pixel) => {
@@ -51,8 +55,8 @@ const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kin
   }
 }
 
-const makePlayer = (clip: ReelClip, pixel: number, images?: Record<string, string>) =>
-  (CLIP_PLAYERS[clip.kind] as (clip: ReelClip, pixel: number, images?: Record<string, string>) => Promise<ClipPlayer>)(clip, pixel, images)
+const makePlayer = (clip: ReelClip, pixel: number, images?: Record<string, string>, measure = true) =>
+  (CLIP_PLAYERS[clip.kind] as (clip: ReelClip, pixel: number, images?: Record<string, string>, measure?: boolean) => Promise<ClipPlayer>)(clip, pixel, images, measure)
 
 // The reel's player at `pixel` video pixels a film pixel. `first` is the first frame of the reel that will
 // be asked for: its clip's player is made now, and its canvas gives the reel's canvas its size
@@ -73,13 +77,25 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // The clip the last frame drawn was of
   let current = 0
   const open = async (index: number) => {
-    const made = players[index] ?? (players[index] = await makePlayer(clips[index], pixel, options.images))
+    const made = players[index] ?? (players[index] = await makePlayer(clips[index], pixel, options.images, options.measure ?? true))
     made.setLook?.(look.yaw, look.pitch, look.zoom)
     made.setTilt?.(tilt.x, tilt.y)
     made.setOverrides?.(overrides)
     return made
   }
+  // What crowded each clip's words, in the reel's seconds, kept as its player goes
+  const crowds: string[][] = clips.map(() => [])
+  const crowdOf = (index: number) => {
+    const clip = clips[index]
+    const found = players[index]?.crowded?.((clip.start - clip.fromFrame) / plan.fps)
+    if (found) crowds[index] = found.map(line => `clips[${index}]: ${line}`)
+  }
+  const crowded = () => {
+    clips.forEach((_, index) => crowdOf(index))
+    return crowds.flat()
+  }
   const close = (index: number) => {
+    crowdOf(index)
     players[index]?.dispose()
     players[index] = null
   }
@@ -211,7 +227,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // A fractal clip has no simulation: null, and the panel keeps what it shows
   const filmValues = (keys: readonly string[]) => players[current]?.filmValues?.(keys) ?? null
 
-  return { canvas, drawFrame, dispose, notes, setLook, looks, zooms, holds, setTilt, setOverrides, filmValues }
+  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setOverrides, filmValues }
 }
 
 // What a reel will be, without drawing it
@@ -243,7 +259,7 @@ export async function renderReel (source: unknown, options: RenderOptions & Reel
     try {
       const job = { canvas: player.canvas, fps: plan.fps, frames: plan.frames, duration: plan.duration, draw: player.drawFrame }
       const { blob, facts } = await encodeVideo(job, options, started)
-      return { blob, summary: { ...facts, clips: plan.clips.length, notes: [...plan.notes, ...player.notes] } }
+      return { blob, summary: { ...facts, clips: plan.clips.length, notes: [...plan.notes, ...player.notes], crowded: player.crowded() } }
     } finally {
       player.dispose()
     }
@@ -293,7 +309,9 @@ export async function previewReel (source: unknown, options: PreviewOptions & Re
         columns,
         film: { duration: plan.duration, fps: plan.fps, frames: plan.frames, width: plan.width * plan.scale, height: plan.height * plan.scale },
         timeline: plan.timeline,
-        notes: [...plan.notes, ...player.notes]
+        notes: [...plan.notes, ...player.notes],
+        // Words crowded on the frames drawn, by each clip's own check
+        crowded: player.crowded()
       }
     } finally {
       player.dispose()

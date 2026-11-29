@@ -16,7 +16,7 @@ films/
     audio/             the sound the page plays under a film or a voice's reel: AAC in .m4a, in git
     brief.md           the task the film was made from, word for word: what every take is given
     takes/<take>/      another attempt at the brief: a meta.json and its own file, the folder's shape
-    out/               renders: mp4, wav, posters' jpg; out of git
+    out/               renders: mp4, wav and the narration's srt and vtt, posters' jpg; out of git
     ...                pictures and data the film reads (earth.png, letters/)
   pictures/            pictures the engine draws (a film's "powers": the galaxy maps, the Sun, the Earth's
                        map) and any film may name; galaxy_map.py draws the maps

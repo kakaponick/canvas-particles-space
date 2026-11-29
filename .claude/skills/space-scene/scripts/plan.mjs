@@ -42,8 +42,10 @@ try {
   const film = file.endsWith('.js') ? writeFilm(source, input).film : JSON.parse(source)
   const plan = planFilm(film)
   const notes = [...(plan.notes ?? []), ...(plan.clamped ?? [])]
+  const subtitles = plan.captions.filter(caption => caption.subtitle).length
   console.log(`${path.relative(root, file)}: ${plan.duration} s, ${plan.width}x${plan.height}, ${plan.fps} fps; ` +
-    `${plan.tracks.length} tracks, ${plan.captions.length} captions, ${plan.graphics.length} shapes`)
+    `${plan.tracks.length} tracks, ${plan.captions.length - subtitles} captions, ${plan.graphics.length} shapes` +
+    (plan.speech.length > 0 ? `, ${plan.speech.length} lines of speech in ${subtitles} subtitles` : ''))
   if (notes.length > 0) console.log(`Adjusted: ${notes.join('; ')}`)
 } catch (error) {
   failed = true

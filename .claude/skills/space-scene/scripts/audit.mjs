@@ -39,7 +39,8 @@ export { STYLIZED_LENS_KEYS } from ${source('lib/simulation_specs.ts')}
 export { INTRO_PARAM_SPECS, DEFAULT_INTRO_PARAMS } from ${source('lib/intro_params.ts')}
 export { INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS } from ${source('lib/intro_tracks.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
-export { planFilm, applyTracks, trackValue, CALM_LIGHT_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON } from ${source('lib/film.ts')}
+export { planFilm, applyTracks, trackValue, CALM_LIGHT_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON } from ${source('lib/film.ts')}
+export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
 export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE, writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
 export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS, FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS } from ${source('lib/fractal.ts')}
 export { FRACTAL_TARGETS, FRACTAL_PALETTES } from ${source('lib/fractal_catalog.ts')}
@@ -84,7 +85,8 @@ const {
   writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE, planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS,
   FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
-  STYLIZED_LENS_KEYS, trackValue, CALM_LIGHT_KEYS, MAX_DURATION
+  STYLIZED_LENS_KEYS, trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
+  freeMiddle
 } = registries
 
 const state = useParticleStore.getState()
@@ -472,9 +474,78 @@ samePlan('a script with a caption\'s own numbers', `
   caption('#{a:1} and #{b}', 2, { values: { a: [0, 5], b: [[0, 1], [2, 3]] } })
   wait(2)
 `, { duration: 2, intro: false, captions: [{ text: '#{a:1} and #{b}', from: 0, to: 2, values: { a: [[0, 0], [2, 5, 'linear']], b: [[0, 1], [2, 3]] } }] })
-for (const name of [...CAPTION_REVEALS, ...CAPTION_ALIGNS, 'radius', 'plate', 'accent', 'values', 'revealOver', 'width']) {
+for (const name of [...CAPTION_REVEALS, ...CAPTION_ALIGNS, ...CAPTION_EMPHASES, ...CAPTION_KEYS]) {
   if (!FILM_GUIDE.includes(name)) problem(`the film guide does not tell the caption option "${name}"`)
 }
+
+// 8a. Words timed to a voice, stressed, and kept clear of the platforms: every emphasis plans, a caption's
+// units take their own seconds and seconds that do not count them are refused, a film's speech becomes
+// subtitles that keep its words in order, never two at once, at most two lines, above every platform's
+// caption and clear of their buttons, a script's "say:" mark reads a voice's words from its input, a reel
+// hands its platforms and its subtitles' look to its clips, and the guides tell every key
+for (const emphasis of CAPTION_EMPHASES) captionOf(`a caption stressed by ${emphasis}`, { text: 'a *{stressed term}', emphasis, emphasisAt: 1, emphasisOver: 0.5 })
+captionOf('a caption whose words arrive at their seconds', { text: 'one *{two} three', reveal: 'words', revealAt: [0, 1, 2.5] })
+captionOf('a caption whose lines arrive at their seconds', { text: 'one\ntwo', reveal: 'lines', revealAt: [0, 1] })
+captionOf('a caption said word by word', { text: 'one two', spoken: [[0, 0.5], 0.7] })
+captionOf('a caption with a plate as dark as it needs', { plate: 'auto' })
+const oneTwo = { duration: 4, intro: false }
+refused('revealAt that does not count the words', { ...oneTwo, captions: [{ text: 'one two', from: 0, to: 4, reveal: 'words', revealAt: [0] }] })
+refused('revealAt for letters', { ...oneTwo, captions: [{ text: 'one', from: 0, to: 4, reveal: 'letters', revealAt: [0] }] })
+refused('spoken seconds that go back', { ...oneTwo, captions: [{ text: 'one two', from: 0, to: 4, spoken: [1, 0.5] }] })
+refused('emphasisAt in a caption with no stressed term', { ...oneTwo, captions: [{ text: 'one', from: 0, to: 4, emphasisAt: 1 }] })
+refused('an unknown platform', { ...oneTwo, platforms: 'vine' })
+refused('speech whose words are not counted', { ...oneTwo, speech: [{ text: 'one two', from: 0, words: [0] }] })
+for (const name of [...PLATFORM_NAMES, 'all']) attempt(`platforms "${name}"`, () => planFilm({ ...oneTwo, size: 'vertical', platforms: name }))
+const said = 'The shadow is not the hole, it is the light the hole bends around itself, seen from far away.'
+const voiced = attempt('a film with speech', () => planFilm({ duration: 10, intro: false, size: 'vertical', platforms: 'all', subtitles: { emphasis: 'box' }, speech: [{ text: said, from: 1, to: 7 }] }))
+if (voiced) {
+  const subtitles = voiced.captions.filter(caption => caption.subtitle)
+  const free = freeMiddle(PLATFORM_NAMES)
+  if (subtitles.length < 2) problem(`a line of speech of ${said.split(' ').length} words drew ${subtitles.length} subtitle(s), not pieces of it`)
+  if (subtitles.map(caption => caption.text.replace(/\n/g, ' ')).join(' ') !== said) problem('subtitles do not keep the words of their speech in order')
+  if (subtitles.some(caption => caption.lines.length > 2)) problem('a subtitle has more than two lines')
+  if (subtitles.some((caption, index) => index > 0 && caption.from < subtitles[index - 1].to - 1e-9)) problem('two subtitles show at once')
+  if (subtitles.some(caption => caption.at[1] > free.bottom || caption.emphasis !== 'box' || !caption.spoken)) problem('subtitles stand under a platform\'s caption, or lost their look or their words\' seconds')
+  if (!voiced.timeline.some(line => line.includes('says "The shadow'))) problem('a line of speech is missing from the film\'s timeline')
+}
+// Subtitles on every shape: a wide frame's lines hold no more letters than the SRT's, a platforms film in a wide
+// frame keeps its subtitles at its own bottom (the platforms' captions fall under its picture), and a frame
+// turned through the square moves their size and height by little
+const spoken = `${said} ${said}`
+const subtitlesAt = (width, height, extra = {}) => attempt(`subtitles at ${width}x${height}`, () =>
+  planFilm({ duration: 16, intro: false, width, height, ...extra, speech: [{ text: spoken, from: 1, to: 15 }] }).captions.filter(caption => caption.subtitle))
+const wide = subtitlesAt(1920, 888)
+if (wide && wide.some(caption => caption.text.split('\n').some(line => Array.from(line).length > 42))) problem('a wide frame\'s subtitle has a line of more than 42 letters')
+const widePlatforms = subtitlesAt(1920, 1080, { platforms: 'all' })
+if (widePlatforms && widePlatforms.some(caption => caption.at[1] < 0.9)) problem('a wide frame made for the platforms lifts its subtitles above its own bottom band')
+const [upright, sideways] = [subtitlesAt(1000, 1012), subtitlesAt(1012, 1000)]
+if (upright && sideways && (Math.abs(upright[0].size / sideways[0].size - 1) > 0.02 || Math.abs(upright[0].at[1] - sideways[0].at[1]) > 0.01)) {
+  problem(`subtitles jump at the square: ${upright[0].size.toFixed(4)} at ${upright[0].at[1].toFixed(3)} upright, ${sideways[0].size.toFixed(4)} at ${sideways[0].at[1].toFixed(3)} on its side`)
+}
+const unshown = attempt('a film whose speech draws no subtitles', () => planFilm({ ...oneTwo, subtitles: false, speech: [{ text: 'one two', from: 0, to: 2 }] }))
+if (unshown && unshown.captions.length > 0) problem('"subtitles": false still draws subtitles')
+const heard = scriptPlan('a script whose say: mark reads a voice\'s words', `
+  mark('say:hello')
+  wait(3)
+`, { lines: { hello: 1.2 }, words: { hello: [['Hello', 0, 0.5], ['there.', 0.5, 1.2]] } })
+if (heard && (heard.speech.length !== 1 || heard.speech[0].text !== 'Hello there.' || heard.speech[0].words[1].start !== 0.5)) problem('a say: mark does not read the line\'s words from input.words')
+samePlan('a script that speaks', `
+  wait(1)
+  speak('one two', 1.5, [0, 0.8])
+  wait(2)
+`, { duration: 3, intro: false, warmup: 2, speech: [{ text: 'one two', from: 1, to: 2.5, words: [0, 0.8] }] })
+const handed = attempt('a reel made for a platform', () => planReel({
+  size: 'vertical', platforms: 'tiktok', subtitles: { emphasis: 'grow' },
+  clips: [{ film: { duration: 3, intro: false, speech: [{ text: 'one two three', from: 0, to: 2 }] } }]
+}))
+if (handed) {
+  const clip = handed.clips[0].plan
+  if (clip.platforms.join() !== 'tiktok' || !clip.captions.some(caption => caption.subtitle && caption.emphasis === 'grow')) problem('a reel does not hand its platforms and its subtitles\' look to its clips')
+}
+for (const name of ['speech', 'subtitles', 'platforms', ...SUBTITLE_KEYS, ...PLATFORM_NAMES]) {
+  if (!FILM_GUIDE.includes(name)) problem(`the film guide does not tell "${name}"`)
+}
+for (const name of PLATFORM_NAMES) if (PLATFORMS[name].zones.length === 0) problem(`the platform "${name}" covers nothing of the frame`)
 
 // 8b. A fractal film: every target, palette and size plans, the guide tells every key, value, number and
 // place, a loop's last frame is its first, a pace is summed into the depth, a script says what its JSON

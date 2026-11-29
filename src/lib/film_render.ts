@@ -119,7 +119,7 @@ type FilmScene = NonNullable<ReturnType<typeof makeFilmScene>>
 // The film's own scene and the canvas its finished frames land on, captions included. `through` is the last
 // frame the caller will draw: a looping film makes its second scene only when that reaches the frames the
 // second scene's work starts in, so a preview of its earlier frames pays nothing for it
-export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>, through = Infinity) {
+export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>, through = Infinity, measure = true) {
   applyTracks(plan, 0)
   const input: SceneInput = {
     settings: plan.settings,
@@ -176,8 +176,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
   scene.resize(plan.width, plan.height, pixel, true)
   second?.scene.resize(plan.width, plan.height, pixel, true)
-  // What crowds the film's words on the frames drawn, gathered as they are drawn
-  const crowd = createCrowd()
+  // What crowds the film's words on the frames drawn, gathered as they are drawn; a film played in the film
+  // mode (measure false) has no one to tell, and reads no frame back for it
+  const crowd = measure ? createCrowd() : null
 
   const canvas = document.createElement('canvas')
   canvas.width = glCanvas.width
@@ -423,7 +424,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       ctx.globalAlpha = 1
     }
-    crowd.strokes.length = 0
+    if (crowd) crowd.strokes.length = 0
     if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd, viewer, scene.frame.marks)
     if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd, scene.frame.marks)
   }
@@ -480,7 +481,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, zooms, holds, setTilt, setOverrides, filmValues, wraps }
+  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setOverrides, filmValues, wraps }
 }
 
 // One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film

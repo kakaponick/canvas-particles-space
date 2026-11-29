@@ -17,6 +17,8 @@ import { CUE_LAYERS, INTRO_LAYERS, type CueLayer, type IntroLayer } from './intr
 import { TITLE_FONTS, type TitleFontKey } from './title_sprite'
 import { captionKeys, captionLetters, parseCaption, strangeLetters, type CaptionRun } from './caption_text'
 import { POWERS_BODIES, POWERS_ROLES, applyPowers, planPowers, readPowers, type PowersPlan } from './film_powers'
+import { CHUNK_TIMING, PLATFORM_ROOM, chunkSpeech, timeChunks, type SpokenWord, type SubtitleChunk } from './speech_chunks'
+import { PLATFORM_NAMES, PLATFORMS, freeMiddle, type PlatformName } from './platform_zones'
 import {
   COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TOGGLES, asBoolean, asColor, asNumber, asShape, clamp, fail, findPreset, parseIntroValue, parseSettings,
   unknownKey, type Patch
@@ -66,6 +68,47 @@ export type CaptionFont = TitleFontKey | 'noto' | 'system'
 export const CAPTION_FONTS: readonly CaptionFont[] = [...(Object.keys(TITLE_FONTS) as TitleFontKey[]), 'noto', 'system']
 export const CAPTION_REVEALS = ['letters', 'words', 'lines'] as const
 export const CAPTION_ALIGNS = ['left', 'center', 'right'] as const
+// How a stressed term, or the word the voice is saying, takes the eye: its colour alone, a word that swells
+// and settles, a line drawn under it, the colour running across it, or a box laid behind it
+export const CAPTION_EMPHASES = ['color', 'grow', 'underline', 'sweep', 'box'] as const
+export type CaptionEmphasis = typeof CAPTION_EMPHASES[number]
+// Seconds an emphasis takes to play when the caption names none
+const EMPHASIS_OVER = 0.3
+// The contrast of words with the picture under them below which they are told as faint (WCAG's least for
+// large text), and the contrast an automatic plate darkens the picture to (its least for running text)
+export const MIN_CONTRAST = 3
+export const PLATE_CONTRAST = 4.5
+// A subtitle's letters as a share of the frame's short side, in an upright frame of 9:16 or taller and in a
+// wide one of 16:9 or wider; a frame between the two takes a share between them by its shape (uprightness),
+// so a stage that turns or resizes through the square moves its subtitles by degrees, never by a step
+const SUBTITLE_SIZE = 0.05
+const SUBTITLE_WIDE_SIZE = 0.042
+// The average width of a letter as a share of its height, face by face (the display faces are wide, Unbounded
+// and Orbitron most), and how much wider capitals are: what counts the letters a subtitle's line holds, so the
+// drawing never has to break a piece into a third line
+const LETTER_WIDTH: Record<CaptionFont, number> = { noto: 0.58, system: 0.58, geistMono: 0.62, unbounded: 0.8, orbitron: 0.82 }
+const CAPITALS = 1.2
+// Letters a second a subtitle may ask of a reader before the plan says the voice outpaces it (the broadcasters' 20)
+const SUBTITLE_PACE = 20
+// Where a subtitle's last line sits: in an upright frame at the top of its lowest fifth, clear of a phone's
+// own controls, in a wide one on the bottom margin, in a frame between at a height between by its shape;
+// with platforms, no lower than this much above the middle they leave free
+const SUBTITLE_UPRIGHT_BOTTOM = 0.8
+const SUBTITLE_CLEARANCE = 0.03
+// The most letters a subtitle's line holds however wide the frame: the broadcasters' 42 (the room of the SRT
+// the narration writes, PLATFORM_ROOM), past which the eye runs too far along a line and back to the next
+const SUBTITLE_MEASURE = PLATFORM_ROOM.chars
+
+/**
+ * How upright a frame is: 0 for 16:9 and wider, 1 for 9:16 and taller, and between them by the logarithm of
+ * its shape, so the square is halfway and a frame turned on its side is as far from it the other way.
+ */
+function uprightness (width: number, height: number) {
+  return clamp(0.5 + Math.log(height / width) / (2 * Math.log(16 / 9)), 0, 1)
+}
+
+// The room captions keep from the frame's edges, a share of its short side (SAFE_MARGIN in film_captions.ts)
+const CAPTION_KEEP_MARGIN = 0.06
 
 // What a film draws over its picture besides words: lines and arrows, circles, boxes, small charts, pictures,
 // and a globe, a ball wrapped in a map that the viewer's tilt of a phone turns
@@ -225,14 +268,28 @@ export interface FilmCaption {
   anchor: typeof CAPTION_ALIGNS[number] | null
   // The widest a line may be, as a share of the frame's width
   width: number
-  // A dark plate behind the words, 0 (none) to 1 (solid), for words over a bright picture
-  plate: number
+  // A dark plate behind the words, 0 (none) to 1 (solid), for words over a bright picture; 'auto' makes it as
+  // dark as the picture under the words needs at each frame, and none over a dark one
+  plate: number | 'auto'
   // Weight of the letters, 100 (thin) to 900 (black), and whether they lean
   weight: number
   italic: boolean
   // The words arrive a letter, a word or a line at a time over revealOver seconds; null shows them at once
   reveal: typeof CAPTION_REVEALS[number] | null
   revealOver: number
+  // Seconds after `from` each line (reveal 'lines', the lines as written) or word (reveal 'words') arrives
+  // at; null spreads them evenly, unit k of n at k / n of revealOver
+  revealAt: number[] | null
+  // Seconds after `from` each word is said, from and to: the word being said is stressed as `emphasis` says
+  spoken: (readonly [number, number])[] | null
+  // How a stressed term and the word being said take the eye, and the seconds it takes to play
+  emphasis: CaptionEmphasis
+  emphasisOver: number
+  // Seconds after `from` each stressed term is stressed at, in the order they are written; null stresses each
+  // as it arrives, or from the start
+  emphasisAt: number[] | null
+  // A subtitle: a piece of a line of the film's speech (planSubtitles), its block standing on its y by its last line
+  subtitle: boolean
   // Numbers of its own that #{name} reads, each along keyframes
   values: Record<string, FilmTrack>
   // Where a pointing caption's line starts, in radii of what it points at (black hole radii, as orbitSize
@@ -241,6 +298,17 @@ export interface FilmCaption {
   // How much of it shows, 0 to 1, on top of its fades: a number, or a value read at each second, so words can
   // come and go with what they name (a body that has shrunk to a dot)
   opacity: FilmNumber
+}
+
+// A line of the narration: its words, the second it starts at and the second it ends at, and when each word
+// is said, all in the film's seconds
+export interface FilmSpeech {
+  text: string
+  from: number
+  to: number
+  words: SpokenWord[]
+  // How many subtitles it was cut into; 0 while the film draws none
+  subtitles: number
 }
 
 export interface FilmTrack {
@@ -396,12 +464,17 @@ export interface FilmPlan {
   hidden: Record<IntroLayer, boolean>
   title: TitleText
   tracks: FilmTrack[]
+  // The film's own captions, then the counter's of "powers", then its subtitles (`subtitle`), drawn over all of them
   captions: FilmCaption[]
   // Shapes drawn over the picture and under the captions, in this order
   graphics: FilmGraphic[]
   // The journey through the powers of ten ("powers"), whose settings applyTracks moves after the tracks; null
   // for a film without one
   powers: PowersPlan | null
+  // What the narration says and when, word by word, in the film's seconds; its subtitles are among the captions
+  speech: FilmSpeech[]
+  // The vertical platforms the film is made for, whose interface its words keep out of
+  platforms: PlatformName[]
   // What happens when, in the order it happens: the film as the plan understood it
   timeline: string[]
   // What the plan changed in the film it was given: values moved into range and the like
@@ -444,6 +517,10 @@ export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale',
   'calm', 'powers']
 // A film whose end runs into its start (readLoop)
 FILM_KEYS.push('loop')
+// The narration as subtitles, and the platforms a vertical film is made for (readSpeech, readSubtitles, readPlatforms)
+FILM_KEYS.push('speech', 'subtitles', 'platforms')
+const SPEECH_KEYS = ['text', 'from', 'to', 'words']
+export const SUBTITLE_KEYS = ['at', 'size', 'font', 'weight', 'color', 'accent', 'emphasis', 'emphasisOver', 'plate', 'width', 'lines', 'chars', 'uppercase']
 // What every shape takes, and what each kind takes besides
 export const GRAPHIC_COMMON = ['kind', 'from', 'to', 'fade', 'color', 'opacity', 'width', 'dash', 'glow', 'fill', 'fillOpacity', 'fillTo', 'values', 'draw', 'seen', 'least']
 export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
@@ -470,7 +547,8 @@ const GRAPHIC_DASH = [0.012, 0.009] as const
 export const CAPTION_WEIGHT = 500
 const CUE_KEYS = ['at', 'play', 'params', 'title', 'font', 'uppercase']
 const INTRO_FILM_KEYS = ['at', 'preset', 'params', 'title', 'font', 'uppercase', 'hide']
-const CAPTION_KEYS = ['text', 'from', 'to', 'at', 'angle', 'size', 'color', 'font', 'fade', 'accent', 'align', 'anchor', 'width', 'plate', 'weight', 'italic', 'reveal', 'revealOver', 'values', 'radius', 'opacity']
+export const CAPTION_KEYS = ['text', 'from', 'to', 'at', 'angle', 'size', 'color', 'font', 'fade', 'accent', 'align', 'anchor', 'width', 'plate', 'weight', 'italic', 'reveal', 'revealOver', 'values', 'radius', 'opacity',
+  'revealAt', 'spoken', 'emphasis', 'emphasisOver', 'emphasisAt']
 // The switches a film can flip along its tracks; it has no cursor for the black hole to follow
 export const TRACK_SWITCHES = SETTING_KEYS.filter(key => key in TOGGLES && key !== 'blackHoleFollowing')
 
@@ -765,6 +843,23 @@ function readPlace (where: string, source: unknown, values: Record<string, FilmT
   fail(`${where} takes a place: ${PLACE_FORMS}; got ${JSON.stringify(source)}`)
 }
 
+// The words of a caption as its drawing counts them: what stands between spaces (a no-break space joins two
+// words into one), a live number one word
+export const captionWords = (lines: CaptionRun[][]) => captionLetters(lines).split(/[ \n]+/).filter(Boolean).length
+
+// The stressed terms of a caption: each stretch of stressed runs, which a line's end or plain words close
+export function stressedTerms (lines: CaptionRun[][]) {
+  let count = 0
+  for (const line of lines) {
+    let inside = false
+    for (const run of line) {
+      if (run.accent && !inside) count++
+      inside = run.accent
+    }
+  }
+  return count
+}
+
 export function readCaptions (source: unknown, duration: number, notes: string[], attempt: Attempt, scope?: CaptionScope): FilmCaption[] {
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('captions take an array: [{ text, from, to, at }]')
@@ -817,6 +912,46 @@ export function readCaptions (source: unknown, duration: number, notes: string[]
       if (!isValueKey(key, values)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...Object.keys(SLIDERS), ...INTRO_KEYS])
     }
     const reveal = oneOf('reveal', entry.reveal, CAPTION_REVEALS)
+    const life = to - from
+    // Seconds after the caption's start, one for each of `count` things, never going back
+    const secondsOf = (key: string, source: unknown, count: number, what: string) => {
+      if (!Array.isArray(source)) fail(`${where}.${key} takes a list of seconds after the caption's start, one for each ${what}`)
+      if (source.length !== count) fail(`${where}.${key} has ${source.length} seconds, and the caption has ${count} ${what}${count === 1 ? '' : 's'}`)
+      return source.map((second, index) => {
+        const value = asNumber(`${where}.${key}[${index}]`, Array.isArray(second) ? second[0] : second)
+        if (value < 0 || value > life + 1e-6) fail(`${where}.${key}[${index}]: ${value} s lies outside the caption's ${seconds(life)} s`)
+        if (index > 0 && value < asNumber(`${where}.${key}[${index - 1}]`, Array.isArray(source[index - 1]) ? source[index - 1][0] : source[index - 1])) {
+          fail(`${where}.${key}[${index}]: the seconds go in the order of the ${what}s, and ${value} comes before the one ahead of it`)
+        }
+        return value
+      })
+    }
+    const wordCount = captionWords(lines)
+    let revealAt: number[] | null = null
+    if (entry.revealAt !== undefined) {
+      if (reveal !== 'lines' && reveal !== 'words') fail(`${where}.revealAt gives the seconds of reveal "lines" or "words"; this caption ${reveal ? `arrives by ${reveal}` : 'has no reveal'}`)
+      revealAt = reveal === 'lines' ? secondsOf('revealAt', entry.revealAt, lines.length, 'line') : secondsOf('revealAt', entry.revealAt, wordCount, 'word')
+    }
+    let spoken: FilmCaption['spoken'] = null
+    if (entry.spoken !== undefined) {
+      const starts = secondsOf('spoken', entry.spoken, wordCount, 'word')
+      const given = entry.spoken as unknown[]
+      // A word said until the next one starts, the last until the caption ends, unless its end is given
+      spoken = starts.map((start, index) => {
+        const pair = given[index]
+        const end = Array.isArray(pair) && pair.length > 1 ? asNumber(`${where}.spoken[${index}][1]`, pair[1]) : starts[index + 1] ?? life
+        return [start, clamp(end, start, life)] as const
+      })
+    }
+    let emphasisAt: number[] | null = null
+    if (entry.emphasisAt !== undefined) {
+      const terms = stressedTerms(lines)
+      if (terms === 0) fail(`${where}.emphasisAt gives the seconds of its stressed terms, and its text has none: *{a term}`)
+      emphasisAt = typeof entry.emphasisAt === 'number'
+        ? Array.from({ length: terms }, () => clamp(asNumber(`${where}.emphasisAt`, entry.emphasisAt), 0, life))
+        : secondsOf('emphasisAt', entry.emphasisAt, terms, 'stressed term')
+    }
+    const plate = entry.plate === 'auto' ? 'auto' : clamp(entry.plate === undefined ? 0 : asNumber(`${where}.plate`, entry.plate), 0, 1)
     return [{
       text: entry.text,
       lines,
@@ -832,7 +967,7 @@ export function readCaptions (source: unknown, duration: number, notes: string[]
       align: oneOf('align', entry.align, CAPTION_ALIGNS),
       anchor: oneOf('anchor', entry.anchor, CAPTION_ALIGNS),
       width: clamp(entry.width === undefined ? 1 : asNumber(`${where}.width`, entry.width), 0.1, 1),
-      plate: clamp(entry.plate === undefined ? 0 : asNumber(`${where}.plate`, entry.plate), 0, 1),
+      plate,
       weight: clamp(entry.weight === undefined ? CAPTION_WEIGHT : Math.round(asNumber(`${where}.weight`, entry.weight)), 100, 900),
       italic: entry.italic === undefined ? false : asBoolean(`${where}.italic`, entry.italic),
       reveal,
@@ -840,9 +975,227 @@ export function readCaptions (source: unknown, duration: number, notes: string[]
       revealOver: clamp(entry.revealOver === undefined ? Math.min(2, (to - from) / 2) : asNumber(`${where}.revealOver`, entry.revealOver), 0.05, to - from),
       values,
       radius: entry.radius === undefined ? null : clamp(asNumber(`${where}.radius`, entry.radius), 0, 40),
-      opacity: entry.opacity === undefined ? 1 : readNumber(`${where}.opacity`, entry.opacity, values)
+      opacity: entry.opacity === undefined ? 1 : readNumber(`${where}.opacity`, entry.opacity, values),
+      revealAt,
+      spoken,
+      emphasis: oneOf('emphasis', entry.emphasis, CAPTION_EMPHASES) ?? 'color',
+      emphasisOver: clamp(entry.emphasisOver === undefined ? EMPHASIS_OVER : asNumber(`${where}.emphasisOver`, entry.emphasisOver), 0.05, 3),
+      emphasisAt,
+      subtitle: false
     }]
   }, []))
+}
+
+// The pace a word is given when nothing says how long it is said for: letters a second of calm speech
+const SPEAKING_PACE = 14
+
+// The narration as the film says it (speech): each line's words and the seconds they are said at, from the
+// voice's own takes (scripts/voice.mjs hands them to a clip as input.words, which a "say:" mark reads) or
+// written by hand, in the film's seconds from here on
+function readSpeech (source: unknown, duration: number, notes: string[], attempt: Attempt): FilmSpeech[] {
+  if (source === undefined) return []
+  if (!Array.isArray(source)) fail('speech takes an array of lines: [{ text, from, to, words }]')
+  const speech = source.flatMap((entry, index) => attempt<FilmSpeech[]>(() => {
+    const where = `speech[${index}]`
+    if (!isObject(entry)) fail(`${where} is not an object: { text, from, to, words }`)
+    takeKnown(entry, SPEECH_KEYS, `${where}.`, attempt)
+    if (typeof entry.text !== 'string' || entry.text.trim() === '') fail(`${where}.text takes the words said`)
+    const written = entry.text.trim().split(/\s+/)
+    const from = asNumber(`${where}.from`, entry.from ?? 0)
+    if (from < 0) fail(`${where}.from: ${from} s is before the film's start`)
+    // A line the film ends before it is said (a say: mark on a clip's last second) is told, and shows nothing
+    if (from >= duration) {
+      notes.push(`${where} "${entry.text.slice(0, 32)}" starts at ${seconds(from)} s, when the film of ${seconds(duration)} s is over: it shows no subtitles`)
+      return []
+    }
+    const given = entry.to === undefined ? null : asNumber(`${where}.to`, entry.to)
+    if (given !== null && given <= from) fail(`${where}: to (${given}) must be later than from (${from})`)
+    let starts: number[]
+    let ends: (number | null)[]
+    if (entry.words !== undefined) {
+      const list = entry.words
+      if (!Array.isArray(list) || list.length !== written.length) {
+        fail(`${where}.words takes the second each of its ${written.length} words is said at, after "from": [0, 0.4, ...], or [start, end] for each`)
+      }
+      starts = list.map((word, at) => asNumber(`${where}.words[${at}]`, Array.isArray(word) ? word[0] : word))
+      ends = list.map((word, at) => Array.isArray(word) && word.length > 1 ? asNumber(`${where}.words[${at}][1]`, word[1]) : null)
+      starts.forEach((start, at) => {
+        if (start < 0 || (at > 0 && start < starts[at - 1])) fail(`${where}.words[${at}]: the seconds go in the order the words are said, from 0`)
+      })
+    } else {
+      if (given === null) fail(`${where} takes "words", the second each word is said at, or "to", over which its words are spread by their letters`)
+      // Each word takes the share of the line its letters are, a space counting one
+      const letters = written.map(word => Array.from(word).length + 1)
+      const total = letters.reduce((sum, count) => sum + count, 0)
+      let before = 0
+      starts = letters.map(count => {
+        const start = before / total * (given - from)
+        before += count
+        return start
+      })
+      ends = written.map(() => null)
+    }
+    const last = written.length - 1
+    const to = Math.min(duration, given ?? from + (ends[last] ?? starts[last] + Array.from(written[last]).length / SPEAKING_PACE + 0.1))
+    if (given !== null && given > duration) notes.push(`${where} runs past the film's end, at ${seconds(duration)} s, and is cut there`)
+    const words = written.map((text, at) => {
+      const start = Math.min(from + starts[at], to)
+      return { text, start, end: Math.min(Math.max(from + (ends[at] ?? starts[at + 1] ?? to - from), start), to) }
+    })
+    return [{ text: written.join(' '), from, to, words, subtitles: 0 }]
+  }, [])).sort((a, b) => a.from - b.from)
+  speech.forEach((line, index) => {
+    const next = speech[index + 1]
+    if (next && next.from < line.to - 0.05) {
+      notes.push(`speech: "${line.text.slice(0, 32)}" is still said at ${seconds(next.from)} s, where "${next.text.slice(0, 32)}" starts: two voices at once`)
+    }
+  })
+  return speech
+}
+
+// How a film's subtitles look: what the film says, else what reads best over the scene
+interface SubtitleStyle {
+  at: readonly [number, number] | null
+  size: number | null
+  font: CaptionFont
+  weight: number
+  color: string
+  accent: string
+  emphasis: CaptionEmphasis
+  emphasisOver: number
+  plate: number | 'auto'
+  width: number | null
+  lines: number
+  chars: number | null
+  uppercase: boolean
+}
+
+function readSubtitles (source: unknown, attempt: Attempt): SubtitleStyle | null {
+  if (source === false) return null
+  const style: SubtitleStyle = {
+    at: null, size: null, font: 'noto', weight: 700, color: '#ffffff', accent: CAPTION_ACCENT, emphasis: 'color',
+    emphasisOver: EMPHASIS_OVER, plate: 'auto', width: null, lines: 2, chars: null, uppercase: false
+  }
+  if (source === undefined || source === true) return style
+  if (!isObject(source)) fail('subtitles takes false (none drawn) or an object of how they look: { at, size, font, emphasis, plate, lines }')
+  takeKnown(source, SUBTITLE_KEYS, 'subtitles.', attempt)
+  const color = (key: 'color' | 'accent') => {
+    const value = source[key]
+    if (value === undefined) return
+    if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) fail(`subtitles.${key} takes '#rrggbb'`)
+    style[key] = value
+  }
+  attempt(() => color('color'), undefined)
+  attempt(() => color('accent'), undefined)
+  attempt(() => {
+    if (source.at === undefined) return
+    if (!Array.isArray(source.at) || source.at.length !== 2) fail('subtitles.at takes [x, y]: the middle of the subtitles and the line their last line sits on, in shares of the frame')
+    style.at = [clamp(asNumber('subtitles.at[0]', source.at[0]), 0, 1), clamp(asNumber('subtitles.at[1]', source.at[1]), 0, 1)]
+  }, undefined)
+  attempt(() => { if (source.size !== undefined) style.size = clamp(asNumber('subtitles.size', source.size), 0.01, 0.2) }, undefined)
+  attempt(() => {
+    if (source.font === undefined) return
+    if (!(CAPTION_FONTS as readonly string[]).includes(String(source.font))) fail(`subtitles.font takes one of: ${CAPTION_FONTS.join(', ')}`)
+    style.font = source.font as CaptionFont
+  }, undefined)
+  attempt(() => { if (source.weight !== undefined) style.weight = clamp(Math.round(asNumber('subtitles.weight', source.weight)), 100, 900) }, undefined)
+  attempt(() => {
+    if (source.emphasis === undefined) return
+    if (!(CAPTION_EMPHASES as readonly string[]).includes(String(source.emphasis))) fail(`subtitles.emphasis takes one of: ${CAPTION_EMPHASES.join(', ')}`)
+    style.emphasis = source.emphasis as CaptionEmphasis
+  }, undefined)
+  attempt(() => { if (source.emphasisOver !== undefined) style.emphasisOver = clamp(asNumber('subtitles.emphasisOver', source.emphasisOver), 0.05, 3) }, undefined)
+  attempt(() => { if (source.plate !== undefined) style.plate = source.plate === 'auto' ? 'auto' : clamp(asNumber('subtitles.plate', source.plate), 0, 1) }, undefined)
+  attempt(() => { if (source.width !== undefined) style.width = clamp(asNumber('subtitles.width', source.width), 0.1, 1) }, undefined)
+  attempt(() => { if (source.lines !== undefined) style.lines = clamp(Math.round(asNumber('subtitles.lines', source.lines)), 1, 3) }, undefined)
+  attempt(() => { if (source.chars !== undefined) style.chars = clamp(Math.round(asNumber('subtitles.chars', source.chars)), 8, 80) }, undefined)
+  attempt(() => { if (source.uppercase !== undefined) style.uppercase = asBoolean('subtitles.uppercase', source.uppercase) }, undefined)
+  return style
+}
+
+// The platforms a vertical film is made for: one, several, or all of them
+function readPlatforms (source: unknown): PlatformName[] {
+  if (source === undefined) return []
+  const choices = [...PLATFORM_NAMES, 'all']
+  const list = source === 'all' ? PLATFORM_NAMES : typeof source === 'string' ? [source] : source
+  if (!Array.isArray(list)) fail(`platforms takes ${choices.join(' | ')}, or a list of them`)
+  for (const name of list) if (!(PLATFORM_NAMES as readonly unknown[]).includes(name)) unknownKey(`platforms: ${String(name)}`, choices)
+  return [...new Set(list as PlatformName[])]
+}
+
+/**
+ * The film's speech as subtitles: each line cut into pieces that fit two lines of the frame (speech_chunks.ts),
+ * shown while they are said, the word being said stressed as `emphasis` says. Their size and height go by the
+ * frame's shape, they stand in the middle the platforms leave free, their last line on one height, so a piece
+ * of one line and a piece of two keep their bottom where the eye found it, and a line holds no more letters
+ * than a reader takes in at once however wide the frame.
+ */
+function planSubtitles (speech: FilmSpeech[], style: SubtitleStyle, width: number, height: number, duration: number, platforms: PlatformName[], notes: string[]): FilmCaption[] {
+  const short = Math.min(width, height)
+  const upright = uprightness(width, height)
+  const size = style.size ?? SUBTITLE_WIDE_SIZE + (SUBTITLE_SIZE - SUBTITLE_WIDE_SIZE) * upright
+  const free = freeMiddle(platforms, width, height)
+  const margin = CAPTION_KEEP_MARGIN * short
+  // A line keeps inside the frame's margins, and clear of the buttons beside the middle
+  const room = width - 2 * margin
+  const share = style.width ?? clamp(Math.min(room, width * (1 - 2 * free.side)) / room, 0.1, 1)
+  const font = faceFor(speech.map(line => line.text).join(' '), style.font, 'subtitles', notes, true)
+  const letter = LETTER_WIDTH[font] * (style.uppercase ? CAPITALS : 1)
+  const chars = style.chars ?? clamp(Math.floor(room * share / (size * short * letter)), 8, SUBTITLE_MEASURE)
+  const bottom = 1 - margin / height
+  const own = bottom + (SUBTITLE_UPRIGHT_BOTTOM - bottom) * upright
+  const at = style.at ?? [0.5, platforms.length > 0 ? Math.min(own, free.bottom - SUBTITLE_CLEARANCE) : own]
+  const cut: SubtitleChunk[] = []
+  for (const line of speech) {
+    const pieces = chunkSpeech(line.words, { chars, lines: style.lines })
+    line.subtitles = pieces.length
+    cut.push(...pieces)
+  }
+  const timed = timeChunks(cut, CHUNK_TIMING)
+  // A piece shown for less than its letters take to read: the voice outpaces its words, which the plan says
+  // once, with the fastest
+  const fast = timed.map(chunk => ({ chunk, pace: Array.from(chunk.lines.join('')).length / Math.max(chunk.to - chunk.from, 0.01) })).filter(entry => entry.pace > SUBTITLE_PACE)
+  if (fast.length > 0) {
+    const worst = fast.reduce((most, entry) => entry.pace > most.pace ? entry : most)
+    notes.push(`subtitles: ${fast.length} of ${timed.length} ask more than ${SUBTITLE_PACE} letters a second of a reader, the fastest "${worst.chunk.lines.join(' ').slice(0, 32)}" at ${seconds(worst.chunk.from)} s ` +
+      `(${worst.pace.toFixed(0)}): the voice outpaces its words; a pause after the line, or fewer words in it, gives them time`)
+  }
+  return timed.map(chunk => {
+    const lines = chunk.lines.map(line => style.uppercase ? line.toUpperCase() : line)
+    // A caption shows through its last second, and the next piece may start on it: this one gives it up
+    const to = Math.min(chunk.to, duration) - 1e-4
+    const from = Math.min(chunk.from, to - 0.01)
+    return {
+      text: lines.join('\n'),
+      lines: lines.map(line => [{ text: line, shift: 0, accent: false, value: null }]),
+      from,
+      to,
+      at,
+      angle: 0,
+      size,
+      color: style.color,
+      font,
+      fade: 0,
+      accent: style.accent,
+      align: null,
+      anchor: null,
+      width: share,
+      plate: style.plate,
+      weight: style.weight,
+      italic: false,
+      reveal: null,
+      revealOver: 0.05,
+      values: {},
+      radius: null,
+      opacity: 1,
+      revealAt: null,
+      spoken: chunk.words.map(word => [Math.max(0, word.start - from), Math.max(0, word.end - from)] as const),
+      emphasis: style.emphasis,
+      emphasisOver: style.emphasisOver,
+      emphasisAt: null,
+      subtitle: true
+    }
+  })
 }
 
 function readGraphics (source: unknown, duration: number, notes: string[], attempt: Attempt, name = 'graphics'): FilmGraphic[] {
@@ -1379,6 +1732,15 @@ export function planFilm (source: unknown): FilmPlan {
     notes.push(...powersParts.notes)
     powersGraphics.forEach((graphic, index) => { graphic.told = `${powersParts.names[index] ?? 'powers'} (${graphic.kind})` })
   }
+  const platforms = attempt(() => readPlatforms(source.platforms), [])
+  if (platforms.length > 0 && height < width * 1.5) {
+    notes.push(`platforms: ${platforms.map(name => PLATFORMS[name].name).join(', ')} lay their interface over an upright frame of 9:16, and this one is ${width}x${height}: ` +
+      'they show it whole between bars, so their places are taken where they fall on it')
+  }
+  const speech = attempt(() => readSpeech(source.speech, duration, notes, attempt), [])
+  const subtitleStyle = attempt(() => readSubtitles(source.subtitles, attempt), null)
+  // The subtitles are drawn last, over every other word of the film
+  const subtitles = speech.length > 0 && subtitleStyle ? planSubtitles(speech, subtitleStyle, width, height, duration, platforms, notes) : []
   noteRounds([
     ...tracks.map(track => [`${track.target === 'layers' ? 'layer ' : 'tracks.'}${track.key}`, track] as [string, FilmTrack]),
     ...(speed ? [['speed', speed] as [string, FilmTrack]] : []),
@@ -1449,7 +1811,8 @@ export function planFilm (source: unknown): FilmPlan {
   // fade, each fade counting half) is shorter than a beat to find it and its letters at a quick reader's pace.
   // A caption whose strength is a value is left alone: its author drives it, as a counter's numbers are
   captions.forEach((caption, index) => {
-    if (typeof caption.opacity === 'string' || caption.reveal) return
+    // Words that arrive or are said keep the pace of what brings them, not a reader's
+    if (typeof caption.opacity === 'string' || caption.reveal || caption.subtitle) return
     const letters = caption.lines.flat().map(run => run.text).join('').replace(/[\s^{}_*#]/g, '').length
     const needed = READ_FIND + letters / READ_PACE
     const shown = caption.to - caption.from - caption.fade
@@ -1494,6 +1857,8 @@ export function planFilm (source: unknown): FilmPlan {
     captions,
     graphics,
     powers: powersParts?.plan ?? null,
+    speech,
+    platforms,
     timeline: [],
     notes
   }
@@ -1503,7 +1868,7 @@ export function planFilm (source: unknown): FilmPlan {
   plan.timeline = describeTimeline(plan, powersParts?.timeline ?? [])
   // Its shapes lie under the film's own, its counter's words over them
   plan.graphics = [...powersGraphics, ...graphics]
-  plan.captions = [...captions, ...powersCaptions]
+  plan.captions = [...captions, ...powersCaptions, ...subtitles]
   // A place in metres the film gives no point of the frame for is counted from the "powers" middle
   const middle = powersParts?.plan.at ?? MIDDLE
   const counted = (place: FilmPlace | null) => {
@@ -1698,8 +2063,14 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
     entries.push({ at: cue.at, text: `${span(cue.at, cue.at)}  fires ${cue.layers.join(', ')}${words}${set.length > 0 ? ` with ${set.join(', ')}` : ''}` })
   }
   for (const caption of plan.captions) {
+    if (caption.subtitle) continue
     const words = caption.text.replace(/\s+/g, ' ')
     entries.push({ at: caption.from, text: `${span(caption.from, caption.to)}  caption "${words.length > 40 ? words.slice(0, 40) + '...' : words}"` })
+  }
+  // A line of the narration is one line, with the subtitles it was cut into
+  for (const line of plan.speech) {
+    const shown = line.subtitles > 0 ? `${line.subtitles} subtitle${line.subtitles > 1 ? 's' : ''}` : 'no subtitles'
+    entries.push({ at: line.from, text: `${span(line.from, line.to)}  says "${line.text.length > 40 ? line.text.slice(0, 40) + '...' : line.text}" (${shown})` })
   }
   const where = (place: FilmPlace | null | undefined): string => !place || place.anchor === 'frame' ? 'on the frame' : place.anchor === 'metres' ? 'in metres' : place.anchor === 'hole' ? 'at the black hole' : place.anchor === 'sheet' ? 'on the space sheet' : place.anchor === 'light' ? 'on the path of light' : place.anchor === 'straight' ? 'on the straight path' : place.anchor === 'axis' ? 'on the spin axis' : place.anchor === 'between' ? `between ${where(place.from)} and ${where(place.to)}` : 'at the second black hole'
   for (const graphic of plan.graphics) {
@@ -1944,11 +2315,23 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              "values": { "years": [[2, 0], [8, 13.8, "linear"]] }. Greek, mathematics and
                              the signs of the sky (λ Δ ∞ ≈ √ → ☉ ⊕ ♃) are the same on every machine.
                              "reveal": ${CAPTION_REVEALS.join(' | ')} brings the words in one at a time over
-                             "revealOver" seconds. An [x, y] or a place is the middle of the block; "anchor":
+                             "revealOver" seconds, unit k of n at k / n of it; "revealAt": [0, 0.4, 1.1] gives
+                             each line (as written) or word its own second after the caption's start instead,
+                             a second a voice's cue gives. "spoken": the second each word is said at after the
+                             caption's start ([start, end] pairs, or starts, each said until the next): the word
+                             being said is stressed. "emphasis": ${CAPTION_EMPHASES.join(' | ')}, how a stressed term and
+                             the word being said take the eye (its colour; it swells and settles; a line drawn
+                             under it; the colour running across it, over the seconds it is said; a box behind
+                             it), over "emphasisOver" seconds (${EMPHASIS_OVER}); "emphasisAt", the second after the
+                             caption's start each *{term} is stressed at (one number for all), else as it
+                             arrives. An [x, y] or a place is the middle of the block; "anchor":
                              ${CAPTION_ALIGNS.join(' | ')} stands the block there by its left edge, middle or right
                              edge instead (a legend's rows, words inside a plate), and "align" lines up the
                              lines inside the block (${CAPTION_ALIGNS.join(' | ')}, the anchor's when left out); "width", the share of
-                             the frame a line may take; "plate", 0-1, a dark plate behind the words;
+                             the frame a line may take; "plate", 0-1, a dark plate behind the words, or
+                             "auto": as dark at each frame as the picture under the words needs for them to
+                             read at ${PLATE_CONTRAST}:1, none over a dark one (a preview and a render name words that
+                             read below ${MIN_CONTRAST}:1 among their Crowded lines);
                              "weight", 100-900 (500 when left out; orbitron has 400 alone), "italic": true; size,
                              color and accent '#rrggbb', fade; font: ${CAPTION_FONTS.join(' | ')}
                              (noto is a plain text face, for sentences and formulas). A line too long is
@@ -1957,6 +2340,30 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              A place's numbers may be names of its "values", as a shape's are, so a label
                              moves with what it names: "at": ["x", 0.4]; "opacity", 0-1 or a value's name,
                              dims it on top of its fades (words that leave as their body shrinks to a dot)
+  "speech": [{ "text": "Look closer at the ring", "from": 2, "to": 4.1, "words": [0, 0.4, 0.8, 1.1, 1.5] }]
+                             the narration as it is said: each line's words, its seconds, and the second each
+                             word is said at after "from" ([start, end] pairs, or starts; spread over from-to
+                             by their letters when left out). A voiced film's clips get theirs from
+                             scripts/voice.mjs, through a "say:" mark (the script guide). It is drawn as
+                             subtitles: each line cut into pieces of at most two lines, broken where speech
+                             breaks (a sentence, a comma, a pause, never after a word that leans on the next),
+                             each shown while it is said, the word being said stressed
+  "subtitles": { "emphasis": "box", "uppercase": true }
+                             how they look; false draws none. "at": [x, y], the middle of the subtitles and the
+                             height their last line sits on (0.8 in an upright frame, the bottom margin in a wide
+                             one, between by the frame's shape; just above the platforms' captions); "size"
+                             (0.05 of the short side at 9:16, 0.042 at 16:9, between by the frame's shape),
+                             "font" (noto), "weight" (700), "color", "accent" (the word being said), "emphasis"
+                             and "emphasisOver" as a caption's (color), "plate" ("auto"), "width" (a share of the
+                             frame, clear of the platforms' buttons), "lines" (2, up to 3), "chars" (letters a
+                             line holds; worked out from width and size, ${SUBTITLE_MEASURE} at most), "uppercase". A subtitle
+                             keeps its lines on any frame: when they are wider, its letters shrink
+  "platforms": "all",        ${PLATFORM_NAMES.join(' | ')} | all, or a list: the vertical platforms the film is made
+                             for. Their interface (header, buttons, the post's name and caption) lies over
+                             parts of the frame; the subtitles stand in the middle they all leave free, and a
+                             caption drawn under it is named among the Crowded lines of a preview and a render.
+                             A frame of another shape stands whole in their 9:16 screen between bars, and their
+                             places count where they fall on it
   "graphics": [{ "kind": "circle", "center": { "hole": [0, 0] }, "radius": "lensingRadius", "from": 2, "to": 9 }]
                              shapes over the picture and under the captions, in the order written.
                              kind: ${GRAPHIC_KINDS.join(' | ')}.
@@ -2117,6 +2524,13 @@ Recipes
                              "points": [[0.1, 0.4], [0.5, 0.62], [0.9, 0.55]], "draw": 2 }]
                            (the infographic look, every rule of it: films.md, "An infographic look")
   Vertical short:         "size": "vertical", "settings": { "blackHoleY": 0.42 }
+  A short for the platforms, read without sound:
+                           "size": "vertical", "platforms": "all", "subtitles": { "emphasis": "box" },
+                           "speech": [{ "text": "The shadow is not the hole", "from": 1, "to": 2.8 }]
+                           (the subtitles stand above the platforms' captions and inside their buttons; a voiced
+                           film's speech comes from its voice: scripts/voice.mjs and the film-voice skill)
+  A word stressed as it is said: "captions": [{ "text": "the *{event horizon}", "from": 3, "to": 7, "emphasis": "underline",
+                             "emphasisAt": 1.2 }]
   Matter told where to go: "intro": false, "warmup": 0, "settings": { "fieldEnabled": false, "flowA": 1.8, "flowACount": 3000,
                              "flowAFrom": 3.2, "flowATo": 3.2, "flowASpread": 1.6, "flowASwirl": 1.2, "flowALife": 10,
                              "flowATrail": 0.9, "flowASize": 1.3 }

@@ -23,15 +23,24 @@ given), so only a changed line is spoken again, and a voice tried once costs not
 
 | Job | Command | Needs |
 |---|---|---|
-| Speak the lines not yet spoken; write each line's length and cue seconds into the reel as the clips' `input` | `node films/<film>/voice.mjs [speak] [voice]` | the voice's engine (below) |
+| Speak the lines not yet spoken; write each line's length, its cue seconds and every word's seconds into the reel as the clips' `input` | `node films/<film>/voice.mjs [speak] [voice]` | the voice's engine (below), and VoiceStudio's recognizer for the words |
 | Write every take down and show where the words heard differ from the line | `node films/<film>/voice.mjs verify [voice]` | VoiceStudio (its recognizer) |
-| Lay the takes at the seconds the clips mark: `films/<film>/out/<film>[_<voice>].wav`, and the page's copy, `films/<film>/audio/*.m4a` named in `meta.json` | `node films/<film>/voice.mjs mix [voice]` | nothing but the takes |
+| Lay the takes at the seconds the clips mark: `films/<film>/out/<film>[_<voice>].wav`, its subtitles beside it (`.srt`, `.vtt`), and the page's copy, `films/<film>/audio/*.m4a` named in `meta.json` | `node films/<film>/voice.mjs mix [voice]` | nothing but the takes (and their words, kept beside them by speak) |
 
 The first voice of `VOICES` is the film's own: its reel is `films/<film>/<film>.json`. Another voice writes its
 own wav and a copy of the reel paced by its takes, `films/<film>/voices/<voice>.json`; render that reel with
 that wav.
 
 **Commit the `audio/*.m4a` a mix writes** with the reel it paces: the page plays it under the film (films/README.md, `audio`), and a stale one plays out of step.
+
+**The subtitles come with the voice.** Each word of a line, as the line writes it, gets the seconds the
+recognizer heard it at (`wordTimes`); `speak` writes them as `input.words`, and each clip's `say:<line>` mark
+turns its line into subtitles, cut and timed as `docs/films.md` says, the word being said stressed. A voice
+whose reel was written before this has none until `speak <voice>` runs again (it speaks nothing that is
+spoken, and the recognizer's answers are kept beside the takes). Their look is the film's or the reel's
+`subtitles`; `"platforms"` keeps them, and every caption, clear of Reels', TikTok's and Shorts' interface.
+`mix` writes the same pieces as `.srt` and `.vtt` beside the wav (two lines of 42 letters at most), for a
+platform's own subtitles: upload the one of the voice that was rendered.
 
 **Mix again after every change of a clip's timing** (a shot made longer, a pause, a line moved): the marks
 move and the old wav no longer lies under the picture. It takes seconds. Then render.

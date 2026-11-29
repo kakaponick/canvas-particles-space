@@ -2,12 +2,15 @@
 // a profile, and the film waits for it, since every clip reads the length of its lines as input and marks
 // the second each one starts at (say() in the clips). A film's own script in its folder names what is said
 // and by whom and calls voiceFilm, which reads the job from the command line:
-//   node films/<film>/voice.mjs          speaks the lines not yet spoken and writes their lengths into the
-//                                        reel, as each clip's input
+//   node films/<film>/voice.mjs          speaks the lines not yet spoken and writes their lengths, their cue
+//                                        words' seconds and every word's seconds into the reel, as each clip's
+//                                        input (the words become the clip's subtitles at its say: marks)
 //   node films/<film>/voice.mjs verify   has VoiceStudio write down every take and shows where the words
 //                                        differ from the line
 //   node films/<film>/voice.mjs mix      lays the takes at the seconds the clips marked and writes
-//                                        films/<film>/out/<film>.wav: give it to space_render as "audio"
+//                                        films/<film>/out/<film>.wav: give it to space_render as "audio";
+//                                        and its subtitles beside it, <film>.srt and <film>.vtt, for the
+//                                        platforms' own players
 // A second word names another of the film's voices: "speak omnivoice" writes a copy of the reel paced by that
 // voice's takes, films/<film>/voices/omnivoice.json, and "mix omnivoice" its sound; the film stays as it is.
 // Takes are kept in films/voice/, so only a changed line is spoken again.
@@ -24,6 +27,9 @@ import process from 'node:process'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
 import { attachAudio } from './films.mjs'
+// The film's own cutter of subtitles, so the SRT and VTT break a line where a film's subtitles do (Node strips
+// its types as it loads it)
+import { PLATFORM_ROOM, chunkSpeech, timeChunks, writeSrt, writeVtt } from '../src/lib/speech_chunks.ts'
 
 const STUDIO = process.env.VOICESTUDIO_URL ?? 'http://127.0.0.1:3900'
 const RATE = 48000
@@ -178,6 +184,59 @@ function voiceOf (file) {
 
 // A line's words as a recognizer writes them, in any alphabet; ё is written е as often as not
 const words = text => text.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}' ]+/gu, ' ').split(/\s+/).filter(Boolean)
+
+// The words of a line as it is written, each with the seconds it is said at in its take, `lead` cut from the
+// take's start and `length` its end: what the recognizer heard is matched to the line word by word (the
+// longest run of the same words in the same order), and a word heard otherwise, or not at all, takes the
+// place its letters give it between the words around it. [word, start, end], to the hundredth
+export function wordTimes (text, heard, lead, length) {
+  const written = text.trim().split(/\s+/).filter(Boolean)
+  const keys = written.map(word => words(word).join(''))
+  const got = heard.map(([word]) => word)
+  // The longest common run, read back from its table
+  const table = Array.from({ length: written.length + 1 }, () => new Int32Array(got.length + 1))
+  for (let a = written.length - 1; a >= 0; a--) {
+    for (let b = got.length - 1; b >= 0; b--) {
+      table[a][b] = keys[a] !== '' && keys[a] === got[b] ? table[a + 1][b + 1] + 1 : Math.max(table[a + 1][b], table[a][b + 1])
+    }
+  }
+  const starts = new Array(written.length).fill(null)
+  const ends = new Array(written.length).fill(null)
+  for (let a = 0, b = 0; a < written.length && b < got.length;) {
+    if (keys[a] !== '' && keys[a] === got[b]) {
+      starts[a] = Math.max(0, heard[b][1] - lead)
+      if (typeof heard[b][2] === 'number') ends[a] = Math.max(0, heard[b][2] - lead)
+      a++
+      b++
+    } else if (table[a + 1][b] >= table[a][b + 1]) {
+      a++
+    } else {
+      b++
+    }
+  }
+  // A word not matched lies between the matched ones around it, by its letters
+  const letters = written.map(word => Array.from(word).length + 1)
+  for (let a = 0; a < written.length;) {
+    if (starts[a] !== null) { a++; continue }
+    let b = a
+    while (b < written.length && starts[b] === null) b++
+    const from = a > 0 ? (ends[a - 1] ?? starts[a - 1] + letters[a - 1] / 14) : 0
+    const to = b < written.length ? starts[b] : length
+    const total = letters.slice(a, b).reduce((sum, count) => sum + count, 0)
+    let before = 0
+    for (let at = a; at < b; at++) {
+      starts[at] = from + (Math.max(to, from) - from) * before / total
+      before += letters[at]
+    }
+    a = b
+  }
+  return written.map((word, at) => {
+    const start = Math.min(Math.max(starts[at], at > 0 ? starts[at - 1] : 0), length)
+    starts[at] = start
+    const end = Math.min(Math.max(ends[at] ?? starts[at + 1] ?? length, start), at + 1 < written.length ? Math.max(start, starts[at + 1] ?? length) : length)
+    return [word, +start.toFixed(2), +Math.max(end, start).toFixed(2)]
+  })
+}
 
 // ---- what a reel's clips say ----
 
@@ -386,7 +445,8 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     return found.id
   }
 
-  // What VoiceStudio hears in a take, with the second of each word; kept beside the take
+  // What VoiceStudio hears in a take, with the seconds each word starts and ends at (takes written down before
+  // the subtitles kept the start alone); kept beside the take
   async function heardIn (file) {
     const kept = file.replace(/\.wav$/, '.words.json')
     if (fs.existsSync(kept)) return JSON.parse(fs.readFileSync(kept, 'utf8'))
@@ -399,9 +459,30 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     const response = await studio('/v1/audio/transcriptions', { method: 'POST', body: form })
     if (!response.ok) throw new Error(`VoiceStudio refused to write down ${path.basename(file)}: ${response.status} ${(await response.text()).slice(0, 300)}`)
     const told = await response.json()
-    const heard = { text: told.text.trim(), words: (told.words ?? []).map(each => [words(each.word).join(''), each.start]) }
+    const heard = { text: told.text.trim(), words: (told.words ?? []).map(each => [words(each.word).join(''), each.start, each.end]) }
     fs.writeFileSync(kept, JSON.stringify(heard) + '\n')
     return heard
+  }
+
+  // Each spoken line's words as written, with the seconds they are said at in its take (wordTimes): from what
+  // the recognizer heard, or, for a take it cannot write down now (no VoiceStudio), spread by their letters
+  async function wordsOfLines (profile) {
+    const result = {}
+    const guessed = []
+    for (const [name, text] of Object.entries(LINES)) {
+      const file = takeFile(profile, text)
+      if (!fs.existsSync(file)) continue
+      const voice = voiceOf(file)
+      let heard = []
+      try {
+        heard = (await heardIn(file)).words
+      } catch {
+        guessed.push(name)
+      }
+      result[name] = wordTimes(text, heard, voice.lead, voice.length / RATE)
+    }
+    if (guessed.length > 0) console.warn(`  ${guessed.join(', ')}: not written down, so their words are spread by their letters; run this again with VoiceStudio up`)
+    return result
   }
 
   async function speak () {
@@ -447,7 +528,10 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
         cues[name][key] = +Math.max(0, said[found][1] - lead).toFixed(2)
       }
     }
-    fs.writeFileSync(lengthsFile, JSON.stringify({ lines: lengths, cues }, null, 1) + '\n')
+    // Every word of every line with the seconds it is said at: the film's subtitles, which a clip's "say:" mark
+    // reads from its input
+    const wordsSaid = await wordsOfLines(profile)
+    fs.writeFileSync(lengthsFile, JSON.stringify({ lines: lengths, cues, words: wordsSaid }, null, 1) + '\n')
     console.log(`${Object.keys(LINES).length} lines, ${total.toFixed(1)} s of speech. Wrote ${lengthsFile}`)
     if (fs.existsSync(filmFile)) {
       // Another voice's reel is the film's clips over again with that voice's lengths, so a change to the
@@ -461,7 +545,7 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
         const said = name => script.includes(`'${name}'`) || script.includes(`lines.${name} `)
         const own = list => Object.fromEntries(Object.entries(list).filter(([name]) => said(name)))
         clip.input = `input ${given.length}`
-        given.push(JSON.stringify({ lines: own(lengths), cues: own(cues) }))
+        given.push(JSON.stringify({ lines: own(lengths), cues: own(cues), words: own(wordsSaid) }))
       }
       const text = JSON.stringify(reel, null, 2).replace(/"input (\d+)"/g, (whole, index) => given[index])
       fs.mkdirSync(path.dirname(reelFile), { recursive: true })
@@ -566,6 +650,15 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
     fs.mkdirSync(path.dirname(out), { recursive: true })
     writeWav(out, sound)
     console.log(`Wrote ${out}: ${order.length} lines over ${duration.toFixed(1)} s`)
+    // The narration's subtitles for the platforms' own players, at the seconds the takes are laid at: each line
+    // cut as a film's subtitles are, into pieces of two lines of 42 letters at most
+    const wordsSaid = await wordsOfLines(profile)
+    const chunks = timeChunks(order.flatMap(name => chunkSpeech(wordsSaid[name].map(([text, start, end]) => ({ text, start: marks[name] + start, end: marks[name] + end })), PLATFORM_ROOM)))
+    for (const [kind, write] of [['srt', writeSrt], ['vtt', writeVtt]]) {
+      const file = out.replace(/\.wav$/, `.${kind}`)
+      fs.writeFileSync(file, write(chunks))
+      console.log(`Wrote ${file}: ${chunks.length} subtitles`)
+    }
     // The same sound for the page, which plays it under the film (films/README.md, "audio"): one channel, since
     // the wav repeats the voice in both
     try {

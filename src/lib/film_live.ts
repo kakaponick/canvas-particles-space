@@ -219,7 +219,7 @@ interface FramePlayer {
 async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<FramePlayer> {
   if (film.kind === 'film') {
     // A fresh plan each time: a player writes the tracks into its plan as it plays
-    const player = await createFilmPlayer(planFilm(film.source), pixel, film.images)
+    const player = await createFilmPlayer(planFilm(film.source), pixel, film.images, Infinity, false)
     return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues, wraps: player.wraps }
   }
   if (film.kind === 'fractal') {
@@ -229,7 +229,7 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
     return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setOverrides: () => {}, filmValues: () => null, wraps: () => false }
   }
   const plan = planReel(film.source)
-  const player = await createReelPlayer(plan, pixel, { images: film.images }, Math.min(first, plan.frames - 1))
+  const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false }, Math.min(first, plan.frames - 1))
   return {
     canvas: player.canvas,
     stepsEvery: false,

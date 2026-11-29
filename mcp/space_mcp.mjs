@@ -692,7 +692,8 @@ function describeText (settings, intro, presets, introPresets, layerInfo, filter
   return lines.length > 0 ? lines.join('\n') : `Nothing matches "${filter}". Call space_describe without a filter for every key.`
 }
 
-// Words the frames drew crowded, by other words or by a shape's stroke, one to a line: each is a defect a
+// Words the frames drew crowded, by other words, a shape's stroke or a platform's interface, or faint over a
+// bright picture, one to a line: each is a defect a
 // viewer sees, for the film's maker to move before the review
 function crowdedLines (crowded) {
   return Array.isArray(crowded) && crowded.length > 0 ? `\nCrowded:\n${crowded.map(line => '  ' + line).join('\n')}` : ''

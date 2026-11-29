@@ -127,6 +127,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Putting a change on the screen from a branch with uncommitted work (2026-11-29)
+- Wanted / got: a lab film on the operator's screen from a worktree handed over as "on top of master"; master
+  had moved three commits, so `screen.mjs live` refused the branch, the rebase stopped on conflicts in
+  `film.ts` and `film_script.ts`, and master moved twice more within the hour. With the work stashed as
+  `live_page.md` says ("stash, `git rebase master`, `git stash pop`"), a rebase that stops on a conflict
+  makes the pop fail ("could not write index") and keeps the stash.
+- Now: `git merge-tree --write-tree master HEAD` before the rebase names the files that will conflict; after
+  a stopped rebase, resolve, `git add`, `GIT_EDITOR=true git rebase --continue`, and only then
+  `git stash pop`. Still missing: that order in `live_page.md`, step 2.
+- Where: `scripts/screen.mjs` (its check that master is an ancestor), `references/live_page.md`.
+
 ### Speaking a film's lines from a worktree (2026-11-29)
 - Wanted / got: a re-speak of `meditation_4d` in a worktree of its own, as CLAUDE.md asks of every change; the
   `film-voice` skill says "Work from the main checkout, not a worktree", and the takes landed in the
@@ -137,6 +148,24 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   `.words.json` back to the main checkout's before dropping it. Still missing: `voice.mjs` keeping takes in
   the main checkout's `films/voice/` from any worktree (git's common dir), and the skill saying so.
 - Where: `takes` in `scripts/voice.mjs`; `.claude/skills/film-voice/SKILL.md`, its third paragraph.
+
+### A reel on the operator's screen (2026-11-29)
+- Wanted / got: the subtitles of a voiced reel on the operator's screen with its sound; `screen.mjs live`
+  plays `?live=`, the page's own scene, which plays one film and no reel, draws captions in shares of the
+  page and takes no `input`, so a clip that reads its voice from input showed no subtitles there.
+- Now: `live` a scratch copy of one clip whose input is written in (`Object.assign(input, {...})` on its first
+  line: the engine reads the object the script reads), then `screen.mjs show http://127.0.0.1:<port>/?film=
+  <folder>` for the reel in the film mode, a scratch folder `films/_lab_<name>/` with a meta.json naming its
+  sound. Still missing: `live` for a reel, playing it in the film mode with its sound.
+- Where: `scripts/screen.mjs`, `film_in_scene.ts`.
+
+### Changing voice.mjs from a worktree (2026-11-29)
+- Wanted / got: a changed `scripts/voice.mjs` tried on a voiced film in its worktree; the takes live in the
+  main checkout's `films/voice/`, out of git, and the script reads the takes of the checkout it runs from.
+- Now: copy the film's takes and their `.words.json` (`films/voice/<prefix>*`, a few dozen MB) into the
+  worktree's `films/voice/`, run there, and revert what `speak` and `mix` rewrite in the film's folder before
+  the commit. Still missing: a way to name the takes' folder (an environment variable).
+- Where: `takes` in `scripts/voice.mjs`.
 
 ### A screenshot of a live film lands seconds after the wait (2026-11-29)
 - Wanted / got: the settled shape at 5.4 s of a `?live=` lab film in chrome-devtools; twice got a picture

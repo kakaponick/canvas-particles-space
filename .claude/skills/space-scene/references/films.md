@@ -154,6 +154,21 @@ The rules of zoom, pan and cut are knobs.md section 11; this is how to use them.
   holds (Chinese, emoji) are drawn in the machine's own face, which differs between machines: the note
   names them.
 - What a caption's text can say beyond plain words is section 13.
+- A narrated film shows its narration as subtitles: most viewers of a vertical reel watch without sound.
+  They come from the voice by themselves: `voice.mjs speak` writes every word's seconds into the clips'
+  input, and each `say:<line>` mark turns into that line's subtitles (the film-voice skill). A film with no
+  voice yet speaks with `speak(text, seconds)`, its words spread by their letters, which shows where the
+  subtitles will stand. Their look is `subtitles` (in `film()` or the reel): the word being said in the accent
+  colour by default, `"emphasis": "box"` or `"grow"` for a reel that should hold the eye, `"uppercase"` for a
+  loud one; `false` draws none, when the film's own captions carry every phrase.
+- A vertical film for the platforms names them: `"platforms": "all"` (or `reels`, `tiktok`, `shorts`, in the
+  film or the reel). Their header, buttons and the post's caption lie over the frame; the subtitles stand
+  above that caption and inside the buttons, and every other caption under them is a `Crowded:` line.
+  Keep a film's own captions out of the subtitles' band (by default just above the platforms' caption, about
+  0.65 to 0.72 of the height): two blocks there are a `Crowded:` line too, and the cure is to move one, or
+  `subtitles.at` above the captions. A square or wide frame stands between bars on the platforms, so their
+  captions fall under it or on its last edge, and its subtitles stand where its shape puts them (the bottom
+  band of a wide one), clear of the buttons beside it.
 - The opening's title is the intro's own (`title`, `font`, `uppercase`); a new line is `\n`.
   `"title": false` drops it.
 - A title after the opening is a cue with words, lensed and lit like the opening's: the guide's recipe
@@ -178,7 +193,9 @@ and lays it under the picture from the first second.
   edge; that label is the preview's only, and a still (`still`) and the render carry none. Judge a caption
   in the top-left corner with a still.
 - Read the `Crowded:` lines under a preview or a render: the drawing measured them on the frames it drew,
-  two captions on one another or a shape's stroke through a caption, each with the seconds it was seen.
+  two captions on one another, a shape's stroke through a caption, a caption under a platform's interface
+  (`platforms`) or one too faint over the picture under it, each with the seconds it was seen; a reel
+  names the clip and gives the reel's seconds.
   Every one is a defect a viewer sees; move the words (`anchor`, another place, one line instead of two)
   until a preview of those seconds prints none. A preview measures only the frames it draws, so ask for the
   seconds where words and shapes arrive and move; the render measures every frame.
@@ -538,20 +555,31 @@ The guide lists what a caption takes; this is what each thing is for.
 - A formula is written in the text itself: `r_{s} = 2GM / c^{2}`, `M_{☉}`, `10^{-35} m`. Type the real
   signs (λ, Δ, ∞, ≈, √, →, ·, ×, −): they are bundled, the same on every machine. Give a formula a line of
   its own under the words that name it, and keep it on screen for as long as it takes to read twice.
-- One stressed term a caption: `*{event horizon}` puts it in the accent colour.
+- One stressed term a caption: `*{event horizon}` puts it in the accent colour. `emphasis` makes the stress
+  move, which is what takes the eye: `grow` (the term swells and settles), `underline` (a line drawn under
+  it), `sweep` (the colour runs across it), `box` (a box comes up behind it). It plays as the term arrives,
+  or at its own second, `emphasisAt`, after the caption's start: the second the voice says it,
+  `cues[line][word]` less the caption's start, so the word is stressed as it is heard.
 - A number that changes is a number in the text: `#{cameraZoom:1}×` reads the scene, `#{years:1}` reads
   the caption's own `values`. A counter says what the picture cannot: years passing, a distance closing,
   how many times slower the scene's time runs. Keep the words around the number the same length as it
   grows, or set `align` to `left`, so the line holds still.
 - Words that arrive. `reveal: 'words'` over the seconds a sentence takes to say keeps the eye with a
   narration; `'lines'` builds a list one point at a time, each line when the picture reaches it;
-  `'letters'` is a readout being typed. A caption that arrives is laid out whole first, so it holds still
-  as it fills in.
+  `'letters'` is a readout being typed. Unit k of n arrives at k / n of `revealOver`, evenly; `revealAt`
+  gives each word (or each line as written) its own second after the caption's start instead, so a phrase
+  can arrive word by word as the voice says it: the seconds from the clip's `cues`, less the second the
+  caption starts at. A caption that arrives is laid out whole first, so it holds still as it fills in.
+- `spoken`, the second each word is said at, stresses the word being said, karaoke-like: what a subtitle
+  does, for a phrase of the film's own that the voice says word for word.
 - A label on a place: `at: 'hole'` with `radius` starts its line that many radii from the centre.
 - A column of text beside the picture: `at: [0.74, 0.4]`, `width: 0.4`, `align: 'left'`, and the hole moved
   to the other side (`blackHoleX` near 0.36): set text in the column the moved hole leaves free.
 - `plate` is for words over a bright picture (a sheet at full strength, a zoom into the ring). On the
-  dark scene a plate reads as a card from 0.6.
+  dark scene a plate reads as a card from 0.6. `"plate": "auto"` darkens as much as the picture under the
+  words needs at each frame and not at all over the dark scene (the subtitles' own default); it costs the
+  render about 4 ms a frame while it shows. Words that read below 3:1 over what is under them are a
+  `Crowded:` line, with the worst contrast they reached: give them `"auto"`, or a darker place.
 - Words on black (a caption while `fade` is 1, section 12): a quotation, a date, a question before the
   picture answers it.
 - Underscores, asterisks and braces in plain text stay what they are: a mark is a sign with a brace right

@@ -19,9 +19,18 @@ const MAX_TRANSITION = 3
 const HEAVY_PIXELS = 1920 * 1080
 const HEAVY_FPS = 60
 
-export const REEL_KEYS = ['size', 'width', 'height', 'scale', 'fps', 'oneScene', 'clips']
+export const REEL_KEYS = ['size', 'width', 'height', 'scale', 'fps', 'oneScene', 'clips', 'platforms', 'subtitles']
 // The keys of a frame: they belong to the reel, and a clip's own give way to them
 const FRAME_KEYS = ['size', 'width', 'height', 'scale', 'fps']
+// What the reel hands every film clip: the platforms it is made for, which win over a clip's own, and how its
+// subtitles look, under what a clip says of its own (false from either draws none)
+function handDown (film: Patch, reel: Patch): Patch {
+  const handed: Patch = { ...film }
+  if (reel.platforms !== undefined) handed.platforms = reel.platforms
+  if (reel.subtitles === false || film.subtitles === false) handed.subtitles = false
+  else if (isObject(reel.subtitles)) handed.subtitles = isObject(film.subtitles) ? { ...reel.subtitles, ...film.subtitles } : reel.subtitles
+  return handed
+}
 export const TRANSITION_KEYS = ['kind', 'seconds']
 
 // What a kind of clip is to a reel that reads it: how its film is read when it comes as a script, and how
@@ -212,7 +221,7 @@ export function planReel (source: unknown): ReelPlan {
           notes.push(`${where}: its own frame (${own.width * own.scale}x${own.height * own.scale} at ${own.fps} fps) gives way to the reel's (${width * scale}x${height * scale} at ${fps} fps)`)
         }
       }
-      const framed: Patch = { ...film, width, height, scale, fps }
+      const framed: Patch = { ...(kind === 'film' ? handDown(film, source) : film), width, height, scale, fps }
       delete framed.size
 
       let plan: FilmPlan | FractalPlan
@@ -325,6 +334,11 @@ size | width, height | scale | fps
                              the frame belongs to the reel, with a film's own limits. A clip that names another
                              frame or rate is told, and the reel's is used.
 oneScene                     true plays every dissolve through black, so two scenes are never drawn at once.
+platforms                    the vertical platforms the reel is made for, as a film takes it: every film clip is
+                             made for them, whatever it says itself.
+subtitles                    how the narration's subtitles look, as a film takes it, handed to every film clip
+                             under what the clip says of its own; false draws none in any clip. A clip's
+                             subtitles are its own speech: a voiced reel's clips read theirs from their input.
 clips                        ${MAX_REEL_CLIPS} at most, ${MAX_REEL_SECONDS} s together. Each takes:
   ${CLIP_KINDS.map(kind => `"${kind}"`).join(' | ')}        the clip's film, one of the two: "film" is a film of the particle scene, "fractal"
                              a fractal film. Its JSON object, or its script as text; through the film server
