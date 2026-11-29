@@ -2300,7 +2300,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              the same seed whose next step is the first frame. The film mode plays it round.
                              Check names what breaks the seam: a track, layer, speed or fade that ends where
                              it did not start, what turns on the scene's own clock (cameraFloat, cameraSpin, a
-                             second hole, orbiting stars), cues. In a reel a looping clip plays once
+                             second hole, orbiting stars), cues. In a reel a looping clip plays once,
+                             unless the reel is that one clip shown whole, which the film mode plays round
   "tracks": { "blackHoleSize": [[0, 6], [4, 14], [9, 14, "linear"]] },
                              keyframes [seconds, value, ease?] for any numeric setting or intro parameter;
                              ease is how the value arrives: ease (default) | linear | in | out | hold.

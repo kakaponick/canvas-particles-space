@@ -222,8 +222,8 @@ export async function openFilm (entry: FilmEntry) {
       const film = await loadFilm(entry.name, entry.text, given, audio)
       if (mine !== loads) return
       loaded = film
-      // A film made to loop starts with the loop on
-      useFilmStore.getState().holdLoop(film.kind === 'film' && film.source.loop !== undefined && film.source.loop !== false)
+      // A film made to loop starts with the loop on, and so does a reel that is one looping film shown whole
+      useFilmStore.getState().holdLoop(film.loops)
       useFilmStore.setState({
         status: 'ready',
         facts: {

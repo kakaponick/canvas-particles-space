@@ -86,6 +86,9 @@ export interface ReelPlan {
   clips: ReelClip[]
   // Never two scenes at once: every dissolve is played through black
   oneScene: boolean
+  // The reel is one looping film shown whole, which the film mode plays round as that film (its last frame
+  // running into its first); any other reel plays once
+  loops: boolean
   // Seconds of the reel drawn from two clips at once
   overlap: number
   timeline: string[]
@@ -312,7 +315,9 @@ export function planReel (source: unknown): ReelPlan {
       'if the machine cannot hold both, those dissolves are played through black, and "oneScene": true in the reel asks for that outright')
   }
 
-  return { width, height, scale, fps, frames, duration, clips, oneScene, overlap, timeline, notes }
+  const only = clips.length === 1 ? clips[0] : null
+  const loops = only !== null && only.kind === 'film' && only.plan.loop > 0 && only.transition === 'cut' && only.fromFrame === 0 && only.count === only.plan.frames
+  return { width, height, scale, fps, frames, duration, clips, oneScene, loops, overlap, timeline, notes }
 }
 
 export const REEL_GUIDE = `A reel is several films in one video: a JSON object with "clips", taken wherever a film is (check, preview,

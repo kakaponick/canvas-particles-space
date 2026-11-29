@@ -87,7 +87,8 @@ long as it takes to read twice.
   the horizon grid, a neutron star, drifting clouds) shows twice through the blend, so set it still, or give
   `cameraSpin` the value the note names, which comes round in one film; a cue's event does not carry over.
   Captions and shapes are drawn by the film's seconds: one still up at the end and not at 0 pops at the seam.
-  The film mode starts a looping film with its loop on; in a reel it plays once.
+  The film mode starts a looping film with its loop on; in a reel it plays once, except in a reel of that one
+  clip shown whole (a narrated loop, its voice in the clip's `input`), which goes round as the film does.
 
 ## 3. Keyframes
 

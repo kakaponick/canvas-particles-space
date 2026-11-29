@@ -40,6 +40,8 @@ interface ClipPlayer {
   filmValues?: (keys: readonly string[]) => Record<string, unknown>
   // What crowded a film clip's words on the frames it drew, its seconds moved on by `shift` (film_captions.ts)
   crowded?: (shift: number) => string[]
+  // A looping film clip at its last frame draws its first next, which follows it (film_render.ts)
+  wraps?: () => boolean
 }
 
 // The playing half of a kind of clip (its reading half is CLIP_READERS in reel.ts): how its player is made
@@ -47,7 +49,7 @@ const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kin
   // A scene only goes forward, so every frame before the one shown is stepped
   film: async (clip, pixel, images, measure = true) => {
     const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded }
+    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps }
   },
   // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
   fractal: async (clip, pixel) => {
@@ -121,11 +123,21 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     fail('A 2D canvas is not available')
   }
 
+  // A reel that is one looping film shown whole goes round as that film does: at its last frame its first is
+  // drawn next by the clip's own player, which hands over to the scene that carries on from the last
+  // (createFilmPlayer's wrap), instead of a new player stepping the warm-up again at the seam
+  const wraps = () => plan.loops && next[0] === clips[0].count && (players[0]?.wraps?.() ?? false)
+
   // Has clip `index` draw the frame `own` of the stretch it shows, and returns its canvas
   const frameOf = async (index: number, own: number) => {
     const clip = clips[index]
     const player = await open(index)
     const frame = clip.fromFrame + own
+    if (frame === 0 && index === 0 && wraps()) {
+      await player.draw(0, true)
+      next[0] = 1
+      return player.canvas
+    }
     if (frame < next[index]) fail(`Frames are drawn in order: clip ${index + 1} is past its frame ${frame}`)
     for (let hidden = next[index]; hidden < frame; hidden++) {
       player.draw(hidden, false)
@@ -235,7 +247,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // A fractal clip has no simulation: null, and the panel keeps what it shows
   const filmValues = (keys: readonly string[]) => players[current]?.filmValues?.(keys) ?? null
 
-  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues }
+  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps }
 }
 
 // What a reel will be, without drawing it

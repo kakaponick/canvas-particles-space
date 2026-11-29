@@ -45,6 +45,8 @@ export interface LoadedFilm {
   audio: string | null
   // A reel's clips as the timeline marks them: each one's name and the second it starts at; none for a film
   chapters: FilmChapter[]
+  // A film made to loop, or a reel that is one looping film shown whole: the film mode opens it with its loop on
+  loops: boolean
 }
 
 export interface FilmChapter {
@@ -169,7 +171,8 @@ export async function loadFilm (name: string, text: string, files: GivenFiles, a
     images,
     notes: [...read.notes, ...plan.notes],
     audio,
-    chapters: 'clips' in plan && plan.clips.length > 1 ? plan.clips.map(clip => ({ name: clip.name, start: clip.start / plan.fps })) : []
+    chapters: 'clips' in plan && plan.clips.length > 1 ? plan.clips.map(clip => ({ name: clip.name, start: clip.start / plan.fps })) : [],
+    loops: 'clips' in plan ? plan.loops : read.kind === 'film' && 'cues' in plan && plan.loop > 0
   }
 }
 
@@ -245,8 +248,8 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
     setSubtitleFloor: player.setSubtitleFloor,
     setOverrides: player.setOverrides,
     filmValues: player.filmValues,
-    // A reel does not loop: a looping clip in it plays once
-    wraps: () => false
+    // A reel goes round only when it is one looping film shown whole, as that film does
+    wraps: player.wraps
   }
 }
 
