@@ -84,6 +84,8 @@ film({
   seed: 23,
   warmup: 10,
   settings: {
+    // The flat mode: the sheet's camera is gridTilt, which works only there
+    threeD: false,
     ...NEAR,
     numParticles: 10000,
     lensingEnabled: false,

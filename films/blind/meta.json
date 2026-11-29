@@ -10,6 +10,12 @@
       "agent": "Claude Code",
       "at": "2026-11-29",
       "did": "wrote the reel and its clips blind, from the plan's checks alone"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-11-30",
+      "did": "the clips drawn on the sheet start in the flat mode (threeD false), where gridTilt, their camera, works"
     }
   ]
 }

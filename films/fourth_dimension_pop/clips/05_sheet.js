@@ -100,6 +100,8 @@ film({
   fps: 60,
   seed: 5,
   settings: {
+    // The flat mode: the sheet's camera is gridTilt, which works only there
+    threeD: false,
     blackHoleSize: 8,
     fieldEnabled: false,
     flowA: 0,

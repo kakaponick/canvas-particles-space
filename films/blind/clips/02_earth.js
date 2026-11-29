@@ -11,6 +11,8 @@ film({
   seed: 1,
   warmup: 0,
   settings: {
+    // The flat mode: the sheet's camera is gridTilt, which works only there
+    threeD: false,
     // The Earth in the hole's stead, 96% of the short side across, facing Africa and Europe, lit from the upper left
     blackHoleSize: 24, planet: 1, planetSurface: 2, planetLatitude: 15, planetLongitude: 20, planetSpin: 2,
     planetSunX: -0.55, planetSunY: 0.35, planetNight: 0.04,

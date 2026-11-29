@@ -21,6 +21,8 @@ const OUTER = RING * RING_GAP ** (RINGS - 1)
 film({
   seed: 3,
   settings: {
+    // The flat mode: the sheet's camera is gridTilt, which works only there
+    threeD: false,
     fieldEnabled: false, lensingEnabled: false, ringEnabled: false, blackHoleX: 0.5, blackHoleY: 0.47,
     // The neutron star the scene draws in the hole's stead, its surface 1.4 shadow radii out, as a typical
     // one of three Schwarzschild radii is seen; streaks and swirls of current that turn with it, white-hot

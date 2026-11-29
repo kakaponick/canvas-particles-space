@@ -73,6 +73,8 @@ film({
   seed: 10,
   warmup: 0,
   settings: {
+    // The flat mode: the sheet's camera is gridTilt, which works only there
+    threeD: false,
     fieldEnabled: false,
     lensingEnabled: false,
     // Stars on black, no nebula: its violet and pink read as stock space
@@ -165,7 +167,7 @@ shot('others', () => {
   // W, the well's depth, down its middle
   at(start + 0.2, () => {
     draw({ kind: 'line', points: [onScreen(side(0, 0, 0.05)), onScreen(side(0, 0, 0.85))], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
-    caption('W', end - now(), { at: onScreen(side(0.6, 0, 0.45)), size: 0.05, font: 'unbounded', color: W, fade: 0.4 })
+    caption('W', end - now(), { at: onScreen(side(0.6, 0, 0.45)), size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
   })
   // "a few other puzzles": named down the left, one after another
   PUZZLES.forEach((text, row) => {

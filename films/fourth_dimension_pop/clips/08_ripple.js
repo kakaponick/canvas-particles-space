@@ -68,6 +68,8 @@ film({
   fps: 60,
   seed: 8,
   settings: {
+    // The flat mode: the sheet's camera is gridTilt, which works only there
+    threeD: false,
     lensingEnabled: false,
     // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
     starsBrightness: 1.4,

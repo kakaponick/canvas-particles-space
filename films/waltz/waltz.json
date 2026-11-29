@@ -5,6 +5,7 @@
   "seed": 8,
   "intro": false,
   "settings": {
+    "threeD": false,
     "blackHoleSize": 7,
     "baseSpeed": 0,
     "gravityReach": 16,

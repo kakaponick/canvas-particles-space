@@ -9,6 +9,8 @@
 film({
   size: '1080p', fps: 60, seed: 15, preset: 'Schwarzschild', warmup: 4,
   settings: {
+    // The flat mode: the sheet's camera is gridTilt, which works only there
+    threeD: false,
     blackHoleSize: 7, companionSize: 0.8, companionDistance: 12, companionSpeed: 3, companionWaves: 3,
     gridSheet: 0.6, gridTilt: 66, gridDepth: 3, gridWaveLift: 12, baseBrightness: 1, starsBrightness: 1.6,
     threeDEase: 3, cameraYaw: 0, cameraPitch: 0

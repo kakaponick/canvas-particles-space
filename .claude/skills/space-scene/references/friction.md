@@ -143,6 +143,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### The sheet's camera did nothing once 3D became the default (2026-11-30)
+- Wanted / got: The Fourth Dimension's well tipping over at 2:00 to 2:30; the operator found it seen straight
+  from above in the film mode, and the arrows and axes laid on the sheet lying where no well was.
+- Cause: `threeD` defaults to true since 9a04521, and gridTilt, the flat mode's camera on the sheet, does
+  nothing in 3D. Seventeen films and clips drove gridTilt without setting `threeD`, and a check said nothing.
+- Now: a film drawn on the flat sheet sets `threeD: false` in its settings, and switches to 3D with
+  `set({ threeD: true })` where it wants the 3D camera. Still missing: a note from the check when gridTilt
+  moves while threeD is on.
+- Where: `gridTilt` in `describe`; the films' settings; `notes` in `src/lib/film.ts`.
+
 ### A hole opened over a title took the whole free field (2026-11-29)
 - Wanted / got: a hole that takes a title's words as they crumble; got every particle of the field pulled at
   once, a frame of lit streaks rising into the hole under the words.

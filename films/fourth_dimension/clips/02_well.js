@@ -27,6 +27,8 @@ film({
   fps: 60,
   seed: 5,
   settings: {
+    // The flat mode: the sheet's camera is gridTilt, which works only there
+    threeD: false,
     blackHoleSize: 8,
     numParticles: 40000,
     // What falls toward the hole keeps most of the speed gravity gives it and is swung round: a bright ring
@@ -419,7 +421,7 @@ shot('a circle inside a circle', () => {
     sketch({ kind: 'circle', center: { hole: [0, 0] }, radius: part(flat(R_IN, 0)[0]), color: INK, width: 0.004, draw: 0.7, fade: 0.4 }, end - now())
   })
   at(tCircle + heard('circle', 'w', 7.2), () => {
-    cap('W', end - now(), { at: { hole: [part(-(flat(R_OUT, 0)[0] + flat(R_IN, 0)[0]) / 2), 0.75] }, size: 0.04, font: 'unbounded', color: W, fade: 0.4 })
+    cap('W', end - now(), { at: { hole: [part(-(flat(R_OUT, 0)[0] + flat(R_IN, 0)[0]) / 2), 0.75] }, size: 0.04, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
   })
   at(tCircle + heard('circle', 'cube', 10.6) - 0.8, () => { hypercube([0.87, 0.5], 0.19, end - now()) })
   wait(spoken + 0.8)
