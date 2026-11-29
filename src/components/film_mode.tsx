@@ -10,7 +10,7 @@ import { useIntroDebugStore } from '../store/intro_debug_store'
 import { closeIntroDebugger } from '../lib/intro_dock'
 import { LIBRARY, libraryDetails, libraryFilmOf, loadLibraryDetails, type LibraryFilm } from '../lib/film_library'
 import {
-  cancelVideo, copyFilmLink, copyFilmText, leaveFilms, mirrorFilmSettings, openFiles, openFilm, openFromScene, openLibraryFilm,
+  cancelVideo, copyFilmLink, copyFilmText, mirrorFilmSettings, openFiles, openFilm, openFromScene, openLibraryFilm,
   openPasted, resetFilmSettings, saveFilmFile, saveVideo, startFilmSettings, stopFilmSettings
 } from '../lib/film_session'
 import ToggleButton from './controls/toggle_button'
@@ -842,9 +842,9 @@ function FilmMode () {
     useFractalStore.getState().setOpen(false)
     closeIntroDebugger()
     startFilmSettings()
+    // The stage leaves with the mode and takes the film with it (attachStage)
     return () => {
       stopFilmSettings()
-      leaveFilms()
       useParticleStore.setState({ isPaused: wasPaused })
       // A video still being saved goes with the mode
       if (useFilmStore.getState().saving) void cancelVideo()

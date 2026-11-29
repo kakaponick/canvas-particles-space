@@ -206,6 +206,9 @@ interface FramePlayer {
   holds: () => boolean
   // The viewer's tilt of a phone, -1..1 each way (device_tilt.ts); a fractal film has nothing it moves
   setTilt: (x: number, y: number) => void
+  // The least size of a subtitle's letters in the canvas's pixels, from the next frame on; a fractal film
+  // has no subtitles
+  setSubtitleFloor: (pixels: number) => void
   // Settings the viewer took over, and the film's own values for the Settings panel; null with no scene
   setOverrides: (values: Record<string, unknown>) => void
   filmValues: (keys: readonly string[]) => Record<string, unknown> | null
@@ -218,13 +221,13 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
   if (film.kind === 'film') {
     // A fresh plan each time: a player writes the tracks into its plan as it plays
     const player = await createFilmPlayer(planFilm(film.source), pixel, film.images, Infinity, false)
-    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues, wraps: player.wraps }
+    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, wraps: player.wraps }
   }
   if (film.kind === 'fractal') {
     const plan = planFractal(film.source)
     await loadFonts(plan)
     const player = createFractalPlayer(plan, pixel)
-    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setOverrides: () => {}, filmValues: () => null, wraps: () => false }
+    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setSubtitleFloor: () => {}, setOverrides: () => {}, filmValues: () => null, wraps: () => false }
   }
   const plan = planReel(film.source)
   const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false }, Math.min(first, plan.frames - 1))
@@ -239,6 +242,7 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
     zooms: player.zooms,
     holds: player.holds,
     setTilt: player.setTilt,
+    setSubtitleFloor: player.setSubtitleFloor,
     setOverrides: player.setOverrides,
     filmValues: player.filmValues,
     // A reel does not loop: a looping clip in it plays once
@@ -451,12 +455,14 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   // The viewer's turn of the camera, kept for a player made anew
   const look = { yaw: 0, pitch: 0, zoom: 1 }
   const tilt = { x: 0, y: 0 }
+  let subtitleFloor = 0
   let overrides: Record<string, unknown> = {}
   const renew = async (first: number) => {
     player.dispose()
     player = await makePlayer(film, pixel, first)
     player.setLook(look.yaw, look.pitch, look.zoom)
     player.setTilt(tilt.x, tilt.y)
+    player.setSubtitleFloor(subtitleFloor)
     player.setOverrides(overrides)
     if (disposed) player.dispose()
     drawn = -1
@@ -627,6 +633,11 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       tilt.x = x
       tilt.y = y
       player.setTilt(x, y)
+    },
+    // The least size of a subtitle's letters in the canvas's pixels: the frames that follow draw them no smaller
+    setSubtitleFloor (pixels: number) {
+      subtitleFloor = pixels
+      player.setSubtitleFloor(pixels)
     },
     // Settings the viewer took over from the film, from the next frame on; a seek finds the film with them
     setOverrides (values: Record<string, unknown>) {

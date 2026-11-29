@@ -43,15 +43,20 @@ export const PLATFORM_ROOM: ChunkRoom = { chars: 42, lines: 2 }
 const SENTENCE_END = /[.!?…]["'»”’)\]]*$/
 const CLAUSE_END = /[,;:]["'»”’)\]]*$|^[—–-]$/
 // Words a subtitle or a line should not end on, since they lean on the word after them (prepositions,
-// conjunctions, articles, a negation), and words it should not start with, since they lean on the one before
+// conjunctions, articles, a negation, a word of degree: "так | сильно"), unless a sign closes them ("Это так."),
+// and words it should not start with, since they lean on the one before
 const LEANS_ON_NEXT = new Set([
   'a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'with', 'from', 'into', 'onto', 'and', 'or', 'but', 'nor', 'as',
   'if', 'that', 'than', 'not', 'no', 'my', 'your', 'our', 'their', 'his', 'her', 'its', 'this', 'these', 'those',
+  'so', 'very', 'too', 'such', 'more', 'most', 'less',
   'в', 'во', 'на', 'и', 'а', 'но', 'или', 'к', 'ко', 'с', 'со', 'у', 'о', 'об', 'обо', 'от', 'до', 'по', 'за', 'из', 'изо',
   'при', 'для', 'без', 'над', 'под', 'про', 'через', 'не', 'ни', 'что', 'чтобы', 'как', 'если', 'когда', 'где', 'мой',
-  'твой', 'свой', 'наш', 'ваш', 'моя', 'твоя', 'своя', 'мою', 'твою', 'свою', 'это', 'этот', 'эта', 'эти'
+  'твой', 'свой', 'наш', 'ваш', 'моя', 'твоя', 'своя', 'мою', 'твою', 'свою', 'это', 'этот', 'эта', 'эти',
+  'так', 'такой', 'такая', 'такое', 'такие', 'очень', 'слишком', 'совсем', 'самый', 'самая', 'самое', 'самые', 'более', 'менее'
 ])
 const LEANS_ON_LAST = new Set(['же', 'ж', 'бы', 'б', 'ли', 'ль', 'то'])
+// A word a sign of a sentence's or a clause's end closes leans on nothing after it
+const CLOSED = /[.!?…,;:]["'»”’)\]]*$/
 const bare = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}'-]+/gu, '')
 const width = (words: SpokenWord[], from: number, to: number) => {
   let letters = to - from - 1
@@ -68,7 +73,7 @@ function breakCost (words: SpokenWord[], at: number) {
   let cost = SENTENCE_END.test(word) ? 0 : CLAUSE_END.test(word) ? 1 : 3
   const pause = next.start - words[at].end
   if (pause > 0.25) cost = Math.max(0, cost - Math.min(1.5, (pause - 0.25) * 4))
-  if (LEANS_ON_NEXT.has(bare(word))) cost += 4
+  if (LEANS_ON_NEXT.has(bare(word)) && !CLOSED.test(word)) cost += 4
   if (LEANS_ON_LAST.has(bare(next.text)) || /^[,.;:!?…)]/.test(next.text)) cost += 4
   return cost
 }

@@ -33,6 +33,8 @@ interface ClipPlayer {
   holds?: () => boolean
   // The viewer's tilt of a phone (film_render.ts)
   setTilt?: (x: number, y: number) => void
+  // The least size of a subtitle's letters, in the canvas's pixels (film_render.ts)
+  setSubtitleFloor?: (pixels: number) => void
   // Settings the viewer took over, and the film's own values for a panel (film_render.ts)
   setOverrides?: (values: Record<string, unknown>) => void
   filmValues?: (keys: readonly string[]) => Record<string, unknown>
@@ -45,7 +47,7 @@ const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kin
   // A scene only goes forward, so every frame before the one shown is stepped
   film: async (clip, pixel, images, measure = true) => {
     const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded }
+    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded }
   },
   // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
   fractal: async (clip, pixel) => {
@@ -73,6 +75,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // The viewer's turn of the camera, given to every film clip, those opened later too
   const look = { yaw: 0, pitch: 0, zoom: 1 }
   const tilt = { x: 0, y: 0 }
+  let subtitleFloor = 0
   let overrides: Record<string, unknown> = {}
   // The clip the last frame drawn was of
   let current = 0
@@ -80,6 +83,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     const made = players[index] ?? (players[index] = await makePlayer(clips[index], pixel, options.images, options.measure ?? true))
     made.setLook?.(look.yaw, look.pitch, look.zoom)
     made.setTilt?.(tilt.x, tilt.y)
+    made.setSubtitleFloor?.(subtitleFloor)
     made.setOverrides?.(overrides)
     return made
   }
@@ -220,6 +224,10 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     tilt.y = y
     for (const player of players) player?.setTilt?.(x, y)
   }
+  const setSubtitleFloor = (pixels: number) => {
+    subtitleFloor = pixels
+    for (const player of players) player?.setSubtitleFloor?.(pixels)
+  }
   const setOverrides = (values: Record<string, unknown>) => {
     overrides = values
     for (const player of players) player?.setOverrides?.(values)
@@ -227,7 +235,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // A fractal clip has no simulation: null, and the panel keeps what it shows
   const filmValues = (keys: readonly string[]) => players[current]?.filmValues?.(keys) ?? null
 
-  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setOverrides, filmValues }
+  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues }
 }
 
 // What a reel will be, without drawing it

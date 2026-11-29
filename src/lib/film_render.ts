@@ -252,6 +252,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const look = { yaw: 0, pitch: 0, zoom: 1 }
   const viewer = { tilt: input.tilt, look }
   const lookAdded = { yaw: 0, pitch: 0, zoom: 1 }
+  // The least size of a subtitle's letters in the canvas's pixels (setSubtitleFloor); none in a render
+  let subtitleFloor = 0
   // Settings the viewer has taken over from the film (setOverrides): their values win over the film's and
   // its tracks at every step. `kept` holds the film's own values under them, put back before the tracks
   // move, so a setting given back to the film is the film's again
@@ -436,7 +438,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     }
     if (crowd) crowd.strokes.length = 0
     if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd, viewer, scene.frame.marks)
-    if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd, scene.frame.marks)
+    if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd, scene.frame.marks, true, subtitleFloor)
   }
 
   // The same start for the same seed, whatever was drawn while the scene was made
@@ -475,6 +477,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     input.tilt.x = x
     input.tilt.y = y
   }
+  // The least size of a subtitle's letters in the canvas's pixels, from the next frame on: the film mode's, for
+  // a film shown small on the screen; a render and a save set none
+  const setSubtitleFloor = (pixels: number) => {
+    subtitleFloor = pixels
+  }
   // The settings the viewer has taken over, by key, from the next step on; an empty object gives them back
   const setOverrides = (values: Record<string, unknown>) => {
     overrides = values
@@ -510,7 +517,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setOverrides, filmValues, wraps }
+  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps }
 }
 
 // One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film

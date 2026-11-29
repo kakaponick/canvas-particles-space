@@ -51,6 +51,9 @@ export interface FilmSaving {
 
 interface FilmState {
   open: boolean
+  // A film plays in the page's own scene (film_in_scene.ts, ?live=): its words are on the page, and the
+  // page's own words over the scene (the hints, the hole's anchor) step aside for them
+  inScene: boolean
   entry: FilmEntry | null
   status: 'empty' | 'loading' | 'ready' | 'failed'
   facts: FilmFacts | null
@@ -143,6 +146,7 @@ function store (state: Pick<FilmState, 'quality' | 'recent' | 'muted' | 'volume'
 
 export const useFilmStore = create<FilmState>((set, get) => ({
   open: false,
+  inScene: false,
   entry: null,
   status: 'empty',
   facts: null,

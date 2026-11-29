@@ -484,7 +484,7 @@ function fitCaption (ctx: CanvasRenderingContext2D, plan: CaptionPlan, caption: 
   const live = caption.lines.some(line => line.some(run => run.value))
   const write = (run: CaptionRun, value: number) => run.value ? writeNumber(value, run.value.digits, run.value.comma) : run.text
   const read = (run: CaptionRun) => run.value ? write(run, captionValue(plan, caption, run.value.key, time)) : run.text
-  const key = live ? `${room}|${caption.lines.map(line => line.map(read).join('')).join('\n')}` : String(room)
+  const key = live ? `${room}|${size}|${caption.lines.map(line => line.map(read).join('')).join('\n')}` : `${room}|${size}`
   const kept = fitted.get(caption)
   if (kept && kept.key === key) return kept
 
@@ -533,10 +533,12 @@ export function loadCaptionFonts (plan: Pick<FilmPlan, 'captions'> & Partial<Pic
  * `sheet` the space sheet as it laid it, for words on it. `picture` says whether `ctx`'s canvas holds the
  * picture the words lie over, which the light under them is measured on: the page's own scene draws its
  * words on a canvas of their own, with nothing under them to measure, and so no automatic plate.
+ * `least` is the size in `ctx`'s pixels a subtitle's letters are drawn at when the frame's share would be
+ * smaller: the film mode's, for a film shown small on the screen; a render and a preview give none.
  */
 export function drawCaptions (
   ctx: CanvasRenderingContext2D, plan: CaptionPlan, time: number, composite: CaptionFrame, pixel: number, sheet: GridSettings | null = null,
-  crowd: FrameCrowd | null = null, marks: SheetMarks | null = null, picture = true
+  crowd: FrameCrowd | null = null, marks: SheetMarks | null = null, picture = true, least = 0
 ) {
   const width = plan.width * pixel
   const height = plan.height * pixel
@@ -557,7 +559,7 @@ export function drawCaptions (
     const alpha = alphaOf(caption)
     if (alpha <= 0) continue
 
-    const { size, lines, width: widest, words, letters } = fitCaption(ctx, plan, caption, time, caption.size * shortSide, (width - 2 * margin) * caption.width)
+    const { size, lines, width: widest, words, letters } = fitCaption(ctx, plan, caption, time, caption.subtitle ? Math.max(caption.size * shortSide, least) : caption.size * shortSide, (width - 2 * margin) * caption.width)
     const lineHeight = size * LINE_HEIGHT
     const blockHeight = lineHeight * lines.length
     const whole = captionFont(caption, size)

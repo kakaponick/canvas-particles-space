@@ -101,6 +101,23 @@ function followTilt () {
   stopTilt = watchDeviceTilt(tilt => player?.setTilt(tilt.x, tilt.y))
 }
 
+// The least size a subtitle's letters stand at on the screen, in CSS pixels. The film's own share of its frame
+// is right for the frame at its size, and a film shown small (a wide one on a phone held upright, 9 px there)
+// would make them unreadable; a render, a preview and Save MP4 keep the film's own size
+const SUBTITLE_LEAST_PX = 14
+// That size in the player's canvas pixels, as the stage shows the canvas (object-contain)
+function subtitleFloor (canvas: HTMLCanvasElement, host: HTMLElement) {
+  const shown = Math.min(host.clientWidth / canvas.width, host.clientHeight / canvas.height)
+  return shown > 0 ? SUBTITLE_LEAST_PX / shown : 0
+}
+
+// The stage took another size: the subtitles' least size follows it at once, and a film with fitScreen is
+// made anew for it
+function stageResized () {
+  if (player && stage) player.setSubtitleFloor(subtitleFloor(player.canvas, stage))
+  refit()
+}
+
 // The frame a film with fitScreen was last made for, in film pixels, and the video pixels it was drawn at:
 // the stage that turns or resizes into another of either makes the player anew (refit)
 let fitted = { width: 0, height: 0, pixel: 0 }
@@ -171,6 +188,7 @@ async function startPlayer (play = true) {
     }
     player = made
     made.setOverrides(overrides)
+    made.setSubtitleFloor(subtitleFloor(made.canvas, host))
     followTilt()
     made.canvas.className = 'h-full w-full object-contain'
     made.canvas.setAttribute('role', 'img')
@@ -299,7 +317,10 @@ export function openFromAddress () {
   void openLibraryFilm(file)
 }
 
-// The stage the film plays on: given when the mode opens, taken back when it closes
+// The stage the film plays on: given when the mode opens, taken back when it closes, by its own element
+// (the stage is on the page only while the mode is open). Taken back, the film rests and the address forgets
+// it; the film stays loaded for next time. Only the element says so: an effect's cleanup would run twice in
+// development (React's StrictMode) and leave a stage that is still there without a film
 export function attachStage (host: HTMLElement | null) {
   stopPlayer()
   watchStage?.disconnect()
@@ -307,10 +328,11 @@ export function attachStage (host: HTMLElement | null) {
   window.clearTimeout(refitTimer)
   if (!host) {
     stage = null
+    nameInAddress(null)
     return
   }
   stage = host
-  watchStage = new ResizeObserver(refit)
+  watchStage = new ResizeObserver(stageResized)
   watchStage.observe(host)
   if (loaded) void startPlayer()
 }
@@ -593,12 +615,6 @@ export async function copyFilmLink () {
   } catch {
     return false
   }
-}
-
-// The mode is closed: the film rests and the address forgets it; the film stays loaded for next time
-export function leaveFilms () {
-  attachStage(null)
-  nameInAddress(null)
 }
 
 // The film's text as it is on the screen: with the viewer's settings written in, as JSON, or as it came

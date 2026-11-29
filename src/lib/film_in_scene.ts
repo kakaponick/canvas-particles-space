@@ -15,6 +15,7 @@ import { sceneHooks } from './scene_hooks'
 import type { Scene } from './scene'
 import { useParticleStore } from '../store/particle_store'
 import { useIntroDebugStore } from '../store/intro_debug_store'
+import { useFilmStore } from '../store/film_store'
 
 export interface SceneFilmOptions {
   // The film's second to start from
@@ -177,6 +178,8 @@ export async function playInScene (source: unknown, options: SceneFilmOptions = 
     plan, view: { ...plan }, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, layers: '', overlay: makeOverlay(),
     width: window.innerWidth, height: window.innerHeight, before, hiddenBefore
   }
+  // Before the film writes the scene's settings, so the page says nothing of the hole the film anchors
+  useFilmStore.setState({ inScene: true })
   startAt(playing, Math.max(0, Math.min(options.from ?? 0, plan.duration)))
   sceneHooks.before = beforeFrame
   sceneHooks.after = afterFrame
@@ -212,6 +215,7 @@ export function stopInScene (options: { keep?: boolean } = {}) {
   if (sceneHooks.before === beforeFrame) sceneHooks.before = null
   if (sceneHooks.after === afterFrame) sceneHooks.after = null
   state.overlay.remove()
+  useFilmStore.setState({ inScene: false })
   if (!options.keep) {
     useParticleStore.setState(state.before as never)
     const debug = useIntroDebugStore.getState()

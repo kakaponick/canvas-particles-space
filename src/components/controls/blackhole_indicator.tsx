@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParticleStore } from '../../store/particle_store'
+import { useFilmStore } from '../../store/film_store'
 
-// Confirms a click that anchors or releases the black hole; silent on page load
+// Confirms a click that anchors or releases the black hole; silent on page load, and while a film playing in
+// the scene anchors the hole itself
 function BlackHoleIndicator () {
   const [show, setShow] = useState(false)
   const blackHoleFollowing = useParticleStore((state) => state.blackHoleFollowing)
+  const filmInScene = useFilmStore(state => state.inScene)
   const shownValue = useRef(blackHoleFollowing)
 
   useEffect(() => {
     if (shownValue.current === blackHoleFollowing) return
     shownValue.current = blackHoleFollowing
+    if (filmInScene) return
     setShow(true)
     const timeout = setTimeout(() => setShow(false), 2000)
     return () => clearTimeout(timeout)
-  }, [blackHoleFollowing])
+  }, [blackHoleFollowing, filmInScene])
 
   return (
     <div
