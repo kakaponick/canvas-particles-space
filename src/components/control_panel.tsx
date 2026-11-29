@@ -217,8 +217,9 @@ function ControlPanel () {
         onCloseAutoFocus={(event) => {
           if (document.activeElement && document.activeElement !== document.body) event.preventDefault()
         }}
-        // The scroll padding keeps a row reached by Shift+Tab clear of the sticky header
-        className="w-[min(340px,100vw)] max-h-screen scroll-pt-14 gap-2 overflow-y-auto bg-[rgba(10,10,15,0.98)] p-3 pointer-events-auto outline-none sm:max-w-none
+        // The scroll padding keeps a row reached by Shift+Tab clear of the sticky bars: the panel's header, an
+        // open section's and its Fine Tuning's (settings_section.tsx)
+        className="w-[min(340px,100vw)] max-h-screen scroll-pt-32 gap-2 overflow-y-auto bg-[rgba(10,10,15,0.98)] p-3 pointer-events-auto outline-none sm:max-w-none
           motion-reduce:!animate-none">
         {/* Stays at the top while the panel scrolls; -top-3 because a sticky element stops at the scroll
             padding, and the panel has p-3. Its height matches the toolbar's reach (12 px + 36 px), so on a narrow

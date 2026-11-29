@@ -7,7 +7,7 @@ import SettingSlider from './controls/setting_slider'
 import SettingColor from './controls/setting_color'
 import SettingShape from './controls/setting_shape'
 import ColorPickerInput from './controls/color_picker_input'
-import SettingsSection, { SettingsFine, SettingsRow, SettingsSwitch } from './controls/settings_section'
+import SettingsSection, { SettingsFine, SettingsGroup, SettingsRow, SettingsSwitch } from './controls/settings_section'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
 import PresetControl, { ActivePresetName } from './controls/preset_control'
 
@@ -53,7 +53,6 @@ function FollowCursorRow () {
     <SettingsRow
       label="Follow Cursor"
       help="Hole tracks the cursor; a click toggles it"
-      className="mt-3"
     >
       {(describedBy) => <SettingsSwitch on={following} onToggle={toggle} label="Follow cursor" describedBy={describedBy} />}
     </SettingsRow>
@@ -65,7 +64,7 @@ function InfallFeedRow () {
   const toggle = useParticleStore(state => state.toggleRingFeed)
 
   return (
-    <SettingsRow label="Infall Light" help="Infalling particles light up the ring" className="mt-3">
+    <SettingsRow label="Infall Light" help="Infalling particles light up the ring">
       {(describedBy) => <SettingsSwitch on={on} onToggle={toggle} label="Infall light" describedBy={describedBy} />}
     </SettingsRow>
   )
@@ -197,17 +196,17 @@ function SettingsBody () {
         <SettingSlider field="numParticles" />
         <SettingSlider field="farZ" />
         <SettingSlider field="spawnRadius" />
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup label="Motion">
           <SettingSlider field="baseSpeed" />
           <SettingSlider field="flightDirection" />
           <SettingSlider field="speedVariance" />
           <SettingSlider field="scrollSpeedStep" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup label="Look">
           <SettingSlider field="particleSize" />
           <SettingSlider field="particleSizeSpread" />
           <SettingSlider field="trailIntensity" />
-        </div>
+        </SettingsGroup>
         <SettingsFine id="particles">
           <SettingSlider field="fieldAtHole" />
           <SettingSlider field="scaleFlight" />
@@ -218,28 +217,28 @@ function SettingsBody () {
       <SettingsSection id="shape" title="Shape" help="Particles gather into words or a picture">
         {/* What it is, how much of the field it holds and its way to the second shape, then where it stands,
             then how fast it gathers, how it stays lit and whether a morph melts or swarms */}
-        <div className="flex flex-col gap-1">
+        <SettingsGroup>
           <SettingShape field="shapeA" />
           <SettingShape field="shapeB" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup>
           <SettingSlider field="shape" />
           <SettingSlider field="shapeShare" />
           <SettingSlider field="shapeReach" />
           <SettingSlider field="shapeMorph" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup label="Place">
           <SettingSlider field="shapeX" />
           <SettingSlider field="shapeY" />
           <SettingSlider field="shapeSize" />
           <SettingSlider field="shapeTurn" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup label="Motion">
           <SettingSlider field="shapeGather" />
           <SettingSlider field="shapeStir" />
           <SettingSlider field="shapeStirRate" />
           <SettingSlider field="shapeShuffle" />
-        </div>
+        </SettingsGroup>
         <SettingsFine id="shape">
           {/* How a particle settles and where the pull turns into the spring, how unlike one another the
               circles are, how a morph moves, and how it stands in depth and in 3D */}
@@ -263,14 +262,14 @@ function SettingsBody () {
         <SettingSlider field="gravityRedshift" />
         <SettingSlider field="particleDoppler" />
         <SettingSlider field="depthFade" />
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup>
           <SettingSlider field="minOpacity" />
           <SettingSlider field="maxOpacity" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup>
           <SettingSlider field="pulseIntensity" />
           <SettingSlider field="pulseSpeedMultiplier" />
-        </div>
+        </SettingsGroup>
         <SettingsFine id="lighting">
           <SettingSlider field="speedGlowKnee" />
           <SettingSlider field="particleBeam" />
@@ -302,13 +301,13 @@ function SettingsBody () {
         <SettingSlider field="blackHoleSize" />
         <SettingSlider field="horizonScale" />
         <SettingSlider field="blackHoleDepth" />
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup>
           <SettingSlider field="neutronStar" />
           <SettingSlider field="neutronSurface" />
-        </div>
+        </SettingsGroup>
         {/* A planet in the hole's stead: its surface, the place of its map that faces the camera, its turn
             and its sun */}
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup>
           <SettingSlider field="planet" />
           <SettingSlider field="planetSurface" />
           <SettingSlider field="planetLatitude" />
@@ -316,63 +315,67 @@ function SettingsBody () {
           <SettingSlider field="planetSpin" />
           <SettingSlider field="planetSunX" />
           <SettingSlider field="planetSunY" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup>
           <SettingSlider field="blackHoleSpin" />
           <SettingSlider field="spinTilt" />
           <SettingSlider field="spinAxis" />
           <SettingSlider field="frameDrag" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup>
           <SettingSlider field="gravityStrength" />
           <SettingSlider field="orbitalStrength" />
           <SettingSlider field="gravityInertia" />
           <SettingSlider field="gravityReach" />
           <SettingSlider field="gravityDepth" />
-        </div>
+        </SettingsGroup>
         {/* Matter born in orbit, which gravity alone moves */}
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup label="Orbiting Matter">
           <SettingSlider field="fieldOrbit" />
           <SettingSlider field="fieldOrbitRadius" />
           <SettingSlider field="fieldOrbitSpread" />
           <SettingSlider field="fieldViscosity" />
-        </div>
-        <FollowCursorRow />
-        <SettingSlider field="blackHoleX" setter="setBlackHoleX" />
-        <SettingSlider field="blackHoleY" setter="setBlackHoleY" />
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup label="Position">
+          <FollowCursorRow />
+          <SettingSlider field="blackHoleX" setter="setBlackHoleX" />
+          <SettingSlider field="blackHoleY" setter="setBlackHoleY" />
+        </SettingsGroup>
+        <SettingsGroup label="Camera">
           <SettingSlider field="cameraZoom" />
           <SettingSlider field="cameraX" />
           <SettingSlider field="cameraY" />
-        </div>
+        </SettingsGroup>
         <SettingsFine id="black-hole">
           {/* How the pull falls, then the spin's drag: its sweep, its push along the sight, its fall, and the
               axis it gives the swirl, then how the hole follows the cursor, then the camera between a pair and
               what counts as its cut */}
-          <SettingSlider field="gravityFalloff" />
-          <SettingSlider field="gravityRelativity" />
-          <SettingSlider field="gravityDepthBell" />
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="Gravity">
+            <SettingSlider field="gravityFalloff" />
+            <SettingSlider field="gravityRelativity" />
+            <SettingSlider field="gravityDepthBell" />
+          </SettingsGroup>
+          <SettingsGroup label="Orbiting Matter">
             <SettingSlider field="fieldOrbitThick" />
             <SettingSlider field="fieldOrbitScatter" />
             <SettingSlider field="fieldOrbitSecond" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Frame Drag">
             <SettingSlider field="frameDragSweep" />
             <SettingSlider field="frameDragSight" />
             <SettingSlider field="frameDragFalloff" />
             <SettingSlider field="orbitalSpinFollow" />
             <SettingSlider field="orbitalSpinFollowCurve" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Cursor">
             <SettingSlider field="followFrequency" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Camera">
             <SettingSlider field="cameraPair" />
             <SettingSlider field="cameraCutZoom" />
             <SettingSlider field="cameraCutShift" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Neutron Star">
             <SettingSlider field="neutronVeins" />
             <SettingSlider field="neutronVeinSharp" />
             <SettingSlider field="neutronVeinLight" />
@@ -391,15 +394,15 @@ function SettingsBody () {
             <SettingColor field="neutronColor" />
             <SettingColor field="neutronVeinColor" />
             <SettingColor field="neutronCoreColor" />
-          </div>
+          </SettingsGroup>
           {/* The planet's rarely moved numbers: its roll, its night and air, and its swing at a phone's tilt */}
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="Planet">
             <SettingSlider field="planetRoll" />
             <SettingSlider field="planetNight" />
             <SettingSlider field="planetHaze" />
             <SettingColor field="planetHazeColor" />
             <SettingSlider field="planetParallax" />
-          </div>
+          </SettingsGroup>
         </SettingsFine>
       </SettingsSection>
 
@@ -411,34 +414,36 @@ function SettingsBody () {
         <SettingsFine id="companion">
           {/* The plane of the orbit, the last turns, what the merger leaves, the second hole's own spin, its ring and
               lens, how two at different depths see each other, then the plane a hole alone rings in */}
-          <SettingSlider field="companionTilt" />
-          <SettingSlider field="companionNode" />
-          <SettingSlider field="companionClosest" />
-          <SettingSlider field="companionSpin" />
-          <SettingSlider field="companionOval" />
-          <SettingSlider field="companionHandover" />
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="Orbit">
+            <SettingSlider field="companionTilt" />
+            <SettingSlider field="companionNode" />
+            <SettingSlider field="companionClosest" />
+            <SettingSlider field="companionSpin" />
+            <SettingSlider field="companionOval" />
+            <SettingSlider field="companionHandover" />
+          </SettingsGroup>
+          <SettingsGroup label="Own Spin">
             <SettingSlider field="companionOwnSpin" />
             <SettingSlider field="companionSpinTilt" />
             <SettingSlider field="companionSpinAxis" />
             <SettingSlider field="companionPrecession" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Ring &amp; Lens">
             <SettingSlider field="companionRingFeed" />
             <SettingSlider field="companionRingSides" />
             <SettingSlider field="companionLensCore" />
             <SettingSlider field="companionLensStyle" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Depth">
             <SettingSlider field="companionLensDepth" />
             <SettingSlider field="companionHideDepth" />
             <SettingSlider field="companionWaveLens" />
             <SettingSlider field="companionFlatDepth" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Lone Hole">
             <SettingSlider field="loneTilt" />
             <SettingSlider field="loneNode" />
-          </div>
+          </SettingsGroup>
         </SettingsFine>
       </SettingsSection>
 
@@ -449,35 +454,39 @@ function SettingsBody () {
         <SettingSlider field="ringDoppler" />
         <SettingSlider field="ringSide" />
         <SettingSlider field="ringSpinFollow" />
-        <InfallFeedRow />
-        <SettingSlider field="ringBase" />
-        <SettingSlider field="ringFeed" />
-        <SettingSlider field="ringAfterglow" />
-        <SettingSlider field="ringFlowSpeed" />
+        <SettingsGroup>
+          <InfallFeedRow />
+          <SettingSlider field="ringBase" />
+          <SettingSlider field="ringFeed" />
+          <SettingSlider field="ringAfterglow" />
+          <SettingSlider field="ringFlowSpeed" />
+        </SettingsGroup>
         <SettingsFine id="photon-ring">
           {/* Its colors, the line, the glow's shape, then what feeds it */}
-          <SettingColor field="ringColor" />
-          <SettingColor field="ringColorApproaching" />
-          <SettingColor field="ringColorReceding" />
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="Colors">
+            <SettingColor field="ringColor" />
+            <SettingColor field="ringColorApproaching" />
+            <SettingColor field="ringColorReceding" />
+          </SettingsGroup>
+          <SettingsGroup label="Line">
             <SettingSlider field="ringWidthMin" />
             <SettingSlider field="ringOffset" />
             <SettingSlider field="ringSoftness" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Glow">
             <SettingSlider field="ringGlowCore" />
             <SettingSlider field="ringGlowCoreShare" />
             <SettingSlider field="ringGlowSkirt" />
             <SettingSlider field="ringGlowSkirtShare" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Infall">
             <SettingSlider field="ringFeedCapture" />
             <SettingSlider field="ringFeedSkim" />
             <SettingSlider field="ringFeedReach" />
             <SettingSlider field="ringStarFlare" />
             <SettingSlider field="ringStarSpread" />
             <SettingSlider field="ringStarSides" />
-          </div>
+          </SettingsGroup>
         </SettingsFine>
       </PhotonRingSection>
 
@@ -490,18 +499,18 @@ function SettingsBody () {
         <SettingSlider field="lensingAbsorption" />
         <StylizedLens>
           <SettingSlider field="lensingReach" />
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup>
             <SettingSlider field="lensingFalloff" />
             <SettingSlider field="lensingPivot" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup>
             <SettingSlider field="lensingRotation" />
             <SettingSlider field="lensingTwistLimit" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup>
             <SettingSlider field="lensingMaxBend" />
             <SettingSlider field="lensingCore" />
-          </div>
+          </SettingsGroup>
         </StylizedLens>
         <SettingsFine id="lensing">
           <StylizedLens>
@@ -517,33 +526,36 @@ function SettingsBody () {
         <SettingSlider field="orbitEccentricity" />
         <SettingSlider field="orbitSpeed" />
         <SettingSlider field="orbitTidal" />
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup label="Look">
           <SettingSlider field="orbitTrail" />
           <SettingSlider field="orbitStarSize" />
-        </div>
+        </SettingsGroup>
         <SettingsFine id="orbiting-stars">
           {/* How the orbits are made, then what the stars do on them */}
-          <SettingSlider field="orbitSizeSpread" />
-          <SettingSlider field="orbitEccentricitySpread" />
-          <SettingSlider field="orbitInclination" />
-          <SettingSlider field="orbitTiltSky" />
-          <SettingSlider field="orbitNodeSpread" />
-          <SettingSlider field="orbitRetrograde" />
-          <SettingSlider field="orbitClosest" />
-          <SettingSlider field="orbitEscape" />
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="Orbits">
+            <SettingSlider field="orbitSizeSpread" />
+            <SettingSlider field="orbitEccentricitySpread" />
+            <SettingSlider field="orbitInclination" />
+            <SettingSlider field="orbitTiltSky" />
+            <SettingSlider field="orbitNodeSpread" />
+            <SettingSlider field="orbitRetrograde" />
+            <SettingSlider field="orbitClosest" />
+            <SettingSlider field="orbitEscape" />
+          </SettingsGroup>
+          <SettingsGroup label="Stars">
             <SettingSlider field="orbitDrag" />
             <SettingSlider field="orbitFadeIn" />
             <SettingSlider field="orbitTidalShare" />
             <SettingSlider field="orbitTidalSpread" />
-          </div>
+          </SettingsGroup>
         </SettingsFine>
       </SettingsSection>
 
       <SettingsSection id="flows" title="Flows">
         {/* Three bands of matter told where to go: each its brightness, its count, its path and its colour */}
-        {FLOW_KEYS.map((keys, index) => (
-          <div key={keys.slot} className={index > 0 ? 'mt-3 flex flex-col gap-1' : 'flex flex-col gap-1'}>
+        {/* Each led by its own amount, Flow A to C, so it needs no name above it */}
+        {FLOW_KEYS.map((keys) => (
+          <SettingsGroup key={keys.slot}>
             <SettingSlider field={keys.brightness} />
             <SettingSlider field={keys.count} />
             <SettingSlider field={keys.from} />
@@ -552,17 +564,17 @@ function SettingsBody () {
             <SettingSlider field={keys.life} />
             <SettingSlider field={keys.tilt} />
             <SettingColor field={keys.color} />
-          </div>
+          </SettingsGroup>
         ))}
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup label="All Flows">
           <SettingSlider field="flowTrace" />
           <SettingSlider field="flowGravity" />
           <SettingSlider field="flowArmTurn" />
-        </div>
+        </SettingsGroup>
         <SettingsFine id="flows">
           {/* The band's width, the trail and the stroke of each flow, which hole it turns round, the side its tilt brings up and how far it faces the camera, its path's law, and its thickness and the disc's shape */}
-          {FLOW_KEYS.map((keys, index) => (
-            <div key={keys.slot} className={index > 0 ? 'mt-3 flex flex-col gap-1' : 'flex flex-col gap-1'}>
+          {FLOW_KEYS.map((keys) => (
+            <SettingsGroup key={keys.slot} label={`Flow ${keys.slot}`}>
               <SettingSlider field={keys.spread} />
               <SettingSlider field={keys.trail} />
               <SettingSlider field={keys.size} />
@@ -578,35 +590,35 @@ function SettingsBody () {
               <SettingSlider field={keys.armWidth} />
               <SettingSlider field={keys.armPitch} />
               <SettingSlider field={keys.metres} />
-            </div>
+            </SettingsGroup>
           ))}
           {/* What every flow shares: the frame's size in metres for a flow measured in them, the plane round a pair, the draws of a disc's heights, the fades, brightness and trail, the 3D near fade, the seed and the ring; then how the traced disc hides and shifts */}
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="All Flows">
             <SettingSlider field="frameMetres" />
             <SettingSlider field="flowPairPlane" />
             <SettingSlider field="flowLiftPower" />
             <SettingSlider field="flowPhaseSpread" />
             <SettingSlider field="flowLiftRenew" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Fades">
             <SettingSlider field="flowFadeIn" />
             <SettingSlider field="flowFadeOut" />
             <SettingSlider field="flowDimmest" />
             <SettingSlider field="flowTrailFade" />
             <SettingSlider field="flowNearFade" />
             <SettingSlider field="flowNearGone" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Seed &amp; Ring">
             <SettingSlider field="flowSeed" />
             <SettingSlider field="flowRingFeed" />
             <SettingSlider field="flowRingFlicker" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Traced Disc">
             <SettingSlider field="flowTraceHide" />
             <SettingSlider field="flowTraceDoppler" />
             <SettingSlider field="flowTraceBeam" />
             <SettingSlider field="flowTraceTint" />
-          </div>
+          </SettingsGroup>
         </SettingsFine>
       </SettingsSection>
 
@@ -620,7 +632,7 @@ function SettingsBody () {
         <SettingSlider field="gridRideOrbit" />
         <SettingSlider field="gridThroatGlow" />
         <SettingSlider field="gridLight" />
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup>
           <SettingSlider field="gridFront" />
           <SettingSlider field="gridFrontRun" />
           <SettingSlider field="gridFrontX" />
@@ -628,9 +640,9 @@ function SettingsBody () {
           <SettingSlider field="gridFrontPhotons" />
           <SettingSlider field="gridBeams" />
           <SettingSlider field="gridBeamRun" />
-        </div>
+        </SettingsGroup>
         {/* Sheet Marks: the traced path of light and its straight twin, where they run from and to, the spin's axis, the drag's rings */}
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup label="Sheet Marks">
           <SettingSlider field="lightPath" />
           <SettingSlider field="lightPathRun" />
           <SettingSlider field="lightPathStraight" />
@@ -640,23 +652,23 @@ function SettingsBody () {
           <SettingSlider field="lightPathObserverY" />
           <SettingSlider field="spinAxisLine" />
           <SettingSlider field="dragRings" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup>
           <SettingSlider field="gridLattice" />
           <SettingSlider field="gridLatticeCell" />
           <SettingSlider field="gridLatticeWarp" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup>
           <SettingSlider field="gridSky" />
           <SettingSlider field="gridSkyPull" />
           <SettingSlider field="gridCell" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup>
           <SettingSlider field="gridHorizon" />
           <SettingSlider field="gridHorizonCells" />
           <SettingSlider field="whiteHole" />
-        </div>
-        <div className="mt-3 flex flex-col gap-1">
+        </SettingsGroup>
+        <SettingsGroup label="Colors">
           <SettingColor field="gridColor" />
           <SettingColor field="whiteHoleColor" />
           <SettingColor field="gridLightColor" />
@@ -667,10 +679,10 @@ function SettingsBody () {
           <SettingColor field="lightPathStraightColor" />
           <SettingColor field="spinAxisColor" />
           <SettingColor field="dragRingColor" />
-        </div>
+        </SettingsGroup>
         <SettingsFine id="space-grid">
           {/* The sheet (its lines, its flat camera, its edges, the wave, the slab its flows ride in, then its laws: rings, lift, second well, lens, 3D ease, how the particles ride, its light, the flash's band and its photons), the lattice, the grid behind the lens and the grid on the horizon */}
-          <div className="flex flex-col gap-1">
+          <SettingsGroup label="Sheet">
             <SettingSlider field="gridSpokes" />
             <SettingSlider field="gridLine" />
             <SettingSlider field="gridLineNear" />
@@ -715,9 +727,9 @@ function SettingsBody () {
             <SettingSlider field="gridBeamFar" />
             <SettingSlider field="gridBeamTrail" />
             <SettingSlider field="gridBeamWidth" />
-          </div>
+          </SettingsGroup>
           {/* Sheet Marks: the light path's side, field, strokes and dash; the axis's reach, arrow and strokes; the rings' layout, pace and strokes */}
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="Sheet Marks">
             <SettingSlider field="lightPathSide" />
             <SettingSlider field="lightPathStrength" />
             <SettingSlider field="lightPathWidth" />
@@ -739,8 +751,8 @@ function SettingsBody () {
             <SettingSlider field="dragRingArc" />
             <SettingSlider field="dragRingWidth" />
             <SettingSlider field="dragRingHead" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Lattice">
             <SettingSlider field="gridLatticeLine" />
             <SettingSlider field="gridLatticeGain" />
             <SettingSlider field="gridLatticeReach" />
@@ -749,8 +761,8 @@ function SettingsBody () {
             <SettingSlider field="gridLatticeFar" />
             <SettingSlider field="gridLatticeNearEdge" />
             <SettingSlider field="gridLatticeUnit" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Lensed Grid">
             <SettingSlider field="gridSkyLine" />
             <SettingSlider field="gridSkyHaze" />
             <SettingSlider field="gridSkyHazeSpan" />
@@ -758,8 +770,8 @@ function SettingsBody () {
             <SettingSlider field="gridSkySlant" />
             <SettingSlider field="gridSkyDecades" />
             <SettingSlider field="gridSkyZoom" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Horizon Grid">
             <SettingSlider field="gridHorizonPace" />
             <SettingSlider field="gridHorizonLine" />
             <SettingSlider field="gridHorizonHaze" />
@@ -768,7 +780,7 @@ function SettingsBody () {
             <SettingSlider field="gridHorizonCellsAround" />
             <SettingSlider field="gridHorizonShift" />
             <SettingSlider field="gridHorizonCompanion" />
-          </div>
+          </SettingsGroup>
         </SettingsFine>
       </SettingsSection>
 
@@ -778,27 +790,29 @@ function SettingsBody () {
         <SettingSlider field="starCell" />
         <SettingsFine id="stars">
           {/* A star's tints, its size and spread of brightness, then its twinkle; how stars fill their cells; the sky's centre, its sphere, how the flat backdrop turns into it and how it slides as a phone tilts */}
-          <SettingColor field="starsColorWarm" />
-          <SettingColor field="starsColorCool" />
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="Tints">
+            <SettingColor field="starsColorWarm" />
+            <SettingColor field="starsColorCool" />
+          </SettingsGroup>
+          <SettingsGroup label="Stars">
             <SettingSlider field="starsSize" />
             <SettingSlider field="starsFaintest" />
             <SettingSlider field="starsTwinkle" />
             <SettingSlider field="starsTwinkleSpeed" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Placement">
             <SettingSlider field="starsPlacement" />
             <SettingSlider field="starsPerCell" />
             <SettingSlider field="starsNeighbors" />
             <SettingSlider field="starsCellWarp" />
             <SettingSlider field="starsSkyEven" />
-          </div>
-          <div className="mt-3 flex flex-col gap-1">
+          </SettingsGroup>
+          <SettingsGroup label="Sky">
             <SettingSlider field="skyCenter" />
             <SettingSlider field="skySize" />
             <SettingSlider field="skyEaseBend" />
             <SettingSlider field="skyParallax" />
-          </div>
+          </SettingsGroup>
         </SettingsFine>
       </SettingsSection>
 
@@ -807,32 +821,34 @@ function SettingsBody () {
         <SettingSlider field="nebula" />
         <SettingSlider field="nebulaScale" />
         <SettingSlider field="nebulaSparseness" />
-        <div className="mt-3 flex flex-col gap-1">
+        <SettingsGroup label="Colors">
           <SettingColor field="nebulaColor" />
           <SettingColor field="nebulaColorDeep" />
           <SettingColor field="nebulaColorCore" />
           <SettingSlider field="nebulaCore" />
-        </div>
+        </SettingsGroup>
         <SettingsFine id="nebula">
           {/* The clouds' look, their drift, the second colour's patches, where the core colour starts, then the layers of noise they are made of */}
-          <SettingSlider field="nebulaEdge" />
-          <SettingSlider field="nebulaWarp" />
-          <SettingSlider field="nebulaContrast" />
-          <SettingSlider field="nebulaGrain" />
-          <SettingSlider field="nebulaDrift" />
-          <SettingSlider field="nebulaDriftAngle" />
-          <SettingSlider field="nebulaDriftFollow" />
-          <SettingSlider field="nebulaPatch" />
-          <SettingSlider field="nebulaPatchShare" />
-          <SettingSlider field="nebulaPatchSoftness" />
-          <SettingSlider field="nebulaCoreFrom" />
-          <div className="mt-3 flex flex-col gap-1">
+          <SettingsGroup label="Clouds">
+            <SettingSlider field="nebulaEdge" />
+            <SettingSlider field="nebulaWarp" />
+            <SettingSlider field="nebulaContrast" />
+            <SettingSlider field="nebulaGrain" />
+            <SettingSlider field="nebulaDrift" />
+            <SettingSlider field="nebulaDriftAngle" />
+            <SettingSlider field="nebulaDriftFollow" />
+            <SettingSlider field="nebulaPatch" />
+            <SettingSlider field="nebulaPatchShare" />
+            <SettingSlider field="nebulaPatchSoftness" />
+            <SettingSlider field="nebulaCoreFrom" />
+          </SettingsGroup>
+          <SettingsGroup label="Noise">
             <SettingSlider field="nebulaDetail" />
             <SettingSlider field="nebulaLacunarity" />
             <SettingSlider field="nebulaRoughness" />
             <SettingSlider field="nebulaCurlSize" />
             <SettingSlider field="nebulaGrainSize" />
-          </div>
+          </SettingsGroup>
         </SettingsFine>
       </SettingsSection>
 
