@@ -3,6 +3,7 @@
   "about": "Two galaxies merge and their black holes stall a parsec apart, until the stars that pass between them are spent.",
   "kind": "film",
   "film": "last_parsec.js",
+  "created": "2026-11-26T22:13:05+03:00",
   "made": [
     {
       "model": "claude-opus-5-5",

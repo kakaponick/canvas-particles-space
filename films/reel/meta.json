@@ -3,6 +3,7 @@
   "about": "A reel of horizon, a fractal clip and graphics.",
   "kind": "reel",
   "film": "reel.json",
+  "created": "2026-11-25T20:06:55+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

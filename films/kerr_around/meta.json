@@ -3,6 +3,7 @@
   "about": "Over a spinning hole from pole to pole, the ring's bright side and Doppler contrast following the spin.",
   "kind": "film",
   "film": "kerr_around.js",
+  "created": "2026-11-25T20:31:30+03:00",
   "made": [
     {
       "model": "claude-opus-5-5",

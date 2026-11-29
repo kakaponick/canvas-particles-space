@@ -1,11 +1,12 @@
 // The films of this repository (films/, one folder each: films/README.md), bundled with the page so the film
 // mode can play them: each file is a chunk of its own, fetched only when it is opened, so a visitor who never
 // opens one downloads none. Of their meta.json files the page holds the title, the kind and the file, for the
-// library's list; the rest (the line about the film, who made it) is fetched when a film is opened. Their
-// pictures come along by address. A file a film or a reel names (films/<film>/clips/01_down.js) is found here
-// by its path, as the film server finds it in the repository.
+// library's list, and when each film was created, which the build reads (FILM_TIMES); the rest (the line about
+// the film, who made it) is fetched when a film is opened. Their pictures come along by address. A file a film
+// or a reel names (films/<film>/clips/01_down.js) is found here by its path, as the film server finds it in
+// the repository.
 
-import FILM_AGES from 'virtual:film-ages'
+import FILM_TIMES from 'virtual:film-times'
 
 // What is played: a film folder's own files, its clips, voices and posters, its takes, and the scratch films
 // loose at the top of films/; the same files scripts/films.mjs counts (filmFiles). The narration's takes and
@@ -27,8 +28,8 @@ const PICTURES = import.meta.glob<string>([
 // The films' sounds (meta.json's "audio", films/README.md) by address only: the page holds a few dozen bytes
 // of each, and the browser fetches a sound when its film is played, a piece at a time
 const SOUNDS = import.meta.glob<string>(['/films/*/audio/*.m4a', '/films/*/takes/*/audio/*.m4a'], { eager: true, query: '?url', import: 'default' })
-// The three keys of each film's meta.json the list needs, as named imports, so the rest of the file stays out
-// of the page (the order comes from FILM_AGES, read as the page is built); the whole of each comes in one chunk when the film mode opens (loadLibraryDetails)
+// The keys of each film's meta.json the list needs, as named imports, so the rest of the file stays out of the
+// page; the whole of each comes in one chunk when the film mode opens (loadLibraryDetails)
 const TITLES = import.meta.glob<string>('/films/*/meta.json', { eager: true, import: 'title' })
 const KINDS = import.meta.glob<LibraryKind>('/films/*/meta.json', { eager: true, import: 'kind' })
 const FILES = import.meta.glob<string>('/films/*/meta.json', { eager: true, import: 'film' })
@@ -117,10 +118,11 @@ function libraryFilms (): LibraryFilm[] {
     if (key.includes('/')) continue
     films.push({ name: withoutExtension(key), title: key, kind: null, path: key, parts: [] })
   }
-  // The newest first: by the day each was made, then by when it was created on disk; films created together
-  // (a move, a fresh clone) by their titles, as a shelf is (a leading article is not where a title files)
-  const age = (film: LibraryFilm) => FILM_AGES[film.name.toLowerCase()] ?? ['', 0]
-  return films.sort((a, b) => age(b)[0].localeCompare(age(a)[0]) || age(b)[1] - age(a)[1] ||
+  // The newest first, by when each was created (FILM_TIMES: a folder's meta.json "created", a scratch film's
+  // file's date), a film with neither last; films of one moment by their titles, as a shelf is (a leading
+  // article is not where a title files)
+  const time = (film: LibraryFilm) => (film.path.includes('/') ? FILM_TIMES.films[film.name] : FILM_TIMES.scratch[film.path]) ?? -Infinity
+  return films.sort((a, b) => (time(b) - time(a) || 0) ||
     shelfKey(a.title).localeCompare(shelfKey(b.title)) || a.name.localeCompare(b.name))
 }
 

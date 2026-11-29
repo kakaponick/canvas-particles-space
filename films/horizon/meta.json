@@ -3,6 +3,7 @@
   "about": "A film carried by its text: words on black, a definition, a formula, a label, counters read from the film.",
   "kind": "film",
   "film": "horizon.js",
+  "created": "2026-11-25T17:28:03+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

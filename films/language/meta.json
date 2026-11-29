@@ -3,6 +3,7 @@
   "about": "A film written as a script: shots, a path drawn by a function, a loop of waves, slow motion, a title card, fades.",
   "kind": "film",
   "film": "language.js",
+  "created": "2026-11-25T17:11:27+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

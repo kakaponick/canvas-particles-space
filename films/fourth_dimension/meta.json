@@ -3,6 +3,7 @@
   "about": "A published film: a reel of six clips paced by a narration, on where a fourth direction would point.",
   "kind": "reel",
   "film": "fourth_dimension.json",
+  "created": "2026-11-26T02:29:41+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

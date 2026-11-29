@@ -36,6 +36,7 @@ A film's file names its parts by their path from the repository's root, as the f
   "about": "Over a spinning hole from pole to pole, the ring's bright side following the spin.",
   "kind": "film",
   "film": "kerr_around.js",
+  "created": "2026-11-25T20:31:30+03:00",
   "made": [
     { "model": "claude-opus-5-5", "agent": "Claude Code", "at": "2026-11-25", "did": "wrote the film" }
   ]
@@ -46,6 +47,10 @@ A film's file names its parts by their path from the repository's root, as the f
 - `kind`: `film`, `reel` (a film with `clips`) or `fractal` (a zoom into the Mandelbrot set); the check reads
   the film's file and holds that the two agree.
 - `film`: the film's own file in the folder.
+- `created`: when the film was made, to the second, in ISO 8601 with Moscow's zone; never rewritten. The page's
+  library lists the newest first by it. `films.mjs new` writes it; `node scripts/films.mjs created <film>`
+  gives it to a film that has none, from when git first saw the film's file (followed through renames) or
+  its `meta.json`, else now. A file's date on disk is not it: a move or a fresh clone creates every file anew.
 - `made`: who made the film, one line per sitting of work, the newest last; never rewritten. `model` is the
   model's id in lower case (`claude-opus-5-5`, `unknown` when it is not known), `at` the day (Moscow), `did`
   what was done in a line, `agent` the harness. An agent that makes or changes a film adds its line in the

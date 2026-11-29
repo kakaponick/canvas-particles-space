@@ -3,6 +3,7 @@
   "about": "A long exposure: the hole moved along a path, drawing with its own pull.",
   "kind": "film",
   "film": "exposure.json",
+  "created": "2026-11-25T11:33:01+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

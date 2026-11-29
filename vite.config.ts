@@ -36,60 +36,51 @@ function describePage (): Plugin {
   }
 }
 
-const FILM_AGES = 'virtual:film-ages'
+const FILM_TIMES = 'virtual:film-times'
 const FILMS = path.resolve(__dirname, 'films')
+// What of films/ the times are read from: a film folder's meta.json, a scratch film loose at the top
+const TIMED_FILE = /^(?:[^/]+\/meta\.json|[^/]+\.(?:js|json))$/i
 
-// When each film of films/ came to be, for the order of the page's library (film_library.ts), as
-// { <name>: [day, born] }: the day is the first line of its meta.json's "made" ("2026-11-25"), the day it was
-// made; born is when its folder (a scratch film's file) was created on this disk, in milliseconds, which
-// orders the films of one day. A day comes first because the disk's dates are younger than the films: the
-// films moved into folders on 2026-11-28 were all created at once then, and a fresh clone (a deploy) creates
-// every file at once. Files created within BATCH of one another were created together, by a move or a
-// checkout, and share the first one's time, so their order is their titles' and not the order a copy wrote
-// them in. A scratch film has no meta.json, and its day is the day its file was created, in Moscow
-const BATCH = 60_000
-function readFilmAges () {
-  const found: { name: string, day: string, born: number }[] = []
+// When each film of films/ was created, in milliseconds, for the order of the page's library
+// (film_library.ts): a film folder's from its meta.json's "created" (films/README.md), by the folder's name; a
+// scratch film's (a draft of the live page, out of git, with no meta.json) from its file's date on disk, by the
+// file's name, a date that is its own since a draft lives only on the disk it was written on (a file system
+// that keeps no creation date gives the last change). Read here and not imported from each meta.json, so a
+// film without "created" goes to the list's end rather than failing the build: films.mjs check, in pnpm lint,
+// is what asks for it, and says how to give it
+function readFilmTimes () {
+  const films: Record<string, number> = {}
+  const scratch: Record<string, number> = {}
   for (const entry of fs.readdirSync(FILMS, { withFileTypes: true })) {
     const where = path.join(FILMS, entry.name)
-    const born = fs.statSync(where).birthtimeMs
     if (entry.isDirectory()) {
-      let day = ''
+      let stamp: unknown
       try {
-        const at: unknown = JSON.parse(fs.readFileSync(path.join(where, 'meta.json'), 'utf8')).made?.[0]?.at
-        if (typeof at === 'string') day = at
+        stamp = JSON.parse(fs.readFileSync(path.join(where, 'meta.json'), 'utf8')).created
       } catch {
         continue
       }
-      found.push({ name: entry.name.toLowerCase(), day, born })
-    } else if (/\.(js|json)$/i.test(entry.name)) {
-      const day = new Date(born + 3 * 3600 * 1000).toISOString().slice(0, 10)
-      found.push({ name: entry.name.replace(/\.(js|json)$/i, '').toLowerCase(), day, born })
+      const time = typeof stamp === 'string' ? Date.parse(stamp) : NaN
+      if (Number.isFinite(time)) films[entry.name.toLowerCase()] = time
+    } else if (TIMED_FILE.test(entry.name)) {
+      const stat = fs.statSync(where)
+      scratch[entry.name.toLowerCase()] = Math.round(stat.birthtimeMs || stat.mtimeMs)
     }
   }
-  const ages: Record<string, [string, number]> = {}
-  let batch = -Infinity
-  let last = -Infinity
-  for (const film of found.sort((a, b) => a.born - b.born)) {
-    if (film.born - last >= BATCH) batch = film.born
-    last = film.born
-    ages[film.name] = [film.day, Math.round(batch)]
-  }
-  return ages
+  return { films, scratch }
 }
 
-function filmAges (): Plugin {
+function filmTimes (): Plugin {
   return {
-    name: 'film-ages',
-    resolveId: id => id === FILM_AGES ? `\0${FILM_AGES}` : null,
-    load: id => id === `\0${FILM_AGES}` ? `export default ${JSON.stringify(readFilmAges())}` : null,
-    // A film made or removed while the dev server runs takes its place in the list at once
+    name: 'film-times',
+    resolveId: id => id === FILM_TIMES ? `\0${FILM_TIMES}` : null,
+    load: id => id === `\0${FILM_TIMES}` ? `export default ${JSON.stringify(readFilmTimes())}` : null,
+    // A film made, changed or removed while the dev server runs takes its place in the library at once
     configureServer (server) {
       const refresh = (file: string) => {
-        const relative = path.relative(FILMS, file).replace(/\\/g, '/')
-        if (!/^[^/]+(?:\/meta\.json|\.(?:js|json))$/i.test(relative)) return
-        const module = server.moduleGraph.getModuleById(`\0${FILM_AGES}`)
-        if (module) server.reloadModule(module)
+        if (!TIMED_FILE.test(path.relative(FILMS, file).replace(/\\/g, '/'))) return
+        const module = server.moduleGraph.getModuleById(`\0${FILM_TIMES}`)
+        if (module) void server.reloadModule(module)
       }
       server.watcher.on('add', refresh)
       server.watcher.on('unlink', refresh)
@@ -100,7 +91,7 @@ function filmAges (): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), describePage(), filmAges()],
+  plugins: [react(), describePage(), filmTimes()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src')

@@ -3,6 +3,7 @@
   "about": "Orbiting stars added one by one, their precessing ellipses laying a rosette.",
   "kind": "film",
   "film": "rosette.json",
+  "created": "2026-11-25T11:33:01+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

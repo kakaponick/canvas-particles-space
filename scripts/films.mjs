@@ -14,6 +14,9 @@
 //                                                     another attempt at the film's brief, in takes/<take>/
 //   node scripts/films.mjs made <film>[/<take>] --model <id> --did "<what>" [--agent "<name>"]
 //                                                     one more line in the film's record of who made it
+//   node scripts/films.mjs created [<film>[/<take>] ...]
+//                                                     "created" for the films that have none (every one when
+//                                                     none is named): when git first saw it, else now
 //   node scripts/films.mjs where <film>               the path of the film's own file
 //   node scripts/films.mjs audio <film>[/<take>] <sound file> [--for <file>] [--mono]
 //                                                     the film's sound for the page: the file (a wav, an mp3...)
@@ -38,7 +41,7 @@ const NOT_FILMS = new Set(['voice', 'out', 'pictures'])
 // The folders of a film that hold parts of it to play: a reel's clips, the reels another voice paces, posters
 const PARTS = ['clips', 'voices', 'posters']
 export const KINDS = ['film', 'reel', 'fractal']
-const META_KEYS = ['title', 'about', 'kind', 'film', 'made', 'brief', 'scores', 'audio']
+const META_KEYS = ['title', 'about', 'kind', 'film', 'created', 'made', 'brief', 'scores', 'audio']
 // The sound a film plays on the page: AAC in an MP4 box, which every current browser streams and decodes, its
 // index at the head so it plays before it is all there. Speech alone in one channel; a voice over music in two
 export const AUDIO_FILE = /\.m4a$/i
@@ -48,10 +51,15 @@ const RENDERS = /\.(mp4|webm|mov|wav|mp3|jpe?g)$/i
 const FILM_FILE = /\.(json|js)$/i
 const MODEL = /^[a-z0-9][a-z0-9.-]*$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+// meta.json's "created": a moment in ISO 8601 with its zone, Moscow's as films.mjs writes it
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/
+const MOSCOW_MS = 3 * 3600_000
 
 const slash = file => file.replaceAll(path.sep, '/')
 // Today in Moscow, the operator's day
-const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10)
+const today = () => new Date(Date.now() + MOSCOW_MS).toISOString().slice(0, 10)
+// A moment as "created" holds it, in Moscow: 2026-11-29T13:28:03+03:00
+const moscowMoment = ms => `${new Date(Math.floor(ms / 1000) * 1000 + MOSCOW_MS).toISOString().slice(0, 19)}+03:00`
 
 export function readMeta (folder) {
   const file = path.join(folder, 'meta.json')
@@ -188,6 +196,9 @@ function checkFolder (folder, where, isTake, problems) {
     if (kind === null) problems.push(`${where}/${meta.film}: not JSON`)
     else if (KINDS.includes(meta.kind) && kind !== meta.kind) problems.push(`${where}/meta.json: "kind" is ${meta.kind}, but ${meta.film} reads as a ${kind}`)
   }
+  if (typeof meta.created !== 'string' || !MOMENT.test(meta.created) || !Number.isFinite(Date.parse(meta.created))) {
+    problems.push(`${where}/meta.json: "created" is when the film was made, as 2026-11-29T13:28:03+03:00 (node scripts/films.mjs created ${slash(path.relative(filmsDir, folder))})`)
+  }
   if (meta.brief !== undefined && (typeof meta.brief !== 'string' || !fs.existsSync(path.join(folder, meta.brief)))) {
     problems.push(`${where}/meta.json: "brief" names a file of the folder, the task every take is given`)
   }
@@ -319,7 +330,7 @@ function create (name, named) {
     if (fs.existsSync(folder)) throw new Error(`${slash(path.relative(root, folder))} is there already`)
     fs.mkdirSync(folder, { recursive: true })
     const file = typeof named.file === 'string' ? named.file : own.film
-    writeMeta(folder, { kind: own.kind, film: file, made: [line] })
+    writeMeta(folder, { kind: own.kind, film: file, created: moscowMoment(Date.now()), made: [line] })
     console.log(`Made films/${name}/takes/${named.take}/meta.json: write the take into films/${name}/takes/${named.take}/${file}`)
     return
   }
@@ -331,7 +342,7 @@ function create (name, named) {
   const file = typeof named.file === 'string' ? named.file : `${name}.${kind === 'reel' ? 'json' : 'js'}`
   if (!FILM_FILE.test(file)) throw new Error('--file is a .js or .json name')
   fs.mkdirSync(folder, { recursive: true })
-  writeMeta(folder, { title: named.title, about: named.about, kind, film: file, made: [line] })
+  writeMeta(folder, { title: named.title, about: named.about, kind, film: file, created: moscowMoment(Date.now()), made: [line] })
   console.log(`Made films/${name}/meta.json: write the film into films/${name}/${file}`)
 }
 
@@ -341,6 +352,37 @@ function made (name, named) {
   meta.made = [...(Array.isArray(meta.made) ? meta.made : []), madeLine(named)]
   writeMeta(folder, meta)
   console.log(`${slash(path.relative(root, folder))}/meta.json: ${meta.made.length} lines in "made"`)
+}
+
+// When a film or a take in git was first committed, in milliseconds: the author's time of the first commit of
+// its meta.json or of its own file, that file followed through its renames (the films were moved into folders
+// on 2026-11-28, and their files keep the history from before); null for a folder git has not seen
+function firstCommitted (folder) {
+  const meta = readMeta(folder)
+  const paths = [path.join(folder, 'meta.json'), ...(typeof meta.film === 'string' ? [path.join(folder, meta.film)] : [])]
+  const times = paths.flatMap(file => (git('log', '--follow', '--format=%at', '--', slash(path.relative(root, file))) ?? '')
+    .split('\n').filter(Boolean).map(Number))
+  return times.length > 0 ? Math.min(...times) * 1000 : null
+}
+
+// Gives "created" to the films and takes named (every one, when none is) that have none: when git first saw
+// the film, or now for a film not yet committed. The key goes before "made", where films.mjs new writes it
+function created (names) {
+  const folders = names.length > 0
+    ? names.map(folderOf)
+    : filmNames().flatMap(name => [path.join(filmsDir, name), ...takeNames(name).map(take => path.join(filmsDir, name, 'takes', take))])
+  let given = 0
+  for (const folder of folders) {
+    const meta = readMeta(folder)
+    if (typeof meta.created === 'string') continue
+    const moment = moscowMoment(firstCommitted(folder) ?? Date.now())
+    const keys = Object.keys(meta)
+    const at = keys.includes('made') ? keys.indexOf('made') : keys.length
+    writeMeta(folder, Object.fromEntries([...keys.slice(0, at).map(key => [key, meta[key]]), ['created', moment], ...keys.slice(at).map(key => [key, meta[key]])]))
+    console.log(`${slash(path.relative(root, folder))}/meta.json: created ${moment}`)
+    given++
+  }
+  console.log(`${given} film${given === 1 ? '' : 's'} given "created"`)
 }
 
 // The ffmpeg the film server uses: SPACE_FFMPEG, ~/.space-film, or the PATH
@@ -417,6 +459,7 @@ function main () {
   }
   if (command === 'new' && rest[0]) return create(rest[0], named)
   if (command === 'made' && rest[0]) return made(rest[0], named)
+  if (command === 'created') return created(rest)
   if (command === 'where' && rest[0]) {
     const file = findFilm(rest[0])
     if (!file) throw new Error(`No film ${rest[0]}`)

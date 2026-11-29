@@ -3,6 +3,7 @@
   "about": "A disc in the hole's equator passing before the shadow, a pair on a tilted orbit, a sheet whose well runs down to the hole.",
   "kind": "film",
   "film": "three_d.js",
+  "created": "2026-11-26T18:42:25+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

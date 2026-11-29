@@ -3,6 +3,7 @@
   "about": "Matter told where to go: a ring, a fall a swirl winds, a camera rising over the plane, an outflow, with the field off.",
   "kind": "film",
   "film": "flows.json",
+  "created": "2026-11-26T14:12:56+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

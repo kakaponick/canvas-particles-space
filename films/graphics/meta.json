@@ -3,6 +3,7 @@
   "about": "Rings that mark radii, an arrow with a label, a chart with a walking dot, a second hole's orbit, a framed picture.",
   "kind": "film",
   "film": "graphics.js",
+  "created": "2026-11-25T18:20:36+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

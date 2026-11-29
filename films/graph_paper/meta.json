@@ -3,6 +3,7 @@
   "about": "The lensed grid bent by the lens's keys, then by a second hole.",
   "kind": "film",
   "film": "graph_paper.json",
+  "created": "2026-11-25T11:33:01+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

@@ -3,6 +3,7 @@
   "about": "The lensed grid alone, read through the lens.",
   "kind": "film",
   "film": "curved_space.json",
+  "created": "2026-11-25T23:09:40+03:00",
   "made": [
     {
       "model": "claude-opus-5-5",

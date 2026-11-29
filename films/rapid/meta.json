@@ -3,6 +3,7 @@
   "about": "A zoom into the photon ring, its Doppler sides and flowing patches.",
   "kind": "film",
   "film": "rapid.json",
+  "created": "2026-11-25T11:33:01+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

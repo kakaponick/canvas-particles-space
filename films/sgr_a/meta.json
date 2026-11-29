@@ -3,6 +3,7 @@
   "about": "Sagittarius A* and S2's precessing orbit, then the S cluster.",
   "kind": "film",
   "film": "sgr_a.js",
+  "created": "2026-11-26T00:59:50+03:00",
   "made": [
     {
       "model": "claude-opus-5-5",

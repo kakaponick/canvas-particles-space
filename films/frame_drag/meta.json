@@ -3,6 +3,7 @@
   "about": "An infall that leans into a spiral as the hole spins up, then the mirrored spiral as the axis turns.",
   "kind": "film",
   "film": "frame_drag.js",
+  "created": "2026-11-25T20:56:58+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",

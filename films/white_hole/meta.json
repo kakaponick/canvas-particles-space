@@ -3,6 +3,7 @@
   "about": "A black hole turns into a white one: its shadow lights up as the surface of the horizon, its grid dark across the light, matter leaving it.",
   "kind": "film",
   "film": "white_hole.js",
+  "created": "2026-11-28T02:14:14+03:00",
   "made": [
     {
       "model": "claude-haiku-5-5",

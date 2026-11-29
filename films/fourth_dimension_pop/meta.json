@@ -3,6 +3,7 @@
   "about": "The same idea told as popular science: a reel of thirteen chapters, each with its own lines.",
   "kind": "reel",
   "film": "fourth_dimension_pop.json",
+  "created": "2026-11-27T09:51:35+03:00",
   "made": [
     {
       "model": "claude-fable-5-2",
