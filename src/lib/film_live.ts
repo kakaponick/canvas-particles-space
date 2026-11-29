@@ -238,8 +238,9 @@ interface Keeper {
   tail: (index: number) => number
 }
 
-// `first`: the frame the player is made for, so a reel opens the clip that frame is in first
-async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<FramePlayer> {
+// `first`: the frame the player is made for, so a reel opens the clip that frame is in first; `stepped` hears
+// each frame a reel moves on to unshown while it draws a later one
+async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?: (frame: number) => void): Promise<FramePlayer> {
   if (film.kind === 'film') {
     // A fresh plan each time: a player writes the tracks into its plan as it plays
     const player = await createFilmPlayer(planFilm(film.source), pixel, film.images, Infinity, false)
@@ -264,7 +265,7 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
     return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setSubtitleFloor: () => {}, setOverrides: () => {}, filmValues: () => null, wraps: () => false, keeper: null }
   }
   const plan = planReel(film.source)
-  const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false }, Math.min(first, plan.frames - 1))
+  const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false, stepped }, Math.min(first, plan.frames - 1))
   return {
     canvas: player.canvas,
     stepsEvery: false,
@@ -369,7 +370,7 @@ const TAIL_SETTLE_MS = 250
 // the picture follows it. A picture that falls behind holds the sound until it is back, as a video waits for
 // its data
 export async function createLivePlayer (film: LoadedFilm, pixel: number, report: (state: LiveState) => void, problem: (message: string) => void, options: LiveOptions = {}) {
-  let player = await makePlayer(film, pixel)
+  let player = await makePlayer(film, pixel, 0, frame => stepped(frame))
   // The copies of the film, by the frame drawn when each was taken; -1 is the film before its first frame
   let keeper = options.keep === false ? null : player.keeper
   const kept = new Map<number, { copy: unknown, bytes: number }>()
@@ -541,6 +542,8 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     asideFresh = false
     tail = null
     tailFor = -2
+    tailWay = null
+    tailWayFor = -2
   }
   const newestKept = (before = Infinity) => {
     let newest = -Infinity
@@ -558,10 +561,18 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     const bytes = keeper.bytes(copy)
     kept.set(frame, { copy, bytes })
     keptBytes += bytes
+    tailFailed = -2
     while (keptBytes > KEEP_BYTES && spacing < film.frames) {
       spacing *= 2
       for (const at of [...kept.keys()]) if (at >= 0 && (at + 1) % spacing !== 0) forget(at)
     }
+  }
+  // A reel moved on to frame `frame` unshown while it drew a later one (frameOf in reel_render.ts): it is kept
+  // there on the spacing, as a film's seek keeps the frames it steps, so the frames behind a seek's have copies
+  // to go back to, which a paused turn draws from (makeTail)
+  const stepped = (frame: number) => {
+    drawn = frame
+    keep(frame)
   }
   // A looping film's new round began on a scene of its own: its start is the one copy of it there is
   const newRound = () => {
@@ -670,55 +681,112 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   let tailAt = -2
   let tailFor = -2
   let tailPure = false
+  // The tail was taken before the viewer's settings changed: the frame drawn from it goes on with them from
+  // the tail on, not from the first frame, as a frame stepped on after the change does (stale)
+  let tailStale = false
+  // The frame whose tail no copy could give, until another copy is kept: the paused tick takes the copies
+  // further rather than ask again
+  let tailFailed = -2
+  // A tail on its way: stepped from a copy far before it, it goes on in the next ticks from where this one
+  // stopped (its copy, the frame it stands at, the frame it serves, and whether every step had the film's camera)
+  let tailWay: unknown = null
+  let tailWayAt = -2
+  let tailWayFor = -2
+  let tailWayPure = false
   // The viewer turned or zoomed since the paused frame was drawn
   let lookMoved = false
   // When the frame on screen came there: its tail is copied once it has stood TAIL_SETTLE_MS
   let shownAt = 0
   const tailFits = (target: number) => tail !== null && tailFor === target
-  // Copies the tail of frame `target` from the nearest copy before it, the frame on screen put aside and back
+  // Copies the tail of frame `target` from the nearest copy before it, the frame on screen put aside and back.
+  // With no copy where the tail begins or before it, the newest before the frame gives a shorter tail, which
+  // holds less of the trails' light but turns with the camera; with none before the frame there is no tail,
+  // and the frame is not asked for again until another copy is kept. The steps from the copy take at most
+  // FILL_PAUSED_MS of a tick, and a tail they do not reach goes on at the next (tailWay): true once it is there
   const makeTail = (target: number) => {
     if (!keeper) return false
     if (tailFits(target)) return true
+    if (tailFailed === target) return false
     const at = Math.max(-1, target - keeper.tail(target))
     if (!putAside()) return false
     let from = -Infinity
-    for (;;) {
-      from = newestKept(at + 1)
-      if (from === -Infinity) break
-      if (keeper.load(kept.get(from)?.copy)) break
-      forget(from)
+    let plain = viewerPlain()
+    if (tailWayFor === target && keeper.load(tailWay)) {
+      from = tailWayAt
+      plain = plain && tailWayPure
+    } else {
+      dropTailWay()
+      for (;;) {
+        from = newestKept(at + 1)
+        if (from === -Infinity) from = newestKept(target)
+        if (from === -Infinity) break
+        if (keeper.load(kept.get(from)?.copy)) break
+        forget(from)
+      }
     }
+    const started = performance.now()
     let reached = from
-    const plain = viewerPlain()
-    while (reached !== -Infinity && reached < at && keeper.step(reached + 1)) reached++
-    if (reached === at) {
+    let blocked = false
+    while (reached !== -Infinity && reached < at && performance.now() - started < FILL_PAUSED_MS) {
+      if (!keeper.step(reached + 1)) {
+        blocked = true
+        break
+      }
+      reached++
+    }
+    if (reached !== -Infinity && reached < at && !blocked) {
+      tailWay = keeper.save(tailWay)
+      tailWayAt = reached
+      tailWayFor = tailWay === null ? -2 : target
+      tailWayPure = plain
+      takeBack(reached)
+      if (tailWayFor !== target) tailFailed = target
+      return false
+    }
+    if (reached !== -Infinity) {
       tail = keeper.save(tail)
-      tailAt = at
+      tailAt = reached
       tailFor = tail === null ? -2 : target
       // A kept copy stepped on with the film's own camera is still the film's
       tailPure = plain
+      tailStale = false
     }
+    dropTailWay()
     if (from !== -Infinity) takeBack(reached)
+    if (!tailFits(target)) tailFailed = target
     return tailFits(target)
+  }
+  // A tail on its way to a frame that will not want it now
+  const dropTailWay = () => {
+    if (tailWay !== null) keeper?.drop(tailWay)
+    tailWay = null
+    tailWayFor = -2
   }
   const dropTail = () => {
     if (tail !== null) keeper?.drop(tail)
     tail = null
     tailFor = -2
+    dropTailWay()
   }
-  // Draws the paused frame again from its tail, through the viewer's camera as it is now
+  // Draws the paused frame again from its tail, through the viewer's camera and with the viewer's settings as
+  // they are now
   const review = () => {
     lookMoved = false
     const target = Math.max(0, shown)
     run(async () => {
-      if (!keeper || !makeTail(target)) return
+      if (!keeper) return
+      if (!makeTail(target)) {
+        // A tail still on its way: drawn once it is there
+        if (tailWayFor === target) lookMoved = true
+        return
+      }
       if (!keeper.load(tail)) {
         dropTail()
         return
       }
       drawn = tailAt
       pure = tailPure
-      stale = false
+      stale = tailStale
       await drawUpTo(target)
     })
   }
@@ -769,7 +837,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   const renew = async (first: number) => {
     player.dispose()
     forgetGone()
-    player = await makePlayer(film, pixel, first)
+    player = await makePlayer(film, pixel, first, frame => stepped(frame))
     keeper = options.keep === false ? null : player.keeper
     player.setLook(look.yaw, look.pitch, look.zoom)
     player.setTilt(tilt.x, tilt.y)
@@ -979,17 +1047,31 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       subtitleFloor = pixels
       player.setSubtitleFloor(pixels)
     },
-    // Settings the viewer took over from the film, from the next frame on; a seek finds the film with them
+    // Settings the viewer took over from the film, from the next frame on; a seek finds the film with them.
+    // Paused, the frame on screen is drawn again with them from its tail, the film's own frames before it
+    // stepped on with them, which is the frame the film goes on from when it plays: the panel's change shows
+    // at once, as a turn does. With no tail ready it shows from the next frame, as it did
     setOverrides (values: Record<string, unknown>) {
       const changed = JSON.stringify(values) !== JSON.stringify(overrides)
       overrides = values
       player.setOverrides(values)
       if (!changed) return
+      const ready = !playing && shown >= 0 && tailFits(shown)
+      // The tail is held aside while the copies go, then put back
+      const saved = { tail, tailAt, tailFor }
+      if (ready) tail = null
       // The copies after the film's start were of the film without these settings, and the frame on screen
       // goes on with them from here, not from the first frame
       forgetAfterStart()
       pure = false
       stale = true
+      if (!ready) return
+      tail = saved.tail
+      tailAt = saved.tailAt
+      tailFor = saved.tailFor
+      tailPure = false
+      tailStale = true
+      lookMoved = true
     },
     filmValues (keys: readonly string[]) {
       return player.filmValues(keys)

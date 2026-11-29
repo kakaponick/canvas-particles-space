@@ -421,14 +421,17 @@ export function startFilmSettings () {
     if (mirroring || !useFilmStore.getState().tweaking) return
     const now = next as unknown as Record<string, unknown>
     const was = before as unknown as Record<string, unknown>
+    // A new object, never the one the player was handed: it tells a change by comparing the two
+    // (setOverrides in film_live.ts), and one written into in place would look the same to it
+    const taken = { ...overrides }
     let moved = false
     for (const key of TWEAK_KEYS) {
       if (now[key] === was[key]) continue
-      overrides[key] = now[key]
+      taken[key] = now[key]
       moved = true
     }
     if (!moved) return
-    overrides = { ...overrides }
+    overrides = taken
     showOverrides()
   })
 }

@@ -212,6 +212,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Seeking the film mode from a script in chrome-devtools (2026-11-29)
+- Wanted / got: to pause `fourth_dimension` at 2:08 for the operator's paused-turn defect, seeking by a
+  synthetic pointer drag on the timeline; the drag threw on `setPointerCapture`, since a made-up `pointerId`
+  is no pointer the browser has, and the film stayed where it was. A first settings test (the 3D switch)
+  showed nothing for a second, since the switch eases in.
+- Cause: the timeline captures the pointer before it moves (`scrubFilm`), which only a real pointer allows.
+- Now: open the film at its second with `?film=<name>&t=<seconds>&agent` and pause by the play button
+  (`aria-keyshortcuts="Space"`); a turn of the canvas works with synthetic pointer events, as the canvas
+  catches a failed capture. Test a paused redraw with a setting that shows at once (Black Hole Size by
+  PageUp on its slider), not one that eases. Still missing: a seek in `window.space` for the film mode.
+- Where: `film_player.tsx`, the timeline's pointer handlers; `film_session.ts`.
+
 ### A live film's second round taken for a camera bug (2026-11-29)
 - Wanted / got: to check the operator's word that a gathered shape behaves oddly with the camera; turned the
   camera on the live page (`?live=`) and saw the "Т" of "ТЫ" go, wrote a fix for the camera, and then A/B runs

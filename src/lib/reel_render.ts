@@ -19,6 +19,10 @@ export interface ReelOptions {
   oneScene?: boolean
   // Whether the clips measure what crowds their words (crowded): a preview and a render tell it, the film mode does not
   measure?: boolean
+  // Hears each frame of the reel a clip moves on to without showing it on its way to a later one, the clip's
+  // count of frames drawn already past it, so a copy taken there (save) goes on from it (the film mode keeps
+  // copies there, as it does along a film's seek)
+  stepped?: (frame: number) => void
 }
 
 // What a reel needs of a clip's player: the canvas its frames land on, and a way to draw frame `index` of the
@@ -158,6 +162,8 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     if (frame < next[index]) fail(`Frames are drawn in order: clip ${index + 1} is past its frame ${frame}`)
     for (let hidden = next[index]; hidden < frame; hidden++) {
       player.draw(hidden, false)
+      next[index] = hidden + 1
+      options.stepped?.(clip.start + hidden - clip.fromFrame)
       if (hidden % STEPS_PER_BREATH === 0) {
         checkCancelled()
         await breathe()
