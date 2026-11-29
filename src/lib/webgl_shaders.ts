@@ -114,7 +114,9 @@ ${DENT_GLSL}
       float inside = within * surface;
       rise = sqrt(max(surface - 1.0, 0.0)) - 0.5 * (sqrt(max(cap - inside * inside, 0.0)) - sqrt(max(cap - surface * surface, 0.0)));
     }
-    return (top - rise) / span;
+    // Past the edge the plane lies at no depth: the paraboloid would rise on above it, and what lies on the
+    // sheet there (Particles on Sheet, a flow laid on it) would hang over the cut sheet like a ceiling
+    return max(top - rise, 0.0) / span;
   }
 
   // How deep a well lies at "away" from it as a share of its depth at the shadow's edge: Well Shape of the

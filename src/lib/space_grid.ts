@@ -563,7 +563,8 @@ function sheetSpace (away: number, edge: number, star: number, rim: number) {
     const inside = within * surface
     rise = Math.sqrt(Math.max(surface - 1, 0)) - 0.5 * (Math.sqrt(Math.max(cap - inside * inside, 0)) - Math.sqrt(Math.max(cap - surface * surface, 0)))
   }
-  return (top - rise) / span
+  // Past the edge the plane lies at no depth, as SHEET_GLSL's says
+  return Math.max(top - rise, 0) / span
 }
 
 // sheetDent() of SHEET_GLSL: how deep a well lies `away` from it as a share of its depth at the shadow's
