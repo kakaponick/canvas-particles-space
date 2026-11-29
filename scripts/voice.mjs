@@ -45,8 +45,7 @@ function readReel (film, file = reelOf(film)) {
 
 // ---- wav ----
 
-function readWav (file) {
-  const bytes = fs.readFileSync(file)
+function readWav (file, bytes = fs.readFileSync(file)) {
   let rate = 0
   let channels = 0
   let bits = 0
@@ -67,6 +66,45 @@ function readWav (file) {
     at += 8 + size + size % 2
   }
   throw new Error(`${file}: no sound in it`)
+}
+
+// How loud a sound is, as the root mean square of its samples (0.003 is about -50 dB)
+const loudness = ({ mono }) => {
+  let power = 0
+  for (const sample of mono) power += sample * sample
+  return Math.sqrt(power / Math.max(1, mono.length))
+}
+
+// The median pitch of a voice, in hertz, by autocorrelation over its voiced stretches (40 ms frames every
+// 20 ms, 70 to 400 Hz): about 85 to 155 Hz for most men's voices and 165 to 255 for most women's, so a clone
+// whose pitch is far from its sample's is not speaking in that voice. Null when nothing in it is voiced
+function pitchOf ({ rate, mono }) {
+  const frame = Math.round(rate * 0.04)
+  const hop = Math.round(rate * 0.02)
+  const shortest = Math.floor(rate / 400)
+  const longest = Math.ceil(rate / 70)
+  const found = []
+  for (let start = 0; start + frame + longest < mono.length; start += hop) {
+    let energy = 0
+    for (let i = 0; i < frame; i++) energy += mono[start + i] * mono[start + i]
+    if (Math.sqrt(energy / frame) < 0.02) continue
+    let best = 0
+    let lag = 0
+    for (let shift = shortest; shift <= longest; shift++) {
+      let together = 0
+      let later = 0
+      for (let i = 0; i < frame; i++) {
+        together += mono[start + i] * mono[start + i + shift]
+        later += mono[start + i + shift] * mono[start + i + shift]
+      }
+      const match = together / Math.sqrt(energy * later + 1e-12)
+      if (match > best) { best = match; lag = shift }
+    }
+    if (best > 0.6) found.push(rate / lag)
+  }
+  if (found.length === 0) return null
+  found.sort((a, b) => a - b)
+  return found[Math.floor(found.length / 2)]
 }
 
 function writeWav (file, mono) {
@@ -317,7 +355,15 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
 
   // What names the voice in its takes: the VoiceStudio profile's id, or what a sample holds
   async function profileId () {
-    if (VOICE.sample) return 'sample:' + crypto.createHash('sha1').update(fs.readFileSync(path.join(root, VOICE.sample.audio))).update(VOICE.sample.text).digest('hex').slice(0, 12)
+    if (VOICE.sample) {
+      // A silent sample still clones: the model is given no voice and speaks in its own (a cut whose fade
+      // counted from the source's start once sent 12.8 s of silence to a rented machine, and 66 takes came
+      // back in a man's voice). So a sample is heard before anything is spoken or rented, plan included
+      const file = path.join(root, VOICE.sample.audio)
+      const sound = readWav(file)
+      if (loudness(sound) < 0.003) throw new Error(`${VOICE.sample.audio} is silent (${(20 * Math.log10(loudness(sound) + 1e-9)).toFixed(0)} dB): cut it again before speaking`)
+      return 'sample:' + crypto.createHash('sha1').update(fs.readFileSync(file)).update(VOICE.sample.text).digest('hex').slice(0, 12)
+    }
     const profiles = await (await studio('/profiles')).json()
     const found = profiles.find(profile => profile.name.toLowerCase() === PROFILE.toLowerCase())
     if (!found) throw new Error(`VoiceStudio has no profile named ${PROFILE}: ${profiles.map(profile => profile.name).join(', ')}`)
@@ -425,6 +471,26 @@ export async function voiceFilm ({ film, lines: FILM_LINES, cues: FILM_CUES, hea
       if (missing.length + extra.length > 0) console.log(`    ${heard}`)
     }
     console.log(`${off} of ${Object.keys(LINES).length} lines were heard differently from how they are written`)
+    // The recognizer hears words, not whose voice says them: the takes' pitch against the sample's tells a
+    // clone that fell back on the model's own voice
+    let own = null
+    let spoken = null
+    try {
+      const { data } = await sampleOf(profile)
+      own = pitchOf(readWav('the sample', Buffer.from(data, 'base64')))
+      const pitches = Object.values(LINES).map(text => pitchOf(readWav(takeFile(profile, text)))).filter(Boolean).sort((a, b) => a - b)
+      spoken = pitches[Math.floor(pitches.length / 2)]
+    } catch (error) {
+      // A VoiceStudio profile may keep its recording in another format than 16-bit WAV
+      console.log(`The voice: no pitch to compare (${error.message})`)
+      return
+    }
+    if (!own || !spoken) {
+      console.log('The voice: no pitch to compare (nothing voiced in the sample or the takes)')
+      return
+    }
+    const apart = Math.abs(Math.log2(spoken / own)) * 12
+    console.log(`The voice: the takes' median pitch ${spoken.toFixed(0)} Hz, the sample's ${own.toFixed(0)} Hz${apart > 4 ? ` — ${apart.toFixed(0)} semitones apart: the takes are not in the sample's voice, listen before using them` : ''}`)
   }
 
   // The second each clip of the reel starts at, and the seconds its script marked

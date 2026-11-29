@@ -111,6 +111,9 @@ async function main () {
     for (const one of voices) await runOne('plan', [], one).catch(error => console.log(error.message))
     return
   }
+  // Every voice is planned before a pod is rented, so a voice that cannot be spoken (a silent sample, a line
+  // the reel does not name) stops here and not on a pod already booted and billing
+  for (const one of voices) await runOne('plan', [], one)
   keyOf()
   const created = Date.now()
   const pod = await startDrama3Pod(`drama3-${film}`, set)

@@ -101,6 +101,14 @@ without its tags.
 - A VoiceStudio profile is cloned by its recording and its words (`profile`). A recording kept in the
   repository's `films/voice/` is a `sample: { audio, text }`, its text word for word what is said: Drama 3 is
   given those words, and a profile whose words are wrong (half in another alphabet) clones badly.
+- A sample cut from someone's video runs about 35 s (the operator's length), one speaker, between two words.
+  Cut it with the seek before the input, `ffmpeg -ss <start> -i <source> -t <length> -af
+  "afade=t=in:d=0.03,afade=t=out:st=<length - 0.04>:d=0.04" ...`: with `-ss` after `-i` the fade's `st` counts
+  from the source's start, the whole cut fades to nothing, and a silent sample clones as the model's own voice
+  (a man's, for a woman's film). The script refuses a silent sample at `plan`, before a pod is rented; write
+  its words from what the recognizer hears in the cut, not from the source's transcript.
+- A cloned voice can still be someone else's: verify ends with `The voice:`, the takes' median pitch against
+  the sample's, and warns past 4 semitones. Read it before mixing, and name the voice by it in the report.
 - Another language: its lines in a module beside the film (`films/fourth_dimension_pop/ru.mjs`), its cues as
   `'word|слово'` in the order the line says them, and `language` for the recognizer. The picture keeps its
   English captions unless they are translated in the clips.
