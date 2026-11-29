@@ -20,6 +20,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### A title made of the field read as grey dust (2026-11-29)
+- Wanted / got: the reel's title, then its two thoughts, gathered out of the field as words (`shapeA` as
+  text); the operator called the frames cringe: grey grainy letters in a wide face cut by the frame's edges,
+  the same words again in the subtitle under them, and a ghost of the title still standing while the voice
+  said "здесь темно".
+- Cause: words of the field are lit only while their particles move, so a held word is grey grain at best
+  (Stir), and at a reel's size its strokes read as dust, not type.
+- Now: words a viewer must read are type: a caption, or the scene's title, crisp and able to crumble into a
+  hole (`title` with `titleExit` 'Falls into the black hole'); the field draws forms. No words twice on one
+  frame, and nothing on the screen that the voice says is not there.
+- Where: clips 1 and 3 of `films/meditation_4d`.
+
 ### Words of the field hidden by a body of the powers of ten (2026-11-29)
 - Wanted / got: a thought's words, the field's own (`shapeA` as text), standing in front while the frame flies
   out to the Earth; got the Earth's globe, and on the next flight the Sun's disc, drawn over the words.
@@ -27,8 +39,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   included (`film_powers.ts`, "Its shapes lie under the film's own").
 - Now: place the words clear of each body at its stop (the Earth at a frame of 10^7.65 m, a sixth of the
   height, the words above it), and leave out of `bodies` one a flight carries across the words (the Sun).
-  Still missing: a body drawn under the field.
-- Where: `films/meditation_4d/clips/03_thoughts.js`, `WORDS_Y`, `EARTH`, `bodies`.
+  Still missing: a body drawn under the field. The scene's title lies under them too.
+- Where: `films/meditation_4d/clips/03_thoughts.js`, `WORDS_OFFSET`, `EARTH`, `bodies`.
 
 ### The operator sent back a silent breath and a narration that only re-voiced its source (2026-11-29)
 - Wanted / got: a meditation whose voice is "inspired by" an author's video; got her transcript said again in
@@ -130,6 +142,15 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `films/infographic_style/infographic_style.js`, the well (`gridDepth`, `gridLift`).
 
 ## The scene
+
+### A hole opened over a title took the whole free field (2026-11-29)
+- Wanted / got: a hole that takes a title's words as they crumble; got every particle of the field pulled at
+  once, a frame of lit streaks rising into the hole under the words.
+- Cause: a particle no shape holds obeys the pull, and at Pull Falloff 0 the pull reaches the whole field
+  within Gravity Reach; the title's fall needs Gravity on (its pull is Gravity / 2.5).
+- Now: in a clip where the field draws nothing, turn it off (`fieldEnabled` false); otherwise hold it in a
+  shape while the hole pulls.
+- Where: `films/meditation_4d/clips/03_thoughts.js`.
 
 ### A banknote let go into a pull went dark halfway down (2026-11-29)
 - Wanted / got: a shape released into a pull below the frame (Pull Falloff 0, Inertia 0.97) pouring down as

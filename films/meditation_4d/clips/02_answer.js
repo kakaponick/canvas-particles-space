@@ -91,7 +91,9 @@ film({
     cameraPitch: 20,
     shape: 1,
     shapeA: RING,
-    shapeSize: 0.3,
+    // The thin ring clip 1 leaves, a share of the field, drawn in round "you"
+    shapeShare: 0.3,
+    shapeSize: 0.26,
     shapeGather: 1.2,
     shapeBounce: 0.1,
     shapeStir: 0.006,

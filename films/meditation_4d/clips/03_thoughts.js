@@ -1,12 +1,11 @@
-// Переход в 4D реальность, clip 3: two thoughts, the reel's turn. Each gathers out of the dark field as words
-// above "you", lit while its particles fly, muttered as the mind says it to itself; meanwhile the frame flies
-// to where that thought takes the attention, a journey through the powers of ten with a ruler that says how
-// far: "новости" to the Earth, "всё зря" to the edge of everything there is. "You" dims as the frame leaves it.
-// On the answer, "Мимо", "Не моё", the frame comes back to a person's size, and on "Отпусти" a hole opens over
-// the words, the reel's only one, and takes them. The counter stands only at the stops (a power passed in
-// under 0.45 s is not counted), so it reads 10^0, 10^7, 10^26 and never flickers on the flights.
-// The thoughts' words are the field's own, so the clip has no subtitles: the scene cannot move a subtitle,
-// and the voice's words here are the ones the field writes.
+// Переход в 4D реальность, clip 3: two thoughts, the reel's turn. Each comes up as words above "you", the
+// scene's own title, as it is muttered; meanwhile the frame flies to where that thought takes the attention, a
+// journey through the powers of ten with a ruler that says how far: "новости" to the Earth, "всё зря" to the
+// cosmic web. "You" dims as the frame leaves it. On the answer, "Мимо", "Не моё", the frame comes back to a
+// person's size, and a hole opens over the words, the reel's only one, and takes them as they crumble. The
+// counter stands only at the stops (a power passed in under 0.45 s is not counted), so it never flickers on
+// the flights. The clip has no subtitles: the thoughts' words are the title, which can fall, and a subtitle
+// cannot.
 
 const LINES = {
   news: 'Что там опять в новостях…',
@@ -85,13 +84,13 @@ const smooth = u => {
 }
 // ---- end of the kit ----
 
-// The thoughts' words stand above "you", and the hole that takes them above the words, so nothing a thought
-// leaves falls toward the point: three short lines, so the widest stays inside the frame at a size that reads,
-// and clear of the Earth at its stop, since the bodies of the powers of ten are drawn over the field
-const WORDS_Y = 0.32
+// The thoughts' words stand above "you" in the scene's own title, crisp type that crumbles and falls into the
+// hole above them on the answer, clear of the Earth at its stop, since the bodies of the powers of ten are
+// drawn over the frame (the title's place is a share of the short side from the middle, up as it is negative)
+const WORDS_OFFSET = -0.33
 const HOLE_Y = 0.17
-const NEWS = 'что там\nопять\nв новостях'
-const VAIN = 'а вдруг\nэто всё\nзря'
+const NEWS = 'что там опять\nв новостях'
+const VAIN = 'а вдруг\nэто всё зря'
 // The frame's short side, as the log of metres: "you" (a cell of the ruler is a metre, its bar short enough to
 // leave the top of the frame to the hole), the Earth whole and small under the words, and the cosmic web (the
 // wall of the young universe's plasma, two powers further out, covered the frame in beige)
@@ -105,6 +104,8 @@ film({
   seed: 9,
   warmup: 0,
   calm: true,
+  // The voice's lines here are the thoughts the hole takes and the answers to them; the thoughts stand as the
+  // scene's title, which can fall, and a subtitle cannot
   subtitles: false,
   settings: {
     ...FIELD,
@@ -112,27 +113,13 @@ film({
     // Straight down the line of sight, as clip 2 leaves it: the map of the world in powers of ten
     cameraYaw: 0,
     cameraPitch: 0,
-    // The hole, shut until a thought is let go. Its pull is the same at every distance (Pull Falloff 0), so a
-    // let-go particle falls as by weight, and inertia keeps the speed it gains (0.97 neared the scene's speed
-    // of light, and the Doppler factor dimmed the fall out); the reach covers the words and not the far field,
-    // so a particle the horizon takes is made anew there and stands dark instead of raining back out of the
-    // depth. What it takes lights its photon ring
+    // No field: nothing of it is drawn here, and the hole's pull took the whole of it, a frame of streaks
+    // rising into the hole under the words
+    fieldEnabled: false,
+    // The hole, shut until a thought is let go; the title's fall is pulled by Gravity / 2.5
     blackHoleY: HOLE_Y,
-    gravityInertia: 0,
     gravityFalloff: 0,
-    gravityReach: 24,
-    ringFeed: 1.5,
-    ringAfterglow: 0.8,
-    shapeA: NEWS,
-    shapeY: WORDS_Y,
-    shapeSize: 0.17,
-    // A slow gather with short trails: the words' particles come from the whole field, and long trails at a
-    // quick gather filled the frame with crossing streaks (the first preview, 1.5 s)
-    shapeGather: 2.6,
-    shapeBounce: 0,
-    shapeShuffle: 0,
-    shapeStagger: 0,
-    trailIntensity: 0.6
+    gravityReach: 24
   }
 })
 
@@ -141,7 +128,7 @@ const T_NEWS = 0.7
 const T_PASS = T_NEWS + long('news') + 1.5
 const T_BACK1 = T_PASS + 0.25
 const T_DROP1 = T_BACK1 + 1.2
-const T_VAIN = T_DROP1 + 2.8
+const T_VAIN = T_DROP1 + 2.6
 const T_NOT = T_VAIN + long('vain') + 2.6
 const T_BACK2 = T_NOT + spokenAt('notmine', 'моё', 0.3) + 0.1
 const T_DROP2 = Math.max(T_NOT + spokenAt('notmine', 'отпусти', 0.55), T_BACK2 + 1.2)
@@ -175,38 +162,36 @@ const scale = powers({
 // "You" dims as the frame leaves it, and comes back as the frame does
 you(END, s => 1 - 0.8 * smooth((scale.L(s) - HOME) / 4))
 
-// A thought: its words gather out of the dark, lit while their particles fly, and stay lit while it is held by
-// circles of their own (a settled form gives no light), which stop as they are let go
-const gather = (words, from) => at(from, () => {
-  set({ shapeA: words, gravityInertia: 0, shapeStir: 0 })
-  to({ shape: 1 }, 2, 'linear')
-  to({ shapeStir: 0.006 }, 0.8)
-})
-// Let go into the hole: it opens over the words, the words are let go particle by particle and fall in; it
-// swells a little as the bulk of them goes in (a spring overshoots and settles), then closes, and what it left
-// stops where it stands, dark
-const drop = from => {
-  at(from, () => { to({ blackHoleSize: 3.5 }, 0.4) })
-  at(from + 0.3, () => {
-    set({ gravityInertia: 0.92, shapeStir: 0 })
+// A thought: its words come up as it is muttered and stand while it is held; on its answer, the hole opens
+// over them, the words crumble and fall in, near end first, and the hole swells a little as they go in (a
+// spring overshoots and settles), then closes
+const thought = (words, from, drop) => {
+  at(from, () => {
+    title(words, {
+      uppercase: false,
+      params: {
+        titleEntrance: 'Fades in', titleInAt: 0, titleInDuration: 0.5,
+        titleExit: 'Falls into the black hole', dissolveAt: drop + 0.3 - from, dissolveDuration: 1.3,
+        // Solid letters, as legible as the subtitles they stand in for
+        titleOffset: WORDS_OFFSET, titleSize: 0.62, titleWeight: 500, titleTracking: 0, colorTitle: INK, titleDust: 0,
+        titleGlow: 1.2, titleHalo: 0.25, titleFlash: 0, titleFringe: 0, titlePush: 0,
+        titleGrain: 1, titleTidal: 2, titleOrder: 1, titleDrift: 1200, titleSwirl: 0, titleHeat: 0.6
+      }
+    })
+  })
+  at(drop, () => {
     meanwhile(() => { to({ gravityStrength: 2 }, 0.3) })
-    to({ shape: 0 }, 1, 'linear')
+    to({ blackHoleSize: 3.5 }, 0.4)
   })
-  at(from + 1.5, () => { to({ blackHoleSize: 4 }, 0.4, 'spring') })
-  at(from + 2.1, () => {
-    to({ blackHoleSize: 0, gravityStrength: 0 }, 0.6)
-    set({ gravityInertia: 0 })
-  })
+  at(drop + 1.4, () => { to({ blackHoleSize: 4 }, 0.4, 'spring') })
+  at(drop + 2, () => { to({ blackHoleSize: 0, gravityStrength: 0 }, 0.6) })
 }
 
-gather(NEWS, T_NEWS - 0.3)
+thought(NEWS, T_NEWS, T_DROP1)
 at(T_NEWS, () => { say('news') })
 at(T_PASS, () => { say('pass') })
-drop(T_DROP1)
-
-gather(VAIN, T_VAIN - 0.3)
+thought(VAIN, T_VAIN, T_DROP2 - 0.3)
 at(T_VAIN, () => { say('vain') })
 at(T_NOT, () => { say('notmine') })
-drop(T_DROP2 - 0.3)
 
 wait(END)

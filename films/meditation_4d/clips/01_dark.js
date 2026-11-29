@@ -18,10 +18,10 @@
 // is done (slow, even); a wish lit where it already stood (still); a throw and the frame growing (fast, then
 // held).
 //
-// This clip: the law, shown before it is said. The title gathers out of the dark field, lit while its particles
-// fly, and goes dark by itself once they stand still, so the frame is black again when the voice says
-// "здесь темно"; on "движется" the title's particles fly to a ring, lit while they fly, the camera coming
-// round into depth; on "Это ты" the point comes up in its middle, and on "шевельнётся" the ring stirs in place.
+// This clip: the law, shown before it is said. A thin ring gathers out of the dark field, lit while its
+// particles fly, and goes dark by itself once they stand still, so the frame is black again when the voice
+// says "здесь темно"; on "движется" the same ring begins its circles and lights in place; on "Это ты" the point
+// comes up in its middle, and on "шевельнётся" the ring draws in round it.
 
 const LINES = {
   title: 'Переход в 4D реальность. Можно прямо так, как ты сейчас сидишь. Две минуты.',
@@ -99,10 +99,8 @@ const smooth = u => {
 }
 // ---- end of the kit ----
 
-// The title, made of the field: three short lines facing the camera at the frame's middle; it and the ring
-// share one place and one size, which grows from the title's to the ring's as the one becomes the other
-const TITLE = 'переход\nв 4D\nреальность'
-const TITLE_SIZE = 0.16
+// The ring at rest round "you", gathered from a share of the field only: every particle of it flying in at
+// once filled the frame with a burst of crossing streaks
 const RING_SIZE = 0.3
 
 film({
@@ -113,53 +111,42 @@ film({
   calm: true,
   settings: {
     ...FIELD,
-    // Straight on while the title stands, then round to the page's own place, 40° round and 20° above, as the
-    // title becomes the ring
-    cameraYaw: 0,
-    cameraPitch: 0,
-    shapeA: TITLE,
-    shapeB: RING,
-    shapeMorph: 0,
-    shapeSize: TITLE_SIZE,
-    // A slow gather: the particles cross one another on their way, and a quick one filled the frame with
-    // crossing streaks; short trails while they fly, so each stroke is a particle's own path and not a web
-    shapeGather: 1.8,
+    // The camera at the page's own place, 40° round and 20° above, drifting on round "you" through the clip
+    cameraYaw: 40,
+    cameraPitch: 20,
+    shapeA: RING,
+    shapeSize: RING_SIZE,
+    shapeShare: 0.3,
+    // A slow gather with short trails, so each stroke is one particle's own fine path
+    shapeGather: 3,
     shapeBounce: 0.1,
-    shapeShuffle: 0,
-    shapeStagger: 0,
-    trailIntensity: 0.6
+    trailIntensity: 0.4
   }
 })
 
 // ---- the voice's seconds: each line starts a breath after the one before ----
 const T_TITLE = 0.9
-const T_SIT = T_TITLE + spokenAt('title', 'можно', 0.42)
 const T_DARK = T_TITLE + long('title') + GAP
 const T_MOVES = T_DARK + spokenAt('dark', 'движется', 0.85)
-// "Это ты" waits until the ring has settled, so it has gone dark round an empty middle when the point comes up
-const T_YOU = T_DARK + long('dark') + GAP + 1.4
-const T_STIR = T_YOU + spokenAt('you', 'шевельнётся', 0.72)
+const T_YOU = T_DARK + long('dark') + GAP + 0.6
+const T_HERE = T_YOU + spokenAt('you', 'шевельнётся', 0.72)
 const END = T_YOU + long('you') + 1.6
-const TURN = 3
 
 meanwhile(() => drive({
-  fade: s => 1 - smooth((s - 0.1) / 1),
-  // The reel's first light: the title gathers out of the dark field, lit while its particles fly, each leaving
-  // at its own moment of the ramp
-  shape: s => smooth((s - 0.2) / 1.8),
-  // Small circles keep it lit while its name is said; then they all but stop, and the title goes dark by
-  // itself, as a still form does, a ghost of it left while the voice goes on to "здесь темно"
-  shapeStir: s => s < T_MOVES ? 0.001 + 0.005 * smooth((s - 0.8) / 1) * (1 - smooth((s - T_SIT) / 2.4)) : 0.001 + 0.005 * smooth((s - (T_STIR - 0.15)) / 1.2),
-  // "движется": the title's particles fly to the ring round where "you" will stand, lit while they fly, and the
-  // camera comes round to the page's place
-  shapeMorph: s => smooth((s - (T_MOVES - 0.2)) / 2.4),
-  shapeSize: s => TITLE_SIZE + (RING_SIZE - TITLE_SIZE) * smooth((s - (T_MOVES - 0.2)) / 2.4),
-  cameraYaw: s => s < T_MOVES ? 0 : 40 * smooth((s - T_MOVES) / TURN) - 10 * smooth((s - T_MOVES - TURN) / (END - T_MOVES - TURN)),
-  cameraPitch: s => 20 * smooth((s - T_MOVES) / TURN),
-  trailIntensity: s => 0.6 - 0.5 * smooth((s - (T_MOVES + 2.6)) / 1)
+  fade: s => 1 - smooth((s - 0.1) / 1.2),
+  // The reel's first light: a thin ring gathers out of the dark, lit only while its particles fly; once they
+  // stand it goes dark by itself, so the frame is black when the voice says "здесь темно"
+  shape: s => smooth((s - 0.3) / 2.4),
+  // "движется": the same ring begins its circles and lights in place; "шевельнётся": it draws in a little
+  // round "you", a stir that is a motion of the whole
+  shapeStir: s => 0.006 * smooth((s - (T_MOVES - 0.15)) / 1.2),
+  shapeSize: s => RING_SIZE - 0.04 * smooth((s - (T_HERE - 0.1)) / 0.9),
+  trailIntensity: s => 0.4 - 0.3 * smooth((s - 4) / 1.5),
+  // A drift round the vertical through "you", which holds it still
+  cameraYaw: s => 40 - 10 * smooth(s / END)
 }, END))
 
-// ---- the words: the voice's lines are its subtitles; the title is the field's own ----
+// ---- the words: the voice's lines are its subtitles ----
 at(T_TITLE, () => { say('title') })
 at(T_DARK, () => { say('dark') })
 at(T_YOU, () => {
