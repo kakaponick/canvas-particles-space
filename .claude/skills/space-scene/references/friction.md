@@ -428,7 +428,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   merged branch, and a second run stopped at "not a git repository".
 - Cause: the worktree's dev server was `npx vite --port …` run by hand, not `scripts/screen.mjs live`, and
   `drop` stops only the server screen.mjs knows; stopping the background shell on Windows leaves its
-  node child (vite) and esbuild running, holding the folder.
+  node child (vite) and esbuild running, holding the folder. The same left-over vite holds its port, so a
+  restart on that port (`--strictPort`, after a Tailwind config change, 2026-11-29) fails with the port in use
+  and the page goes on showing the old CSS.
 - Now: start a worktree's dev server with `screen.mjs`, or before `drop` stop the node and esbuild
   processes whose command line names the worktree. Still missing: `drop` stopping any such process, and
   finishing on a worktree git has already forgotten (folder and branch left).

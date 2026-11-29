@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Sheet,
@@ -17,6 +17,9 @@ import { useParticleStore } from '../store/particle_store'
 import { MeasuredFps } from './controls/frame_rate_control'
 import { INTRO_DOCK_ID, closeIntroDebugger, isInDock, toggleIntroDebugger } from '../lib/intro_dock'
 import HintMenu from './controls/hint_menu'
+import { SETTINGS_PANE_ID, SettingsSearch } from './controls/settings_pane'
+import { useSettingsNav } from '../store/settings_nav_store'
+import { SETTINGS_PANEL_WIDTH } from '../lib/settings_width'
 import { FilmSettingsNote, FilmToggle } from './mode_shell'
 import { fullscreenTarget } from '../lib/film_page'
 import { useFractalStore } from '../store/fractal_store'
@@ -79,18 +82,39 @@ function keepsEscape (target: EventTarget | null) {
     (target instanceof HTMLElement && target.closest('[data-escape-cancels]') !== null)
 }
 
-// Puts the settings, already built off-screen, into the open panel
+// A row of the search's results has the focus: Escape there goes back to the search
+function isInSearchResults (target: EventTarget | null) {
+  return useSettingsNav.getState().query.trim() !== '' &&
+    target instanceof Element && target.closest(`#${SETTINGS_PANE_ID}`) !== null
+}
+
+// Puts the settings, already built off-screen, into the open panel, where they take the height left under
+// its header
 function PreparedSettings ({ host }: { host: HTMLElement }) {
   const attach = useCallback((node: HTMLDivElement | null) => {
     if (node) node.appendChild(host)
   }, [host])
 
-  return <div ref={attach} />
+  return <div ref={attach} className="min-h-0 flex-1" />
 }
+
+function makeSettingsHost () {
+  const host = document.createElement('div')
+  host.className = 'h-full'
+  return host
+}
+
+// The panel as wide as its widest row (settings_width.ts), for the panel and for the intro debugger, which
+// moves over by as much (index.css)
+const PANEL_WIDTH = `${SETTINGS_PANEL_WIDTH}px`
+if (typeof document !== 'undefined') document.documentElement.style.setProperty('--settings-width', PANEL_WIDTH)
 
 function ControlPanel () {
   const [isOpen, setIsOpen] = useState(false)
-  const [settingsHost] = useState(() => document.createElement('div'))
+  const [settingsHost] = useState(makeSettingsHost)
+  const searchRef = useRef<HTMLInputElement>(null)
+  // The panel opened by the search's key puts the focus in the search, not on the panel
+  const openToSearch = useRef(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   // The fullscreenchange listener below follows the result, Esc and the browser's own exit included
@@ -145,12 +169,24 @@ function ControlPanel () {
   }, [isOpen])
 
   // The open panel closes on Escape by itself and marks the key as handled; this opens it again. Escape in
-  // the intro debugger never opens it: there the key only ever dismisses
+  // the intro debugger never opens it: there the key only ever dismisses. A slash opens the panel, or keeps it
+  // open, with the focus in its search; while the films panel is open the slash is the film library's
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return
-      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || isTextEntry(event.target)) return
+      if ((event.key !== 'Escape' && event.key !== '/') || event.defaultPrevented || event.repeat) return
+      if (event.ctrlKey || event.altKey || event.metaKey || isTextEntry(event.target)) return
       if (event.target instanceof Element && event.target.closest('[data-intro-dock]')) return
+      if (event.key === '/') {
+        const films = useFilmStore.getState()
+        if (films.open && !films.tweaking) return
+        event.preventDefault()
+        // With the text chosen, so typing starts a new search
+        if (searchRef.current) { searchRef.current.focus(); searchRef.current.select() }
+        else openToSearch.current = true
+        setIsOpen(true)
+        return
+      }
+      if (event.shiftKey) return
       setIsOpen(true)
     }
 
@@ -202,38 +238,52 @@ function ControlPanel () {
         onEscapeKeyDown={(event) => {
           if (keepsEscape(event.target)) {
             event.preventDefault()
+          } else if (isInSearchResults(event.target)) {
+            // From a row of the search's results, Escape goes back to the search, as Enter came from it
+            event.preventDefault()
+            searchRef.current?.focus()
+            searchRef.current?.select()
           } else if (isInDock(event.target)) {
             event.preventDefault()
             closeIntroDebugger()
           }
         }}
-        // Open on the panel itself rather than on its first control, so no focus ring greets a mouse user
+        // Open on the panel itself rather than on its first control, so no focus ring greets a mouse user; the
+        // search's key opens it on the search
         onOpenAutoFocus={(event) => {
           event.preventDefault()
-          ;(event.currentTarget as HTMLElement).focus()
+          if (openToSearch.current && searchRef.current) { searchRef.current.focus(); searchRef.current.select() }
+          else (event.currentTarget as HTMLElement).focus()
+          openToSearch.current = false
         }}
         // Back to the Settings button only when the focus was in the panel, which is gone by now; focus that
         // is elsewhere, such as on the toolbar or in the intro debugger, stays where it is
         onCloseAutoFocus={(event) => {
           if (document.activeElement && document.activeElement !== document.body) event.preventDefault()
         }}
-        // The scroll padding keeps a row reached by Shift+Tab clear of the sticky bars: the panel's header, an
-        // open section's and its Fine Tuning's (settings_section.tsx)
-        className="w-[min(340px,100vw)] max-h-screen scroll-pt-32 gap-2 overflow-y-auto bg-[rgba(10,10,15,0.98)] p-3 pointer-events-auto outline-none sm:max-w-none
-          motion-reduce:!animate-none">
-        {/* Stays at the top while the panel scrolls; -top-3 because a sticky element stops at the scroll
-            padding, and the panel has p-3. Its height matches the toolbar's reach (12 px + 36 px), so on a narrow
-            screen the toolbar over its end never covers a row */}
-        <SheetHeader className="sticky -top-3 z-10 -mx-3 -mt-3 min-h-[49px] flex-row items-center gap-2 space-y-0 border-b border-neon-cyan/20 bg-[rgb(10,10,15)] px-3 pb-2 pt-3 text-left sm:text-left">
-          <SheetTitle className="font-orbitron text-neon-cyan text-sm tracking-[1px]" style={{ textShadow: '0 0 10px #00ffff' }}>
+        // A column the width of its widest row, the full height of a wide screen: the header, then the rail and
+        // the pane, which scroll on their own. On a narrow screen a sheet along the bottom, under the hole at its middle, so
+        // the scene a setting changes stays in view above
+        style={{ width: `min(${PANEL_WIDTH}, 100vw)` }}
+        className="flex max-h-screen flex-col gap-0 overflow-hidden bg-bg-dark p-0 pointer-events-auto outline-none sm:max-w-none
+          max-sm:top-auto max-sm:bottom-0 max-sm:h-[46dvh] max-sm:!w-full max-sm:border-r-0 max-sm:border-t motion-reduce:!animate-none"
+      >
+        <SheetHeader className="h-[49px] shrink-0 flex-row max-sm:h-14 items-center gap-3 space-y-0 border-b border-neon-cyan/20 px-3 text-left sm:text-left">
+          {/* On a narrow screen the filled gear above says it, and the search takes the width */}
+          <SheetTitle className="shrink-0 font-orbitron text-sm tracking-[1px] text-neon-cyan max-sm:sr-only" style={{ textShadow: '0 0 10px #00ffff' }}>
             SETTINGS
           </SheetTitle>
+          <SettingsSearch ref={searchRef} />
           <SheetDescription className="sr-only">
-            Escape or the Settings button at the top right closes this panel. Shift+F10 on a setting opens its
-            menu with a reset to the default.
+            Choose a category, or press slash to find a setting by name; Enter in the search goes to
+            the first setting found, and Escape there goes back. Escape or the Settings
+            button at the top right closes this panel. Shift+F10 on a setting opens its menu with a reset to the
+            default.
           </SheetDescription>
         </SheetHeader>
-        <FilmSettingsNote />
+        <div className="shrink-0 px-2 pt-2 empty:hidden">
+          <FilmSettingsNote />
+        </div>
         <PreparedSettings host={settingsHost} />
       </SheetContent>
       {createPortal(<SettingsBody />, settingsHost)}

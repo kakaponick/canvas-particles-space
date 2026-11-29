@@ -4,6 +4,8 @@ import { DEFAULT_PRESET } from '../../store/preset_store'
 import { useShapeProblemStore } from '../../store/shape_problem_store'
 import { SIMULATION_SHAPE_SPECS, type SimulationShapeKey } from '../../lib/simulation_specs'
 import { readShapeSpec, shapeOrField } from '../../lib/shape_spec'
+import { useRowSearch } from './settings_scope'
+import { SearchLabel } from './search_label'
 
 const defaults = DEFAULT_PRESET.settings as Partial<Record<SimulationShapeKey, string>>
 
@@ -30,6 +32,7 @@ const SettingShape = memo(function SettingShape ({ field }: { field: SimulationS
   const problemId = useId()
   const rowRef = useRef<HTMLDivElement>(null)
   const { label, hint } = SIMULATION_SHAPE_SPECS[field]
+  const search = useRowSearch(label, hint)
   const reset = defaults[field] ?? ''
   // An outside change (a preset, a film, the agent API) shows at once
   useEffect(() => setDraft(value), [value])
@@ -56,13 +59,13 @@ const SettingShape = memo(function SettingShape ({ field }: { field: SimulationS
   }, [field, reset])
 
   return (
-    <div ref={rowRef} className="min-w-0 flex-1" data-hint={hint} data-hint-label={label} data-hint-reset={reset || 'the field'}>
+    <div ref={rowRef} className="min-w-0 flex-1" data-hint={hint} data-hint-label={label} data-hint-reset={reset || 'the field'} {...search}>
       <label
         className="flex min-h-7 min-w-0 items-start gap-2 bg-text-light/[0.06] px-3 py-1.5 font-mono text-xs
           transition-colors duration-150 hover:bg-neon-cyan/[0.08]
           focus-within:outline focus-within:outline-1 focus-within:outline-neon-cyan"
       >
-        <span className="shrink-0 text-text-light/90">{label}</span>
+        <span className="shrink-0 text-text-light/90"><SearchLabel text={label} /></span>
         <textarea
           rows={Math.min(Math.max(draft.split('\n').length, 1), 4)}
           value={draft}

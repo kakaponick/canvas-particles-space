@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
+import { useRowSearch } from './settings_scope'
+import { SearchLabel } from './search_label'
 
 interface ColorPickerInputProps {
   value: string
@@ -16,6 +18,7 @@ interface ColorPickerInputProps {
 function ColorPickerInput ({ value, onChange, label, ariaLabel, description, resetValue }: ColorPickerInputProps) {
   const descriptionId = useId()
   const rowRef = useRef<HTMLDivElement>(null)
+  const search = useRowSearch(ariaLabel ? `${label} ${ariaLabel}` : label, description)
   // The listener is attached once and reads the current props from here
   const live = useRef({ value, onChange, resetValue })
   live.current = { value, onChange, resetValue }
@@ -39,14 +42,15 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       data-hint={description}
       data-hint-label={description ? (ariaLabel ?? label) : undefined}
       data-hint-reset={description && resetValue !== undefined ? resetValue.toUpperCase() : undefined}
+      {...search}
     >
       <label
-        className="relative flex h-7 min-w-0 cursor-pointer items-center gap-2 bg-text-light/[0.06] px-3 font-mono text-xs
+        className="relative flex h-7 min-w-0 cursor-pointer max-sm:h-10 items-center gap-2 bg-text-light/[0.06] px-3 font-mono text-xs
           transition-colors duration-150 hover:bg-neon-cyan/[0.08]
           focus-within:outline focus-within:outline-1 focus-within:outline-neon-cyan"
       >
         {/* The label starts on the rows' 12px edge; the swatch goes with the value it shows */}
-        <span className="min-w-0 flex-1 truncate text-text-light/90">{label}</span>
+        <span className="min-w-0 flex-1 truncate text-text-light/90"><SearchLabel text={label} /></span>
         <span aria-hidden="true" className="h-4 w-4 shrink-0 border border-text-light/30" style={{ backgroundColor: value }} />
         <span aria-hidden="true" className="shrink-0 font-semibold tabular-nums text-neon-cyan">{value.toUpperCase()}</span>
         <input

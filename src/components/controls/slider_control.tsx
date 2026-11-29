@@ -1,6 +1,8 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
+import { useRowSearch } from './settings_scope'
+import { SearchLabel } from './search_label'
 
 interface SliderControlProps {
   id: string
@@ -105,6 +107,8 @@ function SliderControl ({
   curve = 1
 }: SliderControlProps) {
   const descriptionId = description ? `${id}-description` : undefined
+  // Found by its full name too (Planet Spin, Flow A Swirl), which its short label leaves to its group
+  const search = useRowSearch(ariaLabel ? `${label} ${ariaLabel}` : label, description)
   const containerRef = useRef<HTMLDivElement>(null)
   const crossesZero = min < 0 && max > 0
   const markValue = resetValue ?? (crossesZero ? 0 : undefined)
@@ -259,7 +263,7 @@ function SliderControl ({
     : undefined
 
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1" {...search}>
       <div
         ref={containerRef}
         className="group/slider relative touch-pan-y hover:bg-neon-cyan/[0.04]
@@ -296,9 +300,10 @@ function SliderControl ({
               : snapToZero(values[0])
             if (next !== value) onChange(next)
           }}
-          trackHeight="h-7 rounded-none bg-text-light/[0.06]"
+          // A finger gets taller rows on a narrow screen
+          trackHeight="h-7 rounded-none bg-text-light/[0.06] max-sm:h-10"
           // The fill shows the value; the thumb stays invisible but takes the focus and the arrow keys
-          thumbSize="h-7 w-px opacity-0"
+          thumbSize="h-7 w-px opacity-0 max-sm:h-10"
           thumbLabel={ariaLabel ?? label}
           thumbDescribedBy={descriptionId}
           thumbValueText={(speakValue ?? formatValue)(value)}
@@ -317,7 +322,7 @@ function SliderControl ({
         )}
         {/* The slider itself carries the name and the value for screen readers */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-2 px-3 font-mono text-xs">
-          <span className="min-w-0 truncate text-text-light/90">{label}</span>
+          <span className="min-w-0 truncate text-text-light/90"><SearchLabel text={label} /></span>
           <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-neon-cyan">{formatValue(value)}</span>
         </div>
       </div>

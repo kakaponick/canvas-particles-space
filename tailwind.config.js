@@ -12,6 +12,8 @@ export default {
         'bg-darker': '#050508',
         // Opaque surface of docked panels: the intro debugger's timeline header, labels and cuts
         'bg-panel': '#0b0b11',
+        // The bar over a Settings category: the near-black lit with 10% of the cyan
+        'bg-pane-bar': '#092327',
         'neon-cyan': '#00ffff',
         'neon-magenta': '#ff00ff',
         'neon-purple': '#9945ff',
