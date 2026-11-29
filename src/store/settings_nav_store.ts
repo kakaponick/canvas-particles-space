@@ -13,13 +13,15 @@ interface SettingsNavState {
   // the categories they are in, for the rail
   found: number
   foundIn: readonly string[]
+  // How many of the rows found were found only by what they do (their hint), which their names mark
+  byHint: number
   // The list of categories is open, on a narrow screen where it stands for the rail
   picking: boolean
   // The rail names every category beside its icon; folded, it shows the icons alone
   railOpen: boolean
   show: (category: string) => void
   search: (query: string) => void
-  setFound: (found: number, foundIn: readonly string[]) => void
+  setFound: (found: number, foundIn: readonly string[], byHint: number) => void
   setPicking: (picking: boolean) => void
   toggleRail: () => void
 }
@@ -51,6 +53,7 @@ export const useSettingsNav = create<SettingsNavState>(set => ({
   query: '',
   found: 0,
   foundIn: [],
+  byHint: 0,
   picking: false,
   railOpen: typeof window === 'undefined' ? true : readRailOpen(),
   // Showing a category ends a search: the rail is the way out of the results as well as between categories
@@ -63,7 +66,7 @@ export const useSettingsNav = create<SettingsNavState>(set => ({
     set({ category, query: '', picking: false })
   },
   search: (query) => set({ query }),
-  setFound: (found, foundIn) => set({ found, foundIn }),
+  setFound: (found, foundIn, byHint) => set({ found, foundIn, byHint }),
   setPicking: (picking) => set({ picking }),
   toggleRail: () => set(state => {
     try {

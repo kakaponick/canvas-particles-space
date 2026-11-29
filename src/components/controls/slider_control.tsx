@@ -322,7 +322,7 @@ function SliderControl ({
         )}
         {/* The slider itself carries the name and the value for screen readers */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-2 px-3 font-mono text-xs">
-          <span className="min-w-0 truncate text-text-light/90"><SearchLabel text={label} /></span>
+          <span className="min-w-0 truncate text-text-light/90"><SearchLabel text={label} hint={description} /></span>
           <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-neon-cyan">{formatValue(value)}</span>
         </div>
       </div>

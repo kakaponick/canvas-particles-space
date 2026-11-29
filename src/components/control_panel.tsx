@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Sheet,
@@ -79,6 +79,22 @@ function SceneFps () {
 function keepsEscape (target: EventTarget | null) {
   return isTextEntry(target) ||
     (target instanceof HTMLElement && target.closest('[data-escape-cancels]') !== null)
+}
+
+// What Tab can land on inside the panel, in order
+const TABBABLE = 'button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])'
+
+// Tab past the panel's last control goes to the Settings button that opened it, as Shift+Tab from the
+// search leaves the panel for the toolbar, instead of into the dialog's hidden focus guards and off the page
+function leaveAtTheEnd (event: ReactKeyboardEvent<HTMLDivElement>) {
+  if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
+  const reachable = [...event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE)]
+    .filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0 && !element.closest('[inert]'))
+  if (event.target !== reachable[reachable.length - 1]) return
+  const button = document.querySelector<HTMLElement>('[data-settings-toggle]')
+  if (!button) return
+  event.preventDefault()
+  button.focus()
 }
 
 // A row of the search's results has the focus: Escape there goes back to the search
@@ -229,6 +245,7 @@ function ControlPanel () {
             variant="outline"
             size="icon"
             aria-label="Settings"
+            data-settings-toggle=""
             aria-keyshortcuts="Escape"
             title={isOpen ? 'Close Settings (Esc)' : 'Settings (Esc)'}
             className={SCENE_BUTTON}
@@ -253,6 +270,7 @@ function ControlPanel () {
         side="left"
         hideClose
         onInteractOutside={keepOpen}
+        onKeyDown={leaveAtTheEnd}
         // Escape closes the panel the focus is in: in a text field or on a pending confirmation it is theirs, and
         // in the intro debugger it closes the debugger, not Settings
         onEscapeKeyDown={(event) => {

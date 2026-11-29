@@ -104,12 +104,13 @@ function RayTracedRow () {
 }
 
 // The settings only the stylized lens reads, a group of their own. Under Ray Traced they say so in words, as
-// a switched-off category does, and stay editable for when it is turned off
-function StylizedLens ({ children }: { children: ReactNode }) {
+// a switched-off category does, once per category (`repeat` marks the second, in Fine Tuning), and stay
+// editable for when it is turned off
+function StylizedLens ({ children, repeat = false }: { children: ReactNode, repeat?: boolean }) {
   const traced = useParticleStore(state => state.lensingTraced)
   return (
     <SettingsGroup label="Stylized Lens">
-      {traced && <p data-settings-note="" className="pl-3 font-mono text-[0.6875rem] leading-5 text-text-light/80">STYLIZED ONLY · Ray Traced ignores these</p>}
+      {traced && !repeat && <p data-settings-note="" className="pl-3 font-mono text-[0.6875rem] leading-5 text-text-light/80">STYLIZED ONLY · Ray Traced ignores these</p>}
       {children}
     </SettingsGroup>
   )
@@ -164,7 +165,7 @@ function SettingsBody () {
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
-          <SettingsFine id="three-d">
+          <SettingsFine>
             {/* Where the camera stands and looks beyond its circle, the column, how the lens takes over what lies
               behind the holes and how what stands in front of them is laid over them, then how the camera
               gets to its place and what counts as its cut */}
@@ -208,7 +209,7 @@ function SettingsBody () {
             <SettingSlider field="particleSizeSpread" />
             <SettingSlider field="trailIntensity" />
           </SettingsGroup>
-          <SettingsFine id="particles">
+          <SettingsFine>
             <SettingSlider field="fieldAtHole" />
             <SettingSlider field="scaleFlight" />
             <SettingSlider field="particleSizeMin" />
@@ -240,7 +241,7 @@ function SettingsBody () {
             <SettingSlider field="shapeStirRate" />
             <SettingSlider field="shapeShuffle" />
           </SettingsGroup>
-          <SettingsFine id="shape">
+          <SettingsFine>
             {/* How a particle settles and where the pull turns into the spring, how unlike one another the
               circles are, how a morph moves, and how it stands in depth and in 3D */}
             <SettingSlider field="shapeBounce" />
@@ -271,7 +272,7 @@ function SettingsBody () {
             <SettingSlider field="pulseIntensity" />
             <SettingSlider field="pulseSpeedMultiplier" />
           </SettingsGroup>
-          <SettingsFine id="lighting">
+          <SettingsFine>
             <SettingSlider field="speedGlowKnee" />
             <SettingSlider field="particleBeam" />
             <SettingSlider field="particleDopplerTint" />
@@ -283,7 +284,7 @@ function SettingsBody () {
             <ColorPalette />
           </SettingsSearchable>
           <BackgroundColorControl />
-          <SettingsFine id="colors">
+          <SettingsFine>
             {/* The tint of a fast flight: its two colors, then where and when it shows */}
             <SettingColor field="flightTintAhead" />
             <SettingColor field="flightTintEdge" />
@@ -345,7 +346,7 @@ function SettingsBody () {
             <SettingSlider field="cameraX" />
             <SettingSlider field="cameraY" />
           </SettingsGroup>
-          <SettingsFine id="black-hole">
+          <SettingsFine>
             {/* How the pull falls, then the spin's drag: its sweep, its push along the sight, its fall, and the
               axis it gives the swirl, then how the hole follows the cursor, then the camera between a pair and
               what counts as its cut */}
@@ -410,7 +411,7 @@ function SettingsBody () {
           <SettingSlider field="companionDistance" />
           <SettingSlider field="companionSpeed" />
           <SettingSlider field="companionWaves" />
-          <SettingsFine id="companion">
+          <SettingsFine>
             {/* The plane of the orbit, the last turns, what the merger leaves, the second hole's own spin, its ring and
               lens, how two at different depths see each other, then the plane a hole alone rings in */}
             <SettingsGroup label="Orbit">
@@ -460,7 +461,7 @@ function SettingsBody () {
             <SettingSlider field="ringAfterglow" />
             <SettingSlider field="ringFlowSpeed" />
           </SettingsGroup>
-          <SettingsFine id="photon-ring">
+          <SettingsFine>
             {/* Its colors, the line, the glow's shape, then what feeds it */}
             <SettingsGroup label="Colors">
               <SettingColor field="ringColor" />
@@ -511,8 +512,8 @@ function SettingsBody () {
               <SettingSlider field="lensingCore" />
             </SettingsGroup>
           </StylizedLens>
-          <SettingsFine id="lensing">
-            <StylizedLens>
+          <SettingsFine>
+            <StylizedLens repeat>
               <SettingSlider field="lensingBubble" />
             </StylizedLens>
           </SettingsFine>
@@ -529,7 +530,7 @@ function SettingsBody () {
             <SettingSlider field="orbitTrail" />
             <SettingSlider field="orbitStarSize" />
           </SettingsGroup>
-          <SettingsFine id="orbiting-stars">
+          <SettingsFine>
             {/* How the orbits are made, then what the stars do on them */}
             <SettingsGroup label="Orbits">
               <SettingSlider field="orbitSizeSpread" />
@@ -570,7 +571,7 @@ function SettingsBody () {
             <SettingSlider field="flowGravity" />
             <SettingSlider field="flowArmTurn" />
           </SettingsGroup>
-          <SettingsFine id="flows">
+          <SettingsFine>
             {/* The band's width, the trail and the stroke of each flow, which hole it turns round, the side its tilt brings up and how far it faces the camera, its path's law, and its thickness and the disc's shape */}
             {FLOW_KEYS.map((keys) => (
               <SettingsGroup key={keys.slot} label={`Flow ${keys.slot}`}>
@@ -679,7 +680,7 @@ function SettingsBody () {
             <SettingColor field="spinAxisColor" />
             <SettingColor field="dragRingColor" />
           </SettingsGroup>
-          <SettingsFine id="space-grid">
+          <SettingsFine>
             {/* The sheet (its lines, its flat camera, its edges, the wave, the slab its flows ride in, then its laws: rings, lift, second well, lens, 3D ease, how the particles ride, its light, the flash's band and its photons), the lattice, the grid behind the lens and the grid on the horizon */}
             <SettingsGroup label="Sheet">
               <SettingSlider field="gridSpokes" />
@@ -787,7 +788,7 @@ function SettingsBody () {
           <SettingSlider field="starsBrightness" />
           <SettingSlider field="starDensity" />
           <SettingSlider field="starCell" />
-          <SettingsFine id="stars">
+          <SettingsFine>
             {/* A star's tints, its size and spread of brightness, then its twinkle; how stars fill their cells; the sky's centre, its sphere, how the flat backdrop turns into it and how it slides as a phone tilts */}
             <SettingsGroup label="Tints">
               <SettingColor field="starsColorWarm" />
@@ -826,7 +827,7 @@ function SettingsBody () {
             <SettingColor field="nebulaColorCore" />
             <SettingSlider field="nebulaCore" />
           </SettingsGroup>
-          <SettingsFine id="nebula">
+          <SettingsFine>
             {/* The clouds' look, their drift, the second colour's patches, where the core colour starts, then the layers of noise they are made of */}
             <SettingsGroup label="Clouds">
               <SettingSlider field="nebulaEdge" />
@@ -857,7 +858,7 @@ function SettingsBody () {
           <SettingSlider field="cosmicWebCell" />
           <SettingSlider field="cosmicWebWidth" />
           <SettingColor field="cosmicWebColor" />
-          <SettingsFine id="web">
+          <SettingsFine>
             <SettingSlider field="cosmicWebGalaxies" />
             <SettingSlider field="cosmicWebSize" />
             <SettingSlider field="cosmicWebHole" />
@@ -871,7 +872,7 @@ function SettingsBody () {
           <SettingSlider field="plasmaDepth" />
           <SettingColor field="plasmaColor" />
           <SettingColor field="plasmaHotColor" />
-          <SettingsFine id="plasma">
+          <SettingsFine>
             <SettingSlider field="plasmaGrain" />
             <SettingSlider field="plasmaMottle" />
             <SettingSlider field="plasmaBoil" />
@@ -883,7 +884,7 @@ function SettingsBody () {
           <SettingSlider field="bloom" />
           <SettingSlider field="bloomThreshold" />
           <SettingSlider field="bloomReach" />
-          <SettingsFine id="bloom">
+          <SettingsFine>
             <SettingSlider field="bloomKnee" />
             <SettingSlider field="bloomTail" />
             <SettingColor field="bloomColor" />

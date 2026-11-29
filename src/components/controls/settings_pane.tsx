@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { Search, X } from 'lucide-react'
+import { Search, TextSearch, X } from 'lucide-react'
 import { useSettingsNav } from '../../store/settings_nav_store'
 import { SETTINGS_PANE_WIDTH } from '../../lib/settings_width'
 
@@ -14,7 +14,7 @@ function countFound (pane: HTMLElement) {
     const category = row.closest<HTMLElement>('[data-settings-category]')?.dataset.settingsCategory
     if (category) categories.add(category)
   })
-  return { found: rows.length, foundIn: [...categories] }
+  return { found: rows.length, foundIn: [...categories], byHint: pane.querySelectorAll('[data-setting-row]:not([hidden]) [data-hint-match]').length }
 }
 
 // The scrolling side of the panel: one category, or while the field holds a search, every row it finds
@@ -37,8 +37,8 @@ export function SettingsPane ({ children }: { children: ReactNode }) {
         // The rows answer the search as they render; they are counted once they have
         cancelAnimationFrame(frame)
         frame = requestAnimationFrame(() => {
-          const { found, foundIn } = countFound(pane)
-          useSettingsNav.getState().setFound(found, foundIn)
+          const { found, foundIn, byHint } = countFound(pane)
+          useSettingsNav.getState().setFound(found, foundIn, byHint)
         })
       }
       if (isSearching && !wasSearching) pane.scrollTop = 0
@@ -67,7 +67,7 @@ export function SettingsPane ({ children }: { children: ReactNode }) {
       data-settings-searching={searching ? '' : undefined}
       // As wide as its widest row (settings_width.ts) beside the rail; the whole sheet on a narrow screen. The
       // scroll padding keeps a row reached by Shift+Tab clear of the bars stuck over the rows: the category's
-      // (40 px) and its Fine Tuning's (33 px)
+      // and Fine Tuning's
       style={{ '--pane-width': SETTINGS_PANE_WIDTH } as CSSProperties}
       className="relative min-h-0 min-w-0 scroll-pt-20 overflow-y-auto overscroll-contain bg-bg-dark md:w-[var(--pane-width)] md:shrink max-md:flex-1"
     >
@@ -82,10 +82,19 @@ export function SettingsPane ({ children }: { children: ReactNode }) {
 function SearchSummary () {
   const found = useSettingsNav(state => state.found)
   const places = useSettingsNav(state => state.foundIn.length)
+  const byHint = useSettingsNav(state => state.byHint)
   if (found === 0) return null
   return (
     <p className="border-b border-neon-cyan/15 px-6 py-2 font-mono text-[0.6875rem] leading-4 text-text-light/70">
       {found} found in {places} {places === 1 ? 'category' : 'categories'}
+      {/* What the mark after a name means, where any row carries it */}
+      {byHint > 0 && (
+        <>
+          {' · '}
+          <TextSearch aria-hidden="true" className="inline h-3 w-3 align-[-1px] text-neon-cyan/80" strokeWidth={2} />
+          {` ${byHint} by what ${byHint === 1 ? 'it does' : 'they do'}`}
+        </>
+      )}
     </p>
   )
 }

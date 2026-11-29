@@ -222,6 +222,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A rule in index.css that loses to an element's utilities (2026-11-30)
+- Wanted / got: `[data-group-frame] [data-group-frame]` in `index.css` to set the spacing of a Settings
+  group inside a framed one; the auditor measured it unapplied: uneven gaps above the inner groups.
+- Cause: two attributes tie with a variant utility such as `data-[group-named]:pt-3` or `first:mt-2`, and
+  Tailwind's utilities come later in the stylesheet, so they win; the rule's `border-width` took effect only
+  because no utility set it.
+- Now: a rule meant to override an element's own utilities outweighs them (a third attribute), or the
+  override goes on the element as an arbitrary variant; measure the computed style, not the screenshot.
+- Where: `src/index.css`, `SettingsGroup` in `src/components/controls/settings_section.tsx`.
+
 ### A film-mode fix checked along one way into the frame (2026-11-29)
 - Wanted / got: the paused turn of `fourth_dimension` at 2:08 fixed and checked by opening the film at
   `?t=127`; the operator sent it back unchanged: they had moved a setting in the panel while it played, and

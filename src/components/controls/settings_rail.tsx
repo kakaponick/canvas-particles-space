@@ -195,8 +195,10 @@ function SettingsRail () {
           measure()
         }}
         className={cn(
-          // The end padding keeps every tab clear of the edge that folds the rail (RailEdge)
-          'settings-rail flex h-full flex-col gap-0.5 overflow-y-auto py-1 pl-1 pr-3',
+          // The end padding keeps every tab clear of the edge that folds the rail (RailEdge); folded, the start
+          // padding matches it, so the icons stand in the rail's middle
+          'settings-rail flex h-full flex-col gap-0.5 overflow-y-auto py-1 pr-3',
+          open ? 'pl-1' : 'pl-3',
           more.before && more.after ? 'settings-rail-more-both' : more.before ? 'settings-rail-more-before' : more.after ? 'settings-rail-more-after' : ''
         )}
       >

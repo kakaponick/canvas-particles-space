@@ -1,5 +1,5 @@
-import { useContext, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { createContext, useContext, useId, useMemo, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { categoryPanelId, categoryTabId, settingsCategory } from '../../lib/settings_categories'
 import { useSettingsNav } from '../../store/settings_nav_store'
@@ -9,29 +9,6 @@ import { SearchLabel } from './search_label'
 import { CATEGORY_PICKER_ID, pickerTriggerId } from './settings_picker_ids'
 import { SettingsScopeContext, useRowSearch, type SettingsScope } from './settings_scope'
 
-const STORAGE_KEY = 'settings-open-sections-v1'
-
-function readOpenSections (): Record<string, boolean> {
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') as unknown
-    return stored && typeof stored === 'object' ? stored as Record<string, boolean> : {}
-  } catch {
-    return {}
-  }
-}
-
-// The panel unmounts when it closes, so which Fine Tuning groups are open lives outside it
-const openSections = typeof window === 'undefined' ? {} : readOpenSections()
-
-function rememberSection (id: string, open: boolean) {
-  openSections[id] = open
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(openSections))
-  } catch {
-    // Storage blocked: the groups stay as they are until the page reloads
-  }
-}
-
 // A scope one level further in: a group's name added to its category's, for the search
 function useInnerScope (name: string, owned = false): SettingsScope {
   const outer = useContext(SettingsScopeContext)
@@ -39,6 +16,10 @@ function useInnerScope (name: string, owned = false): SettingsScope {
 }
 
 const useSearching = () => useSettingsNav(state => state.query.trim() !== '')
+
+// A group's heading is one level under the heading it stands beneath: h4 under a category's h3, h5 under
+// Fine Tuning's h4
+const GroupHeadingContext = createContext<'h4' | 'h5'>('h4')
 
 interface SettingsSwitchProps {
   on: boolean
@@ -84,7 +65,7 @@ export function SettingsRow ({ label, help, children, className }: SettingsRowPr
   return (
     <div className={className} data-hint={help} data-hint-label={help ? label : undefined} {...search}>
       <div className="flex h-7 items-center justify-between gap-2 bg-text-light/[0.06] pl-3 max-md:h-11">
-        <span className="min-w-0 truncate font-mono text-xs text-text-light/90"><SearchLabel text={label} /></span>
+        <span className="min-w-0 truncate font-mono text-xs text-text-light/90"><SearchLabel text={label} hint={help} /></span>
         <div className="flex shrink-0 items-center gap-2">{children(help ? helpId : undefined)}</div>
       </div>
       {help && <p id={helpId} className="sr-only">{help}</p>}
@@ -121,19 +102,31 @@ interface SettingsGroupProps {
   children: ReactNode
 }
 
-// A run of rows inside a category that belong together: a heading in the cyan of the category's name with
-// a rule to the edge, and twice the gap of the rows above it. A search passes over a group it leaves empty
-// (index.css)
+// A run of rows inside a category that belong together, drawn as a frame round them with its name set into
+// the frame's top edge, so a category reads at a glance as so many groups. The frame, its border included,
+// reaches into the pane's gutter, so the rows keep their width and the panel its own; a group inside a framed
+// group is not framed again, only set apart by its name or a gap (index.css). A group whose first row says its name is
+// framed without the name, which shows among the search's results; a search passes over a group it leaves
+// empty (index.css)
 export function SettingsGroup ({ label, quiet = false, children }: SettingsGroupProps) {
   const labelId = useId()
   const scope = useInnerScope(label ?? '')
+  const Heading = useContext(GroupHeadingContext)
   return (
-    <div role="group" aria-labelledby={label ? labelId : undefined} data-settings-group="" data-group-quiet={quiet ? '' : undefined} className="mt-5 flex flex-col gap-1 first:mt-0">
+    <div
+      role="group"
+      aria-labelledby={label ? labelId : undefined}
+      data-settings-group=""
+      data-group-quiet={quiet ? '' : undefined}
+      data-group-named={label && !quiet ? '' : undefined}
+      data-group-frame=""
+      // A border, not a fill or a shadow, so forced colours keep the frame; the pull outwards is the padding
+      // and the border's pixel, so the border lies outside the rows
+      className="relative -mx-[calc(0.375rem+1px)] mt-6 flex flex-col gap-1 border border-neon-cyan/25 p-1.5 first:mt-2 data-[group-named]:pt-3 data-[group-quiet]:mt-4"
+    >
       {label && (
-        <div data-group-heading="" className="flex min-h-5 items-center gap-2 pb-0.5 pl-3">
-          <h4 id={labelId} data-group-name="" className="shrink-0 font-mono text-[0.6875rem] font-medium uppercase leading-5 tracking-[1px] text-neon-cyan/90">{label}</h4>
-          {/* A border, not a fill, so forced colours keep it */}
-          <span aria-hidden="true" className="h-0 flex-1 border-t border-neon-cyan/25" />
+        <div data-group-heading="" className="absolute -top-2.5 left-3 bg-bg-dark px-1.5">
+          <Heading id={labelId} data-group-name="" className="font-mono text-[0.6875rem] font-medium uppercase leading-5 tracking-[1px] text-neon-cyan/90"><SearchLabel text={label} heading /></Heading>
         </div>
       )}
       <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
@@ -145,82 +138,32 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
 const PANE_SURFACE = 'bg-bg-dark'
 const BAR_SURFACE = 'bg-bg-pane-bar'
 
-// A Fine Tuning group closed while its bar was stuck takes the rows above the bar with it, which would leave
-// the closed bar far above the view; the panel is scrolled so the bar stays where it was stuck, under the click
-function keepInView (group: HTMLElement | null, bar: HTMLElement | null) {
-  if (!group || !bar) return
-  const stuckAt = bar.getBoundingClientRect().top
-  if (stuckAt - group.getBoundingClientRect().top < 1) return
-  let scroller = group.parentElement
-  while (scroller && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement
-  if (!scroller) return
-  const pane = scroller
-  // After the click's render, which hides the rows
-  requestAnimationFrame(() => { pane.scrollTop += group.getBoundingClientRect().top - stuckAt })
-}
-
 interface SettingsFineProps {
-  // The category it belongs to, which names it among the remembered groups
-  id: string
   children: ReactNode
 }
 
-// The settings of a category that are rarely moved, one click further in: the numbers that shape an effect
-// rather than set it. Closed, the category reads as it does without them; open, its bar stays under the
-// category's while its rows scroll, so a long run of them still says where it belongs. A search looks through
-// it whether it is open or not, and shows what it finds there under its name. Like a category, it is built
-// with the page and only hidden while closed
-export function SettingsFine ({ id, children }: SettingsFineProps) {
-  const key = `${id}-fine`
-  const [open, setOpen] = useState(openSections[key] ?? false)
-  const searching = useSearching()
+// The settings of a category that are rarely moved: the numbers that shape an effect rather than set it.
+// They stand in the open under their own divider, after the settings that set the effect, so nothing of a
+// category is a click away or forgotten behind a closed group. The divider stays stuck under the category's
+// bar while its rows scroll, so a group of Fine Tuning that shares a name with one above it (Camera, Neutron
+// Star) still says which it is; its groups' headings are a level under it. A search finds its rows by the
+// name too
+export function SettingsFine ({ children }: SettingsFineProps) {
+  const headerId = useId()
   const scope = useInnerScope('Fine Tuning')
-  const groupRef = useRef<HTMLDivElement>(null)
-  const barRef = useRef<HTMLDivElement>(null)
-  const baseId = useId()
-  const headerId = `${baseId}-header`
-  const panelId = `${baseId}-panel`
-  const shown = open || searching
-
-  const toggle = () => {
-    if (open) keepInView(groupRef.current, barRef.current)
-    rememberSection(key, !open)
-    setOpen(!open)
-  }
 
   return (
-    <div ref={groupRef} data-settings-group="" className="mt-5">
-      {searching
-        // Among the results on a narrow screen the room goes to the rows; the label is still read
-        ? <p id={headerId} className="pl-3 font-mono text-[0.6875rem] leading-5 tracking-[0.5px] text-text-light/70 max-md:sr-only">FINE TUNING</p>
-        : (
-          // Stuck under the category's bar while open, 40 px tall and 44 px for a finger on a narrow screen
-          <div ref={barRef} className={cn('-mx-3 px-3', open && ['sticky top-10 z-[4] border-b border-neon-cyan/15 max-md:top-11', PANE_SURFACE])}>
-            <button
-              id={headerId}
-              type="button"
-              aria-expanded={open}
-              aria-controls={panelId}
-              onClick={toggle}
-              className="group/fine flex h-8 w-full items-center gap-1 max-md:h-11 text-left font-mono text-[0.6875rem] tracking-[0.5px] text-text-light/70 transition-colors duration-150
-                hover:text-text-light focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-neon-cyan"
-            >
-              {/* In the rows' 12 px gutter, so the words start on the rows' edge */}
-              <ChevronRight aria-hidden="true" className={cn('-ml-1 h-3 w-3 shrink-0 transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-90')} />
-              <span className="shrink-0">FINE TUNING</span>
-              {/* A dashed rule to the edge: a divider that opens, not one more row */}
-              <span aria-hidden="true" className="ml-2 h-0 flex-1 border-t border-dashed border-neon-cyan/25 transition-colors duration-150 group-hover/fine:border-neon-cyan/50" />
-            </button>
-          </div>
-        )}
-      <div
-        id={panelId}
-        role="group"
-        hidden={!shown}
-        aria-labelledby={headerId}
-        className={cn(shown ? 'flex' : 'hidden', 'flex-col gap-1 pt-1')}
-      >
-        <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
+    <div role="group" aria-labelledby={headerId} data-settings-group="" className="mt-6 flex flex-col gap-1">
+      {/* Stuck under the category's bar, 40 px tall and 44 px on a narrow screen; opaque, so rows pass under it */}
+      <div className="sticky top-10 z-[4] -mx-3 flex min-h-8 items-center gap-2 bg-bg-dark pl-6 pr-3 max-md:top-11">
+        <h4 id={headerId} className="shrink-0 font-mono text-[0.6875rem] leading-5 tracking-[1px] text-text-light/70">FINE TUNING</h4>
+        <span aria-hidden="true" className="h-0 flex-1 border-t border-dashed border-text-light/30" />
+      </div>
+      {/* The first group stands close under the divider it belongs to, its name clear of it */}
+      <div className="flex flex-col gap-1 [&>[data-settings-group]:first-child]:mt-4">
+        <GroupHeadingContext.Provider value="h5">
+          <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
+        </GroupHeadingContext.Provider>
       </div>
     </div>
   )
@@ -275,7 +218,7 @@ function SettingsSection ({ id, action, children }: SettingsSectionProps) {
           data-hint-label={help ? title : undefined}
           aria-describedby={help ? helpId : undefined}
         >
-          <span className={searching ? undefined : 'max-md:hidden'}>{title}</span>
+          <span className={searching ? undefined : 'max-md:hidden'}><SearchLabel text={title} heading /></span>
           {!searching && (
             <button
               type="button"

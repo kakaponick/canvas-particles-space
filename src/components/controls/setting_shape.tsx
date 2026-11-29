@@ -65,7 +65,7 @@ const SettingShape = memo(function SettingShape ({ field }: { field: SimulationS
           transition-colors duration-150 hover:bg-neon-cyan/[0.08]
           focus-within:outline focus-within:outline-1 focus-within:outline-neon-cyan"
       >
-        <span className="shrink-0 text-text-light/90"><SearchLabel text={label} /></span>
+        <span className="shrink-0 text-text-light/90"><SearchLabel text={label} hint={hint} /></span>
         <textarea
           rows={Math.min(Math.max(draft.split('\n').length, 1), 4)}
           value={draft}

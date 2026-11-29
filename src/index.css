@@ -240,28 +240,40 @@ html::-webkit-scrollbar {
 /* The groups the search passes over still count as a category's first child, so what it finds is set
    apart by a smaller gap that reads the same wherever it falls */
 [data-settings-searching] [data-settings-group] {
-  margin-top: 0.5rem;
+  margin-top: 1rem;
 }
 
 [data-settings-searching] [data-settings-category] > div:last-child {
   padding-top: 0.25rem;
 }
 
+/* A group inside a framed group is not framed again: it sits on the frame's padding, its name a heading in
+   line rather than set into an edge. The third attribute outweighs the group's own utility classes, which
+   tie with two and come later */
+[data-group-frame] [data-group-frame][data-settings-group] {
+  margin-top: 0.75rem;
+  margin-inline: 0;
+  border-width: 0;
+  padding: 0;
+}
+
+[data-group-frame] [data-group-frame] > [data-group-heading] {
+  position: static;
+  padding: 0 0 0 0.75rem;
+  background: none;
+}
+
 /* A quiet group shows its rule alone in its category, and its name among the results */
-[data-group-quiet] [data-group-name] {
+[data-group-quiet] > [data-group-heading] {
   display: none;
 }
 
-[data-group-quiet] > [data-group-heading] {
-  min-height: 0;
-}
-
-[data-settings-searching] [data-group-quiet] [data-group-name] {
+[data-settings-searching] [data-group-quiet] > [data-group-heading] {
   display: block;
 }
 
-[data-settings-searching] [data-group-quiet] > [data-group-heading] {
-  min-height: 1.25rem;
+[data-settings-searching] [data-group-quiet] {
+  padding-top: 0.75rem;
 }
 
 /* Nothing found: the pane says so in words */

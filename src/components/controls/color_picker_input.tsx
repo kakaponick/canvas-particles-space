@@ -50,8 +50,9 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
           focus-within:outline focus-within:outline-1 focus-within:outline-neon-cyan"
       >
         {/* The label starts on the rows' 12px edge; the swatch goes with the value it shows */}
-        <span className="min-w-0 flex-1 truncate text-text-light/90"><SearchLabel text={label} /></span>
-        <span aria-hidden="true" className="h-4 w-4 shrink-0 border border-text-light/30" style={{ backgroundColor: value }} />
+        <span className="min-w-0 flex-1 truncate text-text-light/90"><SearchLabel text={label} hint={description} /></span>
+        {/* Forced colours keep the swatch's own colour: it is the value, not decoration */}
+        <span aria-hidden="true" className="h-4 w-4 shrink-0 border border-text-light/30 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: value }} />
         <span aria-hidden="true" className="shrink-0 font-semibold tabular-nums text-neon-cyan">{value.toUpperCase()}</span>
         <input
           type="color"
