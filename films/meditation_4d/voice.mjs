@@ -49,10 +49,11 @@ for (const [name, text] of Object.values(BUILD).flatMap(build => Object.entries(
 }
 const sayAs = build => (name, text) => BUILD[build][name] ?? `${TAG[name] ?? CALM} ${text}`
 
-// The author's recording and its words, word for word
+// The author's recording and its words, word for word as large-v3 hears them ("Пастулирование" is how she
+// says it): 34.4 s of 4d-meditation.mp4 from 30.60 s, "Для практики" to "Да будет так", cut between words
 const sample = {
   audio: 'films/voice/meditation_author_sample.wav',
-  text: 'Для практики такого состояния начинай медитировать. Не на денежную купюру и не на звуки водопада, а на твою истинную реальность, на дыхание, на ощущения в теле.'
+  text: 'Для практики такого состояния начинай медитировать. Не на денежную купюру и не на звуки водопада, а на твою истинную реальность, на дыхание, на ощущения в теле. Медитация есть у меня в ленте, не ленись, сделай. Второе. Пастулирование. Манифестация твоих желаний. Всё то, о чём ты мечтаешь, всё то, чего ты хочешь, так уже есть. Так это и будет. Манифестация — это закрепление твоего состояния знанием. Да будет так!'
 }
 const servers = process.env.DRAMA3_SERVERS?.split(',').filter(Boolean) ?? []
 // top_p 0.97 sounded far better than 0.8 in the benchmark (scripts/drama3_bench.mjs)
