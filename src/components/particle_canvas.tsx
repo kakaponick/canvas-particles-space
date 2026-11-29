@@ -131,6 +131,8 @@ function ParticleCanvas () {
     // Loop timing
     let frameId = 0
     let planetMapAsked = false
+    // The shapes whose places are being made
+    const shapesAsked = new Set<string>()
     let lastFrameTime = -1
     let nextFrameSlot = 0
     // Playback speed with the debugger closed: the debugger's speed during the intro, 1 after it
@@ -148,6 +150,22 @@ function ParticleCanvas () {
       input.params = debug.params
       input.hidden = debug.hidden
       return input
+    }
+
+    // A shape's places are made the first time it is written (shape_table.ts, a chunk of its own, a few
+    // milliseconds) and handed to the scene, which reads no window. One that cannot be drawn is the field
+    function askShape (written: string) {
+      if (written.length === 0 || shapesAsked.has(written) || scene.hasShape(written)) return
+      shapesAsked.add(written)
+      import('../lib/shape_table')
+        .then(({ makeShapeTable }) => makeShapeTable(written, {}, TITLE_FONT_TIMEOUT_MS))
+        .then(table => {
+          if (!disposed) scene.setShape(written, table)
+        }, (error: unknown) => {
+          if (!disposed) scene.setShape(written, null)
+          console.warn(`The shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${error instanceof Error ? error.message : String(error)}`)
+        })
+        .finally(() => shapesAsked.delete(written))
     }
 
     function readTitleStyle (): TitleStyle {
@@ -231,6 +249,8 @@ function ParticleCanvas () {
         // A map that cannot be read leaves the planet the ocean's blue: asking every frame would flood the network
         readPlanetMap().then(map => { if (!disposed) scene.setPlanetMap(map) }, () => undefined)
       }
+      askShape(state.shapeA)
+      askShape(state.shapeB)
 
       // Optional frame rate cap; 0 follows the display refresh rate
       if (state.frameRateCap > 0) {

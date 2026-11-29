@@ -8,7 +8,8 @@ import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, finishProgram, startProgra
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
-import type { PaletteSampler, ParticleField, StepSettings } from './particle_simulation'
+import type { PaletteSampler, ParticleField, ShapeStep, StepSettings } from './particle_simulation'
+import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
   FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_NUMBER_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
@@ -19,6 +20,8 @@ import {
 export const RING_LIGHT_TEXTURE_UNIT = 5
 // The one a spinning hole's shadow outline is on (kerr_shadow.ts), which the step reads in the band behind it
 export const SHADOW_TEXTURE_UNIT = 4
+// The one the places of the field's shapes are on (shape_table.ts), which the step reads for what a shape holds
+export const SHAPE_TEXTURE_UNIT = 15
 
 // What a frame says about the field
 export interface FieldInput {
@@ -118,10 +121,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     sheetPairAt: uniform('u_sheetPairAt'),
     sheetPairFront: uniform('u_sheetPairFront'),
     sheetShape: uniform('u_sheetShape'),
-    rideShape: uniform('u_rideShape')
+    rideShape: uniform('u_rideShape'),
+    shape: uniform('u_shape')
   }
   gl.useProgram(stepProgram)
   gl.uniform1i(uniform('u_behindShape'), SHADOW_TEXTURE_UNIT)
+  gl.uniform1i(uniform('u_shapePoints'), SHAPE_TEXTURE_UNIT)
   const setUniform4 = gl.uniform4f.bind(gl)
   const depositPhase = gl.getUniformLocation(depositProgram, 'u_phase')
 
@@ -163,6 +168,22 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.clear(gl.COLOR_BUFFER_BIT)
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+
+  // The places of the field's two shapes, A in the first SHAPE_SIDE rows and B in the next, as two floats a
+  // place. A texel stands in until a shape is first shown, so the step's sampler always reads a whole texture
+  const shapeTexture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + SHAPE_TEXTURE_UNIT)
+  gl.bindTexture(gl.TEXTURE_2D, shapeTexture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 1, 1, 0, gl.RG, gl.FLOAT, null)
+  gl.activeTexture(gl.TEXTURE0)
+  let shapeRoom = false
+  const shapeSent: [ShapeTable | null, ShapeTable | null] = [null, null]
+  const shapeNumbers = new Float32Array(20)
+  let shapeHeldSent = -1
 
   function readFrom (buffer: WebGLBuffer | null, location: number, size: number, offset: number) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
@@ -232,6 +253,57 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
+  // A shape's places into its half of the texture, bound on its unit, when they are not there yet
+  function sendPlaces (slot: number, table: ShapeTable | null) {
+    if (!table || table === shapeSent[slot]) return
+    if (!shapeRoom) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, SHAPE_SIDE, SHAPE_SIDE * 2, 0, gl.RG, gl.FLOAT, null)
+      shapeRoom = true
+    }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot * SHAPE_SIDE, SHAPE_SIDE, Math.ceil(table.count / SHAPE_SIDE), gl.RG, gl.FLOAT, table.points, 0)
+    shapeSent[slot] = table
+  }
+
+  // A shape's numbers as the step takes them (u_shape in field_step.ts), and its places when they changed
+  function sendShape (shape: ShapeStep) {
+    if (shape.held <= 0) {
+      if (shapeHeldSent !== 0) {
+        shapeNumbers.fill(0)
+        gl.uniform4fv(stepUniforms.shape, shapeNumbers)
+        shapeHeldSent = 0
+      }
+      return
+    }
+    gl.activeTexture(gl.TEXTURE0 + SHAPE_TEXTURE_UNIT)
+    gl.bindTexture(gl.TEXTURE_2D, shapeTexture)
+    sendPlaces(0, shape.a)
+    sendPlaces(1, shape.b)
+    gl.activeTexture(gl.TEXTURE0)
+    const n = shapeNumbers
+    n[0] = shape.held
+    n[1] = shape.morph
+    n[2] = shape.stagger
+    n[3] = shape.shuffle
+    n[4] = shape.centerX
+    n[5] = shape.centerY
+    n[6] = shape.scale
+    n[7] = shape.face
+    n[8] = shape.turnCos
+    n[9] = shape.turnSin
+    n[10] = shape.rate
+    n[11] = shape.damping
+    n[12] = shape.spread
+    n[13] = shape.stir
+    n[14] = shape.stirRate
+    n[15] = shape.timeBefore
+    n[16] = shape.a ? shape.a.count : 0
+    n[17] = shape.b ? shape.b.count : 0
+    n[18] = shape.a ? shape.a.cell : 0
+    n[19] = shape.b ? shape.b.cell : 0
+    gl.uniform4fv(stepUniforms.shape, n)
+    shapeHeldSent = shape.held
+  }
+
   // A pose as the shader takes it: a row of the turn and its share of the offset in each vec4
   function sendPose (location: WebGLUniformLocation | null) {
     for (let row = 0; row < 3; row++) {
@@ -284,6 +356,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     } else {
       gl.uniform4f(stepUniforms.ride, 0, 1, 1, 0)
     }
+    sendShape(settings.shape)
 
     // The step reads one buffer and the feedback writes the other; nothing is drawn
     gl.bindVertexArray(stepArrays[current])
@@ -347,6 +420,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.deleteVertexArray(coverArray)
     gl.deleteFramebuffer(ringFramebuffer)
     gl.deleteTexture(ringTexture)
+    gl.deleteTexture(shapeTexture)
     gl.deleteProgram(stepProgram)
     gl.deleteProgram(depositProgram)
     gl.deleteProgram(coverProgram)

@@ -3,6 +3,7 @@
 // (pause, frame rate cap) stay out of it.
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { FLOW_SETTING_KEYS } from './flows'
+import { isShapeKey, isShapeText } from './shape_spec'
 
 export const SIMULATION_SETTING_KEYS = [
   'numParticles', 'fieldEnabled', 'baseSpeed', 'speedVariance', 'farZ', 'trailIntensity', 'speedGlow', 'speedGlowKnee',
@@ -44,6 +45,7 @@ export const SIMULATION_SETTING_KEYS = [
   'gridHorizon', 'gridHorizonCells', 'gridHorizonPace', 'gridHorizonLine', 'gridHorizonHaze',
   'gridHorizonHazeFrom', 'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion', 'whiteHole', 'whiteHoleColor',
   'planet', 'planetSurface', 'planetLatitude', 'planetLongitude', 'planetRoll', 'planetSpin', 'planetSunX', 'planetSunY', 'planetNight', 'planetHaze', 'planetHazeColor', 'planetParallax',
+  'shape', 'shapeShare', 'shapeA', 'shapeB', 'shapeMorph', 'shapeStagger', 'shapeShuffle', 'shapeX', 'shapeY', 'shapeSize', 'shapeTurn', 'shapeGather', 'shapeBounce', 'shapeSpread', 'shapeStir', 'shapeStirRate', 'shapeFace',
   'gridLatticeLine', 'gridLatticeGain', 'gridLatticeReach', 'gridLatticeFade', 'gridLatticeNear', 'gridLatticeFar', 'gridLatticeNearEdge', 'gridLatticeUnit',
   'orbitCount', 'orbitSize', 'orbitEccentricity', 'orbitSpeed', 'orbitTrail', 'orbitStarSize',
   'orbitDrag', 'orbitSizeSpread', 'orbitEccentricitySpread', 'orbitInclination', 'orbitTiltSky', 'orbitNodeSpread', 'orbitRetrograde', 'orbitClosest', 'orbitEscape', 'orbitFadeIn', 'orbitTidal', 'orbitTidalShare', 'orbitTidalSpread',
@@ -130,9 +132,11 @@ export function readSimulationSettings (stored: Record<string, unknown>, default
   for (const key of SIMULATION_SETTING_KEYS) {
     const value = stored[key]
     if (key === 'colorPalette') settings[key] = readPalette(value) ?? settings[key]
-    // The only strings among the settings are colours
+    // The strings among the settings are colours and the shapes of the field as written
     else if (typeof value === 'string') {
-      if (typeof defaults[key] === 'string' && isHexColor(value)) settings[key] = value.toLowerCase()
+      if (isShapeKey(key)) {
+        if (isShapeText(value)) settings[key] = value
+      } else if (typeof defaults[key] === 'string' && isHexColor(value)) settings[key] = value.toLowerCase()
     } else if (typeof value === typeof defaults[key] && (typeof value !== 'number' || Number.isFinite(value))) {
       // An old or hand-edited save may hold a fractional count
       settings[key] = key === 'numParticles' ? Math.round(value as number) : value

@@ -328,6 +328,22 @@ export const SIMULATION_SETTING_SPECS = {
   planetNight: spoken(spec('Night Light', 0, 1, 0.01, percentOfOne, 'Light its night side keeps'), 'Planet Night Light'),
   planetHaze: spoken(spec('Air', 0, 1, 0.01, percentOfOne, 'Air seen at its rim; 0 = none'), 'Planet Air'),
   planetParallax: spoken(spec('Tilt Parallax', 0, 60, 1, fixed(0, '°'), 'Swing round it at a phone\'s full tilt'), 'Planet Tilt Parallax'),
+  // A shape the field gathers into (shape_spec.ts, field_step.ts)
+  shape: spec('Shape', 0, 1, 0.01, percentOfOne, 'Share of its matter it holds; 0 = none'),
+  shapeShare: spoken(spec('Share', 0, 1, 0.01, percentOfOne, 'Share of the field the shape takes'), 'Shape Share'),
+  shapeMorph: spoken(spec('Morph', 0, 1, 0.01, percentOfOne, 'From shape A (0%) to shape B (100%)'), 'Shape Morph'),
+  shapeStagger: spoken(spec('Stagger', 0, 1, 0.01, percentOfOne, 'Higher: particles move more in turn'), 'Shape Stagger'),
+  shapeShuffle: spoken(spec('Shuffle', 0, 1, 0.01, percentOfOne, 'Higher: a morph swarms; lower: melts'), 'Shape Shuffle'),
+  shapeX: spoken(spec('Across', 0, 1, 0.005, percentOfOne, 'Middle across the frame; 50% = centre'), 'Shape Across'),
+  shapeY: spoken(spec('Down', 0, 1, 0.005, percentOfOne, 'Middle down the frame; 50% = centre'), 'Shape Down'),
+  shapeSize: curved(spoken(spec('Size', 0.02, 3, 0.005, percentOfOne, 'Its height as a share of the frame\'s'), 'Shape Size'), 2),
+  shapeTurn: spoken(spec('Turn', -180, 180, 0.5, fixed(1, '°'), 'Turns it on the screen; + = clockwise'), 'Shape Turn'),
+  shapeGather: curved(spoken(spec('Gather', 0.05, 20, 0.05, fixed(2, ' s'), 'Seconds a particle takes to settle'), 'Shape Gather'), 2),
+  shapeBounce: spoken(spec('Bounce', 0, 0.95, 0.01, percentOfOne, 'How far particles run past their place'), 'Shape Bounce'),
+  shapeSpread: curved(spoken(spec('Spread', 0, 0.3, 0.001, percentOfOneFine, 'Scatter round each place, of its height'), 'Shape Spread'), 2),
+  shapeStir: curved(spoken(spec('Stir', 0, 0.1, 0.001, percentOfOneFine, 'Circle each particle runs, of its height'), 'Shape Stir'), 2),
+  shapeStirRate: curved(spoken(spec('Stir Rate', 0, 10, 0.05, fixed(2, ' /s'), 'Turns a second of that circle'), 'Shape Stir Rate'), 2),
+  shapeFace: spoken(spec('Face Camera', 0, 1, 0.01, percentOfOne, '3D: turns it to face the camera'), 'Shape Face Camera'),
   gridLine: curved(spoken(spec('Sheet Line', 0.25, 12, 0.05, fixed(2, ' px'), 'Width of the sheet\'s lines'), 'Sheet Line Width'), 2),
   gridLineNear: curved(spoken(spec('Near Line', 1, 20, 0.1, fixed(1, '×'), 'Most the lines widen near the camera'), 'Sheet Near Line Width'), 2),
   gridDistance: curved(spoken(spec('Sheet Camera', 0.3, 12, 0.1, fixed(1, '×'), 'Sheet camera\'s distance, in long sides'), 'Sheet Camera Distance'), 2),
@@ -535,6 +551,25 @@ export const SIMULATION_COLOR_SPECS = {
 } satisfies Record<string, SimulationColorSpec>
 
 export type SimulationColorKey = keyof typeof SIMULATION_COLOR_SPECS
+
+// A shape of the field, kept in the store as it is written: words, 'path:' and an SVG path's data, or
+// 'image:' and a picture's address ('' is the field; shape_spec.ts reads it). Edited in a text row
+// (SettingShape), set through the agent API as that text and switched at a key's second along a film's
+// track; the scene takes the places it is spread over from the table the page or a film makes of it
+// (shape_table.ts, scene.setShape)
+export interface SimulationShapeSpec {
+  label: string
+  // In the row's context menu (at most 42 characters)
+  hint: string
+}
+
+// The full explanation of each is SIMULATION_SHAPE_DESCRIPTIONS in setting_descriptions.ts
+export const SIMULATION_SHAPE_SPECS = {
+  shapeA: { label: 'Shape A', hint: 'Words, path:… or image:…; empty = field' },
+  shapeB: { label: 'Shape B', hint: 'The shape a morph goes to; empty = field' }
+} satisfies Record<string, SimulationShapeSpec>
+
+export type SimulationShapeKey = keyof typeof SIMULATION_SHAPE_SPECS
 
 // The settings only the stylized lens reads; the ray traced lens, the default, leaves them alone
 export const STYLIZED_LENS_KEYS = [

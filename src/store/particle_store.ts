@@ -448,6 +448,29 @@ export interface ParticleState extends FlowState {
   planetHaze: number
   planetHazeColor: string
   planetParallax: number
+  // A shape the field gathers into (shape_spec.ts, shape_table.ts, field_step.ts): how much of its matter it holds
+  // (0 = none) and the share of the field that is; the two shapes as written ('' = the field) and how far it is
+  // from A to B, how far its particles take turns at that and how far each keeps its share of the way along
+  // the shape; its middle in shares of the frame, its height as a share of the frame's and its turn in degrees;
+  // the seconds a particle takes to settle and how far it runs past; its scatter, its particles' own circling
+  // and its turns a second, as shares of its height; and in 3D how far it turns to face the camera
+  shape: number
+  shapeShare: number
+  shapeA: string
+  shapeB: string
+  shapeMorph: number
+  shapeStagger: number
+  shapeShuffle: number
+  shapeX: number
+  shapeY: number
+  shapeSize: number
+  shapeTurn: number
+  shapeGather: number
+  shapeBounce: number
+  shapeSpread: number
+  shapeStir: number
+  shapeStirRate: number
+  shapeFace: number
   // The space lattice (space_lattice.ts): brightness (0 = off), its cell in black hole radii, and how
   // strongly its nodes are pulled in, in shadow radii of the slowing of time
   gridLattice: number
@@ -963,6 +986,23 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   planetHaze: 0,
   planetHazeColor: '#8fb8ff',
   planetParallax: 20,
+  shape: 0,
+  shapeShare: 0.5,
+  shapeA: '',
+  shapeB: '',
+  shapeMorph: 0,
+  shapeStagger: 0.5,
+  shapeShuffle: 0,
+  shapeX: 0.5,
+  shapeY: 0.5,
+  shapeSize: 0.5,
+  shapeTurn: 0,
+  shapeGather: 1.5,
+  shapeBounce: 0.15,
+  shapeSpread: 0.004,
+  shapeStir: 0.006,
+  shapeStirRate: 1.5,
+  shapeFace: 1,
   gridLatticeLine: 1.5,
   gridLatticeGain: 1.6,
   gridLatticeReach: 6,

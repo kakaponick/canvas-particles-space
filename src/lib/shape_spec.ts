@@ -1,0 +1,90 @@
+// What a shape of the field is written as (Shape A, Shape B): words, an SVG path or a picture used as a mask.
+// This module only reads the text, with no canvas and no network, so the agent API, films and the audit can
+// check a shape anywhere; shape_table.ts turns one into the places its particles gather at.
+//
+//   'ТЫ'                    words, lines split by \n, in the title's face (Unbounded, bold); the same as 'text:ТЫ'
+//   'text:path:...'         words that begin with a prefix are written after text:
+//   'path:M0 0 L10 0 ...'   an SVG path's data, filled; its own box sets its size
+//   'image:shapes/x.svg'    a picture: its opaque part where it has any transparency, else its light
+//   ''                      no shape: the field
+
+export type ShapeSpec =
+  | { kind: 'text', text: string }
+  | { kind: 'path', path: string }
+  | { kind: 'image', src: string }
+
+// The places a shape is spread over (shape_table.ts makes them): a texture of this many a side holds them
+// (field_feedback.ts)
+export const SHAPE_SIDE = 256
+export const SHAPE_POINTS = SHAPE_SIDE * SHAPE_SIDE
+
+export interface ShapeTable {
+  // Where each place stands, x then y, in the shape's own unit: its height is 1 and its middle at 0, y down
+  points: Float32Array
+  // How many places it holds (SHAPE_POINTS but for a shape too thin to take that many)
+  count: number
+  // The side of the square of the shape each place stands for, in the same unit: a particle is scattered
+  // over it, so the shape is filled whatever the number of particles
+  cell: number
+  // Width over height
+  aspect: number
+}
+
+// The settings that hold a shape as it is written
+export const SHAPE_KEYS = ['shapeA', 'shapeB'] as const
+export type ShapeKey = typeof SHAPE_KEYS[number]
+export const isShapeKey = (key: string): key is ShapeKey => (SHAPE_KEYS as readonly string[]).includes(key)
+
+// The longest text a shape is written in, so a mistake cannot hand the page megabytes to draw
+export const SHAPE_TEXT_LIMIT = 200_000
+
+// An SVG path's data: its commands, numbers and separators, starting with a move
+const PATH_DATA = /^[Mm][MmLlHhVvCcSsQqTtAaZz0-9eE+\-.,\s]*$/
+
+/**
+ * Reads a shape as it is written; null for no shape. Throws with what to write instead when the text is no
+ * shape: an empty path or picture, or path data with something besides its commands and numbers.
+ */
+export function readShapeSpec (written: string): ShapeSpec | null {
+  if (written.length > SHAPE_TEXT_LIMIT) throw new Error(`a shape is at most ${SHAPE_TEXT_LIMIT} characters, got ${written.length}`)
+  const text = written.trim()
+  if (text === '') return null
+  if (text.startsWith('path:')) {
+    const path = text.slice(5).trim()
+    if (!PATH_DATA.test(path)) throw new Error('path: takes an SVG path\'s data, its commands (M L H V C S Q T A Z) and numbers, starting with M, e.g. "path:M0 0 L10 0 L5 9 Z"')
+    return { kind: 'path', path }
+  }
+  if (text.startsWith('image:')) {
+    const src = text.slice(6).trim()
+    if (src === '') throw new Error('image: takes a picture\'s address: a data URL, a URL other pages may read, a file of the page (shapes/...) or, through the film server, a path on its machine')
+    return { kind: 'image', src }
+  }
+  // Words keep their own line breaks; a line that is only spaces is dropped when drawn
+  const words = text.startsWith('text:') ? text.slice(5) : text
+  return words.trim() === '' ? null : { kind: 'text', text: words }
+}
+
+/** Whether a text is a shape as written ('' included: the field). */
+export function isShapeText (value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  try {
+    readShapeSpec(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The pictures the shapes name, for a film server that hands out files of its machine. */
+export function shapePictures (written: Iterable<string>): string[] {
+  const pictures = new Set<string>()
+  for (const one of written) {
+    try {
+      const spec = readShapeSpec(one)
+      if (spec?.kind === 'image') pictures.add(spec.src)
+    } catch {
+      // A shape that is no shape is told by the check that reads it
+    }
+  }
+  return [...pictures]
+}

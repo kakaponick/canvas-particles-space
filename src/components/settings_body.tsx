@@ -5,6 +5,7 @@ import { FLOW_KEYS } from '../lib/flows'
 import ColorPalette from './controls/color_palette'
 import SettingSlider from './controls/setting_slider'
 import SettingColor from './controls/setting_color'
+import SettingShape from './controls/setting_shape'
 import ColorPickerInput from './controls/color_picker_input'
 import SettingsSection, { SettingsFine, SettingsRow, SettingsSwitch } from './controls/settings_section'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
@@ -211,6 +212,37 @@ function SettingsBody () {
           <SettingSlider field="particleSizeMin" />
         </SettingsFine>
       </ParticlesSection>
+
+      <SettingsSection id="shape" title="Shape" help="Particles gather into words or a picture">
+        {/* What it is, how much of the field it holds and its way to the second shape, then where it stands,
+            then how fast it gathers */}
+        <div className="flex flex-col gap-1">
+          <SettingShape field="shapeA" />
+          <SettingShape field="shapeB" />
+        </div>
+        <div className="mt-3 flex flex-col gap-1">
+          <SettingSlider field="shape" />
+          <SettingSlider field="shapeShare" />
+          <SettingSlider field="shapeMorph" />
+        </div>
+        <div className="mt-3 flex flex-col gap-1">
+          <SettingSlider field="shapeX" />
+          <SettingSlider field="shapeY" />
+          <SettingSlider field="shapeSize" />
+          <SettingSlider field="shapeTurn" />
+        </div>
+        <SettingSlider field="shapeGather" />
+        <SettingsFine id="shape">
+          {/* How a particle settles and stays lit, how a morph moves, and how it stands in 3D */}
+          <SettingSlider field="shapeBounce" />
+          <SettingSlider field="shapeSpread" />
+          <SettingSlider field="shapeStir" />
+          <SettingSlider field="shapeStirRate" />
+          <SettingSlider field="shapeStagger" />
+          <SettingSlider field="shapeShuffle" />
+          <SettingSlider field="shapeFace" />
+        </SettingsFine>
+      </SettingsSection>
 
       <SettingsSection id="lighting" title="Particle Lighting">
         {/* Brightness, then the opacity range, then the pulse */}

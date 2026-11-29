@@ -14,7 +14,7 @@ import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, colorToCss, introParamName, ty
 import { CUE_LAYERS, INTRO_LAYERS, INTRO_LAYER_NOTES, type IntroLayer } from './intro_tracks'
 import { TITLE_FONTS, type TitleFontKey } from './title_sprite'
 import {
-  ALL_SETTING_KEYS, COLORS, INTRO_KEYS, SETTING_KEYS, SLIDERS, TOGGLES, asBoolean, asNumber, clamp, fail, findPreset,
+  ALL_SETTING_KEYS, COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TOGGLES, asBoolean, asNumber, clamp, fail, findPreset,
   parseIntroValue, parseSettings, pickKeys, sliderName, unknownKey, type Patch
 } from './agent_values'
 import { FILM_GUIDE, planFilm } from './film'
@@ -26,7 +26,7 @@ import { FRACTAL_GUIDE } from './fractal'
 import { checkFractal, previewFractal, renderFractal } from './fractal_render'
 import { REEL_GUIDE, isReel } from './reel'
 import { checkReel, previewReel, renderReel, type ReelOptions } from './reel_render'
-import { INTRO_PARAM_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS } from './setting_descriptions'
+import { INTRO_PARAM_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_SHAPE_DESCRIPTIONS } from './setting_descriptions'
 
 // Defaults of the switches that are kept per device and so are not in the Default preset
 const DEVICE_TOGGLE_DEFAULTS: Record<string, boolean> = { fpsCounter: false }
@@ -87,6 +87,7 @@ const matches = (filter: string | undefined, ...texts: string[]) =>
 // What each setting means at length (setting_descriptions.ts), by its key
 const settingText = SIMULATION_SETTING_DESCRIPTIONS as Record<string, string>
 const colorText = SIMULATION_COLOR_DESCRIPTIONS as Record<string, string>
+const shapeText = SIMULATION_SHAPE_DESCRIPTIONS as Record<string, string>
 
 function describeSettings (filter?: string) {
   const state = useParticleStore.getState() as unknown as Record<string, unknown>
@@ -100,12 +101,15 @@ function describeSettings (filter?: string) {
   const colors = Object.entries(COLORS)
     .filter(([key, spec]) => matches(filter, key, sliderName(spec), colorText[key]))
     .map(([key, spec]) => ({ key, label: sliderName(spec), value: state[key], default: defaults[key], type: 'colour', hint: spec.hint, description: colorText[key] }))
+  const shapes = Object.entries(SHAPES)
+    .filter(([key, spec]) => matches(filter, key, spec.label, shapeText[key]))
+    .map(([key, spec]) => ({ key, label: spec.label, value: state[key], default: defaults[key], type: 'shape', hint: spec.hint, description: shapeText[key] }))
   const other = [
     { key: 'colorPalette', value: state.colorPalette, description: 'Star colours: array of { r, g, b (0-255), enabled, percent }.' },
     { key: 'backgroundR', value: state.backgroundR, description: 'Background red, 0-255 (also backgroundG, backgroundB).' },
     { key: 'frameRateCap', value: state.frameRateCap, description: `Frame rate limit in FPS, ${FRAME_RATE_CAP_MIN}-${FRAME_RATE_CAP_MAX}; 0 is no limit (per device, not in presets).` }
   ].filter(entry => matches(filter, entry.key, entry.description))
-  return { sliders, toggles, colors, other }
+  return { sliders, toggles, colors, shapes, other }
 }
 
 function getSettings (keys?: string | string[]) {

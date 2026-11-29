@@ -3,7 +3,8 @@
 // by films (film.ts). Every check fails with a reason an agent can act on.
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
-import { SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, type SimulationColorSpec, type SimulationSettingSpec } from './simulation_specs'
+import { SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec } from './simulation_specs'
+import { readShapeSpec } from './shape_spec'
 import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, cssToColor, type IntroParamKey } from './intro_params'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
 
@@ -14,6 +15,8 @@ export const SLIDERS = SIMULATION_SETTING_SPECS as Record<string, SimulationSett
 export const sliderName = (spec: SimulationSettingSpec | SimulationColorSpec) => spec.spokenName ?? spec.label
 // The colour settings: each takes '#rrggbb' and moves channel by channel along a film's track
 export const COLORS = SIMULATION_COLOR_SPECS as Record<string, SimulationColorSpec>
+// The shapes of the field: each takes its shape as written (shape_spec.ts) and switches at a key's second
+export const SHAPES = SIMULATION_SHAPE_SPECS as Record<string, SimulationShapeSpec>
 export const TOGGLES: Record<string, string> = {
   fieldEnabled: 'The particle field: the flight through space and everything gravity does with it. false steps and draws no particle of it, so the flows, the grids and the lens are the whole scene and a step costs almost nothing; turned on again the field is made anew at every depth.',
   blackHoleFollowing: 'The black hole follows the cursor; false anchors it at blackHoleX, blackHoleY.',
@@ -88,6 +91,17 @@ export function asColor (key: string, value: unknown) {
   return fail(`${key} takes a colour as '#rrggbb', got ${JSON.stringify(value)}`)
 }
 
+// A shape as written: words, 'path:' and an SVG path's data, 'image:' and a picture's address, or '' for the field
+export function asShape (key: string, value: unknown) {
+  if (typeof value !== 'string') fail(`${key} takes a shape as text: words, 'path:' and an SVG path's data, 'image:' and a picture's address, or '' for none; got ${JSON.stringify(value)}`)
+  try {
+    readShapeSpec(value)
+  } catch (error) {
+    fail(`${key}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  return value
+}
+
 export function asChannel (key: string, value: unknown) {
   return Math.round(clamp(asNumber(key, value), 0, 255))
 }
@@ -132,6 +146,8 @@ export function parseSettings (patch: unknown, known: readonly string[]) {
       next[key] = asBoolean(key, value)
     } else if (key in COLORS) {
       next[key] = asColor(key, value)
+    } else if (key in SHAPES) {
+      next[key] = asShape(key, value)
     } else if (key === 'colorPalette') {
       next.colorPalette = asPalette(value)
     } else if (key === 'backgroundR' || key === 'backgroundG' || key === 'backgroundB') {

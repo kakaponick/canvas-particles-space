@@ -99,8 +99,9 @@ async function ensureScreen () {
 function branchOf () {
   try {
     const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
-    // A branch standing where master stands shows what master shows
-    return git('rev-parse', 'HEAD') === git('rev-parse', 'master') ? 'master' : git('rev-parse', '--abbrev-ref', 'HEAD')
+    // A branch standing where master stands shows what master shows, unless it holds work not yet committed
+    const atMaster = git('rev-parse', 'HEAD') === git('rev-parse', 'master') && git('status', '--porcelain') === ''
+    return atMaster ? 'master' : git('rev-parse', '--abbrev-ref', 'HEAD')
   } catch {
     return ''
   }

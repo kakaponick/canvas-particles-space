@@ -557,8 +557,27 @@ function listed (message) {
   return problems
 }
 
-// Pictures a film's graphics may name by a path on this machine
+// Pictures a film's graphics may name by a path on this machine, and what a shape of the field takes besides
 const PICTURES = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif']
+const SHAPE_PICTURES = [...PICTURES, '.svg']
+
+// The pictures a film's shapes of the field name ('image:' and an address, in shapeA and shapeB at its start
+// and along its tracks), each with where it is written
+function shapePictures (written) {
+  const found = []
+  const settings = written?.settings && typeof written.settings === 'object' ? written.settings : {}
+  const tracks = written?.tracks && typeof written.tracks === 'object' ? written.tracks : {}
+  for (const key of ['shapeA', 'shapeB']) {
+    const values = [[`settings.${key}`, settings[key]]]
+    const keyframes = Array.isArray(tracks[key]) ? tracks[key] : Array.isArray(tracks[key]?.keys) ? tracks[key].keys : []
+    keyframes.forEach((keyframe, index) => values.push([`tracks.${key}[${index}]`, Array.isArray(keyframe) ? keyframe[1] : undefined]))
+    for (const [where, value] of values) {
+      const text = typeof value === 'string' ? value.trim() : ''
+      if (text.startsWith('image:')) found.push([where, text.slice(6).trim()])
+    }
+  }
+  return found
+}
 
 // The pictures a film's graphics name by a path, each handed to the page under a one-off token, as the audio
 // is. A script's paths are known only once the page has written its JSON, so the page writes it first
@@ -581,14 +600,17 @@ async function filmPictures (page, film, input) {
   const images = {}
   const missing = []
   const tokens = []
-  for (const [index, graphic] of graphics.entries()) {
-    const src = ['image', 'globe'].includes(graphic?.kind) && typeof graphic.src === 'string' ? graphic.src.trim() : ''
+  const named = [
+    ...graphics.map((graphic, index) => [`graphics[${index}].src`, ['image', 'globe'].includes(graphic?.kind) && typeof graphic.src === 'string' ? graphic.src.trim() : '', PICTURES]),
+    ...shapePictures(written).map(([where, src]) => [where, src, SHAPE_PICTURES])
+  ]
+  for (const [where, src, kinds] of named) {
     if (src === '' || src in images || ['data:', 'blob:', 'http://', 'https://'].some(start => src.toLowerCase().startsWith(start))) continue
     const file = path.resolve(process.cwd(), src)
-    if (!PICTURES.includes(path.extname(file).toLowerCase())) {
-      missing.push(`graphics[${index}].src: ${src} is not a picture this server hands out (${PICTURES.join(', ')})`)
+    if (!kinds.includes(path.extname(file).toLowerCase())) {
+      missing.push(`${where}: ${src} is not a picture this server hands out (${kinds.join(', ')})`)
     } else if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
-      missing.push(`graphics[${index}].src: no picture at ${file}`)
+      missing.push(`${where}: no picture at ${file}`)
     } else {
       const token = crypto.randomUUID()
       page.downloads.set(token, file)

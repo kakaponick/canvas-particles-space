@@ -137,6 +137,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A screenshot of a live film lands seconds after the wait (2026-11-29)
+- Wanted / got: the settled shape at 5.4 s of a `?live=` lab film in chrome-devtools; twice got a picture
+  smeared with radial strokes and took it for a defect of the shape. It was the morph that began at 6 s.
+- Cause: the wait for the film's second (`film.liveTime()` in `evaluate_script`) and `take_screenshot` are two
+  calls, and the second lands one to two seconds later while the film plays on.
+- Now: judge a second of a film by `space.mjs preview` at that second; on the live page, stop the film with
+  `film.liveStop({ keep: true })` and set the second's values before the screenshot. Still missing: a way to
+  hold the live page's film at a second.
+- Where: `films/_lab_shapes.js` (not committed), `window.space.film` in `src/lib/scene_api.ts`.
+
 ### Three narrations of one reel on one rented pod (2026-11-29)
 - Wanted / got: three texts of `films/meditation_4d` spoken on one Drama 3 pod; the pod lived 4.7 min, and after
   each voice its card sat at 0% while this machine's recognizer heard that voice's cue words, three idle spells.

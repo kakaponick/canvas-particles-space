@@ -29,6 +29,7 @@ import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
 import { turnPlanet } from './planet_map'
+import type { ShapeTable } from './shape_spec'
 
 // The crumbling title follows the black hole's gravity: at these settings (the defaults) the dust
 // travels Dust Pull and turns by this many radians at Dust Swirl 1
@@ -64,6 +65,11 @@ const SPIN_MAX = 0.998
 const FAR_CAMERA = 1e-3
 // Nothing of a black hole is drawn nearer the camera than this, in scene units
 const NEAR_DEPTH = 1
+// A shape's spring rate times Gather: a particle that sets out at rest stands within 2% of its place once
+// Gather is over, with no bounce ((1 + 6) e^-6)
+const SHAPE_SETTLE = 6
+// The shapes' places the scene keeps at most, half a megabyte each, beside the two a film or the page shows
+const SHAPE_LIBRARY = 24
 // A background star's light falls as exp(-d * d / spread), d in CSS pixels: at a Star Size of 1.55 the
 // spread is the 0.6 the shader held before the size was a setting
 const STAR_SIZE = 1.55
@@ -231,6 +237,12 @@ export interface Scene {
   // Takes a planet's map (planet_map.ts), read by the page or a film before a planet is shown: the scene reads
   // no network. Until one comes the planet is the ocean's blue
   setPlanetMap: (map: TexImageSource) => void
+  // Takes the places of a shape of the field as it is written (shape_table.ts), made by the page or a film
+  // before the shape shows; null for a text that is no shape, which is the field. A shape the scene has no
+  // places for yet keeps the last one its slot showed
+  setShape: (written: string, table: ShapeTable | null) => void
+  // Whether the scene has the places of a shape as it is written
+  hasShape: (written: string) => boolean
   // Starts again with a fresh particle field, at this moment of the intro
   restart: (input: SceneInput, introTime?: number) => void
   // Plays layers of the opening again on their own, at the black hole and as the opening times them:
@@ -265,6 +277,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let titleBuild = 0
   let titleReady: Promise<void> = Promise.resolve()
   let planetMap: TexImageSource | null = null
+  // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
+  const shapeLibrary = new Map<string, ShapeTable | null>()
+  const shapeShown: [ShapeTable | null, ShapeTable | null] = [null, null]
 
   const pointer: ScenePointer = { x: 0, y: 0, holding: false }
   const hole: Spring2D = { x: 0, y: 0, vx: 0, vy: 0 }
@@ -801,6 +816,27 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (map === planetMap) return
     planetMap = map
     renderer?.setPlanetMap(map)
+  }
+
+  function setShape (written: string, table: ShapeTable | null) {
+    shapeLibrary.delete(written)
+    shapeLibrary.set(written, table)
+    // The oldest go first, never one a slot shows: half a megabyte of places each
+    for (const [key, kept] of shapeLibrary) {
+      if (shapeLibrary.size <= SHAPE_LIBRARY) break
+      if (kept !== shapeShown[0] && kept !== shapeShown[1]) shapeLibrary.delete(key)
+    }
+  }
+
+  // The places a slot shows for what is written in it: none for no shape, the slot's last while the page
+  // still makes the new one
+  function shapeFor (slot: 0 | 1, written: string) {
+    if (written.length === 0) shapeShown[slot] = null
+    else {
+      const table = shapeLibrary.get(written)
+      if (table !== undefined) shapeShown[slot] = table
+    }
+    return shapeShown[slot]
   }
 
   function restart (from: SceneInput, introTime = 0) {
@@ -1766,6 +1802,31 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     grid.rideFar = state.gridRideFar
     grid.rideWave = state.gridRideWave
     grid.rideCut = state.gridRideCut
+    // A shape the field gathers into (stepShape in field_step.ts): laid on the screen at the black hole's
+    // depth, its height a share of the frame's, and its particles drawn to their places by a spring that
+    // settles in Gather
+    {
+      const shape = settings.shape
+      shape.a = shapeFor(0, state.shapeA)
+      shape.b = shapeFor(1, state.shapeB)
+      shape.held = shape.a || shape.b ? state.shape * state.shapeShare : 0
+      shape.morph = state.shapeMorph
+      shape.stagger = state.shapeStagger
+      shape.shuffle = state.shapeShuffle
+      shape.centerX = state.shapeX * viewportWidth
+      shape.centerY = state.shapeY * viewportHeight
+      shape.scale = state.shapeSize * viewportHeight
+      const turn = state.shapeTurn * Math.PI / 180
+      shape.turnCos = Math.cos(turn)
+      shape.turnSin = Math.sin(turn)
+      shape.rate = SHAPE_SETTLE / (Math.max(state.shapeGather, 0.001) * 60)
+      shape.damping = 1 - state.shapeBounce
+      shape.spread = state.shapeSpread
+      shape.stir = state.shapeStir
+      shape.stirRate = state.shapeStirRate
+      shape.timeBefore = animationTime - dt
+      shape.face = state.shapeFace
+    }
 
     // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn
     frame.updateScene = frameScale > 0
@@ -2743,6 +2804,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     makeTitle,
     useTitle,
     setPlanetMap,
+    setShape,
+    hasShape: (written) => written.length === 0 || shapeLibrary.has(written),
     restart,
     fire,
     placeHole,

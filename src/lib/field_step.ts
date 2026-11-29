@@ -8,12 +8,15 @@
 // speed Inertia keeps, capture at the horizon and rebirth beyond it, the light a capture leaves in the
 // photon ring, the stroke's width and opacity and the reveal of the opening. A new law of the particles is
 // a few lines of stepFlat and of stepSpace. A third loop, stepSheet, moves what lives on the sheet
-// (Particles on Sheet): matter in the main hole's equator, drawn on the sheet's surface where it stands.
+// (Particles on Sheet): matter in the main hole's equator, drawn on the sheet's surface where it stands. A
+// fourth, stepShape, holds what a shape takes (Shape): matter told where to go, drawn to its place in the
+// shape by a spring.
 // A random number is drawn from the particle's own number and the step's, so the same seed and the same
 // steps give the same field on the same machine.
 import { RING_BINS } from './ring_energy'
 import { fillInertiaStep, type PaletteSampler, type StepSettings } from './particle_simulation'
 import { SHADOW_RADII } from './orbiters'
+import { SHAPE_SIDE } from './shape_spec'
 
 // A particle's record in the buffer, in floats: its state (place and speed multiplier; kept speed and
 // alpha; pulse phase, pulse speed and colour), then what it draws this frame (the stroke's ends, its width,
@@ -124,6 +127,14 @@ export const fieldStepVertexShaderSource = (ride: string, behind: string) => `#v
   uniform vec2 u_paletteSize;   // how many colours, their whole weight
   uniform uint u_tick;          // the step's own number, mixed with the scene's seed
   uniform vec3 u_equator[3];    // Particles on Sheet in space: the main hole's equator, its two directions and the way it faces
+  // A shape (stepShape): [0] the share of the field it holds (0: none), how far from A to B, how far the
+  // particles take turns at it, how far a particle's place in B leaves its share of the way; [1] its middle
+  // on the screen and CSS pixels to its height there, how far it faces the 3D camera; [2] its turn's cosine
+  // and sine, the spring's rate in radians per 60 Hz frame and its damping; [3] the scatter and the circle's
+  // radius in its height, the circle's turns a second, the scene's clock at the step before; [4] how many
+  // places A and B hold (0: the field) and the side of the square each place stands for, in its height
+  uniform vec4 u_shape[5];
+  uniform highp sampler2D u_shapePoints;  // the places of A in its first half of rows, of B in its second
 ${ride}${behind}
   out vec4 v_place;
   out vec4 v_drift;
@@ -165,6 +176,11 @@ ${STEP_DEFINES}
   const float SHEET_PIECE = 0.04;
   // A particle on the sheet that flies this many times Gravity Reach from the hole is made anew
   const float SHEET_ESCAPE = 1.6;
+  // The shape's places a row of their texture (shape_table.ts)
+  const int SHAPE_SIDE = ${SHAPE_SIDE};
+  // The nearest a particle the shape holds comes to the flat camera, as a share of the black hole's depth:
+  // a spring that runs past its place toward the camera would draw it ever larger and at 0 nowhere
+  const float SHAPE_NEAREST = 0.05;
 
   vec4 place;
   vec4 drift;
@@ -195,6 +211,8 @@ ${STEP_DEFINES}
   vec2 strokeMeasure;
   // The particle lives on the sheet (stepSheet): its stroke lies on the surface whole
   bool sheetLaid;
+  // The word the numbers of a particle the shape holds are drawn from, the same in every step
+  uint ownWord;
 
   // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
   // Falloff 2, Newton's law, and the power the knob names otherwise
@@ -294,6 +312,166 @@ ${STEP_DEFINES}
   // the sheet
   float ownSheet () {
     return drawn(uint(gl_VertexID) * 2166136261u + 16777619u);
+  }
+
+  // ---- A shape the field gathers into (Shape) ----
+  // A share of the field, chosen by each particle's own number, leaves the field's laws for a place in a
+  // shape (Shape A, Shape B) and is drawn there as by a damped spring. Its place is its rank's along each
+  // shape's curve (shape_table.ts lays the places along a Hilbert curve), scattered over the square of the
+  // shape that place stands for and by Spread, and a morph moves it from its place in A to its place in B.
+  // It runs a small circle round its place (Stir) that the spring does not see, since what stands still
+  // draws nothing; let go, it goes back to the field's laws where it stands, with its speed share kept.
+
+  // A number in [0, 1) of this particle alone, the same in every step: below the share the shape holds it
+  // is held
+  float ownShape () {
+    return drawn(uint(gl_VertexID) * 2779096485u + 1013904223u);
+  }
+
+  // The next number in [0, 1) of a particle the shape holds, the same in every step
+  float ownNext () {
+    ownWord = ownWord * 747796405u + 2891336453u;
+    return drawn(ownWord);
+  }
+
+  // The share of the way from A to B this particle has gone: each starts at a moment of its own, spread over
+  // Stagger of the morph, and covers its way in the rest
+  float shapeMine () {
+    float stagger = u_shape[0].z;
+    if (stagger <= 0.0) return u_shape[0].y;
+    float moment = drawn(uint(gl_VertexID) * 2146121005u + 2221713035u);
+    return clamp((u_shape[0].y - moment * stagger) / max(1.0 - stagger, 0.0001), 0.0, 1.0);
+  }
+
+  // Whether the shape holds a particle that has gone this share of the way: an empty slot is the field,
+  // which keeps what has gone less than half way from an empty A, or more than half way to an empty B
+  bool shapeHolds (float mine) {
+    return mine < 0.5 ? u_shape[4].x > 0.0 : u_shape[4].y > 0.0;
+  }
+
+  // The place of rank "rank" (0 to 1) along a shape's curve, slot 0 for A and 1 for B, in the shape's height
+  vec2 shapePlace (float rank, float count, int slot) {
+    int index = min(int(rank * count), int(count) - 1);
+    return texelFetch(u_shapePoints, ivec2(index % SHAPE_SIDE, index / SHAPE_SIDE + slot * SHAPE_SIDE), 0).xy;
+  }
+
+  // The shape in the scene: where its middle stands and what a unit of its height is across it, down it and
+  // toward its far side. It is laid on the screen at the black hole's depth, which is where it stands in the
+  // flat mode and for the 3D camera at rest, and in 3D Face Camera turns it to face the camera as it stands
+  void shapeFrame (out vec3 middle, out vec3 across, out vec3 down, out vec3 away) {
+    float toScene = s_holeDepth / s_focal;
+    float unit = u_shape[1].z * toScene;
+    middle = vec3((u_shape[1].xy - vec2(s_vanishX, s_vanishY)) * toScene, s_holeDepth);
+    across = vec3(u_shape[2].x, u_shape[2].y, 0.0) * unit;
+    down = vec3(-u_shape[2].y, u_shape[2].x, 0.0) * unit;
+    away = vec3(0.0, 0.0, unit);
+    float face = s_threeD > 0.5 ? u_shape[1].w : 0.0;
+    if (face > 0.0) {
+      // The camera sees a point p at q = A (p - c) + b, so what it sees where the camera at rest would (q = p)
+      // stands at c + A^T (p - b)
+      vec3 seen = middle - vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+      vec3 faced = vec3(0.0, 0.0, s_holeDepth) + u_pose[0].xyz * seen.x + u_pose[1].xyz * seen.y + u_pose[2].xyz * seen.z;
+      middle = mix(middle, faced, face);
+      across = mix(across, u_pose[0].xyz * across.x + u_pose[1].xyz * across.y, face);
+      down = mix(down, u_pose[0].xyz * down.x + u_pose[1].xyz * down.y, face);
+      away = mix(away, u_pose[2].xyz * away.z, face);
+    }
+  }
+
+  // The loop of a particle the shape holds. The spring's motion is worked out exactly over the step, so it is
+  // the same at any frame rate: from x0 off its place at speed v0, after t frames it is
+  // e^(-zeta w t) (x0 cos(wd t) + (v0 + zeta w x0) sin(wd t) / wd) off it, wd = w sqrt(1 - zeta^2). The
+  // flight, the holes and the horizon leave it alone
+  void stepShape (float mine) {
+    uint id = uint(gl_VertexID);
+    // Its rank along the curve: the multiples of the golden ratio, as even as numbers come for any count of
+    // the field, so the shape's places are taken evenly whatever share of it the shape holds. In B it is moved
+    // along the curve by up to Shuffle of it
+    float rankA = float((id * 2654435769u) >> 8u) / 16777216.0;
+    float rankB = fract(rankA + u_shape[0].w * drawn(id * 3812015801u + 1759714725u));
+    ownWord = id * 1597334677u + 3266489917u;
+    vec2 inCell = vec2(ownNext(), ownNext()) - 0.5;
+    vec3 scatter = (vec3(ownNext(), ownNext(), ownNext()) + vec3(ownNext(), ownNext(), ownNext()) - 1.0) * u_shape[3].x;
+    // Its circle: a half to one and a half of Stir, 0.6 to 1.4 of Stir Rate, either way round
+    float circle = u_shape[3].y * (0.5 + ownNext());
+    float pace = u_shape[3].z * (0.6 + 0.8 * ownNext()) * (ownNext() < 0.5 ? -1.0 : 1.0);
+    float phase = ownNext();
+    vec2 local = vec2(0.0);
+    if (u_shape[4].x > 0.0) local = shapePlace(rankA, u_shape[4].x, 0) + inCell * u_shape[4].z;
+    if (u_shape[4].y > 0.0) {
+      vec2 inB = shapePlace(rankB, u_shape[4].y, 1) + inCell * u_shape[4].w;
+      local = u_shape[4].x > 0.0 ? mix(local, inB, mine) : inB;
+    }
+    local += scatter.xy;
+    vec3 middle;
+    vec3 across;
+    vec3 down;
+    vec3 away;
+    shapeFrame(middle, across, down, away);
+    vec3 home = middle + across * local.x + down * local.y + away * scatter.z;
+    float turnNow = TWO_PI * fract(pace * s_time + phase);
+    float turnWas = TWO_PI * fract(pace * u_shape[3].w + phase);
+    vec3 circleNow = (across * cos(turnNow) + down * sin(turnNow)) * circle;
+    vec3 circleWas = (across * cos(turnWas) + down * sin(turnWas)) * circle;
+
+    vec3 was = place.xyz;
+    vec3 off = was - circleWas - home;
+    vec3 speed = drift.xyz;
+    float t = s_frameScale;
+    float rate = u_shape[2].z;
+    float zeta = u_shape[2].w;
+    float decay = exp(-zeta * rate * t);
+    float ringing = rate * sqrt(max(1.0 - zeta * zeta, 0.0));
+    float swing = cos(ringing * t);
+    float sinOver = ringing * t > 0.0001 ? sin(ringing * t) / ringing : t;
+    vec3 nextOff = decay * (off * swing + (speed + zeta * rate * off) * sinOver);
+    speed = decay * (speed * swing - (zeta * rate * speed + rate * rate * off) * sinOver);
+    vec3 at = home + nextOff + circleNow;
+    bool inSpace = s_threeD > 0.5;
+    if (!inSpace && at.z < SHAPE_NEAREST * s_holeDepth) {
+      at.z = SHAPE_NEAREST * s_holeDepth;
+      speed.z = max(speed.z, 0.0);
+    }
+    place.xyz = at;
+    drift.xyz = speed;
+
+    vec2 vanish = vec2(s_vanishX, s_vanishY);
+    if (!inSpace) {
+      vec2 start = was.xy * (s_focal / was.z) + vanish;
+      vec2 end = at.xy * (s_focal / at.z) + vanish;
+      moved = end != start;
+      strokeEnds = vec4(start, end);
+      strokeLook = vec2(at.z / s_farZ, 1.0);
+      strokeMeasure = vec2(length(end - start), length(end - vec2(s_revealX, s_revealY)));
+      return;
+    }
+    // In 3D as stepSpace sees a particle: where it stood through the camera of the frame before, where it
+    // stands through this one, and its own move through this one alone
+    float pivot = s_holeDepth;
+    float worldPerPixel = pivot / s_focal;
+    vec3 wasFromPivot = vec3(was.xy, was.z - pivot);
+    vec3 atFromPivot = vec3(at.xy, at.z - pivot);
+    vec3 seenFrom = vec3(dot(u_poseFrom[0].xyz, wasFromPivot), dot(u_poseFrom[1].xyz, wasFromPivot), dot(u_poseFrom[2].xyz, wasFromPivot)) +
+      vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w);
+    vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+    vec3 seenWas = vec3(dot(u_pose[0].xyz, wasFromPivot), dot(u_pose[1].xyz, wasFromPivot), dot(u_pose[2].xyz, wasFromPivot)) + offset;
+    vec3 seenTo = vec3(dot(u_pose[0].xyz, atFromPivot), dot(u_pose[1].xyz, atFromPivot), dot(u_pose[2].xyz, atFromPivot)) + offset;
+    float own = seenWas.z >= NEAR && seenTo.z >= NEAR ? length(seenTo.xy / seenTo.z - seenWas.xy / seenWas.z) * s_focal : -1.0;
+    if (seenFrom.z < NEAR || seenTo.z < NEAR) {
+      if (seenFrom.z < NEAR && seenTo.z < NEAR) return;
+      float cut = (NEAR - seenFrom.z) / (seenTo.z - seenFrom.z);
+      if (seenFrom.z < NEAR) seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+      else seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+    }
+    vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
+    vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
+    if (end == start) return;
+    moved = true;
+    strokeEnds = vec4(start, end);
+    strokeAway = vec2(seenFrom.z, seenTo.z) / worldPerPixel;
+    strokeLook = vec2(min(seenTo.z / s_farZ, 1.0), 1.0);
+    vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, pivot);
+    strokeMeasure = vec2(own < 0.0 ? length(end - start) : own, length(at - blast) / worldPerPixel);
   }
 
   // ---- Particles on Sheet: matter that lives in the main hole's equator ----
@@ -1135,6 +1313,7 @@ ${STEP_DEFINES}
     rideFrom = vec3(0.0);
     rideTo = vec3(0.0);
     sheetLaid = false;
+    ownWord = 0u;
     horizonAt = vec3(0.0);
     horizonRadius = 0.0;
     seed = (uint(gl_VertexID) * 2654435761u) ^ (u_tick * 2246822519u + 3266489917u);
@@ -1144,7 +1323,15 @@ ${STEP_DEFINES}
     // Particles on Sheet: this share of the field lives on the sheet, chosen by each particle's own number,
     // and passes between the sheet and the flight as it changes, made anew where it now belongs
     bool onSheet = u_ride.x > 0.0 && ownSheet() < u_ride.x;
-    if (!onSheet && s_burst > 0.0 && held && drawn((uint(gl_VertexID) * 2891336453u) ^ (uint(s_burstSeed) * 747796405u + 1013904223u)) < s_burst) {
+    // A shape holds the share of the rest it is given, chosen by each particle's own number, while the morph
+    // has it in a shape and not in the field
+    float mine = 0.0;
+    bool shaped = !onSheet && u_shape[0].x > 0.0 && ownShape() < u_shape[0].x;
+    if (shaped) {
+      mine = shapeMine();
+      shaped = shapeHolds(mine);
+    }
+    if (!onSheet && !shaped && s_burst > 0.0 && held && drawn((uint(gl_VertexID) * 2891336453u) ^ (uint(s_burstSeed) * 747796405u + 1013904223u)) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();
     } else {
@@ -1154,6 +1341,7 @@ ${STEP_DEFINES}
       bool sheetPlace = place.w == SHEET_PLACE;
       if (onSheet != sheetPlace) reborn = 1;
       else if (onSheet) stepSheet();
+      else if (shaped) stepShape(mine);
       else if (place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit)) reborn = 1;
       else if (s_threeD > 0.5) stepSpace();
       else stepFlat();

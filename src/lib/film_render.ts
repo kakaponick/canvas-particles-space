@@ -14,6 +14,8 @@ import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } f
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
 import { readPlanetMap } from './planet_map'
+import { makeShapeTable } from './shape_table'
+import { filmShapes } from './film'
 import { clamp, fail } from './agent_values'
 import { createFramePacker, packable, type FramePacker } from './frame_pack'
 
@@ -198,6 +200,17 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     const showsPlanet = plan.settings.planet > 0 ||
       plan.tracks.some(track => track.key === 'planet' && track.target === 'settings' && track.values.some(value => value > 0))
     if (showsPlanet) scene.setPlanetMap(await readPlanetMap())
+    // Every shape the film writes, so no frame waits for one (shape_table.ts)
+    await Promise.all(filmShapes(plan).map(async written => {
+      let table
+      try {
+        table = await makeShapeTable(written, imageUrls, FONT_WAIT_MS)
+      } catch (error) {
+        throw new Error(`settings: the shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${error instanceof Error ? error.message : String(error)}`)
+      }
+      scene.setShape(written, table)
+      second?.scene.setShape(written, table)
+    }))
     cueTitles = await Promise.all(plan.cues.map(cue => cue.title ? scene.makeTitle(titleStyle(plan, cue.title, cue.params), FONT_WAIT_MS) : null))
     // The film's words for the second scene of each later round, drawn once: drawn again with each, they
     // would cost a frame's time of the main thread

@@ -11,12 +11,13 @@ import { DEFAULT_TITLE_TEXT, type TitleText } from '../store/intro_debug_store'
 import { BUILT_IN_INTRO_PRESETS, useIntroPresetStore } from '../store/intro_preset_store'
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
 import { STYLIZED_LENS_KEYS } from './simulation_specs'
+import { readShapeSpec } from './shape_spec'
 import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, TITLE_DRAWN_KEYS, colorToCss, cssToColor, type IntroParamKey, type IntroParams } from './intro_params'
 import { CUE_LAYERS, INTRO_LAYERS, type CueLayer, type IntroLayer } from './intro_tracks'
 import { TITLE_FONTS, type TitleFontKey } from './title_sprite'
 import { captionKeys, captionLetters, parseCaption, strangeLetters, type CaptionRun } from './caption_text'
 import {
-  COLORS, INTRO_KEYS, SETTING_KEYS, SLIDERS, TOGGLES, asBoolean, asColor, asNumber, clamp, fail, findPreset, parseIntroValue, parseSettings,
+  COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TOGGLES, asBoolean, asColor, asNumber, asShape, clamp, fail, findPreset, parseIntroValue, parseSettings,
   unknownKey, type Patch
 } from './agent_values'
 
@@ -237,6 +238,9 @@ export interface FilmTrack {
   color: boolean
   // A switch: its values are 0 and 1, and it flips at a key's second instead of moving towards it
   toggle: boolean
+  // A shape of the field as written (shapeA, shapeB): its values are places in this list, and it switches at
+  // a key's second as a switch flips
+  words?: string[]
   times: number[]
   values: number[]
   // How the value arrives at each key from the one before
@@ -542,7 +546,7 @@ export function readKeyframes (where: string, source: unknown, duration: number,
 function readTracks (source: unknown, duration: number, notes: string[], attempt: Attempt): FilmTrack[] {
   if (source === undefined) return []
   if (!isObject(source)) fail('tracks take an object: { settingKey: [[seconds, value], ...] }')
-  const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), 'backgroundR', 'backgroundG', 'backgroundB', ...INTRO_KEYS]
+  const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), ...Object.keys(SHAPES), 'backgroundR', 'backgroundG', 'backgroundB', ...INTRO_KEYS]
   const readTrack = (key: string, keyframes: unknown): FilmTrack => {
     const slider = SLIDERS[key]
     if (slider) {
@@ -559,6 +563,18 @@ function readTracks (source: unknown, duration: number, notes: string[], attempt
     // A colour setting moves as 0xRRGGBB, channel by channel, and is written back as the text the store keeps
     if (key in COLORS) {
       return { key, target: 'settings' as const, color: true, toggle: false, ...readKeyframes(`tracks.${key}`, keyframes, duration, value => cssToColor(asColor(`tracks.${key}`, value))) }
+    }
+    // A shape switches at a key's second to the shape written there; Shape Morph is what moves between two
+    if (key in SHAPES) {
+      const words: string[] = []
+      const keys = readKeyframes(`tracks.${key}`, keyframes, duration, value => {
+        const shape = asShape(`tracks.${key}`, value)
+        const at = words.indexOf(shape)
+        if (at >= 0) return at
+        words.push(shape)
+        return words.length - 1
+      })
+      return { key, target: 'settings' as const, color: false, toggle: true, words, ...keys }
     }
     if (key === 'colorPalette') fail('tracks.colorPalette: the palette cannot move along keyframes; set it in settings')
     if (key === 'blackHoleFollowing') fail('tracks.blackHoleFollowing: a film has no cursor to follow; move the black hole with blackHoleX and blackHoleY')
@@ -1443,9 +1459,11 @@ function noteSeam (plan: FilmPlan, own: Patch) {
   const { notes, settings } = plan
   const end = plan.frames / plan.fps
   const at = `${seconds(end)} s`
-  const word = (track: FilmTrack, value: number) => track.toggle
-    ? (track.target === 'layers' ? (value === 1 ? 'on' : 'off') : String(value === 1))
-    : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
+  const word = (track: FilmTrack, value: number) => track.words
+    ? shapeWords(track.words[value])
+    : track.toggle
+      ? (track.target === 'layers' ? (value === 1 ? 'on' : 'off') : String(value === 1))
+      : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
   const differs = (a: number, b: number) => Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))
   for (const track of plan.tracks) {
     const first = trackValue(track, 0)
@@ -1509,11 +1527,21 @@ export const filmFade = (plan: FilmPlan, time: number) => plan.fade ? trackValue
 
 // Keys above which a track is taken for a path drawn by a function, not written by hand
 const LONG_TRACK = 24
+// The most of a shape's text a timeline line shows
+const SHAPE_WORDS = 40
+
+// A shape as a timeline line names it: quoted, its first characters only, '' for the field
+const shapeWords = (shape: string | undefined) => {
+  const text = (shape ?? '').replace(/\s+/g, ' ')
+  return JSON.stringify(text.length > SHAPE_WORDS ? text.slice(0, SHAPE_WORDS) + '…' : text)
+}
 
 function trackWords (track: FilmTrack) {
-  const word = (value: number) => track.toggle
-    ? (track.target === 'layers' ? (value === 1 ? 'on' : 'off') : String(value === 1))
-    : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
+  const word = (value: number) => track.words
+    ? shapeWords(track.words[value])
+    : track.toggle
+      ? (track.target === 'layers' ? (value === 1 ? 'on' : 'off') : String(value === 1))
+      : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
   // A path drawn by a function is hundreds of keys: its ends and how far it goes say more than its first six
   const drawn = track.values.length > LONG_TRACK && !track.toggle && !track.color
   const [lowest, highest] = drawn ? extent(track.values) : [0, 0]
@@ -1656,6 +1684,18 @@ export function trackValue (track: FilmTrack, time: number) {
 }
 
 // Writes every track's value at this second of the film into the plan's settings, intro parameters and layers
+// Every shape a film writes (shapeA, shapeB at its start and along its tracks) that is not the field, each once
+export function filmShapes (plan: FilmPlan): string[] {
+  const settings = plan.settings as unknown as Record<string, unknown>
+  const written = new Set<string>()
+  for (const key of Object.keys(SHAPES)) {
+    const start = settings[key]
+    if (typeof start === 'string') written.add(start)
+  }
+  for (const track of plan.tracks) for (const word of track.words ?? []) written.add(word)
+  return [...written].filter(shape => readShapeSpec(shape) !== null)
+}
+
 export function applyTracks (plan: FilmPlan, time: number) {
   const settings = plan.settings as unknown as Record<string, number | boolean | string>
   const params = plan.params as unknown as Record<string, number>
@@ -1663,6 +1703,7 @@ export function applyTracks (plan: FilmPlan, time: number) {
   for (const track of plan.tracks) {
     const value = trackValue(track, time)
     if (track.target === 'layers') hidden[track.key] = value !== 1
+    else if (track.words) settings[track.key] = track.words[value] ?? ''
     else if (track.toggle) settings[track.key] = value === 1
     else if (track.target === 'settings') settings[track.key] = track.color ? colorToCss(value) : value
     else params[track.key] = value
@@ -1738,7 +1779,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              A camera key's ease glides: no jolt at either end, and moves that follow
                              each other the same way flow through the key between them.
                              A switch takes true or false and flips at its second; a colour (describe lists
-                             them) takes '#rrggbb' and moves channel by channel. "cameraZoom" here is the
+                             them) takes '#rrggbb' and moves channel by channel; a shape (shapeA, shapeB)
+                             takes its text and switches at its second, and shapeMorph moves between the two.
+                             "cameraZoom" here is the
                              Zoom setting; the opening's own camera of that name is set in intro.params.
                              Any keyframes in a film (tracks, layers, speed, fade, a caption's or a shape's
                              values) may repeat: { "keys": [[0, 1], [4, 1.8], [11, 1.8], [19, 1]], "every": 19 }
@@ -1877,6 +1920,12 @@ Recipes
   Two black holes merging: "settings": { "companionSize": 0.7, "gridSheet": 0.5 },
                            "tracks": { "companionDistance": [[0, 9], [10, 0, "in"]] }
   Slow motion at a moment: "speed": [[0, 1], [4, 1], [5, 0.15], [8, 0.15], [9, 1]]
+  The field gathers into words and back:
+                           "settings": { "shapeA": "ТЫ", "shapeShare": 0.6 },
+                           "tracks": { "shape": [[1, 0], [3, 1, "linear"], [8, 1], [10, 0, "linear"]] }
+                           (each particle leaves the flight for its place in the word at its own moment of the
+                           ramp and flies back into the flight on the way down; shapeB with shapeMorph turns the
+                           word into another shape; .claude/skills/space-scene/references/knobs.md, "A shape")
   The flight alone slowed: "tracks": { "baseSpeed": [[0, 6], [4, 6], [5, 0.5], [8, 0.5], [9, 6]] }
                            (a particle's light is its own speed on the screen, so the slowed field dims)
   A wave from the hole:    "intro": false, "settings": { "gridSheet": 0.5 },

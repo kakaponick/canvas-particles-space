@@ -5,7 +5,7 @@
 // say is something that JSON can hold. The words of the language are SCRIPT_WORDS, told in SCRIPT_GUIDE.
 import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, type IntroParamKey } from './intro_params'
 import { CUE_LAYERS, INTRO_LAYERS } from './intro_tracks'
-import { COLORS, INTRO_KEYS, SETTING_KEYS, SLIDERS, clamp, fail, unknownKey, type Patch } from './agent_values'
+import { COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, asShape, clamp, fail, unknownKey, type Patch } from './agent_values'
 import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, planFilm } from './film'
 import { FRACTAL_HEAD_KEYS, FRACTAL_TRACKS, FRACTAL_TRACK_KEYS, fractalStart, type FractalTrackKey } from './fractal'
 import { createRandom, nextRandom } from './random'
@@ -43,8 +43,8 @@ type Path = (seconds: number, share: number) => number
 type Block = () => void
 
 interface KeyKind {
-  // A number moves any way; a colour moves with the film's own eases; a switch flips; the rest is set once
-  kind: 'number' | 'color' | 'switch' | 'once'
+  // A number moves any way; a colour moves with the film's own eases; a switch flips, a shape switches; the rest is set once
+  kind: 'number' | 'color' | 'switch' | 'once' | 'shape'
   home: 'settings' | 'params' | 'speed' | 'fade' | 'fractal'
   min: number
   max: number
@@ -94,6 +94,7 @@ function filmKindOf (key: string): KeyKind {
   if (TRACK_SWITCHES.includes(key)) return { kind: 'switch', home: 'settings', min: 0, max: 1 }
   if (BACKGROUND.includes(key)) return { kind: 'number', home: 'settings', min: 0, max: 255 }
   if (key in COLORS) return { kind: 'color', home: 'settings', min: 0, max: 0xffffff }
+  if (key in SHAPES) return { kind: 'shape', home: 'settings', min: 0, max: 0 }
   if (key === 'blackHoleFollowing') fail('blackHoleFollowing: a film has no cursor to follow; move the black hole with blackHoleX and blackHoleY')
   if (SETTING_KEYS.includes(key)) return { kind: 'once', home: 'settings', min: 0, max: 0 }
   if (!(key in DEFAULT_INTRO_PARAMS)) unknownKey(key, VALUE_KEYS)
@@ -443,6 +444,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
         }
         if (kind.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) fail(`${key} takes a number`)
         if (kind.kind === 'switch' && typeof value !== 'boolean') fail(`${key} takes true or false`)
+        if (kind.kind === 'shape') asShape(key, value)
         record(key, { at: time, line, seconds: 0, value })
       }
     },
@@ -458,6 +460,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       for (const [key, value] of values('to()', source)) {
         const kind = script.kindOf(key)
         if (kind.kind === 'switch') fail(`${key} is a switch: it flips at once, with set()`)
+        if (kind.kind === 'shape') fail(`${key} is a shape: it switches at once, with set(); to() shapeMorph carries the particles between shapeA and shapeB`)
         if (kind.kind === 'once') fail(`${key} cannot move along a film: it is set once, with set() at second 0`)
         if (kind.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) fail(`${key} takes a number`)
         if (kind.kind === 'color' && !(named && ease !== 'spring')) fail(`${key} is a colour: it moves with ${EASES.join(', ')}`)
@@ -494,6 +497,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       for (const [key, ends] of values('breathe()', source)) {
         const kind = script.kindOf(key)
         if (kind.kind === 'switch') fail(`${key} is a switch: it flips, and cannot breathe`)
+        if (kind.kind === 'shape') fail(`${key} is a shape: it switches with set(), and cannot breathe; breathe shapeMorph`)
         if (kind.kind === 'once') fail(`${key} cannot move along a film: it is set once, with set() at second 0`)
         if (!Array.isArray(ends) || ends.length !== 2) fail(`breathe(): ${key} takes its two ends, [out, in]: ${kind.kind === 'color' ? '["#203040", "#ffd27a"]' : '[1, 1.8]'}`)
         for (const one of ends) {

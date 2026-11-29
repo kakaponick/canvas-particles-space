@@ -5,6 +5,64 @@ import type { ParticleColor } from '../store/particle_store'
 import type { RingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
+import type { ShapeTable } from './shape_spec'
+
+// A shape the field gathers into (Shape, stepShape in field_step.ts), as a step reads it. The step takes it
+// in vec4s of its own (u_shape) rather than in its numbers, which a card keeps a whole vec4 apiece
+export interface ShapeStep {
+  // The share of the field held by the shape this step (Shape times Shape Share; 0 leaves the rest unread)
+  held: number
+  // The two shapes' places (shape_table.ts), null for the field
+  a: ShapeTable | null
+  b: ShapeTable | null
+  // How far from A to B, how far the particles take turns at it, and how far each one's place in B leaves
+  // its share of the way along the shape
+  morph: number
+  stagger: number
+  shuffle: number
+  // The shape's middle on the screen and CSS pixels to its height there, at the black hole's depth; the
+  // cosine and sine of its turn
+  centerX: number
+  centerY: number
+  scale: number
+  turnCos: number
+  turnSin: number
+  // The spring that draws a particle to its place: its own rate in radians per 60 Hz frame and its damping
+  // ratio (1: no overshoot)
+  rate: number
+  damping: number
+  // A particle's scatter round its place, the radius of its circle and that circle's turns a second, the
+  // first two in the shape's height; the scene's clock at the step before, where the circle was then
+  spread: number
+  stir: number
+  stirRate: number
+  timeBefore: number
+  // In 3D, how far it turns to face the camera
+  face: number
+}
+
+export function createShapeStep (): ShapeStep {
+  return {
+    held: 0,
+    a: null,
+    b: null,
+    morph: 0,
+    stagger: 0,
+    shuffle: 0,
+    centerX: 0,
+    centerY: 0,
+    scale: 1,
+    turnCos: 1,
+    turnSin: 0,
+    rate: 0,
+    damping: 1,
+    spread: 0,
+    stir: 0,
+    stirRate: 0,
+    timeBefore: 0,
+    face: 0
+  }
+}
 
 // Simulation runs in 60 Hz frame units: speeds and forces are tuned per 1/60 s
 export const REFERENCE_FPS = 60
@@ -229,6 +287,8 @@ export interface StepSettings {
   ride: number
   rideDepth: number
   sheet: GridSettings
+  // A shape the field gathers into
+  shape: ShapeStep
   // The share of the Schwarzschild radius cut out of Newton's pull (Relativity): the Paczynski-Wiita
   // potential the orbiting stars move in at 1, Newton's at 0
   relativity: number
@@ -510,6 +570,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     ride: 0,
     rideDepth: 1,
     sheet: createGridSettings(),
+    shape: createShapeStep(),
     relativity: 0,
     orbitShare: 0,
     orbitRadius: 3,

@@ -33,7 +33,8 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 
 // What the page itself is built from, gathered into one module
 const ENTRY = `
-export { SLIDERS, TOGGLES, COLORS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, INTRO_KEYS, parseSettings, parseIntroValue } from ${source('lib/agent_values.ts')}
+export { SLIDERS, TOGGLES, COLORS, SHAPES, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, INTRO_KEYS, parseSettings, parseIntroValue } from ${source('lib/agent_values.ts')}
+export { SIMULATION_SHAPE_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 export { STYLIZED_LENS_KEYS } from ${source('lib/simulation_specs.ts')}
 export { INTRO_PARAM_SPECS, DEFAULT_INTRO_PARAMS } from ${source('lib/intro_params.ts')}
 export { INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS } from ${source('lib/intro_tracks.ts')}
@@ -76,7 +77,7 @@ const attempt = (what, work) => {
 
 const registries = await loadRegistries()
 const {
-  SLIDERS, TOGGLES, COLORS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, INTRO_KEYS, parseSettings, INTRO_PARAM_SPECS,
+  SLIDERS, TOGGLES, COLORS, SHAPES, SIMULATION_SHAPE_DESCRIPTIONS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, INTRO_KEYS, parseSettings, INTRO_PARAM_SPECS,
   DEFAULT_INTRO_PARAMS, INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS, TITLE_FONTS, planFilm, FILM_SIZES, CAPTION_PLACES,
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON,
   useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, BUILT_IN_INTRO_PRESETS, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
@@ -91,7 +92,8 @@ const defaults = DEFAULT_PRESET.settings
 const sliderKeys = Object.keys(SLIDERS)
 const switchKeys = Object.keys(TOGGLES)
 const settingColorKeys = Object.keys(COLORS)
-const otherKeys = ALL_SETTING_KEYS.filter(key => !(key in SLIDERS) && !(key in TOGGLES) && !(key in COLORS))
+const shapeKeys = Object.keys(SHAPES)
+const otherKeys = ALL_SETTING_KEYS.filter(key => !(key in SLIDERS) && !(key in TOGGLES) && !(key in COLORS) && !(key in SHAPES))
 // What the page keeps about itself rather than about the scene; window.space reaches it by pause(),
 // play() and readout()
 const RUNTIME = ['isPaused', 'measuredFps', 'introComplete']
@@ -111,10 +113,28 @@ for (const key of settingColorKeys) {
   if (!HEX.test(String(state[key]))) problem(`colour "${key}": its default ${JSON.stringify(state[key])} is not '#rrggbb' in lower case`)
 }
 for (const [key, value] of Object.entries(state)) {
-  if (typeof value === 'string' && !(key in COLORS)) problem(`store value "${key}" is a string with no spec in SIMULATION_COLOR_SPECS`)
+  if (typeof value === 'string' && !(key in COLORS) && !(key in SHAPES)) problem(`store value "${key}" is a string with no spec in SIMULATION_COLOR_SPECS or SIMULATION_SHAPE_SPECS`)
+}
+// A shape of the field is text in the store with a spec and a description, its default the field
+for (const key of shapeKeys) {
+  if (!SETTING_KEYS.includes(key)) problem(`shape "${key}" has a spec but is not in SIMULATION_SETTING_KEYS, so set() refuses it`)
+  if (typeof state[key] !== 'string') problem(`shape "${key}": its default ${JSON.stringify(state[key])} is no text`)
+  if (!SIMULATION_SHAPE_DESCRIPTIONS[key]) problem(`shape "${key}" has no description in SIMULATION_SHAPE_DESCRIPTIONS, so describe says nothing of it`)
+  for (const value of ['ТЫ', 'text:path:', 'path:M0 0 L10 0 L5 9 Z', 'image:shapes/x.svg', '']) {
+    const parsed = attempt(`set({ ${key}: ${JSON.stringify(value)} })`, () => parseSettings({ [key]: value }, ALL_SETTING_KEYS))
+    if (parsed && parsed.next[key] !== value) problem(`set({ ${key}: ${JSON.stringify(value)} }) keeps ${JSON.stringify(parsed.next[key])}`)
+  }
+  for (const value of [3, null, 'path:', 'path:circle', 'image:']) {
+    try {
+      parseSettings({ [key]: value }, ALL_SETTING_KEYS)
+      problem(`set({ ${key}: ${JSON.stringify(value)} }) is taken, and is no shape`)
+    } catch {
+      // Refused, as it should be
+    }
+  }
 }
 // A hint is one line of the panel's context menu
-for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COLORS)]) {
+for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES)]) {
   if (hint.length > 42) problem(`"${key}": its hint is ${hint.length} characters, more than the 42 a line holds: ${hint}`)
 }
 
@@ -171,6 +191,17 @@ if (tinted) {
   for (const key of settingColorKeys) {
     if (tinted.settings[key] !== '#804000') problem(`film.tracks.${key}: half way from #000000 to #ff8000 the setting is ${JSON.stringify(tinted.settings[key])}, not "#804000"`)
   }
+}
+// A shape switches at a key's second to the text written there
+const shaped = attempt('a shape setting along a track', () => planFilm({ duration: 2, intro: false, tracks: Object.fromEntries(shapeKeys.map(key => [key, [[0, 'ТЫ'], [1, 'path:M0 0 L10 0 L5 9 Z', 'hold'], [1.5, '']]])) }))
+if (shaped) {
+  for (const [time, expected] of [[0.5, 'ТЫ'], [1.2, 'path:M0 0 L10 0 L5 9 Z'], [2, '']]) {
+    registries.applyTracks(shaped, time)
+    for (const key of shapeKeys) {
+      if (shaped.settings[key] !== expected) problem(`film.tracks.${key}: at ${time} s the setting is ${JSON.stringify(shaped.settings[key])}, not ${JSON.stringify(expected)}`)
+    }
+  }
+  if (shaped.notes.length > 0) problem(`film.tracks of the shapes: ${shaped.notes.join('; ')}`)
 }
 for (const key of settingColorKeys) {
   for (const value of ['red', '#12345', 0x1000000, null]) {
@@ -322,6 +353,16 @@ if (everything) {
     if (!moved.has(key)) problem(`a script cannot move "${key}", which a film moves`)
   }
   if (!everything.speed || !everything.fade) problem('a script cannot move speed or fade')
+}
+const switchedShapes = scriptPlan('a script that switches the shapes', `
+  set(Object.fromEntries(input.keys.map(key => [key, 'ТЫ'])))
+  wait(1)
+  set(Object.fromEntries(input.keys.map(key => [key, ''])))
+  wait(1)
+`, { keys: shapeKeys })
+if (switchedShapes) {
+  const moved = new Set(switchedShapes.tracks.map(track => track.key))
+  for (const key of shapeKeys) if (!moved.has(key)) problem(`a script cannot switch the shape "${key}", which a film switches`)
 }
 for (const key of choiceKeys) scriptPlan(`a script that sets the choice ${key}`, `set({ ${key}: 0 }); opening(); wait(1)`)
 
@@ -670,6 +711,7 @@ if (process.argv.includes('--keys')) {
   list('Sliders', sliderKeys)
   list('Switches', switchKeys)
   list('Colours', settingColorKeys)
+  list('Shapes', shapeKeys)
   list('Other settings', otherKeys)
   list('Kept per device, not in presets or films', DEVICE_KEYS)
   list('Intro parameters', INTRO_KEYS)
@@ -687,7 +729,7 @@ if (problems.length > 0) {
   for (const text of problems) console.log(`  - ${text}`)
   process.exit(1)
 }
-console.log(`Every knob is within reach: ${sliderKeys.length} sliders, ${switchKeys.length} switches, ${settingColorKeys.length} colours, ${otherKeys.length} other settings, ` +
+console.log(`Every knob is within reach: ${sliderKeys.length} sliders, ${switchKeys.length} switches, ${settingColorKeys.length} colours, ${shapeKeys.length} shapes, ${otherKeys.length} other settings, ` +
   `${INTRO_KEYS.length} intro parameters, ${INTRO_LAYERS.length} layers a film switches (${CUE_LAYERS.length} of them events it fires again), ` +
   `${presetNames.length} presets, ${introPresetNames.length} intro presets. ` +
   `The scene reads ${sceneReads.length} settings, all of them settable; knobs.md names every one. ` +
