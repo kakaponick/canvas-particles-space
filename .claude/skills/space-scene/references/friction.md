@@ -38,7 +38,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   same thing (`grep -n "earth" films/<reel>/clips/*.js`) and carry the change to each. The Earth is now the
   scene's own planet (`planet`, knobs.md "A planet in the hole's stead"), set by keys, so clips that set the same
   keys draw the same Earth. Still missing: the pop clips 1, 11 and 13 moved from their `globe` shapes onto it.
-- Where: `fourth_dimension_pop` clips 1, 11, 13; `films/scale/clips/01_space.js` still draws the photograph.
+- Where: `fourth_dimension_pop` clips 1, 11, 13.
 
 ### A clip's own copy of the sheet's sums (2026-11-28)
 - Wanted / got: the line of W down the wall of clip 3's well to follow the well as Well Shape turned it into

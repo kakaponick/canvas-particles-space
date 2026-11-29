@@ -234,12 +234,10 @@ const ROLE_LOOKS: Record<PowersRole, RoleLook> = {
   }
 }
 
-// One flow's turn: a role from one second to the next, the stretches its body shows in, and the settings of
-// the flow it writes at every step, its keys spelled once here
+// One flow's turn: a role over the stretches its body shows in, and the settings of the flow it writes at every
+// step of them, its keys spelled once here
 interface SlotTurn {
   role: PowersRole
-  from: number
-  to: number
   spans: PowersSpan[]
   brightness: string
   peak: number
@@ -247,6 +245,14 @@ interface SlotTurn {
   color: string
   keys: string[]
   values: number[]
+}
+
+// What a flow does in the section: its turns, and outside them the film's own values of the settings the turns
+// write that the film moves on no track (its tracks write the rest themselves)
+interface SlotPlan {
+  turns: SlotTurn[]
+  restKeys: string[]
+  restValues: unknown[]
 }
 
 // The ruler's seconds, and whether it fades in after the first and out before the last (not at the film's ends)
@@ -272,10 +278,12 @@ export interface PowersPlan {
   // settings that move hands it besides the tracks' (film_in_scene.ts)
   moves: readonly string[]
   ruler: RulerPlan | null
-  // For each flow, the roles it plays one after another (none: the film's own flow)
-  slots: SlotTurn[][]
-  // The hole carried to the middle of the bodies its flows make, from where the film rests it
-  glide: { spans: GlideSpan[], x: number, y: number } | null
+  // For each flow, the roles it plays one after another while their bodies show, and what the film has it do
+  // between them
+  slots: SlotPlan[]
+  // The hole carried to the middle of the bodies its flows make, from where the film rests it or, on an axis the
+  // film moves it along itself, from where its track has it
+  glide: { spans: GlideSpan[], x: number, y: number, trackedX: boolean, trackedY: boolean } | null
 }
 
 // How strong the ruler is at a second inside its stretch
@@ -330,7 +338,8 @@ const MAP_LAST = 26.3
 
 // The film the section is planned in: `duration` seconds on a frame `width` by `height` (video pixels `scale`
 // times the scene's), the frame's size in metres as it plays (`metresAt`), the setting keys it moves on its own
-// tracks (`tracked`) and sets at its start (`set`), and where it rests the hole (`holeAt`)
+// tracks (`tracked`) and sets at its start (`set`), where it rests the hole (`holeAt`), and the value its own
+// track or start gives a setting at a second (`value`)
 interface PowersFilm {
   duration: number
   width: number
@@ -340,12 +349,14 @@ interface PowersFilm {
   tracked: ReadonlySet<string>
   set: ReadonlySet<string>
   holeAt: readonly [number, number]
+  value: (key: string, time: number) => unknown
 }
 
 /**
  * Plans the section for a film: the shapes, captions, starting settings and timeline lines it adds, and the
- * plan applyPowers moves the settings by. A key the film sets or moves itself is the film's, and so is a flow
- * it sets or moves any key of: the section leaves them to it and says so in its notes.
+ * plan applyPowers moves the settings by. A key the film sets or moves itself is the film's. A flow is borrowed
+ * only while the body it makes shows, and the film's own values come back after; a role is left out where the
+ * film lights that flow itself. The section says so in its notes.
  */
 export function planPowers (source: PowersSource, film: PowersFilm): PowersParts {
   const { duration, width, height, scale, metresAt, holeAt } = film
@@ -476,21 +487,26 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
   const spansOf: Partial<Record<PowersBody, PowersSpan[]>> = {}
   if (bodies.has('milkyWay')) spansOf.milkyWay = roleSpans('milkyWay')
   if (bodies.has('atom')) spansOf.atom = roleSpans('atom')
-  // A flow the film sets or moves any key of is the film's: a role given it is left out
+  // A flow is borrowed while the body it makes shows: a role is left out where the film lights that flow itself
   const roleName = (role: PowersRole) => role === 'cloud' ? 'the atom\'s cloud' : `the Milky Way's ${role}`
   const roles = { ...source.roles }
   for (const role of POWERS_ROLES) {
     const slot = roles[role]
-    if (slot === null || (spansOf[ROLE_LOOKS[role].body] ?? []).length === 0) continue
-    const keys = FLOW_KEYS[slot]
-    const taken = Object.values(keys).filter(key => key !== keys.slot && own(key))
-    if (taken.length === 0) continue
+    if (slot === null) continue
+    const brightness = FLOW_KEYS[slot].brightness
+    let litAt: number | null = null
+    for (const span of spansOf[ROLE_LOOKS[role].body] ?? []) {
+      for (let time = span.from; time <= span.to && litAt === null; time += step) {
+        if (Number(film.value(brightness, time)) > 0) litAt = time
+      }
+    }
+    if (litAt === null) continue
     roles[role] = null
-    notes.push(`${taken.map(whose).join(', ')}: flow ${keys.slot} is the film's own, so powers leaves out ${roleName(role)}; give it another flow (powers.flows: { "${role}": "A" | "B" | "C" }), or null to say so`)
+    notes.push(`${whose(brightness)}: the film lights flow ${FLOW_KEYS[slot].slot} at ${seconds(litAt)} s, while ${roleName(role)} shows, so powers leaves it out; give it another flow (powers.flows: { "${role}": "A" | "B" | "C" }), or null to say so`)
   }
   // Each flow plays its roles one stretch at a time, in the order their bodies show: a stretch of the same role
   // as the one before joins its turn
-  const slots: SlotTurn[][] = FLOW_KEYS.map(() => [])
+  const turnsOf: SlotTurn[][] = FLOW_KEYS.map(() => [])
   const shows = FLOW_KEYS.map((): { role: PowersRole, span: PowersSpan }[] => [])
   for (const role of POWERS_ROLES) {
     const slot = roles[role]
@@ -501,54 +517,48 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
     list.sort((a, b) => a.span.from - b.span.from)
     const flow = FLOW_KEYS[slot]
     for (const { role, span } of list) {
-      const last = slots[slot][slots[slot].length - 1]
+      const last = turnsOf[slot][turnsOf[slot].length - 1]
       if (last && last.role === role) {
         last.spans.push(span)
-        last.to = span.to
         continue
       }
       const look = ROLE_LOOKS[role]
       // The parts a role leaves out take a flow's own defaults, so a role that follows another keeps none of its arms
       const numbers: Record<string, number> = { ArmWidth: 0.35, ArmPitch: 90, ...look.numbers }
-      slots[slot].push({
-        role, from: span.from, to: span.to, spans: [span], brightness: flow.brightness, peak: look.peak, colorKey: flow.color, color: look.color,
+      turnsOf[slot].push({
+        role, spans: [span], brightness: flow.brightness, peak: look.peak, colorKey: flow.color, color: look.color,
         keys: Object.keys(numbers).map(part => `flow${flow.slot}${part}`), values: Object.values(numbers)
       })
     }
   })
-  slots.forEach((turns, slot) => {
-    if (turns.length === 0) return
-    // A flow passes from one role to the next halfway between them, while it is dark
+  const slots: SlotPlan[] = turnsOf.map((turns, slot) => {
+    // Two roles of one flow take it in turn, never at once
     for (let index = 0; index < turns.length - 1; index++) {
-      if (turns[index + 1].from < turns[index].to) {
-        fail(`powers.flows: ${turns[index].role} and ${turns[index + 1].role} both take flow ${FLOW_KEYS[slot].slot} at once (${seconds(turns[index + 1].from)}-${seconds(turns[index].to)} s); give one of them another flow`)
+      const ends = turns[index].spans[turns[index].spans.length - 1].to
+      const begins = turns[index + 1].spans[0].from
+      if (begins < ends) {
+        fail(`powers.flows: ${turns[index].role} and ${turns[index + 1].role} both take flow ${FLOW_KEYS[slot].slot} at once (${seconds(begins)}-${seconds(ends)} s); give one of them another flow`)
       }
-      const between = (turns[index].to + turns[index + 1].from) / 2
-      turns[index].to = between
-      turns[index + 1].from = between
     }
-    turns[0].from = 0
-    turns[turns.length - 1].to = duration
+    // Between its turns the flow is the film's again: what its tracks give it, else what it starts at
+    const written = [...new Set(turns.flatMap(turn => [turn.brightness, turn.colorKey, ...turn.keys]))].filter(key => !film.tracked.has(key))
+    return { turns, restKeys: written, restValues: written.map(key => film.value(key, 0)) }
   })
   saw('milkyWay', (spansOf.milkyWay ?? []).map(span => [span.from, span.to] as const))
   // The hole carried to the middle of the bodies whose flows turn round it while they show: the galaxy's, off
   // the bodies' middle toward its centre, and the atom's, on it
   let glide: PowersPlan['glide'] = null
-  const plays = (body: PowersBody) => slots.some(turns => turns.some(turn => ROLE_LOOKS[turn.role].body === body))
+  const plays = (body: PowersBody) => slots.some(slot => slot.turns.some(turn => ROLE_LOOKS[turn.role].body === body))
   const carried: GlideSpan[] = [
     ...(plays('milkyWay') ? (spansOf.milkyWay ?? []).map(span => ({ ...span, offset: SUN_FROM_CENTRE })) : []),
     ...(plays('atom') ? (spansOf.atom ?? []).map(span => ({ ...span, offset: 0 })) : [])
   ]
   if (carried.length > 0) {
-    if (film.tracked.has('blackHoleX') || film.tracked.has('blackHoleY')) {
-      notes.push('tracks.blackHoleX, tracks.blackHoleY: the flows of the Milky Way and the atom turn round the hole, which powers carries to their middle while they show; the film moves the hole itself, so the flows turn round it wherever it is')
-    } else {
-      glide = { spans: carried, x: holeAt[0], y: holeAt[1] }
-      drives.add('blackHoleX')
-      drives.add('blackHoleY')
-      // The hole follows its place on a spring, which at its stiffest keeps up with a dive
-      start({ followFrequency: SLIDERS.followFrequency.max })
-    }
+    glide = { spans: carried, x: holeAt[0], y: holeAt[1], trackedX: film.tracked.has('blackHoleX'), trackedY: film.tracked.has('blackHoleY') }
+    drives.add('blackHoleX')
+    drives.add('blackHoleY')
+    // The hole follows its place on a spring, which at its stiffest keeps up with a dive
+    start({ followFrequency: SLIDERS.followFrequency.max })
   }
   // The Milky Way handing over to a point at the middle of the maps that follow
   if (bodies.has('milkyWay')) {
@@ -637,7 +647,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
         const cell = Math.pow(10, n)
         const fade = opacity(a, b)
         const end = b - 1e-4
-        captions.push({ text: `10^{${n}} ${unit}`, from: a, to: end, at: [x, y], anchor: 'left', align: 'left', font: 'unbounded', size: 0.05, fade: 0, plate: 0.35, ...fade })
+        captions.push({ text: `10^{${n}} ${unit}`, from: a, to: end, at: [x, y], anchor: 'left', align: 'left', font: 'unbounded', size: 0.05, fade: 0, plate: 'auto', ...fade })
         add('ruler', { ...ink, points: [[x, barY], { metres: [cell, 0], at: [x, barY] }], from: a, to: end, fade: 0, ...fade })
         add('ruler', { ...ink, points: [{ metres: [cell, 0], at: [x, barY - tick] }, { metres: [cell, 0], at: [x, barY + tick] }], from: a, to: end, fade: 0, ...fade })
       }
@@ -657,7 +667,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
       const whole = opacity(from, to)
       add('ruler', { ...ink, points: [[x, barY - tick], [x, barY + tick]], from, to, fade: 0, ...whole })
       if (source.ruler.label) {
-        captions.push({ text: source.ruler.label, from, to, at: [x, y + 0.11 * lift], anchor: 'left', align: 'left', font: 'noto', size: 0.022, color: '#9fb0c8', fade: 0, plate: 0.35, ...whole })
+        captions.push({ text: source.ruler.label, from, to, at: [x, y + 0.11 * lift], anchor: 'left', align: 'left', font: 'noto', size: 0.022, color: '#9fb0c8', fade: 0, plate: 'auto', ...whole })
       }
       timeline.push({ at: from, text: `${seconds(from)}-${seconds(to)} s  powers: the ruler, the lensed grid in powers of ten of metres with its counter` })
     }
@@ -677,7 +687,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
     }
     if (joined.length > 0) timeline.push({ at: joined[0][0], text: `${joined.map(([from, to]) => `${seconds(from)}-${seconds(to)} s`).join(', ')}  powers: ${BODY_NAMES[body]}` })
   }
-  const moves = [...new Set([...drives, ...slots.flatMap(turns => turns.flatMap(turn => [turn.brightness, turn.colorKey, ...turn.keys]))])]
+  const moves = [...new Set([...drives, ...slots.flatMap(slot => slot.turns.flatMap(turn => [turn.brightness, turn.colorKey, ...turn.keys]))])]
   return { plan: { at: source.at, bodies, drives, moves, ruler, slots, glide }, graphics, names, captions, settings, timeline, notes }
 }
 
@@ -713,18 +723,27 @@ export function applyPowers (powers: PowersPlan, settings: Record<string, unknow
     settings.plasmaDepth = Math.min(100 * (OBSERVABLE - LAST_SCATTERING) / span, SLIDERS.plasmaDepth.max)
   }
   for (let slot = 0; slot < powers.slots.length; slot++) {
-    const turns = powers.slots[slot]
-    if (turns.length === 0) continue
-    let turn = turns[turns.length - 1]
-    for (let index = 0; index < turns.length; index++) {
-      if (time < turns[index].to) {
-        turn = turns[index]
+    const plan = powers.slots[slot]
+    if (plan.turns.length === 0) continue
+    // The turn whose body shows at this second, and how lit its flow is
+    let turn: SlotTurn | null = null
+    let lit = 0
+    for (let index = 0; index < plan.turns.length && turn === null; index++) {
+      const spans = plan.turns[index].spans
+      for (let at = 0; at < spans.length; at++) {
+        if (time < spans[at].from || time > spans[at].to) continue
+        turn = plan.turns[index]
+        lit = spanWeight(spans[at], time)
         break
       }
     }
-    settings[turn.brightness] = turn.peak * spansWeight(turn.spans, time)
-    settings[turn.colorKey] = turn.color
-    for (let index = 0; index < turn.keys.length; index++) settings[turn.keys[index]] = turn.values[index]
+    if (turn) {
+      settings[turn.brightness] = turn.peak * lit
+      settings[turn.colorKey] = turn.color
+      for (let index = 0; index < turn.keys.length; index++) settings[turn.keys[index]] = turn.values[index]
+    } else {
+      for (let index = 0; index < plan.restKeys.length; index++) settings[plan.restKeys[index]] = plan.restValues[index]
+    }
   }
   const glide = powers.glide
   if (glide) {
@@ -746,19 +765,17 @@ export function applyPowers (powers: PowersPlan, settings: Record<string, unknow
     const share = offset / Math.pow(10, at)
     const x = clamp(powers.at[0] + share * Math.cos(radians(GALAXY_ANGLE)) * short / width, 0, 1)
     const y = clamp(powers.at[1] - share * Math.sin(radians(GALAXY_ANGLE)) * short / height, 0, 1)
-    settings.blackHoleX = glide.x + (x - glide.x) * carried
-    settings.blackHoleY = glide.y + (y - glide.y) * carried
+    // From where the film has the hole: its track's place, as the tracks left it this step, or its resting one
+    const fromX = glide.trackedX ? Number(settings.blackHoleX) : glide.x
+    const fromY = glide.trackedY ? Number(settings.blackHoleY) : glide.y
+    settings.blackHoleX = fromX + (x - fromX) * carried
+    settings.blackHoleY = fromY + (y - fromY) * carried
   }
 }
 
-// How lit a body's flows are at this second: up over a stretch's rise, down over its fall
-function spansWeight (spans: readonly PowersSpan[], time: number) {
-  for (let index = 0; index < spans.length; index++) {
-    const span = spans[index]
-    if (time < span.from || time > span.to) continue
-    const up = span.rise > 0 ? smooth((time - span.from) / span.rise) : 1
-    const down = span.fall > 0 ? 1 - smooth((time - (span.to - span.fall)) / span.fall) : 1
-    return up * down
-  }
-  return 0
+// How lit a body's flows are at a second inside one of its stretches: up over its rise, down over its fall
+function spanWeight (span: PowersSpan, time: number) {
+  const up = span.rise > 0 ? smooth((time - span.from) / span.rise) : 1
+  const down = span.fall > 0 ? 1 - smooth((time - (span.to - span.fall)) / span.fall) : 1
+  return up * down
 }

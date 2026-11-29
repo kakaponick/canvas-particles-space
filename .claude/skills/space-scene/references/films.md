@@ -322,9 +322,11 @@ caption('The Milky Way', 2.2, { at: [0.5, 0.86] })
 - A flow of your own that stands for a thing of the world is measured in metres (`flowAMetres`, knobs.md,
   flows): `frameMetres` alone zooms it, with or without a hole. `powers.flows` gives which flow plays which
   role, or `null` to leave a role to you.
-- A key the film sets or moves itself is the film's, and so is a flow it sets any key of, whose role
-  `powers` then leaves out (its notes say so): a film that sets `starsBrightness` has its own stars, one
-  that uses flow A itself gives the Milky Way's disc another (`powers.flows`).
+- A key the film sets or moves itself is the film's: a film that sets `starsBrightness` has its own stars.
+  A flow `powers` borrows only while the atom or the Milky Way shows and gives back after, so the film's
+  own flows can stand for other things at other stops (a disc round Cygnus X-1 before, a cluster's infall
+  after, `films/scale/clips/01_space.js`); where the film lights that flow while the body shows, the role
+  is left out and the notes say so (`powers.flows` gives it another).
 - A black hole of your own at a stop is `blackHoleSize` keys, gone below a speck and grown from where it
   is, never popped in; leave it before its shadow is 2% of the frame, or a dot sits in the middle of the
   next subject.
@@ -376,10 +378,11 @@ idea, section 1, never from its skeleton):
 - `waltz.json`: two holes closing on the sheet, their wave on it; the field a whirlpool round them (an infall leaned by a strong swirl).
 - `frame_drag.js`: frame dragging in the field: an infall that leans into a spiral as the hole spins up,
   then the mirrored spiral as the axis turns (straight infall, carried round a spinning hole).
-- `scale/scale.js`: a pull back over 61 powers of ten on one curve, the log of the frame: a black hole at
-  every scale it can have, bodies as photographs, labels that ride what they name, the lensed grid's decades
-  and zoom as the ruler, the Sun's real neighbours, a spiral galaxy of two flows, all written by hand before
-  `powers` drew them (section 9, "A pull back over orders of magnitude").
+- `scale/scale.json`: a pull back over 61 powers of ten on `powers` (section 9, "A pull back over orders of
+  magnitude"), then time run back to the Big Bang on its ruler alone: the bodies, the ruler and the Milky
+  Way are the engine's; a black hole at every scale it can have, the collider's limit, the planets, Andromeda,
+  Virgo's infall and Laniakea's motions on the flows `powers` gives back, and labels that ride what they name,
+  the film's own.
 - `flows.json`: matter told where to go: a ring from its first frame, a fall that a swirl winds, a camera
   that rises over the plane, an outflow, with the field off (the three flows).
 

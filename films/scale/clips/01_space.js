@@ -1,56 +1,34 @@
 // Sixty-one orders, the first clip: one pull back from the Planck length to the edge of the observable
 // universe, the frame's height running from 10^-34 to 10^27 metres; the second clip (02_back.js) runs time
-// back from there to the Big Bang. A black hole stands at every scale it can have, each at its true size for the frame:
-// a Planck-mass hole that evaporates, the Earth squeezed into one, Cygnus X-1 with Moscow inside its shadow,
-// Sgr A* with the Sun a dot in its middle, M87* with the whole Solar System and Voyager 1 inside its shadow.
-// Between them the proton, the atom (flow B as the electron's cloud), a virus, a cell, a man, the Earth, the
-// Sun with the Moon's orbit inside it, the Sun's real neighbours, the Milky Way (the hole taken away, so its
-// flows are measured in Lattice Unit): stars on circular orbits at its flat rotation curve, an old disc
-// (flow A), young stars lit where they are born in two arms they then drift through (flow C), and a bulge
-// turning as a wheel (flow B). Beyond it the map turns to the supergalactic
-// plane, where the nearby universe lies flat, and every galaxy is a real one: a map of 47 000 from two
-// catalogues (map_*.png, drawn by galaxy_map.py beside this file) in eleven levels a power of two apart, with
-// NASA's GALEX photographs of Andromeda and the Triangulum over it. On it the Local Group, the Virgo Cluster
-// with the infall round it (flow A), Laniakea, its motions converging on the Great Attractor (flow C), and
-// past the catalogues' reach the cosmic web (a layer of the scene whose voids merge into an even glow as the
-// frame grows), then the observable universe and, past its wall of the microwave background, the hotter
-// plasma of the young universe out to the Big Bang's horizon (the Primordial Plasma layer): never dark.
+// back from there to the Big Bang. The journey is the film's "powers" (src/lib/film_powers.ts): its keys are the
+// log of the frame's height in metres, and it draws on the way every body it knows at its true size, the
+// ruler (the lensed grid in powers of ten, with the counter and the bar of one cell), the background stars,
+// the Earth (NASA's Blue Marble on a globe), the Sun (SDO's photograph), a man, a red blood cell, the atom
+// with its electron's cloud, the Sun's real neighbours, the Milky Way of three flows on circular orbits at its
+// flat rotation curve (the hole carried to its centre), the real galaxies of two catalogues in eleven levels,
+// the cosmic web round them and the young universe's plasma past the wall of the microwave background.
 //
-// Everything is one number: L(t), the base-10 logarithm of the frame's height in metres, a monotone curve
-// through the keys below that slows at every stop. A thing of R metres is R / 10^L of the short side; the
-// hole's size, the radii of the circles, the cloud and the galaxy all read that, so they cannot drift apart.
-// Bodies stand round the frame's middle, where the hole is, so every comparison is concentric. Every thing
-// is drawn at its own size and shrinks with the pull back; what is smaller than a point (POINT) stays one,
-// and a glow is never wider than what it lies round. The ruler is
-// the lensed grid drawn in powers of ten (Grid Decades), one cell one power of ten of metres, which the
-// counter and the bar under it name; the Earth and the Sun are NASA's photographs.
+// What is this film's own is drawn here by the same frame's size (scale.L): a black hole at every scale it
+// can have, each at its true size for the frame (a Planck-mass hole that evaporates, the Earth squeezed into
+// one, Cygnus X-1 with Moscow inside its shadow and its disc (flow A), Sgr A* with the Sun a dot in its middle,
+// M87* with the Solar System and Voyager 1 inside its shadow), the collider's limit, the proton, a virus, the
+// Moon's orbit, the planets, Andromeda and the Triangulum (NASA's GALEX photographs), the Virgo Cluster with the
+// infall round it (flow A), Laniakea with its motions converging on the Great Attractor (flow C), the Hubble
+// sphere, and every word. Its flows are measured in metres, so the zoom alone sizes them, and powers borrows
+// flows A, B and C only while the atom and the Milky Way show. Labels ride what they name.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/scale/clips/01_space.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/scale/scale.json films/scale/out/scale.mp4
 // The narration is LINES below and in the second clip, spoken by films/scale/voice.mjs into
 // films/scale/out/scale.wav.
-/* global film, set, drive, wait, caption, draw, meanwhile, at, mark */
+/* global film, set, drive, wait, caption, draw, meanwhile, at, mark, powers */
 film({
   size: '1080p', fps: 60, seed: 61, preset: 'Schwarzschild',
   settings: {
     fieldEnabled: false, blackHoleSize: 26, followFrequency: 60, cameraFloat: 0, cameraBank: 0,
-    gridLatticeUnit: 0.01, gridSky: 0.3, gridCell: 40, gridSkyDecades: 1, gridSkyLine: 1.4, starsBrightness: 0, starDensity: 0.25,
-    // Flow A: Cygnus X-1's disc, in the hole's radii, the Milky Way's old disc, then the infall round the
-    // Virgo Cluster
-    flowACount: 7000, flowASwirl: 0.5, flowALife: 10, flowATrail: 0.6, flowASize: 1.3, flowAColor: '#ffcf9a', flowTrace: 1,
-    // Flow B: the electron's cloud first, the galaxy's bulge later. Turned as a wheel (Falloff 0), so its
-    // radii can follow the zoom without moving a particle round
-    flowBCount: 9000, flowBFalloff: 0, flowBSwirl: 1.2, flowBLife: 0.5, flowBTrail: 0.02, flowBSize: 1.2,
-    flowBColor: '#9fd0ff',
-    // Flow C: the galaxy's young stars, born on two arms of the Milky Way's pitch, on circular orbits at a flat
-    // rotation curve (Falloff 1), living a small share of an orbit, as its blue giants do; then Laniakea's
-    // motions
-    flowCCount: 12000, flowCFalloff: 1, flowCLife: 2.2, flowCTrail: 0.8, flowCSize: 1, flowCColor: '#cfe0ff',
-    flowCArms: 2, flowCArmWidth: 0.1, flowCArmPitch: 13,
-    // The cosmic web's galaxies and their size; its brightness and its voids are driven below
-    cosmicWebGalaxies: 16, cosmicWebSize: 0.14,
-    // The young universe's plasma past the wall of the microwave background, off the frame until it comes in
-    // Still, as the background we see is, so its spots are the same where the second clip takes it up
-    plasma: 1, plasmaGrain: 60, plasmaMottle: 0.3, plasmaBoil: 0, plasmaColor: '#ff7a2e', plasmaHotColor: '#ffc88a'
+    // Flow A: Cygnus X-1's disc, in the hole's radii, drawn as light sees it; the infall round the Virgo
+    // Cluster later
+    flowACount: 7000, flowAFrom: 1.9, flowATo: 1.9, flowASpread: 1, flowASwirl: 0.5, flowALife: 10, flowATrail: 0.6,
+    flowASize: 1.3, flowAColor: '#ffcf9a', flowTrace: 1
   }
 })
 
@@ -118,38 +96,13 @@ const KEYS = [
 ]
 const END = 180
 
-// A monotone cubic through the keys (Fritsch and Carlson): it never overshoots, so the zoom never turns back
-const L = (() => {
-  const n = KEYS.length
-  const x = KEYS.map(k => k[0])
-  const y = KEYS.map(k => k[1])
-  const d = []
-  for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i]))
-  const m = [d[0]]
-  for (let i = 1; i < n - 1; i++) {
-    const h0 = x[i] - x[i - 1]
-    const h1 = x[i + 1] - x[i]
-    const w1 = 2 * h1 + h0
-    const w2 = h1 + 2 * h0
-    m.push((w1 + w2) / (w1 / d[i - 1] + w2 / d[i]))
-  }
-  m.push(d[n - 2])
-  return t => {
-    const at = Math.min(Math.max(t, x[0]), x[n - 1])
-    let i = 0
-    while (i < n - 2 && x[i + 1] < at) i++
-    const h = x[i + 1] - x[i]
-    const u = (at - x[i]) / h
-    const u2 = u * u
-    const u3 = u2 * u
-    return (2 * u3 - 3 * u2 + 1) * y[i] + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * y[i + 1] + (u3 - u2) * h * m[i + 1]
-  }
-})()
+// The journey: the frame's height glides through the keys (a monotone cubic, so the zoom never turns back) and
+// every body powers knows is met on the way; scale.L is the frame's log at a second, as the film plays it
+const scale = powers({ keys: KEYS, ruler: { from: 2.5, unit: 'м', label: 'одна клетка сетки' } })
+const L = scale.L
 
 // A length of R metres as a share of the frame's short side at second t
 const share = (R, t) => R / Math.pow(10, L(t))
-// The power of ten of metres one cell of the grid is: the one whose cell is 4% to 40% of the short side
-const cellPower = t => Math.floor(L(t) + Math.log10(0.4))
 // The second at which R metres have shrunk to `s` of the short side
 const when = (R, s) => {
   if (share(R, 0) <= s) return 0
@@ -183,9 +136,7 @@ const SHADOW = 2.598 // the shadow's radius in Schwarzschild radii
 const RS_SUN = 2953 // the Schwarzschild radius of one solar mass
 const PLANCK_RS = 2 * 1.616e-35
 const PROTON = 0.84e-15
-const BOHR = 5.29e-11
 const EARTH_RS = 8.87e-3
-const EARTH = 6.371e6
 const MOON = 3.844e8
 const SUN = 6.957e8
 const MKAD = 1.8e4
@@ -193,7 +144,6 @@ const MPC = 3.086e22
 const GALAXY = 4.73e20 // the Milky Way's disc, 50 000 light years
 const SUN_FROM_CENTRE = 2.46e20 // 26 000 light years
 const HUBBLE = 1.32e26 // c / H0 at 70 km/s/Mpc
-const OBSERVABLE = 4.40e26 // the Big Bang's horizon, 46.5 billion light years
 const LAST_SCATTERING = 4.32e26 // the wall of the microwave background, 45.7 billion light years
 
 // The holes, by their shadows: when each grows into the frame, how bright its disc, and when it evaporates
@@ -225,11 +175,7 @@ const holeSize = t => {
   return size < 0.1 ? 0 : size
 }
 
-// The electron's cloud: in from when the atom is 60% of the short side, out once it is a speck
-const ATOM_IN = when(BOHR, 0.6)
-const ATOM_OUT = when(BOHR, 0.004)
-// The galaxy: in once its centre is inside the frame, out once the disc is a speck
-const GAL_IN = when(SUN_FROM_CENTRE, 0.889)
+// The Milky Way, which powers draws, out once its disc is a speck
 const GAL_OUT = when(GALAXY, 0.004)
 const GAL_ANGLE = 200
 const lit = (t, from, to) => smooth((t - from) / 1.5) * (1 - smooth((t - (to - 1.5)) / 1.5))
@@ -254,18 +200,17 @@ const onPlane = (mpc, sgl, sgb) => ({ R: mpc * MPC * Math.cos(rad(sgb)), a: SG_A
 const VIRGO = onPlane(16.5, 102.9, -2.3) // the Virgo Cluster, 54 million light years
 const ATTRACTOR = onPlane(65, 169.8, -9.2) // the Great Attractor, at Laniakea's heart
 const LANIAKEA = 80 * MPC // Laniakea's radius, 260 million light years
-const VOID = 50 * MPC // the gap between two voids' middles, 160 million light years
 // The stretches the flows stand round each: the cluster's infall, then Laniakea's motions
 const V_IN = atL(23.98)
 const V_OUT = atL(24.5)
 const G_IN = atL(24.75)
 const G_OUT = atL(25.35)
 
-// Where the hole stands, which the flows turn round: the frame's middle, then each place in turn while its
-// flows are on, gliding from the last over the second and a half before, and back to the middle at the end;
-// nothing is drawn round it while it glides
+// Where the hole stands, which the flows turn round: the frame's middle, then the cluster and the attractor in
+// turn while their flows are on, gliding from the last over the second and a half before, and back to the
+// middle at the end; nothing is drawn round it while it glides. Powers carries it to the galaxy's centre from
+// here while the Milky Way's flows show
 const ANCHORS = [
-  { from: GAL_IN, to: GAL_OUT, at: galaxyCentre },
   { from: V_IN, to: V_OUT, at: t => placeAt(VIRGO.R, VIRGO.a, t) },
   { from: G_IN, to: G_OUT, at: t => placeAt(ATTRACTOR.R, ATTRACTOR.a, t) }
 ]
@@ -277,97 +222,36 @@ const holePlace = (t, k) => {
   }
   return value + (0.5 - value) * smooth((t - G_OUT) / 1.5)
 }
-// Flow radii with no hole are in Lattice Unit, 1% of the short side
-const unit = (R, t) => share(R, t) / 0.01
-const flowRadius = v => clamp(v, 0.2, 200)
-const units = R => t => flowRadius(unit(R, t))
-const fixedAt = v => () => v
-// A flow's value for each stretch it is on, passing from one to the next on a log scale while it is dark
-const phased = stretches => t => {
-  let i = 0
-  while (i < stretches.length - 1 && t > stretches[i].to) i++
-  const now = stretches[i]
-  if (i === 0 || t >= now.from) return now.value(t)
-  const last = stretches[i - 1]
-  const u = smooth((t - last.to) / Math.max(now.from - last.to, 0.01))
-  return Math.exp(Math.log(last.value(t)) * (1 - u) + Math.log(now.value(t)) * u)
-}
-const CYG_DISC = { from: 0, to: 70 }
-// The galaxy's pace: turns a second at the Sun's orbit, the first radius of both discs. At a flat rotation
-// curve (Falloff 1) Swirl is the pace at a radius of 1 Lattice Unit, so it is driven as this pace times the
-// first radius, and the zoom, which shrinks the radii, leaves every star's pace alone
-const GALAXY_PACE = 0.03
-const SUN_ORBIT = SUN_FROM_CENTRE / GALAXY
-const ATOM = { from: 0, to: ATOM_OUT }
-const MILKY = { from: GAL_IN, to: GAL_OUT }
-const CLUSTER = { from: V_IN, to: V_OUT }
-const STREAMS = { from: G_IN, to: G_OUT }
-// The second between the galaxy and Laniakea, while flow C is dark: its other settings change there
+// The second between the galaxy and the cluster, while the flows are dark: flows A and C become the cluster's
+// infall and Laniakea's motions there
 const C_TO_STREAMS = (GAL_OUT + V_IN) / 2
-
-// The first radii the discs' pace is driven from
-const aFrom = phased([{ ...CYG_DISC, value: fixedAt(1.9) }, { ...MILKY, value: units(SUN_ORBIT * GALAXY) }, { ...CLUSTER, value: units(11 * MPC) }])
-const cFrom = phased([{ ...MILKY, value: units(SUN_ORBIT * GALAXY) }, { ...STREAMS, value: units(0.95 * LANIAKEA) }])
 
 meanwhile(() => drive({
   fade: s => s < 2.5 ? 1 : 1 - smooth((s - 2.5) / 1.5),
   blackHoleSize: s => holeSize(s),
   blackHoleX: s => holePlace(s, 0),
   blackHoleY: s => holePlace(s, 1),
+  // Cygnus X-1's disc while its hole is up; the infall into the cluster
   flowA: s => {
-    if (s > 100) return s < C_TO_STREAMS ? 0.7 * lit(s, GAL_IN, GAL_OUT) : 0.3 * lit(s, V_IN, V_OUT)
+    if (s > C_TO_STREAMS) return 0.3 * lit(s, V_IN, V_OUT)
     const on = holeAt(s)
     return on && holeSize(s) > 0 ? on.hole.disc * on.g : 0
   },
-  // Cygnus X-1's disc; the galaxy's old disc, circular orbits round the Sun's; the infall into the cluster
-  flowAFrom: aFrom,
-  flowATo: phased([{ ...CYG_DISC, value: fixedAt(1.9) }, { ...MILKY, value: units(SUN_ORBIT * GALAXY) }, { ...CLUSTER, value: units(1.2 * MPC) }]),
-  flowASpread: phased([{ ...CYG_DISC, value: fixedAt(1) }, { ...MILKY, value: units(0.85 * GALAXY) }, { ...CLUSTER, value: units(4 * MPC) }]),
-  // Held inside Swirl's range while the flow is dark and its radii are at their own limits
-  flowASwirl: s => Math.min(s < 100
-    ? 0.5 + (GALAXY_PACE * aFrom(s) - 0.5) * smooth((s - 95) / 5)
-    : GALAXY_PACE * aFrom(s) * (1 - smooth((s - GAL_OUT) / (C_TO_STREAMS - GAL_OUT))), 5),
-  // The electron's cloud, then the galaxy's bulge
-  flowB: s => s < 60 ? 1.1 * lit(s, ATOM_IN, ATOM_OUT) : 2 * lit(s, GAL_IN, GAL_OUT),
-  flowBFrom: phased([{ ...ATOM, value: units(0.9 * BOHR) }, { ...MILKY, value: units(0.07 * GALAXY) }]),
-  flowBTo: phased([{ ...ATOM, value: units(0.9 * BOHR) }, { ...MILKY, value: units(0.07 * GALAXY) }]),
-  flowBSpread: phased([{ ...ATOM, value: units(1.8 * BOHR) }, { ...MILKY, value: units(0.14 * GALAXY) }]),
-  // The galaxy's young stars, on the same orbits as its old disc, then Laniakea's motions
-  flowC: s => s < C_TO_STREAMS ? 1.1 * lit(s, GAL_IN, GAL_OUT) : 0.45 * lit(s, G_IN, G_OUT),
-  flowCFrom: cFrom,
-  flowCTo: phased([{ ...MILKY, value: units(SUN_ORBIT * GALAXY) }, { ...STREAMS, value: units(0.06 * LANIAKEA) }]),
-  flowCSpread: phased([{ ...MILKY, value: units(0.85 * GALAXY) }, { ...STREAMS, value: units(0.25 * LANIAKEA) }]),
-  flowCSwirl: s => Math.min(GALAXY_PACE * cFrom(s) * (1 - smooth((s - GAL_OUT) / (C_TO_STREAMS - GAL_OUT))), 5),
-  // The cosmic web past the catalogues' reach, cleared where the map lies: in from Laniakea, round the map;
-  // when a void is a few pixels across the layer is an even glow, the universe the same everywhere on the
-  // largest scales
-  cosmicWeb: s => 1.6 * smooth((L(s) - 24.9) / 0.4),
-  cosmicWebHole: s => Math.min(100 * share(250 * MPC, s), 400),
-  // The wall of the microwave background and the hotter plasma past it, out to the Big Bang's horizon
-  plasmaRadius: s => Math.min(100 * share(LAST_SCATTERING, s), 400),
-  plasmaDepth: s => Math.min(100 * share(OBSERVABLE - LAST_SCATTERING, s), 100),
-  cosmicWebCell: s => clamp(100 * VOID / Math.pow(10, L(s)), 0.05, 2000),
-  // The ruler of the whole film: the lensed grid in powers of ten (Grid Decades), its cell one power of ten
-  // of metres. Grid Zoom is the log of the frame itself, a number that only rises, so the cell shrinks from
-  // Grid Spacing's 40% to 4% and the scene folds it back seamlessly: no track ever carries the jump. It
-  // stands at the frame's middle, where every body is, and each hole bends it at its own scale. Brighter in
-  // the small, where there are no stars
-  gridSkyZoom: s => L(s) + Math.log10(0.4) + 40,
-  gridSky: s => 0.2 + 0.1 * (1 - smooth((L(s) + 0.5) / 2)),
-  starsBrightness: s => 1.3 * smooth((L(s) - 0.5) / 2) * (1 - smooth((L(s) - 16.3) / 1.5))
+  // Laniakea's motions
+  flowC: s => s > C_TO_STREAMS ? 0.45 * lit(s, G_IN, G_OUT) : 0
 }, END))
 
-// Flow B becomes the bulge while it is dark between the atom and the galaxy: the inner kiloparsec turns as a
-// wheel, as fast as the disc where they meet
-at(60, () => set({ flowBSwirl: 0.08, flowBLife: 14, flowBTrail: 1.2, flowBSize: 1.3, flowBColor: '#ffd9a0', flowBCount: 7000 }))
-// Flow A becomes the galaxy's old disc while it is dark: old stars all round, on circular orbits at the flat
-// rotation curve, living long
-at(100, () => set({ flowTrace: 0, flowAFalloff: 1, flowALife: 40, flowATrail: 1, flowACount: 14000, flowASize: 1, flowAColor: '#ffe2bd' }))
-// Between the galaxy and the cluster, while both are dark, flow A becomes the infall (a straight fall into the
-// cluster from every side, the motion the galaxies round it have on top of the universe's expansion) and flow
-// C Laniakea's motions (a fall from the whole basin to the Great Attractor)
-at(C_TO_STREAMS, () => set({ flowALife: 20, flowATrail: 1.5, flowAFall: 1.5, flowAFalloff: 0, flowACount: 1500, flowASize: 1.3, flowAColor: '#ffd9b0',
-  flowCArms: 0, flowCFalloff: 0, flowCLife: 40, flowCTrail: 3, flowCFall: 1.5, flowCCount: 12000, flowCColor: '#ffd9b0' }))
+// The traced disc is Cygnus X-1's: off before the Milky Way's flows, which are drawn straight
+at(100, () => set({ flowTrace: 0 }))
+// Flow A becomes the infall (a straight fall into the cluster from every side, the motion the galaxies round it
+// have on top of the universe's expansion) and flow C Laniakea's motions (a fall from the whole basin to the
+// Great Attractor), both measured in metres: their radii are megaparsecs and Laniakea's radius
+at(C_TO_STREAMS, () => set({
+  flowAMetres: Math.log10(MPC), flowAFrom: 11, flowATo: 1.2, flowASpread: 4, flowASwirl: 0, flowALife: 20, flowATrail: 1.5,
+  flowAFall: 1.5, flowAFalloff: 0, flowACount: 1500, flowASize: 1.3, flowAColor: '#ffd9b0',
+  flowCMetres: Math.log10(LANIAKEA), flowCFrom: 0.95, flowCTo: 0.06, flowCSpread: 0.25, flowCSwirl: 0, flowCArms: 0,
+  flowCFalloff: 0, flowCLife: 40, flowCTrail: 3, flowCFall: 1.5, flowCCount: 12000, flowCSize: 1, flowCColor: '#ffd9b0'
+}))
 
 // --- Words ------------------------------------------------------------------------------------------------
 
@@ -391,7 +275,7 @@ function tag (text, from, to, point, a, color = SOFT, reach = null) {
   const y = s => point(from + s)[1] - off(s) * Math.sin(rad(a))
   at(from, () => {
     caption(text, to - from, {
-      at: ['x', 'y'], anchor: Math.cos(rad(a)) >= 0 ? 'left' : 'right', font: 'noto', size: 0.022, color, fade: 0.4, plate: 0.35,
+      at: ['x', 'y'], anchor: Math.cos(rad(a)) >= 0 ? 'left' : 'right', font: 'noto', size: 0.022, color, fade: 0.4, plate: 'auto',
       values: { x, y }
     })
     if (reach) {
@@ -422,18 +306,6 @@ function body (R, { peak = 1, start = 0, stop = END, glow = 0, ...spec }, hi = 1
   }, to - from))
 }
 
-// A photograph of a body R metres in radius at the frame's middle, its disc `disc` of the picture's half side
-function picture (R, src, disc, hi, lo) {
-  const from = when(R, hi)
-  const to = when(R, lo)
-  at(from, () => draw({
-    kind: 'image', src, center: [0.5, 0.5], width: 'w', opacity: 'o',
-    values: {
-      w: s => 2 * share(R, from + s) / disc,
-      o: s => smooth(s / 0.6) * smooth(Math.log(share(R, from + s) / lo) / Math.log(2.5))
-    }
-  }, to - from))
-}
 const credit = (text, from, to) => at(from, () => caption(text, to - from, { ...name, at: [0.955, 0.19], size: 0.02, weight: 400, color: SOFT }))
 
 // A thing of `size` metres across at R metres and `a` degrees, a point once it is smaller than one: a probe,
@@ -459,37 +331,6 @@ at(0.4, () => {
   caption('Шестьдесят один порядок', 3.4, { at: [0.5, 0.45], font: 'unbounded', size: 0.06, fade: 0.6 })
   caption('от планковской длины до края Вселенной', 3.4, { at: [0.5, 0.56], font: 'noto', size: 0.03, color: SOFT, fade: 0.6 })
 })
-
-// The counter: one cell of the grid as a power of ten of metres, with a bar as long as one cell under it.
-// Each power of ten is a caption and a bar of its own, from the second the cell becomes it to the second it
-// grows past it, so neither number nor bar is ever drawn between two keys across the step
-{
-  const START = 2.5
-  const steps = [START]
-  for (let t = START; t < END; t += 1 / 240) {
-    if (cellPower(t) !== cellPower(steps[steps.length - 1])) steps.push(t)
-  }
-  steps.push(END)
-  // In at the start; at the end it runs on into the second clip, which draws it from its first frame
-  const o = (a, s) => smooth((a + s - START) / 0.8)
-  const ruler = { kind: 'line', color: WHITE, width: 0.003, opacity: 'o' }
-  for (let k = 0; k < steps.length - 1; k++) {
-    const a = steps[k]
-    const n = cellPower(a + 1e-6)
-    const cell = s => 0.045 + Math.pow(10, n - L(a + s)) * W
-    // Each ends a hair before the next begins, so no frame holds two
-    const span = steps[k + 1] - a - 1e-4
-    at(a, () => {
-      caption(`10^{${n}} м`, span, { at: [0.045, 0.09], anchor: 'left', align: 'left', font: 'unbounded', size: 0.055, fade: 0, opacity: 'o', plate: 0.35, values: { o: s => o(a, s) } })
-      draw({ ...ruler, points: [[0.045, 0.16], ['x', 0.16]], values: { x: cell, o: s => o(a, s) } }, span)
-      draw({ ...ruler, points: [['x', 0.148], ['x', 0.172]], values: { x: cell, o: s => o(a, s) } }, span)
-    })
-  }
-  at(START, () => {
-    draw({ ...ruler, points: [[0.045, 0.148], [0.045, 0.172]], values: { o: s => o(START, s) } }, END - START)
-    caption('одна клетка сетки', END - START, { at: [0.045, 0.2], anchor: 'left', align: 'left', font: 'noto', size: 0.022, color: SOFT, fade: 0, plate: 0.35, opacity: 'o', values: { o: s => smooth(s / 0.8) } })
-  })
-}
 
 // --- The Planck scale -------------------------------------------------------------------------------------
 
@@ -529,8 +370,6 @@ named('Протон\n0,84·10^{-15} м', 19.5, 25)
 noted('Три кварка и поле, которое их держит', 20.5, 25)
 
 named('Атом водорода\n0,53·10^{-10} м', 26, 32.2)
-// Its nucleus, the proton, a point at the middle of the cloud
-at(ATOM_IN, () => draw({ kind: 'circle', center: [0.5, 0.5], radius: POINT, fill: '#ffb38a', color: '#ffb38a', glow: 1.6 * POINT }, ATOM_OUT - ATOM_IN))
 noted('Облако — где может оказаться электрон.\nЯдро в 60 000 раз меньше самого атома', 26.8, 32.2)
 
 // --- Life ---------------------------------------------------------------------------------------------------
@@ -539,7 +378,6 @@ const VIRUS = 5e-8
 const CELL = 3.9e-6
 body(VIRUS, { color: '#9be39b', fill: '#4fae4f', fillOpacity: 0.15, dash: [0.006, 0.004], width: 0.003 }, 0.8, 0.004)
 tag('вирус · 100 нм', when(VIRUS, 0.5), when(VIRUS, 0.04), edge(VIRUS, 35), 35, '#9be39b')
-body(CELL, { color: '#ff7a7a', fill: '#ff5a5a', fillOpacity: 0.2, width: 0.003 }, 0.8, 0.004)
 tag('эритроцит · 8 мкм', when(CELL, 0.5), when(CELL, 0.04), edge(CELL, 145), 145, '#ff9a9a')
 
 // --- The Earth as a black hole ------------------------------------------------------------------------------
@@ -551,19 +389,6 @@ noted('Чтобы стать чёрной дырой, Земле нужно сж
 
 // --- A man --------------------------------------------------------------------------------------------------
 
-{
-  const HALF = 0.85
-  const from = when(HALF, 0.42)
-  const to = when(HALF, 0.006)
-  const y = (sign, s) => 0.5 - sign * share(HALF, from + s)
-  const o = s => smooth(s / 0.6) * smooth((to - from - s) / 0.8)
-  at(from, () => {
-    draw({ kind: 'line', points: [[0.5, 'a'], [0.5, 'b']], color: WHITE, width: 0.003, opacity: 'o', values: { a: s => y(1, s), b: s => y(-1, s), o } }, to - from)
-    for (const sign of [1, -1]) {
-      draw({ kind: 'line', points: [[0.488, 'a'], [0.512, 'a']], color: WHITE, width: 0.003, opacity: 'o', values: { a: s => y(sign, s), o } }, to - from)
-    }
-  })
-}
 named('Человек\n1,7 м', 48.5, 52.3)
 
 // --- Cygnus X-1 ---------------------------------------------------------------------------------------------
@@ -578,14 +403,9 @@ noted('Первая признанная чёрная дыра, 1972 год.\nВ
 
 // --- The Earth and the Sun ----------------------------------------------------------------------------------
 
-// The Earth is NASA's photograph from Apollo 17, its disc 0.78 of the picture's half side; the Sun is SDO's
-// white-light image of the day the film was made, cut out with its disc filling the picture
-picture(EARTH, 'films/fourth_dimension/earth.png', 0.78, 0.45, 0.002)
+// The Earth is powers' globe in NASA's Blue Marble; the Sun its SDO photograph of a day in November 2026
 named('Земля\n12 742 км', 66, 70.5)
-credit('снимок NASA, «Аполлон-17»', 66, 70.5)
-// A halo under the Sun, which carries it as a point once the disc is a few pixels across
-body(SUN, { color: '#ffb347', glow: 0.025, width: 0.0015 }, 0.45, 0.0005)
-picture(SUN, 'films/pictures/sun.png', 1, 0.45, 0.0005)
+credit('карта NASA Blue Marble', 66, 70.5)
 body(MOON, { color: WHITE, dash: [0.006, 0.006], width: 0.0014, peak: 0.8 }, 0.85, 0.004)
 tag('орбита Луны', 72.5, 76.5, edge(MOON, 42), 42, WHITE, t => share(SUN, t) - share(MOON, t) + 0.04)
 named('Солнце\n1,39 млн км', 72, 76.3)
@@ -613,10 +433,9 @@ noted('В её тени поместится вся Солнечная сист�
 
 // --- The stars ----------------------------------------------------------------------------------------------
 
-// The Sun's real neighbours seen from above the Galaxy's plane: distance in light years, galactic longitude
-// and latitude in degrees, set at the distance they lie from the Sun along the plane. Longitude 0 points at
-// the Galaxy's centre, which this film puts at GAL_ANGLE, so the stars and the Milky Way that follows them
-// are one map
+// The Sun's real neighbours, which powers draws seen from above the Galaxy's plane: distance in light years,
+// galactic longitude and latitude in degrees, set at the distance they lie from the Sun along the plane.
+// Longitude 0 points at the Galaxy's centre, at GAL_ANGLE as powers has it; two of them are named here
 const NEIGHBOURS = [
   ['Проксима Центавра', 4.24, 313.9, -1.9, '#ffb08a'], ['α Центавра', 4.37, 315.7, -0.7, '#fff1d0'],
   ['звезда Барнарда', 5.96, 31.0, 14.1, '#ffb08a'], ['Вольф 359', 7.86, 244.1, 56.1, '#ff9a7a'],
@@ -628,10 +447,6 @@ const NEIGHBOURS = [
 const starPlace = ([, ly, l, b]) => ({ R: ly * LY * Math.cos(rad(b)), a: GAL_ANGLE + l })
 body(LY, { color: SOFT, dash: [0.008, 0.008], width: 0.0014, peak: 0.7 }, 1, 0.004)
 tag('1 световой год', 98.5, 103.5, edge(LY, 290), 290)
-for (const star of NEIGHBOURS) {
-  const { R, a } = starPlace(star)
-  dot(R, a, star[4], 2 * SUN, 0.85, 0.004)
-}
 for (const k of [0, 2]) {
   const { R, a } = starPlace(NEIGHBOURS[k])
   tag(NEIGHBOURS[k][0], 100, 104.8, t => placeAt(R, a, t), a, NEIGHBOURS[k][4])
@@ -642,7 +457,6 @@ noted('Ближайшая звезда — в 4,2 светового года', 
 
 // --- The Milky Way ------------------------------------------------------------------------------------------
 
-at(108, () => draw({ kind: 'circle', center: [0.5, 0.5], radius: POINT, fill: GOLD, color: GOLD, glow: 1.6 * POINT }, 8))
 tag('Солнце', 108.5, 116, () => [0.5, 0.5], 30, GOLD)
 tag('Sgr A*', 109, 116, galaxyCentre, 200, '#ffd9a0')
 named('Млечный Путь\n100 000 световых лет', 108, 116.5)
@@ -650,37 +464,8 @@ noted('Солнце — в 26 000 световых лет от центра,\nг
 
 // --- The real galaxies ---------------------------------------------------------------------------------------
 
-// The map of the nearby universe: the Updated Nearby Galaxy Catalog (Karachentsev and others, 2013), with
-// measured distances, to 9 Mpc, and the 2MASS Redshift Survey (Huchra and others, 2012) beyond, each galaxy at
-// its redshift's distance, the big clusters' fingers of god pulled back into them and the strip the Milky Way
-// hides filled from the strips beside it, each galaxy's light multiplied by how much the survey thins at its
-// distance, faded out from 150 to 230 Mpc where the survey ends; the cosmic web goes on round it. Every galaxy
-// is a disc of its own size on every level, so it shrinks with the frame until it is a point. Eleven levels,
-// each 2048 pixels across and E Mpc from us to its edge, a power of two apart; each is strongest where its
-// pixel is the frame's and shares the frame with the next between, as mipmaps do, so no galaxy grows when a
-// level gives way
-const MAPS = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
-const native = E => Math.log10(2 * E * MPC / (2048 / 1080))
-const OCTAVE = Math.log10(2)
-MAPS.forEach((E, k) => {
-  const first = k === 0
-  const last = k === MAPS.length - 1
-  const into = first ? 21.75 : native(MAPS[k - 1])
-  const away = last ? 26.3 : native(MAPS[k + 1])
-  const from = atL(into)
-  const to = atL(away)
-  const weight = l => {
-    if (l < native(E)) return first ? smooth((l - 21.75) / 0.25) : 1 - (native(E) - l) / OCTAVE
-    return last ? 1 - smooth((l - 26.0) / 0.3) : 1 - (l - native(E)) / OCTAVE
-  }
-  at(from, () => draw({
-    kind: 'image', src: `films/pictures/map_${E}.png`, center: [0.5, 0.5], width: 'w', opacity: 'o',
-    values: {
-      w: s => share(2 * E * MPC, from + s),
-      o: s => clamp(weight(L(from + s)), 0, 1)
-    }
-  }, to - from))
-})
+// The map of the nearby universe is powers': 47 000 real galaxies from the Updated Nearby Galaxy Catalog and
+// the 2MASS Redshift Survey on the supergalactic plane, in eleven levels a power of two apart
 
 // --- The Local Group ----------------------------------------------------------------------------------------
 
@@ -715,12 +500,6 @@ noted('Андромеда — в 2,5 млн световых лет.\nОна с�
 
 // --- The Virgo Cluster --------------------------------------------------------------------------------------
 
-// The Milky Way, at the middle of every map that follows: its own disc, shrinking into a point
-at(GAL_OUT - 0.5, () => {
-  const from = GAL_OUT - 0.5
-  const r = s => Math.max(share(GALAXY, from + s), POINT)
-  draw({ kind: 'circle', center: [0.5, 0.5], radius: 'r', fill: GOLD, color: GOLD, glow: 'g', opacity: 'o', values: { r, g: s => 1.6 * r(s), o: s => smooth(s / 0.8) * smooth((165.5 - from - s) / 0.8) } }, 166 - from)
-})
 tag('скопление Девы', 132.5, 138.3, t => placeAt(VIRGO.R, VIRGO.a, t), 30, '#ffe9cf')
 tag('Местная группа', 133, 138.3, () => [0.5, 0.5], -30, GOLD)
 named('Скопление Девы\n54 млн световых лет', 132, 138.8)

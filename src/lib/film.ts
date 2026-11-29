@@ -1738,7 +1738,14 @@ export function planFilm (source: unknown): FilmPlan {
     metresAt: time => metresTrack ? trackValue(metresTrack, time) : settings.frameMetres,
     tracked: new Set(tracks.filter(track => track.target === 'settings' && track.key !== 'frameMetres').map(track => track.key)),
     set: new Set(isObject(source.settings) ? Object.keys(source.settings) : []),
-    holeAt: [settings.blackHoleX, settings.blackHoleY]
+    holeAt: [settings.blackHoleX, settings.blackHoleY],
+    // What the film's own track, or its start, gives a setting at a second, as applyTracks writes it
+    value: (key, time) => {
+      const track = tracks.find(one => one.target === 'settings' && one.key === key)
+      if (!track) return (settings as unknown as Record<string, unknown>)[key]
+      const value = trackValue(track, time)
+      return track.words ? track.words[value] ?? '' : track.toggle ? value === 1 : track.color ? colorToCss(value) : value
+    }
   }), null)
   const powersGraphics = powersParts ? attempt(() => readGraphics(powersParts.graphics, duration, notes, attempt, 'powers.graphics'), []) : []
   const powersCaptions = powersParts ? attempt(() => readCaptions(powersParts.captions, duration, notes, attempt), []) : []
@@ -2473,8 +2480,10 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              take flows A, B, C and B, or what "flows": { "arms": "C", "cloud": null } gives
                              (null leaves one out). Each step after the tracks it moves what its bodies need
                              (the grid, the stars, the web, the plasma, those flows, the hole carried to the
-                             middle of the galaxy or the atom while their flows show); a key the film sets or moves itself is the
-                             film's, and so is a flow it sets any key of, whose role powers leaves out. "at": [x, y] is where the bodies stand, the frame's middle unless
+                             middle of the galaxy or the atom while their flows show, from where the film has
+                             it); a key the film sets or moves itself is the film's. A flow is borrowed only while
+                             its body shows and is the film's again after, with its own values; a role is left
+                             out where the film lights that flow itself. "at": [x, y] is where the bodies stand, the frame's middle unless
                              given (the grid, the web and the plasma stay at the middle). Its shapes lie under
                              the film's own; the timeline names each body with the seconds it shows, and
                              words stand at a body with { "metres": [dx, dy] }. The field flies with the
