@@ -542,9 +542,11 @@ and `frameDrag` above 0 and particles within a few radii; the sky's lean needs `
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and
   `gridClearingEdge` a little above it to keep the lines off its face.
 - `neutronStar` is its light, not its opacity: as it falls the ball darkens toward black and still covers what
-  is behind it; at 0 it is gone and the hole's black shadow under it shows. A star that leaves the picture
-  fades its light while it fills the frame, then shrinks Black Hole Size to 0 over a few tenths of a second,
-  the shadow closing like an iris (`films/meditation_4d/clips/01_only.js`, `youSize`).
+  is behind it; at 0 it is gone and the hole's black shadow under it shows. A star the camera passes into
+  fades its light before it fills the frame (a lit ball that grew to the frame's edges measured a gold flash,
+  mean brightness 30 to 108 and back in half a second), brings `neutronSurface` down to 1 as it darkens so the
+  dark disc lands on the shadow's edge, then shrinks Black Hole Size to 0 over a few tenths of a second, the
+  shadow closing like an iris (`films/meditation_4d/clips/01_only.js`, `youLight`, `youSurface`, `youSize`).
 
 ### A white hole: the shadow lit as its surface
 

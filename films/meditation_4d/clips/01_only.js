@@ -153,6 +153,9 @@ const KEYS = [
   [T_ONLY + heard('only', 'реальности', 0.4), 7.4], // the Earth
   [T_ONLY + long('only') + 0.3, 1.0], // you, on "ты"
   [T_INSIDE + heard('inside', 'внутри', 0.12) + 0.2, 0.85], // a breath at you, then inward on "внутри"
+  // slowly through the ball while its light goes, so it darkens over half a second rather than flashing gold
+  // across the frame (the first render: 30 to 108 and back to 20 in 0.5 s)
+  [T_INSIDE + heard('inside', 'внутри', 0.12) + 1.1, 0.25],
   [T_INSIDE + heard('inside', 'материи', 0.62), -9.85], // a cell, then an atom on "в материи"
   [END, -10.05] // the atom, held
 ]
@@ -231,12 +234,16 @@ const LAST_SCATTERING = 4.32e26 // the wall of the microwave background
 // "You": a ball as tall as a person, 1.7 m; the hole under the core is its 1.4th, which the neutron star's
 // ball covers
 const YOU = 0.85 / 1.4
-const youLight = t => litBy(YOU, t, 0.002, 0.6)
-// Going in: the ball fills the frame, its light goes (a neutron star's ball darkens to black as its brightness
-// falls, never lets through what is behind it), and once it is out the hole under it, as black, closes like an
-// iris onto the inside instead of vanishing on a frame
-const T_ENTER = grown(YOU, 0.6)
-const youSize = t => t >= T_ENTER ? 60 * (1 - smooth((t - T_ENTER) / 0.7)) : youLight(t) > 0 ? Math.min(60, 100 * share(YOU, t)) : 0
+// Going in, its light goes while the ball grows from 0.15 to 0.3 of the short side (0.42 to 0.84 of the
+// width): a neutron star's ball darkens toward black as its brightness falls and never lets through what is
+// behind it, so a gold ball left lit until it filled the frame was a flash
+const youLight = t => litBy(YOU, t, 0.002, 0.3)
+// As it darkens, its surface comes down from 1.4 radii to the shadow's own edge (1), so the dark disc holds its
+// size instead of growing; once the light is out, the hole under it, as black and as large, closes like an iris
+// onto the inside instead of vanishing on a frame
+const youSurface = t => 1 + 0.4 * (1 - smooth(Math.log(share(YOU, t) / 0.22) / Math.log(0.3 / 0.22)))
+const T_ENTER = grown(YOU, 0.3)
+const youSize = t => t >= T_ENTER ? 30 * (1 - smooth((t - T_ENTER) / 0.7)) : youLight(t) > 0 ? Math.min(60, 100 * share(YOU, t)) : 0
 
 // The galaxy: in once its disc is more than a speck, out once its middle leaves the frame. The flows turn round
 // the hole, which stands at the galaxy's middle while they are lit (it has no size then): the Sun, at the
@@ -253,7 +260,8 @@ const holePlace = (t, k) => {
 }
 // The atom's cloud: in once the atom is more than a few pixels
 const ATOM_IN = grown(BOHR, 0.004)
-const atomLight = t => smooth(Math.log(share(BOHR, t) / 0.004) / Math.log(3))
+// over a power of ten of its growth, so the fast dive lights it over a few frames, not one
+const atomLight = t => smooth(Math.log(share(BOHR, t) / 0.004) / Math.log(10))
 // Flow radii with no hole are in Lattice Unit, 1% of the short side
 const units = R => t => clamp(share(R, t) / 0.01, 0.2, 200)
 // Flow B is the bulge, then the atom's cloud: between the two, while it is dark, its radii pass from one to
@@ -277,6 +285,7 @@ meanwhile(() => drive({
   baseSpeed: s => Math.min(10, 1.8 * pace(s)),
   blackHoleSize: s => youSize(s),
   neutronStar: s => 1.4 * youLight(s),
+  neutronSurface: s => youSurface(s),
   blackHoleX: s => holePlace(s, 0),
   blackHoleY: s => holePlace(s, 1),
   flowA: s => 0.7 * galaxyLight(s),

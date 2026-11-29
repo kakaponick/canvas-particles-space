@@ -9,7 +9,7 @@
 //   node films/meditation_4d/voice.mjs verify [voice]   shows where the words heard differ
 //   node films/meditation_4d/voice.mjs mix [voice]      writes films/meditation_4d/out/meditation_4d.wav
 // "author" paces the film's own reel; "author_b" is the same voice with the other build of the reel's key
-// moment, written to films/meditation_4d/voices/author_b.json, so the two can be heard side by side.
+// moment, which speak writes as its own reel in the film's voices/, so the two can be heard side by side.
 import process from 'node:process'
 import { linesOfReel, voiceFilm } from '../../scripts/voice.mjs'
 
