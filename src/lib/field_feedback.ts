@@ -182,7 +182,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   gl.activeTexture(gl.TEXTURE0)
   let shapeRoom = false
   const shapeSent: [ShapeTable | null, ShapeTable | null] = [null, null]
-  const shapeNumbers = new Float32Array(20)
+  const shapeNumbers = new Float32Array(24)
   let shapeHeldSent = -1
 
   function readFrom (buffer: WebGLBuffer | null, location: number, size: number, offset: number) {
@@ -300,6 +300,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     n[17] = shape.b ? shape.b.count : 0
     n[18] = shape.a ? shape.a.cell : 0
     n[19] = shape.b ? shape.b.cell : 0
+    n[20] = shape.depth
+    n[21] = shape.stirSpread
+    n[22] = shape.stirRateSpread
+    n[23] = shape.clockwise
     gl.uniform4fv(stepUniforms.shape, n)
     shapeHeldSent = shape.held
   }

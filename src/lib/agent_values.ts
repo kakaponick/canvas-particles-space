@@ -4,7 +4,7 @@
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
 import { SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec } from './simulation_specs'
-import { readShapeSpec } from './shape_spec'
+import { readShapeSpec, shapeOrField } from './shape_spec'
 import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, cssToColor, type IntroParamKey } from './intro_params'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
 
@@ -99,7 +99,7 @@ export function asShape (key: string, value: unknown) {
   } catch (error) {
     fail(`${key}: ${error instanceof Error ? error.message : String(error)}`)
   }
-  return value
+  return shapeOrField(value)
 }
 
 export function asChannel (key: string, value: unknown) {

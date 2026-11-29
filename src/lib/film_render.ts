@@ -16,6 +16,7 @@ import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphic
 import { readPlanetMap } from './planet_map'
 import { makeShapeTable } from './shape_table'
 import { filmShapes } from './film'
+import { SHAPE_KEYS, type ShapeTable } from './shape_spec'
 import { clamp, fail } from './agent_values'
 import { createFramePacker, packable, type FramePacker } from './frame_pack'
 
@@ -194,24 +195,32 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   let loopTitle: TitleSprite | null = null
   // A film's pictures are read now too, so no frame waits for one
   let images: FilmImages | null = null
+  // What every scene of the film is handed before it draws, its second and the film mode's later rounds' too:
+  // the planet's map and the places of each shape of the field
+  let planetMap: ImageBitmap | null = null
+  const shapeTables = new Map<string, ShapeTable>()
+  const handOver = (target: Scene) => {
+    if (planetMap) target.setPlanetMap(planetMap)
+    for (const [written, table] of shapeTables) target.setShape(written, table, true)
+  }
   try {
     await Promise.all([scene.setTitle(titleStyle(plan), FONT_WAIT_MS), second?.scene.setTitle(titleStyle(plan), FONT_WAIT_MS), loadCaptionFonts(plan)])
     if (plan.graphics.length > 0) images = await loadGraphicImages(plan, imageUrls)
     // A planet's map too, for a film that ever shows one (planet_map.ts)
     const showsPlanet = plan.settings.planet > 0 ||
       plan.tracks.some(track => track.key === 'planet' && track.target === 'settings' && track.values.some(value => value > 0))
-    if (showsPlanet) scene.setPlanetMap(await readPlanetMap())
-    // Every shape the film writes, so no frame waits for one (shape_table.ts)
-    await Promise.all(filmShapes(plan).map(async written => {
-      let table
+    if (showsPlanet) planetMap = await readPlanetMap()
+    // Every shape the film writes, its words in the film's title look, so no frame waits for one
+    // (shape_table.ts); made in turn and kept in the order written, so every render hands them over alike
+    for (const [written, where] of filmShapes(plan)) {
       try {
-        table = await makeShapeTable(written, imageUrls, FONT_WAIT_MS)
+        shapeTables.set(written, await makeShapeTable(written, titleStyle(plan), imageUrls, FONT_WAIT_MS))
       } catch (error) {
-        throw new Error(`settings: the shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${error instanceof Error ? error.message : String(error)}`)
+        throw new Error(`${where}: the shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${error instanceof Error ? error.message : String(error)}`)
       }
-      scene.setShape(written, table)
-      second?.scene.setShape(written, table)
-    }))
+    }
+    handOver(scene)
+    if (second) handOver(second.scene)
     cueTitles = await Promise.all(plan.cues.map(cue => cue.title ? scene.makeTitle(titleStyle(plan, cue.title, cue.params), FONT_WAIT_MS) : null))
     // The film's words for the second scene of each later round, drawn once: drawn again with each, they
     // would cost a frame's time of the main thread
@@ -380,6 +389,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (!disposed && next.scene.ready()) {
       next.scene.resize(plan.width, plan.height, pixel, true)
       if (loopTitle) next.scene.useTitle(loopTitle)
+      handOver(next.scene)
     }
     if (disposed || !next.scene.ready() || second) {
       next.dispose()
@@ -469,7 +479,26 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const setOverrides = (values: Record<string, unknown>) => {
     overrides = values
     overridden = Object.keys(values).length
+    // A shape of the field the viewer writes is made now, as the film's own were before its first frame, and
+    // what is on the screen is what is saved; one that cannot be drawn is the field until the save says why
+    for (const key of SHAPE_KEYS) {
+      const written = values[key]
+      if (typeof written !== 'string' || written === '' || shapeTables.has(written) || shapesMaking.has(written)) continue
+      shapesMaking.add(written)
+      makeShapeTable(written, titleStyle(plan), imageUrls, FONT_WAIT_MS).then(table => {
+        shapeTables.set(written, table)
+        if (disposed) return
+        scene.setShape(written, table, true)
+        second?.scene.setShape(written, table, true)
+      }, (error: unknown) => {
+        if (disposed) return
+        scene.setShape(written, null)
+        second?.scene.setShape(written, null)
+        console.warn(`The shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${error instanceof Error ? error.message : String(error)}`)
+      }).finally(() => shapesMaking.delete(written))
+    }
   }
+  const shapesMaking = new Set<string>()
   // The film's own value of each of `keys` at the frame last drawn: its tracks', without the viewer's
   // settings or turn, for a panel that shows them
   const filmValues = (keys: readonly string[]) => {

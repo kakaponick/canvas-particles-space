@@ -477,6 +477,10 @@ export interface ParticleState extends FlowState {
   shapeSpread: number
   shapeStir: number
   shapeStirRate: number
+  shapeStirSpread: number
+  shapeStirRateSpread: number
+  shapeStirClockwise: number
+  shapeDepth: number
   shapeFace: number
   // The space lattice (space_lattice.ts): brightness (0 = off), its cell in black hole radii, and how
   // strongly its nodes are pulled in, in shadow radii of the slowing of time
@@ -1012,6 +1016,10 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   shapeSpread: 0.004,
   shapeStir: 0.006,
   shapeStirRate: 1.5,
+  shapeStirSpread: 0.5,
+  shapeStirRateSpread: 0.4,
+  shapeStirClockwise: 0.5,
+  shapeDepth: 1,
   shapeFace: 1,
   gridLatticeLine: 1.5,
   gridLatticeGain: 1.6,

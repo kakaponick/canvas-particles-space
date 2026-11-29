@@ -39,6 +39,12 @@ export interface ShapeStep {
   timeBefore: number
   // In 3D, how far it turns to face the camera
   face: number
+  // Its depth as a share of the black hole's; how far a particle's circle and its pace spread round Stir
+  // and Stir Rate, as shares of them; the share of the particles that circle clockwise on the screen
+  depth: number
+  stirSpread: number
+  stirRateSpread: number
+  clockwise: number
 }
 
 export function createShapeStep (): ShapeStep {
@@ -60,7 +66,11 @@ export function createShapeStep (): ShapeStep {
     stir: 0,
     stirRate: 0,
     timeBefore: 0,
-    face: 0
+    face: 0,
+    depth: 1,
+    stirSpread: 0,
+    stirRateSpread: 0,
+    clockwise: 0.5
   }
 }
 

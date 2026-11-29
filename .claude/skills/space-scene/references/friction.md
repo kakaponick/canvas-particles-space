@@ -127,6 +127,27 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Reading the page after a live film (2026-11-29)
+- Wanted / got: the page of a worktree's dev server at its own settings, to see a shape face the camera; got
+  the shape seen obliquely and far too large, and took it for a defect of Face Camera. The page held the last
+  lab film's settings (`shapeFace` 0, `shapeDepth` 0.6, `cameraYaw` 40), saved while the film played.
+- Cause: a film played in the scene (`?live=`, `film_in_scene.ts`) writes its settings into the store, which
+  `settings_persistence.ts` saves; the tab closed without `film.liveStop`, so they were never put back. The
+  film mode keeps the page's settings aside (`holdSettingsPersistence`); a film in the scene does not.
+- Now: on a page a live film has played on, apply the Default preset (`space.preset.apply`) before judging
+  anything. Still missing: a film in the scene holding the persistence as the film mode does.
+- Where: `src/lib/film_in_scene.ts`, `src/lib/settings_persistence.ts`.
+
+### WebGL warnings on the dev server's page (2026-11-29)
+- Wanted / got: a clean console on the worktree's dev page; got `GL_INVALID_VALUE: glGetProgramiv: Program
+  object expected` 36 to 60 times, and spent a production build of both master and the branch (`vite
+  preview`) to learn that neither shows it.
+- Cause: not traced; it shows only in development, where React mounts the canvas's effect twice, which makes
+  and drops a scene while its programs compile (`rendererProgramsDone` asks about programs).
+- Now: judge GL warnings on a production build (`npx vite preview --port <p> --strictPort` in the checkout).
+  Still missing: the dropped scene's programs kept out of the poll, so the dev console is clean.
+- Where: `rendererProgramsDone` and `dropRendererPrograms` in `src/lib/particle_renderer.ts`.
+
 ### Putting a change on the screen from a branch with uncommitted work (2026-11-29)
 - Wanted / got: a lab film on the operator's screen from a worktree handed over as "on top of master"; master
   had moved three commits, so `screen.mjs live` refused the branch, the rebase stopped on conflicts in
@@ -174,8 +195,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   calls, and the second lands one to two seconds later while the film plays on.
 - Now: judge a second of a film by `space.mjs preview` at that second; on the live page, stop the film with
   `film.liveStop({ keep: true })` and set the second's values before the screenshot. Still missing: a way to
-  hold the live page's film at a second.
-- Where: `films/_lab_shapes.js` (not committed), `window.space.film` in `src/lib/scene_api.ts`.
+  hold the live page's film at a second. The same two seconds struck again in a 3D lab film turning its camera:
+  a shape seen as short dashes on the live page was a clean grain in every exact frame of the preview.
+- Where: `film.liveTime` and `film.liveStop` of `window.space.film` in `src/lib/scene_api.ts`.
 
 ### Three narrations of one reel on one rented pod (2026-11-29)
 - Wanted / got: three texts of `films/meditation_4d` spoken on one Drama 3 pod; the pod lived 4.7 min, and after

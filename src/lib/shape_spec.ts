@@ -2,16 +2,25 @@
 // This module only reads the text, with no canvas and no network, so the agent API, films and the audit can
 // check a shape anywhere; shape_table.ts turns one into the places its particles gather at.
 //
-//   'ТЫ'                    words, lines split by \n, in the title's face (Unbounded, bold); the same as 'text:ТЫ'
+//   'ТЫ'                    words, lines split by \n, in the opening title's look; the same as 'text:ТЫ'
 //   'text:path:...'         words that begin with a prefix are written after text:
 //   'path:M0 0 L10 0 ...'   an SVG path's data, filled; its own box sets its size
-//   'image:shapes/x.svg'    a picture: its opaque part where it has any transparency, else its light
+//   'image:films/f/x.svg'   a picture: its opaque part where it has any transparency, else its light
 //   ''                      no shape: the field
+import type { TitleStyle } from './title_sprite'
 
 export type ShapeSpec =
   | { kind: 'text', text: string }
   | { kind: 'path', path: string }
   | { kind: 'image', src: string }
+
+// What of the opening title's style a shape's words are drawn in (title_sprite.ts): its face, capitals,
+// weight, tracking and line spacing. Its size and glow are the title's own; a shape has its own size
+export type ShapeLook = Pick<TitleStyle, 'font' | 'uppercase' | 'weight' | 'tracking' | 'lineHeight'>
+
+/** The look as one text, which changes when what words are drawn in does. */
+export const shapeLookKey = (look: ShapeLook) =>
+  `${look.font} ${look.uppercase} ${look.weight} ${look.tracking} ${look.lineHeight}`
 
 // The places a shape is spread over (shape_table.ts makes them): a texture of this many a side holds them
 // (field_feedback.ts)
@@ -56,12 +65,30 @@ export function readShapeSpec (written: string): ShapeSpec | null {
   }
   if (text.startsWith('image:')) {
     const src = text.slice(6).trim()
-    if (src === '') throw new Error('image: takes a picture\'s address: a data URL, a URL other pages may read, a file of the page (shapes/...) or, through the film server, a path on its machine')
+    if (src === '') throw new Error('image: takes a picture\'s address: a data URL, a URL other pages may read, a file of the page or, through the film server and the film mode, a file of a film')
     return { kind: 'image', src }
   }
   // Words keep their own line breaks; a line that is only spaces is dropped when drawn
   const words = text.startsWith('text:') ? text.slice(5) : text
   return words.trim() === '' ? null : { kind: 'text', text: words }
+}
+
+/** A shape as it is kept: one that reads as none (spaces, 'text:' alone) is the field, ''. */
+export function shapeOrField (written: string) {
+  try {
+    return readShapeSpec(written) === null ? '' : written
+  } catch {
+    return written
+  }
+}
+
+/** Whether a shape as written is words, which the title's look draws (an unreadable one is not). */
+export function drawnInLook (written: string) {
+  try {
+    return readShapeSpec(written)?.kind === 'text'
+  } catch {
+    return false
+  }
 }
 
 /** Whether a text is a shape as written ('' included: the field). */

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { RotateCcw } from 'lucide-react'
+import { isTextEntry } from '../../lib/utils'
 
 // A control that has a hint carries it on its row:
 //   data-hint        the one-line hint
@@ -77,11 +78,14 @@ function HintMenu () {
       }
       const row = rowAt(event.target)
       if (!row?.dataset.hint) return
+      // Shift+F10 and the Menu key fire with no pointer, at the focused control or at 0,0
+      const pointed = event.button === 2 || event.clientX !== 0 || event.clientY !== 0
+      // A right-click in a text field is its own menu's, to cut, copy and paste; the keys still open the hint
+      if (pointed && isTextEntry(event.target)) return
       event.preventDefault()
       // A browser that opens its own menu on a long press got there first; the timer stands down
       cancelPress()
-      // Shift+F10 and the Menu key fire with no pointer, at the focused control or at 0,0
-      open(row, event.clientX, event.clientY, event.button === 2 || event.clientX !== 0 || event.clientY !== 0)
+      open(row, event.clientX, event.clientY, pointed)
     }
 
     const cancelPress = () => {
@@ -94,6 +98,8 @@ function HintMenu () {
     const handlePointerDown = (event: PointerEvent) => {
       if (event.pointerType !== 'touch') return
       cancelPress()
+      // A long press in a text field is the browser's, to select and paste
+      if (isTextEntry(event.target)) return
       const row = rowAt(event.target)
       if (!row?.dataset.hint) return
       const { clientX: x, clientY: y } = event

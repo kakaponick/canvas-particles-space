@@ -132,8 +132,10 @@ export const fieldStepVertexShaderSource = (ride: string, behind: string) => `#v
   // on the screen and CSS pixels to its height there, how far it faces the 3D camera; [2] its turn's cosine
   // and sine, the spring's rate in radians per 60 Hz frame and its damping; [3] the scatter and the circle's
   // radius in its height, the circle's turns a second, the scene's clock at the step before; [4] how many
-  // places A and B hold (0: the field) and the side of the square each place stands for, in its height
-  uniform vec4 u_shape[5];
+  // places A and B hold (0: the field) and the side of the square each place stands for, in its height;
+  // [5] its depth as a share of the hole's, the spreads of the circle's radius and its pace, the share that
+  // circles clockwise
+  uniform vec4 u_shape[6];
   uniform highp sampler2D u_shapePoints;  // the places of A in its first half of rows, of B in its second
 ${ride}${behind}
   out vec4 v_place;
@@ -214,8 +216,6 @@ ${STEP_DEFINES}
   vec2 strokeMeasure;
   // The particle lives on the sheet (stepSheet): its stroke lies on the surface whole
   bool sheetLaid;
-  // The word the numbers of a particle the shape holds are drawn from, the same in every step
-  uint ownWord;
 
   // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
   // Falloff 2, Newton's law, and the power the knob names otherwise
@@ -275,10 +275,15 @@ ${STEP_DEFINES}
     return float(word >> 8u) / 16777216.0;
   }
 
+  // The next number in [0, 1) of the sequence kept in "word"
+  float nextOf (inout uint word) {
+    word = word * 747796405u + 2891336453u;
+    return drawn(word);
+  }
+
   // The next number in [0, 1) of this particle in this step
   float chance () {
-    seed = seed * 747796405u + 2891336453u;
-    return drawn(seed);
+    return nextOf(seed);
   }
 
   // The share of its light a particle at "dist" from a hole whose shadow is "shadow" across (the same unit)
@@ -317,6 +322,41 @@ ${STEP_DEFINES}
     return drawn(uint(gl_VertexID) * 2166136261u + 16777619u);
   }
 
+  // How the 3D camera sees a particle that went from "from" to "at" in this step: its stroke from where it
+  // stood, through the camera of the frame before, to where it stands, through this one, cut where it
+  // crosses the near plane; and its own move on the screen, from "ownFrom" to where it stands, both through
+  // the camera of this frame, so a camera that turns or moves lights nothing that stands still (where either
+  // is nearer than the near plane, the stroke's own length stands in for it). Writes the stroke's ends and
+  // distances and gives where the particle stands as this camera sees it; false for a stroke that is not
+  // seen or has no length
+  bool seenStroke (vec3 from, vec3 ownFrom, vec3 at, out vec3 seenTo, out float own) {
+    float pivot = s_holeDepth;
+    vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+    vec3 fromPivot = vec3(from.xy, from.z - pivot);
+    vec3 seenFrom = vec3(dot(u_poseFrom[0].xyz, fromPivot), dot(u_poseFrom[1].xyz, fromPivot), dot(u_poseFrom[2].xyz, fromPivot)) +
+      vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w);
+    vec3 atPivot = vec3(at.xy, at.z - pivot);
+    seenTo = vec3(dot(u_pose[0].xyz, atPivot), dot(u_pose[1].xyz, atPivot), dot(u_pose[2].xyz, atPivot)) + offset;
+    vec3 ownPivot = vec3(ownFrom.xy, ownFrom.z - pivot);
+    vec3 seenWas = vec3(dot(u_pose[0].xyz, ownPivot), dot(u_pose[1].xyz, ownPivot), dot(u_pose[2].xyz, ownPivot)) + offset;
+    own = seenWas.z >= NEAR && seenTo.z >= NEAR ? length(seenTo.xy / seenTo.z - seenWas.xy / seenWas.z) * s_focal : -1.0;
+    if (seenFrom.z < NEAR || seenTo.z < NEAR) {
+      if (seenFrom.z < NEAR && seenTo.z < NEAR) return false;
+      float cut = (NEAR - seenFrom.z) / (seenTo.z - seenFrom.z);
+      if (seenFrom.z < NEAR) seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+      else seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+    }
+    vec2 vanish = vec2(s_vanishX, s_vanishY);
+    vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
+    vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
+    if (end == start) return false;
+    if (own < 0.0) own = length(end - start);
+    moved = true;
+    strokeEnds = vec4(start, end);
+    strokeAway = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);
+    return true;
+  }
+
   // ---- A shape the field gathers into (Shape) ----
   // A share of the field, chosen by each particle's own number, leaves the field's laws for a place in a
   // shape (Shape A, Shape B) and is drawn there as by a damped spring. Its place is its rank's along each
@@ -325,16 +365,15 @@ ${STEP_DEFINES}
   // It runs a small circle round its place (Stir) that the spring does not see, since what stands still
   // draws nothing; let go, it goes back to the field's laws where it stands, with its speed share kept.
 
-  // A number in [0, 1) of this particle alone, the same in every step: below the share the shape holds it
-  // is held
-  float ownShape () {
-    return drawn(uint(gl_VertexID) * 2779096485u + 1013904223u);
+  // A particle's own two numbers in [0, 1), the same in every step: its rank along a shape's curve, and the
+  // share of the field below which the shape holds it. They are the multiples of its number by the plastic
+  // number's powers (the R2 sequence), as even as numbers come two at once, so the particles any share holds
+  // have ranks as even along the curve as the whole field's
+  float ownRank () {
+    return float((uint(gl_VertexID) * 3242174889u) >> 8u) / 16777216.0;
   }
-
-  // The next number in [0, 1) of a particle the shape holds, the same in every step
-  float ownNext () {
-    ownWord = ownWord * 747796405u + 2891336453u;
-    return drawn(ownWord);
+  float ownShape () {
+    return float((uint(gl_VertexID) * 2447445414u) >> 8u) / 16777216.0;
   }
 
   // The share of the way from A to B this particle has gone: each starts at a moment of its own, spread over
@@ -358,27 +397,30 @@ ${STEP_DEFINES}
     return texelFetch(u_shapePoints, ivec2(index % SHAPE_SIDE, index / SHAPE_SIDE + slot * SHAPE_SIDE), 0).xy;
   }
 
-  // The shape in the scene: where its middle stands and what a unit of its height is across it, down it and
-  // toward its far side. It is laid on the screen at the black hole's depth, which is where it stands in the
-  // flat mode and for the 3D camera at rest, and in 3D Face Camera turns it to face the camera as it stands
-  void shapeFrame (out vec3 middle, out vec3 across, out vec3 down, out vec3 away) {
-    float toScene = s_holeDepth / s_focal;
+  // The shape in the scene as the camera of the pose given row by row faces it: where its middle stands, and
+  // a unit of its height across it, down it and toward its far side, the columns of "frame". It is laid on
+  // the screen at Depth of the black hole's, which is where it stands in the flat mode and for the 3D camera
+  // at rest, and in 3D Face Camera turns it to face the camera as it stands
+  void shapeFrame (vec4 pose0, vec4 pose1, vec4 pose2, out vec3 middle, out mat3 frame) {
+    float depth = s_holeDepth * u_shape[5].x;
+    float toScene = depth / s_focal;
     float unit = u_shape[1].z * toScene;
-    middle = vec3((u_shape[1].xy - vec2(s_vanishX, s_vanishY)) * toScene, s_holeDepth);
-    across = vec3(u_shape[2].x, u_shape[2].y, 0.0) * unit;
-    down = vec3(-u_shape[2].y, u_shape[2].x, 0.0) * unit;
-    away = vec3(0.0, 0.0, unit);
+    middle = vec3((u_shape[1].xy - vec2(s_vanishX, s_vanishY)) * toScene, depth);
+    vec3 across = vec3(u_shape[2].x, u_shape[2].y, 0.0) * unit;
+    vec3 down = vec3(-u_shape[2].y, u_shape[2].x, 0.0) * unit;
+    vec3 away = vec3(0.0, 0.0, unit);
     float face = s_threeD > 0.5 ? u_shape[1].w : 0.0;
     if (face > 0.0) {
-      // The camera sees a point p at q = A (p - c) + b, so what it sees where the camera at rest would (q = p)
-      // stands at c + A^T (p - b)
-      vec3 seen = middle - vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
-      vec3 faced = vec3(0.0, 0.0, s_holeDepth) + u_pose[0].xyz * seen.x + u_pose[1].xyz * seen.y + u_pose[2].xyz * seen.z;
+      // The camera sees a point p at q = A (p - c) + b, c the pivot at the hole's depth, so what it sees
+      // where the camera at rest would (q = p) stands at c + A^T (p - b)
+      vec3 seen = middle - vec3(pose0.w, pose1.w, pose2.w);
+      vec3 faced = vec3(0.0, 0.0, s_holeDepth) + pose0.xyz * seen.x + pose1.xyz * seen.y + pose2.xyz * seen.z;
       middle = mix(middle, faced, face);
-      across = mix(across, u_pose[0].xyz * across.x + u_pose[1].xyz * across.y, face);
-      down = mix(down, u_pose[0].xyz * down.x + u_pose[1].xyz * down.y, face);
-      away = mix(away, u_pose[2].xyz * away.z, face);
+      across = mix(across, pose0.xyz * across.x + pose1.xyz * across.y, face);
+      down = mix(down, pose0.xyz * down.x + pose1.xyz * down.y, face);
+      away = mix(away, pose2.xyz * away.z, face);
     }
+    frame = mat3(across, down, away);
   }
 
   // The loop of a particle the shape holds. The spring's motion is worked out exactly over the step, so it is
@@ -387,18 +429,17 @@ ${STEP_DEFINES}
   // flight, the holes and the horizon leave it alone
   void stepShape (float mine) {
     uint id = uint(gl_VertexID);
-    // Its rank along the curve: the multiples of the golden ratio, as even as numbers come for any count of
-    // the field, so the shape's places are taken evenly whatever share of it the shape holds. In B it is moved
-    // along the curve by up to Shuffle of it
-    float rankA = float((id * 2654435769u) >> 8u) / 16777216.0;
+    // In B its rank is moved along the curve by up to Shuffle of it
+    float rankA = ownRank();
     float rankB = fract(rankA + u_shape[0].w * drawn(id * 3812015801u + 1759714725u));
-    ownWord = id * 1597334677u + 3266489917u;
-    vec2 inCell = vec2(ownNext(), ownNext()) - 0.5;
-    vec3 scatter = (vec3(ownNext(), ownNext(), ownNext()) + vec3(ownNext(), ownNext(), ownNext()) - 1.0) * u_shape[3].x;
-    // Its circle: a half to one and a half of Stir, 0.6 to 1.4 of Stir Rate, either way round
-    float circle = u_shape[3].y * (0.5 + ownNext());
-    float pace = u_shape[3].z * (0.6 + 0.8 * ownNext()) * (ownNext() < 0.5 ? -1.0 : 1.0);
-    float phase = ownNext();
+    uint word = id * 1597334677u + 3266489917u;
+    vec2 inCell = vec2(nextOf(word), nextOf(word)) - 0.5;
+    vec3 scatter = (vec3(nextOf(word), nextOf(word), nextOf(word)) + vec3(nextOf(word), nextOf(word), nextOf(word)) - 1.0) * u_shape[3].x;
+    // Its circle: Stir and Stir Rate, each spread round its own by its Spread, clockwise on the screen below
+    // Stir Clockwise
+    float circle = u_shape[3].y * (1.0 + u_shape[5].y * (2.0 * nextOf(word) - 1.0));
+    float pace = u_shape[3].z * (1.0 + u_shape[5].z * (2.0 * nextOf(word) - 1.0)) * (nextOf(word) < u_shape[5].w ? 1.0 : -1.0);
+    float phase = nextOf(word);
     vec2 local = vec2(0.0);
     if (u_shape[4].x > 0.0) local = shapePlace(rankA, u_shape[4].x, 0) + inCell * u_shape[4].z;
     if (u_shape[4].y > 0.0) {
@@ -407,19 +448,34 @@ ${STEP_DEFINES}
     }
     local += scatter.xy;
     vec3 middle;
-    vec3 across;
-    vec3 down;
-    vec3 away;
-    shapeFrame(middle, across, down, away);
-    vec3 home = middle + across * local.x + down * local.y + away * scatter.z;
+    mat3 frame;
+    shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
+    vec3 was = place.xyz;
+    vec3 speed = drift.xyz;
+    bool inSpace = s_threeD > 0.5;
+    // A shape that faces a camera that moves carries its particles along: where a particle stood in the
+    // frame the camera before faced and its speed are carried into the frame this one faces, so the spring
+    // sees only the particle's own motion in the shape and the shape keeps up with the camera
+    vec3 carried = was;
+    if (inSpace && u_shape[1].w > 0.0) {
+      vec3 middleWas;
+      mat3 frameWas;
+      shapeFrame(u_poseFrom[0], u_poseFrom[1], u_poseFrom[2], middleWas, frameWas);
+      // A frame turned only part of the way to a camera behind it can fold flat: such a one carries nothing
+      float unit = u_shape[1].z * s_holeDepth * u_shape[5].x / s_focal;
+      if (abs(determinant(frameWas)) > 0.001 * unit * unit * unit) {
+        mat3 carry = frame * inverse(frameWas);
+        carried = middle + carry * (was - middleWas);
+        speed = carry * speed;
+      }
+    }
+    vec3 home = middle + frame * vec3(local, scatter.z);
     float turnNow = TWO_PI * fract(pace * s_time + phase);
     float turnWas = TWO_PI * fract(pace * u_shape[3].w + phase);
-    vec3 circleNow = (across * cos(turnNow) + down * sin(turnNow)) * circle;
-    vec3 circleWas = (across * cos(turnWas) + down * sin(turnWas)) * circle;
+    vec3 circleNow = (frame[0] * cos(turnNow) + frame[1] * sin(turnNow)) * circle;
+    vec3 circleWas = (frame[0] * cos(turnWas) + frame[1] * sin(turnWas)) * circle;
 
-    vec3 was = place.xyz;
-    vec3 off = was - circleWas - home;
-    vec3 speed = drift.xyz;
+    vec3 off = carried - circleWas - home;
     float t = s_frameScale;
     float rate = u_shape[2].z;
     float zeta = u_shape[2].w;
@@ -430,7 +486,6 @@ ${STEP_DEFINES}
     vec3 nextOff = decay * (off * swing + (speed + zeta * rate * off) * sinOver);
     speed = decay * (speed * swing - (zeta * rate * speed + rate * rate * off) * sinOver);
     vec3 at = home + nextOff + circleNow;
-    bool inSpace = s_threeD > 0.5;
     if (!inSpace && at.z < SHAPE_NEAREST * s_holeDepth) {
       at.z = SHAPE_NEAREST * s_holeDepth;
       speed.z = max(speed.z, 0.0);
@@ -448,33 +503,14 @@ ${STEP_DEFINES}
       strokeMeasure = vec2(length(end - start), length(end - vec2(s_revealX, s_revealY)));
       return;
     }
-    // In 3D as stepSpace sees a particle: where it stood through the camera of the frame before, where it
-    // stands through this one, and its own move through this one alone
-    float pivot = s_holeDepth;
-    float worldPerPixel = pivot / s_focal;
-    vec3 wasFromPivot = vec3(was.xy, was.z - pivot);
-    vec3 atFromPivot = vec3(at.xy, at.z - pivot);
-    vec3 seenFrom = vec3(dot(u_poseFrom[0].xyz, wasFromPivot), dot(u_poseFrom[1].xyz, wasFromPivot), dot(u_poseFrom[2].xyz, wasFromPivot)) +
-      vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w);
-    vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
-    vec3 seenWas = vec3(dot(u_pose[0].xyz, wasFromPivot), dot(u_pose[1].xyz, wasFromPivot), dot(u_pose[2].xyz, wasFromPivot)) + offset;
-    vec3 seenTo = vec3(dot(u_pose[0].xyz, atFromPivot), dot(u_pose[1].xyz, atFromPivot), dot(u_pose[2].xyz, atFromPivot)) + offset;
-    float own = seenWas.z >= NEAR && seenTo.z >= NEAR ? length(seenTo.xy / seenTo.z - seenWas.xy / seenWas.z) * s_focal : -1.0;
-    if (seenFrom.z < NEAR || seenTo.z < NEAR) {
-      if (seenFrom.z < NEAR && seenTo.z < NEAR) return;
-      float cut = (NEAR - seenFrom.z) / (seenTo.z - seenFrom.z);
-      if (seenFrom.z < NEAR) seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
-      else seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
-    }
-    vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
-    vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
-    if (end == start) return;
-    moved = true;
-    strokeEnds = vec4(start, end);
-    strokeAway = vec2(seenFrom.z, seenTo.z) / worldPerPixel;
+    // In 3D as stepSpace sees a particle, its own move counted from where it was carried to
+    vec3 seenTo;
+    float own;
+    if (!seenStroke(was, carried, at, seenTo, own)) return;
+    float worldPerPixel = s_holeDepth / s_focal;
     strokeLook = vec2(min(seenTo.z / s_farZ, 1.0), 1.0);
-    vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, pivot);
-    strokeMeasure = vec2(own < 0.0 ? length(end - start) : own, length(at - blast) / worldPerPixel);
+    vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, s_holeDepth);
+    strokeMeasure = vec2(own, length(at - blast) / worldPerPixel);
   }
 
   // ---- Particles on Sheet: matter that lives in the main hole's equator ----
@@ -1134,10 +1170,6 @@ ${STEP_DEFINES}
     vec2 vanish = vec2(s_vanishX, s_vanishY);
     vec3 at = place.xyz;
     vec3 was = at;
-    // Where the particle stood, through the camera of the frame before
-    vec3 fromPivot = vec3(at.xy, at.z - pivot);
-    vec3 seenFrom = vec3(dot(u_poseFrom[0].xyz, fromPivot), dot(u_poseFrom[1].xyz, fromPivot), dot(u_poseFrom[2].xyz, fromPivot)) +
-      vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w);
 
     // Matter in orbit and from a torn star does not fly, keeps all its speed and feels no Orbital Force
     bool orbiting = place.w <= 0.0;
@@ -1257,28 +1289,11 @@ ${STEP_DEFINES}
     place.xyz = at;
     if (inertial) drift.xyz = dot(kept, kept) > SPEED_FLOOR_SQ ? kept : vec3(0.0);
 
-    // Where it stands now, through the camera of this frame
-    fromPivot = vec3(at.xy, at.z - pivot);
-    vec3 seenTo = vec3(dot(u_pose[0].xyz, fromPivot), dot(u_pose[1].xyz, fromPivot), dot(u_pose[2].xyz, fromPivot)) +
-      vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
-    // Its own move on the screen: where it stood before this step and where it stands now, both through the
-    // camera of this frame, so a camera that turns or moves lights nothing that stands still. Where either
-    // is nearer than the near plane the stroke's own length stands in for it (below 0 until then)
-    vec3 wasFromPivot = vec3(was.xy, was.z - pivot);
-    vec3 seenWas = vec3(dot(u_pose[0].xyz, wasFromPivot), dot(u_pose[1].xyz, wasFromPivot), dot(u_pose[2].xyz, wasFromPivot)) +
-      vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
-    float own = seenWas.z >= NEAR && seenTo.z >= NEAR ? length(seenTo.xy / seenTo.z - seenWas.xy / seenWas.z) * s_focal : -1.0;
-
-    // A stroke that passes behind the camera is cut where it crosses the near plane
-    if (seenFrom.z < NEAR || seenTo.z < NEAR) {
-      if (seenFrom.z < NEAR && seenTo.z < NEAR) return;
-      float cut = (NEAR - seenFrom.z) / (seenTo.z - seenFrom.z);
-      if (seenFrom.z < NEAR) seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
-      else seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
-    }
-    vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
-    vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
-    if (end == start) return;
+    // Its stroke, from where it stood through the camera of the frame before to where it stands through this
+    // one, and its own move on the screen
+    vec3 seenTo;
+    float own;
+    if (!seenStroke(was, was, at, seenTo, own)) return;
 
     // Straight on, the ends of the column are the far end and the camera itself, as in the flat loop; the
     // more the camera turns away from that, the more they fade, over a share of Field Depth
@@ -1288,10 +1303,6 @@ ${STEP_DEFINES}
       float toEnd = min(s_farZ - at.z, at.z) / (s_farZ * s_endFade);
       if (toEnd < 1.0) shown = 1.0 - endWeight * (1.0 - max(toEnd, 0.0));
     }
-    // Width and the fade with distance follow the distance from the camera
-    moved = true;
-    strokeEnds = vec4(start, end);
-    strokeAway = vec2(seenFrom.z, seenTo.z) / worldPerPixel;
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance
     if (hasHole && s_redshift > 0.0) {
       shown *= wellLight(length(at - hole), radius);
@@ -1309,7 +1320,7 @@ ${STEP_DEFINES}
     // The opening reveals the field by the true distance from the blast, which happened at the hole's depth
     // where the flat view shows it, in CSS pixels at that depth
     vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, pivot);
-    strokeMeasure = vec2(own < 0.0 ? length(end - start) : own, length(at - blast) / worldPerPixel);
+    strokeMeasure = vec2(own, length(at - blast) / worldPerPixel);
   }
 
   void main () {
@@ -1326,7 +1337,6 @@ ${STEP_DEFINES}
     rideFrom = vec3(0.0);
     rideTo = vec3(0.0);
     sheetLaid = false;
-    ownWord = 0u;
     horizonAt = vec3(0.0);
     horizonRadius = 0.0;
     seed = (uint(gl_VertexID) * 2654435761u) ^ (u_tick * 2246822519u + 3266489917u);

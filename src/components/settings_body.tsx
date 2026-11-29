@@ -217,7 +217,7 @@ function SettingsBody () {
 
       <SettingsSection id="shape" title="Shape" help="Particles gather into words or a picture">
         {/* What it is, how much of the field it holds and its way to the second shape, then where it stands,
-            then how fast it gathers */}
+            then how fast it gathers, how it stays lit and whether a morph melts or swarms */}
         <div className="flex flex-col gap-1">
           <SettingShape field="shapeA" />
           <SettingShape field="shapeB" />
@@ -233,15 +233,22 @@ function SettingsBody () {
           <SettingSlider field="shapeSize" />
           <SettingSlider field="shapeTurn" />
         </div>
-        <SettingSlider field="shapeGather" />
-        <SettingsFine id="shape">
-          {/* How a particle settles and stays lit, how a morph moves, and how it stands in 3D */}
-          <SettingSlider field="shapeBounce" />
-          <SettingSlider field="shapeSpread" />
+        <div className="mt-3 flex flex-col gap-1">
+          <SettingSlider field="shapeGather" />
           <SettingSlider field="shapeStir" />
           <SettingSlider field="shapeStirRate" />
-          <SettingSlider field="shapeStagger" />
           <SettingSlider field="shapeShuffle" />
+        </div>
+        <SettingsFine id="shape">
+          {/* How a particle settles, how unlike one another the circles are, how a morph moves, and how it
+              stands in depth and in 3D */}
+          <SettingSlider field="shapeBounce" />
+          <SettingSlider field="shapeSpread" />
+          <SettingSlider field="shapeStirSpread" />
+          <SettingSlider field="shapeStirRateSpread" />
+          <SettingSlider field="shapeStirClockwise" />
+          <SettingSlider field="shapeStagger" />
+          <SettingSlider field="shapeDepth" />
           <SettingSlider field="shapeFace" />
         </SettingsFine>
       </SettingsSection>

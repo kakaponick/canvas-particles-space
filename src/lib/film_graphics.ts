@@ -6,6 +6,7 @@ import type { CompositeSettings } from './particle_renderer'
 import { PICTURE_KINDS, captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 import { drawMarked, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
 import { drawGlobe } from './film_globe'
+import { readPicture } from './picture'
 import { seenShare } from './film_powers'
 import type { GridSettings } from './space_grid'
 import type { SheetMarks } from './sheet_marks'
@@ -43,20 +44,10 @@ export async function loadGraphicImages (plan: FilmPlan, urls: Record<string, st
   const images: FilmImages = new Map()
   const sources = [...new Set(plan.graphics.filter(graphic => PICTURE_KINDS.includes(graphic.kind)).map(graphic => graphic.src))]
   await Promise.all(sources.map(async src => {
-    const name = src.startsWith('data:') ? 'a picture given as data' : `the picture "${src}"`
-    let blob: Blob
     try {
-      const response = await fetch(urls[src] ?? src)
-      if (!response.ok) throw new Error(`the answer was ${response.status}`)
-      blob = await response.blob()
+      images.set(src, await readPicture(src, urls))
     } catch (error) {
-      fail(`graphics: ${name} cannot be read (${error instanceof Error ? error.message : String(error)}). ` +
-        'A picture is a data URL, a URL that allows other pages to read it, or through the film server a path on its machine')
-    }
-    try {
-      images.set(src, await createImageBitmap(blob))
-    } catch {
-      fail(`graphics: ${name} is not a picture the browser can draw (png, jpeg, webp, gif, avif)`)
+      fail(`graphics: ${error instanceof Error ? error.message : String(error)}`)
     }
   }))
   return images

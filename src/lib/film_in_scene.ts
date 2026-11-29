@@ -4,7 +4,7 @@
 // film mode's (film_live.ts): the film's own frame and size (captions stand in shares of the page instead),
 // its pace, and the cues that fire the opening's events again. Opened by window.space.film.live, or by
 // ?live=<film> in the address, which plays that film of the library and starts it again after every reload.
-import { PICTURE_KINDS, applyTracks, filmFade, planFilm, type FilmPlan } from './film'
+import { applyTracks, filmFade, filmPictures, filmShapes, planFilm, type FilmPlan } from './film'
 import { writeFilm } from './film_script'
 import { libraryPicture, libraryText, resolveLibraryFilm } from './film_library'
 import { drawCaptions, loadCaptionFonts } from './film_captions'
@@ -165,7 +165,9 @@ export async function playInScene (source: unknown, options: SceneFilmOptions = 
   if (typeof film === 'string') film = writeFilm(film, options.input ?? {}).film
   if (typeof film === 'object' && film !== null && 'clips' in film) fail('A reel plays in the film mode; play its clips here one by one')
   const plan = planFilm(film)
-  const [images] = await Promise.all([loadGraphicImages(plan, await libraryPictures(plan)), loadCaptionFonts(plan)])
+  // Its pictures, faces and shapes before its first frame, the shapes made as the page makes its own
+  const pictures = await libraryPictures(plan)
+  const [images] = await Promise.all([loadGraphicImages(plan, pictures), loadCaptionFonts(plan), sceneHooks.makeShapes?.([...filmShapes(plan).keys()], pictures)])
   const before = playing?.before ?? getSettings()
   const hiddenBefore = playing?.hiddenBefore ?? INTRO_LAYERS.filter(layer => useIntroDebugStore.getState().hidden[layer])
   stopInScene({ keep: true })
@@ -185,8 +187,7 @@ export async function playInScene (source: unknown, options: SceneFilmOptions = 
 // too, which serves no file of films/ by its path
 async function libraryPictures (plan: FilmPlan) {
   const urls: Record<string, string> = {}
-  const sources = new Set(plan.graphics.filter(graphic => PICTURE_KINDS.includes(graphic.kind)).map(graphic => graphic.src))
-  await Promise.all([...sources].map(async src => {
+  await Promise.all(filmPictures(plan).map(async src => {
     if (/^(?:data|blob|https?):/i.test(src)) return
     const url = await libraryPicture(src)
     if (url) urls[src] = url

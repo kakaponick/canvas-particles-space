@@ -11,7 +11,7 @@ import { DEFAULT_TITLE_TEXT, type TitleText } from '../store/intro_debug_store'
 import { BUILT_IN_INTRO_PRESETS, useIntroPresetStore } from '../store/intro_preset_store'
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
 import { STYLIZED_LENS_KEYS } from './simulation_specs'
-import { readShapeSpec } from './shape_spec'
+import { readShapeSpec, shapePictures } from './shape_spec'
 import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, TITLE_DRAWN_KEYS, colorToCss, cssToColor, type IntroParamKey, type IntroParams } from './intro_params'
 import { CUE_LAYERS, INTRO_LAYERS, type CueLayer, type IntroLayer } from './intro_tracks'
 import { TITLE_FONTS, type TitleFontKey } from './title_sprite'
@@ -511,6 +511,21 @@ function faceFor<Face extends string> (text: string, face: Face, where: string, 
   if (withoutCyrillic.length === text.length || face === 'unbounded' || face === 'noto') return face
   notes.push(`${where}: ${face} has no Cyrillic letters, so it is drawn in unbounded, the face that has them`)
   return 'unbounded'
+}
+
+// A shape's words are drawn in the film's title face (shape_table.ts), which has no other face to fall back
+// on: letters it lacks are drawn in whatever the machine has, which the plan tells, as it tells a title's
+function noteShapeFaces (plan: FilmPlan) {
+  for (const [written, where] of filmShapes(plan)) {
+    const spec = readShapeSpec(written)
+    if (spec?.kind !== 'text') continue
+    const withoutCyrillic = spec.text.replace(CYRILLIC_LETTERS, '')
+    if (!LATIN_LETTERS.test(withoutCyrillic)) {
+      plan.notes.push(`${where}: the shape ${JSON.stringify(shapeWords(written))} has letters that none of the bundled faces hold; they are drawn in the machine's own face, which differs between machines`)
+    } else if (withoutCyrillic.length !== spec.text.length && plan.title.font !== 'unbounded') {
+      plan.notes.push(`${where}: the shape ${JSON.stringify(shapeWords(written))} is drawn in the title's face, ${plan.title.font}, which has no Cyrillic letters, so they fall to the machine's own face; give the title the unbounded face`)
+    }
+  }
 }
 
 export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'intro', 'warmup', 'speed', 'fade', 'tracks', 'layers', 'cues', 'captions', 'graphics', 'shots',
@@ -1864,6 +1879,7 @@ export function planFilm (source: unknown): FilmPlan {
   }
   if (calm) noteCalm(plan, notes)
   if (loop > 0) noteSeam(plan, isObject(source.settings) ? source.settings : {})
+  noteShapeFaces(plan)
   // The timeline tells what "powers" draws a line a body, not a line a shape or a power of ten
   plan.timeline = describeTimeline(plan, powersParts?.timeline ?? [])
   // Its shapes lie under the film's own, its counter's words over them
@@ -1957,6 +1973,14 @@ function noteSeam (plan: FilmPlan, own: Patch) {
     ['nebula', ever('nebula', value => value > 0) && ever('nebulaDrift', value => value !== 0), 'the clouds drift']
   ]
   for (const [key, on, what] of turning) if (on) notes.push(`loop: ${key} ${most(key)}: ${what} ${clock}`)
+  // A shape's particles circle their places on that clock too; at one pace a whole number of turns comes round
+  if (ever('shape', value => value > 0) && ever('shapeStir', value => value > 0) && ever('shapeStirRate', value => value > 0)) {
+    const rate = settings.shapeStirRate
+    const turns = rate * end
+    const whole = !ever('shapeStirRateSpread', value => value > 0) && plan.tracks.every(track => track.key !== 'shapeStirRate') &&
+      Math.abs(turns - Math.round(turns)) < 1e-6
+    if (!whole) notes.push(`loop: shapeStirRate ${most('shapeStirRate')}: the shape's particles circle their places ${clock}; with shapeStirRateSpread 0, a shapeStirRate of ${seconds(1 / end)} turns a second (or a whole multiple) comes round in ${at}`)
+  }
   if (plan.cues.length > 0) {
     notes.push(`loop: cues at ${plan.cues.map(cue => seconds(cue.at)).join(', ')} s play in the film's own scene alone; the scene its end dissolves into has seen none, so what they leave does not carry over the seam`)
   }
@@ -2140,17 +2164,29 @@ export function trackValue (track: FilmTrack, time: number) {
     : values[next - 1] + (values[next] - values[next - 1]) * share
 }
 
-// Writes every track's value at this second of the film into the plan's settings, intro parameters and layers
-// Every shape a film writes (shapeA, shapeB at its start and along its tracks) that is not the field, each once
-export function filmShapes (plan: FilmPlan): string[] {
+// Every shape of the field a film writes (shapeA, shapeB at its start and along its tracks) that is not the
+// field, each once, with where it is first written
+export function filmShapes (plan: FilmPlan): Map<string, string> {
   const settings = plan.settings as unknown as Record<string, unknown>
-  const written = new Set<string>()
+  const written = new Map<string, string>()
+  const add = (shape: string, where: string) => {
+    if (!written.has(shape) && readShapeSpec(shape) !== null) written.set(shape, where)
+  }
   for (const key of Object.keys(SHAPES)) {
     const start = settings[key]
-    if (typeof start === 'string') written.add(start)
+    if (typeof start === 'string') add(start, `settings.${key}`)
   }
-  for (const track of plan.tracks) for (const word of track.words ?? []) written.add(word)
-  return [...written].filter(shape => readShapeSpec(shape) !== null)
+  for (const track of plan.tracks) for (const word of track.words ?? []) add(word, `tracks.${track.key}`)
+  return written
+}
+
+// Every picture a film draws, each once: its graphics' and a journey's (PICTURE_KINDS) and its shapes' of the
+// field, which the film mode and a film server find by their paths
+export function filmPictures (plan: FilmPlan): string[] {
+  return [...new Set([
+    ...plan.graphics.filter(graphic => PICTURE_KINDS.includes(graphic.kind)).map(graphic => graphic.src),
+    ...shapePictures(filmShapes(plan).keys())
+  ])]
 }
 
 // Moves the plan's settings, parameters and layers to their values at `time`; `width` and `height` are the
@@ -2264,8 +2300,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              A camera key's ease glides: no jolt at either end, and moves that follow
                              each other the same way flow through the key between them.
                              A switch takes true or false and flips at its second; a colour (describe lists
-                             them) takes '#rrggbb' and moves channel by channel; a shape (shapeA, shapeB)
-                             takes its text and switches at its second, and shapeMorph moves between the two.
+                             them) takes '#rrggbb' and moves channel by channel; a shape of the field
+                             (shapeA, shapeB) takes its text and switches at its second, and shapeMorph moves
+                             between the two.
                              "cameraZoom" here is the
                              Zoom setting; the opening's own camera of that name is set in intro.params.
                              Any keyframes in a film (tracks, layers, speed, fade, a caption's or a shape's

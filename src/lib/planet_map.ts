@@ -6,6 +6,8 @@
 // a planet is shown, and a film's render before its first frame, and each hands it over (scene.setPlanetMap),
 // as the title's sprite is handed over. The composite pass draws the ball (planetBody in webgl_shaders.ts).
 
+import { readPicture } from './picture'
+
 // The Earth's map, at the address of the built page
 export const PLANET_MAP_URL = `${import.meta.env.BASE_URL}maps/earth.jpg`
 
@@ -14,12 +16,7 @@ let reading: Promise<ImageBitmap> | null = null
 /** Reads the planet's map once for the page's life; a failed read is tried again at the next call. */
 export function readPlanetMap (): Promise<ImageBitmap> {
   if (!reading) {
-    reading = fetch(PLANET_MAP_URL)
-      .then(response => {
-        if (!response.ok) throw new Error(`the planet's map ${PLANET_MAP_URL} answered ${response.status}`)
-        return response.blob()
-      })
-      .then(blob => createImageBitmap(blob))
+    reading = readPicture(PLANET_MAP_URL)
       .catch(error => {
         reading = null
         throw error

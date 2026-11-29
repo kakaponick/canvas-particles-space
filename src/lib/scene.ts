@@ -248,8 +248,9 @@ export interface Scene {
   setPlanetMap: (map: TexImageSource) => void
   // Takes the places of a shape of the field as it is written (shape_table.ts), made by the page or a film
   // before the shape shows; null for a text that is no shape, which is the field. A shape the scene has no
-  // places for yet keeps the last one its slot showed
-  setShape: (written: string, table: ShapeTable | null) => void
+  // places for yet keeps the last one its slot showed. The scene keeps the last SHAPE_LIBRARY it was given;
+  // one `kept` (a film's, made before its first frame and never again) it keeps for its life
+  setShape: (written: string, table: ShapeTable | null, kept?: boolean) => void
   // Whether the scene has the places of a shape as it is written
   hasShape: (written: string) => boolean
   // Starts again with a fresh particle field, at this moment of the intro
@@ -289,6 +290,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
   const shapeLibrary = new Map<string, ShapeTable | null>()
   const shapeShown: [ShapeTable | null, ShapeTable | null] = [null, null]
+  const shapeKept = new Set<string>()
 
   const pointer: ScenePointer = { x: 0, y: 0, holding: false }
   const hole: Spring2D = { x: 0, y: 0, vx: 0, vy: 0 }
@@ -829,13 +831,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     renderer?.setPlanetMap(map)
   }
 
-  function setShape (written: string, table: ShapeTable | null) {
+  function setShape (written: string, table: ShapeTable | null, kept = false) {
     shapeLibrary.delete(written)
     shapeLibrary.set(written, table)
-    // The oldest go first, never one a slot shows: half a megabyte of places each
-    for (const [key, kept] of shapeLibrary) {
+    if (kept) shapeKept.add(written)
+    // The oldest go first, never one a slot shows or one kept: half a megabyte of places each
+    for (const [key, held] of shapeLibrary) {
       if (shapeLibrary.size <= SHAPE_LIBRARY) break
-      if (kept !== shapeShown[0] && kept !== shapeShown[1]) shapeLibrary.delete(key)
+      if (held !== shapeShown[0] && held !== shapeShown[1] && !shapeKept.has(key)) shapeLibrary.delete(key)
     }
   }
 
@@ -1845,6 +1848,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       shape.stirRate = state.shapeStirRate
       shape.timeBefore = animationTime - dt
       shape.face = state.shapeFace
+      shape.depth = state.shapeDepth
+      shape.stirSpread = state.shapeStirSpread
+      shape.stirRateSpread = state.shapeStirRateSpread
+      shape.clockwise = state.shapeStirClockwise
     }
 
     // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn

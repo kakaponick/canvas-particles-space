@@ -17,9 +17,20 @@ import { useFractalStore } from '../store/fractal_store'
 import { useFilmStore } from '../store/film_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
+import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
+import { setShapeProblem } from '../store/shape_problem_store'
 
 // The light front reaches the title about 0.85 s in; a face that is not ready by then is swapped in later
 const TITLE_FONT_TIMEOUT_MS = 700
+
+// What a shape that is no words was made in: no look of the title changes it
+const ANY_LOOK = '*'
+// The shapes the page remembers the look of past those the scene keeps, before it forgets the rest
+const SHAPES_REMEMBERED = 48
+// A shape that could not be made is asked again after this, ms: a picture's network may come back
+const SHAPE_RETRY_MS = 30_000
+// A shape the page's own settings write names its picture by its address
+const NO_URLS: Record<string, string> = {}
 
 // rAF timestamps jitter; a frame this close to its slot still counts as on time
 const FRAME_SLOT_TOLERANCE_MS = 1
@@ -131,8 +142,11 @@ function ParticleCanvas () {
     // Loop timing
     let frameId = 0
     let planetMapAsked = false
-    // The shapes whose places are being made
-    const shapesAsked = new Set<string>()
+    // The shapes whose places are being made, and the title's look (shapeLookKey) each one made was drawn in:
+    // words are drawn anew when the look changes, a path or a picture (ANY_LOOK) never
+    const shapesAsked = new Map<string, Promise<void>>()
+    const shapesMade = new Map<string, string>()
+    let shapeLook = ''
     let lastFrameTime = -1
     let nextFrameSlot = 0
     // Playback speed with the debugger closed: the debugger's speed during the intro, 1 after it
@@ -152,21 +166,51 @@ function ParticleCanvas () {
       return input
     }
 
-    // A shape's places are made the first time it is written (shape_table.ts, a chunk of its own, a few
-    // milliseconds) and handed to the scene, which reads no window. One that cannot be drawn is the field
-    function askShape (written: string) {
-      if (written.length === 0 || shapesAsked.has(written) || scene.hasShape(written)) return
-      shapesAsked.add(written)
-      import('../lib/shape_table')
-        .then(({ makeShapeTable }) => makeShapeTable(written, {}, TITLE_FONT_TIMEOUT_MS))
+    // A shape's places are made the first time it is written, and its words again when the title's look
+    // changes (shape_table.ts, a chunk of its own, a few tens of milliseconds), and handed to the scene, which
+    // reads no window; it shows the last table meanwhile. One that cannot be drawn is the field, the panel's
+    // row says why, and it is asked again after SHAPE_RETRY_MS. Gives the making, when there is any
+    function askShape (written: string, urls = NO_URLS): Promise<void> | undefined {
+      if (written.length === 0) return undefined
+      const asking = shapesAsked.get(written)
+      if (asking) return asking
+      const made = shapesMade.get(written)
+      if ((made === ANY_LOOK || made === shapeLook) && scene.hasShape(written)) return undefined
+      const look = readTitleStyle()
+      const madeIn = drawnInLook(written) ? shapeLook : ANY_LOOK
+      const remember = () => {
+        shapesMade.set(written, madeIn)
+        if (shapesMade.size > SHAPES_REMEMBERED) {
+          for (const kept of shapesMade.keys()) if (!scene.hasShape(kept)) shapesMade.delete(kept)
+        }
+      }
+      const making = import('../lib/shape_table')
+        .then(({ makeShapeTable }) => makeShapeTable(written, look, urls, TITLE_FONT_TIMEOUT_MS))
         .then(table => {
-          if (!disposed) scene.setShape(written, table)
+          if (disposed) return
+          scene.setShape(written, table)
+          remember()
+          setShapeProblem(written, null)
         }, (error: unknown) => {
-          if (!disposed) scene.setShape(written, null)
-          console.warn(`The shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${error instanceof Error ? error.message : String(error)}`)
+          if (disposed) return
+          scene.setShape(written, null)
+          remember()
+          const problem = error instanceof Error ? error.message : String(error)
+          // The panel's line gives the cause alone; the console has the whole of it
+          setShapeProblem(written, `Not drawn: ${problem.replace(/^(?:image|path): /, '').split('. ')[0]}`)
+          console.warn(`The shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${problem}`)
+          window.setTimeout(() => {
+            if (shapesMade.get(written) === madeIn) shapesMade.delete(written)
+          }, SHAPE_RETRY_MS)
         })
         .finally(() => shapesAsked.delete(written))
+      shapesAsked.set(written, making)
+      return making
     }
+    // A film played in the scene makes its shapes before its first frame (film_in_scene.ts)
+    const makeShapes = (written: readonly string[], urls: Record<string, string>) =>
+      Promise.all(written.map(one => askShape(one, urls))).then(() => undefined)
+    sceneHooks.makeShapes = makeShapes
 
     function readTitleStyle (): TitleStyle {
       const { title, params } = useIntroDebugStore.getState()
@@ -593,11 +637,15 @@ function ParticleCanvas () {
 
     applyViewportSize(true)
     rebuildTitle()
+    shapeLook = shapeLookKey(readTitleStyle())
     scene.placeHole(readInput())
 
     // A face that missed the timeout is swapped in once every pending font has loaded
     document.fonts?.ready.then(() => {
-      if (!disposed) rebuildTitle(true)
+      if (disposed) return
+      rebuildTitle(true)
+      // and a shape's words drawn before it, drawn again as they are next shown
+      for (const [written, madeIn] of shapesMade) if (madeIn !== ANY_LOOK) shapesMade.delete(written)
     })
     let lastTitle = useIntroDebugStore.getState().title
     let lastParams = useIntroDebugStore.getState().params
@@ -606,6 +654,7 @@ function ParticleCanvas () {
       lastTitle = state.title
       lastParams = state.params
       rebuildTitle()
+      shapeLook = shapeLookKey(readTitleStyle())
     })
 
     const unsubscribeStore = useParticleStore.subscribe(syncLoop)
@@ -648,6 +697,7 @@ function ParticleCanvas () {
 
     return () => {
       disposed = true
+      if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
       stopTilt()
       unsubscribeStore()
       unsubscribeTitle()

@@ -39,7 +39,7 @@ export { STYLIZED_LENS_KEYS } from ${source('lib/simulation_specs.ts')}
 export { INTRO_PARAM_SPECS, DEFAULT_INTRO_PARAMS } from ${source('lib/intro_params.ts')}
 export { INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS } from ${source('lib/intro_tracks.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
-export { planFilm, applyTracks, trackValue, CALM_LIGHT_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON } from ${source('lib/film.ts')}
+export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON } from ${source('lib/film.ts')}
 export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
 export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE, writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
 export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS, FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS } from ${source('lib/fractal.ts')}
@@ -134,6 +134,39 @@ for (const key of shapeKeys) {
       // Refused, as it should be
     }
   }
+  // Words that are only spaces are the field, and kept as it is
+  for (const value of ['   ', 'text:', 'text: ']) {
+    const parsed = attempt(`set({ ${key}: ${JSON.stringify(value)} })`, () => parseSettings({ [key]: value }, ALL_SETTING_KEYS))
+    if (parsed && parsed.next[key] !== '') problem(`set({ ${key}: ${JSON.stringify(value)} }) keeps ${JSON.stringify(parsed.next[key])}, not the field ''`)
+  }
+}
+// Each shape has its row in the Settings panel
+const settingsBody = fs.readFileSync(path.join(root, 'src', 'components', 'settings_body.tsx'), 'utf8')
+for (const key of shapeKeys) {
+  if (!settingsBody.includes(`<SettingShape field="${key}"`)) problem(`shape "${key}" has no <SettingShape field="${key}" /> row in settings_body.tsx, so the panel cannot set it`)
+}
+// The film server and the film mode find the pictures a film's shapes name by their paths, as its graphics'
+const pictured = attempt('a film whose shapes name pictures', () => planFilm({
+  duration: 2, intro: false, settings: { shapeA: 'image:pictures/a.svg' }, tracks: { shapeB: [[0, ''], [1, 'image:pictures/b.png']] }
+}))
+if (pictured) {
+  const named = registries.filmPictures(pictured)
+  for (const src of ['pictures/a.svg', 'pictures/b.png']) {
+    if (!named.includes(src)) problem(`filmPictures (film.check's pictures) leaves out ${src}, a picture a shape names, so the film server and the film mode would not hand it over`)
+  }
+}
+// space_describe tells every key of every group describe() gives (mcp/describe_text.mjs)
+const { describeText } = await import(pathToFileURL(path.join(root, 'mcp', 'describe_text.mjs')).href)
+const describedText = describeText({
+  sliders: Object.entries(SLIDERS).map(([key, spec]) => ({ key, label: key, min: spec.min, max: spec.max, default: state[key], hint: spec.hint })),
+  toggles: Object.keys(TOGGLES).map(key => ({ key, default: state[key], description: key })),
+  colors: settingColorKeys.map(key => ({ key, label: key, default: state[key], hint: COLORS[key].hint })),
+  shapes: shapeKeys.map(key => ({ key, label: key, default: state[key], hint: SHAPES[key].hint })),
+  other: []
+}, [], [], [], { layers: [], events: [], about: {} })
+const filmless = ['blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'scrollSpeedStep']
+for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys]) {
+  if (!filmless.includes(key) && !describedText.includes(`  ${key}  `)) problem(`space_describe (mcp/describe_text.mjs) does not tell "${key}"`)
 }
 // A hint is one line of the panel's context menu
 for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES)]) {

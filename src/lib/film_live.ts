@@ -4,7 +4,7 @@
 // frame the machine has no time for is stepped and not shown, and when even that falls behind, the film
 // slows down rather than jumping.
 import { fail, type Patch } from './agent_values'
-import { FILM_KEYS, MAX_SIDE, MIN_SIDE, PICTURE_KINDS, planFilm } from './film'
+import { FILM_KEYS, MAX_SIDE, MIN_SIDE, filmPictures, planFilm } from './film'
 import { writeFilm, writeFractal } from './film_script'
 import { FRACTAL_KEYS, planFractal } from './fractal'
 import { isReel, planReel } from './reel'
@@ -143,8 +143,6 @@ async function resolvePictures (sources: string[], files: GivenFiles, missing: s
   return images
 }
 
-const pictures = (graphics: { kind: string, src: string }[]) => graphics.filter(graphic => (PICTURE_KINDS as readonly string[]).includes(graphic.kind)).map(graphic => graphic.src)
-
 // Reads a film from its text, finds the files it names, and checks it with the planner the renderer uses,
 // so a film that loads here renders. Throws the planner's problems, or MissingFiles
 export async function loadFilm (name: string, text: string, files: GivenFiles, audio: string | null = null): Promise<LoadedFilm> {
@@ -154,9 +152,9 @@ export async function loadFilm (name: string, text: string, files: GivenFiles, a
   if (missing.length > 0) throw new MissingFiles([...new Set(missing)])
 
   const plan = read.kind === 'film' ? planFilm(source) : read.kind === 'fractal' ? planFractal(source) : planReel(source)
-  const sources = 'graphics' in plan
-    ? pictures(plan.graphics)
-    : 'clips' in plan ? plan.clips.flatMap(clip => clip.kind === 'film' ? pictures(clip.plan.graphics) : []) : []
+  const sources = read.kind === 'film' && 'graphics' in plan
+    ? filmPictures(plan)
+    : 'clips' in plan ? plan.clips.flatMap(clip => clip.kind === 'film' ? filmPictures(clip.plan) : []) : []
   const images = await resolvePictures(sources, files, missing)
   if (missing.length > 0) throw new MissingFiles([...new Set(missing)])
   return {

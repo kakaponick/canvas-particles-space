@@ -345,42 +345,45 @@ gathering takes `shapeGather` seconds.
 
 What a particle does: a share of the field, chosen by each particle's own number, leaves the field's laws
 for its place in the shape and is drawn there as by a damped spring, worked out exactly over each frame. Its
-place is its rank's along the shape (the page spreads 65 536 places over it), scattered over the square that
-place stands for, so any count fills the shape. Held, it is matter told where to go: the flight, gravity,
-the spin's drag and the horizon leave it alone. Let go, it goes back to the field's laws where it stands,
-with its flight speed share and, under `gravityInertia`, the speed the spring gave it.
+place is its rank's along the shape, scattered over the square that place stands for, so any count fills the
+shape. Held, it is matter told where to go: the flight, gravity, the spin's drag and the horizon leave it
+alone. Let go, it goes back to the field's laws where it stands, with its flight speed share and, under
+`gravityInertia`, the speed the spring gave it.
 
 | What | Keys |
 |---|---|
 | The two shapes, as text: words; path: and an SVG path's data; image: and a picture's address; empty is the field | `shapeA`, `shapeB` |
 | How much of its matter it holds (0 none; a track gathers and lets go particle by particle), and the share of the field that is | `shape`, `shapeShare` |
 | From A to B, how far the particles take turns at it, whether it melts or swarms | `shapeMorph`, `shapeStagger`, `shapeShuffle` |
-| Where its middle stands in shares of the frame, its height as a share of the frame's, its turn | `shapeX`, `shapeY`, `shapeSize`, `shapeTurn` |
+| Where its middle stands in shares of the frame, its height as a share of the frame's, its turn, its depth | `shapeX`, `shapeY`, `shapeSize`, `shapeTurn`, `shapeDepth` |
 | The seconds a particle takes to settle, how far it runs past its place | `shapeGather`, `shapeBounce` |
-| Its grain: the scatter round each place, the circle each particle runs and that circle's turns a second | `shapeSpread`, `shapeStir`, `shapeStirRate` |
+| Its grain: the scatter round each place, the circle each particle runs, that circle's turns a second | `shapeSpread`, `shapeStir`, `shapeStirRate` |
+| How unlike one another the circles are: their sizes, their paces, which way they turn | `shapeStirSpread`, `shapeStirRateSpread`, `shapeStirClockwise` |
 | In 3D, how far it turns to face the camera | `shapeFace` |
 
-- Writing one: words are drawn in the title's face (Unbounded, bold), lines split by a line break; words
-  that begin with a prefix go after text:. path: fills the path, sized by its own box. image: takes a
-  picture as a mask: its opaque part where it has any transparency (an SVG, a cut-out PNG), else its light,
-  so grey takes fewer particles than white. An SVG written in a film script goes in as a data URL,
-  'image:data:image/svg+xml,' + encodeURIComponent(svg); a file of the film's folder by its path, which the
-  film server hands to the page. The shape's drawn box is its height: `shapeSize` 0.45 is 45% of the frame's
-  height, and a long word is as wide as its letters make it, so give it a smaller size.
+- Words are drawn as the opening's title is, in its look: its face (`unbounded`, `orbitron` or
+  `geistMono`), its capitals, `titleWeight`, `titleTracking` and `titleLineHeight`. A film's shapes take the
+  film's title look; on the page they are drawn again when the title's look changes. `orbitron` has no
+  Cyrillic, so Russian words in it fall to the machine's own face.
+- An SVG written in a film script goes in as a data URL, 'image:data:image/svg+xml,' +
+  encodeURIComponent(svg); a file of the film's folder by its path, which the film server and the film mode
+  hand to the page, as they hand over a graphic's picture. The shape's drawn box is its height: `shapeSize`
+  0.45 is 45% of the frame's height, and a long word is as wide as its letters make it, so give it a smaller
+  size.
 - Gathering: a track of `shape` from 0 to 1 takes each particle at its own moment of the ramp, scattered over
   the whole shape. The spring pulls in depth as well: in the flat mode a particle far down the field or just
-  before the camera flies to the hole's depth, so it comes in along a line from the point the field flies out
-  of. The gathering is a burst of long strokes converging from the whole frame, each as long as its speed;
-  the shape reads once the last of them settles, `shapeGather` after the ramp's end (in a lab film "ТЫ" read
-  at 5.8 s after a ramp from 1 to 3.5 s, at the default 1.5 s). A longer `shapeGather` calms the burst.
-- Settled: each particle circles its place, a half to one and a half of `shapeStir` wide, 0.6 to 1.4 of
-  `shapeStirRate` fast, and that circle is its light: at the defaults about 0.35 CSS pixels a frame in a 720p
-  frame, lit at about 0.7 of full at the default `speedGlowKnee`. `trailIntensity` leaves each circle a dot.
-  The rest of the field flies on round it; `shapeShare` 1 empties the frame for the shape alone. 40 000
-  particles at `shapeShare` 0.6 drew "ТЫ" 45% of a 720p frame high as an even grain; a narrow gap in a
-  letter (the opening of a bold С at 18% of the frame a line) closes up: give words room.
+  before the camera flies to the shape's depth, so it comes in along a line from the point the field flies
+  out of. The gathering is a burst of long strokes converging from the whole frame, each as long as its
+  speed; the shape reads once the last of them settles, about 1.5 times `shapeGather` after the ramp's end
+  (in a lab film "ТЫ" read at 5.8 s after a ramp from 1 to 3.5 s, at the default 1.5 s). A longer
+  `shapeGather` calms the burst.
+- Settled: each particle's circle is its light, so the shape's brightness is `shapeStir` times
+  `shapeStirRate` at the default `speedGlowKnee`, and `trailIntensity` leaves each circle a dot. The rest of
+  the field flies on round it; `shapeShare` 1 empties the frame for the shape alone. 40 000 particles at
+  `shapeShare` 0.6 drew "ТЫ" 45% of a 720p frame high as an even grain; a narrow gap in a letter (the opening
+  of a bold С at 18% of the frame a line) closes up: give words room.
 - Letting go: `shape` back to 0 lets each particle go at its own moment. In the flight it streams on toward
-  the camera from the hole's depth, so the shape rushes at the viewer, its outline readable for a second; at
+  the camera from the shape's depth, so the shape rushes at the viewer, its outline readable for a second; at
   `baseSpeed` 0 it stays dark until gravity moves it.
 - A morph carries each particle from its place in A to its place in B. `shapeShuffle` 0 keeps its share of
   the way along both shapes' curves, so the shape melts, top left into top left; 1 sends it anywhere, and a
@@ -388,14 +391,15 @@ with its flight speed share and, under `gravityInertia`, the speed the spring ga
   particle at once; toward 1 they leave one after another. An empty slot is the field: a morph from an empty
   `shapeA` gathers out of the field, one to an empty `shapeB` lets go into it. For a third shape, write it
   into `shapeA` while `shapeMorph` stands at 1, then bring `shapeMorph` back to 0. Along a film a shape
-  switches at a key's second, [[0, "ТЫ"], [6, "path:...", "hold"]]; `shapeMorph` is what moves.
+  switches at a key's second, [[0, "ТЫ"], [6, "path:..."]]; `shapeMorph` is what moves.
 - The lens: in the flat mode everything behind the hole is seen through its lens, the shape too, so a shape
   over the hole is bent round the Einstein ring and its middle hidden by the shadow. Stand it clear of the
   hole (`shapeX`, `shapeY`, or `blackHoleX`), shrink the hole (`blackHoleSize` 0 is none), or switch the lens
   off (`lensingEnabled` false).
-- In 3D the shape stands at the hole's depth. `shapeFace` 1 turns it to face the camera wherever the camera
-  stands, its particles following at their `shapeGather`; 0 leaves it where the camera at rest (no turn) sees
-  it, so the default 3D camera already sees it at an angle and a camera that circles sees it edge on.
+- In 3D the shape stands at `shapeDepth` of the hole's depth: below 1 in front of the hole, above it behind.
+  `shapeFace` 1 turns it to face the camera wherever the camera stands, and its particles are carried with
+  it, so it holds still on the screen while the camera turns; 0 leaves it where the camera at rest (no turn)
+  sees it, so the default 3D camera already sees it at an angle and a camera that circles sees it edge on.
   `shapeSpread` scatters in depth too: a slab that thick.
 
 ## 3. Gravity on the particles

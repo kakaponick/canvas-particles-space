@@ -17,7 +17,7 @@ import {
   ALL_SETTING_KEYS, COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TOGGLES, asBoolean, asNumber, clamp, fail, findPreset,
   parseIntroValue, parseSettings, pickKeys, sliderName, unknownKey, type Patch
 } from './agent_values'
-import { FILM_GUIDE, PICTURE_KINDS, planFilm } from './film'
+import { FILM_GUIDE, filmPictures, planFilm } from './film'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
 import { FRACTAL_SCRIPT_GUIDE, SCRIPT_GUIDE, writeFilm, writeFractal } from './film_script'
 import { playFromAddress, playInScene, sceneFilmTime, stopInScene, type SceneFilmOptions } from './film_in_scene'
@@ -363,8 +363,9 @@ export const sceneApi = {
         captions: plan.captions.length,
         // What happens when, one line each, in the order it happens
         timeline: plan.timeline,
-        // The pictures it draws, its "powers" ones included, which a film server hands the page by their paths
-        pictures: [...new Set(plan.graphics.filter(graphic => PICTURE_KINDS.includes(graphic.kind)).map(graphic => graphic.src))],
+        // The pictures it draws, its "powers" ones and its shapes' included, which a film server hands the page
+        // by their paths
+        pictures: filmPictures(plan),
         notes: [...read.notes, ...plan.notes]
       }
     },
