@@ -15,11 +15,15 @@
       "agent": "Claude Code",
       "at": "2026-11-29",
       "did": "three narrations in the author's cloned voice (Drama 3 on Runpod): questions, evening, picture, each its own paced reel and sound"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-29",
+      "did": "the reel's own text in the author's voice (Drama 3 on Runpod, a 34.4 s sample of her video); the three male-voiced narrations removed"
     }
   ],
   "audio": {
-    "voices/questions.json": "audio/questions.m4a",
-    "voices/evening.json": "audio/evening.m4a",
-    "voices/picture.json": "audio/picture.m4a"
+    "meditation_4d.json": "audio/meditation_4d.m4a"
   }
 }

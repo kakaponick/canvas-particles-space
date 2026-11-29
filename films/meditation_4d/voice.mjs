@@ -1,9 +1,8 @@
 // The narration of films/meditation_4d/meditation_4d.json, a reel: what is said is each clip's own LINES, and
 // the words its picture answers to are the cues[line][word] it asks for, both read from the clips (linesOfReel).
-// The voice is the author's of the video the reel unfolds ("Переход в 4D реальность, часть 3"): 12.8 s of her
-// own calm speech, cut from 30.44 to 43.28 s of that video into films/voice/meditation_author_sample.wav (out of
-// git), its words written word for word as large-v3 heard them. Fish Audio Drama 3 clones it on a rented
-// machine (the film-voice skill); its licence is non-commercial.
+// The voice is the author's of the video the reel unfolds ("Переход в 4D реальность, часть 3"): the sample below,
+// in films/voice/meditation_author_sample.wav (out of git). Fish Audio Drama 3 clones it on a rented machine
+// (the film-voice skill); its licence is non-commercial.
 //   RUNPOD_KEY_FILE=<key file> node scripts/drama3_pod.mjs meditation_4d author,author_b   speaks both builds
 //   node films/meditation_4d/voice.mjs plan [voice]     lists the lines not yet spoken, asking no server
 //   node films/meditation_4d/voice.mjs verify [voice]   shows where the words heard differ
