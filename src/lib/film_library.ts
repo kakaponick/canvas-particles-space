@@ -1,9 +1,11 @@
 // The films of this repository (films/, one folder each: films/README.md), bundled with the page so the film
 // mode can play them: each file is a chunk of its own, fetched only when it is opened, so a visitor who never
-// opens one downloads none. Of their meta.json files the page holds the title, the kind, the file and who made
-// it (whose first day orders the list), for the library's list; the rest is fetched when a film is opened. Their
+// opens one downloads none. Of their meta.json files the page holds the title, the kind and the file, for the
+// library's list; the rest (the line about the film, who made it) is fetched when a film is opened. Their
 // pictures come along by address. A file a film or a reel names (films/<film>/clips/01_down.js) is found here
 // by its path, as the film server finds it in the repository.
+
+import FILM_AGES from 'virtual:film-ages'
 
 // What is played: a film folder's own files, its clips, voices and posters, its takes, and the scratch films
 // loose at the top of films/; the same files scripts/films.mjs counts (filmFiles). The narration's takes and
@@ -25,12 +27,11 @@ const PICTURES = import.meta.glob<string>([
 // The films' sounds (meta.json's "audio", films/README.md) by address only: the page holds a few dozen bytes
 // of each, and the browser fetches a sound when its film is played, a piece at a time
 const SOUNDS = import.meta.glob<string>(['/films/*/audio/*.m4a', '/films/*/takes/*/audio/*.m4a'], { eager: true, query: '?url', import: 'default' })
-// The keys of each film's meta.json the list needs, as named imports, so the rest of the file stays out of the
-// page; the whole of each comes in one chunk when the film mode opens (loadLibraryDetails)
+// The three keys of each film's meta.json the list needs, as named imports, so the rest of the file stays out
+// of the page (the order comes from FILM_AGES, read as the page is built); the whole of each comes in one chunk when the film mode opens (loadLibraryDetails)
 const TITLES = import.meta.glob<string>('/films/*/meta.json', { eager: true, import: 'title' })
 const KINDS = import.meta.glob<LibraryKind>('/films/*/meta.json', { eager: true, import: 'kind' })
 const FILES = import.meta.glob<string>('/films/*/meta.json', { eager: true, import: 'film' })
-const MADE = import.meta.glob<unknown>('/films/*/meta.json', { eager: true, import: 'made' })
 
 export type LibraryKind = 'film' | 'reel' | 'fractal'
 
@@ -103,13 +104,6 @@ const entries = new Map(Object.entries(FILES).map(([path, file]) => [folderOf(pa
 // Where a title files on the shelf: "The Fourth Dimension" under F, "A reel" under R
 const shelfKey = (title: string) => title.replace(/^(?:the|an?)\s+/i, '').toLowerCase()
 
-// The day a film was made: the first line of its record ("made", the newest last), "2026-11-25"; '' for a
-// scratch film, which has no record
-const bornDays = new Map([...byFolder(MADE)].map(([folder, made]) => {
-  const at = Array.isArray(made) ? (made[0] as { at?: unknown } | undefined)?.at : undefined
-  return [folder, typeof at === 'string' ? at : '']
-}))
-
 function libraryFilms (): LibraryFilm[] {
   const films: LibraryFilm[] = folderNames.map(folder => {
     const own = entries.get(folder) ?? ''
@@ -123,10 +117,10 @@ function libraryFilms (): LibraryFilm[] {
     if (key.includes('/')) continue
     films.push({ name: withoutExtension(key), title: key, kind: null, path: key, parts: [] })
   }
-  // The newest first, by the day each was made; the films of one day by their titles, as a shelf is (a leading
-  // article is not where a title files); the scratch films, of no day, last
-  const day = (film: LibraryFilm) => bornDays.get(film.name) ?? ''
-  return films.sort((a, b) => day(b).localeCompare(day(a)) ||
+  // The newest first: by the day each was made, then by when it was created on disk; films created together
+  // (a move, a fresh clone) by their titles, as a shelf is (a leading article is not where a title files)
+  const age = (film: LibraryFilm) => FILM_AGES[film.name.toLowerCase()] ?? ['', 0]
+  return films.sort((a, b) => age(b)[0].localeCompare(age(a)[0]) || age(b)[1] - age(a)[1] ||
     shelfKey(a.title).localeCompare(shelfKey(b.title)) || a.name.localeCompare(b.name))
 }
 
