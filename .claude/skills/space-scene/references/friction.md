@@ -30,7 +30,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: words a viewer must read are type: a caption, or the scene's title, crisp and able to crumble into a
   hole (`title` with `titleExit` 'Falls into the black hole'); the field draws forms. No words twice on one
   frame, and nothing on the screen that the voice says is not there.
-- Where: clips 1 and 3 of `films/meditation_4d`.
+- Where: clips 1 and 3 of `films/meditation_4d` at commit 0218510.
 
 ### Words of the field hidden by a body of the powers of ten (2026-11-29)
 - Wanted / got: a thought's words, the field's own (`shapeA` as text), standing in front while the frame flies
@@ -40,7 +40,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: place the words clear of each body at its stop (the Earth at a frame of 10^7.65 m, a sixth of the
   height, the words above it), and leave out of `bodies` one a flight carries across the words (the Sun).
   Still missing: a body drawn under the field. The scene's title lies under them too.
-- Where: `films/meditation_4d/clips/03_thoughts.js`, `WORDS_OFFSET`, `EARTH`, `bodies`.
+- Where: clip 3 of `films/meditation_4d` at commit 205477c, `WORDS_OFFSET`, `EARTH`, `bodies`.
 
 ### The operator sent back a silent breath and a narration that only re-voiced its source (2026-11-29)
 - Wanted / got: a meditation whose voice is "inspired by" an author's video; got her transcript said again in
@@ -51,7 +51,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: a narration inspired by a source is a new text in the source's manner (its structure, its register,
   its kind of sentence) with none of its sentences, shown to the operator before any rent; a breath or any
   practice is said as it is done, no silence longer than about 2.5 s without something new in the frame.
-- Where: `films/meditation_4d/voice.mjs` and the clips' `LINES`; `04_breath.js`.
+- Where: `films/meditation_4d/clips/breath.js`; the reel's text at commit 205477c.
 
 ### A subtitle cannot be handed to the hole (2026-11-29)
 - Wanted / got: the operator's rule for a film, the hole as a drain that "sucks in thoughts (the subtitles)":
@@ -65,7 +65,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   'Falls into the black hole'; the pull is Gravity / 2.5, so the hole needs Gravity). Still missing: a
   piece of the subtitles handed to the title's fall at its last word, which a clip of several lines needs.
   A thought of a few words can instead be the field's own words (`shapeA` as text), let go into the hole.
-- Where: the thoughts and `drop` in `films/meditation_4d/clips/03_thoughts.js`.
+- Where: the thoughts and `drop` in clip 3 of `films/meditation_4d` at commit 0218510.
 
 ### A gold point stayed lit while the picture faded to black (2026-11-29)
 - Wanted / got: "you" as a small gold point drawn with `draw` at the clip's middle, gone with the picture at
@@ -76,7 +76,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   curve the fade's track is driven by). It does not move with the 3D camera either: keep the form round it
   at the camera's pivot, or turn the camera only about the vertical through it (pitch 0, no float, no
   bank). Still missing: a shape that lies under the fade and in the scene.
-- Where: `films/meditation_4d/clips/*.js`, `you()` in the kit.
+- Where: the gold point in `films/meditation_4d/clips/breath.js`.
 
 ### Two forms of the field side by side read as a word (2026-11-29)
 - Wanted / got: the reel's two states as a ring and a doorway arch gathered side by side; got "оп", the arch
@@ -150,7 +150,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   within Gravity Reach; the title's fall needs Gravity on (its pull is Gravity / 2.5).
 - Now: in a clip where the field draws nothing, turn it off (`fieldEnabled` false); otherwise hold it in a
   shape while the hole pulls.
-- Where: `films/meditation_4d/clips/03_thoughts.js`.
+- Where: clip 3 of `films/meditation_4d` at commit 205477c.
 
 ### A banknote let go into a pull went dark halfway down (2026-11-29)
 - Wanted / got: a shape released into a pull below the frame (Pull Falloff 0, Inertia 0.97) pouring down as
@@ -160,7 +160,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   factor (`particleDoppler`) dims and reddens a stroke.
 - Now: hold the top speed under about half of that (Inertia 0.92 at Gravity 2), and turn `particleDoppler`
   to 0 for a fall that is a picture, not a body near the speed of light.
-- Where: `drop` in `films/meditation_4d/clips/03_thoughts.js`.
+- Where: `drop` in clip 3 of `films/meditation_4d` at commit 0218510.
 
 ### A gather filled the frame with crossing streaks (2026-11-29)
 - Wanted / got: the standing field gathering into a wide shape; got one to two seconds of a frame full of
@@ -170,7 +170,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: shorten the trails while it gathers (Trail Intensity 0.3), lengthen Shape Gather to 2 s or more and
   spread the ramp of `shape` over 2 to 3 s, at 24 000 particles. A small shape at the middle gathers as a
   clean radial burst at any count.
-- Where: `films/meditation_4d/clips/01_dark.js`, `04_breath.js`.
+- Where: `films/meditation_4d/clips/breath.js`.
 
 ### Timing a pass on the graphics card (2026-11-28)
 - Wanted / got: what the composite pass and its effects cost a frame; got one state measuring 0.30 ms and
@@ -230,10 +230,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Cause: `scripts/voice.mjs` names a take by the text the model is given and writes `input.words` from the
   line as the clips write it; nothing between them says how a word is said.
 - Now: write the line as it is to be shown and said, and give the model the other form in the film's own
-  `say` (`SPOKEN` in `films/meditation_4d/voice.mjs`): the take's name follows what the model was given, so
+  `say` (`SPOKEN` in `films/meditation_4d/voice.mjs` at commit 205477c): the take's name follows what the model was given, so
   the takes are kept and `speak` with no server writes the words anew. Still missing: a spoken form in
   `voiceFilm` itself, beside `cues`.
-- Where: `say` and `SPOKEN` in `films/meditation_4d/voice.mjs`; `takeFile` and `wordsOfLines` in
+- Where: `say` and `SPOKEN` in `films/meditation_4d/voice.mjs` at commit 205477c; `takeFile` and `wordsOfLines` in
   `scripts/voice.mjs`.
 
 ### How far two builds' pictures are apart (2026-11-29)
