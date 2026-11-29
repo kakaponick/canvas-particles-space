@@ -8,7 +8,8 @@ import SliderControl from './slider_control'
 // A new color starts white with this weight and opens the picker at once
 const NEW_COLOR = { r: 255, g: 255, b: 255, enabled: true, percent: 10 }
 
-const ICON_BUTTON = 'h-7 w-7 shrink-0 border-text-light/40 text-text-light/70 hover:border-neon-cyan hover:bg-neon-cyan/20 hover:text-neon-cyan'
+// 28 px beside a row of the panel, 44 px on the narrow sheet, where a finger works it and the rows grow as much
+const ICON_BUTTON = 'h-7 w-7 max-md:h-11 max-md:w-11 shrink-0 border-text-light/40 text-text-light/70 hover:border-neon-cyan hover:bg-neon-cyan/20 hover:text-neon-cyan'
 
 // The particle colors: each one's swatch opens the picker, its slider sets how common it is, and its value
 // is its share of the mix the particles are drawn from
@@ -36,8 +37,9 @@ function ColorPalette () {
         const hex = rgbToHex(color.r, color.g, color.b)
         return (
           <div key={index} className="flex items-center gap-1">
+            {/* Forced colours keep the swatch's own colour: it is the value, not decoration */}
             <label
-              className="relative h-7 w-7 shrink-0 cursor-pointer border border-text-light/40 transition-colors duration-150
+              className="relative h-7 w-7 shrink-0 cursor-pointer border border-text-light/40 transition-colors duration-150 max-md:h-11 max-md:w-11 forced-colors:[forced-color-adjust:none]
                 hover:border-neon-cyan focus-within:border-neon-cyan focus-within:outline focus-within:outline-1 focus-within:outline-neon-cyan"
               style={{ backgroundColor: hex }}
               title="Change color"
@@ -115,7 +117,7 @@ function ColorPalette () {
           addColor({ ...NEW_COLOR })
           setOpenPicker(colorPalette.length)
         }}
-        className="h-7 w-full gap-1.5 border-neon-cyan/50 font-mono text-xs text-neon-cyan hover:bg-neon-cyan/20 hover:text-neon-cyan"
+        className="h-7 w-full gap-1.5 max-md:h-11 border-neon-cyan/50 font-mono text-xs text-neon-cyan hover:bg-neon-cyan/20 hover:text-neon-cyan"
       >
         <Plus aria-hidden="true" className="h-3.5 w-3.5" />
         ADD COLOR

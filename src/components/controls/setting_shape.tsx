@@ -61,7 +61,9 @@ const SettingShape = memo(function SettingShape ({ field }: { field: SimulationS
   return (
     <div ref={rowRef} className="min-w-0 flex-1" data-hint={hint} data-hint-label={label} data-hint-reset={reset || 'the field'} {...search}>
       <label
-        className="flex min-h-7 min-w-0 items-start gap-2 bg-text-light/[0.06] px-3 py-1.5 font-mono text-xs
+        // 44 px on the narrow sheet, as every row there, by its padding, so a field of several lines keeps its
+        // top edge
+        className="flex min-h-7 min-w-0 items-start gap-2 bg-text-light/[0.06] px-3 py-1.5 font-mono text-xs max-md:min-h-11 max-md:py-3.5
           transition-colors duration-150 hover:bg-neon-cyan/[0.08]
           focus-within:outline focus-within:outline-1 focus-within:outline-neon-cyan"
       >

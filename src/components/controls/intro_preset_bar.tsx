@@ -113,6 +113,7 @@ function IntroPresetBar () {
             onDelete={() => deletePreset(preset.id)}
             className="shrink-0"
             nameClassName="max-w-[14rem]"
+            compact
           />
         ))}
       </ul>
