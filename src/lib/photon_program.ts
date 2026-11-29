@@ -187,6 +187,9 @@ export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
   // the holes (front, as the sheet takes it). Traces them first when the flash's place or the count changed
   draw: (photons: S, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
     width: number, height: number, pixelRatio: number, shadow: readonly [number, number, number, number], front: number) => void
+  // Forgets what the table was traced for, so the next draw traces it again: the scene went back to a copy of
+  // itself (load in scene.ts), where a version may stand for another table
+  forget: () => void
   dispose: () => void
 }
 
@@ -289,10 +292,14 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     gl.blendEquation(gl.FUNC_ADD)
   }
 
+  function forget () {
+    tracedVersion = NaN
+  }
+
   function dispose () {
     gl.deleteTexture(texture)
     gl.deleteProgram(program)
   }
 
-  return { draw, dispose }
+  return { draw, forget, dispose }
 }

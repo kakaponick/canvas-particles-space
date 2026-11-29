@@ -175,6 +175,9 @@ export interface MarksDrawer {
   // camera than the holes (front, as the sheet takes it). Uploads the table first when the scene changed it
   draw: (marks: SheetMarks, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
     width: number, height: number, pixelRatio: number, body: readonly [number, number, number, number], front: number) => void
+  // Forgets which table is on the card, so the next draw uploads it again: the scene went back to a copy of
+  // itself (load in scene.ts), where a version may stand for another table
+  forget: () => void
   dispose: () => void
 }
 
@@ -245,10 +248,14 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
     gl.blendEquation(gl.FUNC_ADD)
   }
 
+  function forget () {
+    uploaded = NaN
+  }
+
   function dispose () {
     gl.deleteTexture(texture)
     gl.deleteProgram(program)
   }
 
-  return { draw, dispose }
+  return { draw, forget, dispose }
 }

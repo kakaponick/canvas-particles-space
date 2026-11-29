@@ -222,6 +222,21 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A seek that shows a frame a little other than the render's (2026-11-29)
+- Wanted / got: the film mode's seeks with copies (`docs/films.md`, "Every film seeks") checked pixel for
+  pixel against seeks from the film's start; the scene matched on every film, but three frames moved without
+  any copy: `scale` at 74.8 s (15 790 pixels of the Sun's picture, by a few levels), `grs1915` at its last
+  frame (4 pixels of the plot's label, on the first player made after the page loads) and
+  `fourth_dimension_pop` at 343 s (152 pixels, up to 16 levels, between two players from its start).
+- Cause: `scale` and `grs1915` are pictures of the overlay drawn on a 2D canvas: drawn again some
+  milliseconds after they first show they come out other than on their first frames (Chrome's downscale with
+  `imageSmoothingQuality` 'high' settling, it seems); a film player alone shows it (frame 4489 of `scale`'s
+  first clip differs when frame 4309 or 4440 was shown, not when 4488 was). `fourth_dimension_pop` not found.
+- Now: compare a seek's frames with `keep: false` on both sides before blaming the copies. Still missing: a
+  picture drawn as it will stay from its first frame (warmed on the film's canvas when it is read), and the
+  cause in `fourth_dimension_pop`.
+- Where: `drawGraphics` in `film_graphics.ts`; clips of `films/scale` and `films/fourth_dimension_pop`.
+
 ### A line written one way and said another (2026-11-29)
 - Wanted / got: subtitles that show "4D" while Drama 3 is given "четыре-дэ", which it says right; and two
   takes in which the voice said a word of its own ("ничего" for "ничему", "Называть" for "Назвать"), heard

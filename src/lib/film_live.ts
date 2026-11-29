@@ -8,9 +8,9 @@ import { FILM_KEYS, MAX_SIDE, MIN_SIDE, filmPictures, planFilm } from './film'
 import { writeFilm, writeFractal } from './film_script'
 import { FRACTAL_KEYS, planFractal } from './fractal'
 import { isReel, planReel } from './reel'
-import { createFilmPlayer, renderFilm, type FilmQuality } from './film_render'
+import { createFilmPlayer, renderFilm, type FilmCopy, type FilmQuality } from './film_render'
 import { createFractalPlayer, loadFonts, renderFractal } from './fractal_render'
-import { createReelPlayer, renderReel } from './reel_render'
+import { createReelPlayer, renderReel, type ReelCopy } from './reel_render'
 import { baseName, libraryPicture, libraryText } from './film_library'
 import { useParticleStore } from '../store/particle_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
@@ -217,6 +217,22 @@ interface FramePlayer {
   filmValues: (keys: readonly string[]) => Record<string, unknown> | null
   // A looping film at its last frame draws its first next, which follows it (createFilmPlayer's wrap)
   wraps: () => boolean
+  // Copies of itself the player keeps for seeks, where its kind can; none for a fractal film, which draws any frame
+  keeper: Keeper | null
+}
+
+// How a player is copied and put back (film_render.ts, reel_render.ts). A copy is of the player as the last frame
+// drawn left it; save takes one (null where none can be taken now), lending the memory of `into`; load puts one
+// back, the next frame drawn being the one after it (false: it no longer fits, and is let go); drop lets one's
+// memory go; step moves on to the frame after the last drawn without showing it (false where it cannot); round
+// is the copy a looping film's new round began from, once, after the frame that began it
+interface Keeper {
+  save: (into: unknown) => unknown
+  load: (copy: unknown) => boolean
+  drop: (copy: unknown) => void
+  bytes: (copy: unknown) => number
+  step: (index: number) => boolean
+  round: () => unknown
 }
 
 // `first`: the frame the player is made for, so a reel opens the clip that frame is in first
@@ -224,13 +240,24 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
   if (film.kind === 'film') {
     // A fresh plan each time: a player writes the tracks into its plan as it plays
     const player = await createFilmPlayer(planFilm(film.source), pixel, film.images, Infinity, false)
-    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, wraps: player.wraps }
+    const keeper: Keeper = {
+      save: into => player.save(into as FilmCopy | null),
+      load: copy => player.load(copy as FilmCopy),
+      drop: copy => player.drop(copy as FilmCopy),
+      bytes: copy => (copy as FilmCopy).at.bytes,
+      step: index => {
+        player.drawFrame(index, false)
+        return true
+      },
+      round: player.round
+    }
+    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, wraps: player.wraps, keeper }
   }
   if (film.kind === 'fractal') {
     const plan = planFractal(film.source)
     await loadFonts(plan)
     const player = createFractalPlayer(plan, pixel)
-    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setSubtitleFloor: () => {}, setOverrides: () => {}, filmValues: () => null, wraps: () => false }
+    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setSubtitleFloor: () => {}, setOverrides: () => {}, filmValues: () => null, wraps: () => false, keeper: null }
   }
   const plan = planReel(film.source)
   const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false }, Math.min(first, plan.frames - 1))
@@ -249,7 +276,15 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
     setOverrides: player.setOverrides,
     filmValues: player.filmValues,
     // A reel goes round only when it is one looping film shown whole, as that film does
-    wraps: player.wraps
+    wraps: player.wraps,
+    keeper: {
+      save: into => player.save(into as ReelCopy | null),
+      load: copy => player.load(copy as ReelCopy),
+      drop: copy => player.drop(copy as ReelCopy),
+      bytes: copy => (copy as ReelCopy).copy.at.bytes,
+      step: player.step,
+      round: player.round
+    }
   }
 }
 
@@ -292,6 +327,8 @@ export interface LiveOptions {
   rate?: number
   // From its last frame the film starts again
   loop?: boolean
+  // Keeps copies of the film to seek from (Keeper); false steps every seek from the film's start, as a check
+  keep?: boolean
 }
 
 // Seconds between two reports of the time while the film plays, so the panel re-renders a few times a second
@@ -304,16 +341,58 @@ const SEEK_MOST_STEPS = 240
 // How far the picture may stray from the sound before it is set by it, in seconds: under the 45 ms a sound
 // ahead of its picture starts to show at
 const SOUND_DRIFT_S = 0.04
+// A copy of the film is kept every KEEP_SECONDS of it at first, so a seek steps no more than that from the
+// nearest; once the copies take more than KEEP_BYTES, almost all of it on the graphics card, every other one
+// goes and the spacing doubles, so they cover the whole film at any length
+const KEEP_SECONDS = 0.5
+const KEEP_BYTES = 512 * 1024 * 1024
+// Milliseconds of the main thread a tick spends taking the copies further than the film has been played,
+// while it is paused and while it plays, beside its frame
+const FILL_PAUSED_MS = 12
+const FILL_PLAYING_MS = 3
 
 // Plays `film` on its own canvas, drawn at `pixel` video pixels a film pixel, paused on its first frame.
 // `report` hears the time and the state; `problem` hears a frame that could not be drawn, and the film
-// pauses there. A seek goes to any frame: a scene only goes forward, so a particle film steps the frames
-// before it unshown, from its start again when it lies behind, and every frame shown is still the render's.
-// A film with a sound plays it in an <audio> element, which the browser fetches a piece at a time and decodes
-// off the main thread; while it plays it is the clock, and the picture follows it. A picture that falls
-// behind holds the sound until it is back, as a video waits for its data
+// pauses there. A seek goes to any frame: a scene only goes forward, so the player keeps copies of the film
+// along it (Keeper), and a seek puts back the nearest before its frame and steps the frames after it unshown;
+// every frame shown is still the render's. The copies are taken as the film plays and seeks, and further on,
+// in the time a tick leaves, from the newest one. A film with a sound plays it in an <audio> element, which
+// the browser fetches a piece at a time and decodes off the main thread; while it plays it is the clock, and
+// the picture follows it. A picture that falls behind holds the sound until it is back, as a video waits for
+// its data
 export async function createLivePlayer (film: LoadedFilm, pixel: number, report: (state: LiveState) => void, problem: (message: string) => void, options: LiveOptions = {}) {
   let player = await makePlayer(film, pixel)
+  // The copies of the film, by the frame drawn when each was taken; -1 is the film before its first frame
+  let keeper = options.keep === false ? null : player.keeper
+  const kept = new Map<number, { copy: unknown, bytes: number }>()
+  let keptBytes = 0
+  let spacing = Math.max(1, Math.round(film.fps * KEEP_SECONDS))
+  // Whether the scene stands where the film alone puts it, the viewer's settings in it from its first frame:
+  // only such a frame is kept. A step under the viewer's turn or tilt, or settings taken over since the
+  // frames before, leave it so until a copy is put back
+  let pure = true
+  // The viewer's settings changed since the frames before were stepped: a seek goes from a copy, the film's
+  // with them from its first frame, even forward. The viewer's turn makes the scene not pure but not stale:
+  // it is the view of the frames that follow, never the film's
+  let stale = false
+  // The frame on screen put aside while the copies are taken further, and whether it is still that frame
+  let aside: unknown = null
+  let asideFresh = false
+  // Where the copies taken further stopped, between two kept, and a frame they cannot be taken past (a reel's
+  // next clip) until a copy beyond it is kept
+  let cursor: unknown = null
+  let cursorAt = -2
+  let blockedAt = -2
+  const keepStart = () => {
+    pure = true
+    stale = false
+    const copy = keeper?.save(null) ?? null
+    if (!keeper || copy === null) return
+    const bytes = keeper.bytes(copy)
+    kept.set(-1, { copy, bytes })
+    keptBytes += bytes
+  }
+  keepStart()
   const canvas = document.createElement('canvas')
   canvas.width = player.canvas.width
   canvas.height = player.canvas.height
@@ -422,17 +501,162 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     }
   }
 
+  // The viewer turns nothing the film does not: no camera turned, no phone tilted
+  const viewerPlain = () => look.yaw === 0 && look.pitch === 0 && look.zoom === 1 && tilt.x === 0 && tilt.y === 0
+  const forget = (frame: number) => {
+    const held = kept.get(frame)
+    if (!held) return
+    keeper?.drop(held.copy)
+    keptBytes -= held.bytes
+    kept.delete(frame)
+  }
+  const dropCursor = () => {
+    if (cursor !== null) keeper?.drop(cursor)
+    cursor = null
+    cursorAt = -2
+  }
+  // Every copy but the film's start goes, and the copies are taken further from there again
+  const forgetAfterStart = () => {
+    for (const frame of [...kept.keys()]) if (frame >= 0) forget(frame)
+    dropCursor()
+    blockedAt = -2
+  }
+  // The copies were of a player or a scene that is gone: nothing of them is let go, the context having gone with it
+  const forgetGone = () => {
+    kept.clear()
+    keptBytes = 0
+    cursor = null
+    cursorAt = -2
+    blockedAt = -2
+    aside = null
+    asideFresh = false
+  }
+  const newestKept = (before = Infinity) => {
+    let newest = -Infinity
+    for (const frame of kept.keys()) if (frame < before && frame > newest) newest = frame
+    return newest
+  }
+
+  // After frame `frame` was drawn: a copy of it when it falls on the spacing and the scene stands where the film
+  // puts it. Past KEEP_BYTES the spacing doubles and the copies off it go
+  const keep = (frame: number) => {
+    if (!viewerPlain()) pure = false
+    if (!keeper || !pure || kept.has(frame) || (frame + 1) % spacing !== 0) return
+    const copy = keeper.save(null)
+    if (copy === null) return
+    const bytes = keeper.bytes(copy)
+    kept.set(frame, { copy, bytes })
+    keptBytes += bytes
+    while (keptBytes > KEEP_BYTES && spacing < film.frames) {
+      spacing *= 2
+      for (const at of [...kept.keys()]) if (at >= 0 && (at + 1) % spacing !== 0) forget(at)
+    }
+  }
+  // A looping film's new round began on a scene of its own: its start is the one copy of it there is
+  const newRound = () => {
+    const copy = keeper?.round() ?? null
+    if (!keeper || copy === null) return
+    forgetGone()
+    const bytes = keeper.bytes(copy)
+    kept.set(-1, { copy, bytes })
+    keptBytes = bytes
+  }
+
+  // Puts back the copy nearest before frame `target` when going on from it is shorter than going on from the
+  // frame drawn, or the frame drawn is stale; a copy that no longer fits goes, and the one before it is tried
+  const jump = (target: number) => {
+    if (!keeper) return
+    for (;;) {
+      const newest = newestKept(target)
+      const fromCursor = cursor !== null && cursorAt < target && cursorAt > newest
+      const at = fromCursor ? cursorAt : newest
+      if (at === -Infinity || (!stale && target > drawn && at <= drawn)) return
+      const held = fromCursor ? cursor : kept.get(at)?.copy
+      if (keeper.load(held)) {
+        drawn = at
+        pure = true
+        stale = false
+        asideFresh = false
+        seekFrom = at
+        // The frames from a copy to the one sought go in this tick when they fit the most a tick issues
+        seekSteps = Math.max(seekSteps, Math.min(SEEK_MOST_STEPS, target - at))
+        return
+      }
+      if (fromCursor) dropCursor()
+      else forget(at)
+    }
+  }
+
+  // Takes the copies further in `budget` milliseconds: from where they stopped, or the newest, the frames after
+  // it are stepped unshown and kept on the spacing. The frame on screen is put aside first and put back after,
+  // so the film goes on from it as if nothing had happened
+  const fill = (budget: number) => {
+    if (!keeper || budget <= 0 || !viewerPlain()) return
+    const started = performance.now()
+    const newest = newestKept()
+    const fromCursor = cursor !== null && cursorAt > newest
+    const from = fromCursor ? cursorAt : newest
+    if (from === -Infinity || from >= last - 1 || from === blockedAt) return
+    if (!asideFresh) {
+      const put = keeper.save(aside)
+      if (put === null) return
+      aside = put
+      asideFresh = true
+    }
+    if (!keeper.load(fromCursor ? cursor : kept.get(from)?.copy)) {
+      if (fromCursor) dropCursor()
+      else forget(from)
+      return
+    }
+    const wasPure = pure
+    pure = true
+    let at = from
+    for (let steps = 0; at < last - 1 && steps < SEEK_MOST_STEPS && performance.now() - started < budget; steps++) {
+      if (!keeper.step(at + 1)) {
+        blockedAt = at
+        break
+      }
+      at++
+      keep(at)
+    }
+    if (at > from) {
+      if (kept.has(at)) {
+        dropCursor()
+      } else {
+        cursor = keeper.save(cursor)
+        cursorAt = cursor === null ? -2 : at
+      }
+    }
+    pure = wasPure
+    if (!keeper.load(aside)) {
+      // The frame on screen could not be put back: the player stands where the copies stopped, and a seek
+      // brings it to the frame on screen again
+      drawn = at
+      pure = true
+      stale = false
+      asideFresh = false
+      if (wanted === null) {
+        wanted = Math.max(0, shown)
+        seekFrom = -1
+      }
+    }
+  }
+
   // Brings the player on to frame `target` and shows it
   const drawUpTo = async (target: number) => {
+    asideFresh = false
     if (player.stepsEvery) {
       for (let index = drawn + 1; index <= target; index++) {
         await player.draw(index, index === target)
         drawn = index
+        keep(index)
       }
     } else {
       await player.draw(target, true)
       drawn = target
+      keep(target)
     }
+    newRound()
     if (disposed) return
     ctx.drawImage(player.canvas, 0, 0)
     shown = drawn
@@ -462,13 +686,18 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   let overrides: Record<string, unknown> = {}
   const renew = async (first: number) => {
     player.dispose()
+    forgetGone()
     player = await makePlayer(film, pixel, first)
+    keeper = options.keep === false ? null : player.keeper
     player.setLook(look.yaw, look.pitch, look.zoom)
     player.setTilt(tilt.x, tilt.y)
     player.setSubtitleFloor(subtitleFloor)
     player.setOverrides(overrides)
     if (disposed) player.dispose()
     drawn = -1
+    // A reel's player made for a later clip starts there: its start is kept as the film's, which a seek to a
+    // frame of that clip or after goes on from as it would from the film's own
+    if (!disposed) keepStart()
   }
 
   // The seek has shown its frame: the clock and the sound go on from there
@@ -486,6 +715,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     if (target === shown && target === drawn) return arrive(target)
     if (!player.stepsEvery) {
       run(async () => {
+        jump(target)
         if (target <= drawn && !player.goesBack) await renew(target)
         if (disposed) return
         await drawUpTo(target)
@@ -493,8 +723,10 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       })
       return
     }
+    jump(target)
     if (target <= drawn) {
-      // Behind the scene: from its start again. The canvas keeps the frame it shows until the new one is there
+      // Behind the scene with no copy to go back to: from its start again. The canvas keeps the frame it shows
+      // until the new one is there
       run(async () => {
         await renew(0)
         seekFrom = -1
@@ -504,9 +736,11 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     run(async () => {
       const started = performance.now()
       const until = Math.min(target, drawn + seekSteps)
+      asideFresh = false
       for (let index = drawn + 1; index <= until; index++) {
         await player.draw(index, index === target)
         drawn = index
+        keep(index)
       }
       if (disposed) return
       // As many steps next tick as fit the slice at this tick's pace
@@ -529,7 +763,10 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       seekTick()
       return
     }
-    if (!playing) return
+    if (!playing) {
+      fill(FILL_PAUSED_MS)
+      return
+    }
     // A looping film goes on from its last frame into its first, which follows it, on the clock it plays by
     const wrapping = loop && shown >= last && drawn >= last && player.wraps()
     if (shown >= last && !wrapping) {
@@ -554,7 +791,10 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       stopSound()
     }
     const due = Math.min(last, ahead)
-    if (due <= drawn) return
+    if (due <= drawn) {
+      fill(FILL_PLAYING_MS)
+      return
+    }
     const target = Math.min(due, drawn + maxLag())
     if (target < due) {
       // Behind by more than a tick can catch up: the film slows down here instead of jumping ahead, and the
@@ -573,6 +813,8 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       await drawUpTo(target)
       if (wrapping) startSound()
       send(false)
+      // What the frame left of the tick's share takes the copies further
+      if (!disposed && wanted === null) fill(FILL_PLAYING_MS - (performance.now() - now))
     })
   }
 
@@ -644,11 +886,23 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     },
     // Settings the viewer took over from the film, from the next frame on; a seek finds the film with them
     setOverrides (values: Record<string, unknown>) {
+      const changed = JSON.stringify(values) !== JSON.stringify(overrides)
       overrides = values
       player.setOverrides(values)
+      if (!changed) return
+      // The copies after the film's start were of the film without these settings, and the frame on screen
+      // goes on with them from here, not from the first frame
+      forgetAfterStart()
+      pure = false
+      stale = true
     },
     filmValues (keys: readonly string[]) {
       return player.filmValues(keys)
+    },
+    // What the copies hold, for a check of them: the frames kept, the spacing in frames, the bytes, and the
+    // frame the copies have been taken to
+    copies () {
+      return { frames: [...kept.keys()].sort((a, b) => a - b), spacing, bytes: keptBytes, through: Math.max(newestKept(), cursor !== null ? cursorAt : -Infinity) }
     },
     // The loudness of the sound, 0 to 1
     setVolume (volume: number) {

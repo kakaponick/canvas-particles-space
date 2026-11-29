@@ -22,6 +22,78 @@ export const RING_LIGHT_TEXTURE_UNIT = 5
 export const SHADOW_TEXTURE_UNIT = 4
 // The one the places of the field's shapes are on (shape_table.ts), which the step reads for what a shape holds
 export const SHAPE_TEXTURE_UNIT = 15
+// The one a copy the scene keeps of itself (save in scene.ts) is bound on while its textures are made; no
+// shader reads it, and WebGL2 has at least 32
+export const COPY_TEXTURE_UNIT = 16
+
+// A texture of the scene's copy and the frame buffer it is copied through, made on COPY_TEXTURE_UNIT, and its size
+export interface CopyTarget {
+  texture: WebGLTexture | null
+  framebuffer: WebGLFramebuffer | null
+  width: number
+  height: number
+  format: number
+}
+
+// A target `width` x `height` in `format`: the one given when it has that size, or a new one in its place
+export function copyTarget (gl: WebGL2RenderingContext, held: CopyTarget | null, width: number, height: number, format: number): CopyTarget {
+  if (held && held.width === width && held.height === height && held.format === format) return held
+  dropTarget(gl, held)
+  const texture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + COPY_TEXTURE_UNIT)
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height)
+  gl.bindTexture(gl.TEXTURE_2D, null)
+  gl.activeTexture(gl.TEXTURE0)
+  const framebuffer = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  return { texture, framebuffer, width, height, format }
+}
+
+export function dropTarget (gl: WebGL2RenderingContext, target: CopyTarget | null) {
+  if (!target) return
+  gl.deleteFramebuffer(target.framebuffer)
+  gl.deleteTexture(target.texture)
+}
+
+// Copies the whole of what frame buffer `from` holds into `to`, both `width` x `height` of one format, and
+// leaves no frame buffer bound
+export function copyPixels (gl: WebGL2RenderingContext, from: WebGLFramebuffer | null, to: WebGLFramebuffer | null, width: number, height: number) {
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from)
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to)
+  gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+}
+
+// Copies `bytes` bytes from the front of buffer `from` to the front of `to`
+export function copyBytes (gl: WebGL2RenderingContext, from: WebGLBuffer | null, to: WebGLBuffer | null, bytes: number) {
+  if (bytes <= 0) return
+  gl.bindBuffer(gl.COPY_READ_BUFFER, from)
+  gl.bindBuffer(gl.COPY_WRITE_BUFFER, to)
+  gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, 0, bytes)
+  gl.bindBuffer(gl.COPY_READ_BUFFER, null)
+  gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
+}
+
+// A buffer of at least `bytes` bytes for a copy: the one given when it is large enough, or a new one
+export function copyBuffer (gl: WebGL2RenderingContext, held: { buffer: WebGLBuffer | null, bytes: number } | null, bytes: number) {
+  if (held && held.bytes >= bytes) return held
+  if (held) gl.deleteBuffer(held.buffer)
+  const buffer = gl.createBuffer()
+  gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer)
+  gl.bufferData(gl.COPY_WRITE_BUFFER, Math.max(bytes, 4), gl.DYNAMIC_COPY)
+  gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
+  return { buffer, bytes: Math.max(bytes, 4) }
+}
+
+// What the card holds of the field between two steps, copied: every particle's record and the rings' light
+export interface FieldCopy {
+  records: { buffer: WebGLBuffer | null, bytes: number } | null
+  held: number
+  ring: CopyTarget | null
+}
 
 // What a frame says about the field
 export interface FieldInput {
@@ -58,6 +130,11 @@ export interface FieldFeedback {
   // How many strokes the last step wrote, and the instanced attributes pointed at them
   count: () => number
   bindStrokes: () => void
+  // Copies the records and the rings' light into `into` (made when null) and returns it; puts a copy back, the
+  // records into the buffer the next step reads; lets a copy's memory go
+  save: (into: FieldCopy | null) => FieldCopy
+  load: (copy: FieldCopy) => void
+  drop: (copy: FieldCopy) => void
   dispose: () => void
 }
 
@@ -419,6 +496,32 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, FIELD_STRIDE, FIELD_COLOR_OFFSET)
   }
 
+  function save (into: FieldCopy | null): FieldCopy {
+    const copy = into ?? { records: null, held: 0, ring: null }
+    copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
+    copyBytes(gl, buffers[current], copy.records.buffer, held * FIELD_STRIDE)
+    copy.held = held
+    if (ringKept) {
+      copy.ring = copyTarget(gl, copy.ring, RING_BINS, 2, gl.R16F)
+      copyPixels(gl, ringFramebuffer, copy.ring.framebuffer, RING_BINS, 2)
+    }
+    return copy
+  }
+
+  function load (copy: FieldCopy) {
+    reserve(copy.held)
+    if (copy.records) copyBytes(gl, copy.records.buffer, buffers[current], copy.held * FIELD_STRIDE)
+    held = copy.held
+    if (ringKept && copy.ring) copyPixels(gl, copy.ring.framebuffer, ringFramebuffer, RING_BINS, 2)
+  }
+
+  function drop (copy: FieldCopy) {
+    if (copy.records) gl.deleteBuffer(copy.records.buffer)
+    dropTarget(gl, copy.ring)
+    copy.records = null
+    copy.ring = null
+  }
+
   function dispose () {
     for (let side = 0; side < 2; side++) {
       gl.deleteBuffer(buffers[side])
@@ -434,5 +537,5 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.deleteProgram(coverProgram)
   }
 
-  return { step, lightRing, ringKept, count: () => held, bindStrokes, dispose }
+  return { step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, dispose }
 }

@@ -26,7 +26,10 @@ import {
   STARS_PER_CELL,
   STAR_RINGS
 } from './webgl_shaders'
-import { RING_LIGHT_TEXTURE_UNIT, SHADOW_TEXTURE_UNIT, createFieldFeedback, startFieldPrograms, type FieldFeedback, type FieldPrograms, type FieldInput } from './field_feedback'
+import {
+  RING_LIGHT_TEXTURE_UNIT, SHADOW_TEXTURE_UNIT, copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms,
+  type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput
+} from './field_feedback'
 import type { SceneColor } from './scene_color'
 import type { StepSettings } from './particle_simulation'
 import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_SECONDS } from './orbiters'
@@ -709,7 +712,40 @@ export interface ParticleRenderer {
   // Hands the programs built only when an effect first turns on (the traced disc's composite) to the driver,
   // so they compile on its threads while the scene runs and that first frame does not wait for them
   prepare: () => void
+  // Copies what the card keeps from one frame to the next into `into` (made when null): the trails, the layers a
+  // frame that moves nothing shows again, the field, the orbits' traces, and the numbers that go with them. A
+  // load puts a copy back and returns false when it no longer fits (the size changed since); a drop lets its
+  // memory go
+  save: (into: RendererCopy | null) => RendererCopy
+  load: (copy: RendererCopy) => boolean
+  drop: (copy: RendererCopy) => void
   dispose: () => void
+}
+
+// What the renderer keeps between frames, copied (save above); `bytes` the memory it takes on the card
+export interface RendererCopy {
+  width: number
+  height: number
+  scene: CopyTarget | null
+  // The layers copied only while they hold light, and whether they did
+  front: CopyTarget | null
+  lines: CopyTarget | null
+  frontLines: CopyTarget | null
+  disc: CopyTarget | null
+  frontLit: boolean
+  linesLit: boolean
+  frontLinesLit: boolean
+  discKept: boolean
+  field: FieldCopy | null
+  traces: { buffer: WebGLBuffer | null, bytes: number } | null
+  traceRoom: number
+  rowStart: Int32Array
+  rowSize: Uint8Array
+  rowFlown: Float64Array
+  // oldestRow, rowCount, traceDimmed, frontLeft, layerZoomX, layerZoomY, layerZoom, fromZoomX, fromZoomY,
+  // fromZoom, and the flags: ringLit, frontSides, flowsLaid, orbitsShown, sheetLaid, frontLinesShown
+  numbers: Float64Array
+  bytes: number
 }
 
 // The radius of what stands at the main hole as the composite pass draws it, CSS pixels: its shadow, or a
@@ -1189,6 +1225,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // or many stars take the memory only once they are asked for
   let traceBuffer = gl.createBuffer()
   let traceRoom = 0
+  // The stretches the buffer has room for, which a copy put back (load) may leave above traceRoom
+  let traceMade = 0
   // Where each kept row begins, how many stretches it holds and how far the traces had dimmed when it was last flown, oldest first
   const rowStart = new Int32Array(TRACE_ROWS)
   const rowSize = new Uint8Array(TRACE_ROWS)
@@ -1416,6 +1454,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteBuffer(traceBuffer)
     traceBuffer = grown
     traceRoom = room
+    traceMade = room
   }
 
   // Takes the row of stretches the stars are flying into the ring: over the last row while they go on
@@ -1694,6 +1733,24 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
   }
 
+  // The holes' shadow outlines, sent when they changed: before the field's step, which reads them behind the
+  // holes in a frame that is not shown too, and before the composite pass, which a frame that moves nothing
+  // runs alone
+  function sendShadows (settings: CompositeSettings) {
+    if (settings.shadowShape.version !== shadowVersion) {
+      shadowVersion = settings.shadowShape.version
+      gl.activeTexture(gl.TEXTURE0 + SHADOW_TEXTURE_UNIT)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SHADOW_SAMPLES, 1, gl.RED, gl.FLOAT, settings.shadowShape.table)
+      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    }
+    if (settings.companionShape.version !== companionShapeVersion) {
+      companionShapeVersion = settings.companionShape.version
+      gl.activeTexture(gl.TEXTURE0 + SHADOW_TEXTURE_UNIT)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 1, SHADOW_SAMPLES, 1, gl.RED, gl.FLOAT, settings.companionShape.table)
+      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    }
+  }
+
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
     // The traced disc's program while the disc is traced; the size of the frame is set here for it, and
     // skipped for the other, which resize has told
@@ -1803,18 +1860,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     setUniform1f(gl, u.whiteHole, settings.whiteHole)
     if (settings.whiteHole > 0) setUniform3f(gl, u.whiteColor, settings.whiteColor.r, settings.whiteColor.g, settings.whiteColor.b)
-    if (settings.shadowShape.version !== shadowVersion) {
-      shadowVersion = settings.shadowShape.version
-      gl.activeTexture(gl.TEXTURE0 + SHADOW_TEXTURE_UNIT)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SHADOW_SAMPLES, 1, gl.RED, gl.FLOAT, settings.shadowShape.table)
-      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
-    }
-    if (settings.companionShape.version !== companionShapeVersion) {
-      companionShapeVersion = settings.companionShape.version
-      gl.activeTexture(gl.TEXTURE0 + SHADOW_TEXTURE_UNIT)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 1, SHADOW_SAMPLES, 1, gl.RED, gl.FLOAT, settings.companionShape.table)
-      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
-    }
+    sendShadows(settings)
     setUniform1f(gl, u.ring, settings.ring)
     setUniform1f(gl, u.ringWidth, settings.ringWidth)
     setUniform1f(gl, u.ringGlow, settings.ringGlow)
@@ -2126,6 +2172,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         fromZoomY = layerZoomY
       }
       // The field is stepped on the graphics card, and what it left lights the photon ring
+      sendShadows(frame.composite)
       field.step(frame)
       field.lightRing(frame)
       ringLit = field.ringKept && frame.step.ringEnergy !== null
@@ -2406,6 +2453,137 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     return frame.grid.body > 0 ? 1 : 0
   }
 
+  // A layer copied while it holds light: its target in the copy, made or kept at the frame's size
+  function keepLayer (held: CopyTarget | null, from: WebGLFramebuffer | null, layerWidth: number, layerHeight: number) {
+    const target = copyTarget(gl, held, layerWidth, layerHeight, gl.RGBA8)
+    copyPixels(gl, from, target.framebuffer, layerWidth, layerHeight)
+    return target
+  }
+  const targetBytes = (target: CopyTarget | null) => target ? target.width * target.height * 4 : 0
+
+  function save (into: RendererCopy | null): RendererCopy {
+    const copy: RendererCopy = into ?? {
+      width: 0, height: 0, scene: null, front: null, lines: null, frontLines: null, disc: null,
+      frontLit: false, linesLit: false, frontLinesLit: false, discKept: false, field: null, traces: null, traceRoom: 0,
+      rowStart: new Int32Array(TRACE_ROWS), rowSize: new Uint8Array(TRACE_ROWS), rowFlown: new Float64Array(TRACE_ROWS),
+      numbers: new Float64Array(16), bytes: 0
+    }
+    copy.width = width
+    copy.height = height
+    copy.scene = keepLayer(copy.scene, sceneFramebuffer, width, height)
+    // The layers a later frame reads without drawing them again first: the trails in front of the holes while
+    // lit, and the lines and the disc's map, which a frame that moves nothing shows as the last step left them
+    copy.frontLit = frontScene.lit
+    if (frontScene.lit) copy.front = keepLayer(copy.front, frontScene.framebuffer, width, height)
+    copy.linesLit = lines.lit
+    if (lines.lit) copy.lines = keepLayer(copy.lines, lines.framebuffer, width, height)
+    copy.frontLinesLit = frontLines.lit
+    if (frontLines.lit) copy.frontLines = keepLayer(copy.frontLines, frontLines.framebuffer, width, height)
+    copy.discKept = discSized
+    if (discSized) copy.disc = keepLayer(copy.disc, discFramebuffer, DISC_MAP_SIZE, DISC_MAP_SIZE)
+    copy.field = field.save(copy.field)
+    copy.traceRoom = traceRoom
+    if (rowCount > 0 && traceRoom > 0) {
+      copy.traces = copyBuffer(gl, copy.traces, traceRoom * STRETCH_STRIDE)
+      copyBytes(gl, traceBuffer, copy.traces.buffer, traceRoom * STRETCH_STRIDE)
+    }
+    copy.rowStart.set(rowStart)
+    copy.rowSize.set(rowSize)
+    copy.rowFlown.set(rowFlown)
+    const n = copy.numbers
+    n[0] = oldestRow
+    n[1] = rowCount
+    n[2] = traceDimmed
+    n[3] = frontLeft
+    n[4] = layerZoomX
+    n[5] = layerZoomY
+    n[6] = layerZoom
+    n[7] = fromZoomX
+    n[8] = fromZoomY
+    n[9] = fromZoom
+    n[10] = ringLit ? 1 : 0
+    n[11] = frontSides ? 1 : 0
+    n[12] = flowsLaid ? 1 : 0
+    n[13] = orbitsShown ? 1 : 0
+    n[14] = sheetLaid ? 1 : 0
+    n[15] = frontLinesShown ? 1 : 0
+    copy.bytes = targetBytes(copy.scene) + targetBytes(copy.front) + targetBytes(copy.lines) + targetBytes(copy.frontLines) + targetBytes(copy.disc) +
+      (copy.field.records?.bytes ?? 0) + (copy.field.ring ? RING_BINS * 2 * 2 : 0) + (copy.traces?.bytes ?? 0)
+    return copy
+  }
+
+  function load (copy: RendererCopy) {
+    // A copy from before a resize, or of a layer this renderer has not opened at this size, does not fit
+    if (copy.width !== width || copy.height !== height || !copy.scene || !copy.field) return false
+    if ((copy.frontLit && (!copy.front || !frontScene.sized)) || (copy.linesLit && (!copy.lines || !lines.sized)) ||
+      (copy.frontLinesLit && (!copy.frontLines || !frontLines.sized)) || (copy.discKept && (!copy.disc || !discSized))) return false
+    copyPixels(gl, copy.scene.framebuffer, sceneFramebuffer, width, height)
+    if (copy.frontLit && copy.front) copyPixels(gl, copy.front.framebuffer, frontScene.framebuffer, width, height)
+    frontScene.lit = copy.frontLit
+    if (copy.linesLit && copy.lines) copyPixels(gl, copy.lines.framebuffer, lines.framebuffer, width, height)
+    lines.lit = copy.linesLit
+    if (copy.frontLinesLit && copy.frontLines) copyPixels(gl, copy.frontLines.framebuffer, frontLines.framebuffer, width, height)
+    frontLines.lit = copy.frontLinesLit
+    if (copy.discKept && copy.disc) {
+      copyPixels(gl, copy.disc.framebuffer, discFramebuffer, DISC_MAP_SIZE, DISC_MAP_SIZE)
+      gl.activeTexture(gl.TEXTURE0 + DISC_TEXTURE_UNIT)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    }
+    field.load(copy.field)
+    const n = copy.numbers
+    if (n[1] > 0 && copy.traces) {
+      if (copy.traceRoom > traceMade) {
+        gl.deleteBuffer(traceBuffer)
+        traceBuffer = gl.createBuffer()
+        gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
+        gl.bufferData(gl.ARRAY_BUFFER, copy.traceRoom * STRETCH_STRIDE, gl.DYNAMIC_DRAW)
+        gl.bindBuffer(gl.ARRAY_BUFFER, null)
+        traceMade = copy.traceRoom
+      }
+      copyBytes(gl, copy.traces.buffer, traceBuffer, copy.traceRoom * STRETCH_STRIDE)
+    }
+    traceRoom = copy.traceRoom
+    rowStart.set(copy.rowStart)
+    rowSize.set(copy.rowSize)
+    rowFlown.set(copy.rowFlown)
+    oldestRow = n[0]
+    rowCount = n[1]
+    traceDimmed = n[2]
+    frontLeft = n[3]
+    layerZoomX = n[4]
+    layerZoomY = n[5]
+    layerZoom = n[6]
+    fromZoomX = n[7]
+    fromZoomY = n[8]
+    fromZoom = n[9]
+    ringLit = n[10] === 1
+    frontSides = n[11] === 1
+    flowsLaid = n[12] === 1
+    orbitsShown = n[13] === 1
+    sheetLaid = n[14] === 1
+    frontLinesShown = n[15] === 1
+    // What was sent up by a version is sent again: in another stretch of the film one version may stand for
+    // another outline or table. The ring's energy is compared byte for byte and needs nothing
+    shadowVersion = -1
+    companionShapeVersion = -1
+    photonDrawer?.forget()
+    beamDrawer?.forget()
+    ringDrawer?.forget()
+    marksDrawer?.forget()
+    return true
+  }
+
+  function drop (copy: RendererCopy) {
+    for (const target of [copy.scene, copy.front, copy.lines, copy.frontLines, copy.disc]) dropTarget(gl, target)
+    copy.scene = copy.front = copy.lines = copy.frontLines = copy.disc = null
+    if (copy.field) field.drop(copy.field)
+    copy.field = null
+    if (copy.traces) gl.deleteBuffer(copy.traces.buffer)
+    copy.traces = null
+    copy.bytes = 0
+  }
+
   function dispose () {
     photonDrawer?.dispose()
     beamDrawer?.dispose()
@@ -2452,5 +2630,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropProgram(gl, marksBuild)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, prepare, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, prepare, save, load, drop, dispose }
 }

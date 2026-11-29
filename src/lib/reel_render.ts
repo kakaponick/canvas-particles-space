@@ -7,6 +7,7 @@ import {
   DEFAULT_SHEET_FRAMES, MAX_SHEET_FRAMES, breathe, checkCancelled, createFilmPlayer, createSheet, encodeVideo, exclusively,
   framesAt, progress, readQuality, sheetLayout, stillSecond, stillSize, type PreviewOptions, type RenderOptions
 } from './film_render'
+import type { FilmCopy } from './film_render'
 import { createFractalPlayer, loadFonts } from './fractal_render'
 import { planReel, type ReelClip, type ReelPlan } from './reel'
 
@@ -42,6 +43,20 @@ interface ClipPlayer {
   crowded?: (shift: number) => string[]
   // A looping film clip at its last frame draws its first next, which follows it (film_render.ts)
   wraps?: () => boolean
+  // A film clip's copies of itself to seek back to, and the one a looping clip's new round began from (film_render.ts)
+  save?: (into: FilmCopy | null) => FilmCopy | null
+  load?: (copy: FilmCopy) => boolean
+  drop?: (copy: FilmCopy) => void
+  round?: () => FilmCopy | null
+}
+
+// The reel as one frame left it, for the film mode to seek back to (film_live.ts): taken only while one film
+// clip is open, its player and that player's copy, and the next frame each clip's player draws
+export interface ReelCopy {
+  clip: number
+  player: ClipPlayer
+  copy: FilmCopy
+  next: number[]
 }
 
 // The playing half of a kind of clip (its reading half is CLIP_READERS in reel.ts): how its player is made
@@ -49,7 +64,7 @@ const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kin
   // A scene only goes forward, so every frame before the one shown is stepped
   film: async (clip, pixel, images, measure = true) => {
     const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps }
+    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round }
   },
   // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
   fractal: async (clip, pixel) => {
@@ -247,7 +262,52 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
   // A fractal clip has no simulation: null, and the panel keeps what it shows
   const filmValues = (keys: readonly string[]) => players[current]?.filmValues?.(keys) ?? null
 
-  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps }
+  // A copy of the reel as its last frame left it, while one film clip alone is open; null otherwise
+  const openCount = () => players.filter(player => player !== null).length
+  const save = (into: ReelCopy | null = null): ReelCopy | null => {
+    const player = players[current]
+    if (!player?.save || openCount() !== 1) return null
+    const copy = player.save(into && into.player === player ? into.copy : null)
+    if (!copy) return null
+    return { clip: current, player, copy, next: [...next] }
+  }
+  // Puts a copy back while its clip's player is still the one open; the players opened since are let go, and
+  // open anew where a frame needs them, as they first did. False when the copy's player is gone
+  const load = (copy: ReelCopy) => {
+    if (players[copy.clip] !== copy.player || !copy.player.load?.(copy.copy)) return false
+    players.forEach((player, index) => { if (player && index !== copy.clip) close(index) })
+    next.splice(0, next.length, ...copy.next)
+    current = copy.clip
+    return true
+  }
+  const drop = (copy: ReelCopy) => {
+    if (players[copy.clip] === copy.player) copy.player.drop?.(copy.copy)
+  }
+  // Moves on to frame `frame`, the one after the last drawn, without showing it: only within the stretch where
+  // the clip of the last frame drawn plays alone. False anywhere else
+  const step = (frame: number) => {
+    const clip = clips[current]
+    const player = players[current]
+    const own = frame - clip.start
+    const after = clips[current + 1]
+    if (!player || own < 0 || own >= clip.count || (after && frame >= after.start) || openCount() !== 1) return false
+    if (current > 0 && clip.transition === 'dissolve' && own < clip.arrival) return false
+    if (clip.fromFrame + own !== next[current]) return false
+    player.draw(next[current], false)
+    next[current]++
+    return true
+  }
+  // The copy a reel of one looping film began its new round from, once
+  const round = (): ReelCopy | null => {
+    const player = players[0]
+    const copy = player?.round?.()
+    if (!player || !copy) return null
+    const before = [...next]
+    before[0] = 0
+    return { clip: 0, player, copy, next: before }
+  }
+
+  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, step, round }
 }
 
 // What a reel will be, without drawing it

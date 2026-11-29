@@ -5,7 +5,8 @@
 // draws the same frames.
 import { REFERENCE_FPS, createParticleField, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings } from './particle_simulation'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
-import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererPrograms } from './particle_renderer'
+import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
+import { copyState, putState, type StateCopy } from './state_copy'
 import { createIntroFrame, getRingdownTiming, ringdownWobble, sampleIntro, type IntroFrame, type RingdownTiming } from './intro_timeline'
 import { INTRO_LAYERS, type IntroLayer } from './intro_tracks'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, type IntroParams } from './intro_params'
@@ -201,6 +202,17 @@ export interface ScenePointer {
   holding: boolean
 }
 
+// A copy of a scene at one step (save below): its renderer's, which alone can put it back; the objects it
+// carries, its loose numbers and the title it showed; what the card holds; the bytes it takes, mostly on the card
+export interface SceneCopy {
+  renderer: ParticleRenderer
+  numbers: StateCopy
+  held: Float64Array
+  title: TitleSprite | null
+  gpu: RendererCopy | null
+  bytes: number
+}
+
 export interface Scene {
   // The frame as it was drawn last; read by input handling and readouts
   readonly frame: FrameInput
@@ -268,6 +280,14 @@ export interface Scene {
   advance: (frameScale: number, dt: number, input: SceneInput, present?: boolean) => void
   // Shows the background while nothing animates
   drawIdle: () => void
+  // A copy of the scene as its last step left it, to come back to (a film's seek, film_live.ts): what it
+  // carries on the main thread and what the graphics card keeps between frames; null while there is no
+  // renderer. `into`, an older copy of this scene, lends its memory. load puts a copy back, the next step going
+  // on from it as it went on then, and returns false when it does not fit (another renderer, after a lost
+  // context, or another size); drop lets a copy's memory on the card go
+  save: (into?: SceneCopy | null) => SceneCopy | null
+  load: (copy: SceneCopy) => boolean
+  drop: (copy: SceneCopy) => void
   loseContext: () => void
   restoreContext: (input: SceneInput) => void
   dispose: () => void
@@ -2815,6 +2835,106 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     renderer.render(frame)
   }
 
+  // Everything the scene carries from one step to the next on the main thread: these objects whole, and the
+  // numbers of `held` below. What it is handed (the title's words, the shapes' places, the planet's map, the
+  // palette's colours) is kept by reference, and the particles as they were born, which only a newborn's step
+  // reads, by their count alone
+  const carried = [
+    hole, pointer, intro, ringTiming, mergerRing, cue, cueFrame, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
+    companionShape, spawn, settings, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
+    seen, background, frame, nebulaSpace, photonTrace, marksView, shapeShown
+  ]
+  const HELD = 26
+  const held = (into: Float64Array) => {
+    into[0] = anchorX
+    into[1] = anchorY
+    into[2] = originX
+    into[3] = originY
+    into[4] = fadeBacklog
+    into[5] = flashAnchorX
+    into[6] = flashAnchorY
+    into[7] = flashPlaceX
+    into[8] = flashPlaceY
+    into[9] = shakeLead
+    into[10] = neutronTurned
+    into[11] = neutronFlowed
+    into[12] = planetTurned
+    into[13] = undertoneLead
+    into[14] = ringWasFed ? 1 : 0
+    into[15] = horizonTurned
+    into[16] = companionTurned
+    into[17] = tearings
+    into[18] = metresWas
+    into[19] = scene.time
+    into[20] = scene.introTime
+    into[21] = scene.speed
+    into[22] = scene.ringdown
+    into[23] = scene.holeShiftX
+    into[24] = scene.holeShiftY
+    into[25] = field.count
+  }
+  const putHeld = (from: Float64Array) => {
+    anchorX = from[0]
+    anchorY = from[1]
+    originX = from[2]
+    originY = from[3]
+    fadeBacklog = from[4]
+    flashAnchorX = from[5]
+    flashAnchorY = from[6]
+    flashPlaceX = from[7]
+    flashPlaceY = from[8]
+    shakeLead = from[9]
+    neutronTurned = from[10]
+    neutronFlowed = from[11]
+    planetTurned = from[12]
+    undertoneLead = from[13]
+    ringWasFed = from[14] === 1
+    horizonTurned = from[15]
+    companionTurned = from[16]
+    tearings = from[17]
+    metresWas = from[18]
+    scene.time = from[19]
+    scene.introTime = from[20]
+    scene.speed = from[21]
+    scene.ringdown = from[22]
+    scene.holeShiftX = from[23]
+    scene.holeShiftY = from[24]
+    // Only the count: the particles below it went up to the card when they were born, and a step reads the
+    // main thread's copy only for those born in it
+    field.count = from[25]
+  }
+
+  function save (into: SceneCopy | null = null): SceneCopy | null {
+    if (!renderer) return null
+    const byReference = new Set<unknown>([field, spawn.palette, frame.palette, shapeShown[0], shapeShown[1], ...shapeLibrary.values()])
+    const numbers = copyState(carried, byReference)
+    const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, held: new Float64Array(HELD), title: null, gpu: null, bytes: 0 }
+    if (into && copy !== into) drop(into)
+    copy.numbers = numbers
+    held(copy.held)
+    copy.title = titleSprite
+    copy.gpu = renderer.save(copy.gpu)
+    copy.bytes = copy.gpu.bytes + numbers.bytes
+    return copy
+  }
+
+  function load (copy: SceneCopy) {
+    if (!renderer || copy.renderer !== renderer || !copy.gpu || !renderer.load(copy.gpu)) return false
+    putState(copy.numbers)
+    putHeld(copy.held)
+    if (copy.title && copy.title !== titleSprite) {
+      titleSprite = copy.title
+      renderer.setTitle(copy.title)
+    }
+    return true
+  }
+
+  function drop (copy: SceneCopy) {
+    if (copy.gpu && copy.renderer === renderer) renderer?.drop(copy.gpu)
+    copy.gpu = null
+    copy.bytes = 0
+  }
+
   const scene: Scene = {
     frame,
     hole,
@@ -2850,6 +2970,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     },
     advance,
     drawIdle,
+    save,
+    load,
+    drop,
     loseContext: () => {
       renderer = null
       // Programs still compiling went with the context: the restored one builds its own

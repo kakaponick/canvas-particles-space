@@ -6,7 +6,8 @@ import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { useParticleStore } from '../store/particle_store'
 import { REFERENCE_FPS } from './particle_simulation'
 import { getRenderingContext } from './particle_renderer'
-import { createScene, type Scene, type SceneInput } from './scene'
+import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
+import { copyState, putState, type StateCopy } from './state_copy'
 import { getIntroDuration } from './intro_timeline'
 import type { TitleSprite, TitleStyle } from './title_sprite'
 import type { StreamTargetChunk } from 'mediabunny'
@@ -379,6 +380,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     secondLed = 0
     nextCue = 0
     Object.assign(plan.params, startParams)
+    // The round's start, before its first frame, is where a seek in it goes back to: the copies of the round
+    // before were of the scene just let go
+    drawn = -1
+    roundStart = save()
     void nextSecond()
     return true
   }
@@ -506,6 +511,63 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     }
   }
   const shapesMaking = new Set<string>()
+
+  // A copy of the player as the last frame drawn left it, for the film mode to seek back to (film_live.ts):
+  // the scene's copy (save in scene.ts), the frame and the next cue, and the film's settings and parameters as
+  // its tracks and cues have written them, with what the viewer's settings and turn hold under them. A looping
+  // film's second scene is not copied: a copy is taken only before it starts its work, and a copy put back
+  // while it has started makes it anew, as it was before its work began. Null when there is nothing to copy
+  let roundStart: FilmCopy | null = null
+  const save = (into: FilmCopy | null = null): FilmCopy | null => {
+    if (disposed || secondStarted) return null
+    const at = scene.save(into?.at ?? null)
+    if (!at) return null
+    const copy = into ?? { scene, at, drawn, nextCue, keptAny, numbers: copyState([]) }
+    copy.scene = scene
+    copy.at = at
+    copy.drawn = drawn
+    copy.nextCue = nextCue
+    copy.keptAny = keptAny
+    copy.numbers = copyState([plan.settings, plan.params, plan.hidden, kept, lookAdded])
+    return copy
+  }
+  // Puts a copy back, the next frame drawn being the one after the copy's; false when it was of another scene
+  // (a looping film's round before) or no longer fits it
+  const load = (copy: FilmCopy) => {
+    if (disposed || copy.scene !== scene || !scene.load(copy.at)) return false
+    putState(copy.numbers)
+    drawn = copy.drawn
+    nextCue = copy.nextCue
+    keptAny = copy.keptAny
+    if (secondStarted) freshSecond()
+    return true
+  }
+  const drop = (copy: FilmCopy) => {
+    if (copy.scene === scene) scene.drop(copy.at)
+  }
+  // A looping film's second scene as it is before its work begins, made now in place of one that has begun it
+  const freshSecond = () => {
+    dropSecond()
+    secondStarted = false
+    secondWarmed = 0
+    secondLed = 0
+    const next = makeFilmScene(plan, input)
+    if (!next || !next.scene.ready(true)) {
+      next?.dispose()
+      return
+    }
+    next.scene.resize(plan.width, plan.height, pixel, true)
+    if (loopTitle) next.scene.useTitle(loopTitle)
+    handOver(next.scene)
+    second = next
+  }
+  // The copy a looping film's new round started from, once, after the frame that began it
+  const round = () => {
+    const copy = roundStart
+    roundStart = null
+    return copy
+  }
+
   // The film's own value of each of `keys` at the frame last drawn: its tracks', without the viewer's
   // settings or turn, for a panel that shows them
   const filmValues = (keys: readonly string[]) => {
@@ -517,7 +579,18 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps }
+  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, round }
+}
+
+// A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the
+// frame drawn, the next cue, and the film's numbers
+export interface FilmCopy {
+  scene: Scene
+  at: SceneCopy
+  drawn: number
+  nextCue: number
+  keptAny: boolean
+  numbers: StateCopy
 }
 
 // One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film
