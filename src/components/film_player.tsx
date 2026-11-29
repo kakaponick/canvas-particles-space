@@ -11,7 +11,7 @@ import { FILM_RATES, useFilmStore } from '../store/film_store'
 import { clock, pickFiles, saveLeft, setMenuHoldsEscape, titleOf } from '../lib/film_ui'
 import { setFilmStage } from '../lib/film_page'
 import {
-  FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openNeighbour, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
+  FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openNeighbour, endScrub, scrubFilm, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
   stepFilm, toggleLoop, toggleMuted, togglePlaying
 } from '../lib/film_session'
 
@@ -444,11 +444,12 @@ function chapterAt (chapters: { name: string, start: number }[], second: number)
 
 const NO_CHAPTERS: { name: string, start: number }[] = []
 
-// Where the film is and where it can go: a click or a drag on the track seeks there (on release, so a drag
-// across the film starts no work until it ends), a finger only after a sideways slop or a tap, and the keys of
-// a slider while it has the focus. A reel's clips cut the track into chapters, named under the pointer. A seek
-// far ahead or behind takes the time the frames before it take to step: the line under the track shows how
-// much of that is done, and the frame stays until the new one is there
+// Where the film is and where it can go: a click on the track seeks there and a drag along it scrubs, the film
+// following the pointer and held still until it is let go (scrubFilm); a finger only after a sideways slop or
+// a tap, and the keys of a slider while it has the focus. A reel's clips cut the track into chapters, named
+// under the pointer. A seek steps the frames from the nearest copy of the film before it (film_live.ts): one
+// that has more of them to step shows on the line under the track how much is done, and the frame stays until
+// the new one is there
 function Timeline () {
   const time = useFilmStore(state => state.time)
   const duration = useFilmStore(state => state.facts?.duration ?? 0)
@@ -471,7 +472,9 @@ function Timeline () {
   }
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId)
-    setScrub(secondAt(event.clientX))
+    const second = secondAt(event.clientX)
+    setScrub(second)
+    scrubFilm(second)
   }
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (waiting || event.button !== 0) return
@@ -495,14 +498,17 @@ function Timeline () {
       }
       return
     }
-    if (scrub !== null) setScrub(secondAt(event.clientX))
-    else if (event.pointerType === 'mouse' && !waiting) setHover(secondAt(event.clientX))
+    if (scrub !== null) {
+      const second = secondAt(event.clientX)
+      setScrub(second)
+      scrubFilm(second)
+    } else if (event.pointerType === 'mouse' && !waiting) setHover(secondAt(event.clientX))
   }
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const landed = touch.current
     touch.current = null
     if (scrub !== null) {
-      seekFilm(secondAt(event.clientX))
+      endScrub(secondAt(event.clientX))
       setScrub(null)
     } else if (landed && landed.id === event.pointerId) {
       // A tap seeks where it fell
@@ -511,6 +517,7 @@ function Timeline () {
   }
   const onPointerCancel = () => {
     touch.current = null
+    if (scrub !== null) endScrub(null)
     setScrub(null)
   }
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {

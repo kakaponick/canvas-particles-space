@@ -50,6 +50,8 @@ const PICTURE_FILE = /\.(png|jpe?g|webp|gif|avif)$/i
 const given = new Map<string, GivenFile>()
 let loaded: LoadedFilm | null = null
 let player: LivePlayer | null = null
+// A drag along the timeline under way (scrubFilm), and whether the film played when it began
+let scrubbing: { playing: boolean } | null = null
 let stage: HTMLElement | null = null
 // The second the next player starts at: the address's ?t=, once
 let startSecond = 0
@@ -88,6 +90,7 @@ function stopPlayer (keep = true) {
   stopTilt = null
   player?.dispose()
   player = null
+  scrubbing = null
   stage?.replaceChildren()
 }
 
@@ -561,6 +564,27 @@ export function releaseLook (now = false) {
 // Goes to the film's second `second`; it plays on from there if it was playing
 export function seekFilm (second: number) {
   player?.seek(Math.max(0, second))
+}
+
+// A drag along the timeline: the film follows the pointer, held still while it does, as a video player's
+// does, and plays on from where it is let go if it was playing. Each seek takes the place of the one before
+// it that is still on its way (createLivePlayer), so a fast drag asks for no more work than the frames shown
+export function scrubFilm (second: number) {
+  if (!player) return
+  if (!scrubbing) {
+    scrubbing = { playing: useFilmStore.getState().playing }
+    if (scrubbing.playing) player.pause()
+  }
+  seekFilm(second)
+}
+
+// The drag ends at `second`, or where it last went when it was cancelled (null)
+export function endScrub (second: number | null) {
+  const held = scrubbing
+  scrubbing = null
+  if (!player || !held) return
+  if (second !== null) seekFilm(second)
+  if (held.playing) player.play()
 }
 
 // Moves by `seconds` from the second shown or sought: the seek buttons and keys
