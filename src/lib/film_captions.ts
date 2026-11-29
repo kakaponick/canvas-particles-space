@@ -15,7 +15,8 @@ export type CaptionPlan = Pick<FilmPlan, 'width' | 'height' | 'duration' | 'capt
 export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 'holeX' | 'holeY' | 'horizon' | 'einstein' |
   'companionRadius' | 'companionX' | 'companionY' | 'shakeX' | 'shakeY' | 'zoomX' | 'zoomY' | 'shadowShape' | 'spinAxis'>
 import { captionLetters, writeNumber, type CaptionRun } from './caption_text'
-import { sheetPoint, type GridSettings } from './space_grid'
+import { sheetPoint, sheetSpacePoint, type GridSettings } from './space_grid'
+import { MARK_ROW_LIGHT, MARK_ROW_STRAIGHT, markPoint, type SheetMarks } from './sheet_marks'
 
 // The frame of a picture with no black hole: a caption that points aims at a round spot of `radius` pixels
 // at x, y, as a fractal film's captions aim at its target
@@ -122,17 +123,17 @@ export function holeOnFrame (composite: CaptionFrame, pixel: number, second: boo
  */
 export function placeOnFrame (
   place: FilmPlace, read: (value: FilmNumber) => number, composite: CaptionFrame, pixel: number, width: number, height: number, orMain = false,
-  sheet: GridSettings | null = null
+  sheet: GridSettings | null = null, marks: SheetMarks | null = null
 ): { x: number, y: number, unit: number } | null {
   if (place.anchor === 'between') {
     const share = Math.min(Math.max(read(place.share), 0), 1)
-    const from = share < 1 ? placeOnFrame(place.from, read, composite, pixel, width, height, orMain, sheet) : null
-    const to = share > 0 ? placeOnFrame(place.to, read, composite, pixel, width, height, orMain, sheet) : null
+    const from = share < 1 ? placeOnFrame(place.from, read, composite, pixel, width, height, orMain, sheet, marks) : null
+    const to = share > 0 ? placeOnFrame(place.to, read, composite, pixel, width, height, orMain, sheet, marks) : null
     // An end that is not there (a sheet not laid) leaves the place at the other
     if (!from || !to) return from ?? to
     return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share, unit: from.unit + (to.unit - from.unit) * share }
   }
-  const point = pointOnFrame(place, read, composite, pixel, width, height, orMain, sheet)
+  const point = pointOnFrame(place, read, composite, pixel, width, height, orMain, sheet, marks)
   if (!point || !place.shift) return point
   // A drawing standing at the point: moved on the frame in the point's own unit, y up
   return { x: point.x + read(place.shift[0]) * point.unit, y: point.y - read(place.shift[1]) * point.unit, unit: point.unit }
@@ -140,11 +141,11 @@ export function placeOnFrame (
 
 function pointOnFrame (
   place: FilmPoint, read: (value: FilmNumber) => number, composite: CaptionFrame, pixel: number, width: number, height: number, orMain: boolean,
-  sheet: GridSettings | null
+  sheet: GridSettings | null, marks: SheetMarks | null
 ): { x: number, y: number, unit: number } | null {
   if (place.anchor === 'frame') return { x: read(place.x) * width, y: read(place.y) * height, unit: Math.min(width, height) }
-  if (place.anchor === 'sheet') {
-    const point = sheet ? sheetPoint(sheet, read(place.x), read(place.y)) : null
+  if (place.anchor === 'sheet' || place.anchor === 'light' || place.anchor === 'straight' || place.anchor === 'axis') {
+    const point = sheet ? markOrSheetPoint(place.anchor, read(place.x), read(place.y), sheet, marks) : null
     if (!point) return null
     // Seen through the scene camera's zoom and shake, as the sheet's lines are
     const zoom = composite.cameraZoom
@@ -158,6 +159,24 @@ function pointOnFrame (
   if (place.anchor === 'companion' && !second && !orMain) return null
   const hole = holeOnFrame(composite, pixel, second)
   return { x: hole.x + read(place.x) * hole.radius, y: hole.y - read(place.y) * hole.radius, unit: hole.radius }
+}
+
+// A place on the sheet, or along one of Sheet Marks' lines as the scene last laid them, before the scene
+// camera's zoom and shake; null while that line is not drawn
+const along = new Float64Array(2)
+function markOrSheetPoint (anchor: 'sheet' | 'light' | 'straight' | 'axis', x: number, y: number, sheet: GridSettings, marks: SheetMarks | null) {
+  if (anchor === 'sheet') return sheetPoint(sheet, x, y)
+  if (!marks) return null
+  if (anchor === 'axis') {
+    if (!marks.axis) return null
+    const at = x * marks.holeShare
+    return sheetSpacePoint(sheet, marks.axisX * at, marks.axisY * at, marks.axisZ * at)
+  }
+  if (anchor === 'light' && !marks.lit) return null
+  if (anchor === 'straight' && !(marks.straightTime > 0)) return null
+  markPoint(marks.table, anchor === 'light' ? MARK_ROW_LIGHT : MARK_ROW_STRAIGHT, x, along)
+  // The marks' plane runs along its second direction, a sheet place's y against it
+  return sheetPoint(sheet, along[0], -along[1])
 }
 
 // The plain text face at a size: a plot's labels and numbers
@@ -356,7 +375,7 @@ export function loadCaptionFonts (plan: Pick<FilmPlan, 'captions'> & Partial<Pic
  */
 export function drawCaptions (
   ctx: CanvasRenderingContext2D, plan: CaptionPlan, time: number, composite: CaptionFrame, pixel: number, sheet: GridSettings | null = null,
-  crowd: FrameCrowd | null = null
+  crowd: FrameCrowd | null = null, marks: SheetMarks | null = null
 ) {
   const width = plan.width * pixel
   const height = plan.height * pixel
@@ -390,7 +409,7 @@ export function drawCaptions (
     if (typeof caption.at === 'object' && 'anchor' in caption.at) {
       // The words are centred on a point of the scene and ride with it
       const read = (value: FilmNumber) => typeof value === 'number' ? value : captionValue(plan, caption, value, time)
-      const point = placeOnFrame(caption.at, read, composite, pixel, width, height, true, sheet)
+      const point = placeOnFrame(caption.at, read, composite, pixel, width, height, true, sheet, marks)
       // A place on the sheet while none is laid, or behind its camera, shows nothing
       if (!point) {
         ctx.restore()

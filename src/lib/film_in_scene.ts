@@ -128,8 +128,8 @@ function after (scene: Scene) {
     ctx.fillRect(0, 0, width, height)
     ctx.globalAlpha = 1
   }
-  drawGraphics(ctx, view, state.second, scene.frame.composite, ratio, state.images, scene.frame.grid)
-  if (plan.captions.length > 0) drawCaptions(ctx, view, state.second, scene.frame.composite, ratio, scene.frame.grid)
+  drawGraphics(ctx, view, state.second, scene.frame.composite, ratio, state.images, scene.frame.grid, null, null, scene.frame.marks)
+  if (plan.captions.length > 0) drawCaptions(ctx, view, state.second, scene.frame.composite, ratio, scene.frame.grid, null, scene.frame.marks)
 }
 
 function makeOverlay () {

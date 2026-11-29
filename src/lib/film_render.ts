@@ -411,8 +411,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       ctx.globalAlpha = 1
     }
     crowd.strokes.length = 0
-    if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd, viewer)
-    if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd)
+    if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd, viewer, scene.frame.marks)
+    if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd, scene.frame.marks)
   }
 
   // The same start for the same seed, whatever was drawn while the scene was made

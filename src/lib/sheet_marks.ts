@@ -1,0 +1,595 @@
+// Sheet Marks: what a diagram draws round a body that physics places, worked out by the scene and drawn on the
+// space sheet's surface, or in the sheet's own space, so it rides the camera, the well and the body:
+//
+// - Light Path (lightPath): the path light takes from a source on the sheet to an observer on it, the ray of
+//   the same medium the flash's photons and Light Front run through (light_front.ts: for light a static hole
+//   is, in isotropic coordinates, the index n(ρ) = (1 + rs/4ρ)³ / (1 - rs/4ρ), the sheet's plane that plane
+//   scaled by the throat), and Straight Path, its twin: the straight way the light would take with no body.
+//   Both are drawn in on one clock, the coordinate time of light, so the twin arrives first and what is left
+//   of the lensed path when it does is the delay the body adds (geometry and Shapiro's slowing together).
+// - Spin Axis Line (spinAxisLine): the spin's axis through the body and an arrow round it in the sense of the
+//   turn, from the spin's own knobs (Black Hole Spin, Spin Tilt, Spin Axis), standing in the sheet's space as
+//   the equator the sheet is a piece of stands, so in 3D it is where the scene's axis is and in the flat mode
+//   it stands on the diagram's sheet as the hole's axis stands on its equator.
+// - Drag Rings (dragRings): rings on the sheet round the body whose arcs turn at the rate the scene's frame
+//   dragging carries matter round there (dragRate, the field step's law), the textbook's twisting of space.
+//
+// What costs the main thread: the light's path is traced only when the source, the observer, the side, the
+// field or a star's surface change (a few milliseconds, `traceLightPath`); the axis and the rings' places only
+// when the spin, the equator or their knobs change; a frame otherwise moves the rings' turn on and hands the
+// renderer one draw per line (marks_program.ts). With all three at 0 nothing here runs.
+
+import { FRONT_RS, frontIndex } from './light_front'
+import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
+import type { SimulationSettings } from './simulation_presets'
+import type { GridSettings } from './space_grid'
+
+// Points a line is drawn through, and the rows of the table the renderer uploads: a texel a point, its place
+// on the plane in throat radii (x along the plane's first direction, y along its second), its depth below the
+// hole's own in throat radii (lines in the sheet's space; a line on the surface takes the surface's), and how
+// far along the line it lies, in throat radii, which dashes are counted by. What memory and the vertex work
+// hold them to: 256 points follow the lensed path's bend at a quarter radius of run apart
+export const MARK_POINTS = 256
+export const MAX_DRAG_RINGS = 6
+// Arcs a ring is drawn in, at most
+export const MAX_RING_ARCS = 6
+export const MARK_ROW_LIGHT = 0
+export const MARK_ROW_STRAIGHT = 1
+export const MARK_ROW_AXIS = 2
+export const MARK_ROW_AXIS_BACK = 3
+export const MARK_ROW_TURN = 4
+export const MARK_ROW_RINGS = 5
+export const MARK_ROWS = MARK_ROW_RINGS + MAX_DRAG_RINGS
+// The most lines a frame draws: both paths, both halves of the axis, its turn, and every arc of every ring
+export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS * MAX_RING_ARCS
+
+// One line a frame draws: its row of the table and its last point, the stretch of it drawn (point indices,
+// fractional), its stroke's width and its arrowhead's barbs (CSS pixels; 0: none), its dashes (a dash and its
+// gap in throat radii along the line, 0: solid, and the dash's share), whether its points carry their own
+// depth (1) or lie on the surface (0), the turn about the hole a line on the surface is drawn at, and its
+// colour at its brightness
+export interface MarkDraw {
+  row: number
+  last: number
+  from: number
+  to: number
+  width: number
+  arrow: number
+  dash: number
+  dashShare: number
+  free: number
+  turnCos: number
+  turnSin: number
+  r: number
+  g: number
+  b: number
+}
+
+export interface SheetMarks {
+  // The table (MARK_ROWS rows of MARK_POINTS texels of four floats), and a count bumped whenever it changes,
+  // which the renderer uploads it on
+  table: Float32Array
+  version: number
+  // This frame's lines, the first `count` of them
+  draws: MarkDraw[]
+  count: number
+  // The lensed path while there is one (false: none, or no ray reaches the observer from that side): the
+  // coordinate time light takes along it and along the straight way, in throat radii of light's run
+  lit: boolean
+  lightTime: number
+  straightTime: number
+  // The spin's axis in the sheet's frame (its first and second directions and the way its wells go down), a
+  // unit vector along the spin, and throat radii in one radius of the hole; false while no axis is drawn
+  axis: boolean
+  axisX: number
+  axisY: number
+  axisZ: number
+  holeShare: number
+  // The body's outline in radii of the hole: the shadow, or a neutron star's surface; a line behind the body is
+  // hidden inside it
+  body: number
+  // What the table was last filled from, each line's own, so a frame that changes nothing fills nothing
+  lightKey: Float64Array
+  axisKey: Float64Array
+  ringKey: Float64Array
+  // How far each ring has turned, radians, run up on the scene's clock
+  turned: Float64Array
+  // The colours read from the settings, kept here so a frame allocates nothing
+  lightColor: SceneColor
+  straightColor: SceneColor
+  axisColor: SceneColor
+  ringColor: SceneColor
+}
+
+export function createSheetMarks (): SheetMarks {
+  const draws: MarkDraw[] = []
+  for (let slot = 0; slot < MAX_MARK_DRAWS; slot++) {
+    draws.push({ row: 0, last: 0, from: 0, to: 0, width: 1, arrow: 0, dash: 0, dashShare: 1, free: 0, turnCos: 1, turnSin: 0, r: 0, g: 0, b: 0 })
+  }
+  return {
+    table: new Float32Array(MARK_ROWS * MARK_POINTS * 4),
+    version: 0,
+    draws,
+    count: 0,
+    lit: false,
+    lightTime: 0,
+    straightTime: 0,
+    axis: false,
+    axisX: 0,
+    axisY: 0,
+    axisZ: -1,
+    holeShare: 1,
+    body: 1,
+    lightKey: new Float64Array(8).fill(NaN),
+    axisKey: new Float64Array(12).fill(NaN),
+    ringKey: new Float64Array(4).fill(NaN),
+    turned: new Float64Array(MAX_DRAG_RINGS),
+    lightColor: createSceneColor(),
+    straightColor: createSceneColor(),
+    axisColor: createSceneColor(),
+    ringColor: createSceneColor()
+  }
+}
+
+// Whether the numbers in `key` are those given, writing them there when not
+export function keyChanged (key: Float64Array, ...values: number[]) {
+  let changed = false
+  for (let slot = 0; slot < values.length; slot++) {
+    if (key[slot] !== values[slot]) {
+      key[slot] = values[slot]
+      changed = true
+    }
+  }
+  return changed
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The light's path
+
+// The horizon's isotropic radius, and the height above it at which a ray is taken (photons.ts says why)
+const HORIZON = FRONT_RS / 4
+const TAKEN_AT = HORIZON * 1.02
+// A step's length as a share of the ray's height above the horizon, and its longest, in coordinate time: what
+// the arithmetic's precision asks for near the hole, and chords short enough that the path drawn through them
+// shows no corner
+const STEP_SHARE = 0.02
+const LONGEST_STEP = 0.2
+// The most steps a ray takes: a ray that winds round the photon sphere is stopped there and counted as taken
+const MOST_STEPS = 20000
+// Halvings of the aim the shooting takes: the ray then lands on the observer to far below a pixel
+const AIM_HALVINGS = 40
+
+// The index and its slope over the index, n and n'/n, at ρ, for a field `strength` times the hole's own
+let indexN = 1
+let indexSlope = 0
+function index (rho: number, strength: number) {
+  const u = HORIZON / rho
+  const own = frontIndex(rho)
+  indexN = 1 + strength * (own - 1)
+  // dn/dρ of the hole's own index over it, -(u / ρ) (4 - 2u) / ((1 + u)(1 - u)) (photons.ts), times its share
+  indexSlope = strength * own * (-(u / rho) * (4 - 2 * u) / ((1 + u) * (1 - u))) / indexN
+}
+
+const k = new Float64Array(16)
+function slope (x: number, y: number, px: number, py: number, slot: number, strength: number) {
+  const rho = Math.sqrt(x * x + y * y)
+  index(rho, strength)
+  const n = indexN
+  const pull = indexSlope / rho
+  k[slot] = px / (n * n)
+  k[slot + 1] = py / (n * n)
+  k[slot + 2] = pull * x
+  k[slot + 3] = pull * y
+}
+
+// The steps of the last ray shot with `record`: x, y and the coordinate time, a step a row
+const raw = new Float64Array(MOST_STEPS * 3 + 6)
+let rawCount = 0
+
+/**
+ * One ray from (sx, sy) heading at `aim`: how far from the hole it is, less `rhoO`, where it has swept `need`
+ * radians round the hole the way `side` gives (1: clockwise, the light passing the hole on its left), so 0 is
+ * a ray through the observer. A ray the hole or a star's surface (`floor`) takes first gives -rhoO, one that
+ * flies off first +Infinity: the farther from the hole a ray is aimed, the larger
+ */
+function shoot (sx: number, sy: number, aim: number, side: number, need: number, rhoO: number, floor: number, far: number, strength: number, record: boolean): number {
+  let x = sx
+  let y = sy
+  let rho = Math.sqrt(x * x + y * y)
+  index(rho, strength)
+  let px = indexN * Math.cos(aim)
+  let py = indexN * Math.sin(aim)
+  let swept = 0
+  let angle = Math.atan2(y, x)
+  let t = 0
+  if (record) {
+    raw[0] = x
+    raw[1] = y
+    raw[2] = 0
+    rawCount = 1
+  }
+  for (let step = 0; step < MOST_STEPS; step++) {
+    index(rho, strength)
+    const h = Math.min(LONGEST_STEP, Math.max(indexN * STEP_SHARE * (rho - HORIZON), 1e-5))
+    slope(x, y, px, py, 0, strength)
+    slope(x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4, strength)
+    slope(x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8, strength)
+    slope(x + h * k[8], y + h * k[9], px + h * k[10], py + h * k[11], 12, strength)
+    const lastX = x
+    const lastY = y
+    const lastRho = rho
+    const lastSwept = swept
+    x += h / 6 * (k[0] + 2 * k[4] + 2 * k[8] + k[12])
+    y += h / 6 * (k[1] + 2 * k[5] + 2 * k[9] + k[13])
+    px += h / 6 * (k[2] + 2 * k[6] + 2 * k[10] + k[14])
+    py += h / 6 * (k[3] + 2 * k[7] + 2 * k[11] + k[15])
+    t += h
+    rho = Math.sqrt(x * x + y * y)
+    if (rho <= floor) return -rhoO
+    // The ray's own law keeps |p| = n; holding it there keeps the steps' small errors from adding up
+    index(rho, strength)
+    const fix = indexN / Math.sqrt(px * px + py * py)
+    px *= fix
+    py *= fix
+    const now = Math.atan2(y, x)
+    let turn = now - angle
+    if (turn > Math.PI) turn -= 2 * Math.PI
+    else if (turn < -Math.PI) turn += 2 * Math.PI
+    angle = now
+    swept += side > 0 ? -turn : turn
+    if (swept >= need) {
+      const share = (need - lastSwept) / Math.max(swept - lastSwept, 1e-12)
+      if (record) {
+        raw[3 * rawCount] = lastX + (x - lastX) * share
+        raw[3 * rawCount + 1] = lastY + (y - lastY) * share
+        raw[3 * rawCount + 2] = t - h + h * share
+        rawCount++
+      }
+      return lastRho + (rho - lastRho) * share - rhoO
+    }
+    if (record) {
+      raw[3 * rawCount] = x
+      raw[3 * rawCount + 1] = y
+      raw[3 * rawCount + 2] = t
+      rawCount++
+    }
+    if (rho > far && x * px + y * py > 0) return Infinity
+  }
+  return -rhoO
+}
+
+/**
+ * The lensed path from a source at (sx, sy) to an observer at (ox, oy), throat radii on the plane from the
+ * hole, passing the hole on the light's left (`side` 1) or right (-1), through the hole's medium made
+ * `strength` times stronger (1: the real one), a star's surface `star` throat radii out taking what meets it:
+ * its points into `table` at `row`, evenly in coordinate time, and that time; -1, with nothing written, when no
+ * ray from that side reaches the observer. Shoots the aim from straight at the hole (taken) to straight away
+ * (flies off) by halves, so it costs some forty rays: a few milliseconds, run only when one of these changes
+ */
+export function traceLightPath (table: Float32Array, row: number, sx: number, sy: number, ox: number, oy: number, side: number, strength: number, star: number): number {
+  const rhoS = Math.hypot(sx, sy)
+  const rhoO = Math.hypot(ox, oy)
+  const floor = Math.max(TAKEN_AT, star)
+  if (!(rhoS > floor) || !(rhoO > floor)) return -1
+  const sense = side < 0 ? -1 : 1
+  // The angle the light must sweep round the hole, the way it goes round
+  const from = Math.atan2(sy, sx)
+  const to = Math.atan2(oy, ox)
+  let need = sense > 0 ? from - to : to - from
+  need = ((need % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+  if (need < 1e-6) return -1
+  const far = 2 * Math.max(rhoS, rhoO) + 10
+  const toHole = Math.atan2(-sy, -sx)
+  // Aimed `beta` off the hole, turned so the hole stays on the light's `side`
+  const aimAt = (beta: number) => toHole + sense * beta
+  let low = 0
+  let high = Math.PI - 1e-9
+  if (!(shoot(sx, sy, aimAt(high), sense, need, rhoO, floor, far, strength, false) > 0)) return -1
+  for (let halving = 0; halving < AIM_HALVINGS; halving++) {
+    const middle = 0.5 * (low + high)
+    if (shoot(sx, sy, aimAt(middle), sense, need, rhoO, floor, far, strength, false) > 0) high = middle
+    else low = middle
+  }
+  const miss = shoot(sx, sy, aimAt(high), sense, need, rhoO, floor, far, strength, true)
+  // A root the halving closed on across a jump (the edge between taken and freed rays) reaches no observer
+  if (!(Math.abs(miss) < 1e-3 * Math.max(rhoO, 1)) || rawCount < 2) return -1
+  // The last point is the observer
+  raw[3 * (rawCount - 1)] = ox
+  raw[3 * (rawCount - 1) + 1] = oy
+  const total = raw[3 * (rawCount - 1) + 2]
+  // Evenly in coordinate time: the light's own pace, slow near the hole
+  const base = row * MARK_POINTS * 4
+  let at = 0
+  let along = 0
+  let lastX = sx
+  let lastY = sy
+  for (let point = 0; point < MARK_POINTS; point++) {
+    const time = total * point / (MARK_POINTS - 1)
+    while (at < rawCount - 2 && raw[3 * (at + 1) + 2] < time) at++
+    const t0 = raw[3 * at + 2]
+    const t1 = raw[3 * (at + 1) + 2]
+    const share = t1 > t0 ? Math.min(Math.max((time - t0) / (t1 - t0), 0), 1) : 0
+    const x = raw[3 * at] + (raw[3 * (at + 1)] - raw[3 * at]) * share
+    const y = raw[3 * at + 1] + (raw[3 * (at + 1) + 1] - raw[3 * at + 1]) * share
+    along += Math.hypot(x - lastX, y - lastY)
+    lastX = x
+    lastY = y
+    table[base + 4 * point] = x
+    table[base + 4 * point + 1] = y
+    table[base + 4 * point + 2] = 0
+    table[base + 4 * point + 3] = along
+  }
+  return total
+}
+
+/** A straight line from (ax, ay, az) to (bx, by, bz) into `table` at `row`, evenly; returns its length */
+export function layStraight (table: Float32Array, row: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
+  const base = row * MARK_POINTS * 4
+  const length = Math.hypot(bx - ax, by - ay, bz - az)
+  for (let point = 0; point < MARK_POINTS; point++) {
+    const share = point / (MARK_POINTS - 1)
+    table[base + 4 * point] = ax + (bx - ax) * share
+    table[base + 4 * point + 1] = ay + (by - ay) * share
+    table[base + 4 * point + 2] = az + (bz - az) * share
+    table[base + 4 * point + 3] = length * share
+  }
+  return length
+}
+
+/** A circle of `radius` round the hole on the plane into `table` at `row`, from the first direction toward the second (`sense` 1) or away from it (-1) */
+export function layCircle (table: Float32Array, row: number, radius: number, sense: number) {
+  const base = row * MARK_POINTS * 4
+  for (let point = 0; point < MARK_POINTS; point++) {
+    const angle = sense * 2 * Math.PI * point / (MARK_POINTS - 1)
+    table[base + 4 * point] = radius * Math.cos(angle)
+    table[base + 4 * point + 1] = radius * Math.sin(angle)
+    table[base + 4 * point + 2] = 0
+    table[base + 4 * point + 3] = radius * Math.abs(angle)
+  }
+}
+
+/**
+ * The arc of the arrow round the axis into `table` at `row`: `arc` of a turn of radius `radius` about the unit
+ * axis (ax, ay, az) at `height` along it, all in throat radii of the sheet's frame, turning the right-handed
+ * way about the axis (the sense the spin turns), from where `start` radians round. `handed` is 1 when the
+ * frame's three directions are right-handed, -1 when the way down was turned over
+ */
+export function layTurn (table: Float32Array, row: number, ax: number, ay: number, az: number, height: number, radius: number, arc: number, start: number, handed: number) {
+  // Two directions square to the axis, the second the axis times the first, so angles grow the way it turns
+  let ux = Math.abs(az) < 0.9 ? -ay : 0
+  let uy = Math.abs(az) < 0.9 ? ax : -az
+  let uz = Math.abs(az) < 0.9 ? 0 : ay
+  const length = Math.hypot(ux, uy, uz) || 1
+  ux /= length
+  uy /= length
+  uz /= length
+  const wx = (ay * uz - az * uy) * handed
+  const wy = (az * ux - ax * uz) * handed
+  const wz = (ax * uy - ay * ux) * handed
+  const base = row * MARK_POINTS * 4
+  for (let point = 0; point < MARK_POINTS; point++) {
+    const angle = start + arc * 2 * Math.PI * point / (MARK_POINTS - 1)
+    const c = Math.cos(angle) * radius
+    const s = Math.sin(angle) * radius
+    table[base + 4 * point] = ax * height + ux * c + wx * s
+    table[base + 4 * point + 1] = ay * height + uy * c + wy * s
+    table[base + 4 * point + 2] = az * height + uz * c + wz * s
+    table[base + 4 * point + 3] = radius * (angle - start)
+  }
+}
+
+/** The place on the plane of the point `share` (0 to 1) of the way along a line of the table, into `out` */
+export function markPoint (table: Float32Array, row: number, share: number, out: Float64Array) {
+  const index = Math.min(Math.max(share, 0), 1) * (MARK_POINTS - 1)
+  const a = Math.min(Math.floor(index), MARK_POINTS - 2)
+  const t = index - a
+  const base = row * MARK_POINTS * 4 + 4 * a
+  out[0] = table[base] + (table[base + 4] - table[base]) * t
+  out[1] = table[base + 1] + (table[base + 5] - table[base + 1]) * t
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The drag's rate
+
+// The shadow in Schwarzschild radii, the nearest the Paczynski-Wiita well is let come to its pole (orbiters.ts
+// and the field step hold the same two), and the drag's share of the pull at one radius (DRAG_SHARE there)
+const SHADOW_RADII = 2.598
+const MIN_CLEARANCE = 0.15
+const DRAG_SHARE = 0.5
+
+/**
+ * The angle a second the scene's frame dragging carries matter round at `distance` from a hole whose shadow
+ * is `shadow` across (the same unit, CSS pixels), for a spin and Frame Drag of 1: the field step's law, its push
+ * at 60 Hz (pullAt times dragFall in field_step.ts: 0.6 Gravity times (shadow / distance) to Pull Falloff,
+ * times the Paczynski-Wiita factor of Relativity, times half (shadow / distance) to Drag Falloff) over the
+ * distance. A change to that law in the shader changes it here
+ */
+export function dragRate (distance: number, shadow: number, gravity: number, falloff: number, relativity: number, dragFalloff: number): number {
+  if (!(distance > 0) || !(shadow > 0)) return 0
+  const ratio = shadow / distance
+  let well = 1
+  if (relativity > 0) {
+    const schwarzschild = shadow / SHADOW_RADII
+    const clear = Math.max(distance - relativity * schwarzschild, MIN_CLEARANCE * schwarzschild)
+    well = (distance / clear) * (distance / clear)
+  }
+  const push = gravity * 0.6 * Math.pow(ratio, falloff) * well * DRAG_SHARE * Math.pow(ratio, dragFalloff)
+  return push / distance * 60
+}
+
+/**
+ * The distance in the hole's equator, in the hole's radii, of a body the sheet draws `seen` throat radii out
+ * with its well `width` times the hole's (Well Width): the sheet stands where light whose nearest approach is
+ * that distance is seen (sheetSpot in field_step.ts), b = r / sqrt(1 - r_s / r), solved for r
+ */
+export function sheetDistance (seen: number, width: number): number {
+  const lowest = 1.5 / SHADOW_RADII
+  const spot = (own: number) => own / Math.sqrt(Math.max(1 - 1 / (SHADOW_RADII * own), 1e-6))
+  if (!(seen > 1)) return lowest * width
+  let low = lowest
+  let high = Math.max(seen, lowest)
+  for (let halving = 0; halving < 48; halving++) {
+    const middle = 0.5 * (low + high)
+    if (spot(middle) > seen) high = middle
+    else low = middle
+  }
+  return 0.5 * (low + high) * width
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The frame's lines
+
+// What of the frame the marks are laid from, filled by the scene each frame: the shadow's radius (CSS pixels,
+// as the field's step takes it), Well Width, the spin the field is dragged by in the scene's coordinates (x
+// right, y down, z away from the camera; its length the spin times Frame Drag), the axis it turns about as a
+// unit vector (Spin Tilt and Spin Axis while there is no spin), the body's outline in radii of the hole, and
+// the seconds the scene stepped
+export interface MarksView {
+  shadow: number
+  wellWidth: number
+  dragX: number
+  dragY: number
+  dragZ: number
+  axisX: number
+  axisY: number
+  axisZ: number
+  spinning: boolean
+  body: number
+  dt: number
+}
+
+export function createMarksView (): MarksView {
+  return { shadow: 0, wellWidth: 1, dragX: 0, dragY: 0, dragZ: 0, axisX: 0, axisY: 0, axisZ: -1, spinning: false, body: 1, dt: 0 }
+}
+
+// A dash and its gap are as long as each other
+const DASH_SHARE = 0.5
+
+function addDraw (marks: SheetMarks, row: number, from: number, to: number, width: number, arrow: number, dash: number, free: number,
+  turn: number, color: SceneColor, brightness: number) {
+  if (marks.count >= MAX_MARK_DRAWS) return
+  const line = marks.draws[marks.count++]
+  line.row = row
+  line.last = MARK_POINTS - 1
+  line.from = from
+  line.to = to
+  line.width = width
+  line.arrow = Math.max(arrow, 0)
+  line.dash = Math.max(dash, 0)
+  line.dashShare = DASH_SHARE
+  line.free = free
+  line.turnCos = Math.cos(turn)
+  line.turnSin = Math.sin(turn)
+  line.r = color.r * brightness
+  line.g = color.g * brightness
+  line.b = color.b * brightness
+}
+
+/**
+ * Lays this frame's lines out from the settings and the sheet as it lies (`grid`, laid out this frame), filling
+ * the table again only where what a line is made from changed. With Light Path, Straight Path, Spin Axis Line
+ * and Drag Rings all at 0, or no sheet, it draws nothing and does nothing else
+ */
+export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: GridSettings, view: MarksView) {
+  marks.count = 0
+  marks.lit = false
+  marks.axis = false
+  const lightShown = state.lightPath > 0 || state.lightPathStraight > 0
+  if (!(grid.throat > 0) || (!lightShown && !(state.spinAxisLine > 0) && !(state.dragRings > 0))) return
+  const table = marks.table
+  const last = MARK_POINTS - 1
+  const holeShare = 1 / Math.max(view.wellWidth, 0.000001)
+  marks.holeShare = holeShare
+  marks.body = view.body
+
+  // The light's path and its twin, on the plane in throat radii, y along the plane's second direction (against
+  // a sheet place's y, which runs away from the flat camera)
+  if (lightShown) {
+    const sx = state.lightPathSourceX
+    const sy = -state.lightPathSourceY
+    const ox = state.lightPathObserverX
+    const oy = -state.lightPathObserverY
+    // Left of the light's way seen from above the sheet, whose places run their y away from the flat camera,
+    // is the right of it on the plane, whose second direction runs toward that camera
+    const side = state.lightPathSide < 0 ? 1 : -1
+    const star = grid.star >= 1 ? grid.star : 0
+    const traced = state.lightPath > 0 ? 1 : 0
+    if (keyChanged(marks.lightKey, sx, sy, ox, oy, side, state.lightPathStrength, star, traced)) {
+      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, Math.max(state.lightPathStrength, 0), star) : -1
+      marks.straightTime = layStraight(table, MARK_ROW_STRAIGHT, sx, sy, 0, ox, oy, 0)
+      marks.version++
+    }
+    marks.lit = marks.lightTime > 0
+    const run = Math.min(Math.max(state.lightPathRun, 0), 1)
+    // Both are drawn in on the lensed light's clock, the straight one at light's speed with no body
+    const clock = run * (marks.lit ? marks.lightTime : marks.straightTime)
+    if (state.lightPathStraight > 0 && marks.straightTime > 0) {
+      readSceneColor(marks.straightColor, state.lightPathStraightColor)
+      addDraw(marks, MARK_ROW_STRAIGHT, 0, Math.min(clock / marks.straightTime, 1) * last, state.lightPathStraightWidth, 0,
+        state.lightPathDash, 0, 0, marks.straightColor, state.lightPathStraight)
+    }
+    if (marks.lit && state.lightPath > 0) {
+      readSceneColor(marks.lightColor, state.lightPathColor)
+      addDraw(marks, MARK_ROW_LIGHT, 0, run * last, state.lightPathWidth, state.lightPathArrow, 0, 0, 0, marks.lightColor, state.lightPath)
+    }
+  }
+
+  // The spin's axis in the sheet's frame: its two directions and the way its wells go down, row by row
+  if (state.spinAxisLine > 0) {
+    const e = grid.equator
+    const ax = e[0] * view.axisX + e[1] * view.axisY + e[2] * view.axisZ
+    const ay = e[3] * view.axisX + e[4] * view.axisY + e[5] * view.axisZ
+    const az = e[6] * view.axisX + e[7] * view.axisY + e[8] * view.axisZ
+    // Whether the frame is right-handed, as the scene's own is, or the way down was turned over
+    const handed = e[6] * (e[1] * e[5] - e[2] * e[4]) + e[7] * (e[2] * e[3] - e[0] * e[5]) + e[8] * (e[0] * e[4] - e[1] * e[3]) < 0 ? -1 : 1
+    const body = view.body * holeShare
+    const length = Math.max(state.spinAxisLength, view.body) * holeShare
+    if (keyChanged(marks.axisKey, ax, ay, az, body, length, state.spinAxisTurn * holeShare, state.spinAxisTurnAt * holeShare, state.spinAxisTurnArc, handed)) {
+      layStraight(table, MARK_ROW_AXIS, ax * body, ay * body, az * body, ax * length, ay * length, az * length)
+      layStraight(table, MARK_ROW_AXIS_BACK, -ax * body, -ay * body, -az * body, -ax * length, -ay * length, -az * length)
+      layTurn(table, MARK_ROW_TURN, ax, ay, az, state.spinAxisTurnAt * holeShare, state.spinAxisTurn * holeShare, Math.min(Math.max(state.spinAxisTurnArc, 0), 1), 0, handed)
+      marks.version++
+    }
+    marks.axis = true
+    marks.axisX = ax
+    marks.axisY = ay
+    marks.axisZ = az
+    readSceneColor(marks.axisColor, state.spinAxisColor)
+    const dash = state.spinAxisDash * holeShare
+    addDraw(marks, MARK_ROW_AXIS, 0, last, state.spinAxisWidth, 0, dash, 1, 0, marks.axisColor, state.spinAxisLine)
+    addDraw(marks, MARK_ROW_AXIS_BACK, 0, last, state.spinAxisWidth, 0, dash, 1, 0, marks.axisColor, state.spinAxisLine)
+    if (view.spinning && state.spinAxisTurn > 0) {
+      addDraw(marks, MARK_ROW_TURN, 0, last, state.spinAxisWidth, state.spinAxisHead, 0, 1, 0, marks.axisColor, state.spinAxisLine)
+    }
+  }
+
+  // The rings: arcs on the surface that turn at the rate the field is dragged round at each ring's distance,
+  // by the share of the drag about the sheet's up. An angle runs from the plane's first direction toward its
+  // second, so a turn about the way down is a positive one
+  if (state.dragRings > 0) {
+    const count = Math.min(Math.max(Math.round(state.dragRingCount), 1), MAX_DRAG_RINGS)
+    const arcs = Math.min(Math.max(Math.round(state.dragRingArcs), 1), MAX_RING_ARCS)
+    const inner = Math.max(state.dragRingInner, 0.01)
+    const gap = Math.max(state.dragRingGap, 1)
+    const e = grid.equator
+    const about = e[6] * view.dragX + e[7] * view.dragY + e[8] * view.dragZ
+    // A ring is laid the way it turns, so each arc's head leads
+    const sense = about < 0 ? -1 : 1
+    if (keyChanged(marks.ringKey, count, inner, gap, sense)) {
+      for (let ring = 0; ring < count; ring++) layCircle(table, MARK_ROW_RINGS + ring, inner * Math.pow(gap, ring), sense)
+      marks.version++
+    }
+    readSceneColor(marks.ringColor, state.dragRingColor)
+    const span = Math.min(Math.max(state.dragRingArc, 0), 1) * last / arcs
+    for (let ring = 0; ring < count; ring++) {
+      const distance = sheetDistance(inner * Math.pow(gap, ring), view.wellWidth) * view.shadow
+      const rate = dragRate(distance, view.shadow, state.gravityStrength, state.gravityFalloff, state.gravityRelativity, state.frameDragFalloff) * about * state.dragRingPace
+      marks.turned[ring] = (marks.turned[ring] + rate * view.dt) % (2 * Math.PI)
+      for (let arc = 0; arc < arcs; arc++) {
+        // Each ring's arcs start a little further round than the ring's inside it, so the heads do not line up
+        const turn = marks.turned[ring] + (arc + 0.35 * ring) * 2 * Math.PI / arcs
+        addDraw(marks, MARK_ROW_RINGS + ring, 0, span, state.dragRingWidth, state.dragRingHead, 0, 0, turn, marks.ringColor, state.dragRings)
+      }
+    }
+  }
+}

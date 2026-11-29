@@ -364,6 +364,41 @@ export interface ParticleState extends FlowState {
   gridBeamTrail: number
   gridBeamWidth: number
   gridBeamColor: string
+  // Sheet Marks (sheet_marks.ts): the traced path of light and its straight twin, the spin's axis, the drag's rings
+  lightPath: number
+  lightPathRun: number
+  lightPathSourceX: number
+  lightPathSourceY: number
+  lightPathObserverX: number
+  lightPathObserverY: number
+  lightPathStraight: number
+  lightPathSide: number
+  lightPathStrength: number
+  lightPathWidth: number
+  lightPathArrow: number
+  lightPathStraightWidth: number
+  lightPathDash: number
+  lightPathColor: string
+  lightPathStraightColor: string
+  spinAxisLine: number
+  spinAxisLength: number
+  spinAxisTurn: number
+  spinAxisTurnAt: number
+  spinAxisTurnArc: number
+  spinAxisWidth: number
+  spinAxisDash: number
+  spinAxisHead: number
+  spinAxisColor: string
+  dragRings: number
+  dragRingCount: number
+  dragRingInner: number
+  dragRingGap: number
+  dragRingPace: number
+  dragRingArcs: number
+  dragRingArc: number
+  dragRingWidth: number
+  dragRingHead: number
+  dragRingColor: string
   bloom: number
   bloomThreshold: number
   bloomKnee: number
@@ -857,6 +892,40 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridBeamTrail: 3,
   gridBeamWidth: 3,
   gridBeamColor: '#ffd27a',
+  lightPath: 0,
+  lightPathRun: 1,
+  lightPathSourceX: -20,
+  lightPathSourceY: 4,
+  lightPathObserverX: 20,
+  lightPathObserverY: -4,
+  lightPathStraight: 0,
+  lightPathSide: 1,
+  lightPathStrength: 1,
+  lightPathWidth: 3,
+  lightPathArrow: 0,
+  lightPathStraightWidth: 1.5,
+  lightPathDash: 0.3,
+  lightPathColor: '#ffb35c',
+  lightPathStraightColor: '#ffffff',
+  spinAxisLine: 0,
+  spinAxisLength: 4,
+  spinAxisTurn: 1.6,
+  spinAxisTurnAt: 2.6,
+  spinAxisTurnArc: 0.8,
+  spinAxisWidth: 1.5,
+  spinAxisDash: 0.25,
+  spinAxisHead: 9,
+  spinAxisColor: '#ffffff',
+  dragRings: 0,
+  dragRingCount: 3,
+  dragRingInner: 2,
+  dragRingGap: 1.4,
+  dragRingPace: 1,
+  dragRingArcs: 2,
+  dragRingArc: 0.72,
+  dragRingWidth: 1.6,
+  dragRingHead: 7,
+  dragRingColor: '#6fc3ff',
   bloom: 0,
   bloomThreshold: 0.3,
   bloomKnee: 0.25,

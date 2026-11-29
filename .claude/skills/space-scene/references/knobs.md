@@ -65,6 +65,8 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
 | A pair | `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1; the waves' shape | the waves' size (`companionWaves`) |
 | Curved space | the shape of the sheet's well and the grid's pull: the slowing of time, or with `gridWellShape` 1 the curving of space itself (Flamm's paraboloid) | their size (`gridDepth`, `gridSkyPull`), a diagram's; the well of space cut at the sheet's edge |
+| The path of light on the sheet | `lightPath`'s ray at `lightPathStrength` 1, its delay against `lightPathStraight` | the scale it bends in (`gridWellWidth` widens the well and its field with it), a stronger field (`lightPathStrength` above 1) |
+| The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
 | A planet's lens and well | a bend of a millionth of a degree, a well too shallow to draw | `planetSurface` at most 200 radii, far more compact than any planet: `lensingEnabled` false and `gridDepth` for the Earth's look |
 
@@ -1065,6 +1067,58 @@ straight-on (section 11).
 - `gridWaveOrbit` matters while a pair's orbit is tilted to the sheet: at 0 the spiral follows the two
   wells as they land on the sheet and stalls where the orbit is seen edge-on; at 1 it turns at the pair's
   own even pace.
+
+### Sheet Marks: the path of light, the spin's axis, the drag's rings
+
+Gate: `blackHoleSize` above 0 (there is no sheet to lay them on without a hole), and the mark's own
+brightness: `lightPath` or `lightPathStraight`, `spinAxisLine`, `dragRings`. The sheet's lines need not show
+(`gridSheet` 0 keeps its surface and pose); the turn arrow and the rings need `blackHoleSpin` above 0.
+
+What a diagram draws round a body and physics places, worked out by the scene and drawn over the frame
+after the sheet, riding its surface (the paths and the rings) or standing in its space (the axis), so each
+rides the camera, the well, the tilt and the body; a line behind the body is hidden inside its outline (the
+shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in front.
+
+| What | Keys |
+|---|---|
+| The traced path of light, its brightness and how much of its trip is drawn | `lightPath`, `lightPathRun` |
+| Where it comes from and where it ends, the main well's radii (as { sheet: [x, y] }) | `lightPathSourceX`, `lightPathSourceY`, `lightPathObserverX`, `lightPathObserverY` |
+| Which side of the body it passes; the field it is traced through, × the real one | `lightPathSide`, `lightPathStrength` |
+| Its stroke, its arrowhead, its colour | `lightPathWidth`, `lightPathArrow`, `lightPathColor` |
+| The straight way with no body, dashed, on the same clock | `lightPathStraight`, `lightPathStraightWidth`, `lightPathDash`, `lightPathStraightColor` |
+| The spin's axis through the body, how far it reaches, its dash, stroke and colour | `spinAxisLine`, `spinAxisLength`, `spinAxisDash`, `spinAxisWidth`, `spinAxisColor` |
+| The arrow round the axis in the sense of the turn: its radius, height, arc and head | `spinAxisTurn`, `spinAxisTurnAt`, `spinAxisTurnArc`, `spinAxisHead` |
+| Rings round the body turned by frame dragging: how many, the first's radius, the gap, the pace | `dragRings`, `dragRingCount`, `dragRingInner`, `dragRingGap`, `dragRingPace` |
+| Their arrowed arcs and colour | `dragRingArcs`, `dragRingArc`, `dragRingWidth`, `dragRingHead`, `dragRingColor` |
+
+- The path is the scene's ray through the medium the flash's photons and Light Front run through (docs/
+  scene.md, "Sheet Marks"), shot from the source until it lands on the observer: at `lightPathStrength` 1
+  it bends as light bends past that mass, in the sheet's drawn scale, which Well Width widens with the well.
+  A source and an observer a few radii out give a bend of tens of degrees; it grows as the square root of
+  their distance from the body (the Einstein radius).
+- Two ways round, two images: the side the straight way already passes is the brighter, less bent one; the
+  other side bends further, and a star's surface (`neutronSurface`, in the well's radii as the sheet's bowl
+  is) takes it when the source, the body and the observer stand nearly in a line. A side no ray reaches
+  draws no path, and a caption at { light: ... } shows nothing; the straight path still draws.
+- `lightPathRun` is the share of the coordinate time light takes from the source: on a track from 0 to 1 the
+  path draws itself in at light's own pace, slowing past the body, and the straight one on the same clock
+  arrives first; what is left of the bent one then is the delay the body adds.
+- `lightPathSide` is seen from above the sheet, facing the way the light goes: 1 its left, -1 its right. In
+  the flat mode's diagram, light going right that passes the body on the side toward the camera, under it on
+  the screen, is -1.
+- The axis is Spin Tilt and Spin Axis (and a merger's spin) in the sheet's frame: in 3D where the scene's
+  axis stands, in the flat mode on the diagram, where `spinTilt` 0 stands it square to the sheet and the
+  default 80° lays it nearly along the sheet, short on the screen. It starts at the body's outline; the arrow
+  turns the way the spin turns (anticlockwise seen from the axis's tip).
+- The rings turn at the scene's frame dragging (section 4, "Spin"): the field's own law at the distance the
+  sheet draws that ring for, by the share of the spin about the sheet's up, so inner rings turn faster by the
+  law's power and the sense follows the spin. That rate is the drag a particle feels, a turn in hours a few
+  radii out at the default Gravity; `dragRingPace` speeds all rings alike (thousands for a turn a few
+  seconds long), a stand-in that keeps their ratios.
+- A film's words stand at them: { light: share } along the bent path (0 the source, 1 the observer, in
+  the light's time), { straight: share } along its twin, { axis: radii } along the axis from the centre.
+- What it costs: the path is traced again only when the source, the observer, the side, the field or the
+  star change, about 3 ms; a track that moves the source traces every frame it moves.
 
 ### Particles on the sheet: matter that lives in the equator
 

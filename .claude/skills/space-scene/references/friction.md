@@ -20,6 +20,15 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### A picture over the frame hid the scene's arrowhead (2026-11-29)
+- Wanted / got: the infographic's traced light ending in its arrowhead at the observatory's slit; got the
+  path stopping at the dome's edge with no head, the picture laid over it.
+- Cause: shapes and pictures lie over the finished frame, the scene's Sheet Marks included, so a picture
+  centred on `{ light: 1 }` covers the last stretch of the path and its head.
+- Now: stand a picture at a mark with `shift` so the mark's head stays in the clear (the observatory's slit a
+  third of a radius past the observer). Still missing: a way for a picture to lie under the scene's marks.
+- Where: `films/infographic_style/infographic_style.js`, the observatory's `draw`.
+
 ### One clip of a reel given a new Earth, the others left with the old one (2026-11-28)
 - Wanted / got: the operator, at 9:20 of `fourth_dimension_pop`: "the Earth here is the outdated one".
   Clip 1 had become a 3D globe; clips 11 and 13 still drew the flat Apollo 17 photograph.
@@ -127,6 +136,14 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `PAIR`, `WAVES` in `films/fourth_dimension_pop/clips/08_ripple.js`.
 
 ## The tools and the machine
+
+### The screen refused a worktree three times in one task (2026-11-29)
+- Wanted / got: each new tracer on the operator's screen; `screen.mjs live` stopped with "is behind master"
+  three times in one afternoon as other agents landed, each time a stash, a rebase, a pop and a build.
+- Now: before each `live` call run `git stash -u -q && git rebase -q master && git stash pop -q` and
+  `pnpm build` in one chain; a stash keeps an ignored `_lab_` film where it is. Still missing: `live`
+  doing the rebase of a clean stash itself, or naming the commands it wants.
+- Where: `scripts/screen.mjs live`.
 
 ### The film mode in chrome-devtools never made its player (2026-11-29)
 - Wanted / got: a looping film played round and round in the film mode of the worktree's dev server; got a

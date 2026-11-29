@@ -251,6 +251,10 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     if (photons.run <= 0 || Number.isNaN(photons.traceX)) return
     const x = photons.traceX
     const y = photons.traceY
+    // The photons, the beams and the field's circle each have a table on this one unit: each binds its own
+    gl.activeTexture(gl.TEXTURE0 + PHOTON_TEXTURE_UNIT)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.activeTexture(gl.TEXTURE0)
     if (x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion) {
       if (table.length < count * PHOTON_COLUMNS * 2) table = new Float32Array(count * PHOTON_COLUMNS * 2)
       fill(table, count, photons)

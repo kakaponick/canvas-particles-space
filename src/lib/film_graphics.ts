@@ -7,6 +7,7 @@ import { PICTURE_KINDS, captionAlpha, captionValue, type FilmGraphic, type FilmN
 import { drawMarked, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
 import { drawGlobe } from './film_globe'
 import type { GridSettings } from './space_grid'
+import type { SheetMarks } from './sheet_marks'
 import type { ViewerTilt } from './scene'
 
 // What the viewer does to a film's globes in the film mode: tilts the phone (-1..1 each way), turns them by
@@ -208,7 +209,7 @@ const short = (value: number) => String(+value.toPrecision(4))
  */
 export function drawGraphics (
   ctx: CanvasRenderingContext2D, plan: FilmPlan, time: number, composite: CompositeSettings, pixel: number, images: FilmImages, sheet: GridSettings | null = null,
-  crowd: FrameCrowd | null = null, viewer: GlobeViewer | null = null
+  crowd: FrameCrowd | null = null, viewer: GlobeViewer | null = null, marks: SheetMarks | null = null
 ) {
   const width = plan.width * pixel
   const height = plan.height * pixel
@@ -218,7 +219,7 @@ export function drawGraphics (
     const read = (value: FilmNumber) => typeof value === 'number' ? value : captionValue(plan, graphic, value, time)
     const alpha = captionAlpha(graphic, time) * clamp(read(graphic.opacity), 0, 1)
     if (alpha <= 0) continue
-    const at = (place: FilmPlace) => placeOnFrame(place, read, composite, pixel, width, height, false, sheet)
+    const at = (place: FilmPlace) => placeOnFrame(place, read, composite, pixel, width, height, false, sheet, marks)
     // How much of its stroke is there by now
     const drawn = graphic.draw > 0 ? clamp((time - graphic.from) / graphic.draw, 0, 1) : 1
     const stroke = Math.max(graphic.width * shortSide, graphic.width > 0 ? 1 : 0)

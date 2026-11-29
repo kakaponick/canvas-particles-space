@@ -628,36 +628,46 @@ the words at the edges. `films/infographic_style/infographic_style.js` puts ever
 - **Glow ranks what matters.** The subject glows (`glow` 0.01 on a line, 0.03 to 0.05 on a body), the stage
   does not; the sheet's throat glows by itself (`gridThroatGlow`, `gridLight`, knobs.md section 9). A glow on
   everything is a glow on nothing.
+- **What physics places, the scene draws.** The path of light from a source to an observer is the scene's
+  traced ray (`lightPath`, its straight twin `lightPathStraight`, knobs.md section 9, "Sheet Marks"), the spin's
+  axis and its turn are `spinAxisLine`, the twisting of space is `dragRings`; a film sets where the source and
+  the observer stand and how each looks, never the points of a path, so a well, a tilt or a camera that
+  changes moves them with the law. A shape drawn by hand is for what no law places: a plate, a leader, a
+  legend's sample.
 - **Solid is what happens, dashed is what would without the effect.** The bent path solid in the accent,
-  the straight one beside it `dash` in thin white at 0.5 `opacity`; the gap between them is the effect, and
-  the legend says it in words. Draw the dashed twin first and a body over it, the subject over the body.
+  the straight twin beside it dashed in thin white (`lightPathDash`, `lightPathStraight` about 0.6); the gap
+  between them is the effect, and the legend says it in words. Both draw themselves in on the light's clock
+  (`lightPathRun` on a track from 0 to 1), so the straight one arrives first.
 - **The physics in the middle, the words in the corners.** A title top-left with a smaller grey subtitle
-  (`weight` 400, a grey `color`); a legend bottom-left; an inset top-right; labels beside what they name with
+  (`weight` 400, a grey `color`); a legend bottom-left; labels beside what they name with
   a leader line (`at: 'hole'`, `angle`, `radius`) or at a place of the scene. A caption at `[0, y]` stands
   against the left margin, so a corner needs no measuring; any other `[x, y]` is the middle of the block
   unless `anchor` names the edge that stands there.
 - **Plates are quiet.** A legend or an inset sits on a `rect` with `round` 0.012, a thin grey edge (`width`
   0.0012) and a dark `fill` at about 0.7 `fillOpacity`; never a bright frame. Small italic words
   (`italic: true`) under an inset say what it shows.
-- **A direction is told once, halfway.** `arrow: 'middle'` puts one head halfway along a path, the way it
-  runs, so the path keeps its ends for a source and an observer; a turn round an axis is an ellipse drawn as
-  a smooth line with an arrow (a script makes its points), with Ω beside it.
-- **A path in front of a body clears it.** On the frame the path and its glow pass beside the body's disc,
-  never across its face, and the tip of a path drawing itself in never stops on it: at a tilted sheet the
-  near side of the sheet lands on the body, so push a path laid on the sheet out until a still at the film's
-  tilt shows the gap. A ring round a body in an inset is taller than the body, so it passes round it.
+- **A direction is told once.** The traced path's head carries its arrow (`lightPathArrow`), riding it as it
+  draws in; the spin's turn is the arrow round the axis (`spinAxisTurn`), the sense the spin's own, with Ω
+  beside it at `{ axis: radii }`. An axis square to the sheet needs `spinTilt` 0: the default 80° lays it
+  nearly along the sheet, short on the screen.
+- **The engine's path goes where the law says.** From a source to an observer light comes both ways round a
+  body; the side the straight way already passes gives the brighter image (`lightPathSide`), and the other
+  may be taken by a star's surface, which draws no path. Move the source and the observer, not the path,
+  until a still shows the light where the shot needs it, and keep a picture laid over the frame clear of the
+  path's head: shapes lie over the scene's marks.
 - **The body is there from the first frame.** A body drawn over a black hole is drawn before the fade lifts,
   or the hole's bare shadow shows where the star should be. A neutron star the scene draws itself
   (`neutronStar`) covers the shadow from the first frame; its sheet's clearing and bowl: knobs.md section 4.
 - **Words come with what they name and ride with it.** A label for a place of the scene takes that place
-  (`{ sheet: [...] }`, `{ hole: [...] }`, `at: 'hole'`), so a change of tilt, lift or camera carries the words
-  with the thing; a legend row arrives once the thing it names is drawn. A legend, a column or the words in
+  (`{ sheet: [...] }`, `{ hole: [...] }`, `at: 'hole'`, `{ light: 0 }` for the source and `{ light: 1 }` for
+  the observer, `{ axis: radii }`), with `shift` for the gap to the words, so a change of tilt, lift, camera
+  or source carries the words with the thing; a legend row arrives once the thing it names is drawn. A legend, a column or the words in
   a plate stand by their left edge (`anchor: 'left'`), so each row starts where it is put.
 - **A body is lit.** `fillTo` with `fillAt` shades a circle into a sphere lit from one side; a flat fill
   reads as a disc.
-- **The frame is a diagram, and says so.** The path is drawn, not traced: a path laid on the sheet
-  (`{ sheet: [x, y] }`) dips into the well, which is the textbook's picture of bending, not where light
-  goes. Say it in the words when a viewer could take it for the tracer's.
+- **Say which part is nature's.** The traced path at `lightPathStrength` 1 bends as general relativity bends
+  light past that mass in the sheet's drawn scale; Well Width, a stronger Path Field and Ring Pace are a
+  diagram's (knobs.md, "Nature and its stand-ins"). Words that claim a number claim it of the real part.
 
 ## 15. A reel: several films in one video
 

@@ -584,6 +584,18 @@ function SettingsBody () {
           <SettingSlider field="gridBeams" />
           <SettingSlider field="gridBeamRun" />
         </div>
+        {/* Sheet Marks: the traced path of light and its straight twin, where they run from and to, the spin's axis, the drag's rings */}
+        <div className="mt-3 flex flex-col gap-1">
+          <SettingSlider field="lightPath" />
+          <SettingSlider field="lightPathRun" />
+          <SettingSlider field="lightPathStraight" />
+          <SettingSlider field="lightPathSourceX" />
+          <SettingSlider field="lightPathSourceY" />
+          <SettingSlider field="lightPathObserverX" />
+          <SettingSlider field="lightPathObserverY" />
+          <SettingSlider field="spinAxisLine" />
+          <SettingSlider field="dragRings" />
+        </div>
         <div className="mt-3 flex flex-col gap-1">
           <SettingSlider field="gridLattice" />
           <SettingSlider field="gridLatticeCell" />
@@ -606,6 +618,10 @@ function SettingsBody () {
           <SettingColor field="gridFrontColor" />
           <SettingColor field="gridPhotonColor" />
           <SettingColor field="gridBeamColor" />
+          <SettingColor field="lightPathColor" />
+          <SettingColor field="lightPathStraightColor" />
+          <SettingColor field="spinAxisColor" />
+          <SettingColor field="dragRingColor" />
         </div>
         <SettingsFine id="space-grid">
           {/* The sheet (its lines, its flat camera, its edges, the wave, the slab its flows ride in, then its laws: rings, lift, second well, lens, 3D ease, how the particles ride, its light, the flash's band and its photons), the lattice, the grid behind the lens and the grid on the horizon */}
@@ -654,6 +670,30 @@ function SettingsBody () {
             <SettingSlider field="gridBeamFar" />
             <SettingSlider field="gridBeamTrail" />
             <SettingSlider field="gridBeamWidth" />
+          </div>
+          {/* Sheet Marks: the light path's side, field, strokes and dash; the axis's reach, arrow and strokes; the rings' layout, pace and strokes */}
+          <div className="mt-3 flex flex-col gap-1">
+            <SettingSlider field="lightPathSide" />
+            <SettingSlider field="lightPathStrength" />
+            <SettingSlider field="lightPathWidth" />
+            <SettingSlider field="lightPathArrow" />
+            <SettingSlider field="lightPathStraightWidth" />
+            <SettingSlider field="lightPathDash" />
+            <SettingSlider field="spinAxisLength" />
+            <SettingSlider field="spinAxisTurn" />
+            <SettingSlider field="spinAxisTurnAt" />
+            <SettingSlider field="spinAxisTurnArc" />
+            <SettingSlider field="spinAxisWidth" />
+            <SettingSlider field="spinAxisDash" />
+            <SettingSlider field="spinAxisHead" />
+            <SettingSlider field="dragRingCount" />
+            <SettingSlider field="dragRingInner" />
+            <SettingSlider field="dragRingGap" />
+            <SettingSlider field="dragRingPace" />
+            <SettingSlider field="dragRingArcs" />
+            <SettingSlider field="dragRingArc" />
+            <SettingSlider field="dragRingWidth" />
+            <SettingSlider field="dragRingHead" />
           </div>
           <div className="mt-3 flex flex-col gap-1">
             <SettingSlider field="gridLatticeLine" />

@@ -583,11 +583,27 @@ export function sheetDent (away: number, edge: number, star: number, shape = 0, 
  */
 export function sheetPoint (grid: GridSettings, x: number, y: number): { x: number, y: number } | null {
   if (!(grid.throat > 0)) return null
-  const pose = grid.pose
   const alongX = x * grid.throat
   const alongY = -y * grid.throat
   const depth = grid.depth * sheetDent(Math.hypot(alongX, alongY), grid.throat, grid.star, grid.shape, grid.span) +
     (grid.depth2 > 0 ? grid.depth2 * sheetDent(Math.hypot(alongX - grid.well2X, alongY - grid.well2Y), grid.throat2, 0, grid.shape, grid.span) : 0)
+  return sheetSeenAt(grid, alongX, alongY, depth)
+}
+
+/**
+ * Where a point of the sheet's own space is seen, as sheetPoint sees one of its surface: `x` along the plane's
+ * first direction and `y` along its second, both in the main well's radii from its middle, `depth` below the
+ * hole's own depth in those radii along the way the wells go down (a line standing through the body, as Sheet
+ * Marks' spin axis does). Null while no sheet is laid, and for a point nearer than its near plane.
+ */
+export function sheetSpacePoint (grid: GridSettings, x: number, y: number, depth: number): { x: number, y: number } | null {
+  if (!(grid.throat > 0)) return null
+  return sheetSeenAt(grid, x * grid.throat, y * grid.throat, grid.holeDepth + depth * grid.throat)
+}
+
+// A place of the sheet's space, in the plane's units, seen through its pose
+function sheetSeenAt (grid: GridSettings, alongX: number, alongY: number, depth: number): { x: number, y: number } | null {
+  const pose = grid.pose
   const seenX = pose[0] * alongX + pose[4] * alongY + pose[8] * depth + pose[12]
   const seenY = pose[1] * alongX + pose[5] * alongY + pose[9] * depth + pose[13]
   const seenZ = pose[2] * alongX + pose[6] * alongY + pose[10] * depth + pose[14]

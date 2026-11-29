@@ -18,6 +18,7 @@ import { layFlatSheet, laySpaceSheet, orbitOnSheet, placeSheet, shapeWell, waveS
 import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
 import { createBeamSettings } from './beams'
+import { createMarksView, createSheetMarks, layMarks } from './sheet_marks'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
@@ -284,6 +285,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let flashPlaceY = NaN
   // Where the flash's photons are traced from (photons.ts), moved on with every frame
   const photonTrace = createPhotonTrace()
+  // What of the frame Sheet Marks are laid from (sheet_marks.ts), filled each frame they are on
+  const marksView = createMarksView()
   // Seconds the shake's clock is ahead of the scene's, and its undertone's ahead of that
   let shakeLead = 0
   // How far the neutron star has turned, in radians: its turns a second, run up on the scene's clock
@@ -710,6 +713,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     photons: createPhotonSettings(),
     beams: createBeamSettings(),
     fieldRing: createFieldRingSettings(),
+    marks: createSheetMarks(),
     step: settings
   }
 
@@ -1699,7 +1703,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The main well's bottom: a star's surface, or a planet's, which has no throat under it, in the throat's radii
     const wellStar = planetAt > 0 ? Math.max(state.neutronSurface, planetAt / wellWidth, 1) : state.neutronSurface
     // The flash's photons ride the sheet too, drawn or not
-    if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0) {
+    // and so do Sheet Marks
+    const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0
+    if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
       const shared = threeD ? eased : 0
       // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
       grid.shape = state.gridWellShape
@@ -2523,6 +2529,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     // The sheet was laid out before the particles were stepped (above); here is what only its drawing reads
     grid.brightness = state.gridSheet
+    // A star's (or a planet's) surface shapes the surface itself, which the photons, the beams and Sheet Marks ride with the
+    // lines off too
+    grid.star = wellStar
     if (state.gridSheet > 0) {
       grid.lineWidth = state.gridLine
       grid.lineScale = state.gridLineNear
@@ -2533,7 +2542,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       grid.ringSpacing = state.gridRingSpacing
       grid.lensed = state.gridLensed
       grid.throatGlow = state.gridThroatGlow
-      grid.star = wellStar
       grid.body = planetAt > 0 ? Math.max(planetAt / wellWidth, 1) : 0
       grid.throatCurve = state.gridThroatCurve
       grid.light = state.gridLight
@@ -2626,7 +2634,31 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       ring.color.g = 1
       ring.color.b = 1
     }
-    if (state.gridSheet > 0 || (settings.ride > 0 && state.gridRideWave > 0) || state.gridFrontPhotons > 0 || state.gridBeams > 0 || ring.brightness > 0) waveSheet(grid, composite)
+    // Sheet Marks (sheet_marks.ts): the traced path of light and its twin, the spin's axis, the drag's rings
+    if (marked) {
+      marksView.shadow = horizon
+      marksView.wellWidth = wellWidth
+      marksView.dragX = sceneRight * dragShare
+      marksView.dragY = -sceneUp * dragShare
+      marksView.dragZ = -sceneToward * dragShare
+      // The axis the spin turns about, or Spin Tilt and Spin Axis while there is none
+      const spinLength = Math.hypot(sceneRight, sceneUp, sceneToward)
+      marksView.spinning = spinLength > 0
+      if (spinLength > 0) {
+        marksView.axisX = sceneRight / spinLength
+        marksView.axisY = -sceneUp / spinLength
+        marksView.axisZ = -sceneToward / spinLength
+      } else {
+        marksView.axisX = -Math.sin(ownTilt) * Math.sin(ownAxis)
+        marksView.axisY = -Math.sin(ownTilt) * Math.cos(ownAxis)
+        marksView.axisZ = -Math.cos(ownTilt)
+      }
+      // The body a line behind it hides in: the shadow, a neutron star's surface or a planet's
+      marksView.body = Math.max(state.neutronStar > 0 ? Math.max(state.neutronSurface, 1) : 1, planetAt)
+      marksView.dt = dt
+    }
+    layMarks(frame.marks, state, grid, marksView)
+    if (state.gridSheet > 0 || (settings.ride > 0 && state.gridRideWave > 0) || state.gridFrontPhotons > 0 || state.gridBeams > 0 || ring.brightness > 0 || marked) waveSheet(grid, composite)
 
     // The lattice stands in the scene around the black hole and is seen by the 3D camera, or straight on
     // in the flat mode. Its cells are counted in the hole's full radius, so it is there before the hole

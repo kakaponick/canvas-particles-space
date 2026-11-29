@@ -72,6 +72,10 @@ export type GraphicKind = typeof GRAPHIC_KINDS[number]
 export const GRAPHIC_ARROWS = ['end', 'start', 'both', 'middle'] as const
 // What a place rides with: the frame, one of the two black holes, or the space sheet
 export const GRAPHIC_ANCHORS = ['hole', 'companion', 'sheet'] as const
+// What a place rides along, given by one number: a share of the way along Sheet Marks' traced path of light
+// (`light`, 0 the source and 1 the observer, in the light's own time) or its straight twin (`straight`), or the
+// hole's radii along the drawn spin axis from the body's centre, the way the spin points (`axis`)
+export const MARK_ANCHORS = ['light', 'straight', 'axis'] as const
 
 // A number of a shape: written, or the name of a value read at each second (the shape's own "values", the
 // film's "seconds", or a number of the scene as the tracks left it)
@@ -82,7 +86,8 @@ export type FilmNumber = number | string
 // On the sheet it is the main well's radii from the well's middle, x to the right and y away from the flat
 // camera, and it lies on the surface, down into the wells, however the sheet is turned and seen
 export interface FilmPoint {
-  anchor: 'frame' | typeof GRAPHIC_ANCHORS[number]
+  anchor: 'frame' | typeof GRAPHIC_ANCHORS[number] | typeof MARK_ANCHORS[number]
+  // For a place along a mark, x is its one number and y is 0
   x: FilmNumber
   y: FilmNumber
   // Moved from there on the frame, in the place's unit (the hole's radii, or shares of the short side), x to the
@@ -680,7 +685,7 @@ function readNumber (where: string, value: unknown, values: Record<string, FilmT
   return value
 }
 
-const PLACE_FORMS = '[x, y] in shares of the frame, { "hole": [dx, dy] } or { "companion": [dx, dy] } in that hole\'s radii, or { "sheet": [x, y] } on the space sheet in its well\'s radii, any of the three with "shift": [dx, dy] on the frame in its unit; or { "between": [place, place], "share": 0..1 }, that share of the way from the first to the second'
+const PLACE_FORMS = '[x, y] in shares of the frame, { "hole": [dx, dy] } or { "companion": [dx, dy] } in that hole\'s radii, { "sheet": [x, y] } on the space sheet in its well\'s radii, { "light": share } or { "straight": share } along the traced path of light or its straight twin (0 the source, 1 the observer), or { "axis": radii } along the drawn spin axis, any of these with "shift": [dx, dy] on the frame in its unit; or { "between": [place, place], "share": 0..1 }, that share of the way from the first to the second'
 
 function readPlace (where: string, source: unknown, values: Record<string, FilmTrack>): FilmPlace {
   if (isObject(source) && 'between' in source) {
@@ -696,9 +701,16 @@ function readPlace (where: string, source: unknown, values: Record<string, FilmT
   }
   if (isObject(source)) {
     const keys = Object.keys(source).filter(key => key !== 'shift')
+    const shift = source.shift
+    const mark = MARK_ANCHORS.find(name => name === keys[0])
+    const one = mark ? source[mark] : undefined
+    if (keys.length === 1 && mark && (typeof one === 'number' || typeof one === 'string') && (shift === undefined || (Array.isArray(shift) && shift.length === 2))) {
+      const point: FilmPoint = { anchor: mark, x: readNumber(`${where}.${mark}`, one, values), y: 0 }
+      if (Array.isArray(shift)) point.shift = [readNumber(`${where}.shift[0]`, shift[0], values), readNumber(`${where}.shift[1]`, shift[1], values)]
+      return point
+    }
     const anchor = GRAPHIC_ANCHORS.find(name => name === keys[0])
     const pair = anchor ? source[anchor] : undefined
-    const shift = source.shift
     if (keys.length === 1 && anchor && Array.isArray(pair) && pair.length === 2 && (shift === undefined || (Array.isArray(shift) && shift.length === 2))) {
       const point: FilmPoint = { anchor, x: readNumber(`${where}.${anchor}[0]`, pair[0], values), y: readNumber(`${where}.${anchor}[1]`, pair[1], values) }
       if (Array.isArray(shift)) point.shift = [readNumber(`${where}.shift[0]`, shift[0], values), readNumber(`${where}.shift[1]`, shift[1], values)]
@@ -1575,7 +1587,7 @@ function describeTimeline (plan: FilmPlan) {
     const words = caption.text.replace(/\s+/g, ' ')
     entries.push({ at: caption.from, text: `${span(caption.from, caption.to)}  caption "${words.length > 40 ? words.slice(0, 40) + '...' : words}"` })
   }
-  const where = (place: FilmPlace | null | undefined): string => !place || place.anchor === 'frame' ? 'on the frame' : place.anchor === 'hole' ? 'at the black hole' : place.anchor === 'sheet' ? 'on the space sheet' : place.anchor === 'between' ? `between ${where(place.from)} and ${where(place.to)}` : 'at the second black hole'
+  const where = (place: FilmPlace | null | undefined): string => !place || place.anchor === 'frame' ? 'on the frame' : place.anchor === 'hole' ? 'at the black hole' : place.anchor === 'sheet' ? 'on the space sheet' : place.anchor === 'light' ? 'on the path of light' : place.anchor === 'straight' ? 'on the straight path' : place.anchor === 'axis' ? 'on the spin axis' : place.anchor === 'between' ? `between ${where(place.from)} and ${where(place.to)}` : 'at the second black hole'
   for (const graphic of plan.graphics) {
     const amount = (value: FilmNumber) => typeof value === 'number' ? seconds(value) : `"${value}"`
     const what = graphic.kind === 'line'
@@ -1793,7 +1805,11 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              kind: ${GRAPHIC_KINDS.join(' | ')}.
                              A place is [x, y] in shares of the frame, or { "hole": [dx, dy] } and
                              { "companion": [dx, dy] }: that hole's radii from its centre, x to the right and
-                             y up, riding with the hole, the zoom and the camera. A length that belongs to a
+                             y up, riding with the hole, the zoom and the camera; { "sheet": [x, y] } lies on
+                             the space sheet in its well's radii; { "light": share } and { "straight": share }
+                             ride the scene's traced path of light and its straight twin (0 the source, 1 the
+                             observer; lightPath), { "axis": radii } its drawn spin axis (spinAxisLine), so a
+                             label stays on what it names however the well, the camera or the source move. A length that belongs to a
                              place at a hole is in its radii, to a place on the frame in shares of the
                              frame's short side. A number is a number or the name of a value read at each
                              second: one of the shape's own "values" (keyframes, as a caption's), "seconds",

@@ -41,6 +41,8 @@ import { CRITICAL_IMPACT } from './lens_trace'
 import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { traceBeams, type BeamSettings } from './beams'
+import { createMarksDrawer, startMarksProgram, type MarksDrawer } from './marks_program'
+import type { SheetMarks } from './sheet_marks'
 import { traceFieldRing, type FieldRingSettings } from './field_ring'
 
 const STRETCH_STRIDE = STRETCH_FLOATS * 4
@@ -680,6 +682,8 @@ export interface FrameInput extends FieldInput {
   beams: BeamSettings
   // The dashed circle where Light Front's field for light ends (field_ring.ts), drawn by the photon program
   fieldRing: FieldRingSettings
+  // Sheet Marks (sheet_marks.ts): the traced path of light and its twin, the spin's axis, the drag's rings
+  marks: SheetMarks
 }
 
 // The bloom (Bloom, Bloom Threshold, Bloom Knee, Bloom Reach, Bloom Tail, Bloom Color): 0 strength draws
@@ -917,6 +921,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let ringDrawer: PhotonDrawer<FieldRingSettings> | null | undefined
   // Where the main hole's shadow stands for the photons, filled each frame they are drawn
   const photonShadow: [number, number, number, number] = [0, 0, 0, 0]
+  // Sheet Marks' program and table, built the first time one is drawn (null: it did not build), and the body's
+  // outline they hide behind, filled each frame they are drawn
+  let marksDrawer: MarksDrawer | null | undefined
+  let marksBuild: ProgramBuild | null = null
+  const marksBody: [number, number, number, number] = [0, 0, 0, 0]
   // Whether the composite pass reads the ring's light from the field this frame
   let ringLit = false
   // The flash's delay field, made the first time a flash is drawn, and what it was last solved for: the
@@ -1008,6 +1017,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function prepare () {
     if (!discProgram && !discBuild && !discFailed) discBuild = startProgram(gl, compositeVertexShaderSource, compositeDiscFragmentShaderSource, position)
     if (!photonBuild && photonDrawer === undefined && beamDrawer === undefined && ringDrawer === undefined) photonBuild = startPhotonProgram(gl)
+    if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
   }
   function discComposite () {
     if (!discProgram && !discFailed) {
@@ -2266,6 +2276,21 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         ringDrawer?.draw(frame.fieldRing, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
       }
     }
+    // Sheet Marks over the frame and the sheet, a line behind the main hole hidden inside the body's outline
+    if (frame.marks.count > 0 && frame.grid.throat > 0) {
+      const c = frame.composite
+      const zoom = Math.max(c.cameraZoom, 0.05)
+      const radius = c.horizon * zoom * ratio * frame.marks.body
+      marksBody[0] = (c.zoomX + (c.holeX - c.shakeX - c.zoomX) * zoom) * ratio
+      marksBody[1] = (c.zoomY + (c.holeY - c.shakeY - c.zoomY) * zoom) * ratio
+      marksBody[2] = radius
+      marksBody[3] = radius
+      if (marksDrawer === undefined) {
+        marksDrawer = createMarksDrawer(gl, marksBuild)
+        marksBuild = null
+      }
+      marksDrawer?.draw(frame.marks, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, marksBody, sheetFront(frame))
+    }
     if (bloomed) bloom(frame.bloom, frame.composite.letterbox)
   }
 
@@ -2423,6 +2448,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (discProgram) gl.deleteProgram(discProgram)
     dropProgram(gl, discBuild)
     dropProgram(gl, photonBuild)
+    marksDrawer?.dispose()
+    dropProgram(gl, marksBuild)
   }
 
   return { resize, setTitle, setPlanetMap, clearScene, render, prepare, dispose }
