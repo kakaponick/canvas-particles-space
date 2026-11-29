@@ -645,6 +645,13 @@ export const compositeFragmentShaderSource = `
   uniform vec4 u_neutronPlasma;  // its veins' layers, how much each grows out of the last (branching), how far their brightest runs to the hot core, how much the underlayer stirs the plasma
   uniform vec3 u_neutronCore;    // the colour its veins run to where they are brightest
   uniform vec2 u_neutronFlow;    // how far its plasma has flowed, in cells of the coarsest veins; how much its layers flow against one another
+  uniform vec4 u_planet;         // a planet in the hole's stead: its light (0 = none), its radius, the light its night keeps, its air at the rim
+  uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
+  uniform vec3 u_planetY;
+  uniform vec3 u_planetZ;
+  uniform vec4 u_planetSun;      // its sun seen from the camera; the map's u at the place of it facing the camera
+  uniform vec3 u_planetHaze;     // the colour of its air
+  uniform sampler2D u_planetMap; // its map: longitude -180..180 from left to right, latitude 90..-90 from top to bottom
   uniform vec3 u_ringApproaching;
   uniform vec3 u_ringReceding;
   uniform float u_ringGlow;      // strength of the soft light around the line; 0 leaves the bare line
@@ -1106,6 +1113,40 @@ ${DENT_GLSL}
     vec3 body = u_neutronColor * (1.0 - u_neutronShade.x * (1.0 - n.z)) * max(stir, 0.0) +
       vein * veins * u_neutronVeins.z + u_neutronVein * pow(1.0 - n.z, 3.0) * u_neutronVeins.w;
     return mix(glow, body * u_neutron.x, smoothstep(1.0, 1.0 - 2.0 * px / u_neutron.y, d));
+  }
+
+  // A planet drawn in the hole's stead (Planet above 0), "fromHole" from its middle: a ball of the radius of
+  // its surface wrapped in its map, seen from far enough that its face is a disc, lit by its sun as a matte
+  // surface is, its night keeping a share of the light and its air tinting the rim where the light crosses
+  // most of it. The light is worked out on the map's colours made linear, as the eye adds light, and turned
+  // back. The map is read in uniform control flow, every pixel alike, at the place of the ball nearest the
+  // pixel (its rim for a pixel beyond it), so the GPU's level of detail holds along the limb (GLSL ES 1.00
+  // under WebGL2 has no textureGrad nor derivatives to give it otherwise). It covers whatever is behind it, never lets it through: its light only dims it
+  vec3 planetBody (vec3 color, vec2 fromHole, float px) {
+    vec2 p = fromHole / u_planet.y;
+    float d = length(p);
+    vec2 q = p / max(d, 1.0);
+    vec3 n = vec3(q.x, -q.y, sqrt(max(1.0 - dot(q, q), 0.0)));
+    vec3 w = vec3(dot(u_planetX, n), dot(u_planetY, n), dot(u_planetZ, n));
+    // A hair off the pole's own point, where atan has no answer
+    float u = atan(w.y, w.x + 1e-7) / (2.0 * PI) + 0.5;
+    float v = 0.5 - asin(clamp(w.z, -1.0, 1.0)) / PI;
+    // Two readings of the longitude, one cut on the far meridian and one on the near, each blended out where
+    // its cut is: the GPU picks a read's level of detail from its neighbours' places, and across a cut, where
+    // the place jumps a whole turn, it reads the smallest level, a dark line from a pole to the rim
+    float off = fract(u - u_planetSun.w + 0.5) - 0.5;
+    float nearCut = smoothstep(0.3, 0.42, abs(off));
+    vec3 farRead = texture2D(u_planetMap, vec2(u_planetSun.w + off, v)).rgb;
+    vec3 nearRead = texture2D(u_planetMap, vec2(u_planetSun.w + fract(u - u_planetSun.w), v)).rgb;
+    vec3 ground = pow(mix(farRead, nearRead, nearCut), vec3(2.2));
+    float sun = dot(n, u_planetSun.xyz);
+    vec3 light = ground * (u_planet.z + (1.0 - u_planet.z) * max(sun, 0.0));
+    if (u_planet.w > 0.0) {
+      float slant = pow(1.0 - n.z, 2.5);
+      light = mix(light, pow(u_planetHaze, vec3(2.2)) * smoothstep(-0.3, 0.6, sun), clamp(u_planet.w * slant, 0.0, 1.0));
+    }
+    float edge = px / u_planet.y;
+    return mix(color, pow(light, vec3(1.0 / 2.2)) * u_planet.x, 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
   }
 
   // The nebula: clouds made as the opening's dust is, with every number its own. The noise is read
@@ -2218,6 +2259,7 @@ ${DENT_GLSL}
     // The camera's own lens splits its colours and its exposure scales it as they do the rest, and the film
     // below acts on it
     if (u_neutron.x > 0.0) color = neutronStar(color, frag - u_hole, px);
+    if (u_planet.x > 0.0) color = planetBody(color, frag - u_hole, px);
     if (u_front.x > 0.0) {
       vec2 frontPx = layerPoint(u_front.w > 0.0 ? frag + waveMoved * u_front.w : frag);
       vec3 front = drawnInFront(frontPx);
@@ -2360,6 +2402,7 @@ export const gridVertexShaderSource = `
   uniform vec2 u_jolt;        // the scene camera's shake (0 into the layer the lens reads, which the composite pass shakes)
   uniform vec4 u_rings;       // rings drawn around the black hole in place of the square cells (0 = the cells), lines through the hole drawn across them, the share of the way the rings are moved from equal steps of depth to equal radii; unused
   uniform float u_front;      // 3D: the nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front)
+  uniform float u_body;       // a planet at the main hole: the radius on the plane within which the sheet lies inside it (0 = none)
   uniform vec4 u_glow;        // how many times brighter a line is at a throat (0 = even), the power of the slowing of time it follows, the light the holes shed on the sheet (0 = none), the shadow radii it falls to half at
   uniform vec4 u_flash;       // a flash running over the lines: its band's brightness (0 = none), where it flashed on the plane from the main hole, how long its light has run
   uniform vec4 u_flashShape;  // the band's rise ahead of the run and its tail behind it, how many flashes go off one after another and the run between them
@@ -2501,6 +2544,8 @@ ${SHEET_GLSL}
   bool outsideThroats (inout vec2 a, inout vec2 b) {
     if (u_sheetWell.x > 0.0 && u_sheetWell.w < 1.0 && !outsideThroat(a, b, vec2(0.0), u_sheetWell.x)) return false;
     if (u_sheetWell2.z > 0.0 && !outsideThroat(a, b, u_sheetWell2.xy, u_sheetWell2.z)) return false;
+    // What lies within a planet's surface is inside the planet: drawn, it would cross the planet's face
+    if (u_body > 0.0 && !outsideThroat(a, b, vec2(0.0), u_body)) return false;
     return true;
   }
 
@@ -2544,6 +2589,7 @@ ${SHEET_GLSL}
         float k = clamp(a_gridLine.x, 1.0, u_rings.x);
         float radius = contour(k);
         if (u_rings.z > 0.0) radius = mix(radius, u_sheetWell.x + (contour(1.0) - u_sheetWell.x) * (u_rings.x + 1.0 - k) / u_rings.x, u_rings.z);
+        if (radius < u_body) across = 2.0 * u_lines.y;
         vec2 turn = 3.14159265 * a_gridLine.yz;
         firstAt = radius * vec2(cos(turn.x), sin(turn.x));
         lastAt = radius * vec2(cos(turn.y), sin(turn.y));

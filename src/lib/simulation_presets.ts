@@ -39,6 +39,7 @@ export const SIMULATION_SETTING_KEYS = [
   'bloom', 'bloomThreshold', 'bloomKnee', 'bloomReach', 'bloomTail', 'bloomColor',
   'gridHorizon', 'gridHorizonCells', 'gridHorizonPace', 'gridHorizonLine', 'gridHorizonHaze',
   'gridHorizonHazeFrom', 'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion', 'whiteHole', 'whiteHoleColor',
+  'planet', 'planetSurface', 'planetLatitude', 'planetLongitude', 'planetRoll', 'planetSpin', 'planetSunX', 'planetSunY', 'planetNight', 'planetHaze', 'planetHazeColor', 'planetParallax',
   'gridLatticeLine', 'gridLatticeGain', 'gridLatticeReach', 'gridLatticeFade', 'gridLatticeNear', 'gridLatticeFar', 'gridLatticeNearEdge', 'gridLatticeUnit',
   'orbitCount', 'orbitSize', 'orbitEccentricity', 'orbitSpeed', 'orbitTrail', 'orbitStarSize',
   'orbitDrag', 'orbitSizeSpread', 'orbitEccentricitySpread', 'orbitInclination', 'orbitTiltSky', 'orbitNodeSpread', 'orbitRetrograde', 'orbitClosest', 'orbitEscape', 'orbitFadeIn', 'orbitTidal', 'orbitTidalShare', 'orbitTidalSpread',

@@ -21,6 +21,12 @@
       "agent": "Claude Code",
       "at": "2026-11-28",
       "did": "A finger turns the globe and a pinch zooms it in the film mode"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-29",
+      "did": "The Earth is the scene's own planet (planet keys) instead of a globe laid over the frame, turning the Earth's way"
     }
   ]
 }

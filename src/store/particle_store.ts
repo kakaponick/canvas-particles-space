@@ -397,6 +397,22 @@ export interface ParticleState extends FlowState {
   // The white hole: the share of the shadow its surface's light fills (0 = a black hole's shadow), and that light's colour
   whiteHole: number
   whiteHoleColor: string
+  // A planet in the hole's stead (planet_map.ts): its light (0 = none) and its surface in shadow radii; the
+  // place of its map at the picture's middle, its roll and its turn in degrees a second; its sun, in shares of
+  // its radius from the middle; the light its night keeps, the air at its rim and its colour, and the degrees
+  // the camera swings round it at a phone's fullest tilt
+  planet: number
+  planetSurface: number
+  planetLatitude: number
+  planetLongitude: number
+  planetRoll: number
+  planetSpin: number
+  planetSunX: number
+  planetSunY: number
+  planetNight: number
+  planetHaze: number
+  planetHazeColor: string
+  planetParallax: number
   // The space lattice (space_lattice.ts): brightness (0 = off), its cell in black hole radii, and how
   // strongly its nodes are pulled in, in shadow radii of the slowing of time
   gridLattice: number
@@ -866,6 +882,18 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridHorizonCompanion: 1,
   whiteHole: 0,
   whiteHoleColor: '#fff4e6',
+  planet: 0,
+  planetSurface: 1.5,
+  planetLatitude: 15,
+  planetLongitude: 15,
+  planetRoll: 0,
+  planetSpin: 0.5,
+  planetSunX: -0.4,
+  planetSunY: 0.35,
+  planetNight: 0.06,
+  planetHaze: 0,
+  planetHazeColor: '#8fb8ff',
+  planetParallax: 20,
   gridLatticeLine: 1.5,
   gridLatticeGain: 1.6,
   gridLatticeReach: 6,

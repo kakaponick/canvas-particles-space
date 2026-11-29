@@ -26,7 +26,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Cause: each clip carries its own copy of the Earth's shape, and the change that made the globe touched
   the clip it was asked for alone.
 - Now: before changing how a thing looks in one clip, grep the reel's clips (and its sibling films) for the
-  same thing (`grep -n "earth" films/<reel>/clips/*.js`) and carry the change to each.
+  same thing (`grep -n "earth" films/<reel>/clips/*.js`) and carry the change to each. The Earth is now the
+  scene's own planet (`planet`, knobs.md "A planet in the hole's stead"), set by keys, so clips that set the same
+  keys draw the same Earth. Still missing: the pop clips 1, 11 and 13 moved from their `globe` shapes onto it.
 - Where: `fourth_dimension_pop` clips 1, 11, 13; `films/scale/clips/01_space.js` still draws the photograph.
 
 ### A clip's own copy of the sheet's sums (2026-11-28)
@@ -49,8 +51,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: a galaxy sits in a shallow dish: the hole small (size 3) and its well widened as many times (Well
   Width), depth 1.2 of the old radii; the core a soft oval in the disc's plane wider and taller than the
   shadow; seen from 76 degrees, so a mass under the sheet hangs clear below the disc instead of projecting
-  onto its near edge; the disc's count swept at the framing (2500). Still missing: a body that dents the
-  sheet into a dish with no hole in it.
+  onto its near edge; the disc's count swept at the framing (2500). A dish with no throat is now a star's or a
+  planet's surface (`neutronSurface` alone, or `planet` with `planetSurface`, which also draws a ball).
 - Where: the third picture of `films/fourth_dimension_pop/clips/10_more.js`.
 
 ### Matching a reference by the reviewer's notes, not by the reference (2026-11-27)
@@ -103,7 +105,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   at the openings the chapter's title lying over the ball.
 - Cause: a shape's `opacity` dims its fill too, and shapes lie over the fade, so a half-lit ball shows what
   is under it at full strength.
-- Now: lay an opaque black disc of the body's size under it for the body's whole life (same centre and
+- Now: a planet drawn by the scene (`planet`) never lets the hole through and fades with the picture; for a
+  shape over the frame, lay an opaque black disc of the body's size under it for the body's whole life (same centre and
   values) and ramp only the body. At an opening, the chapter kit fades the picture in under the title, so
   the black disc showed alone on the lit sheet for 0.7 s, a bare black hole (review 5), whatever the ball's
   ramp: hold the whole frame black under the captions with a black rect (`size` [1.9, 1.05], its opacity
@@ -203,6 +206,15 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Wanted / got: a body that thins as it stretches; "width takes a number, got 'w'".
 - Now: a thick stroke whose `opacity` follows the value over a thin one. Still missing: `width` as a value.
 - Where: the falling body in `films/fourth_dimension_pop/clips/10_more.js`.
+
+### A bench run that measured the default scene with --set given (2026-11-29)
+- Wanted / got: three runs of the planet's scene (`--set '{"planet":1}'`, no `--against`); one run of two
+  printed `set: refused: Cannot read properties of undefined (reading 'set')` and was measured all the same.
+- Cause: the agent API (`?agent`) is a chunk of its own, and at the second the bench sets, `window.space` was
+  not there yet on that run.
+- Now: read every run's lines; drop a run that printed a refusal and run again. Still missing: a bench that
+  waits for `window.space` before it sets, and stops on a refusal.
+- Where: `page` in `scripts/bench.mjs`.
 
 ### A bench whose before refuses the new knob (2026-11-27)
 - Wanted / got: `bench.mjs page --against HEAD --set` with the new `gridFrontPhotons` in it, to price the

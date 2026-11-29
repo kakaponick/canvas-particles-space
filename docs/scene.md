@@ -39,6 +39,32 @@ At 0 the shadow stays black and the grid light is added as it was; the shadow's 
 do not change. The surface is the shadow itself, so it needs one (`horizon` above 0), and the field's laws are
 untouched: a white hole's matter is a flow told to leave (knobs.md, section 4).
 
+## A planet in the hole's stead
+
+A body of the scene, not a shape over the frame. With Planet (`planet`) above 0 the composite pass draws a ball
+at the hole (`planetBody`, gated by `u_planet.x`), after the lens, the shadows and the rings and before the front
+layers, so it hides what is behind it and what stands in front in 3D is laid over it. Its laws:
+
+- **The hole's mass, the hole's unit.** The shadow is still there under it, so Black Hole Size stays the unit of
+  every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`), and outside it
+  the pull, the lens and the sheet are the hole's own, unchanged. Its surface takes what reaches it, as a horizon
+  does (`captureReach`: the field's capture and the orbiting stars'), and the sheet takes it as a star's surface
+  (`wellStar`), cuts what lies inside it (`u_body` in the grid vertex shader, `outsideThroats`) and clears round
+  its rim (`drawnAtHole` in the renderer); in the flat mode the sheet nearer its camera than the planet's middle
+  passes in front of it (`sheetFront`). A new thing that clears round the main shadow clears round
+  `drawnAtHole`.
+- **It stands in the scene.** `turnPlanet` (`src/lib/planet_map.ts`) is a few numbers a frame: the planet's own
+  turn (its map's place at the middle for the rest camera, its roll, Spin run up on the scene's clock), taken
+  through the pose's turn (`composite.turn`) and the viewer's tilt into one turn from the camera to the map, the
+  sun the other way, and the map's u at the place facing the camera.
+- **Its map is handed over.** The scene reads no network: `public/maps/earth.jpg` is read by the page the first
+  time a planet shows (`readPlanetMap` in `particle_canvas.tsx`) and by a film's render before its first frame,
+  and given to `scene.setPlanetMap`, which keeps it for a rebuilt renderer; unit 13, mipmapped, wrapping in
+  longitude. The pass reads it in uniform control flow, twice, the longitude cut once on the far meridian and
+  once on the near and each read blended out at its cut, since GLSL ES 1.00 under WebGL2 has neither derivatives
+  nor `textureGrad` and a read across a cut takes the smallest level (a dark line from a pole to the rim).
+- It costs the default scene nothing measurable: one gated call in the pass (bench: within noise of master).
+
 ## The zoom
 
 The camera's zoom redraws, it does not magnify. A zoom above 1 (the Zoom setting, the intro's camera) is applied to the geometry: the particle and orbit vertex shaders draw at `u_zoom`, and the composite pass reads the layers through `u_layerZoom`, the zoom they were drawn at. Every edge and hairline in that pass is measured in `px`, the scene pixels under one screen pixel, so nothing softens or thickens with the zoom; a new shape there follows the same rule. A zoom below 1 is left to the composite pass. The camera pans by moving the point its zoom leaves in place (`zoomX`, `zoomY` in `advance`), kept inside the frame, with nothing new in any shader; whatever places things on the screen (captions, the sheet, `scene.holeShiftX`) reads that point. A stroke starts where the particle stood in the last frame's picture (`u_zoomFrom`), so a moving camera streaks the trails and a camera cut (a jump past `cameraCutZoom` or `cameraCutShift` in one frame) starts them afresh. The title sprite and the intro's dust still soften when magnified.

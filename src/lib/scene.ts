@@ -27,6 +27,7 @@ import { CLOSEST_CAMERA, CRITICAL_IMPACT, cameraFor, einsteinRatioAt, shadowAngl
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
+import { turnPlanet } from './planet_map'
 
 // The crumbling title follows the black hole's gravity: at these settings (the defaults) the dust
 // travels Dust Pull and turns by this many radians at Dust Swirl 1
@@ -226,6 +227,9 @@ export interface Scene {
   // film changes its title at a cue, where there is no waiting for a face
   makeTitle: (style: TitleStyle, fontTimeoutMs: number) => Promise<TitleSprite>
   useTitle: (sprite: TitleSprite) => void
+  // Takes a planet's map (planet_map.ts), read by the page or a film before a planet is shown: the scene reads
+  // no network. Until one comes the planet is the ocean's blue
+  setPlanetMap: (map: TexImageSource) => void
   // Starts again with a fresh particle field, at this moment of the intro
   restart: (input: SceneInput, introTime?: number) => void
   // Plays layers of the opening again on their own, at the black hole and as the opening times them:
@@ -259,6 +263,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let titleKey = ''
   let titleBuild = 0
   let titleReady: Promise<void> = Promise.resolve()
+  let planetMap: TexImageSource | null = null
 
   const pointer: ScenePointer = { x: 0, y: 0, holding: false }
   const hole: Spring2D = { x: 0, y: 0, vx: 0, vy: 0 }
@@ -287,6 +292,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // wrapped at FLOW_WRAP, where the GPU's hash of a noise cell still keeps its precision (a wrap jumps
   // the pattern once in hours at the default flow)
   let neutronFlowed = 0
+  // How far a planet has turned about its axis, in degrees: Spin run up on the scene's clock
+  let planetTurned = 0
   let undertoneLead = 0
 
   const intro = createIntroFrame()
@@ -497,6 +504,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       neutronColor: createSceneColor(),
       neutronVeinColor: createSceneColor(),
       neutronCoreColor: createSceneColor(),
+      planet: 0,
+      planetSurface: 1,
+      planetTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+      planetSun: new Float64Array([0, 0, 1]),
+      planetFacing: 0.5,
+      planetNight: 0,
+      planetHaze: 0,
+      planetHazeColor: createSceneColor(),
       ringColor: createSceneColor(),
       ringApproaching: createSceneColor(),
       ringReceding: createSceneColor(),
@@ -778,6 +793,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     renderer?.setTitle(sprite)
   }
 
+  function setPlanetMap (map: TexImageSource) {
+    if (map === planetMap) return
+    planetMap = map
+    renderer?.setPlanetMap(map)
+  }
+
   function restart (from: SceneInput, introTime = 0) {
     scene.introTime = introTime
     cue.blastLayers = 0
@@ -861,6 +882,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       return false
     }
     if (titleSprite) renderer.setTitle(titleSprite)
+    if (planetMap) renderer.setPlanetMap(planetMap)
     if (scene.width > 0 && scene.height > 0) renderer.resize(scene.width, scene.height, scene.pixelRatio)
     return true
   }
@@ -1090,7 +1112,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The ringdown does not resize the horizon: it squashes it into an oval (composite.holeOval)
     const holeGrowth = hidden.hole ? 0 : intro.holeScale
     const horizon = shadowRadius * holeGrowth
-    const captureRadius = horizon * state.horizonScale
+    // A planet in the hole's stead (its surface in shadow radii, 0 = none) takes what reaches its surface
+    const planetAt = state.planet > 0 ? Math.max(state.planetSurface, 1) : 0
+    const captureReach = Math.max(state.horizonScale, planetAt)
+    const captureRadius = horizon * captureReach
     if (intro.holdAtCenter) {
       stepSpring(hole, originX, originY, dt, params.centerHoldFrequency)
     } else {
@@ -1671,6 +1696,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const grid = frame.grid
     const onSheet = state.gridRide > 0 && horizon > 0
     const wellWidth = Math.max(state.gridWellWidth, 0.01)
+    // The main well's bottom: a star's surface, or a planet's, which has no throat under it, in the throat's radii
+    const wellStar = planetAt > 0 ? Math.max(state.neutronSurface, planetAt / wellWidth, 1) : state.neutronSurface
     // The flash's photons ride the sheet too, drawn or not
     if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0) {
       const shared = threeD ? eased : 0
@@ -1693,7 +1720,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         layFlatSheet(
           state.gridTilt, state.gridDepth / wellWidth, viewportWidth, viewportHeight, holeX, holeY, horizon * holeScale * wellWidth,
           settings.companionX, settings.companionY, companionRadius * companionScale, centreX, centreY, pair.mergedPhase,
-          state.gridDistance, state.gridNear, orbitX, orbitY, state.gridLift, state.gridWell2Bottom, state.neutronSurface
+          state.gridDistance, state.gridNear, orbitX, orbitY, state.gridLift, state.gridWell2Bottom, wellStar
         )
       }
       if (shared > 0) {
@@ -1714,7 +1741,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
           settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
           (hole.x - settings.vanishX) * worldPerPixel, (hole.y - settings.vanishY) * worldPerPixel, pivot,
           pairPlane[0] * ringCos + pairPlane[3] * ringSin, pairPlane[1] * ringCos + pairPlane[4] * ringSin,
-          pairPlane[2] * ringCos + pairPlane[5] * ringSin, orbitX, orbitY, state.gridLift, state.gridWell2Bottom, state.neutronSurface
+          pairPlane[2] * ringCos + pairPlane[5] * ringSin, orbitX, orbitY, state.gridLift, state.gridWell2Bottom, wellStar
         )
       }
       placeSheet(
@@ -1772,7 +1799,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // near the equator
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
-        shadowRadius, shadowRadius * state.horizonScale, sceneRight, -sceneUp, -sceneToward, equator, shortSide,
+        shadowRadius, shadowRadius * captureReach, sceneRight, -sceneUp, -sceneToward, equator, shortSide,
         Math.min(holeGrowth, 1), state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn
       )
       // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
@@ -2229,6 +2256,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       readSceneColor(composite.neutronVeinColor, state.neutronVeinColor)
       readSceneColor(composite.neutronCoreColor, state.neutronCoreColor)
     }
+    // The planet in the hole's stead, as it stands in the scene, its turn run up on the scene's clock, seen
+    // through this frame's pose and swung round by the viewer's tilt
+    planetTurned = (planetTurned + dt * state.planetSpin) % 360
+    composite.planet = planetAt > 0 ? state.planet : 0
+    if (planetAt > 0) {
+      composite.planetSurface = planetAt
+      const swingScale = reducedMotion ? 0 : state.planetParallax
+      composite.planetFacing = turnPlanet(seenTurn, state.planetLatitude, state.planetLongitude - planetTurned, state.planetRoll,
+        state.planetSunX, state.planetSunY, from.tilt.x * swingScale, from.tilt.y * swingScale, composite.planetTurn, composite.planetSun)
+      composite.planetNight = state.planetNight
+      composite.planetHaze = state.planetHaze
+      readSceneColor(composite.planetHazeColor, state.planetHazeColor)
+    }
     readSceneColor(composite.ringReceding, state.ringColorReceding)
     // The explosion as the camera sees it: its place, and its fronts as much larger as it stands nearer
     const frontScale = blastAtHole ? centreScale : blastScale
@@ -2493,7 +2533,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       grid.ringSpacing = state.gridRingSpacing
       grid.lensed = state.gridLensed
       grid.throatGlow = state.gridThroatGlow
-      grid.star = state.neutronSurface
+      grid.star = wellStar
+      grid.body = planetAt > 0 ? Math.max(planetAt / wellWidth, 1) : 0
       grid.throatCurve = state.gridThroatCurve
       grid.light = state.gridLight
       grid.lightReach = state.gridLightReach
@@ -2669,6 +2710,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     setTitle,
     makeTitle,
     useTitle,
+    setPlanetMap,
     restart,
     fire,
     placeHole,
@@ -2688,6 +2730,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       renderer = createParticleRenderer(gl)
       failed = renderer === null
       if (renderer && titleSprite) renderer.setTitle(titleSprite)
+      if (renderer && planetMap) renderer.setPlanetMap(planetMap)
       // The field's particles were on the card that was lost: they go up again as they were born
       frame.fieldBorn = 0
       readBackground(from.settings)

@@ -1814,7 +1814,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              image: "src", "center", "width" (its height follows the picture). src is a URL
                                or a data URL; through the film server also a path on its machine, from the
                                folder the server runs in. Read before the first frame
-                             globe: a ball in 3D wrapped in a map. "src" an equirectangular map, read as an
+                             globe: a ball in 3D wrapped in a map, laid over the frame. The Earth at the hole is
+                               the scene's planet instead (settings "planet", "planetSurface"..., describe
+                               planet), which the lens, the sheet and 3D know. "src" an equirectangular map, read as an
                                image's (longitude -180..180 left to right, latitude 90..-90 top to bottom),
                                "center", "width" (the ball's), "face": [north, east] degrees facing the camera,
                                "turn" (degrees about the line of sight; 0 has north up), "light": [dx, dy]

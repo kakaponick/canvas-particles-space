@@ -263,6 +263,17 @@ function SettingsBody () {
           <SettingSlider field="neutronStar" />
           <SettingSlider field="neutronSurface" />
         </div>
+        {/* A planet in the hole's stead: its surface, the place of its map that faces the camera, its turn
+            and its sun */}
+        <div className="mt-3 flex flex-col gap-1">
+          <SettingSlider field="planet" />
+          <SettingSlider field="planetSurface" />
+          <SettingSlider field="planetLatitude" />
+          <SettingSlider field="planetLongitude" />
+          <SettingSlider field="planetSpin" />
+          <SettingSlider field="planetSunX" />
+          <SettingSlider field="planetSunY" />
+        </div>
         <div className="mt-3 flex flex-col gap-1">
           <SettingSlider field="blackHoleSpin" />
           <SettingSlider field="spinTilt" />
@@ -337,6 +348,14 @@ function SettingsBody () {
             <SettingColor field="neutronColor" />
             <SettingColor field="neutronVeinColor" />
             <SettingColor field="neutronCoreColor" />
+          </div>
+          {/* The planet's rarely moved numbers: its roll, its night and air, and its swing at a phone's tilt */}
+          <div className="mt-3 flex flex-col gap-1">
+            <SettingSlider field="planetRoll" />
+            <SettingSlider field="planetNight" />
+            <SettingSlider field="planetHaze" />
+            <SettingColor field="planetHazeColor" />
+            <SettingSlider field="planetParallax" />
           </div>
         </SettingsFine>
       </SettingsSection>

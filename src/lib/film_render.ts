@@ -13,6 +13,7 @@ import type { StreamTargetChunk } from 'mediabunny'
 import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
+import { readPlanetMap } from './planet_map'
 import { clamp, fail } from './agent_values'
 import { createFramePacker, packable, type FramePacker } from './frame_pack'
 
@@ -193,6 +194,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   try {
     await Promise.all([scene.setTitle(titleStyle(plan), FONT_WAIT_MS), second?.scene.setTitle(titleStyle(plan), FONT_WAIT_MS), loadCaptionFonts(plan)])
     if (plan.graphics.length > 0) images = await loadGraphicImages(plan, imageUrls)
+    // A planet's map too, for a film that ever shows one (planet_map.ts)
+    const showsPlanet = plan.settings.planet > 0 ||
+      plan.tracks.some(track => track.key === 'planet' && track.target === 'settings' && track.values.some(value => value > 0))
+    if (showsPlanet) scene.setPlanetMap(await readPlanetMap())
     cueTitles = await Promise.all(plan.cues.map(cue => cue.title ? scene.makeTitle(titleStyle(plan, cue.title, cue.params), FONT_WAIT_MS) : null))
     // The film's words for the second scene of each later round, drawn once: drawn again with each, they
     // would cost a frame's time of the main thread
@@ -430,7 +435,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
 
   // The turn and the zoom take effect at the next step; only a 3D camera and a globe have a turn to take.
-  // A globe holds the viewer's turn instead of easing back (holds)
+  // A globe, and a planet in the scene, hold the viewer's turn instead of easing back (holds), as a ball in the hand does
   const setLook = (yaw: number, pitch: number, zoom = 1) => {
     look.yaw = yaw
     look.pitch = pitch
@@ -439,7 +444,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const hasGlobe = plan.graphics.some(graphic => graphic.kind === 'globe')
   const looks = () => plan.settings.threeD === true || hasGlobe
   const zooms = () => true
-  const holds = () => hasGlobe
+  const holds = () => hasGlobe || plan.settings.planet > 0
   // The viewer's tilt of a phone, -1..1 each way: the sky slides by Tilt Parallax and a globe turns by its
   // parallax from the next frame on. View only, as the turn is: a render and a save never set it
   const setTilt = (x: number, y: number) => {

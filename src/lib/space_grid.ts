@@ -109,6 +109,9 @@ export interface GridSettings {
   throat: number
   // A star's surface in place of the hole's horizon, in throat radii from the middle (0: a hole)
   star: number
+  // A planet drawn at the main hole, its surface in throat radii (0: none): the sheet within it lies inside the
+  // planet and is not drawn
+  body: number
   // The share of the way the wells are drawn from slowed time to curved space (Well Shape)
   shape: number
   depth: number
@@ -179,6 +182,7 @@ export function createGridSettings (): GridSettings {
     pose: new Float32Array([1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]),
     throat: 0,
     star: 0,
+    body: 0,
     shape: 0,
     depth: 0,
     holeDepth: 0,

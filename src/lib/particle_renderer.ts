@@ -63,6 +63,8 @@ const BLOOM_FRAME_TEXTURE_UNIT = 9
 const BLOOM_TEXTURE_UNIT = 10
 // The light front's delay field on the sheet (light_front.ts), which the grid vertex shader reads
 const FLASH_TEXTURE_UNIT = 11
+// A planet's map (planet_map.ts), with its smaller levels; 12 is the flash's photons (photon_program.ts)
+const PLANET_TEXTURE_UNIT = 13
 // The most times the bloom halves the frame. Each level holds a quarter of the pixels of the one above it,
 // so the levels past the second cost the frame almost nothing; eight is where the smallest is a few pixels
 // high at the pixel budget (PIXEL_BUDGET), and Bloom Reach's top, half the frame's height, needs no more
@@ -233,6 +235,19 @@ export interface CompositeSettings {
   neutronColor: SceneColor
   neutronVeinColor: SceneColor
   neutronCoreColor: SceneColor
+  // A planet in the hole's stead (planet_map.ts): its light (0: none) and its radius in shadow radii; the turn
+  // from a direction seen from the camera (right, up, toward it) to one on its map's world (x at 0 degrees east
+  // on the equator, z north), row by row; its sun seen from the camera; the map's u at the place facing the
+  // camera, where its reading of the longitude is cut on the far side; its night's light, its air and the
+  // air's colour
+  planet: number
+  planetSurface: number
+  planetTurn: Float64Array
+  planetSun: Float64Array
+  planetFacing: number
+  planetNight: number
+  planetHaze: number
+  planetHazeColor: SceneColor
   // The ring's colour and what its approaching and receding sides turn toward
   ringColor: SceneColor
   ringApproaching: SceneColor
@@ -684,12 +699,19 @@ export interface BloomSettings {
 export interface ParticleRenderer {
   resize: (width: number, height: number, pixelRatio: number) => void
   setTitle: (sprite: TitleSprite) => void
+  setPlanetMap: (map: TexImageSource) => void
   clearScene: () => void
   render: (frame: FrameInput) => void
   // Hands the programs built only when an effect first turns on (the traced disc's composite) to the driver,
   // so they compile on its threads while the scene runs and that first frame does not wait for them
   prepare: () => void
   dispose: () => void
+}
+
+// The radius of what stands at the main hole as the composite pass draws it, CSS pixels: its shadow, or a
+// planet in its stead, which the sheet's lines and the photons on it clear round as they clear a shadow
+function drawnAtHole (composite: CompositeSettings) {
+  return composite.horizon * (composite.planet > 0 ? Math.max(composite.planetSurface, 1) : 1)
 }
 
 interface CachedUniform {
@@ -926,12 +948,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'echoShape', 'echoSwell', 'dustMotion', 'dustFlare', 'dustNoise', 'dustWarp', 'echoTintEase', 'starFlareRate', 'remnantShape', 'vignetteSpan', 'knee',
     'web', 'webShape', 'webHole', 'webColor', 'plasma', 'plasmaShape', 'plasmaBoil', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'gridDecades', 'skyGridLine', 'orbits', 'front', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaShape', 'nebulaLook', 'nebulaPatch', 'nebulaDrift', 'nebulaSpace', 'nebulaNoise', 'nebulaNorm', 'gridPull', 'gridColor', 'gridHaze', 'gridShape',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutron', 'neutronVeins', 'neutronShade', 'neutronColor', 'neutronVein', 'neutronPlasma', 'neutronCore', 'neutronFlow',
+    'planet', 'planetX', 'planetY', 'planetZ', 'planetSun', 'planetHaze',
     'cameraZoom', 'zoomCenter', 'layerZoom', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
   ] as const
   const compositeUniforms = getUniforms(gl, compositeProgram, COMPOSITE_UNIFORMS)
   const gridUniforms = getUniforms(gl, gridProgram, [
     'resolution', 'pixelRatio', ...SHEET_UNIFORMS, 'lines', 'lens', 'jolt', 'color',
-    'shadow', 'frame', 'shadow2', 'sheet', 'clearing', 'rings', 'front', 'kept', 'glow', 'lightColor', 'flash', 'flashShape', 'flashField', 'flashColor', 'flashGhost'
+    'shadow', 'frame', 'shadow2', 'sheet', 'clearing', 'rings', 'front', 'body', 'kept', 'glow', 'lightColor', 'flash', 'flashShape', 'flashField', 'flashColor', 'flashGhost'
   ] as const)
 
   const latticeUniforms = getUniforms(gl, latticeProgram, [
@@ -964,6 +987,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_frontImage'), FRONT_TEXTURE_UNIT)
     gl.uniform1i(gl.getUniformLocation(program, 'u_frontLines'), FRONT_LINES_TEXTURE_UNIT)
     gl.uniform1i(gl.getUniformLocation(program, 'u_discMap'), DISC_TEXTURE_UNIT)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), PLANET_TEXTURE_UNIT)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1077,6 +1101,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // The light front's delay field: a row of radii for each angle, half floats, read between the nodes
   const flashTexture = createLinearTexture(FLASH_TEXTURE_UNIT)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, 0, gl.RED, gl.FLOAT, null)
+  // A planet's map: a texel of the ocean's deep blue until the page hands the map over (setPlanetMap). It
+  // wraps round in longitude and is read through its smaller levels, so a small planet does not shimmer
+  const planetTexture = createLinearTexture(PLANET_TEXTURE_UNIT)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([12, 30, 66, 255]))
   const titleTexture = createLinearTexture(TITLE_TEXTURE_UNIT)
   let titleWidth = 0
   let titleHeight = 0
@@ -1299,6 +1328,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     titleHeight = sprite.height
     gl.activeTexture(gl.TEXTURE0 + TITLE_TEXTURE_UNIT)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sprite.canvas)
+    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+  }
+
+  // The planet's map, an equirectangular picture (planet_map.ts), sent once with its smaller levels
+  function setPlanetMap (map: TexImageSource) {
+    gl.activeTexture(gl.TEXTURE0 + PLANET_TEXTURE_UNIT)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, map)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic')
+    if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
     gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
   }
 
@@ -1787,6 +1828,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform3f(gl, u.neutronCore, settings.neutronCoreColor.r, settings.neutronCoreColor.g, settings.neutronCoreColor.b)
       setUniform2f(gl, u.neutronFlow, settings.neutronFlowed, settings.neutronCross)
     }
+    // The planet stands where the hole is drawn, as large as the hole is drawn: none while there is no hole
+    setUniform4f(gl, u.planet, settings.horizon > 0 ? settings.planet : 0, Math.max(settings.planetSurface, 1) * settings.horizon * ratio,
+      Math.min(Math.max(settings.planetNight, 0), 1), Math.min(Math.max(settings.planetHaze, 0), 1))
+    if (settings.planet > 0) {
+      const turn = settings.planetTurn
+      setUniform3f(gl, u.planetX, turn[0], turn[1], turn[2])
+      setUniform3f(gl, u.planetY, turn[3], turn[4], turn[5])
+      setUniform3f(gl, u.planetZ, turn[6], turn[7], turn[8])
+      setUniform4f(gl, u.planetSun, settings.planetSun[0], settings.planetSun[1], settings.planetSun[2], settings.planetFacing)
+      setUniform3f(gl, u.planetHaze, settings.planetHazeColor.r, settings.planetHazeColor.g, settings.planetHazeColor.b)
+    }
     setUniform3f(gl, u.ringApproaching, settings.ringApproaching.r, settings.ringApproaching.g, settings.ringApproaching.b)
     setUniform3f(gl, u.ringReceding, settings.ringReceding.r, settings.ringReceding.g, settings.ringReceding.b)
     setUniform2f(gl, u.center, settings.centerX * ratio, settings.centerY * ratio)
@@ -1988,6 +2040,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.useProgram(gridProgram)
     sendSheet(setSheetUniform, u, grid)
     setUniform1f(gl, u.front, front)
+    setUniform1f(gl, u.body, grid.body * grid.throat)
     setUniform4f(gl, u.lines, Math.max(grid.cell, 1), Math.max(grid.span, 1), grid.anchorX, grid.anchorY)
     setUniform4f(gl, u.sheet, grid.lineWidth, grid.lineScale, grid.fadeFrom, grid.shared)
     // A spoke is half of a line through the hole
@@ -2029,7 +2082,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform4f(gl, u.shadow,
         (settings.zoomX + (settings.holeX - settings.shakeX - settings.zoomX) * zoom) * ratio,
         (settings.zoomY + (settings.holeY - settings.shakeY - settings.zoomY) * zoom) * ratio,
-        settings.horizon * zoom * ratio, 0)
+        drawnAtHole(settings) * zoom * ratio, 0)
       setUniform4f(gl, u.shadow2,
         (settings.zoomX + (settings.companionX - settings.shakeX - settings.zoomX) * zoom) * ratio,
         (settings.zoomY + (settings.companionY - settings.shakeY - settings.zoomY) * zoom) * ratio,
@@ -2194,7 +2247,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       const c = frame.composite
       const zoom = Math.max(c.cameraZoom, 0.05)
       // The main hole's shadow where the composite pass put it, and the radii Hole Clearing clears, as drawGrid sends them
-      const radius = c.horizon * zoom * ratio
+      const radius = drawnAtHole(c) * zoom * ratio
       photonShadow[0] = (c.zoomX + (c.holeX - c.shakeX - c.zoomX) * zoom) * ratio
       photonShadow[1] = (c.zoomY + (c.holeY - c.shakeY - c.zoomY) * zoom) * ratio
       photonShadow[2] = radius * frame.grid.clearFrom
@@ -2320,9 +2373,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // The share of the main hole's distance the nearer hole stands at, which the sheet's pieces in front of
   // the holes are told by; the orbits are set at the former (0 = nothing is in front)
+  // The flat mode has nothing in front of the holes, but a planet: the sheet nearer its camera than the planet's
+  // middle, outside it, passes in front of it
   function sheetFront (frame: FrameInput) {
     const frontAway = frame.step.frontAway
-    return frontAway > 0 && frame.orbitDepth > 0 ? frontAway / frame.orbitDepth : 0
+    if (frontAway > 0 && frame.orbitDepth > 0) return frontAway / frame.orbitDepth
+    return frame.grid.body > 0 ? 1 : 0
   }
 
   function dispose () {
@@ -2352,6 +2408,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.deleteTexture(layer.texture)
     }
     gl.deleteTexture(titleTexture)
+    gl.deleteTexture(planetTexture)
     gl.deleteTexture(ringTexture)
     gl.deleteTexture(shadowTexture)
     gl.deleteTexture(flashTexture)
@@ -2368,5 +2425,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropProgram(gl, photonBuild)
   }
 
-  return { resize, setTitle, clearScene, render, prepare, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, prepare, dispose }
 }

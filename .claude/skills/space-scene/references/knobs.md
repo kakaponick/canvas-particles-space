@@ -20,7 +20,7 @@ exists.
 1. The unit everything is measured in
 2. The flight: the particle field (and the flows)
 3. Gravity on the particles
-4. Capture: the event horizon (and spin, and a neutron star in the hole's stead)
+4. Capture: the event horizon (and spin, a neutron star and a planet in the hole's stead)
 5. The lens: how light bends
 6. The photon ring
 7. Orbiting stars
@@ -66,6 +66,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | A pair | `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1; the waves' shape | the waves' size (`companionWaves`) |
 | Curved space | the shape of the sheet's well and the grid's pull: the slowing of time, or with `gridWellShape` 1 the curving of space itself (Flamm's paraboloid) | their size (`gridDepth`, `gridSkyPull`), a diagram's; the well of space cut at the sheet's edge |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
+| A planet's lens and well | a bend of a millionth of a degree, a well too shallow to draw | `planetSurface` at most 200 radii, far more compact than any planet: `lensingEnabled` false and `gridDepth` for the Earth's look |
 
 The field on nature's values alone, `threeD`, `gravityInertia` 1, `gravityFalloff` 2, `orbitalStrength` 0,
 `gravityReach` 200 and a flight, shows what gravity does to a stream of matter flying past a hole: the
@@ -562,6 +563,50 @@ yet). `horizonScale` does not matter: the surface is the shadow itself.
 - A stand-in: a white hole's surface is the horizon run backward in time, and its light is drawn flat, not
   computed from its emission. A second hole's shadow stays black; its own grid (`gridHorizonCompanion`) lies on
   black.
+
+### A planet in the hole's stead
+
+Gate: `planet` above 0 and a hole under it (`blackHoleSize` above 0; a hole still growing in the opening grows the
+planet with it). A said look: no warm-up.
+
+| What you want | Keys |
+|---|---|
+| The planet, its light, and its radius in shadow radii | `planet`, `planetSurface` |
+| The place of its map that faces the camera, and how its north is turned on the picture | `planetLatitude`, `planetLongitude`, `planetRoll` |
+| How fast it turns about its axis | `planetSpin` |
+| Where its sun stands, its night, its air | `planetSunX`, `planetSunY`, `planetNight`, `planetHaze`, `planetHazeColor` |
+| How far the camera swings round it at a phone's tilt (film mode) | `planetParallax` |
+
+- The scene draws it, not a shape over the frame: the composite pass paints the Earth's map (NASA's Blue Marble with
+  its clouds) on a ball at the hole, after the lens, the shadow and the rings and before what stands in front in 3D.
+  It covers all that lies behind it, the shadow and the photon ring included; below 1 `planet` dims it and never
+  lets the hole through, and a film's fade fades it with the picture. Nothing is laid over the frame for it, so a
+  reel's clips that set the same keys show the same Earth.
+- Its mass is the hole's, so `blackHoleSize` stays the unit: every place at the hole, a circle's radius in
+  radii and every length of section 1 keeps its meaning with the planet there; a circle of radius `planetSurface`
+  at the hole lies on its rim. Outside its surface the pull, the lens and the sheet's well are that mass's, so
+  `planetSurface` alone says how strongly they show: at 2.5 the Lensed Grid bends hard round it (light grazing
+  it turns by 15 degrees), at 40 it barely bends. A real planet is a billion times less compact than any surface
+  the knob reaches; for the Earth's look, `lensingEnabled` false, and the well's depth from `gridDepth`: both are
+  stand-ins, as section 1's table says.
+- What reaches its surface is taken, as at a horizon: the field's particles, the orbiting stars (`horizonScale`
+  counts only above `planetSurface`). The ring they feed is hidden under it.
+- The sheet (section 9) takes its surface as a star's: the main well closes in a round bottom under it, a dish with
+  no throat (a hole's throat goes on down where the dish ends); the lines within its surface lie inside it and are
+  not drawn, those behind it clear round its rim as `gridClearing` clears round a shadow, measured in its radius,
+  and the near rim of the dish passes in front of it, in the flat mode as in 3D. The dish is shallow beside a large
+  planet: at `planetSurface` 2.5 it is 0.2 of the throat's depth at the surface, so a dish that reads takes
+  `gridDepth` near 10 and a tipped sheet (`gridTilt` 70 or so).
+- In 3D it stands in the scene as the rest camera (`cameraYaw` 0, `cameraPitch` 0) sees it: Facing Latitude and
+  Longitude, Roll and the sun are told for that camera, and the default 3D camera (40 degrees round, 20 up) shows
+  it from there; the camera circles it, its sun staying put, so its night side comes round. A film that wants it as
+  set gives `cameraYaw` 0, `cameraPitch` 0 and `cameraFloat` 0.
+- `planetSpin` positive turns it as the Earth turns, west to east, so the longitude at its middle falls: 0.5 is a
+  slow turn that reads as the Earth's own (the real Earth turns 0.0042 degrees a second).
+- Its face is drawn as a disc seen from afar: the lens does not bend its own picture, and a sheet laid on it
+  (places on the sheet) stands where the sheet is drawn, not on the ball.
+- The Earth is its one map now (`public/maps/earth.jpg`); the page reads it the first time a planet is shown and a
+  film before its first frame, and until then the ball is the ocean's blue.
 
 ## 5. The lens: how light bends
 

@@ -16,6 +16,7 @@ import { cameraKeyChange, describeCamera, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS
 import { useFractalStore } from '../store/fractal_store'
 import { useFilmStore } from '../store/film_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
+import { readPlanetMap } from '../lib/planet_map'
 
 // The light front reaches the title about 0.85 s in; a face that is not ready by then is swapped in later
 const TITLE_FONT_TIMEOUT_MS = 700
@@ -129,6 +130,7 @@ function ParticleCanvas () {
 
     // Loop timing
     let frameId = 0
+    let planetMapAsked = false
     let lastFrameTime = -1
     let nextFrameSlot = 0
     // Playback speed with the debugger closed: the debugger's speed during the intro, 1 after it
@@ -223,6 +225,12 @@ function ParticleCanvas () {
       if (!scene.ready()) return
 
       const state = useParticleStore.getState()
+      // A planet's map is read the first time one is shown, and handed to the scene, which reads no network
+      if (state.planet > 0 && !planetMapAsked) {
+        planetMapAsked = true
+        // A map that cannot be read leaves the planet the ocean's blue: asking every frame would flood the network
+        readPlanetMap().then(map => { if (!disposed) scene.setPlanetMap(map) }, () => undefined)
+      }
 
       // Optional frame rate cap; 0 follows the display refresh rate
       if (state.frameRateCap > 0) {
