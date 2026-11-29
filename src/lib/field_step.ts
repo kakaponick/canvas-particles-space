@@ -158,6 +158,9 @@ ${STEP_DEFINES}
   const float DRAG_SHARE = 0.5;
   // A kept speed below a hundredth of a scene unit a second (squared, per 60 Hz frame) is let go
   const float SPEED_FLOOR_SQ = ${((0.01 / 60) ** 2).toExponential(6)};
+  // The nearest the camera a particle flying away from it is made anew, in scene units: a place at depth 0
+  // has no picture
+  const float NEAREST_BIRTH = 1.0;
   // Schwarzschild radii in the radius of the shadow, sqrt(27) / 2, as the orbiting stars count them
   const float SHADOW_RADII = ${SHADOW_RADII};
   // The pull is held this many Schwarzschild radii clear of the Schwarzschild radius, where the
@@ -721,10 +724,15 @@ ${STEP_DEFINES}
   // swallow the whole field: a few places are tried, then it is put on the horizon's rim
   void rebirth (bool onSheet) {
     bool inSpace = s_threeD > 0.5;
-    // What a place at the far end is multiplied by to stand beside the horizon, and how far behind the
-    // horizon's centre the far end lies
-    float spawnScale = inSpace ? 1.0 : s_focal / s_farZ;
-    float deep = inSpace ? s_farZ - horizonAt.z : 0.0;
+    // A field that flies away from the camera (s_speed below 0) is made anew just in front of it instead, where
+    // a field flying in leaves, somewhere within one step of its flight: the same field run backward
+    // (a flight toward the camera draws no number here, so its field is the one it always was)
+    float bornZ = s_farZ;
+    if (s_speed < 0.0) bornZ = max(chance() * -s_speed * s_frameScale, NEAREST_BIRTH);
+    // What a place where it is born is multiplied by to stand beside the horizon, and how far behind the
+    // horizon's centre that lies
+    float spawnScale = inSpace ? 1.0 : s_focal / bornZ;
+    float deep = inSpace ? bornZ - horizonAt.z : 0.0;
     vec2 at = vec2(0.0);
     bool placed = false;
     for (int attempt = 0; attempt < RESPAWN_TRIES; attempt++) {
@@ -767,7 +775,7 @@ ${STEP_DEFINES}
       return;
     }
     if (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && orbitBirth(alpha)) return;
-    place = vec4(at, s_farZ, 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0));
+    place = vec4(at, bornZ, 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0));
     drift = vec4(0.0, 0.0, 0.0, alpha);
   }
 
@@ -912,6 +920,11 @@ ${STEP_DEFINES}
     // Matter in orbit and from a torn star does not fly, keeps all its speed and feels no Orbital Force
     bool orbiting = place.w <= 0.0;
     float pz = startZ - s_speed * s_frameScale * max(place.w, 0.0);
+    // Flying away, it is made anew once it passes the far end of the field
+    if (s_speed < 0.0 && pz > s_farZ) {
+      reborn = 1;
+      return;
+    }
     // A particle the holes set moving drifts on with what it kept of that speed; along the line of sight
     // only while spin lying in the screen pushes it there (Drag Along Sight)
     bool inertial = s_inertial > 0.5 || orbiting;
@@ -1129,7 +1142,7 @@ ${STEP_DEFINES}
     // Matter in orbit and from a torn star does not fly, keeps all its speed and feels no Orbital Force
     bool orbiting = place.w <= 0.0;
     at.z -= s_speed * s_frameScale * max(place.w, 0.0);
-    if (at.z <= 0.0) {
+    if (at.z <= 0.0 || (s_speed < 0.0 && at.z > s_farZ)) {
       reborn = 1;
       return;
     }

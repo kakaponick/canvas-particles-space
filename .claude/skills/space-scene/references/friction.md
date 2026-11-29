@@ -98,16 +98,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   equal steps along the surface, which would also clear them round the shadow as the scene's lines are.
 - Where: "cells" in `films/fourth_dimension_pop/clips/06_above.js` (`RINGS`, `WALK`).
 
-### Hiding the hole took every place on the scene to its middle (2026-11-27)
-- Wanted / got: galaxies on a flat sheet with the hole hidden (`hide('hole')`); every `{ hole }` and
-  `{ sheet }` place, and every radius given in hole radii, collapsed to the frame's middle: no galaxies, the
-  labels piled on one point.
-- Cause: places on the scene are measured in the shadow's radius as it is drawn, and a hidden shadow has none.
-- Now: keep the hole and make it a speck (Black Hole Size 1) under something drawn over it, and give the
-  places in the speck's radii. Still missing: places that keep their unit while the hole is hidden, or a
-  note in the guide.
-- Where: the second picture of `films/fourth_dimension_pop/clips/10_more.js` (`SPECK`, `SCALE`).
-
 ### A body that fades in or out over a hole showed the hole through it (2026-11-27)
 - Wanted / got: the textbook's ball coming up with the picture and going with it; got a see-through ball with
   the hole's black shadow and the throat's crowded rings inside it at every fade (pop film clips 5 to 8), and

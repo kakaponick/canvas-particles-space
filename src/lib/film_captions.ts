@@ -144,6 +144,12 @@ function pointOnFrame (
   sheet: GridSettings | null, marks: SheetMarks | null
 ): { x: number, y: number, unit: number } | null {
   if (place.anchor === 'frame') return { x: read(place.x) * width, y: read(place.y) * height, unit: Math.min(width, height) }
+  if (place.anchor === 'metres') {
+    // Metres at the frame's size as the tracks left it, from a point of the frame, which the camera does not carry
+    const [fromX, fromY] = place.origin ?? [0.5, 0.5]
+    const unit = Math.min(width, height) * Math.pow(10, -read('frameMetres'))
+    return { x: fromX * width + read(place.x) * unit, y: fromY * height - read(place.y) * unit, unit }
+  }
   if (place.anchor === 'sheet' || place.anchor === 'light' || place.anchor === 'straight' || place.anchor === 'axis') {
     const point = sheet ? markOrSheetPoint(place.anchor, read(place.x), read(place.y), sheet, marks) : null
     if (!point) return null
@@ -478,7 +484,7 @@ export function drawCaptions (
       }
       for (const stroke of crowd.strokes) {
         if (stroke.points.some((point, at) => at > 0 && crosses(block, stroke.points[at - 1], point))) {
-          noteCrowd(crowd, `g${stroke.graphic}-${index}`, `graphics[${stroke.graphic}] (${stroke.what}) runs through ${captionName(index, caption)}`, time)
+          noteCrowd(crowd, `g${stroke.graphic}-${index}`, `${stroke.what} runs through ${captionName(index, caption)}`, time)
         }
       }
       blocks.push({ index, caption, block })

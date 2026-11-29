@@ -276,33 +276,46 @@ and up a disc that pulls the eye. A ring flow (From equal to To) beside it draws
 
 ### A pull back over orders of magnitude
 
-`films/scale/clips/01_space.js` is the film to copy. Everything that changes size reads one number, L(t), the log of
-the frame's height in metres, a monotone cubic through the stops (it slows at each subject and never turns
-back); a thing of R metres is R / 10^L of the short side, so the hole, the circles, the pictures and the
-flows cannot drift apart.
+The film's `powers` is the journey (FILM_GUIDE, `space_guide`): its keys are the log of the frame's short side
+in metres, `frameMetres`, which glides through them as a camera's key does, slowing at each stop and never
+turning back between two that go the same way, and every body of the world is met on it at its true size,
+grown out of a point and gone as it fills the frame: the Earth, the Sun and its neighbours, the Milky Way
+of three flows with the hole at its middle, the galaxy maps, the cosmic web, the wall of the plasma, and
+inward a man, a cell, an atom's cloud. The ruler is the lensed grid in powers of ten with a counter and a bar
+one cell long. Nothing of it is a track of yours: write the stops and the words.
 
-- The hole is `blackHoleSize` = 100 R / 10^L while that lies between 0.1 and 60, and 0 outside: gone below
-  a speck, since nothing can be drawn smaller, and grown from where it is, never popped in at 60. Leave it
-  before its shadow is 2% of the frame, or a dot sits in the middle of the next subject.
-- Bodies stand concentric at the frame's middle, where the hole and the grid's lines are; the ruler is the
-  lensed grid's decades and zoom (knobs.md, the lensed grid), and a counter of the power of ten is one
-  caption per power, from the second it begins to the second it ends: a number or a bar drawn from a
-  function that jumps is drawn between two keys too.
-- Nothing jumps on a track. A value that must fall back (a cell, a ruler's length, a power) is either
-  folded by the scene from a value that only rises (`gridSkyZoom`) or cut into pieces, one per stretch.
-- A label rides the edge of what it names (`at: ['x', 'y']` with values) and leaves with it (`opacity`);
-  where the words must stand past another circle, a thin lead goes back to its point.
-- A disc in the hole's radii grows with the hole and covers the frame and the comparisons round it: give
-  one only to a hole that has one (Cygnus X-1, fed by its star), small, and drawn as light sees it
-  (`flowTrace`).
-- With no hole the flows are measured in `gridLatticeUnit`: flow radii driven as R / 10^L / unit zoom a
-  flow with the rest, at Turn Falloff 0 (knobs.md, flows).
-- The background stars are at infinity, right while the frame is the Solar System's; among the stars
-  themselves they must close in with the zoom, so fade them and set the real neighbours as dots by their
-  distance and galactic longitude, with longitude 0 pointing where the Galaxy's centre will come in.
-- Budget the stops before writing them: a film is at most an hour (3600 s), but a dive held to a few minutes keeps its pace, and every order of magnitude wants a
-  subject, so a stretch of several orders crossed in seconds with nothing named in it is a gap the viewer
-  sees (the Milky Way to the universe was once five seconds over six orders).
+```js
+film({ size: '1080p', warmup: 0, settings: { baseSpeed: 0, scaleFlight: 1.8, blackHoleSize: 0 } })
+const scale = powers({ keys: [[0, 27.2], [4, 25.2], [7, 21.3], [9, 21], [15, 9.1], [22, 0.3], [31, -10]] })
+wait(scale.when(4.73e20, 0.3))   // the Milky Way's radius is 0.3 of the short side
+caption('The Milky Way', 2.2, { at: [0.5, 0.86] })
+```
+
+- A stop is two keys a little apart (21.3 at 7 s, 21.0 at 9 s): the frame slows into the subject and holds
+  it, where a single key passes it at speed. Read the timeline: it names each body with the seconds it
+  shows, so a body crossed in under a second is a stop to add.
+- `scale.when(R, s, after)` is the first second, after `after`, that R metres is the share s of the short
+  side (null if never; `after` finds the way back), `scale.share(R, t)` that share at a second, and
+  `scale.L(t)` the frame's size: time captions and cues by them, never by hand.
+- Words and shapes stand at a body with `{ metres: [dx, dy] }` from the `powers` middle; a shape of yours
+  whose size is in metres takes `seen: [lo, hi]`, the shares of the short side its size shows between, and
+  `least`, the smallest it is drawn, as the bodies do.
+- `scaleFlight` flies the field with the frame's pace through the powers of ten: in while it shrinks, back
+  while it grows (`flightDirection` turns the flight round on its own), dark where the frame stops.
+- A flow of your own that stands for a thing of the world is measured in metres (`flowAMetres`, knobs.md,
+  flows): `frameMetres` alone zooms it, with or without a hole. `powers.flows` gives which flow plays which
+  role, or `null` to leave a role to you.
+- A key the film moves on its own track is the film's: a black hole of your own at a stop is
+  `blackHoleSize` keys, gone below a speck and grown from where it is, never popped in; leave it before
+  its shadow is 2% of the frame, or a dot sits in the middle of the next subject.
+- Budget the stops before writing them: a film is at most an hour (3600 s), but a dive held to a few minutes
+  keeps its pace, and every order of magnitude wants a subject, so a stretch of several orders crossed in
+  seconds with nothing named in it is a gap the viewer sees (the Milky Way to the universe was once five
+  seconds over six orders).
+- Shapes lie over `fade`: end every shape of yours before the closing card, or it stays on the black.
+
+What `powers` draws, and why, for a body it does not have yet:
+
 - Past the Milky Way the galaxies are real: a catalogue map (`films/scale/galaxy_map.py` draws one from
   UNGC and 2MRS on the supergalactic plane, where the nearby universe lies flat) in levels a power of two
   apart, each strongest where its pixel is the frame's and sharing the frame with the next between, as
@@ -317,7 +330,9 @@ flows cannot drift apart.
   it lies round, or a shrinking body keeps a halo of fixed size.
 - A flow over a real map is a hint of motion, faint: a dense one covers the galaxies it claims to move.
   Symmetric arms read as a spiral galaxy, not as filaments; a fall from all round (Arms 0) is the infall.
-- Shapes lie over `fade`: end every circle before the closing card, or it stays on the black.
+- The background stars are at infinity, right while the frame is the Solar System's; among the stars
+  themselves they must close in, so they fade and the real neighbours stand as dots by their distance and
+  galactic longitude, with longitude 0 pointing where the Galaxy's centre comes in.
 
 The opening in slow motion: `lightCrossTime` at its top, `matterSpeed` low, and every later moment
 (`remnantAt`, `horizonAt`, `dissolveAt`, `releaseAt`, `introEnd`) moved out to match, so the light takes
@@ -343,8 +358,8 @@ idea, section 1, never from its skeleton):
   then the mirrored spiral as the axis turns (straight infall, carried round a spinning hole).
 - `scale/scale.js`: a pull back over 61 powers of ten on one curve, the log of the frame: a black hole at
   every scale it can have, bodies as photographs, labels that ride what they name, the lensed grid's decades
-  and zoom as the ruler, the Sun's real neighbours, a spiral galaxy of two flows (section 9, "A pull back
-  over orders of magnitude").
+  and zoom as the ruler, the Sun's real neighbours, a spiral galaxy of two flows, all written by hand before
+  `powers` drew them (section 9, "A pull back over orders of magnitude").
 - `flows.json`: matter told where to go: a ring from its first frame, a fall that a swirl winds, a camera
   that rises over the plane, an outflow, with the field off (the three flows).
 

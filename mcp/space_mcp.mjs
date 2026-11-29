@@ -596,7 +596,11 @@ async function filmPictures (page, film, input) {
     return { images: all.images, missing: all.missing, release: () => all.releases.forEach(release => release()) }
   }
   const written = typeof film === 'string' ? (await page.evaluate(inPage('film.script', film, input))).film : film
-  const graphics = Array.isArray(written?.graphics) ? written.graphics : []
+  // A journey through the powers of ten draws pictures of its own, which only the film's plan names
+  const planned = written?.powers === undefined
+    ? []
+    : ((await page.evaluate(inPage('film.check', written)).catch(() => null))?.pictures ?? []).map(src => ({ kind: 'image', src }))
+  const graphics = [...(Array.isArray(written?.graphics) ? written.graphics : []), ...planned]
   const images = {}
   const missing = []
   const tokens = []

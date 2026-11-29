@@ -48,6 +48,14 @@ A real shadow is 2.6 Schwarzschild radii, so n radii are 2.6 n Schwarzschild rad
 conversion a caption or a description needs. The orbiting stars' own distances (`orbitClosest`,
 `orbitEscape`) are counted in Schwarzschild radii, the unit of their physics, and still follow the size.
 
+A length in metres is the other unit, for a film that crosses the powers of ten. `frameMetres` is the
+frame's short side in metres, as a power of ten (0 a metre, 7 the Earth, 21 the Milky Way, 27 the observable
+universe, -10 an atom); a flow whose `flowAMetres` is above its lowest (-36) has its radii in 10^that metres,
+drawn at the size `frameMetres` says, so it keeps its true size with or without a hole, where a flow in radii
+jumps when the hole comes or goes (it takes `gridLatticeUnit` then). A film's "powers" moves `frameMetres`
+and draws the things of the world at their true sizes along it; places in metres ({ metres: [dx, dy] })
+put words and shapes on them (films.md, "A pull back over orders of magnitude").
+
 ### Nature and its stand-ins
 
 Most laws have a value nature gives, and their knob says so ("1 = real", "2 = Newton"); a few laws the scene
@@ -87,7 +95,12 @@ after about a second of warm-up, its falls, rings and long exposures after sever
 What a particle does: it is born at the far end of the field, `farZ` deep, in a disc of `spawnRadius`
 round the point `fieldAtHole` sets, and flies straight toward the camera at `baseSpeed`, each at its own
 share of it (`speedVariance`; high values add a few very fast streaks). It is reborn at the far end when it
-passes the camera or crosses a horizon (section 4). Only the holes bend its path (sections 3 and 4). Each
+passes the camera or crosses a horizon (section 4). `flightDirection` -1 flies it away instead, born just
+in front of the camera and reborn there when it passes the far end: the streaks run in from the edges and
+gather at the point ahead, a camera pulling back; between 1 and -1 the flight slows through 0, so a track
+on it turns the flight round smoothly. `scaleFlight` adds the frame's pace through the powers of ten
+(`frameMetres` a second, times it): in while the frame shrinks, back while it grows, dark where it stops.
+Only the holes bend its path (sections 3 and 4). Each
 frame it draws a stroke, a round-capped line from where it was seen last frame to where it is seen now,
 stamped as the brighter of two, so strokes never add up. Seen straight on, the flight streams outward from
 the point the field flies out of, fastest near the camera and toward the frame's edges.
@@ -114,6 +127,7 @@ the trails that stay (`trailIntensity`), its brightness the speed.
 | How many, how deep, how wide | `numParticles`, `farZ`, `spawnRadius` |
 | What point it is born around | `fieldAtHole` |
 | How fast | `baseSpeed`, `speedVariance` |
+| Which way it flies, and how far it flies with the frame's pace through the powers of ten | `flightDirection`, `scaleFlight` |
 | What a particle looks like | `particleSize`, `particleSizeMin`, `trailIntensity`, `speedGlow`, `speedGlowKnee`, `baseBrightness` |
 | How much the particles differ from each other: in width, in their own light | `particleSizeSpread`, `particleLightSpread` |
 | The light lost climbing out of a hole's well (1 = nature) | `gravityRedshift` |
@@ -203,8 +217,9 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
 | How far its plane turns from the equator to face the camera | `flowAFace` |
 | The disc's shape: how its height grows with the radius, how far its heights are a bell | `flowAFlare`, `flowABell` |
 | Spiral arms its matter is born on, each arm's share of the gap to the next, and their pitch | `flowAArms`, `flowAArmWidth`, `flowAArmPitch` |
-| The second flow, the same | `flowB`, `flowBCount`, `flowBFrom`, `flowBTo`, `flowBSpread`, `flowBSwirl`, `flowBLife`, `flowBTrail`, `flowBSize`, `flowBPair`, `flowBTilt`, `flowBNode`, `flowBThick`, `flowBFall`, `flowBFalloff`, `flowBFace`, `flowBFlare`, `flowBBell`, `flowBArms`, `flowBArmWidth`, `flowBArmPitch`, `flowBColor` |
-| The third | `flowC`, `flowCCount`, `flowCFrom`, `flowCTo`, `flowCSpread`, `flowCSwirl`, `flowCLife`, `flowCTrail`, `flowCSize`, `flowCPair`, `flowCTilt`, `flowCNode`, `flowCThick`, `flowCFall`, `flowCFalloff`, `flowCFace`, `flowCFlare`, `flowCBell`, `flowCArms`, `flowCArmWidth`, `flowCArmPitch`, `flowCColor` |
+| Its radii in metres: one radius is 10^this metres at the frame's size (`frameMetres`); the lowest is the hole's radii | `flowAMetres` |
+| The second flow, the same | `flowB`, `flowBCount`, `flowBFrom`, `flowBTo`, `flowBSpread`, `flowBSwirl`, `flowBLife`, `flowBTrail`, `flowBSize`, `flowBPair`, `flowBTilt`, `flowBNode`, `flowBThick`, `flowBFall`, `flowBFalloff`, `flowBFace`, `flowBFlare`, `flowBBell`, `flowBArms`, `flowBArmWidth`, `flowBArmPitch`, `flowBMetres`, `flowBColor` |
+| The third | `flowC`, `flowCCount`, `flowCFrom`, `flowCTo`, `flowCSpread`, `flowCSwirl`, `flowCLife`, `flowCTrail`, `flowCSize`, `flowCPair`, `flowCTilt`, `flowCNode`, `flowCThick`, `flowCFall`, `flowCFalloff`, `flowCFace`, `flowCFlare`, `flowCBell`, `flowCArms`, `flowCArmWidth`, `flowCArmPitch`, `flowCMetres`, `flowCColor` |
 | Shared by all three: round a pair, how far a flow lies in the pair's orbit | `flowPairPlane` |
 | Shared: how a particle draws its share of the height and its orbit's phase, and whether anew each life | `flowLiftPower`, `flowPhaseSpread`, `flowLiftRenew` |
 | Shared: the shares of a life to appear and to leave, the dimmest particle, the trail's dimming | `flowFadeIn`, `flowFadeOut`, `flowDimmest`, `flowTrailFade` |
@@ -241,13 +256,14 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
   Life a small share of an orbit, so they light the arms and drift off them ahead inside, behind outside;
   and a bulge turning as a wheel (Falloff 0), as a galaxy's inner kiloparsec does (`films/scale/clips/01_space.js`,
   the Milky Way).
-- A flow whose radii follow a zoom keeps its pace only at Falloff 0, since Swirl is the pace at a radius of
-  1: at another falloff drive Swirl as the pace you want times `flowAFrom` to the falloff's power, so the
-  pace at the first radius stays put while the radii shrink.
+- A flow that stands for a thing of the world (an atom's cloud, a galaxy, a cluster's infall) is measured
+  in metres: `flowAMetres` the log of its own length (a galaxy's disc 20.7, the Bohr radius -10.3) and its
+  radii multiples of that, so `frameMetres` alone zooms it, hole or none, and Swirl, the pace at a radius
+  of 1, stays the pace: nothing of the flow goes on a track.
 - `flowAFrom`, `flowATo` and `flowASpread` on a track scale the flow about its hole, a zoom of it, only at
   `flowAFalloff` 0: above it the turn a particle has made is worked out from the first radius, so a radius
-  that changes turns every particle round at once. With no hole (`blackHoleSize` 0) the radii are in
-  `gridLatticeUnit`, so a flow can stand for anything the zoom carries: an atom's cloud, a galaxy.
+  that changes turns every particle round at once. A flow in metres zooms with `frameMetres` instead and
+  keeps every particle where it is.
 - An outflow with `flowAFall` below 1 races through its outer part, its pace growing with distance as
   Hubble's law has it: receding galaxies. The field's flight streaks toward the camera instead and reads
   as a ship at warp speed, not as space growing.
@@ -292,7 +308,9 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
   then measured. `flowPairPlane` leans such a flow into the pair's orbit, where a disc round both settles.
   A flow follows its own path past the second hole: matter torn from one hole to the other is two flows,
   or the field.
-- Without a black hole a flow takes `gridLatticeUnit` for its radius.
+- Without a black hole a flow takes `gridLatticeUnit` for its radius, and with one the hole's: the radius
+  jumps as the hole comes or goes, unless the flow is in metres (`flowAMetres`), which it then ends inside
+  the horizon by too.
 - `flowTrace` turns the flows of the equator into a traced disc: each flow round the main hole with Tilt 0
   and not on the sheet (`gridRide` 0) is drawn into a map of the equator instead of onto the screen, and
   the Ray Traced lens reads it where each pixel's ray crosses the equator, up to three times, nearest
@@ -317,68 +335,68 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
   face-on ring with the lens's mirrored copy. `flowAThick` does not reach the map: a traced disc is flat.
   Its framing, NASA's picture: films.md, "Flows: a look that is said".
 
-### A shape: the field gathered into words, a path or a picture
-
-Gate: `shape` above 0 with `shapeShare` above 0, a shape written in `shapeA` (or in `shapeB` with
-`shapeMorph` toward 1), and the field on (`fieldEnabled`). Settled, a shape is lit by its particles' own
-circling, `shapeStir` times `shapeStirRate`: at either 0 it stands dark. Where it stands is said; its
-gathering takes `shapeGather` seconds.
-
-What a particle does: a share of the field, chosen by each particle's own number, leaves the field's laws
-for its place in the shape and is drawn there as by a damped spring, worked out exactly over each frame. Its
-place is its rank's along the shape (the page spreads 65 536 places over it), scattered over the square that
-place stands for, so any count fills the shape. Held, it is matter told where to go: the flight, gravity,
-the spin's drag and the horizon leave it alone. Let go, it goes back to the field's laws where it stands,
-with its flight speed share and, under `gravityInertia`, the speed the spring gave it.
-
-| What | Keys |
-|---|---|
-| The two shapes, as text: words; path: and an SVG path's data; image: and a picture's address; empty is the field | `shapeA`, `shapeB` |
-| How much of its matter it holds (0 none; a track gathers and lets go particle by particle), and the share of the field that is | `shape`, `shapeShare` |
-| From A to B, how far the particles take turns at it, whether it melts or swarms | `shapeMorph`, `shapeStagger`, `shapeShuffle` |
-| Where its middle stands in shares of the frame, its height as a share of the frame's, its turn | `shapeX`, `shapeY`, `shapeSize`, `shapeTurn` |
-| The seconds a particle takes to settle, how far it runs past its place | `shapeGather`, `shapeBounce` |
-| Its grain: the scatter round each place, the circle each particle runs and that circle's turns a second | `shapeSpread`, `shapeStir`, `shapeStirRate` |
-| In 3D, how far it turns to face the camera | `shapeFace` |
-
-- Writing one: words are drawn in the title's face (Unbounded, bold), lines split by a line break; words
-  that begin with a prefix go after text:. path: fills the path, sized by its own box. image: takes a
-  picture as a mask: its opaque part where it has any transparency (an SVG, a cut-out PNG), else its light,
-  so grey takes fewer particles than white. An SVG written in a film script goes in as a data URL,
-  'image:data:image/svg+xml,' + encodeURIComponent(svg); a file of the film's folder by its path, which the
-  film server hands to the page. The shape's drawn box is its height: `shapeSize` 0.45 is 45% of the frame's
-  height, and a long word is as wide as its letters make it, so give it a smaller size.
-- Gathering: a track of `shape` from 0 to 1 takes each particle at its own moment of the ramp, scattered over
-  the whole shape. The spring pulls in depth as well: in the flat mode a particle far down the field or just
-  before the camera flies to the hole's depth, so it comes in along a line from the point the field flies out
-  of. The gathering is a burst of long strokes converging from the whole frame, each as long as its speed;
-  the shape reads once the last of them settles, `shapeGather` after the ramp's end (in a lab film "ТЫ" read
-  at 5.8 s after a ramp from 1 to 3.5 s, at the default 1.5 s). A longer `shapeGather` calms the burst.
-- Settled: each particle circles its place, a half to one and a half of `shapeStir` wide, 0.6 to 1.4 of
-  `shapeStirRate` fast, and that circle is its light: at the defaults about 0.35 CSS pixels a frame in a 720p
-  frame, lit at about 0.7 of full at the default `speedGlowKnee`. `trailIntensity` leaves each circle a dot.
-  The rest of the field flies on round it; `shapeShare` 1 empties the frame for the shape alone. 40 000
-  particles at `shapeShare` 0.6 drew "ТЫ" 45% of a 720p frame high as an even grain; a narrow gap in a
-  letter (the opening of a bold С at 18% of the frame a line) closes up: give words room.
-- Letting go: `shape` back to 0 lets each particle go at its own moment. In the flight it streams on toward
-  the camera from the hole's depth, so the shape rushes at the viewer, its outline readable for a second; at
-  `baseSpeed` 0 it stays dark until gravity moves it.
-- A morph carries each particle from its place in A to its place in B. `shapeShuffle` 0 keeps its share of
-  the way along both shapes' curves, so the shape melts, top left into top left; 1 sends it anywhere, and a
-  morph is a swarm, a cloud brighter than either shape since it moves fast. `shapeStagger` 0 moves every
-  particle at once; toward 1 they leave one after another. An empty slot is the field: a morph from an empty
-  `shapeA` gathers out of the field, one to an empty `shapeB` lets go into it. For a third shape, write it
-  into `shapeA` while `shapeMorph` stands at 1, then bring `shapeMorph` back to 0. Along a film a shape
-  switches at a key's second, [[0, "ТЫ"], [6, "path:...", "hold"]]; `shapeMorph` is what moves.
-- The lens: in the flat mode everything behind the hole is seen through its lens, the shape too, so a shape
-  over the hole is bent round the Einstein ring and its middle hidden by the shadow. Stand it clear of the
-  hole (`shapeX`, `shapeY`, or `blackHoleX`), shrink the hole (`blackHoleSize` 0 is none), or switch the lens
-  off (`lensingEnabled` false).
-- In 3D the shape stands at the hole's depth. `shapeFace` 1 turns it to face the camera wherever the camera
-  stands, its particles following at their `shapeGather`; 0 leaves it where the camera at rest (no turn) sees
-  it, so the default 3D camera already sees it at an angle and a camera that circles sees it edge on.
-  `shapeSpread` scatters in depth too: a slab that thick.
-
+### A shape: the field gathered into words, a path or a picture
+
+Gate: `shape` above 0 with `shapeShare` above 0, a shape written in `shapeA` (or in `shapeB` with
+`shapeMorph` toward 1), and the field on (`fieldEnabled`). Settled, a shape is lit by its particles' own
+circling, `shapeStir` times `shapeStirRate`: at either 0 it stands dark. Where it stands is said; its
+gathering takes `shapeGather` seconds.
+
+What a particle does: a share of the field, chosen by each particle's own number, leaves the field's laws
+for its place in the shape and is drawn there as by a damped spring, worked out exactly over each frame. Its
+place is its rank's along the shape (the page spreads 65 536 places over it), scattered over the square that
+place stands for, so any count fills the shape. Held, it is matter told where to go: the flight, gravity,
+the spin's drag and the horizon leave it alone. Let go, it goes back to the field's laws where it stands,
+with its flight speed share and, under `gravityInertia`, the speed the spring gave it.
+
+| What | Keys |
+|---|---|
+| The two shapes, as text: words; path: and an SVG path's data; image: and a picture's address; empty is the field | `shapeA`, `shapeB` |
+| How much of its matter it holds (0 none; a track gathers and lets go particle by particle), and the share of the field that is | `shape`, `shapeShare` |
+| From A to B, how far the particles take turns at it, whether it melts or swarms | `shapeMorph`, `shapeStagger`, `shapeShuffle` |
+| Where its middle stands in shares of the frame, its height as a share of the frame's, its turn | `shapeX`, `shapeY`, `shapeSize`, `shapeTurn` |
+| The seconds a particle takes to settle, how far it runs past its place | `shapeGather`, `shapeBounce` |
+| Its grain: the scatter round each place, the circle each particle runs and that circle's turns a second | `shapeSpread`, `shapeStir`, `shapeStirRate` |
+| In 3D, how far it turns to face the camera | `shapeFace` |
+
+- Writing one: words are drawn in the title's face (Unbounded, bold), lines split by a line break; words
+  that begin with a prefix go after text:. path: fills the path, sized by its own box. image: takes a
+  picture as a mask: its opaque part where it has any transparency (an SVG, a cut-out PNG), else its light,
+  so grey takes fewer particles than white. An SVG written in a film script goes in as a data URL,
+  'image:data:image/svg+xml,' + encodeURIComponent(svg); a file of the film's folder by its path, which the
+  film server hands to the page. The shape's drawn box is its height: `shapeSize` 0.45 is 45% of the frame's
+  height, and a long word is as wide as its letters make it, so give it a smaller size.
+- Gathering: a track of `shape` from 0 to 1 takes each particle at its own moment of the ramp, scattered over
+  the whole shape. The spring pulls in depth as well: in the flat mode a particle far down the field or just
+  before the camera flies to the hole's depth, so it comes in along a line from the point the field flies out
+  of. The gathering is a burst of long strokes converging from the whole frame, each as long as its speed;
+  the shape reads once the last of them settles, `shapeGather` after the ramp's end (in a lab film "ТЫ" read
+  at 5.8 s after a ramp from 1 to 3.5 s, at the default 1.5 s). A longer `shapeGather` calms the burst.
+- Settled: each particle circles its place, a half to one and a half of `shapeStir` wide, 0.6 to 1.4 of
+  `shapeStirRate` fast, and that circle is its light: at the defaults about 0.35 CSS pixels a frame in a 720p
+  frame, lit at about 0.7 of full at the default `speedGlowKnee`. `trailIntensity` leaves each circle a dot.
+  The rest of the field flies on round it; `shapeShare` 1 empties the frame for the shape alone. 40 000
+  particles at `shapeShare` 0.6 drew "ТЫ" 45% of a 720p frame high as an even grain; a narrow gap in a
+  letter (the opening of a bold С at 18% of the frame a line) closes up: give words room.
+- Letting go: `shape` back to 0 lets each particle go at its own moment. In the flight it streams on toward
+  the camera from the hole's depth, so the shape rushes at the viewer, its outline readable for a second; at
+  `baseSpeed` 0 it stays dark until gravity moves it.
+- A morph carries each particle from its place in A to its place in B. `shapeShuffle` 0 keeps its share of
+  the way along both shapes' curves, so the shape melts, top left into top left; 1 sends it anywhere, and a
+  morph is a swarm, a cloud brighter than either shape since it moves fast. `shapeStagger` 0 moves every
+  particle at once; toward 1 they leave one after another. An empty slot is the field: a morph from an empty
+  `shapeA` gathers out of the field, one to an empty `shapeB` lets go into it. For a third shape, write it
+  into `shapeA` while `shapeMorph` stands at 1, then bring `shapeMorph` back to 0. Along a film a shape
+  switches at a key's second, [[0, "ТЫ"], [6, "path:...", "hold"]]; `shapeMorph` is what moves.
+- The lens: in the flat mode everything behind the hole is seen through its lens, the shape too, so a shape
+  over the hole is bent round the Einstein ring and its middle hidden by the shadow. Stand it clear of the
+  hole (`shapeX`, `shapeY`, or `blackHoleX`), shrink the hole (`blackHoleSize` 0 is none), or switch the lens
+  off (`lensingEnabled` false).
+- In 3D the shape stands at the hole's depth. `shapeFace` 1 turns it to face the camera wherever the camera
+  stands, its particles following at their `shapeGather`; 0 leaves it where the camera at rest (no turn) sees
+  it, so the default 3D camera already sees it at an angle and a camera that circles sees it edge on.
+  `shapeSpread` scatters in depth too: a slab that thick.
+
 ## 3. Gravity on the particles
 
 Gate: `gravityStrength` away from 0 (the swirl too: Orbital Force is a share of the pull, so at 0 nothing

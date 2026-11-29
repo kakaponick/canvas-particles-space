@@ -6,7 +6,7 @@ import { BASE_SPEED_MAX, BASE_SPEED_MIN, BASE_SPEED_STEP } from './base_speed'
 import { HORIZON_SCALE_MAX } from './simulation_presets'
 import { GRID_LINES_PER_SIDE } from './space_grid'
 import { LATTICE_LINES_PER_SIDE } from './space_lattice'
-import { FLOW_CAPACITY, FLOW_KEYS, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
+import { FLOW_CAPACITY, FLOW_KEYS, FLOW_METRES_OFF, METRES_HIGHEST, METRES_LOWEST, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
 import { LONGEST_TRACE, MAX_ORBITERS } from './orbiters'
 import { MAX_PHOTONS } from './photons'
 
@@ -42,6 +42,11 @@ const count = (value: number) => Math.round(value).toLocaleString('en-US')
 const percentOfOne = (value: number) => `${Math.round(value * 100)}%`
 const percentOfOneFine = (value: number) => `${(value * 100).toFixed(1)}%`
 const degrees = (value: number) => `${Math.round(value * 180 / Math.PI)}°`
+// A length given as the power of ten of metres it is
+const metres = (value: number) => `10^${value.toFixed(2)} m`
+const flowMetres = (value: number) => value <= FLOW_METRES_OFF ? 'hole radii' : metres(value)
+// Base Speed's way: toward the camera, away, or a share of either
+const direction = (value: number) => value === 1 ? 'toward you' : value === -1 ? 'away' : `${Math.round(value * 100)}%`
 
 // The settings of the flows (flows.ts): the same ones for each slot, told once
 const FLOW_SPECS = Object.fromEntries(FLOW_KEYS.flatMap(keys => {
@@ -67,7 +72,8 @@ const FLOW_SPECS = Object.fromEntries(FLOW_KEYS.flatMap(keys => {
     [keys.bell, spoken(spec('Bell', 0, 1, 0.01, percentOfOne, 'Heights crowd the middle; 0 = to the edge'), `${name} Bell`)],
     [keys.arms, spoken(spec('Arms', 0, 8, 1, fixed(0), 'Spiral arms it is born on; 0 = none'), `${name} Arms`)],
     [keys.armWidth, spoken(spec('Arm Width', 0, 1, 0.01, percentOfOne, 'Arm\'s share of the gap between arms'), `${name} Arm Width`)],
-    [keys.armPitch, spoken(spec('Arm Pitch', 2, 90, 0.5, fixed(1, '°'), 'Arms\' angle to the circle; 90 = spokes'), `${name} Arm Pitch`)]
+    [keys.armPitch, spoken(spec('Arm Pitch', 2, 90, 0.5, fixed(1, '°'), 'Arms\' angle to the circle; 90 = spokes'), `${name} Arm Pitch`)],
+    [keys.metres, spoken(spec('Metres', METRES_LOWEST, METRES_HIGHEST, 0.01, flowMetres, 'One radius in metres; lowest = hole radii'), `${name} Metres`)]
   ]
 })) as Record<FlowSliderKey, SimulationSettingSpec>
 
@@ -94,6 +100,9 @@ export const SIMULATION_SETTING_SPECS = {
   numParticles: curved(spoken(spec('Count', 500, 200000, 500, count, 'How many particles fly at once'), 'Particle Count'), 3),
   farZ: curved(spec('Field Depth', 500, 50000, 500, count, 'How deep the field reaches, in scene units'), 3),
   baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, fixed(2), 'How fast the field flies'), 3),
+  flightDirection: spoken(spec('Direction', -1, 1, 0.01, direction, 'Way it flies: 1 toward you, -1 away'), 'Flight Direction'),
+  frameMetres: spoken(spec('Frame Size', METRES_LOWEST, METRES_HIGHEST, 0.001, metres, 'Frame\'s short side, in metres'), 'Frame Size in Metres'),
+  scaleFlight: curved(spec('Scale Flight', 0, 20, 0.05, fixed(2), 'Flies as fast as Frame Size moves; 0 = off'), 2),
   scrollSpeedStep: curved(spec('Scroll Speed Step', 0, 10, 0.1, fixed(1), 'Speed change per wheel notch; 0 = off'), 2),
   speedVariance: curved(spec('Speed Variance', 0, 3, 0.05, fixed(2), 'Spread of speeds between particles'), 2),
   trailIntensity: curved(spec('Trail Fade', 0, 1, 0.01, fixed(2), 'Higher: shorter trails'), 2),

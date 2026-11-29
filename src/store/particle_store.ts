@@ -16,6 +16,13 @@ export interface ParticleState extends FlowState {
   // the lens are the whole scene
   fieldEnabled: boolean
   baseSpeed: number
+  // The way the field flies: 1 toward the camera, -1 away from it, a share of Base Speed between
+  flightDirection: number
+  // The frame's short side in metres, as a power of ten: the measure of a flow given in metres, and what
+  // Scale Flight follows. Base Speed a power of ten a second it moves by: the field flies in while the
+  // frame shrinks and back while it grows
+  frameMetres: number
+  scaleFlight: number
   gravityStrength: number
   orbitalStrength: number
   // 3D: how far the orbital force's axis turns from the line of flight to the spin's axis as it stands in
@@ -664,6 +671,9 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   numParticles: isSmallScreen ? 12000 : 24000,
   fieldEnabled: true,
   baseSpeed: 1.5,
+  flightDirection: 1,
+  frameMetres: 0,
+  scaleFlight: 0,
   gravityStrength: 2.5,
   orbitalStrength: 40,
   orbitalSpinFollow: 1,

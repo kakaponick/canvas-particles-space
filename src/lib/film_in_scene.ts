@@ -159,7 +159,8 @@ export async function playInScene (source: unknown, options: SceneFilmOptions = 
   const before = playing?.before ?? getSettings()
   const hiddenBefore = playing?.hiddenBefore ?? INTRO_LAYERS.filter(layer => useIntroDebugStore.getState().hidden[layer])
   stopInScene({ keep: true })
-  const moving = [...new Set(plan.tracks.filter(track => track.target === 'settings').map(track => track.key))]
+  // What the tracks move, and what a journey through the powers of ten moves after them
+  const moving = [...new Set([...plan.tracks.filter(track => track.target === 'settings').map(track => track.key), ...(plan.powers?.moves ?? [])])]
   playing = { plan, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, layers: '', overlay: makeOverlay(), before, hiddenBefore }
   startAt(playing, Math.max(0, Math.min(options.from ?? 0, plan.duration)))
   sceneHooks.before = beforeFrame

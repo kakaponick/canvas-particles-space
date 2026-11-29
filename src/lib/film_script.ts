@@ -6,17 +6,18 @@
 import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, type IntroParamKey } from './intro_params'
 import { CUE_LAYERS, INTRO_LAYERS } from './intro_tracks'
 import { COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, asShape, clamp, fail, unknownKey, type Patch } from './agent_values'
-import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, planFilm } from './film'
+import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, glideSlopes, planFilm, readKeyframes, trackValue, type FilmTrack } from './film'
 import { FRACTAL_HEAD_KEYS, FRACTAL_TRACKS, FRACTAL_TRACK_KEYS, fractalStart, type FractalTrackKey } from './fractal'
 import { createRandom, nextRandom } from './random'
 
 export const SCRIPT_WORDS = [
   'film', 'opening', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
   'hide', 'show', 'fire', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input',
-  'breathe'
+  'breathe', 'powers'
 ] as const
-// The words that belong to the particle scene alone: a fractal film has no opening, events, layers, scene time or shapes
-const SCENE_WORDS = ['opening', 'slow', 'hide', 'show', 'fire', 'title', 'draw'] as const
+// The words that belong to the particle scene alone: a fractal film has no opening, events, layers, scene time,
+// shapes or powers of ten
+const SCENE_WORDS = ['opening', 'slow', 'hide', 'show', 'fire', 'title', 'draw', 'powers'] as const
 export const FRACTAL_SCRIPT_WORDS = SCRIPT_WORDS.filter(word => !(SCENE_WORDS as readonly string[]).includes(word))
 
 // Keys a moving value gets for each second when its path is a function: the rate the scene is stepped at
@@ -357,6 +358,15 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
   }
 
   const words = {
+    powers (options: unknown) {
+      begin()
+      sceneOnly('powers')
+      if (head.powers !== undefined) fail('powers() is called once: one journey through the powers of ten a film')
+      if (!isObject(options)) fail('powers() takes an object: { keys: [[seconds, log10 of metres], ...], at, bodies, ruler, flows }, as "powers" in the JSON')
+      head = { ...head, powers: options }
+      return scaleOf(options.keys, isObject(head.settings) && typeof head.settings.frameMetres === 'number' ? head.settings.frameMetres : 0)
+    },
+
     film (options: unknown) {
       if (started) fail('film() comes first, before anything is played, and once')
       if (!isObject(options)) fail(script.name === 'film' ? 'film() takes an object: { size, fps, seed, preset, settings }' : 'film() takes an object: { size, fps, target, palette, from }')
@@ -687,6 +697,44 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
   return { head, duration, opening: opening as Patch | null, ops, layers, cues, captions, graphics, shots, marks, notes }
 }
 
+// The frame's size along a film as powers({ keys }) will play it, the same glide through the keys the plan
+// makes of them, so a script times its words and moves by what the frame will show: its log in metres at a
+// second, a length as a share of the short side then, and the first second a length is a share of it
+function scaleOf (keys: unknown, rest: number) {
+  const { min, max } = SLIDERS.frameMetres
+  let track: FilmTrack | null = null
+  if (keys !== undefined) {
+    const read = readKeyframes('powers.keys', keys, MAX_DURATION, value => clamp(Number(value), min, max))
+    track = { key: 'frameMetres', target: 'settings', color: false, toggle: false, ...read, slopes: glideSlopes(read.times, read.values, read.eases, read.every) }
+  }
+  const at = (time: number) => track ? trackValue(track, time) : clamp(rest, min, max)
+  const share = (metres: number, time: number) => metres / Math.pow(10, at(time))
+  // The frame stands still after its last key, so a length is a share there or never
+  const last = track ? track.times[track.times.length - 1] : 0
+  const when = (metres: number, size: number, after = 0) => {
+    const target = Math.log10(metres / size)
+    const side = (time: number) => Math.sign(at(time) - target)
+    const step = 1 / 240
+    let before = Math.max(after, 0)
+    if (side(before) === 0) return before
+    for (let time = before + step; time <= last + step; time += step) {
+      if (side(time) !== side(before)) {
+        let low = before
+        let high = time
+        for (let pass = 0; pass < 40; pass++) {
+          const middle = (low + high) / 2
+          if (side(middle) === side(low)) low = middle
+          else high = middle
+        }
+        return tidy((low + high) / 2)
+      }
+      before = time
+    }
+    return null
+  }
+  return { L: at, share, when }
+}
+
 /**
  * Runs a film script and returns the film it wrote, the seconds it marked and what it had to adjust.
  * `input` is what the script reads as `input`: one script, several films.
@@ -805,6 +853,12 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              0 make a plain sway. A value away from its first end breathes in from where it
                              stands for the first round. Moves of the value written before it are its lead-in;
                              a move of it after it is refused
+  const scale = powers({ keys: [[0, 27.3], [8, 21], [16, 7.4], [26, -10]] })
+                             the journey through the powers of ten, as "powers" takes it, once. It returns the
+                             frame's size as the film will play it: scale.L(t) the log of the short side in
+                             metres at second t, scale.share(R, t) R metres as a share of the short side then,
+                             scale.when(R, s, after) the first second (after "after") R metres is s of it, null
+                             if never, so words and moves are timed by what the frame shows
   caption('Event horizon', 4, { at: 'hole', angle: 35 })   for 4 s from now; options as in "captions"
   caption('Slow motion', () => { ... })                    for as long as what the function plays
   caption('*{#{years:1}} billion years', 8, { at: 'top', values: { years: [0, 13.8] } })

@@ -6,7 +6,7 @@ import { FLOW_SETTING_KEYS } from './flows'
 import { isShapeKey, isShapeText } from './shape_spec'
 
 export const SIMULATION_SETTING_KEYS = [
-  'numParticles', 'fieldEnabled', 'baseSpeed', 'speedVariance', 'farZ', 'trailIntensity', 'speedGlow', 'speedGlowKnee',
+  'numParticles', 'fieldEnabled', 'baseSpeed', 'flightDirection', 'frameMetres', 'scaleFlight', 'speedVariance', 'farZ', 'trailIntensity', 'speedGlow', 'speedGlowKnee',
   'particleSize', 'particleSizeMin', 'particleSizeSpread', 'particleLightSpread', 'gravityRedshift', 'spawnRadius', 'fieldAtHole', 'blackHoleDepth', 'gravityDepth', 'scrollSpeedStep',
   'baseBrightness', 'depthFade', 'minOpacity', 'maxOpacity', 'pulseIntensity', 'pulseSpeedMultiplier',
   'flightTintAhead', 'flightTintEdge', 'flightTintBehind', 'flightTintGradient', 'flightTintLimit', 'flightTintFrom', 'flightTintFull',

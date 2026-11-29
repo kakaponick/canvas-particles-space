@@ -570,7 +570,7 @@ const SHAPE_VALUES = {
   center: { hole: ['own', 0] }, radius: 'own', radiusY: 2, arc: [0, 'own'], size: [0.2, 0.1], round: 0.01,
   box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], series: [{ points: [[0, 0], [1, 1]], color: '#ff0000' }], xLabel: 'r / r_{s}', yLabel: 'y',
   labelSize: 0.02, plate: 0.5, upTo: 'seconds', marker: 'own', src: 'data:image/png;base64,AAAA',
-  face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, haze: 'own', parallax: 25
+  face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, haze: 'own', parallax: 25, seen: [0, 1, 'own'], least: 0.002
 }
 const shapeFilm = (graphic, more = {}) => ({ duration: 4, intro: false, settings: { companionSize: 0.5 }, graphics: [graphic], ...more })
 for (const kind of GRAPHIC_KINDS) {
@@ -586,7 +586,7 @@ for (const kind of GRAPHIC_KINDS) {
   if (!FILM_GUIDE.includes(`${kind}:`)) problem(`the film guide does not tell the shape "${kind}"`)
   for (const key of keys) if (!FILM_GUIDE.includes(key)) problem(`the film guide does not tell the shape key "${key}"`)
 }
-for (const place of [[0.5, 0.5], { hole: [1, 0] }, { companion: [0, 1] }]) {
+for (const place of [[0.5, 0.5], { hole: [1, 0] }, { companion: [0, 1] }, { metres: [1e7, 0] }, { metres: [0, 'seconds'], at: [0.1, 0.2] }]) {
   attempt(`a shape at ${JSON.stringify(place)}`, () => planFilm(shapeFilm({ kind: 'circle', center: place, radius: 1 })))
   attempt(`a caption at ${JSON.stringify(place)}`, () => planFilm({ duration: 4, intro: false, settings: { companionSize: 0.5 }, captions: [{ text: 'x', at: place }] }))
 }

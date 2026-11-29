@@ -42,6 +42,12 @@ const FLOW_NEAREST = 0.05
 const MIN_FALL = 0.05
 const MIN_EDGE = 0.001
 const MIN_NEAR = 0.001
+// Lengths in metres, as base-10 logarithms: the frame's short side (Frame Size, frameMetres) and one radius of
+// a flow measured in metres (its Metres), from below the Planck length to past the Big Bang's horizon. A flow
+// at the lowest Metres is measured as before, in the hole's radii, or Lattice Unit with no hole
+export const METRES_LOWEST = -36
+export const METRES_HIGHEST = 28
+export const FLOW_METRES_OFF = METRES_LOWEST
 // What sets the particles' own numbers at Flow Seed 0, whatever the film's seed, so a flow is the same
 // picture in every film until Flow Seed picks another set
 const FLOW_SEED = 0x5f10e5
@@ -50,7 +56,7 @@ const FLOW_SEED = 0x5f10e5
 // many particles it holds, and so on
 const FLOW_PARTS = [
   '', 'Count', 'From', 'To', 'Spread', 'Swirl', 'Life', 'Trail', 'Size', 'Pair', 'Tilt', 'Node', 'Thick',
-  'Fall', 'Falloff', 'Face', 'Flare', 'Bell', 'Arms', 'ArmWidth', 'ArmPitch'
+  'Fall', 'Falloff', 'Face', 'Flare', 'Bell', 'Arms', 'ArmWidth', 'ArmPitch', 'Metres'
 ] as const
 type FlowPart = typeof FLOW_PARTS[number]
 export type FlowSliderKey = `flow${FlowSlot}${FlowPart}`
@@ -71,7 +77,7 @@ export type FlowState = Record<FlowSliderKey, number> & Record<FlowColorKey, str
 // path: r^1.5 falling evenly, turning at Kepler's r^-1.5
 const FLOW_DEFAULTS: Record<FlowPart, number> = {
   '': 0, Count: 6000, From: 12, To: 1, Spread: 4, Swirl: 0.3, Life: 6, Trail: 0.4, Size: 1.5, Pair: -1, Tilt: 0, Node: 0, Thick: 0.06,
-  Fall: 1.5, Falloff: 1.5, Face: 0, Flare: 1, Bell: 0, Arms: 0, ArmWidth: 0.35, ArmPitch: 90
+  Fall: 1.5, Falloff: 1.5, Face: 0, Flare: 1, Bell: 0, Arms: 0, ArmWidth: 0.35, ArmPitch: 90, Metres: FLOW_METRES_OFF
 }
 // The shared settings: in the main hole's equator round a pair too; a height share drawn evenly from 0 to the
 // whole, a phase all the way round, both anew each life; 6% of a life to appear and to leave; 40% to 100% of
@@ -108,6 +114,7 @@ export interface FlowKeys {
   arms: FlowSliderKey
   armWidth: FlowSliderKey
   armPitch: FlowSliderKey
+  metres: FlowSliderKey
   color: FlowColorKey
 }
 
@@ -134,6 +141,7 @@ export const FLOW_KEYS: readonly FlowKeys[] = FLOW_SLOTS.map(slot => ({
   arms: `flow${slot}Arms`,
   armWidth: `flow${slot}ArmWidth`,
   armPitch: `flow${slot}ArmPitch`,
+  metres: `flow${slot}Metres`,
   color: `flow${slot}Color`
 }))
 

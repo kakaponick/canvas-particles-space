@@ -6,6 +6,7 @@ import type { CompositeSettings } from './particle_renderer'
 import { PICTURE_KINDS, captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 import { drawMarked, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
 import { drawGlobe } from './film_globe'
+import { seenShare } from './film_powers'
 import type { GridSettings } from './space_grid'
 import type { SheetMarks } from './sheet_marks'
 import type { ViewerTilt } from './scene'
@@ -198,6 +199,21 @@ function pointAt (points: FilmGraphic['series'][number]['points'], x: number): P
   return null
 }
 
+// The glow round a body in metres that has shrunk to a point, as a multiple of that point's radius
+const LEAST_GLOW = 1.6
+
+// What a shape grows by to be drawn no smaller than `least` pixels: 1 when it is larger already
+const atLeast = (size: number, least: number) => least > 0 && size < least ? least / Math.max(size, 1e-9) : 1
+
+// A shape's own length in the unit of its place: a circle's radius, half a picture's, a globe's or a box's
+// width; null for a line or a plot, which have none
+function ownLength (graphic: FilmGraphic, read: (value: FilmNumber) => number) {
+  if (graphic.kind === 'circle') return Math.max(read(graphic.radius), graphic.radiusY === null ? 0 : read(graphic.radiusY), 0)
+  if (graphic.kind === 'image' || graphic.kind === 'globe') return Math.max(read(graphic.imageWidth), 0) / 2
+  if (graphic.kind === 'rect') return Math.max(read(graphic.size[0]), read(graphic.size[1]), 0) / 2
+  return null
+}
+
 // A number written as short as it reads: an axis's end
 const short = (value: number) => String(+value.toPrecision(4))
 
@@ -217,9 +233,28 @@ export function drawGraphics (
 
   for (const [index, graphic] of plan.graphics.entries()) {
     const read = (value: FilmNumber) => typeof value === 'number' ? value : captionValue(plan, graphic, value, time)
-    const alpha = captionAlpha(graphic, time) * clamp(read(graphic.opacity), 0, 1)
+    let alpha = captionAlpha(graphic, time) * clamp(read(graphic.opacity), 0, 1)
     if (alpha <= 0) continue
     const at = (place: FilmPlace) => placeOnFrame(place, read, composite, pixel, width, height, false, sheet, marks)
+    // Its own size as a share of the short side, where it has one and is measured by it: a shape seen only while
+    // its size lies in its window shows by how far it does, and a body in metres keeps a glow no wider than half
+    // of itself, or than a little round the point it has shrunk to
+    let glowMost = 0.2
+    const inMetres = graphic.center !== null && graphic.center.anchor === 'metres'
+    if (graphic.seen || inMetres) {
+      const place = graphic.center ?? graphic.points[0] ?? null
+      const there = place ? at(place) : null
+      const own = ownLength(graphic, read)
+      if (there && graphic.seen) {
+        const length = graphic.seen[2] === null ? own : read(graphic.seen[2])
+        alpha *= length === null ? 0 : seenShare(length * there.unit / shortSide, graphic.seen[0], graphic.seen[1])
+      }
+      if (alpha <= 0) continue
+      if (there && own !== null && inMetres) {
+        const share = own * there.unit / shortSide
+        glowMost = share >= graphic.least ? 0.5 * share : LEAST_GLOW * graphic.least
+      }
+    }
     // How much of its stroke is there by now
     const drawn = graphic.draw > 0 ? clamp((time - graphic.from) / graphic.draw, 0, 1) : 1
     const stroke = Math.max(graphic.width * shortSide, graphic.width > 0 ? 1 : 0)
@@ -235,7 +270,7 @@ export function drawGraphics (
     if (graphic.dash) ctx.setLineDash([graphic.dash[0] * shortSide, graphic.dash[1] * shortSide])
     // A glow is the canvas's shadow, unmoved and blurred, in the shape's own colour: it lies round the stroke,
     // the fill and an arrow's head alike
-    const glow = clamp(read(graphic.glow), 0, 0.2)
+    const glow = clamp(read(graphic.glow), 0, Math.min(0.2, glowMost))
     if (glow > 0) {
       ctx.shadowColor = graphic.color
       ctx.shadowBlur = glow * shortSide
@@ -278,7 +313,7 @@ export function drawGraphics (
       trace(ctx, shown, closed && drawn >= 1)
       ctx.stroke()
       // The stroke as it stands on this frame, for the words to be checked against (film_captions.ts)
-      if (crowd && alpha >= 0.5) crowd.strokes.push({ graphic: index, what: graphic.kind, points: shown })
+      if (crowd && alpha >= 0.5) crowd.strokes.push({ graphic: index, what: graphic.told, points: shown })
     }
 
     // An open stroke with its heads: at an end it stops inside the head, halfway it runs on under it
@@ -310,7 +345,7 @@ export function drawGraphics (
       }
       trace(ctx, shown, false)
       ctx.stroke()
-      if (crowd && alpha >= 0.5) crowd.strokes.push({ graphic: index, what: graphic.kind, points: shown })
+      if (crowd && alpha >= 0.5) crowd.strokes.push({ graphic: index, what: graphic.told, points: shown })
       ctx.setLineDash([])
       for (const [tip, before] of tips) arrowHead(ctx, tip, before, head)
     }
@@ -326,8 +361,12 @@ export function drawGraphics (
     } else if (graphic.kind === 'circle' && graphic.center) {
       const center = at(graphic.center)
       if (center) {
-        const radiusX = Math.max(read(graphic.radius), 0) * center.unit
-        const radiusY = graphic.radiusY === null ? radiusX : Math.max(read(graphic.radiusY), 0) * center.unit
+        let radiusX = Math.max(read(graphic.radius), 0) * center.unit
+        let radiusY = graphic.radiusY === null ? radiusX : Math.max(read(graphic.radiusY), 0) * center.unit
+        // A body smaller than a point is drawn as one
+        const grown = atLeast(Math.max(radiusX, radiusY), graphic.least * shortSide)
+        radiusX *= grown
+        radiusY *= grown
         const from = graphic.arc ? read(graphic.arc[0]) : 0
         const to = graphic.arc ? read(graphic.arc[1]) : 360
         const whole = Math.abs(to - from) >= 360
@@ -366,8 +405,9 @@ export function drawGraphics (
     } else if (graphic.kind === 'rect' && graphic.center) {
       const center = at(graphic.center)
       if (center) {
-        const halfX = Math.max(read(graphic.size[0]), 0) * center.unit / 2
-        const halfY = Math.max(read(graphic.size[1]), 0) * center.unit / 2
+        const grown = atLeast(Math.max(read(graphic.size[0]), read(graphic.size[1]), 0) * center.unit / 2, graphic.least * shortSide)
+        const halfX = Math.max(read(graphic.size[0]), 0) * center.unit / 2 * grown
+        const halfY = Math.max(read(graphic.size[1]), 0) * center.unit / 2 * grown
         const round = Math.min(Math.max(read(graphic.round), 0) * center.unit, halfX, halfY)
         const path: Point[] = []
         // From the top's left end, the way the clock goes; a round corner is a quarter turn of short pieces
@@ -387,7 +427,7 @@ export function drawGraphics (
       const center = at(graphic.center)
       const picture = images.get(graphic.src)
       if (center && picture) {
-        const wide = Math.max(read(graphic.imageWidth), 0) * center.unit
+        const wide = Math.max(Math.max(read(graphic.imageWidth), 0) * center.unit, 2 * graphic.least * shortSide)
         const tall = wide * picture.height / picture.width
         ctx.imageSmoothingQuality = 'high'
         ctx.drawImage(picture, center.x - wide / 2, center.y - tall / 2, wide, tall)
@@ -401,7 +441,7 @@ export function drawGraphics (
           x: center.x,
           y: center.y,
           // The camera's zoom carries a globe at a black hole; one on the frame grows by the viewer's zoom itself
-          radius: Math.max(read(graphic.imageWidth), 0) * center.unit / 2 * (graphic.center.anchor === 'frame' ? viewer?.look.zoom ?? 1 : 1),
+          radius: Math.max(Math.max(read(graphic.imageWidth), 0) * center.unit / 2, graphic.least * shortSide) * (graphic.center.anchor === 'frame' ? viewer?.look.zoom ?? 1 : 1),
           latitude: read(graphic.face[0]),
           longitude: read(graphic.face[1]),
           turn: read(graphic.turn),

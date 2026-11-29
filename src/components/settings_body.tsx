@@ -199,6 +199,7 @@ function SettingsBody () {
         <SettingSlider field="spawnRadius" />
         <div className="mt-3 flex flex-col gap-1">
           <SettingSlider field="baseSpeed" />
+          <SettingSlider field="flightDirection" />
           <SettingSlider field="speedVariance" />
           <SettingSlider field="scrollSpeedStep" />
         </div>
@@ -209,6 +210,7 @@ function SettingsBody () {
         </div>
         <SettingsFine id="particles">
           <SettingSlider field="fieldAtHole" />
+          <SettingSlider field="scaleFlight" />
           <SettingSlider field="particleSizeMin" />
         </SettingsFine>
       </ParticlesSection>
@@ -566,10 +568,12 @@ function SettingsBody () {
               <SettingSlider field={keys.arms} />
               <SettingSlider field={keys.armWidth} />
               <SettingSlider field={keys.armPitch} />
+              <SettingSlider field={keys.metres} />
             </div>
           ))}
-          {/* What every flow shares: the plane round a pair, the draws of a disc's heights, the fades, brightness and trail, the 3D near fade, the seed and the ring; then how the traced disc hides and shifts */}
+          {/* What every flow shares: the frame's size in metres for a flow measured in them, the plane round a pair, the draws of a disc's heights, the fades, brightness and trail, the 3D near fade, the seed and the ring; then how the traced disc hides and shifts */}
           <div className="mt-3 flex flex-col gap-1">
+            <SettingSlider field="frameMetres" />
             <SettingSlider field="flowPairPlane" />
             <SettingSlider field="flowLiftPower" />
             <SettingSlider field="flowPhaseSpread" />

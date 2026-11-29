@@ -21,7 +21,8 @@ import { createBeamSettings } from './beams'
 import { createMarksView, createSheetMarks, layMarks } from './sheet_marks'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
-import { FLOW_KEYS, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
+import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
+import { BASE_SPEED_MAX } from './base_speed'
 import { LIGHT_SPEED, SHADOW_RADII, clearOrbiters, createOrbitTuning, createOrbiters, stepOrbiters } from './orbiters'
 import { createPair, precessPair, precessed, stepPair } from './companion'
 import { CLOSEST_CAMERA, CRITICAL_IMPACT, cameraFor, einsteinRatioAt, shadowAngle } from './lens_trace'
@@ -79,6 +80,10 @@ const FULL_TURN = Math.PI * 2
 // (degrees a second), so a whip leans no further than a fast turn
 const BANK_LAG = 0.4
 const MAX_SWING = 90
+// A flow measured in metres is drawn with one radius no shorter and no longer than these shares of the short
+// side: past them it is a speck or wholly off the frame, and the shader's single floats lose it
+const MIN_METRE_UNIT = 1e-6
+const MAX_METRE_UNIT = 1e6
 // Camera Float's sway: two sines a little out of step, at most 1 in size, slow enough to read as a hand
 const sway = (seconds: number, rate: number, phase: number) => (Math.sin(rate * seconds + phase) + 0.5 * Math.sin(2.3 * rate * seconds + 2 * phase)) / 1.5
 
@@ -369,6 +374,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // own number, so each torn star takes another share of the field
   const holeMotion = { stepped: false, threeD: false, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0 }
   let tearings = 0
+  // Frame Size at the last step, which Scale Flight reads the frame's pace from (NaN before the first)
+  let metresWas = NaN
   // A flow's own plane before its tilt: the equator leaned toward the pair's orbit, then toward the camera
   const flowLeaned = new Float64Array(9)
   const flowBase = new Float64Array(9)
@@ -851,6 +858,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     shakeLead = 0
     undertoneLead = 0
     view.spin = 0
+    metresWas = NaN
     field.count = 0
     frame.fieldBorn = 0
     frame.fieldTick = 0
@@ -1341,7 +1349,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const captureX = holeX + horizon * flatHoleScale * (shadowShape.centerRight * shapeCos - shadowShape.centerUp * shapeSin)
     const captureY = holeY - horizon * flatHoleScale * (shadowShape.centerRight * shapeSin + shadowShape.centerUp * shapeCos)
 
-    const speed = state.baseSpeed * intro.speedBoost
+    // The flight: Base Speed the way Direction says, and with Scale Flight the frame's own pace through the
+    // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way
+    const metresPace = dt > 0 && Number.isFinite(metresWas) ? (state.frameMetres - metresWas) / dt : 0
+    if (dt > 0) metresWas = state.frameMetres
+    const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
+    const speed = Math.max(-BASE_SPEED_MAX, Math.min(flight, BASE_SPEED_MAX)) * intro.speedBoost
     scene.speed = speed
 
     settings.frameScale = frameScale
@@ -1895,6 +1908,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // the second hole, whose radii it then takes, its plane leaning toward the pair's orbit by Pair Plane as
     // it goes; Face Camera leans it toward the camera's own plane. Their clocks run with the scene
     const flowUnit = shadowRadius > 0 ? horizon : state.gridLatticeUnit * shortSide
+    // A flow measured in metres (its Metres above the lowest) takes its radius from Frame Size instead, so it
+    // keeps its true size whatever the hole does: CSS pixels in one radius, held where float arithmetic holds
+    const pixelsPerMetre = shortSide * Math.pow(10, -state.frameMetres)
     frame.flowSeed = Math.max(Math.round(state.flowSeed), 0)
     for (let slot = 0; slot < FLOW_KEYS.length; slot++) {
       const keys = FLOW_KEYS[slot]
@@ -1908,9 +1924,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       let life = state[keys.life]
       let fall = state[keys.fall]
       let falloff = state[keys.falloff]
+      const inMetres = state[keys.metres] > FLOW_METRES_OFF
+      const ownUnit = inMetres ? Math.min(Math.max(pixelsPerMetre * Math.pow(10, state[keys.metres]), shortSide * MIN_METRE_UNIT), shortSide * MAX_METRE_UNIT) : flowUnit
       const pace = state.flowGravity
       const paceAround = companionRadius > 0 ? state[keys.pair] : -1
-      const paceUnit = paceAround > 0 ? flowUnit + (companionRadius - flowUnit) * paceAround : flowUnit
+      const paceUnit = paceAround > 0 && !inMetres ? ownUnit + (companionRadius - ownUnit) * paceAround : ownUnit
       if (pace > 0 && settings.gravityStrength > 0 && paceUnit > 0) {
         const pull = 0.6 * settings.gravityStrength / paceUnit * REFERENCE_FPS * REFERENCE_FPS
         swirl += (Math.sign(swirl) * Math.sqrt(pull) / (2 * Math.PI) - swirl) * pace
@@ -1924,7 +1942,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         }
       }
       stepFlow(
-        flow, frame.updateScene ? dt : 0, flowUnit > 0 ? state[keys.brightness] : 0, state[keys.count], state[keys.from], state[keys.to],
+        flow, frame.updateScene ? dt : 0, ownUnit > 0 ? state[keys.brightness] : 0, state[keys.count], state[keys.from], state[keys.to],
         state[keys.spread], swirl, life, state[keys.trail], state[keys.size], state[keys.thick],
         fall, falloff, state[keys.flare], state[keys.bell], state[keys.arms], state[keys.armWidth], state.flowArmTurn, state[keys.armPitch]
       )
@@ -1939,7 +1957,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       turnFlow(flow, flowBase, equator, seenTurn, state[keys.tilt] * DEGREE, state[keys.node] * DEGREE)
       readSceneColor(flow.color, state[keys.color])
       let seenScale = holeScale
-      flow.unit = flowUnit
+      flow.unit = ownUnit
       if (around <= -1) {
         flow.x = holeX
         flow.y = holeY
@@ -1952,7 +1970,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         flow.x = centreX + (settings.companionX - centreX) * around
         flow.y = centreY + (settings.companionY - centreY) * around
         seenScale = centreScale + (companionScale - centreScale) * around
-        flow.unit = flowUnit + (companionRadius - flowUnit) * around
+        if (!inMetres) flow.unit = ownUnit + (companionRadius - ownUnit) * around
       }
       flow.depth = seenScale > 0 ? settings.focal / seenScale : -1
       // Particles on Sheet lays the flow from its place in the scene: where its centre stands from the main
@@ -1983,7 +2001,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
       // Matter that ends inside the main hole's horizon lights its ring, by Ring Feed as much as the field's
       // would: a particle a life, each leaving what a captured particle leaves, unevenly by Ring Flicker
-      if (ringFed && frame.updateScene && around <= -1 && flow.brightness > 0 && state[keys.to] < state.horizonScale) {
+      if (ringFed && frame.updateScene && around <= -1 && flow.brightness > 0 && state[keys.to] * ownUnit < state.horizonScale * flowUnit) {
         feedRing(
           ringEnergy, flow.count / Math.max(life, 0.01) * dt * state.ringFeedCapture * Math.min(flow.brightness, 1) * Math.max(state.flowRingFeed, 0),
           state.flowRingFlicker

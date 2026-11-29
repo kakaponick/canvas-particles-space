@@ -16,6 +16,7 @@ import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, TITLE_DRAWN_KEYS, colorToCss, 
 import { CUE_LAYERS, INTRO_LAYERS, type CueLayer, type IntroLayer } from './intro_tracks'
 import { TITLE_FONTS, type TitleFontKey } from './title_sprite'
 import { captionKeys, captionLetters, parseCaption, strangeLetters, type CaptionRun } from './caption_text'
+import { POWERS_BODIES, POWERS_ROLES, applyPowers, planPowers, readPowers, type PowersPlan } from './film_powers'
 import {
   COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TOGGLES, asBoolean, asColor, asNumber, asShape, clamp, fail, findPreset, parseIntroValue, parseSettings,
   unknownKey, type Patch
@@ -87,10 +88,14 @@ export type FilmNumber = number | string
 // On the sheet it is the main well's radii from the well's middle, x to the right and y away from the flat
 // camera, and it lies on the surface, down into the wells, however the sheet is turned and seen
 export interface FilmPoint {
-  anchor: 'frame' | typeof GRAPHIC_ANCHORS[number] | typeof MARK_ANCHORS[number]
+  anchor: 'frame' | typeof GRAPHIC_ANCHORS[number] | typeof MARK_ANCHORS[number] | 'metres'
   // For a place along a mark, x is its one number and y is 0
   x: FilmNumber
   y: FilmNumber
+  // A place in metres: the point of the frame (shares of its width and height) they are counted from, x to the
+  // right and y up, at the frame's size in metres as it stands (Frame Size, frameMetres); the "powers" middle,
+  // or the frame's, when the film gives none
+  origin?: readonly [number, number]
   // Moved from there on the frame, in the place's unit (the hole's radii, or shares of the short side), x to the
   // right and y up: a small drawing standing at a point of the scene, such as a device on the sheet
   shift?: readonly [FilmNumber, FilmNumber]
@@ -150,6 +155,15 @@ export interface FilmGraphic {
   center: FilmPlace | null
   radius: FilmNumber
   radiusY: FilmNumber | null
+  // Seen only while its size lies between these shares of the frame's short side, coming in over the octave above
+  // the first and leaving over the octave below the second: its own (a circle's radius, half a picture's or a
+  // box's width) or the length the third names, in the unit of its place. null is always
+  seen: readonly [number, number, FilmNumber | null] | null
+  // The least it is drawn: a radius, or half a picture's or a box's width, in shares of the short side, so a
+  // body smaller than a point stays one
+  least: number
+  // How the notes and the crowd's lines name it: its place in "graphics", or what of "powers" it draws
+  told: string
   // Degrees an arc runs between, 0 to the right and 90 up; null is the whole circle
   arc: readonly [FilmNumber, FilmNumber] | null
   // Degrees an ellipse is turned by, the way the clock does not go
@@ -258,7 +272,7 @@ export interface FilmTrack {
 // them instead of stopping on it; the camera rests only where it holds or turns back
 export const CAMERA_KEYS = new Set([
   'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'cameraMoveRight', 'cameraMoveUp',
-  'cameraMoveIn', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'gridTilt'
+  'cameraMoveIn', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'gridTilt', 'frameMetres'
 ])
 
 // How fast a key leaves the end of a segment whose ease is not "ease", in units a second: its own slope there
@@ -385,6 +399,9 @@ export interface FilmPlan {
   captions: FilmCaption[]
   // Shapes drawn over the picture and under the captions, in this order
   graphics: FilmGraphic[]
+  // The journey through the powers of ten ("powers"), whose settings applyTracks moves after the tracks; null
+  // for a film without one
+  powers: PowersPlan | null
   // What happens when, in the order it happens: the film as the plan understood it
   timeline: string[]
   // What the plan changed in the film it was given: values moved into range and the like
@@ -424,11 +441,11 @@ function faceFor<Face extends string> (text: string, face: Face, where: string, 
 }
 
 export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'intro', 'warmup', 'speed', 'fade', 'tracks', 'layers', 'cues', 'captions', 'graphics', 'shots',
-  'calm']
+  'calm', 'powers']
 // A film whose end runs into its start (readLoop)
 FILM_KEYS.push('loop')
 // What every shape takes, and what each kind takes besides
-export const GRAPHIC_COMMON = ['kind', 'from', 'to', 'fade', 'color', 'opacity', 'width', 'dash', 'glow', 'fill', 'fillOpacity', 'fillTo', 'values', 'draw']
+export const GRAPHIC_COMMON = ['kind', 'from', 'to', 'fade', 'color', 'opacity', 'width', 'dash', 'glow', 'fill', 'fillOpacity', 'fillTo', 'values', 'draw', 'seen', 'least']
 export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   line: ['points', 'smooth', 'close', 'arrow'],
   circle: ['center', 'radius', 'radiusY', 'arc', 'turn', 'arrow', 'fillAt'],
@@ -701,7 +718,7 @@ function readNumber (where: string, value: unknown, values: Record<string, FilmT
   return value
 }
 
-const PLACE_FORMS = '[x, y] in shares of the frame, { "hole": [dx, dy] } or { "companion": [dx, dy] } in that hole\'s radii, { "sheet": [x, y] } on the space sheet in its well\'s radii, { "light": share } or { "straight": share } along the traced path of light or its straight twin (0 the source, 1 the observer), or { "axis": radii } along the drawn spin axis, any of these with "shift": [dx, dy] on the frame in its unit; or { "between": [place, place], "share": 0..1 }, that share of the way from the first to the second'
+const PLACE_FORMS = '[x, y] in shares of the frame, { "hole": [dx, dy] } or { "companion": [dx, dy] } in that hole\'s radii, { "metres": [dx, dy] } in metres at the frame\'s size (frameMetres) from the "powers" middle or "at": [x, y], { "sheet": [x, y] } on the space sheet in its well\'s radii, { "light": share } or { "straight": share } along the traced path of light or its straight twin (0 the source, 1 the observer), or { "axis": radii } along the drawn spin axis, any of these with "shift": [dx, dy] on the frame in its unit; or { "between": [place, place], "share": 0..1 }, that share of the way from the first to the second'
 
 function readPlace (where: string, source: unknown, values: Record<string, FilmTrack>): FilmPlace {
   if (isObject(source) && 'between' in source) {
@@ -722,6 +739,18 @@ function readPlace (where: string, source: unknown, values: Record<string, FilmT
     const one = mark ? source[mark] : undefined
     if (keys.length === 1 && mark && (typeof one === 'number' || typeof one === 'string') && (shift === undefined || (Array.isArray(shift) && shift.length === 2))) {
       const point: FilmPoint = { anchor: mark, x: readNumber(`${where}.${mark}`, one, values), y: 0 }
+      if (Array.isArray(shift)) point.shift = [readNumber(`${where}.shift[0]`, shift[0], values), readNumber(`${where}.shift[1]`, shift[1], values)]
+      return point
+    }
+    // Metres from the "powers" middle, or from a point of the frame of its own
+    const metres = source.metres
+    if ('metres' in source && Array.isArray(metres) && metres.length === 2 && keys.every(key => key === 'metres' || key === 'at') && (shift === undefined || (Array.isArray(shift) && shift.length === 2))) {
+      const point: FilmPoint = { anchor: 'metres', x: readNumber(`${where}.metres[0]`, metres[0], values), y: readNumber(`${where}.metres[1]`, metres[1], values) }
+      if (source.at !== undefined) {
+        const origin = source.at
+        if (!Array.isArray(origin) || origin.length !== 2) fail(`${where}.at takes [x, y], the point of the frame the metres are counted from`)
+        point.origin = [asNumber(`${where}.at[0]`, origin[0]), asNumber(`${where}.at[1]`, origin[1])]
+      }
       if (Array.isArray(shift)) point.shift = [readNumber(`${where}.shift[0]`, shift[0], values), readNumber(`${where}.shift[1]`, shift[1], values)]
       return point
     }
@@ -816,11 +845,11 @@ export function readCaptions (source: unknown, duration: number, notes: string[]
   }, []))
 }
 
-function readGraphics (source: unknown, duration: number, notes: string[], attempt: Attempt): FilmGraphic[] {
+function readGraphics (source: unknown, duration: number, notes: string[], attempt: Attempt, name = 'graphics'): FilmGraphic[] {
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('graphics take an array: [{ kind, from, to, ... }]')
   return source.flatMap((entry, index) => attempt<FilmGraphic[]>(() => {
-    const where = `graphics[${index}]`
+    const where = `${name}[${index}]`
     if (!isObject(entry)) fail(`${where} is not an object`)
     const kind = String(entry.kind) as GraphicKind
     if (!GRAPHIC_KINDS.includes(kind)) fail(`${where}.kind takes one of: ${GRAPHIC_KINDS.join(', ')}; got ${JSON.stringify(entry.kind)}`)
@@ -883,6 +912,9 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       center: null,
       radius: 1,
       radiusY: null,
+      seen: null,
+      least: 0,
+      told: `${where} (${kind})`,
       arc: null,
       turn: 0,
       size: [1, 1],
@@ -906,6 +938,16 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       parallax: 0
     }
 
+    if (entry.seen !== undefined) {
+      const seen = entry.seen
+      if (!Array.isArray(seen) || seen.length < 2 || seen.length > 3) fail(`${where}.seen takes [smallest, largest] in shares of the frame's short side, and a length to measure by third (in its place's unit) when it is not the shape's own`)
+      const lo = Math.max(asNumber(`${where}.seen[0]`, seen[0]), 0)
+      const hi = asNumber(`${where}.seen[1]`, seen[1])
+      if (!(hi > lo)) fail(`${where}.seen: the largest (${hi}) must be more than the smallest (${lo})`)
+      if (seen.length === 2 && (kind === 'line' || kind === 'plot')) fail(`${where}.seen: a ${kind} has no size of its own; give the length it is measured by third`)
+      graphic.seen = [lo, hi, seen.length === 3 ? readNumber(`${where}.seen[2]`, seen[2], values) : null]
+    }
+    if (entry.least !== undefined) graphic.least = clamp(asNumber(`${where}.least`, entry.least), 0, 0.5)
     if (kind === 'line') {
       if (!Array.isArray(entry.points) || entry.points.length < 2) fail(`${where}.points takes two or more places: ${PLACE_FORMS}`)
       graphic.points = entry.points.map((point, at) => readPlace(`${where}.points[${at}]`, point, values))
@@ -1309,9 +1351,33 @@ export function planFilm (source: unknown): FilmPlan {
     ...attempt(() => readTracks(source.tracks, duration, notes, attempt), []),
     ...attempt(() => readLayers(source.layers, duration, attempt), [])
   ]
+  // The journey through the powers of ten: its keys are the frame's size in metres, which glides as a camera does
+  const powersSource = source.powers === undefined ? null : attempt(() => readPowers(source.powers), null)
+  if (powersSource && powersSource.keys !== undefined) {
+    attempt(() => {
+      if (tracks.some(track => track.key === 'frameMetres')) fail('powers.keys and tracks.frameMetres are one track, the frame\'s size in metres: give it once')
+      const { min, max } = SLIDERS.frameMetres
+      const keys = readKeyframes('powers.keys', powersSource.keys, duration, value => inRange('powers.keys', value, min, max, notes))
+      tracks.push({ key: 'frameMetres', target: 'settings', color: false, toggle: false, ...keys, slopes: glideSlopes(keys.times, keys.values, keys.eases, keys.every) })
+    }, undefined)
+  }
   noteJumps(tracks, notes)
   const captions = attempt(() => readCaptions(source.captions, duration, notes, attempt), [])
   const graphics = attempt(() => readGraphics(source.graphics, duration, notes, attempt), [])
+  // What "powers" draws and moves, planned with the frame's size as the film plays it
+  const metresTrack = tracks.find(track => track.key === 'frameMetres' && track.target === 'settings')
+  const powersParts = powersSource === null ? null : attempt(() => planPowers(
+    powersSource, duration, width, height, scale, time => metresTrack ? trackValue(metresTrack, time) : settings.frameMetres,
+    new Set(tracks.filter(track => track.target === 'settings' && track.key !== 'frameMetres').map(track => track.key)),
+    new Set(isObject(source.settings) ? Object.keys(source.settings) : []), [settings.blackHoleX, settings.blackHoleY]
+  ), null)
+  const powersGraphics = powersParts ? attempt(() => readGraphics(powersParts.graphics, duration, notes, attempt, 'powers.graphics'), []) : []
+  const powersCaptions = powersParts ? attempt(() => readCaptions(powersParts.captions, duration, notes, attempt), []) : []
+  if (powersParts) {
+    Object.assign(settings, powersParts.settings)
+    notes.push(...powersParts.notes)
+    powersGraphics.forEach((graphic, index) => { graphic.told = `${powersParts.names[index] ?? 'powers'} (${graphic.kind})` })
+  }
   noteRounds([
     ...tracks.map(track => [`${track.target === 'layers' ? 'layer ' : 'tracks.'}${track.key}`, track] as [string, FilmTrack]),
     ...(speed ? [['speed', speed] as [string, FilmTrack]] : []),
@@ -1426,14 +1492,33 @@ export function planFilm (source: unknown): FilmPlan {
     cues,
     captions,
     graphics,
+    powers: powersParts?.plan ?? null,
     timeline: [],
     notes
   }
   if (calm) noteCalm(plan, notes)
   if (loop > 0) noteSeam(plan, isObject(source.settings) ? source.settings : {})
-  plan.timeline = describeTimeline(plan)
+  // The timeline tells what "powers" draws a line a body, not a line a shape or a power of ten
+  plan.timeline = describeTimeline(plan, powersParts?.timeline ?? [])
+  // Its shapes lie under the film's own, its counter's words over them
+  plan.graphics = [...powersGraphics, ...graphics]
+  plan.captions = [...captions, ...powersCaptions]
+  // A place in metres the film gives no point of the frame for is counted from the "powers" middle
+  const middle = powersParts?.plan.at ?? MIDDLE
+  const counted = (place: FilmPlace | null) => {
+    if (!place) return
+    for (const point of placePoints(place)) if (point.anchor === 'metres' && !point.origin) point.origin = middle
+  }
+  for (const graphic of plan.graphics) {
+    graphic.points.forEach(counted)
+    counted(graphic.center)
+  }
+  for (const caption of plan.captions) if (typeof caption.at === 'object' && 'anchor' in caption.at) counted(caption.at)
   return plan
 }
+
+// The point of the frame a place in metres is counted from when nothing names one
+const MIDDLE = [0.5, 0.5] as const
 
 // "loop": true, or the seconds of the blend. Only a film without the opening loops: the opening happens once
 function readLoop (source: unknown, running: boolean, duration: number, fps: number, notes: string[]) {
@@ -1561,8 +1646,8 @@ export const trackEnds = (track: { times: number[], every?: number }, duration: 
   track.every === undefined ? track.times[track.times.length - 1] : Math.max(duration, track.times[0])
 
 // The film in the order things happen, one line each, for whoever wrote it to check against what was meant
-function describeTimeline (plan: FilmPlan) {
-  const entries: { at: number, text: string }[] = []
+function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[]) {
+  const entries: { at: number, text: string }[] = [...more]
   const span = (from: number, to: number) => from === to ? `${seconds(from)} s` : `${seconds(from)}-${seconds(to)} s`
   if (plan.introAt === null) {
     entries.push({ at: 0, text: `${span(0, 0)}  the scene is already running: no opening, ${seconds(plan.warmup)} s of warm-up before the first frame${plan.loop > 0 ? ', at the film\'s own last seconds' : ''}` })
@@ -1615,7 +1700,7 @@ function describeTimeline (plan: FilmPlan) {
     const words = caption.text.replace(/\s+/g, ' ')
     entries.push({ at: caption.from, text: `${span(caption.from, caption.to)}  caption "${words.length > 40 ? words.slice(0, 40) + '...' : words}"` })
   }
-  const where = (place: FilmPlace | null | undefined): string => !place || place.anchor === 'frame' ? 'on the frame' : place.anchor === 'hole' ? 'at the black hole' : place.anchor === 'sheet' ? 'on the space sheet' : place.anchor === 'light' ? 'on the path of light' : place.anchor === 'straight' ? 'on the straight path' : place.anchor === 'axis' ? 'on the spin axis' : place.anchor === 'between' ? `between ${where(place.from)} and ${where(place.to)}` : 'at the second black hole'
+  const where = (place: FilmPlace | null | undefined): string => !place || place.anchor === 'frame' ? 'on the frame' : place.anchor === 'metres' ? 'in metres' : place.anchor === 'hole' ? 'at the black hole' : place.anchor === 'sheet' ? 'on the space sheet' : place.anchor === 'light' ? 'on the path of light' : place.anchor === 'straight' ? 'on the straight path' : place.anchor === 'axis' ? 'on the spin axis' : place.anchor === 'between' ? `between ${where(place.from)} and ${where(place.to)}` : 'at the second black hole'
   for (const graphic of plan.graphics) {
     const amount = (value: FilmNumber) => typeof value === 'number' ? seconds(value) : `"${value}"`
     const what = graphic.kind === 'line'
@@ -1708,6 +1793,7 @@ export function applyTracks (plan: FilmPlan, time: number) {
     else if (track.target === 'settings') settings[track.key] = track.color ? colorToCss(value) : value
     else params[track.key] = value
   }
+  if (plan.powers) applyPowers(plan.powers, settings, time)
 }
 
 // Where a caption's numbers come from: the plan's settings and intro parameters, or a fractal film's own
@@ -1848,13 +1934,16 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              kind: ${GRAPHIC_KINDS.join(' | ')}.
                              A place is [x, y] in shares of the frame, or { "hole": [dx, dy] } and
                              { "companion": [dx, dy] }: that hole's radii from its centre, x to the right and
-                             y up, riding with the hole, the zoom and the camera; { "sheet": [x, y] } lies on
+                             y up, riding with the hole, the zoom and the camera; { "metres": [dx, dy] }: metres
+                             from the "powers" middle (or from "at": [x, y] of the frame) at the frame's size
+                             in metres as it stands (frameMetres), so a thing drawn there shrinks as the frame
+                             grows and a label at a body's edge rides it; { "sheet": [x, y] } lies on
                              the space sheet in its well's radii; { "light": share } and { "straight": share }
                              ride the scene's traced path of light and its straight twin (0 the source, 1 the
                              observer; lightPath), { "axis": radii } its drawn spin axis (spinAxisLine), so a
                              label stays on what it names however the well, the camera or the source move. A length that belongs to a
-                             place at a hole is in its radii, to a place on the frame in shares of the
-                             frame's short side. A number is a number or the name of a value read at each
+                             place at a hole is in its radii, to a place in metres in metres, to a place on
+                             the frame in shares of the frame's short side. A number is a number or the name of a value read at each
                              second: one of the shape's own "values" (keyframes, as a caption's), "seconds",
                              or any number of the scene, so "radius": "lensingRadius" follows that setting
                              along its track.
@@ -1891,7 +1980,33 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              thicken it), "dash": true or [dash, gap], "glow": the reach of a soft light in its
                              own colour round it (a share of the short side up to 0.2, 0.01 a halo, 0.03 a wide one; a
                              name, so a glow can shrink with what it lies round),
-                             "values", and "draw": seconds over which the stroke draws itself
+                             "values", and "draw": seconds over which the stroke draws itself.
+                             "seen": [smallest, largest] shows it only while its size on the frame lies
+                             between those shares of the short side, coming in over the octave above the
+                             first and leaving over the octave below the second (a third number is the length
+                             it is measured by, in its place's unit, for a line or a point); "least" is the
+                             smallest radius it is drawn at, a share of the short side (0.0018, two pixels,
+                             keeps a body smaller than a point as one). A body in metres keeps its glow no
+                             wider than half of itself
+  "powers": { "keys": [[0, 27.3], [6, 21], [14, 7.4], [22, -10]], "bodies": true, "ruler": { "unit": "m" } },
+                             a journey through the powers of ten. "keys" are the frame's short side in metres
+                             as a power of ten, the setting frameMetres, which glides through its keys as a
+                             camera's key does (or give tracks.frameMetres instead). The things of the world
+                             are met on the way, each at its true size for the frame, coming in as it grows
+                             out of a point and leaving as it fills the frame, either way: "bodies", true (all)
+                             or a list of ${POWERS_BODIES.join(', ')}. "ruler", true, false or { at, from, to,
+                             unit, label }, is the lensed grid in powers of ten of metres and a counter of the
+                             power one cell is, with a bar one cell long. The Milky Way and the atom's cloud
+                             are flows measured in metres (flowAMetres and the like): ${POWERS_ROLES.join(', ')}
+                             take flows A, B, C and B, or what "flows": { "arms": "C", "cloud": null } gives
+                             (null leaves one out). Each step after the tracks it moves what its bodies need
+                             (the grid, the stars, the web, the plasma, those flows, the hole carried to the
+                             galaxy's middle while its flows show); a key the film moves on its own track is
+                             the film's. "at": [x, y] is where the bodies stand, the frame's middle unless
+                             given (the grid, the web and the plasma stay at the middle). Its shapes lie under
+                             the film's own; the timeline names each body with the seconds it shows, and
+                             words stand at a body with { "metres": [dx, dy] }. The field flies with the
+                             frame's pace by scaleFlight, in as it shrinks and back as it grows
 }
 
 Everything but duration is optional. Start from describe to find setting keys.
@@ -1937,6 +2052,11 @@ Recipes
                            (4 s in, 7 held, 8 out, to the film's end, however long; breathe() in a script writes it)
   Letterbox for a whole film:"tracks": { "letterbox": [[0, 0.12]], "filmHold": [[0, 1]] }
   The camera pulls back:   "tracks": { "cameraZoom": [[0, 1], [6, 0.5]] }
+  The field flies away:    "settings": { "flightDirection": -1 }   (the streaks gather at the vanishing point)
+  From the universe to an atom: "intro": false, "warmup": 0, "settings": { "scaleFlight": 1.8, "baseSpeed": 0 },
+                             "powers": { "keys": [[0, 27.3], [8, 21], [16, 7.4], [26, -10]] }
+                           (every body at its true size on the way, the ruler's counter, the field streaking as
+                           fast as the frame shrinks and dark where it stops)
   A chapter title:         "cues": [{ "at": 12, "title": "ACT TWO",
                              "params": { "titleEntrance": "Fades in", "titleExit": "Fades out", "titleInAt": 0, "dissolveAt": 3 } }]
                            (a card that fades in at the cue, stays the 3 s of dissolveAt and fades out over dissolveDuration)
