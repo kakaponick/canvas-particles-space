@@ -137,6 +137,27 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A check of a clip and its reel wrote the clip over the reel (2026-11-29)
+- Wanted / got: one call that checks a changed clip and the reel it belongs to, `space.mjs check
+  films/blind/clips/03_light.js films/blind/blind.json`; got "Wrote ... blind.json": the reel replaced by the
+  clip's own JSON, with no word that a film stood there. The same five files in one call had checked as five
+  films a minute before.
+- Cause: exactly two words, a script and then a `.json`, are read as `check <film> [out.json]`.
+- Now: a script and a `.json` film go in two calls, or with a third film beside them. Still missing: `check`
+  refusing to write over a file that reads as a film or a reel.
+- Where: `check` in `.claude/skills/space-scene/scripts/space.mjs`.
+
+### A film made without looking: what told and what did not (2026-11-29)
+- Wanted / got: `films/blind`, a reel written from tested setups and never looked at. The plan's timeline
+  caught the one mistake it could (labels written inside a shot ended with the shot, before the shot they
+  were for); the render printed no `Crowded:` line. Whether a frame shows its subject no tool says.
+- Now: after the render, ffmpeg's `signalstats` over the mp4 gives the mean brightness of every second (a
+  stretch at 16 is black where a picture was meant) and the largest step between two frames (a flash), and a
+  `blend=all_mode=difference` of two seconds says whether what should move moved. Still missing: the same
+  numbers from `preview` and `render` themselves, and words measured against the scene's own marks (a ray, the
+  rings), which `Crowded:` does not see.
+- Where: `films/blind/`; the mean brightness is `-vf fps=1,signalstats,metadata=print:key=lavfi.signalstats.YAVG`.
+
 ### The screen refused a worktree three times in one task (2026-11-29)
 - Wanted / got: each new tracer on the operator's screen; `screen.mjs live` stopped with "is behind master"
   three times in one afternoon as other agents landed, each time a stash, a rebase, a pop and a build.

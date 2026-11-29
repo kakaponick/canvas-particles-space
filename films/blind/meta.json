@@ -1,0 +1,14 @@
+{
+  "title": "Вслепую",
+  "about": "Что движок умеет теперь: дыхание и повтор дорожек, Земля как тело сцены, путь света от самой сцены; собран без единого просмотренного кадра.",
+  "kind": "reel",
+  "film": "blind.json",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-11-29",
+      "did": "wrote the reel and its clips blind, from the plan's checks alone"
+    }
+  ]
+}

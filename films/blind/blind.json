@@ -1,0 +1,10 @@
+{
+  "size": "1080p",
+  "fps": 30,
+  "clips": [
+    { "film": "films/blind/clips/01_breath.js", "name": "дыхание" },
+    { "film": "films/blind/clips/02_earth.js", "name": "Земля", "transition": { "kind": "black", "seconds": 1 } },
+    { "film": "films/blind/clips/03_light.js", "name": "путь света", "transition": { "kind": "black", "seconds": 1 } },
+    { "film": "films/blind/clips/04_close.js", "name": "итог", "transition": { "kind": "black", "seconds": 1 } }
+  ]
+}
