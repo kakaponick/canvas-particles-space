@@ -76,9 +76,10 @@ shadow, with the streaks farther out swinging into it:
 - `"warmup"`: seconds for a grown look, the time the field needs to fill (up to 10; 8 gathers a ring); 0
   for a said one. A said tracer, the lens made visible: `"warmup": 0, "settings": { "gridSky": 0.5,
   "lensingRadius": 3 }`.
-- `settings`: the law's knobs and its gate, the rest at the page's defaults: the flat scene with every
-  other layer off, `fieldEnabled` on. A particle look keeps the particles moving (a flight, or gravity
-  that moves them), since what stands still draws nothing.
+- `settings`: the law's knobs and its gate, the rest at the page's defaults: the scene in 3D (`threeD`,
+  the camera 40° round the hole and 20° above it; `cameraYaw` and `cameraPitch` 0 see it straight on, as
+  the flat mode, `threeD` false, does) with every other layer off, `fieldEnabled` on. A particle look
+  keeps the particles moving (a flight, or gravity that moves them), since what stands still draws nothing.
 - Draw it as one still at second 1: `space_preview` with `"at": [1], "still": true`, or
   `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape; a dim look (a slow fall, the far
   field) is judged for brightness in a still at the film's own size, since thin strokes thin further in a

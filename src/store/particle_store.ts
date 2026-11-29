@@ -1033,7 +1033,9 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   cameraX: 0,
   cameraY: 0,
   cameraPair: 0,
-  threeD: false,
+  // The field is a volume seen from a camera that circles the hole: the page, every preset that leaves 3D alone
+  // and every film start there
+  threeD: true,
   cameraYaw: 40,
   cameraPitch: 20,
   cameraSpin: 0,

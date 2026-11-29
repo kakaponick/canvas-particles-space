@@ -361,9 +361,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   const settings = createStepSettings(ringEnergy)
   // The 3D camera: how far it has eased from the flat view (0) to its place (1), the radians it has turned
-  // on its own, the pose the field was last stepped with, and whether that step was in 3D
+  // on its own, the pose the field was last stepped with, and whether that step was in 3D. A scene that starts
+  // in 3D starts at its place (and so does a restart, below): only the switch eases the camera between the two
   const view = {
-    blend: 0, spin: 0, yaw: 0, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0, moveRight: 0, moveUp: 0, moveIn: 0, stepped: false,
+    blend: input.settings.threeD ? 1 : 0, spin: 0, yaw: 0, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0, moveRight: 0, moveUp: 0, moveIn: 0, stepped: false,
     // Camera Bank: the circle's angle last frame (degrees, -1e9 before the first) and how fast it swings, smoothed
     circle: -1e9, swing: 0
   }
@@ -865,6 +866,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     shakeLead = 0
     undertoneLead = 0
     view.spin = 0
+    view.blend = from.settings.threeD ? 1 : 0
     metresWas = NaN
     field.count = 0
     frame.fieldBorn = 0
