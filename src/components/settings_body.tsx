@@ -225,6 +225,7 @@ function SettingsBody () {
         <div className="mt-3 flex flex-col gap-1">
           <SettingSlider field="shape" />
           <SettingSlider field="shapeShare" />
+          <SettingSlider field="shapeReach" />
           <SettingSlider field="shapeMorph" />
         </div>
         <div className="mt-3 flex flex-col gap-1">
@@ -240,9 +241,10 @@ function SettingsBody () {
           <SettingSlider field="shapeShuffle" />
         </div>
         <SettingsFine id="shape">
-          {/* How a particle settles, how unlike one another the circles are, how a morph moves, and how it
-              stands in depth and in 3D */}
+          {/* How a particle settles and where the pull turns into the spring, how unlike one another the
+              circles are, how a morph moves, and how it stands in depth and in 3D */}
           <SettingSlider field="shapeBounce" />
+          <SettingSlider field="shapeCore" />
           <SettingSlider field="shapeSpread" />
           <SettingSlider field="shapeStirSpread" />
           <SettingSlider field="shapeStirRateSpread" />

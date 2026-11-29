@@ -16,10 +16,10 @@
 import { RING_BINS } from './ring_energy'
 import { fillInertiaStep, type PaletteSampler, type StepSettings } from './particle_simulation'
 import { SHADOW_RADII } from './orbiters'
-import { SHAPE_SIDE } from './shape_spec'
+import { SHAPE_CURVE, SHAPE_SIDE } from './shape_spec'
 
 // A particle's record in the buffer, in floats: its state (place and speed multiplier; kept speed and
-// alpha; pulse phase, pulse speed and colour), then what it draws this frame (the stroke's ends, its width,
+// alpha; pulse phase, the claim a shape has on it and colour), then what it draws this frame (the stroke's ends, its width,
 // its opacity, whose sign is the side of the black holes its start is on: below 0 in front of them, the
 // share of the way along it crosses to the other side, 0 when it does not, and how far its light is shifted,
 // the doublings of its frequency times Doppler Tint) and the light it leaves in the ring (where round the
@@ -103,8 +103,164 @@ export function fillPalette (out: Float32Array, palette: PaletteSampler) {
   return count
 }
 
+// The bins a side of the census of the field round a shape (field_feedback.ts), and how many of the
+// curve's cells each holds, as the bits of a key below its bin's: a bin is a square of 16 cells a side
+export const SHAPE_CENSUS_SIDE = 64
+const CENSUS_SHIFT = Math.round(Math.log2(SHAPE_CURVE * SHAPE_CURVE / (SHAPE_CENSUS_SIDE * SHAPE_CENSUS_SIDE)))
+
+// A number in [0, 1) drawn from a word, one text for the field's step and the census
+const DRAWN_GLSL = `  // A number in [0, 1) drawn from a word
+  float drawn (uint word) {
+    word = ((word >> ((word >> 28u) + 4u)) ^ word) * 277803737u;
+    word = (word >> 22u) ^ word;
+    return float(word >> 8u) / 16777216.0;
+  }
+`
+
 // Each number by its name in the shader: a component of its vec4
 const STEP_DEFINES = STEP_NAMES.map((name, slot) => `#define s_${name} u_step[${slot >> 2}].${'xyzw'[slot & 3]}`).join('\n')
+
+// What a shape claims, one text for the field's step and the census of the field round the shape
+// (field_feedback.ts): where the shape stands, and which particles stand within its reach and where along its
+// curve. It reads the step's numbers (s_<name>), u_pose and u_shape
+const SHAPE_SPOT_GLSL = `
+  // A particle's own number in [0, 1), the same in every step: the share of the field below which the shape
+  // holds it, the multiple of its number by a power of the plastic number, so any share of the field's
+  // numbers is spread as evenly as numbers come
+  float ownShape () {
+    return float((uint(gl_VertexID) * 2447445414u) >> 8u) / 16777216.0;
+  }
+
+  // The share of the way from A to B this particle has gone at Morph "morph": each starts at a moment of its
+  // own, spread over Stagger of the morph, and covers its way in the rest
+  float shapeMine (float morph) {
+    float stagger = u_shape[0].z;
+    if (stagger <= 0.0) return morph;
+    float moment = drawn(uint(gl_VertexID) * 2146121005u + 2221713035u);
+    return clamp((morph - moment * stagger) / max(1.0 - stagger, 0.0001), 0.0, 1.0);
+  }
+
+  // Whether the shape holds a particle that has gone this share of the way: an empty slot is the field,
+  // which keeps what has gone less than half way from an empty A, or more than half way to an empty B
+  bool shapeHolds (float mine) {
+    return mine < 0.5 ? u_shape[4].x > 0.0 : u_shape[4].y > 0.0;
+  }
+
+  // The cells a side of the Hilbert curve the shapes' places are laid along (shape_spread.ts), and the bins
+  // a side of the census, each the square of the curve's cells whose keys share all but their last
+  // CENSUS_SHIFT bits, numbered along the curve
+  const int SHAPE_CURVE = ${SHAPE_CURVE};
+  const int CENSUS_SIDE = ${SHAPE_CENSUS_SIDE};
+  const int CENSUS_SHIFT = ${CENSUS_SHIFT};
+  // A claim a shape has on a particle is this plus its rank along the shape's curve, which lies in [0, 1):
+  // the field's particles hold 0 there
+  const float CLAIMED = 1.0;
+
+  // The shape in the scene as the camera of the pose given row by row faces it: where its middle stands, and
+  // a unit of its height across it, down it and toward its far side, the columns of "frame". It is laid on
+  // the screen at Depth of the black hole's, which is where it stands in the flat mode and for the 3D camera
+  // at rest, and in 3D Face Camera turns it to face the camera as it stands
+  void shapeFrame (vec4 pose0, vec4 pose1, vec4 pose2, out vec3 middle, out mat3 frame) {
+    float depth = s_holeDepth * u_shape[5].x;
+    float toScene = depth / s_focal;
+    float unit = u_shape[1].z * toScene;
+    middle = vec3((u_shape[1].xy - vec2(s_vanishX, s_vanishY)) * toScene, depth);
+    vec3 across = vec3(u_shape[2].x, u_shape[2].y, 0.0) * unit;
+    vec3 down = vec3(-u_shape[2].y, u_shape[2].x, 0.0) * unit;
+    vec3 away = vec3(0.0, 0.0, unit);
+    float face = s_threeD > 0.5 ? u_shape[1].w : 0.0;
+    if (face > 0.0) {
+      // The camera sees a point p at q = A (p - c) + b, c the pivot at the hole's depth, so what it sees
+      // where the camera at rest would (q = p) stands at c + A^T (p - b)
+      vec3 seen = middle - vec3(pose0.w, pose1.w, pose2.w);
+      vec3 faced = vec3(0.0, 0.0, s_holeDepth) + pose0.xyz * seen.x + pose1.xyz * seen.y + pose2.xyz * seen.z;
+      middle = mix(middle, faced, face);
+      across = mix(across, pose0.xyz * across.x + pose1.xyz * across.y, face);
+      down = mix(down, pose0.xyz * down.x + pose1.xyz * down.y, face);
+      away = mix(away, pose2.xyz * away.z, face);
+    }
+    frame = mat3(across, down, away);
+  }
+
+  // The place along the Hilbert curve over SHAPE_CURVE cells a side of the cell given, as shape_spread.ts
+  // lays the shapes' places along it (hilbertIndex there)
+  int curveKey (ivec2 cell) {
+    int x = cell.x;
+    int y = cell.y;
+    int key = 0;
+    for (int s = SHAPE_CURVE / 2; s > 0; s /= 2) {
+      int rx = (x & s) > 0 ? 1 : 0;
+      int ry = (y & s) > 0 ? 1 : 0;
+      key += s * s * ((3 * rx) ^ ry);
+      if (ry == 0) {
+        if (rx == 1) {
+          x = SHAPE_CURVE - 1 - x;
+          y = SHAPE_CURVE - 1 - y;
+        }
+        int swap = x;
+        x = y;
+        y = swap;
+      }
+    }
+    return key;
+  }
+
+  // Where the camera sees a point of the scene, the camera at the origin looking along z: in 3D through the
+  // pose, q = A (p - c) + b with c the pivot at the hole's depth; the flat mode's scene is its camera's
+  vec3 seenAt (vec3 p) {
+    if (s_threeD < 0.5) return p;
+    vec3 d = p - vec3(0.0, 0.0, s_holeDepth);
+    return vec3(dot(u_pose[0].xyz, d), dot(u_pose[1].xyz, d), dot(u_pose[2].xyz, d)) + vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+  }
+
+  // The shape's middle and frame as the camera sees them, in its own space
+  void seenShape (vec3 middle, mat3 frame, out vec3 seenMiddle, out mat3 seenFrame) {
+    seenMiddle = seenAt(middle);
+    seenFrame = frame;
+    if (s_threeD > 0.5) seenFrame = transpose(mat3(u_pose[0].xyz, u_pose[1].xyz, u_pose[2].xyz)) * frame;
+  }
+
+  // Where the viewer sees a point, "seen" in the camera's space, on the plane of the shape seen at
+  // "seenMiddle" with "seenFrame": the point of that plane on the camera's ray through it; w is 0 for a point
+  // behind the camera or a ray that does not reach the plane
+  vec4 ontoShape (vec3 seen, vec3 seenMiddle, mat3 seenFrame) {
+    vec3 facing = cross(seenFrame[0], seenFrame[1]);
+    float along = dot(facing, seen);
+    if (seen.z <= 0.0 || abs(along) <= 0.000001) return vec4(0.0);
+    float onto = dot(facing, seenMiddle) / along;
+    return onto > 0.0 ? vec4(seen * onto, 1.0) : vec4(0.0);
+  }
+
+  // How far the shape that gathers (A, or B while A is the field) reaches a particle at "p", as the share of
+  // Shape times Shape Share it claims there. It is reckoned where the particle is seen on the shape, its
+  // camera's ray carried to the shape's plane, so a particle at any depth that the viewer sees by the shape
+  // is near it: all of it over the shape's box, thinning with the distance from the box there to none at
+  // Reach, as a pull fades, so no edge of the field stands lit round the shape; 0 beyond, and behind the
+  // camera. "key" is its spot's place along the shape's curve, laid onto the box's rim from outside it
+  float shapeSpot (vec3 p, out int key) {
+    key = 0;
+    vec3 middle;
+    mat3 frame;
+    shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
+    // A frame turned only part of the way to a camera behind it can fold flat: it claims nothing
+    float unit = u_shape[1].z * s_holeDepth * u_shape[5].x / s_focal;
+    if (abs(determinant(frame)) <= 0.001 * unit * unit * unit) return 0.0;
+    vec3 seenMiddle;
+    mat3 seenFrame;
+    seenShape(middle, frame, seenMiddle, seenFrame);
+    vec4 onShape = ontoShape(seenAt(p), seenMiddle, seenFrame);
+    if (onShape.w <= 0.0) return 0.0;
+    vec3 spot = inverse(seenFrame) * (onShape.xyz - seenMiddle);
+    float reach = u_shape[6].x;
+    float wide = u_shape[4].x > 0.0 ? u_shape[6].y : u_shape[6].z;
+    vec2 box = vec2(0.5 * wide, 0.5);
+    float apart = length(max(abs(spot.xy) - box, 0.0));
+    if (apart >= reach) return 0.0;
+    float side = max(wide, 1.0);
+    key = curveKey(clamp(ivec2((clamp(spot.xy, -box, box) / side + 0.5) * float(SHAPE_CURVE)), 0, SHAPE_CURVE - 1));
+    return 1.0 - smoothstep(0.0, reach, apart);
+  }
+`
 
 export const fieldStepFragmentShaderSource = `#version 300 es
   precision lowp float;
@@ -122,7 +278,7 @@ export const fieldStepVertexShaderSource = (ride: string, behind: string) => `#v
 
   in vec4 a_place;   // x, y, z in scene units, the particle's own share of the flight speed
   in vec4 a_drift;   // the sideways speed the holes gave it (x, y, z per 60 Hz frame), its alpha
-  in vec3 a_look;    // pulse phase, pulse speed, its colour's bytes
+  in vec3 a_look;    // pulse phase, the shape's claim on it (CLAIMED plus its rank, 0 the field's), its colour's bytes
 
   uniform vec4 u_step[${STEP_VECTOR_COUNT}];  // the step's numbers, four to a vec4, each read by its name (s_<name>)
   uniform vec4 u_pose[3];       // 3D: the camera's pose row by row, a turn and an offset
@@ -138,9 +294,11 @@ export const fieldStepVertexShaderSource = (ride: string, behind: string) => `#v
   // radius in its height, the circle's turns a second, the scene's clock at the step before; [4] how many
   // places A and B hold (0: the field) and the side of the square each place stands for, in its height;
   // [5] its depth as a share of the hole's, the spreads of the circle's radius and its pace, the share that
-  // circles clockwise
-  uniform vec4 u_shape[6];
+  // circles clockwise; [6] Reach, the widths of A's and B's boxes, and the core of its pull, all in its
+  // height; [7] the share it held and how far from A to B it stood at the step before
+  uniform vec4 u_shape[8];
   uniform highp sampler2D u_shapePoints;  // the places of A in its first half of rows, of B in its second
+  uniform highp sampler2D u_shapeTally;   // the census of the field round the shape, summed along its curve (field_feedback.ts)
 ${ride}${behind}
   out vec4 v_place;
   out vec4 v_drift;
@@ -272,13 +430,7 @@ ${STEP_DEFINES}
   }
 
 
-  // A number in [0, 1) drawn from a word
-  float drawn (uint word) {
-    word = ((word >> ((word >> 28u) + 4u)) ^ word) * 277803737u;
-    word = (word >> 22u) ^ word;
-    return float(word >> 8u) / 16777216.0;
-  }
-
+${DRAWN_GLSL}
   // The next number in [0, 1) of the sequence kept in "word"
   float nextOf (inout uint word) {
     word = word * 747796405u + 2891336453u;
@@ -298,12 +450,15 @@ ${STEP_DEFINES}
   }
 
   // Numbers in [0, 1) of this particle alone, the same in every step, each from a word of its own: its own
-  // light (Light Spread) and its own width (Size Spread)
+  // light (Light Spread), its own width (Size Spread) and its own pace of pulsing (Pulse)
   float ownLight () {
     return drawn(uint(gl_VertexID) * 2654435761u + 2654435769u);
   }
   float ownWidth () {
     return drawn(uint(gl_VertexID) * 3266489917u + 668265263u);
+  }
+  float ownPulse () {
+    return drawn(uint(gl_VertexID) * 1103515245u + 12345u);
   }
 
   // A number in [0, 1) of this particle alone, the same in every step: the share seen through the lens
@@ -362,38 +517,17 @@ ${STEP_DEFINES}
   }
 
   // ---- A shape the field gathers into (Shape) ----
-  // A share of the field, chosen by each particle's own number, leaves the field's laws for a place in a
-  // shape (Shape A, Shape B) and is drawn there as by a damped spring. Its place is its rank's along each
-  // shape's curve (shape_table.ts lays the places along a Hilbert curve), scattered over the square of the
-  // shape that place stands for and by Spread, and a morph moves it from its place in A to its place in B.
-  // It runs a small circle round its place (Stir) that the spring does not see, since what stands still
-  // draws nothing; let go, it goes back to the field's laws where it stands, with its speed share kept.
-
-  // A particle's own two numbers in [0, 1), the same in every step: its rank along a shape's curve, and the
-  // share of the field below which the shape holds it. They are the multiples of its number by the plastic
-  // number's powers (the R2 sequence), as even as numbers come two at once, so the particles any share holds
-  // have ranks as even along the curve as the whole field's
-  float ownRank () {
-    return float((uint(gl_VertexID) * 3242174889u) >> 8u) / 16777216.0;
-  }
-  float ownShape () {
-    return float((uint(gl_VertexID) * 2447445414u) >> 8u) / 16777216.0;
-  }
-
-  // The share of the way from A to B this particle has gone: each starts at a moment of its own, spread over
-  // Stagger of the morph, and covers its way in the rest
-  float shapeMine () {
-    float stagger = u_shape[0].z;
-    if (stagger <= 0.0) return u_shape[0].y;
-    float moment = drawn(uint(gl_VertexID) * 2146121005u + 2221713035u);
-    return clamp((u_shape[0].y - moment * stagger) / max(1.0 - stagger, 0.0001), 0.0, 1.0);
-  }
-
-  // Whether the shape holds a particle that has gone this share of the way: an empty slot is the field,
-  // which keeps what has gone less than half way from an empty A, or more than half way to an empty B
-  bool shapeHolds (float mine) {
-    return mine < 0.5 ? u_shape[4].x > 0.0 : u_shape[4].y > 0.0;
-  }
+  // A share of the field round a shape, chosen by each particle's own number, leaves the field's laws for a
+  // place in the shape (Shape A, Shape B) and is pulled there as toward a hole, the pull falling with
+  // distance by Pull Falloff, until within its core a damped spring settles it. The shape claims a particle
+  // where it stands as it comes to hold it, and only within Reach of it as the viewer sees it (shapeSpot,
+  // main): its rank along the shape's curve
+  // (shape_table.ts lays the places along a Hilbert curve) is its own spot's, so the shape takes the matter
+  // nearest it and each particle the place nearest along the curve to where it stood. Its place is
+  // scattered over the square of the shape that place stands for and by Spread, and a morph moves it from
+  // its place in A to its place in B. It runs a small circle round its place (Stir) that the pull does not
+  // see, since what stands still draws nothing; let go, it goes back to the field's laws where it stands,
+  // with its speed share kept, and its claim with it.
 
   // The place of rank "rank" (0 to 1) along a shape's curve, slot 0 for A and 1 for B, in the shape's height
   vec2 shapePlace (float rank, float count, int slot) {
@@ -401,40 +535,32 @@ ${STEP_DEFINES}
     return texelFetch(u_shapePoints, ivec2(index % SHAPE_SIDE, index / SHAPE_SIDE + slot * SHAPE_SIDE), 0).xy;
   }
 
-  // The shape in the scene as the camera of the pose given row by row faces it: where its middle stands, and
-  // a unit of its height across it, down it and toward its far side, the columns of "frame". It is laid on
-  // the screen at Depth of the black hole's, which is where it stands in the flat mode and for the 3D camera
-  // at rest, and in 3D Face Camera turns it to face the camera as it stands
-  void shapeFrame (vec4 pose0, vec4 pose1, vec4 pose2, out vec3 middle, out mat3 frame) {
-    float depth = s_holeDepth * u_shape[5].x;
-    float toScene = depth / s_focal;
-    float unit = u_shape[1].z * toScene;
-    middle = vec3((u_shape[1].xy - vec2(s_vanishX, s_vanishY)) * toScene, depth);
-    vec3 across = vec3(u_shape[2].x, u_shape[2].y, 0.0) * unit;
-    vec3 down = vec3(-u_shape[2].y, u_shape[2].x, 0.0) * unit;
-    vec3 away = vec3(0.0, 0.0, unit);
-    float face = s_threeD > 0.5 ? u_shape[1].w : 0.0;
-    if (face > 0.0) {
-      // The camera sees a point p at q = A (p - c) + b, c the pivot at the hole's depth, so what it sees
-      // where the camera at rest would (q = p) stands at c + A^T (p - b)
-      vec3 seen = middle - vec3(pose0.w, pose1.w, pose2.w);
-      vec3 faced = vec3(0.0, 0.0, s_holeDepth) + pose0.xyz * seen.x + pose1.xyz * seen.y + pose2.xyz * seen.z;
-      middle = mix(middle, faced, face);
-      across = mix(across, pose0.xyz * across.x + pose1.xyz * across.y, face);
-      down = mix(down, pose0.xyz * down.x + pose1.xyz * down.y, face);
-      away = mix(away, pose2.xyz * away.z, face);
-    }
-    frame = mat3(across, down, away);
+${SHAPE_SPOT_GLSL}
+  // The rank of a particle the shape claims with its spot at "key" along the curve: the share of what the
+  // shape comes to claim round it that stands before it along the curve, as this frame's census counted it
+  // (field_feedback.ts), and within its bin a share of its own: the particles a shape claims take its places
+  // evenly however the field round it lies, each the place its spot's share of the way along the curve gives
+  void claimRank (int key) {
+    int bin = key >> CENSUS_SHIFT;
+    vec4 tally = texelFetch(u_shapeTally, ivec2(bin % CENSUS_SIDE, bin / CENSUS_SIDE), 0);
+    float within = drawn(uint(gl_VertexID) * 2654435761u + 40503u);
+    // With nothing counted, the spot's own share of the curve
+    float rank = tally.z > 0.0
+      ? (tally.x + tally.y * within) / tally.z
+      : (float(key) + 0.5) / float(SHAPE_CURVE * SHAPE_CURVE);
+    look.y = CLAIMED + clamp(rank, 0.0, 0.9999);
   }
 
-  // The loop of a particle the shape holds. The spring's motion is worked out exactly over the step, so it is
-  // the same at any frame rate: from x0 off its place at speed v0, after t frames it is
-  // e^(-zeta w t) (x0 cos(wd t) + (v0 + zeta w x0) sin(wd t) / wd) off it, wd = w sqrt(1 - zeta^2). The
-  // flight, the holes and the horizon leave it alone
+  // The loop of a particle the shape holds. It is pulled to its place as by a damped spring whose motion is
+  // worked out exactly over the step, so it is the same at any frame rate: from x0 off its place at speed v0,
+  // after t frames it is e^(-zeta w t) (x0 cos(wd t) + (v0 + zeta w x0) sin(wd t) / wd) off it,
+  // wd = w sqrt(1 - zeta^2). Within the core w is the rate Gather gives; beyond it w falls so the pull, w^2
+  // times the distance, falls as a hole's does with Pull Falloff, and the step takes w as it stands at the
+  // step's start. The flight, the holes and the horizon leave it alone
   void stepShape (float mine) {
     uint id = uint(gl_VertexID);
-    // In B its rank is moved along the curve by up to Shuffle of it
-    float rankA = ownRank();
+    // Its rank is its claim's; in B it is moved along the curve by up to Shuffle of it
+    float rankA = look.y - CLAIMED;
     float rankB = fract(rankA + u_shape[0].w * drawn(id * 3812015801u + 1759714725u));
     uint word = id * 1597334677u + 3266489917u;
     vec2 inCell = vec2(nextOf(word), nextOf(word)) - 0.5;
@@ -461,12 +587,13 @@ ${STEP_DEFINES}
     // frame the camera before faced and its speed are carried into the frame this one faces, so the spring
     // sees only the particle's own motion in the shape and the shape keeps up with the camera
     vec3 carried = was;
+    // A unit of the shape's height in the scene, at its depth
+    float unit = u_shape[1].z * s_holeDepth * u_shape[5].x / s_focal;
     if (inSpace && u_shape[1].w > 0.0) {
       vec3 middleWas;
       mat3 frameWas;
       shapeFrame(u_poseFrom[0], u_poseFrom[1], u_poseFrom[2], middleWas, frameWas);
       // A frame turned only part of the way to a camera behind it can fold flat: such a one carries nothing
-      float unit = u_shape[1].z * s_holeDepth * u_shape[5].x / s_focal;
       if (abs(determinant(frameWas)) > 0.001 * unit * unit * unit) {
         mat3 carry = frame * inverse(frameWas);
         carried = middle + carry * (was - middleWas);
@@ -483,6 +610,16 @@ ${STEP_DEFINES}
     float t = s_frameScale;
     float rate = u_shape[2].z;
     float zeta = u_shape[2].w;
+    // Beyond the core the pull falls as (core / distance)^falloff of the spring's at the core, the distance
+    // taken where the viewer sees the particle on the shape's plane, as the shape reaches it (shapeSpot): one
+    // far behind its place but seen on it comes up out of the depth at the spring's pace
+    float core = u_shape[6].w * unit;
+    vec3 seenMiddle;
+    mat3 seenFrame;
+    seenShape(middle, frame, seenMiddle, seenFrame);
+    vec4 onShape = ontoShape(seenAt(carried - circleWas), seenMiddle, seenFrame);
+    float apart = onShape.w > 0.0 ? length(onShape.xyz - seenAt(home)) : length(off);
+    if (apart > core) rate *= pow(core / apart, 0.5 * (s_gravityFalloff + 1.0));
     float decay = exp(-zeta * rate * t);
     float ringing = rate * sqrt(max(1.0 - zeta * zeta, 0.0));
     float swing = cos(ringing * t);
@@ -806,10 +943,10 @@ ${STEP_DEFINES}
     }
     float alpha = 0.3 + chance() * 0.7;
     float phase = chance() * TWO_PI;
-    float rate = 0.5 + chance() * 1.5;
     // 99% of particles stay near the base speed, 1% reach up to 100x
     float r = chance();
-    look = vec3(phase, rate, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
+    // Made anew, it is the field's: no shape has a claim on it
+    look = vec3(phase, 0.0, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
     if (onSheet) {
       sheetBirth(alpha);
       return;
@@ -851,7 +988,7 @@ ${STEP_DEFINES}
     // Each particle is its own width, 2 to the power of Size Spread times its number between -1 and 1
     if (s_sizeSpread > 0.0) lineWidth *= exp2(s_sizeSpread * (2.0 * ownWidth() - 1.0));
     float pulse = s_pulseIntensity != 0.0
-      ? 1.0 + sin(s_time * look.y * s_pulseSpeedMultiplier + look.x) * s_pulseIntensity * distanceFactor
+      ? 1.0 + sin(s_time * (0.5 + 1.5 * ownPulse()) * s_pulseSpeedMultiplier + look.x) * s_pulseIntensity * distanceFactor
       : 1.0;
     // and its own light, (s + 1) u^s with s three times Light Spread: the mean is kept, a few shine and most
     // are dim, so a crowd stamped brighter-of-two shows its grain instead of its brightest particle everywhere
@@ -1355,9 +1492,27 @@ ${STEP_DEFINES}
     float mine = 0.0;
     bool shaped = !onSheet && u_shape[0].x > 0.0 && ownShape() < u_shape[0].x;
     if (shaped) {
-      mine = shapeMine();
+      mine = shapeMine(u_shape[0].y);
       shaped = shapeHolds(mine);
     }
+    // It claims a particle where it stands as it comes to hold it: as Shape times Shape Share passes the
+    // particle's own number over the share the shape reaches it by there (shapeSpot), or the morph passes its
+    // share of the way. One the shape held by those at the step before with no claim was not reached then and
+    // stays the field's, so the flight runs on through a shape that holds. One it does not hold is the
+    // field's, and a shape that gathers again claims it anew where it then stands
+    // A shape that holds as it held at the step before comes to hold nothing, and asks no particle where it
+    // stands
+    if (shaped && look.y < CLAIMED) {
+      shaped = false;
+      if (u_shape[7].x != u_shape[0].x || u_shape[7].y != u_shape[0].y) {
+        int key;
+        float reached = ownShape() / max(shapeSpot(place.xyz, key), 0.000001);
+        bool before = reached < u_shape[7].x && shapeHolds(shapeMine(u_shape[7].y));
+        shaped = reached < u_shape[0].x && !before;
+        if (shaped) claimRank(key);
+      }
+    }
+    if (!shaped) look.y = 0.0;
     if (!onSheet && !shaped && s_burst > 0.0 && held && drawn((uint(gl_VertexID) * 2891336453u) ^ (uint(s_burstSeed) * 747796405u + 1013904223u)) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();
@@ -1419,5 +1574,85 @@ export const ringDepositFragmentShaderSource = `#version 300 es
 
   void main () {
     light = vec4(v_amount);
+  }
+`
+
+// The census of the field round a shape: each particle the shape did not yet hold by its numbers alone at the
+// step before (its own number and its share of a morph's way, neither of which has to do with where it
+// stands) adds to the bin of its spot along the curve of the shape that gathers the share the shape reaches
+// it by there (shapeSpot): the field the step's claims come from, as likely to be claimed where it stands as
+// the shape reaches it. The claims rank themselves by it (claimRank)
+export const shapeCensusVertexShaderSource = `#version 300 es
+  precision highp float;
+  precision highp int;
+
+  in vec4 a_place;
+  in vec3 a_look;
+  uniform vec4 u_step[${STEP_VECTOR_COUNT}];
+  uniform vec4 u_pose[3];
+  uniform vec4 u_shape[8];
+
+${STEP_DEFINES}
+  // The speed share that marks a particle living on the sheet, whose place is in the hole's equator
+  const float SHEET_PLACE = -2.0;
+  out float v_share;
+${DRAWN_GLSL}
+${SHAPE_SPOT_GLSL}
+  void main () {
+    gl_PointSize = 1.0;
+    int key;
+    bool held = ownShape() < u_shape[7].x && shapeHolds(shapeMine(u_shape[7].y));
+    v_share = held || a_place.w == SHEET_PLACE ? 0.0 : shapeSpot(a_place.xyz, key);
+    if (v_share <= 0.0) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    int bin = key >> CENSUS_SHIFT;
+    gl_Position = vec4((vec2(bin % CENSUS_SIDE, bin / CENSUS_SIDE) + 0.5) / float(CENSUS_SIDE) * 2.0 - 1.0, 0.0, 1.0);
+  }
+`
+
+export const shapeCensusFragmentShaderSource = `#version 300 es
+  precision highp float;
+  in float v_share;
+  out vec4 count;
+  void main () {
+    count = vec4(v_share);
+  }
+`
+
+// The census's rows of bins, each summed into a texel of one row
+export const shapeRowsFragmentShaderSource = `#version 300 es
+  precision highp float;
+  uniform highp sampler2D u_census;
+  out vec4 total;
+  void main () {
+    int row = int(gl_FragCoord.x);
+    float sum = 0.0;
+    for (int column = 0; column < ${SHAPE_CENSUS_SIDE}; column++) sum += texelFetch(u_census, ivec2(column, row), 0).r;
+    total = vec4(sum);
+  }
+`
+
+// The tally a claim reads, a texel to a bin: how many the census counted before the bin along the curve, how
+// many in it, and how many in all
+export const shapeTallyFragmentShaderSource = `#version 300 es
+  precision highp float;
+  uniform highp sampler2D u_census;
+  uniform highp sampler2D u_rows;
+  out vec4 tally;
+  void main () {
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    float before = 0.0;
+    float whole = 0.0;
+    for (int row = 0; row < ${SHAPE_CENSUS_SIDE}; row++) {
+      float sum = texelFetch(u_rows, ivec2(row, 0), 0).r;
+      whole += sum;
+      if (row < at.y) before += sum;
+    }
+    for (int column = 0; column < ${SHAPE_CENSUS_SIDE}; column++) {
+      if (column < at.x) before += texelFetch(u_census, ivec2(column, at.y), 0).r;
+    }
+    tally = vec4(before, texelFetch(u_census, at, 0).r, whole, 0.0);
   }
 `

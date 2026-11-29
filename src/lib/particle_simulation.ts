@@ -45,6 +45,10 @@ export interface ShapeStep {
   stirSpread: number
   stirRateSpread: number
   clockwise: number
+  // How far round its box the shape claims particles, and the core of its pull, beyond which the pull falls
+  // with distance as a hole's does, both in its height
+  reach: number
+  core: number
 }
 
 export function createShapeStep (): ShapeStep {
@@ -70,7 +74,9 @@ export function createShapeStep (): ShapeStep {
     depth: 1,
     stirSpread: 0,
     stirRateSpread: 0,
-    clockwise: 0.5
+    clockwise: 0.5,
+    reach: 1,
+    core: 1
   }
 }
 
@@ -94,7 +100,6 @@ export interface ParticleField {
   z: Float32Array
   alpha: Float32Array
   pulsePhase: Float32Array
-  pulseSpeed: Float32Array
   speedMultiplier: Float32Array
   color: Uint32Array
   // Sideways speed the black holes gave a particle, in world units per 60 Hz frame; kept only while
@@ -413,7 +418,6 @@ export function spawnParticle (field: ParticleField, i: number, z: number, spawn
   field.color[i] = samplePaletteColor(spawn.palette, random)
   field.alpha[i] = 0.3 + nextRandom(random) * 0.7
   field.pulsePhase[i] = nextRandom(random) * Math.PI * 2
-  field.pulseSpeed[i] = 0.5 + nextRandom(random) * 1.5
 
   // 99% of particles stay near the base speed, 1% reach up to 100x
   const r = nextRandom(random)
@@ -435,7 +439,6 @@ export function createParticleField (): ParticleField {
     z: new Float32Array(0),
     alpha: new Float32Array(0),
     pulsePhase: new Float32Array(0),
-    pulseSpeed: new Float32Array(0),
     speedMultiplier: new Float32Array(0),
     color: new Uint32Array(0),
     vx: new Float32Array(0),
@@ -455,7 +458,6 @@ export function setParticleCount (field: ParticleField, requested: number, spawn
     field.z = growFloats(field.z, count)
     field.alpha = growFloats(field.alpha, count)
     field.pulsePhase = growFloats(field.pulsePhase, count)
-    field.pulseSpeed = growFloats(field.pulseSpeed, count)
     field.speedMultiplier = growFloats(field.speedMultiplier, count)
     field.vx = growFloats(field.vx, count)
     field.vy = growFloats(field.vy, count)

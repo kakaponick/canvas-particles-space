@@ -456,13 +456,16 @@ export interface ParticleState extends FlowState {
   planetHazeColor: string
   planetParallax: number
   // A shape the field gathers into (shape_spec.ts, shape_table.ts, field_step.ts): how much of its matter it holds
-  // (0 = none) and the share of the field that is; the two shapes as written ('' = the field) and how far it is
+  // (0 = none), the share of the field round it that is and how far round its box that field reaches, in its
+  // height; the two shapes as written ('' = the field) and how far it is
   // from A to B, how far its particles take turns at that and how far each keeps its share of the way along
   // the shape; its middle in shares of the frame, its height as a share of the frame's and its turn in degrees;
-  // the seconds a particle takes to settle and how far it runs past; its scatter, its particles' own circling
+  // the seconds a particle takes to settle and how far it runs past, and the core of its pull in its height,
+  // beyond which the pull falls with distance as a hole's does; its scatter, its particles' own circling
   // and its turns a second, as shares of its height; and in 3D how far it turns to face the camera
   shape: number
   shapeShare: number
+  shapeReach: number
   shapeA: string
   shapeB: string
   shapeMorph: number
@@ -474,6 +477,7 @@ export interface ParticleState extends FlowState {
   shapeTurn: number
   shapeGather: number
   shapeBounce: number
+  shapeCore: number
   shapeSpread: number
   shapeStir: number
   shapeStirRate: number
@@ -1001,7 +1005,8 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   planetHazeColor: '#8fb8ff',
   planetParallax: 20,
   shape: 0,
-  shapeShare: 0.5,
+  shapeShare: 1,
+  shapeReach: 1,
   shapeA: '',
   shapeB: '',
   shapeMorph: 0,
@@ -1013,6 +1018,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   shapeTurn: 0,
   shapeGather: 1.5,
   shapeBounce: 0.15,
+  shapeCore: 1,
   shapeSpread: 0.004,
   shapeStir: 0.006,
   shapeStirRate: 1.5,

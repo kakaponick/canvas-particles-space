@@ -26,6 +26,10 @@ export const shapeLookKey = (look: ShapeLook) =>
 // (field_feedback.ts)
 export const SHAPE_SIDE = 256
 export const SHAPE_POINTS = SHAPE_SIDE * SHAPE_SIDE
+// The cells a side of the Hilbert curve over the square a shape's box stands in, along which its places are
+// laid (shape_spread.ts) and a particle's claim is ranked (claimRank in field_step.ts): a cell is about a
+// pixel of the drawn mask, and its index stays an exact float
+export const SHAPE_CURVE = 1024
 
 export interface ShapeTable {
   // Where each place stands, x then y, in the shape's own unit: its height is 1 and its middle at 0, y down

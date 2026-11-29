@@ -13,7 +13,8 @@ import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
   FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
-  fillPalette, fillStepNumbers, ringDepositFragmentShaderSource, ringDepositVertexShaderSource
+  fillPalette, fillStepNumbers, ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
+  shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource
 } from './field_step'
 
 // The texture unit the ring's light from the field keeps
@@ -88,12 +89,19 @@ export function copyBuffer (gl: WebGL2RenderingContext, held: { buffer: WebGLBuf
   return { buffer, bytes: Math.max(bytes, 4) }
 }
 
-// What the card holds of the field between two steps, copied: every particle's record and the rings' light
+// What the card holds of the field between two steps, copied: every particle's record and the rings' light;
+// and what the step carries from the step before, the share a shape held and its morph then
 export interface FieldCopy {
   records: { buffer: WebGLBuffer | null, bytes: number } | null
   held: number
   ring: CopyTarget | null
+  shapeHeld: number
+  shapeMorph: number
 }
+// The census of the field round a shape, its rows' sums, and the tally of it the step's claims read
+export const SHAPE_CENSUS_TEXTURE_UNIT = 17
+export const SHAPE_ROWS_TEXTURE_UNIT = 18
+export const SHAPE_TALLY_TEXTURE_UNIT = 19
 
 // What a frame says about the field
 export interface FieldInput {
@@ -150,6 +158,9 @@ export interface FieldPrograms {
   step: ProgramBuild | null
   deposit: ProgramBuild | null
   cover: ProgramBuild | null
+  census: ProgramBuild | null
+  rows: ProgramBuild | null
+  tally: ProgramBuild | null
 }
 
 export function startFieldPrograms (gl: WebGL2RenderingContext): FieldPrograms {
@@ -162,7 +173,13 @@ export function startFieldPrograms (gl: WebGL2RenderingContext): FieldPrograms {
     deposit: startProgram(gl, ringDepositVertexShaderSource, ringDepositFragmentShaderSource, {
       a_deposit: ATTRIBUTE_LOCATIONS.fieldDeposit
     }),
-    cover: startProgram(gl, COVER_VERTEX, fieldStepFragmentShaderSource, {})
+    cover: startProgram(gl, COVER_VERTEX, fieldStepFragmentShaderSource, {}),
+    census: startProgram(gl, shapeCensusVertexShaderSource, shapeCensusFragmentShaderSource, {
+      a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
+      a_look: ATTRIBUTE_LOCATIONS.fieldLook
+    }),
+    rows: startProgram(gl, COVER_VERTEX, shapeRowsFragmentShaderSource, {}),
+    tally: startProgram(gl, COVER_VERTEX, shapeTallyFragmentShaderSource, {})
   }
 }
 
@@ -170,8 +187,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   const stepProgram = finishProgram(gl, programs.step)
   const depositProgram = finishProgram(gl, programs.deposit)
   const coverProgram = finishProgram(gl, programs.cover)
-  if (!stepProgram || !depositProgram || !coverProgram) {
-    for (const program of [stepProgram, depositProgram, coverProgram]) if (program) gl.deleteProgram(program)
+  const censusProgram = finishProgram(gl, programs.census)
+  const rowsProgram = finishProgram(gl, programs.rows)
+  const tallyProgram = finishProgram(gl, programs.tally)
+  const made = [stepProgram, depositProgram, coverProgram, censusProgram, rowsProgram, tallyProgram]
+  if (!stepProgram || !depositProgram || !coverProgram || !censusProgram || !rowsProgram || !tallyProgram) {
+    for (const program of made) if (program) gl.deleteProgram(program)
     return null
   }
 
@@ -204,6 +225,17 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   gl.useProgram(stepProgram)
   gl.uniform1i(uniform('u_behindShape'), SHADOW_TEXTURE_UNIT)
   gl.uniform1i(uniform('u_shapePoints'), SHAPE_TEXTURE_UNIT)
+  gl.uniform1i(uniform('u_shapeTally'), SHAPE_TALLY_TEXTURE_UNIT)
+  const censusUniforms = {
+    step: gl.getUniformLocation(censusProgram, 'u_step'),
+    pose: gl.getUniformLocation(censusProgram, 'u_pose'),
+    shape: gl.getUniformLocation(censusProgram, 'u_shape')
+  }
+  gl.useProgram(rowsProgram)
+  gl.uniform1i(gl.getUniformLocation(rowsProgram, 'u_census'), SHAPE_CENSUS_TEXTURE_UNIT)
+  gl.useProgram(tallyProgram)
+  gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_census'), SHAPE_CENSUS_TEXTURE_UNIT)
+  gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_rows'), SHAPE_ROWS_TEXTURE_UNIT)
   const setUniform4 = gl.uniform4f.bind(gl)
   const depositPhase = gl.getUniformLocation(depositProgram, 'u_phase')
 
@@ -222,6 +254,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let rideOff = false
   const pose = new Float64Array(POSE_SLOTS)
   const rows = new Float32Array(12)
+  // The camera's pose this step as the census takes it (rows ends the step holding the pose before)
+  const poseNow = new Float32Array(12)
   const paletteNumbers = new Float32Array(FIELD_PALETTE * 4)
   let paletteSent: PaletteSampler | null = null
   let staging = new Float32Array(0)
@@ -261,8 +295,36 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   gl.activeTexture(gl.TEXTURE0)
   let shapeRoom = false
   const shapeSent: [ShapeTable | null, ShapeTable | null] = [null, null]
-  const shapeNumbers = new Float32Array(24)
+
+  // The census of the field round a shape (shapeCensusVertexShaderSource): a bin for each square of the
+  // shape's curve, counted in floats added up, which a card blends only with EXT_float_blend (every desktop
+  // WebGL2 has it, Devices); its rows summed, and the tally, which the step reads
+  gl.getExtension('EXT_float_blend')
+  const censusTarget = (unit: number, width: number, height: number, format: number) => {
+    const texture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, width, height, 0, format === gl.R32F ? gl.RED : gl.RGBA, gl.FLOAT, null)
+    const framebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return { texture, framebuffer }
+  }
+  const census = censusTarget(SHAPE_CENSUS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.R32F)
+  const censusRows = censusTarget(SHAPE_ROWS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, 1, gl.R32F)
+  const tally = censusTarget(SHAPE_TALLY_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RGBA32F)
+  gl.activeTexture(gl.TEXTURE0)
+  const shapeNumbers = new Float32Array(32)
   let shapeHeldSent = -1
+  // The share the shape held and how far from A to B it stood at the step before, which tell the step what it
+  // comes to hold this step (main in field_step.ts)
+  let heldBefore = 0
+  let morphBefore = 0
 
   function readFrom (buffer: WebGLBuffer | null, location: number, size: number, offset: number) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
@@ -322,7 +384,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       staging[o + 6] = field.vz[i]
       staging[o + 7] = field.alpha[i]
       staging[o + 8] = field.pulsePhase[i]
-      staging[o + 9] = field.pulseSpeed[i]
+      // A newborn is the field's: no shape has a claim on it
+      staging[o + 9] = 0
       stagingBits[o + 10] = (field.color[i] & 0xffffff) | COLOR_KEPT
       // A newborn has drawn nothing yet
       staging.fill(0, o + 11, o + FIELD_FLOATS)
@@ -343,7 +406,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     shapeSent[slot] = table
   }
 
-  // A shape's numbers as the step takes them (u_shape in field_step.ts), and its places when they changed
+  // A shape's numbers as the step takes them (u_shape in field_step.ts), and its places when they changed.
+  // True when the step may claim particles, as the shape comes to hold more of them or a morph moves
   function sendShape (shape: ShapeStep) {
     if (shape.held <= 0) {
       if (shapeHeldSent !== 0) {
@@ -351,7 +415,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         gl.uniform4fv(stepUniforms.shape, shapeNumbers)
         shapeHeldSent = 0
       }
-      return
+      heldBefore = 0
+      return false
     }
     gl.activeTexture(gl.TEXTURE0 + SHAPE_TEXTURE_UNIT)
     gl.bindTexture(gl.TEXTURE_2D, shapeTexture)
@@ -383,8 +448,18 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     n[21] = shape.stirSpread
     n[22] = shape.stirRateSpread
     n[23] = shape.clockwise
+    n[24] = shape.reach
+    n[25] = shape.a ? shape.a.aspect : 1
+    n[26] = shape.b ? shape.b.aspect : 1
+    n[27] = shape.core
+    n[28] = heldBefore
+    n[29] = morphBefore
     gl.uniform4fv(stepUniforms.shape, n)
     shapeHeldSent = shape.held
+    const claims = shape.held !== heldBefore || shape.morph !== morphBefore
+    heldBefore = shape.held
+    morphBefore = shape.morph
+    return claims
   }
 
   // A pose as the shader takes it: a row of the turn and its share of the offset in each vec4
@@ -416,6 +491,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         settings.cameraMoveRight, settings.cameraMoveUp, settings.cameraMoveIn, settings.holeDepth, pose
       )
       sendPose(stepUniforms.pose)
+      poseNow.set(rows)
       cameraPose(
         settings.cameraYawFrom, settings.cameraPitchFrom, settings.cameraRollFrom, settings.cameraLookYawFrom, settings.cameraLookPitchFrom,
         settings.cameraMoveRightFrom, settings.cameraMoveUpFrom, settings.cameraMoveInFrom, settings.holeDepth, pose
@@ -441,7 +517,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gl.uniform4f(stepUniforms.ride, 0, 1, 1, 0)
       rideOff = true
     }
-    sendShape(settings.shape)
+    // The field round the shape is counted only for a step that may claim some of it
+    if (sendShape(settings.shape)) takeCensus(count, settings.threeD > 0)
 
     // The step reads one buffer and the feedback writes the other; nothing is drawn
     gl.bindVertexArray(stepArrays[current])
@@ -455,6 +532,39 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindVertexArray(null)
     current = 1 - current
+  }
+
+  // Counts the field round a shape as the step is about to find it, for the claims it makes (claimRank in
+  // field_step.ts): the census, its rows summed, and the tally. Leaves the step's program in use, the frame
+  // buffer unbound (the step reads the tally) and the viewport for the caller to set
+  function takeCensus (count: number, inSpace: boolean) {
+    gl.useProgram(censusProgram)
+    gl.uniform4fv(censusUniforms.step, numbers)
+    if (inSpace) gl.uniform4fv(censusUniforms.pose, poseNow)
+    gl.uniform4fv(censusUniforms.shape, shapeNumbers)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, census.framebuffer)
+    gl.viewport(0, 0, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.blendFunc(gl.ONE, gl.ONE)
+    gl.bindVertexArray(stepArrays[current])
+    gl.drawArrays(gl.POINTS, 0, count)
+    // The sums are written, not blended
+    gl.disable(gl.BLEND)
+    gl.bindVertexArray(coverArray)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, censusRows.framebuffer)
+    gl.viewport(0, 0, SHAPE_CENSUS_SIDE, 1)
+    gl.useProgram(rowsProgram)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, tally.framebuffer)
+    gl.viewport(0, 0, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE)
+    gl.useProgram(tallyProgram)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.bindVertexArray(null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.useProgram(stepProgram)
   }
 
   function lightRing (input: FieldInput) {
@@ -497,10 +607,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   }
 
   function save (into: FieldCopy | null): FieldCopy {
-    const copy = into ?? { records: null, held: 0, ring: null }
+    const copy = into ?? { records: null, held: 0, ring: null, shapeHeld: 0, shapeMorph: 0 }
     copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
     copyBytes(gl, buffers[current], copy.records.buffer, held * FIELD_STRIDE)
     copy.held = held
+    copy.shapeHeld = heldBefore
+    copy.shapeMorph = morphBefore
     if (ringKept) {
       copy.ring = copyTarget(gl, copy.ring, RING_BINS, 2, gl.R16F)
       copyPixels(gl, ringFramebuffer, copy.ring.framebuffer, RING_BINS, 2)
@@ -512,6 +624,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     reserve(copy.held)
     if (copy.records) copyBytes(gl, copy.records.buffer, buffers[current], copy.held * FIELD_STRIDE)
     held = copy.held
+    heldBefore = copy.shapeHeld
+    morphBefore = copy.shapeMorph
     if (ringKept && copy.ring) copyPixels(gl, copy.ring.framebuffer, ringFramebuffer, RING_BINS, 2)
   }
 
@@ -532,9 +646,11 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.deleteFramebuffer(ringFramebuffer)
     gl.deleteTexture(ringTexture)
     gl.deleteTexture(shapeTexture)
-    gl.deleteProgram(stepProgram)
-    gl.deleteProgram(depositProgram)
-    gl.deleteProgram(coverProgram)
+    for (const target of [census, censusRows, tally]) {
+      gl.deleteFramebuffer(target.framebuffer)
+      gl.deleteTexture(target.texture)
+    }
+    for (const program of made) gl.deleteProgram(program)
   }
 
   return { step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, dispose }

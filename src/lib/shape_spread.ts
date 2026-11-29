@@ -1,19 +1,17 @@
 // A shape's places spread over its drawn mask (shape_table.ts draws it): SHAPE_POINTS places, one to a square
 // of a grid, each at a place of its own in its square, as densely as the mask is light, laid in the order of
-// a Hilbert curve over its box, so places near in the list stand near on the shape. The field's step reads a
-// particle's place from its own rank in that list (field_step.ts), and a particle of the same rank stands at
-// the same share of the way along the curve in either shape, which is what lets one shape melt into another.
-// This module touches no page: shape_worker.ts runs it off the main thread.
+// a Hilbert curve over the square its box stands in, so places near in the list stand near on the shape. The
+// field's step reads a particle's place from its rank in that list, which is its own spot's place along the
+// same curve where the shape claimed it (claimRank in field_step.ts), and a particle of the same rank stands
+// at the same share of the way along the curve in either shape, which is what lets one shape melt into
+// another. This module touches no page: shape_worker.ts runs it off the main thread.
 import { createRandom, nextRandom } from './random'
-import { SHAPE_POINTS, type ShapeTable } from './shape_spec'
+import { SHAPE_CURVE as CURVE_SIDE, SHAPE_POINTS, type ShapeTable } from './shape_spec'
 
 // What of a pixel counts as part of the shape's box, of 255: below it is the faint edge of anti-aliasing
 const INK_FLOOR = 8
 // An opaque picture's alpha is 255 everywhere; one with a pixel below this is a cut-out, read by its alpha
 const OPAQUE = 250
-// The Hilbert curve's grid a side: places in one cell of it are left in the order they were found, and a
-// cell is about a pixel of the mask
-const CURVE_SIDE = 1024
 // The most tries the grid takes, about a tenth of a second off the main thread: a shape whose ink is a small
 // share of its box (a few dots far apart) would take tries without end, so past this its squares grow and it
 // holds fewer places than SHAPE_POINTS

@@ -1874,6 +1874,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       shape.stirSpread = state.shapeStirSpread
       shape.stirRateSpread = state.shapeStirRateSpread
       shape.clockwise = state.shapeStirClockwise
+      shape.reach = state.shapeReach
+      shape.core = state.shapeCore
     }
 
     // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn

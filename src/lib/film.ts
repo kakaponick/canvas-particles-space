@@ -2519,11 +2519,12 @@ Recipes
                            "tracks": { "companionDistance": [[0, 9], [10, 0, "in"]] }
   Slow motion at a moment: "speed": [[0, 1], [4, 1], [5, 0.15], [8, 0.15], [9, 1]]
   The field gathers into words and back:
-                           "settings": { "shapeA": "ТЫ", "shapeShare": 0.6 },
+                           "settings": { "shapeA": "ТЫ", "baseSpeed": 0, "blackHoleSize": 0, "lensingEnabled": false },
                            "tracks": { "shape": [[1, 0], [3, 1, "linear"], [8, 1], [10, 0, "linear"]] }
-                           (each particle leaves the flight for its place in the word at its own moment of the
-                           ramp and flies back into the flight on the way down; shapeB with shapeMorph turns the
-                           word into another shape; .claude/skills/space-scene/references/knobs.md, "A shape")
+                           (the standing field round the word falls into it as toward a hole at its own moment of
+                           the ramp, the nearest first, each particle to the place its own spot stands for, and
+                           stays where it is let go on the way down; shapeB with shapeMorph turns the word into
+                           another shape; .claude/skills/space-scene/references/knobs.md, "A shape")
   The flight alone slowed: "tracks": { "baseSpeed": [[0, 6], [4, 6], [5, 0.5], [8, 0.5], [9, 6]] }
                            (a particle's light is its own speed on the screen, so the slowed field dims)
   A wave from the hole:    "intro": false, "settings": { "gridSheet": 0.5 },

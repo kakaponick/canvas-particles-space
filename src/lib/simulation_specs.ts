@@ -345,7 +345,8 @@ export const SIMULATION_SETTING_SPECS = {
   planetParallax: spoken(spec('Tilt Parallax', 0, 60, 1, fixed(0, '°'), 'Swing round it at a phone\'s full tilt'), 'Planet Tilt Parallax'),
   // A shape the field gathers into (shape_spec.ts, field_step.ts)
   shape: spec('Shape', 0, 1, 0.01, percentOfOne, 'Gathers its share of the field; 0 = none'),
-  shapeShare: spoken(spec('Share', 0, 1, 0.01, percentOfOne, 'Share of the field the shape takes'), 'Shape Share'),
+  shapeShare: spoken(spec('Share', 0, 1, 0.01, percentOfOne, 'Share of the field round it it takes'), 'Shape Share'),
+  shapeReach: curved(spoken(spec('Reach', 0.02, 4, 0.01, percentOfOne, 'How far round it particles are taken from'), 'Shape Reach'), 2),
   shapeMorph: spoken(spec('Morph', 0, 1, 0.01, percentOfOne, 'From shape A (0%) to shape B (100%)'), 'Shape Morph'),
   shapeStagger: spoken(spec('Stagger', 0, 1, 0.01, percentOfOne, 'Higher: particles leave one after another'), 'Shape Stagger'),
   shapeShuffle: spoken(spec('Shuffle', 0, 1, 0.01, percentOfOne, 'Higher: a morph swarms; lower: melts'), 'Shape Shuffle'),
@@ -355,6 +356,7 @@ export const SIMULATION_SETTING_SPECS = {
   shapeTurn: spoken(spec('Turn', -180, 180, 0.5, fixed(1, '°'), 'Turns it on the screen; + = clockwise'), 'Shape Turn'),
   shapeGather: curved(spoken(spec('Gather', 0.05, 20, 0.05, fixed(2, ' s'), 'Seconds a particle takes to settle'), 'Shape Gather'), 2),
   shapeBounce: spoken(spec('Bounce', 0, 0.95, 0.01, percentOfOne, 'How far particles run past their place'), 'Shape Bounce'),
+  shapeCore: curved(spoken(spec('Core', 0.02, 3, 0.01, percentOfOne, 'Lower: farther particles fall in later'), 'Shape Core'), 2),
   shapeSpread: curved(spoken(spec('Spread', 0, 0.3, 0.001, percentOfOneFine, 'Scatter round each place, of its height'), 'Shape Spread'), 2),
   shapeStir: curved(spoken(spec('Stir', 0, 0.1, 0.001, percentOfOneFine, 'Circle each particle runs, of its height'), 'Shape Stir'), 2),
   shapeStirRate: curved(spoken(spec('Stir Rate', 0, 10, 0.05, fixed(2, ' /s'), 'Turns a second; higher: a brighter shape'), 'Shape Stir Rate'), 2),

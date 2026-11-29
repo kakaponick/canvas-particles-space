@@ -162,16 +162,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   to 0 for a fall that is a picture, not a body near the speed of light.
 - Where: `drop` in clip 3 of `films/meditation_4d` at commit 0218510.
 
-### A gather filled the frame with crossing streaks (2026-11-29)
-- Wanted / got: the standing field gathering into a wide shape; got one to two seconds of a frame full of
-  long streaks crossing in every direction, the shape lost in them.
-- Cause: each particle flies to a place anywhere in the shape, not the nearest one, so paths cross, and
-  Trail Intensity 0.1 keeps every path on screen; 40 000 particles draw all of it.
-- Now: shorten the trails while it gathers (Trail Intensity 0.3), lengthen Shape Gather to 2 s or more and
-  spread the ramp of `shape` over 2 to 3 s, at 24 000 particles. A small shape at the middle gathers as a
-  clean radial burst at any count.
-- Where: `films/meditation_4d/clips/breath.js`.
-
 ### Timing a pass on the graphics card (2026-11-28)
 - Wanted / got: what the composite pass and its effects cost a frame; got one state measuring 0.30 ms and
   0.68 ms a second apart, and a frame's `TIME_ELAPSED` round `advance` reading 4 ms for 1.5 ms of draws.
