@@ -137,6 +137,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A reel made with the browser forbidden (2026-11-29)
+- Wanted / got: the operator forbade the browser mid-task ("использование браузера запрещено"); `plan.mjs`
+  planned each clip, but `space.mjs describe` turned out to go through the film server's headless Chrome
+  too (one call was made before that was known), `plan.mjs films/<reel>` answers `Unknown key "clips"`, and
+  `voice.mjs mix` reads a reel's marks through `space.mjs check`, a browser again.
+- Now: read ranges and units from `src/lib/simulation_specs.ts` (`grep -n "  <key>:"`), plan every clip on its
+  own, and add a reel's clip lengths by hand (less each dissolve). Still missing: `describe` and a reel's plan
+  in Node, and `mix` reading the marks through `plan.mjs`, so a voiced reel can be mixed with no browser.
+- Where: `.claude/skills/space-scene/scripts/space.mjs` (describe), `plan.mjs`, `reelMarks` in `scripts/voice.mjs`.
+
 ### A check of a clip and its reel wrote the clip over the reel (2026-11-29)
 - Wanted / got: one call that checks a changed clip and the reel it belongs to, `space.mjs check
   films/blind/clips/03_light.js films/blind/blind.json`; got "Wrote ... blind.json": the reel replaced by the

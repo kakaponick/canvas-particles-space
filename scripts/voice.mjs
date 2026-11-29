@@ -155,6 +155,8 @@ export function linesOfReel (film) {
       wait: pass,
       to: (values, seconds) => pass(seconds),
       drive: (values, seconds) => pass(seconds),
+      // A breath takes no time and returns a round's seconds, which a clip waits on
+      breathe: (values, parts) => ['in', 'hold', 'out', 'rest'].reduce((sum, part) => sum + Math.max(0, Number(parts?.[part]) || 0), 0),
       shot: (name, work) => play(work),
       slow: (speed, work) => play(work),
       caption: (text, last) => aside(last),

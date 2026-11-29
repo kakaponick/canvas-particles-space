@@ -1,0 +1,32 @@
+{
+  "size": "vertical",
+  "fps": 30,
+  "clips": [
+    {
+      "name": "только ты",
+      "film": "films/meditation_4d/clips/01_only.js"
+    },
+    {
+      "name": "медитативное состояние",
+      "film": "films/meditation_4d/clips/02_calm.js"
+    },
+    {
+      "name": "не на купюру, не на водопад",
+      "film": "films/meditation_4d/clips/03_not.js",
+      "transition": { "kind": "dissolve", "seconds": 1 }
+    },
+    {
+      "name": "дыхание",
+      "film": "films/meditation_4d/clips/04_breath.js",
+      "transition": { "kind": "dissolve", "seconds": 1.2 }
+    },
+    {
+      "name": "постулирование",
+      "film": "films/meditation_4d/clips/05_manifest.js"
+    },
+    {
+      "name": "фокус и действие",
+      "film": "films/meditation_4d/clips/06_focus.js"
+    }
+  ]
+}

@@ -372,6 +372,12 @@ Tours and language:
   Written without a preview, at the operator's word: check it before the first render.
 - `breath.js`: a calm film of a few minutes for a meditation (section 18): a 4-7-8 breath under the whole
   film, written once with `breathe()`, `calm` on (ring of matter).
+- `meditation_4d/meditation_4d.json`: a vertical reel of six clips unfolding another author's short video in
+  her cloned voice (Drama 3): "you" a warm neutron star's ball; a dive from the observable universe to it and on
+  inward to an atom, the field's flight running as fast as the frame falls through the powers of ten (Base Speed
+  from the slope of L) and the Milky Way's flows at their own size; offers swinging past as stars on long
+  ellipses; a breath; the core's bowl on the sheet and a still frame; a pull back to the cosmic web. Written
+  blind, from tracers drawn before the browser was forbidden (ring of matter, ride the well, flows).
 - `horizon.js`: a film carried by its text: words on black, a definition, a formula, a label, counters
   read from the film, a list that builds.
 - `graphics.js`: everything drawn over the picture: rings that mark radii, an arrow with a label, a chart
