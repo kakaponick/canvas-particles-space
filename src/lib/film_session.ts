@@ -374,8 +374,13 @@ export function togglePlaying () {
   // A click or a tap is the only time Safari may ask for the phone's tilt
   askDeviceTilt()
   if (!player) return
-  if (useFilmStore.getState().playing) player.pause()
-  else player.play()
+  if (useFilmStore.getState().playing) {
+    player.pause()
+    return
+  }
+  player.play()
+  // A turn the viewer kept while the film was paused eases back as it plays on
+  releaseLook()
 }
 
 // The film's settings in the Settings panel. While the mode is open the page's own settings are put aside
@@ -529,12 +534,18 @@ export function zoomFilm (factor: number) {
 // The viewer has let go: after a moment the camera's turn eases back to the film's, the short way round;
 // with reduced motion asked for, or `now`, it is back at once. The zoom stays, since a viewer zooms in to look
 // at something, and so does a globe's turn, as a globe in the hand does, until `now` (R, or the transport's
-// button) puts them back
+// button) puts them back. A paused film keeps the turn while the viewer looks at its frame, and lets it go
+// when it plays on (togglePlaying)
 export function releaseLook (now = false) {
   window.clearTimeout(lookTimer)
   cancelAnimationFrame(lookFrame)
   if (look.yaw === 0 && look.pitch === 0 && look.zoom === 1) return
-  if (now || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (now) {
+    settleLook()
+    return
+  }
+  if (!useFilmStore.getState().playing) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     settleLook()
     return
   }
@@ -584,7 +595,9 @@ export function endScrub (second: number | null) {
   scrubbing = null
   if (!player || !held) return
   if (second !== null) seekFilm(second)
-  if (held.playing) player.play()
+  if (!held.playing) return
+  player.play()
+  releaseLook()
 }
 
 // Moves by `seconds` from the second shown or sought: the seek buttons and keys

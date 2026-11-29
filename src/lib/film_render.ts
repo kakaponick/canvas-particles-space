@@ -96,6 +96,9 @@ const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
 const LOOP_WARM_PER_FRAME = 1
 // Milliseconds between two asks whether a new second scene's programs are compiled, in the film mode
 const LOOP_POLL_MS = 50
+// Fades a stretch drawn again from a copy begins earlier than the light it must outlast (fadeFrames): its first
+// step's strokes, drawn where the copy's camera jumps to the viewer's, are as old as the stretch and go too
+const TAIL_MARGIN = 2
 // Milliseconds after the film mode's wrap the next round's second scene is made, clear of the seam: making it
 // holds the main thread about 28 ms once a round (a context and its field; RTX 3070), within a 30 fps
 // film's frame
@@ -561,6 +564,27 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     handOver(next.scene)
     second = next
   }
+  // How many frames back from frame `index` light still shows in it: each of the scene's fades takes Trail
+  // Fade's share and one 8-bit step besides (fadeAlpha in scene.ts, FADE_STEP in particle_renderer.ts), so a
+  // full stroke is out after so many fades, at most 255, and a frame holds a 60 Hz fade for each 60th of a
+  // second of the scene it moves (the film's speed bends that). TAIL_MARGIN fades more cover the first step
+  // of a stretch drawn again from that far back. Only the frames from there on make the trails of `index`
+  const fadeFrames = (index: number) => {
+    const share = clamp(Number(plan.settings.trailIntensity) || 0, 0, 1)
+    let level = 255
+    let owed = TAIL_MARGIN
+    while (level > 0 && owed < 255 + TAIL_MARGIN) {
+      level = Math.max(0, Math.round(level * (1 - share) - 1))
+      owed++
+    }
+    let frames = 0
+    for (let at = index; at > 0 && owed > 0; at--) {
+      owed -= REFERENCE_FPS / plan.fps * filmSpeed(plan, loopTime(plan, at / plan.fps))
+      frames++
+    }
+    return frames
+  }
+
   // The copy a looping film's new round started from, once, after the frame that began it
   const round = () => {
     const copy = roundStart
@@ -579,7 +603,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, round }
+  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, round, fadeFrames }
 }
 
 // A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the

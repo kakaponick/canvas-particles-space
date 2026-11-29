@@ -296,16 +296,17 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
         flash(level === 0 ? 'muted' : 'volume', `${Math.round(level * 100)}%`)
         return
       }
-      // The camera zooms while the film plays
-      if ((key === '+' || key === '=' || key === '-' || key === '_') && state.zooms && state.playing) {
+      // The camera zooms, the film playing or paused
+      if ((key === '+' || key === '=' || key === '-' || key === '_') && state.zooms && state.saving === null) {
         take()
         zoomFilm(key === '-' || key === '_' ? 1 / ZOOM_KEY_STEP : ZOOM_KEY_STEP)
         releaseLook()
         return
       }
-      // The camera of a 3D film turns while it plays, and goes back to the film's a moment after the last key
+      // The camera of a 3D film turns, and goes back to the film's a moment after the last key while it plays;
+      // a paused frame keeps the turn and is drawn again through it (createLivePlayer)
       const turn = LOOK_KEYS[key.toLowerCase()]
-      if (((turn && state.looks) || (key.toLowerCase() === 'r' && (state.looks || state.zooms))) && state.playing) {
+      if (((turn && state.looks) || (key.toLowerCase() === 'r' && (state.looks || state.zooms))) && state.saving === null) {
         take()
         if (turn) {
           const degrees = event.shiftKey ? LOOK_FINE_KEY_DEGREES : LOOK_KEY_DEGREES
@@ -1314,8 +1315,8 @@ export function Stage () {
   const drag = useRef<{ id: number, x: number, y: number, turning: boolean } | null>(null)
   const dragged = useRef(false)
   const [turning, setTurning] = useState(false)
-  const looks = useFilmStore(state => state.looks && state.playing && state.saving === null)
-  const zooms = useFilmStore(state => state.zooms && state.playing && state.saving === null)
+  const looks = useFilmStore(state => state.looks && state.saving === null)
+  const zooms = useFilmStore(state => state.zooms && state.saving === null)
   // The fingers on a film that zooms, and the distance between two of them while they pinch it
   const fingers = useRef(new Map<number, { x: number, y: number }>())
   const pinch = useRef<{ distance: number } | null>(null)
@@ -1398,7 +1399,7 @@ export function Stage () {
     if (!element) return
     const onWheel = (event: WheelEvent) => {
       const state = useFilmStore.getState()
-      if (!state.zooms || !state.playing || state.saving !== null) return
+      if (!state.zooms || state.saving !== null) return
       event.preventDefault()
       // A wheel that counts in lines moves about 16 pixels a line
       zoomFilm(Math.exp(-event.deltaY * (event.deltaMode === 1 ? 16 : 1) * ZOOM_PER_WHEEL_PIXEL))
