@@ -10,8 +10,12 @@
 //   node films/meditation_4d/voice.mjs mix [voice]      writes films/meditation_4d/out/meditation_4d.wav
 // "author" paces the film's own reel; "author_b" is the same voice with the other build of the reel's key
 // moment, which speak writes as its own reel in the film's voices/, so the two can be heard side by side.
+// "questions", "evening" and "picture" are the same voice saying other texts over the same picture (texts.mjs):
+//   RUNPOD_KEY_FILE=<key file> node scripts/drama3_pod.mjs meditation_4d questions,evening,picture
+// each speak writing its own reel in voices/, paced by its takes, and each mix its own sound.
 import process from 'node:process'
 import { linesOfReel, voiceFilm } from '../../scripts/voice.mjs'
+import { EVENING, PICTURE, QUESTIONS } from './texts.mjs'
 
 const { lines, cues } = linesOfReel('meditation_4d')
 
@@ -52,9 +56,41 @@ const sample = {
 }
 const servers = process.env.DRAMA3_SERVERS?.split(',').filter(Boolean) ?? []
 // top_p 0.97 sounded far better than 0.8 in the benchmark (scripts/drama3_bench.mjs)
+// Another text says every line the clips name and nothing else, and each of its cues pairs a word the clip asks
+// for with a word of its own line, in the order the line says them
+function checked (title, text) {
+  const names = Object.keys(lines)
+  const missing = names.filter(name => !(name in text.lines))
+  const extra = Object.keys(text.lines).filter(name => !names.includes(name))
+  if (missing.length + extra.length > 0) throw new Error(`${title}: lines missing ${missing.join(', ') || '-'}, not in the film ${extra.join(', ') || '-'}`)
+  for (const [name, pairs] of Object.entries(text.cues)) {
+    const line = said(text.lines[name])
+    let after = -1
+    for (const pair of pairs) {
+      const [clip, own] = pair.split('|')
+      if (!cues[name]?.includes(clip)) throw new Error(`${title}: the clip of "${name}" asks for no cue "${clip}"`)
+      const at = line.indexOf(said(own).join(''))
+      if (at <= after) throw new Error(`${title}: "${own}" is not in "${name}" after the cue before it`)
+      after = at
+    }
+  }
+  return {
+    engine: 'drama3',
+    fields: { options: { top_p: 0.97 } },
+    say: (name, line) => `${text.tags?.[name] ?? text.tag} ${line}`,
+    servers,
+    sample,
+    lines: text.lines,
+    cues: text.cues
+  }
+}
+
 const VOICES = {
   author: { engine: 'drama3', own: true, fields: { options: { top_p: 0.97 } }, say: sayAs('a'), servers, sample },
-  author_b: { engine: 'drama3', fields: { options: { top_p: 0.97 } }, say: sayAs('b'), servers, sample }
+  author_b: { engine: 'drama3', fields: { options: { top_p: 0.97 } }, say: sayAs('b'), servers, sample },
+  questions: checked('questions', QUESTIONS),
+  evening: checked('evening', EVENING),
+  picture: checked('picture', PICTURE)
 }
 
 await voiceFilm({
