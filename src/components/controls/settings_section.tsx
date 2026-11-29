@@ -60,7 +60,7 @@ export function SettingsSwitch ({ on, onToggle, label, describedBy }: SettingsSw
       aria-label={label}
       aria-describedby={describedBy}
       // As tall as the row it sits in, so it fills the row's end instead of floating against its edge
-      className="h-7 w-12 px-0 font-mono text-xs max-sm:h-10"
+      className="h-7 w-12 px-0 font-mono text-xs max-md:h-11"
     >
       {on ? 'ON' : 'OFF'}
     </ToggleButton>
@@ -83,7 +83,7 @@ export function SettingsRow ({ label, help, children, className }: SettingsRowPr
   const search = useRowSearch(label, help)
   return (
     <div className={className} data-hint={help} data-hint-label={help ? label : undefined} {...search}>
-      <div className="flex h-7 items-center justify-between gap-2 bg-text-light/[0.06] pl-3 max-sm:h-10">
+      <div className="flex h-7 items-center justify-between gap-2 bg-text-light/[0.06] pl-3 max-md:h-11">
         <span className="min-w-0 truncate font-mono text-xs text-text-light/90"><SearchLabel text={label} /></span>
         <div className="flex shrink-0 items-center gap-2">{children(help ? helpId : undefined)}</div>
       </div>
@@ -131,8 +131,9 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
     <div role="group" aria-labelledby={label ? labelId : undefined} data-settings-group="" data-group-quiet={quiet ? '' : undefined} className="mt-5 flex flex-col gap-1 first:mt-0">
       {label && (
         <div data-group-heading="" className="flex min-h-5 items-center gap-2 pb-0.5 pl-3">
-          <p id={labelId} data-group-name="" className="shrink-0 font-mono text-[11px] font-medium uppercase leading-5 tracking-[1px] text-neon-cyan/90">{label}</p>
-          <span aria-hidden="true" className="h-px flex-1 bg-neon-cyan/25" />
+          <h4 id={labelId} data-group-name="" className="shrink-0 font-mono text-[0.6875rem] font-medium uppercase leading-5 tracking-[1px] text-neon-cyan/90">{label}</h4>
+          {/* A border, not a fill, so forced colours keep it */}
+          <span aria-hidden="true" className="h-0 flex-1 border-t border-neon-cyan/25" />
         </div>
       )}
       <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
@@ -191,17 +192,17 @@ export function SettingsFine ({ id, children }: SettingsFineProps) {
     <div ref={groupRef} data-settings-group="" className="mt-5">
       {searching
         // Among the results on a narrow screen the room goes to the rows; the label is still read
-        ? <p id={headerId} className="pl-3 font-mono text-[11px] leading-5 tracking-[0.5px] text-text-light/70 max-sm:sr-only">FINE TUNING</p>
+        ? <p id={headerId} className="pl-3 font-mono text-[0.6875rem] leading-5 tracking-[0.5px] text-text-light/70 max-md:sr-only">FINE TUNING</p>
         : (
           // Stuck under the category's bar while open, 40 px tall and 44 px for a finger on a narrow screen
-          <div ref={barRef} className={cn('-mx-3 px-3', open && ['sticky top-10 z-[4] border-b border-neon-cyan/15 max-sm:top-11', PANE_SURFACE])}>
+          <div ref={barRef} className={cn('-mx-3 px-3', open && ['sticky top-10 z-[4] border-b border-neon-cyan/15 max-md:top-11', PANE_SURFACE])}>
             <button
               id={headerId}
               type="button"
               aria-expanded={open}
               aria-controls={panelId}
               onClick={toggle}
-              className="group/fine flex h-8 w-full items-center gap-1 max-sm:h-11 text-left font-mono text-[11px] tracking-[0.5px] text-text-light/70 transition-colors duration-150
+              className="group/fine flex h-8 w-full items-center gap-1 max-md:h-11 text-left font-mono text-[0.6875rem] tracking-[0.5px] text-text-light/70 transition-colors duration-150
                 hover:text-text-light focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-neon-cyan"
             >
               {/* In the rows' 12 px gutter, so the words start on the rows' edge */}
@@ -262,20 +263,19 @@ function SettingsSection ({ id, action, children }: SettingsSectionProps) {
       aria-describedby={offNote ? offId : undefined}
       hidden={!chosen && !searching}
       data-settings-category={id}
-      className={cn('outline-none', PANE_SURFACE)}
+      className={cn('[outline:none]', PANE_SURFACE)}
     >
       {/* On a narrow screen 44 px for the finger that opens the list of categories; among the search's
           results, where it only names what is under it, 32 px, so more rows show */}
-      <div className={cn('sticky top-0 z-[5] flex h-10 items-center gap-2 border-b border-neon-cyan/25 px-3', searching ? 'max-sm:h-8' : 'max-sm:h-11', BAR_SURFACE)}>
+      <div className={cn('sticky top-0 z-[5] flex h-10 items-center gap-2 border-b border-neon-cyan/25 px-3', searching ? 'max-md:h-8' : 'max-md:h-11', BAR_SURFACE)}>
         <h3
           id={titleId}
-          className="min-w-0 flex-1 truncate font-orbitron text-xs tracking-[0.5px] text-neon-cyan"
-          style={{ textShadow: '0 0 8px rgba(0, 255, 255, 0.55)' }}
+          className="glow-category min-w-0 flex-1 truncate font-orbitron text-xs tracking-[0.5px] text-neon-cyan"
           data-hint={help}
           data-hint-label={help ? title : undefined}
           aria-describedby={help ? helpId : undefined}
         >
-          <span className={searching ? undefined : 'max-sm:hidden'}>{title}</span>
+          <span className={searching ? undefined : 'max-md:hidden'}>{title}</span>
           {!searching && (
             <button
               type="button"
@@ -283,7 +283,7 @@ function SettingsSection ({ id, action, children }: SettingsSectionProps) {
               aria-expanded={picking}
               aria-controls={CATEGORY_PICKER_ID}
               onClick={() => useSettingsNav.getState().setPicking(!picking)}
-              className="-ml-1 flex h-11 max-w-full items-center gap-2 px-1 text-left focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-neon-cyan sm:hidden"
+              className="-ml-1 flex h-11 max-w-full items-center gap-2 px-1 text-left focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-neon-cyan md:hidden"
             >
               <Icon aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />
               <span className="truncate">{title}</span>
@@ -293,12 +293,12 @@ function SettingsSection ({ id, action, children }: SettingsSectionProps) {
         </h3>
         {/* Among the search's results, where the note under the bar gives way to the rows, a category with no
             switch of its own still says that it draws nothing now: a word, not a control */}
-        {searching && !action && offNote && <span className="shrink-0 font-mono text-[11px] leading-5 tracking-[0.5px] text-text-light/70">OFF</span>}
+        {searching && !action && offNote && <span className="shrink-0 font-mono text-[0.6875rem] leading-5 tracking-[0.5px] text-text-light/70">OFF</span>}
         {action}
       </div>
       {help && <p id={helpId} className="sr-only">{help}</p>}
       <div className="flex flex-col gap-1 px-3 pb-4 pt-3">
-        {offNote && <p id={offId} data-settings-note="" className="pl-3 font-mono text-[11px] leading-5 text-text-light/80">{offNote}</p>}
+        {offNote && <p id={offId} data-settings-note="" className="pl-3 font-mono text-[0.6875rem] leading-5 text-text-light/80">{offNote}</p>}
         <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
       </div>
     </section>

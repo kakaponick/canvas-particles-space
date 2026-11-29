@@ -337,7 +337,7 @@ export const SIMULATION_SETTING_SPECS = {
   planetLatitude: spoken(spec('Facing Latitude', -90, 90, 0.1, fixed(1, '°'), 'Latitude at its middle; + = north to you'), 'Planet Facing Latitude'),
   planetLongitude: spoken(spec('Facing Longitude', -180, 180, 0.1, fixed(1, '°'), 'Longitude at its middle; + = east'), 'Planet Facing Longitude'),
   planetRoll: spoken(spec('Roll', -180, 180, 0.5, fixed(1, '°'), 'North turned on screen; + = to the left'), 'Planet Roll'),
-  planetSpin: spoken(spec('Spin', -30, 30, 0.05, fixed(2, ' °/s'), 'Degrees a second; + = the Earth\'s way'), 'Planet Spin'),
+  planetSpin: spec('Planet Spin', -30, 30, 0.05, fixed(2, ' °/s'), 'Degrees a second; + = the Earth\'s way'),
   planetSunX: spoken(spec('Sun Across', -2, 2, 0.01, fixed(2), 'Sun to the right, its radii; 1 = at limb'), 'Planet Sun Across'),
   planetSunY: spoken(spec('Sun Up', -2, 2, 0.01, fixed(2), 'Sun upward, its radii; 2 = behind it'), 'Planet Sun Up'),
   planetNight: spoken(spec('Night Light', 0, 1, 0.01, percentOfOne, 'Light its night side keeps'), 'Planet Night Light'),

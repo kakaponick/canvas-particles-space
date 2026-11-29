@@ -88,14 +88,14 @@ const SettingShape = memo(function SettingShape ({ field }: { field: SimulationS
               else event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus()
             }
           }}
-          className={`min-w-0 flex-1 resize-none bg-transparent text-right font-semibold leading-4 outline-none
+          className={`min-w-0 flex-1 resize-none bg-transparent text-right font-semibold leading-4 [outline:none]
             placeholder:font-normal placeholder:text-text-light/40 ${unreadable === null ? 'text-neon-cyan' : 'text-neon-yellow'}`}
         />
       </label>
       <p id={descriptionId} className="sr-only">{`${hint}. Enter sets it, Shift+Enter starts a new line, Escape puts it back`}</p>
       {/* Always in the accessibility tree, out of the layout while empty, so a screen reader announces the
           problem when it appears */}
-      <p id={problemId} role="status" className="px-3 pt-0.5 font-mono text-[11px] leading-4 text-neon-yellow/90 empty:sr-only">
+      <p id={problemId} role="status" className="px-3 pt-0.5 font-mono text-[0.6875rem] leading-4 text-neon-yellow/90 empty:sr-only">
         {problem}
       </p>
     </div>

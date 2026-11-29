@@ -19,7 +19,6 @@ import { INTRO_DOCK_ID, closeIntroDebugger, isInDock, toggleIntroDebugger } from
 import HintMenu from './controls/hint_menu'
 import { SETTINGS_PANE_ID, SettingsSearch } from './controls/settings_pane'
 import { useSettingsNav } from '../store/settings_nav_store'
-import { SETTINGS_PANEL_WIDTH } from '../lib/settings_width'
 import { FilmSettingsNote, FilmToggle } from './mode_shell'
 import { fullscreenTarget } from '../lib/film_page'
 import { useFractalStore } from '../store/fractal_store'
@@ -34,8 +33,8 @@ function keepOpen (event: Event) {
 // solid cyan, so the way back is always where the way in was. Forced colours drop that fill, so there the
 // open panel's button takes the system's highlight
 const SCENE_BUTTON = cn(
-  'h-9 w-9 border-neon-cyan bg-[rgba(10,10,15,0.95)] text-neon-cyan shadow-[0_0_16px_rgba(0,255,255,0.25)]',
-  'hover:bg-[rgba(0,255,255,0.12)] hover:text-neon-cyan',
+  'h-9 w-9 border-neon-cyan bg-bg-dark/95 text-neon-cyan shadow-scene-button',
+  'hover:bg-neon-cyan/[0.12] hover:text-neon-cyan',
   'aria-expanded:bg-neon-cyan aria-expanded:text-bg-dark aria-expanded:hover:bg-neon-cyan/85 aria-expanded:hover:text-bg-dark',
   'forced-colors:aria-expanded:bg-[Highlight] forced-colors:aria-expanded:text-[HighlightText] forced-colors:aria-expanded:hover:bg-[Highlight] forced-colors:aria-expanded:hover:text-[HighlightText]',
   'focus-visible:ring-2 focus-visible:ring-neon-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-bg-dark'
@@ -70,7 +69,7 @@ function SceneFps () {
   const shown = useParticleStore(state => state.fpsCounter)
   if (!shown) return null
   return (
-    <div className="flex h-9 min-w-[4.5rem] items-center justify-center bg-[rgba(10,10,15,0.8)] px-2">
+    <div className="flex h-9 min-w-[4.5rem] items-center justify-center bg-bg-dark/80 px-2">
       <MeasuredFps className="text-text-light/90" />
     </div>
   )
@@ -104,10 +103,31 @@ function makeSettingsHost () {
   return host
 }
 
-// The panel as wide as its widest row (settings_width.ts), for the panel and for the intro debugger, which
-// moves over by as much (index.css)
-const PANEL_WIDTH = `${SETTINGS_PANEL_WIDTH}px`
-if (typeof document !== 'undefined') document.documentElement.style.setProperty('--settings-width', PANEL_WIDTH)
+// The panel takes the width of its rail and its pane (settings_width.ts); the intro debugger moves over by
+// as much (index.css), following the panel as it widens or narrows
+const panelWidth = new ResizeObserver(([entry]) => {
+  document.documentElement.style.setProperty('--settings-width', `${entry.target.getBoundingClientRect().width}px`)
+})
+
+// How far the scene toolbar reaches in from the right edge, its own width (more with the frame rate shown)
+// and its offset, for the Settings header to keep its search clear of it (below)
+const toolbarReach = new ResizeObserver(([entry]) => {
+  const toolbar = entry.target as HTMLElement
+  const reach = toolbar.getBoundingClientRect().width + parseFloat(getComputedStyle(toolbar).right)
+  document.documentElement.style.setProperty('--toolbar-reach', `${reach}px`)
+})
+
+function followToolbar (toolbar: HTMLDivElement | null) {
+  toolbarReach.disconnect()
+  if (toolbar) toolbarReach.observe(toolbar)
+}
+
+// The panel's element comes and goes with the panel, in a portal that mounts after the panel opens, so it
+// is followed from its ref
+function followPanelWidth (panel: HTMLDivElement | null) {
+  panelWidth.disconnect()
+  if (panel) panelWidth.observe(panel)
+}
 
 function ControlPanel () {
   const [isOpen, setIsOpen] = useState(false)
@@ -199,7 +219,7 @@ function ControlPanel () {
       {/* The scene toolbar: one place to open and close each panel. Top right, where neither panel reaches on
           a wide screen; on a narrow one it sits over the Settings header's empty end. It never hides, and its
           order is the tab order */}
-      <div role="group" aria-label="Scene controls" className="fixed right-3 top-3 z-[60] flex gap-2">
+      <div ref={followToolbar} role="group" aria-label="Scene controls" className="fixed right-3 top-3 z-[60] flex gap-2">
         <SceneFps />
         <FilmToggle className={SCENE_BUTTON} />
         <IntroDebuggerToggle />
@@ -264,13 +284,17 @@ function ControlPanel () {
         // A column the width of its widest row, the full height of a wide screen: the header, then the rail and
         // the pane, which scroll on their own. On a narrow screen a sheet along the bottom, under the hole at its middle, so
         // the scene a setting changes stays in view above
-        style={{ width: `min(${PANEL_WIDTH}, 100vw)` }}
-        className="flex max-h-screen flex-col gap-0 overflow-hidden bg-bg-dark p-0 pointer-events-auto outline-none sm:max-w-none
-          max-sm:top-auto max-sm:bottom-0 max-sm:h-[46dvh] max-sm:!w-full max-sm:border-r-0 max-sm:border-t motion-reduce:!animate-none"
+        ref={followPanelWidth}
+        className="settings-panel flex max-h-screen w-max max-w-[100vw] flex-col gap-0 overflow-hidden bg-bg-dark p-0 pointer-events-auto [outline:none] sm:max-w-[100vw]
+          max-md:top-auto max-md:bottom-0 max-md:h-[46dvh] max-md:!w-full max-md:border-r-0 max-md:border-t motion-reduce:!animate-none"
       >
-        <SheetHeader className="h-[49px] shrink-0 flex-row max-sm:h-14 items-center gap-3 space-y-0 border-b border-neon-cyan/20 px-3 text-left sm:text-left">
+        {/* Beside the scene (md and up) the toolbar may stand over the header's end, as it does when the
+            browser's text is large and the panel with it: the header's end padding grows by as much as the
+            panel reaches under the toolbar, so the search stays clear of it; at the usual text size, nothing */}
+        <SheetHeader className="min-h-[3.0625rem] shrink-0 flex-row items-center [contain:inline-size] max-md:min-h-14 gap-3 space-y-0 border-b border-neon-cyan/20 px-3 text-left
+          md:pr-[clamp(0.75rem,calc(var(--settings-width,0px)_+_var(--toolbar-reach,0px)_+_0.5rem_-_100vw),24rem)]">
           {/* On a narrow screen the filled gear above says it, and the search takes the width */}
-          <SheetTitle className="shrink-0 font-orbitron text-sm tracking-[1px] text-neon-cyan max-sm:sr-only" style={{ textShadow: '0 0 10px #00ffff' }}>
+          <SheetTitle className="shrink-0 font-orbitron text-sm tracking-[1px] text-neon-cyan max-md:sr-only glow-title">
             SETTINGS
           </SheetTitle>
           <SettingsSearch ref={searchRef} />
@@ -281,7 +305,7 @@ function ControlPanel () {
             default.
           </SheetDescription>
         </SheetHeader>
-        <div className="shrink-0 px-2 pt-2 empty:hidden">
+        <div className="shrink-0 px-2 pt-2 [contain:inline-size] empty:hidden">
           <FilmSettingsNote />
         </div>
         <PreparedSettings host={settingsHost} />

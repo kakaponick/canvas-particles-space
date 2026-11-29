@@ -86,6 +86,8 @@
 
 @layer base {
   :root {
+    /* The accent for code that sets a colour inline (slider_control.tsx) */
+    --neon-cyan: theme('colors.neon-cyan');
     /* Native controls (select lists, colour pickers, scrollbars) draw dark to match */
     color-scheme: dark;
     --background: 222.2 84% 4.9%;
@@ -174,6 +176,29 @@ html::-webkit-scrollbar {
 @media (min-width: 768px) {
   :root[data-settings-open] [data-intro-dock] {
     left: min(var(--settings-width, 340px), 100vw);
+  }
+}
+
+/* The glow of a panel's title, and of the name of the category on show in Settings, a little softer */
+.glow-title {
+  text-shadow: 0 0 10px theme('colors.neon-cyan');
+}
+
+.glow-category {
+  text-shadow: 0 0 8px theme('colors.neon-cyan / 55%');
+}
+
+/* The Settings panel widens and narrows as its rail opens and folds, quickly and settling at the end; with
+   reduced motion it takes its new width at once */
+.settings-panel[data-state] {
+  /* Its width is its content's (max-content); a keyword width animates only with this */
+  interpolate-size: allow-keywords;
+  transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel[data-state] {
+    transition: none;
   }
 }
 

@@ -45,7 +45,7 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       {...search}
     >
       <label
-        className="relative flex h-7 min-w-0 cursor-pointer max-sm:h-10 items-center gap-2 bg-text-light/[0.06] px-3 font-mono text-xs
+        className="relative flex h-7 min-w-0 cursor-pointer max-md:h-11 items-center gap-2 bg-text-light/[0.06] px-3 font-mono text-xs
           transition-colors duration-150 hover:bg-neon-cyan/[0.08]
           focus-within:outline focus-within:outline-1 focus-within:outline-neon-cyan"
       >

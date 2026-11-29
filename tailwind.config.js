@@ -62,6 +62,12 @@ export default {
           '5': 'hsl(var(--chart-5))'
         }
       },
+      boxShadow: {
+        // The toolbar's buttons, lit round their edge over a dark scene
+        'scene-button': '0 0 16px rgb(0 255 255 / 0.25)',
+        // A name shown beside what it names, over the rows of a panel
+        flyout: '0 4px 12px rgb(0 0 0 / 0.6)'
+      },
       fontFamily: {
         orbitron: ['Orbitron', 'sans-serif'],
         mono: ['Geist Mono', 'monospace']

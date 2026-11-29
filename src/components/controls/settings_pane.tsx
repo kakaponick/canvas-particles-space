@@ -1,6 +1,7 @@
-import { forwardRef, useEffect, useRef, type ReactNode } from 'react'
+import { forwardRef, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Search, X } from 'lucide-react'
 import { useSettingsNav } from '../../store/settings_nav_store'
+import { SETTINGS_PANE_WIDTH } from '../../lib/settings_width'
 
 export const SETTINGS_PANE_ID = 'settings-pane'
 
@@ -51,14 +52,24 @@ export function SettingsPane ({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // While the narrow screen's list of categories covers the pane, the pane is out of reach, so Tab stays in
+  // the list instead of landing on rows hidden under it
+  useEffect(() => {
+    const follow = (picking: boolean) => { if (paneRef.current) paneRef.current.inert = picking }
+    follow(useSettingsNav.getState().picking)
+    return useSettingsNav.subscribe((state, before) => { if (state.picking !== before.picking) follow(state.picking) })
+  }, [])
+
   return (
     <div
       ref={paneRef}
       id={SETTINGS_PANE_ID}
       data-settings-searching={searching ? '' : undefined}
-      // The scroll padding keeps a row reached by Shift+Tab clear of the bars stuck over the rows: the
-      // category's (40 px) and its Fine Tuning's (33 px)
-      className="relative min-h-0 min-w-0 flex-1 scroll-pt-20 overflow-y-auto overscroll-contain bg-bg-dark"
+      // As wide as its widest row (settings_width.ts) beside the rail; the whole sheet on a narrow screen. The
+      // scroll padding keeps a row reached by Shift+Tab clear of the bars stuck over the rows: the category's
+      // (40 px) and its Fine Tuning's (33 px)
+      style={{ '--pane-width': SETTINGS_PANE_WIDTH } as CSSProperties}
+      className="relative min-h-0 min-w-0 scroll-pt-20 overflow-y-auto overscroll-contain bg-bg-dark md:w-[var(--pane-width)] md:shrink max-md:flex-1"
     >
       {searching && <SearchSummary />}
       {children}
@@ -73,7 +84,7 @@ function SearchSummary () {
   const places = useSettingsNav(state => state.foundIn.length)
   if (found === 0) return null
   return (
-    <p className="border-b border-neon-cyan/15 px-6 py-2 font-mono text-[11px] leading-4 text-text-light/70">
+    <p className="border-b border-neon-cyan/15 px-6 py-2 font-mono text-[0.6875rem] leading-4 text-text-light/70">
       {found} found in {places} {places === 1 ? 'category' : 'categories'}
     </p>
   )
@@ -131,7 +142,7 @@ export const SettingsSearch = forwardRef<HTMLInputElement>(function SettingsSear
             }
           }
         }}
-        className="h-8 w-full border border-transparent bg-text-light/[0.06] pl-7 pr-9 max-sm:h-11 max-sm:pr-12 font-mono text-xs text-text-light outline-none transition-colors duration-150
+        className="h-8 w-full border border-transparent bg-text-light/[0.06] pl-7 pr-9 max-md:h-11 max-md:pr-12 font-mono text-xs text-text-light [outline:none] transition-colors duration-150
           placeholder:text-text-light/60 hover:bg-text-light/[0.09] focus-visible:border-neon-cyan
           [&::-webkit-search-cancel-button]:appearance-none"
       />
@@ -143,14 +154,14 @@ export const SettingsSearch = forwardRef<HTMLInputElement>(function SettingsSear
                 type="button"
                 aria-label="Clear search"
                 onClick={() => search('')}
-                className="flex h-6 w-6 items-center justify-center text-text-light/70 max-sm:h-11 max-sm:w-11 transition-colors duration-150 hover:text-neon-cyan
+                className="flex h-6 w-6 items-center justify-center text-text-light/70 max-md:h-11 max-md:w-11 transition-colors duration-150 hover:text-neon-cyan
                   focus-visible:outline focus-visible:outline-1 focus-visible:outline-neon-cyan"
               >
                 <X aria-hidden="true" className="h-3.5 w-3.5" />
               </button>
             </>
           )
-          : <kbd aria-hidden="true" className="mr-1 max-sm:hidden border border-text-light/30 px-1 font-mono text-[10px] leading-4 text-text-light/70">/</kbd>}
+          : <kbd aria-hidden="true" className="mr-1 max-md:hidden border border-text-light/30 px-1 font-mono text-[0.625rem] leading-4 text-text-light/70">/</kbd>}
       </div>
       <SearchStatus searching={searching} found={found} />
     </div>

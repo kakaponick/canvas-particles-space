@@ -15,13 +15,25 @@ interface SettingsNavState {
   foundIn: readonly string[]
   // The list of categories is open, on a narrow screen where it stands for the rail
   picking: boolean
+  // The rail names every category beside its icon; folded, it shows the icons alone
+  railOpen: boolean
   show: (category: string) => void
   search: (query: string) => void
   setFound: (found: number, foundIn: readonly string[]) => void
   setPicking: (picking: boolean) => void
+  toggleRail: () => void
 }
 
 const STORAGE_KEY = 'settings-category-v1'
+const RAIL_KEY = 'settings-rail-open-v1'
+
+function readRailOpen () {
+  try {
+    return window.localStorage.getItem(RAIL_KEY) !== 'false'
+  } catch {
+    return true
+  }
+}
 export const FIRST_CATEGORY = 'black-hole'
 
 function readCategory () {
@@ -40,6 +52,7 @@ export const useSettingsNav = create<SettingsNavState>(set => ({
   found: 0,
   foundIn: [],
   picking: false,
+  railOpen: typeof window === 'undefined' ? true : readRailOpen(),
   // Showing a category ends a search: the rail is the way out of the results as well as between categories
   show: (category) => {
     try {
@@ -51,7 +64,15 @@ export const useSettingsNav = create<SettingsNavState>(set => ({
   },
   search: (query) => set({ query }),
   setFound: (found, foundIn) => set({ found, foundIn }),
-  setPicking: (picking) => set({ picking })
+  setPicking: (picking) => set({ picking }),
+  toggleRail: () => set(state => {
+    try {
+      window.localStorage.setItem(RAIL_KEY, String(!state.railOpen))
+    } catch {
+      // Storage blocked: the rail opens named after a reload
+    }
+    return { railOpen: !state.railOpen }
+  })
 }))
 
 // The words of a search, lower case; empty while nothing is searched

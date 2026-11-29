@@ -259,7 +259,7 @@ function SliderControl ({
 
   // A dark color's own edge would vanish on the dark track, so its position edge is drawn in cyan
   const rangeStyle = fillColor
-    ? { backgroundColor: `color-mix(in srgb, ${fillColor} 14%, transparent)`, borderColor: isDark(fillColor) ? '#00ffff' : fillColor }
+    ? { backgroundColor: `color-mix(in srgb, ${fillColor} 14%, transparent)`, borderColor: isDark(fillColor) ? 'var(--neon-cyan)' : fillColor }
     : undefined
 
   return (
@@ -301,9 +301,9 @@ function SliderControl ({
             if (next !== value) onChange(next)
           }}
           // A finger gets taller rows on a narrow screen
-          trackHeight="h-7 rounded-none bg-text-light/[0.06] max-sm:h-10"
+          trackHeight="h-7 rounded-none bg-text-light/[0.06] max-md:h-11"
           // The fill shows the value; the thumb stays invisible but takes the focus and the arrow keys
-          thumbSize="h-7 w-px opacity-0 max-sm:h-10"
+          thumbSize="h-7 w-px opacity-0 max-md:h-11"
           thumbLabel={ariaLabel ?? label}
           thumbDescribedBy={descriptionId}
           thumbValueText={(speakValue ?? formatValue)(value)}

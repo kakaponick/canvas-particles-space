@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { useParticleStore } from '../store/particle_store'
 import { hexToRgb, rgbToHex } from '../lib/utils'
 import { FLOW_KEYS } from '../lib/flows'
@@ -109,7 +109,7 @@ function StylizedLens ({ children }: { children: ReactNode }) {
   const traced = useParticleStore(state => state.lensingTraced)
   return (
     <SettingsGroup label="Stylized Lens">
-      {traced && <p data-settings-note="" className="pl-3 font-mono text-[11px] leading-5 text-text-light/80">STYLIZED ONLY · Ray Traced ignores these</p>}
+      {traced && <p data-settings-note="" className="pl-3 font-mono text-[0.6875rem] leading-5 text-text-light/80">STYLIZED ONLY · Ray Traced ignores these</p>}
       {children}
     </SettingsGroup>
   )
@@ -894,4 +894,5 @@ function SettingsBody () {
   )
 }
 
-export default SettingsBody
+// The panel re-renders as it opens and closes; the settings it holds, built once, do not
+export default memo(SettingsBody)
