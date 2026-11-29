@@ -1,0 +1,44 @@
+{
+  "size": "vertical",
+  "fps": 30,
+  "clips": [
+    {
+      "name": "только ты",
+      "film": "films/meditation_4d/clips/01_only.js",
+      "input": {"lines":{"title":4.51,"only":4.44,"inside":7.18},"cues":{"only":{"реальности":0.06},"inside":{"внутри":3.22,"материи":6.4}}}
+    },
+    {
+      "name": "медитативное состояние",
+      "film": "films/meditation_4d/clips/02_calm.js",
+      "input": {"lines":{"two":3.36,"first":1.69,"slow":4.62,"offer":6.8,"ignore":1.83,"practice":2.81},"cues":{"slow":{"торопишься":0.31,"медленно":2.81},"offer":{"это":3.79},"ignore":{"игнорируй":0.44},"practice":{"начинай":1.04}}}
+    },
+    {
+      "name": "не на купюру, не на водопад",
+      "film": "films/meditation_4d/clips/03_not.js",
+      "transition": {
+        "kind": "dissolve",
+        "seconds": 1
+      },
+      "input": {"lines":{"not":5},"cues":{"not":{"купюру":0.62,"водопада":2.9}}}
+    },
+    {
+      "name": "дыхание",
+      "film": "films/meditation_4d/clips/04_breath.js",
+      "transition": {
+        "kind": "dissolve",
+        "seconds": 1.2
+      },
+      "input": {"lines":{"truth":8.04,"do":2.1},"cues":{"truth":{"дыхание":3.26,"ощущения":4.14},"do":{"сделай":1.16}}}
+    },
+    {
+      "name": "постулирование",
+      "film": "films/meditation_4d/clips/05_manifest.js",
+      "input": {"lines":{"second":2.17,"wish":2.36,"already":3.82,"willbe":0.82,"fix":3.86,"amen":1.09},"cues":{"already":{"уже":2.85},"willbe":{"будет":0.25},"fix":{"закрепление":0.49}}}
+    },
+    {
+      "name": "фокус и действие",
+      "film": "films/meditation_4d/clips/06_focus.js",
+      "input": {"lines":{"focus":4.55,"how":3.01,"life":2.43,"act":2.18},"cues":{"focus":{"фокус":0.75}}}
+    }
+  ]
+}

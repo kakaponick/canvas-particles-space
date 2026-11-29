@@ -137,6 +137,28 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Three narrations of one reel on one rented pod (2026-11-29)
+- Wanted / got: three texts of `films/meditation_4d` spoken on one Drama 3 pod; the pod lived 4.7 min, and after
+  each voice its card sat at 0% while this machine's recognizer heard that voice's cue words, three idle spells.
+  `verify` then reported "Продолжение следует..." at the end of two takes that never said it.
+- Cause: `speak` asks VoiceStudio for the cues inside the same job the pod waits on, voice after voice; the
+  phrase is Whisper's own on a quiet tail (a breath at -31 to -38 dB, or silence), not the model's.
+- Now: before re-speaking a line `verify` flags with a trailing phrase, read the take's words against its
+  loudness (`silencedetect`, RMS every 0.1 s): words placed on a tail under -30 dB are the recognizer's. Still
+  missing: `drama3_pod.mjs` speaking every voice first and hearing the cues after the pod is deleted, and
+  `verify` ignoring words that fall on silence.
+- Where: `speak` and `verify` in `scripts/voice.mjs`, `scripts/drama3_pod.mjs`.
+
+### A cue asked for inside drive() is never written (2026-11-29)
+- Wanted / got: clip 6 of `films/meditation_4d` starts matter out of the core at the word "создать"; the voice
+  script never writes that cue, so the outflow starts at half the line whatever the voice.
+- Cause: `linesOfReel` plays a clip with a `drive` that only passes time, so a `heard()` called inside a
+  driven function is never run and its word never asked for.
+- Now: work out a cue's second at the top of the script (`const T = start + heard(...)`) and use the constant
+  inside the drive. Still missing: that fix in `06_focus.js` (left at the operator's word that the film stay as it
+  was), or `linesOfReel` sampling driven functions once.
+- Where: `flowC` in `films/meditation_4d/clips/06_focus.js`, `linesOfReel` in `scripts/voice.mjs`.
+
 ### A reel made with the browser forbidden (2026-11-29)
 - Wanted / got: the operator forbade the browser mid-task ("использование браузера запрещено"); `plan.mjs`
   planned each clip, but `space.mjs describe` turned out to go through the film server's headless Chrome

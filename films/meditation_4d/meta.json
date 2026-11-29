@@ -9,6 +9,17 @@
       "agent": "Claude Code",
       "at": "2026-11-29",
       "did": "wrote the reel blind (no browser, at the operator's word): six clips, the author's lines, the scale of the universe at its two ends"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-29",
+      "did": "three narrations in the author's cloned voice (Drama 3 on Runpod): questions, evening, picture, each its own paced reel and sound"
     }
-  ]
+  ],
+  "audio": {
+    "voices/questions.json": "audio/questions.m4a",
+    "voices/evening.json": "audio/evening.m4a",
+    "voices/picture.json": "audio/picture.m4a"
+  }
 }
