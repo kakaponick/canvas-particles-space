@@ -51,7 +51,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: a narration inspired by a source is a new text in the source's manner (its structure, its register,
   its kind of sentence) with none of its sentences, shown to the operator before any rent; a breath or any
   practice is said as it is done, no silence longer than about 2.5 s without something new in the frame.
-- Where: `films/meditation_4d/clips/breath.js`; the reel's text at commit 205477c.
+- Where: `meditation_4d/clips/breath.js` at commit 6a2fe57, the film since removed; the reel's text at commit 205477c.
 
 ### A subtitle cannot be handed to the hole (2026-11-29)
 - Wanted / got: the operator's rule for a film, the hole as a drain that "sucks in thoughts (the subtitles)":
@@ -76,7 +76,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   curve the fade's track is driven by). It does not move with the 3D camera either: keep the form round it
   at the camera's pivot, or turn the camera only about the vertical through it (pitch 0, no float, no
   bank). Still missing: a shape that lies under the fade and in the scene.
-- Where: the gold point in `films/meditation_4d/clips/breath.js`.
+- Where: the gold point in `meditation_4d/clips/breath.js` at commit 6a2fe57, the film since removed.
 
 ### Two forms of the field side by side read as a word (2026-11-29)
 - Wanted / got: the reel's two states as a ring and a doorway arch gathered side by side; got "оп", the arch
@@ -293,10 +293,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Cause: `scripts/voice.mjs` names a take by the text the model is given and writes `input.words` from the
   line as the clips write it; nothing between them says how a word is said.
 - Now: write the line as it is to be shown and said, and give the model the other form in the film's own
-  `say` (`SPOKEN` in `films/meditation_4d/voice.mjs` at commit 205477c): the take's name follows what the model was given, so
+  `say` (`SPOKEN` in `meditation_4d/voice.mjs` at commit 205477c): the take's name follows what the model was given, so
   the takes are kept and `speak` with no server writes the words anew. Still missing: a spoken form in
   `voiceFilm` itself, beside `cues`.
-- Where: `say` and `SPOKEN` in `films/meditation_4d/voice.mjs` at commit 205477c; `takeFile` and `wordsOfLines` in
+- Where: `say` and `SPOKEN` in `meditation_4d/voice.mjs` at commit 205477c; `takeFile` and `wordsOfLines` in
   `scripts/voice.mjs`.
 
 ### How far two builds' pictures are apart (2026-11-29)
