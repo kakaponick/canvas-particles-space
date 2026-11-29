@@ -39,8 +39,6 @@ const say = name => { mark('say:' + name); return long(name) }
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 // A breath between two lines
 const GAP = 0.7
-// The phrase of a line the viewer keeps, low on the frame and clear of a reel's buttons
-const keep = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.71], size: 0.05, font: 'noto', weight: 500, color: INK, accent: GOLD, plate: 0.3, fade: 0.5, width: 0.8, ...more })
 // "You": a warm core, a neutron star's ball drawn in the hole's stead (its lens and ring are a hole's, so off)
 const CORE = {
   lensingEnabled: false,
@@ -392,14 +390,14 @@ at(ATOM_IN, () => draw({
     const cell = s => 0.07 + Math.pow(10, n - L(a + s))
     const span = steps[k + 1] - a - 1e-4
     at(a, () => {
-      caption(`10^{${n}} м`, span, { at: [0.07, 0.115], anchor: 'left', align: 'left', font: 'unbounded', size: 0.05, fade: 0, opacity: 'o', plate: 0.35, values: { o: s => o(a, s) } })
-      draw({ ...ruler, points: [[0.07, 0.15], ['x', 0.15]], values: { x: cell, o: s => o(a, s) } }, span)
-      draw({ ...ruler, points: [['x', 0.143], ['x', 0.157]], values: { x: cell, o: s => o(a, s) } }, span)
+      caption(`10^{${n}} м`, span, { at: [0.07, 0.135], anchor: 'left', align: 'left', font: 'unbounded', size: 0.05, fade: 0, opacity: 'o', plate: 0.35, values: { o: s => o(a, s) } })
+      draw({ ...ruler, points: [[0.07, 0.17], ['x', 0.17]], values: { x: cell, o: s => o(a, s) } }, span)
+      draw({ ...ruler, points: [['x', 0.163], ['x', 0.177]], values: { x: cell, o: s => o(a, s) } }, span)
     })
   }
   at(START, () => {
-    draw({ ...ruler, points: [[0.07, 0.143], [0.07, 0.157]], values: { o: s => o(START, s) } }, STOP - START)
-    caption('одна клетка сетки', STOP - START, { at: [0.07, 0.175], anchor: 'left', align: 'left', font: 'noto', size: 0.026, color: SOFT, fade: 0, plate: 0.35, opacity: 'o', values: { o: s => smooth(s / 0.8) } })
+    draw({ ...ruler, points: [[0.07, 0.163], [0.07, 0.177]], values: { o: s => o(START, s) } }, STOP - START)
+    caption('одна клетка сетки', STOP - START, { at: [0.07, 0.195], anchor: 'left', align: 'left', font: 'noto', size: 0.026, color: SOFT, fade: 0, plate: 0.35, opacity: 'o', values: { o: s => smooth(s / 0.8) } })
   })
 }
 
@@ -408,20 +406,16 @@ at(ATOM_IN, () => draw({
 const label = (text, from, to) => at(from, () => caption(text, to - from, { at: [0.5, 0.29], size: 0.032, font: 'noto', color: SOFT, fade: 0.4, plate: 0.3 }))
 at(T_TITLE, () => {
   const spoken = say('title')
-  caption('ПЕРЕХОД\nВ 4D РЕАЛЬНОСТЬ', spoken + 0.8, { at: [0.5, 0.29], size: 0.075, font: 'unbounded', color: INK, fade: 0.5 })
-  caption('наблюдаемая Вселенная', spoken + 0.6, { at: [0.5, 0.71], size: 0.03, font: 'noto', color: SOFT, fade: 0.5, plate: 0.3 })
+  caption('ПЕРЕХОД\nВ 4D РЕАЛЬНОСТЬ', spoken + 0.8, { at: [0.5, 0.31], size: 0.075, font: 'unbounded', color: INK, fade: 0.5 })
+  caption('наблюдаемая Вселенная', spoken + 0.6, { at: [0.5, 0.6], size: 0.03, font: 'noto', color: SOFT, fade: 0.5, plate: 0.3 })
 })
 label('Млечный Путь', T_GAL - 0.2, T_GAL + 1.8)
 at(T_ONLY, () => {
-  const spoken = say('only')
-  // Held into the next line, until the words of the inside come
-  const from = T_ONLY + spoken - 0.2
-  at(from, () => { keep('только *{ты}', T_INSIDE + heard('inside', 'материи', 0.62) - 0.9 - from) })
+  say('only')
 })
 at(T_INSIDE, () => {
   const spoken = say('inside')
   const from = T_INSIDE + heard('inside', 'материи', 0.62) - 0.3
-  at(from, () => { keep('*{внутри} → в материи', END - 0.6 - from) })
   // The atom named once the dive has slowed on it
   label('атом водорода', from + 0.8, END - 1)
 })

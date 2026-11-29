@@ -37,8 +37,6 @@ const say = name => { mark('say:' + name); return long(name) }
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 // A breath between two lines
 const GAP = 0.7
-// The phrase of a line the viewer keeps, low on the frame and clear of a reel's buttons
-const keep = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.71], size: 0.05, font: 'noto', weight: 500, color: INK, accent: GOLD, plate: 0.3, fade: 0.5, width: 0.8, ...more })
 // "You": a warm core, a neutron star's ball drawn in the hole's stead (its lens and ring are a hole's, so off)
 const CORE = {
   lensingEnabled: false,
@@ -325,13 +323,13 @@ at(GAL_OUT + 0.4, () => {
     const cell = s => 0.07 + Math.pow(10, n - L(a + s))
     const span = steps[k + 1] - a - 1e-4
     at(a, () => {
-      caption(`10^{${n}} м`, span, { at: [0.07, 0.115], anchor: 'left', align: 'left', font: 'unbounded', size: 0.05, fade: 0, opacity: 'o', plate: 0.35, values: { o: s => o(a, s) } })
-      draw({ ...ruler, points: [[0.07, 0.15], ['x', 0.15]], values: { x: cell, o: s => o(a, s) } }, span)
-      draw({ ...ruler, points: [['x', 0.143], ['x', 0.157]], values: { x: cell, o: s => o(a, s) } }, span)
+      caption(`10^{${n}} м`, span, { at: [0.07, 0.135], anchor: 'left', align: 'left', font: 'unbounded', size: 0.05, fade: 0, opacity: 'o', plate: 0.35, values: { o: s => o(a, s) } })
+      draw({ ...ruler, points: [[0.07, 0.17], ['x', 0.17]], values: { x: cell, o: s => o(a, s) } }, span)
+      draw({ ...ruler, points: [['x', 0.163], ['x', 0.177]], values: { x: cell, o: s => o(a, s) } }, span)
     })
   }
   at(START, () => {
-    draw({ ...ruler, points: [[0.07, 0.143], [0.07, 0.157]], values: { o: s => o(START, s) } }, STOP - START)
+    draw({ ...ruler, points: [[0.07, 0.163], [0.07, 0.177]], values: { o: s => o(START, s) } }, STOP - START)
   })
 }
 
@@ -340,23 +338,15 @@ at(GAL_OUT + 0.4, () => {
 const label = (text, from, to) => at(from, () => caption(text, to - from, { at: [0.5, 0.27], size: 0.032, font: 'noto', color: SOFT, fade: 0.4, plate: 0.3 }))
 at(T_FOCUS, () => {
   say('focus')
-  const from = T_FOCUS + heard('focus', 'фокус', 0.35) - 0.3
-  at(from, () => { keep('*{фокус} внимания', T_HOW + 0.1 - from) })
 })
 at(T_HOW, () => {
-  const spoken = say('how')
-  const from = T_HOW + 0.6
-  at(from, () => { keep('как мне самому создать\n*{свою реальность}?', T_LIFE + 0.1 - from, { reveal: 'words', revealOver: Math.max(0.8, spoken - 0.6) }) })
+  say('how')
 })
 at(T_LIFE, () => {
-  const spoken = say('life')
-  const from = T_LIFE + 0.6
-  at(from, () => { keep('как я хочу прожить\n*{эту жизнь}?', T_ACT - from, { reveal: 'words', revealOver: Math.max(0.8, spoken - 0.6) }) })
+  say('life')
 })
 at(T_ACT, () => {
-  const spoken = say('act')
-  const from = T_ACT + 0.5
-  at(from, () => { keep('получай знания\nи *{действуй}', T_GAL + 2.2 - from) })
+  say('act')
 })
 label('Млечный Путь', T_GAL - 0.1, T_GAL + 1.8)
 // The closing title over the web

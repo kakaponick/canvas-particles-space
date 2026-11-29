@@ -28,8 +28,6 @@ const say = name => { mark('say:' + name); return long(name) }
 // The second of a line a word falls at: heard in the voice, or this share of the line until it is spoken
 const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share).toFixed(2)
 const until = second => wait(Math.max(0, second - now()))
-// The phrase of a line the viewer keeps, low on the frame and clear of a reel's buttons
-const keep = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.71], size: 0.05, font: 'noto', weight: 500, color: INK, accent: GOLD, plate: 0.3, fade: 0.5, width: 0.8, ...more })
 // "You": a warm core, a neutron star's ball drawn in the hole's stead (its lens and ring are a hole's, so off)
 const CORE = {
   lensingEnabled: false,
@@ -75,10 +73,6 @@ shot('not', () => {
   wait(0.4)
   const start = now()
   const spoken = say('not')
-  // What it is not on, each named as it is said, in the quieter ink: a line a word
-  const from = start + heard('not', 'купюру', 0.35) - 0.4
-  const second = start + heard('not', 'водопада', 0.9) - 0.4
-  at(from, () => { keep('не на купюру\nне на водопад', start + spoken + 1.1 - now(), { color: SOFT, reveal: 'lines', revealOver: Math.max(0.6, 2 * (second - from)) }) })
   // The reel dissolves the last 1.2 s into the breathing ring
   until(start + spoken + 1.6)
 })

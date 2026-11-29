@@ -38,8 +38,6 @@ const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share)
 const until = second => wait(Math.max(0, second - now()))
 // A breath between two lines
 const GAP = 0.7
-// The phrase of a line the viewer keeps, low on the frame and clear of a reel's buttons
-const keep = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.71], size: 0.05, font: 'noto', weight: 500, color: INK, accent: GOLD, plate: 0.3, fade: 0.5, width: 0.8, ...more })
 // "You": a warm core, a neutron star's ball drawn in the hole's stead (its lens and ring are a hole's, so off)
 const CORE = {
   lensingEnabled: false,
@@ -56,7 +54,7 @@ const CORE = {
 // A chapter's card on black: its number in gold over its name
 const card = (number, name, seconds) => {
   caption(`*{${number}}`, seconds, { at: [0.5, 0.4], size: 0.07, font: 'unbounded', accent: GOLD, fade: 0.4 })
-  caption(name, seconds, { at: [0.5, 0.5], size: 0.06, font: 'unbounded', color: INK, fade: 0.4 })
+  caption(name, seconds, { at: [0.5, 0.5], size: 0.06, font: 'unbounded', color: INK, fade: 0.4, width: 0.74 })
 }
 // ---- end of the kit ----
 
@@ -122,7 +120,6 @@ shot('wish', () => {
   const start = now()
   const spoken = say('wish')
   const end = start + spoken + GAP
-  at(start + 0.2, () => { keep('манифестация *{желаний}', end + 0.7 - now()) })
   until(end + 0.7)
 })
 
@@ -136,7 +133,6 @@ shot('already', () => {
   at(there, () => {
     to({ gridSheet: 0.75 }, 2.6)
   })
-  at(there, () => { keep('так *{уже есть}', end + 0.3 - now()) })
   until(end + 0.3)
 })
 
@@ -146,7 +142,6 @@ shot('willbe', () => {
   const end = start + spoken + GAP + 0.6
   // and so it will be: matter on the sheet starts down the bowl toward the core
   meanwhile(() => { to({ flowA: 1.8 }, 2.6) })
-  at(start + heard('willbe', 'будет', 0.7) - 0.4, () => { keep('так это и *{будет}', end - now()) })
   until(end)
 })
 
@@ -157,7 +152,6 @@ shot('fix', () => {
   // Fixed by knowing: the camera rises over the sheet until its rings and spokes stand round the core, the
   // core coming up to the middle as the bowl turns to face the camera
   meanwhile(() => { to({ gridTilt: 14, blackHoleY: 0.45, gridSheet: 0.9 }, end - now() + 0.6, 'ease') })
-  at(start + heard('fix', 'закрепление', 0.3) - 0.3, () => { keep('закрепление состояния\n*{знанием}', end + 0.4 - now()) })
   until(end + 0.4)
 })
 
@@ -166,7 +160,6 @@ shot('amen', () => {
   const spoken = say('amen')
   const end = start + spoken + 2.2
   // So be it: the scene's time stops, the rings and the matter held round the core
-  keep('да будет *{так}', end + 0.6 - now())
   slow(0, () => { until(end) })
   to({ fade: 1 }, 1)
 })

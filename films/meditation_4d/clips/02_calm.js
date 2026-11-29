@@ -37,8 +37,6 @@ const heard = (name, word, share) => cues[name]?.[word] ?? +(long(name) * share)
 const until = second => wait(Math.max(0, second - now()))
 // A breath between two lines
 const GAP = 0.7
-// The phrase of a line the viewer keeps, low on the frame and clear of a reel's buttons
-const keep = (text, seconds, more = {}) => caption(text, seconds, { at: [0.5, 0.71], size: 0.05, font: 'noto', weight: 500, color: INK, accent: GOLD, plate: 0.3, fade: 0.5, width: 0.8, ...more })
 // "You": a warm core, a neutron star's ball drawn in the hole's stead (its lens and ring are a hole's, so off)
 const CORE = {
   lensingEnabled: false,
@@ -55,7 +53,7 @@ const CORE = {
 // A chapter's card on black: its number in gold over its name
 const card = (number, name, seconds) => {
   caption(`*{${number}}`, seconds, { at: [0.5, 0.4], size: 0.07, font: 'unbounded', accent: GOLD, fade: 0.4 })
-  caption(name, seconds, { at: [0.5, 0.5], size: 0.06, font: 'unbounded', color: INK, fade: 0.4 })
+  caption(name, seconds, { at: [0.5, 0.5], size: 0.06, font: 'unbounded', color: INK, fade: 0.4, width: 0.74 })
 }
 // ---- end of the kit ----
 
@@ -117,7 +115,6 @@ shot('slow', () => {
   const end = start + spoken + GAP
   // The scene's own time slows: the ring turns at a third of its pace
   at(start + heard('slow', 'торопишься', 0.3), () => { to({ speed: 0.35 }, 1.6) })
-  at(start + heard('slow', 'медленно', 0.5) - 0.2, () => { keep('*{медленно}', end + 0.2 - now()) })
   until(end)
 })
 
@@ -128,10 +125,6 @@ shot('offer', () => {
   // Offers from outside: five stars come in on long ellipses and swing past the core, at the scene's own pace
   set({ orbitCount: 5 })
   meanwhile(() => { to({ speed: 1 }, 1.5) })
-  // The question, word by word as it is asked
-  at(start + heard('offer', 'это', 0.55) - 0.2, () => {
-    keep('это входит в мою\n*{новую реальность}?', end + 0.3 - now(), { reveal: 'words', revealOver: Math.max(0.8, start + spoken - now() - 0.2) })
-  })
   until(end + 0.3)
 })
 
@@ -141,7 +134,6 @@ shot('ignore', () => {
   const end = start + spoken + GAP
   // and they pass by: the core and its ring keep on as they were while the stars' traces thin away
   at(start + heard('ignore', 'игнорируй', 0.45) - 0.2, () => {
-    keep('если нет — *{игнорируй}', end + 0.4 - now())
     to({ orbitStarSize: 0.5 }, 2.5)
   })
   until(end + 0.4)
@@ -154,6 +146,5 @@ shot('practice', () => {
   const end = start + spoken + GAP + 1.4
   // The ring alone; the camera comes a little closer as the practice is named
   meanwhile(() => { to({ cameraZoom: 1.15 }, end - now()) })
-  at(start + heard('practice', 'начинай', 0.6) - 0.2, () => { keep('начинай *{медитировать}', end - 0.5 - now()) })
   until(end)
 })
