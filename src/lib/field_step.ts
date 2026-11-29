@@ -295,10 +295,11 @@ export const fieldStepVertexShaderSource = (ride: string, behind: string) => `#v
   // places A and B hold (0: the field) and the side of the square each place stands for, in its height;
   // [5] its depth as a share of the hole's, the spreads of the circle's radius and its pace, the share that
   // circles clockwise; [6] Reach, the widths of A's and B's boxes, and the core of its pull, all in its
-  // height; [7] the share it held and how far from A to B it stood at the step before
+  // height; [7] the share it held and how far from A to B it stood at the step before, and the share it
+  // holds at Shape 1 (Shape Share)
   uniform vec4 u_shape[8];
   uniform highp sampler2D u_shapePoints;  // the places of A in its first half of rows, of B in its second
-  uniform highp sampler2D u_shapeTally;   // the census of the field round the shape, summed along its curve (field_feedback.ts)
+  uniform highp sampler2D u_shapeTally;   // the census of what the shape is to claim and of the ranks it holds, summed (field_feedback.ts)
 ${ride}${behind}
   out vec4 v_place;
   out vec4 v_drift;
@@ -536,18 +537,46 @@ ${DRAWN_GLSL}
   }
 
 ${SHAPE_SPOT_GLSL}
-  // The rank of a particle the shape claims with its spot at "key" along the curve: the share of what the
-  // shape comes to claim round it that stands before it along the curve, as this frame's census counted it
-  // (field_feedback.ts), and within its bin a share of its own: the particles a shape claims take its places
-  // evenly however the field round it lies, each the place its spot's share of the way along the curve gives
+  // The tally of the census (field_feedback.ts) at its index "index": in x and y how many of what the shape
+  // is still to claim stand before that bin along the curve and in it, in z and w how many of the particles
+  // it holds have their ranks before that share of the ranks and in it
+  vec4 tallyAt (int index) {
+    return texelFetch(u_shapeTally, ivec2(index % CENSUS_SIDE, index / CENSUS_SIDE), 0);
+  }
+
+  // The rank of a particle the shape claims with its spot at "key" along the curve: its share of the way
+  // along the curve among what the shape is still to claim, as this frame's census counted it, within its
+  // bin a share of its own, laid over the ranks the particles it holds leave free, in their order. So what a
+  // shape claims fills its places evenly however the field round it lies and whatever it held before, a
+  // narrow field, one a hole has thinned, one a shape let go of a moment ago, each the free place nearest
+  // along the curve to its spot
   void claimRank (int key) {
     int bin = key >> CENSUS_SHIFT;
-    vec4 tally = texelFetch(u_shapeTally, ivec2(bin % CENSUS_SIDE, bin / CENSUS_SIDE), 0);
+    vec4 here = tallyAt(bin);
+    vec4 last = tallyAt(CENSUS_SIDE * CENSUS_SIDE - 1);
+    float coming = last.x + last.y;
+    float whole = coming + last.z + last.w;
     float within = drawn(uint(gl_VertexID) * 2654435761u + 40503u);
     // With nothing counted, the spot's own share of the curve
-    float rank = tally.z > 0.0
-      ? (tally.x + tally.y * within) / tally.z
-      : (float(key) + 0.5) / float(SHAPE_CURVE * SHAPE_CURVE);
+    float rank = (float(key) + 0.5) / float(SHAPE_CURVE * SHAPE_CURVE);
+    if (coming > 0.0) {
+      // How many of what is to come stand before it along the curve...
+      float along = here.x + here.y * within;
+      // ...and the rank below which as many ranks are free, the ranks held spread evenly within each bin of
+      // them: free below r is r times the whole the shape will hold less what it holds below r
+      float low = 0.0;
+      float high = 1.0;
+      for (int i = 0; i < 16; i++) {
+        float middle = 0.5 * (low + high);
+        float scaled = middle * float(CENSUS_SIDE * CENSUS_SIDE);
+        int index = min(int(scaled), CENSUS_SIDE * CENSUS_SIDE - 1);
+        vec4 ranks = tallyAt(index);
+        float free = middle * whole - (ranks.z + ranks.w * (scaled - float(index)));
+        if (free < along) low = middle;
+        else high = middle;
+      }
+      rank = 0.5 * (low + high);
+    }
     look.y = CLAIMED + clamp(rank, 0.0, 0.9999);
   }
 
@@ -1577,11 +1606,15 @@ export const ringDepositFragmentShaderSource = `#version 300 es
   }
 `
 
-// The census of the field round a shape: each particle the shape did not yet hold by its numbers alone at the
-// step before (its own number and its share of a morph's way, neither of which has to do with where it
-// stands) adds to the bin of its spot along the curve of the shape that gathers the share the shape reaches
-// it by there (shapeSpot): the field the step's claims come from, as likely to be claimed where it stands as
-// the shape reaches it. The claims rank themselves by it (claimRank)
+// The census of a shape that gathers, in two counts of one bin to a texel. Each particle the shape is still
+// to claim adds one to the first count, in the bin of its spot along the curve: one it does not hold, which
+// it did not pass over at the step before, and which it claims by the time the share it holds reaches Shape
+// Share, as the step claims (main there), from its own number and how far the shape reaches it. Each it
+// holds and goes on holding adds one to the second, in the bin of its rank. The claims rank themselves by
+// both (claimRank): what is to come, in the order of the curve, over the ranks what is held leaves free. A
+// census of the field round the shape that weighed each particle by how far the shape reaches it held only
+// while a particle's own number has nothing to do with where it stands: once a shape has let go of what it
+// held, that stands together, its numbers low, and such a gather crowded some places and left others empty
 export const shapeCensusVertexShaderSource = `#version 300 es
   precision highp float;
   precision highp int;
@@ -1595,47 +1628,60 @@ export const shapeCensusVertexShaderSource = `#version 300 es
 ${STEP_DEFINES}
   // The speed share that marks a particle living on the sheet, whose place is in the hole's equator
   const float SHEET_PLACE = -2.0;
-  out float v_share;
+  out vec2 v_counts;  // one in the count it adds to: what is to come, or what is held
 ${DRAWN_GLSL}
 ${SHAPE_SPOT_GLSL}
   void main () {
     gl_PointSize = 1.0;
-    int key;
-    bool held = ownShape() < u_shape[7].x && shapeHolds(shapeMine(u_shape[7].y));
-    v_share = held || a_place.w == SHEET_PLACE ? 0.0 : shapeSpot(a_place.xyz, key);
-    if (v_share <= 0.0) {
-      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      return;
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    // On the sheet by where it lives rather than by Particles on Sheet's share, which only a change of that
+    // share while a shape gathers tells apart
+    if (a_place.w == SHEET_PLACE) return;
+    float own = ownShape();
+    int index;
+    if (a_look.y >= CLAIMED) {
+      // Held, unless the step lets it go
+      if (own >= u_shape[0].x || !shapeHolds(shapeMine(u_shape[0].y))) return;
+      index = min(int(fract(a_look.y) * float(CENSUS_SIDE * CENSUS_SIDE)), CENSUS_SIDE * CENSUS_SIDE - 1);
+      v_counts = vec2(0.0, 1.0);
+    } else {
+      int key;
+      float reached = own / max(shapeSpot(a_place.xyz, key), 0.000001);
+      bool before = reached < u_shape[7].x && shapeHolds(shapeMine(u_shape[7].y));
+      // A morph that gathers from an empty A comes to hold everything; otherwise what holds now
+      bool holds = u_shape[4].y > 0.0 || shapeHolds(shapeMine(u_shape[0].y));
+      if (before || !holds || reached >= u_shape[7].z) return;
+      index = key >> CENSUS_SHIFT;
+      v_counts = vec2(1.0, 0.0);
     }
-    int bin = key >> CENSUS_SHIFT;
-    gl_Position = vec4((vec2(bin % CENSUS_SIDE, bin / CENSUS_SIDE) + 0.5) / float(CENSUS_SIDE) * 2.0 - 1.0, 0.0, 1.0);
+    gl_Position = vec4((vec2(index % CENSUS_SIDE, index / CENSUS_SIDE) + 0.5) / float(CENSUS_SIDE) * 2.0 - 1.0, 0.0, 1.0);
   }
 `
 
 export const shapeCensusFragmentShaderSource = `#version 300 es
   precision highp float;
-  in float v_share;
+  in vec2 v_counts;
   out vec4 count;
   void main () {
-    count = vec4(v_share);
+    count = vec4(v_counts, 0.0, 0.0);
   }
 `
 
-// The census's rows of bins, each summed into a texel of one row
+// The census's rows of bins, each summed into a texel of one row, both counts
 export const shapeRowsFragmentShaderSource = `#version 300 es
   precision highp float;
   uniform highp sampler2D u_census;
   out vec4 total;
   void main () {
     int row = int(gl_FragCoord.x);
-    float sum = 0.0;
-    for (int column = 0; column < ${SHAPE_CENSUS_SIDE}; column++) sum += texelFetch(u_census, ivec2(column, row), 0).r;
-    total = vec4(sum);
+    vec2 sum = vec2(0.0);
+    for (int column = 0; column < ${SHAPE_CENSUS_SIDE}; column++) sum += texelFetch(u_census, ivec2(column, row), 0).rg;
+    total = vec4(sum, 0.0, 0.0);
   }
 `
 
-// The tally a claim reads, a texel to a bin: how many the census counted before the bin along the curve, how
-// many in it, and how many in all
+// The tally a claim reads, a texel to a bin (tallyAt in the step): of what is to come, how many the census
+// counted before the bin and in it; of what is held, how many before it and in it
 export const shapeTallyFragmentShaderSource = `#version 300 es
   precision highp float;
   uniform highp sampler2D u_census;
@@ -1643,16 +1689,14 @@ export const shapeTallyFragmentShaderSource = `#version 300 es
   out vec4 tally;
   void main () {
     ivec2 at = ivec2(gl_FragCoord.xy);
-    float before = 0.0;
-    float whole = 0.0;
+    vec2 before = vec2(0.0);
     for (int row = 0; row < ${SHAPE_CENSUS_SIDE}; row++) {
-      float sum = texelFetch(u_rows, ivec2(row, 0), 0).r;
-      whole += sum;
-      if (row < at.y) before += sum;
+      if (row < at.y) before += texelFetch(u_rows, ivec2(row, 0), 0).rg;
     }
     for (int column = 0; column < ${SHAPE_CENSUS_SIDE}; column++) {
-      if (column < at.x) before += texelFetch(u_census, ivec2(column, at.y), 0).r;
+      if (column < at.x) before += texelFetch(u_census, ivec2(column, at.y), 0).rg;
     }
-    tally = vec4(before, texelFetch(u_census, at, 0).r, whole, 0.0);
+    vec2 here = texelFetch(u_census, at, 0).rg;
+    tally = vec4(before.x, here.x, before.y, here.y);
   }
 `

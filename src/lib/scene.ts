@@ -1854,6 +1854,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       shape.a = shapeFor(0, state.shapeA)
       shape.b = shapeFor(1, state.shapeB)
       shape.held = shape.a || shape.b ? state.shape * state.shapeShare : 0
+      shape.share = state.shapeShare
       shape.morph = state.shapeMorph
       shape.stagger = state.shapeStagger
       shape.shuffle = state.shapeShuffle

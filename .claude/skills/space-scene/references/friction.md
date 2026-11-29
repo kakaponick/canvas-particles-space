@@ -212,6 +212,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A live film's second round taken for a camera bug (2026-11-29)
+- Wanted / got: to check the operator's word that a gathered shape behaves oddly with the camera; turned the
+  camera on the live page (`?live=`) and saw the "Т" of "ТЫ" go, wrote a fix for the camera, and then A/B runs
+  of master and the fix disagreed from one run to the next.
+- Cause: the live page plays a film round and round in one scene, so from the second round a shape gathers
+  out of the field the round before let go, and the shape had a defect there (its census, since fixed); the
+  camera had nothing to do with it. Some runs were the first round, others the second or third (a page left
+  open; a `space.pause` during the film, after which `space.play` jumps the film's clock ahead by the pause).
+- Now: reload the page before each live check and count the rounds by `film.liveTime()` wrapping, and judge a
+  second gather in a film whose script plays its timeline twice, through `space.mjs preview` at the display's
+  rate (`fps: 180` for the operator's screen), where every run draws the same frames. Still missing: the live
+  page saying which round it plays.
+- Where: `src/lib/film_live.ts`, `film.liveTime`, `space.pause` and `space.play` in `src/lib/scene_api.ts`.
+
 ### A seek that shows a frame a little other than the render's (2026-11-29)
 - Wanted / got: the film mode's seeks with copies (`docs/films.md`, "Every film seeks") checked pixel for
   pixel against seeks from the film's start; the scene matched on every film, but three frames moved without

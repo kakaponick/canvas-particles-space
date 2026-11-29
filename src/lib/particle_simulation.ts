@@ -12,6 +12,8 @@ import type { ShapeTable } from './shape_spec'
 export interface ShapeStep {
   // The share of the field held by the shape this step (Shape times Shape Share; 0 leaves the rest unread)
   held: number
+  // The share it holds at Shape 1 (Shape Share), which a gather comes to hold
+  share: number
   // The two shapes' places (shape_table.ts), null for the field
   a: ShapeTable | null
   b: ShapeTable | null
@@ -54,6 +56,7 @@ export interface ShapeStep {
 export function createShapeStep (): ShapeStep {
   return {
     held: 0,
+    share: 0,
     a: null,
     b: null,
     morph: 0,

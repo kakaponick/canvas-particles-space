@@ -98,7 +98,8 @@ export interface FieldCopy {
   shapeHeld: number
   shapeMorph: number
 }
-// The census of the field round a shape, its rows' sums, and the tally of it the step's claims read
+// The census of what a shape is to claim and of the ranks it holds, its rows' sums, and the tally of it the
+// step's claims read
 export const SHAPE_CENSUS_TEXTURE_UNIT = 17
 export const SHAPE_ROWS_TEXTURE_UNIT = 18
 export const SHAPE_TALLY_TEXTURE_UNIT = 19
@@ -296,9 +297,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let shapeRoom = false
   const shapeSent: [ShapeTable | null, ShapeTable | null] = [null, null]
 
-  // The census of the field round a shape (shapeCensusVertexShaderSource): a bin for each square of the
-  // shape's curve, counted in floats added up, which a card blends only with EXT_float_blend (every desktop
-  // WebGL2 has it, Devices); its rows summed, and the tally, which the step reads
+  // The census of a shape that gathers (shapeCensusVertexShaderSource): two counts in a texel, a bin for each
+  // square of the shape's curve and for each share of the ranks, counted in floats added up, which a card
+  // blends only with EXT_float_blend (every desktop WebGL2 has it, Devices); its rows summed, and the tally,
+  // which the step reads
   gl.getExtension('EXT_float_blend')
   const censusTarget = (unit: number, width: number, height: number, format: number) => {
     const texture = gl.createTexture()
@@ -308,15 +310,15 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-    gl.texImage2D(gl.TEXTURE_2D, 0, format, width, height, 0, format === gl.R32F ? gl.RED : gl.RGBA, gl.FLOAT, null)
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, width, height, 0, format === gl.RG32F ? gl.RG : gl.RGBA, gl.FLOAT, null)
     const framebuffer = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return { texture, framebuffer }
   }
-  const census = censusTarget(SHAPE_CENSUS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.R32F)
-  const censusRows = censusTarget(SHAPE_ROWS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, 1, gl.R32F)
+  const census = censusTarget(SHAPE_CENSUS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RG32F)
+  const censusRows = censusTarget(SHAPE_ROWS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, 1, gl.RG32F)
   const tally = censusTarget(SHAPE_TALLY_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RGBA32F)
   gl.activeTexture(gl.TEXTURE0)
   const shapeNumbers = new Float32Array(32)
@@ -454,6 +456,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     n[27] = shape.core
     n[28] = heldBefore
     n[29] = morphBefore
+    n[30] = shape.share
     gl.uniform4fv(stepUniforms.shape, n)
     shapeHeldSent = shape.held
     const claims = shape.held !== heldBefore || shape.morph !== morphBefore
@@ -534,8 +537,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     current = 1 - current
   }
 
-  // Counts the field round a shape as the step is about to find it, for the claims it makes (claimRank in
-  // field_step.ts): the census, its rows summed, and the tally. Leaves the step's program in use, the frame
+  // Counts what a shape is to claim and the ranks it holds as the step is about to find them, for the claims
+  // it makes (claimRank in field_step.ts): the census, its rows summed, and the tally. Leaves the step's program in use, the frame
   // buffer unbound (the step reads the tally) and the viewport for the caller to set
   function takeCensus (count: number, inSpace: boolean) {
     gl.useProgram(censusProgram)

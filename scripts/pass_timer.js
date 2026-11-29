@@ -7,7 +7,7 @@
   // A pass is known by a word only its program's shaders hold; one that matches none is named by its number
   // and its first attribute
   const PASSES = [
-    ['shape census', /out float v_share/],
+    ['shape census', /out vec2 v_counts/],
     ['shape tally', /sampler2D u_census/],
     ['step', /u_step\[/],
     ['ring deposit', /a_deposit/],
