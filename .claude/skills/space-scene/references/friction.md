@@ -125,6 +125,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### The film mode in chrome-devtools never made its player (2026-11-29)
+- Wanted / got: a looping film played round and round in the film mode of the worktree's dev server; got a
+  black stage with the transport at 0:00, a click on Play doing nothing, no canvas in the stage and no
+  error, on master's code as well as the change's (`?film=waltz` the same).
+- Cause: not found. The store said `status: 'ready'`, `waiting: false`; importing `film_session.ts` from
+  `evaluate_script` and calling `openFilm` reached the store but no stage.
+- Now: drive the engine itself: `evaluate_script` imports `/src/lib/film_live.ts`, makes the film with
+  `loadFilm(name, text, [], null)` and plays it with `createLivePlayer(film, 1, report, problem, { loop })`,
+  its canvas appended to the body, and reads `report`'s time and the rAF gaps. Still missing: why the mode's
+  stage stays empty in that browser.
+- Where: `startPlayer` and `attachStage` in `src/lib/film_session.ts`, `film_player.tsx`.
+
 ### Dropping a worktree whose dev server was started by hand (2026-11-28)
 - Wanted / got: `node scripts/worktree.mjs drop <worktree>` to take a UI task's worktree away; got it half
   done: git no longer listed the worktree, but its folder stayed ("Device or resource busy") with the

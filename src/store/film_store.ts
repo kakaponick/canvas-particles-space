@@ -100,6 +100,8 @@ interface FilmState {
   setVolume: (volume: number) => void
   setRate: (rate: number) => void
   setLoop: (loop: boolean) => void
+  // A film made to loop ("loop" in its file) plays with the loop on; another with the person's own
+  holdLoop: (on: boolean) => void
   remember: (entry: FilmEntry) => void
   forget: (name: string) => void
   setPosition: (name: string, second: number | null) => void
@@ -126,9 +128,13 @@ function readStored () {
 
 const STORED_DEFAULTS = { quality: 'high' as const, recent: [], muted: false, volume: 1, loop: false, positions: {} }
 
-function store (state: Pick<FilmState, 'quality' | 'recent' | 'muted' | 'volume' | 'loop' | 'positions'>) {
+const stored = typeof window === 'undefined' ? STORED_DEFAULTS : readStored()
+// The loop the person chose, which is what is kept: a looping film holds the loop on while it is open (holdLoop)
+let chosenLoop = stored.loop
+
+function store (state: Pick<FilmState, 'quality' | 'recent' | 'muted' | 'volume' | 'positions'>) {
   try {
-    const kept = { quality: state.quality, recent: state.recent, muted: state.muted, volume: state.volume, loop: state.loop, positions: state.positions }
+    const kept = { quality: state.quality, recent: state.recent, muted: state.muted, volume: state.volume, loop: chosenLoop, positions: state.positions }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(kept))
   } catch {
     // Storage blocked or full: the choices last until the page reloads
@@ -157,7 +163,7 @@ export const useFilmStore = create<FilmState>((set, get) => ({
   changed: [],
   rate: 1,
   resumedAt: null,
-  ...(typeof window === 'undefined' ? STORED_DEFAULTS : readStored()),
+  ...stored,
   saving: null,
   saveProblem: '',
   // Leaving the mode leaves its Settings too
@@ -177,9 +183,11 @@ export const useFilmStore = create<FilmState>((set, get) => ({
   },
   setRate: (rate) => set({ rate }),
   setLoop: (loop) => {
+    chosenLoop = loop
     set({ loop })
     store(get())
   },
+  holdLoop: (on) => set({ loop: on || chosenLoop }),
   // The newest first, one entry a name
   remember: (entry) => {
     if (entry.origin === 'library' || entry.text.length > RECENT_LONGEST) return

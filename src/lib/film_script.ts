@@ -29,6 +29,8 @@ const VALUE_RATE = 30
 const MAX_CALLS = 1_000_000
 const HEAD_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup',
   'calm']
+// A film whose end runs into its start, as the JSON's "loop"
+HEAD_KEYS.push('loop')
 const OPENING_KEYS = ['preset', 'params', 'title', 'font', 'uppercase', 'hide']
 const TITLE_KEYS = ['font', 'uppercase', 'params']
 const BACKGROUND = ['backgroundR', 'backgroundG', 'backgroundB']
@@ -775,6 +777,7 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              first and once, all optional: size, width, height, scale, fitScreen, fps, seed,
                              preset, settings, warmup, calm as in the JSON (warmup only in a script that never
                              calls opening). No duration: the film ends where the script does
+                             loop as in the JSON: a script without opening whose end runs into its start
   opening({ title: 'ACT ONE', preset: 'Nebula', params: { ... }, hide: ['camera'] })
                              the opening, as "intro" takes it; time moves to its end. A script that never
                              calls it has no opening and starts on the running scene

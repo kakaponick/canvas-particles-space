@@ -211,6 +211,8 @@ interface FramePlayer {
   // Settings the viewer took over, and the film's own values for the Settings panel; null with no scene
   setOverrides: (values: Record<string, unknown>) => void
   filmValues: (keys: readonly string[]) => Record<string, unknown> | null
+  // A looping film at its last frame draws its first next, which follows it (createFilmPlayer's wrap)
+  wraps: () => boolean
 }
 
 // `first`: the frame the player is made for, so a reel opens the clip that frame is in first
@@ -218,13 +220,13 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
   if (film.kind === 'film') {
     // A fresh plan each time: a player writes the tracks into its plan as it plays
     const player = await createFilmPlayer(planFilm(film.source), pixel, film.images)
-    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues }
+    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setOverrides: player.setOverrides, filmValues: player.filmValues, wraps: player.wraps }
   }
   if (film.kind === 'fractal') {
     const plan = planFractal(film.source)
     await loadFonts(plan)
     const player = createFractalPlayer(plan, pixel)
-    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setOverrides: () => {}, filmValues: () => null }
+    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setOverrides: () => {}, filmValues: () => null, wraps: () => false }
   }
   const plan = planReel(film.source)
   const player = await createReelPlayer(plan, pixel, { images: film.images }, Math.min(first, plan.frames - 1))
@@ -240,7 +242,9 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0): Promise<
     holds: player.holds,
     setTilt: player.setTilt,
     setOverrides: player.setOverrides,
-    filmValues: player.filmValues
+    filmValues: player.filmValues,
+    // A reel does not loop: a looping clip in it plays once
+    wraps: () => false
   }
 }
 
@@ -519,7 +523,9 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       return
     }
     if (!playing) return
-    if (shown >= last) {
+    // A looping film goes on from its last frame into its first, which follows it, on the clock it plays by
+    const wrapping = loop && shown >= last && drawn >= last && player.wraps()
+    if (shown >= last && !wrapping) {
       // Looped, the end goes on from the first frame, as a seek does
       if (loop) {
         seekFrame(0)
@@ -531,7 +537,16 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       return
     }
     followSound(now)
-    const due = Math.min(last, Math.floor(anchorFrame + (now - anchorAt) / 1000 * film.fps * rate))
+    let ahead = Math.floor(anchorFrame + (now - anchorAt) / 1000 * film.fps * rate)
+    if (wrapping) {
+      // The first frame is due where a frame after the last would be; the sound starts again with it
+      if (ahead <= last) return
+      anchorFrame -= film.frames
+      ahead -= film.frames
+      drawn = -1
+      stopSound()
+    }
+    const due = Math.min(last, ahead)
     if (due <= drawn) return
     const target = Math.min(due, drawn + maxLag())
     if (target < due) {
@@ -549,6 +564,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     }
     run(async () => {
       await drawUpTo(target)
+      if (wrapping) startSound()
       send(false)
     })
   }

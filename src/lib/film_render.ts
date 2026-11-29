@@ -6,11 +6,11 @@ import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { useParticleStore } from '../store/particle_store'
 import { REFERENCE_FPS } from './particle_simulation'
 import { getRenderingContext } from './particle_renderer'
-import { createScene, type SceneInput } from './scene'
+import { createScene, type Scene, type SceneInput } from './scene'
 import { getIntroDuration } from './intro_timeline'
 import type { TitleSprite, TitleStyle } from './title_sprite'
 import type { StreamTargetChunk } from 'mediabunny'
-import { applyTracks, filmFade, filmSpeed, planFilm, type FilmPlan } from './film'
+import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
 import { clamp, fail } from './agent_values'
@@ -86,12 +86,37 @@ const MAX_LOOK_PITCH = 89
 // The camera's Zoom the viewer's zoom keeps within: the slider's own range
 const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
 
-// The film's own scene and the canvas its finished frames land on, captions included
-export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>) {
+// Warm-up steps a looping film's second scene takes for each frame of the film before the blend, where the
+// film has room for them; a shorter film crowds them into the frames it has
+const LOOP_WARM_PER_FRAME = 1
+// Milliseconds between two asks whether a new second scene's programs are compiled, in the film mode
+const LOOP_POLL_MS = 50
+// Milliseconds after the film mode's wrap the next round's second scene is made, clear of the seam: making it
+// holds the main thread about 28 ms once a round (a context and its field; RTX 3070), within a 30 fps
+// film's frame
+const LOOP_NEXT_MS = 500
+
+// A scene of the film's seed on a canvas of its own: the film's, or a looping film's second
+function makeFilmScene (plan: FilmPlan, input: SceneInput) {
   const glCanvas = document.createElement('canvas')
   const gl = getRenderingContext(glCanvas)
-  if (!gl) fail('WebGL 2 is not available, so a film cannot be drawn')
+  if (!gl) return null
+  const scene = createScene(gl, plan.seed, input)
+  return {
+    glCanvas,
+    scene,
+    dispose: () => {
+      scene.dispose()
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
+    }
+  }
+}
+type FilmScene = NonNullable<ReturnType<typeof makeFilmScene>>
 
+// The film's own scene and the canvas its finished frames land on, captions included. `through` is the last
+// frame the caller will draw: a looping film makes its second scene only when that reaches the frames the
+// second scene's work starts in, so a preview of its earlier frames pays nothing for it
+export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls?: Record<string, string>, through = Infinity) {
   applyTracks(plan, 0)
   const input: SceneInput = {
     settings: plan.settings,
@@ -101,17 +126,53 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     // The viewer's tilt of a phone in the film mode (setTilt); a render has none, and every frame is its own
     tilt: { x: 0, y: 0 }
   }
-  const scene = createScene(gl, plan.seed, input)
+  const made = makeFilmScene(plan, input)
+  if (!made) fail('WebGL 2 is not available, so a film cannot be drawn')
+  let { glCanvas, scene } = made
+  let disposeScene = made.dispose
+
+  // A looping film (plan.loop): its first frame is the step after a lead-in of `lead` frames stepped as the
+  // film's last frames are, after a warm-up at the film's own last seconds. A second scene of the same seed
+  // plays that warm-up again while the film runs (from frame `warmFrom`, spread over the frames before the
+  // blend) and that lead-in over the film's last `lead` frames, which it is laid over by a share rising to 1:
+  // its next step is the state the first frame was drawn from, so the last frame runs into the first. In the
+  // film mode the second scene then becomes the film's (`wrap`) and a new one is made for the next round. A
+  // scene is never restarted to serve again: restart() leaves the pair, the camera's ease, the horizon's
+  // turn, the clouds' drift and the renderer's own textures as they were, so a recycled scene would not draw
+  // a fresh one's bytes
+  const loops = plan.loop > 0
+  const lead = loops ? Math.max(1, Math.min(plan.frames - 1, Math.round(plan.loop * plan.fps))) : 0
+  const blendFrom = plan.frames - lead
+  const warmSteps = Math.round(plan.warmup * REFERENCE_FPS)
+  const warmFrom = Math.max(0, blendFrom - Math.ceil(warmSteps / LOOP_WARM_PER_FRAME))
+  // The film's second the warm-up starts at, a little more than a lead-in before second 0
+  const warmStart = -(lead + 1) / plan.fps - warmSteps / REFERENCE_FPS
+  let second: FilmScene | null = loops && through >= warmFrom ? makeFilmScene(plan, input) : null
+  // Where the second scene is: started, warm-up steps taken, lead-in frames stepped
+  let secondStarted = false
+  let secondWarmed = 0
+  let secondLed = 0
+  let disposed = false
+  const dropSecond = () => {
+    second?.dispose()
+    second = null
+  }
   const dispose = () => {
-    scene.dispose()
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    disposed = true
+    disposeScene()
+    dropSecond()
   }
   // A render waits for the programs here, so the first frame is drawn like every other
   if (!scene.ready(true)) {
     dispose()
     fail('The scene could not start: its shaders did not build')
   }
+  if (loops && through >= warmFrom && !second?.scene.ready(true)) {
+    dropSecond()
+    plan.notes.push('loop: the second scene could not be made, so the film\'s end does not dissolve into its start')
+  }
   scene.resize(plan.width, plan.height, pixel, true)
+  second?.scene.resize(plan.width, plan.height, pixel, true)
   // What crowds the film's words on the frames drawn, gathered as they are drawn
   const crowd = createCrowd()
 
@@ -126,29 +187,25 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
 
   // A cue that brings words of its own has them drawn now: at its second there is no waiting for a face
   let cueTitles: (TitleSprite | null)[] = []
+  let loopTitle: TitleSprite | null = null
   // A film's pictures are read now too, so no frame waits for one
   let images: FilmImages | null = null
   try {
-    await Promise.all([scene.setTitle(titleStyle(plan), FONT_WAIT_MS), loadCaptionFonts(plan)])
+    await Promise.all([scene.setTitle(titleStyle(plan), FONT_WAIT_MS), second?.scene.setTitle(titleStyle(plan), FONT_WAIT_MS), loadCaptionFonts(plan)])
     if (plan.graphics.length > 0) images = await loadGraphicImages(plan, imageUrls)
     cueTitles = await Promise.all(plan.cues.map(cue => cue.title ? scene.makeTitle(titleStyle(plan, cue.title, cue.params), FONT_WAIT_MS) : null))
+    // The film's words for the second scene of each later round, drawn once: drawn again with each, they
+    // would cost a frame's time of the main thread
+    if (loops) loopTitle = await scene.makeTitle(titleStyle(plan), FONT_WAIT_MS)
   } catch (error) {
     dispose()
     throw error
   }
-
-  // The same start for the same seed, whatever was drawn while the scene was made
-  scene.reseed(plan.seed)
-  scene.time = 0
-  if (plan.introAt === null) {
-    scene.restart(input, getIntroDuration(false, plan.params))
-    scene.placeHole(input, true)
-    for (let step = 0; step < Math.round(plan.warmup * REFERENCE_FPS); step++) {
-      scene.advance(1, 1 / REFERENCE_FPS, input, false)
-    }
-  } else {
-    scene.restart(input, plan.introTime)
-  }
+  // The intro's clock a film without the opening starts at, and its parameters before any cue sets one: a
+  // looping film's second scene plays its warm-up and lead-in with these, as the film's own scene did
+  const introDone = getIntroDuration(false, plan.params)
+  const startParams = { ...plan.params }
+  const cueParams = { ...plan.params }
 
   // Motion is stepped at about the page's 60 Hz whatever the film's frame rate, so gravity and trails
   // behave as they do live; only the last step of a frame is shown, and the tracks move at every step
@@ -177,8 +234,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const own = plan.settings as unknown as Record<string, unknown>
   const track = (time: number) => {
     // Untouched, the scene is left to the tracks alone, so a render's arithmetic is the same as ever
+    // A looping film's seconds go round: one before 0 is read that long before the end
+    const at = loopTime(plan, time)
     if (look.yaw === 0 && look.pitch === 0 && look.zoom === 1 && lookAdded.yaw === 0 && lookAdded.pitch === 0 && lookAdded.zoom === 1 && !keptAny && overridden === 0) {
-      applyTracks(plan, time)
+      applyTracks(plan, at)
       return
     }
     const settings = plan.settings
@@ -192,7 +251,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       delete kept[key]
     }
     keptAny = false
-    applyTracks(plan, time)
+    applyTracks(plan, at)
     for (const key in overrides) {
       kept[key] = own[key]
       own[key] = overrides[key]
@@ -208,26 +267,16 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     settings.cameraZoom = zoom
   }
 
-  // Draws frame `index`, the film at index / fps seconds. Frames come in order; `show` false only moves
-  // the scene on, for a contact sheet that skips to its next frame
-  const drawFrame = (index: number, show = true) => {
-    if (index !== drawn + 1) fail(`Frames are drawn in order: ${drawn + 1} is next, not ${index}`)
-    drawn = index
+  // Steps `target` on to frame `index` of the film, as every frame is stepped; a looping film's lead-in steps
+  // its frames before 0 so
+  const stepScene = (target: Scene, index: number, show: boolean) => {
     const time = index / plan.fps
-    track(time)
-    while (nextCue < plan.cues.length && plan.cues[nextCue].at <= time) {
-      // A cue's parameters stay as it set them, unless a track moves the same one
-      const words = cueTitles[nextCue]
-      const cue = plan.cues[nextCue++]
-      if (words) scene.useTitle(words)
-      Object.assign(plan.params, cue.params)
-      scene.fire(cue.layers, input)
-    }
     // Scene seconds this frame holds: the film's speed bends the scene's time, never the film's own
-    const pace = plan.speed ? filmSpeed(plan, time) / plan.fps : 0
-    if (index === 0 || (plan.speed && pace === 0)) {
-      // The first frame is the film at second 0: nothing has moved yet. A still frame moves nothing either
-      scene.advance(0, 0, input, show)
+    const pace = plan.speed ? filmSpeed(plan, loopTime(plan, time)) / plan.fps : 0
+    if ((index === 0 && !loops) || (plan.speed && pace === 0)) {
+      // The first frame is the film at second 0: nothing has moved yet, unless the film loops and its first
+      // frame follows its last. A still frame moves nothing either
+      target.advance(0, 0, input, show)
     } else {
       // With a speed, still stepped at about 60 Hz of the scene's time: slow motion takes finer steps,
       // time-lapse more of them. The tracks move at every step, each at its own second of the film: moved
@@ -238,11 +287,116 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       const seconds = plan.speed ? pace / count : dt
       for (let step = 1; step <= count; step++) {
         if (count > 1) track((index - 1 + step / count) / plan.fps)
-        scene.advance(scale, seconds, input, show && step === count)
+        target.advance(scale, seconds, input, show && step === count)
       }
     }
+  }
+
+  // A looping film's start, the same in both its scenes: the seed, the intro over, the hole at rest, then
+  // the warm-up's steps at the film's own last seconds and the lead-in's frames
+  const startRound = (target: Scene) => {
+    track(warmStart + 1 / REFERENCE_FPS)
+    target.reseed(plan.seed)
+    target.time = 0
+    target.restart(input, introDone)
+    target.placeHole(input, true)
+  }
+  const warmStep = (target: Scene, step: number) => {
+    track(warmStart + (step + 1) / REFERENCE_FPS)
+    target.advance(1, 1 / REFERENCE_FPS, input, false)
+  }
+  // The second scene's share of frame `index`'s work: its warm-up spread over the frames before the blend, and
+  // in the blend the lead-in frame laid over this one. It reads the parameters the film started with, as the
+  // film's own scene did in its lead-in, not what a cue has set since. Returns whether it drew a frame
+  const secondWork = (index: number, show: boolean) => {
+    const held = second
+    if (!held || index < warmFrom) return false
+    const cued = plan.cues.length > 0
+    if (cued) {
+      Object.assign(cueParams, plan.params)
+      Object.assign(plan.params, startParams)
+    }
+    if (!secondStarted) {
+      startRound(held.scene)
+      secondStarted = true
+    }
+    // The steps due by this frame: a second scene made late (the film mode's next round) catches up
+    const due = index >= blendFrom ? warmSteps : Math.ceil(warmSteps * (index - warmFrom + 1) / (blendFrom - warmFrom))
+    while (secondWarmed < due) warmStep(held.scene, secondWarmed++)
+    const leads = index >= blendFrom && secondLed === index - blendFrom
+    if (leads) {
+      stepScene(held.scene, index - plan.frames, show)
+      secondLed++
+    }
+    if (cued) Object.assign(plan.params, cueParams)
+    return leads
+  }
+
+  // The film mode's next round of a looping film: the second scene, one step from the first frame, becomes the
+  // film's, and a new one is made for the round after, its programs compiled while the film plays on
+  const wraps = () => loops && second !== null && secondLed === lead
+  const wrap = () => {
+    if (!second || !wraps()) return false
+    // The old scene goes, and the next one is made, a few frames apart and not in the first frame's own: each
+    // costs the main thread milliseconds (a context lost, a context and its field made)
+    setTimeout(disposeScene, LOOP_POLL_MS)
+    glCanvas = second.glCanvas
+    scene = second.scene
+    disposeScene = second.dispose
+    second = null
+    secondStarted = false
+    secondWarmed = 0
+    secondLed = 0
+    nextCue = 0
+    Object.assign(plan.params, startParams)
+    void nextSecond()
+    return true
+  }
+  const nextSecond = async () => {
+    await new Promise(resolve => setTimeout(resolve, LOOP_NEXT_MS))
+    if (disposed) return
+    const next = makeFilmScene(plan, input)
+    if (!next) return
+    while (!disposed && !next.scene.ready() && !next.scene.failed()) await new Promise(resolve => setTimeout(resolve, LOOP_POLL_MS))
+    if (!disposed && next.scene.ready()) {
+      next.scene.resize(plan.width, plan.height, pixel, true)
+      if (loopTitle) next.scene.useTitle(loopTitle)
+    }
+    if (disposed || !next.scene.ready() || second) {
+      next.dispose()
+      return
+    }
+    second = next
+  }
+
+  // Draws frame `index`, the film at index / fps seconds. Frames come in order, and a looping film's first
+  // follows its last once the second scene is there to carry on from (wrap); `show` false only moves the
+  // scene on, for a contact sheet that skips to its next frame
+  const drawFrame = (index: number, show = true) => {
+    if (index !== drawn + 1 && !(index === 0 && drawn === plan.frames - 1 && wrap())) fail(`Frames are drawn in order: ${drawn + 1} is next, not ${index}`)
+    drawn = index
+    const time = index / plan.fps
+    const blended = secondWork(index, show)
+    track(time)
+    while (nextCue < plan.cues.length && plan.cues[nextCue].at <= time) {
+      // A cue's parameters stay as it set them, unless a track moves the same one
+      const words = cueTitles[nextCue]
+      const cue = plan.cues[nextCue++]
+      if (words) scene.useTitle(words)
+      Object.assign(plan.params, cue.params)
+      scene.fire(cue.layers, input)
+    }
+    stepScene(scene, index, show)
     if (!show) return
     ctx.drawImage(glCanvas, 0, 0)
+    if (blended && second) {
+      // The lead-in laid over the film's last frames by a share that rises from 0 toward 1, which the first
+      // frame reaches: a dissolve, as a reel mixes two clips
+      const share = (index - blendFrom + 1) / (lead + 1)
+      ctx.globalAlpha = share * share * (3 - 2 * share)
+      ctx.drawImage(second.glCanvas, 0, 0)
+      ctx.globalAlpha = 1
+    }
     // The fade darkens the picture and leaves the captions, so words can stand on black
     const dark = plan.fade ? filmFade(plan, time) : 0
     if (dark > 0) {
@@ -254,6 +408,25 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     crowd.strokes.length = 0
     if (images) drawGraphics(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, images, scene.frame.grid, crowd, viewer)
     if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd)
+  }
+
+  // The same start for the same seed, whatever was drawn while the scene was made
+  if (loops) {
+    startRound(scene)
+    for (let step = 0; step < warmSteps; step++) warmStep(scene, step)
+    for (let index = -lead; index < 0; index++) stepScene(scene, index, false)
+  } else {
+    scene.reseed(plan.seed)
+    scene.time = 0
+    if (plan.introAt === null) {
+      scene.restart(input, introDone)
+      scene.placeHole(input, true)
+      for (let step = 0; step < warmSteps; step++) {
+        scene.advance(1, 1 / REFERENCE_FPS, input, false)
+      }
+    } else {
+      scene.restart(input, plan.introTime)
+    }
   }
 
   // The turn and the zoom take effect at the next step; only a 3D camera and a globe have a turn to take.
@@ -289,7 +462,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, zooms, holds, setTilt, setOverrides, filmValues }
+  return { canvas, drawFrame, dispose, crowded: () => crowdNotes(crowd), setLook, looks, zooms, holds, setTilt, setOverrides, filmValues, wraps }
 }
 
 // One film at a time, with the page's own scene paused so the machine draws only the film. A fractal film
@@ -785,7 +958,8 @@ export async function previewFilm (source: unknown, options: PreviewOptions = {}
   const last = indices[indices.length - 1]
 
   return exclusively(last + 1, async () => {
-    const player = await createFilmPlayer(plan, tileWidth / plan.width, options.images)
+    // Made for the frames drawn: a looping film's second scene only when they reach its work
+    const player = await createFilmPlayer(plan, tileWidth / plan.width, options.images, last)
     try {
       const tile = player.canvas
       const size = still ? stillSize(options, tile.width, tile.height) : tile

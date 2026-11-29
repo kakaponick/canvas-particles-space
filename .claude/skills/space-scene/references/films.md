@@ -76,6 +76,18 @@ long as it takes to read twice.
 - A black hole placed off-centre: with the opening, `originAtHole` at 1 (the default) makes the whole
   explosion happen there.
 - `seed` picks the field of stars and particles. Change it when one frame has an unlucky clump.
+- `"loop": true` (with `"intro": false`) makes a film to play round and round, a meditation's: its last
+  frame runs into its first. What loops well is a steady field, said or grown (a ring of matter, a flow, the
+  sheet's disc), seen by a still or a slowly breathing camera whose every track ends where it began: key a
+  move out and back (`cameraZoom` 1, 1.25, 1 over the film), never a one-way drift. The blend (2 s, or the
+  number given) dissolves only the particles, so it hides in a busy field and shows in a sparse one: a
+  longer blend for a few slow particles. Each `loop:` note of the check names a seam that will show: a track,
+  layer, speed or fade that ends elsewhere is a jump, so key it back; what turns on the scene's own clock
+  (`cameraFloat`, which is 0.3 unless set and sways only in 3D, `cameraSpin`, a second hole, orbiting stars,
+  the horizon grid, a neutron star, drifting clouds) shows twice through the blend, so set it still, or give
+  `cameraSpin` the value the note names, which comes round in one film; a cue's event does not carry over.
+  Captions and shapes are drawn by the film's seconds: one still up at the end and not at 0 pops at the seam.
+  The film mode starts a looping film with its loop on; in a reel it plays once.
 
 ## 3. Keyframes
 

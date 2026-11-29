@@ -45,6 +45,8 @@ const MAX_PIXELS = 3840 * 2160
 // Seconds a film without the intro runs before its first frame, so the trails are already drawn
 const DEFAULT_WARMUP = 2
 const MAX_WARMUP = 10
+// Seconds a looping film's end dissolves into its start over, when "loop" is true
+const DEFAULT_LOOP_BLEND = 2
 const CAPTION_FADE = 0.35
 // The colour a stressed term is drawn in unless the caption names its own
 const CAPTION_ACCENT = '#ffd27a'
@@ -363,6 +365,8 @@ export interface FilmPlan {
   shots: FilmShot[]
   cues: FilmCue[]
   warmup: number
+  // Seconds of the blend a looping film's end dissolves into its start over; 0 when the film does not loop
+  loop: number
   // The scene's input; tracks write into both as the film plays
   settings: SimulationSettings
   params: IntroParams
@@ -412,6 +416,8 @@ function faceFor<Face extends string> (text: string, face: Face, where: string, 
 
 export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'intro', 'warmup', 'speed', 'fade', 'tracks', 'layers', 'cues', 'captions', 'graphics', 'shots',
   'calm']
+// A film whose end runs into its start (readLoop)
+FILM_KEYS.push('loop')
 // What every shape takes, and what each kind takes besides
 export const GRAPHIC_COMMON = ['kind', 'from', 'to', 'fade', 'color', 'opacity', 'width', 'dash', 'glow', 'fill', 'fillOpacity', 'fillTo', 'values', 'draw']
 export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
@@ -1241,6 +1247,7 @@ export function planFilm (source: unknown): FilmPlan {
   const warmup = introAt === null
     ? attempt(() => inRange('warmup', source.warmup ?? DEFAULT_WARMUP, 0, MAX_WARMUP, notes), DEFAULT_WARMUP)
     : 0
+  const loop = attempt(() => readLoop(source.loop, introAt === null, duration, fps, notes), 0)
 
   const frames = Math.max(1, Math.round(duration * fps))
   const speed = attempt(() => readPace('speed', source.speed, duration, MAX_SPEED, 1, notes), null)
@@ -1379,6 +1386,7 @@ export function planFilm (source: unknown): FilmPlan {
     introTime,
     introEnds,
     warmup,
+    loop,
     speed,
     fade,
     shots,
@@ -1394,8 +1402,83 @@ export function planFilm (source: unknown): FilmPlan {
     notes
   }
   if (calm) noteCalm(plan, notes)
+  if (loop > 0) noteSeam(plan, isObject(source.settings) ? source.settings : {})
   plan.timeline = describeTimeline(plan)
   return plan
+}
+
+// "loop": true, or the seconds of the blend. Only a film without the opening loops: the opening happens once
+function readLoop (source: unknown, running: boolean, duration: number, fps: number, notes: string[]) {
+  if (source === undefined || source === false) return 0
+  if (!running) fail('loop: only a film with "intro": false loops, since the opening happens once; leave the opening out, or loop false')
+  if (source === true) return Math.min(DEFAULT_LOOP_BLEND, duration / 2)
+  const blend = inRange('loop', source, 1 / fps, duration / 2, notes)
+  return Math.round(blend * fps) / fps
+}
+
+// A looping film's second: the film's own seconds round and round, a second before 0 the same second before
+// its end. One round is its frames, so the frame after the last is frame 0
+export function loopTime (plan: FilmPlan, time: number) {
+  if (plan.loop <= 0) return time
+  const round = plan.frames / plan.fps
+  return time - Math.floor(time / round) * round
+}
+
+// What breaks a looping film's seam, each named with its values: what stands otherwise at the end than at
+// second 0, what turns on the scene's own clock (which the scene the end dissolves into reads a film-length
+// behind the film's own, so sharp geometry shows twice through the blend), and the events fired
+function noteSeam (plan: FilmPlan, own: Patch) {
+  const { notes, settings } = plan
+  const end = plan.frames / plan.fps
+  const at = `${seconds(end)} s`
+  const word = (track: FilmTrack, value: number) => track.toggle
+    ? (track.target === 'layers' ? (value === 1 ? 'on' : 'off') : String(value === 1))
+    : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
+  const differs = (a: number, b: number) => Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))
+  for (const track of plan.tracks) {
+    const first = trackValue(track, 0)
+    const last = trackValue(track, end)
+    if (differs(first, last)) {
+      notes.push(`loop: ${track.target === 'layers' ? 'layer ' : ''}${track.key} is ${word(track, last)} at the film's end (${at}) and ${word(track, first)} at 0, so the seam jumps; key it back to ${word(track, first)} by the end`)
+    }
+  }
+  for (const pace of [plan.speed, plan.fade]) {
+    if (!pace) continue
+    const first = trackValue(pace, 0)
+    const last = trackValue(pace, end)
+    if (differs(first, last)) notes.push(`loop: ${pace.key} is ${seconds(last)} at the film's end (${at}) and ${seconds(first)} at 0, so the seam jumps; key it back to ${seconds(first)} by the end`)
+  }
+  // A setting at any moment of the film: its starting value or any key of its track
+  const ever = (key: string, test: (value: number) => boolean) => {
+    const value = (settings as unknown as Record<string, number | boolean>)[key]
+    return test(Number(value)) || plan.tracks.some(track => track.key === key && track.target === 'settings' && track.values.some(test))
+  }
+  const most = (key: string) => {
+    const values = [Number((settings as unknown as Record<string, number>)[key]), ...plan.tracks.filter(track => track.key === key).flatMap(track => track.values)]
+    return seconds(values.reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a, 0))
+  }
+  const threeD = ever('threeD', value => value === 1)
+  const clock = 'on the scene\'s own clock, which the scene the end dissolves into reads a film-length behind, so it shows twice through the blend'
+  if (threeD && ever('cameraFloat', value => value > 0)) {
+    notes.push(`loop: cameraFloat ${most('cameraFloat')}: the camera's sway runs ${clock}; set cameraFloat 0${'cameraFloat' in own ? '' : ' (it is 0.3 unless set)'}`)
+  }
+  if (threeD && ever('cameraSpin', value => value !== 0)) {
+    const spin = settings.cameraSpin
+    const turned = spin * end
+    const whole = plan.tracks.every(track => track.key !== 'cameraSpin') && Math.abs(turned / 360 - Math.round(turned / 360)) < 1e-6
+    if (!whole) notes.push(`loop: cameraSpin ${most('cameraSpin')}: the camera turns on the scene's own clock and stands elsewhere at the end; a spin of ${seconds(360 / end)} degrees a second (or a whole multiple) comes round in ${at}`)
+  }
+  const turning: [string, boolean, string][] = [
+    ['companionSize', ever('companionSize', value => value > 0), 'the second black hole circles'],
+    ['orbitCount', ever('orbitCount', value => value > 0), 'the orbiting stars go round'],
+    ['gridHorizon', ever('gridHorizon', value => value > 0) && ever('gridHorizonPace', value => value > 0), 'the horizon grid turns'],
+    ['neutronStar', ever('neutronStar', value => value > 0) && (ever('neutronTurn', value => value !== 0) || ever('neutronFlow', value => value !== 0)), 'the neutron star turns and its plasma flows'],
+    ['nebula', ever('nebula', value => value > 0) && ever('nebulaDrift', value => value !== 0), 'the clouds drift']
+  ]
+  for (const [key, on, what] of turning) if (on) notes.push(`loop: ${key} ${most(key)}: ${what} ${clock}`)
+  if (plan.cues.length > 0) {
+    notes.push(`loop: cues at ${plan.cues.map(cue => seconds(cue.at)).join(', ')} s play in the film's own scene alone; the scene its end dissolves into has seen none, so what they leave does not carry over the seam`)
+  }
 }
 
 const seconds = (value: number) => String(+value.toFixed(2))
@@ -1442,7 +1525,11 @@ function describeTimeline (plan: FilmPlan) {
   const entries: { at: number, text: string }[] = []
   const span = (from: number, to: number) => from === to ? `${seconds(from)} s` : `${seconds(from)}-${seconds(to)} s`
   if (plan.introAt === null) {
-    entries.push({ at: 0, text: `${span(0, 0)}  the scene is already running: no opening, ${seconds(plan.warmup)} s of warm-up before the first frame` })
+    entries.push({ at: 0, text: `${span(0, 0)}  the scene is already running: no opening, ${seconds(plan.warmup)} s of warm-up before the first frame${plan.loop > 0 ? ', at the film\'s own last seconds' : ''}` })
+    if (plan.loop > 0) {
+      const end = plan.frames / plan.fps
+      entries.push({ at: end - plan.loop, text: `${span(end - plan.loop, end)}  loops: the last ${seconds(plan.loop)} s dissolve into the scene the first frame continues, so the last frame runs into the first` })
+    }
   } else {
     const start = Math.max(plan.introAt, 0)
     const inside = plan.introAt < 0 ? `, ${seconds(-plan.introAt)} s into it` : ''
@@ -1625,6 +1712,14 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              0-${MAX_WARMUP}. 0 for a said look, drawn from the knobs at once (the lens, the shadow,
                              the ring's glow, the grids, the flows, the camera); seconds for a grown one, which
                              needs the field to fill (trails, capture, rings that inertia closes, a long exposure)
+  "loop": true,              with "intro": false only: a film played round and round, its last frame running on
+                             into its first. Its seconds go round (a track read before 0 is read that long
+                             before the end), its warm-up runs at its own last seconds, and its last ${DEFAULT_LOOP_BLEND} s (a
+                             number: that many seconds, up to half the film) dissolve into a second scene of
+                             the same seed whose next step is the first frame. The film mode plays it round.
+                             Check names what breaks the seam: a track, layer, speed or fade that ends where
+                             it did not start, what turns on the scene's own clock (cameraFloat, cameraSpin, a
+                             second hole, orbiting stars), cues. In a reel a looping clip plays once
   "tracks": { "blackHoleSize": [[0, 6], [4, 14], [9, 14, "linear"]] },
                              keyframes [seconds, value, ease?] for any numeric setting or intro parameter;
                              ease is how the value arrives: ease (default) | linear | in | out | hold.
