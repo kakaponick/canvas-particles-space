@@ -12,7 +12,7 @@ import type { PaletteSampler, ParticleField, ShapeStep, StepSettings } from './p
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
-  FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_NUMBER_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
+  FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
   fillPalette, fillStepNumbers, ringDepositFragmentShaderSource, ringDepositVertexShaderSource
 } from './field_step'
 
@@ -140,7 +140,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // Particles the last step moved, each with its stroke
   let held = 0
 
-  const numbers = new Float32Array(STEP_NUMBER_COUNT)
+  const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+  // Whether the step has been told that nothing rides the sheet, which is said once
+  let rideOff = false
   const pose = new Float64Array(POSE_SLOTS)
   const rows = new Float32Array(12)
   const paletteNumbers = new Float32Array(FIELD_PALETTE * 4)
@@ -330,7 +332,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     const settings = input.step
     gl.useProgram(stepProgram)
     fillStepNumbers(numbers, settings, input.spawnRadius, input.speedVariance)
-    gl.uniform1fv(stepUniforms.step, numbers)
+    gl.uniform4fv(stepUniforms.step, numbers)
     if (settings.threeD > 0) {
       cameraPose(
         settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
@@ -357,8 +359,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gl.uniform4f(stepUniforms.rideShape, sheet.rideSoft, sheet.rideFar, sheet.rideWave, sheet.rideCut)
       gl.uniform3fv(stepUniforms.equator, sheet.equator)
       sendSheet(setUniform4, stepUniforms, sheet)
-    } else {
+      rideOff = false
+    } else if (!rideOff) {
       gl.uniform4f(stepUniforms.ride, 0, 1, 1, 0)
+      rideOff = true
     }
     sendShape(settings.shape)
 

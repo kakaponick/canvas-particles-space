@@ -4,7 +4,7 @@
 // it; a frame hands each line a few uniforms and one instanced draw of its pieces and its arrowhead's two
 // barbs. Off (Light Path, Spin Axis Line and Drag Rings at 0) nothing of it is bound or drawn
 
-import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
+import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, STROKE_REACH, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { MARK_POINTS, MARK_ROWS, type SheetMarks } from './sheet_marks'
 
@@ -119,7 +119,7 @@ ${SHEET_GLSL}
     float width = u_style.x * u_frame.z;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + 1.0;
+    float extent = halfWidth + ${STROKE_REACH};
     float alongPiece = mix(-extent, len + extent, end);
     float acrossPiece = a_position.y * extent;
     vec2 pixel = from + direction * alongPiece + normal * acrossPiece;
@@ -240,7 +240,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
       set(u.turn, line.turnCos, line.turnSin, 0, 0)
       set(u.dash, line.dash, line.dashShare, 0, 0)
       set(u.color, line.r, line.g, line.b, 0)
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT, line.last + 2)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, line.last + 2)
     }
     gl.blendEquation(gl.FUNC_ADD)
   }

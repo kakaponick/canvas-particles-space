@@ -42,7 +42,9 @@ export const FIELD_PALETTE = 16
 export const COLOR_KEPT = 0x40000000
 
 // The step's numbers the shader reads, in the order they are handed over: the settings of the step by
-// their own names, then what is worked out from them once a step
+// their own names, then what is worked out from them once a step. They go up four to a vec4 (u_step): a
+// card keeps a whole vec4 for each element of an array of floats, so as floats they took four times the
+// room, and four times the bytes sent every step
 const STEP_KEYS = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'captureRadius',
   'captureX', 'captureY', 'spinRight', 'spinUp', 'spinToward', 'companionX', 'companionY', 'companionRadius',
@@ -58,13 +60,15 @@ const STEP_KEYS = [
 ] as const satisfies readonly (keyof StepSettings)[]
 const DERIVED_KEYS = ['hasHole', 'ringFed', 'revealing', 'inertial', 'keep', 'gain', 'velocityGain', 'spawnRadius', 'speedVariance'] as const
 const STEP_NAMES: readonly string[] = [...STEP_KEYS, ...DERIVED_KEYS]
-export const STEP_NUMBER_COUNT = STEP_NAMES.length
+// The vec4s they fill, the last one padded with zeros
+export const STEP_VECTOR_COUNT = Math.ceil(STEP_NAMES.length / 4)
 
 const finite = (value: number) => (Number.isFinite(value) ? value : 0)
 
 /**
- * Writes a step's numbers into `out` for the shader. A black hole that is not there arrives as NaN
- * coordinates, and an opening that reveals nothing as an infinite radius: both are said as flags.
+ * Writes a step's numbers into `out`, which holds STEP_VECTOR_COUNT vec4s, for the shader. A black hole that
+ * is not there arrives as NaN coordinates, and an opening that reveals nothing as an infinite radius: both
+ * are said as flags.
  */
 export function fillStepNumbers (out: Float32Array, settings: StepSettings, spawnRadius: number, speedVariance: number) {
   for (let i = 0; i < STEP_KEYS.length; i++) out[i] = finite(settings[STEP_KEYS[i]])
@@ -99,8 +103,8 @@ export function fillPalette (out: Float32Array, palette: PaletteSampler) {
   return count
 }
 
-// Each number by its name in the shader
-const STEP_DEFINES = STEP_NAMES.map((name, slot) => `#define s_${name} u_step[${slot}]`).join('\n')
+// Each number by its name in the shader: a component of its vec4
+const STEP_DEFINES = STEP_NAMES.map((name, slot) => `#define s_${name} u_step[${slot >> 2}].${'xyzw'[slot & 3]}`).join('\n')
 
 export const fieldStepFragmentShaderSource = `#version 300 es
   precision lowp float;
@@ -120,7 +124,7 @@ export const fieldStepVertexShaderSource = (ride: string, behind: string) => `#v
   in vec4 a_drift;   // the sideways speed the holes gave it (x, y, z per 60 Hz frame), its alpha
   in vec3 a_look;    // pulse phase, pulse speed, its colour's bytes
 
-  uniform float u_step[${STEP_NUMBER_COUNT}];
+  uniform vec4 u_step[${STEP_VECTOR_COUNT}];  // the step's numbers, four to a vec4, each read by its name (s_<name>)
   uniform vec4 u_pose[3];       // 3D: the camera's pose row by row, a turn and an offset
   uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
   uniform vec4 u_palette[${FIELD_PALETTE}];  // a colour's bytes and the weight summed up to it

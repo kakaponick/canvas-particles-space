@@ -4,6 +4,7 @@
 //
 //   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--debug] [--set '<json>']
 //   node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]
+//   node scripts/bench.mjs passes [<dist> ...] [--set '<json>'] [--ratio 1] [--seconds 5] [--uniforms]
 //
 // --against <commit> measures that commit beside this checkout: it is checked out into a temporary
 // worktree (pnpm install --offline there, then pnpm build) and removed afterwards; this checkout is built
@@ -31,6 +32,24 @@
 // page with ?debug, which opens the intro debugger. --set '{"threeD":true,"cameraYaw":40}' measures another
 // scene than the default: the page is loaded with ?agent and the settings go through window.space.set once
 // the opening has ended, a second before the count; against a commit, name only settings both builds have.
+// A setting a build refuses stops the run: two scenes are not timed against each other. Every run starts
+// from the page's defaults, since the page keeps a --set from one load to the next.
+//
+// passes tells where a frame's time on the graphics card goes, which a frame rate cannot: it loads each
+// build as page does, with pass_timer.js put in before the page's own scripts, lets the scene of --set
+// settle for 6 s and then, over --seconds, times every draw with a query of the card's clock and adds them
+// up by pass (the field's step, the strokes' stamp, the fade, the ring's light, the composite, ...), in
+// microseconds a frame drawn. "2 targets" is a draw into a layer and its layer in front of the holes at
+// once; --ratio is the device pixel ratio (2 fills the page's pixel budget); --uniforms lists what the
+// dirty-checked setters let through a frame. Without a frame-rate cap the page draws some two thousand
+// frames a second: the card runs at full clock and the stamp's and the ring's times repeat within a percent
+// (the step's and the composite's within a tenth), but a frame is a thirtieth of one at 60 Hz, so its
+// strokes are that much shorter and the fade runs in one frame of thirty. "baseSpeed":45 in --set, thirty
+// times the default, makes the strokes as long as a 60 Hz frame's while the card stays at full clock, which
+// is how the stamp's pixels are measured. With "frameRateCap":60 the frames are a display's, and the card
+// clocks down between them, so compare the passes of one run with each other, not with another run's.
+// Name a build twice (passes before after before after) to see what repeats: a run the machine was busy in
+// shows in the step, at up to twice its time.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -60,10 +79,15 @@ const debug = taken('--debug')
 // Settings of the scene to measure, as window.space.set takes them
 const scene = flag('--set')
 if (scene !== undefined) JSON.parse(scene)
+// passes: the device pixel ratio, the seconds its draws are timed over, whether the uniforms sent are listed
+const ratio = Number(flag('--ratio') ?? 1)
+const seconds = Number(flag('--seconds') ?? 5)
+const uniforms = taken('--uniforms')
 const [command, ...rest] = args
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const USAGE = 'node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--debug] [--set \'<json>\']\n' +
-  'node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]'
+  'node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]\n' +
+  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\'] [--ratio 1] [--seconds 5] [--uniforms]'
 
 // The temporary folder by its long name: git records a worktree's path as given, and Windows hands out
 // the short form (KAKAPO~1) that git then cannot match
@@ -197,6 +221,19 @@ async function openBrowser () {
   return { send, close }
 }
 
+// The page keeps its settings from one load to the next, a --set among them: a run starts from the defaults,
+// not from the scene the run before it left, whose field had had its whole run to settle
+const forget = (send, server) => send('Storage.clearDataForOrigin', { origin: `http://127.0.0.1:${server.address().port}`, storageTypes: 'local_storage' })
+
+// Gives the page the scene of --set once its agent API is there (a chunk of its own, which comes a moment
+// after the page). A refusal stops the run: the scene measured would not be the one asked for
+async function setScene (evaluate, label) {
+  for (let i = 0; i < 100 && !(await evaluate('typeof window.space === "object"')); i++) await sleep(100)
+  const told = await evaluate(`(() => { try { return JSON.stringify(window.space.set(${scene}).clamped) } catch (error) { return 'refused: ' + error.message } })()`)
+  if (String(told).startsWith('refused')) throw new Error(`${label} took no --set (${told}): name only settings every build measured has`)
+  if (told !== '[]' && told !== '{}') console.log(`${label}  set: ${told}`)
+}
+
 // builds: [{ label, dist }]
 async function page (builds) {
   for (const { dist } of builds) {
@@ -212,6 +249,7 @@ async function page (builds) {
   try {
     await compare(builds.map(({ label }) => label), 'ms/frame main thread', 2, async (index, run) => {
       const query = [debug && 'debug', scene !== undefined && 'agent'].filter(Boolean).join('&')
+      await forget(send, servers[index])
       await send('Page.navigate', { url: `http://127.0.0.1:${servers[index].address().port}/${query && `?${query}`}` })
       await sleep(2500)
       for (const type of ['mousePressed', 'mouseReleased']) {
@@ -219,8 +257,7 @@ async function page (builds) {
       }
       await sleep(7000)
       if (scene !== undefined) {
-        const told = await evaluate(`(() => { try { return JSON.stringify(window.space.set(${scene}).clamped) } catch (error) { return 'refused: ' + error.message } })()`)
-        if (told !== '[]' && told !== '{}') console.log(`${builds[index].label}  set: ${told}`)
+        await setScene(evaluate, builds[index].label)
         await sleep(1000)
       }
       const before = await taskDuration()
@@ -230,6 +267,62 @@ async function page (builds) {
       console.log(`${builds[index].label}  run ${run}: ${(frames / 4).toFixed(0)} fps, ${perFrame.toFixed(2)} ms/frame main thread`)
       return perFrame
     })
+  } finally {
+    await close()
+    for (const server of servers) server.close()
+  }
+}
+
+// How long a scene is left to settle before its passes are timed: a field that --set made larger has by then
+// flown through its column
+const SETTLE_MS = 6000
+
+// builds: [{ label, dist }]
+async function passes (builds) {
+  for (const { dist } of builds) {
+    if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${dist} has no index.html; run pnpm build`)
+  }
+  const servers = await Promise.all(builds.map(({ dist }) => serve(dist)))
+  const { send, close } = await openBrowser()
+  const evaluate = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.result.value
+  try {
+    await send('Page.enable')
+    await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: ratio, mobile: false })
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(root, 'scripts', 'pass_timer.js'), 'utf8') })
+    const sums = []
+    for (const [index, { label }] of builds.entries()) {
+      await forget(send, servers[index])
+      await send('Page.navigate', { url: `http://127.0.0.1:${servers[index].address().port}/?agent` })
+      await sleep(2500)
+      for (const type of ['mousePressed', 'mouseReleased']) {
+        await send('Input.dispatchMouseEvent', { type, x: 960, y: 540, button: 'left', clickCount: 1 })
+      }
+      await sleep(7000)
+      if (scene !== undefined) await setScene(evaluate, label)
+      await sleep(SETTLE_MS)
+      await evaluate('window.passTimer.reset()')
+      await sleep(seconds * 1000)
+      const read = JSON.parse(await evaluate('window.passTimer.read()'))
+      if (!read.timer) throw new Error('this browser gives no EXT_disjoint_timer_query_webgl2: the card\'s clock cannot be read')
+      const canvas = await evaluate('(() => { const canvas = document.querySelector("canvas"); return canvas.width + "x" + canvas.height })()')
+      const rows = Object.entries(read.passes)
+      // A frame drawn is a composite pass: under a frame-rate cap the page draws less often than rAF ticks
+      const frames = rows.filter(([name]) => name.startsWith('composite')).reduce((sum, [, pass]) => sum + pass.draws, 0) || read.ticks
+      // The mean of the draws whose answers have come, times the draws of a frame
+      const perFrame = pass => pass.answered > 0 ? pass.nanoseconds / pass.answered * pass.draws / frames / 1000 : 0
+      const sum = rows.reduce((total, [, pass]) => total + perFrame(pass), 0)
+      sums.push(`${label} ${sum.toFixed(1)}`)
+      console.log(`${label}  ${canvas}, ${(frames / seconds).toFixed(0)} frames drawn a second, ${sum.toFixed(1)} us a frame in draws${read.jumps > 0 ? `; the card's clock jumped ${read.jumps} times, run again` : ''}`)
+      for (const [name, pass] of rows.sort((a, b) => perFrame(b[1]) - perFrame(a[1]))) {
+        console.log(`  ${perFrame(pass).toFixed(1).padStart(8)} us  ${name}  (${(pass.draws / frames).toFixed(2)} a frame, ${(pass.size / pass.draws).toFixed(0)} each)`)
+      }
+      if (uniforms) {
+        const sent = Object.entries(read.uniforms).map(([name, count]) => [name, count / frames]).filter(([, rate]) => rate >= 0.05).sort((a, b) => b[1] - a[1])
+        console.log(`  ${sent.reduce((total, [, rate]) => total + rate, 0).toFixed(1)} uniforms sent a frame:`)
+        for (const [name, rate] of sent) console.log(`  ${rate.toFixed(2).padStart(8)}  ${name}`)
+      }
+    }
+    console.log(`VERDICT timed: ${sums.join(', ')} us a frame on the graphics card`)
   } finally {
     await close()
     for (const server of servers) server.close()
@@ -361,6 +454,13 @@ if (command === 'page' || command === 'films') {
     else await page(both ?? (rest.length > 0 ? rest.map(dist => ({ label: dist, dist })) : [here]))
   } finally {
     base?.remove()
+    release()
+  }
+} else if (command === 'passes') {
+  const release = await takeTurn('bench.mjs passes', undefined, { alone: true })
+  try {
+    await passes(rest.length > 0 ? rest.map(dist => ({ label: dist, dist })) : [here])
+  } finally {
     release()
   }
 } else {

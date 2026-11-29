@@ -1,0 +1,166 @@
+// What each draw of a frame costs the graphics card, by the program that drew. bench.mjs (passes) puts this
+// script into the page before its own, so every WebGL2 call goes through it: each draw is timed with a
+// query of EXT_disjoint_timer_query_webgl2 and added up under its pass's name. The page is not changed, and
+// a build is measured as it is.
+(() => {
+  const P = WebGL2RenderingContext.prototype
+  // A pass is known by a word only its program's shaders hold; one that matches none is named by its number
+  // and its first attribute
+  const PASSES = [
+    ['step', /u_step\[/],
+    ['ring deposit', /a_deposit/],
+    ['fade', /u_fade/],
+    ['stamp', /a_segment/],
+    ['orbits', /u_orbitFrom/],
+    ['composite', /u_frontImage/],
+    ['sheet', /a_gridLine/],
+    ['lattice', /a_latticeLine/],
+    ['flows', /a_flowCorner/],
+    ['photons', /vec4 u_run\b/],
+    ['marks', /vec4 u_dash\b/],
+    ['bloom', /sampler2D u_bloom\b/],
+    ['bloom levels', /sampler2D u_source\b/],
+    ['ring fade', /gl_VertexID == 1 \? 3\.0/]
+  ]
+  const sourceOf = new WeakMap()
+  const textOf = new WeakMap()
+  const nameOf = new WeakMap()
+  const uniformOf = new WeakMap()
+  // Frame buffers that write two targets at once (a layer the lens reads and its layer in front of the holes)
+  const twoTargets = new WeakSet()
+  const state = { program: null, framebuffer: null }
+  let unnamed = 0
+  let ext
+  let context = null
+  let timing = false
+  const idle = []
+  let waiting = []
+  let passes = {}
+  let uniforms = {}
+  let ticks = 0
+  let jumps = 0
+  let run = 0
+
+  const wrap = (name, make) => {
+    P[name] = make(P[name])
+  }
+  wrap('shaderSource', original => function (shader, source) {
+    sourceOf.set(shader, source)
+    return original.call(this, shader, source)
+  })
+  wrap('attachShader', original => function (program, shader) {
+    textOf.set(program, (textOf.get(program) ?? '') + '\n' + (sourceOf.get(shader) ?? ''))
+    return original.call(this, program, shader)
+  })
+  wrap('useProgram', original => function (program) {
+    state.program = program
+    return original.call(this, program)
+  })
+  wrap('bindFramebuffer', original => function (target, framebuffer) {
+    // Not the read frame buffer alone
+    if (target !== 0x8CA8) state.framebuffer = framebuffer
+    return original.call(this, target, framebuffer)
+  })
+  wrap('drawBuffers', original => function (buffers) {
+    if (state.framebuffer && buffers.length > 1) twoTargets.add(state.framebuffer)
+    return original.call(this, buffers)
+  })
+
+  function programName (program) {
+    let name = nameOf.get(program)
+    if (name === undefined) {
+      const text = textOf.get(program) ?? ''
+      const pass = PASSES.find(([, word]) => word.test(text))
+      const attribute = /(?:attribute|in)\s+\w+\s+(a_\w+)/.exec(text)
+      name = pass ? pass[0] : `program ${++unnamed} (${attribute ? attribute[1] : 'no attribute'})`
+      nameOf.set(program, name)
+    }
+    return name
+  }
+
+  function passName () {
+    if (!state.program) return 'no program'
+    const name = programName(state.program)
+    return state.framebuffer && twoTargets.has(state.framebuffer) ? name + ', 2 targets' : name
+  }
+
+  function timed (gl, size, draw) {
+    if (ext === undefined) ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+    context = gl
+    if (!ext || timing) return draw()
+    const query = idle.pop() ?? gl.createQuery()
+    timing = true
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, query)
+    draw()
+    gl.endQuery(ext.TIME_ELAPSED_EXT)
+    timing = false
+    // A draw is counted as it is made and timed when its answer comes
+    const name = passName()
+    const pass = passes[name] ?? (passes[name] = { nanoseconds: 0, answered: 0, draws: 0, size: 0 })
+    pass.draws++
+    pass.size += size
+    waiting.push({ query, pass, run })
+  }
+  wrap('drawArrays', original => function (mode, first, count) {
+    timed(this, count, () => original.call(this, mode, first, count))
+  })
+  wrap('drawArraysInstanced', original => function (mode, first, count, instances) {
+    timed(this, instances, () => original.call(this, mode, first, count, instances))
+  })
+  wrap('drawElements', original => function (mode, count, type, offset) {
+    timed(this, count, () => original.call(this, mode, count, type, offset))
+  })
+
+  // The uniforms a frame sends, by name: what the dirty-checked setters let through
+  wrap('getUniformLocation', original => function (program, name) {
+    const location = original.call(this, program, name)
+    if (location) uniformOf.set(location, [program, name])
+    return location
+  })
+  for (const kind of ['uniform1f', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform1i', 'uniform1ui', 'uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv']) {
+    wrap(kind, original => function (location, ...values) {
+      const known = location && uniformOf.get(location)
+      if (known) {
+        const name = `${known[1]} (${programName(known[0])})`
+        uniforms[name] = (uniforms[name] ?? 0) + 1
+      }
+      return original.call(this, location, ...values)
+    })
+  }
+
+  // A query's answer comes a few frames after its draw
+  function collect () {
+    requestAnimationFrame(collect)
+    ticks++
+    const gl = context
+    if (!gl || !ext) return
+    if (gl.getParameter(ext.GPU_DISJOINT_EXT)) jumps++
+    let done = 0
+    for (; done < waiting.length; done++) {
+      const entry = waiting[done]
+      if (!gl.getQueryParameter(entry.query, gl.QUERY_RESULT_AVAILABLE)) break
+      const nanoseconds = gl.getQueryParameter(entry.query, gl.QUERY_RESULT)
+      idle.push(entry.query)
+      if (entry.run !== run) continue
+      entry.pass.nanoseconds += nanoseconds
+      entry.pass.answered++
+    }
+    if (done > 0) waiting = waiting.slice(done)
+  }
+  requestAnimationFrame(collect)
+
+  window.passTimer = {
+    // Starts the count over; draws made before it and still waiting for their answers are left out
+    reset () {
+      run++
+      passes = {}
+      uniforms = {}
+      ticks = 0
+      jumps = 0
+    },
+    // timer: whether the card's clock can be read; jumps: how often it lost its place (a run with any is void)
+    read () {
+      return JSON.stringify({ timer: Boolean(ext), ticks, jumps, passes, uniforms })
+    }
+  }
+})()

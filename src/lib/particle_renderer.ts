@@ -1358,7 +1358,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function stampSegments (count: number) {
     for (const location of INSTANCED_ATTRIBUTES) gl.enableVertexAttribArray(location)
     gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT, count)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, count)
     gl.blendEquation(gl.FUNC_ADD)
     for (const location of INSTANCED_ATTRIBUTES) gl.disableVertexAttribArray(location)
   }
@@ -1559,7 +1559,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.latticeLine)
     gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
     // Only the lines the reach lights, which the buffer holds first
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT, latticeInstancesWithin(lattice.lines))
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, latticeInstancesWithin(lattice.lines))
     gl.blendEquation(gl.FUNC_ADD)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.latticeLine)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
@@ -2007,7 +2007,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       const around = Math.max(Math.round(2 * Math.PI * skyRadius / gridCell), 1)
       setUniform4f(gl, u.gridShape, Math.min(Math.max(settings.gridSphere, 0), 1), Math.max(settings.gridSlant, 0), gridCell / skyRadius, 2 * Math.PI / around)
     }
-    gl.drawArrays(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
   }
 
   // The flash's delay field for a flash `flash` throat radii from the main hole, solved again (light_front.ts,
@@ -2103,7 +2103,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.gridLine)
     // Brighter of the line and the frame, so crossings and the joints of a line do not add up
     gl.blendEquation(gl.MAX)
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT, GRID_INSTANCE_COUNT)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, GRID_INSTANCE_COUNT)
     gl.blendEquation(gl.FUNC_ADD)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.gridLine)
   }
@@ -2152,7 +2152,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         setUniform2f(gl, fadeUniforms.fade, frame.fadeAlpha, FADE_STEP)
         gl.blendEquationSeparate(gl.FUNC_REVERSE_SUBTRACT, gl.FUNC_ADD)
         gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-        gl.drawArrays(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
         gl.blendEquation(gl.FUNC_ADD)
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       }
@@ -2352,7 +2352,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.viewport(0, 0, target.width, target.height)
       setUniform2f(gl, down.texel, 1 / sourceWidth, 1 / sourceHeight)
       setUniform2f(gl, down.target, target.width, target.height)
-      gl.drawArrays(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
       sourceWidth = target.width
       sourceHeight = target.height
     }
@@ -2369,7 +2369,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform2f(gl, up.texel, 0.5 / source.width, 0.5 / source.height)
       setUniform2f(gl, up.target, target.width, target.height)
       setUniform1f(gl, up.weight, level === count - 1 ? tail * deepest : tail)
-      gl.drawArrays(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
     gl.disable(gl.BLEND)
     const first = bloomLevels[0]
@@ -2383,7 +2383,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform2f(gl, final.texel, 0.5 / first.width, 0.5 / first.height)
     setUniform3f(gl, final.tint, settings.color.r * scale, settings.color.g * scale, settings.color.b * scale)
     setUniform1f(gl, final.letterbox, letterbox * ratio)
-    gl.drawArrays(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)

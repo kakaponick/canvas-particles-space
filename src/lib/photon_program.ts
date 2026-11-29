@@ -5,7 +5,7 @@
 // table again when the place the scene traces from (followFlash in photons.ts) or the count changes, and
 // draws it moved to where the flash stands; a frame hands over a few uniforms and one instanced draw. Off (Photons 0), nothing of it is traced, bound or drawn
 
-import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
+import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, STROKE_REACH, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_SAMPLES, PHOTON_TICK, tracePhotons } from './photons'
 import { createSceneColor, type SceneColor } from './scene_color'
@@ -99,7 +99,7 @@ ${SHEET_GLSL}
     float width = u_run.w * u_frame.z;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + 1.0;
+    float extent = halfWidth + ${STROKE_REACH};
     float alongPiece = mix(-extent, len + extent, end);
     float acrossPiece = a_position.y * extent;
     vec2 pixel = from + direction * alongPiece + normal * acrossPiece;
@@ -285,7 +285,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     set(u.color, photons.color.r * light, photons.color.g * light, photons.color.b * light, 0)
     // Brighter of the stroke and the frame, so the pieces of a trail and crossing trails do not add up
     gl.blendEquation(gl.MAX)
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, QUAD_VERTEX_COUNT, count * PHOTON_PIECES)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, count * PHOTON_PIECES)
     gl.blendEquation(gl.FUNC_ADD)
   }
 

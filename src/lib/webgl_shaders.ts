@@ -306,7 +306,6 @@ ${BEHIND_GLSL}
 // once. Their vertex shaders are written as the others are and read as 3.00 through these two words
 export const MODERN_VERTEX = '#version 300 es\n#define attribute in\n#define varying out\n'
 
-// Two triangles covering clip space; the particle program reuses them as segment corners
 // The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
 // holds and the most rings of neighbouring cells a star is drawn from (the tops of Stars per Cell and Star
 // Neighbours): the composite shader's loops stop there
@@ -316,16 +315,25 @@ export const NEUTRON_LAYERS = 6
 export const STARS_PER_CELL = 4
 export const STAR_RINGS = 2
 
+// A strip of two triangles covering clip space, which the stroke programs reuse as a segment's corners;
+// every draw of it is a gl.TRIANGLE_STRIP. A stroke is four vertices, not six: with 200 000 particles the
+// stamp's time is its vertices' (143 of its 187 us went on strokes that drew nothing), and nothing shares a
+// vertex between two triangles drawn apart
 export const QUAD_VERTICES = new Float32Array([
   -1, -1,
   1, -1,
   -1, 1,
-  -1, 1,
-  1, -1,
   1, 1
 ])
 
-export const QUAD_VERTEX_COUNT = 6
+export const QUAD_VERTEX_COUNT = 4
+
+// How far past its half width a stroke's quad reaches, in device pixels. A stroke's light ends half a pixel
+// past it (the coverage of the stroke fragment shaders), and a sixteenth more keeps the pixels on that edge
+// inside the quad however a card rounds its corners. A pixel of the quad beyond that is shaded and blended
+// for nothing, into two targets in 3D, and at a display's frame rate the stamp's time is its pixels': a
+// reach of a whole pixel made a particle's quad twice its light's area
+export const STROKE_REACH = '0.5625'
 
 export const fadeVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;
@@ -410,7 +418,7 @@ export const particleVertexShaderSource = MODERN_VERTEX + `
     float width = a_style.x * u_pixelRatio * u_zoom.z;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + 1.0;
+    float extent = halfWidth + ${STROKE_REACH};
 
     // The particle is a filled disc; over a frame it sweeps a capsule, a stroke with round caps
     float along = mix(-extent, len + extent, a_position.x * 0.5 + 0.5);
@@ -530,7 +538,7 @@ ${SIDE_GLSL}
     float width = u_orbit.w * u_zoom.z;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + 1.0;
+    float extent = halfWidth + ${STROKE_REACH};
     float along = mix(-extent, len + extent, a_position.x * 0.5 + 0.5);
     float across = a_position.y * extent;
     vec2 pixel = start + direction * along + normal * across;
@@ -2653,7 +2661,7 @@ ${SHEET_GLSL}
     float width = u_sheet.x * u_pixelRatio * min(mix(from.z, to.z, end), u_sheet.y);
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + 1.0;
+    float extent = halfWidth + ${STROKE_REACH};
     float alongPiece = mix(-extent, len + extent, end);
     float acrossPiece = a_position.y * extent;
     vec2 pixel = start + direction * alongPiece + normal * acrossPiece;
@@ -2903,7 +2911,7 @@ ${DENT_GLSL}
     float width = u_lattice.w;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + 1.0;
+    float extent = halfWidth + ${STROKE_REACH};
     float along = mix(-extent, len + extent, a_position.x * 0.5 + 0.5);
     float acrossPiece = a_position.y * extent;
     vec2 pixel = startPx + direction * along + normal * acrossPiece;
@@ -3170,7 +3178,7 @@ ${RIDE_GLSL}${SIDE_GLSL}
     float width = u_place.w * u_zoom.z;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + 1.0;
+    float extent = halfWidth + ${STROKE_REACH};
     float toNewer = 1.0 - a_flowCorner.x;
     v_front = mix(frontOlder, frontNewer, toNewer);
     float along = mix(-extent, len + extent, toNewer);

@@ -179,6 +179,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### How far two builds' pictures are apart (2026-11-29)
+- Wanted / got: to see that a stroke's narrower quad drew the same light; the preview sheets of the two
+  builds came out up to 18 of 255 apart in most lit pixels, where the builds' own pixels were 1 apart.
+- Cause: a preview sheet is a JPEG (`toDataURL('image/jpeg')` in `film_render.ts`), and one level of
+  difference in a block moves the whole block.
+- Now: draw both sheets as PNG (in the page, before `film.preview`, make `HTMLCanvasElement.prototype.toDataURL`
+  answer with `'image/png'`), then count the pixels that differ and by how much. Still missing: a lossless
+  sheet from the film API, and a bench that says how far apart two pictures are, not only that they are.
+- Where: the sheet's encoding in `film_render.ts`; `films` in `scripts/bench.mjs`.
+
 ### Reading the page after a live film (2026-11-29)
 - Wanted / got: the page of a worktree's dev server at its own settings, to see a shape face the camera; got
   the shape seen obliquely and far too large, and took it for a defect of Face Camera. The page held the last
@@ -390,26 +400,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Wanted / got: a body that thins as it stretches; "width takes a number, got 'w'".
 - Now: a thick stroke whose `opacity` follows the value over a thin one. Still missing: `width` as a value.
 - Where: the falling body in `films/fourth_dimension_pop/clips/10_more.js`.
-
-### A bench run that measured the default scene with --set given (2026-11-29)
-- Wanted / got: three runs of the planet's scene (`--set '{"planet":1}'`, no `--against`); one run of two
-  printed `set: refused: Cannot read properties of undefined (reading 'set')` and was measured all the same.
-- Cause: the agent API (`?agent`) is a chunk of its own, and at the second the bench sets, `window.space` was
-  not there yet on that run.
-- Now: read every run's lines; drop a run that printed a refusal and run again. Still missing: a bench that
-  waits for `window.space` before it sets, and stops on a refusal.
-- Where: `page` in `scripts/bench.mjs`.
-
-### A bench whose before refuses the new knob (2026-11-27)
-- Wanted / got: `bench.mjs page --against HEAD --set` with the new `gridFrontPhotons` in it, to price the
-  photons; the HEAD build answered `set: refused: Unknown key` and was measured on the default scene while
-  this checkout drew the photons' scene, two scenes timed against each other, and the run went on.
-- Cause: `--set` goes to both builds whole; a key the before does not have makes it refuse the lot, and the
-  script prints the refusal and measures anyway.
-- Now: measure the change's scene without the new key against HEAD (the cost of the knob at 0), then this
-  checkout alone with it (`bench.mjs page --set ...` without `--against`) and read its frame rate. What is
-  missing is a bench that stops on a refused set, or sends the before only the keys it knows.
-- Where: `scripts/bench.mjs` (`window.space.set` in `page`), the photons' change (light-photons).
 
 ### Reading a contact sheet's tiles as one frame (2026-11-27)
 - Wanted / got: compare two stills stacked side by side; read the right tile's coordinates as the whole
