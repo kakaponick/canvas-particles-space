@@ -411,10 +411,11 @@ Tours and language:
   Written without a preview, at the operator's word: check it before the first render.
 - `breath.js`: a calm film of a few minutes for a meditation (section 18): a 4-7-8 breath under the whole
   film, written once with `breathe()`, `calm` on (ring of matter).
-- `meditation_4d/meditation_4d.json`: one breath, a vertical reel of one clip in another author's cloned voice
-  (Drama 3), said as it is done: a ring of a still field round a gold point swells with the in-breath, lit by
-  its own growth, goes dark at the hold and settles back with the out-breath (Base Speed 0, `shapeSize` and
-  `shapeStir` driven by the voice's seconds).
+- `meditation_4d/meditation_4d.json`: one breath round and round, a vertical reel of one looping clip in another
+  author's cloned voice (Drama 3), said as it is done: a ring of a still field round a gold point swells with
+  the in-breath, lit by its own growth, goes dark at the hold and settles back with the out-breath (Base Speed
+  0, `shapeSize` and `shapeStir` driven by the voice's seconds); its length a whole number of the ring's
+  circling turns, so the circles meet themselves at the seam.
 - `horizon.js`: a film carried by its text: words on black, a definition, a formula, a label, counters
   read from the film, a list that builds.
 - `graphics.js`: everything drawn over the picture: rings that mark radii, an arrow with a label, a chart

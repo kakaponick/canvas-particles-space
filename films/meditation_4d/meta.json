@@ -1,6 +1,6 @@
 {
   "title": "Переход в 4D",
-  "about": "Одно дыхание голосом автора ролика о 4D-реальности: кольцо из частиц вокруг «ты» растёт на вдохе, гаснет на задержке и оседает на выдохе, светясь только пока движется.",
+  "about": "Одно дыхание по кругу, голосом автора ролика о 4D-реальности: кольцо из частиц вокруг «ты» растёт на вдохе, гаснет на задержке и оседает на выдохе, светясь только пока движется; последний кадр переходит в первый.",
   "kind": "reel",
   "film": "meditation_4d.json",
   "created": "2026-11-29T13:28:03+03:00",
@@ -52,6 +52,12 @@
       "agent": "Claude Code",
       "at": "2026-11-29",
       "did": "cut to its breath alone at the operator's word: the other five clips and the second build of the voice removed; the ring kept clear of the subtitles, gathered from six in ten of the field, a fade in and out"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-29",
+      "did": "made a loop at the operator's word: no fade, the ring gathered from the first frame, the camera and the circles ending where they begin, the film a whole number of the circles' turns (25.2 s)"
     }
   ],
   "audio": {
