@@ -251,8 +251,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // mode's player lets one look around (setLook). The pose only sees the scene, so the particles go on as
   // they would; a render never sets it, and with it at 0 every frame is the render's. A globe turns by the
   // same degrees, its surface following the drag. The viewer's zoom multiplies the film's camera Zoom after
-  // its tracks, within the slider's range, and grows a globe that stands on the frame, which the camera does
-  // not carry
+  // its tracks, within the slider's range and never wider than Zoom 1 (or the film's own, where it is wider
+  // itself), since the composite reads the scene beyond the frame's edge mirrored; it grows a globe that
+  // stands on the frame, which the camera does not carry
   const look = { yaw: 0, pitch: 0, zoom: 1 }
   const viewer = { tilt: input.tilt, look }
   const lookAdded = { yaw: 0, pitch: 0, zoom: 1 }
@@ -296,7 +297,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     lookAdded.pitch = pitch - settings.cameraPitch
     settings.cameraYaw += lookAdded.yaw
     settings.cameraPitch = pitch
-    const zoom = Math.max(ZOOM_RANGE.min, Math.min(ZOOM_RANGE.max, settings.cameraZoom * look.zoom))
+    const zoom = Math.max(ZOOM_RANGE.min, Math.min(1, settings.cameraZoom), Math.min(ZOOM_RANGE.max, settings.cameraZoom * look.zoom))
     lookAdded.zoom = zoom / settings.cameraZoom
     settings.cameraZoom = zoom
   }

@@ -28,9 +28,9 @@ const LOOK_BACK_RATE = 5
 const LOOK_SETTLED = 0.05
 // How far up or down a viewer can turn: from any Elevation to either end of its range (film_render.ts)
 const LOOK_PITCH_REACH = 178
-// How far a viewer can zoom out and in, as a share of the film's own camera Zoom (and of the size a globe on
-// the frame is drawn at); the slider's range bounds the camera too (film_render.ts)
-const ZOOM_LEAST = 0.5
+// How far a viewer can zoom in, as a share of the film's own camera Zoom (and of the size a globe on the frame
+// is drawn at); the slider's range bounds the camera too (film_render.ts). Out, a viewer goes no wider than
+// the frame at Zoom 1 (zoomFilm)
 const ZOOM_MOST = 8
 // The step of the seek keys and buttons, in seconds, and of J and L
 const SEEK_STEP = 5
@@ -526,11 +526,16 @@ export function turnFilm (yaw: number, pitch: number) {
   showLook()
 }
 
-// Zooms the film's camera (and a globe on the frame) by this factor, within ZOOM_LEAST..ZOOM_MOST of the film's own
+// Zooms the film's camera (and a globe on the frame) by this factor: in to ZOOM_MOST times the film's own, out
+// no wider than the frame at Zoom 1, or than the film's own frame where the film is wider itself. The
+// composite reads the scene beyond the frame's edge mirrored (`scene` in webgl_shaders.ts), so a wider frame
+// shows the picture folded at its sides. The floor is the film's Zoom as it stands now, so the wheel never
+// turns where nothing moves; film_render.ts holds the camera at it as the film's Zoom moves on
 export function zoomFilm (factor: number) {
   window.clearTimeout(lookTimer)
   cancelAnimationFrame(lookFrame)
-  look.zoom = Math.max(ZOOM_LEAST, Math.min(ZOOM_MOST, look.zoom * factor))
+  const own = Number(overrides.cameraZoom ?? player?.filmValues(['cameraZoom'])?.cameraZoom) || 1
+  look.zoom = Math.max(Math.min(1, 1 / own), Math.min(ZOOM_MOST, look.zoom * factor))
   showLook()
 }
 
