@@ -359,6 +359,18 @@ const FILL_PLAYING_MS = 3
 // Milliseconds a paused frame stands before the copy its turns are drawn from is taken: a drag along the
 // timeline passes frames quicker than that and takes none
 const TAIL_SETTLE_MS = 250
+// The most copies of the frames last played or sought through (`played` in createLivePlayer) held at once,
+// each the size of a kept copy on the graphics card
+const PLAYED_MOST = 4
+
+// A copy of a frame the film mode played or sought through (`played` in createLivePlayer): the frame it was
+// taken at, whether the scene stood where the film alone puts it, and whether the viewer's settings changed since
+interface PlayedCopy {
+  copy: unknown
+  at: number
+  pure: boolean
+  stale: boolean
+}
 
 // Plays `film` on its own canvas, drawn at `pixel` video pixels a film pixel, paused on its first frame.
 // `report` hears the time and the state; `problem` hears a frame that could not be drawn, and the film
@@ -392,6 +404,19 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   let cursor: unknown = null
   let cursorAt = -2
   let blockedAt = -2
+  // The frames last played or sought through, copied whatever the viewer did to them (a turn, a tilt, settings
+  // taken over), oldest first: a paused frame's tail begins at one of them (makeTail), since a frame played
+  // under the viewer's settings or turn has no copy of the film behind it, and the film's own copies may stand
+  // far behind. Each says whether it was the film's own and whether the viewer's settings changed since it was
+  // taken. They are never sought to, and a seek that goes from a copy lets them go
+  const played: PlayedCopy[] = []
+  // The frame the next of them is taken at, or after
+  let playedNext = -Infinity
+  let spare: unknown = null
+  // Steps that are not the way the frame on screen came (the copies taken further, a paused frame drawn again
+  // from its tail) leave `played` as it is
+  let quiet = false
+  const baseSpacing = spacing
   const keepStart = () => {
     pure = true
     stale = false
@@ -531,10 +556,24 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     dropTail()
     blockedAt = -2
   }
+  // A copy of the played let go: one is held back for the next to be taken into, so a long seek that takes
+  // them and lets them go makes no new ones on the graphics card each time
+  const letGo = (copy: unknown) => {
+    if (spare === null) spare = copy
+    else keeper?.drop(copy)
+  }
+  // The oldest `count` of the played go
+  const dropPlayed = (count = played.length) => {
+    for (const entry of played.splice(0, count)) letGo(entry.copy)
+    if (played.length === 0) playedNext = -Infinity
+  }
   // The copies were of a player or a scene that is gone: nothing of them is let go, the context having gone with it
   const forgetGone = () => {
     kept.clear()
     keptBytes = 0
+    played.length = 0
+    playedNext = -Infinity
+    spare = null
     cursor = null
     cursorAt = -2
     blockedAt = -2
@@ -555,6 +594,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   // puts it. Past KEEP_BYTES the spacing doubles and the copies off it go
   const keep = (frame: number) => {
     if (!viewerPlain()) pure = false
+    if (!quiet) notePlayed(frame)
     if (!keeper || !pure || kept.has(frame) || (frame + 1) % spacing !== 0) return
     const copy = keeper.save(null)
     if (copy === null) return
@@ -566,6 +606,31 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       spacing *= 2
       for (const at of [...kept.keys()]) if (at >= 0 && (at + 1) % spacing !== 0) forget(at)
     }
+  }
+  // After frame `frame` was drawn or stepped on the way to the frame on screen: a copy of it among the played
+  // once the newest is the copies' first spacing behind, or a half of the frame's tail where that is longer, so
+  // PLAYED_MOST of them reach a whole tail back from any frame after them. The newest at or before where this
+  // frame's tail begins stays, and the ones before it go
+  const notePlayed = (frame: number) => {
+    if (!keeper) return
+    // Copies at or after this frame were of a way the film no longer goes (it starts a new round)
+    let newest = played.length
+    while (newest > 0 && played[newest - 1].at >= frame) newest--
+    if (newest < played.length) {
+      for (const entry of played.splice(newest)) letGo(entry.copy)
+      playedNext = newest > 0 ? played[newest - 1].at + baseSpacing : -Infinity
+    }
+    if (frame < playedNext) return
+    const copy = keeper.save(spare)
+    if (copy === null) return
+    spare = null
+    played.push({ copy, at: frame, pure, stale })
+    tailFailed = -2
+    const back = keeper.tail(frame)
+    playedNext = frame + Math.max(baseSpacing, Math.ceil(back / (PLAYED_MOST - 2)))
+    let first = 0
+    for (let index = 0; index < played.length; index++) if (played[index].at <= frame - back) first = index
+    dropPlayed(Math.max(first, played.length - PLAYED_MOST))
   }
   // A reel moved on to frame `frame` unshown while it drew a later one (frameOf in reel_render.ts): it is kept
   // there on the spacing, as a film's seek keeps the frames it steps, so the frames behind a seek's have copies
@@ -599,6 +664,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
         pure = true
         stale = false
         asideFresh = false
+        dropPlayed()
         seekFrom = at
         // The frames from a copy to the one sought go in this tick when they fit the most a tick issues
         seekSteps = Math.max(seekSteps, Math.min(SEEK_MOST_STEPS, target - at))
@@ -627,6 +693,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     }
     const wasPure = pure
     pure = true
+    quiet = true
     let at = from
     for (let steps = 0; at < last - 1 && steps < SEEK_MOST_STEPS && performance.now() - started < budget; steps++) {
       if (!keeper.step(at + 1)) {
@@ -636,6 +703,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       at++
       keep(at)
     }
+    quiet = false
     if (at > from) {
       if (kept.has(at)) {
         dropCursor()
@@ -666,6 +734,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     pure = true
     stale = false
     asideFresh = false
+    dropPlayed()
     if (wanted === null) {
       wanted = Math.max(0, shown)
       seekFrom = -1
@@ -693,11 +762,32 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   let tailWayAt = -2
   let tailWayFor = -2
   let tailWayPure = false
+  let tailWayStale = false
   // The viewer turned or zoomed since the paused frame was drawn
   let lookMoved = false
   // When the frame on screen came there: its tail is copied once it has stood TAIL_SETTLE_MS
   let shownAt = 0
   const tailFits = (target: number) => tail !== null && tailFor === target
+  // The copy the tail of frame `target` begins from, its light beginning at frame `at`: the newest at or before
+  // `at`, or with none the newest before `target`, which gives a shorter tail. The frames played come first,
+  // being the way the frame on screen came; the film's own copies are its way too only while the frame on
+  // screen is the film's (pure), so a frame that is not takes a shorter tail of the played before them
+  const tailSource = (at: number, target: number): PlayedCopy | null => {
+    const playedBefore = (before: number) => {
+      for (let index = played.length - 1; index >= 0; index--) if (played[index].at < before) return played[index]
+      return null
+    }
+    const keptBefore = (before: number) => {
+      const frame = newestKept(before)
+      const held = kept.get(frame)
+      return held ? { copy: held.copy, at: frame, pure: true, stale: false } : null
+    }
+    const whole = playedBefore(at + 1)
+    if (whole) return whole
+    const shorter = playedBefore(target)
+    if (!pure && shorter) return shorter
+    return keptBefore(at + 1) ?? shorter ?? keptBefore(target)
+  }
   // Copies the tail of frame `target` from the nearest copy before it, the frame on screen put aside and back.
   // With no copy where the tail begins or before it, the newest before the frame gives a shorter tail, which
   // holds less of the trails' light but turns with the camera; with none before the frame there is no tail,
@@ -711,17 +801,30 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     if (!putAside()) return false
     let from = -Infinity
     let plain = viewerPlain()
+    let behind = false
     if (tailWayFor === target && keeper.load(tailWay)) {
       from = tailWayAt
       plain = plain && tailWayPure
+      behind = tailWayStale
     } else {
       dropTailWay()
       for (;;) {
-        from = newestKept(at + 1)
-        if (from === -Infinity) from = newestKept(target)
-        if (from === -Infinity) break
-        if (keeper.load(kept.get(from)?.copy)) break
-        forget(from)
+        const source = tailSource(at, target)
+        if (!source) break
+        if (keeper.load(source.copy)) {
+          from = source.at
+          // A copy stepped on with the film's own camera is still what it was
+          plain = plain && source.pure
+          behind = source.stale
+          break
+        }
+        const index = played.indexOf(source)
+        if (index < 0) {
+          forget(source.at)
+        } else {
+          played.splice(index, 1)
+          keeper.drop(source.copy)
+        }
       }
     }
     const started = performance.now()
@@ -739,6 +842,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       tailWayAt = reached
       tailWayFor = tailWay === null ? -2 : target
       tailWayPure = plain
+      tailWayStale = behind
       takeBack(reached)
       if (tailWayFor !== target) tailFailed = target
       return false
@@ -747,9 +851,8 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       tail = keeper.save(tail)
       tailAt = reached
       tailFor = tail === null ? -2 : target
-      // A kept copy stepped on with the film's own camera is still the film's
       tailPure = plain
-      tailStale = false
+      tailStale = behind
     }
     dropTailWay()
     if (from !== -Infinity) takeBack(reached)
@@ -787,7 +890,13 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       drawn = tailAt
       pure = tailPure
       stale = tailStale
-      await drawUpTo(target)
+      // The frames from the tail on are the way the frame on screen came already: the played stay as they are
+      quiet = true
+      try {
+        await drawUpTo(target)
+      } finally {
+        quiet = false
+      }
     })
   }
 
@@ -1048,9 +1157,9 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       player.setSubtitleFloor(pixels)
     },
     // Settings the viewer took over from the film, from the next frame on; a seek finds the film with them.
-    // Paused, the frame on screen is drawn again with them from its tail, the film's own frames before it
-    // stepped on with them, which is the frame the film goes on from when it plays: the panel's change shows
-    // at once, as a turn does. With no tail ready it shows from the next frame, as it did
+    // Paused, the frame on screen is drawn again with them from its tail, the frames before it stepped on with
+    // them, which is the frame the film goes on from when it plays: the panel's change shows at once, as a turn
+    // does. With no copy to begin a tail from it shows from the next frame
     setOverrides (values: Record<string, unknown>) {
       const changed = JSON.stringify(values) !== JSON.stringify(overrides)
       overrides = values
@@ -1065,13 +1174,18 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       forgetAfterStart()
       pure = false
       stale = true
+      // The frames played were of the film without them
+      for (const entry of played) {
+        entry.pure = false
+        entry.stale = true
+      }
+      if (!playing && shown >= 0) lookMoved = true
       if (!ready) return
       tail = saved.tail
       tailAt = saved.tailAt
       tailFor = saved.tailFor
       tailPure = false
       tailStale = true
-      lookMoved = true
     },
     filmValues (keys: readonly string[]) {
       return player.filmValues(keys)
@@ -1079,7 +1193,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     // What the copies hold, for a check of them: the frames kept, the spacing in frames, the bytes, and the
     // frame the copies have been taken to
     copies () {
-      return { frames: [...kept.keys()].sort((a, b) => a - b), spacing, bytes: keptBytes, through: Math.max(newestKept(), cursor !== null ? cursorAt : -Infinity) }
+      return { frames: [...kept.keys()].sort((a, b) => a - b), spacing, bytes: keptBytes, through: Math.max(newestKept(), cursor !== null ? cursorAt : -Infinity), played: played.map(entry => entry.at) }
     },
     // The loudness of the sound, 0 to 1
     setVolume (volume: number) {

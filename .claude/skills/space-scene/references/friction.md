@@ -212,6 +212,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A film-mode fix checked along one way into the frame (2026-11-29)
+- Wanted / got: the paused turn of `fourth_dimension` at 2:08 fixed and checked by opening the film at
+  `?t=127`; the operator sent it back unchanged: they had moved a setting in the panel while it played, and
+  that frame had no copy behind it to draw a turn from.
+- Cause: the live player behaves differently by the way the frame on screen came (a seek, playing on, after
+  a setting taken over, under a turn), and one check covered one of them.
+- Now: check a change to the film mode's paused frame along every way into it: opened at `?t=`, played from
+  the start, stepped with `.`, sought with the slider, after a setting moved while playing, after a turn while
+  playing, and a setting and RESET moved while paused. W A S D turn by fixed degrees, so two ways to one
+  frame (`.` steps from Home against two PageUps on the slider) compare byte for byte.
+- Where: `createLivePlayer` in `src/lib/film_live.ts` (`played`, `makeTail`, `review`).
+
 ### Seeking the film mode from a script in chrome-devtools (2026-11-29)
 - Wanted / got: to pause `fourth_dimension` at 2:08 for the operator's paused-turn defect, seeking by a
   synthetic pointer drag on the timeline; the drag threw on `setPointerCapture`, since a made-up `pointerId`
