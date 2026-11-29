@@ -305,9 +305,12 @@ caption('The Milky Way', 2.2, { at: [0.5, 0.86] })
 - A flow of your own that stands for a thing of the world is measured in metres (`flowAMetres`, knobs.md,
   flows): `frameMetres` alone zooms it, with or without a hole. `powers.flows` gives which flow plays which
   role, or `null` to leave a role to you.
-- A key the film moves on its own track is the film's: a black hole of your own at a stop is
-  `blackHoleSize` keys, gone below a speck and grown from where it is, never popped in; leave it before
-  its shadow is 2% of the frame, or a dot sits in the middle of the next subject.
+- A key the film sets or moves itself is the film's, and so is a flow it sets any key of, whose role
+  `powers` then leaves out (its notes say so): a film that sets `starsBrightness` has its own stars, one
+  that uses flow A itself gives the Milky Way's disc another (`powers.flows`).
+- A black hole of your own at a stop is `blackHoleSize` keys, gone below a speck and grown from where it
+  is, never popped in; leave it before its shadow is 2% of the frame, or a dot sits in the middle of the
+  next subject.
 - Budget the stops before writing them: a film is at most an hour (3600 s), but a dive held to a few minutes
   keeps its pace, and every order of magnitude wants a subject, so a stretch of several orders crossed in
   seconds with nothing named in it is a gap the viewer sees (the Milky Way to the universe was once five
@@ -316,7 +319,7 @@ caption('The Milky Way', 2.2, { at: [0.5, 0.86] })
 
 What `powers` draws, and why, for a body it does not have yet:
 
-- Past the Milky Way the galaxies are real: a catalogue map (`films/scale/galaxy_map.py` draws one from
+- Past the Milky Way the galaxies are real: a catalogue map (`films/pictures/galaxy_map.py` draws one from
   UNGC and 2MRS on the supergalactic plane, where the nearby universe lies flat) in levels a power of two
   apart, each strongest where its pixel is the frame's and sharing the frame with the next between, as
   mipmaps do. A galaxy is a disc of its own size on every level, a point once smaller: a dot of a fixed
@@ -608,7 +611,7 @@ kind.
 - A plot wants few points where the curve is flat and many where it bends; a script writes them in a
   loop. Its labels take a caption's marks (`r / r_{s}`); a live number goes in a caption beside it.
 - Pictures the films already have, each cut out on a clear ground: `films/fourth_dimension/earth.png`, the
-  Earth from Apollo 17 (NASA), its disc 0.78 of the half side; `films/scale/sun.png`, the Sun in white
+  Earth from Apollo 17 (NASA), its disc 0.78 of the half side; `films/pictures/sun.png`, the Sun in white
   light from SDO (NASA, 28.11.2026), its disc the whole picture; `films/infographic_style/observatory.png`, a
   generated observatory; `films/graphics/ring.png`, a framed picture of the photon ring. Look here before
   drawing a body as a shaded circle, which reads as a sticker.

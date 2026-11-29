@@ -4,9 +4,9 @@
 // film mode's (film_live.ts): the film's own frame and size (captions stand in shares of the page instead),
 // its pace, and the cues that fire the opening's events again. Opened by window.space.film.live, or by
 // ?live=<film> in the address, which plays that film of the library and starts it again after every reload.
-import { applyTracks, filmFade, planFilm, type FilmPlan } from './film'
+import { PICTURE_KINDS, applyTracks, filmFade, planFilm, type FilmPlan } from './film'
 import { writeFilm } from './film_script'
-import { libraryText, resolveLibraryFilm } from './film_library'
+import { libraryPicture, libraryText, resolveLibraryFilm } from './film_library'
 import { drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
 import { SETTING_KEYS, SLIDERS, clamp, fail, parseSettings, type Patch } from './agent_values'
@@ -41,6 +41,9 @@ interface Playing {
   layers: string
   // The canvas over the scene's that the graphics and captions are drawn on
   overlay: HTMLCanvasElement
+  // The page's size in CSS pixels, the frame the film plays on, as last drawn
+  width: number
+  height: number
   // The scene's settings and hidden layers before the film, put back by stop
   before: Patch
   hiddenBefore: IntroLayer[]
@@ -77,7 +80,7 @@ function writeLayers (state: Playing) {
 }
 
 function startAt (state: Playing, second: number) {
-  applyTracks(state.plan, second)
+  applyTracks(state.plan, second, state.width, state.height)
   write({ ...settingsOf(state.plan, SETTING_KEYS), blackHoleFollowing: false })
   writeLayers(state)
   state.zero = performance.now() - second * 1000
@@ -99,7 +102,7 @@ function before () {
     second = 0
   }
   state.second = second
-  applyTracks(state.plan, second)
+  applyTracks(state.plan, second, state.width, state.height)
   write(settingsOf(state.plan, state.moving))
   writeLayers(state)
 }
@@ -109,6 +112,8 @@ function after (scene: Scene) {
   const state = playing
   if (!state) return
   const { overlay, plan } = state
+  state.width = scene.width
+  state.height = scene.height
   const ratio = scene.pixelRatio
   const width = Math.round(scene.width * ratio)
   const height = Math.round(scene.height * ratio)
@@ -155,17 +160,33 @@ export async function playInScene (source: unknown, options: SceneFilmOptions = 
   if (typeof film === 'string') film = writeFilm(film, options.input ?? {}).film
   if (typeof film === 'object' && film !== null && 'clips' in film) fail('A reel plays in the film mode; play its clips here one by one')
   const plan = planFilm(film)
-  const [images] = await Promise.all([loadGraphicImages(plan), loadCaptionFonts(plan)])
+  const [images] = await Promise.all([loadGraphicImages(plan, await libraryPictures(plan)), loadCaptionFonts(plan)])
   const before = playing?.before ?? getSettings()
   const hiddenBefore = playing?.hiddenBefore ?? INTRO_LAYERS.filter(layer => useIntroDebugStore.getState().hidden[layer])
   stopInScene({ keep: true })
   // What the tracks move, and what a journey through the powers of ten moves after them
   const moving = [...new Set([...plan.tracks.filter(track => track.target === 'settings').map(track => track.key), ...(plan.powers?.moves ?? [])])]
-  playing = { plan, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, layers: '', overlay: makeOverlay(), before, hiddenBefore }
+  playing = {
+    plan, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, layers: '', overlay: makeOverlay(),
+    width: window.innerWidth, height: window.innerHeight, before, hiddenBefore
+  }
   startAt(playing, Math.max(0, Math.min(options.from ?? 0, plan.duration)))
   sceneHooks.before = beforeFrame
   sceneHooks.after = afterFrame
   return { duration: plan.duration, moving, notes: plan.notes }
+}
+
+// The addresses of the film's pictures in the library, so a film of the library shows them on a deployed page
+// too, which serves no file of films/ by its path
+async function libraryPictures (plan: FilmPlan) {
+  const urls: Record<string, string> = {}
+  const sources = new Set(plan.graphics.filter(graphic => PICTURE_KINDS.includes(graphic.kind)).map(graphic => graphic.src))
+  await Promise.all([...sources].map(async src => {
+    if (/^(?:data|blob|https?):/i.test(src)) return
+    const url = await libraryPicture(src)
+    if (url) urls[src] = url
+  }))
+  return urls
 }
 
 // The hooks this module put in, so a stop takes out only its own

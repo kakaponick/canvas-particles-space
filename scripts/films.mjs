@@ -32,8 +32,9 @@ import { fileURLToPath } from 'node:url'
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const filmsDir = path.join(root, 'films')
 
-// Folders of films/ that are not films: the narration's takes, renders without a film
-const NOT_FILMS = new Set(['voice', 'out'])
+// Folders of films/ that are not films: the narration's takes, renders without a film, and the pictures the
+// engine draws itself (a film's "powers") and films may name too
+const NOT_FILMS = new Set(['voice', 'out', 'pictures'])
 // The folders of a film that hold parts of it to play: a reel's clips, the reels another voice paces, posters
 const PARTS = ['clips', 'voices', 'posters']
 export const KINDS = ['film', 'reel', 'fractal']

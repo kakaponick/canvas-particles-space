@@ -17,6 +17,8 @@ export interface SimulationSettingSpec {
   step: number
   // The value as the panel shows it and a screen reader says it, with its unit
   format: (value: number) => string
+  // How a screen reader says it instead, where the shown form leans on a sign (10^27.30 m)
+  speak?: (value: number) => string
   // One line under the slider in the panel (at most 42 characters): what it changes
   hint: string
   // The name screen readers use where the short visible label leans on its section ("Brightness")
@@ -42,9 +44,13 @@ const count = (value: number) => Math.round(value).toLocaleString('en-US')
 const percentOfOne = (value: number) => `${Math.round(value * 100)}%`
 const percentOfOneFine = (value: number) => `${(value * 100).toFixed(1)}%`
 const degrees = (value: number) => `${Math.round(value * 180 / Math.PI)}°`
-// A length given as the power of ten of metres it is
+// A length given as the power of ten of metres it is, shown with a caret and said in words
 const metres = (value: number) => `10^${value.toFixed(2)} m`
-const flowMetres = (value: number) => value <= FLOW_METRES_OFF ? 'hole radii' : metres(value)
+const metresSaid = (value: number) => `10 to the ${+value.toFixed(2)} metres`
+const flowMetres = (value: number) => value <= FLOW_METRES_OFF ? 'off' : metres(value)
+const flowMetresSaid = (value: number) => value <= FLOW_METRES_OFF ? 'off' : metresSaid(value)
+// Gives a spec the words a screen reader says its value in (SimulationSettingSpec.speak)
+const said = (setting: SimulationSettingSpec, speak: (value: number) => string): SimulationSettingSpec => ({ ...setting, speak })
 // Base Speed's way: toward the camera, away, or a share of either
 const direction = (value: number) => value === 1 ? 'toward you' : value === -1 ? 'away' : `${Math.round(value * 100)}%`
 
@@ -73,7 +79,7 @@ const FLOW_SPECS = Object.fromEntries(FLOW_KEYS.flatMap(keys => {
     [keys.arms, spoken(spec('Arms', 0, 8, 1, fixed(0), 'Spiral arms it is born on; 0 = none'), `${name} Arms`)],
     [keys.armWidth, spoken(spec('Arm Width', 0, 1, 0.01, percentOfOne, 'Arm\'s share of the gap between arms'), `${name} Arm Width`)],
     [keys.armPitch, spoken(spec('Arm Pitch', 2, 90, 0.5, fixed(1, '°'), 'Arms\' angle to the circle; 90 = spokes'), `${name} Arm Pitch`)],
-    [keys.metres, spoken(spec('Metres', METRES_LOWEST, METRES_HIGHEST, 0.01, flowMetres, 'One radius in metres; lowest = hole radii'), `${name} Metres`)]
+    [keys.metres, said(spoken(spec('Metres', METRES_LOWEST, METRES_HIGHEST, 0.01, flowMetres, 'One radius in metres; off at the lowest'), `${name} Metres`), flowMetresSaid)]
   ]
 })) as Record<FlowSliderKey, SimulationSettingSpec>
 
@@ -101,7 +107,7 @@ export const SIMULATION_SETTING_SPECS = {
   farZ: curved(spec('Field Depth', 500, 50000, 500, count, 'How deep the field reaches, in scene units'), 3),
   baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, fixed(2), 'How fast the field flies'), 3),
   flightDirection: spoken(spec('Direction', -1, 1, 0.01, direction, 'Way it flies: 1 toward you, -1 away'), 'Flight Direction'),
-  frameMetres: spoken(spec('Frame Size', METRES_LOWEST, METRES_HIGHEST, 0.001, metres, 'Frame\'s short side, in metres'), 'Frame Size in Metres'),
+  frameMetres: said(spoken(spec('Frame Size', METRES_LOWEST, METRES_HIGHEST, 0.001, metres, 'Frame\'s short side, in metres'), 'Frame Size in Metres'), metresSaid),
   scaleFlight: curved(spec('Scale Flight', 0, 20, 0.05, fixed(2), 'Flies as fast as Frame Size moves; 0 = off'), 2),
   scrollSpeedStep: curved(spec('Scroll Speed Step', 0, 10, 0.1, fixed(1), 'Speed change per wheel notch; 0 = off'), 2),
   speedVariance: curved(spec('Speed Variance', 0, 3, 0.05, fixed(2), 'Spread of speeds between particles'), 2),

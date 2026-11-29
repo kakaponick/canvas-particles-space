@@ -12,6 +12,8 @@ interface SliderControlProps {
   max: number
   step: number
   formatValue?: (value: number) => string
+  // What a screen reader says for the value, when it differs from what is shown
+  speakValue?: (value: number) => string
   onChange: (value: number) => void
   // In the slider's context menu (hint_menu.tsx), and always read by screen readers
   description?: string
@@ -95,6 +97,7 @@ function SliderControl ({
   max,
   step,
   formatValue = (val) => String(val),
+  speakValue,
   onChange,
   description,
   fillColor,
@@ -298,7 +301,7 @@ function SliderControl ({
           thumbSize="h-7 w-px opacity-0"
           thumbLabel={ariaLabel ?? label}
           thumbDescribedBy={descriptionId}
-          thumbValueText={formatValue(value)}
+          thumbValueText={(speakValue ?? formatValue)(value)}
           thumbKeyShortcuts={markValue === undefined ? undefined : 'Delete'}
           rangeClassName={cn('border-b-2', fillColor ? '' : 'border-neon-cyan bg-neon-cyan/[0.08]')}
           rangeStyle={rangeStyle}

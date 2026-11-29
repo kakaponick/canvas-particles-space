@@ -14,25 +14,25 @@
 import { SLIDERS, asNumber, clamp, fail, unknownKey, type Patch } from './agent_values'
 import { FLOW_KEYS } from './flows'
 
-export const POWERS_KEYS = ['keys', 'at', 'bodies', 'ruler', 'flows']
+const POWERS_KEYS = ['keys', 'at', 'bodies', 'ruler', 'flows']
 export const POWERS_BODIES = ['plasma', 'web', 'galaxies', 'milkyWay', 'neighbours', 'stars', 'sun', 'earth', 'man', 'cell', 'atom'] as const
-export type PowersBody = typeof POWERS_BODIES[number]
+type PowersBody = typeof POWERS_BODIES[number]
 // The flows the bodies are made of, each taking one of the three flows: the Milky Way's old disc, its bulge
 // and its young arms, and the atom's electron cloud
 export const POWERS_ROLES = ['disc', 'bulge', 'arms', 'cloud'] as const
-export type PowersRole = typeof POWERS_ROLES[number]
+type PowersRole = typeof POWERS_ROLES[number]
 const RULER_KEYS = ['at', 'from', 'to', 'unit', 'label']
 
 // What each body is called in the timeline and the notes
-export const BODY_NAMES: Record<PowersBody, string> = {
+const BODY_NAMES: Record<PowersBody, string> = {
   plasma: 'the wall of the microwave background and the young universe\'s plasma past it',
   web: 'the cosmic web',
-  galaxies: 'the real galaxies (UNGC and 2MRS, films/scale/map_*.png)',
+  galaxies: 'the real galaxies (UNGC and 2MRS, films/pictures/map_*.png)',
   milkyWay: 'the Milky Way (its old disc, bulge and young arms as flows)',
   neighbours: 'the Sun\'s eleven nearest stars',
   stars: 'the background stars',
   sun: 'the Sun (NASA SDO)',
-  earth: 'the Earth (films/earth/earth_map.jpg)',
+  earth: 'the Earth (films/pictures/earth_map.jpg)',
   man: 'a man, 1.7 m',
   cell: 'a red blood cell, 7.8 µm',
   atom: 'a hydrogen atom: its nucleus and its electron\'s cloud'
@@ -59,7 +59,7 @@ const OBSERVABLE = 4.40e26
 
 // --- How things are drawn -------------------------------------------------------------------------------------
 // A thing smaller than a point is drawn as one this many shares of the short side in radius: two pixels at 1080
-export const POINT = 0.0018
+const POINT = 0.0018
 // Degrees from the middle at which the Galaxy's centre stands, and so the neighbours' galactic longitude 0
 const GALAXY_ANGLE = 200
 // The galaxy's pace: turns a second at the Sun's orbit, on circular orbits at a flat rotation curve
@@ -115,7 +115,7 @@ export function seenShare (share: number, lo: number, hi: number) {
 
 // --- The section as a film writes it -------------------------------------------------------------------------
 
-export interface PowersRuler {
+interface PowersRuler {
   at: readonly [number, number] | null
   from: number
   to: number | null
@@ -123,7 +123,7 @@ export interface PowersRuler {
   label: string | null
 }
 
-export interface PowersSource {
+interface PowersSource {
   keys: unknown
   at: readonly [number, number]
   bodies: readonly PowersBody[]
@@ -196,7 +196,7 @@ export function readPowers (source: unknown): PowersSource {
 
 // A stretch of the film a body's flows show in, with the seconds they come up and go over, and the frame's
 // size at its two ends
-export interface PowersSpan {
+interface PowersSpan {
   from: number
   to: number
   rise: number
@@ -249,24 +249,43 @@ interface SlotTurn {
   values: number[]
 }
 
+// The ruler's seconds, and whether it fades in after the first and out before the last (not at the film's ends)
+interface RulerPlan {
+  from: number
+  to: number
+  rise: boolean
+  fall: boolean
+}
+
+// A stretch the hole is carried over: to the middle of the body whose flows turn round it, `offset` metres
+// from the bodies' middle toward the Galaxy's centre (the Milky Way's), or none (the atom's)
+interface GlideSpan extends PowersSpan {
+  offset: number
+}
+
 export interface PowersPlan {
   at: readonly [number, number]
   bodies: ReadonlySet<PowersBody>
-  // The scene's settings moved each step; a key the film moves on its own track is left out
+  // The scene's settings moved each step; a key the film sets or moves itself is left out
   drives: ReadonlySet<string>
   // Every setting applyPowers writes, the flows' included: what a player that hands the scene only the
   // settings that move hands it besides the tracks' (film_in_scene.ts)
   moves: readonly string[]
-  ruler: { from: number, to: number } | null
+  ruler: RulerPlan | null
   // For each flow, the roles it plays one after another (none: the film's own flow)
   slots: SlotTurn[][]
-  // The hole carried to the galaxy's middle: from where the film rests it, over these stretches
-  glide: { spans: PowersSpan[], x: number, y: number, across: number, down: number } | null
+  // The hole carried to the middle of the bodies its flows make, from where the film rests it
+  glide: { spans: GlideSpan[], x: number, y: number } | null
+}
+
+// How strong the ruler is at a second inside its stretch
+function rulerStrength (ruler: RulerPlan, time: number) {
+  return (ruler.rise ? smooth((time - ruler.from) / RULER_IN) : 1) * (ruler.fall ? 1 - smooth((time - (ruler.to - RULER_OUT)) / RULER_OUT) : 1)
 }
 
 // What planning the section gives film.ts: shapes and captions as a film would write them, the settings the
 // film starts with that it leaves to the section, a line of the timeline for each body, and notes
-export interface PowersParts {
+interface PowersParts {
   plan: PowersPlan
   graphics: Patch[]
   // What each shape draws, for the notes and the crowd's lines
@@ -301,7 +320,7 @@ const NEIGHBOURS: readonly [string, number, number, number, string][] = [
   ['61 Cygni', 11.4, 82.3, -5.8, '#ffc890'], ['Epsilon Indi', 11.87, 336.2, -48.0, '#ffc890'],
   ['Tau Ceti', 11.9, 173.1, -73.4, '#fff1d0']
 ]
-// The galaxy map's levels, each E Mpc from us to its edge and 2048 pixels across (films/scale/galaxy_map.py)
+// The galaxy map's levels, each E Mpc from us to its edge and 2048 pixels across (films/pictures/galaxy_map.py)
 const MAPS = [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
 const MAP_PIXELS = 2048
 // The finest level comes in as the frame grows past 10^21.7 m, where the galaxy's flows give way to it, and
@@ -309,15 +328,29 @@ const MAP_PIXELS = 2048
 const MAP_FIRST = 21.7
 const MAP_LAST = 26.3
 
+// The film the section is planned in: `duration` seconds on a frame `width` by `height` (video pixels `scale`
+// times the scene's), the frame's size in metres as it plays (`metresAt`), the setting keys it moves on its own
+// tracks (`tracked`) and sets at its start (`set`), and where it rests the hole (`holeAt`)
+interface PowersFilm {
+  duration: number
+  width: number
+  height: number
+  scale: number
+  metresAt: (time: number) => number
+  tracked: ReadonlySet<string>
+  set: ReadonlySet<string>
+  holeAt: readonly [number, number]
+}
+
 /**
- * Plans the section for a film `duration` seconds long on a frame `width` by `height` (video pixels
- * `scale` times the scene's): `metresAt` is the frame's size as the film plays it, `own` the setting keys the
- * film moves on its own tracks, `ownSettings` those it sets at its start, `holeAt` where it rests the hole.
+ * Plans the section for a film: the shapes, captions, starting settings and timeline lines it adds, and the
+ * plan applyPowers moves the settings by. A key the film sets or moves itself is the film's, and so is a flow
+ * it sets or moves any key of: the section leaves them to it and says so in its notes.
  */
-export function planPowers (
-  source: PowersSource, duration: number, width: number, height: number, scale: number, metresAt: (time: number) => number,
-  own: ReadonlySet<string>, ownSettings: ReadonlySet<string>, holeAt: readonly [number, number]
-): PowersParts {
+export function planPowers (source: PowersSource, film: PowersFilm): PowersParts {
+  const { duration, width, height, scale, metresAt, holeAt } = film
+  const own = (key: string) => film.tracked.has(key) || film.set.has(key)
+  const whose = (key: string) => film.tracked.has(key) ? `tracks.${key}` : `settings.${key}`
   const notes: string[] = []
   const timeline: { at: number, text: string }[] = []
   const graphics: Patch[] = []
@@ -382,16 +415,16 @@ export function planPowers (
     return Math.min(tx, ty)
   }
 
-  // The settings it drives, unless the film drives them itself
+  // The settings it drives, unless the film sets or moves them itself
   const drives = new Set<string>()
   const drive = (keys: readonly string[], body: string) => {
     for (const key of keys) {
-      if (own.has(key)) notes.push(`tracks.${key}: powers moves it for ${body}, and the film's own track wins, so ${body} follows the track`)
+      if (own(key)) notes.push(`${whose(key)}: powers moves it for ${body}, and the film's own value wins, so powers leaves it to the film`)
       else drives.add(key)
     }
   }
   const start = (values: Record<string, number | string>) => {
-    for (const [key, value] of Object.entries(values)) if (!ownSettings.has(key) && !own.has(key)) settings[key] = value
+    for (const [key, value] of Object.entries(values)) if (!own(key)) settings[key] = value
   }
 
   // The bodies, the largest first
@@ -419,7 +452,7 @@ export function planPowers (
       const native = MAP_PIXELS / 2 / pixels
       const lo = level === MAPS.length - 1 ? half / Math.pow(10, MAP_LAST) : native / 2
       const hi = level === 0 ? 2 * half / Math.pow(10, MAP_FIRST + LOG2) : 2 * native
-      shape('galaxies', half, lo, hi, { kind: 'image', src: `films/scale/map_${reach}.png`, center: middle, width: 2 * half })
+      shape('galaxies', half, lo, hi, { kind: 'image', src: `films/pictures/map_${reach}.png`, center: middle, width: 2 * half })
     })
   }
 
@@ -443,12 +476,24 @@ export function planPowers (
   const spansOf: Partial<Record<PowersBody, PowersSpan[]>> = {}
   if (bodies.has('milkyWay')) spansOf.milkyWay = roleSpans('milkyWay')
   if (bodies.has('atom')) spansOf.atom = roleSpans('atom')
+  // A flow the film sets or moves any key of is the film's: a role given it is left out
+  const roleName = (role: PowersRole) => role === 'cloud' ? 'the atom\'s cloud' : `the Milky Way's ${role}`
+  const roles = { ...source.roles }
+  for (const role of POWERS_ROLES) {
+    const slot = roles[role]
+    if (slot === null || (spansOf[ROLE_LOOKS[role].body] ?? []).length === 0) continue
+    const keys = FLOW_KEYS[slot]
+    const taken = Object.values(keys).filter(key => key !== keys.slot && own(key))
+    if (taken.length === 0) continue
+    roles[role] = null
+    notes.push(`${taken.map(whose).join(', ')}: flow ${keys.slot} is the film's own, so powers leaves out ${roleName(role)}; give it another flow (powers.flows: { "${role}": "A" | "B" | "C" }), or null to say so`)
+  }
   // Each flow plays its roles one stretch at a time, in the order their bodies show: a stretch of the same role
   // as the one before joins its turn
   const slots: SlotTurn[][] = FLOW_KEYS.map(() => [])
   const shows = FLOW_KEYS.map((): { role: PowersRole, span: PowersSpan }[] => [])
   for (const role of POWERS_ROLES) {
-    const slot = source.roles[role]
+    const slot = roles[role]
     const spans = spansOf[ROLE_LOOKS[role].body]
     if (slot !== null && spans) for (const span of spans) shows[slot].push({ role, span })
   }
@@ -484,20 +529,25 @@ export function planPowers (
     }
     turns[0].from = 0
     turns[turns.length - 1].to = duration
-    const keys = FLOW_KEYS[slot]
-    const moved = Object.values(keys).filter(key => key !== keys.slot && own.has(key))
-    if (moved.length > 0) notes.push(`tracks.${moved.join(', tracks.')}: flow ${keys.slot} is ${[...new Set(turns.map(turn => turn.role))].map(role => `the ${role === 'cloud' ? 'atom\'s cloud' : `Milky Way's ${role}`}`).join(' and ')} in powers, which moves it every step; give powers another flow (powers.flows) or the film's own flow another slot`)
   })
   saw('milkyWay', (spansOf.milkyWay ?? []).map(span => [span.from, span.to] as const))
-  // The hole carried to the galaxy's middle, where its flows turn round it
+  // The hole carried to the middle of the bodies whose flows turn round it while they show: the galaxy's, off
+  // the bodies' middle toward its centre, and the atom's, on it
   let glide: PowersPlan['glide'] = null
-  if (spansOf.milkyWay && spansOf.milkyWay.length > 0 && slots.some(turns => turns.some(turn => turn.role !== 'cloud'))) {
-    if (own.has('blackHoleX') || own.has('blackHoleY')) {
-      notes.push('tracks.blackHoleX, tracks.blackHoleY: the Milky Way\'s flows turn round the hole, which powers carries to the galaxy\'s middle while they show; the film moves the hole itself, so the flows turn round it wherever it is')
+  const plays = (body: PowersBody) => slots.some(turns => turns.some(turn => ROLE_LOOKS[turn.role].body === body))
+  const carried: GlideSpan[] = [
+    ...(plays('milkyWay') ? (spansOf.milkyWay ?? []).map(span => ({ ...span, offset: SUN_FROM_CENTRE })) : []),
+    ...(plays('atom') ? (spansOf.atom ?? []).map(span => ({ ...span, offset: 0 })) : [])
+  ]
+  if (carried.length > 0) {
+    if (film.tracked.has('blackHoleX') || film.tracked.has('blackHoleY')) {
+      notes.push('tracks.blackHoleX, tracks.blackHoleY: the flows of the Milky Way and the atom turn round the hole, which powers carries to their middle while they show; the film moves the hole itself, so the flows turn round it wherever it is')
     } else {
-      glide = { spans: spansOf.milkyWay, x: holeAt[0], y: holeAt[1], across: short / width, down: short / height }
+      glide = { spans: carried, x: holeAt[0], y: holeAt[1] }
       drives.add('blackHoleX')
       drives.add('blackHoleY')
+      // The hole follows its place on a spring, which at its stiffest keeps up with a dive
+      start({ followFrequency: SLIDERS.followFrequency.max })
     }
   }
   // The Milky Way handing over to a point at the middle of the maps that follow
@@ -526,11 +576,11 @@ export function planPowers (
     // A glow under the picture, which carries the Sun on as a point at the middle once its disc is a few pixels
     // across, through the neighbours and the galaxy, until the galaxy's own point takes it over
     shape('sun', SUN, SUN / Math.pow(10, 22.9), 0.9, { kind: 'circle', center: middle, radius: SUN, least: POINT, fill: '#ffd27a', color: '#ffb347', width: 0.0015, glow: 0.025 })
-    shape('sun', SUN, 0.0005, 0.9, { kind: 'image', src: 'films/scale/sun.png', center: middle, width: 2 * SUN })
+    shape('sun', SUN, 0.0005, 0.9, { kind: 'image', src: 'films/pictures/sun.png', center: middle, width: 2 * SUN })
   }
   if (bodies.has('earth')) {
     shape('earth', EARTH, 0.002, 0.9, {
-      kind: 'globe', src: 'films/earth/earth_map.jpg', center: middle, width: 2 * EARTH, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25
+      kind: 'globe', src: 'films/pictures/earth_map.jpg', center: middle, width: 2 * EARTH, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25
     })
   }
   if (bodies.has('man')) {
@@ -554,8 +604,10 @@ export function planPowers (
   if (source.ruler) {
     const from = clamp(source.ruler.from, 0, duration)
     const to = clamp(source.ruler.to ?? duration, from, duration)
-    if (to > from) {
-      ruler = { from, to }
+    if (!(to > from)) notes.push(`powers.ruler: from ${seconds(source.ruler.from)} s to ${seconds(source.ruler.to ?? duration)} s holds no second of the film, so no ruler is drawn`)
+    else {
+      const plan: RulerPlan = { from, to, rise: from > 0, fall: to < duration }
+      ruler = plan
       drive(RULER_DRIVES, 'the ruler')
       start(RULER_SETTINGS)
       const wide = width >= height
@@ -564,17 +616,15 @@ export function planPowers (
       const barY = y + 0.07 * lift
       const tick = 0.012 * lift
       const power = (index: number) => Math.floor(samples[index] + Math.log10(RULER_CELL))
-      // Opaque while the ruler is up, faded in after `from` and out before `to` unless those are the film's ends
-      const strength = (time: number) => (from > 0 ? smooth((time - from) / RULER_IN) : 1) * (to < duration ? 1 - smooth((time - (to - RULER_OUT)) / RULER_OUT) : 1)
       // A piece of the ruler between two seconds of the film: whole, or with its strength as a number of its own
       // over the seconds a fade reaches into it (keys in the film's seconds, as a film writes them)
       const opacity = (a: number, b: number): Patch => {
-        if (!(from > 0 && a < from + RULER_IN) && !(to < duration && b > to - RULER_OUT)) return {}
+        if (!(plan.rise && a < from + RULER_IN) && !(plan.fall && b > to - RULER_OUT)) return {}
         const keys: [number, number, string][] = []
         const pieces = Math.max(2, Math.ceil((b - a) * 30))
         for (let piece = 0; piece <= pieces; piece++) {
           const time = a + (b - a) * piece / pieces
-          keys.push([time, +strength(time).toFixed(4), 'linear'])
+          keys.push([time, +rulerStrength(plan, time).toFixed(4), 'linear'])
         }
         return { opacity: 'o', values: { o: keys } }
       }
@@ -633,15 +683,15 @@ export function planPowers (
 
 /**
  * Moves the scene's settings for this second of the film, after its tracks: what the frame's size, as the
- * tracks left it, says each body shows. Writes numbers into `settings` and makes nothing.
+ * tracks left it, says each body shows, on a frame `width` by `height` (the page's, when the film plays in it).
+ * Writes numbers into `settings` and makes nothing.
  */
-export function applyPowers (powers: PowersPlan, settings: Record<string, unknown>, time: number) {
+export function applyPowers (powers: PowersPlan, settings: Record<string, unknown>, time: number, width: number, height: number) {
   const metres = Number(settings.frameMetres)
   const span = Math.pow(10, metres)
   const { drives } = powers
   if (powers.ruler) {
-    const { from, to } = powers.ruler
-    const up = time < from || time > to ? 0 : (from > 0 ? smooth((time - from) / RULER_IN) : 1) * (1 - smooth((time - (to - RULER_OUT)) / RULER_OUT))
+    const up = time < powers.ruler.from || time > powers.ruler.to ? 0 : rulerStrength(powers.ruler, time)
     // The cell is 40% of the short side at a power of ten of metres and folds back to 4% at the next; the grid
     // is brighter in the small, where there are no stars
     if (drives.has('gridSkyZoom')) settings.gridSkyZoom = clamp(metres + Math.log10(RULER_CELL) + RULER_ZOOM_OFFSET, SLIDERS.gridSkyZoom.min, SLIDERS.gridSkyZoom.max)
@@ -678,21 +728,24 @@ export function applyPowers (powers: PowersPlan, settings: Record<string, unknow
   }
   const glide = powers.glide
   if (glide) {
-    // The galaxy's middle, where the flows turn, as it stands at this second, or where it stood when the flows
-    // came up or went, while the hole glides there or back
+    // The middle the flows turn round, as it stands at this second, or where it stood when the flows came up or
+    // went, while the hole glides there or back
     let carried = 0
     let at = metres
+    let offset = 0
     for (let index = 0; index < glide.spans.length; index++) {
       const one = glide.spans[index]
       const toward = smooth((time - (one.from - GLIDE_IN)) / GLIDE_IN) * (1 - smooth((time - one.to) / GLIDE_OUT))
       if (toward > carried) {
         carried = toward
         at = time < one.from ? one.metresFrom : time > one.to ? one.metresTo : metres
+        offset = one.offset
       }
     }
-    const share = SUN_FROM_CENTRE / Math.pow(10, at)
-    const x = clamp(powers.at[0] + share * Math.cos(radians(GALAXY_ANGLE)) * glide.across, 0, 1)
-    const y = clamp(powers.at[1] - share * Math.sin(radians(GALAXY_ANGLE)) * glide.down, 0, 1)
+    const short = Math.min(width, height)
+    const share = offset / Math.pow(10, at)
+    const x = clamp(powers.at[0] + share * Math.cos(radians(GALAXY_ANGLE)) * short / width, 0, 1)
+    const y = clamp(powers.at[1] - share * Math.sin(radians(GALAXY_ANGLE)) * short / height, 0, 1)
     settings.blackHoleX = glide.x + (x - glide.x) * carried
     settings.blackHoleY = glide.y + (y - glide.y) * carried
   }

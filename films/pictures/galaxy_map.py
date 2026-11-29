@@ -11,7 +11,7 @@ carries the light the survey misses at its distance.
 The catalogues come from VizieR (J/AJ/145/101/catalog: Name, RAJ2000, DEJ2000, Dist, KLum, a26 as TSV;
 J/ApJS/199/26/table3: GLON, GLAT, Ktmag, cz, CAT).
 
-usage: python films/scale/galaxy_map.py <ungc.tsv> <2mrs.tsv> films/scale"""
+usage: python films/pictures/galaxy_map.py <ungc.tsv> <2mrs.tsv> films/pictures"""
 import math
 import random
 import sys

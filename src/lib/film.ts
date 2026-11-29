@@ -944,7 +944,8 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       const lo = Math.max(asNumber(`${where}.seen[0]`, seen[0]), 0)
       const hi = asNumber(`${where}.seen[1]`, seen[1])
       if (!(hi > lo)) fail(`${where}.seen: the largest (${hi}) must be more than the smallest (${lo})`)
-      if (seen.length === 2 && (kind === 'line' || kind === 'plot')) fail(`${where}.seen: a ${kind} has no size of its own; give the length it is measured by third`)
+      if (kind === 'plot') fail(`${where}.seen: a plot stands in its own axes, with no place on the scene to measure a size at`)
+      if (seen.length === 2 && kind === 'line') fail(`${where}.seen: a line has no size of its own; give the length it is measured by third`)
       graphic.seen = [lo, hi, seen.length === 3 ? readNumber(`${where}.seen[2]`, seen[2], values) : null]
     }
     if (entry.least !== undefined) graphic.least = clamp(asNumber(`${where}.least`, entry.least), 0, 0.5)
@@ -1356,9 +1357,7 @@ export function planFilm (source: unknown): FilmPlan {
   if (powersSource && powersSource.keys !== undefined) {
     attempt(() => {
       if (tracks.some(track => track.key === 'frameMetres')) fail('powers.keys and tracks.frameMetres are one track, the frame\'s size in metres: give it once')
-      const { min, max } = SLIDERS.frameMetres
-      const keys = readKeyframes('powers.keys', powersSource.keys, duration, value => inRange('powers.keys', value, min, max, notes))
-      tracks.push({ key: 'frameMetres', target: 'settings', color: false, toggle: false, ...keys, slopes: glideSlopes(keys.times, keys.values, keys.eases, keys.every) })
+      tracks.push(frameTrack('powers.keys', powersSource.keys, duration, notes))
     }, undefined)
   }
   noteJumps(tracks, notes)
@@ -1366,11 +1365,13 @@ export function planFilm (source: unknown): FilmPlan {
   const graphics = attempt(() => readGraphics(source.graphics, duration, notes, attempt), [])
   // What "powers" draws and moves, planned with the frame's size as the film plays it
   const metresTrack = tracks.find(track => track.key === 'frameMetres' && track.target === 'settings')
-  const powersParts = powersSource === null ? null : attempt(() => planPowers(
-    powersSource, duration, width, height, scale, time => metresTrack ? trackValue(metresTrack, time) : settings.frameMetres,
-    new Set(tracks.filter(track => track.target === 'settings' && track.key !== 'frameMetres').map(track => track.key)),
-    new Set(isObject(source.settings) ? Object.keys(source.settings) : []), [settings.blackHoleX, settings.blackHoleY]
-  ), null)
+  const powersParts = powersSource === null ? null : attempt(() => planPowers(powersSource, {
+    duration, width, height, scale,
+    metresAt: time => metresTrack ? trackValue(metresTrack, time) : settings.frameMetres,
+    tracked: new Set(tracks.filter(track => track.target === 'settings' && track.key !== 'frameMetres').map(track => track.key)),
+    set: new Set(isObject(source.settings) ? Object.keys(source.settings) : []),
+    holeAt: [settings.blackHoleX, settings.blackHoleY]
+  }), null)
   const powersGraphics = powersParts ? attempt(() => readGraphics(powersParts.graphics, duration, notes, attempt, 'powers.graphics'), []) : []
   const powersCaptions = powersParts ? attempt(() => readCaptions(powersParts.captions, duration, notes, attempt), []) : []
   if (powersParts) {
@@ -1781,7 +1782,9 @@ export function filmShapes (plan: FilmPlan): string[] {
   return [...written].filter(shape => readShapeSpec(shape) !== null)
 }
 
-export function applyTracks (plan: FilmPlan, time: number) {
+// Moves the plan's settings, parameters and layers to their values at `time`; `width` and `height` are the
+// frame's when the film plays on one of another shape than its own (the page's)
+export function applyTracks (plan: FilmPlan, time: number, width = plan.width, height = plan.height) {
   const settings = plan.settings as unknown as Record<string, number | boolean | string>
   const params = plan.params as unknown as Record<string, number>
   const hidden = plan.hidden as Record<string, boolean>
@@ -1793,7 +1796,32 @@ export function applyTracks (plan: FilmPlan, time: number) {
     else if (track.target === 'settings') settings[track.key] = track.color ? colorToCss(value) : value
     else params[track.key] = value
   }
-  if (plan.powers) applyPowers(plan.powers, settings, time)
+  if (plan.powers) applyPowers(plan.powers, settings, time, width, height)
+}
+
+/**
+ * The track of the frame's size in metres (frameMetres) from its keys, as a film's "powers" gives them and a
+ * script's scale reads them: in its slider's range, gliding through its keys as a camera's key does.
+ */
+export function frameTrack (where: string, keys: unknown, duration: number, notes: string[]): FilmTrack {
+  const { min, max } = SLIDERS.frameMetres
+  const read = readKeyframes(where, keys, duration, value => inRange(where, value, min, max, notes))
+  return { key: 'frameMetres', target: 'settings', color: false, toggle: false, ...read, slopes: glideSlopes(read.times, read.values, read.eases, read.every) }
+}
+
+/**
+ * Where a film starts a setting before its tracks, as planFilm reads it: its own "settings", else its preset's,
+ * else its opening preset's scene, else the default. For a script, which reads the film it is writing.
+ */
+export function startingSetting (film: Patch, key: keyof SimulationSettings): unknown {
+  if (isObject(film.settings) && film.settings[key] !== undefined) return film.settings[key]
+  if (film.preset !== undefined) return pickSimulationSettings(findPreset([...BUILT_IN_PRESETS, ...usePresetStore.getState().presets], String(film.preset)).settings)[key]
+  const intro = film.intro
+  if (isObject(intro) && intro.preset !== undefined) {
+    const scene = findPreset([...BUILT_IN_INTRO_PRESETS, ...useIntroPresetStore.getState().presets], String(intro.preset)).scene
+    if (scene) return pickSimulationSettings(scene)[key]
+  }
+  return pickSimulationSettings(DEFAULT_PRESET.settings)[key]
 }
 
 // Where a caption's numbers come from: the plan's settings and intro parameters, or a fractal film's own
@@ -1984,7 +2012,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              "seen": [smallest, largest] shows it only while its size on the frame lies
                              between those shares of the short side, coming in over the octave above the
                              first and leaving over the octave below the second (a third number is the length
-                             it is measured by, in its place's unit, for a line or a point); "least" is the
+                             it is measured by, in its place's unit, for a line or a point; a plot has none); "least" is the
                              smallest radius it is drawn at, a share of the short side (0.0018, two pixels,
                              keeps a body smaller than a point as one). A body in metres keeps its glow no
                              wider than half of itself
@@ -2001,8 +2029,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              take flows A, B, C and B, or what "flows": { "arms": "C", "cloud": null } gives
                              (null leaves one out). Each step after the tracks it moves what its bodies need
                              (the grid, the stars, the web, the plasma, those flows, the hole carried to the
-                             galaxy's middle while its flows show); a key the film moves on its own track is
-                             the film's. "at": [x, y] is where the bodies stand, the frame's middle unless
+                             middle of the galaxy or the atom while their flows show); a key the film sets or moves itself is the
+                             film's, and so is a flow it sets any key of, whose role powers leaves out. "at": [x, y] is where the bodies stand, the frame's middle unless
                              given (the grid, the web and the plasma stay at the middle). Its shapes lie under
                              the film's own; the timeline names each body with the seconds it shows, and
                              words stand at a body with { "metres": [dx, dy] }. The field flies with the

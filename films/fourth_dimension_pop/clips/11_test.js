@@ -60,7 +60,7 @@ const COLD = '#aeeeff'
 // The Earth, the globe of chapter 01: NASA's Blue Marble with its clouds, facing Africa, lit from the upper
 // left, swung round by a phone's tilt; 2.27 radii wide, since the camera that flies down to the well sees
 // the shadow's edge round a ball as narrow as chapter 01's 2.04
-const EARTH = { kind: 'globe', src: 'films/earth/earth_map.jpg', width: 2.27, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
+const EARTH = { kind: 'globe', src: 'films/pictures/earth_map.jpg', width: 2.27, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
 const GRID = '#4de3ff'
 const part = value => +value.toFixed(4)
 const sketch = (shape, seconds) => { if (seconds > 0.15) draw(shape, seconds) }

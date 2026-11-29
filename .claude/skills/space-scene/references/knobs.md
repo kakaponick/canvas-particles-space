@@ -259,7 +259,8 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
 - A flow that stands for a thing of the world (an atom's cloud, a galaxy, a cluster's infall) is measured
   in metres: `flowAMetres` the log of its own length (a galaxy's disc 20.7, the Bohr radius -10.3) and its
   radii multiples of that, so `frameMetres` alone zooms it, hole or none, and Swirl, the pace at a radius
-  of 1, stays the pace: nothing of the flow goes on a track.
+  of 1, stays the pace: nothing of the flow goes on a track. `flowGravity` leaves such a flow its own Swirl
+  and Life.
 - `flowAFrom`, `flowATo` and `flowASpread` on a track scale the flow about its hole, a zoom of it, only at
   `flowAFalloff` 0: above it the turn a particle has made is worked out from the first radius, so a radius
   that changes turns every particle round at once. A flow in metres zooms with `frameMetres` instead and

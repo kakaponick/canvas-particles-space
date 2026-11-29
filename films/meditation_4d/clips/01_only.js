@@ -340,7 +340,7 @@ MAPS.forEach((E, k) => {
   }
   if (to - from < 0.05) return
   at(from, () => draw({
-    kind: 'image', src: `films/scale/map_${E}.png`, center: [CX, CY], width: 'w', opacity: 'o',
+    kind: 'image', src: `films/pictures/map_${E}.png`, center: [CX, CY], width: 'w', opacity: 'o',
     values: { w: s => share(2 * E * MPC, from + s), o: s => clamp(weight(L(from + s)), 0, 1) }
   }, to - from))
 })
@@ -356,7 +356,7 @@ function picture (R, src, disc, lo, hi) {
   }, to - from))
 }
 // The Sun from SDO and the Earth from Apollo 17, NASA's, as films/scale has them
-picture(SUN, 'films/scale/sun.png', 1, 0.0005, 0.9)
+picture(SUN, 'films/pictures/sun.png', 1, 0.0005, 0.9)
 picture(EARTH, 'films/fourth_dimension/earth.png', 0.78, 0.002, 0.9)
 
 // Inside: a red blood cell's outline, then the atom's nucleus, a point in the middle of its cloud

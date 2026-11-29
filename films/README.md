@@ -18,6 +18,8 @@ films/
     takes/<take>/      another attempt at the brief: a meta.json and its own file, the folder's shape
     out/               renders: mp4, wav, posters' jpg; out of git
     ...                pictures and data the film reads (earth.png, letters/)
+  pictures/            pictures the engine draws (a film's "powers": the galaxy maps, the Sun, the Earth's
+                       map) and any film may name; galaxy_map.py draws the maps
   voice/               the narration's takes, shared by every film; out of git
   out/                 renders no film claims; out of git
   _lab_<name>.js       a scratch film (the live page's), out of git

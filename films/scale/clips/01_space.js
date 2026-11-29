@@ -585,7 +585,7 @@ named('Земля\n12 742 км', 66, 70.5)
 credit('снимок NASA, «Аполлон-17»', 66, 70.5)
 // A halo under the Sun, which carries it as a point once the disc is a few pixels across
 body(SUN, { color: '#ffb347', glow: 0.025, width: 0.0015 }, 0.45, 0.0005)
-picture(SUN, 'films/scale/sun.png', 1, 0.45, 0.0005)
+picture(SUN, 'films/pictures/sun.png', 1, 0.45, 0.0005)
 body(MOON, { color: WHITE, dash: [0.006, 0.006], width: 0.0014, peak: 0.8 }, 0.85, 0.004)
 tag('орбита Луны', 72.5, 76.5, edge(MOON, 42), 42, WHITE, t => share(SUN, t) - share(MOON, t) + 0.04)
 named('Солнце\n1,39 млн км', 72, 76.3)
@@ -674,7 +674,7 @@ MAPS.forEach((E, k) => {
     return last ? 1 - smooth((l - 26.0) / 0.3) : 1 - (l - native(E)) / OCTAVE
   }
   at(from, () => draw({
-    kind: 'image', src: `films/scale/map_${E}.png`, center: [0.5, 0.5], width: 'w', opacity: 'o',
+    kind: 'image', src: `films/pictures/map_${E}.png`, center: [0.5, 0.5], width: 'w', opacity: 'o',
     values: {
       w: s => share(2 * E * MPC, from + s),
       o: s => clamp(weight(L(from + s)), 0, 1)

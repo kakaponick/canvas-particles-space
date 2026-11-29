@@ -84,6 +84,10 @@ const MAX_SWING = 90
 // side: past them it is a speck or wholly off the frame, and the shader's single floats lose it
 const MIN_METRE_UNIT = 1e-6
 const MAX_METRE_UNIT = 1e6
+// A step in which Frame Size moves by this many powers of ten or more is a cut, not a pace (a film starting on
+// the page, looping or seeking): Scale Flight flies nothing for it. A dive crosses a power of ten in some tenths
+// of a second, a few steps
+const METRES_CUT = 1
 // Camera Float's sway: two sines a little out of step, at most 1 in size, slow enough to read as a hand
 const sway = (seconds: number, rate: number, phase: number) => (Math.sin(rate * seconds + phase) + 0.5 * Math.sin(2.3 * rate * seconds + 2 * phase)) / 1.5
 
@@ -1350,9 +1354,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const captureY = holeY - horizon * flatHoleScale * (shadowShape.centerRight * shapeSin + shadowShape.centerUp * shapeCos)
 
     // The flight: Base Speed the way Direction says, and with Scale Flight the frame's own pace through the
-    // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way
-    const metresPace = dt > 0 && Number.isFinite(metresWas) ? (state.frameMetres - metresWas) / dt : 0
-    if (dt > 0) metresWas = state.frameMetres
+    // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way. A step
+    // with no time in it, or one the frame jumps in, flies nothing, and the next is measured from where it left
+    const metresMoved = Number.isFinite(metresWas) ? state.frameMetres - metresWas : 0
+    metresWas = state.frameMetres
+    const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
     const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
     const speed = Math.max(-BASE_SPEED_MAX, Math.min(flight, BASE_SPEED_MAX)) * intro.speedBoost
     scene.speed = speed
@@ -1928,8 +1934,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const ownUnit = inMetres ? Math.min(Math.max(pixelsPerMetre * Math.pow(10, state[keys.metres]), shortSide * MIN_METRE_UNIT), shortSide * MAX_METRE_UNIT) : flowUnit
       const pace = state.flowGravity
       const paceAround = companionRadius > 0 ? state[keys.pair] : -1
-      const paceUnit = paceAround > 0 && !inMetres ? ownUnit + (companionRadius - ownUnit) * paceAround : ownUnit
-      if (pace > 0 && settings.gravityStrength > 0 && paceUnit > 0) {
+      const paceUnit = paceAround > 0 ? ownUnit + (companionRadius - ownUnit) * paceAround : ownUnit
+      // A flow measured in metres keeps its own Swirl and Life: the hole's pull is in CSS pixels, and its radius in
+      // them follows Frame Size, so a Kepler pace would change with the zoom
+      if (pace > 0 && !inMetres && settings.gravityStrength > 0 && paceUnit > 0) {
         const pull = 0.6 * settings.gravityStrength / paceUnit * REFERENCE_FPS * REFERENCE_FPS
         swirl += (Math.sign(swirl) * Math.sqrt(pull) / (2 * Math.PI) - swirl) * pace
         fall += (1.5 - fall) * pace

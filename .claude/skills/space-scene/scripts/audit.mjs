@@ -574,7 +574,8 @@ const SHAPE_VALUES = {
 }
 const shapeFilm = (graphic, more = {}) => ({ duration: 4, intro: false, settings: { companionSize: 0.5 }, graphics: [graphic], ...more })
 for (const kind of GRAPHIC_KINDS) {
-  const keys = [...GRAPHIC_COMMON.filter(key => key !== 'kind'), ...(GRAPHIC_KEYS[kind] ?? [])]
+  // A plot stands in its own axes, with no place a size is measured at, so it takes no "seen"
+  const keys = [...GRAPHIC_COMMON.filter(key => key !== 'kind' && !(kind === 'plot' && key === 'seen')), ...(GRAPHIC_KEYS[kind] ?? [])]
   const missing = keys.filter(key => !(key in SHAPE_VALUES))
   if (missing.length > 0) {
     problem(`the audit has no value for the shape key ${missing.join(', ')} of "${kind}": add one to SHAPE_VALUES`)
@@ -595,6 +596,7 @@ for (const name of ['own', 'seconds', 'lensingRadius', 'gravityWaveGain']) {
 }
 refused('a shape whose radius reads a name nothing has', shapeFilm({ kind: 'circle', center: [0.5, 0.5], radius: 'nope' }))
 refused('a shape of an unknown kind', shapeFilm({ kind: 'blob' }))
+refused('a plot measured by "seen"', shapeFilm({ kind: 'plot', box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], points: [[0, 0], [1, 1]], seen: [0, 1] }))
 refused('a shape at a place that is neither form', shapeFilm({ kind: 'circle', center: { star: [0, 0] }, radius: 1 }))
 samePlan('a script that draws a shape', `
   draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'r', values: { r: [1, 3] } }, 2)

@@ -53,7 +53,7 @@ const LEAVE = 0.5
 const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
-// The Earth is a globe wrapped in NASA's Blue Marble with its clouds (films/earth/earth_map.jpg),
+// The Earth is a globe wrapped in NASA's Blue Marble with its clouds (films/pictures/earth_map.jpg),
 // centred on the hole, 2.04 radii wide, so its limb stands 1.02 radii out (the ball rests on it, the falls and
 // the downs end at it). It faces Africa, as Apollo 17's photograph did, turned so Tokyo lies just over the
 // limb along its arrow at 40 degrees and Buenos Aires along the other at 220: the two cities are 165 degrees
@@ -62,7 +62,7 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 // far sky part. No air round it: the operator sent its blue haze and halo back. The hole's lens and ring stay
 // off beneath it
 const EDGE = 1.03
-const EARTH = { kind: 'globe', src: 'films/earth/earth_map.jpg', width: 2.04, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
+const EARTH = { kind: 'globe', src: 'films/pictures/earth_map.jpg', width: 2.04, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
 const hole = (x, y) => ({ hole: [x, y] })
 // A point at this distance from the middle along a direction given in degrees (0 right, 90 up)
 const out = (degrees, r) => hole(+(Math.cos(degrees * Math.PI / 180) * r).toFixed(3), +(Math.sin(degrees * Math.PI / 180) * r).toFixed(3))

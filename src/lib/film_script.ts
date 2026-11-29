@@ -6,7 +6,7 @@
 import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, type IntroParamKey } from './intro_params'
 import { CUE_LAYERS, INTRO_LAYERS } from './intro_tracks'
 import { COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, asShape, clamp, fail, unknownKey, type Patch } from './agent_values'
-import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, glideSlopes, planFilm, readKeyframes, trackValue, type FilmTrack } from './film'
+import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
 import { FRACTAL_HEAD_KEYS, FRACTAL_TRACKS, FRACTAL_TRACK_KEYS, fractalStart, type FractalTrackKey } from './fractal'
 import { createRandom, nextRandom } from './random'
 
@@ -364,7 +364,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       if (head.powers !== undefined) fail('powers() is called once: one journey through the powers of ten a film')
       if (!isObject(options)) fail('powers() takes an object: { keys: [[seconds, log10 of metres], ...], at, bodies, ruler, flows }, as "powers" in the JSON')
       head = { ...head, powers: options }
-      return scaleOf(options.keys, isObject(head.settings) && typeof head.settings.frameMetres === 'number' ? head.settings.frameMetres : 0)
+      return scaleOf(head)
     },
 
     film (options: unknown) {
@@ -700,14 +700,18 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
 // The frame's size along a film as powers({ keys }) will play it, the same glide through the keys the plan
 // makes of them, so a script times its words and moves by what the frame will show: its log in metres at a
 // second, a length as a share of the short side then, and the first second a length is a share of it
-function scaleOf (keys: unknown, rest: number) {
+// The frame's size in metres along the film a script is writing, as its plan will read it: the keys of its
+// "powers" or its track of frameMetres, else the size its settings start at
+function scaleOf (film: Patch) {
   const { min, max } = SLIDERS.frameMetres
-  let track: FilmTrack | null = null
-  if (keys !== undefined) {
-    const read = readKeyframes('powers.keys', keys, MAX_DURATION, value => clamp(Number(value), min, max))
-    track = { key: 'frameMetres', target: 'settings', color: false, toggle: false, ...read, slopes: glideSlopes(read.times, read.values, read.eases, read.every) }
-  }
-  const at = (time: number) => track ? trackValue(track, time) : clamp(rest, min, max)
+  const notes: string[] = []
+  const keys = isObject(film.powers) ? film.powers.keys : undefined
+  const tracked = isObject(film.tracks) ? film.tracks.frameMetres : undefined
+  const track = keys !== undefined
+    ? frameTrack('powers.keys', keys, MAX_DURATION, notes)
+    : tracked !== undefined ? frameTrack('tracks.frameMetres', tracked, MAX_DURATION, notes) : null
+  const rest = Number(startingSetting(film, 'frameMetres'))
+  const at = (time: number) => track ? trackValue(track, time) : clamp(Number.isFinite(rest) ? rest : 0, min, max)
   const share = (metres: number, time: number) => metres / Math.pow(10, at(time))
   // The frame stands still after its last key, so a length is a share there or never
   const last = track ? track.times[track.times.length - 1] : 0

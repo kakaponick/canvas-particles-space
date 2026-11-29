@@ -68,7 +68,7 @@ const EARTH_TOP = 0.5 - 1.31 * SEEN / 100
 const COLD = '#aeeeff'
 // 2.27 radii wide: the camera that flies down the well sees the shadow's edge round a ball as narrow as
 // chapter 01's 2.04
-const EARTH = { kind: 'globe', src: 'films/earth/earth_map.jpg', width: 2.27, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
+const EARTH = { kind: 'globe', src: 'films/pictures/earth_map.jpg', width: 2.27, face: [-3.4, 43], turn: 4.4, light: [-0.45, 0.3], night: 0.05, parallax: 25 }
 film({
   fps: 60,
   seed: 12,

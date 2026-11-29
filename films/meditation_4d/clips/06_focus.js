@@ -281,7 +281,7 @@ MAPS.forEach((E, k) => {
   }
   if (to - from < 0.05) return
   at(from, () => draw({
-    kind: 'image', src: `films/scale/map_${E}.png`, center: [CX, CY], width: 'w', opacity: 'o',
+    kind: 'image', src: `films/pictures/map_${E}.png`, center: [CX, CY], width: 'w', opacity: 'o',
     values: { w: s => share(2 * E * MPC, from + s), o: s => clamp(weight(L(from + s)), 0, 1) }
   }, to - from))
 })
@@ -297,7 +297,7 @@ function picture (R, src, disc, hi, lo) {
   }, to - from))
 }
 picture(EARTH, 'films/fourth_dimension/earth.png', 0.78, 0.45, 0.002)
-picture(SUN, 'films/scale/sun.png', 1, 0.45, 0.0005)
+picture(SUN, 'films/pictures/sun.png', 1, 0.45, 0.0005)
 
 // "You", once smaller than a point: a gold point at the middle of everything that follows, with its word
 at(T_POINT, () => {

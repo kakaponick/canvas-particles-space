@@ -21,6 +21,12 @@
       "agent": "Claude Code",
       "at": "2026-11-29",
       "did": "the reel's own text in the author's voice (Drama 3 on Runpod, a 34.4 s sample of her video); the three male-voiced narrations removed"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-29",
+      "did": "pictures moved to films/pictures, the engine's own (powers review)"
     }
   ],
   "audio": {
