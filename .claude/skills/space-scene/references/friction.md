@@ -20,6 +20,27 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### Words of the field hidden by a body of the powers of ten (2026-11-29)
+- Wanted / got: a thought's words, the field's own (`shapeA` as text), standing in front while the frame flies
+  out to the Earth; got the Earth's globe, and on the next flight the Sun's disc, drawn over the words.
+- Cause: the bodies of `powers` are shapes over the frame, and every shape lies over the scene, the field
+  included (`film_powers.ts`, "Its shapes lie under the film's own").
+- Now: place the words clear of each body at its stop (the Earth at a frame of 10^7.65 m, a sixth of the
+  height, the words above it), and leave out of `bodies` one a flight carries across the words (the Sun).
+  Still missing: a body drawn under the field.
+- Where: `films/meditation_4d/clips/03_thoughts.js`, `WORDS_Y`, `EARTH`, `bodies`.
+
+### The operator sent back a silent breath and a narration that only re-voiced its source (2026-11-29)
+- Wanted / got: a meditation whose voice is "inspired by" an author's video; got her transcript said again in
+  her cloned voice ("ты ничего не изменил", 2/10), and a breath of 10.5 s with no voice, which the player
+  named as its chapter "дыхание" and the operator read as a dead pause.
+- Cause: "inspired by" read as "the same words"; the breath's light was its motion alone, too little to hold
+  ten seconds of silence.
+- Now: a narration inspired by a source is a new text in the source's manner (its structure, its register,
+  its kind of sentence) with none of its sentences, shown to the operator before any rent; a breath or any
+  practice is said as it is done, no silence longer than about 2.5 s without something new in the frame.
+- Where: `films/meditation_4d/voice.mjs` and the clips' `LINES`; `04_breath.js`.
+
 ### A subtitle cannot be handed to the hole (2026-11-29)
 - Wanted / got: the operator's rule for a film, the hole as a drain that "sucks in thoughts (the subtitles)":
   a line's subtitle swallowed by the hole at its last word; got a layer that cannot move: every piece of a
@@ -31,7 +52,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   (`titleDust` 0, `titleGlow` 1.5, `titleSize` 0.7), falling into the hole on its word (`titleExit`
   'Falls into the black hole'; the pull is Gravity / 2.5, so the hole needs Gravity). Still missing: a
   piece of the subtitles handed to the title's fall at its last word, which a clip of several lines needs.
-- Where: `films/meditation_4d/clips/03_not.js`.
+  A thought of a few words can instead be the field's own words (`shapeA` as text), let go into the hole.
+- Where: the thoughts and `drop` in `films/meditation_4d/clips/03_thoughts.js`.
 
 ### A gold point stayed lit while the picture faded to black (2026-11-29)
 - Wanted / got: "you" as a small gold point drawn with `draw` at the clip's middle, gone with the picture at
@@ -50,7 +72,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Cause: a ring and an arch of one height at one level are letter shapes to a Russian reader.
 - Now: set two forms apart down the frame's diagonal, or give the arch a step under it, before the first
   preview.
-- Where: `films/meditation_4d/clips/02_calm.js`, `TWO`.
+- Where: `TWO` in clip 2 of the reel's first cut (`films/meditation_4d`, commit 11fdd5f).
 
 ### A picture over the frame hid the scene's arrowhead (2026-11-29)
 - Wanted / got: the infographic's traced light ending in its arrowhead at the observatory's slit; got the
@@ -117,7 +139,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   factor (`particleDoppler`) dims and reddens a stroke.
 - Now: hold the top speed under about half of that (Inertia 0.92 at Gravity 2), and turn `particleDoppler`
   to 0 for a fall that is a picture, not a body near the speed of light.
-- Where: `films/meditation_4d/clips/03_not.js`.
+- Where: `drop` in `films/meditation_4d/clips/03_thoughts.js`.
 
 ### A gather filled the frame with crossing streaks (2026-11-29)
 - Wanted / got: the standing field gathering into a wide shape; got one to two seconds of a frame full of
@@ -127,7 +149,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: shorten the trails while it gathers (Trail Intensity 0.3), lengthen Shape Gather to 2 s or more and
   spread the ramp of `shape` over 2 to 3 s, at 24 000 particles. A small shape at the middle gathers as a
   clean radial burst at any count.
-- Where: `films/meditation_4d/clips/02_calm.js`, `04_breath.js`.
+- Where: `films/meditation_4d/clips/01_dark.js`, `04_breath.js`.
 
 ### Timing a pass on the graphics card (2026-11-28)
 - Wanted / got: what the composite pass and its effects cost a frame; got one state measuring 0.30 ms and
@@ -178,6 +200,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `PAIR`, `WAVES` in `films/fourth_dimension_pop/clips/08_ripple.js`.
 
 ## The tools and the machine
+
+### A line written one way and said another (2026-11-29)
+- Wanted / got: subtitles that show "4D" while Drama 3 is given "четыре-дэ", which it says right; and two
+  takes in which the voice said a word of its own ("ничего" for "ничему", "Называть" for "Назвать"), heard
+  so twice, the second time in the word cut out alone, to be kept without another rent; `voiceFilm` takes one
+  text per line for both the take's name and the words the subtitles show.
+- Cause: `scripts/voice.mjs` names a take by the text the model is given and writes `input.words` from the
+  line as the clips write it; nothing between them says how a word is said.
+- Now: write the line as it is to be shown and said, and give the model the other form in the film's own
+  `say` (`SPOKEN` in `films/meditation_4d/voice.mjs`): the take's name follows what the model was given, so
+  the takes are kept and `speak` with no server writes the words anew. Still missing: a spoken form in
+  `voiceFilm` itself, beside `cues`.
+- Where: `say` and `SPOKEN` in `films/meditation_4d/voice.mjs`; `takeFile` and `wordsOfLines` in
+  `scripts/voice.mjs`.
 
 ### How far two builds' pictures are apart (2026-11-29)
 - Wanted / got: to see that a stroke's narrower quad drew the same light; the preview sheets of the two
@@ -279,9 +315,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Cause: `linesOfReel` plays a clip with a `drive` that only passes time, so a `heard()` called inside a
   driven function is never run and its word never asked for.
 - Now: work out a cue's second at the top of the script (`const T = start + heard(...)`) and use the constant
-  inside the drive. Still missing: that fix in `06_focus.js` (left at the operator's word that the film stay as it
-  was), or `linesOfReel` sampling driven functions once.
-- Where: `flowC` in `films/meditation_4d/clips/06_focus.js`, `linesOfReel` in `scripts/voice.mjs`.
+  inside the drive, as the reel's clips now do for every word (`spokenAt`). Still missing: `linesOfReel`
+  sampling driven functions once.
+- Where: `linesOfReel` in `scripts/voice.mjs`.
 
 ### A reel made with the browser forbidden (2026-11-29)
 - Wanted / got: the operator forbade the browser mid-task ("использование браузера запрещено"); `plan.mjs`

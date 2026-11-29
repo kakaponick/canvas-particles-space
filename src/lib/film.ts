@@ -2475,7 +2475,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              out of a point and leaving as it fills the frame, either way: "bodies", true (all)
                              or a list of ${POWERS_BODIES.join(', ')}. "ruler", true, false or { at, from, to,
                              unit, label }, is the lensed grid in powers of ten of metres and a counter of the
-                             power one cell is, with a bar one cell long. The Milky Way and the atom's cloud
+                             power one cell is, with a bar one cell long, standing where the journey slows (a power passed in
+                             under 0.45 s is not counted). The Milky Way and the atom's cloud
                              are flows measured in metres (flowAMetres and the like): ${POWERS_ROLES.join(', ')}
                              take flows A, B, C and B, or what "flows": { "arms": "C", "cloud": null } gives
                              (null leaves one out). Each step after the tracks it moves what its bodies need

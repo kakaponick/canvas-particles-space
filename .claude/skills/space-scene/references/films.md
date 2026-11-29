@@ -299,7 +299,8 @@ turning back between two that go the same way, and every body of the world is me
 grown out of a point and gone as it fills the frame: the Earth, the Sun and its neighbours, the Milky Way
 of three flows with the hole at its middle, the galaxy maps, the cosmic web, the wall of the plasma, and
 inward a man, a cell, an atom's cloud. The ruler is the lensed grid in powers of ten with a counter and a bar
-one cell long. Nothing of it is a track of yours: write the stops and the words.
+one cell long; the counter stands only where the journey slows to a power in 0.45 s or more, so a stop is
+where a number is read. Nothing of it is a track of yours: write the stops and the words.
 
 ```js
 film({ size: '1080p', warmup: 0, settings: { baseSpeed: 0, scaleFlight: 1.8, blackHoleSize: 0 } })

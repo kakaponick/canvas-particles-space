@@ -1,6 +1,6 @@
 {
   "title": "Переход в 4D",
-  "about": "Рилс по мысли автора ролика о 4D-реальности: от края Вселенной к тебе и внутрь, медитативное состояние, постулирование, и обратно к паутине галактик.",
+  "about": "Медитация на две минуты голосом автора ролика о 4D-реальности, новым текстом: тёмное поле, где светится только движение; мысли улетают к Земле и к краю Вселенной и падают в чёрную дыру; дыхание, желание, бросок — и кадр растёт до Земли.",
   "kind": "reel",
   "film": "meditation_4d.json",
   "created": "2026-11-29T13:28:03+03:00",
@@ -40,6 +40,12 @@
       "agent": "Claude Code",
       "at": "2026-11-29",
       "did": "rewrote all six clips from scratch over the same narration: the field still and dark (Base Speed 0, Scale Flight 0), lit only by the shapes it gathers into; 3D camera; no neutron star, \"you\" a gold point; the hole only as a drain that swallows the banknote and its line (clip 3); a ring half turned into the offer's banknote (clip 2); a deep breath with a dark hold (clip 4); wishes as a flow that stops on \"уже\" (clip 5); powers dive and pull back; subtitles from the voice"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-11-29",
+      "did": "a new text in the author's manner and cloned voice (Drama 3 on Runpod, 6.4 min, about $0.23), the six clips rebuilt to it: the title made of the field, two thoughts flown to the Earth and the cosmic web and taken by the hole, the breath said as it is done; the ruler's counter only at the journey's stops"
     }
   ],
   "audio": {

@@ -80,6 +80,10 @@ const RULER_CELL = 0.4
 const RULER_ZOOM_OFFSET = 40
 const RULER_IN = 0.8
 const RULER_OUT = 0.6
+// A power of ten the frame passes in less than this is not counted: its number and its bar would stand too
+// briefly to read, and a quick dive made the counter flicker through them (the operator, of meditation_4d).
+// The counter stands where the journey slows; a flight between two stops shows the grid alone
+const RULER_HOLD = 0.45
 const LOG2 = Math.log10(2)
 // The background stars are at infinity, right from a man's size (10^0.5 m) to the Solar System's, faded out
 // over the powers of ten before the Sun's neighbours (gone at 10^17.5 m), as bright as films/scale had them;
@@ -621,7 +625,8 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
       drive(RULER_DRIVES, 'the ruler')
       start(RULER_SETTINGS)
       const wide = width >= height
-      const [x, y] = source.ruler.at ?? (wide ? [0.045, 0.09] : [0.07, 0.115])
+      // A tall frame's counter stands below the platforms' headers (Instagram's reaches 0.115 of the height)
+      const [x, y] = source.ruler.at ?? (wide ? [0.045, 0.09] : [0.07, 0.15])
       const lift = short / height
       const barY = y + 0.07 * lift
       const tick = 0.012 * lift
@@ -640,10 +645,10 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
       }
       const ink = { kind: 'line', color: '#ffffff', width: 0.003 }
       const unit = source.ruler.unit
-      // One power of ten from `a` to `b`: its number, and a bar one cell long with a tick at its end. Each ends a
-      // hair before the next begins, so no frame holds two
+      // One power of ten from `a` to `b`: its number, and a bar one cell long with a tick at its end, or nothing
+      // when the frame passes it too fast to read. Each ends a hair before the next begins, so no frame holds two
       const piece = (n: number, a: number, b: number) => {
-        if (b - a <= 1e-4) return
+        if (b - a < RULER_HOLD) return
         const cell = Math.pow(10, n)
         const fade = opacity(a, b)
         const end = b - 1e-4
