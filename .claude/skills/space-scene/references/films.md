@@ -608,6 +608,11 @@ kind.
   `c = 1 - k / (n + 1) / 2.3660254`. `films/fourth_dimension_pop/clips/11_test.js` lays a ruler on them. A path
   up the well and back (light climbing the wall and falling back) is a smooth run of `{ sheet }` points on
   the near wall, its radius rising and falling along it; the angle about -90 faces the camera.
+- A body in the sheet's space (a solid standing or falling on the wall) takes `{ over: [x, y, height] }` for
+  each corner: the point `height` well radii straight up from the surface at `{ sheet: [x, y] }`, below it
+  along W when negative. The scene lays it, so the camera can zoom, pan and tilt over the body and it stays
+  on the wall; a script's own copy of the sheet's projection in `{ hole }` places holds only while the
+  camera stands still. `films/fourth_dimension_pop/clips/10_more.js` drops five solids this way.
 - A device the eye must read (a clock, a pair of mirrors) drawn in the hole's radii shrinks with the scene:
   a light clock on the Earth came out 40 px tall once the 3D camera pulled back. Draw it, and anything too
   small to read at its place, large on the frame's empty side with a dashed lead and a dot to its place,

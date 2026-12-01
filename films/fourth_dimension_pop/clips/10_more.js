@@ -133,12 +133,10 @@ function laySheet (tilt, radii, holeY, size = 8) {
     away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
     if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
   }
-  // `below`, when given, places the point that many hole radii along W from the flat sheet (less than the
-  // surface's own depth there: above the surface), for a body that stands off the sheet
-  return (across, toward, level, below) => {
+  return (across, toward, level) => {
     const x = across * throat
     const y = toward * throat + away
-    const deep = below !== undefined ? below * throat : depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
+    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
     const scale = distance / (distance + deep * cos - y * sin)
     return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
   }
@@ -176,32 +174,36 @@ shot('others', () => {
   wait(spoken + 0.6)
 })
 
-// The body that falls is the five regular solids nested one in another, in the order Kepler nested them in
-// 1596 to explain the spacing of the planets' orbits, gravity's architecture as he read it: a cube, inside it
-// a tetrahedron, then a dodecahedron, an icosahedron and an octahedron. Kepler's reading failed, as this
-// chapter's readings may. Kepler fitted each solid to the sphere inside the last, which leaves the octahedron
-// an eighth of the cube's size, too small to see here: the five are spaced evenly in size instead, keeping his
-// order. It falls in from rest along the left wall, each of its corners on its own radial free fall (Newton's:
-// r = r0 cos^2 e, t = k r0^1.5 (e + sin e cos e)): the corners nearer the hole pull ahead, so the nest
-// stretches along the fall, and each corner keeps its own radial line, so it closes in across the fall as r
-// falls, the tide in three directions with no law added for the squeeze. Drawn in one ink the five read as a
-// tangle, so each has a colour of its own: the cube the film's ink, the others the colours of chapter 02's
-// directions and the gold, which mean nothing else in this picture. From SLOW on the film runs the fall at a
-// third of its pace (marked on the frame)
+// The body that falls is the five regular solids Kepler nested in 1596 to explain the spacing of the planets'
+// orbits round the Sun, gravity's architecture as he read it, a reading that failed as this chapter's readings
+// may. Here they are taken out of each other and laid in a line down the wall, in his order by distance from
+// the middle: the octahedron (his Mercury) nearest the hole, then the icosahedron, the dodecahedron, the
+// tetrahedron, and the cube (Jupiter and Saturn) farthest out. Every corner falls on its own radial line by
+// Newton's law (r = r0 cos^2 e, t = k r0^1.5 (e + sin e cos e)), so the tide shows twice: inside each solid,
+// which lengthens along the fall and closes in across it as its corners' lines converge (no law added for the
+// squeeze), and along the line, whose nearest solid runs ahead and stretches most while the farthest has
+// hardly started. The corners are places over the sheet (`over`), laid by the scene, so the camera can move:
+// it opens wide, comes down the wall to the line, tips lower beside it and follows its nearest solid in
+// slow motion, then draws back for the hypothesis line. From SLOW on the fall runs at SLOWED of its pace
+// (marked on the frame)
 const PATH = 172
-// The cube's half-diagonal (the nest's outer reach) in hole radii, where the nest's middle starts, and the
-// height it rests at off the surface, so its lowest corner clears the sheet
-const REACH = 1.25
-const MIDDLE = 5.6
-const LIFT = 0.05
-const FALL = 7.8
+// Each solid's reach (its corners' distance from its middle), the gap between two solids, where the nearest
+// one's middle starts, all in hole radii, and how high a solid's middle stands over the surface
+const REACH = 0.42
+const GAP = 0.3
+const NEAREST = 3.9
+const STAND = REACH + 0.06
+const FALL = 7.4
 const SLOW = 4.4
-const SLOWED = 0.3
+const SLOWED = 0.25
+// Seconds the line keeps falling, in slow motion and without words, after each of its two lines is said
+const HOLD = 2.6
+const HOLDW = 1.6
 const timeTo = (from, radius, k) => {
   const e = Math.acos(Math.sqrt(Math.min(radius / from, 1)))
   return k * from ** 1.5 * (e + Math.sin(e) * Math.cos(e))
 }
-const K = FALL / timeTo(MIDDLE - REACH, 1, 1)
+const K = FALL / timeTo(NEAREST - REACH, 1, 1)
 const radiusAt = (from, t) => {
   const goal = t / (K * from ** 1.5)
   if (goal >= Math.PI / 2) return 0
@@ -226,27 +228,29 @@ const signs = (...axes) => {
 const cycle = ([a, b, c]) => [[a, b, c], [b, c, a], [c, a, b]]
 const unit = corners => corners.map(corner => { const size = Math.hypot(...corner); return corner.map(value => value / size) })
 const SOLIDS = {
-  cube: unit(signs(1, 1, 1)),
-  tetrahedron: unit([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]]),
-  dodecahedron: unit([...signs(1, 1, 1), ...cycle([0, 1 / PHI, PHI]).flatMap(([a, b, c]) => signs(a, b, c).map(([x, y, z]) => [x, y, z]))]),
+  octahedron: unit(cycle([1, 0, 0]).flatMap(([a, b, c]) => signs(a, b, c))),
   icosahedron: unit(cycle([0, 1, PHI]).flatMap(([a, b, c]) => signs(a, b, c))),
-  octahedron: unit(cycle([1, 0, 0]).flatMap(([a, b, c]) => signs(a, b, c)))
+  dodecahedron: unit([...signs(1, 1, 1), ...cycle([0, 1 / PHI, PHI]).flatMap(([a, b, c]) => signs(a, b, c))]),
+  tetrahedron: unit([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]]),
+  cube: unit(signs(1, 1, 1))
 }
 const edgesOf = corners => {
-  const pairs = []
+  const apart = (a, b) => Math.hypot(...corners[a].map((value, k) => value - corners[b][k]))
   let least = Infinity
-  for (let a = 0; a < corners.length; a++) for (let b = a + 1; b < corners.length; b++) least = Math.min(least, Math.hypot(...corners[a].map((value, k) => value - corners[b][k])))
-  for (let a = 0; a < corners.length; a++) for (let b = a + 1; b < corners.length; b++) if (Math.hypot(...corners[a].map((value, k) => value - corners[b][k])) < least * 1.01) pairs.push([a, b])
+  for (let a = 0; a < corners.length; a++) for (let b = a + 1; b < corners.length; b++) least = Math.min(least, apart(a, b))
+  const pairs = []
+  for (let a = 0; a < corners.length; a++) for (let b = a + 1; b < corners.length; b++) if (apart(a, b) < least * 1.01) pairs.push([a, b])
   return pairs
 }
-// Kepler's order from the outside in, each a share of the cube's reach, turned about the three axes by its own
-// degrees so no two solids' corners meet on the frame, with its colour; the outer ones drawn stronger
-const NEST = [
-  ['cube', 1, [0, 0, 0], 0.0042, INK],
-  ['tetrahedron', 0.8, [0, 0, 0], 0.0036, X],
-  ['dodecahedron', 0.6, [20, 31, 0], 0.0032, Y],
-  ['icosahedron', 0.44, [0, 0, 32], 0.003, Z],
-  ['octahedron', 0.28, [45, 0, 18], 0.003, GOLD]
+// Kepler's order from the hole out, each turned about the three axes by its own degrees so it shows its
+// depth, with its colour: the cube in the film's ink, the others in chapter 02's direction colours and the
+// gold, which mean nothing else in this picture
+const LINE = [
+  ['octahedron', [35, 0, 20], GOLD],
+  ['icosahedron', [0, 20, 32], Z],
+  ['dodecahedron', [20, 31, 0], Y],
+  ['tetrahedron', [10, 0, 25], X],
+  ['cube', [0, 25, 15], INK]
 ]
 const turned = ([x, y, z], [a, b, c]) => {
   const [ca, sa, cb, sb, cc, sc] = [a, b, c].flatMap(degrees => [Math.cos(degrees * Math.PI / 180), Math.sin(degrees * Math.PI / 180)])
@@ -256,48 +260,54 @@ const turned = ([x, y, z], [a, b, c]) => {
   const z2 = -x * sb + z1 * cb
   return [x2 * cc - y1 * sc, x2 * sc + y1 * cc, z2]
 }
-// Every corner of the nest in the body's own frame, [across, along, off]: along points away from the hole, so
-// the feet are the nest's side nearest it, and off is the height over the surface
+// Every corner in its solid's frame, [across, along, up] in hole radii (along away from the hole), with the
+// radius its solid's middle starts at; and every edge
 const corners = []
 const edges = []
-for (const [name, share, turn, width, color] of NEST) {
+const middles = []
+LINE.forEach(([name, turn, color], index) => {
+  const middle = NEAREST + index * (2 * REACH + GAP)
+  middles.push(middle)
   const first = corners.length
   const own = SOLIDS[name].map(corner => turned(corner, turn))
-  for (const [x, y, z] of own) corners.push({ across: x * share * REACH, along: y * share * REACH, off: z * share * REACH + REACH + LIFT })
-  for (const [a, b] of edgesOf(own)) edges.push({ a: first + a, b: first + b, width, color })
-}
-// The well's depth at a radius, in hole radii along W, and its slope there
+  for (const [x, y, z] of own) corners.push({ across: x * REACH, along: y * REACH, up: z * REACH, middle })
+  for (const [a, b] of edgesOf(own)) edges.push({ a: first + a, b: first + b, color, width: index === 4 ? 0.0034 : 0.003 })
+})
+// The well's depth at a radius in hole radii along W, as the sheet's surface lies (the film's own copy of the
+// scene's dent, used only for a solid's height over the surface across its own small span)
 const wellAt = radius => DEPTH * dent(Math.max(radius, 1), 1)
-const slopeAt = radius => (wellAt(radius + 0.001) - wellAt(radius - 0.001)) / 0.002
-// A place at a radius and a turn of the sheet, `height` off the surface along its normal: on the sheet, and along W
-const standAt = (radius, turn, height) => {
-  const slope = slopeAt(radius)
-  const norm = Math.hypot(slope, 1)
-  const out = radius + height * slope / norm
-  return [out * Math.cos(turn), out * Math.sin(turn), wellAt(radius) - height / norm]
-}
-// Where a corner stands at a second of the fall: on its own radial line, its height closing in with the radius
-// as its width does
+// Where a corner stands at a second of the fall, as a place over the sheet: on its own radial line, and at the
+// depth its solid's middle stands at (the solid's middle STAND over the surface, its corners up or down from
+// that), the height and the width both closing in with the radius
 const cornerAt = (corner, t) => {
-  const from = MIDDLE + corner.along
+  const from = corner.middle + corner.along
   const radius = Math.max(radiusAt(from, t), 1)
-  return standAt(radius, PATH * Math.PI / 180 + corner.across / from, corner.off * radius / from)
+  const centre = Math.max(radiusAt(corner.middle, t), 1)
+  const turn = PATH * Math.PI / 180 + corner.across / from
+  const depth = wellAt(centre) - (STAND + corner.up) * radius / from
+  return [radius * Math.cos(turn), radius * Math.sin(turn), wellAt(radius) - depth]
 }
-// The height the pulls are drawn at, clear over the nest, and where its foot and head faces are (the cube's)
-const ABOVE = Math.max(...corners.map(corner => corner.off)) + 0.3
-const FACE = Math.max(...corners.map(corner => corner.along))
+// Where on the frame a solid's middle is seen at the start, in hole radii from the hole (the film's copy of
+// the sheet's projection, at the tilt the camera has then): what the camera aims at
+const seenAt = (radius, tilt) => {
+  const lay = laySheet(tilt, DEPTH, HOLE_Y)
+  const turn = PATH * Math.PI / 180
+  return lay(radius * Math.cos(turn), radius * Math.sin(turn))
+}
 let released = 0
 let falls = 0
+let drawBack = 0
 
 shot('noodle', () => {
   const start = now()
   const spoken = say('noodle')
-  const end = start + spoken + 0.6
-  status('known', spoken + 0.4)
+  const end = start + spoken + 0.6 + HOLD
+  status('known', spoken + 0.4 + HOLD)
   released = start + heard('noodle', 'Fall', 0.03) + 0.3
-  // The body lives through this line and the next, and ends in the hole
-  falls = end + long('noodlew') + 0.6 - released
-  const rate = 30
+  // The line lives through this line and the next, and ends in the hole
+  falls = end + long('noodlew') + 0.6 + HOLDW - released
+  drawBack = end + heard('noodlew', 'well', 0.4) - 0.6 - released
+  const rate = 24
   const steps = Math.ceil(falls * rate)
   const values = {}
   const keyed = name => { values[name] = values[name] ?? []; return values[name] }
@@ -305,51 +315,88 @@ shot('noodle', () => {
     const s = falls * step / steps
     const second = +(released + s).toFixed(3)
     const t = fallTime(s)
-    corners.map(corner => cornerAt(corner, t)).forEach(([x, y, below], index) => {
-      const [hx, hy] = side(x, y, undefined, below)
-      keyed('c' + index + 'x').push([second, part(hx), 'linear'])
-      keyed('c' + index + 'y').push([second, part(hy), 'linear'])
+    corners.forEach((corner, index) => {
+      const [x, y, up] = cornerAt(corner, t)
+      keyed('k' + index + 'x').push([second, part(x), 'linear'])
+      keyed('k' + index + 'y').push([second, part(y), 'linear'])
+      keyed('k' + index + 'z').push([second, part(up), 'linear'])
     })
-    // The pull on the feet and on the head, as long as the pull, 1 / r^2, toward the hole, over the nest's
-    // foot and head faces
+    // The pull on the nearest solid and on the farthest, as long as the pull, 1 / r^2, toward the hole, over
+    // each solid's middle
     const pull = radius => 18 / (radius * radius)
-    for (const [name, along] of [['f', -FACE], ['h', FACE]]) {
-      const radius = Math.max(radiusAt(MIDDLE + along, t), 1)
-      const height = ABOVE * radius / (MIDDLE + along)
+    for (const [name, middle] of [['f', middles[0]], ['h', middles[4]]]) {
+      const radius = Math.max(radiusAt(middle, t), 1)
+      const tip = Math.max(radius - pull(radius), 1)
+      const over = (STAND + REACH + 0.25) * radius / middle
       const turn = PATH * Math.PI / 180
-      const base = standAt(radius, turn, height)
-      const tip = standAt(Math.max(radius - pull(radius), 1), turn, height)
-      const from = side(base[0], base[1], undefined, base[2])
-      const to = side(tip[0], tip[1], undefined, tip[2])
-      keyed(name + 'x').push([second, part(from[0]), 'linear'])
-      keyed(name + 'y').push([second, part(from[1]), 'linear'])
-      keyed(name + 'tx').push([second, part(to[0]), 'linear'])
-      keyed(name + 'ty').push([second, part(to[1]), 'linear'])
+      keyed(name + 'x').push([second, part(radius * Math.cos(turn)), 'linear'])
+      keyed(name + 'y').push([second, part(radius * Math.sin(turn)), 'linear'])
+      keyed(name + 'tx').push([second, part(tip * Math.cos(turn)), 'linear'])
+      keyed(name + 'ty').push([second, part(tip * Math.sin(turn)), 'linear'])
+      // The arrow runs level, at the depth its base stands at
+      keyed(name + 'z').push([second, part(over), 'linear'])
+      keyed(name + 'tz').push([second, part(over + wellAt(tip) - wellAt(radius)), 'linear'])
     }
   }
-  const place = index => ({ hole: ['c' + index + 'x', 'c' + index + 'y'] })
+  const place = index => ({ over: ['k' + index + 'x', 'k' + index + 'y', 'k' + index + 'z'] })
   at(released, () => {
-    // The inner solids first, so the outer ones lie over them
-    for (const { a, b, width, color } of [...edges].reverse()) {
-      draw({ kind: 'line', points: [place(a), place(b)], color, width, fade: 0.4, values }, falls)
+    // The farthest solid first, so the nearer ones lie over it
+    for (const { a, b, color, width } of [...edges].reverse()) {
+      draw({ kind: 'line', points: [place(a), place(b)], color, width, fade: 0.6, values }, falls)
     }
   })
-  // "your feet are pulled harder than your head": the two pulls in gold, the feet's the longer
+  // The camera: wide while the line appears, then down the wall to it, tipping lower beside it, and in on the
+  // nearest solid as it runs ahead in slow motion; it draws back for the hypothesis line. It looks at a point
+  // of the frame given in hole radii from the hole, which the zoom brings to where the hole stood
+  const shots = [
+    [0, 1, 66, 0],
+    [1.2, 1, 66, 0],
+    [5.2, 2.1, 71, 0.5],
+    [9, 2.7, 74, 0.8],
+    [drawBack, 2.7, 74, 0.8],
+    [drawBack + 2.4, 1.2, 68, 0.3],
+    [falls, 1.2, 68, 0.3]
+  ]
+  const ease = share => share * share * (3 - 2 * share)
+  const poseAt = s => {
+    let k = 1
+    while (k < shots.length - 1 && shots[k][0] < s) k++
+    const [s0, z0, t0, f0] = shots[k - 1]
+    const [s1, z1, t1, f1] = shots[k]
+    const share = ease(Math.min(Math.max((s - s0) / Math.max(s1 - s0, 0.001), 0), 1))
+    return [z0 + (z1 - z0) * share, t0 + (t1 - t0) * share, f0 + (f1 - f0) * share]
+  }
+  meanwhile(() => {
+    until(released)
+    const STEP = 0.4
+    for (let s = STEP; s <= falls + 1e-6; s += STEP) {
+      const [zoom, tilt, focus] = poseAt(s)
+      const t = fallTime(s)
+      // What it looks at: the middle of the line, or `focus` of the way to its nearest solid
+      const line = (Math.max(radiusAt(middles[2], t), 1) * (1 - focus) + Math.max(radiusAt(middles[0], t), 1) * focus)
+      const [lookX, lookY] = seenAt(line, tilt)
+      const reach = zoom > 1 ? Math.min((zoom - 1) / 0.6, 1) : 0
+      // The point looked at stands where the hole did, at 0.68 of the frame's height: looking that far below
+      // the line, in radii that shrink as the zoom grows, sets the line a fifth of the frame above it
+      to({ cameraZoom: part(zoom), gridTilt: part(tilt), cameraX: part(lookX * reach), cameraY: part((lookY - 2.5 / zoom) * reach) }, STEP, 'linear')
+    }
+  })
+  // "your feet are pulled harder than your head": the two pulls in gold, the nearest solid's the longer
   const pulled = start + heard('noodle', 'feet', 0.27)
   const stretched = start + heard('noodle', 'stretched', 0.62)
   at(pulled, () => {
     for (const name of ['f', 'h']) {
-      draw({ kind: 'line', points: [{ hole: [name + 'x', name + 'y'] }, { hole: [name + 'tx', name + 'ty'] }], arrow: 'end', color: GOLD, width: 0.004, draw: 0.4, fade: 0.4, values }, stretched + 1.2 - now())
+      draw({ kind: 'line', points: [{ over: [name + 'x', name + 'y', name + 'z'] }, { over: [name + 'tx', name + 'ty', name + 'tz'] }], arrow: 'end', color: GOLD, width: 0.004, draw: 0.4, fade: 0.4, values }, stretched + 1.2 - now())
     }
     caption('feet pulled harder than the head', stretched - now(), { at: [0.5, 0.1], size: 0.034, font: 'unbounded', color: GOLD, fade: 0.4 })
   })
   at(released + SLOW, () => {
-    caption('slowed to a third', released + falls - now(), { at: [0.93, 0.94], anchor: 'right', size: 0.022, font: 'unbounded', color: SOFT, fade: 0.4 })
+    caption('slowed to a quarter', released + falls - now(), { at: [0.93, 0.94], anchor: 'right', size: 0.022, font: 'unbounded', color: SOFT, fade: 0.4 })
   })
   at(stretched, () => {
     keep('Stretched thin: *{spaghettification}.', end - now(), { accent: GOLD })
   })
-  wait(spoken + 0.6)
+  wait(spoken + 0.6 + HOLD)
 })
 
 const onSheet = (radius, degrees) => {
@@ -360,19 +407,20 @@ const onSheet = (radius, degrees) => {
 shot('noodlew', () => {
   const start = now()
   const spoken = say('noodlew')
-  const end = start + spoken + 0.6
-  status('idea', spoken + 0.4)
-  // "the well itself, pulling you along W": W down the wall beside the stretched nest, into the throat
+  const end = start + spoken + 0.6 + HOLDW
+  status('idea', spoken + 0.4 + HOLDW)
+  // "the well itself, pulling you along W": W down the wall beside the line, into the throat, as the camera
+  // draws back to it
   at(start + heard('noodlew', 'well', 0.4) - 0.3, () => {
     const down = []
-    for (let step = 0; step <= 10; step++) down.push(onSheet(4.2 - 3.05 * step / 10, PATH - 14))
+    for (let step = 0; step <= 10; step++) down.push(onSheet(4.2 - 3.05 * step / 10, PATH - 24))
     draw({ kind: 'line', points: down, smooth: true, arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
-    caption('W', end - now(), { at: onScreen(side(-2.4, 2.3)), size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
+    caption('W', end - now(), { at: { ...onSheet(3, PATH - 36), shift: [-0.4, -0.9] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
   })
   at(start + heard('noodlew', 'well', 0.4), () => {
     keep('The stretch would be the well, pulling along *{W}.', end - now())
   })
-  wait(spoken + 0.6)
+  wait(spoken + 0.6 + HOLDW)
 })
 
 // ---- the second picture: space growing between galaxies ----
@@ -453,7 +501,8 @@ const galaxyOf = index => {
 
 const grow = []
 dip(() => {
-  set({ flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4 })
+  // the camera back at the film's own framing after the fall's close shots
+  set({ cameraZoom: 1, cameraX: 0, cameraY: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4 })
   hide('ring')
 })
 
