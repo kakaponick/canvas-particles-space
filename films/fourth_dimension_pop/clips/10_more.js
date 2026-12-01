@@ -133,20 +133,18 @@ function laySheet (tilt, radii, holeY, size = 8) {
     away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
     if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
   }
-  return (across, toward, level) => {
+  // `below`, when given, places the point that many hole radii along W from the flat sheet (less than the
+  // surface's own depth there: above the surface), for a body that stands off the sheet
+  return (across, toward, level, below) => {
     const x = across * throat
     const y = toward * throat + away
-    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
+    const deep = below !== undefined ? below * throat : depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
     const scale = distance / (distance + deep * cos - y * sin)
     return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
   }
 }
 const part = value => +value.toFixed(4)
 const onScreen = ([x, y]) => ({ hole: [part(x), part(y)] })
-const onSheet = (radius, degrees) => {
-  const turn = degrees * Math.PI / 180
-  return { sheet: [part(radius * Math.cos(turn)), part(radius * Math.sin(turn))] }
-}
 const side = laySheet(TILT, DEPTH, HOLE_Y)
 // Goes through black to the next picture: the shapes of the last one end before it
 const dip = change => {
@@ -178,25 +176,36 @@ shot('others', () => {
   wait(spoken + 0.6)
 })
 
-// The body falls in from rest along the left wall, feet first, every point of it on its own radial free fall
-// (Newton's: r = r0 cos^2 e, t = k r0^1.5 (e + sin e cos e)), so the feet, nearer the hole, pull ahead of the
-// head and the body stretches, more and more as it nears the hole: the tide. Its feet start 5 radii out and its
-// head 5.6; laid on the sheet it slides down the wall, where the same stretch along the radius is a longer
-// stretch along the surface. FALL physical seconds bring the feet to the shadow's edge; from SLOW on the film
-// runs the fall at a third of its pace (marked on the frame), so the stretched body is seen through the next
-// line. It thins as it lengthens
-const FEET = 5
-const HEAD = 5.6
-const BODY = 7
-const FALL = 6
+// The body that falls is chapter 02's ladder taken one rung further: a tesseract, in which the point, the
+// segment, the square and the cube of that chapter all stand (its corners, edges, faces and cells), drawn as
+// chapter 02 drew its cube, edges in the colours of their directions (X across the fall, Y along it, Z off the
+// sheet) and the fourth, W, in red, its inner cell the one further along W. It falls in from rest along the
+// left wall, feet first, each of its 16 corners on its own radial free fall (Newton's: r = r0 cos^2 e,
+// t = k r0^1.5 (e + sin e cos e)): the corners nearer the hole pull ahead, so the Y edges lengthen, and each
+// corner keeps its own radial line, so the X and Z edges close in as r falls. That is the tide in three
+// directions, read off the edges themselves, with no law added for the squeeze. On the next line, the
+// hypothesis, the inner cell sinks down the well's depth, which is W on this sheet, and only the red edges
+// stretch. From SLOW on the film runs the fall at a third of its pace (marked on the frame)
+const PATH = 172
+// The outer cell's edge and the inner cell's share of it, in hole radii, and where the middle of the body
+// starts; the cell is turned TURN degrees about the line of the fall, so its Z edges show beside its X ones
+const EDGE = 1
+const INNER = 0.5
+const MIDDLE = 4.95
+const TURN = 28
+// The body rests this far off the surface, in hole radii, so its lowest edge does not cut the sheet
+const LIFT = 0.04
+const FALL = 7.8
 const SLOW = 4.4
 const SLOWED = 0.3
-const PATH = 172
+// How far the inner cell goes down along W on the hypothesis's line, in hole radii, and over how long
+const SINK = 1.5
+const SINKING = 1.6
 const timeTo = (from, radius, k) => {
   const e = Math.acos(Math.sqrt(Math.min(radius / from, 1)))
   return k * from ** 1.5 * (e + Math.sin(e) * Math.cos(e))
 }
-const K = FALL / timeTo(FEET, 1, 1)
+const K = FALL / timeTo(MIDDLE - EDGE / 2, 1, 1)
 const radiusAt = (from, t) => {
   const goal = t / (K * from ** 1.5)
   if (goal >= Math.PI / 2) return 0
@@ -211,19 +220,53 @@ const radiusAt = (from, t) => {
 }
 // The fall's own seconds at a second of the film after it began
 const fallTime = s => s < SLOW ? s : SLOW + (s - SLOW) * SLOWED
-// Length along the surface from one radius of the well to another, in hole radii
-const surface = (from, to) => {
-  let length = 0
-  const steps = 200
-  for (let index = 0; index < steps; index++) {
-    const a = from + (to - from) * index / steps
-    const b = from + (to - from) * (index + 1) / steps
-    length += Math.hypot(b - a, DEPTH * (dent(b, 1) - dent(a, 1)))
+// The tesseract's corners in the body's own frame: [across, along, off, inner], along pointing away from the
+// hole, so the feet are the cell's face nearest it. Its edges join corners that differ in one direction
+const DIRECTIONS = [X, Y, Z, W]
+const tesseract = []
+for (let index = 0; index < 16; index++) {
+  const half = bit => (index >> bit & 1) ? 0.5 : -0.5
+  const share = (index >> 3 & 1) ? 1 : INNER
+  const across = half(0) * EDGE * share
+  const off = half(2) * EDGE * share
+  const turn = TURN * Math.PI / 180
+  const lift = LIFT + EDGE / 2 * (Math.cos(turn) + Math.sin(turn))
+  tesseract.push({
+    across: across * Math.cos(turn) - off * Math.sin(turn),
+    along: half(1) * EDGE * share,
+    off: across * Math.sin(turn) + off * Math.cos(turn) + lift,
+    inner: share < 1
+  })
+}
+// The height the pulls are drawn at, clear over the body's top at rest
+const ABOVE = Math.max(...tesseract.map(corner => corner.off)) + 0.35
+const EDGES = []
+for (let a = 0; a < 16; a++) {
+  for (let bit = 0; bit < 4; bit++) {
+    const b = a ^ (1 << bit)
+    if (b > a) EDGES.push([a, b, bit])
   }
-  return length
+}
+// The well's depth at a radius, in hole radii along W, and its slope there
+const wellAt = radius => DEPTH * dent(Math.max(radius, 1), 1)
+const slopeAt = radius => (wellAt(radius + 0.001) - wellAt(radius - 0.001)) / 0.002
+// Where a corner of the body stands at a second of the fall, on the sheet and along W: on its own radial line,
+// off the surface along the surface's normal by its height, which closes in with the radius as its width
+// does, and the inner cell `sunk` hole radii further along W
+const standAt = (radius, turn, height, sunk) => {
+  const slope = slopeAt(radius)
+  const norm = Math.hypot(slope, 1)
+  const out = radius + height * slope / norm
+  return [out * Math.cos(turn), out * Math.sin(turn), wellAt(radius) - height / norm + sunk]
+}
+const cornerAt = (corner, t, sunk) => {
+  const from = MIDDLE + corner.along
+  const radius = Math.max(radiusAt(from, t), 1)
+  return standAt(radius, PATH * Math.PI / 180 + corner.across / from, corner.off * radius / from, corner.inner ? sunk : 0)
 }
 let released = 0
 let falls = 0
+let sinks = 0
 
 shot('noodle', () => {
   const start = now()
@@ -233,50 +276,60 @@ shot('noodle', () => {
   released = start + heard('noodle', 'Fall', 0.03) + 0.3
   // The body lives through this line and the next, and ends in the hole
   falls = end + long('noodlew') + 0.6 - released
+  sinks = end + heard('noodlew', 'well', 0.4) - 0.3 - released
+  const sunkAt = s => {
+    const share = Math.min(Math.max((s - sinks) / SINKING, 0), 1)
+    return SINK * share * share * (3 - 2 * share)
+  }
   const rate = 30
   const steps = Math.ceil(falls * rate)
   const values = {}
   const keyed = name => { values[name] = values[name] ?? []; return values[name] }
-  const firstLength = surface(FEET, HEAD)
   for (let step = 0; step <= steps; step++) {
     const s = falls * step / steps
     const second = +(released + s).toFixed(3)
-    const radii = []
-    for (let index = 0; index < BODY; index++) {
-      const from = FEET + (HEAD - FEET) * index / (BODY - 1)
-      radii.push(Math.max(radiusAt(from, fallTime(s)), 1))
-    }
-    radii.forEach((radius, index) => {
-      const turn = PATH * Math.PI / 180
-      keyed('x' + index).push([second, part(radius * Math.cos(turn)), 'linear'])
-      keyed('y' + index).push([second, part(radius * Math.sin(turn)), 'linear'])
+    const t = fallTime(s)
+    tesseract.forEach((corner, index) => {
+      const [x, y, below] = cornerAt(corner, t, sunkAt(s))
+      const [hx, hy] = side(x, y, undefined, below)
+      keyed('c' + index + 'x').push([second, part(hx), 'linear'])
+      keyed('c' + index + 'y').push([second, part(hy), 'linear'])
     })
-    const stretch = surface(radii[0], radii[BODY - 1]) / firstLength
-    // A width cannot follow a value: the body is a thick stroke over a thin one, the thick one fading as the
-    // stretch grows, so it is a blob at first and a thread by the end
-    keyed('thick').push([second, part(1 / Math.max(stretch, 1) ** 2), 'linear'])
-    // The pull on the feet and on the head, beside the body: as long as the pull, 1 / r^2
+    // The pull on the feet and on the head, as long as the pull, 1 / r^2, toward the hole: drawn over the body
+    // (from inside it the head's was hidden), from above its foot face and above its head face
     const pull = radius => 18 / (radius * radius)
-    for (const [name, radius] of [['f', radii[0]], ['h', radii[BODY - 1]]]) {
-      const turn = (PATH + 7) * Math.PI / 180
-      const tip = Math.max(radius - pull(radius), 1)
-      keyed(name + 'x').push([second, part(radius * Math.cos(turn)), 'linear'])
-      keyed(name + 'y').push([second, part(radius * Math.sin(turn)), 'linear'])
-      keyed(name + 'tx').push([second, part(tip * Math.cos(turn)), 'linear'])
-      keyed(name + 'ty').push([second, part(tip * Math.sin(turn)), 'linear'])
+    for (const [name, along] of [['f', -EDGE / 2], ['h', EDGE / 2]]) {
+      const radius = Math.max(radiusAt(MIDDLE + along, t), 1)
+      const height = ABOVE * radius / (MIDDLE + along)
+      const turn = PATH * Math.PI / 180
+      const base = standAt(radius, turn, height, 0)
+      const tip = standAt(Math.max(radius - pull(radius), 1), turn, height, 0)
+      const from = side(base[0], base[1], undefined, base[2])
+      const to = side(tip[0], tip[1], undefined, tip[2])
+      keyed(name + 'x').push([second, part(from[0]), 'linear'])
+      keyed(name + 'y').push([second, part(from[1]), 'linear'])
+      keyed(name + 'tx').push([second, part(to[0]), 'linear'])
+      keyed(name + 'ty').push([second, part(to[1]), 'linear'])
     }
   }
-  const points = Array.from({ length: BODY }, (_, index) => ({ sheet: ['x' + index, 'y' + index] }))
+  const place = index => ({ hole: ['c' + index + 'x', 'c' + index + 'y'] })
   at(released, () => {
-    draw({ kind: 'line', points, smooth: true, color: '#fff1d6', width: 0.005, glow: 0.01, fade: 0.4, values }, falls)
-    draw({ kind: 'line', points, smooth: true, color: '#fff1d6', width: 0.018, opacity: 'thick', fade: 0.4, values }, falls)
+    // The inner cell first, the outer over it, the W edges between, and the corners, the ladder's points, last
+    const order = [...EDGES].sort(([a, , bit], [c, , other]) => (bit === 3) - (other === 3) || tesseract[c].inner - tesseract[a].inner)
+    for (const [a, b, bit] of order) {
+      const inner = bit < 3 && tesseract[a].inner
+      draw({ kind: 'line', points: [place(a), place(b)], color: DIRECTIONS[bit], width: inner ? 0.003 : 0.0042, opacity: inner ? 0.6 : 1, fade: 0.4, values }, falls)
+    }
+    tesseract.forEach((corner, index) => {
+      draw({ kind: 'circle', center: place(index), radius: corner.inner ? 0.0038 : 0.005, fill: INK, color: INK, width: 0, fade: 0.4, values }, falls)
+    })
   })
   // "your feet are pulled harder than your head": the two pulls in gold, the feet's the longer
   const pulled = start + heard('noodle', 'feet', 0.27)
   const stretched = start + heard('noodle', 'stretched', 0.62)
   at(pulled, () => {
     for (const name of ['f', 'h']) {
-      draw({ kind: 'line', points: [{ sheet: [name + 'x', name + 'y'] }, { sheet: [name + 'tx', name + 'ty'] }], arrow: 'end', color: GOLD, width: 0.004, draw: 0.4, fade: 0.4, values }, stretched + 1.2 - now())
+      draw({ kind: 'line', points: [{ hole: [name + 'x', name + 'y'] }, { hole: [name + 'tx', name + 'ty'] }], arrow: 'end', color: GOLD, width: 0.004, draw: 0.4, fade: 0.4, values }, stretched + 1.2 - now())
     }
     caption('feet pulled harder than the head', stretched - now(), { at: [0.5, 0.1], size: 0.034, font: 'unbounded', color: GOLD, fade: 0.4 })
   })
@@ -294,12 +347,11 @@ shot('noodlew', () => {
   const spoken = say('noodlew')
   const end = start + spoken + 0.6
   status('idea', spoken + 0.4)
-  // "the well itself, pulling you along W": W down the wall beside the stretched body, into the throat
-  at(start + heard('noodlew', 'well', 0.4) - 0.3, () => {
-    const down = []
-    for (let step = 0; step <= 10; step++) down.push(onSheet(4.2 - 3.05 * step / 10, PATH - 9))
-    draw({ kind: 'line', points: down, smooth: true, arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
-    caption('W', end - now(), { at: onScreen(side(-2.6, 0.9)), size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
+  // "the well itself, pulling you along W": the inner cell has gone down the well's depth, and the red edges
+  // that reach it are the stretch. The letter stands below the body, where the inner cell went
+  at(released + sinks + SINKING * 0.6, () => {
+    const [x, y, below] = cornerAt({ across: 0, along: 0, off: 0, inner: true }, fallTime(sinks + SINKING), SINK)
+    caption('W', end - now(), { at: onScreen(side(x - 0.9, y, undefined, below)), size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
   })
   at(start + heard('noodlew', 'well', 0.4), () => {
     keep('The stretch would be the well, pulling along *{W}.', end - now())

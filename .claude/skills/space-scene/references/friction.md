@@ -222,6 +222,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A cloud sandbox with no package registry could not build or preview (2026-12-02)
+- Wanted / got: a film change previewed in the engine; `pnpm install --offline --frozen-lockfile` found an
+  empty store, and the online install got ENOTFOUND for registry.npmjs.org, so no `dist/`, no `space.mjs`
+  preview, no `screen.mjs live`, no `pnpm build` or `pnpm lint`.
+- Cause: a claude.ai cloud session clones through a git proxy but reaches no package registry.
+- Now: a change to `films/` alone can still be checked: `node --check` on the clip, `node scripts/films.mjs
+  check`, and the clip run under stubbed film globals with its shapes drawn at chosen seconds (the clip's own
+  `side` exported for the sheet) to judge the geometry; the engine preview waits for a machine with the store.
+- Where: any session without the pnpm store; first met on films/fourth_dimension_pop/clips/10_more.js.
+
 ### A rule in index.css that loses to an element's utilities (2026-11-30)
 - Wanted / got: `[data-group-frame] [data-group-frame]` in `index.css` to set the spacing of a Settings
   group inside a framed one; the auditor measured it unapplied: uneven gaps above the inner groups.
