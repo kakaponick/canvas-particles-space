@@ -60,6 +60,12 @@
       "agent": "Claude (claude.ai)",
       "at": "2026-12-02",
       "did": "clip 10: Kepler's five solids taken apart into a line down the wall, each corner in radial free fall as a place over the sheet; a slow camera comes down to the line, tips beside it, follows its nearest solid and draws back for W"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude (claude.ai)",
+      "at": "2026-12-02",
+      "did": "clip 10: the five solids fall in the space round the hole, straight at its middle, over the well flattened into its equator; the well comes back for W"
     }
   ],
   "audio": {

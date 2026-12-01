@@ -583,21 +583,24 @@ export function sheetDent (away: number, edge: number, star: number, shape = 0, 
  * near plane.
  */
 export function sheetPoint (grid: GridSettings, x: number, y: number): { x: number, y: number } | null {
-  return sheetOverPoint(grid, x, y, 0)
-}
-
-/**
- * Where a point `height` of the main well's radii over the sheet's surface is seen, as sheetPoint sees one on
- * it: `x`, `y` as there, and the height straight up against the way the wells go down, so a body standing on
- * the surface stands upright however the sheet is turned; below 0 it is under the surface, along W.
- */
-export function sheetOverPoint (grid: GridSettings, x: number, y: number, height: number): { x: number, y: number } | null {
   if (!(grid.throat > 0)) return null
   const alongX = x * grid.throat
   const alongY = -y * grid.throat
   const depth = grid.depth * sheetDent(Math.hypot(alongX, alongY), grid.throat, grid.star, grid.shape, grid.span) +
     (grid.depth2 > 0 ? grid.depth2 * sheetDent(Math.hypot(alongX - grid.well2X, alongY - grid.well2Y), grid.throat2, 0, grid.shape, grid.span) : 0)
-  return sheetSeenAt(grid, alongX, alongY, depth - height * grid.throat)
+  return sheetSeenAt(grid, alongX, alongY, depth)
+}
+
+/**
+ * Where a point of the space round the main hole is seen, through the camera the sheet is seen by: `x`, `y`,
+ * `z` in the main well's radii from the hole's middle, x and y as sheetPoint's (to the right and away from
+ * the flat camera, in the hole's equator) and z up off that plane, against the way the wells go down. It
+ * stands in the hole's own space whatever the sheet's dent, so a body falling into the hole falls in three
+ * dimensions while the well is drawn flat, deep or not at all.
+ */
+export function sheetAroundPoint (grid: GridSettings, x: number, y: number, z: number): { x: number, y: number } | null {
+  if (!(grid.throat > 0)) return null
+  return sheetSeenAt(grid, x * grid.throat, -y * grid.throat, grid.holeDepth - z * grid.throat)
 }
 
 /**

@@ -15,7 +15,7 @@ export type CaptionPlan = Pick<FilmPlan, 'width' | 'height' | 'duration' | 'capt
 export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 'holeX' | 'holeY' | 'horizon' | 'einstein' |
   'companionRadius' | 'companionX' | 'companionY' | 'shakeX' | 'shakeY' | 'zoomX' | 'zoomY' | 'shadowShape' | 'spinAxis'>
 import { captionLetters, writeNumber, type CaptionRun } from './caption_text'
-import { sheetOverPoint, sheetPoint, sheetSpacePoint, type GridSettings } from './space_grid'
+import { sheetAroundPoint, sheetPoint, sheetSpacePoint, type GridSettings } from './space_grid'
 import { MARK_ROW_LIGHT, MARK_ROW_STRAIGHT, markPoint, type SheetMarks } from './sheet_marks'
 import { PLATFORMS, zonesOnFrame, type PlatformName, type PlatformZone } from './platform_zones'
 
@@ -288,10 +288,10 @@ function pointOnFrame (
     const unit = Math.min(width, height) * Math.pow(10, -read('frameMetres'))
     return { x: fromX * width + read(place.x) * unit, y: fromY * height - read(place.y) * unit, unit }
   }
-  if (place.anchor === 'sheet' || place.anchor === 'over' || place.anchor === 'light' || place.anchor === 'straight' || place.anchor === 'axis') {
+  if (place.anchor === 'sheet' || place.anchor === 'space' || place.anchor === 'light' || place.anchor === 'straight' || place.anchor === 'axis') {
     const point = !sheet
       ? null
-      : place.anchor === 'over' ? sheetOverPoint(sheet, read(place.x), read(place.y), read(place.z ?? 0)) : markOrSheetPoint(place.anchor, read(place.x), read(place.y), sheet, marks)
+      : place.anchor === 'space' ? sheetAroundPoint(sheet, read(place.x), read(place.y), read(place.z ?? 0)) : markOrSheetPoint(place.anchor, read(place.x), read(place.y), sheet, marks)
     if (!point) return null
     // Seen through the scene camera's zoom and shake, as the sheet's lines are
     const zoom = composite.cameraZoom

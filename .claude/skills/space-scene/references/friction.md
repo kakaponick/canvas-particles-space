@@ -20,6 +20,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### Solids spaghettified down the funnel instead of in space (2026-12-02)
+- Wanted / got: a 3D body stretched by the tide as it falls into the hole; the operator saw 3D solids
+  sliding down the sheet's 2D funnel and stretching along it: "физика не работает, 3d фигуры
+  спагеттифицируются по 2d воронке".
+- Cause: the clip's body rode `{ sheet }` places (and later heights over them), so it fell along the
+  diagram of the well, which is a picture of curved space, not a path a body takes.
+- Now: a body that falls takes `{ space: [x, y, z] }` places round the hole's middle and falls straight at
+  it, each corner on its own line; the well, if drawn, is flattened (Well Depth 0) while it falls and comes
+  back only where the film reads the pull as the well.
+- Where: films/fourth_dimension_pop/clips/10_more.js, shots noodle and noodlew; `sheetAroundPoint`.
+
 ### A title made of the field read as grey dust (2026-11-29)
 - Wanted / got: the reel's title, then its two thoughts, gathered out of the field as words (`shapeA` as
   text); the operator called the frames cringe: grey grainy letters in a wide face cut by the frame's edges,

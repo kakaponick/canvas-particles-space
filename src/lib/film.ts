@@ -129,15 +129,15 @@ export type FilmNumber = number | string
 // A point of a shape. On the frame it is shares of the frame's width and height; at a black hole it is that
 // hole's radii from its centre, x to the right and y up, and rides with the hole, the zoom and the camera.
 // On the sheet it is the main well's radii from the well's middle, x to the right and y away from the flat
-// camera, and it lies on the surface, down into the wells, however the sheet is turned and seen; over the
-// sheet it stands `z` of those radii over that point of the surface, straight up against the way the wells go
-// down (below it along W when below 0), so a body drawn in the sheet's own space rides every camera
+// camera, and it lies on the surface, down into the wells, however the sheet is turned and seen; in the
+// space round the hole it is those radii from the hole's middle, x and y as on the sheet and `z` up off the
+// hole's equator, seen by the sheet's camera, so a body falls into the hole in three dimensions
 export interface FilmPoint {
-  anchor: 'frame' | typeof GRAPHIC_ANCHORS[number] | typeof MARK_ANCHORS[number] | 'metres' | 'over'
+  anchor: 'frame' | typeof GRAPHIC_ANCHORS[number] | typeof MARK_ANCHORS[number] | 'metres' | 'space'
   // For a place along a mark, x is its one number and y is 0
   x: FilmNumber
   y: FilmNumber
-  // The height over the sheet's surface of a place over it
+  // The height off the hole's equator of a place in the space round it
   z?: FilmNumber
   // A place in metres: the point of the frame (shares of its width and height) they are counted from, x to the
   // right and y up, at the frame's size in metres as it stands (Frame Size, frameMetres); the "powers" middle,
@@ -815,7 +815,7 @@ function readNumber (where: string, value: unknown, values: Record<string, FilmT
   return value
 }
 
-const PLACE_FORMS = '[x, y] in shares of the frame, { "hole": [dx, dy] } or { "companion": [dx, dy] } in that hole\'s radii, { "metres": [dx, dy] } in metres at the frame\'s size (frameMetres) from the "powers" middle or "at": [x, y], { "sheet": [x, y] } on the space sheet in its well\'s radii, { "over": [x, y, height] } that many of those radii over the sheet\'s surface there (below it along W when below 0), { "light": share } or { "straight": share } along the traced path of light or its straight twin (0 the source, 1 the observer), or { "axis": radii } along the drawn spin axis, any of these with "shift": [dx, dy] on the frame in its unit; or { "between": [place, place], "share": 0..1 }, that share of the way from the first to the second'
+const PLACE_FORMS = '[x, y] in shares of the frame, { "hole": [dx, dy] } or { "companion": [dx, dy] } in that hole\'s radii, { "metres": [dx, dy] } in metres at the frame\'s size (frameMetres) from the "powers" middle or "at": [x, y], { "sheet": [x, y] } on the space sheet in its well\'s radii, { "space": [x, y, z] } in the space round the hole in those radii from its middle, z up off its equator, { "light": share } or { "straight": share } along the traced path of light or its straight twin (0 the source, 1 the observer), or { "axis": radii } along the drawn spin axis, any of these with "shift": [dx, dy] on the frame in its unit; or { "between": [place, place], "share": 0..1 }, that share of the way from the first to the second'
 
 function readPlace (where: string, source: unknown, values: Record<string, FilmTrack>): FilmPlace {
   if (isObject(source) && 'between' in source) {
@@ -851,10 +851,10 @@ function readPlace (where: string, source: unknown, values: Record<string, FilmT
       if (Array.isArray(shift)) point.shift = [readNumber(`${where}.shift[0]`, shift[0], values), readNumber(`${where}.shift[1]`, shift[1], values)]
       return point
     }
-    // Over the sheet's surface: three numbers
-    const over = source.over
-    if (keys.length === 1 && keys[0] === 'over' && Array.isArray(over) && over.length === 3 && (shift === undefined || (Array.isArray(shift) && shift.length === 2))) {
-      const point: FilmPoint = { anchor: 'over', x: readNumber(`${where}.over[0]`, over[0], values), y: readNumber(`${where}.over[1]`, over[1], values), z: readNumber(`${where}.over[2]`, over[2], values) }
+    // In the space round the hole: three numbers
+    const space = source.space
+    if (keys.length === 1 && keys[0] === 'space' && Array.isArray(space) && space.length === 3 && (shift === undefined || (Array.isArray(shift) && shift.length === 2))) {
+      const point: FilmPoint = { anchor: 'space', x: readNumber(`${where}.space[0]`, space[0], values), y: readNumber(`${where}.space[1]`, space[1], values), z: readNumber(`${where}.space[2]`, space[2], values) }
       if (Array.isArray(shift)) point.shift = [readNumber(`${where}.shift[0]`, shift[0], values), readNumber(`${where}.shift[1]`, shift[1], values)]
       return point
     }
@@ -2114,7 +2114,7 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
     const shown = line.subtitles > 0 ? `${line.subtitles} subtitle${line.subtitles > 1 ? 's' : ''}` : 'no subtitles'
     entries.push({ at: line.from, text: `${span(line.from, line.to)}  says "${line.text.length > 40 ? line.text.slice(0, 40) + '...' : line.text}" (${shown})` })
   }
-  const where = (place: FilmPlace | null | undefined): string => !place || place.anchor === 'frame' ? 'on the frame' : place.anchor === 'metres' ? 'in metres' : place.anchor === 'hole' ? 'at the black hole' : place.anchor === 'sheet' ? 'on the space sheet' : place.anchor === 'over' ? 'over the space sheet' : place.anchor === 'light' ? 'on the path of light' : place.anchor === 'straight' ? 'on the straight path' : place.anchor === 'axis' ? 'on the spin axis' : place.anchor === 'between' ? `between ${where(place.from)} and ${where(place.to)}` : 'at the second black hole'
+  const where = (place: FilmPlace | null | undefined): string => !place || place.anchor === 'frame' ? 'on the frame' : place.anchor === 'metres' ? 'in metres' : place.anchor === 'hole' ? 'at the black hole' : place.anchor === 'sheet' ? 'on the space sheet' : place.anchor === 'space' ? 'in the space round the hole' : place.anchor === 'light' ? 'on the path of light' : place.anchor === 'straight' ? 'on the straight path' : place.anchor === 'axis' ? 'on the spin axis' : place.anchor === 'between' ? `between ${where(place.from)} and ${where(place.to)}` : 'at the second black hole'
   for (const graphic of plan.graphics) {
     const amount = (value: FilmNumber) => typeof value === 'number' ? seconds(value) : `"${value}"`
     const what = graphic.kind === 'line'
@@ -2429,10 +2429,11 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              from the "powers" middle (or from "at": [x, y] of the frame) at the frame's size
                              in metres as it stands (frameMetres), so a thing drawn there shrinks as the frame
                              grows and a label at a body's edge rides it; { "sheet": [x, y] } lies on
-                             the space sheet in its well's radii; { "over": [x, y, height] } stands that many
-                             of them over its surface there, straight up (under it along W below 0), so a
-                             body drawn corner by corner in the sheet's space rides the camera, the zoom and
-                             the sheet's tilt; { "light": share } and { "straight": share }
+                             the space sheet in its well's radii; { "space": [x, y, z] } stands in the space
+                             round the hole, those radii from its middle (x, y as on the sheet, z up off its
+                             equator), seen by the sheet's camera however deep its well is drawn, so a body
+                             falls into the hole in three dimensions and rides the zoom and the tilt (the sheet
+                             must be on, Sheet above 0); { "light": share } and { "straight": share }
                              ride the scene's traced path of light and its straight twin (0 the source, 1 the
                              observer; lightPath), { "axis": radii } its drawn spin axis (spinAxisLine), so a
                              label stays on what it names however the well, the camera or the source move. A length that belongs to a

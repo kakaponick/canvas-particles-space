@@ -133,10 +133,12 @@ function laySheet (tilt, radii, holeY, size = 8) {
     away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
     if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
   }
-  return (across, toward, level) => {
+  // `below`, when given, places the point that many hole radii along W from the flat sheet's plane instead of
+  // on the surface: a point of the space round the hole, for aiming the camera at a body there
+  return (across, toward, level, below) => {
     const x = across * throat
     const y = toward * throat + away
-    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
+    const deep = below !== undefined ? below * throat : depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
     const scale = distance / (distance + deep * cos - y * sin)
     return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
   }
@@ -176,29 +178,49 @@ shot('others', () => {
 
 // The body that falls is the five regular solids Kepler nested in 1596 to explain the spacing of the planets'
 // orbits round the Sun, gravity's architecture as he read it, a reading that failed as this chapter's readings
-// may. Here they are taken out of each other and laid in a line down the wall, in his order by distance from
-// the middle: the octahedron (his Mercury) nearest the hole, then the icosahedron, the dodecahedron, the
-// tetrahedron, and the cube (Jupiter and Saturn) farthest out. Every corner falls on its own radial line by
-// Newton's law (r = r0 cos^2 e, t = k r0^1.5 (e + sin e cos e)), so the tide shows twice: inside each solid,
-// which lengthens along the fall and closes in across it as its corners' lines converge (no law added for the
-// squeeze), and along the line, whose nearest solid runs ahead and stretches most while the farthest has
-// hardly started. The corners are places over the sheet (`over`), laid by the scene, so the camera can move:
-// it opens wide, comes down the wall to the line, tips lower beside it and follows its nearest solid in
-// slow motion, then draws back for the hypothesis line. From SLOW on the fall runs at SLOWED of its pace
-// (marked on the frame)
-const PATH = 172
-// Each solid's reach (its corners' distance from its middle), the gap between two solids, where the nearest
-// one's middle starts, all in hole radii, and how high a solid's middle stands over the surface
+// may. Here they are taken out of each other and laid in a line pointing at the hole, in his order by distance
+// from the middle: the octahedron (his Mercury) nearest, then the icosahedron, the dodecahedron, the
+// tetrahedron, and the cube (Jupiter and Saturn) farthest out.
+// They fall in the space round the hole, in three dimensions: the well is a diagram of it, no path for a
+// body, so on the known physics the well flattens into the hole's equator, a plane to see the depth by, and
+// the solids stand above it. Every corner falls straight at the hole's middle from rest by Newton's law
+// (r = r0 cos^2 e, t = k r0^1.5 (e + sin e cos e)), each on its own line through the middle, so the tide shows
+// twice: inside each solid, which lengthens toward the hole and closes in across both other directions as
+// its corners' lines converge (no law added for the squeeze), and along the line, whose nearest solid runs
+// ahead and stretches most while the farthest has hardly started. The corners are places of the space round
+// the hole (`space`), laid by the scene, so the camera can move: it comes down to the line, tips lower beside
+// it and follows its nearest solid in slow motion. On the hypothesis line the well comes back, deep, and the
+// camera draws back to it: in this picture the same pull would be the well. From SLOW on the fall runs at
+// SLOWED of its pace (marked on the frame)
+// The way the line comes in from, out of the hole's middle: to the left, a little toward the camera and up
+// off the equator, so it stands in front of the hole and clear of the plane
+const COME = (() => {
+  const way = [-0.86, -0.3, 0.42]
+  const size = Math.hypot(...way)
+  return way.map(value => value / size)
+})()
+// The solid's own two directions across the fall: one level with the equator, one as near straight up as
+// the fall allows
+const LEVEL = (() => {
+  const way = [COME[1], -COME[0], 0]
+  const size = Math.hypot(...way)
+  return way.map(value => value / size)
+})()
+const RISE = [COME[1] * LEVEL[2] - COME[2] * LEVEL[1], COME[2] * LEVEL[0] - COME[0] * LEVEL[2], COME[0] * LEVEL[1] - COME[1] * LEVEL[0]].map(value => -value)
+// Each solid's reach (its corners' distance from its middle), the gap between two solids and where the
+// nearest one's middle starts, in hole radii
 const REACH = 0.42
 const GAP = 0.3
 const NEAREST = 3.9
-const STAND = REACH + 0.06
 const FALL = 7.4
 const SLOW = 4.4
 const SLOWED = 0.25
 // Seconds the line keeps falling, in slow motion and without words, after each of its two lines is said
 const HOLD = 2.6
 const HOLDW = 1.6
+// How long the well takes to flatten into the equator before the fall, and to come back for the hypothesis
+const FLATTEN = 1.6
+const DEEPEN = 2.2
 const timeTo = (from, radius, k) => {
   const e = Math.acos(Math.sqrt(Math.min(radius / from, 1)))
   return k * from ** 1.5 * (e + Math.sin(e) * Math.cos(e))
@@ -242,7 +264,7 @@ const edgesOf = corners => {
   for (let a = 0; a < corners.length; a++) for (let b = a + 1; b < corners.length; b++) if (apart(a, b) < least * 1.01) pairs.push([a, b])
   return pairs
 }
-// Kepler's order from the hole out, each turned about the three axes by its own degrees so it shows its
+// Kepler's order from the hole out, each turned about its three axes by its own degrees so it shows its
 // depth, with its colour: the cube in the film's ink, the others in chapter 02's direction colours and the
 // gold, which mean nothing else in this picture
 const LINE = [
@@ -260,8 +282,8 @@ const turned = ([x, y, z], [a, b, c]) => {
   const z2 = -x * sb + z1 * cb
   return [x2 * cc - y1 * sc, x2 * sc + y1 * cc, z2]
 }
-// Every corner in its solid's frame, [across, along, up] in hole radii (along away from the hole), with the
-// radius its solid's middle starts at; and every edge
+// Every corner where it starts in the space round the hole (x, y as on the sheet, z up off the equator, in
+// hole radii from the hole's middle), and every edge; the middles of the solids along the line
 const corners = []
 const edges = []
 const middles = []
@@ -270,30 +292,21 @@ LINE.forEach(([name, turn, color], index) => {
   middles.push(middle)
   const first = corners.length
   const own = SOLIDS[name].map(corner => turned(corner, turn))
-  for (const [x, y, z] of own) corners.push({ across: x * REACH, along: y * REACH, up: z * REACH, middle })
+  for (const [across, along, up] of own) {
+    corners.push([0, 1, 2].map(k => COME[k] * (middle + along * REACH) + LEVEL[k] * across * REACH + RISE[k] * up * REACH))
+  }
   for (const [a, b] of edgesOf(own)) edges.push({ a: first + a, b: first + b, color, width: index === 4 ? 0.0034 : 0.003 })
 })
-// The well's depth at a radius in hole radii along W, as the sheet's surface lies (the film's own copy of the
-// scene's dent, used only for a solid's height over the surface across its own small span)
-const wellAt = radius => DEPTH * dent(Math.max(radius, 1), 1)
-// Where a corner stands at a second of the fall, as a place over the sheet: on its own radial line, and at the
-// depth its solid's middle stands at (the solid's middle STAND over the surface, its corners up or down from
-// that), the height and the width both closing in with the radius
-const cornerAt = (corner, t) => {
-  const from = corner.middle + corner.along
-  const radius = Math.max(radiusAt(from, t), 1)
-  const centre = Math.max(radiusAt(corner.middle, t), 1)
-  const turn = PATH * Math.PI / 180 + corner.across / from
-  const depth = wellAt(centre) - (STAND + corner.up) * radius / from
-  return [radius * Math.cos(turn), radius * Math.sin(turn), wellAt(radius) - depth]
+// Where a point that started at `start` is at a second of the fall: on its own line through the hole's
+// middle, at the radius Newton's fall from rest gives, held at the shadow's edge once there
+const fallen = (start, t) => {
+  const from = Math.hypot(...start)
+  const share = Math.max(radiusAt(from, t), 1) / from
+  return start.map(value => value * share)
 }
-// Where on the frame a solid's middle is seen at the start, in hole radii from the hole (the film's copy of
-// the sheet's projection, at the tilt the camera has then): what the camera aims at
-const seenAt = (radius, tilt) => {
-  const lay = laySheet(tilt, DEPTH, HOLE_Y)
-  const turn = PATH * Math.PI / 180
-  return lay(radius * Math.cos(turn), radius * Math.sin(turn))
-}
+// Where on the frame a point of the space round the hole is seen at zoom 1, in hole radii from the hole (the
+// film's copy of the sheet's projection, at a tilt and a well depth): what the camera aims at
+const seenAt = ([x, y, z], tilt, depth) => laySheet(tilt, depth, HOLE_Y)(x, y, undefined, depth - z)
 let released = 0
 let falls = 0
 let drawBack = 0
@@ -303,6 +316,9 @@ shot('noodle', () => {
   const spoken = say('noodle')
   const end = start + spoken + 0.6 + HOLD
   status('known', spoken + 0.4 + HOLD)
+  // The diagram gives way to the space it draws: the well flattens into the hole's equator and the matter
+  // winding down it goes
+  meanwhile(() => { to({ gridDepth: 0, flowA: 0, gridSheet: 0.6 }, FLATTEN) })
   released = start + heard('noodle', 'Fall', 0.03) + 0.3
   // The line lives through this line and the next, and ends in the hole
   falls = end + long('noodlew') + 0.6 + HOLDW - released
@@ -311,51 +327,47 @@ shot('noodle', () => {
   const steps = Math.ceil(falls * rate)
   const values = {}
   const keyed = name => { values[name] = values[name] ?? []; return values[name] }
+  // The pull on the nearest solid and on the farthest, as long as the pull, 1 / r^2, toward the hole's
+  // middle, drawn from a little over each solid
+  const pull = radius => 18 / (radius * radius)
+  const OVER = REACH + 0.3
   for (let step = 0; step <= steps; step++) {
     const s = falls * step / steps
     const second = +(released + s).toFixed(3)
     const t = fallTime(s)
     corners.forEach((corner, index) => {
-      const [x, y, up] = cornerAt(corner, t)
+      const [x, y, z] = fallen(corner, t)
       keyed('k' + index + 'x').push([second, part(x), 'linear'])
       keyed('k' + index + 'y').push([second, part(y), 'linear'])
-      keyed('k' + index + 'z').push([second, part(up), 'linear'])
+      keyed('k' + index + 'z').push([second, part(z), 'linear'])
     })
-    // The pull on the nearest solid and on the farthest, as long as the pull, 1 / r^2, toward the hole, over
-    // each solid's middle
-    const pull = radius => 18 / (radius * radius)
     for (const [name, middle] of [['f', middles[0]], ['h', middles[4]]]) {
       const radius = Math.max(radiusAt(middle, t), 1)
       const tip = Math.max(radius - pull(radius), 1)
-      const over = (STAND + REACH + 0.25) * radius / middle
-      const turn = PATH * Math.PI / 180
-      keyed(name + 'x').push([second, part(radius * Math.cos(turn)), 'linear'])
-      keyed(name + 'y').push([second, part(radius * Math.sin(turn)), 'linear'])
-      keyed(name + 'tx').push([second, part(tip * Math.cos(turn)), 'linear'])
-      keyed(name + 'ty').push([second, part(tip * Math.sin(turn)), 'linear'])
-      // The arrow runs level, at the depth its base stands at
-      keyed(name + 'z').push([second, part(over), 'linear'])
-      keyed(name + 'tz').push([second, part(over + wellAt(tip) - wellAt(radius)), 'linear'])
+      const over = OVER * radius / middle
+      ;[['', radius], ['t', tip]].forEach(([end, along]) => {
+        for (let k = 0; k < 3; k++) keyed(name + end + 'xyz'[k]).push([second, part(COME[k] * along + RISE[k] * over), 'linear'])
+      })
     }
   }
-  const place = index => ({ over: ['k' + index + 'x', 'k' + index + 'y', 'k' + index + 'z'] })
+  const place = index => ({ space: ['k' + index + 'x', 'k' + index + 'y', 'k' + index + 'z'] })
   at(released, () => {
     // The farthest solid first, so the nearer ones lie over it
     for (const { a, b, color, width } of [...edges].reverse()) {
       draw({ kind: 'line', points: [place(a), place(b)], color, width, fade: 0.6, values }, falls)
     }
   })
-  // The camera: wide while the line appears, then down the wall to it, tipping lower beside it, and in on the
-  // nearest solid as it runs ahead in slow motion; it draws back for the hypothesis line. It looks at a point
-  // of the frame given in hole radii from the hole, which the zoom brings to where the hole stood
+  // The camera: wide while the line appears, then in to it, tipping lower beside it, and in on the nearest
+  // solid as it runs ahead in slow motion; it draws back for the hypothesis line. It looks at a point of the
+  // frame given in hole radii from the hole, which the zoom brings to where the hole stood
   const shots = [
     [0, 1, 66, 0],
     [1.2, 1, 66, 0],
-    [5.2, 2.1, 71, 0.5],
-    [9, 2.7, 74, 0.8],
-    [drawBack, 2.7, 74, 0.8],
-    [drawBack + 2.4, 1.2, 68, 0.3],
-    [falls, 1.2, 68, 0.3]
+    [5.2, 1.9, 72, 0.3],
+    [9, 2.4, 76, 0.55],
+    [drawBack, 2.4, 76, 0.55],
+    [drawBack + DEEPEN, 1.15, 66, 0.2],
+    [falls, 1.15, 66, 0.2]
   ]
   const ease = share => share * share * (3 - 2 * share)
   const poseAt = s => {
@@ -366,6 +378,8 @@ shot('noodle', () => {
     const share = ease(Math.min(Math.max((s - s0) / Math.max(s1 - s0, 0.001), 0), 1))
     return [z0 + (z1 - z0) * share, t0 + (t1 - t0) * share, f0 + (f1 - f0) * share]
   }
+  // The well's depth as the camera's aim reads it: flat through the fall, coming back on the hypothesis line
+  const depthAt = s => s < drawBack ? 0 : DEPTH * ease(Math.min((s - drawBack) / DEEPEN, 1))
   meanwhile(() => {
     until(released)
     const STEP = 0.4
@@ -373,12 +387,12 @@ shot('noodle', () => {
       const [zoom, tilt, focus] = poseAt(s)
       const t = fallTime(s)
       // What it looks at: the middle of the line, or `focus` of the way to its nearest solid
-      const line = (Math.max(radiusAt(middles[2], t), 1) * (1 - focus) + Math.max(radiusAt(middles[0], t), 1) * focus)
-      const [lookX, lookY] = seenAt(line, tilt)
+      const along = Math.max(radiusAt(middles[2], t), 1) * (1 - focus) + Math.max(radiusAt(middles[0], t), 1) * focus
+      const [lookX, lookY] = seenAt(COME.map(value => value * along), tilt, depthAt(s))
       const reach = zoom > 1 ? Math.min((zoom - 1) / 0.6, 1) : 0
       // The point looked at stands where the hole did, at 0.68 of the frame's height: looking that far below
-      // the line, in radii that shrink as the zoom grows, sets the line a fifth of the frame above it
-      to({ cameraZoom: part(zoom), gridTilt: part(tilt), cameraX: part(lookX * reach), cameraY: part((lookY - 2.5 / zoom) * reach) }, STEP, 'linear')
+      // the line, in radii that shrink as the zoom grows, sets it about a seventh of the frame above that
+      to({ cameraZoom: part(zoom), gridTilt: part(tilt), cameraX: part(lookX * reach), cameraY: part((lookY - 1.8 / zoom) * reach) }, STEP, 'linear')
     }
   })
   // "your feet are pulled harder than your head": the two pulls in gold, the nearest solid's the longer
@@ -386,7 +400,7 @@ shot('noodle', () => {
   const stretched = start + heard('noodle', 'stretched', 0.62)
   at(pulled, () => {
     for (const name of ['f', 'h']) {
-      draw({ kind: 'line', points: [{ over: [name + 'x', name + 'y', name + 'z'] }, { over: [name + 'tx', name + 'ty', name + 'tz'] }], arrow: 'end', color: GOLD, width: 0.004, draw: 0.4, fade: 0.4, values }, stretched + 1.2 - now())
+      draw({ kind: 'line', points: [{ space: [name + 'x', name + 'y', name + 'z'] }, { space: [name + 'tx', name + 'ty', name + 'tz'] }], arrow: 'end', color: GOLD, width: 0.004, draw: 0.4, fade: 0.4, values }, stretched + 1.2 - now())
     }
     caption('feet pulled harder than the head', stretched - now(), { at: [0.5, 0.1], size: 0.034, font: 'unbounded', color: GOLD, fade: 0.4 })
   })
@@ -399,23 +413,18 @@ shot('noodle', () => {
   wait(spoken + 0.6 + HOLD)
 })
 
-const onSheet = (radius, degrees) => {
-  const turn = degrees * Math.PI / 180
-  return { sheet: [part(radius * Math.cos(turn)), part(radius * Math.sin(turn))] }
-}
-
 shot('noodlew', () => {
   const start = now()
   const spoken = say('noodlew')
   const end = start + spoken + 0.6 + HOLDW
   status('idea', spoken + 0.4 + HOLDW)
-  // "the well itself, pulling you along W": W down the wall beside the line, into the throat, as the camera
-  // draws back to it
-  at(start + heard('noodlew', 'well', 0.4) - 0.3, () => {
-    const down = []
-    for (let step = 0; step <= 10; step++) down.push(onSheet(4.2 - 3.05 * step / 10, PATH - 24))
-    draw({ kind: 'line', points: down, smooth: true, arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
-    caption('W', end - now(), { at: { ...onSheet(3, PATH - 36), shift: [-0.4, -0.9] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
+  // "the well itself, pulling you along W": the well comes back under the falling line as the camera draws
+  // back, and W runs down its middle, the depth the hypothesis reads the pull as
+  const deepens = released + drawBack
+  at(deepens, () => { to({ gridDepth: DEPTH }, DEEPEN) })
+  at(deepens + DEEPEN * 0.6, () => {
+    draw({ kind: 'line', points: [{ space: [0, 0, DEPTH * 0.95] }, { space: [0, 0, 0.6] }], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
+    caption('W', end - now(), { at: { space: [0, 0, DEPTH * 0.55], shift: [0.7, 0] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
   })
   at(start + heard('noodlew', 'well', 0.4), () => {
     keep('The stretch would be the well, pulling along *{W}.', end - now())
