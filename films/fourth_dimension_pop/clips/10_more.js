@@ -189,9 +189,11 @@ shot('others', () => {
 // its corners' lines converge (no law added for the squeeze), and along the line, whose nearest solid runs
 // ahead and stretches most while the farthest has hardly started. The corners are places of the space round
 // the hole (`space`), laid by the scene, so the camera can move: it comes down to the line, tips lower beside
-// it and follows its nearest solid in slow motion. On the hypothesis line the well comes back, deep, and the
-// camera draws back to it: in this picture the same pull would be the well. From SLOW on the fall runs at
-// SLOWED of its pace (marked on the frame)
+// it and holds on the ground just outside the shadow, where each solid in turn is drawn out into a thread
+// and goes in edge by edge (an edge fades as its nearer end reaches the shadow's edge). On the hypothesis
+// line the well comes back, deep, and the camera draws back to it: in this picture the same pull would be
+// the well. Measured as it falls, each solid is 2.4 (the nearest) to 3.6 (the farthest) times its length and
+// a third of its width at its front when that front reaches the shadow
 // The way the line comes in from, out of the hole's middle: to the left, a little toward the camera and up
 // off the equator, so it stands in front of the hole and clear of the plane
 const COME = (() => {
@@ -210,14 +212,14 @@ const RISE = [COME[1] * LEVEL[2] - COME[2] * LEVEL[1], COME[2] * LEVEL[0] - COME
 // Each solid's reach (its corners' distance from its middle), the gap between two solids and where the
 // nearest one's middle starts, in hole radii
 const REACH = 0.42
-const GAP = 0.3
+const GAP = 0.25
 const NEAREST = 3.9
-const FALL = 7.4
-const SLOW = 4.4
-const SLOWED = 0.25
-// Seconds the line keeps falling, in slow motion and without words, after each of its two lines is said
+// The film's seconds after the fall begins at which the nearest solid's front reaches the shadow: the fall
+// keeps one pace, so the farthest goes in about 3.4 times as late, at the end of the hypothesis line
+const FIRST_IN = 5.6
+// Seconds the line keeps falling, without words, after each of its two lines is said
 const HOLD = 2.6
-const HOLDW = 1.6
+const HOLDW = 2.4
 // How long the well takes to flatten into the equator before the fall, and to come back for the hypothesis
 const FLATTEN = 1.6
 const DEEPEN = 2.2
@@ -225,7 +227,7 @@ const timeTo = (from, radius, k) => {
   const e = Math.acos(Math.sqrt(Math.min(radius / from, 1)))
   return k * from ** 1.5 * (e + Math.sin(e) * Math.cos(e))
 }
-const K = FALL / timeTo(NEAREST - REACH, 1, 1)
+const K = 1
 const radiusAt = (from, t) => {
   const goal = t / (K * from ** 1.5)
   if (goal >= Math.PI / 2) return 0
@@ -239,7 +241,7 @@ const radiusAt = (from, t) => {
   return from * Math.cos((low + high) / 2) ** 2
 }
 // The fall's own seconds at a second of the film after it began
-const fallTime = s => s < SLOW ? s : SLOW + (s - SLOW) * SLOWED
+const fallTime = s => s * timeTo(NEAREST - REACH, 1, 1) / FIRST_IN
 // The five solids' corners at a reach of 1, each joined to its nearest corners
 const PHI = (1 + Math.sqrt(5)) / 2
 const signs = (...axes) => {
@@ -298,10 +300,10 @@ LINE.forEach(([name, turn, color], index) => {
   for (const [a, b] of edgesOf(own)) edges.push({ a: first + a, b: first + b, color, width: index === 4 ? 0.0034 : 0.003 })
 })
 // Where a point that started at `start` is at a second of the fall: on its own line through the hole's
-// middle, at the radius Newton's fall from rest gives, held at the shadow's edge once there
+// middle, at the radius Newton's fall from rest gives
 const fallen = (start, t) => {
   const from = Math.hypot(...start)
-  const share = Math.max(radiusAt(from, t), 1) / from
+  const share = radiusAt(from, t) / from
   return start.map(value => value * share)
 }
 // Where on the frame a point of the space round the hole is seen at zoom 1, in hole radii from the hole (the
@@ -335,11 +337,14 @@ shot('noodle', () => {
     const s = falls * step / steps
     const second = +(released + s).toFixed(3)
     const t = fallTime(s)
-    corners.forEach((corner, index) => {
-      const [x, y, z] = fallen(corner, t)
-      keyed('k' + index + 'x').push([second, part(x), 'linear'])
-      keyed('k' + index + 'y').push([second, part(y), 'linear'])
-      keyed('k' + index + 'z').push([second, part(z), 'linear'])
+    const radii = corners.map((corner, index) => {
+      const place = fallen(corner, t)
+      ;['x', 'y', 'z'].forEach((axis, k) => keyed('k' + index + axis).push([second, part(place[k]), 'linear']))
+      return Math.hypot(...place)
+    })
+    // An edge fades out over the last 0.15 radii before its nearer end reaches the shadow's edge
+    edges.forEach(({ a, b }, index) => {
+      keyed('o' + index).push([second, part(Math.min(Math.max((Math.min(radii[a], radii[b]) - 1) / 0.15, 0), 1)), 'linear'])
     })
     for (const [name, middle] of [['f', middles[0]], ['h', middles[4]]]) {
       const radius = Math.max(radiusAt(middle, t), 1)
@@ -353,21 +358,21 @@ shot('noodle', () => {
   const place = index => ({ space: ['k' + index + 'x', 'k' + index + 'y', 'k' + index + 'z'] })
   at(released, () => {
     // The farthest solid first, so the nearer ones lie over it
-    for (const { a, b, color, width } of [...edges].reverse()) {
-      draw({ kind: 'line', points: [place(a), place(b)], color, width, fade: 0.6, values }, falls)
+    for (const [index, { a, b, color, width }] of [...edges.entries()].reverse()) {
+      draw({ kind: 'line', points: [place(a), place(b)], color, width, opacity: 'o' + index, fade: 0.6, values }, falls)
     }
   })
-  // The camera: wide while the line appears, then in to it, tipping lower beside it, and in on the nearest
-  // solid as it runs ahead in slow motion; it draws back for the hypothesis line. It looks at a point of the
-  // frame given in hole radii from the hole, which the zoom brings to where the hole stood
+  // The camera: wide while the line appears, then down beside it, tipping lower, to the ground just outside
+  // the shadow, where it holds while the solids come in one after another; it draws back for the hypothesis
+  // line. Each pose is the second, the zoom, the Sheet Tilt and the radius along the line it looks at
   const shots = [
-    [0, 1, 66, 0],
-    [1.2, 1, 66, 0],
-    [5.2, 1.9, 72, 0.3],
-    [9, 2.4, 76, 0.55],
-    [drawBack, 2.4, 76, 0.55],
-    [drawBack + DEEPEN, 1.15, 66, 0.2],
-    [falls, 1.15, 66, 0.2]
+    [0, 1, 66, 6],
+    [1.2, 1, 66, 6],
+    [4.6, 2.1, 72, 2.2],
+    [9, 2.5, 76, 1.9],
+    [drawBack, 2.5, 76, 1.9],
+    [drawBack + DEEPEN, 1.15, 66, 3],
+    [falls, 1.15, 66, 3]
   ]
   const ease = share => share * share * (3 - 2 * share)
   const poseAt = s => {
@@ -384,14 +389,11 @@ shot('noodle', () => {
     until(released)
     const STEP = 0.4
     for (let s = STEP; s <= falls + 1e-6; s += STEP) {
-      const [zoom, tilt, focus] = poseAt(s)
-      const t = fallTime(s)
-      // What it looks at: the middle of the line, or `focus` of the way to its nearest solid
-      const along = Math.max(radiusAt(middles[2], t), 1) * (1 - focus) + Math.max(radiusAt(middles[0], t), 1) * focus
+      const [zoom, tilt, along] = poseAt(s)
       const [lookX, lookY] = seenAt(COME.map(value => value * along), tilt, depthAt(s))
       const reach = zoom > 1 ? Math.min((zoom - 1) / 0.6, 1) : 0
       // The point looked at stands where the hole did, at 0.68 of the frame's height: looking that far below
-      // the line, in radii that shrink as the zoom grows, sets it about a seventh of the frame above that
+      // it, in radii that shrink as the zoom grows, sets it about a seventh of the frame above that
       to({ cameraZoom: part(zoom), gridTilt: part(tilt), cameraX: part(lookX * reach), cameraY: part((lookY - 1.8 / zoom) * reach) }, STEP, 'linear')
     }
   })
@@ -403,9 +405,6 @@ shot('noodle', () => {
       draw({ kind: 'line', points: [{ space: [name + 'x', name + 'y', name + 'z'] }, { space: [name + 'tx', name + 'ty', name + 'tz'] }], arrow: 'end', color: GOLD, width: 0.004, draw: 0.4, fade: 0.4, values }, stretched + 1.2 - now())
     }
     caption('feet pulled harder than the head', stretched - now(), { at: [0.5, 0.1], size: 0.034, font: 'unbounded', color: GOLD, fade: 0.4 })
-  })
-  at(released + SLOW, () => {
-    caption('slowed to a quarter', released + falls - now(), { at: [0.93, 0.94], anchor: 'right', size: 0.022, font: 'unbounded', color: SOFT, fade: 0.4 })
   })
   at(stretched, () => {
     keep('Stretched thin: *{spaghettification}.', end - now(), { accent: GOLD })
