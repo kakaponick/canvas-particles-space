@@ -116,6 +116,9 @@ export interface GridSettings {
   shape: number
   depth: number
   holeDepth: number
+  // Well Width: how many of the main hole's own radii one radius of its well is, so a place in the space round
+  // the hole is measured in the hole's radii, not the well's
+  wellWidth: number
   // A second black hole's well where its place falls on the plane, from the main hole; a depth of 0 is none
   well2X: number
   well2Y: number
@@ -186,6 +189,7 @@ export function createGridSettings (): GridSettings {
     shape: 0,
     depth: 0,
     holeDepth: 0,
+    wellWidth: 1,
     well2X: 0,
     well2Y: 0,
     throat2: 0,
@@ -593,14 +597,15 @@ export function sheetPoint (grid: GridSettings, x: number, y: number): { x: numb
 
 /**
  * Where a point of the space round the main hole is seen, through the camera the sheet is seen by: `x`, `y`,
- * `z` in the main well's radii from the hole's middle, x and y as sheetPoint's (to the right and away from
+ * `z` in the main hole's radii from its middle (Well Width divided out), x and y as sheetPoint's (to the right and away from
  * the flat camera, in the hole's equator) and z up off that plane, against the way the wells go down. It
  * stands in the hole's own space whatever the sheet's dent, so a body falling into the hole falls in three
  * dimensions while the well is drawn flat, deep or not at all.
  */
 export function sheetAroundPoint (grid: GridSettings, x: number, y: number, z: number): { x: number, y: number } | null {
   if (!(grid.throat > 0)) return null
-  return sheetSeenAt(grid, x * grid.throat, -y * grid.throat, grid.holeDepth - z * grid.throat)
+  const unit = grid.throat / (grid.wellWidth > 0 ? grid.wellWidth : 1)
+  return sheetSeenAt(grid, x * unit, -y * unit, grid.holeDepth - z * unit)
 }
 
 /**
@@ -610,9 +615,10 @@ export function sheetAroundPoint (grid: GridSettings, x: number, y: number, z: n
  */
 export function sheetAroundSeen (grid: GridSettings, x: number, y: number, z: number, seen: { x: number, y: number, depth: number }): boolean {
   if (!(grid.throat > 0)) return false
-  const alongX = x * grid.throat
-  const alongY = -y * grid.throat
-  const depth = grid.holeDepth - z * grid.throat
+  const unit = grid.throat / (grid.wellWidth > 0 ? grid.wellWidth : 1)
+  const alongX = x * unit
+  const alongY = -y * unit
+  const depth = grid.holeDepth - z * unit
   const pose = grid.pose
   const seenZ = pose[2] * alongX + pose[6] * alongY + pose[10] * depth + pose[14]
   if (!(seenZ > pose[7])) return false

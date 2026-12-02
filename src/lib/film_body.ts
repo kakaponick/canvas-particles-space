@@ -120,7 +120,7 @@ interface Mesh {
   now: Float64Array
   seen: Float64Array
   radius: Float64Array
-  // The pieces' order of drawing, the farthest first, and each one's depth and light
+  // The pieces' order of drawing, the farthest first, and each one's depth and the share of the light it faces
   order: Uint32Array
   depth: Float64Array
   light: Float64Array
@@ -206,6 +206,34 @@ export function fallenRadius (from: number, tau: number): number {
 }
 
 const seenPoint = { x: 0, y: 0, depth: 0 }
+// Shades a piece's colour is drawn in, from the darkest (AMBIENT) to the fullest light: enough that the steps
+// do not show on a face, few enough that each is one string made once for a body
+const SHADES = 64
+const shadesOf = new WeakMap<BodyGraphic, string[]>()
+function shades (body: BodyGraphic) {
+  const made = shadesOf.get(body)
+  if (made) return made
+  const red = parseInt(body.color.slice(1, 3), 16)
+  const green = parseInt(body.color.slice(3, 5), 16)
+  const blue = parseInt(body.color.slice(5, 7), 16)
+  const list: string[] = []
+  for (let step = 0; step <= SHADES; step++) {
+    const shade = AMBIENT + DIFFUSE * step / SHADES
+    list.push(`rgb(${Math.round(red * shade)},${Math.round(green * shade)},${Math.round(blue * shade)})`)
+  }
+  shadesOf.set(body, list)
+  return list
+}
+
+// A body seen through a fade is drawn whole on a layer of its own, then laid over the frame at the fade's
+// alpha, so its seams and its pieces do not show through one another
+let layer: OffscreenCanvas | HTMLCanvasElement | null = null
+function layerOf (width: number, height: number) {
+  if (!layer || layer.width !== width || layer.height !== height) {
+    layer = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height })
+  }
+  return layer
+}
 
 /**
  * Draws a body at `time` over `ctx`, as the sheet's camera sees the space round the hole and the scene camera's
@@ -216,40 +244,37 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
   const mesh = meshOf(body)
   const tau = Math.max(time - body.from, 0) * body.pace
   const zoom = composite.cameraZoom
-  const onFrameX = (x: number) => (composite.zoomX + (x - composite.shakeX - composite.zoomX) * zoom) * pixel
-  const onFrameY = (y: number) => (composite.zoomY + (y - composite.shakeY - composite.zoomY) * zoom) * pixel
   // The hole's middle as seen, and its shadow's radius on the frame
   if (!sheetAroundSeen(sheet, 0, 0, 0, seenPoint)) return
-  const holeX = onFrameX(seenPoint.x)
-  const holeY = onFrameY(seenPoint.y)
+  const holeX = (composite.zoomX + (seenPoint.x - composite.shakeX - composite.zoomX) * zoom) * pixel
+  const holeY = (composite.zoomY + (seenPoint.y - composite.shakeY - composite.zoomY) * zoom) * pixel
   const holeDepth = seenPoint.depth
   const shadow = composite.horizon * zoom * pixel
-  const { rest, from, now, seen, radius } = mesh
+  const { rest, from, now, seen, radius, pieces, order, depth, light } = mesh
   const count = from.length
-  let middleX = 0
-  let middleY = 0
-  let middleZ = 0
   for (let point = 0; point < count; point++) {
     const reached = fallenRadius(from[point], tau)
     const share = reached / from[point]
     radius[point] = reached
-    for (let k = 0; k < 3; k++) now[3 * point + k] = rest[3 * point + k] * share
-    middleX += now[3 * point]
-    middleY += now[3 * point + 1]
-    middleZ += now[3 * point + 2]
-    if (sheetAroundSeen(sheet, now[3 * point], now[3 * point + 1], now[3 * point + 2], seenPoint)) {
-      seen[3 * point] = onFrameX(seenPoint.x)
-      seen[3 * point + 1] = onFrameY(seenPoint.y)
+    const x = rest[3 * point] * share
+    const y = rest[3 * point + 1] * share
+    const z = rest[3 * point + 2] * share
+    now[3 * point] = x
+    now[3 * point + 1] = y
+    now[3 * point + 2] = z
+    if (sheetAroundSeen(sheet, x, y, z, seenPoint)) {
+      seen[3 * point] = (composite.zoomX + (seenPoint.x - composite.shakeX - composite.zoomX) * zoom) * pixel
+      seen[3 * point + 1] = (composite.zoomY + (seenPoint.y - composite.shakeY - composite.zoomY) * zoom) * pixel
       seen[3 * point + 2] = seenPoint.depth
     } else {
       seen[3 * point + 2] = -1
     }
   }
-  middleX /= count
-  middleY /= count
-  middleZ /= count
-  const { pieces, order, depth, light } = mesh
+  // The pieces still to be seen, each with its depth, its light and the turn of its corners on the frame. The
+  // pieces' corners go round the way the clock does not, seen from outside, and the fall keeps that, so the
+  // nearest piece, which faces the camera, gives the turn every piece facing the camera has
   let shown = 0
+  let nearest = -1
   for (let piece = 0; piece < pieces.length / 3; piece++) {
     const a = pieces[3 * piece]
     const b = pieces[3 * piece + 1]
@@ -260,43 +285,70 @@ export function drawBody (ctx: CanvasRenderingContext2D, body: BodyGraphic, time
     const far = (seen[3 * a + 2] + seen[3 * b + 2] + seen[3 * c + 2]) / 3
     // Behind the hole, where its shadow covers it
     if (far > holeDepth) {
-      const x = (seen[3 * a] + seen[3 * b] + seen[3 * c]) / 3
-      const y = (seen[3 * a + 1] + seen[3 * b + 1] + seen[3 * c + 1]) / 3
-      if (Math.hypot(x - holeX, y - holeY) < shadow) continue
+      const x = (seen[3 * a] + seen[3 * b] + seen[3 * c]) / 3 - holeX
+      const y = (seen[3 * a + 1] + seen[3 * b + 1] + seen[3 * c + 1]) / 3 - holeY
+      if (x * x + y * y < shadow * shadow) continue
     }
-    const pa = [now[3 * a], now[3 * a + 1], now[3 * a + 2]]
-    const pb = [now[3 * b], now[3 * b + 1], now[3 * b + 2]]
-    const pc = [now[3 * c], now[3 * c + 1], now[3 * c + 2]]
-    let normal = unit(cross(sub(pb, pa), sub(pc, pa)))
-    // Outward: away from the body's middle
-    const out = [(pa[0] + pb[0] + pc[0]) / 3 - middleX, (pa[1] + pb[1] + pc[1]) / 3 - middleY, (pa[2] + pb[2] + pc[2]) / 3 - middleZ]
-    if (dot(normal, out) < 0) normal = normal.map(value => -value)
+    // Its normal, outward by the corners' turn
+    const ux = now[3 * b] - now[3 * a]
+    const uy = now[3 * b + 1] - now[3 * a + 1]
+    const uz = now[3 * b + 2] - now[3 * a + 2]
+    const vx = now[3 * c] - now[3 * a]
+    const vy = now[3 * c + 1] - now[3 * a + 1]
+    const vz = now[3 * c + 2] - now[3 * a + 2]
+    const nx = uy * vz - uz * vy
+    const ny = uz * vx - ux * vz
+    const nz = ux * vy - uy * vx
+    const size = Math.hypot(nx, ny, nz) || 1
     depth[piece] = far
-    light[piece] = AMBIENT + DIFFUSE * Math.max(dot(normal, LIGHT), 0)
+    light[piece] = Math.max((nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / size, 0)
+    if (nearest < 0 || far < depth[nearest]) nearest = piece
     order[shown++] = piece
   }
-  const drawn = order.subarray(0, shown).sort((i, j) => depth[j] - depth[i])
-  const red = parseInt(body.color.slice(1, 3), 16)
-  const green = parseInt(body.color.slice(3, 5), 16)
-  const blue = parseInt(body.color.slice(5, 7), 16)
-  ctx.save()
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = SEAM * pixel
+  if (shown === 0) return
+  const turnOf = (piece: number) => {
+    const a = pieces[3 * piece]
+    const b = pieces[3 * piece + 1]
+    const c = pieces[3 * piece + 2]
+    return (seen[3 * b] - seen[3 * a]) * (seen[3 * c + 1] - seen[3 * a + 1]) - (seen[3 * b + 1] - seen[3 * a + 1]) * (seen[3 * c] - seen[3 * a])
+  }
+  const facing = Math.sign(turnOf(nearest)) || 1
+  let kept = 0
+  for (let at = 0; at < shown; at++) if (turnOf(order[at]) * facing > 0) order[kept++] = order[at]
+  const drawn = order.subarray(0, kept).sort((i, j) => depth[j] - depth[i])
+  const colours = shades(body)
+  // Faded, on a layer of its own; whole, straight onto the frame
+  const faded = ctx.globalAlpha < 1
+  const target = faded ? layerOf(ctx.canvas.width, ctx.canvas.height).getContext('2d') as CanvasRenderingContext2D : ctx
+  if (faded) target.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+  target.save()
+  target.globalAlpha = 1
+  // A shape's dash and glow are its strokes', and would dash and blur every seam here
+  target.setLineDash([])
+  target.shadowBlur = 0
+  target.lineJoin = 'round'
+  target.lineWidth = SEAM * pixel
   for (const piece of drawn) {
     const a = pieces[3 * piece]
     const b = pieces[3 * piece + 1]
     const c = pieces[3 * piece + 2]
-    const shade = light[piece]
-    const colour = `rgb(${Math.round(red * shade)},${Math.round(green * shade)},${Math.round(blue * shade)})`
-    ctx.fillStyle = colour
-    ctx.strokeStyle = colour
-    ctx.beginPath()
-    ctx.moveTo(seen[3 * a], seen[3 * a + 1])
-    ctx.lineTo(seen[3 * b], seen[3 * b + 1])
-    ctx.lineTo(seen[3 * c], seen[3 * c + 1])
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
+    const colour = colours[Math.round(light[piece] * SHADES)]
+    target.fillStyle = colour
+    target.strokeStyle = colour
+    target.beginPath()
+    target.moveTo(seen[3 * a], seen[3 * a + 1])
+    target.lineTo(seen[3 * b], seen[3 * b + 1])
+    target.lineTo(seen[3 * c], seen[3 * c + 1])
+    target.closePath()
+    target.fill()
+    target.stroke()
   }
-  ctx.restore()
+  target.restore()
+  if (faded && layer) {
+    ctx.save()
+    ctx.setLineDash([])
+    ctx.shadowBlur = 0
+    ctx.drawImage(layer, 0, 0)
+    ctx.restore()
+  }
 }

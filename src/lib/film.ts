@@ -574,6 +574,8 @@ const GLOBE_HAZE = 0
 const GLOBE_PARALLAX = 20
 // The pieces each side of a body's face triangles is cut into, unless a film says
 const BODY_PIECES = 5
+// The keys every other shape takes that mean nothing to a body, which is drawn by its lit faces alone
+export const BODY_REFUSED = ['width', 'dash', 'glow', 'fill', 'fillOpacity', 'fillTo', 'draw', 'seen', 'least']
 export const MAX_PARALLAX = 60
 const GRAPHIC_WIDTH = 0.004
 const GRAPHIC_DASH = [0.012, 0.009] as const
@@ -830,7 +832,7 @@ function readNumber (where: string, value: unknown, values: Record<string, FilmT
   return value
 }
 
-const PLACE_FORMS = '[x, y] in shares of the frame, { "hole": [dx, dy] } or { "companion": [dx, dy] } in that hole\'s radii, { "metres": [dx, dy] } in metres at the frame\'s size (frameMetres) from the "powers" middle or "at": [x, y], { "sheet": [x, y] } on the space sheet in its well\'s radii, { "space": [x, y, z] } in the space round the hole in those radii from its middle, z up off its equator, { "light": share } or { "straight": share } along the traced path of light or its straight twin (0 the source, 1 the observer), or { "axis": radii } along the drawn spin axis, any of these with "shift": [dx, dy] on the frame in its unit; or { "between": [place, place], "share": 0..1 }, that share of the way from the first to the second'
+const PLACE_FORMS = '[x, y] in shares of the frame, { "hole": [dx, dy] } or { "companion": [dx, dy] } in that hole\'s radii, { "metres": [dx, dy] } in metres at the frame\'s size (frameMetres) from the "powers" middle or "at": [x, y], { "sheet": [x, y] } on the space sheet in its well\'s radii, { "space": [x, y, z] } in the space round the hole in the hole\'s radii from its middle, z up off its equator, { "light": share } or { "straight": share } along the traced path of light or its straight twin (0 the source, 1 the observer), or { "axis": radii } along the drawn spin axis, any of these with "shift": [dx, dy] on the frame in its unit; or { "between": [place, place], "share": 0..1 }, that share of the way from the first to the second'
 
 function readPlace (where: string, source: unknown, values: Record<string, FilmTrack>): FilmPlace {
   if (isObject(source) && 'between' in source) {
@@ -1379,6 +1381,7 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       graphic.center = place('center')
       graphic.imageWidth = number('width', 0.3)
     } else if (kind === 'body') {
+      for (const key of BODY_REFUSED) if (entry[key] !== undefined) fail(`${where}.${key}: a body takes no ${key}, which is a stroke's; it is lit by its own faces (${BODY_REFUSED.join(', ')} are refused)`)
       if (!(BODY_SHAPES as readonly string[]).includes(String(entry.shape))) fail(`${where}.shape takes one of: ${BODY_SHAPES.join(', ')}`)
       graphic.body = String(entry.shape) as BodyShape
       const three = (key: string, what: string, fallback: readonly [number, number, number]) => {
@@ -2520,7 +2523,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                From when it appears, every point falls from rest on its own radial line (the
                                radial geodesic in its proper time, r = r0 cos^2 e, tau = r0^1.5 (e + sin e cos e)):
                                it lengthens toward the hole and narrows across, and goes in piece by piece at the
-                               shadow's edge. "color" is its lit colour
+                               shadow's edge. "color" is its lit colour; a stroke's keys (width, dash, glow,
+                               fill, fillOpacity, fillTo, draw, seen, least) are refused
                              Every kind: from, to, fade, "color" and "fill" '#rrggbb', "opacity",
                              "fillOpacity", "fillTo" '#rrggbb' (the fill turns to it: from fillAt to the edge
                              of a circle, from the top to the bottom of any other outline), "width" (the stroke, a share of the short side, so a zoom does not

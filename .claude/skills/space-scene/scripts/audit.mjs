@@ -39,7 +39,7 @@ export { STYLIZED_LENS_KEYS } from ${source('lib/simulation_specs.ts')}
 export { INTRO_PARAM_SPECS, DEFAULT_INTRO_PARAMS } from ${source('lib/intro_params.ts')}
 export { INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS } from ${source('lib/intro_tracks.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
-export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON } from ${source('lib/film.ts')}
+export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED } from ${source('lib/film.ts')}
 export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
 export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE, writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
 export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS, FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS } from ${source('lib/fractal.ts')}
@@ -80,7 +80,7 @@ const registries = await loadRegistries()
 const {
   SLIDERS, TOGGLES, COLORS, SHAPES, SIMULATION_SHAPE_DESCRIPTIONS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, INTRO_KEYS, parseSettings, INTRO_PARAM_SPECS,
   DEFAULT_INTRO_PARAMS, INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS, TITLE_FONTS, planFilm, FILM_SIZES, CAPTION_PLACES,
-  CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON,
+  CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED,
   useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, BUILT_IN_INTRO_PRESETS, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
   writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE, planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS,
   FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
@@ -679,8 +679,9 @@ const SHAPE_VALUES = {
 }
 const shapeFilm = (graphic, more = {}) => ({ duration: 4, intro: false, settings: { companionSize: 0.5 }, graphics: [graphic], ...more })
 for (const kind of GRAPHIC_KINDS) {
-  // A plot stands in its own axes, with no place a size is measured at, so it takes no "seen"
-  const keys = [...GRAPHIC_COMMON.filter(key => key !== 'kind' && !(kind === 'plot' && key === 'seen')), ...(GRAPHIC_KEYS[kind] ?? [])]
+  // A plot stands in its own axes, with no place a size is measured at, so it takes no "seen"; a body takes
+  // none of a stroke's keys
+  const keys = [...GRAPHIC_COMMON.filter(key => key !== 'kind' && !(kind === 'plot' && key === 'seen') && !(kind === 'body' && BODY_REFUSED.includes(key))), ...(GRAPHIC_KEYS[kind] ?? [])]
   const missing = keys.filter(key => !(key in SHAPE_VALUES))
   if (missing.length > 0) {
     problem(`the audit has no value for the shape key ${missing.join(', ')} of "${kind}": add one to SHAPE_VALUES`)
@@ -692,7 +693,7 @@ for (const kind of GRAPHIC_KINDS) {
   if (!FILM_GUIDE.includes(`${kind}:`)) problem(`the film guide does not tell the shape "${kind}"`)
   for (const key of keys) if (!FILM_GUIDE.includes(key)) problem(`the film guide does not tell the shape key "${key}"`)
 }
-for (const place of [[0.5, 0.5], { hole: [1, 0] }, { companion: [0, 1] }, { metres: [1e7, 0] }, { metres: [0, 'seconds'], at: [0.1, 0.2] }]) {
+for (const place of [[0.5, 0.5], { hole: [1, 0] }, { companion: [0, 1] }, { metres: [1e7, 0] }, { metres: [0, 'seconds'], at: [0.1, 0.2] }, { space: [3, 0, 1] }, { space: [3, 'seconds', 1], shift: [0.1, 0] }]) {
   attempt(`a shape at ${JSON.stringify(place)}`, () => planFilm(shapeFilm({ kind: 'circle', center: place, radius: 1 })))
   attempt(`a caption at ${JSON.stringify(place)}`, () => planFilm({ duration: 4, intro: false, settings: { companionSize: 0.5 }, captions: [{ text: 'x', at: place }] }))
 }

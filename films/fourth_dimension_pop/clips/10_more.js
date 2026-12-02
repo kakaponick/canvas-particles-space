@@ -194,11 +194,12 @@ shot('others', () => {
 // the well's middle under them: in this picture the same pull would be the well
 // The way the line comes in from, out of the hole's middle, in the space round it (film_body.ts). In 3D,
 // with the hole not spinning, its equator faces the camera's first line of sight: x is to the right, y up
-// and z toward that camera. The camera at CAMERA[0] stands out of the hole along [-0.27, 0.61, 0.75]; the
-// line lies 30 degrees off that, toward the frame's upper left, so the camera sees it from behind and aside,
-// the solids receding toward the hole and their stretch toward it not lost along the line of sight
+// and z toward that camera. The camera at CAMERA[0] stands out of the hole along [-0.1, 0.36, 0.93], close to
+// the well's axis, so it looks down into the well; the line lies 24 degrees off that, toward the frame's upper
+// left, so the camera sees it from behind and aside, the solids receding down toward the hole and their
+// stretch toward it not lost along the line of sight
 const COME = (() => {
-  const way = [-0.638, 0.659, 0.398]
+  const way = [-0.453, 0.473, 0.756]
   const size = Math.hypot(...way)
   return way.map(value => value / size)
 })()
@@ -214,9 +215,10 @@ const RISE = [LEVEL[1] * COME[2] - LEVEL[2] * COME[1], LEVEL[2] * COME[0] - LEVE
 const REACH = 0.42
 const GAP = 0.25
 const NEAREST = 3.9
-// The film's seconds after the fall begins at which the nearest solid's front reaches the shadow: the fall
-// keeps one pace, so the farthest goes in about 3.4 times as late, at the end of the hypothesis line
-const FIRST_IN = 5.6
+// Seconds before the line's end at which the farthest solid's back reaches the shadow: the fall keeps one pace,
+// set from how long the voice's two lines run, so every solid goes in, the nearest about a quarter of the way
+// through
+const LAST_IN = 0.8
 // Seconds the line keeps falling, without words, after each of its two lines is said
 const HOLD = 2.6
 const HOLDW = 2.4
@@ -238,8 +240,9 @@ const radiusAt = (from, t) => {
   }
   return from * Math.cos((low + high) / 2) ** 2
 }
-// The r_s / c the fall runs through in a second of the film, and the fall's own time at a second of it
-const PACE = timeTo(NEAREST - REACH, 1) / FIRST_IN
+// The r_s / c the fall runs through in a second of the film (set in the shot, from the voice), and the fall's
+// own time at a second of it
+let PACE = 1
 const fallTime = s => s * PACE
 // Kepler's order from the hole out, each turned about its own three directions so it shows its depth, with
 // its colour: the cube in the film's ink, the others in chapter 02's direction colours and the gold, which
@@ -257,9 +260,9 @@ const middles = LINE.map((solid, index) => NEAREST + index * (2 * REACH + GAP))
 // by the hypothesis line and by the end. It turns only a few degrees, so the line stays ahead of it
 const SWING = 2.6
 const CAMERA = [
-  { cameraYaw: 20, cameraPitch: 28, cameraMoveIn: 0, cameraZoom: 1 },
-  { cameraYaw: 23, cameraPitch: 30, cameraMoveIn: 2.2, cameraZoom: 1.1 },
-  { cameraYaw: 26, cameraPitch: 32, cameraMoveIn: 3, cameraZoom: 1.15 }
+  { cameraYaw: 6, cameraPitch: 10, cameraMoveIn: 0, cameraZoom: 1 },
+  { cameraYaw: 7, cameraPitch: 12, cameraMoveIn: 2, cameraZoom: 1.1 },
+  { cameraYaw: 8, cameraPitch: 14, cameraMoveIn: 2.8, cameraZoom: 1.15 }
 ]
 let released = 0
 let falls = 0
@@ -276,6 +279,7 @@ shot('noodle', () => {
   released = start + heard('noodle', 'Fall', 0.03) + 0.3
   // The line lives through this line and the next, and ends in the hole
   falls = end + long('noodlew') + 0.6 + HOLDW - released
+  PACE = timeTo(middles[LINE.length - 1] + REACH, 1) / (falls - LAST_IN)
   const rate = 24
   const steps = Math.ceil(falls * rate)
   const values = {}
@@ -304,7 +308,7 @@ shot('noodle', () => {
     })
   })
   // The camera: as the swing ends it comes in to the line and turns round it, slowly, and turns on while
-  // the solids go in one after another; the hypothesis line swings the scene back to the diagram
+  // the solids go in one after another; the second picture's dip turns 3D off
   meanwhile(() => {
     until(start + SWING)
     to(CAMERA[1], released + 8 - now(), 'ease')
@@ -334,7 +338,7 @@ shot('noodlew', () => {
   // the hypothesis reads the pull as
   at(start + heard('noodlew', 'well', 0.4) - 0.3, () => {
     draw({ kind: 'line', points: [{ space: [0, 0, DEPTH * 0.5] }, { space: [0, 0, 0.6] }], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
-    caption('W', end - now(), { at: { space: [0, 0, DEPTH * 0.3], shift: [0.7, 0] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
+    caption('W', end - now(), { at: { space: [0, 0, DEPTH * 0.3], shift: [0.7, 0] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
   })
   at(start + heard('noodlew', 'well', 0.4), () => {
     keep('The stretch would be the well, pulling along *{W}.', end - now())

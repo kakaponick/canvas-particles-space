@@ -1789,6 +1789,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const shared = threeD ? eased : 0
       // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
       grid.shape = state.gridWellShape
+      grid.wellWidth = wellWidth
       shapeWell(state.gridWellShape, state.gridSpan * Math.max(viewportWidth, viewportHeight) / Math.max(horizon * holeScale * wellWidth, 0.000001))
       // Wave Turn: the second hole along its orbit laid flat onto each layout's plane, the flat one the
       // scene's x and y, the 3D one the equator

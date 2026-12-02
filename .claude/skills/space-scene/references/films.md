@@ -609,7 +609,7 @@ kind.
   up the well and back (light climbing the wall and falling back) is a smooth run of `{ sheet }` points on
   the near wall, its radius rising and falling along it; the angle about -90 faces the camera.
 - A body in the space round the hole (a solid falling in) takes `{ space: [x, y, z] }` for each corner: the
-  hole's own space in its well's radii from its middle, x and y as `{ sheet }` places, z up off its equator,
+  hole's own space in the hole's radii from its middle, x and y as `{ sheet }` places, z up off its equator,
   seen by the sheet's camera (Sheet above 0, so the sheet is laid; Sheet Depth 0 draws it as the flat
   equator). It falls toward the hole's middle in three dimensions, not down the funnel, which is a diagram
   of the well and no path for a body; the camera can zoom, pan and tilt round it. A script's own copy of the
