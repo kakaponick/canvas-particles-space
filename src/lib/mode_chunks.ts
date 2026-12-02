@@ -8,6 +8,7 @@ const PREFETCH_IDLE_TIMEOUT_MS = 4000
 
 export const loadFilmMode = () => import('../components/film_mode')
 export const loadFractalMode = () => import('../components/fractal_mode')
+export const loadWgmMode = () => import('../components/wgm_mode')
 export const loadIntroDebugger = () => import('../components/controls/intro_debugger')
 export const loadFilmSession = () => import('./film_session')
 
@@ -18,6 +19,7 @@ export function prefetchModes () {
     void loadIntroDebugger()
     void loadFilmMode()
     void loadFractalMode()
+    void loadWgmMode()
   }
   const timer = window.setTimeout(() => {
     // Safari has no idle callback

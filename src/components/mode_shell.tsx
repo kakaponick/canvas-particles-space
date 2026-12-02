@@ -1,12 +1,13 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { Clapperboard } from 'lucide-react'
+import { Clapperboard, Orbit } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useFilmStore } from '../store/film_store'
 import { useFractalStore } from '../store/fractal_store'
+import { useWgmStore } from '../store/wgm_store'
 import { useIntroDebugStore } from '../store/intro_debug_store'
 import { FILMS_PANEL_ID, FILM_PARAM } from '../lib/film_page'
 import { isToggleShortcut, toggleIntroDebugger } from '../lib/intro_dock'
-import { loadFilmMode, loadFilmSession, loadFractalMode, loadIntroDebugger } from '../lib/mode_chunks'
+import { loadFilmMode, loadFilmSession, loadFractalMode, loadWgmMode, loadIntroDebugger } from '../lib/mode_chunks'
 
 // What of the film and Mandelbrot modes and the intro debugger the page holds from the start: the toolbar's
 // Films button, the drop that opens a film, the intro debugger's key, and the places they stand in. The modes
@@ -18,6 +19,7 @@ const IntroDebuggerChunk = lazy(loadIntroDebugger)
 const FilmModeChunk = lazy(loadFilmMode)
 const FilmNoteChunk = lazy(() => loadFilmMode().then(module => ({ default: module.FilmSettingsNote })))
 const FractalModeChunk = lazy(loadFractalMode)
+const WgmModeChunk = lazy(loadWgmMode)
 
 // True from the first time `open` is, and from then on, so a mode keeps its state and its closing
 function useOpenedOnce (open: boolean) {
@@ -40,6 +42,12 @@ export function FractalMode () {
 
 // Over the Settings panel while it stands for the film (film_mode.tsx); the film mode is open then, so its
 // chunk is already here
+export function WgmMode () {
+  const opened = useOpenedOnce(useWgmStore(state => state.open))
+  if (!opened) return null
+  return <Suspense fallback={null}><WgmModeChunk /></Suspense>
+}
+
 export function FilmSettingsNote () {
   const shown = useFilmStore(state => state.open && state.tweaking)
   if (!shown) return null
@@ -85,6 +93,24 @@ export function FilmToggle ({ className }: { className: string }) {
       className={className}
     >
       <Clapperboard aria-hidden="true" className="h-4 w-4" />
+    </Button>
+  )
+}
+
+export function WgmToggle ({ className }: { className: string }) {
+  const open = useWgmStore(state => state.open)
+  const setOpen = useWgmStore(state => state.setOpen)
+  const setFractalOpen = useFractalStore(state => state.setOpen)
+  const setFilmOpen = useFilmStore(state => state.setOpen)
+  const toggle = () => {
+    const next = !open
+    if (next) { setFractalOpen(false); setFilmOpen(false) }
+    setOpen(next)
+  }
+  return (
+    <Button variant="outline" size="icon" data-wgm-toggle="" aria-label="Optical lab" aria-expanded={open}
+      title={open ? 'Close optical lab' : 'Optical lab'} onClick={toggle} className={className}>
+      <Orbit aria-hidden="true" className="h-4 w-4" />
     </Button>
   )
 }

@@ -19,10 +19,11 @@ import { INTRO_DOCK_ID, closeIntroDebugger, isInDock, toggleIntroDebugger } from
 import HintMenu from './controls/hint_menu'
 import { SETTINGS_PANE_ID, SettingsSearch } from './controls/settings_pane'
 import { useSettingsNav } from '../store/settings_nav_store'
-import { FilmSettingsNote, FilmToggle } from './mode_shell'
+import { FilmSettingsNote, FilmToggle, WgmToggle } from './mode_shell'
 import { fullscreenTarget } from '../lib/film_page'
 import { useFractalStore } from '../store/fractal_store'
 import { useFilmStore } from '../store/film_store'
+import { useWgmStore } from '../store/wgm_store'
 
 // The panel closes only on request, so the scene can be used while settings are being tuned
 function keepOpen (event: Event) {
@@ -182,16 +183,19 @@ function ControlPanel () {
       return
     }
     useFractalStore.getState().setOpen(false)
+    useWgmStore.getState().setOpen(false)
     if (films.open && !films.tweaking) films.setTweaking(true)
   }, [isOpen])
   useEffect(() => {
     const offFractal = useFractalStore.subscribe((state, before) => { if (state.open && !before.open) setIsOpen(false) })
+    const offWgm = useWgmStore.subscribe((state, before) => { if (state.open && !before.open) setIsOpen(false) })
     const offFilms = useFilmStore.subscribe((state, before) => {
       if (state.open && !before.open) setIsOpen(false)
       if (state.tweaking !== before.tweaking) setIsOpen(state.tweaking)
     })
     return () => {
       offFractal()
+      offWgm()
       offFilms()
     }
   }, [])
@@ -238,6 +242,7 @@ function ControlPanel () {
       <div ref={followToolbar} role="group" aria-label="Scene controls" className="fixed right-3 top-3 z-[60] flex gap-2">
         <SceneFps />
         <FilmToggle className={SCENE_BUTTON} />
+        <WgmToggle className={SCENE_BUTTON} />
         <IntroDebuggerToggle />
         {/* The trigger toggles: it opens Settings and, pressed again, closes it */}
         <SheetTrigger asChild>
