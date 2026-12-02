@@ -194,12 +194,13 @@ shot('others', () => {
 // the well's middle under them: in this picture the same pull would be the well
 // The way the line comes in from, out of the hole's middle, in the space round it (film_body.ts). In 3D,
 // with the hole not spinning, its equator faces the camera's first line of sight: x is to the right, y up
-// and z toward that camera. The camera at CAMERA[0] stands out of the hole along [-0.1, 0.36, 0.93], close to
-// the well's axis, so it looks down into the well; the line lies 24 degrees off that, toward the frame's upper
-// left, so the camera sees it from behind and aside, the solids receding down toward the hole and their
-// stretch toward it not lost along the line of sight
+// and z toward that camera, out of the well (its rim stands at z = Well Depth, the hole at its bottom). The
+// camera turns down (Camera Pitch below 0) to stand over the rim, out of the hole along [-0.08, -0.66, 0.75] at
+// CAMERA[0], so the well goes down the frame as the diagram's did: turned up, the well hangs over the hole
+// and W points up. The line lies 24 degrees off the camera's way, toward the frame's upper left, so the
+// camera sees it from behind and above, the solids receding down into the well toward the hole
 const COME = (() => {
-  const way = [-0.453, 0.473, 0.756]
+  const way = [-0.454, -0.484, 0.748]
   const size = Math.hypot(...way)
   return way.map(value => value / size)
 })()
@@ -260,9 +261,9 @@ const middles = LINE.map((solid, index) => NEAREST + index * (2 * REACH + GAP))
 // by the hypothesis line and by the end. It turns only a few degrees, so the line stays ahead of it
 const SWING = 2.6
 const CAMERA = [
-  { cameraYaw: 6, cameraPitch: 10, cameraMoveIn: 0, cameraZoom: 1 },
-  { cameraYaw: 7, cameraPitch: 12, cameraMoveIn: 2, cameraZoom: 1.1 },
-  { cameraYaw: 8, cameraPitch: 14, cameraMoveIn: 2.8, cameraZoom: 1.15 }
+  { cameraYaw: 6, cameraPitch: -50, cameraMoveIn: 0, cameraZoom: 1 },
+  { cameraYaw: 7, cameraPitch: -53, cameraMoveIn: 2, cameraZoom: 1.1 },
+  { cameraYaw: 8, cameraPitch: -56, cameraMoveIn: 2.8, cameraZoom: 1.15 }
 ]
 let released = 0
 let falls = 0
