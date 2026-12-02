@@ -73,7 +73,7 @@ film({
   seed: 10,
   warmup: 0,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
+    // The flat mode: the sheet's camera is gridTilt, which works only there. The fall swings into 3D and back
     threeD: false,
     fieldEnabled: false,
     lensingEnabled: false,
@@ -133,12 +133,10 @@ function laySheet (tilt, radii, holeY, size = 8) {
     away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
     if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
   }
-  // `below`, when given, places the point that many hole radii along W from the flat sheet's plane instead of
-  // on the surface: a point of the space round the hole, for aiming the camera at a body there
-  return (across, toward, level, below) => {
+  return (across, toward, level) => {
     const x = across * throat
     const y = toward * throat + away
-    const deep = below !== undefined ? below * throat : depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
+    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
     const scale = distance / (distance + deep * cos - y * sin)
     return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
   }
@@ -182,21 +180,23 @@ shot('others', () => {
 // from the middle: the octahedron (his Mercury) nearest, then the icosahedron, the dodecahedron, the
 // tetrahedron, and the cube (Jupiter and Saturn) farthest out.
 // They are solids, drawn lit and in depth, and they fall in the space round the hole, in three dimensions:
-// the well is a diagram of it, no path for a body, so on the known physics the well flattens into the hole's
-// equator, a plane to see the depth by, and the solids stand above it. The scene drops them (the shape
+// the well is a diagram of it, no path for a body, so on the known physics the scene swings out of the flat
+// diagram into 3D (Three D, its own camera round the hole), the sheet goes and the lattice of space comes in
+// round the hole, and the camera comes in to the line, turning round it. The scene drops them (the shape
 // "body", film_body.ts): every point of a solid falls from rest straight at the hole's middle, on its own
 // line, by the radial geodesic in its proper time (Newton's fall from rest has the same form), so the tide
 // shows twice: inside each solid, which lengthens toward the hole, narrows across both other directions and
 // bends as its points' lines converge, and along the line, whose nearest solid runs ahead while the farthest
 // has hardly started. Each goes in piece by piece at the shadow's edge, when it is 2.4 (the nearest) to 3.6
-// (the farthest) times its length and a third of its width at its front. The camera comes down to the line,
-// tips lower beside it and holds on the ground just outside the shadow while the solids come in one after
-// another; on the hypothesis line the well comes back, deep, and the camera draws back to it: in this picture
+// (the farthest) times its length and a third of its width at its front. On the hypothesis line the scene
+// swings back into the flat diagram and the well comes back, deep, under the falling line: in this picture
 // the same pull would be the well
-// The way the line comes in from, out of the hole's middle: to the left, a little toward the camera and up
-// off the equator, so it stands in front of the hole and clear of the plane
+// The way the line comes in from, out of the hole's middle, in the space round it (film_body.ts). In 3D,
+// with the hole not spinning, its equator faces the camera's first line of sight: x is to the right, y up
+// and z toward that camera, so the line comes in from the upper left and a little in front of the hole,
+// where the camera's turns below keep it. In the flat diagram the same numbers stand it over the sheet
 const COME = (() => {
-  const way = [-0.86, -0.3, 0.42]
+  const way = [-0.85, 0.42, 0.32]
   const size = Math.hypot(...way)
   return way.map(value => value / size)
 })()
@@ -218,8 +218,7 @@ const FIRST_IN = 5.6
 // Seconds the line keeps falling, without words, after each of its two lines is said
 const HOLD = 2.6
 const HOLDW = 2.4
-// How long the well takes to flatten into the equator before the fall, and to come back for the hypothesis
-const FLATTEN = 1.6
+// How long the scene takes to swing back into the diagram, its well coming back, for the hypothesis
 const DEEPEN = 2.2
 // The fall the scene runs (film_body.ts), in the hole's radius and r_s / c: the time from rest at `from` to
 // `radius`, and the radius reached after a time
@@ -253,9 +252,18 @@ const LINE = [
   ['cube', [0, 25, 15], INK]
 ]
 const middles = LINE.map((solid, index) => NEAREST + index * (2 * REACH + GAP))
-// Where on the frame a point of the space round the hole is seen at zoom 1, in hole radii from the hole (the
-// film's copy of the sheet's projection, at a tilt and a well depth): what the camera aims at
-const seenAt = ([x, y, z], tilt, depth) => laySheet(tilt, depth, HOLE_Y)(x, y, undefined, depth - z)
+// How long the scene takes to swing into 3D and out of it, and the 3D camera's path: where it stands as the
+// swing ends (degrees round the hole and above it, radii moved in), as it holds on the line, and as the last
+// solid goes in. Its turns stay within 40 degrees of the first line of sight, so the line stays in front of
+// the hole
+const SWING = 2.4
+const CAMERA = [
+  { cameraYaw: -28, cameraPitch: 10, cameraMoveIn: 0, cameraZoom: 1 },
+  { cameraYaw: -6, cameraPitch: 18, cameraMoveIn: 3, cameraZoom: 1.15 },
+  { cameraYaw: 14, cameraPitch: 24, cameraMoveIn: 3.6, cameraZoom: 1.2 }
+]
+// The lattice of space that shows the 3D round the hole: its cells in hole radii and how far it is drawn in
+const LATTICE = 0.45
 let released = 0
 let falls = 0
 let drawBack = 0
@@ -265,9 +273,12 @@ shot('noodle', () => {
   const spoken = say('noodle')
   const end = start + spoken + 0.6 + HOLD
   status('known', spoken + 0.4 + HOLD)
-  // The diagram gives way to the space it draws: the well flattens into the hole's equator and the matter
-  // winding down it goes
-  meanwhile(() => { to({ gridDepth: 0, flowA: 0, gridSheet: 0.6 }, FLATTEN) })
+  // The diagram gives way to the space it draws: the scene swings into 3D, the sheet and the matter winding
+  // down it go, and the lattice of space comes in round the hole. The sheet stays laid (Particles on Sheet
+  // is on) for the camera the bodies are seen by
+  set({ threeDEase: SWING, gridLatticeCell: 1.6, gridLatticeWarp: 6, ...CAMERA[0] })
+  set({ threeD: true })
+  meanwhile(() => { to({ gridDepth: 0, flowA: 0, gridSheet: 0, gridLattice: LATTICE }, SWING) })
   released = start + heard('noodle', 'Fall', 0.03) + 0.3
   // The line lives through this line and the next, and ends in the hole
   falls = end + long('noodlew') + 0.6 + HOLDW - released
@@ -299,40 +310,12 @@ shot('noodle', () => {
       draw({ kind: 'body', shape, middle: COME.map(value => part(value * middles[index])), reach: REACH, spin, color, pace: part(PACE), fade: 0.6 }, falls)
     })
   })
-  // The camera: wide while the line appears, then down beside it, tipping lower, to the ground just outside
-  // the shadow, where it holds while the solids come in one after another; it draws back for the hypothesis
-  // line. Each pose is the second, the zoom, the Sheet Tilt and the radius along the line it looks at
-  const shots = [
-    [0, 1, 66, 6],
-    [1.2, 1, 66, 6],
-    [4.6, 2.1, 72, 2.2],
-    [9, 2.5, 76, 1.9],
-    [drawBack, 2.5, 76, 1.9],
-    [drawBack + DEEPEN, 1.15, 66, 3],
-    [falls, 1.15, 66, 3]
-  ]
-  const ease = share => share * share * (3 - 2 * share)
-  const poseAt = s => {
-    let k = 1
-    while (k < shots.length - 1 && shots[k][0] < s) k++
-    const [s0, z0, t0, f0] = shots[k - 1]
-    const [s1, z1, t1, f1] = shots[k]
-    const share = ease(Math.min(Math.max((s - s0) / Math.max(s1 - s0, 0.001), 0), 1))
-    return [z0 + (z1 - z0) * share, t0 + (t1 - t0) * share, f0 + (f1 - f0) * share]
-  }
-  // The well's depth as the camera's aim reads it: flat through the fall, coming back on the hypothesis line
-  const depthAt = s => s < drawBack ? 0 : DEPTH * ease(Math.min((s - drawBack) / DEEPEN, 1))
+  // The camera: as the swing ends it comes in to the line and turns round it, slowly, and turns on while
+  // the solids go in one after another; the hypothesis line swings the scene back to the diagram
   meanwhile(() => {
-    until(released)
-    const STEP = 0.4
-    for (let s = STEP; s <= falls + 1e-6; s += STEP) {
-      const [zoom, tilt, along] = poseAt(s)
-      const [lookX, lookY] = seenAt(COME.map(value => value * along), tilt, depthAt(s))
-      const reach = zoom > 1 ? Math.min((zoom - 1) / 0.6, 1) : 0
-      // The point looked at stands where the hole did, at 0.68 of the frame's height: looking that far below
-      // it, in radii that shrink as the zoom grows, sets it about a seventh of the frame above that
-      to({ cameraZoom: part(zoom), gridTilt: part(tilt), cameraX: part(lookX * reach), cameraY: part((lookY - 1.8 / zoom) * reach) }, STEP, 'linear')
-    }
+    until(start + SWING)
+    to(CAMERA[1], released + 8 - now(), 'ease')
+    to(CAMERA[2], released + drawBack - now(), 'ease')
   })
   // "your feet are pulled harder than your head": the two pulls in gold, the nearest solid's the longer
   const pulled = start + heard('noodle', 'feet', 0.27)
@@ -357,7 +340,11 @@ shot('noodlew', () => {
   // "the well itself, pulling you along W": the well comes back under the falling line as the camera draws
   // back, and W runs down its middle, the depth the hypothesis reads the pull as
   const deepens = released + drawBack
-  at(deepens, () => { to({ gridDepth: DEPTH }, DEEPEN) })
+  at(deepens, () => {
+    set({ threeDEase: DEEPEN })
+    set({ threeD: false })
+    to({ gridDepth: DEPTH, gridSheet: 0.85, gridLattice: 0, cameraMoveIn: 0, cameraZoom: 1 }, DEEPEN)
+  })
   at(deepens + DEEPEN * 0.6, () => {
     draw({ kind: 'line', points: [{ space: [0, 0, DEPTH * 0.95] }, { space: [0, 0, 0.6] }], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
     caption('W', end - now(), { at: { space: [0, 0, DEPTH * 0.55], shift: [0.7, 0] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
@@ -447,7 +434,7 @@ const galaxyOf = index => {
 const grow = []
 dip(() => {
   // the camera back at the film's own framing after the fall's close shots
-  set({ cameraZoom: 1, cameraX: 0, cameraY: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4 })
+  set({ cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4 })
   hide('ring')
 })
 

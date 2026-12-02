@@ -72,6 +72,12 @@
       "agent": "Claude (claude.ai)",
       "at": "2026-12-02",
       "did": "clip 10: the five solids are lit 3D bodies the scene drops (shape body), each point on its own radial geodesic"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude (claude.ai)",
+      "at": "2026-12-02",
+      "did": "clip 10: the fall plays in 3D (Three D on): the scene swings out of the flat diagram, the lattice of space comes in, the 3D camera moves in and turns round the falling solids; back to the diagram for W"
     }
   ],
   "audio": {

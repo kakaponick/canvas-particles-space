@@ -2471,8 +2471,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              the space sheet in its well's radii; { "space": [x, y, z] } stands in the space
                              round the hole, those radii from its middle (x, y as on the sheet, z up off its
                              equator), seen by the sheet's camera however deep its well is drawn, so a body
-                             falls into the hole in three dimensions and rides the zoom and the tilt (the sheet
-                             must be on, Sheet above 0); { "light": share } and { "straight": share }
+                             falls into the hole in three dimensions and rides the zoom, the tilt and the 3D
+                             camera (the sheet must be laid: Sheet above 0, or Particles on Sheet on); { "light": share } and { "straight": share }
                              ride the scene's traced path of light and its straight twin (0 the source, 1 the
                              observer; lightPath), { "axis": radii } its drawn spin axis (spinAxisLine), so a
                              label stays on what it names however the well, the camera or the source move. A length that belongs to a
@@ -2509,7 +2509,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                ${MAX_PARALLAX}; a render has no tilt). "glow" is a halo of air round it; face and light
                                take names, so a values track spins it
                              body: a solid in the space round the main hole that falls into it, drawn lit and
-                               in depth (the sheet must be on, Sheet above 0, for its camera). "shape" one of
+                               in depth, in the flat view or seen by the 3D camera (the sheet must be laid: Sheet above
+                               0, or Particles on Sheet on, for its camera). "shape" one of
                                ${BODY_SHAPES.join(', ')}; "middle": [x, y, z] where its middle starts, in the
                                hole's radii (x, y as a sheet place's, z up off its equator); "reach" its corners'
                                distance from its middle (0.4); "spin": [across, along, up] degrees it is turned
