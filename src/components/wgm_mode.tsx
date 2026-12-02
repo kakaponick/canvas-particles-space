@@ -36,7 +36,6 @@ function RayView({ config, playing }: { config: WgmConfig, playing: boolean }) {
       context.fillStyle = '#03070b'
       context.fillRect(0, 0, width, height)
 
-      const center = Math.min(width, height) * 0.5
       const radius = Math.min(width, height) * 0.39
       context.strokeStyle = 'rgba(80, 210, 230, 0.32)'
       context.lineWidth = 1
