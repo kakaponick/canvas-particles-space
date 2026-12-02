@@ -20,6 +20,14 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### Solids drawn as outlines read as 2D (2026-12-02)
+- Wanted / got: 3D solids stretched by the tide; the operator saw thin wire outlines and called them 2D
+  figures with no realism, after picking a lit 3D mesh at the start of the task.
+- Cause: the bodies were `line`s between corner places, which give no faces, no light and no depth order.
+- Now: the shape `body` (film_body.ts) draws a solid's faces cut into lit pieces, sorted by depth, and drops
+  each point itself; check a choice the operator made at the start before building around it.
+- Where: films/fourth_dimension_pop/clips/10_more.js, shot noodle.
+
 ### Solids spaghettified down the funnel instead of in space (2026-12-02)
 - Wanted / got: a 3D body stretched by the tide as it falls into the hole; the operator saw 3D solids
   sliding down the sheet's 2D funnel and stretching along it: "физика не работает, 3d фигуры

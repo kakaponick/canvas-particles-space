@@ -6,6 +6,7 @@ import type { CompositeSettings } from './particle_renderer'
 import { PICTURE_KINDS, captionAlpha, captionValue, type FilmGraphic, type FilmNumber, type FilmPlace, type FilmPlan, type FilmPoint } from './film'
 import { drawMarked, placeOnFrame, plainFont, type FrameCrowd } from './film_captions'
 import { drawGlobe } from './film_globe'
+import { drawBody } from './film_body'
 import { readPicture } from './picture'
 import { seenShare } from './film_powers'
 import type { GridSettings } from './space_grid'
@@ -423,6 +424,8 @@ export function drawGraphics (
         ctx.imageSmoothingQuality = 'high'
         ctx.drawImage(picture, center.x - wide / 2, center.y - tall / 2, wide, tall)
       }
+    } else if (graphic.kind === 'body') {
+      drawBody(ctx, graphic, time, sheet, composite, pixel)
     } else if (graphic.kind === 'globe' && graphic.center) {
       const center = at(graphic.center)
       const picture = images.get(graphic.src)

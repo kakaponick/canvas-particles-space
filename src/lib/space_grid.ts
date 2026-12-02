@@ -604,6 +604,25 @@ export function sheetAroundPoint (grid: GridSettings, x: number, y: number, z: n
 }
 
 /**
+ * sheetAroundPoint with the point's distance from the sheet's camera, into `seen` (x, y as there, depth the
+ * larger the farther): what a solid in the space round the hole is sorted by. False while no sheet is laid or
+ * the point is behind the camera.
+ */
+export function sheetAroundSeen (grid: GridSettings, x: number, y: number, z: number, seen: { x: number, y: number, depth: number }): boolean {
+  if (!(grid.throat > 0)) return false
+  const alongX = x * grid.throat
+  const alongY = -y * grid.throat
+  const depth = grid.holeDepth - z * grid.throat
+  const pose = grid.pose
+  const seenZ = pose[2] * alongX + pose[6] * alongY + pose[10] * depth + pose[14]
+  if (!(seenZ > pose[7])) return false
+  seen.x = pose[11] + (pose[0] * alongX + pose[4] * alongY + pose[8] * depth + pose[12]) * pose[3] / seenZ
+  seen.y = pose[15] + (pose[1] * alongX + pose[5] * alongY + pose[9] * depth + pose[13]) * pose[3] / seenZ
+  seen.depth = seenZ
+  return true
+}
+
+/**
  * Where a point of the sheet's own space is seen, as sheetPoint sees one of its surface: `x` along the plane's
  * first direction and `y` along its second, both in the main well's radii from its middle, `depth` below the
  * hole's own depth in those radii along the way the wells go down (a line standing through the body, as Sheet

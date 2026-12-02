@@ -614,7 +614,10 @@ kind.
   equator). It falls toward the hole's middle in three dimensions, not down the funnel, which is a diagram
   of the well and no path for a body; the camera can zoom, pan and tilt round it. A script's own copy of the
   sheet's projection in `{ hole }` places holds only while the camera stands still.
-  `films/fourth_dimension_pop/clips/10_more.js` drops five solids this way.
+- A solid that falls into the hole is the shape `body` (the film guide's "body:"): the scene drops every point
+  of it on its own radial line, lit and in depth, and it goes in piece by piece at the shadow's edge. Its
+  outline as `line`s through `space` places reads as a flat drawing however its corners move.
+  `films/fourth_dimension_pop/clips/10_more.js` drops Kepler's five solids this way.
 - A device the eye must read (a clock, a pair of mirrors) drawn in the hole's radii shrinks with the scene:
   a light clock on the Earth came out 40 px tall once the 3D camera pulled back. Draw it, and anything too
   small to read at its place, large on the frame's empty side with a dashed lead and a dot to its place,

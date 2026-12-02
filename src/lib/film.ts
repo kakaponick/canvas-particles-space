@@ -6,6 +6,7 @@
 // planFilm checks it against the registries the panels are built from and
 // turns it into a plan the renderer (film_render.ts) plays frame by frame. A film starts from the page's
 // defaults, never from what this browser happens to have set, so the same film is the same video anywhere.
+import { BODY_SHAPES, MAX_PIECES, type BodyShape } from './film_body'
 import { DEFAULT_PRESET, BUILT_IN_PRESETS, usePresetStore } from '../store/preset_store'
 import { DEFAULT_TITLE_TEXT, type TitleText } from '../store/intro_debug_store'
 import { BUILT_IN_INTRO_PRESETS, useIntroPresetStore } from '../store/intro_preset_store'
@@ -112,7 +113,7 @@ const CAPTION_KEEP_MARGIN = 0.06
 
 // What a film draws over its picture besides words: lines and arrows, circles, boxes, small charts, pictures,
 // and a globe, a ball wrapped in a map that the viewer's tilt of a phone turns
-export const GRAPHIC_KINDS = ['line', 'circle', 'rect', 'plot', 'image', 'globe'] as const
+export const GRAPHIC_KINDS = ['line', 'circle', 'rect', 'plot', 'image', 'globe', 'body'] as const
 export type GraphicKind = typeof GRAPHIC_KINDS[number]
 export const GRAPHIC_ARROWS = ['end', 'start', 'both', 'middle'] as const
 // What a place rides with: the frame, one of the two black holes, or the space sheet
@@ -244,6 +245,17 @@ export interface FilmGraphic {
   night: FilmNumber
   haze: FilmNumber
   parallax: number
+  // A body: a regular solid in the space round the main hole that falls into it from rest as the shape
+  // appears, drawn lit and in depth (film_body.ts): its solid, where its middle starts (x, y as a sheet
+  // place's, z up off the hole's equator, in the hole's radii), how far its corners reach from its middle, the
+  // degrees it is turned about its own three directions, the r_s / c its fall runs through in a second of
+  // the film, and the pieces each side of its faces' triangles is cut into
+  body: BodyShape
+  middle: readonly [number, number, number]
+  reach: number
+  spin: readonly [number, number, number]
+  pace: number
+  pieces: number
 }
 
 export interface FilmCaption {
@@ -548,7 +560,8 @@ export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   rect: ['center', 'size', 'round'],
   plot: ['box', 'x', 'y', 'points', 'series', 'xLabel', 'yLabel', 'labelSize', 'plate', 'upTo', 'marker'],
   image: ['src', 'center'],
-  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'haze', 'parallax']
+  globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'haze', 'parallax'],
+  body: ['shape', 'middle', 'reach', 'spin', 'pace', 'pieces']
 }
 // The kinds read from a picture before the first frame
 export const PICTURE_KINDS: readonly GraphicKind[] = ['image', 'globe']
@@ -559,6 +572,8 @@ const GLOBE_LIGHT = [-0.4, 0.35] as const
 const GLOBE_NIGHT = 0.06
 const GLOBE_HAZE = 0
 const GLOBE_PARALLAX = 20
+// The pieces each side of a body's face triangles is cut into, unless a film says
+const BODY_PIECES = 5
 export const MAX_PARALLAX = 60
 const GRAPHIC_WIDTH = 0.004
 const GRAPHIC_DASH = [0.012, 0.009] as const
@@ -1314,7 +1329,13 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       light: [0, 0],
       night: 0,
       haze: 0,
-      parallax: 0
+      parallax: 0,
+      body: 'cube',
+      middle: [0, 0, 0],
+      reach: 0.4,
+      spin: [0, 0, 0],
+      pace: 1,
+      pieces: BODY_PIECES
     }
 
     if (entry.seen !== undefined) {
@@ -1357,6 +1378,22 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       graphic.src = entry.src.trim()
       graphic.center = place('center')
       graphic.imageWidth = number('width', 0.3)
+    } else if (kind === 'body') {
+      if (!(BODY_SHAPES as readonly string[]).includes(String(entry.shape))) fail(`${where}.shape takes one of: ${BODY_SHAPES.join(', ')}`)
+      graphic.body = String(entry.shape) as BodyShape
+      const three = (key: string, what: string, fallback: readonly [number, number, number]) => {
+        const source = entry[key]
+        if (source === undefined) return fallback
+        if (!Array.isArray(source) || source.length !== 3) fail(`${where}.${key} takes ${what}`)
+        return [0, 1, 2].map(k => asNumber(`${where}.${key}[${k}]`, source[k])) as unknown as readonly [number, number, number]
+      }
+      if (entry.middle === undefined) fail(`${where}.middle takes [x, y, z]: where the body's middle starts in the space round the hole, in its radii (x, y as a sheet place's, z up off its equator)`)
+      graphic.middle = three('middle', '[x, y, z] in the hole\'s radii', [0, 0, 0])
+      if (!(Math.hypot(...graphic.middle) > 1)) fail(`${where}.middle: the body's middle must start outside the shadow, more than 1 radius from the hole's middle`)
+      graphic.reach = clamp(entry.reach === undefined ? 0.4 : asNumber(`${where}.reach`, entry.reach), 0.01, 50)
+      graphic.spin = three('spin', '[across, along, up] in degrees', [0, 0, 0])
+      graphic.pace = clamp(entry.pace === undefined ? 1 : asNumber(`${where}.pace`, entry.pace), 0, 1000)
+      graphic.pieces = Math.round(clamp(entry.pieces === undefined ? BODY_PIECES : asNumber(`${where}.pieces`, entry.pieces), 1, MAX_PIECES))
     } else if (kind === 'globe') {
       if (typeof entry.src !== 'string' || entry.src.trim() === '') fail(`${where}.src takes the globe's map: an equirectangular picture, longitude -180..180 left to right and latitude 90..-90 top to bottom`)
       graphic.src = entry.src.trim()
@@ -2121,7 +2158,9 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
       ? `${graphic.arrow ? 'an arrow' : graphic.smooth ? 'a curve' : 'a line'} through ${graphic.points.length} places ${where(graphic.points[0])}`
       : graphic.kind === 'plot'
         ? `a plot of ${graphic.series.length === 1 ? `${graphic.series[0].points.length} points` : `${graphic.series.length} curves`}, x ${graphic.xRange.join('..')}, y ${graphic.yRange.join('..')}`
-        : graphic.kind === 'globe'
+        : graphic.kind === 'body'
+          ? `a falling ${graphic.body} of reach ${graphic.reach} from ${graphic.middle.map(value => +value.toFixed(2)).join(', ')} round the hole`
+          : graphic.kind === 'globe'
           ? `a globe of ${graphic.src.startsWith('data:') ? 'a map given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
           : graphic.kind === 'image'
             ? `the picture ${graphic.src.startsWith('data:') ? 'given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
@@ -2469,6 +2508,18 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                swings round it as a viewer tilts a phone fully in the film mode (20, up to
                                ${MAX_PARALLAX}; a render has no tilt). "glow" is a halo of air round it; face and light
                                take names, so a values track spins it
+                             body: a solid in the space round the main hole that falls into it, drawn lit and
+                               in depth (the sheet must be on, Sheet above 0, for its camera). "shape" one of
+                               ${BODY_SHAPES.join(', ')}; "middle": [x, y, z] where its middle starts, in the
+                               hole's radii (x, y as a sheet place's, z up off its equator); "reach" its corners'
+                               distance from its middle (0.4); "spin": [across, along, up] degrees it is turned
+                               about its own directions (along points out of the hole); "pace" the r_s / c its
+                               fall runs through in a second of the film (1; 0 holds it still); "pieces" each
+                               face triangle's sides are cut into (${BODY_PIECES}, up to ${MAX_PIECES}), so it bends.
+                               From when it appears, every point falls from rest on its own radial line (the
+                               radial geodesic in its proper time, r = r0 cos^2 e, tau = r0^1.5 (e + sin e cos e)):
+                               it lengthens toward the hole and narrows across, and goes in piece by piece at the
+                               shadow's edge. "color" is its lit colour
                              Every kind: from, to, fade, "color" and "fill" '#rrggbb', "opacity",
                              "fillOpacity", "fillTo" '#rrggbb' (the fill turns to it: from fillAt to the edge
                              of a circle, from the top to the bottom of any other outline), "width" (the stroke, a share of the short side, so a zoom does not
