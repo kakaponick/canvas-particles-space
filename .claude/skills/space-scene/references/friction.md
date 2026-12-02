@@ -241,6 +241,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Drawings of the geometry were shown as if they were frames (2026-12-02)
+- Wanted / got: stills of clip 10 to check a change against; for a whole task the operator was shown
+  pictures Python (Pillow) drew from coordinates (first from the agent's own copy of the sheet's projection,
+  later from space_grid.ts, camera_pose.ts and film_body.ts compiled and run in node), called "frames" and
+  "checks". They had no shader, glow, stars, lens, sheet lines or fonts of the scene, a straight stand-in for
+  the lattice, and a plain disc for the shadow; the operator's own screenshots looked nothing like them, and
+  he learnt how they were made only by asking.
+- Cause: the sandbox had no node_modules (no package registry), so no build and no preview; the agent did
+  not look for a browser (google-chrome was installed) and filled the gap with its own drawings.
+- Now: a still that the scene did not draw is a sketch of the geometry, and is named so wherever it is
+  shown, with what it leaves out; before drawing one, look for a browser (`which google-chrome chromium`) and
+  a built `dist/` (the deployment's, through the Vercel connector, when the build cannot run).
+- Where: films/fourth_dimension_pop/clips/10_more.js, shots noodle and noodlew; a cloud chat sandbox.
+
 ### A cloud sandbox with no package registry could not build or preview (2026-12-02)
 - Wanted / got: a film change previewed in the engine; `pnpm install --offline --frozen-lockfile` found an
   empty store, and the online install got ENOTFOUND for registry.npmjs.org, so no `dist/`, no `space.mjs`
