@@ -248,14 +248,17 @@ export interface FilmGraphic {
   // A body: a regular solid in the space round the main hole that falls into it from rest as the shape
   // appears, drawn lit and in depth (film_body.ts): its solid, where its middle starts (x, y as a sheet
   // place's, z up off the hole's equator, in the hole's radii), how far its corners reach from its middle, the
-  // degrees it is turned about its own three directions, the r_s / c its fall runs through in a second of
-  // the film, and the pieces each side of its faces' triangles is cut into
+  // degrees it is turned about its own three directions, the r_s / c of the camera's clock its fall runs
+  // through in a second of the film, the pieces each side of its faces' triangles is cut into, and how far
+  // the hole bends its pictures and shifts its light (1 the real thing)
   body: BodyShape
   middle: readonly [number, number, number]
   reach: number
   spin: readonly [number, number, number]
   pace: number
   pieces: number
+  lens: number
+  redshift: number
 }
 
 export interface FilmCaption {
@@ -561,7 +564,7 @@ export const GRAPHIC_KEYS: Record<GraphicKind, readonly string[]> = {
   plot: ['box', 'x', 'y', 'points', 'series', 'xLabel', 'yLabel', 'labelSize', 'plate', 'upTo', 'marker'],
   image: ['src', 'center'],
   globe: ['src', 'center', 'face', 'turn', 'light', 'night', 'haze', 'parallax'],
-  body: ['shape', 'middle', 'reach', 'spin', 'pace', 'pieces']
+  body: ['shape', 'middle', 'reach', 'spin', 'pace', 'pieces', 'lens', 'redshift']
 }
 // The kinds read from a picture before the first frame
 export const PICTURE_KINDS: readonly GraphicKind[] = ['image', 'globe']
@@ -1337,7 +1340,9 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       reach: 0.4,
       spin: [0, 0, 0],
       pace: 1,
-      pieces: BODY_PIECES
+      pieces: BODY_PIECES,
+      lens: 1,
+      redshift: 1
     }
 
     if (entry.seen !== undefined) {
@@ -1397,6 +1402,8 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       graphic.spin = three('spin', '[across, along, up] in degrees', [0, 0, 0])
       graphic.pace = clamp(entry.pace === undefined ? 1 : asNumber(`${where}.pace`, entry.pace), 0, 1000)
       graphic.pieces = Math.round(clamp(entry.pieces === undefined ? BODY_PIECES : asNumber(`${where}.pieces`, entry.pieces), 1, MAX_PIECES))
+      graphic.lens = clamp(entry.lens === undefined ? 1 : asNumber(`${where}.lens`, entry.lens), 0, 1)
+      graphic.redshift = clamp(entry.redshift === undefined ? 1 : asNumber(`${where}.redshift`, entry.redshift), 0, 4)
     } else if (kind === 'globe') {
       if (typeof entry.src !== 'string' || entry.src.trim() === '') fail(`${where}.src takes the globe's map: an equirectangular picture, longitude -180..180 left to right and latitude 90..-90 top to bottom`)
       graphic.src = entry.src.trim()
@@ -2517,14 +2524,19 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                ${BODY_SHAPES.join(', ')}; "middle": [x, y, z] where its middle starts, in the
                                hole's radii (x, y as a sheet place's, z up off its equator); "reach" its corners'
                                distance from its middle (0.4); "spin": [across, along, up] degrees it is turned
-                               about its own directions (along points out of the hole); "pace" the r_s / c its
-                               fall runs through in a second of the film (1; 0 holds it still); "pieces" each
-                               face triangle's sides are cut into (${BODY_PIECES}, up to ${MAX_PIECES}), so it bends.
+                               about its own directions (along points out of the hole); "pace" the r_s / c of
+                               the camera's clock its fall runs through in a second of the film (1; 0 holds it
+                               still; the hole's radius is sqrt(27)/2 = 2.6 r_s); "pieces" each face
+                               triangle's sides are cut into (${BODY_PIECES}, up to ${MAX_PIECES}), so it bends.
                                From when it appears, every point falls from rest on its own radial line (the
-                               radial geodesic in its proper time, r = r0 cos^2 e, tau = r0^1.5 (e + sin e cos e)):
-                               it lengthens toward the hole and narrows across, and goes in piece by piece at the
-                               shadow's edge. "color" is its lit colour; a stroke's keys (width, dash, glow,
-                               fill, fillOpacity, fillTo, draw, seen, least) are refused
+                               radial geodesic of a Schwarzschild hole): it lengthens toward the hole and
+                               narrows across. It is seen as the camera sees it: by the camera's clock (the
+                               light's way out included), so it slows and freezes against the horizon and never
+                               crosses; "lens" (1, 0 to 1) bends its picture round the shadow's edge as the
+                               light from it bends, with a thin second picture on the far side of the hole;
+                               "redshift" (1, 0 to 4) dims and reddens it as its light climbs out and it falls
+                               away. "color" is its lit colour; a stroke's keys (width, dash, glow, fill,
+                               fillOpacity, fillTo, draw, seen, least) are refused
                              Every kind: from, to, fade, "color" and "fill" '#rrggbb', "opacity",
                              "fillOpacity", "fillTo" '#rrggbb' (the fill turns to it: from fillAt to the edge
                              of a circle, from the top to the bottom of any other outline), "width" (the stroke, a share of the short side, so a zoom does not

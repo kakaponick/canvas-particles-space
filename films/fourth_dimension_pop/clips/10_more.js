@@ -184,19 +184,23 @@ shot('others', () => {
 // On the known physics the scene swings out of the flat diagram into 3D (Three D, its own camera round the
 // hole), and the camera comes to stand behind the line, over its shoulder, the way chapter 03's lamp stands
 // behind its ball: it looks past the solids, down the deep well, into the hole they fall at, and creeps in
-// after them. The scene drops them (the shape
+// after them.
+// The scene drops them (the shape
 // "body", film_body.ts): every point of a solid falls from rest straight at the hole's middle, on its own
-// line, by the radial geodesic in its proper time (Newton's fall from rest has the same form), so the tide
-// shows twice: inside each solid, which lengthens toward the hole, narrows across both other directions and
-// bends as its points' lines converge, and along the line, whose nearest solid runs ahead while the farthest
-// has hardly started. Each goes in piece by piece at the shadow's edge, when it is 2.4 (the nearest) to 3.6
-// (the farthest) times its length and a third of its width at its front. On the hypothesis line W runs down
-// the well's middle under them: in this picture the same pull would be the well
+// line, by the radial geodesic of a Schwarzschild hole, so the tide shows twice: inside each solid, which
+// lengthens toward the hole and narrows across as its points' lines converge, and along the line, whose
+// nearest solid runs ahead while the farthest has hardly started. And they are seen as a camera would see
+// them: by its clock, so each slows as it nears the hole and freezes, flattened, against the horizon, never
+// crossing it; along the bent light, so near the hole a solid's picture wraps round the shadow's edge and a
+// thin second picture of it shows on the far side; reddening and dimming as its light climbs out, so a frozen
+// solid fades to black where it stands. The nearest freezes first and the others come down to it one after
+// another. On the hypothesis line W runs down the well's middle under them: in this picture the same pull
+// would be the well
 // The way the line comes in from, out of the hole's middle, in the space round it (film_body.ts). In 3D,
 // with the hole not spinning, its equator faces the camera's first line of sight: x is to the right, y up
 // and z toward that camera, out of the well (its rim stands at z = Well Depth, the hole at its bottom). The
 // camera turns down (Camera Pitch below 0) to stand over the rim, out of the hole along [-0.08, -0.66, 0.75] at
-// CAMERA[0], so the well goes down the frame as the diagram's did: turned up, the well hangs over the hole
+// CAMERA's first pose, so the well goes down the frame as the diagram's did: turned up, the well hangs over the hole
 // and W points up. The line lies 24 degrees off the camera's way, toward the frame's upper left, so the
 // camera sees it from behind and above, the solids receding down into the well toward the hole
 const COME = (() => {
@@ -216,33 +220,48 @@ const RISE = [LEVEL[1] * COME[2] - LEVEL[2] * COME[1], LEVEL[2] * COME[0] - LEVE
 const REACH = 0.42
 const GAP = 0.25
 const NEAREST = 3.9
-// Seconds before the line's end at which the farthest solid's back reaches the shadow: the fall keeps one pace,
-// set from how long the voice's two lines run, so every solid goes in, the nearest about a quarter of the way
-// through
+// Seconds before the line's end at which the farthest solid's back is seen at FROZEN r_s, flattened onto the
+// horizon: the fall keeps one pace, set from how long the voice's two lines run, so every solid comes down
 const LAST_IN = 0.8
+const FROZEN = 1.15
+// How far the solids' light is shifted, of the real shift: enough that each reddens and dims as it nears the
+// hole and a frozen one fades out, not so much that one goes black before its picture wraps the shadow
+const SHIFT = 0.25
 // Seconds the line keeps falling, without words, after each of its two lines is said
 const HOLD = 2.6
 const HOLDW = 2.4
-// The fall the scene runs (film_body.ts), in the hole's radius and r_s / c: the time from rest at `from` to
-// `radius`, and the radius reached after a time
-const timeTo = (from, radius) => {
-  const e = Math.acos(Math.sqrt(Math.min(radius / from, 1)))
-  return from ** 1.5 * (e + Math.sin(e) * Math.cos(e))
+// The fall as the camera sees it, the scene's own sum (seenTimes in film_body.ts): r_s in a hole radius, the
+// camera's time (r_s / c) at which a point falling from rest at r0 (r_s) is seen at r, its Schwarzschild time
+// (in the fall's angle e, r = r0 cos^2 e) plus the light's way out, and the radius seen at a time
+const R_S = Math.sqrt(27) / 2
+const seenTime = (r0, r) => {
+  const energy = Math.sqrt(1 - 1 / r0)
+  const rate = e => {
+    const c2 = Math.cos(e) ** 2
+    return 2 * r0 ** 1.5 * energy * c2 / (1 - 1 / (r0 * c2))
+  }
+  const end = Math.acos(Math.sqrt(Math.min(r / r0, 1)))
+  const pieces = 400
+  const width = end / pieces
+  let sum = rate(0) + rate(end)
+  for (let i = 1; i < pieces; i++) sum += (i % 2 ? 4 : 2) * rate(i * width)
+  const tortoise = x => x + Math.log(x - 1)
+  return sum * width / 3 - tortoise(r) + tortoise(r0)
 }
-const radiusAt = (from, t) => {
-  const goal = t / from ** 1.5
-  if (goal >= Math.PI / 2) return 0
-  let low = 0
-  let high = Math.PI / 2
+const seenRadius = (r0, time) => {
+  if (time <= 0) return r0
+  // Bisection in ln(r - 1), in which the time grows evenly near the horizon
+  let low = Math.log(1e-6)
+  let high = Math.log(r0 - 1)
   for (let round = 0; round < 40; round++) {
     const middle = (low + high) / 2
-    if (middle + Math.sin(middle) * Math.cos(middle) < goal) low = middle
+    if (seenTime(r0, 1 + Math.exp(middle)) > time) low = middle
     else high = middle
   }
-  return from * Math.cos((low + high) / 2) ** 2
+  return 1 + Math.exp((low + high) / 2)
 }
-// The r_s / c the fall runs through in a second of the film (set in the shot, from the voice), and the fall's
-// own time at a second of it
+// The r_s / c of the camera's clock the fall runs through in a second of the film (set in the shot, from the
+// voice), and that clock at a second of it
 let PACE = 1
 const fallTime = s => s * PACE
 // Kepler's order from the hole out, each turned about its own three directions so it shows its depth, with
@@ -256,14 +275,21 @@ const LINE = [
   ['cube', [0, 25, 15], INK]
 ]
 const middles = LINE.map((solid, index) => NEAREST + index * (2 * REACH + GAP))
-// How long the scene takes to swing into 3D, and the 3D camera's path behind the line: where it stands as the
-// swing ends (degrees round the hole and above it, radii moved in), and as it has crept in after the solids
-// by the hypothesis line and by the end. It turns only a few degrees, so the line stays ahead of it
+// How long the scene takes to swing into 3D, and the 3D camera's path: where it stands as the swing ends
+// (degrees round the hole and above it, radii moved in), then the seconds after the line is released at
+// which it reaches each next pose. It starts behind the line, over its shoulder, the whole line in the frame
+// and the diagram's well under it; as the sheet fades to what an eye would see (the shadow, the stars bent
+// round it, the solids) it swings round to the line's side, where each solid's stretch and narrowing show in
+// profile as it reaches the shadow and darkens there; and it comes round past the hole to its far side,
+// zooming in, so the last solids fall from beyond the hole and are seen as light bends them: two pictures
+// each, on opposite sides of the shadow, drawn out into thin arcs along its edge as they freeze
 const SWING = 2.6
 const CAMERA = [
-  { cameraYaw: 6, cameraPitch: -50, cameraMoveIn: 0, cameraZoom: 1 },
-  { cameraYaw: 7, cameraPitch: -53, cameraMoveIn: 2, cameraZoom: 1.1 },
-  { cameraYaw: 8, cameraPitch: -56, cameraMoveIn: 2.8, cameraZoom: 1.15 }
+  [0, { cameraYaw: 6, cameraPitch: -50, cameraMoveIn: -4, cameraZoom: 1 }],
+  [3.5, { cameraYaw: -20, cameraPitch: -46, cameraMoveIn: -3, cameraZoom: 1.2 }],
+  [6, { cameraYaw: -75, cameraPitch: -35, cameraMoveIn: -1.5, cameraZoom: 2.2 }],
+  [9, { cameraYaw: -115, cameraPitch: -8, cameraMoveIn: 0, cameraZoom: 3 }],
+  ['end', { cameraYaw: -140, cameraPitch: 15, cameraMoveIn: 1, cameraZoom: 3.6 }]
 ]
 let released = 0
 let falls = 0
@@ -274,13 +300,13 @@ shot('noodle', () => {
   const end = start + spoken + 0.6 + HOLD
   status('known', spoken + 0.4 + HOLD)
   // The diagram swings into 3D, its well kept deep, and the matter winding down it goes
-  set({ threeDEase: SWING, ...CAMERA[0] })
+  set({ threeDEase: SWING, ...CAMERA[0][1] })
   set({ threeD: true })
   meanwhile(() => { to({ flowA: 0 }, SWING) })
   released = start + heard('noodle', 'Fall', 0.03) + 0.3
   // The line lives through this line and the next, and ends in the hole
   falls = end + long('noodlew') + 0.6 + HOLDW - released
-  PACE = timeTo(middles[LINE.length - 1] + REACH, 1) / (falls - LAST_IN)
+  PACE = seenTime((middles[LINE.length - 1] + REACH) * R_S, FROZEN) / (falls - LAST_IN)
   const rate = 24
   const steps = Math.ceil(falls * rate)
   const values = {}
@@ -294,7 +320,7 @@ shot('noodle', () => {
     const second = +(released + s).toFixed(3)
     const t = fallTime(s)
     for (const [name, middle] of [['f', middles[0]], ['h', middles[4]]]) {
-      const radius = Math.max(radiusAt(middle, t), 1)
+      const radius = seenRadius(middle * R_S, t) / R_S
       const tip = Math.max(radius - pull(radius), 1)
       const over = OVER * radius / middle
       ;[['', radius], ['t', tip]].forEach(([end, along]) => {
@@ -305,15 +331,18 @@ shot('noodle', () => {
   at(released, () => {
     // The scene drops them from here on, each from where it stands
     LINE.forEach(([shape, spin, color], index) => {
-      draw({ kind: 'body', shape, middle: COME.map(value => part(value * middles[index])), reach: REACH, spin, color, pace: part(PACE), fade: 0.6 }, falls)
+      draw({ kind: 'body', shape, middle: COME.map(value => part(value * middles[index])), reach: REACH, spin, color, pace: part(PACE), redshift: SHIFT, fade: 0.6 }, falls)
     })
   })
-  // The camera: as the swing ends it comes in to the line and turns round it, slowly, and turns on while
-  // the solids go in one after another; the second picture's dip turns 3D off
+  // The camera: as the swing ends it turns round the hole along CAMERA while the solids go in one after
+  // another. From 3 seconds into the fall the diagram gives way to the eye's view: the sheet fades out (Particles
+  // on Sheet keeps it laid, so the solids keep its camera), the Ray Traced lens bends the sky from where the
+  // camera stands, and the hole comes up to the frame's middle for the zoom round it; the second picture's dip
+  // turns 3D and the lens off
   meanwhile(() => {
     until(start + SWING)
-    to(CAMERA[1], released + 8 - now(), 'ease')
-    to(CAMERA[2], released + falls - now(), 'ease')
+    meanwhile(() => { until(released + 3); set({ lensingEnabled: true, lensingFromCamera: 1 }); to({ gridSheet: 0, blackHoleY: 0.52 }, 4) })
+    for (const [after, pose] of CAMERA.slice(1)) to(pose, released + (after === 'end' ? falls : after) - now(), 'ease')
   })
   // "your feet are pulled harder than your head": the two pulls in gold, the nearest solid's the longer
   const pulled = start + heard('noodle', 'feet', 0.27)
@@ -335,8 +364,9 @@ shot('noodlew', () => {
   const spoken = say('noodlew')
   const end = start + spoken + 0.6 + HOLDW
   status('idea', spoken + 0.4 + HOLDW)
-  // "the well itself, pulling you along W": W runs down the well's middle, under the falling line, the depth
-  // the hypothesis reads the pull as
+  // "the well itself, pulling you along W": the diagram's well comes back, faint, round the shadow the
+  // solids freeze at, and W runs down its middle, the depth the hypothesis reads the pull as
+  at(start + heard('noodlew', 'well', 0.4) - 1.2, () => { to({ gridSheet: 0.3 }, 1.2) })
   at(start + heard('noodlew', 'well', 0.4) - 0.3, () => {
     draw({ kind: 'line', points: [{ space: [0, 0, DEPTH * 0.5] }, { space: [0, 0, 0.6] }], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
     caption('W', end - now(), { at: { space: [0, 0, DEPTH * 0.3], shift: [0.7, 0] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
@@ -427,7 +457,7 @@ const grow = []
 dip(() => {
   // the camera back at the film's own framing after the fall's close shots
   set({ threeDEase: 0, threeD: false })
-  set({ cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4 })
+  set({ cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, lensingEnabled: false, lensingFromCamera: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4 })
   hide('ring')
 })
 

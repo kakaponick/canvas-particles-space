@@ -20,6 +20,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### Showing what an eye sees of a body falling in (2026-12-02)
+- Wanted / got: the solids' fall as a camera would see it, lensing and freezing included; the operator found
+  the earlier fall unreal (bodies in proper time crossing the horizon at the shadow's edge). Once the fall
+  ran by the camera's clock and every point was lensed, three framings in a row still showed nothing of it:
+  from behind the line the solids reach the hole in front of it, where lensing barely moves a picture, and
+  their light's shift turns them black on the black shadow before they get there.
+- Cause: lensing pulls a picture into arcs only for what lies beyond the hole, and the shift of light from a
+  body falling away from the camera is g^4, a hundredth of its light by 2 r_s. And Camera Pan Y moved
+  nothing in 3D: the hole stayed where Position Y anchors it, which is what moves it there.
+- Now: frame the last of a fall from the hole's far side (the camera round past the hole, the line about 8
+  degrees off its line of sight) and lower the body's `redshift` to keep it in sight; move the hole on the
+  frame in 3D with `blackHoleY`, not Pan Y. Still missing: a sentence in `knobs.md` on what Pan does in 3D.
+- Where: `films/fourth_dimension_pop/clips/10_more.js` (CAMERA, SHIFT), `src/lib/film_body.ts`.
+
 ### Solids drawn as outlines read as 2D (2026-12-02)
 - Wanted / got: 3D solids stretched by the tide; the operator saw thin wire outlines and called them 2D
   figures with no realism, after picking a lit 3D mesh at the start of the task.

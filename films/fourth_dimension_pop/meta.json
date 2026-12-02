@@ -96,6 +96,12 @@
       "agent": "Claude (claude.ai)",
       "at": "2026-12-02",
       "did": "clip 10: the 3D camera turns down over the well's rim, so the well goes down the frame and W points down"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude (claude.ai)",
+      "at": "2026-12-02",
+      "did": "Clip 10: solids seen as a camera sees them (its clock, exact lensing with a second picture, redshift); camera orbits from behind the line to the hole's far side"
     }
   ],
   "audio": {
