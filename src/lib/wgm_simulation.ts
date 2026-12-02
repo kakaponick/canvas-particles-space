@@ -57,7 +57,8 @@ export function simulateWgm(config: WgmConfig): WgmResult {
   const incidence = Math.min(89.9, Math.max(0.1, config.incidenceDeg)) * Math.PI / 180
   const critical = Math.asin(1 / n)
   const criticalAngleDeg = critical * 180 / Math.PI
-  const azimuthalOrder = Math.max(1, Math.round(2 * Math.PI * n * radius / wavelengthUm))
+  // The azimuthal phase is set by the tangential wavevector at the ray's impact parameter.
+  const azimuthalOrder = Math.max(1, Math.round(2 * Math.PI * n * radius * Math.sin(incidence) / wavelengthUm))
 
   // Start just inside the surface. The initial ray travels tangent to the equatorial plane.
   let position: Vec3 = [0, 0, radius * Math.sin(incidence) * (1 - 1e-7)]
