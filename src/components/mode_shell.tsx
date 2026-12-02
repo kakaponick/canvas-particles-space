@@ -79,9 +79,16 @@ export function FilmToggle ({ className }: { className: string }) {
 export function WgmToggle ({ className }: { className: string }) {
   const open = useWgmStore(state => state.open)
   const setOpen = useWgmStore(state => state.setOpen)
+  const setFractalOpen = useFractalStore(state => state.setOpen)
+  const setFilmOpen = useFilmStore(state => state.setOpen)
+  const toggle = () => {
+    const next = !open
+    if (next) { setFractalOpen(false); setFilmOpen(false) }
+    setOpen(next)
+  }
   return (
     <Button variant="outline" size="icon" data-wgm-toggle="" aria-label="Optical lab" aria-expanded={open}
-      title={open ? 'Close optical lab' : 'Optical lab'} onClick={() => setOpen(!open)} className={className}>
+      title={open ? 'Close optical lab' : 'Optical lab'} onClick={toggle} className={className}>
       <Orbit aria-hidden="true" className="h-4 w-4" />
     </Button>
   )
