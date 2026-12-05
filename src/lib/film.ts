@@ -2587,13 +2587,17 @@ Recipes
   Real black hole:         "preset": "Schwarzschild", "intro": false
   Curved space sheet:      "settings": { "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 3 }
   A ring of matter:        "intro": false, "warmup": 8, "settings": { "gravityInertia": 0.92, "orbitalStrength": 90,
-                             "gravityStrength": 5, "gravityReach": 8, "baseSpeed": 1, "trailIntensity": 0.08 }
+                             "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 1, "trailIntensity": 0.08 }
                            (a grown look: inertia keeps the speed gravity gives, the swirl turns it, and near passes
-                           close into a bright ring round the shadow; the warm-up gathers it before the first frame)
-  Matter on the sheet:     "intro": false, "warmup": 8, "settings": { "gridSheet": 0.85, "gridTilt": 66, "gridDepth": 6,
-                             "blackHoleY": 0.7, "gridRide": 1, "gravityReach": 9, "lensingEnabled": false }
-                           (a grown look: matter lives in the hole's equator, a disc circling on the sheet that
-                           plunges down the throat; the setup and the motions on it are in
+                           close into a bright ring three radii from the hole, at any frame size; the warm-up
+                           gathers it before the first frame. gravityStrength is a multiple of the gravity the
+                           orbiting stars move by, 1 the real thing)
+  Matter on the sheet:     "intro": false, "warmup": 8, "settings": { "threeD": false, "gridSheet": 0.85, "gridTilt": 66,
+                             "gridDepth": 6, "blackHoleY": 0.7, "gridRide": 1, "gravityReach": 9,
+                             "fieldViscosity": 0.2, "lensingEnabled": false }
+                           (a grown look: matter lives in the hole's equator, a disc circling on the sheet whose
+                           inner edge Viscosity winds over the rim of the throat, where it fades down the wall; the
+                           setup and the motions on it are in
                            .claude/skills/space-scene/references/films.md, "On the sheet")
   Lens made visible:       "settings": { "gridSky": 0.5 }
   Stars on tight orbits:   "settings": { "orbitCount": 12, "orbitEccentricity": 0.7, "orbitTrail": 10 }

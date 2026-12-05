@@ -68,7 +68,7 @@ shadow, with the streaks farther out swinging into it:
 
 ```json
 { "duration": 2, "size": "720p", "intro": false, "warmup": 8,
-  "settings": { "gravityInertia": 0.92, "orbitalStrength": 90, "gravityStrength": 5, "gravityReach": 8,
+  "settings": { "gravityInertia": 0.92, "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8,
                 "baseSpeed": 1, "trailIntensity": 0.08 } }
 ```
 
@@ -81,7 +81,8 @@ shadow, with the streaks farther out swinging into it:
   the flat mode, `threeD` false, does) with every other layer off, `fieldEnabled` on. A particle look
   keeps the particles moving (a flight, or gravity that moves them), since what stands still draws nothing.
 - Draw it as one still at second 1: `space_preview` with `"at": [1], "still": true`, or
-  `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape; a dim look (a slow fall, the far
+  `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape, and the orbits too: the
+  field's gravity draws the same picture at any frame size (knobs.md, section 3). A dim look (a slow fall, the far
   field) is judged for brightness in a still at the film's own size, since thin strokes thin further in a
   contact sheet.
 
@@ -95,7 +96,7 @@ particle keeps, swept over the ring above:
 
 ```json
 { "duration": 15, "size": "720p", "intro": false, "warmup": 8,
-  "settings": { "orbitalStrength": 90, "gravityStrength": 5, "gravityReach": 8, "baseSpeed": 1,
+  "settings": { "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 1,
                 "trailIntensity": 0.08 },
   "tracks": { "gravityInertia": [[0, 0], [5, 0.5, "hold"], [10, 0.9, "hold"]] } }
 ```

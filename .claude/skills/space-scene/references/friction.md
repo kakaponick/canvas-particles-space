@@ -95,7 +95,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: a clip whose one line is the thought turns its subtitles off (`film({ subtitles: false })`) and
   draws the line as the scene's own title in its place (`titleOffset` 0.3 at 9:16), solid letters
   (`titleDust` 0, `titleGlow` 1.5, `titleSize` 0.7), falling into the hole on its word (`titleExit`
-  'Falls into the black hole'; the pull is Gravity / 2.5, so the hole needs Gravity). Still missing: a
+  'Falls into the black hole'; the pull is Gravity's own multiple, so the hole needs Gravity). Still missing: a
   piece of the subtitles handed to the title's fall at its last word, which a clip of several lines needs.
   A thought of a few words can instead be the field's own words (`shapeA` as text), let go into the hole.
 - Where: the thoughts and `drop` in clip 3 of `films/meditation_4d` at commit 0218510.
@@ -207,6 +207,31 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   (3.447..3.5) and 3.1, 2.9 and 2.5 are taken within four turns, at steps of 0.12 and 0.02 alike.
 - Where: `pullMain`, `kick` in `src/lib/orbiters.ts`.
 
+### Reading where a ring stands off a tracer's still (2026-12-05)
+- Wanted / got: the radius of the ring Inertia closes, to test the law of knobs.md section 3 ("Where that
+  ring stands") at three inertias; the flat tracers' rings stood a whole radius outside the law's (3.1, 4.1
+  and 5.4 radii for 2.2, 3.2 and 4.3), which read as a law misunderstood.
+- Cause: the default lens draws the flat field as if it lay behind the hole, so a ring is seen where a
+  point lens images it, farther out; with `lensingEnabled` false the rings peaked at 2.1, 3.1 and 4.4.
+  And no tool reads a radius off a still: the eye is good to half a radius at 720p.
+- Now: measure a place round the hole in a tracer with `lensingEnabled` false (section 3 now gives both
+  sets of numbers), and from the still's pixels, not by eye: the mean brightness of rings a quarter of a
+  radius wide round the hole's centre (R is `blackHoleSize` percent of the short side), with Pillow and
+  numpy. Still missing: that profile from `space.mjs` itself, beside `still`.
+- Where: `gravityInertia`, `orbitalStrength`, `lensingEnabled`; `space.mjs still`.
+
+### Matter on the sheet reached the throat only by Viscosity (2026-12-05)
+- Wanted / got: the guide's recipe "Matter on the sheet" and the rows of films.md, "On the sheet", drawn
+  again under the step that is a kick, then a move; the default `fieldViscosity` 0.01 and 0.05 left the
+  throat's wall bare, and the recipe, which did not set `threeD` false, drew the sheet standing on edge
+  from the 3D camera's default place (`gridTilt` does nothing there).
+- Cause: an orbit now holds, so nothing but Viscosity brings a circling disc to the last stable orbit, and
+  at `gravityStrength` 1 an orbit five radii out takes 11 s, longer than a warm-up.
+- Now: a shot of matter draining into the throat takes `fieldViscosity` 0.15 to 0.2 (its top) or
+  `gridRideOrbit` below 1, and the flat setup names `threeD` false. Still missing: a Viscosity above 0.2
+  for a disc that must drain within a few seconds at `gravityStrength` 1.
+- Where: `fieldViscosity`, `gridRideOrbit`, `gridRide`; FILM_GUIDE in `src/lib/film.ts`.
+
 ### The sheet's camera did nothing once 3D became the default (2026-11-30)
 - Wanted / got: The Fourth Dimension's well tipping over at 2:00 to 2:30; the operator found it seen straight
   from above in the film mode, and the arrows and axes laid on the sheet lying where no well was.
@@ -229,11 +254,12 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 ### A banknote let go into a pull went dark halfway down (2026-11-29)
 - Wanted / got: a shape released into a pull below the frame (Pull Falloff 0, Inertia 0.97) pouring down as
   a waterfall; got the particles browning and going out a third of the way down.
-- Cause: inertia 0.97 keeps 33 times the pull's push as the top speed, past 20 px a 60th of a second, near
-  the scene's speed of light (1.2 short sides a second, about 21.6 px a 60th at 1080), where the Doppler
+- Cause: inertia 0.97 keeps 33 times the pull's push as the top speed, near the field's speed of light
+  (sqrt(Gravity) × 1.2 short sides a second, 21.6 px a 60th at 1080 and Gravity 1), where the Doppler
   factor (`particleDoppler`) dims and reddens a stroke.
-- Now: hold the top speed under about half of that (Inertia 0.92 at Gravity 2), and turn `particleDoppler`
-  to 0 for a fall that is a picture, not a body near the speed of light.
+- Now: hold the top speed to about two thirds of that (Inertia 0.92 at Gravity 1.2: at Pull Falloff 0 the
+  top speed is 1.04 Gravity / (1 - Inertia) px a 60th at 1080), and turn `particleDoppler` to 0 for a fall
+  that is a picture, not a body near the speed of light.
 - Where: `drop` in clip 3 of `films/meditation_4d` at commit 0218510.
 
 ### Timing a pass on the graphics card (2026-11-28)
