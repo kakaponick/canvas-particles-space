@@ -176,6 +176,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### Whether an orbit holds in the field's step could not be read in numbers (2026-12-05)
+- Wanted / got: to know whether the field's step keeps a circular orbit; the step runs on the card and
+  nothing reads a particle back, so its arithmetic was copied into a Node script, which showed the step
+  then in use drawing a circle three radii out into the hole within one turn, a fault no still had told
+  apart from Viscosity. The shader's own text was then checked by stills alone.
+- Cause: the pull was taken where the particle's old speed would have carried it; and a disc that drains
+  is refilled by Orbit Birth, so it looks steady.
+- Now: the still that tells is a ring with no way to refill or thicken: `fieldOrbit` 1, `fieldOrbitSpread`
+  0, `fieldOrbitScatter` 0, `fieldOrbitThick` 0, `fieldViscosity` 0, `baseSpeed` 0; it stays a thin circle
+  while orbits hold. For numbers, copy the kick and the move of `stepSpace` into a throwaway script. Still
+  missing: a script that runs the step's shader on a handful of particles and prints their records.
+- Where: `stepFlat`, `stepSpace` in `src/lib/field_step.ts`.
+
 ### The sheet's camera did nothing once 3D became the default (2026-11-30)
 - Wanted / got: The Fourth Dimension's well tipping over at 2:00 to 2:30; the operator found it seen straight
   from above in the film mode, and the arrows and axes laid on the sheet lying where no well was.
@@ -254,6 +267,15 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `PAIR`, `WAVES` in `films/fourth_dimension_pop/clips/08_ripple.js`.
 
 ## The tools and the machine
+
+### A lab film with a key its script does not take went to the operator's screen (2026-12-05)
+- Wanted / got: a lab film of matter in orbit on the operator's screen, then its stills; the script's
+  `film()` held `intro: false, warmup: 0`, which a JSON film takes and a script does not. `screen.mjs live`
+  showed it without a word, and only the preview after it said "Unknown key film(): intro".
+- Cause: `live` checks nothing of the film it shows, and a script has no opening to leave out.
+- Now: `space.mjs check <film>` before `screen.mjs live`; it reads the timeline and draws nothing, so the
+  operator still sees the simulation first. Still missing: `live` refusing a film that does not check.
+- Where: `scripts/screen.mjs`, `film()` in `src/lib/film_script.ts`.
 
 ### Constants of the composite turned into uniforms cost a scene that draws none of them (2026-12-05)
 - Wanted / got: knobs for numbers the composite shader held as constants (how much finer and fainter each
