@@ -641,7 +641,7 @@ and `frameDrag` above 0 and particles within a few radii; the sky's lean needs `
   fades its light before it fills the frame (a lit ball that grew to the frame's edges measured a gold flash,
   mean brightness 30 to 108 and back in half a second), brings `neutronSurface` down to 1 as it darkens so the
   dark disc lands on the shadow's edge, then shrinks Black Hole Size to 0 over a few tenths of a second, the
-  shadow closing like an iris (clip 1 of the first cut of `films/meditation_4d`, before commit 11fdd5f: its
+  shadow closing like an iris (clip 1 of the first cut of the film meditation_4d, since removed, before commit 11fdd5f: its
   YOU light, surface and size).
 
 ### A white hole: the shadow lit as its surface

@@ -110,13 +110,12 @@ function StylizedLens ({ children, repeat = false }: { children: ReactNode, repe
   const traced = useParticleStore(state => state.lensingTraced)
   return (
     <SettingsGroup label="Stylized Lens">
-      {traced && !repeat && <p data-settings-note="" className="pl-3 font-mono text-[0.6875rem] leading-5 text-text-light/80">STYLIZED ONLY · Ray Traced ignores these</p>}
+      {traced && !repeat && <p data-settings-note="" className="pl-3 font-mono text-[0.6875rem] leading-5 text-text-light/80">RAY TRACED · these have no effect</p>}
       {children}
     </SettingsGroup>
   )
 }
 
-// The 3D switch heads its section: the camera's sliders below it only matter while it is on
 function ParticlesSection ({ children }: { children: ReactNode }) {
   const on = useParticleStore(state => state.fieldEnabled)
   const toggle = useParticleStore(state => state.toggleField)
@@ -127,6 +126,7 @@ function ParticlesSection ({ children }: { children: ReactNode }) {
   )
 }
 
+// The 3D switch heads its section: the camera's sliders below it only matter while it is on
 function ThreeDSection ({ children }: { children: ReactNode }) {
   const on = useParticleStore(state => state.threeD)
   const toggle = useParticleStore(state => state.toggleThreeD)
@@ -161,35 +161,61 @@ function SettingsBody () {
           <FrameRateControl />
         </SettingsSection>
 
+        <SettingsSection id="camera">
+          {/* Where the picture looks in either view: its zoom and pan; then which of a pair it follows, the
+            frame's size in metres, and how far it may jump in a frame before the trails start afresh */}
+          <SettingSlider field="cameraZoom" />
+          <SettingSlider field="cameraX" />
+          <SettingSlider field="cameraY" />
+          <SettingsFine>
+            <SettingSlider field="cameraPair" />
+            <SettingSlider field="frameMetres" />
+            <SettingsGroup label="Trail Cuts">
+              <SettingSlider field="cameraCutZoom" />
+              <SettingSlider field="cameraCutShift" />
+              <SettingSlider field="cameraCutTurn" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
         <ThreeDSection>
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
           <SettingsFine>
-            {/* Where the camera stands and looks beyond its circle, the column, how the lens takes over what lies
-              behind the holes and how what stands in front of them is laid over them, then how the camera
-              gets to its place and what counts as its cut */}
-            <SettingSlider field="cameraFloat" />
-            <SettingSlider field="cameraBank" />
-            <SettingSlider field="cameraRoll" />
-            <SettingSlider field="cameraLookYaw" />
-            <SettingSlider field="cameraLookPitch" />
-            <SettingSlider field="cameraMoveRight" />
-            <SettingSlider field="cameraMoveUp" />
-            <SettingSlider field="cameraMoveIn" />
-            <SettingSlider field="threeDEndFade" />
-            <SettingSlider field="threeDFrontDepth" />
-            <SettingSlider field="threeDFrontCurve" />
-            <SettingSlider field="threeDFrontBend" />
-            <SettingSlider field="threeDFrontBetween" />
-            <SettingSlider field="threeDFrontReach" />
-            <SettingSlider field="threeDFrontReachBare" />
-            <SettingSlider field="threeDFrontLetGo" />
-            <SettingSlider field="threeDFrontAdd" />
-            <SettingSlider field="threeDFrontWaves" />
-            <SettingSlider field="threeDNearest" />
+            {/* How the camera gets into 3D, where it looks and stands beyond its circle and how it sways, the
+              column of the field, then how the lens takes over what lies behind the holes and how what stands
+              in front of them is laid over them */}
             <SettingSlider field="threeDEase" />
-            <SettingSlider field="cameraCutTurn" />
+            <SettingsGroup label="Look">
+              <SettingSlider field="cameraLookYaw" />
+              <SettingSlider field="cameraLookPitch" />
+              <SettingSlider field="cameraRoll" />
+            </SettingsGroup>
+            <SettingsGroup label="Move">
+              <SettingSlider field="cameraMoveRight" />
+              <SettingSlider field="cameraMoveUp" />
+              <SettingSlider field="cameraMoveIn" />
+            </SettingsGroup>
+            <SettingsGroup label="Sway">
+              <SettingSlider field="cameraFloat" />
+              <SettingSlider field="cameraBank" />
+            </SettingsGroup>
+            <SettingsGroup label="Field Column">
+              <SettingSlider field="threeDEndFade" />
+              <SettingSlider field="threeDNearest" />
+            </SettingsGroup>
+            <SettingsGroup label="Front Layers">
+              <SettingSlider field="threeDFrontDepth" />
+              <SettingSlider field="threeDFrontCurve" />
+              <SettingSlider field="threeDFrontBend" />
+              <SettingSlider field="threeDFrontBetween" />
+              <SettingSlider field="threeDFrontReach" />
+              <SettingSlider field="threeDFrontReachBare" />
+              <SettingSlider field="threeDFrontLetGo" />
+              <SettingSlider field="threeDFrontAdd" />
+              <SettingSlider field="threeDFrontWaves" />
+            </SettingsGroup>
           </SettingsFine>
         </ThreeDSection>
 
@@ -214,10 +240,22 @@ function SettingsBody () {
               <ColorPalette />
             </SettingsSearchable>
           </SettingsGroup>
+          {/* The share of the field born in orbit round the hole, which gravity alone moves */}
+          <SettingsGroup label="Orbiting Matter">
+            <SettingSlider field="fieldOrbit" />
+            <SettingSlider field="fieldOrbitRadius" />
+            <SettingSlider field="fieldOrbitSpread" />
+            <SettingSlider field="fieldViscosity" />
+          </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />
             <SettingSlider field="scaleFlight" />
             <SettingSlider field="particleSizeMin" />
+            <SettingsGroup label="Orbiting Matter">
+              <SettingSlider field="fieldOrbitThick" />
+              <SettingSlider field="fieldOrbitScatter" />
+              <SettingSlider field="fieldOrbitSecond" />
+            </SettingsGroup>
           </SettingsFine>
         </ParticlesSection>
 
@@ -262,13 +300,15 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="lighting">
-          {/* Brightness, then the opacity range, then the pulse */}
+          {/* Brightness, then the shift of light by gravity and by speed, the opacity range and the pulse */}
           <SettingSlider field="baseBrightness" />
           <SettingSlider field="speedGlow" />
           <SettingSlider field="particleLightSpread" />
-          <SettingSlider field="gravityRedshift" />
-          <SettingSlider field="particleDoppler" />
           <SettingSlider field="depthFade" />
+          <SettingsGroup label="Shift">
+            <SettingSlider field="gravityRedshift" />
+            <SettingSlider field="particleDoppler" />
+          </SettingsGroup>
           <SettingsGroup label="Opacity">
             <SettingSlider field="minOpacity" />
             <SettingSlider field="maxOpacity" />
@@ -279,8 +319,10 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="speedGlowKnee" />
-            <SettingSlider field="particleBeam" />
-            <SettingSlider field="particleDopplerTint" />
+            <SettingsGroup label="Shift">
+              <SettingSlider field="particleBeam" />
+              <SettingSlider field="particleDopplerTint" />
+            </SettingsGroup>
             {/* The tint of a fast flight, the same shift seen over the whole field: its colors, then where and
               when it shows */}
             <SettingsGroup label="Flight Tint">
@@ -296,25 +338,10 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="black-hole">
-          {/* The hole itself and its spin, then its pull, then where it sits */}
+          {/* The hole itself, then its spin, its pull, where it sits, and its shadow lit as a white hole's */}
           <SettingSlider field="blackHoleSize" />
           <SettingSlider field="horizonScale" />
           <SettingSlider field="blackHoleDepth" />
-          <SettingsGroup label="Neutron Star" quiet>
-            <SettingSlider field="neutronStar" />
-            <SettingSlider field="neutronSurface" />
-          </SettingsGroup>
-          {/* A planet in the hole's stead: its surface, the place of its map that faces the camera, its turn
-            and its sun */}
-          <SettingsGroup label="Planet" quiet>
-            <SettingSlider field="planet" />
-            <SettingSlider field="planetSurface" />
-            <SettingSlider field="planetLatitude" />
-            <SettingSlider field="planetLongitude" />
-            <SettingSlider field="planetSpin" />
-            <SettingSlider field="planetSunX" />
-            <SettingSlider field="planetSunY" />
-          </SettingsGroup>
           <SettingsGroup label="Spin" quiet>
             <SettingSlider field="blackHoleSpin" />
             <SettingSlider field="spinTilt" />
@@ -323,84 +350,97 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsGroup label="Gravity" quiet>
             <SettingSlider field="gravityStrength" />
-            <SettingSlider field="orbitalStrength" />
-            <SettingSlider field="gravityInertia" />
             <SettingSlider field="gravityReach" />
             <SettingSlider field="gravityDepth" />
-          </SettingsGroup>
-          {/* Matter born in orbit, which gravity alone moves */}
-          <SettingsGroup label="Orbiting Matter">
-            <SettingSlider field="fieldOrbit" />
-            <SettingSlider field="fieldOrbitRadius" />
-            <SettingSlider field="fieldOrbitSpread" />
-            <SettingSlider field="fieldViscosity" />
+            <SettingSlider field="gravityInertia" />
+            <SettingSlider field="orbitalStrength" />
           </SettingsGroup>
           <SettingsGroup label="Position">
             <FollowCursorRow />
             <SettingSlider field="blackHoleX" setter="setBlackHoleX" />
             <SettingSlider field="blackHoleY" setter="setBlackHoleY" />
           </SettingsGroup>
-          <SettingsGroup label="Camera">
-            <SettingSlider field="cameraZoom" />
-            <SettingSlider field="cameraX" />
-            <SettingSlider field="cameraY" />
+          <SettingsGroup label="White Hole" quiet>
+            <SettingSlider field="whiteHole" />
+            <SettingColor field="whiteHoleColor" />
           </SettingsGroup>
           <SettingsFine>
-            {/* How the pull falls, then the spin's drag: its sweep, its push along the sight, its fall, and the
-              axis it gives the swirl, then how the hole follows the cursor, then the camera between a pair and
-              what counts as its cut */}
-            <SettingsGroup label="Gravity">
-              <SettingSlider field="gravityFalloff" />
-              <SettingSlider field="gravityRelativity" />
-              <SettingSlider field="gravityDepthBell" />
-            </SettingsGroup>
-            <SettingsGroup label="Orbiting Matter">
-              <SettingSlider field="fieldOrbitThick" />
-              <SettingSlider field="fieldOrbitScatter" />
-              <SettingSlider field="fieldOrbitSecond" />
-            </SettingsGroup>
-            <SettingsGroup label="Frame Drag">
+            {/* The groups above, each continued: the spin's drag (its sweep, its push along the sight, its
+              fall, the axis it gives the swirl), how the pull falls, then how the hole follows the cursor */}
+            <SettingsGroup label="Spin">
               <SettingSlider field="frameDragSweep" />
               <SettingSlider field="frameDragSight" />
               <SettingSlider field="frameDragFalloff" />
               <SettingSlider field="orbitalSpinFollow" />
               <SettingSlider field="orbitalSpinFollowCurve" />
             </SettingsGroup>
-            <SettingsGroup label="Cursor">
+            <SettingsGroup label="Gravity">
+              <SettingSlider field="gravityFalloff" />
+              <SettingSlider field="gravityRelativity" />
+              <SettingSlider field="gravityDepthBell" />
+            </SettingsGroup>
+            <SettingsGroup label="Position">
               <SettingSlider field="followFrequency" />
             </SettingsGroup>
-            <SettingsGroup label="Camera">
-              <SettingSlider field="cameraPair" />
-              <SettingSlider field="cameraCutZoom" />
-              <SettingSlider field="cameraCutShift" />
-            </SettingsGroup>
-            <SettingsGroup label="Neutron Star">
+          </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="neutron-star">
+          {/* A star in the hole's stead: its light, its surface, its turn and its colour; then its veins, the
+            plasma between them, and its rim and glow */}
+          <SettingSlider field="neutronStar" />
+          <SettingSlider field="neutronSurface" />
+          <SettingSlider field="neutronTurn" />
+          <SettingColor field="neutronColor" />
+          <SettingsFine>
+            <SettingsGroup label="Veins">
               <SettingSlider field="neutronVeins" />
               <SettingSlider field="neutronVeinSharp" />
               <SettingSlider field="neutronVeinLight" />
+              <SettingColor field="neutronVeinColor" />
               <SettingSlider field="neutronWarp" />
               <SettingSlider field="neutronLayers" />
               <SettingSlider field="neutronBranch" />
               <SettingSlider field="neutronCore" />
+              <SettingColor field="neutronCoreColor" />
+            </SettingsGroup>
+            <SettingsGroup label="Plasma">
               <SettingSlider field="neutronStir" />
               <SettingSlider field="neutronFlow" />
               <SettingSlider field="neutronCross" />
+            </SettingsGroup>
+            <SettingsGroup label="Rim &amp; Glow">
               <SettingSlider field="neutronLimb" />
               <SettingSlider field="neutronShade" />
               <SettingSlider field="neutronGlow" />
               <SettingSlider field="neutronGlowLight" />
-              <SettingSlider field="neutronTurn" />
-              <SettingColor field="neutronColor" />
-              <SettingColor field="neutronVeinColor" />
-              <SettingColor field="neutronCoreColor" />
             </SettingsGroup>
-            {/* The planet's rarely moved numbers: its roll, its night and air, and its swing at a phone's tilt */}
-            <SettingsGroup label="Planet">
+          </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="planet">
+          {/* A planet in the hole's stead: its light, its surface and its turn, the place of its map that faces
+            the camera, its sun; then its roll and swing, and its night and air */}
+          <SettingSlider field="planet" />
+          <SettingSlider field="planetSurface" />
+          <SettingSlider field="planetSpin" />
+          <SettingsGroup label="Facing">
+            <SettingSlider field="planetLatitude" />
+            <SettingSlider field="planetLongitude" />
+          </SettingsGroup>
+          <SettingsGroup label="Sun">
+            <SettingSlider field="planetSunX" />
+            <SettingSlider field="planetSunY" />
+          </SettingsGroup>
+          <SettingsFine>
+            <SettingsGroup label="Facing">
               <SettingSlider field="planetRoll" />
+              <SettingSlider field="planetParallax" />
+            </SettingsGroup>
+            <SettingsGroup label="Night &amp; Air">
               <SettingSlider field="planetNight" />
               <SettingSlider field="planetHaze" />
               <SettingColor field="planetHazeColor" />
-              <SettingSlider field="planetParallax" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
@@ -411,12 +451,14 @@ function SettingsBody () {
           <SettingSlider field="companionSpeed" />
           <SettingSlider field="companionWaves" />
           <SettingsFine>
-            {/* The plane of the orbit, the last turns, what the merger leaves, the second hole's own spin, its ring and
-              lens, how two at different depths see each other, then the plane a hole alone rings in */}
+            {/* The plane of the orbit and its last turns, what the merger leaves, the second hole's own spin, its
+              ring and lens, how two at different depths see each other, then the plane a hole alone rings in */}
             <SettingsGroup label="Orbit">
               <SettingSlider field="companionTilt" />
               <SettingSlider field="companionNode" />
               <SettingSlider field="companionClosest" />
+            </SettingsGroup>
+            <SettingsGroup label="Merger">
               <SettingSlider field="companionSpin" />
               <SettingSlider field="companionOval" />
               <SettingSlider field="companionHandover" />
@@ -447,12 +489,19 @@ function SettingsBody () {
         </SettingsSection>
 
         <PhotonRingSection>
+          {/* The ring's light, colour and line, its bright side with the tints of its two sides, then what
+            lights it */}
           <SettingSlider field="ringBrightness" />
+          <SettingColor field="ringColor" />
           <SettingSlider field="ringGlow" />
           <SettingSlider field="ringWidth" />
-          <SettingSlider field="ringDoppler" />
-          <SettingSlider field="ringSide" />
-          <SettingSlider field="ringSpinFollow" />
+          <SettingsGroup label="Bright Side">
+            <SettingSlider field="ringDoppler" />
+            <SettingSlider field="ringSide" />
+            <SettingSlider field="ringSpinFollow" />
+            <SettingColor field="ringColorApproaching" />
+            <SettingColor field="ringColorReceding" />
+          </SettingsGroup>
           <SettingsGroup label="Infall" quiet>
             <InfallFeedRow />
             <SettingSlider field="ringBase" />
@@ -461,12 +510,8 @@ function SettingsBody () {
             <SettingSlider field="ringFlowSpeed" />
           </SettingsGroup>
           <SettingsFine>
-            {/* Its colors, the line, the glow's shape, then what feeds it */}
-            <SettingsGroup label="Colors">
-              <SettingColor field="ringColor" />
-              <SettingColor field="ringColorApproaching" />
-              <SettingColor field="ringColorReceding" />
-            </SettingsGroup>
+            {/* The line, the glow's shape, then what each thing that falls in leaves: a particle of the field,
+              an orbiting star, a flow */}
             <SettingsGroup label="Line">
               <SettingSlider field="ringWidthMin" />
               <SettingSlider field="ringOffset" />
@@ -485,6 +530,8 @@ function SettingsBody () {
               <SettingSlider field="ringStarFlare" />
               <SettingSlider field="ringStarSpread" />
               <SettingSlider field="ringStarSides" />
+              <SettingSlider field="flowRingFeed" />
+              <SettingSlider field="flowRingFlicker" />
             </SettingsGroup>
           </SettingsFine>
         </PhotonRingSection>
@@ -519,7 +566,7 @@ function SettingsBody () {
         </LensingSection>
 
         <SettingsSection id="orbiting-stars">
-          {/* How many and on what orbits, their pace, then their look */}
+          {/* How many and on what orbits, their pace, where the hole tears them, then their look */}
           <SettingSlider field="orbitCount" />
           <SettingSlider field="orbitSize" />
           <SettingSlider field="orbitEccentricity" />
@@ -530,7 +577,7 @@ function SettingsBody () {
             <SettingSlider field="orbitStarSize" />
           </SettingsGroup>
           <SettingsFine>
-            {/* How the orbits are made, then what the stars do on them */}
+            {/* How the orbits are made and swung, how a star lights up, then what a torn star leaves */}
             <SettingsGroup label="Orbits">
               <SettingSlider field="orbitSizeSpread" />
               <SettingSlider field="orbitEccentricitySpread" />
@@ -540,10 +587,12 @@ function SettingsBody () {
               <SettingSlider field="orbitRetrograde" />
               <SettingSlider field="orbitClosest" />
               <SettingSlider field="orbitEscape" />
-            </SettingsGroup>
-            <SettingsGroup label="Stars">
               <SettingSlider field="orbitDrag" />
+            </SettingsGroup>
+            <SettingsGroup label="Look">
               <SettingSlider field="orbitFadeIn" />
+            </SettingsGroup>
+            <SettingsGroup label="Tidal Debris">
               <SettingSlider field="orbitTidalShare" />
               <SettingSlider field="orbitTidalSpread" />
             </SettingsGroup>
@@ -571,33 +620,45 @@ function SettingsBody () {
             <SettingSlider field="flowArmTurn" />
           </SettingsGroup>
           <SettingsFine>
-            {/* The band's width, the trail and the stroke of each flow, which hole it turns round, the side its tilt brings up and how far it faces the camera, its path's law, and its thickness and the disc's shape */}
+            {/* Each flow: its true size, then its path's law and the band it starts in, its stroke, the plane it
+              turns in, the disc's shape and its spiral arms */}
             {FLOW_KEYS.map((keys) => (
               <SettingsGroup key={keys.slot} label={`Flow ${keys.slot}`}>
-                <SettingSlider field={keys.spread} />
-                <SettingSlider field={keys.trail} />
-                <SettingSlider field={keys.size} />
-                <SettingSlider field={keys.pair} />
-                <SettingSlider field={keys.node} />
-                <SettingSlider field={keys.face} />
-                <SettingSlider field={keys.fall} />
-                <SettingSlider field={keys.falloff} />
-                <SettingSlider field={keys.thick} />
-                <SettingSlider field={keys.flare} />
-                <SettingSlider field={keys.bell} />
-                <SettingSlider field={keys.arms} />
-                <SettingSlider field={keys.armWidth} />
-                <SettingSlider field={keys.armPitch} />
                 <SettingSlider field={keys.metres} />
+                <SettingsGroup label="Path">
+                  <SettingSlider field={keys.spread} />
+                  <SettingSlider field={keys.fall} />
+                  <SettingSlider field={keys.falloff} />
+                </SettingsGroup>
+                <SettingsGroup label="Stroke">
+                  <SettingSlider field={keys.trail} />
+                  <SettingSlider field={keys.size} />
+                </SettingsGroup>
+                <SettingsGroup label="Plane">
+                  <SettingSlider field={keys.pair} />
+                  <SettingSlider field={keys.node} />
+                  <SettingSlider field={keys.face} />
+                </SettingsGroup>
+                <SettingsGroup label="Disc">
+                  <SettingSlider field={keys.thick} />
+                  <SettingSlider field={keys.flare} />
+                  <SettingSlider field={keys.bell} />
+                </SettingsGroup>
+                <SettingsGroup label="Arms">
+                  <SettingSlider field={keys.arms} />
+                  <SettingSlider field={keys.armWidth} />
+                  <SettingSlider field={keys.armPitch} />
+                </SettingsGroup>
               </SettingsGroup>
             ))}
-            {/* What every flow shares: the frame's size in metres for a flow measured in them, the plane round a pair, the draws of a disc's heights, the fades, brightness and trail, the 3D near fade, the seed and the ring; then how the traced disc hides and shifts */}
+            {/* What every flow shares: the plane round a pair, the draws of a disc's heights and the seed, the
+              fades, brightness and trail with the 3D near fade; then how the traced disc hides and shifts */}
             <SettingsGroup label="All Flows">
-              <SettingSlider field="frameMetres" />
               <SettingSlider field="flowPairPlane" />
               <SettingSlider field="flowLiftPower" />
               <SettingSlider field="flowPhaseSpread" />
               <SettingSlider field="flowLiftRenew" />
+              <SettingSlider field="flowSeed" />
             </SettingsGroup>
             <SettingsGroup label="Fades">
               <SettingSlider field="flowFadeIn" />
@@ -606,11 +667,6 @@ function SettingsBody () {
               <SettingSlider field="flowTrailFade" />
               <SettingSlider field="flowNearFade" />
               <SettingSlider field="flowNearGone" />
-            </SettingsGroup>
-            <SettingsGroup label="Seed &amp; Ring">
-              <SettingSlider field="flowSeed" />
-              <SettingSlider field="flowRingFeed" />
-              <SettingSlider field="flowRingFlicker" />
             </SettingsGroup>
             <SettingsGroup label="Traced Disc">
               <SettingSlider field="flowTraceHide" />
@@ -622,35 +678,16 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="space-grid">
-          {/* The sheet and its shape, the flash running over it, the lattice and its shape, the grid behind the lens and its pull, then the cell the sheet and that grid share, the grid on the horizon and its cells, then the colour of all four */}
+          {/* The sheet and its shape, the share of the field that lives on it, the lattice, the grid behind the
+            lens and the grid on the horizon, then the colour and the cell they share */}
           <SettingSlider field="gridSheet" />
           <SettingSlider field="gridTilt" />
           <SettingSlider field="gridDepth" />
           <SettingSlider field="gridRings" />
-          <SettingSlider field="gridRide" />
-          <SettingSlider field="gridRideOrbit" />
           <SettingSlider field="gridThroatGlow" />
-          <SettingSlider field="gridLight" />
-          <SettingsGroup label="Light Front" quiet>
-            <SettingSlider field="gridFront" />
-            <SettingSlider field="gridFrontRun" />
-            <SettingSlider field="gridFrontX" />
-            <SettingSlider field="gridFrontY" />
-            <SettingSlider field="gridFrontPhotons" />
-            <SettingSlider field="gridBeams" />
-            <SettingSlider field="gridBeamRun" />
-          </SettingsGroup>
-          {/* Sheet Marks: the traced path of light and its straight twin, where they run from and to, the spin's axis, the drag's rings */}
-          <SettingsGroup label="Sheet Marks">
-            <SettingSlider field="lightPath" />
-            <SettingSlider field="lightPathRun" />
-            <SettingSlider field="lightPathStraight" />
-            <SettingSlider field="lightPathSourceX" />
-            <SettingSlider field="lightPathSourceY" />
-            <SettingSlider field="lightPathObserverX" />
-            <SettingSlider field="lightPathObserverY" />
-            <SettingSlider field="spinAxisLine" />
-            <SettingSlider field="dragRings" />
+          <SettingsGroup label="Particles on Sheet" quiet>
+            <SettingSlider field="gridRide" />
+            <SettingSlider field="gridRideOrbit" />
           </SettingsGroup>
           <SettingsGroup label="Lattice" quiet>
             <SettingSlider field="gridLattice" />
@@ -660,96 +697,50 @@ function SettingsBody () {
           <SettingsGroup label="Lensed Grid" quiet>
             <SettingSlider field="gridSky" />
             <SettingSlider field="gridSkyPull" />
-            <SettingSlider field="gridCell" />
           </SettingsGroup>
           <SettingsGroup label="Horizon Grid" quiet>
             <SettingSlider field="gridHorizon" />
             <SettingSlider field="gridHorizonCells" />
-            <SettingSlider field="whiteHole" />
           </SettingsGroup>
-          <SettingsGroup label="Colors">
+          <SettingsGroup label="Shared">
             <SettingColor field="gridColor" />
-            <SettingColor field="whiteHoleColor" />
-            <SettingColor field="gridLightColor" />
-            <SettingColor field="gridFrontColor" />
-            <SettingColor field="gridPhotonColor" />
-            <SettingColor field="gridBeamColor" />
-            <SettingColor field="lightPathColor" />
-            <SettingColor field="lightPathStraightColor" />
-            <SettingColor field="spinAxisColor" />
-            <SettingColor field="dragRingColor" />
+            <SettingSlider field="gridCell" />
           </SettingsGroup>
           <SettingsFine>
-            {/* The sheet (its lines, its flat camera, its edges, the wave, the slab its flows ride in, then its laws: rings, lift, second well, lens, 3D ease, how the particles ride, its light, the flash's band and its photons), the lattice, the grid behind the lens and the grid on the horizon */}
-            <SettingsGroup label="Sheet">
+            {/* The sheet's lines, how far it reaches and how it is seen, its well and the waves on it, how the
+              particles ride it; then the lattice, the grid behind the lens and the grid on the horizon */}
+            <SettingsGroup label="Sheet Lines">
               <SettingSlider field="gridSpokes" />
+              <SettingSlider field="gridRingSpacing" />
               <SettingSlider field="gridLine" />
               <SettingSlider field="gridLineNear" />
+              <SettingSlider field="gridClearing" />
+              <SettingSlider field="gridClearingEdge" />
+              <SettingSlider field="gridThroatCurve" />
+            </SettingsGroup>
+            <SettingsGroup label="Sheet Extent">
               <SettingSlider field="gridDistance" />
               <SettingSlider field="gridNear" />
               <SettingSlider field="gridSpan" />
               <SettingSlider field="gridFade" />
-              <SettingSlider field="gridClearing" />
-              <SettingSlider field="gridClearingEdge" />
-              <SettingSlider field="gridWaveLift" />
-              <SettingSlider field="gridWaveOrbit" />
-              <SettingSlider field="gridRideDepth" />
-              <SettingSlider field="gridRingSpacing" />
-              <SettingSlider field="gridLift" />
+              <SettingSlider field="gridLensed" />
+              <SettingSlider field="gridEaseTurn" />
+            </SettingsGroup>
+            <SettingsGroup label="Well">
               <SettingSlider field="gridWellWidth" />
               <SettingSlider field="gridWellShape" />
               <SettingSlider field="gridWell2Bottom" />
-              <SettingSlider field="gridLensed" />
-              <SettingSlider field="gridEaseTurn" />
+              <SettingSlider field="gridLift" />
+              <SettingSlider field="gridWaveLift" />
+              <SettingSlider field="gridWaveOrbit" />
+            </SettingsGroup>
+            <SettingsGroup label="Particles on Sheet">
+              <SettingSlider field="gridRideDepth" />
+              <SettingSlider field="gridRideFar" />
               <SettingSlider field="gridRideSoft" />
               <SettingSlider field="gridRideStretch" />
-              <SettingSlider field="gridRideFar" />
               <SettingSlider field="gridRideWave" />
               <SettingSlider field="gridRideCut" />
-              <SettingSlider field="gridThroatCurve" />
-              <SettingSlider field="gridLightReach" />
-              <SettingSlider field="gridFrontWidth" />
-              <SettingSlider field="gridFrontLead" />
-              <SettingSlider field="gridFrontGhost" />
-              <SettingSlider field="gridFrontPulses" />
-              <SettingSlider field="gridFrontPulseGap" />
-              <SettingSlider field="gridFrontStrength" />
-              <SettingSlider field="gridFrontField" />
-              <SettingSlider field="gridFrontFieldEven" />
-              <SettingSlider field="gridFrontFieldLine" />
-              <SettingSlider field="gridPhotonCount" />
-              <SettingSlider field="gridPhotonTrail" />
-              <SettingSlider field="gridPhotonWidth" />
-              <SettingSlider field="gridPhotonFade" />
-              <SettingSlider field="gridBeamX" />
-              <SettingSlider field="gridBeamNear" />
-              <SettingSlider field="gridBeamFar" />
-              <SettingSlider field="gridBeamTrail" />
-              <SettingSlider field="gridBeamWidth" />
-            </SettingsGroup>
-            {/* Sheet Marks: the light path's side, field, strokes and dash; the axis's reach, arrow and strokes; the rings' layout, pace and strokes */}
-            <SettingsGroup label="Sheet Marks">
-              <SettingSlider field="lightPathSide" />
-              <SettingSlider field="lightPathStrength" />
-              <SettingSlider field="lightPathWidth" />
-              <SettingSlider field="lightPathArrow" />
-              <SettingSlider field="lightPathStraightWidth" />
-              <SettingSlider field="lightPathDash" />
-              <SettingSlider field="spinAxisLength" />
-              <SettingSlider field="spinAxisTurn" />
-              <SettingSlider field="spinAxisTurnAt" />
-              <SettingSlider field="spinAxisTurnArc" />
-              <SettingSlider field="spinAxisWidth" />
-              <SettingSlider field="spinAxisDash" />
-              <SettingSlider field="spinAxisHead" />
-              <SettingSlider field="dragRingCount" />
-              <SettingSlider field="dragRingInner" />
-              <SettingSlider field="dragRingGap" />
-              <SettingSlider field="dragRingPace" />
-              <SettingSlider field="dragRingArcs" />
-              <SettingSlider field="dragRingArc" />
-              <SettingSlider field="dragRingWidth" />
-              <SettingSlider field="dragRingHead" />
             </SettingsGroup>
             <SettingsGroup label="Lattice">
               <SettingSlider field="gridLatticeLine" />
@@ -779,6 +770,113 @@ function SettingsBody () {
               <SettingSlider field="gridHorizonCellsAround" />
               <SettingSlider field="gridHorizonShift" />
               <SettingSlider field="gridHorizonCompanion" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="sheet-light">
+          {/* Light on the sheet: the holes' own, the flash that runs over it, the flash as photons, and two
+            beams; each with its colour, then its rarely moved numbers */}
+          <SettingSlider field="gridLight" />
+          <SettingColor field="gridLightColor" />
+          <SettingsGroup label="Light Front" quiet>
+            <SettingSlider field="gridFront" />
+            <SettingColor field="gridFrontColor" />
+            <SettingSlider field="gridFrontRun" />
+            <SettingSlider field="gridFrontX" />
+            <SettingSlider field="gridFrontY" />
+          </SettingsGroup>
+          <SettingsGroup label="Photons" quiet>
+            <SettingSlider field="gridFrontPhotons" />
+            <SettingColor field="gridPhotonColor" />
+          </SettingsGroup>
+          <SettingsGroup label="Beams" quiet>
+            <SettingSlider field="gridBeams" />
+            <SettingColor field="gridBeamColor" />
+            <SettingSlider field="gridBeamRun" />
+          </SettingsGroup>
+          <SettingsFine>
+            <SettingSlider field="gridLightReach" />
+            <SettingsGroup label="Light Front">
+              <SettingSlider field="gridFrontWidth" />
+              <SettingSlider field="gridFrontLead" />
+              <SettingSlider field="gridFrontGhost" />
+              <SettingSlider field="gridFrontPulses" />
+              <SettingSlider field="gridFrontPulseGap" />
+              <SettingSlider field="gridFrontStrength" />
+              <SettingSlider field="gridFrontField" />
+              <SettingSlider field="gridFrontFieldEven" />
+              <SettingSlider field="gridFrontFieldLine" />
+            </SettingsGroup>
+            <SettingsGroup label="Photons">
+              <SettingSlider field="gridPhotonCount" />
+              <SettingSlider field="gridPhotonTrail" />
+              <SettingSlider field="gridPhotonWidth" />
+              <SettingSlider field="gridPhotonFade" />
+            </SettingsGroup>
+            <SettingsGroup label="Beams">
+              <SettingSlider field="gridBeamX" />
+              <SettingSlider field="gridBeamNear" />
+              <SettingSlider field="gridBeamFar" />
+              <SettingSlider field="gridBeamTrail" />
+              <SettingSlider field="gridBeamWidth" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="sheet-marks">
+          {/* The marks drawn in the sheet's space: the traced path of light and its straight twin, the spin's
+            axis, the drag's rings; each with its colour, then its strokes and layout */}
+          <SettingsGroup label="Light Path" quiet>
+            <SettingSlider field="lightPath" />
+            <SettingColor field="lightPathColor" />
+            <SettingSlider field="lightPathRun" />
+            <SettingSlider field="lightPathSourceX" />
+            <SettingSlider field="lightPathSourceY" />
+            <SettingSlider field="lightPathObserverX" />
+            <SettingSlider field="lightPathObserverY" />
+          </SettingsGroup>
+          <SettingsGroup label="Straight Path" quiet>
+            <SettingSlider field="lightPathStraight" />
+            <SettingColor field="lightPathStraightColor" />
+          </SettingsGroup>
+          <SettingsGroup label="Spin Axis" quiet>
+            <SettingSlider field="spinAxisLine" />
+            <SettingColor field="spinAxisColor" />
+          </SettingsGroup>
+          <SettingsGroup label="Drag Rings" quiet>
+            <SettingSlider field="dragRings" />
+            <SettingColor field="dragRingColor" />
+          </SettingsGroup>
+          <SettingsFine>
+            <SettingsGroup label="Light Path">
+              <SettingSlider field="lightPathSide" />
+              <SettingSlider field="lightPathStrength" />
+              <SettingSlider field="lightPathWidth" />
+              <SettingSlider field="lightPathArrow" />
+            </SettingsGroup>
+            <SettingsGroup label="Straight Path">
+              <SettingSlider field="lightPathStraightWidth" />
+              <SettingSlider field="lightPathDash" />
+            </SettingsGroup>
+            <SettingsGroup label="Spin Axis">
+              <SettingSlider field="spinAxisLength" />
+              <SettingSlider field="spinAxisWidth" />
+              <SettingSlider field="spinAxisDash" />
+              <SettingSlider field="spinAxisTurn" />
+              <SettingSlider field="spinAxisTurnAt" />
+              <SettingSlider field="spinAxisTurnArc" />
+              <SettingSlider field="spinAxisHead" />
+            </SettingsGroup>
+            <SettingsGroup label="Drag Rings">
+              <SettingSlider field="dragRingCount" />
+              <SettingSlider field="dragRingInner" />
+              <SettingSlider field="dragRingGap" />
+              <SettingSlider field="dragRingPace" />
+              <SettingSlider field="dragRingArcs" />
+              <SettingSlider field="dragRingArc" />
+              <SettingSlider field="dragRingWidth" />
+              <SettingSlider field="dragRingHead" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
@@ -829,19 +927,23 @@ function SettingsBody () {
             <SettingSlider field="nebulaCore" />
           </SettingsGroup>
           <SettingsFine>
-            {/* The clouds' look, their drift, the second colour's patches, where the core colour starts, then the layers of noise they are made of */}
+            {/* The second colour's patches and where the core colour starts, the clouds' look, their drift, then the layers of noise they are made of */}
+            <SettingsGroup label="Colors">
+              <SettingSlider field="nebulaPatch" />
+              <SettingSlider field="nebulaPatchShare" />
+              <SettingSlider field="nebulaPatchSoftness" />
+              <SettingSlider field="nebulaCoreFrom" />
+            </SettingsGroup>
             <SettingsGroup label="Clouds">
               <SettingSlider field="nebulaEdge" />
               <SettingSlider field="nebulaWarp" />
               <SettingSlider field="nebulaContrast" />
               <SettingSlider field="nebulaGrain" />
+            </SettingsGroup>
+            <SettingsGroup label="Drift">
               <SettingSlider field="nebulaDrift" />
               <SettingSlider field="nebulaDriftAngle" />
               <SettingSlider field="nebulaDriftFollow" />
-              <SettingSlider field="nebulaPatch" />
-              <SettingSlider field="nebulaPatchShare" />
-              <SettingSlider field="nebulaPatchSoftness" />
-              <SettingSlider field="nebulaCoreFrom" />
             </SettingsGroup>
             <SettingsGroup label="Noise">
               <SettingSlider field="nebulaDetail" />

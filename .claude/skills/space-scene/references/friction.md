@@ -255,6 +255,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A closing tag passed to a script came out as a Windows path (2026-12-05)
+- Wanted / got: a splice script told where a block of `settings_body.tsx` ends by its closing tag, as an
+  argument (`node splice.mjs ... '</PhotonRingSection>'`); it found no such line, since the script was given
+  `<C:/Program Files/Git/PhotonRingSection>`.
+- Cause: Git Bash turns what looks like a POSIX path inside an argument into a Windows one, quoted or not,
+  and `/Name>` after a `<` looks like one.
+- Now: a marker given on the command line has no `/` in it (`PhotonRingSection>` after the opening one), or
+  the script reads its markers from a file; `node -e "console.log(process.argv[1])" '<arg>'` shows what
+  arrives.
+- Where: any script run from the Bash tool with a tag, a regex or a URL path among its arguments.
+
 ### Drawings of the geometry were shown as if they were frames (2026-12-02)
 - Wanted / got: stills of clip 10 to check a change against; for a whole task the operator was shown
   pictures Python (Pillow) drew from coordinates (first from the agent's own copy of the sheet's projection,

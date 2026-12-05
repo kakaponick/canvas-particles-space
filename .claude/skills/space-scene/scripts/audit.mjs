@@ -145,6 +145,43 @@ const settingsBody = fs.readFileSync(path.join(root, 'src', 'components', 'setti
 for (const key of shapeKeys) {
   if (!settingsBody.includes(`<SettingShape field="${key}"`)) problem(`shape "${key}" has no <SettingShape field="${key}" /> row in settings_body.tsx, so the panel cannot set it`)
 }
+// The panel keeps its order (CLAUDE.md, UX, "A setting sits with the thing it changes"): every category of
+// the rail has its section and every section its category, and no group, and no run of rows that opens a
+// category or its Fine Tuning, holds more than nine rows. Read from the file's own markup, which is one tag
+// to a line
+const categoryIds = [...fs.readFileSync(path.join(root, 'src', 'lib', 'settings_categories.ts'), 'utf8').matchAll(/\bid: '([\w-]+)'/g)].map(match => match[1])
+for (const id of categoryIds) {
+  if (!settingsBody.includes(`id="${id}"`)) problem(`the category "${id}" of settings_categories.ts has no section in settings_body.tsx, so its tab opens an empty pane`)
+}
+for (const [, id] of settingsBody.matchAll(/<SettingsSection\s+id="([\w-]+)"/g)) {
+  if (!categoryIds.includes(id)) problem(`settings_body.tsx has a section "${id}" that settings_categories.ts does not list, so the rail has no tab for it`)
+}
+// What a category or a group says of its state is one line of the pane, which holds 35 characters of it
+const MOST_NOTE = 35
+const categoriesText = fs.readFileSync(path.join(root, 'src', 'lib', 'settings_categories.ts'), 'utf8')
+for (const [, note] of [...categoriesText.matchAll(/'((?:OFF|PAUSED) · [^']*)'/g), ...settingsBody.matchAll(/data-settings-note=""[^>]*>([^<{]+)</g)]) {
+  if (note.length > MOST_NOTE) problem(`the Settings note "${note}" is ${note.length} characters, more than the ${MOST_NOTE} a line of the pane holds`)
+}
+const MOST_ROWS = 9
+{
+  const open = []
+  let section = ''
+  const close = () => {
+    const run = open.pop()
+    if (run && run.rows > MOST_ROWS) problem(`the Settings panel's ${[section, ...open.map(entry => entry.name), run.name].filter(Boolean).join(' › ')} holds ${run.rows} rows in one run, more than the ${MOST_ROWS} a group reads at a glance: split it by what its rows do`)
+  }
+  for (const line of settingsBody.slice(settingsBody.indexOf('<SettingsPane>')).split(/\r?\n/)) {
+    const opened = line.match(/^\s*<(\w+Section)\b(?:\s+id="([\w-]+)")?/)
+    const group = line.match(/^\s*<(SettingsGroup|StylizedLens)\b(?:[^>]*?\blabel=(?:"([^"]+)"|\{`([^`]+)`\}))?/)
+    if (opened) {
+      section = opened[2] ?? opened[1]
+      open.push({ name: '', rows: 0 })
+    } else if (/^\s*<SettingsFine>/.test(line)) open.push({ name: 'Fine Tuning', rows: 0 })
+    else if (group) open.push({ name: group[2] ?? group[3] ?? 'a group', rows: 0 })
+    else if (/^\s*<\/(\w+Section|SettingsFine|SettingsGroup|StylizedLens)>/.test(line)) close()
+    else if (/^\s*<(Setting(Slider|Color|Shape)|SettingsSearchable|\w+Row|\w+Control)\b/.test(line) && open.length) open[open.length - 1].rows++
+  }
+}
 // The film server and the film mode find the pictures a film's shapes name by their paths, as its graphics'
 const pictured = attempt('a film whose shapes name pictures', () => planFilm({
   duration: 2, intro: false, settings: { shapeA: 'image:pictures/a.svg' }, tracks: { shapeB: [[0, ''], [1, 'image:pictures/b.png']] }

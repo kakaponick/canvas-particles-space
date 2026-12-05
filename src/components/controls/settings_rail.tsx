@@ -71,7 +71,8 @@ function RailTab ({ category, onPoint }: TabProps) {
       onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) onPoint(event.currentTarget, label) }}
       onBlur={() => onPoint(null, '')}
       className={cn(
-        'relative flex h-9 shrink-0 items-center transition-colors duration-150 focus-visible:outline',
+        // 32 px tall, so the whole rail stands in a 900 px window without scrolling
+        'relative flex h-8 shrink-0 items-center transition-colors duration-150 focus-visible:outline',
         open ? 'w-full gap-2.5 px-2.5 text-left font-mono text-xs' : 'w-9 justify-center',
         chosen
           // On the cyan fill the focus ring is the panel's dark, drawn inside the edge

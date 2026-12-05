@@ -189,13 +189,13 @@ function SettingsSection ({ id, action, children }: SettingsSectionProps) {
   const chosen = useSettingsNav(state => state.category === id)
   const picking = useSettingsNav(state => state.picking)
   const searching = useSearching()
-  const drawing = useParticleStore(state => (on ? on(state) : true))
+  // What the pane says while the category draws nothing, in the words its state calls for
+  const offNote = useParticleStore(state => (on && off && !on(state) ? (typeof off === 'function' ? off(state) : off) : null))
   const scope = useInnerScope(title)
   const baseId = useId()
   const titleId = `${baseId}-title`
   const helpId = `${baseId}-help`
   const offId = `${baseId}-off`
-  const offNote = !drawing && off ? off : null
 
   return (
     <section
