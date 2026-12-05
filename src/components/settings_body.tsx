@@ -453,6 +453,7 @@ function SettingsBody () {
         <SettingsSection id="companion">
           <SettingSlider field="companionSize" />
           <SettingSlider field="companionDistance" />
+          <SettingSlider field="companionInspiral" />
           <SettingSlider field="companionSpeed" />
           <SettingSlider field="companionWaves" />
           <SettingsFine>

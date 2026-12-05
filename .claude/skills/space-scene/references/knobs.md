@@ -71,7 +71,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | Capture | `horizonScale` 1, the shadow's edge, where every ray the camera sees ends in the hole | |
 | The lens | `lensingTraced` on, `lensingAbsorption` 0 | the stylized lens and its keys; and in the flat mode the particles, seen through the lens as if they lay behind the hole (section 5) |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
-| A pair | `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1; the waves' shape | the waves' size (`companionWaves`) |
+| A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, 4.3 by default); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
 | Curved space | the shape of the sheet's well and the grid's pull: the slowing of time, or with `gridWellShape` 1 the curving of space itself (Flamm's paraboloid) | their size (`gridDepth`, `gridSkyPull`), a diagram's; the well of space cut at the sheet's edge |
 | The path of light on the sheet | `lightPath`'s ray at `lightPathStrength` 1, its delay against `lightPathStraight` | the scale it bends in (`gridWellWidth` widens the well and its field with it), a stronger field (`lightPathStrength` above 1) |
 | The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
@@ -819,7 +819,10 @@ Gate: `orbitCount` above 0. A trace needs `orbitTrail` above 0 (at 0 only the st
 swing needs `blackHoleSpin` and `orbitDrag` above 0.
 
 Up to 128 stars with real velocity in space, each on a plane of its own near the hole's equator: ellipses
-that precess, faster the closer they come, as around a real black hole. They circle the main hole only.
+that precess, faster the closer they come, as around a real black hole. Their gravity is the exact one of
+a hole without spin (the Schwarzschild geodesic's): the pericentre turns by 6 pi GM / (c^2 a (1 - e^2)) a
+pass, no orbit holds inside 3 Schwarzschild radii and none turns back inside 2. They circle the main hole
+and feel a second one's mass (section 8).
 
 | What | Keys |
 |---|---|
@@ -852,8 +855,18 @@ that precess, faster the closer they come, as around a real black hole. They cir
   they are, and a spin axis that turns later precesses them about where it now stands.
 - Both spreads at 0 put every star on the same ellipse, turned differently: a clean rosette.
 - No orbit lasts inside 3 Schwarzschild radii, so an `orbitSize` below about 2.5 radii loses most stars.
-  A low `orbitClosest` with a high `orbitEccentricity` feeds stars to the ring; a high one keeps them all
-  clear. A low `orbitEscape` replaces a flung star while it is still in the frame.
+  A new orbit whose pass would lie inside (3 + e) / (1 + e) Schwarzschild radii (3 for a circle, 2 for the
+  longest ellipse) cannot turn back there and falls in: a low `orbitClosest` with a high
+  `orbitEccentricity` feeds stars to the ring; a high one keeps them all clear. A low `orbitEscape`
+  replaces a flung star while it is still in the frame.
+- A star is taken at the horizon's sphere, `horizonScale` of the hole's Schwarzschild radii from its
+  centre by the true distance (never nearer than 1.05), far inside the shadow's edge at 2.6, or at a
+  planet's surface. On its way there its light dims by `gravityRedshift`, (1 - r_s / r)^2 at 1, and
+  `gravityFarClock` slows it as a far camera sees it: at 1 a star falling in fades and freezes above the
+  horizon instead of crossing it, and a circle's turn takes Kepler's time; at 0 it moves by its own clock.
+- A second hole pulls the stars by Newton's law from where it stands and takes the ones that reach its own
+  sphere: a wide `orbitSize` beside a close pair is torn open, stars cross to the second hole or are flung
+  out, and through a merger the two weigh together what they weighed apart, so far orbits hardly notice.
 - `orbitDrag` is the stars' own multiple of the spin's field and leaves `frameDrag`, the particles', alone.
   The spin turns each tipped plane about its axis and the orbit within its plane, and a star moving with
   the hole's turn is pushed out, one against it pulled in. At 1 the turn is slow; raised, the planes and
@@ -898,8 +911,9 @@ particles alone barely show them. The plane's precession needs a spin on either 
 |---|---|
 | The companion's radius, as a share of the main one (0 is none, above 1 the heavier of the two); its mass is its size | `companionSize` |
 | Gap between the centres, in main hole radii | `companionDistance` |
+| How fast the pair's own waves close that gap, × nature's rate (0: the gap is the knob's) | `companionInspiral` |
 | Rate of the pair's time; the sign is the direction | `companionSpeed` |
-| Strength of the spiral gravitational wave of the pair | `companionWaves` |
+| Strength of the spiral gravitational wave of the pair, × the quadrupole formula's | `companionWaves` |
 | The plane the two circle in: its tilt from the plane across the line of flight, and the side of the screen it tips away from the camera | `companionTilt`, `companionNode` |
 | Where the closing pair stops speeding up, as a share of touching | `companionClosest` |
 | What a merger leaves: its spin × the real one, its oval × the opening's, the wobbles its ringing takes to take over the wave | `companionSpin`, `companionOval`, `companionHandover` |
@@ -917,6 +931,16 @@ particles alone barely show them. The plane's precession needs a spin on either 
   `companionSpeed` 1 a turn takes many seconds, so a short film wants about 2 to show the pair circling.
 - As the shadows overlap the main hole grows by the companion's mass; at 0 they are one hole, which rings
   and sends a last wave.
+- `companionInspiral` lets the pair merge by itself: above 0 the gap starts at `companionDistance` and
+  closes by Peters' law while that knob stands still, slowly far apart and ever faster, the turns
+  quickening into the merger (the chirp). The time left grows as the fourth power of the gap: at 1 two
+  equal holes of the default size take 6 minutes from 8 radii, 23 s from 4 and 1.5 s from touching, so a
+  film picks the gap for the turns it wants and the multiple for its seconds (30 merges equal holes from
+  8 radii in 12.5 s, after 1.3 turns; from 4 radii nature's own rate takes 23 s and 6.8 turns). A track on
+  `companionDistance` still moves the gap, by its change, and the law waits while it moves. The gap is
+  the pair's state, not a setting: with Inspiral above 0 a shape drawn at `companionDistance` no longer
+  marks the orbit, and a live film that loops finds the pair as its last round left it. Inspiral 0 for a
+  frame (a key with the hold ease at the film's start) puts the gap back at Distance.
 - The last turns, the merger and the ringing are one motion. The main hole is drawn out toward the
   companion as the shadows merge, and the oval keeps turning the way the pair did while it dies away. Its
   tone is the merged hole's own and runs on the pair's clock, so `companionSpeed` scales it while the
@@ -927,17 +951,21 @@ particles alone barely show them. The plane's precession needs a spin on either 
   hole that rings lowest. `companionHandover` low leaves a seam between the spiral wave and the ringing,
   high a long blend.
 - Merger strengths: `companionWaves` alone sets the wave, the spiral rising to its peak at the merger and
-  the ringing after it at the same strength. On the sheet 1 sways it through a merger and 3 folds it into
-  steep spiral arms. `gravityWaveGain` shapes only the opening's wave and a fired one.
+  the ringing after it at the same strength. 1 is nature's size, too small to see in most frames; on
+  the sheet 4.3, the default, sways it through a merger of equal holes and 13 folds it into steep spiral
+  arms. The wave grows with the second hole's mass, as Size over the gap. A value copied from a clip of
+  `films/` (3 in `films/fourth_dimension/clips/03_ripple.js`, 6 in
+  `films/fourth_dimension_pop/clips/08_ripple.js`) is of the scale whose 1 was 0.16 radii as equal
+  holes touch: multiply it by 8.64 / (1 + `companionSize`). `gravityWaveGain` shapes only the opening's wave and a fired one.
 - A ripple that reads all through a merger: the wave grows as the pair closes, weak while they are far
-  apart and steep at the merger, so move both strengths against the approach: `companionWaves` 3 and
-  `gridWaveLift` 30 while `companionDistance` leaves 6, down to 1.6 and 11 as it reaches 0. Held high to
+  apart and steep at the merger, so move both strengths against the approach: `companionWaves` 14.4 and
+  `gridWaveLift` 30 while `companionDistance` leaves 6, down to 7.7 and 11 as it reaches 0 (`companionSize` 0.8). Held high to
   the end, the sheet round the merger breaks into spikes. Frame it wide and plain: `blackHoleSize` 3.5,
   square cells (`gridCell` 3, `gridRings` 0), `gridTilt` 60, no particles
   (`films/fourth_dimension/clips/03_ripple.js`).
 - Crests seen while the pair still circles far apart: the crest's spacing follows the orbit's pace, so a
   slow pair sends long, low crests no lift raises without folding the wells first. A pair 4 radii apart on
-  wells 1.5 deep, `companionSpeed` 3 and `gridCell` 3 at `gridTilt` 66, `companionWaves` 6 and
+  wells 1.5 deep, `companionSpeed` 3 and `gridCell` 3 at `gridTilt` 66, `companionSize` 0.8, `companionWaves` 28.8 and
   `gridWaveLift` 3.5, the clearing 1.6 out to 4.2, ripples the whole sheet; on cells of 2 with the orbit at
   2 the same lift showed nothing away from the pair, a wider pair (5.5 or 6) at lift 5 folded white
   creases between the holes, and a lower camera (74 or 76) did not bring the crests out (shot "small" of

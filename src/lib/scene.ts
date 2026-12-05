@@ -1017,7 +1017,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const shadowShare = state.blackHoleSize / 100
     stepPair(
       pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, shadowShare, dt, scene.time,
-      state.companionClosest, state.companionSpin
+      state.companionClosest, state.companionSpin, state.companionInspiral
     )
     // The pair circles in a plane of its own, the same in both modes: Orbit Tilt turns it from the plane
     // across the line of flight about a line of the screen, so that the side Tilt Toward points to (0 up,
@@ -1042,7 +1042,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // which the pair's angle is counted along, keep their places in it; the spins are turned as they are
     if (pair.companion > 0 && state.companionPrecession > 0 && (state.blackHoleSpin > 0 || secondSpin > 0)) {
       precessPair(
-        pair, state.companionSize, state.companionDistance, state.companionSpeed, shadowShare, dt, state.companionClosest,
+        pair, state.companionSize, pair.gap, state.companionSpeed, shadowShare, dt, state.companionClosest,
         state.companionPrecession, pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2], spins[3], spins[4], spins[5]
       )
     }
@@ -1689,7 +1689,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.orbitSense = state.orbitalStrength < 0 ? -1 : 1
     settings.viscosity = state.fieldViscosity
     const band = state.fieldOrbitRadius + state.fieldOrbitSpread
-    settings.orbitEscape = Math.max(state.gravityReach, 3 * band, companionRadius > 0 ? 2 * (state.companionDistance + band) : 0)
+    settings.orbitEscape = Math.max(state.gravityReach, 3 * band, companionRadius > 0 ? 2 * (pair.gap + band) : 0)
     settings.doppler = state.particleDoppler
     settings.beam = state.particleBeam
     settings.shiftTint = state.particleDopplerTint
@@ -1942,11 +1942,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.flareSides = state.ringStarSides
       orbitTuning.tidal = state.orbitTidal
       // They feel the spin about its axis as it stands in the scene (x right, y down, z away) and are born
-      // near the equator
+      // near the equator. They are taken at the horizon's sphere, Event Horizon of the main hole's
+      // Schwarzschild radii, or at a planet's surface, and move by Far Clock of a far camera's clock. The
+      // second hole pulls them from where it stands off the main one, in their unit, the Schwarzschild
+      // radius of the main hole as it has grown, at its full size as they are; its mass is what the main
+      // one has not taken of it yet, so the two weigh the same together all the way into one
+      const starUnit = SHADOW_RADII / pair.growth
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
-        shadowRadius, shadowRadius * captureReach, sceneRight, -sceneUp, -sceneToward, equator, shortSide,
-        Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn
+        shadowRadius, Math.max(state.horizonScale, planetAt * SHADOW_RADII), sceneRight, -sceneUp, -sceneToward, equator, shortSide,
+        Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
+        state.gravityFarClock, state.gravityRedshift, pair.companion * (1 - pair.merged) / pair.growth,
+        (companionSceneX - mainSceneX) * starUnit, (companionSceneY - mainSceneY) * starUnit, (companionSceneZ - mainSceneZ) * starUnit,
+        pair.companion / pair.growth, (1 + pair.companion) * state.companionClosest * starUnit
       )
       // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
       if (orbiters.torn && state.orbitTidalShare > 0) {

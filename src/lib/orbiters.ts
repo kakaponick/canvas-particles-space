@@ -1,14 +1,17 @@
 // Stars in orbit around the black hole. Unlike the particle field they have velocity, so they keep real
 // orbits: ellipses that turn a little further round on every pass (the pericentre precession S2 shows
 // around Sagittarius A*), tight ones that swing close to the speed of light, and none that last inside
-// three Schwarzschild radii. Gravity is the Paczynski-Wiita potential, -GM / (r - rs), by the true distance:
-// Newton's with the Schwarzschild radius cut out, which puts the last stable orbit and the plunge where
-// relativity does. A spinning hole adds the gravitomagnetic field of a spinning mass (Lense-Thirring),
-// which turns each orbit's plane about the spin's axis as well as the orbit within its plane.
+// three Schwarzschild radii. Gravity is the Schwarzschild geodesic's own: by its proper time a body round
+// such a hole is pulled by -(GM / r^2) (1 + 3 L^2 / (c^2 r^2)) along the radius, L its angular momentum per
+// mass. That is exact: the last stable orbit at 3 Schwarzschild radii, the last bound one at 2, and the
+// pericentre turning by 6 pi GM / (c^2 a (1 - e^2)) a pass. A spinning hole adds the gravitomagnetic field
+// of a spinning mass (Lense-Thirring), which turns each orbit's plane about the spin's axis as well as the
+// orbit within its plane; a second hole adds Newton's pull of its mass, as the main hole feels it too.
+// Far Clock runs each star by the clock of a camera far away, d tau / dt of its place and speed.
 //
-// The state is kept in Schwarzschild radii and units of the speed of light, relative to the black hole, in
-// the scene's three coordinates (x right, y down, z away from the flat camera), so the orbits scale with the
-// hole and move with it. A star is born in the hole's equator, tipped out of it about a node of its own;
+// The state is kept in Schwarzschild radii and units of the speed of light (so GM is 0.5), relative to the
+// black hole, in the scene's three coordinates (x right, y down, z away from the flat camera), so the orbits
+// scale with the hole and move with it; a star's velocity is its proper one, dx / d tau. A star is born in the hole's equator, tipped out of it about a node of its own;
 // after that it is the motion alone that moves it, so a spin axis that turns later precesses its orbit.
 //
 // The trace of an orbit is kept as lines, not as a picture: a star hands the renderer the stretch it is
@@ -42,8 +45,10 @@ export const LIGHT_SPEED = 1.2
 // Longest step of the integrator, in rs / c; a frame is split into as many as it takes, up to the cap
 const MAX_STEP = 0.12
 const MAX_STEPS = 24
-// Gravity is cut off this close to the Schwarzschild radius, where the potential diverges
-const MIN_CLEARANCE = 0.15
+// The nearest the horizon a star is taken, in Schwarzschild radii, while there is a horizon at all: there
+// (1 - 1 / r)^2 of its light is left, under one step of the 8 bits it is drawn in, and by a far clock it
+// would take for ever to come closer
+const LEAST_CAPTURE = 1.05
 const DEGREE = Math.PI / 180
 // How the orbits are made and held, beyond their number, size and pace: the Fine Tuning of the Orbiting
 // Stars and the stars' part of the Photon Ring's. Made once with the scene, which fills it in every frame
@@ -169,11 +174,15 @@ export function createOrbiters (random: Random): Orbiters {
   }
 }
 
-const potential = (r: number) => -0.5 / (r - 1)
+// A star's radial motion in its proper time: half its radial speed squared is its energy less this, the
+// effective potential of Schwarzschild's geodesics for the angular momentum squared `momentumSq`
+const potential = (r: number, momentumSq: number) => -0.5 / r + momentumSq * (r - 1) / (2 * r * r * r)
 
 // Puts a star at a random point of a random orbit of about the size and eccentricity set. Energy and
-// angular momentum follow from the orbit's two turning points, which holds for any central force, so
-// the star is on that orbit wherever along it it starts. The orbit lies in the equator (its two
+// angular momentum follow from the orbit's two turning points, where that potential is the energy, so
+// the star is on that orbit wherever along it it starts. No orbit turns back inside (3 + e) / (1 + e)
+// Schwarzschild radii (3 for a circle, 2 for the longest ellipse): a star asked to pass closer gets the
+// angular momentum Newton would give that pass, which is too little here, and falls in. The orbit lies in the equator (its two
 // directions, then the one it faces) tipped by up to `inclination` radians about a node of its own, the
 // tilt drawn evenly in angle or, at `tiltSky` 1, by the share of the sky at each tilt (more orbits steep
 // than flat, as for stars come from every direction), the node within `nodeSpread` of the equator's
@@ -190,22 +199,26 @@ function spawnOrbiter (
 
   let r = apocentre
   let momentumSq: number
-  let energy: number
-  if (apocentre - pericentre < 1e-3 * apocentre) {
-    // A circle: the pull is the centripetal force
-    momentumSq = 0.5 * r * r * r / ((r - 1) * (r - 1))
-    energy = momentumSq / (2 * r * r) + potential(r)
+  const circle = apocentre - pericentre < 1e-3 * apocentre
+  if (!circle) r = pericentre + (apocentre - pericentre) * nextRandom(random)
+  if (2 / pericentre + 1 / apocentre >= 1) {
+    // The potential's third turning point is not inside this pericentre: Newton's L^2 = 2 GM ra rp / (ra + rp)
+    momentumSq = apocentre * pericentre / (apocentre + pericentre)
+  } else if (circle) {
+    // The pull is the centripetal force: L^2 = GM r^2 / (r - 1.5 rs)
+    momentumSq = 0.5 * apocentre * apocentre / (apocentre - 1.5)
   } else {
-    momentumSq = 2 * (potential(pericentre) - potential(apocentre)) / (1 / (apocentre * apocentre) - 1 / (pericentre * pericentre))
-    energy = momentumSq / (2 * apocentre * apocentre) + potential(apocentre)
-    r = pericentre + (apocentre - pericentre) * nextRandom(random)
+    // The potential is the same at both ends: GM (1 / rp - 1 / ra) over the difference of what L^2 multiplies
+    momentumSq = (0.5 / pericentre - 0.5 / apocentre) /
+      ((pericentre - 1) / (2 * pericentre * pericentre * pericentre) - (apocentre - 1) / (2 * apocentre * apocentre * apocentre))
   }
+  const energy = potential(apocentre, momentumSq)
 
   // The way round: every star the same way, unless a share is sent the other. Drawn only then, so the
   // orbits made without it keep their draws
   const against = orbiters.retrograde > 0 && nextRandom(random) < orbiters.retrograde
   const around = (against ? -1 : 1) * Math.sqrt(momentumSq) / r
-  const outward = Math.sqrt(Math.max(2 * (energy - potential(r)) - around * around, 0)) * (nextRandom(random) < 0.5 ? -1 : 1)
+  const outward = Math.sqrt(Math.max(2 * (energy - potential(r, momentumSq)), 0)) * (nextRandom(random) < 0.5 ? -1 : 1)
   // The plane: the node is a direction in the equator, and the orbit's second direction is the equator's
   // one across the node, turned out of it toward the way the equator faces by the inclination
   const node = nextRandom(random) * orbiters.nodeSpread * DEGREE
@@ -255,21 +268,62 @@ export function clearOrbiters (orbiters: Orbiters) {
 // The star being stepped: its place, then its velocity. Made once, so a step allocates nothing
 const star = new Float64Array(6)
 
-// Half a kick of the leapfrog, `h` long, at the star's place: half the pull, the turn the spin's field gives
-// the velocity over the whole of `h`, the other half of the pull. The turn is Boris's: it keeps the speed
-// as the field leaves it and runs backwards exactly, so the leapfrog still does. (jx, jy, jz) is the hole's
-// angular momentum in the scene, in Schwarzschild radii and the speed of light; 0 leaves the pull alone
-function kick (h: number, jx: number, jy: number, jz: number) {
+// The second hole as the stars feel it this frame, in their unit: G times its mass, its place from the
+// main hole, the pull it gives the main hole itself (which the stars' frame rides, so it is taken from
+// theirs), and its Schwarzschild radius squared. Made once, so a step allocates nothing
+const second = new Float64Array(8)
+
+// The main hole's pull over `h`: the geodesic's, -(GM / r^3) (1 + 3 L^2 / r^2) times the place. It is along
+// the radius, so it leaves L as it found it and runs backwards exactly. Inside the Schwarzschild radius,
+// where a star is only with no horizon (Event Horizon 0), the distance is held at that radius: the law's
+// 1 / r^5 would divide by zero at the centre
+function pullMain (h: number) {
   const px = star[0]
   const py = star[1]
   const pz = star[2]
-  const r = Math.sqrt(px * px + py * py + pz * pz)
-  const clearance = r - 1 > MIN_CLEARANCE ? r - 1 : MIN_CLEARANCE
-  const pull = -0.5 / (clearance * clearance * r) * h * 0.5
-  let vx = star[3] + pull * px
-  let vy = star[4] + pull * py
-  let vz = star[5] + pull * pz
+  const cx = py * star[5] - pz * star[4]
+  const cy = pz * star[3] - px * star[5]
+  const cz = px * star[4] - py * star[3]
+  const distanceSq = px * px + py * py + pz * pz
+  const heldSq = distanceSq > 1 ? distanceSq : 1
+  const pull = -0.5 / (heldSq * Math.sqrt(heldSq)) * (1 + 3 * (cx * cx + cy * cy + cz * cz) / heldSq) * h
+  star[3] += pull * px
+  star[4] += pull * py
+  star[5] += pull * pz
+}
+
+// The second hole's pull over `h`, Newton's: toward where it stands, less what it gives the main hole. Its
+// distance is held at its own Schwarzschild radius, for the same division
+function pullSecond (h: number) {
+  const dx = star[0] - second[1]
+  const dy = star[1] - second[2]
+  const dz = star[2] - second[3]
+  const distanceSq = dx * dx + dy * dy + dz * dz
+  const heldSq = distanceSq > second[7] ? distanceSq : second[7]
+  const pull = -second[0] / (heldSq * Math.sqrt(heldSq)) * h
+  star[3] += pull * dx - second[4] * h
+  star[4] += pull * dy - second[5] * h
+  star[5] += pull * dz - second[6] * h
+}
+
+// Half a kick of the leapfrog, `h` long, at the star's place: half the pulls, the turn the spin's field gives
+// the velocity over the whole of `h`, the other half of the pulls in the opposite order. The turn is
+// Boris's: it keeps the speed as the field leaves it and runs backwards exactly, so the leapfrog still does.
+// (jx, jy, jz) is the hole's angular momentum in the scene, in Schwarzschild radii and the speed of light;
+// 0 leaves the pulls alone
+function kick (h: number, jx: number, jy: number, jz: number) {
+  const half = h * 0.5
+  const paired = second[0] > 0
+  pullMain(half)
+  if (paired) pullSecond(half)
   if (jx !== 0 || jy !== 0 || jz !== 0) {
+    const px = star[0]
+    const py = star[1]
+    const pz = star[2]
+    let vx = star[3]
+    let vy = star[4]
+    let vz = star[5]
+    const r = Math.sqrt(px * px + py * py + pz * pz)
     // The gravitomagnetic field of a spinning mass, B = (3 (J.r) r / r^2 - J) / r^3, held at the
     // Schwarzschild radius, pushes 2 B x v: a star moving with the hole's turn is pushed out and one against
     // it pulled in, and the plane of an orbit turns about the spin's axis at 2 J / r^3 (the node's
@@ -288,10 +342,12 @@ function kick (h: number, jx: number, jy: number, jz: number) {
     vx += (wy * tz - wz * ty) * s
     vy += (wz * tx - wx * tz) * s
     vz += (wx * ty - wy * tx) * s
+    star[3] = vx
+    star[4] = vy
+    star[5] = vz
   }
-  star[3] = vx + pull * px
-  star[4] = vy + pull * py
-  star[5] = vz + pull * pz
+  if (paired) pullSecond(half)
+  pullMain(half)
 }
 
 /**
@@ -300,7 +356,12 @@ function kick (h: number, jx: number, jy: number, jz: number) {
  * is the hole's spin (a/M) along its axis as it stands in the scene; `equator` is the plane new stars are
  * born near (two directions in it, then the one it faces); `trail` is the seconds a trace stays lit;
  * `tuning` is how the orbits are made and held; `turn` is the camera's turn, row by row, through which a
- * swallowed star is seen round the hole. Returns the number of stars.
+ * swallowed star is seen round the hole. `capture` is the distance a star is taken at, in Schwarzschild
+ * radii (never nearer than LEAST_CAPTURE; 0 takes none); `farClock` is the share of a far camera's clock a
+ * star moves by (0 its own, 1 the far one); `redshift` is the power of the light a star keeps climbing out
+ * of the well. The second hole is its mass in main hole masses (0: none), its place from the main hole, its
+ * Schwarzschild radius and the gap inside which the pair turns no faster, in the stars' unit. Returns the
+ * number of stars.
  */
 export function stepOrbiters (
   orbiters: Orbiters,
@@ -310,7 +371,7 @@ export function stepOrbiters (
   speed: number,
   dt: number,
   shadowRadius: number,
-  captureRadius: number,
+  capture: number,
   spinX: number,
   spinY: number,
   spinZ: number,
@@ -321,7 +382,15 @@ export function stepOrbiters (
   palette: PaletteSampler,
   ringEnergy: RingEnergy | null,
   tuning: OrbitTuning,
-  turn: ArrayLike<number>
+  turn: ArrayLike<number>,
+  farClock: number,
+  redshift: number,
+  secondMass: number,
+  secondX: number,
+  secondY: number,
+  secondZ: number,
+  secondRadius: number,
+  secondNearest: number
 ): number {
   const count = Math.min(Math.max(Math.floor(requested), 0), MAX_ORBITERS)
   orbiters.torn = false
@@ -358,11 +427,10 @@ export function stepOrbiters (
 
   const { x, y, z, vx, vy, vz, drawnX, drawnY, drawnZ, fromX, fromY, fromZ, age, color, row, rowColors } = orbiters
   const radius = shadowRadius / SHADOW_RADII
-  const capture = captureRadius / radius
+  const taken = capture > 0 ? Math.max(capture, LEAST_CAPTURE) : 0
   const elapsed = dt * speed * LIGHT_SPEED * shortSide / radius
   const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
   const step = elapsed / steps
-  const halfStep = step * 0.5
   // The hole's angular momentum: J = spin M^2 = spin / 4 in Schwarzschild radii, times Spin Drag
   const share = 0.25 * tuning.drag
   const jx = spinX * share
@@ -370,6 +438,24 @@ export function stepOrbiters (
   const jz = spinZ * share
   const { escape, fadeIn, flare, flareSpread } = tuning
   const flareSide = flare * tuning.flareSides
+  // The second hole: none once the main one has all its mass, or while the two stand in one place
+  const apartSq = secondX * secondX + secondY * secondY + secondZ * secondZ
+  const paired = secondMass > 0 && apartSq > 0
+  // What it gives the main hole is how the main hole moves in the scene: on a circle at Kepler's rate,
+  // which the pair holds inside `secondNearest`, where two holes about to be one are no two points
+  const apart = Math.max(Math.sqrt(apartSq), secondNearest)
+  const secondPull = paired ? 0.5 * secondMass / (apart * apart * apart) : 0
+  second[0] = paired ? 0.5 * secondMass : 0
+  second[1] = secondX
+  second[2] = secondY
+  second[3] = secondZ
+  second[4] = secondPull * secondX
+  second[5] = secondPull * secondY
+  second[6] = secondPull * secondZ
+  second[7] = secondRadius * secondRadius
+  // It takes a star at its own horizon's sphere, as many of its Schwarzschild radii as the main one does
+  const secondTaken = paired ? taken * secondRadius : 0
+  const light = 2 * redshift
 
   for (let i = 0; i < count; i++) {
     star[0] = x[i]
@@ -381,19 +467,37 @@ export function stepOrbiters (
     // Leapfrog: half a kick, a drift, half a kick. It keeps an orbit's energy over thousands of turns
     // and runs backwards as well as forwards, which is how a negative speed reverses the orbits
     for (let s = 0; s < steps; s++) {
-      kick(halfStep, jx, jy, jz)
-      star[0] += star[3] * step
-      star[1] += star[4] * step
-      star[2] += star[5] * step
-      kick(halfStep, jx, jy, jz)
+      let pace = step
+      if (farClock > 0) {
+        // The far camera's clock: d tau / dt = (1 - 1 / r) / E, E the star's energy per mass, from its speed
+        // along the radius and across it where the step begins; nothing moves at the horizon or inside it
+        const distanceSq = star[0] * star[0] + star[1] * star[1] + star[2] * star[2]
+        const distance = Math.sqrt(distanceSq)
+        let slowed = 0
+        if (distance > 1) {
+          const climb = 1 - 1 / distance
+          const along = (star[0] * star[3] + star[1] * star[4] + star[2] * star[5]) / distance
+          const alongSq = along * along
+          const acrossSq = star[3] * star[3] + star[4] * star[4] + star[5] * star[5] - alongSq
+          slowed = climb / Math.sqrt(climb * (1 + acrossSq) + alongSq)
+        }
+        pace = step * (1 + farClock * (slowed - 1))
+      }
+      const half = pace * 0.5
+      kick(half, jx, jy, jz)
+      star[0] += star[3] * pace
+      star[1] += star[4] * pace
+      star[2] += star[5] * pace
+      kick(half, jx, jy, jz)
     }
     let px = star[0]
     let py = star[1]
     let pz = star[2]
     const r = Math.sqrt(px * px + py * py + pz * pz)
+    const fromSecond = paired ? Math.sqrt((px - secondX) * (px - secondX) + (py - secondY) * (py - secondY) + (pz - secondZ) * (pz - secondZ)) : 0
     // Inside Tidal Radius the hole's tides tear the star apart: it is gone, one star a frame becomes the
     // field's debris (scene.ts), and a new star takes its place
-    const torn = r < tuning.tidal && r >= capture
+    const torn = r < tuning.tidal && r >= taken
     if (torn && !orbiters.torn) {
       const way = speed < 0 ? -1 : 1
       const at = orbiters.tornAt
@@ -406,10 +510,12 @@ export function stepOrbiters (
       orbiters.torn = true
     }
 
-    if (torn || r < capture || r > escape || r !== r) {
-      // What crosses the radius of no return lights the photon ring where the camera sees it go in, round
-      // the hole as the ring is drawn
-      if (ringEnergy && r < capture) {
+    let climb = r
+    let secondClimb = fromSecond
+    if (torn || r < taken || fromSecond < secondTaken || r > escape || r !== r) {
+      // What crosses the main hole's radius of no return lights the photon ring where the camera sees it go
+      // in, round the hole as the ring is drawn
+      if (ringEnergy && r < taken) {
         const seenX = turn[0] * px + turn[1] * py + turn[2] * pz
         const seenY = turn[3] * px + turn[4] * py + turn[5] * pz
         depositRingEnergy(ringEnergy, seenX, seenY, flare)
@@ -420,6 +526,8 @@ export function stepOrbiters (
       px = x[i]
       py = y[i]
       pz = z[i]
+      climb = Math.sqrt(px * px + py * py + pz * pz)
+      if (paired) secondClimb = Math.sqrt((px - secondX) * (px - secondX) + (py - secondY) * (py - secondY) + (pz - secondZ) * (pz - secondZ))
     } else {
       x[i] = px
       y[i] = py
@@ -448,7 +556,14 @@ export function stepOrbiters (
     row[o + 4] = px
     row[o + 5] = py
     row[o + 6] = pz
-    row[o + 7] = opacity * (age[i] < fadeIn ? age[i] / fadeIn : 1)
+    // Its light climbs out of the well: (1 - rs / r)^2 of it by Redshift 1, none from inside the
+    // Schwarzschild radius, and the second hole's well takes its share the same way
+    let left = 1
+    if (light > 0) {
+      left = climb > 1 ? Math.pow(1 - 1 / climb, light) : 0
+      if (paired) left *= secondClimb > secondRadius ? Math.pow(1 - secondRadius / secondClimb, light) : 0
+    }
+    row[o + 7] = opacity * left * (age[i] < fadeIn ? age[i] / fadeIn : 1)
     rowColors[o + 8] = color[i]
   }
 

@@ -562,6 +562,7 @@ export interface ParticleState extends FlowState {
   // strength of the gravitational waves the pair sends out
   companionSize: number
   companionDistance: number
+  companionInspiral: number
   companionSpeed: number
   companionWaves: number
   // The plane the pair circles in: degrees it tilts from the plane across the line of flight, and the side
@@ -1099,8 +1100,9 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   cameraCutTurn: 0.35,
   companionSize: 0,
   companionDistance: 8,
+  companionInspiral: 0,
   companionSpeed: 1,
-  companionWaves: 1,
+  companionWaves: 4.3,
   companionTilt: 0,
   companionNode: 0,
   companionClosest: 0.6,
