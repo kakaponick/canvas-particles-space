@@ -71,7 +71,7 @@ shot('radar', () => {
 
 // They pass the mass: each front bends round it and falls behind the thin line of the front with no mass
 shot('pass', () => {
-  meanwhile(() => { to({ gridFrontRun: 82 }, 17, 'linear') })
+  meanwhile(() => { to({ gridFrontRun: 80 }, 17, 'linear') })
   stack('У МАССЫ\nВРЕМЯ ИДЁТ\nМЕДЛЕННЕЕ,\nА ПУТЬ\nДЛИННЕЕ', 6.4)
   wait(7)
   stack('ФРОНТ\nОТСТАЁТ', 9.6)
@@ -80,10 +80,10 @@ shot('pass', () => {
 })
 
 // A cut, as a copier enlarges a detail: the frame turned over and pushed in on the hole, and the train sent
-// past it again: every front carries the same nick
+// past it once more: every front carries the same nick
 shot('nick', () => {
-  set({ cameraRoll: -90, cameraZoom: 2.4, blackHoleX: 0.5, blackHoleY: 0.4, gridFrontRun: 60 })
-  meanwhile(() => { to({ gridFrontRun: 77 }, 9, 'linear') })
+  set({ cameraRoll: -90, cameraZoom: 2.4, blackHoleX: 0.62, blackHoleY: 0.5, gridFrontRun: 62 })
+  meanwhile(() => { to({ gridFrontRun: 80 }, 9, 'linear') })
   stack('ДЫРА\nНАДРЕЗАЕТ\nКАЖДЫЙ\nФРОНТ', 8.6)
   note('половины фронта сходятся за ней с опозданием', 8.6)
   wait(9)

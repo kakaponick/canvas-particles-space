@@ -45,7 +45,9 @@ film({
     particleBeam: 2, particleLightSpread: 0.8, baseBrightness: 0.9,
     // The field comes on in the second shot
     magnet: 0, jetLength: 30,
-    blackHoleSize: 2, lensingRadius: 0, starsBrightness: 0.35,
+    // The lens is on and seen from where the camera stands, so the disc's far side is drawn where the hole's
+    // rays show it, arched over the shadow (Ray Image)
+    blackHoleSize: 2, lensingFromCamera: 1, starsBrightness: 0.35,
     // The camera's head is turned up 18 degrees, so the hole stands low in the frame at any distance
     cameraYaw: 0, cameraPitch: 10, cameraFloat: 0.25, cameraMoveIn: 34, cameraLookPitch: 18,
     // The field's own lines, drawn where its law puts them (Field Lines), in the colour of paper
