@@ -192,10 +192,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 ### A pair that spiralled in stays one hole when a live film loops (2026-12-05)
 - Wanted / got: a tracer of Inspiral on the operator's screen, looping; the second round would have opened
   on the merged hole, since Distance stood still through the wrap and the gap is the pair's state.
-- Cause: `?live=` wraps the film's clock inside the page's own scene and restarts nothing, and `restart`
-  in `scene.ts` does not put the pair back either (its angle carries over too).
+- Cause: `?live=` wraps the film's clock inside the page's own scene and restarts nothing; the pair's
+  angle carries over too. (`restart` in `scene.ts` does put the pair back, since the change that logged this.)
 - Now: a film that uses `companionInspiral` holds it at 0 for its first tenth of a second, which puts the
-  gap back at Distance (knobs.md, section 8). Still missing: `restart` setting `pair.asked = -1`.
+  gap back at Distance (knobs.md, section 8). Still missing: a live film's wrap restarting the pair.
 - Where: `films/_lab_inspiral.js` of the task, `stepPair` in `src/lib/companion.ts`, `film_in_scene.ts`.
 
 ### A circle inside the last stable orbit that would not fall (2026-12-05)

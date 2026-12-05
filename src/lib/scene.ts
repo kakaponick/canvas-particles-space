@@ -904,6 +904,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.ringClear = true
     clearOrbiters(orbiters)
     clearRingEnergy(ringEnergy)
+    // A pair starts again from its Distance and its first angle: the gap its waves closed is its own state
+    pair.asked = -1
+    pair.phase = 0
+    pair.mergedAt = -1
+    pair.precessed = 0
     for (let slot = 0; slot < frame.flows.length; slot++) resetFlow(frame.flows[slot])
     syncSpawn(from.settings)
     setParticleCount(field, from.settings.fieldEnabled ? from.settings.numParticles : 0, spawn)
