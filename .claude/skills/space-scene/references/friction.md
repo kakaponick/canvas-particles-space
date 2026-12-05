@@ -255,6 +255,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A worktree's own preview server kept its folder from being dropped (2026-12-05)
+- Wanted / got: `node scripts/worktree.mjs drop <worktree>` after a look at the Settings panel served by
+  `pnpm exec vite preview` from that worktree, run in the background and stopped with the harness's stop;
+  the drop took the worktree out of git, then failed on the folder ("Permission denied"), leaving the empty
+  folder and the merged branch behind.
+- Cause: stopping a background shell stops the shell, not the `node` and `esbuild` it started, which keep
+  the folder open; the drop stops only the dev server `scripts/screen.mjs` knows of.
+- Now: before the drop, `Get-CimInstance Win32_Process` filtered by the worktree's path in `CommandLine`
+  names what still runs from it; stop those, then drop. After a failed drop: `git worktree prune`, remove
+  the folder, `git branch -d`. Still missing: the drop stopping every process started from the worktree.
+- Where: `scripts/worktree.mjs`; any server started from a worktree outside `scripts/screen.mjs`.
+
 ### A closing tag passed to a script came out as a Windows path (2026-12-05)
 - Wanted / got: a splice script told where a block of `settings_body.tsx` ends by its closing tag, as an
   argument (`node splice.mjs ... '</PhotonRingSection>'`); it found no such line, since the script was given
