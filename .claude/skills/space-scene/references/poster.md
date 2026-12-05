@@ -38,7 +38,7 @@ the picture first, then the film that keeps its promise. The poster and the titl
 6. **Make it a film of its own, at 4K.** A poster is `films/<name>/posters/poster.js` (or `.json`) in the
    film's folder:
    `"size": "4k"` (3840x2160, what YouTube now asks for; 1280x720 is the least a Test & Compare take may be),
-   `"intro": false`, the film's `seed`, the settings of the moment it shows (in a script, the same function that
+   the film's `seed`, the settings of the moment it shows (in a script, the same function that
    makes that shot), a `warmup` long enough for the trails, a second or two of `duration`, the words as its
    caption. The poster is the moment staged again, still and lit for it: a frame of the film is often smeared
    by motion and weak in light. A vertical film (a Short) gets a vertical poster of its own, 2160x3840

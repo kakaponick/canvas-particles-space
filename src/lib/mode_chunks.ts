@@ -1,4 +1,4 @@
-// The chunks of the page's modes and of the intro debugger's dock, loaded the first time they open
+// The chunks of the page's modes, loaded the first time they open
 // (mode_shell.tsx) and fetched in idle time once the page is up, so the first open does not wait for the
 // network. The page's first script carries none of them
 
@@ -8,14 +8,12 @@ const PREFETCH_IDLE_TIMEOUT_MS = 4000
 
 export const loadFilmMode = () => import('../components/film_mode')
 export const loadFractalMode = () => import('../components/fractal_mode')
-export const loadIntroDebugger = () => import('../components/controls/intro_debugger')
 export const loadFilmSession = () => import('./film_session')
 
 // Starts the wait that fetches every chunk; returns what cancels it
 export function prefetchModes () {
   let idle = 0
   const fetchAll = () => {
-    void loadIntroDebugger()
     void loadFilmMode()
     void loadFractalMode()
   }

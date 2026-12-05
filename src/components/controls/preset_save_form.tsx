@@ -5,7 +5,7 @@ import { PRESET_NAME_MAX_LENGTH, normalizePresetName } from '../../lib/simulatio
 import ToggleButton from './toggle_button'
 
 interface PresetSaveFormProps {
-  // What is saved, for the field: "the current settings", "the current intro"
+  // What is saved, for the field: "the current settings"
   subject: string
   isReserved: (name: string) => boolean
   // A saved preset already has this name, so saving replaces it
@@ -14,22 +14,19 @@ interface PresetSaveFormProps {
   className?: string
   // Classes for the open name field only, such as taking a row of its own
   formClassName?: string
-  // On a phone the closed button shows its icon alone
-  compact?: boolean
 }
 
 // Saving is rare, so the panel shows one SAVE AS button; it opens the name field, and Escape or leaving
 // the field empty closes it again
-function PresetSaveForm ({ subject, isReserved, isTaken, onSave, className, formClassName, compact = false }: PresetSaveFormProps) {
+function PresetSaveForm ({ subject, isReserved, isTaken, onSave, className, formClassName }: PresetSaveFormProps) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const cleanName = normalizePresetName(name)
   const reserved = isReserved(cleanName)
   const replaces = cleanName !== '' && isTaken(cleanName)
   const errorId = `preset-name-error-${subject.replace(/\W+/g, '-')}`
-  // In the Settings panel the button and the form grow to 44 px on the narrow sheet, where a finger works
-  // them; the intro debugger's bar (compact) keeps 28 px beside its presets
-  const touch = compact ? undefined : 'max-md:h-11'
+  // The button and the form grow to 44 px on the narrow sheet, where a finger works them
+  const touch = 'max-md:h-11'
   // After SAVE, Cancel or Escape the focus goes back to SAVE AS instead of falling to the page
   const openButton = useRef<HTMLButtonElement>(null)
   const refocus = useRef(false)
@@ -62,13 +59,11 @@ function PresetSaveForm ({ subject, isReserved, isTaken, onSave, className, form
     return (
       <ToggleButton
         ref={openButton}
-        // Named by its visible words, so it is announced the same with the words hidden on a phone
-        aria-label={compact ? 'Save as new preset' : undefined}
         onClick={() => setOpen(true)}
-        className={cn('h-7 gap-1 px-2 font-mono text-xs', compact ? 'max-sm:w-7 max-sm:px-0' : touch, className)}
+        className={cn('h-7 gap-1 px-2 font-mono text-xs', touch, className)}
       >
         <Plus className="h-3.5 w-3.5" />
-        <span className={cn(compact && 'max-sm:hidden')}>SAVE AS</span>
+        SAVE AS
       </ToggleButton>
     )
   }
@@ -98,7 +93,7 @@ function PresetSaveForm ({ subject, isReserved, isTaken, onSave, className, form
         <Save className="h-3.5 w-3.5" />
         {replaces ? 'REPLACE' : 'SAVE'}
       </ToggleButton>
-      <ToggleButton onClick={() => close()} aria-label="Cancel saving" title="Cancel (Esc)" className={cn('h-7 w-7 px-0', !compact && 'max-md:w-11', touch)}>
+      <ToggleButton onClick={() => close()} aria-label="Cancel saving" title="Cancel (Esc)" className={cn('h-7 w-7 px-0 max-md:w-11', touch)}>
         <X className="h-3.5 w-3.5" />
       </ToggleButton>
       {reserved && (

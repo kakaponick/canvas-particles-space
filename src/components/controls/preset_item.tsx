@@ -16,7 +16,7 @@ interface PresetItemProps {
   modified: boolean
   // A built-in preset can be applied, never updated or deleted
   builtIn: boolean
-  // What the update saves into the preset: "the current settings", "the current intro"
+  // What the update saves into the preset: "the current settings"
   subject: string
   // Drawn after the name, such as a mark for a preset saved with the scene
   badge?: ReactNode
@@ -25,9 +25,6 @@ interface PresetItemProps {
   onDelete: () => void
   className?: string
   nameClassName?: string
-  // In a bar of presets side by side (the intro debugger's), 28 px on every screen; in the Settings panel's
-  // list it grows to 44 px on the narrow sheet, where a finger works it
-  compact?: boolean
 }
 
 // One saved preset: a click applies it; the active one says when the setup has moved away from it and
@@ -45,10 +42,9 @@ function PresetItem ({
   onUpdate,
   onDelete,
   className,
-  nameClassName,
-  compact = false
+  nameClassName
 }: PresetItemProps) {
-  const action = cn(itemAction, !compact && 'max-md:w-11')
+  const action = cn(itemAction, 'max-md:w-11')
   const [confirming, setConfirming] = useState(false)
   const changed = active && modified
   const applyButton = useRef<HTMLButtonElement>(null)
@@ -63,7 +59,7 @@ function PresetItem ({
     <li
       // 28px with its border, the height of every row and button beside it; on the narrow sheet 44 px inside
       // its border, so the buttons in it get the whole 44
-      className={cn('flex h-7 items-center border font-mono text-xs', !compact && 'max-md:h-[calc(2.75rem+2px)]', active ? 'border-neon-cyan/60 bg-neon-cyan/10 forced-colors:border-[Highlight]' : 'border-text-light/15', className)}
+      className={cn('flex h-7 items-center border font-mono text-xs', 'max-md:h-[calc(2.75rem+2px)]', active ? 'border-neon-cyan/60 bg-neon-cyan/10 forced-colors:border-[Highlight]' : 'border-text-light/15', className)}
       // Leaving with the pointer cancels a pending DELETE, unless the keyboard is on it; the focus goes back to
       // the trash button instead of falling to the page
       onMouseLeave={(event) => {

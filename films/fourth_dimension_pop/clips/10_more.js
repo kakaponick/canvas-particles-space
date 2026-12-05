@@ -457,8 +457,7 @@ const grow = []
 dip(() => {
   // the camera back at the film's own framing after the fall's close shots
   set({ threeDEase: 0, threeD: false })
-  set({ cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, lensingEnabled: false, lensingFromCamera: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4 })
-  hide('ring')
+  set({ cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, lensingEnabled: false, lensingFromCamera: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4, ringFormed: 0 })
 })
 
 shot('grows', () => {

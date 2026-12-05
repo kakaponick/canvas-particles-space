@@ -219,8 +219,7 @@ shot('small', () => {
   at(cut, () => {
     to({ fade: 1 }, 0.35)
     status('known', start + spoken + 0.4 - now())
-    set({ ...PAIR, ...LOUD, companionWaves: 0, gridWaveLift: 0 })
-    show('ring')
+    set({ ...PAIR, ...LOUD, companionWaves: 0, gridWaveLift: 0, ringFormed: 1 })
     meanwhile(() => { to(WAVES, 1.5) })
     to({ fade: 0 }, 0.5)
   })

@@ -3,7 +3,6 @@
   "fps": 30,
   "size": "square",
   "seed": 5,
-  "intro": false,
   "settings": {
     "blackHoleSize": 4,
     "baseBrightness": 0.2,

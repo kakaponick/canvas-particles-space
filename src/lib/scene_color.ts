@@ -20,3 +20,7 @@ export function readSceneColor (color: SceneColor, hex: string) {
   color.g = (value >> 8 & 255) / 255
   color.b = (value & 255) / 255
 }
+
+// A colour as one number, 0xRRGGBB, which a film's track moves channel by channel, and back as the store keeps it
+export const colorToCss = (value: number) => `#${Math.round(value).toString(16).padStart(6, '0')}`
+export const cssToColor = (css: string) => Number.parseInt(css.slice(1), 16) || 0

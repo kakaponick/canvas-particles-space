@@ -2,7 +2,7 @@
 // This module only reads the text, with no canvas and no network, so the agent API, films and the audit can
 // check a shape anywhere; shape_table.ts turns one into the places its particles gather at.
 //
-//   'ТЫ'                    words, lines split by \n, in the opening title's look; the same as 'text:ТЫ'
+//   'ТЫ'                    words, lines split by \n, in the title's look; the same as 'text:ТЫ'
 //   'text:path:...'         words that begin with a prefix are written after text:
 //   'path:M0 0 L10 0 ...'   an SVG path's data, filled; its own box sets its size
 //   'image:films/f/x.svg'   a picture: its opaque part where it has any transparency, else its light
@@ -14,7 +14,7 @@ export type ShapeSpec =
   | { kind: 'path', path: string }
   | { kind: 'image', src: string }
 
-// What of the opening title's style a shape's words are drawn in (title_sprite.ts): its face, capitals,
+// What of the title's style a shape's words are drawn in (title_sprite.ts): its face, capitals,
 // weight, tracking and line spacing. Its size and glow are the title's own; a shape has its own size
 export type ShapeLook = Pick<TitleStyle, 'font' | 'uppercase' | 'weight' | 'tracking' | 'lineHeight'>
 

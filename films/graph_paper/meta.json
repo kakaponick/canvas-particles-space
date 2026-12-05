@@ -18,6 +18,12 @@
       "did": "Make the ray traced lens the default",
       "commits": 1,
       "from": "git"
+    },
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-06",
+      "did": "moved onto the film format where the blast, the ringdown and the title are settings on a clock"
     }
   ]
 }

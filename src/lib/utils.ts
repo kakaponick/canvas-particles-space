@@ -5,9 +5,6 @@ export function cn (...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-// Read once at load: the intro's moments and the debugger's timeline follow the setting the page opened with
-export const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
 const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'url', 'password', 'tel', 'number'])
 
 // A field that takes typed characters, so a single-key shortcut must leave its keys alone. A color swatch

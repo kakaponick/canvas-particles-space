@@ -327,7 +327,7 @@ another setup of the scene, or to another kind of picture, is a new clip.
 {
   "size": "1080p", "fps": 30,
   "clips": [
-    { "film": { "duration": 12, "preset": "Schwarzschild", "intro": false } },
+    { "film": { "duration": 12, "preset": "Schwarzschild" } },
     { "fractal": { "duration": 10, "target": "spiral", "depth": 20 },
       "transition": { "kind": "dissolve", "seconds": 1 } },
     { "film": "films/graphics/graphics.js", "from": 22, "to": 29, "name": "the pair",
@@ -370,11 +370,11 @@ A dissolve holds two scenes at once, which costs twice the work for its seconds;
 instead, and a machine that cannot hold the second scene does so by itself and says so.
 
 Recipes
-  Two setups of the scene:   "clips": [{ "film": { "duration": 8, "intro": false } },
-                                        { "film": { "duration": 8, "intro": false, "preset": "Schwarzschild",
+  Two setups of the scene:   "clips": [{ "film": { "duration": 8 } },
+                                        { "film": { "duration": 8, "preset": "Schwarzschild",
                                                     "settings": { "gridSky": 0.5 } } }]
   From the scene into the fractal:
-                             "clips": [{ "film": { "duration": 10, "intro": false,
+                             "clips": [{ "film": { "duration": 10,
                                                    "tracks": { "cameraZoom": [[4, 1], [10, 6, "in"]] } } },
                                        { "fractal": { "duration": 12, "target": "spiral", "depth": 12 },
                                          "transition": { "kind": "dissolve", "seconds": 1.5 } }]

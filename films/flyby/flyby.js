@@ -69,7 +69,7 @@ film({
   }
 })
 // The pass before the film: the star's fall from far out runs four times faster under the title
-set({ fade: 1, speed: 4, filmGrain: 0.04, filmHold: 1 })
+set({ fade: 1, speed: 4, filmGrain: 0.04 })
 
 const vertical = words => words.split('').join('\n')
 const say = (line, seconds, more = {}) => caption(LINES[line], seconds, { at: [0.56, 0.925], font: 'noto', size: 0.034, width: 0.74, plate: 'auto', ...more })

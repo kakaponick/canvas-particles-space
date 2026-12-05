@@ -122,7 +122,7 @@ film({
     gridFade: 0.3
   }
 })
-set({ letterbox: 0.11, filmHold: 1, vignette: 0.4, filmGrain: 0.04 })
+set({ letterbox: 0.11, vignette: 0.4, filmGrain: 0.04 })
 
 // ---- the clip's seconds, laid out first ----
 

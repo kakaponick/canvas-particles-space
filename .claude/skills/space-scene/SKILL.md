@@ -1,14 +1,14 @@
 ---
 name: space-scene
-description: The black-hole particle scene of this repository from outside its UI - the map from a physical effect to its knobs, the tracer still that tests a look, films through the space MCP server, window.space on the live page. Use whenever a task sets up, changes, screenshots or explains the scene, picks values for a physical effect, makes, previews or renders a film or video ("ролик", "видео", "покажи", "настрой сцену"), or only describes a picture or a motion it wants to see; also before adding or renaming a setting, an intro parameter, a layer or a preset.
+description: The black-hole particle scene of this repository from outside its UI - the map from a physical effect to its knobs, the tracer still that tests a look, films through the space MCP server, window.space on the live page. Use whenever a task sets up, changes, screenshots or explains the scene, picks values for a physical effect, makes, previews or renders a film or video ("ролик", "видео", "покажи", "настрой сцену"), or only describes a picture or a motion it wants to see; also before adding or renaming a setting or a preset.
 ---
 
 # The space scene, for agents
 
 The scene runs on real laws: gravity pulls, the horizon captures, light bends round the hole, stars orbit,
 two holes spiral and send out waves. Every effect asked for is one of those laws, and every law has its
-knobs: numbers, switches, colours and choices in two registries, the simulation settings and the parameters
-of the opening. A picture is made by a loop: find the law, say what it will change in the frame, test that
+knobs: numbers, switches, colours, choices and words in one registry, the simulation settings. What happens
+over time (a star exploding, a horizon ringing, a title) is a knob too, a clock a film moves. A picture is made by a loop: find the law, say what it will change in the frame, test that
 with one cheap still, and compare.
 
 ## Words
@@ -23,7 +23,7 @@ These words carry the rest of this skill, of `references/` and of the guides.
 - **said / grown**: a said look is drawn from the knobs at once: the lens, the shadow, the photon ring's own
   glow, the grids, the flows, the horizon grid, the camera; it takes `"warmup": 0`. A grown look needs the
   field to fill: trails, capture, rings that inertia closes, a ring fed by infall, a long exposure; it takes
-  a warm-up of seconds. `warmup` applies only to a film with `"intro": false`.
+  a warm-up of seconds.
 - **vectors**: the particles are the vectors of every shot: each stroke points where its particle goes, so
   whatever a shot says moves (matter, light, space itself) is shown by them. A particle's brightness is its
   own speed across the screen: at `baseSpeed` 0 only what gravity moves is lit, a particle that stands
@@ -67,18 +67,17 @@ A look of the particle field is grown (a flow's is said). "Matter circles the ho
 shadow, with the streaks farther out swinging into it:
 
 ```json
-{ "duration": 2, "size": "720p", "intro": false, "warmup": 8,
+{ "duration": 2, "size": "720p", "warmup": 8,
   "settings": { "gravityInertia": 0.92, "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8,
                 "baseSpeed": 1, "trailIntensity": 0.08 } }
 ```
 
-- `"intro": false`: the opening otherwise fills the first six seconds with the star and its explosion.
 - `"warmup"`: seconds for a grown look, the time the field needs to fill (up to 10; 8 gathers a ring); 0
   for a said one. A said tracer, the lens made visible: `"warmup": 0, "settings": { "gridSky": 0.5,
   "lensingRadius": 3 }`.
 - `settings`: the law's knobs and its gate, the rest at the page's defaults: the scene in 3D (`threeD`,
   the camera 40° round the hole and 20° above it; `cameraYaw` and `cameraPitch` 0 see it straight on, as
-  the flat mode, `threeD` false, does) with every other layer off, `fieldEnabled` on. A particle look
+  the flat mode, `threeD` false, does) with every other thing off, `fieldEnabled` on. A particle look
   keeps the particles moving (a flight, or gravity that moves them), since what stands still draws nothing.
 - Draw it as one still at second 1: `space_preview` with `"at": [1], "still": true`, or
   `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape, and the orbits too: the
@@ -95,7 +94,7 @@ preview shows a frame at the end of each step. Inertia, the share of the speed g
 particle keeps, swept over the ring above:
 
 ```json
-{ "duration": 15, "size": "720p", "intro": false, "warmup": 8,
+{ "duration": 15, "size": "720p", "warmup": 8,
   "settings": { "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 1,
                 "trailIntensity": 0.08 },
   "tracks": { "gravityInertia": [[0, 0], [5, 0.5, "hold"], [10, 0.9, "hold"]] } }
@@ -111,8 +110,8 @@ shot's sentence.
 ## A film
 
 A film is one description: frame and length, a seed, starting settings and a timeline on which any number,
-switch or colour moves along keyframes, layers switch, the opening's events fire again, the scene's time
-slows or stops, and shapes and captions lie over the picture. It plays in a scene of its own from the
+switch, colour or choice moves along keyframes, a blast, a ringdown and a title play on clocks the film
+moves, the scene's time slows or stops, and shapes and captions lie over the picture. It plays in a scene of its own from the
 page's defaults, and the same film draws the same frames every time it is rendered on this machine. A film of a few things is a JSON
 object; anything longer is a script that plays it forward. Several films joined into one video are a reel
 (`clips`).

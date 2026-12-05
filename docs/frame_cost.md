@@ -57,7 +57,7 @@ and fainter (0.6) each layer of the neutron star's veins is and the power of its
 the planet's air toward its rim (2.5), the power of the ring's Doppler factor (3), and the square of a
 star's brightness, the hottest loop of the pass. The star's power did not account for the cost by itself in
 any of three forms (a pow, a pow behind a test of the uniform, a blend of multiplies); the cause below the
-driver was not found. The nineteen kept (the cosmic web's and the plasma's shares, the opening's dust, the
+driver was not found. The nineteen kept (the cosmic web's and the plasma's shares, the blast's dust, the
 sheet's ghost and field circle, the camera's sway and lean, the cursor's spring, the orbiting stars' light,
 the beams' fade) are numbers of gated blocks and of the main thread.
 

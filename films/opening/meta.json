@@ -1,0 +1,15 @@
+{
+  "title": "The opening",
+  "about": "A star explodes, a black hole forms and rings, and the title falls into it: what the page opens with.",
+  "kind": "film",
+  "film": "opening.json",
+  "created": "2026-12-06T01:41:32+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-06",
+      "did": "wrote the film: the page's opening as tracks on the blast, ringdown and title clocks"
+    }
+  ]
+}

@@ -139,8 +139,8 @@ export interface StepSettings {
   height: number
   // Shared focal length in pixels, so both axes project with the same scale
   focal: number
-  // Vanishing point on screen, the place the field flies out of: the screen centre, except while the
-  // intro's field is born at the place of the explosion
+  // Vanishing point on screen, the place the field flies out of: the screen centre, or the hole by the
+  // share Field At Hole gives
   vanishX: number
   vanishY: number
   // Black hole on screen; NaN coordinates or a zero radius mean there is none. The radius sets
@@ -251,7 +251,7 @@ export interface StepSettings {
   // Particles on Sheet: a particle's speed round the hole at its birth on the sheet, as a share of a
   // circular orbit's there (Sheet Orbit)
   sheetOrbit: number
-  // Only particles within this distance of the explosion are drawn (the intro shockwave): on the screen in
+  // Only particles within this distance of the explosion are drawn (the blast's matter front): on the screen in
   // the flat step, in space from the blast's place at the hole's depth in the 3D one, in CSS pixels there
   revealRadius: number
   revealX: number

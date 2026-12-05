@@ -1,15 +1,15 @@
 # The live page: window.space
 
-`window.space` reads and changes every setting and intro parameter and drives the opening's timeline. It is
+`window.space` reads and changes every setting and replays or skips the page's opening. It is
 loaded in development and on any build opened with `?agent`; `window.space.help()` lists its commands.
 
 1. Open the page with a browser tool. The `chrome-devtools` MCP server of this repository opens its own headless
    Chrome with a fresh profile each start: `navigate_page` to `http://localhost:5173/` (the dev server, `pnpm dev`; it opens with the opening already
-   over, and `?intro` in the address plays it)
+   over, and `?opening` in the address plays it)
    or to `https://space.xn--c6t.net/?agent`.
 2. `evaluate_script` with `() => window.space.set({ blackHoleSize: 12 })`, and the same way for every
-   command `help()` lists. `set` and `intro.set` check every value, move it onto its slider's step and
-   report what they moved in `clamped`; an unknown key fails with the closest names.
+   command `help()` lists. `set` checks every value, moves it onto its slider's step and
+   reports what it moved in `clamped`; an unknown key fails with the closest names.
 3. `async () => window.space.frames(60)` lets the change settle; `take_screenshot` shows it. Done when the
    screenshot shows the change the loop predicted (SKILL.md, "The loop").
 
@@ -21,7 +21,7 @@ What the page needs:
 - The page saves its settings in the browser it runs in, which in the MCP server's own Chrome touches
   nobody. To work in the user's own open Chrome, the server runs with `--autoConnect` (Chrome 144+, after
   the user turns on remote debugging at `chrome://inspect/#remote-debugging`); changes then land in their
-  saved settings, so put back what you changed with `reset` and `intro.reset` unless the change was the
+  saved settings, so put back what you changed with `reset` unless the change was the
   task.
 - The live scene has a random seed and a cursor. A picture that must come out the same twice is a film.
 
@@ -56,11 +56,11 @@ leaves the page black; after such a git step, call `live` again rather than trus
    `node scripts/screen.mjs status` lists what the screen shows and the servers it knows.
 
 `?live=` plays that film of `films/` inside the page's own scene, looping: each frame its tracks move the
-settings and layers, and its graphics, captions and fade are drawn over the frame, so the operator sees what
+settings, and its graphics, captions and fade are drawn over the frame, so the operator sees what
 the film shows and can still turn the camera. A save of the code or the film reloads the page and starts it
 again, so a change to the same film needs no second call. Not live: the film's own frame (captions stand in
-shares of the page, so a page of another shape than the film's places them a little differently), its pace
-and its cues; the film mode (`/?film=<film>`, through `screen.mjs show`) plays those as the render will.
+shares of the page, so a page of another shape than the film's places them a little differently), and its
+pace; the film mode (`/?film=<film>`, through `screen.mjs show`) plays them as the render will.
 
 The page drives its film by the browser's frames, so a hidden tab holds it still; it runs on as soon as the
 operator looks.

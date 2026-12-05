@@ -75,7 +75,12 @@ film({
     gridSky: 0.22
   }
 })
-set({ letterbox: 0.11, filmHold: 1, vignette: 0.4, filmGrain: 0.04 })
+set({ letterbox: 0.11, vignette: 0.4, filmGrain: 0.04 })
+// The cards' look: the monospaced face, so padding lines the columns up
+set({
+  titleFont: 'Geist Mono', titleOffset: -0.1, titleSize: 0.72, titleMaxWidth: 1760, titleLineHeight: 1.5, titleTracking: 0, titleWeight: 500,
+  titleDust: 0.12, titleHalo: 0.25, titleFringe: 0, titlePush: 0, titleDrift: 430, titleHeat: 2.2, colorTitle: INK
+})
 
 // The crew: both lists are walked in steps that visit every name before any comes again, and each pass
 // through them starts somewhere else, so a card repeats no name and no pairing comes twice
@@ -109,14 +114,7 @@ shot('the crew', () => {
     const from = now()
     caption(name, STANDS + 0.2, { at: [0.5, 0.14], size: 0.03, font: 'unbounded', color: GOLD, fade: 0.25 })
     caption(did, STANDS + 0.2, { at: [0.5, 0.185], size: 0.023, font: 'noto', color: SOFT, fade: 0.25 })
-    title(card(index), {
-      font: 'geistMono',
-      params: {
-        titleEntrance: 'Fades in', titleInAt: 0, titleInDuration: 0.3, titleExit: 'Falls into the black hole', dissolveAt: STANDS, dissolveDuration: FALLS,
-        titleOffset: -0.1, titleSize: 0.72, titleMaxWidth: 1760, titleLineHeight: 1.5, titleTracking: 0, titleWeight: 500,
-        titleDust: 0.12, titleHalo: 0.25, titleFringe: 0, titlePush: 0, titleDrift: 430, titleHeat: 2.2, colorTitle: INK
-      }
-    })
+    title(card(index), STANDS + FALLS, { entrance: 'Fades in', exit: 'Falls into the black hole', in: 0.3, out: FALLS })
     // The hole takes the department, and is that much heavier: it swells with a gulp
     fallen.push([from + STANDS + FALLS * 0.85, (index + 1) * PER_CARD, 'hold'])
     at(from + STANDS + FALLS * 0.7, () => { to({ blackHoleSize: 5 + (index + 1) * 0.4 }, 0.55, 'spring') })

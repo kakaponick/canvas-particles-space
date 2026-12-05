@@ -8,8 +8,8 @@ import { REFERENCE_FPS } from './particle_simulation'
 import { getRenderingContext } from './particle_renderer'
 import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
 import { copyState, putState, type StateCopy } from './state_copy'
-import { getIntroDuration } from './intro_timeline'
-import type { TitleSprite, TitleStyle } from './title_sprite'
+import type { TitleSprite } from './title_sprite'
+import { titleStyleOf } from './title_life'
 import type { StreamTargetChunk } from 'mediabunny'
 import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
@@ -70,20 +70,6 @@ export function cancelFilm () {
 
 export const breathe = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
-function titleStyle (plan: FilmPlan, words = plan.title, set: Partial<FilmPlan['params']> = {}): TitleStyle {
-  const params = { ...plan.params, ...set }
-  return {
-    ...words,
-    weight: params.titleWeight,
-    tracking: params.titleTracking,
-    size: params.titleSize,
-    maxWidth: params.titleMaxWidth,
-    lineHeight: params.titleLineHeight,
-    haloRadius: params.titleHalo > 0 ? params.titleHaloRadius : 0,
-    haloStreak: params.titleStreak
-  }
-}
-
 const settingsNumber = (value: unknown) => typeof value === 'number' ? value : 0
 
 // The Elevation a viewer's turn may take the camera to, as the slider's range (simulation_specs.ts)
@@ -128,8 +114,6 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   applyTracks(plan, 0)
   const input: SceneInput = {
     settings: plan.settings,
-    params: plan.params,
-    hidden: plan.hidden,
     reducedMotion: false,
     // The viewer's tilt of a phone in the film mode (setTilt); a render has none, and every frame is its own
     tilt: { x: 0, y: 0 }
@@ -194,9 +178,13 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     fail('A 2D canvas is not available')
   }
 
-  // A cue that brings words of its own has them drawn now: at its second there is no waiting for a face
-  let cueTitles: (TitleSprite | null)[] = []
-  let loopTitle: TitleSprite | null = null
+  // The title's words are drawn now, since at their second there is no waiting for a face: those the film
+  // starts with, and those each key of titleText brings, in the look the film has at that key's second
+  const titleTrack = plan.tracks.find(track => track.key === 'titleText' && track.words) ?? null
+  let startTitle: TitleSprite | null = null
+  let keyTitles: TitleSprite[] = []
+  // The key of titleText whose words each scene shows; -1 the film's first words
+  const titleShown = new WeakMap<Scene, number>()
   // A film's pictures are read now too, so no frame waits for one
   let images: FilmImages | null = null
   // What every scene of the film is handed before it draws, its second and the film mode's later rounds' too:
@@ -208,7 +196,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     for (const [written, table] of shapeTables) target.setShape(written, table, true)
   }
   try {
-    await Promise.all([scene.setTitle(titleStyle(plan), FONT_WAIT_MS), second?.scene.setTitle(titleStyle(plan), FONT_WAIT_MS), loadCaptionFonts(plan)])
+    await Promise.all([scene.setTitle(titleStyleOf(plan.settings), FONT_WAIT_MS), second?.scene.setTitle(titleStyleOf(plan.settings), FONT_WAIT_MS), loadCaptionFonts(plan)])
     if (plan.graphics.length > 0) images = await loadGraphicImages(plan, imageUrls)
     // A planet's map too, for a film that ever shows one (planet_map.ts)
     const showsPlanet = plan.settings.planet > 0 ||
@@ -218,26 +206,47 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     // (shape_table.ts); made in turn and kept in the order written, so every render hands them over alike
     for (const [written, where] of filmShapes(plan)) {
       try {
-        shapeTables.set(written, await makeShapeTable(written, titleStyle(plan), imageUrls, FONT_WAIT_MS))
+        shapeTables.set(written, await makeShapeTable(written, titleStyleOf(plan.settings), imageUrls, FONT_WAIT_MS))
       } catch (error) {
         throw new Error(`${where}: the shape ${JSON.stringify(written.slice(0, 60))} cannot be drawn: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
     handOver(scene)
     if (second) handOver(second.scene)
-    cueTitles = await Promise.all(plan.cues.map(cue => cue.title ? scene.makeTitle(titleStyle(plan, cue.title, cue.params), FONT_WAIT_MS) : null))
-    // The film's words for the second scene of each later round, drawn once: drawn again with each, they
-    // would cost a frame's time of the main thread
-    if (loops) loopTitle = await scene.makeTitle(titleStyle(plan), FONT_WAIT_MS)
+    // The film's first words, for a looping film's later rounds and a seek back before the first key
+    startTitle = await scene.makeTitle(titleStyleOf(plan.settings), FONT_WAIT_MS)
+    if (titleTrack) {
+      const made: TitleSprite[] = []
+      for (let key = 0; key < titleTrack.times.length; key++) {
+        applyTracks(plan, titleTrack.times[key])
+        made.push(await scene.makeTitle(titleStyleOf(plan.settings), FONT_WAIT_MS))
+      }
+      keyTitles = made
+      applyTracks(plan, 0)
+    }
   } catch (error) {
     dispose()
     throw error
   }
-  // The intro's clock a film without the opening starts at, and its parameters before any cue sets one: a
-  // looping film's second scene plays its warm-up and lead-in with these, as the film's own scene did
-  const introDone = getIntroDuration(false, plan.params)
-  const startParams = { ...plan.params }
-  const cueParams = { ...plan.params }
+  // Puts the words the film has at `time` into `target`, when they are not the ones it shows
+  const showTitle = (target: Scene, time: number) => {
+    if (!titleTrack) return
+    const at = loopTime(plan, time)
+    const { times } = titleTrack
+    // The last key whose second has come
+    let low = 0
+    let high = times.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (times[middle] <= at) low = middle + 1
+      else high = middle
+    }
+    const key = low - 1
+    if ((titleShown.get(target) ?? -1) === key) return
+    titleShown.set(target, key)
+    const words = key < 0 ? startTitle : keyTitles[key]
+    if (words) target.useTitle(words)
+  }
 
   // Motion is stepped at about the page's 60 Hz whatever the film's frame rate, so gravity and trails
   // behave as they do live; only the last step of a frame is shown, and the tracks move at every step
@@ -245,7 +254,6 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const frameScale = REFERENCE_FPS / (plan.fps * steps)
   const dt = 1 / (plan.fps * steps)
   let drawn = -1
-  let nextCue = 0
 
   // The viewer's own turn of a 3D film's camera, in degrees over the film's Orbit and Elevation, as the film
   // mode's player lets one look around (setLook). The pose only sees the scene, so the particles go on as
@@ -327,30 +335,23 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     }
   }
 
-  // A looping film's start, the same in both its scenes: the seed, the intro over, the hole at rest, then
+  // A looping film's start, the same in both its scenes: the seed, the hole at rest, then
   // the warm-up's steps at the film's own last seconds and the lead-in's frames
   const startRound = (target: Scene) => {
     track(warmStart + 1 / REFERENCE_FPS)
     target.reseed(plan.seed)
     target.time = 0
-    target.restart(input, introDone)
-    target.placeHole(input, true)
+    target.restart(input)
   }
   const warmStep = (target: Scene, step: number) => {
     track(warmStart + (step + 1) / REFERENCE_FPS)
     target.advance(1, 1 / REFERENCE_FPS, input, false)
   }
   // The second scene's share of frame `index`'s work: its warm-up spread over the frames before the blend, and
-  // in the blend the lead-in frame laid over this one. It reads the parameters the film started with, as the
-  // film's own scene did in its lead-in, not what a cue has set since. Returns whether it drew a frame
+  // in the blend the lead-in frame laid over this one. Returns whether it drew a frame
   const secondWork = (index: number, show: boolean) => {
     const held = second
     if (!held || index < warmFrom) return false
-    const cued = plan.cues.length > 0
-    if (cued) {
-      Object.assign(cueParams, plan.params)
-      Object.assign(plan.params, startParams)
-    }
     if (!secondStarted) {
       startRound(held.scene)
       secondStarted = true
@@ -360,10 +361,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     while (secondWarmed < due) warmStep(held.scene, secondWarmed++)
     const leads = index >= blendFrom && secondLed === index - blendFrom
     if (leads) {
+      showTitle(held.scene, (index - plan.frames) / plan.fps)
       stepScene(held.scene, index - plan.frames, show)
       secondLed++
     }
-    if (cued) Object.assign(plan.params, cueParams)
     return leads
   }
 
@@ -382,8 +383,6 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     secondStarted = false
     secondWarmed = 0
     secondLed = 0
-    nextCue = 0
-    Object.assign(plan.params, startParams)
     // The round's start, before its first frame, is where a seek in it goes back to: the copies of the round
     // before were of the scene just let go
     drawn = -1
@@ -399,7 +398,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     while (!disposed && !next.scene.ready() && !next.scene.failed()) await new Promise(resolve => setTimeout(resolve, LOOP_POLL_MS))
     if (!disposed && next.scene.ready()) {
       next.scene.resize(plan.width, plan.height, pixel, true)
-      if (loopTitle) next.scene.useTitle(loopTitle)
+      if (startTitle) next.scene.useTitle(startTitle)
       handOver(next.scene)
     }
     if (disposed || !next.scene.ready() || second) {
@@ -418,14 +417,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     const time = index / plan.fps
     const blended = secondWork(index, show)
     track(time)
-    while (nextCue < plan.cues.length && plan.cues[nextCue].at <= time) {
-      // A cue's parameters stay as it set them, unless a track moves the same one
-      const words = cueTitles[nextCue]
-      const cue = plan.cues[nextCue++]
-      if (words) scene.useTitle(words)
-      Object.assign(plan.params, cue.params)
-      scene.fire(cue.layers, input)
-    }
+    showTitle(scene, time)
     stepScene(scene, index, show)
     if (!show) return
     ctx.drawImage(glCanvas, 0, 0)
@@ -458,14 +450,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   } else {
     scene.reseed(plan.seed)
     scene.time = 0
-    if (plan.introAt === null) {
-      scene.restart(input, introDone)
-      scene.placeHole(input, true)
-      for (let step = 0; step < warmSteps; step++) {
-        scene.advance(1, 1 / REFERENCE_FPS, input, false)
-      }
-    } else {
-      scene.restart(input, plan.introTime)
+    scene.restart(input)
+    for (let step = 0; step < warmSteps; step++) {
+      scene.advance(1, 1 / REFERENCE_FPS, input, false)
     }
   }
 
@@ -501,7 +488,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       const written = values[key]
       if (typeof written !== 'string' || written === '' || shapeTables.has(written) || shapesMaking.has(written)) continue
       shapesMaking.add(written)
-      makeShapeTable(written, titleStyle(plan), imageUrls, FONT_WAIT_MS).then(table => {
+      makeShapeTable(written, titleStyleOf(plan.settings), imageUrls, FONT_WAIT_MS).then(table => {
         shapeTables.set(written, table)
         if (disposed) return
         scene.setShape(written, table, true)
@@ -517,8 +504,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const shapesMaking = new Set<string>()
 
   // A copy of the player as the last frame drawn left it, for the film mode to seek back to (film_live.ts):
-  // the scene's copy (save in scene.ts), the frame and the next cue, and the film's settings and parameters as
-  // its tracks and cues have written them, with what the viewer's settings and turn hold under them. A looping
+  // the scene's copy (save in scene.ts), the frame and the title's words it shows, and the film's settings as
+  // its tracks have written them, with what the viewer's settings and turn hold under them. A looping
   // film's second scene is not copied: a copy is taken only before it starts its work, and a copy put back
   // while it has started makes it anew, as it was before its work began. Null when there is nothing to copy
   let roundStart: FilmCopy | null = null
@@ -526,13 +513,13 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (disposed || secondStarted) return null
     const at = scene.save(into?.at ?? null)
     if (!at) return null
-    const copy = into ?? { scene, at, drawn, nextCue, keptAny, numbers: copyState([]) }
+    const copy = into ?? { scene, at, drawn, title: -1, keptAny, numbers: copyState([]) }
     copy.scene = scene
     copy.at = at
     copy.drawn = drawn
-    copy.nextCue = nextCue
+    copy.title = titleShown.get(scene) ?? -1
     copy.keptAny = keptAny
-    copy.numbers = copyState([plan.settings, plan.params, plan.hidden, kept, lookAdded])
+    copy.numbers = copyState([plan.settings, kept, lookAdded])
     return copy
   }
   // Puts a copy back, the next frame drawn being the one after the copy's; false when it was of another scene
@@ -541,7 +528,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (disposed || copy.scene !== scene || !scene.load(copy.at)) return false
     putState(copy.numbers)
     drawn = copy.drawn
-    nextCue = copy.nextCue
+    titleShown.set(scene, copy.title)
     keptAny = copy.keptAny
     if (secondStarted) freshSecond()
     return true
@@ -561,7 +548,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       return
     }
     next.scene.resize(plan.width, plan.height, pixel, true)
-    if (loopTitle) next.scene.useTitle(loopTitle)
+    if (startTitle) next.scene.useTitle(startTitle)
     handOver(next.scene)
     second = next
   }
@@ -608,12 +595,13 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
 }
 
 // A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the
-// frame drawn, the next cue, and the film's numbers
+// frame drawn, the title's words it shows, and the film's numbers
 export interface FilmCopy {
   scene: Scene
   at: SceneCopy
   drawn: number
-  nextCue: number
+  // The key of titleText whose words the scene shows; -1 the film's first words
+  title: number
   keptAny: boolean
   numbers: StateCopy
 }

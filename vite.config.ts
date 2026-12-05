@@ -1,7 +1,10 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
+import { createRequire } from 'module'
+import { pathToFileURL } from 'url'
 
 const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -89,9 +92,76 @@ function filmTimes (): Plugin {
   }
 }
 
+const OPENING = 'virtual:opening'
+const OPENING_FILM = path.resolve(FILMS, 'opening/opening.json')
+
+// The page's opening is a film, films/opening/opening.json, played over the page's own settings
+// (src/lib/opening.ts). It is planned here, by the planner films are planned by (planFilm, bundled for Node
+// as the audit bundles it), so the page's first script carries its tracks and not the planner: what the film
+// sets at its start, its tracks as planned, the second its first shot ends at (the scene is the viewer's
+// from then on) and, for each track, whether it comes back to its setting's default
+async function planOpening () {
+  const esbuild = createRequire(createRequire(import.meta.url).resolve('vite'))('esbuild') as { build: (options: Record<string, unknown>) => Promise<unknown> }
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-opening-')), 'planner.mjs')
+  try {
+    await esbuild.build({
+      stdin: {
+        contents: `export { planFilm } from ${JSON.stringify(path.resolve(__dirname, 'src/lib/film.ts').replace(/\\/g, '/'))}
+export { DEFAULT_PRESET } from ${JSON.stringify(path.resolve(__dirname, 'src/store/preset_store.ts').replace(/\\/g, '/'))}`,
+        resolveDir: __dirname,
+        loader: 'ts'
+      },
+      bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
+    })
+    const planner = await import(`${pathToFileURL(out).href}?${Date.now()}`) as {
+      planFilm: (film: unknown) => {
+        duration: number
+        shots: { to: number }[]
+        settings: Record<string, unknown>
+        tracks: { key: string, values: number[], toggle: boolean, color: boolean, words?: string[] }[]
+        notes: string[]
+      }
+      DEFAULT_PRESET: { settings: Record<string, unknown> }
+    }
+    const film = JSON.parse(fs.readFileSync(OPENING_FILM, 'utf8')) as { settings?: Record<string, unknown> }
+    const plan = planner.planFilm(film)
+    for (const note of plan.notes) console.warn(`films/opening: ${note}`)
+    const defaults = planner.DEFAULT_PRESET.settings
+    return {
+      duration: plan.duration,
+      ready: plan.shots[0]?.to ?? plan.duration,
+      settings: Object.fromEntries(Object.keys(film.settings ?? {}).map(key => [key, plan.settings[key]])),
+      tracks: plan.tracks,
+      lands: plan.tracks.map(track => !track.toggle && !track.color && !track.words && track.values[track.values.length - 1] === defaults[track.key])
+    }
+  } finally {
+    fs.rmSync(path.dirname(out), { recursive: true, force: true })
+  }
+}
+
+function openingFilm (): Plugin {
+  return {
+    name: 'opening-film',
+    resolveId: id => id === OPENING ? `\0${OPENING}` : null,
+    async load (id) {
+      if (id !== `\0${OPENING}`) return null
+      this.addWatchFile(OPENING_FILM)
+      return `export default ${JSON.stringify(await planOpening())}`
+    },
+    // The opening as it is written is the opening the dev server's page plays
+    configureServer (server) {
+      server.watcher.on('change', file => {
+        if (path.resolve(file) !== OPENING_FILM) return
+        const module = server.moduleGraph.getModuleById(`\0${OPENING}`)
+        if (module) void server.reloadModule(module)
+      })
+    }
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), describePage(), filmTimes()],
+  plugins: [react(), describePage(), filmTimes(), openingFilm()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src')

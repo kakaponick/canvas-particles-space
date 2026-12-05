@@ -3,21 +3,19 @@
 // film can be a function, and the film is as long as what was played. writeFilm runs a script and returns
 // the film (film.ts) it wrote: the JSON stays the one thing the renderer plays, and everything a script can
 // say is something that JSON can hold. The words of the language are SCRIPT_WORDS, told in SCRIPT_GUIDE.
-import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, type IntroParamKey } from './intro_params'
-import { CUE_LAYERS, INTRO_LAYERS } from './intro_tracks'
-import { COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, asShape, clamp, fail, unknownKey, type Patch } from './agent_values'
+import { COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, asChoice, asShape, asText, clamp, fail, unknownKey, type Patch } from './agent_values'
 import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
 import { FRACTAL_HEAD_KEYS, FRACTAL_TRACKS, FRACTAL_TRACK_KEYS, fractalStart, type FractalTrackKey } from './fractal'
 import { createRandom, nextRandom } from './random'
 
 export const SCRIPT_WORDS = [
-  'film', 'opening', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
-  'hide', 'show', 'fire', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input',
+  'film', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
+  'blast', 'ringdown', 'title', 'caption', 'draw', 'random', 'pick', 'spring', 'input',
   'breathe', 'powers', 'speak'
 ] as const
-// The words that belong to the particle scene alone: a fractal film has no opening, events, layers, scene time,
+// The words that belong to the particle scene alone: a fractal film has no scene time, blast, ringing, title,
 // shapes, powers of ten or speech
-const SCENE_WORDS = ['opening', 'slow', 'hide', 'show', 'fire', 'title', 'draw', 'powers', 'speak'] as const
+const SCENE_WORDS = ['slow', 'blast', 'ringdown', 'title', 'draw', 'powers', 'speak'] as const
 export const FRACTAL_SCRIPT_WORDS = SCRIPT_WORDS.filter(word => !(SCENE_WORDS as readonly string[]).includes(word))
 
 // Keys a moving value gets for each second when its path is a function: the rate the scene is stepped at
@@ -36,21 +34,24 @@ HEAD_KEYS.push('loop')
 HEAD_KEYS.push('subtitles', 'platforms')
 // The mark a clip sets where a line of the narration starts (say() in the clips' kits, read by voice.mjs)
 const SAY_MARK = 'say:'
-const OPENING_KEYS = ['preset', 'params', 'title', 'font', 'uppercase', 'hide']
-const TITLE_KEYS = ['font', 'uppercase', 'params']
+// What title(), blast() and ringdown() take beside their seconds
+const TITLE_KEYS = ['entrance', 'exit', 'in', 'out']
+const BLAST_KEYS = ['star', 'pace']
+const RINGDOWN_KEYS = ['pace']
 const BACKGROUND = ['backgroundR', 'backgroundG', 'backgroundB']
 // The four parts of a breath, in the order it takes them
 const BREATH_PARTS = ['in', 'hold', 'out', 'rest']
-const VALUE_KEYS = ['speed', 'fade', ...new Set([...Object.keys(SLIDERS), ...SETTING_KEYS.filter(key => key !== 'blackHoleFollowing'), ...INTRO_KEYS])]
+const VALUE_KEYS = ['speed', 'fade', ...new Set([...Object.keys(SLIDERS), ...SETTING_KEYS.filter(key => key !== 'blackHoleFollowing')])]
 
 type Shape = (share: number) => number
 type Path = (seconds: number, share: number) => number
 type Block = () => void
 
 interface KeyKind {
-  // A number moves any way; a colour moves with the film's own eases; a switch flips, a shape switches; the rest is set once
-  kind: 'number' | 'color' | 'switch' | 'once' | 'shape'
-  home: 'settings' | 'params' | 'speed' | 'fade' | 'fractal'
+  // A number moves any way; a colour moves with the film's own eases; a switch flips, and a shape, a choice
+  // and words switch; the rest is set once
+  kind: 'number' | 'color' | 'switch' | 'once' | 'shape' | 'choice' | 'text'
+  home: 'settings' | 'speed' | 'fade' | 'fractal'
   min: number
   max: number
 }
@@ -74,6 +75,8 @@ interface Op {
   path?: Path
   // A breath: the value swings between two ends from this second to the film's end
   breath?: Breath
+  // A clock that runs to the film's end, at this many of its seconds a second: its length is known last
+  untilEnd?: number
 }
 
 // The two ends a breath swings between and the seconds of its four parts: in (to the second end), held,
@@ -95,18 +98,15 @@ function filmKindOf (key: string): KeyKind {
   if (key === 'speed') return { kind: 'number', home: 'speed', min: 0, max: MAX_SPEED }
   if (key === 'fade') return { kind: 'number', home: 'fade', min: 0, max: 1 }
   const slider = SLIDERS[key]
-  if (slider) return { kind: 'number', home: 'settings', min: slider.min, max: slider.max }
+  if (slider) return { kind: slider.options ? 'choice' : 'number', home: 'settings', min: slider.min, max: slider.max }
   if (TRACK_SWITCHES.includes(key)) return { kind: 'switch', home: 'settings', min: 0, max: 1 }
   if (BACKGROUND.includes(key)) return { kind: 'number', home: 'settings', min: 0, max: 255 }
   if (key in COLORS) return { kind: 'color', home: 'settings', min: 0, max: 0xffffff }
   if (key in SHAPES) return { kind: 'shape', home: 'settings', min: 0, max: 0 }
+  if (key in TEXTS) return { kind: 'text', home: 'settings', min: 0, max: 0 }
   if (key === 'blackHoleFollowing') fail('blackHoleFollowing: a film has no cursor to follow; move the black hole with blackHoleX and blackHoleY')
   if (SETTING_KEYS.includes(key)) return { kind: 'once', home: 'settings', min: 0, max: 0 }
-  if (!(key in DEFAULT_INTRO_PARAMS)) unknownKey(key, VALUE_KEYS)
-  const spec = INTRO_PARAM_SPECS[key as IntroParamKey]
-  if (spec.options) return { kind: 'once', home: 'params', min: 0, max: spec.options.length - 1 }
-  if (spec.color) return { kind: 'color', home: 'params', min: 0, max: 0xffffff }
-  return { kind: 'number', home: 'params', min: spec.min, max: spec.max }
+  return unknownKey(key, VALUE_KEYS)
 }
 
 const FILM_KIND: ScriptKind = { name: 'film', headKeys: HEAD_KEYS, kindOf: filmKindOf, guide: 'film.guide()' }
@@ -280,7 +280,7 @@ function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes
 // A value's keys as a film takes them: a list, or a list that repeats
 const keysOf = (written: { keys: unknown[][], every?: number }) => written.every === undefined ? written.keys : { keys: written.keys, every: written.every }
 
-// Runs a script and gathers what it played: the head, every value's moves, the layers, events, captions,
+// Runs a script and gathers what it played: the head, every value's moves, the captions,
 // shots and marks, and the film's length. What the gathered things come to is the kind's own film
 function playScript (source: unknown, input: unknown, script: ScriptKind) {
   if (typeof source !== 'string' || source.trim() === '') fail(`A film script is JavaScript text. See ${script.guide}`)
@@ -291,11 +291,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
   let calls = 0
   let started = false
   let head: Patch = {}
-  let opening: Patch | null = null
-  let openingEnds = 0
   const ops = new Map<string, Op[]>()
-  const layers = new Map<string, { at: number, shown: boolean }[]>()
-  const cues: Patch[] = []
   const captions: Patch[] = []
   const graphics: Patch[] = []
   const shots: Patch[] = []
@@ -346,13 +342,6 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       if (!keys.includes(key)) unknownKey(`${what}: ${key}`, keys)
     }
   }
-  // The opening plays its events itself; they are fired again only once it is over
-  const afterOpening = (what: string) => {
-    const intro = opening as Patch | null
-    if (intro && time >= (intro.at as number) && time < openingEnds) {
-      fail(`${what} at ${time} s falls inside the opening, which plays until ${openingEnds} s; its events and its title are played again only after it`)
-    }
-  }
   const generator = () => {
     random ??= createRandom(head.seed === undefined ? 1 : Math.round(Number(head.seed)))
     return random
@@ -378,23 +367,6 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       known('film()', options, script.headKeys)
       head = { ...options }
       started = true
-    },
-
-    opening (options: unknown = {}) {
-      begin()
-      sceneOnly('opening')
-      if (opening) fail('opening() is called once: the opening plays once, and fire() plays its events again')
-      if (!isObject(options)) fail('opening() takes an object: { preset, params, title, font, uppercase, hide }')
-      known('opening()', options, OPENING_KEYS)
-      // The second the plan counts the opening over at is a frame's own second, a little after the opening's
-      // length: time moves there, so an event fired right after opening() does not land a hair inside it
-      const ends = planFilm({ ...head, duration: MAX_DURATION, intro: { ...options, at: time } }).introEnds ?? Infinity
-      if (!Number.isFinite(ends)) fail(`opening() at ${time} s: the opening does not end within ${MAX_DURATION} s, the longest a film can be`)
-      const start = time
-      opening = { ...options, at: start }
-      openingEnds = Math.ceil(ends * 1e4) / 1e4
-      move(openingEnds - time)
-      return { start, end: time }
     },
 
     shot (name: unknown, play: unknown) {
@@ -469,13 +441,14 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       const line = here()
       for (const [key, value] of values('set()', source)) {
         const kind = script.kindOf(key)
-        if (kind.kind === 'once' && time > 0) {
-          fail(`${key} is set once, at second 0: it cannot change along a film` + (kind.home === 'params' ? '; fire() and title() take it in their params' : ''))
-        }
+        if (kind.kind === 'once' && time > 0) fail(`${key} is set once, at second 0: it cannot change along a film`)
         if (kind.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) fail(`${key} takes a number`)
         if (kind.kind === 'switch' && typeof value !== 'boolean') fail(`${key} takes true or false`)
         if (kind.kind === 'shape') asShape(key, value)
-        record(key, { at: time, line, seconds: 0, value })
+        if (kind.kind === 'text') asText(key, value)
+        // A choice is written by its option's name, or its place in the list
+        const written = kind.kind === 'choice' ? asChoice(key, value, SLIDERS[key].options ?? []) : value
+        record(key, { at: time, line, seconds: 0, value: written })
       }
     },
 
@@ -491,6 +464,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
         const kind = script.kindOf(key)
         if (kind.kind === 'switch') fail(`${key} is a switch: it flips at once, with set()`)
         if (kind.kind === 'shape') fail(`${key} is a shape: it switches at once, with set(); to() shapeMorph carries the particles between shapeA and shapeB`)
+        if (kind.kind === 'choice' || kind.kind === 'text') fail(`${key} switches at once, with set()`)
         if (kind.kind === 'once') fail(`${key} cannot move along a film: it is set once, with set() at second 0`)
         if (kind.kind === 'number' && (typeof value !== 'number' || !Number.isFinite(value))) fail(`${key} takes a number`)
         if (kind.kind === 'color' && !(named && ease !== 'spring')) fail(`${key} is a colour: it moves with ${EASES.join(', ')}`)
@@ -528,6 +502,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
         const kind = script.kindOf(key)
         if (kind.kind === 'switch') fail(`${key} is a switch: it flips, and cannot breathe`)
         if (kind.kind === 'shape') fail(`${key} is a shape: it switches with set(), and cannot breathe; breathe shapeMorph`)
+        if (kind.kind === 'choice' || kind.kind === 'text') fail(`${key} switches with set(), and cannot breathe`)
         if (kind.kind === 'once') fail(`${key} cannot move along a film: it is set once, with set() at second 0`)
         if (!Array.isArray(ends) || ends.length !== 2) fail(`breathe(): ${key} takes its two ends, [out, in]: ${kind.kind === 'color' ? '["#203040", "#ffd27a"]' : '[1, 1.8]'}`)
         for (const one of ends) {
@@ -554,46 +529,67 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
       record('speed', { at: tidy(time - edge), line, seconds: edge, value: 1, ease: 'ease' })
     },
 
-    hide: (...names: unknown[]) => { begin(); sceneOnly('hide'); switchLayers('hide()', names, false) },
-    show: (...names: unknown[]) => { begin(); sceneOnly('show'); switchLayers('show()', names, true) },
-
-    fire (...named: unknown[]) {
+    // A clock of the scene run from this second: the Blast Clock, or the Ringdown Clock
+    blast (seconds: unknown, options: unknown = {}) {
       begin()
-      sceneOnly('fire')
-      const params = isObject(named[named.length - 1]) ? named.pop() as Patch : undefined
-      if (named.length === 0) fail(`fire() takes the events to play: ${CUE_LAYERS.join(', ')}`)
-      for (const name of named) {
-        if ((CUE_LAYERS as readonly string[]).includes(String(name))) continue
-        if ((INTRO_LAYERS as readonly string[]).includes(String(name))) fail(`fire(): ${String(name)} is a state, not an event; hide() and show() switch it. Events: ${CUE_LAYERS.join(', ')}`)
-        unknownKey(String(name), CUE_LAYERS)
+      sceneOnly('blast')
+      const line = here()
+      // With no seconds the clock runs to the film's end, and the options may come first
+      if (isObject(seconds)) [seconds, options] = [undefined, seconds]
+      const length = seconds === undefined ? null : span('blast()', seconds)
+      if (length === 0) fail('blast() takes the seconds the Blast Clock runs for, or none to run it to the film\'s end: blast(30)')
+      if (!isObject(options)) fail('blast() takes its options as an object: { star, pace }')
+      known('blast()', options, BLAST_KEYS)
+      const star = options.star === undefined ? 0 : span('blast(): star', options.star)
+      // The star brightens first, and is gone the moment it explodes
+      const from = tidy(time + star)
+      if (star > 0) {
+        record('star', { at: time, line, seconds: 0, value: 0 })
+        record('star', { at: time, line, seconds: star, value: 1, ease: 'linear' })
+        record('star', { at: from, line, seconds: 0, value: 0 })
       }
-      afterOpening('fire()')
-      cues.push(params ? { at: time, play: named, params } : { at: time, play: named })
-      end = Math.max(end, time)
+      runClock('blast', 'blast()', from, length, options.pace, line)
+      return { start: from, end: length === null ? null : tidy(from + length) }
     },
 
-    title (text: unknown, second?: unknown, third?: unknown) {
+    ringdown (seconds: unknown, options: unknown = {}) {
+      begin()
+      sceneOnly('ringdown')
+      const line = here()
+      if (isObject(seconds)) [seconds, options] = [undefined, seconds]
+      const length = seconds === undefined ? null : span('ringdown()', seconds)
+      if (length === 0) fail('ringdown() takes the seconds the Ringdown Clock runs for, or none to run it to the film\'s end: ringdown(10)')
+      if (!isObject(options)) fail('ringdown() takes its options as an object: { pace }')
+      known('ringdown()', options, RINGDOWN_KEYS)
+      runClock('ringing', 'ringdown()', time, length, options.pace, line)
+      return { start: time, end: length === null ? null : tidy(time + length) }
+    },
+
+    title (text: unknown, seconds: unknown, options: unknown = {}) {
       begin()
       sceneOnly('title')
-      if (typeof text !== 'string' || text.trim() === '') fail('title() takes the words: title("ACT TWO", 3)')
-      const options = isObject(second) ? second : third ?? {}
-      if (!isObject(options)) fail('title() takes its options as an object: { font, uppercase, params }')
+      const line = here()
+      if (typeof text !== 'string' || text.trim() === '') fail('title() takes the words and their seconds: title("ACT TWO", 3)')
+      const length = span('title()', seconds)
+      if (length === 0) fail('title() takes the seconds the title is there for: title("ACT TWO", 3)')
+      if (!isObject(options)) fail('title() takes its options as an object: { entrance, exit, in, out }')
       known('title()', options, TITLE_KEYS)
-      if (options.params !== undefined && !isObject(options.params)) fail('title(): params takes an object of intro parameters')
-      afterOpening('title()')
-      let params = (options.params ?? {}) as Patch
-      if (typeof second === 'number') {
-        // A card: it fades in where it stands, stays and fades out, all within its seconds
-        const length = span('title()', second)
-        const edge = Math.min(1, length / 3)
-        params = { titleEntrance: 'Fades in', titleExit: 'Fades out', titleInAt: 0, titleInDuration: fine(edge), dissolveAt: fine(length - edge), dissolveDuration: fine(edge), ...params }
-        end = Math.max(end, tidy(time + length))
-      }
-      const cue: Patch = { at: time, title: text }
-      if (options.font !== undefined) cue.font = options.font
-      if (options.uppercase !== undefined) cue.uppercase = options.uppercase
-      if (Object.keys(params).length > 0) cue.params = params
-      cues.push(cue)
+      // A card unless told otherwise: it fades in where it stands, stays and fades out, all within its seconds
+      const edge = Math.min(1, length / 3)
+      const arrives = options.in === undefined ? edge : Math.min(span('title(): in', options.in), length)
+      const leaves = options.out === undefined ? Math.min(edge, length - arrives) : Math.min(span('title(): out', options.out), length - arrives)
+      const until = tidy(time + length)
+      record('titleEntrance', { at: time, line, seconds: 0, value: asChoice('title(): entrance', options.entrance ?? 'Fades in', SLIDERS.titleEntrance.options ?? []) })
+      record('titleExit', { at: time, line, seconds: 0, value: asChoice('title(): exit', options.exit ?? 'Fades out', SLIDERS.titleExit.options ?? []) })
+      record('titleText', { at: time, line, seconds: 0, value: asText('titleText', text) })
+      record('titleLeave', { at: time, line, seconds: 0, value: 0 })
+      record('title', { at: time, line, seconds: 0, value: 0 })
+      record('title', { at: time, line, seconds: arrives, value: 1, ease: 'linear' })
+      record('titleLeave', { at: tidy(until - leaves), line, seconds: leaves, value: 1, ease: 'linear' })
+      // Gone, it is no title: the next one arrives from nothing
+      record('title', { at: until, line, seconds: 0, value: 0 })
+      end = Math.max(end, until)
+      return { start: time, end: until }
     },
 
     caption (text: unknown, second?: unknown, third?: unknown) {
@@ -675,16 +671,19 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
     speech.push(line)
   }
 
-  function switchLayers (what: string, names: unknown[], shown: boolean) {
-    if (names.length === 0) fail(`${what} takes layers: ${INTRO_LAYERS.join(', ')}`)
-    for (const name of names) {
-      const layer = String(name)
-      if (!(INTRO_LAYERS as readonly string[]).includes(layer)) unknownKey(layer, INTRO_LAYERS)
-      const list = layers.get(layer)
-      if (list) list.push({ at: time, shown })
-      else layers.set(layer, [{ at: time, shown }])
+  // Runs a clock of the scene (the Blast Clock, the Ringdown Clock) from 0 at `from`, for `length` film
+  // seconds at `pace` seconds of the clock a second; it stands where it ends, where its light has faded.
+  // With no length it runs to the film's end, which is known once the script has played
+  function runClock (key: string, what: string, from: number, length: number | null, pace: unknown, line: number) {
+    const rate = pace === undefined ? 1 : pace
+    if (typeof rate !== 'number' || !(rate > 0)) fail(`${what}: pace takes how fast the clock runs, more than 0; 1 is a second a second`)
+    record(key, { at: from, line, seconds: 0, value: 0 })
+    if (length === null) {
+      record(key, { at: from, line, seconds: 0, value: 0, ease: 'linear', untilEnd: rate })
+      return
     }
-    end = Math.max(end, time)
+    record(key, { at: from, line, seconds: length, value: fine(length * rate), ease: 'linear' })
+    end = Math.max(end, tidy(from + length))
   }
 
   // The same script is the same film: its chance comes from the film's seed, Math.random included
@@ -709,8 +708,18 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
     fail(`The script plays ${played} s, more than the duration of ${named} s it names; leave duration out of film() and the film is as long as what is played`)
   }
   const duration = typeof named === 'number' ? named : played
-  if (duration < MIN_DURATION) fail(script.name === 'film' ? 'The script plays nothing: wait(), to(), drive() and opening() are what give a film its length' : 'The script plays nothing: wait(), to() and drive() are what give a film its length')
+  if (duration < MIN_DURATION) fail('The script plays nothing: wait(), to() and drive() are what give a film its length')
   for (const caption of open[0]) caption.to = duration
+  // A clock told to run to the film's end takes its length now
+  for (const [key, list] of ops) {
+    for (const op of list) {
+      if (op.untilEnd === undefined) continue
+      // No further than the clock's own range, past which nothing of it is left to show
+      op.seconds = tidy(Math.min(duration - op.at, script.kindOf(key).max / op.untilEnd))
+      if (!(op.seconds > 0)) fail(`line ${op.line}: a clock started where the film ends has no seconds to run; give it seconds of its own, or start it sooner`)
+      op.value = fine(op.seconds * op.untilEnd)
+    }
+  }
   // A caption's own numbers, given the short way: two ends to run between over its life, or a function of
   // the seconds since it appeared
   for (const caption of [...captions, ...graphics]) {
@@ -734,7 +743,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
     }))
   }
 
-  return { head, duration, opening: opening as Patch | null, ops, layers, cues, captions, graphics, shots, speech, marks, notes }
+  return { head, duration, ops, captions, graphics, shots, speech, marks, notes }
 }
 
 // The frame's size along a film as powers({ keys }) will play it, the same glide through the keys the plan
@@ -784,18 +793,16 @@ function scaleOf (film: Patch) {
  * `input` is what the script reads as `input`: one script, several films.
  */
 export function writeFilm (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: string[] } {
-  const { head, duration, opening: intro, ops, layers, cues, captions, graphics, shots, speech, marks, notes } = playScript(source, input, FILM_KIND)
-  // What every value is before the script touches it: the film's head and the opening, as the plan reads them
-  const start = planFilm({ ...head, duration, intro: intro ? { ...intro, at: 0 } : false })
+  const { head, duration, ops, captions, graphics, shots, speech, marks, notes } = playScript(source, input, FILM_KIND)
+  // What every value is before the script touches it: the film's head, as the plan reads it
+  const start = planFilm({ ...head, duration })
   const film: Patch = { ...head, duration }
   const settings: Patch = isObject(head.settings) ? { ...head.settings } : {}
-  const params: Patch = intro && isObject(intro.params) ? { ...intro.params } : {}
   const tracks: Patch = {}
 
   for (const [key, list] of ops) {
     const kind = filmKindOf(key)
-    const before = kind.home === 'speed' ? 1 : kind.home === 'fade' ? 0
-      : (kind.home === 'settings' ? start.settings : start.params)[key as never] as unknown
+    const before = kind.home === 'speed' ? 1 : kind.home === 'fade' ? 0 : start.settings[key as never] as unknown
     const written = writeKeys(key, kind, list, before, notes)
     if (kind.home === 'speed' || kind.home === 'fade') {
       if (written.keys.length > 0) film[kind.home] = keysOf(written)
@@ -803,30 +810,12 @@ export function writeFilm (source: unknown, input: unknown = {}): { film: Patch,
       continue
     }
     if (written.keys.length > 0) tracks[key] = keysOf(written)
-    if (!written.changed) continue
     // What was set at second 0 is the film's own start, said where a film says it
-    if (kind.home === 'settings') settings[key] = written.first
-    else if (intro) params[key] = written.first
-    else if (kind.kind === 'once') fail(`line ${list[0].line}: ${key} is a choice of the opening; without opening() it goes into the params of fire() or title()`)
-    // A film without the opening has no place for its parameters but a track
-    else if (written.keys.length === 0) tracks[key] = [[0, written.first]]
-  }
-
-  const switches: Patch = {}
-  for (const [layer, list] of layers) {
-    const keys: unknown[][] = []
-    for (const entry of [...list].sort((a, b) => a.at - b.at)) {
-      if (keys.length === 0 && entry.at > 0) keys.push([0, !start.hidden[layer as keyof typeof start.hidden]])
-      keys.push([entry.at, entry.shown])
-    }
-    switches[layer] = keys
+    if (written.changed) settings[key] = written.first
   }
 
   if (Object.keys(settings).length > 0) film.settings = settings
-  film.intro = intro ? (Object.keys(params).length > 0 ? { ...intro, params } : intro) : false
   if (Object.keys(tracks).length > 0) film.tracks = tracks
-  if (Object.keys(switches).length > 0) film.layers = switches
-  if (cues.length > 0) film.cues = cues
   if (captions.length > 0) film.captions = captions
   if (graphics.length > 0) film.graphics = graphics
   if (shots.length > 0) film.shots = shots
@@ -872,14 +861,10 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
 
   film({ size: 'vertical', fps: 60, seed: 8, preset: 'Schwarzschild', settings: { gridSheet: 0.5 } })
                              first and once, all optional: size, width, height, scale, fitScreen, fps, seed,
-                             preset, settings, warmup, calm as in the JSON (warmup only in a script that never
-                             calls opening). No duration: the film ends where the script does
-                             loop as in the JSON: a script without opening whose end runs into its start
+                             preset, settings, warmup, calm as in the JSON. No duration: the film ends where the script does
+                             loop as in the JSON: a script whose end runs into its start
                              subtitles and platforms as in the JSON: how the narration's subtitles look, and
                              the vertical platforms whose interface the words keep out of
-  opening({ title: 'ACT ONE', preset: 'Nebula', params: { ... }, hide: ['camera'] })
-                             the opening, as "intro" takes it; time moves to its end. A script that never
-                             calls it has no opening and starts on the running scene
   shot('approach', () => {   a named stretch of the film. A preview shows a frame of each shot: a storyboard
     caption('The camera moves in')         a caption with no seconds lasts as long as the shot it is in
     to({ cameraZoom: 3 }, 5)               values move from where they are over 5 s, and time moves on 5 s
@@ -926,16 +911,27 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              subtitles. It takes no time and returns its seconds. mark('say:<line>') does it
                              by itself when input.words holds that line, as scripts/voice.mjs writes it: a
                              voiced film's subtitles follow its voice with no word of the script
-  title('ACT TWO', 3)        a title card for 3 s, the title cue of the JSON; without seconds it lives by
-                             the intro's own title parameters. Options: { font, uppercase, params }
-  fire('ringdown', 'gravityWave', { gravityWaveGain: 2 })   events of the opening again, with their params
-  hide('gravity'); show('gravity')         layers switched at this second
+  title('ACT TWO', 3)        the scene's own title for 3 s, lensed by the hole: its words (titleText) set, Title
+                             run from 0 to 1 and Leaving from 0 to 1 inside those seconds. It fades in and
+                             out unless told otherwise: { entrance: 'Gathers from dust', exit: 'Falls into the
+                             black hole', in: 1, out: 2.4 } (the names of titleEntrance and titleExit, and the
+                             seconds each takes). Its look is the title's settings, set() before it
+  blast(30)                  a supernova at the black hole: the Blast Clock runs 30 s from this second, one
+                             second a second, and the film is at least that long; blast() with no seconds
+                             runs it to the film's end, whatever is played after. { star: 0.5 } brightens
+                             the star for half a second first and the blast follows it; { pace: 0.2 } runs
+                             the clock at a fifth, slow motion. Its parts are the settings' (glarePeak,
+                             lightPower, echoPower, waveRefraction, burstPeak, shakeAmount; 0 leaves one
+                             out). Give it the seconds its light lasts: about 25 at the defaults
+  ringdown(10)               the horizon struck: the Ringdown Clock runs 10 s, the shadow wobbles and the
+                             gravitational wave leaves it; ringdown() runs it to the film's end; { pace } as
+                             blast
   slow(0.1, () => { wait(3) })             the scene's time at 0.1 for 3 film seconds, eased in and out over
                              0.5 s (a third argument); 0 is a still frame. The seconds stay film seconds
   set({ fade: 1 }); to({ fade: 0 }, 1.5)   "fade" and "speed" are values like any other
 
-Captions, speech, shapes, titles, events, switches and breaths take no time: they are laid at the current second. What takes time
-is wait, to, drive, opening and what is played inside shot and slow. Inside at, shot and slow a to moves that
+Captions, speech, shapes, titles, blasts, rings, switches and breaths take no time: they are laid at the current second. What takes time
+is wait, to, drive and what is played inside shot and slow. Inside at, shot and slow a to moves that
 function's own second on too, so what is written after it starts when the move ends: put a move that should run
 beside the rest in meanwhile. The seconds of a caption's or a shape's own numbers (values, a function of its
 seconds) count from its own start, not from the film's.
@@ -970,8 +966,9 @@ Example
     slow(0.15, () => { wait(3) })
   })
   shot('wave', () => {
+    set({ gravityWaveGain: 2 })
     title('RINGDOWN', 3)
-    fire('ringdown', 'gravityWave', { gravityWaveGain: 2 })
+    ringdown(8)
     to({ cameraZoom: 1 }, 4)
   })
   to({ fade: 1 }, 1.5)`
@@ -979,7 +976,7 @@ Example
 export const FRACTAL_SCRIPT_GUIDE = `A fractal film as a script
 The same language as a film's script, playing a fractal film forward: give the script as a string wherever a fractal
 film is taken; fractal.script(source, input) returns the JSON it writes. Its words are the film's but those of the
-particle scene (opening, slow, hide, show, fire, title, draw): ${FRACTAL_SCRIPT_WORDS.join(', ')}.
+particle scene (slow, blast, ring, title, draw): ${FRACTAL_SCRIPT_WORDS.join(', ')}.
 
   film({ target: 'triple', palette: 'ice', fps: 30 })   first and once, all optional: what the JSON sets once
                              (${FRACTAL_HEAD_KEYS.join(', ')}). No duration: the film ends where the script does

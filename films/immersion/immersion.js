@@ -89,7 +89,8 @@ shot('диск', () => {
   // A flash at the hole, and the fall and the outflow join the ring. The camera climbs over the disc,
   // then drops almost into its plane, where the near side crosses the shadow and the lens lifts the far
   // side over it
-  fire('glare', 'shockwave', 'burst')
+  set({ lightPower: 0, echoPower: 0 })
+  blast()
   meanwhile(() => { to({ flowB: 1.4, flowC: 1.8 }, 3) })
   to({ cameraYaw: 165, cameraPitch: 75, cameraMoveIn: 5 }, 9)
   to({ cameraYaw: 95, cameraPitch: 10 }, 11)

@@ -1,27 +1,26 @@
 // A film: the scene as a short video, described by one JSON object. It names its length, frame, seed and
-// starting settings, and is a timeline of five kinds of things: values that move along keyframes (tracks),
-// layers that switch on and off (layers), the intro as a clip (intro), its events fired again (cues) and
-// the pace of the scene's own time (speed), with a fade to black, shapes (graphics) and captions laid over the
-// picture and names for its stretches (shots). A script (film_script.ts) is a shorter way to write this same object.
-// planFilm checks it against the registries the panels are built from and
+// starting settings, and is a timeline: values that move along keyframes (tracks) and the pace of the scene's
+// own time (speed), with a fade to black, shapes (graphics) and captions laid over the picture and names for
+// its stretches (shots). What plays out in time (a supernova, a horizon ringing, a title) is a value too, a
+// clock or a share that a track moves. A script (film_script.ts) is a shorter way to write this same object.
+// planFilm checks it against the registry the Settings panel is built from and
 // turns it into a plan the renderer (film_render.ts) plays frame by frame. A film starts from the page's
 // defaults, never from what this browser happens to have set, so the same film is the same video anywhere.
 import { BODY_SHAPES, MAX_PIECES, type BodyShape } from './film_body'
 import { DEFAULT_PRESET, BUILT_IN_PRESETS, usePresetStore } from '../store/preset_store'
-import { DEFAULT_TITLE_TEXT, type TitleText } from '../store/intro_debug_store'
-import { BUILT_IN_INTRO_PRESETS, useIntroPresetStore } from '../store/intro_preset_store'
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
 import { STYLIZED_LENS_KEYS } from './simulation_specs'
 import { readShapeSpec, shapePictures } from './shape_spec'
-import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, TITLE_DRAWN_KEYS, colorToCss, cssToColor, type IntroParamKey, type IntroParams } from './intro_params'
-import { CUE_LAYERS, INTRO_LAYERS, type CueLayer, type IntroLayer } from './intro_tracks'
+import { colorToCss, cssToColor } from './scene_color'
+import { EASES, trackValue, type Ease, type FilmTrack } from './film_track'
+import { TITLE_DRAWN_KEYS, TITLE_FONT_KEYS } from './title_life'
 import { TITLE_FONTS, type TitleFontKey } from './title_sprite'
 import { captionKeys, captionLetters, parseCaption, strangeLetters, type CaptionRun } from './caption_text'
 import { POWERS_BODIES, POWERS_ROLES, applyPowers, planPowers, readPowers, type PowersPlan } from './film_powers'
 import { CHUNK_TIMING, PLATFORM_ROOM, chunkSpeech, timeChunks, type SpokenWord, type SubtitleChunk } from './speech_chunks'
 import { PLATFORM_NAMES, PLATFORMS, freeMiddle, type PlatformName } from './platform_zones'
 import {
-  COLORS, INTRO_KEYS, SETTING_KEYS, SHAPES, SLIDERS, TOGGLES, asBoolean, asColor, asNumber, asShape, clamp, fail, findPreset, parseIntroValue, parseSettings,
+  COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, asBoolean, asChoice, asColor, asNumber, asShape, asText, clamp, fail, findPreset, parseSettings,
   unknownKey, type Patch
 } from './agent_values'
 
@@ -47,7 +46,7 @@ export const MIN_SIDE = 240
 export const MAX_SIDE = 3840
 // Device pixels of one frame: 4K
 const MAX_PIXELS = 3840 * 2160
-// Seconds a film without the intro runs before its first frame, so the trails are already drawn
+// Seconds a film runs before its first frame, so the trails are already drawn
 const DEFAULT_WARMUP = 2
 const MAX_WARMUP = 10
 // Seconds a looping film's end dissolves into its start over, when "loop" is true
@@ -59,8 +58,7 @@ const BACKGROUND_KEYS = ['backgroundR', 'backgroundG', 'backgroundB']
 // The most scene seconds one film second may hold: time-lapse; 0 is a still frame
 export const MAX_SPEED = 4
 
-export const EASES = ['ease', 'linear', 'in', 'out', 'hold'] as const
-export type Ease = typeof EASES[number]
+export { EASES, trackValue, type Ease, type FilmTrack } from './film_track'
 
 export const CAPTION_PLACES = ['bottom', 'top', 'center', 'hole', 'einstein', 'companion'] as const
 export type CaptionPlace = typeof CAPTION_PLACES[number]
@@ -330,29 +328,6 @@ export interface FilmSpeech {
   subtitles: number
 }
 
-export interface FilmTrack {
-  key: string
-  // What the key belongs to: a half of the scene's input, the layer switches, the film's own pace, or the
-  // dark laid over its picture
-  target: 'settings' | 'params' | 'layers' | 'speed' | 'fade' | 'caption'
-  // A colour moves channel by channel
-  color: boolean
-  // A switch: its values are 0 and 1, and it flips at a key's second instead of moving towards it
-  toggle: boolean
-  // A shape of the field as written (shapeA, shapeB): its values are places in this list, and it switches at
-  // a key's second as a switch flips
-  words?: string[]
-  times: number[]
-  values: number[]
-  // How the value arrives at each key from the one before
-  eases: Ease[]
-  // A camera's key glides: the speed it passes each key at, in units a second (glideSlopes); absent for
-  // every other key, whose "ease" starts and ends each move at rest
-  slopes?: number[]
-  // A track that repeats: after its last key it plays its last `every` seconds again and again, to the
-  // film's end (trackValue folds the time); absent for a track that holds its last value
-  every?: number
-}
 
 // The keys that move the camera. Their "ease" is a camera operator's: a move starts and lands with no jolt
 // (no step in acceleration), and moves that follow one another the same way flow through the key between
@@ -433,16 +408,6 @@ function roundStart (times: number[], every: number) {
   return low
 }
 
-// Events of the opening played again at this second of the film
-export interface FilmCue {
-  at: number
-  layers: CueLayer[]
-  // Intro parameters set at that second, which shape what is fired
-  params: Partial<IntroParams>
-  // Words of its own for a fired title; null keeps the words that are there
-  title: TitleText | null
-}
-
 // A stretch of the film with a name: it changes no frame, and is what a preview shows one frame of
 export interface FilmShot {
   name: string
@@ -462,26 +427,16 @@ export interface FilmPlan {
   // width and height
   fitScreen: boolean
   seed: number
-  // Second of the film the intro starts at; null leaves the intro out
-  introAt: number | null
-  // The intro's own clock at the film's first frame, and the second of the film the intro is over at
-  // (Infinity while it outlasts the film, null when it is left out)
-  introTime: number
-  introEnds: number | null
   // Scene seconds that pass in one film second, along keyframes; null is 1 throughout
   speed: FilmTrack | null
   // Share of black laid over the picture and under the captions, along keyframes; null is none
   fade: FilmTrack | null
   shots: FilmShot[]
-  cues: FilmCue[]
   warmup: number
   // Seconds of the blend a looping film's end dissolves into its start over; 0 when the film does not loop
   loop: number
-  // The scene's input; tracks write into both as the film plays
+  // The scene's input; tracks write into it as the film plays
   settings: SimulationSettings
-  params: IntroParams
-  hidden: Record<IntroLayer, boolean>
-  title: TitleText
   tracks: FilmTrack[]
   // The film's own captions, then the counter's of "powers", then its subtitles (`subtitle`), drawn over all of them
   captions: FilmCaption[]
@@ -535,19 +490,20 @@ function faceFor<Face extends string> (text: string, face: Face, where: string, 
 // A shape's words are drawn in the film's title face (shape_table.ts), which has no other face to fall back
 // on: letters it lacks are drawn in whatever the machine has, which the plan tells, as it tells a title's
 function noteShapeFaces (plan: FilmPlan) {
+  const face = TITLE_FONT_KEYS[Math.round(plan.settings.titleFont)] ?? TITLE_FONT_KEYS[0]
   for (const [written, where] of filmShapes(plan)) {
     const spec = readShapeSpec(written)
     if (spec?.kind !== 'text') continue
     const withoutCyrillic = spec.text.replace(CYRILLIC_LETTERS, '')
     if (!LATIN_LETTERS.test(withoutCyrillic)) {
       plan.notes.push(`${where}: the shape ${JSON.stringify(shapeWords(written))} has letters that none of the bundled faces hold; they are drawn in the machine's own face, which differs between machines`)
-    } else if (withoutCyrillic.length !== spec.text.length && plan.title.font !== 'unbounded') {
-      plan.notes.push(`${where}: the shape ${JSON.stringify(shapeWords(written))} is drawn in the title's face, ${plan.title.font}, which has no Cyrillic letters, so they fall to the machine's own face; give the title the unbounded face`)
+    } else if (withoutCyrillic.length !== spec.text.length && face !== 'unbounded') {
+      plan.notes.push(`${where}: the shape ${JSON.stringify(shapeWords(written))} is drawn in the title's face, ${face}, which has no Cyrillic letters, so they fall to the machine's own face; set titleFont to Unbounded`)
     }
   }
 }
 
-export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'intro', 'warmup', 'speed', 'fade', 'tracks', 'layers', 'cues', 'captions', 'graphics', 'shots',
+export const FILM_KEYS = ['duration', 'fps', 'size', 'width', 'height', 'scale', 'fitScreen', 'seed', 'preset', 'settings', 'warmup', 'speed', 'fade', 'tracks', 'captions', 'graphics', 'shots',
   'calm', 'powers']
 // A film whose end runs into its start (readLoop)
 FILM_KEYS.push('loop')
@@ -584,8 +540,6 @@ const GRAPHIC_WIDTH = 0.004
 const GRAPHIC_DASH = [0.012, 0.009] as const
 // The weight a caption's letters are drawn at when it names none
 export const CAPTION_WEIGHT = 500
-const CUE_KEYS = ['at', 'play', 'params', 'title', 'font', 'uppercase']
-const INTRO_FILM_KEYS = ['at', 'preset', 'params', 'title', 'font', 'uppercase', 'hide']
 export const CAPTION_KEYS = ['text', 'from', 'to', 'at', 'angle', 'size', 'color', 'font', 'fade', 'accent', 'align', 'anchor', 'width', 'plate', 'weight', 'italic', 'reveal', 'revealOver', 'values', 'radius', 'opacity',
   'revealAt', 'spoken', 'emphasis', 'emphasisOver', 'emphasisAt']
 // The switches a film can flip along its tracks; it has no cursor for the black hole to follow
@@ -629,20 +583,6 @@ export function readFrame (film: Patch, notes: string[]) {
   return { width, height, scale }
 }
 
-function readTitle (intro: Patch, title: TitleText, where = 'intro.'): TitleText {
-  const next = { ...title }
-  if (intro.title !== undefined && intro.title !== false) {
-    if (typeof intro.title !== 'string') fail(`${where}title takes a string (\\n starts a new line)${where === 'intro.' ? ' or false for no title' : ''}`)
-    next.text = intro.title
-  }
-  if (intro.font !== undefined) {
-    if (!(String(intro.font) in TITLE_FONTS)) fail(`${where}font takes one of: ${Object.keys(TITLE_FONTS).join(', ')}`)
-    next.font = intro.font as TitleFontKey
-  }
-  if (intro.uppercase !== undefined) next.uppercase = asBoolean(`${where}uppercase`, intro.uppercase)
-  return next
-}
-
 export const REPEAT_KEYS = ['keys', 'every']
 
 // Keyframes, or keyframes that repeat: { "keys": [...], "every": seconds } plays its last `every` seconds
@@ -680,9 +620,14 @@ export function readKeyframes (where: string, source: unknown, duration: number,
 function readTracks (source: unknown, duration: number, notes: string[], attempt: Attempt): FilmTrack[] {
   if (source === undefined) return []
   if (!isObject(source)) fail('tracks take an object: { settingKey: [[seconds, value], ...] }')
-  const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), ...Object.keys(SHAPES), 'backgroundR', 'backgroundG', 'backgroundB', ...INTRO_KEYS]
+  const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), ...Object.keys(SHAPES), ...Object.keys(TEXTS), 'backgroundR', 'backgroundG', 'backgroundB']
   const readTrack = (key: string, keyframes: unknown): FilmTrack => {
     const slider = SLIDERS[key]
+    // A choice switches at a key's second to the option named there
+    if (slider?.options) {
+      const options = slider.options
+      return { key, target: 'settings' as const, color: false, toggle: true, choice: true, ...readKeyframes(`tracks.${key}`, keyframes, duration, value => asChoice(`tracks.${key}`, value, options)) }
+    }
     if (slider) {
       const read = (value: unknown) => inRange(`tracks.${key}`, value, slider.min, slider.max, notes)
       const keys = readKeyframes(`tracks.${key}`, keyframes, duration, read)
@@ -710,30 +655,23 @@ function readTracks (source: unknown, duration: number, notes: string[], attempt
       })
       return { key, target: 'settings' as const, color: false, toggle: true, words, ...keys }
     }
+    // Words switch at a key's second to the words written there
+    if (key in TEXTS) {
+      const words: string[] = []
+      const keys = readKeyframes(`tracks.${key}`, keyframes, duration, value => {
+        const text = asText(key, value, `tracks.${key}`)
+        const at = words.indexOf(text)
+        if (at >= 0) return at
+        words.push(text)
+        return words.length - 1
+      })
+      return { key, target: 'settings' as const, color: false, toggle: true, words, ...keys }
+    }
     if (key === 'colorPalette') fail('tracks.colorPalette: the palette cannot move along keyframes; set it in settings')
     if (key === 'blackHoleFollowing') fail('tracks.blackHoleFollowing: a film has no cursor to follow; move the black hole with blackHoleX and blackHoleY')
-    if (!(key in DEFAULT_INTRO_PARAMS)) unknownKey(key, known)
-    const spec = INTRO_PARAM_SPECS[key as IntroParamKey]
-    if (spec.options) fail(`tracks.${key}: a choice cannot move along keyframes; set it in intro.params`)
-    return {
-      key,
-      target: 'params' as const,
-      color: spec.color === true,
-      toggle: false,
-      ...readKeyframes(`tracks.${key}`, keyframes, duration, value => parseIntroValue(key as IntroParamKey, value))
-    }
+    return unknownKey(key, known)
   }
   return Object.entries(source).flatMap(([key, keyframes]) => attempt<FilmTrack[]>(() => [readTrack(key, keyframes)], []))
-}
-
-// The scene's layers switched along the film: true shows the layer from that second on
-function readLayers (source: unknown, duration: number, attempt: Attempt): FilmTrack[] {
-  if (source === undefined) return []
-  if (!isObject(source)) fail('layers take an object: { layer: [[seconds, true or false], ...] }')
-  return Object.entries(source).flatMap(([key, keyframes]) => attempt<FilmTrack[]>(() => {
-    if (!(INTRO_LAYERS as readonly string[]).includes(key)) unknownKey(key, INTRO_LAYERS)
-    return [{ key, target: 'layers' as const, color: false, toggle: true, ...readKeyframes(`layers.${key}`, keyframes, duration, value => asBoolean(`layers.${key}`, value) ? 1 : 0) }]
-  }, []))
 }
 
 // A value of the film itself: one number for the whole film, or keyframes. A film that keeps it at `rest`
@@ -761,44 +699,6 @@ export function readShots (source: unknown, duration: number, attempt: Attempt):
   }, [])).sort((a, b) => a.from - b.from)
 }
 
-function readCues (source: unknown, duration: number, title: TitleText, notes: string[], attempt: Attempt): FilmCue[] {
-  if (source === undefined) return []
-  if (!Array.isArray(source)) fail('cues take an array: [{ at: seconds, play: [layers] }]')
-  return source.flatMap((entry, index) => attempt<FilmCue[]>(() => {
-    const where = `cues[${index}]`
-    if (!isObject(entry)) fail(`${where} is not an object`)
-    takeKnown(entry, CUE_KEYS, `${where}.`, attempt)
-    // Words of its own make a cue a title, whether it says so or not
-    const worded = entry.title !== undefined || entry.font !== undefined || entry.uppercase !== undefined
-    const named = Array.isArray(entry.play) ? [...entry.play] : entry.play === undefined ? [] : [entry.play]
-    if (worded && !named.includes('title')) named.push('title')
-    if (named.length === 0) fail(`${where}.play takes the events to fire: ${CUE_LAYERS.join(', ')}`)
-    const layers = named.map(name => {
-      const layer = String(name)
-      if ((CUE_LAYERS as readonly string[]).includes(layer)) return layer as CueLayer
-      if ((INTRO_LAYERS as readonly string[]).includes(layer)) fail(`${where}.play: ${layer} is a state, not an event; switch it in layers. Events: ${CUE_LAYERS.join(', ')}`)
-      return unknownKey(layer, CUE_LAYERS)
-    })
-    const params: Record<string, number> = {}
-    if (entry.params !== undefined) {
-      if (!isObject(entry.params)) fail(`${where}.params takes an object of intro parameters`)
-      for (const [key, value] of Object.entries(entry.params)) {
-        attempt(() => {
-          if (!(key in DEFAULT_INTRO_PARAMS)) unknownKey(key, INTRO_KEYS)
-          params[key] = parseIntroValue(key as IntroParamKey, value)
-        }, undefined)
-      }
-    }
-    let words: TitleText | null = null
-    if (worded) {
-      if (entry.title === false) fail(`${where}.title takes the words of the title`)
-      words = readTitle(entry, title, `${where}.`)
-      words.font = faceFor(words.text, words.font, `${where}.title`, notes)
-    }
-    return [{ at: clamp(asNumber(`${where}.at`, entry.at ?? 0), 0, duration), layers, params: params as Partial<IntroParams>, title: words }]
-  }, [])).sort((a, b) => a.at - b.at)
-}
-
 // What a caption may point at and which numbers it may show, for a picture other than the scene (a fractal
 // film): its places, and the names of the numbers its #{key} may read besides its own and the second
 export interface CaptionScope {
@@ -808,8 +708,7 @@ export interface CaptionScope {
 
 // Whether a name can be read as a number at a second of the film: one of the caption's or shape's own, the
 // film's second, or a number of the scene
-const isValueKey = (key: string, values: Record<string, FilmTrack>) => key in values || key === 'seconds' || key in SLIDERS || BACKGROUND_KEYS.includes(key) ||
-  (key in DEFAULT_INTRO_PARAMS && !INTRO_PARAM_SPECS[key as IntroParamKey].options && !INTRO_PARAM_SPECS[key as IntroParamKey].color)
+const isValueKey = (key: string, values: Record<string, FilmTrack>) => key in values || key === 'seconds' || (key in SLIDERS && !SLIDERS[key].options) || BACKGROUND_KEYS.includes(key)
 
 function readValues (where: string, source: unknown, duration: number) {
   const values: Record<string, FilmTrack> = {}
@@ -826,7 +725,7 @@ function readNumber (where: string, value: unknown, values: Record<string, FilmT
   if (typeof value !== 'string' || (value.trim() !== '' && Number.isFinite(Number(value)))) return asNumber(where, value)
   if (!isValueKey(value, values)) {
     try {
-      unknownKey(value, [...Object.keys(values), 'seconds', ...Object.keys(SLIDERS), ...INTRO_KEYS])
+      unknownKey(value, [...Object.keys(values), 'seconds', ...Object.keys(SLIDERS)])
     } catch (error) {
       // Said with the place the name was written at
       fail(`${where}: ${error instanceof Error ? error.message : String(error)}`)
@@ -955,7 +854,7 @@ export function readCaptions (source: unknown, duration: number, notes: string[]
         if (!(key in values) && key !== 'seconds' && !scope.numbers.includes(key)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...scope.numbers])
         continue
       }
-      if (!isValueKey(key, values)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...Object.keys(SLIDERS), ...INTRO_KEYS])
+      if (!isValueKey(key, values)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...Object.keys(SLIDERS)])
     }
     const reveal = oneOf('reveal', entry.reveal, CAPTION_REVEALS)
     const life = to - from
@@ -1474,8 +1373,6 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
   }, []))
 }
 
-// The parameters of the film look, which lifts as the intro ends unless filmHold keeps it
-const FILM_LOOK = ['lensFringe', 'vignette', 'filmGrain', 'letterbox'] as const
 // The settings that turn a zoomed-in camera, which do nothing at a zoom of 1
 const CAMERA_PAN = ['cameraX', 'cameraY', 'cameraPair'] as const
 
@@ -1536,14 +1433,13 @@ export function noteRounds (tracks: [string, FilmTrack][], notes: string[]) {
   }
 }
 
-// What a calm film leaves out (`calm`, for a meditation): every flash and shake of the opening, steps of the
-// light and cuts of the camera. The events that flash, blast or shake the frame; the ripple of a wave, the
-// echo, the remnant and a title are calm
-const CALM_REFUSED_CUES: readonly CueLayer[] = ['star', 'glare', 'light', 'shockwave', 'burst', 'camera', 'ringdown']
+// What a calm film leaves out (`calm`, for a meditation): every flash and shake, steps of the light and cuts
+// of the camera. The clocks that flash, blast or shake the frame once they run: a star exploding, the star
+// before it, a horizon struck
+export const CALM_REFUSED_KEYS = ['blast', 'star', 'ringing'] as const
 // The numbers that set how much light the frame holds, chosen by hand from the registries: the field's own
-// light, the sky, the photon ring, the flows, the grids' light, the bloom, the grade, and the opening's light that a
-// cue's params or a track can raise. A key added here must be a slider or an intro parameter (the audit holds
-// it); a switch that turns a lit thing on or off is a step the eye sees too, and is the author's
+// light, the sky, the photon ring, the flows, the grids' light, the bloom, the grade, and the blast's and the
+// title's light. A key added here must be a slider (the audit holds it); a switch that turns a lit thing on or off is a step the eye sees too, and is the author's
 export const CALM_LIGHT_KEYS = [
   'baseBrightness', 'speedGlow', 'pulseIntensity',
   'starsBrightness', 'nebula', 'cosmicWeb', 'plasma',
@@ -1580,14 +1476,16 @@ function noteCalm (plan: FilmPlan, notes: string[]) {
     const more = steps.length > 1 ? `, and ${steps.length - 1} more time${steps.length > 2 ? 's' : ''}` : ''
     return `calm: ${track.key} steps from ${word(track.values[k - 1])} to ${word(track.values[k])} at ${seconds(track.times[k])} s${more}: ${what}`
   }
-  if (plan.introAt !== null) notes.push(`calm: the opening plays from ${seconds(Math.max(0, plan.introAt))} s, and it is a star exploding; a calm film leaves it out ("intro": false)`)
-  for (const cue of plan.cues) {
-    const loud = cue.layers.filter(layer => CALM_REFUSED_CUES.includes(layer))
-    if (loud.length > 0) notes.push(`calm: at ${seconds(cue.at)} s a cue fires ${loud.join(', ')}, which ${loud.length > 1 ? 'flash or shake' : 'flashes or shakes'} the frame; a calm film fires only ${CUE_LAYERS.filter(layer => !CALM_REFUSED_CUES.includes(layer)).join(', ')}`)
+  const settings = plan.settings as unknown as Record<string, number | boolean>
+  for (const key of CALM_REFUSED_KEYS) {
+    const track = plan.tracks.find(entry => entry.key === key)
+    const from = Number(settings[key]) > 0 ? 0 : track ? track.times[track.values.findIndex(value => value > 0)] ?? -1 : -1
+    if (from < 0) continue
+    notes.push(`calm: ${key} is above 0 from ${seconds(Math.max(from, 0))} s, and it ${key === 'ringing' ? 'wobbles the shadow and flickers the ring' : 'is a star exploding, which flashes and shakes the frame'}; a calm film leaves it at 0`)
   }
   const frame = 1 / plan.fps
   for (const track of plan.tracks) {
-    if (track.target === 'layers' || track.toggle || track.color || !CALM_LIGHT_KEYS.includes(track.key)) continue
+    if (track.toggle || track.color || !CALM_LIGHT_KEYS.includes(track.key)) continue
     const steps = trackSteps(track, frame)
     if (steps.length > 0) notes.push(where(track, steps, 'a calm film changes its light gradually; give the key an ease and seconds'))
   }
@@ -1600,7 +1498,6 @@ function noteCalm (plan: FilmPlan, notes: string[]) {
   const perFrame = Math.max(1, Math.round(60 / plan.fps))
   const step = 1 / (plan.fps * perFrame)
   const count = plan.frames * perFrame
-  const settings = plan.settings as unknown as Record<string, number | boolean>
   const valueOf = (key: string) => {
     const track = plan.tracks.find(entry => entry.key === key && entry.target === 'settings')
     return (time: number) => track ? trackValue(track, time) : Number(settings[key])
@@ -1652,7 +1549,7 @@ function noteCalm (plan: FilmPlan, notes: string[]) {
 // Checks a film and turns it into the plan the renderer plays. Everything it cannot read is told in one
 // error, each thing with its reason, so a film is put right in one go
 export function planFilm (source: unknown): FilmPlan {
-  if (!isObject(source)) fail('A film is an object: { duration, fps, size, settings, intro, tracks, captions }. See film.guide()')
+  if (!isObject(source)) fail('A film is an object: { duration, fps, size, settings, tracks, captions }. See film.guide()')
   const problems: string[] = []
   const attempt: Attempt = (work, fallback) => {
     try {
@@ -1671,61 +1568,8 @@ export function planFilm (source: unknown): FilmPlan {
   const fitScreen = source.fitScreen === undefined ? false : attempt(() => asBoolean('fitScreen', source.fitScreen), false)
   const seed = attempt(() => source.seed === undefined ? 1 : Math.round(asNumber('seed', source.seed)), 1)
 
-  // The scene's settings: the defaults, then what an intro preset carries, a preset, and the film's own
+  // The scene's settings: the defaults, then a preset, and the film's own
   let settings = pickSimulationSettings(DEFAULT_PRESET.settings)
-  let params: IntroParams = { ...DEFAULT_INTRO_PARAMS }
-  let title: TitleText = { ...DEFAULT_TITLE_TEXT }
-  const hidden = Object.fromEntries(INTRO_LAYERS.map(layer => [layer, false])) as Record<IntroLayer, boolean>
-  let introAt: number | null = 0
-
-  if (source.intro === false) {
-    introAt = null
-  } else if (source.intro !== undefined && source.intro !== true) {
-    const intro = source.intro
-    if (!isObject(intro)) {
-      attempt(() => fail('intro takes false (leave it out) or an object: { at, preset, params, title, hide }'), undefined)
-    } else {
-      takeKnown(intro, INTRO_FILM_KEYS, 'intro.', attempt)
-      attempt(() => {
-        if (intro.preset === undefined) return
-        const preset = findPreset([...BUILT_IN_INTRO_PRESETS, ...useIntroPresetStore.getState().presets], String(intro.preset))
-        params = { ...preset.params }
-        // A look that sets only the face keeps the words
-        title = preset.keepsText ? { ...preset.title, text: title.text } : { ...preset.title }
-        for (const layer of preset.hidden) hidden[layer] = true
-        if (preset.scene) settings = pickSimulationSettings(preset.scene)
-      }, undefined)
-      if (intro.params !== undefined) {
-        if (!isObject(intro.params)) {
-          attempt(() => fail('intro.params takes an object of intro parameters'), undefined)
-        } else {
-          for (const [key, value] of Object.entries(intro.params)) {
-            attempt(() => {
-              if (!(key in DEFAULT_INTRO_PARAMS)) unknownKey(key, INTRO_KEYS)
-              params[key as IntroParamKey] = parseIntroValue(key as IntroParamKey, value)
-            }, undefined)
-          }
-        }
-      }
-      title = attempt(() => readTitle(intro, title), title)
-      if (intro.title === false) hidden.title = true
-      if (intro.hide !== undefined) {
-        const hide = intro.hide
-        if (!Array.isArray(hide)) {
-          attempt(() => fail(`intro.hide takes an array of layers: ${INTRO_LAYERS.join(', ')}`), undefined)
-        } else {
-          for (const layer of hide) {
-            attempt(() => {
-              if (!(INTRO_LAYERS as readonly string[]).includes(String(layer))) unknownKey(String(layer), INTRO_LAYERS)
-              hidden[layer as IntroLayer] = true
-            }, undefined)
-          }
-        }
-      }
-      if (intro.at !== undefined) introAt = attempt(() => inRange('intro.at', intro.at, -params.introEnd, duration, notes), 0)
-    }
-  }
-  title.font = faceFor(title.text, title.font, 'intro.title', notes)
 
   attempt(() => {
     if (source.preset === undefined) return
@@ -1741,43 +1585,22 @@ export function planFilm (source: unknown): FilmPlan {
   // A film has no cursor to follow: the black hole rests at blackHoleX, blackHoleY, which tracks can move
   settings.blackHoleFollowing = false
 
-  const warmup = introAt === null
-    ? attempt(() => inRange('warmup', source.warmup ?? DEFAULT_WARMUP, 0, MAX_WARMUP, notes), DEFAULT_WARMUP)
-    : 0
-  const loop = attempt(() => readLoop(source.loop, introAt === null, duration, fps, notes), 0)
+  const warmup = attempt(() => inRange('warmup', source.warmup ?? DEFAULT_WARMUP, 0, MAX_WARMUP, notes), DEFAULT_WARMUP)
+  const loop = attempt(() => readLoop(source.loop, duration, fps, notes), 0)
 
   const frames = Math.max(1, Math.round(duration * fps))
   const speed = attempt(() => readPace('speed', source.speed, duration, MAX_SPEED, 1, notes), null)
   const fade = attempt(() => readPace('fade', source.fade, duration, 1, 0, notes), null)
   const shots = attempt(() => readShots(source.shots, duration, attempt), [])
-  // The intro runs on the scene's clock, which a speed track bends: "at" stays a second of the film
-  let introTime = 0
-  let introEnds: number | null = null
-  if (introAt !== null) {
-    introTime = speed && introAt > 0 ? -sceneSeconds(speed, fps, Math.round(introAt * fps)) : -introAt
-    introEnds = Infinity
-    let clock = introTime
-    for (let frame = 0; frame <= frames; frame++) {
-      if (frame > 0) clock += (speed ? trackValue(speed, frame / fps) : 1) / fps
-      if (clock >= params.introEnd) {
-        introEnds = frame / fps
-        break
-      }
-    }
+  const tracks = attempt(() => readTracks(source.tracks, duration, notes, attempt), [])
+  // The title's face: Cyrillic goes to the one face that holds it, for every title the film shows
+  const titleWords = [...(settings.title > 0 || tracks.some(track => track.key === 'title' && track.values.some(value => value > 0)) ? [settings.titleText] : []),
+    ...tracks.filter(track => track.key === 'titleText').flatMap(track => track.words ?? [])]
+  for (const [index, text] of titleWords.entries()) {
+    const face = TITLE_FONT_KEYS[Math.round(settings.titleFont)] ?? TITLE_FONT_KEYS[0]
+    const drawn = faceFor(text, face, index === 0 && text === settings.titleText ? 'settings.titleText' : 'tracks.titleText', notes)
+    if (drawn !== face) settings.titleFont = TITLE_FONT_KEYS.indexOf(drawn)
   }
-
-  const cues = attempt(() => readCues(source.cues, duration, title, notes, attempt), [])
-  for (const cue of cues) {
-    if (introEnds !== null && cue.at < introEnds) {
-      const ends = introEnds
-      attempt(() => fail(`cues: ${cue.layers.join(', ')} at ${seconds(cue.at)} s falls inside the opening, which ${ends === Infinity ? 'outlasts the film' : `is over at ${seconds(ends)} s`}; ` +
-        'an event is fired again only after it, or in a film with "intro": false'), undefined)
-    }
-  }
-  const tracks = [
-    ...attempt(() => readTracks(source.tracks, duration, notes, attempt), []),
-    ...attempt(() => readLayers(source.layers, duration, attempt), [])
-  ]
   // The journey through the powers of ten: its keys are the frame's size in metres, which glides as a camera does
   const powersSource = source.powers === undefined ? null : attempt(() => readPowers(source.powers), null)
   if (powersSource && powersSource.keys !== undefined) {
@@ -1822,7 +1645,7 @@ export function planFilm (source: unknown): FilmPlan {
   // The subtitles are drawn last, over every other word of the film
   const subtitles = speech.length > 0 && subtitleStyle ? planSubtitles(speech, subtitleStyle, width, height, duration, platforms, notes) : []
   noteRounds([
-    ...tracks.map(track => [`${track.target === 'layers' ? 'layer ' : 'tracks.'}${track.key}`, track] as [string, FilmTrack]),
+    ...tracks.map(track => [`tracks.${track.key}`, track] as [string, FilmTrack]),
     ...(speed ? [['speed', speed] as [string, FilmTrack]] : []),
     ...(fade ? [['fade', fade] as [string, FilmTrack]] : []),
     ...captions.flatMap((caption, index) => Object.values(caption.values).map(track => [`captions[${index}].values.${track.key}`, track] as [string, FilmTrack])),
@@ -1833,22 +1656,12 @@ export function planFilm (source: unknown): FilmPlan {
   if (problems.length === 1) fail(problems[0])
   if (problems.length > 1) fail(`${problems.length} things in this film cannot be read:\n${problems.map((problem, index) => `${index + 1}. ${problem}`).join('\n')}`)
 
-  // The film look shows only while the intro runs unless filmHold keeps it; a film that sets it and never
-  // holds it is told, since nothing else would show that the frame stayed as it was
-  const raised = (key: string) => (params as unknown as Record<string, number>)[key] > 0 ||
-    tracks.some(track => track.key === key && track.values.some(value => value > 0)) ||
-    cues.some(cue => ((cue.params as Record<string, number>)[key] ?? 0) > 0)
-  const look = FILM_LOOK.filter(raised)
-  if (look.length > 0 && !raised('filmHold') && (introEnds === null || introEnds < duration)) {
-    notes.push(`${look.join(', ')}: the film look lifts as the opening ends, so ${introEnds === null ? 'this film without the opening never shows it' : `it is gone after ${seconds(introEnds)} s`}; ` +
-      'raise filmHold (0 to 1, in intro.params or on a track) to keep it')
-  }
-  // The title's words are drawn before the first frame, and a cue's when the film is made ready, so a track
-  // on what they are drawn from moves nothing
+  // The title's words are drawn when they are set, at the film's start and at each key of titleText, so a
+  // track on what they are drawn from is read at those seconds alone
   const drawn = TITLE_DRAWN_KEYS.filter(key => tracks.some(track => track.key === key))
   if (drawn.length > 0) {
-    notes.push(`${drawn.join(', ')}: the title's words are drawn once, from the values the film starts with or a cue's own, so a track on ` +
-      `${drawn.length > 1 ? 'these' : 'this one'} changes nothing; set ${drawn.length > 1 ? 'them' : 'it'} in intro.params or in the cue's params`)
+    notes.push(`${drawn.join(', ')}: the title's words are drawn when they are set, at the film's start and at each key of titleText, so a track on ` +
+      `${drawn.length > 1 ? 'these' : 'this one'} is read at those seconds alone; give ${drawn.length > 1 ? 'them' : 'it'} a hold key where the words change`)
   }
   // The lens is ray traced unless the film says otherwise, and then the stylized lens's settings do nothing;
   // a film that sets or moves them while it never leaves the traced lens is told
@@ -1874,7 +1687,7 @@ export function planFilm (source: unknown): FilmPlan {
 
   // A shape that rides with a second black hole no film second has, and a curve that waits on a number
   // that stands still, are drawn as written and show nothing of what was meant
-  const moved = (key: string) => tracks.some(track => track.key === key && track.target !== 'layers' && track.values.some(value => value !== track.values[0]))
+  const moved = (key: string) => tracks.some(track => track.key === key && track.values.some(value => value !== track.values[0]))
   if (settings.companionSize === 0 && !tracks.some(track => track.key === 'companionSize')) {
     graphics.forEach((graphic, index) => {
       if ([...graphic.points, graphic.center].some(place => place && placePoints(place).some(point => point.anchor === 'companion'))) {
@@ -1920,20 +1733,13 @@ export function planFilm (source: unknown): FilmPlan {
     scale,
     fitScreen,
     seed,
-    introAt,
-    introTime,
-    introEnds,
     warmup,
     loop,
     speed,
     fade,
     shots,
     settings,
-    params,
-    hidden,
-    title,
     tracks,
-    cues,
     captions,
     graphics,
     powers: powersParts?.plan ?? null,
@@ -1967,10 +1773,9 @@ export function planFilm (source: unknown): FilmPlan {
 // The point of the frame a place in metres is counted from when nothing names one
 const MIDDLE = [0.5, 0.5] as const
 
-// "loop": true, or the seconds of the blend. Only a film without the opening loops: the opening happens once
-function readLoop (source: unknown, running: boolean, duration: number, fps: number, notes: string[]) {
+// "loop": true, or the seconds of the blend
+function readLoop (source: unknown, duration: number, fps: number, notes: string[]) {
   if (source === undefined || source === false) return 0
-  if (!running) fail('loop: only a film with "intro": false loops, since the opening happens once; leave the opening out, or loop false')
   if (source === true) return Math.min(DEFAULT_LOOP_BLEND, duration / 2)
   const blend = inRange('loop', source, 1 / fps, duration / 2, notes)
   return Math.round(blend * fps) / fps
@@ -1986,22 +1791,24 @@ export function loopTime (plan: FilmPlan, time: number) {
 
 // What breaks a looping film's seam, each named with its values: what stands otherwise at the end than at
 // second 0, what turns on the scene's own clock (which the scene the end dissolves into reads a film-length
-// behind the film's own, so sharp geometry shows twice through the blend), and the events fired
+// behind the film's own, so sharp geometry shows twice through the blend)
 function noteSeam (plan: FilmPlan, own: Patch) {
   const { notes, settings } = plan
   const end = plan.frames / plan.fps
   const at = `${seconds(end)} s`
   const word = (track: FilmTrack, value: number) => track.words
     ? shapeWords(track.words[value])
-    : track.toggle
-      ? (track.target === 'layers' ? (value === 1 ? 'on' : 'off') : String(value === 1))
-      : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
+    : track.choice
+      ? JSON.stringify(SLIDERS[track.key].options?.[value] ?? String(value))
+      : track.toggle
+        ? String(value === 1)
+        : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
   const differs = (a: number, b: number) => Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))
   for (const track of plan.tracks) {
     const first = trackValue(track, 0)
     const last = trackValue(track, end)
     if (differs(first, last)) {
-      notes.push(`loop: ${track.target === 'layers' ? 'layer ' : ''}${track.key} is ${word(track, last)} at the film's end (${at}) and ${word(track, first)} at 0, so the seam jumps; key it back to ${word(track, first)} by the end`)
+      notes.push(`loop: ${track.key} is ${word(track, last)} at the film's end (${at}) and ${word(track, first)} at 0, so the seam jumps; key it back to ${word(track, first)} by the end`)
     }
   }
   for (const pace of [plan.speed, plan.fade]) {
@@ -2046,20 +1853,9 @@ function noteSeam (plan: FilmPlan, own: Patch) {
       Math.abs(turns - Math.round(turns)) < 1e-6
     if (!whole) notes.push(`loop: shapeStirRate ${most('shapeStirRate')}: the shape's particles circle their places ${clock}; with shapeStirRateSpread 0, a shapeStirRate of ${seconds(1 / end)} turns a second (or a whole multiple) comes round in ${at}`)
   }
-  if (plan.cues.length > 0) {
-    notes.push(`loop: cues at ${plan.cues.map(cue => seconds(cue.at)).join(', ')} s play in the film's own scene alone; the scene its end dissolves into has seen none, so what they leave does not carry over the seam`)
-  }
 }
 
 const seconds = (value: number) => String(+value.toFixed(2))
-
-// Scene seconds that have passed once this many frames are drawn, as the renderer counts them
-function sceneSeconds (speed: FilmTrack | null, fps: number, frames: number) {
-  if (!speed) return frames / fps
-  let passed = 0
-  for (let frame = 1; frame <= frames; frame++) passed += trackValue(speed, frame / fps) / fps
-  return passed
-}
 
 // How fast the scene's time runs at this second of the film, and how dark the picture is
 export const filmSpeed = (plan: FilmPlan, time: number) => plan.speed ? trackValue(plan.speed, time) : 1
@@ -2079,16 +1875,18 @@ const shapeWords = (shape: string | undefined) => {
 function trackWords (track: FilmTrack) {
   const word = (value: number) => track.words
     ? shapeWords(track.words[value])
-    : track.toggle
-      ? (track.target === 'layers' ? (value === 1 ? 'on' : 'off') : String(value === 1))
-      : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
+    : track.choice
+      ? JSON.stringify(SLIDERS[track.key].options?.[value] ?? String(value))
+      : track.toggle
+        ? String(value === 1)
+        : track.color ? '#' + value.toString(16).padStart(6, '0') : seconds(value)
   // A path drawn by a function is hundreds of keys: its ends and how far it goes say more than its first six
   const drawn = track.values.length > LONG_TRACK && !track.toggle && !track.color
   const [lowest, highest] = drawn ? extent(track.values) : [0, 0]
   const shown = drawn
     ? `${word(track.values[0])} > ... > ${word(track.values[track.values.length - 1])} (${track.values.length} keys between ${word(lowest)} and ${word(highest)})`
     : track.values.slice(0, 6).map(word).join(' > ') + (track.values.length > 6 ? ' > ...' : '')
-  return `${track.target === 'layers' ? 'layer ' : ''}${track.key}: ${shown}${repeatWords(track)}`
+  return `${track.key}: ${shown}${repeatWords(track)}`
 }
 
 // What a repeating track's line adds: how often it repeats, and from which second
@@ -2104,18 +1902,10 @@ export const trackEnds = (track: { times: number[], every?: number }, duration: 
 function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[]) {
   const entries: { at: number, text: string }[] = [...more]
   const span = (from: number, to: number) => from === to ? `${seconds(from)} s` : `${seconds(from)}-${seconds(to)} s`
-  if (plan.introAt === null) {
-    entries.push({ at: 0, text: `${span(0, 0)}  the scene is already running: no opening, ${seconds(plan.warmup)} s of warm-up before the first frame${plan.loop > 0 ? ', at the film\'s own last seconds' : ''}` })
-    if (plan.loop > 0) {
-      const end = plan.frames / plan.fps
-      entries.push({ at: end - plan.loop, text: `${span(end - plan.loop, end)}  loops: the last ${seconds(plan.loop)} s dissolve into the scene the first frame continues, so the last frame runs into the first` })
-    }
-  } else {
-    const start = Math.max(plan.introAt, 0)
-    const inside = plan.introAt < 0 ? `, ${seconds(-plan.introAt)} s into it` : ''
-    entries.push({ at: start, text: `${span(start, start)}  the opening starts${inside}` })
-    if (plan.introEnds === Infinity) entries.push({ at: plan.duration, text: `${span(plan.duration, plan.duration)}  the opening is still running when the film ends` })
-    else if (plan.introEnds !== null) entries.push({ at: plan.introEnds, text: `${span(plan.introEnds, plan.introEnds)}  the opening is over` })
+  entries.push({ at: 0, text: `${span(0, 0)}  the scene is already running: ${seconds(plan.warmup)} s of warm-up before the first frame${plan.loop > 0 ? ', at the film\'s own last seconds' : ''}` })
+  if (plan.loop > 0) {
+    const end = plan.frames / plan.fps
+    entries.push({ at: end - plan.loop, text: `${span(end - plan.loop, end)}  loops: the last ${seconds(plan.loop)} s dissolve into the scene the first frame continues, so the last frame runs into the first` })
   }
   for (const shot of plan.shots) entries.push({ at: shot.from, text: `${span(shot.from, shot.to)}  shot "${shot.name}"` })
   const few = (values: number[], unit: string) => {
@@ -2146,11 +1936,6 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
       entries.push({ at: times[key], text: `${span(times[key], times[key])}  ${trackWords({ ...track, values: [values[key]] })}` })
     }
   }
-  for (const cue of plan.cues) {
-    const set = Object.keys(cue.params)
-    const words = cue.title ? ` "${cue.title.text.replace(/\s+/g, ' ')}"` : ''
-    entries.push({ at: cue.at, text: `${span(cue.at, cue.at)}  fires ${cue.layers.join(', ')}${words}${set.length > 0 ? ` with ${set.join(', ')}` : ''}` })
-  }
   for (const caption of plan.captions) {
     if (caption.subtitle) continue
     const words = caption.text.replace(/\s+/g, ' ')
@@ -2180,57 +1965,6 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
   return entries.sort((a, b) => a.at - b.at).map(entry => entry.text)
 }
 
-function easeShare (share: number, ease: Ease) {
-  if (ease === 'linear') return share
-  if (ease === 'in') return share * share
-  if (ease === 'out') return 1 - (1 - share) * (1 - share)
-  if (ease === 'hold') return share < 1 ? 0 : 1
-  return share * share * (3 - 2 * share)
-}
-
-function mixColor (from: number, to: number, share: number) {
-  const channel = (shift: number) => Math.round((from >> shift & 255) + ((to >> shift & 255) - (from >> shift & 255)) * share)
-  return (channel(16) << 16) | (channel(8) << 8) | channel(0)
-}
-
-export function trackValue (track: FilmTrack, time: number) {
-  const { times, values, eases, every } = track
-  const last = times.length - 1
-  // After its last key a repeating track plays its round again: the time folds back into the round's
-  // seconds, the round's own start where a round ends
-  if (every !== undefined && time > times[last]) time = times[last] - every + (time - times[last]) % every
-  if (time <= times[0]) return values[0]
-  if (time >= times[last]) return values[last]
-  // The first key at or after the time: films of an hour carry tracks of hundreds of thousands of keys
-  let low = 1
-  let high = last
-  while (low < high) {
-    const middle = (low + high) >> 1
-    if (times[middle] < time) low = middle + 1
-    else high = middle
-  }
-  const next = low
-  if (track.toggle) return time < times[next] ? values[next - 1] : values[next]
-  const span = times[next] - times[next - 1]
-  const along = span > 0 ? (time - times[next - 1]) / span : 1
-  // A camera's "ease": a cubic through the two keys at the speeds it passes them, or, from rest to rest,
-  // the quintic whose acceleration is 0 at both ends too, so the move neither jolts away nor lands with a bump
-  if (track.slopes && eases[next] === 'ease') {
-    const from = values[next - 1]
-    const to = values[next]
-    const leave = track.slopes[next - 1] * span
-    const arrive = track.slopes[next] * span
-    if (leave === 0 && arrive === 0) return from + (to - from) * along * along * along * (along * (6 * along - 15) + 10)
-    const square = along * along
-    const cube = square * along
-    return (2 * cube - 3 * square + 1) * from + (cube - 2 * square + along) * leave + (3 * square - 2 * cube) * to + (cube - square) * arrive
-  }
-  const share = easeShare(along, eases[next])
-  return track.color
-    ? mixColor(values[next - 1], values[next], share)
-    : values[next - 1] + (values[next] - values[next - 1]) * share
-}
-
 // Every shape of the field a film writes (shapeA, shapeB at its start and along its tracks) that is not the
 // field, each once, with where it is first written
 export function filmShapes (plan: FilmPlan): Map<string, string> {
@@ -2256,19 +1990,16 @@ export function filmPictures (plan: FilmPlan): string[] {
   ])]
 }
 
-// Moves the plan's settings, parameters and layers to their values at `time`; `width` and `height` are the
+// Moves the plan's settings to their values at `time`; `width` and `height` are the
 // frame's when the film plays on one of another shape than its own (the page's)
 export function applyTracks (plan: FilmPlan, time: number, width = plan.width, height = plan.height) {
   const settings = plan.settings as unknown as Record<string, number | boolean | string>
-  const params = plan.params as unknown as Record<string, number>
-  const hidden = plan.hidden as Record<string, boolean>
   for (const track of plan.tracks) {
     const value = trackValue(track, time)
-    if (track.target === 'layers') hidden[track.key] = value !== 1
-    else if (track.words) settings[track.key] = track.words[value] ?? ''
+    if (track.words) settings[track.key] = track.words[value] ?? ''
+    else if (track.choice) settings[track.key] = value
     else if (track.toggle) settings[track.key] = value === 1
-    else if (track.target === 'settings') settings[track.key] = track.color ? colorToCss(value) : value
-    else params[track.key] = value
+    else settings[track.key] = track.color ? colorToCss(value) : value
   }
   if (plan.powers) applyPowers(plan.powers, settings, time, width, height)
 }
@@ -2285,23 +2016,17 @@ export function frameTrack (where: string, keys: unknown, duration: number, note
 
 /**
  * Where a film starts a setting before its tracks, as planFilm reads it: its own "settings", else its preset's,
- * else its opening preset's scene, else the default. For a script, which reads the film it is writing.
+ * else the default. For a script, which reads the film it is writing.
  */
 export function startingSetting (film: Patch, key: keyof SimulationSettings): unknown {
   if (isObject(film.settings) && film.settings[key] !== undefined) return film.settings[key]
   if (film.preset !== undefined) return pickSimulationSettings(findPreset([...BUILT_IN_PRESETS, ...usePresetStore.getState().presets], String(film.preset)).settings)[key]
-  const intro = film.intro
-  if (isObject(intro) && intro.preset !== undefined) {
-    const scene = findPreset([...BUILT_IN_INTRO_PRESETS, ...useIntroPresetStore.getState().presets], String(intro.preset)).scene
-    if (scene) return pickSimulationSettings(scene)[key]
-  }
   return pickSimulationSettings(DEFAULT_PRESET.settings)[key]
 }
 
-// Where a caption's numbers come from: the plan's settings and intro parameters, or a fractal film's own
+// Where a caption's numbers come from: the plan's settings, or a fractal film's own
 export interface CaptionNumbers {
   settings: object
-  params: object
 }
 
 // The number a caption's #{key} shows at this second: its own, the film's second, or the scene's as the tracks left it
@@ -2309,8 +2034,7 @@ export function captionValue (plan: CaptionNumbers, caption: { values: Record<st
   const own = caption.values[key]
   if (own) return trackValue(own, time)
   if (key === 'seconds') return time
-  const setting = (plan.settings as unknown as Record<string, unknown>)[key]
-  return typeof setting === 'number' ? setting : (plan.params as unknown as Record<string, number>)[key]
+  return (plan.settings as unknown as Record<string, number>)[key]
 }
 
 // How visible a caption is at this second: 0 before and after it, 1 between its fades
@@ -2321,9 +2045,10 @@ export function captionAlpha (caption: { from: number, to: number, fade: number 
 }
 
 export const FILM_GUIDE = `A film is one JSON object; the scene renders it to an mp4, the same video for the same film.
-It is a timeline. Values move along keyframes (tracks), layers of the scene switch on and off (layers), the
-opening is a clip (intro), its events can be fired again (cues), and the scene's own time can slow or stop
-(speed). check and preview answer with the timeline they understood, one line for each thing that happens.
+It is a timeline. Values move along keyframes (tracks) and the scene's own time can slow or stop (speed).
+What plays out in time (a supernova, a horizon ringing, a title arriving and leaving) is a value too: a
+clock or a share that a track moves. check and preview answer with the timeline they understood, one line
+for each thing that happens.
 A film with more than a few things on its timeline is easier written as a script that plays it forward and
 comes to this same object: see "A film as a script" below. Names and ranges are the same in both.
 
@@ -2338,42 +2063,54 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              side, so they stand in any shape
   "seed": 1,                 another seed, another field of stars
   "calm": true,              a film for a meditation: the plan adds a note for each thing that startles, with
-                             its second: the opening left in (a star exploding), a cue that fires
-                             ${CALM_REFUSED_CUES.join(', ')}, a hold key or a step within a frame of a value that
+                             its second: a clock that flashes or shakes raised above 0
+                             (${CALM_REFUSED_KEYS.join(', ')}), a hold key or a step within a frame of a value that
                              sets the frame's light (${CALM_LIGHT_KEYS.slice(0, 6).join(', ')} and the like)
                              or of fade, and a camera cut (a jump in one step of the scene beyond cameraCutZoom,
                              cameraCutTurn or cameraCutShift). Without it nothing is checked
   "preset": "Schwarzschild", a simulation preset to start from (omit for the default look)
   "settings": { ... },       simulation settings on top of it, as in describe
-  "intro": { "at": 0, "preset": "Nebula", "params": { ... }, "title": "TWO\\nLINES", "hide": ["camera"] },
-                             the opening (star, explosion, black hole forming) as a clip: "at" is the second it
-                             starts (negative starts the film inside it). "intro": false leaves it out and the
-                             film opens on the running scene; "title": false drops the words
-  "warmup": ${DEFAULT_WARMUP},                with "intro": false only: seconds the scene runs before the first frame,
+  "warmup": ${DEFAULT_WARMUP},                seconds the scene runs before the first frame,
                              0-${MAX_WARMUP}. 0 for a said look, drawn from the knobs at once (the lens, the shadow,
                              the ring's glow, the grids, the flows, the camera); seconds for a grown one, which
                              needs the field to fill (trails, capture, rings that inertia closes, a long exposure)
-  "loop": true,              with "intro": false only: a film played round and round, its last frame running on
+  "loop": true,              a film played round and round, its last frame running on
                              into its first. Its seconds go round (a track read before 0 is read that long
                              before the end), its warm-up runs at its own last seconds, and its last ${DEFAULT_LOOP_BLEND} s (a
                              number: that many seconds, up to half the film) dissolve into a second scene of
                              the same seed whose next step is the first frame. The film mode plays it round.
                              Check names what breaks the seam: a track, layer, speed or fade that ends where
                              it did not start, what turns on the scene's own clock (cameraFloat, cameraSpin, a
-                             second hole, orbiting stars), cues. In a reel a looping clip plays once,
+                             second hole, orbiting stars). In a reel a looping clip plays once,
                              unless the reel is that one clip shown whole, which the film mode plays round
   "tracks": { "blackHoleSize": [[0, 6], [4, 14], [9, 14, "linear"]] },
-                             keyframes [seconds, value, ease?] for any numeric setting or intro parameter;
+                             keyframes [seconds, value, ease?] for any numeric setting;
                              ease is how the value arrives: ease (default) | linear | in | out | hold.
                              A camera key's ease glides: no jolt at either end, and moves that follow
                              each other the same way flow through the key between them.
                              A switch takes true or false and flips at its second; a colour (describe lists
                              them) takes '#rrggbb' and moves channel by channel; a shape of the field
                              (shapeA, shapeB) takes its text and switches at its second, and shapeMorph moves
-                             between the two.
-                             "cameraZoom" here is the
-                             Zoom setting; the opening's own camera of that name is set in intro.params.
-                             Any keyframes in a film (tracks, layers, speed, fade, a caption's or a shape's
+                             between the two; a choice (titleEntrance, titleExit) takes its option's name and
+                             the title's words (titleText) their text, and switch at their seconds.
+                             What plays out in time is a track too, each read off its own number.
+                             "blast": the Blast Clock, seconds since a star exploded at the black hole, 0 =
+                             none: [[14, 0], [44, 30, "linear"]] plays thirty seconds of it from second 14: the
+                             glare, the light and matter fronts, the lit dust, the burst of speed, the
+                             reddening core, the camera's jolt, each by its own strength (glarePeak,
+                             lightPower, echoPower, waveRefraction, burstPeak, shakeAmount; 0 leaves a part
+                             out). Keys further apart play it in slow motion, and a hold key back to 0 ends
+                             it. "star", 0-1, is the star brightening before it: cut it to 0 with a hold key
+                             where the clock starts. "ringing": the Ringdown Clock, seconds since the horizon
+                             was struck: the shadow wobbles and the gravitational wave leaves it.
+                             "title" and "titleLeave", 0-1, are how far the title (its words are titleText,
+                             which switches at a key's second) has arrived and left, in the ways
+                             titleEntrance and titleExit set; lit by the light front, the default entrance,
+                             it shows where the blast's light front has passed, so move "blast" with it.
+                             "blackHoleFormed", "lensingFormed", "ringFormed" and "skyLight", 0-1, bring the
+                             hole, its lens, its ring and the sky in from nothing, whatever their own
+                             settings are. A script writes these with blast(), ringdown() and title()
+                             Any keyframes in a film (tracks, speed, fade, a caption's or a shape's
                              values) may repeat: { "keys": [[0, 1], [4, 1.8], [11, 1.8], [19, 1]], "every": 19 }
                              plays its last "every" seconds again and again after its last key, to the film's
                              end, worked out as the film plays; before the last key it is an ordinary track,
@@ -2390,22 +2127,6 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
   "shots": [{ "name": "approach", "from": 0, "to": 6 }],
                              names for stretches of the film. They change no frame; a preview with no
                              seconds asked for shows one frame from the middle of each: a storyboard
-  "layers": { "gravity": [[0, true], [5, false], [9, true]] },
-                             a layer of the scene switched at its seconds, true shows it: ${INTRO_LAYERS.join(' | ')}.
-                             "hide" in intro hides one for the whole film
-  "cues": [{ "at": 18, "play": ["ringdown", "gravityWave"], "params": { "gravityWaveGain": 2 } }],
-                             events of the opening fired again at the black hole, once the opening is over:
-                             ${CUE_LAYERS.join(' | ')}.
-                             Several in one cue keep the opening's own order (the star brightens, then the
-                             blast, then the ringing); one blast and one ringing at a time, a new one takes
-                             over. Their look is the intro parameters: "params" sets some at that second,
-                             and tracks can move them. A title is an event too, with words of its own, lensed
-                             and lit like the opening's: { "at": 20, "title": "ACT TWO" }. It lives by the
-                             opening's title parameters counted from the cue: it arrives by titleEntrance at
-                             titleInAt (the default entrance comes at collapseAt, lit by the light front: fire
-                             "light" with it) and leaves by titleExit from dissolveAt over dissolveDuration; by default it
-                             starts to fall into the hole after about two seconds and is gone by the fifth.
-                             One title shows at a time: a new one replaces it. A chapter card: see the recipe
   "captions": [{ "text": "Event horizon", "from": 2, "to": 6, "at": "hole" }]
                              at: bottom (default) | top | center | [x, y] shares of the frame | hole | einstein |
                              companion (a preview labels each frame with its second and shot in the top-left
@@ -2584,15 +2305,15 @@ Recipes
   Pan between two holes:   "settings": { "companionSize": 0.7, "cameraZoom": 3 },
                            "tracks": { "cameraPair": [[2, -1], [6, 1]] }   (-1 main, 0 their centre, 1 second)
   Move the hole:           "tracks": { "blackHoleX": [[0, 0.3], [10, 0.7]], "blackHoleY": [[0, 0.5]] }
-  Real black hole:         "preset": "Schwarzschild", "intro": false
+  Real black hole:         "preset": "Schwarzschild"
   Curved space sheet:      "settings": { "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 3 }
-  A ring of matter:        "intro": false, "warmup": 8, "settings": { "gravityInertia": 0.92, "orbitalStrength": 90,
+  A ring of matter:        "warmup": 8, "settings": { "gravityInertia": 0.92, "orbitalStrength": 90,
                              "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 1, "trailIntensity": 0.08 }
                            (a grown look: inertia keeps the speed gravity gives, the swirl turns it, and near passes
                            close into a bright ring three radii from the hole, at any frame size; the warm-up
                            gathers it before the first frame. gravityStrength is a multiple of the gravity the
                            orbiting stars move by, 1 the real thing)
-  Matter on the sheet:     "intro": false, "warmup": 8, "settings": { "threeD": false, "gridSheet": 0.85, "gridTilt": 66,
+  Matter on the sheet:     "warmup": 8, "settings": { "threeD": false, "gridSheet": 0.85, "gridTilt": 66,
                              "gridDepth": 6, "blackHoleY": 0.7, "gridRide": 1, "gravityReach": 9,
                              "fieldViscosity": 0.2, "lensingEnabled": false }
                            (a grown look: matter lives in the hole's equator, a disc circling on the sheet whose
@@ -2614,29 +2335,41 @@ Recipes
                            another shape; .claude/skills/space-scene/references/knobs.md, "A shape")
   The flight alone slowed: "tracks": { "baseSpeed": [[0, 6], [4, 6], [5, 0.5], [8, 0.5], [9, 6]] }
                            (a particle's light is its own speed on the screen, so the slowed field dims)
-  A wave from the hole:    "intro": false, "settings": { "gridSheet": 0.5 },
-                           "cues": [{ "at": 4, "play": ["ringdown", "gravityWave"] }]
-  A second explosion:      "cues": [{ "at": 14, "play": ["star", "glare", "light", "echo", "shockwave", "camera"] }]
-  Gravity cut off and back: "layers": { "gravity": [[0, true], [5, false], [9, true]] }
-  A breath under the film: "calm": true, "intro": false,
+  A wave from the hole:    "settings": { "gridSheet": 0.5 }, "tracks": { "ringing": [[4, 0], [14, 10, "linear"]] }
+  A star explodes:         "tracks": { "star": [[13.5, 0], [14, 1, "linear"], [14, 0, "hold"]],
+                             "blast": [[14, 0], [44, 30, "linear"]] }
+                           (the star brightens for half a second, then thirty seconds of the blast: give the
+                           clock the seconds its light lasts; "settings": { "shakeAmount": 12, "cameraKick": 0.1 }
+                           jolts the camera with it, "blastBirth": 1 has the field born behind the matter front)
+  A hole forms:            "settings": { "blackHoleFormed": 0, "ringFormed": 0 },
+                           "tracks": { "blackHoleFormed": [[2, 0], [2.5, 1, "out"]], "ringFormed": [[2.2, 0], [2.7, 1]],
+                             "ringing": [[2.5, 0], [12.5, 10, "linear"]] }
+  Gravity cut off and back: "tracks": { "gravityStrength": [[0, 1], [5, 0, "hold"], [9, 1, "hold"]] }
+  A breath under the film: "calm": true,
                            "tracks": { "particleSize": { "keys": [[0, 1], [4, 1.8], [11, 1.8, "linear"], [19, 1]], "every": 19 } }
                            (4 s in, 7 held, 8 out, to the film's end, however long; breathe() in a script writes it)
-  Letterbox for a whole film:"tracks": { "letterbox": [[0, 0.12]], "filmHold": [[0, 1]] }
+  Letterbox for a whole film:"settings": { "letterbox": 0.12 }
   A film in black and white: "settings": { "gradeSaturation": 0 }
   A film's own colour:     "settings": { "gradeShadows": "#061420", "gradeTint": "#ffd9b0" }
                            (the grade, the last thing done to the frame: its exposure, contrast, saturation, the
                            white it stands under in kelvin, the colours of its light and its black; describe "grade")
-  Grain against bands:     "tracks": { "filmGrain": [[0, 0.04]], "filmHold": [[0, 1]] }
+  Grain against bands:     "settings": { "filmGrain": 0.04 }
                            (a slow dark gradient shows contours in the video; the encoder keeps grain from 0.04)
   The camera pulls back:   "tracks": { "cameraZoom": [[0, 1], [6, 0.5]] }
   The field flies away:    "settings": { "flightDirection": -1 }   (the streaks gather at the vanishing point)
-  From the universe to an atom: "intro": false, "warmup": 0, "settings": { "scaleFlight": 1.8, "baseSpeed": 0 },
+  From the universe to an atom: "warmup": 0, "settings": { "scaleFlight": 1.8, "baseSpeed": 0 },
                              "powers": { "keys": [[0, 27.3], [8, 21], [16, 7.4], [26, -10]] }
                            (every body at its true size on the way, the ruler's counter, the field streaking as
                            fast as the frame shrinks and dark where it stops)
-  A chapter title:         "cues": [{ "at": 12, "title": "ACT TWO",
-                             "params": { "titleEntrance": "Fades in", "titleExit": "Fades out", "titleInAt": 0, "dissolveAt": 3 } }]
-                           (a card that fades in at the cue, stays the 3 s of dissolveAt and fades out over dissolveDuration)
+  A chapter title:         "settings": { "titleEntrance": "Fades in", "titleExit": "Fades out" },
+                           "tracks": { "titleText": [[12, "ACT TWO"]], "title": [[12, 0], [13, 1, "linear"], [16, 0, "hold"]],
+                             "titleLeave": [[12, 0, "hold"], [15, 0], [16, 1, "linear"]] }
+                           (a card that fades in over a second, stands two and fades out over one; the title is the
+                           scene's own, lensed by the hole; title('ACT TWO', 4) in a script writes it)
+  Words that fall into the hole: "settings": { "titleText": "ALL OF IT", "title": 1, "titleEntrance": "Fades in" },
+                           "tracks": { "titleLeave": [[3, 0], [5.4, 1, "linear"]] }
+                           (titleExit is "Falls into the black hole" unless set: the letters crumble to dust
+                           and the hole's gravity takes them)
   In from black and out:   "fade": [[0, 1], [1.5, 0], [10.5, 0], [12, 1]]
   Words on black:          "fade": [[0, 1], [3, 1], [4.5, 0]], "captions": [{ "text": "Sagittarius A*", "from": 0.5, "to": 3.5, "at": "center" }]
   A formula beside the hole: "captions": [{ "text": "Schwarzschild radius\\nr_{s} = 2GM / c^{2}", "from": 2, "to": 8,
@@ -2673,12 +2406,12 @@ Recipes
                            film's speech comes from its voice: scripts/voice.mjs and the film-voice skill)
   A word stressed as it is said: "captions": [{ "text": "the *{event horizon}", "from": 3, "to": 7, "emphasis": "underline",
                              "emphasisAt": 1.2 }]
-  Matter told where to go: "intro": false, "warmup": 0, "settings": { "fieldEnabled": false, "flowA": 1.8, "flowACount": 3000,
+  Matter told where to go: "warmup": 0, "settings": { "fieldEnabled": false, "flowA": 1.8, "flowACount": 3000,
                              "flowAFrom": 3.2, "flowATo": 3.2, "flowASpread": 1.6, "flowASwirl": 1.2, "flowALife": 10,
                              "flowATrail": 0.9, "flowASize": 1.3 }
                            (a flow, a said look: a ring round the shadow and its mirrored copy inside the lens; flowB and flowC are two more at once, a fall or an outflow by their From and To:
                            describe "flow")
-  A disc as light sees it: "intro": false, "warmup": 0, "settings": { "fieldEnabled": false, "starsBrightness": 0, "nebula": 0,
+  A disc as light sees it: "warmup": 0, "settings": { "fieldEnabled": false, "starsBrightness": 0, "nebula": 0,
                              "blackHoleSize": 10, "threeD": true, "threeDEase": 0, "cameraYaw": 0, "cameraPitch": -80,
                              "lensingFromCamera": 0, "lensingRadius": 6, "flowA": 1, "flowACount": 30000,
                              "flowAFrom": 4.5, "flowATo": 1.2, "flowASpread": 2, "flowASwirl": 0.6, "flowALife": 40,

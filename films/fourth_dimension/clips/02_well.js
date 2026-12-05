@@ -89,6 +89,17 @@ const COLLAPSE = 3.6
 const LATER = COLLAPSE - 0.6
 let holeSaid = 0
 let holeSpoken = 0
+// Before the star explodes there is no hole, no field and a dim sky; the title waits in the dark as dust for
+// the blast's light, in cold anamorphic glass: thin wide-set letters with long flares and colour fringes
+set({
+  blastBirth: 1, blackHoleFormed: 0, lensingFormed: 0, ringFormed: 0, skyLight: 0.35,
+  titleText: 'THE FOURTH\nDIMENSION', title: 1, titleExit: 'Falls into the black hole',
+  titleOffset: 0.22, titleSize: 0.8, titleWeight: 300, titleTracking: 0.3, titleGlow: 1.2, titleFlash: 3, titleCooling: 0.6,
+  titleDust: 0.15, titlePush: 0, titleHalo: 1.8, titleHaloRadius: 22, titleStreak: 8, titleFringe: 4,
+  glareRadius: 0.06, lightPower: 4, lightWidth: 0.004, dustThreshold: 0.65, dustBlow: 60, starFlare: 6,
+  colorFlash: '#e6f4ff', colorLight: '#6fc8ff', colorDust: '#4f8fd6', colorTitle: '#d8f1ff',
+  lensFringe: 3, letterbox: 0.11, vignette: 0.4, filmGrain: 0.04
+})
 shot('a star', () => {
   wait(0.6)
   const spoken = say('limit', 6.6)
@@ -100,24 +111,19 @@ shot('the fourth dimension', () => {
   // The next line begins while the hole is taking the title
   holeSaid = start + COLLAPSE + 3.5
   at(holeSaid, () => { holeSpoken = say('hole', 8.8) })
-  opening({
-    preset: 'Anamorphic',
-    title: 'THE FOURTH\nDIMENSION',
-    params: {
-      collapseAt: COLLAPSE,
-      starChargeStart: 0.2,
-      remnantAt: 1 + LATER,
-      horizonAt: 1.3 + LATER,
-      dissolveAt: 2.9 + LATER,
-      releaseAt: 5.4 + LATER,
-      introEnd: 5.8 + LATER,
-      titleExit: 'Falls into the black hole',
-      letterbox: 0.11,
-      vignette: 0.4,
-      filmGrain: 0.04,
-      filmHold: 1
-    }
+  // The opening, as tracks from this second: the star brightens and explodes, its light crosses the frame
+  // and lights the title, the hole forms and rings, and takes the title
+  at(start + 0.2, () => { blast({ star: COLLAPSE - 0.2 }) })
+  at(start + COLLAPSE, () => {
+    meanwhile(() => { to({ skyLight: 1 }, 1.5) })
+    to({ titlePush: 0.1 }, 4.7, 'out')
   })
+  at(start + 1 + LATER, () => { to({ lensingFormed: 1 }, 0.95) })
+  at(start + 1.3 + LATER, () => { to({ blackHoleFormed: 1 }, 0.45, 'out') })
+  at(start + 1.4 + LATER, () => { to({ ringFormed: 1 }, 0.5) })
+  at(start + 1.75 + LATER, () => { ringdown() })
+  at(start + 2.9 + LATER, () => { to({ titleLeave: 1 }, 2.4, 'linear') })
+  wait(5.8 + LATER)
   // The fringe of the anamorphic glass leaves with the opening: the grid and the lattice to come are
   // drawings, and their lines stay single to the frame's corners
   meanwhile(() => { to({ lensFringe: 0 }, 1.5) })

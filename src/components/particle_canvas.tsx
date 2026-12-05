@@ -5,12 +5,10 @@ import { getRenderingContext } from '../lib/particle_renderer'
 import { createScene, type Scene, type SceneInput } from '../lib/scene'
 import { watchDeviceTilt } from '../lib/device_tilt'
 import { sceneHooks } from '../lib/scene_hooks'
-import { getIntroDuration } from '../lib/intro_timeline'
-import { getIntroPhase } from '../lib/intro_tracks'
-import { useIntroDebugStore } from '../store/intro_debug_store'
+import { createOpening, openingControl } from '../lib/opening'
+import { TITLE_DRAWN_KEYS, titleStyleOf } from '../lib/title_life'
 import { createSpeedDial, turnSpeedDial, wheelPixels, SWIPE_GAIN } from '../lib/base_speed'
 import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
-import type { TitleStyle } from '../lib/title_sprite'
 import { randomSeed } from '../lib/random'
 import { cameraKeyChange, describeCamera, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS } from '../lib/camera_keys'
 import { useFractalStore } from '../store/fractal_store'
@@ -20,7 +18,7 @@ import { readPlanetMap } from '../lib/planet_map'
 import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
 import { setShapeProblem } from '../store/shape_problem_store'
 
-// The light front reaches the title about 0.85 s in; a face that is not ready by then is swapped in later
+// The opening's light front reaches the title about 0.85 s in; a face that is not ready by then is swapped in later
 const TITLE_FONT_TIMEOUT_MS = 700
 
 // What a shape that is no words was made in: no look of the title changes it
@@ -51,12 +49,8 @@ const MOUSE_DRAG_THRESHOLD = 4
 // In 3D a drag across the scene circles the camera around the black hole by this many degrees a pixel
 const ORBIT_DEGREES_PER_PIXEL = 0.3
 const MAX_CAMERA_PITCH = 89
-// With looping on, the debugger holds the finished intro this long before replaying it
-const LOOP_HOLD_SECONDS = 1
-const READOUT_INTERVAL_MS = 66
-// With the debugger closed the intro plays at the debugger's speed; once it is over the scene eases back
-// to full speed over about this long, instead of jumping
-const SPEED_RETURN_MS = 800
+// The settings the title's words are drawn from: when one changes, they are drawn again
+const TITLE_KEYS = ['titleText', ...TITLE_DRAWN_KEYS] as const
 // How long after the scene is up the programs an effect builds on first use start compiling (scene.prepare):
 // past the opening's first seconds, so they do not take the driver's threads while it plays
 const PREPARE_DELAY_MS = 8000
@@ -86,16 +80,23 @@ function ParticleCanvas () {
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const initialState = useParticleStore.getState()
-    const initialDebug = useIntroDebugStore.getState()
-    // What the scene draws a frame from: the stores as they are, read again for every frame
+    // What the scene draws a frame from: the store as it is, read again for every frame, with the opening's
+    // values over it while the opening plays
     const input: SceneInput = {
       settings: initialState,
-      params: initialDebug.params,
-      hidden: initialDebug.hidden,
       reducedMotion: motionQuery.matches,
       // The viewer's tilt of a phone, for Tilt Parallax; the scene holds the sky still with reduced motion
       tilt: { x: 0, y: 0 }
     }
+    // The opening (opening.ts): the film films/opening over the page's own settings. With reduced motion
+    // there is none, and the scene is there as it stands
+    const opening = createOpening()
+    // Nor in development or on a page that plays a film inside its scene (?live=): the operator's screen
+    // (scripts/screen.mjs) reloads the page on every save, and the opening would play each time. ?opening in
+    // the address brings it back, and so does window.space.opening.replay()
+    const address = new URLSearchParams(window.location.search)
+    if (motionQuery.matches || ((import.meta.env.DEV || address.has('live')) && !address.has('opening'))) opening.skip()
+    if (opening.ready) initialState.setOpeningOver(true)
     const stopTilt = watchDeviceTilt(tilt => {
       input.tilt.x = tilt.x
       input.tilt.y = tilt.y
@@ -149,20 +150,15 @@ function ParticleCanvas () {
     let shapeLook = ''
     let lastFrameTime = -1
     let nextFrameSlot = 0
-    // Playback speed with the debugger closed: the debugger's speed during the intro, 1 after it
-    let closedRate = initialDebug.timeScale
     const framePacer = createFramePacer()
     let fpsFrames = 0
     let fpsWindowStart = 0
-    let lastReadoutTime = 0
-    let handledRestart = initialDebug.restartRequest
-    let handledStep = initialDebug.stepRequest
+    // The settings the title's words were last drawn from
+    const titleDrawn: unknown[] = []
 
-    function readInput () {
-      const debug = useIntroDebugStore.getState()
-      input.settings = useParticleStore.getState()
-      input.params = debug.params
-      input.hidden = debug.hidden
+    // The frame's input, the opening moved on by `dt` seconds
+    function readInput (dt = 0) {
+      input.settings = opening.step(useParticleStore.getState(), dt)
       return input
     }
 
@@ -212,30 +208,37 @@ function ParticleCanvas () {
       Promise.all(written.map(one => askShape(one, urls))).then(() => undefined)
     sceneHooks.makeShapes = makeShapes
 
-    function readTitleStyle (): TitleStyle {
-      const { title, params } = useIntroDebugStore.getState()
-      return {
-        ...title,
-        weight: params.titleWeight,
-        tracking: params.titleTracking,
-        size: params.titleSize,
-        maxWidth: params.titleMaxWidth,
-        lineHeight: params.titleLineHeight,
-        // No glow, no blur to draw
-        haloRadius: params.titleHalo > 0 ? params.titleHaloRadius : 0,
-        haloStreak: params.titleStreak
-      }
-    }
+    const readTitleStyle = () => titleStyleOf(input.settings)
 
     function rebuildTitle (force = false) {
       void scene.setTitle(readTitleStyle(), TITLE_FONT_TIMEOUT_MS, force)
     }
 
-    // Replays the opening from its first frame with a fresh particle field
-    function restartIntro () {
+    // Whether a setting the title's words are drawn from has changed since they were drawn
+    function titleChanged () {
+      const settings = input.settings as unknown as Record<string, unknown>
+      let changed = false
+      for (let index = 0; index < TITLE_KEYS.length; index++) {
+        const value = settings[TITLE_KEYS[index]]
+        if (value === titleDrawn[index]) continue
+        titleDrawn[index] = value
+        changed = true
+      }
+      return changed
+    }
+
+    // Replays the opening from its first second with a fresh particle field
+    function replayOpening () {
+      opening.restart()
       scene.restart(readInput())
-      rebuildTitle()
-      useParticleStore.getState().setIntroComplete(false)
+      useParticleStore.getState().setOpeningOver(false)
+    }
+
+    // Hands the scene back to the page's own settings at once
+    function skipOpening () {
+      opening.skip()
+      const state = useParticleStore.getState()
+      if (!state.openingOver) state.setOpeningOver(true)
     }
 
     function applyViewportSize (force = false) {
@@ -306,66 +309,22 @@ function ParticleCanvas () {
       lastFrameTime = now
       reportFps(now)
 
-      // Intro debugger: playback rate, seeking and single steps apply while it is open
-      const debug = useIntroDebugStore.getState()
-      const debugging = debug.open
-      const params = debug.params
-      const introDuration = getIntroDuration(input.reducedMotion, params)
-      if (debug.restartRequest !== handledRestart) {
-        handledRestart = debug.restartRequest
-        restartIntro()
-      }
-      if (debug.seekRequest !== null) {
-        scene.introTime = Math.min(Math.max(debug.seekRequest, 0), introDuration)
-        debug.clearSeek()
-      }
-      const stepping = debug.stepRequest !== handledStep
-      handledStep = debug.stepRequest
       const motionMs = pacedFrameMs(framePacer, elapsedMs)
-      // The debugger's speed is the intro's speed whether the debugger is open or not. Open, it holds
-      // the whole scene and PAUSE stops it; closed, it holds the intro only, and the scene eases back
-      // to full speed once the intro is over. Pause belongs to the open debugger
-      if (debugging) {
-        closedRate = debug.timeScale
-      } else {
-        const targetRate = scene.introTime < introDuration ? debug.timeScale : 1
-        closedRate += (targetRate - closedRate) * Math.min(motionMs / SPEED_RETURN_MS, 1)
-      }
-      const playbackRate = stepping ? 1 : debugging ? (debug.playing ? debug.timeScale : 0) : closedRate
-      const frameScale = stepping ? 1 : toFrameScale(motionMs) * playbackRate
+      const frameScale = toFrameScale(motionMs)
       const dt = frameScale / REFERENCE_FPS
-      if (debugging && debug.loop && scene.introTime + dt >= introDuration + LOOP_HOLD_SECONDS) restartIntro()
 
       sceneHooks.before?.()
-      scene.advance(frameScale, dt, readInput())
+      const from = readInput(dt)
+      // The title's words follow the settings the frame is drawn from, the opening's while it plays
+      if (titleChanged()) {
+        rebuildTitle()
+        shapeLook = shapeLookKey(readTitleStyle())
+      }
+      scene.advance(frameScale, dt, from)
       sceneHooks.after?.(scene)
 
-      const intro = scene.intro
-      if (intro.done && !state.introComplete) state.setIntroComplete(true)
-      // Only the debugger's timeline reads how the horizon rings, so it is published only while the
-      // debugger is open
-      const ringTiming = scene.ringTiming
-      const shownRing = debug.ringTiming
-      if (debugging && (Math.abs(shownRing.frequency - ringTiming.frequency) > ringTiming.frequency * 1e-3 ||
-        Math.abs(shownRing.decay - ringTiming.decay) > ringTiming.decay * 1e-3)) debug.setRingTiming(ringTiming)
-
-      if (debugging && now - lastReadoutTime >= READOUT_INTERVAL_MS) {
-        lastReadoutTime = now
-        debug.setReadout({
-          time: scene.introTime,
-          duration: introDuration,
-          phase: getIntroPhase(scene.introTime, input.reducedMotion, params),
-          sourcePower: intro.sourcePower,
-          lightFront: intro.lightFront,
-          matterFront: intro.matterFront,
-          remnantRedshift: intro.remnantRedshift,
-          holeScale: intro.holeScale,
-          ringdown: scene.ringdown,
-          titleAlpha: scene.frame.title.alpha,
-          speed: scene.speed,
-          particlesDrawn: scene.frame.fieldCount
-        })
-      }
+      // The scene is the viewer's once the opening says so: the hints show
+      if (opening.ready && !state.openingOver) state.setOpeningOver(true)
     }
 
     const handlePointerDown = (event: PointerEvent) => {
@@ -442,7 +401,6 @@ function ParticleCanvas () {
       pointer.y = Math.min(Math.max(event.clientY + grabOffsetY, 0), scene.height)
     }
 
-    // Over the debugger dock the cursor is working the timeline, not steering the black hole
     const handleMouseMove = (event: MouseEvent) => {
       if (mouseGrabbed && !mouseDragging && Math.hypot(event.clientX - pressX, event.clientY - pressY) > MOUSE_DRAG_THRESHOLD) {
         mouseDragging = true
@@ -463,7 +421,6 @@ function ParticleCanvas () {
         turnCamera(event.clientX, event.clientY)
         return
       }
-      if (event.target instanceof Element && event.target.closest('[data-intro-dock]')) return
       if (lastPointerType !== 'mouse') return
       if (useParticleStore.getState().blackHoleFollowing) {
         pointer.x = event.clientX - scene.holeShiftX
@@ -540,10 +497,9 @@ function ParticleCanvas () {
     }
 
     // The camera from the keyboard, while the scene has the focus: the arrows circle the 3D camera or pan
-    // the flat one, plus and minus zoom, Home resets (camera_keys.ts). The intro debugger, when open, has
-    // the arrows and Home for its timeline. A screen reader is told where the camera now is
+    // the flat one, plus and minus zoom, Home resets (camera_keys.ts). A screen reader is told where the camera now is
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || useIntroDebugStore.getState().open) return
+      if (event.ctrlKey || event.altKey || event.metaKey) return
       const change = cameraKeyChange(event.key, event.shiftKey, useParticleStore.getState(), DEFAULT_PRESET.settings)
       if (!change) return
       event.preventDefault()
@@ -636,9 +592,13 @@ function ParticleCanvas () {
     }
 
     applyViewportSize(true)
+    scene.placeHole(readInput())
+    titleChanged()
     rebuildTitle()
     shapeLook = shapeLookKey(readTitleStyle())
-    scene.placeHole(readInput())
+    openingControl.replay = replayOpening
+    openingControl.skip = skipOpening
+    openingControl.time = () => opening.over ? null : +opening.time.toFixed(2)
 
     // A face that missed the timeout is swapped in once every pending font has loaded
     document.fonts?.ready.then(() => {
@@ -647,16 +607,6 @@ function ParticleCanvas () {
       // and a shape's words drawn before it, drawn again as they are next shown
       for (const [written, madeIn] of shapesMade) if (madeIn !== ANY_LOOK) shapesMade.delete(written)
     })
-    let lastTitle = useIntroDebugStore.getState().title
-    let lastParams = useIntroDebugStore.getState().params
-    const unsubscribeTitle = useIntroDebugStore.subscribe((state) => {
-      if (state.title === lastTitle && state.params === lastParams) return
-      lastTitle = state.title
-      lastParams = state.params
-      rebuildTitle()
-      shapeLook = shapeLookKey(readTitleStyle())
-    })
-
     const unsubscribeStore = useParticleStore.subscribe(syncLoop)
 
     window.addEventListener('pointerdown', handlePointerDown)
@@ -700,7 +650,11 @@ function ParticleCanvas () {
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
       stopTilt()
       unsubscribeStore()
-      unsubscribeTitle()
+      if (openingControl.replay === replayOpening) {
+        openingControl.replay = null
+        openingControl.skip = null
+        openingControl.time = null
+      }
       window.removeEventListener('pointerdown', handlePointerDown)
       window.removeEventListener('mousemove', handleMouseMove)
       window.removeEventListener('mouseup', handleMouseUp)

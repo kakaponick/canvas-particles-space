@@ -1,4 +1,5 @@
-// The scene apart from the page: the particle field, the black hole, the intro and the renderer, advanced
+// The scene apart from the page: the particle field, the black hole, what plays on its clocks (the
+// supernova, the ringdown, the title) and the renderer, advanced
 // one frame at a time. The page calls `advance` from its animation loop with the time that really passed;
 // a film (film_render.ts) calls it in a plain loop with a fixed step. Everything a frame depends on arrives
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
@@ -7,9 +8,9 @@ import { REFERENCE_FPS, createParticleField, createPaletteSampler, createStepSet
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
-import { createIntroFrame, getRingdownTiming, ringdownWobble, sampleIntro, type IntroFrame, type RingdownTiming } from './intro_timeline'
-import { INTRO_LAYERS, type IntroLayer } from './intro_tracks'
-import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, type IntroParams } from './intro_params'
+import { createBlastFrame, sampleBlast } from './blast'
+import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, ringdownWobble, type RingdownTiming } from './ringdown'
+import { createTitleLife, sampleTitle } from './title_life'
 import type { SimulationSettings } from './simulation_presets'
 import { stepSpring, type Spring2D } from './black_hole_motion'
 import { renderTitleSprite, waitForTitleFont, type TitleSprite, type TitleStyle } from './title_sprite'
@@ -63,8 +64,6 @@ const RING_LINE_HELD = 2.5
 const RING_FADES = 3
 // The tint of a fast flight is at its fullest no nearer than this to the speed it begins at
 const MIN_TINT_SPAN = 1e-6
-// A fired effect is over once everything it shows is fainter than this
-const CUE_FADED = 0.002
 const DEGREE = Math.PI / 180
 // The most a black hole spins, a/M: the top of the Spin slider
 const SPIN_MAX = 0.998
@@ -129,24 +128,6 @@ function meridianLongitude (pose: ArrayLike<number>, threeD: boolean, axisRight:
   )
 }
 
-// One bit for each layer, for the set of layers a fired effect plays
-const LAYER_BIT = Object.fromEntries(INTRO_LAYERS.map((layer, index) => [layer, 1 << index])) as Record<IntroLayer, number>
-const STAR = LAYER_BIT.star
-const GLARE = LAYER_BIT.glare
-const LIGHT = LAYER_BIT.light
-const ECHO = LAYER_BIT.echo
-const SHOCKWAVE = LAYER_BIT.shockwave
-const BURST = LAYER_BIT.burst
-const REMNANT = LAYER_BIT.remnant
-const CAMERA = LAYER_BIT.camera
-const RINGDOWN = LAYER_BIT.ringdown
-const GRAVITY_WAVE = LAYER_BIT.gravityWave
-const TITLE = LAYER_BIT.title
-// What happens around the explosion plays on one clock, what the ringing horizon does on another, so a
-// new blast does not cut off a wave that is still crossing the frame
-const BLAST_LAYERS = STAR | GLARE | LIGHT | ECHO | SHOCKWAVE | BURST | REMNANT | CAMERA
-const RING_LAYERS = RINGDOWN | GRAVITY_WAVE
-
 // The centre of something `half` wide, moved as little as needed for it to lie between `inset` and
 // `size - inset`; centred when there is not enough room
 /**
@@ -181,8 +162,6 @@ function keepInside (center: number, half: number, inset: number, size: number) 
 // What one frame is drawn from. The page fills it from its stores, a film from its own values
 export interface SceneInput {
   settings: SimulationSettings
-  params: IntroParams
-  hidden: Record<IntroLayer, boolean>
   reducedMotion: boolean
   // The viewer's tilt of a phone (device_tilt.ts), each way -1..1; zero in a render and wherever none is fed
   tilt: ViewerTilt
@@ -218,15 +197,11 @@ export interface Scene {
   // The frame as it was drawn last; read by input handling and readouts
   readonly frame: FrameInput
   readonly hole: Spring2D
-  readonly intro: IntroFrame
-  readonly ringTiming: RingdownTiming
   readonly pointer: ScenePointer
   // Size of the view in CSS pixels and device pixels per CSS pixel
   width: number
   height: number
   pixelRatio: number
-  // Seconds into the intro; a seek writes it
-  introTime: number
   // Seconds the scene has run
   time: number
   // Readouts of the last frame: flight speed, ringdown wobble
@@ -253,7 +228,7 @@ export interface Scene {
   // Draws the title's words for the lens; resolves once they are in place or the wait for the face is over
   setTitle: (style: TitleStyle, fontTimeoutMs: number, force?: boolean) => Promise<void>
   // Draws a title's words ahead of time, and puts words drawn so in place of the current ones at once: a
-  // film changes its title at a cue, where there is no waiting for a face
+  // film changes its title at a key of its track, where there is no waiting for a face
   makeTitle: (style: TitleStyle, fontTimeoutMs: number) => Promise<TitleSprite>
   useTitle: (sprite: TitleSprite) => void
   // Takes a planet's map (planet_map.ts), read by the page or a film before a planet is shown: the scene reads
@@ -266,14 +241,10 @@ export interface Scene {
   setShape: (written: string, table: ShapeTable | null, kept?: boolean) => void
   // Whether the scene has the places of a shape as it is written
   hasShape: (written: string) => boolean
-  // Starts again with a fresh particle field, at this moment of the intro
-  restart: (input: SceneInput, introTime?: number) => void
-  // Plays layers of the opening again on their own, at the black hole and as the opening times them:
-  // the clock starts where the earliest of them starts. One blast and one ringing at a time; a new one
-  // takes over. Only CUE_LAYERS do anything, and only once the opening itself is over
-  fire: (layers: readonly IntroLayer[], input: SceneInput) => void
-  // Puts the black hole where the intro happens, or at its resting place
-  placeHole: (input: SceneInput, atRest?: boolean) => void
+  // Starts again with a fresh particle field
+  restart: (input: SceneInput) => void
+  // Puts the black hole at its resting place
+  placeHole: (input: SceneInput) => void
   // Makes every later random draw repeat for this seed
   reseed: (seed: number) => void
   // Advances by `frameScale` reference frames, `dt` seconds, and draws. With `present` false the step
@@ -315,11 +286,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   const pointer: ScenePointer = { x: 0, y: 0, holding: false }
   const hole: Spring2D = { x: 0, y: 0, vx: 0, vy: 0 }
-  // The saved resting place of the black hole and the place the intro happens, in CSS pixels
+  // The saved resting place of the black hole, in CSS pixels
   let anchorX = 0
   let anchorY = 0
-  let originX = 0
-  let originY = 0
 
   let fadeBacklog = 0
   // Where the sheet's fixed point stood from the hole (grid.anchorX/Y) when Light Front's flash went off, and
@@ -346,13 +315,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let planetTurned = 0
   let undertoneLead = 0
 
-  const intro = createIntroFrame()
+  // What the Blast Clock and the title's two knobs give this frame
+  const blast = createBlastFrame()
+  const titleLife = createTitleLife()
   const ringTiming: RingdownTiming = { frequency: 1, decay: 1 }
   // The ringing of the hole a pair leaves: a real hole's, at the speed of light the pair itself turns by
   const mergerRing: RingdownTiming = { frequency: 1, decay: 1 }
-  // Layers of the opening fired again: which are playing and the moment of the opening each clock is at
-  const cue = { blastLayers: 0, blastTime: 0, ringLayers: 0, ringTime: 0, title: false, titleTime: 0 }
-  const cueFrame = createIntroFrame()
 
   const random = createRandom(seed)
   const ringEnergy = createRingEnergy()
@@ -747,11 +715,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       gridSlant: 0.75,
       gridDecades: 0,
       gridSide: 1,
-      colorFlash: 0xffffff,
-      colorLight: 0xffffff,
-      colorDust: 0xffffff,
-      colorTitle: 0xffffff,
-      colorEmber: 0xffffff,
+      colorFlash: createSceneColor(),
+      colorLight: createSceneColor(),
+      colorDust: createSceneColor(),
+      colorTitle: createSceneColor(),
+      colorEmber: createSceneColor(),
       cameraZoom: 1,
       zoomX: 0,
       zoomY: 0,
@@ -786,22 +754,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     return background
   }
 
-  // The intro happens at the screen centre, at the saved black hole position, or between the two
-  function locateHole (state: SimulationSettings, params: IntroParams) {
-    const share = params.originAtHole
-    const centerX = scene.width / 2
-    const centerY = scene.height / 2
+  // Where the black hole rests: its saved position
+  function locateHole (state: SimulationSettings) {
     anchorX = state.blackHoleX * scene.width
     anchorY = state.blackHoleY * scene.height
-    originX = centerX + (anchorX - centerX) * share
-    originY = centerY + (anchorY - centerY) * share
   }
 
-  // The black hole is born where the intro happens and heads for its resting place once released
-  function placeHole (from: SceneInput, atRest = false) {
-    locateHole(from.settings, from.params)
-    hole.x = atRest ? anchorX : originX
-    hole.y = atRest ? anchorY : originY
+  function placeHole (from: SceneInput) {
+    locateHole(from.settings)
+    hole.x = anchorX
+    hole.y = anchorY
     hole.vx = 0
     hole.vy = 0
     pointer.x = anchorX
@@ -813,40 +775,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     spawn.farZ = state.farZ
     spawn.speedVariance = state.speedVariance
     spawn.radius = state.spawnRadius
-  }
-
-  function fire (layers: readonly IntroLayer[], from: SceneInput) {
-    const p = from.params
-    let blast = 0
-    let ring = 0
-    let title = false
-    let start = Infinity
-    for (const layer of layers) {
-      const bit = LAYER_BIT[layer]
-      if (bit === TITLE) {
-        // A title lit by the light front is there from the explosion; any other entrance has its own start
-        title = true
-        start = Math.min(start, Math.round(p.titleEntrance) === 0 ? p.collapseAt : p.titleInAt)
-      } else if ((bit & RING_LAYERS) !== 0) {
-        ring |= bit
-        start = Math.min(start, p.horizonAt + p.horizonGrowth)
-      } else if ((bit & BLAST_LAYERS) !== 0) {
-        blast |= bit
-        start = Math.min(start, bit === STAR ? p.starChargeStart : p.collapseAt)
-      }
-    }
-    if (blast !== 0) {
-      cue.blastLayers = blast
-      cue.blastTime = start
-    }
-    if (ring !== 0) {
-      cue.ringLayers = ring
-      cue.ringTime = start
-    }
-    if (title) {
-      cue.title = true
-      cue.titleTime = start
-    }
   }
 
   async function makeTitle (style: TitleStyle, fontTimeoutMs: number) {
@@ -887,11 +815,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     return shapeShown[slot]
   }
 
-  function restart (from: SceneInput, introTime = 0) {
-    scene.introTime = introTime
-    cue.blastLayers = 0
-    cue.ringLayers = 0
-    cue.title = false
+  function restart (from: SceneInput) {
     fadeBacklog = 0
     flashPlaceX = NaN
     photonTrace.x = NaN
@@ -1005,21 +929,20 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   function advance (frameScale: number, dt: number, from: SceneInput, present = true) {
     if (!build(true) || !renderer) return
-    const { settings: state, params, hidden, reducedMotion } = from
+    const { settings: state, reducedMotion } = from
     const viewportWidth = scene.width
     const viewportHeight = scene.height
 
     scene.time += dt
-    scene.introTime += dt
     const animationTime = scene.time
 
-    // The explosion and the black hole's resting place, and how fast light crosses from one to the far corner
+    // The black hole's resting place, where a blast goes off, and how fast its light crosses to the far corner
     const shortSide = Math.min(viewportWidth, viewportHeight)
-    locateHole(state, params)
-    // Every front is measured to the corner farthest from the explosion, and a little past it
-    const explosionReach = Math.hypot(Math.max(originX, viewportWidth - originX), Math.max(originY, viewportHeight - originY)) * params.lightReach
-    const lightSpeed = explosionReach / params.lightCrossTime
-    // The horizon rings as a real black hole of its size would, scaled by the intro's multipliers
+    locateHole(state)
+    // Every front is measured to the corner farthest from the blast, and a little past it
+    const explosionReach = Math.hypot(Math.max(anchorX, viewportWidth - anchorX), Math.max(anchorY, viewportHeight - anchorY)) * state.lightReach
+    const lightSpeed = explosionReach / state.lightCrossTime
+    // The horizon rings as a real black hole of its size would, scaled by Wobble Pitch and Wobble Length
     // A second black hole turns with the main one around the place the black hole stands; the main one
     // grows as it takes the companion in
     const shadowShare = state.blackHoleSize / 100
@@ -1073,89 +996,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const companionSceneY = pair.companionX * pairPlane[1] + pair.companionY * pairPlane[4]
     const companionSceneZ = pair.companionX * pairPlane[2] + pair.companionY * pairPlane[5]
     const shadowRadius = shadowShare * shortSide * pair.growth
-    getRingdownTiming(params, shadowRadius, lightSpeed, ringTiming)
+    getRingdownTiming(state.ringdownPitch, state.ringdownLength, shadowRadius, lightSpeed, ringTiming)
 
-    sampleIntro(scene.introTime, reducedMotion, params, ringTiming, intro)
-    // The opening's own matter front, before a fired blast takes its place: in 3D the field is revealed by
-    // a sphere that goes on growing after the front has left the screen
-    const openingFront = intro.matterFront
-    if (hidden.star) intro.starGlow = 0
-    if (hidden.glare) {
-      intro.sourcePower = 0
-      intro.exposure = 1
-    }
-    if (hidden.light) intro.lightPower = 0
-    if (hidden.echo) intro.echoPower = 0
-    if (hidden.stars) intro.backgroundStars = 0
-    if (hidden.shockwave) intro.waveStrength = 0
-    if (hidden.reveal) intro.reveal = 1
-    if (hidden.burst) intro.speedBoost = 1
-    if (hidden.remnant) intro.remnantGlow = 0
-    if (hidden.title) intro.titleAlpha = 0
-    // A fired blast: the opening's own frame at the blast's clock stands in for what the opening shows of
-    // these layers, which by now is nothing, and the explosion's place is the black hole
-    const blastAtHole = cue.blastLayers !== 0
-    if (blastAtHole) {
-      const on = cue.blastLayers
-      cue.blastTime += dt
-      sampleIntro(cue.blastTime, false, params, ringTiming, cueFrame)
-      const glare = (on & GLARE) !== 0 && !hidden.glare
-      intro.starGlow = (on & STAR) !== 0 && !hidden.star ? cueFrame.starGlow : 0
-      intro.starRadius = cueFrame.starRadius
-      intro.sourcePower = glare ? cueFrame.sourcePower : 0
-      intro.exposure = glare ? cueFrame.exposure : 1
-      intro.lightFront = cueFrame.lightFront
-      intro.lightPower = (on & LIGHT) !== 0 && !hidden.light ? cueFrame.lightPower : 0
-      intro.echoPower = (on & ECHO) !== 0 && !hidden.echo ? cueFrame.echoPower : 0
-      intro.matterFront = cueFrame.matterFront
-      intro.waveStrength = (on & SHOCKWAVE) !== 0 && !hidden.shockwave ? cueFrame.waveStrength : 0
-      intro.dustShock = (on & ECHO) !== 0 ? cueFrame.dustShock : 0
-      intro.speedBoost = (on & BURST) !== 0 && !hidden.burst ? cueFrame.speedBoost : 1
-      intro.remnantGlow = (on & REMNANT) !== 0 && !hidden.remnant ? cueFrame.remnantGlow : 0
-      intro.remnantRedshift = cueFrame.remnantRedshift
-      let jolt = 0
-      if ((on & CAMERA) !== 0 && !hidden.camera) {
-        intro.cameraZoom *= 1 + cueFrame.cameraKick
-        intro.shake = cueFrame.shake
-        jolt = Math.max(cueFrame.cameraKick, cueFrame.shake)
-      }
-      const left = Math.max(
-        intro.starGlow, intro.sourcePower, intro.lightPower, intro.echoPower, intro.waveStrength,
-        intro.speedBoost - 1, intro.remnantGlow, jolt
-      )
-      // The core only starts to glow after the explosion, so nothing is called over before that
-      if (cue.blastTime > Math.max(params.remnantAt, params.collapseAt) + params.glareRise && left < CUE_FADED) cue.blastLayers = 0
-    }
-    // A fired title lives its life again, from its entrance to its exit
-    if (cue.title) {
-      cue.titleTime += dt
-      sampleIntro(cue.titleTime, false, params, ringTiming, cueFrame)
-      intro.titleAlpha = hidden.title ? 0 : cueFrame.titleAlpha
-      intro.titleReveal = cueFrame.titleReveal
-      intro.titleDissolve = cueFrame.titleDissolve
-      intro.titleAge = cueFrame.titleAge
-      intro.titleFall = cueFrame.titleFall
-      intro.titleGrain = cueFrame.titleGrain
-      intro.titleBurn = cueFrame.titleBurn
-      intro.titleFly = cueFrame.titleFly
-      if (cue.titleTime >= params.dissolveAt + params.dissolveDuration) cue.title = false
-    }
-    // Seconds since a fired ringing began; negative while its clock is still at an earlier layer
-    let sinceCueRing = -1
-    if (cue.ringLayers !== 0) {
-      cue.ringTime += dt
-      sinceCueRing = cue.ringTime - (params.horizonAt + params.horizonGrowth)
-    }
-    // A hole that formed alone wobbles in place, long sideways and then long upright: the opening's, and
-    // one fired again. The RINGDOWN layer removes it and the flicker of the photon ring with it
-    let wobble = hidden.ringdown ? 0 : intro.ringdown
-    if ((cue.ringLayers & RINGDOWN) !== 0 && !hidden.ringdown) wobble += ringdownWobble(sinceCueRing, params.ringdownAmplitude, ringTiming)
+    sampleBlast(state, blast)
+    sampleTitle(state, titleLife)
+    // A hole that was struck wobbles in place, long sideways and then long upright, by the Ringdown Clock
+    const sinceRing = state.ringing
+    const wobble = ringdownWobble(sinceRing, state.ringdownAmplitude, ringTiming)
     // Two black holes becoming one are another matter. As their shadows overlap the main one is drawn out
     // along the line between them, the most as they become one. What they leave is a spinning hole, whose
     // oval keeps turning the way the two circled, half a turn a wobble, while it fades. It rings as a real
     // hole of its size and spin does, at the speed of light the pair's own orbit is counted in, so the
     // last turns of the pair, the merger and the ringing are one motion. Two equal holes leave an oval Merger
-    // Oval times longer than one forming in the intro
+    // Oval times longer than a hole struck alone
     const sinceMerger = pair.mergedAt >= 0 ? scene.time - pair.mergedAt : -1
     const pairLight = LIGHT_SPEED * shortSide
     const pairRate = Math.max(Math.abs(state.companionSpeed), 0.01)
@@ -1164,8 +1017,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     let drawnOut = 0
     let drawnAlong = 0
     let ringing = 0
-    if (pair.companion > 0 && !hidden.ringdown) {
-      const most = params.ringdownAmplitude * state.companionOval * pair.symmetry
+    if (pair.companion > 0) {
+      const most = state.ringdownAmplitude * state.companionOval * pair.symmetry
       if (sinceMerger < 0) {
         drawnOut = most * pair.merged
         drawnAlong = pair.phase
@@ -1179,7 +1032,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const ovalX = wobble + drawnOut * Math.cos(2 * drawnAlong)
     const ovalY = drawnOut * Math.sin(2 * drawnAlong)
     const ringdown = wobble + ringing
-    const ringPower = intro.ringFade * Math.max(1 + params.ringFlicker * ringdown, 0)
+    const ringPower = state.ringFormed * Math.max(1 + state.ringFlicker * ringdown, 0)
     scene.ringdown = ringdown
 
     syncSpawn(state)
@@ -1195,7 +1048,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.spawnRadius = spawn.radius
     frame.speedVariance = spawn.speedVariance
 
-    // The black hole: born where the intro happens, then pulled toward its target on a spring.
+    // The black hole: pulled toward its target on a spring.
     // An anchored hole rests at its saved position, which a slider or a preset may have just moved
     const centerX = viewportWidth / 2
     const centerY = viewportHeight / 2
@@ -1205,17 +1058,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     // The visible size and the radius of no return are set apart; both grow as the horizon forms.
     // The ringdown does not resize the horizon: it squashes it into an oval (composite.holeOval)
-    const holeGrowth = hidden.hole ? 0 : intro.holeScale
+    const holeGrowth = state.blackHoleFormed
     const horizon = shadowRadius * holeGrowth
     // A planet in the hole's stead (its surface in shadow radii, 0 = none) takes what reaches its surface
     const planetAt = state.planet > 0 ? Math.max(state.planetSurface, 1) : 0
     const captureReach = Math.max(state.horizonScale, planetAt)
     const captureRadius = horizon * captureReach
-    if (intro.holdAtCenter) {
-      stepSpring(hole, originX, originY, dt, params.centerHoldFrequency)
-    } else {
-      stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
-    }
+    stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
     // The pair's lengths are in radii of the main hole before it grew; alone, the hole is its centre. The
     // flat mode draws the holes at no depth: it shows their orbit as it lies across the screen, and only
     // which of the two is nearer (below) takes the depth from it
@@ -1406,7 +1255,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     metresWas = state.frameMetres
     const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
     const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
-    const speed = Math.max(-BASE_SPEED_MAX, Math.min(flight, BASE_SPEED_MAX)) * intro.speedBoost
+    const speed = Math.max(-BASE_SPEED_MAX, Math.min(flight, BASE_SPEED_MAX)) * blast.speedBoost
     scene.speed = speed
 
     settings.frameScale = frameScale
@@ -1415,12 +1264,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.width = viewportWidth
     settings.height = viewportHeight
     settings.focal = Math.max(centerX, centerY)
-    // The newborn field flies out of the explosion, not out of the screen centre. Field at Hole then moves
-    // the point the field is born around toward the black hole (a pair's centre), wherever that stands
-    const fieldX = centerX + (originX - centerX) * intro.vanishAtOrigin
-    const fieldY = centerY + (originY - centerY) * intro.vanishAtOrigin
-    settings.vanishX = fieldX + (hole.x - fieldX) * state.fieldAtHole
-    settings.vanishY = fieldY + (hole.y - fieldY) * state.fieldAtHole
+    // Field at Hole moves the point the field is born around from the screen centre toward the black hole (a
+    // pair's centre), wherever that stands
+    settings.vanishX = centerX + (hole.x - centerX) * state.fieldAtHole
+    settings.vanishY = centerY + (hole.y - centerY) * state.fieldAtHole
     frame.vanishX = settings.vanishX
     frame.vanishY = settings.vanishY
     settings.holeX = holeX
@@ -1479,10 +1326,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // at any size of the frame, and a larger hole pulls less at its edge, as a heavier one does. The
     // radius is held at a pixel, a floor against a division by nothing while a hole forms
     const lightStep = LIGHT_SPEED * shortSide / REFERENCE_FPS
-    const gravity = hidden.gravity ? 0 : state.gravityStrength
+    const gravity = state.gravityStrength
     settings.gravityStrength = horizon > 0 ? gravity * lightStep * lightStep / (2 * SHADOW_RADII * Math.max(horizon, 1)) : 0
     settings.farClock = state.gravityFarClock
-    settings.orbitalStrength = hidden.gravity ? 0 : state.orbitalStrength
+    settings.orbitalStrength = state.orbitalStrength
     settings.gravityFalloff = state.gravityFalloff
     settings.gravityBell = state.gravityDepthBell
     settings.dragFalloff = state.frameDragFalloff
@@ -1558,23 +1405,23 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.sizeSpread = state.particleSizeSpread
     settings.rideStretch = state.gridRideStretch
     settings.sheetOrbit = state.gridRideOrbit
-    // Flat, the opening reveals what lies within the front on the screen. In 3D it reveals a sphere round
-    // the blast's place, which goes on growing after the front has left the screen, until it holds the
-    // whole field
+    // Flat, a blast that bears the field (Births Field) shows what lies within its matter front on the screen.
+    // In 3D it shows a sphere round the blast's place, which goes on growing after the front has left the
+    // screen, until it holds the whole field
     if (threeD) {
-      const front = hidden.reveal ? Infinity : intro.reveal < 1 ? intro.reveal : openingFront > 1 ? openingFront : Infinity
+      const front = state.blastBirth >= 0.5 ? blast.matterFront : Infinity
       const revealRadius = explosionReach * front
       const worldPerPixel = pivot / settings.focal
-      const blastAside = Math.hypot(originX - settings.vanishX, originY - settings.vanishY) * worldPerPixel
+      const blastAside = Math.hypot(hole.x - settings.vanishX, hole.y - settings.vanishY) * worldPerPixel
       const farthest = Math.hypot(blastAside + spawn.radius, Math.max(pivot, state.farZ - pivot))
       settings.revealRadius = revealRadius * worldPerPixel >= farthest ? Infinity : revealRadius
     } else {
-      settings.revealRadius = intro.reveal >= 1 ? Infinity : explosionReach * intro.reveal
+      settings.revealRadius = blast.reveal >= 1 ? Infinity : explosionReach * blast.reveal
     }
-    settings.revealX = originX
-    settings.revealY = originY
-    settings.revealFeather = params.revealFeather
-    settings.opacityScale = intro.opacityScale
+    settings.revealX = hole.x
+    settings.revealY = hole.y
+    settings.revealFeather = state.revealFeather
+    settings.opacityScale = 1
 
     // How much larger than at the pivot's distance each black hole looks; 0 hides one behind the camera
     let holeScale = flatHoleScale
@@ -1583,10 +1430,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     let centreX = hole.x
     let centreY = hole.y
     let centreScale = 1
-    // The explosion's place, the same way
-    let blastX = originX
-    let blastY = originY
-    let blastScale = 1
     const composite = frame.composite
     // What the composite pass sees through the camera's turn (the sky, the waves, the ringing oval) and
     // where a swallowed star's light lands: the pose's own turn in 3D, none straight on
@@ -1643,11 +1486,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       centreY = seen.y
       centreAway = seen.depth
       centreScale = seen.depth > NEAR_DEPTH ? pivot / seen.depth : 0
-      // The explosion happened at a place of the scene too, at the pivot's depth
-      look((originX - settings.vanishX) * worldPerPixel, (originY - settings.vanishY) * worldPerPixel, pivot, pivot, focal)
-      blastX = seen.x
-      blastY = seen.y
-      blastScale = seen.depth > NEAR_DEPTH ? pivot / seen.depth : 0
       settings.holeX = holeX
       settings.holeY = holeY
       settings.holeDepth = pivot
@@ -1799,7 +1637,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // What stands between the two is the nearer hole's alone to bend, as far over the picture as its lens
     // moves things: Front Reach of its Einstein rings, or Bare Reach of its shadow's radii while there is no
     // lens, whichever is wider, and it lets go by Front Let Go times that
-    const lensOn = state.lensingEnabled && !hidden.lens && einsteinRatio > 0
+    const lensOn = state.lensingEnabled && einsteinRatio > 0
     const bareReach = Math.max(state.threeDFrontReachBare, 0.01)
     settings.frontReach = lensOn ? Math.max(state.threeDFrontReach * einsteinRatio, bareReach) : bareReach
     settings.frontLetGo = Math.max(state.threeDFrontLetGo, 1.01)
@@ -1807,14 +1645,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // the band behind it
     settings.frontPower = Math.max(state.threeDFrontCurve, 0.01)
     // Ray Image: matter within Image Reach of a hole is drawn where the hole's rays show it. It is light bent
-    // by the hole, so it comes and goes with the lens, and grows in with it through the opening
-    settings.rayImage = frontAway > 0 && lensOn && state.threeDImageReach > 0 ? Math.min(Math.max(state.threeDImage, 0), 1) * Math.min(Math.max(intro.lensScale, 0), 1) : 0
+    // by the hole, so it comes and goes with the lens, and grows in with it (Lens Formed)
+    settings.rayImage = frontAway > 0 && lensOn && state.threeDImageReach > 0 ? Math.min(Math.max(state.threeDImage, 0), 1) * Math.min(Math.max(state.lensingFormed, 0), 1) : 0
     settings.rayReach = state.threeDImageReach
     settings.spinShape = frontAway > 0 && spin > 0 ? 1 : 0
     settings.spinTurn = spinAxis
     // The plane the waves and the ringing oval lie in, as the camera sees its two directions (right and
     // down on the picture): the pair's while there is one. A hole alone has no orbit, and its ringing and
-    // a wave fired at it keep the plane across the line of flight, the one the opening is seen in
+    // a wave it sends alone keep the plane across the line of flight, the one a blast at the hole is seen in
     const planeTurn = composite.pairPlane
     const inPlane = pair.companion > 0
     if (!inPlane) tiltPlane(state.loneTilt, state.loneNode, lonePlane)
@@ -2115,7 +1953,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     // A fast flight tints the particles: from Flight Tint From, growing evenly to its fullest at Flight Tint Full
     const tintSpan = Math.max(state.flightTintFull - state.flightTintFrom, MIN_TINT_SPAN)
-    frame.doppler = hidden.doppler ? 0 : Math.min(Math.max((speed - state.flightTintFrom) / tintSpan, 0), 1) * (reducedMotion ? 0.5 : 1)
+    frame.doppler = Math.min(Math.max((speed - state.flightTintFrom) / tintSpan, 0), 1) * (reducedMotion ? 0.5 : 1)
     readSceneColor(frame.tintAhead, state.flightTintAhead)
     readSceneColor(frame.tintEdge, state.flightTintEdge)
     readSceneColor(frame.tintBehind, state.flightTintBehind)
@@ -2134,23 +1972,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.fadeAlpha = fadeSteps > 0 ? 1 - Math.pow(1 - state.trailIntensity, fadeSteps) : 0
 
     const title = frame.title
-    title.alpha = titleSprite ? intro.titleAlpha : 0
+    title.alpha = titleSprite ? titleLife.alpha : 0
     // The words never leave the frame: whatever the title's position, its size, the screen's shape,
     // the camera's zoom and the letterbox bars, they stay clear of the bars and the screen's edges.
     // A title flying past the camera is the one exception, it is meant to outgrow the screen
-    const introZoom = hidden.camera ? 1 : intro.cameraZoom
-    const cameraZoom = introZoom * state.cameraZoom
-    // Two zooms in one: the intro's around the explosion and the Zoom setting's around the black hole
-    // together leave one point of the frame where it is
-    let zoomX = blastX
-    let zoomY = blastY
+    // The blast punches the zoom in for an instant, round the black hole as the Zoom setting's own is
+    const cameraZoom = (1 + blast.kick) * state.cameraZoom
+    let zoomX = centreX
+    let zoomY = centreY
     const zoomed = 1 - 1 / cameraZoom
-    if (state.cameraZoom !== 1 && Math.abs(zoomed) > 1e-6) {
-      const own = 1 - 1 / state.cameraZoom
-      const shared = 1 / state.cameraZoom - 1 / cameraZoom
-      zoomX = (centreX * own + blastX * shared) / zoomed
-      zoomY = (centreY * own + blastY * shared) / zoomed
-    }
     // The camera looks beside the black hole: the point that far from it (in a pair, a share of the way to either
     // hole, and radii to the right and up) stands where the hole would. It is the zoom's fixed point that
     // moves, and it stays inside the frame, so the camera never looks past the picture the scene draws:
@@ -2171,78 +2001,78 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         scene.holeShiftY = (stillY - zoomY) * (cameraZoom - 1)
       }
     }
-    let titleScale = 1 + params.titlePush * intro.titleAge
+    let titleScale = 1 + state.titlePush
     let titleX = centerX
-    let titleY = centerY + params.titleOffset * shortSide
+    let titleY = centerY + state.titleOffset * shortSide
     if (titleSprite && titleSprite.textWidth > 0) {
-      const widest = Math.max(viewportWidth - 2 * params.titleMargin, 1) / (titleSprite.textWidth * cameraZoom)
+      const widest = Math.max(viewportWidth - 2 * state.titleMargin, 1) / (titleSprite.textWidth * cameraZoom)
       titleScale = Math.min(titleScale, widest)
-      const bar = hidden.camera ? 0 : params.letterbox * viewportHeight
+      const bar = state.letterbox * viewportHeight
       const halfWidth = titleSprite.textWidth * 0.5 * titleScale * cameraZoom
       const halfHeight = titleSprite.textHeight * 0.5 * titleScale * cameraZoom
-      titleX = zoomX + (keepInside(zoomX + (titleX - zoomX) * cameraZoom, halfWidth, params.titleMargin, viewportWidth) - zoomX) / cameraZoom
-      titleY = zoomY + (keepInside(zoomY + (titleY - zoomY) * cameraZoom, halfHeight, bar + params.titleMargin, viewportHeight) - zoomY) / cameraZoom
+      titleX = zoomX + (keepInside(zoomX + (titleX - zoomX) * cameraZoom, halfWidth, state.titleMargin, viewportWidth) - zoomX) / cameraZoom
+      titleY = zoomY + (keepInside(zoomY + (titleY - zoomY) * cameraZoom, halfHeight, bar + state.titleMargin, viewportHeight) - zoomY) / cameraZoom
     }
     title.x = titleX
     title.y = titleY
-    title.reveal = intro.titleReveal
-    title.dissolve = intro.titleDissolve
-    title.drift = params.titleDrift
-    title.glow = params.titleGlow
-    title.flash = params.titleFlash
-    title.cooling = params.titleCooling
-    title.dust = params.titleDust
+    title.reveal = titleLife.reveal
+    title.dissolve = titleLife.dissolve
+    title.drift = state.titleDrift
+    title.glow = state.titleGlow
+    title.flash = state.titleFlash
+    title.cooling = state.titleCooling
+    title.dust = state.titleDust
     // The crumbling dust follows the black hole's own settings: no hole, no pull
-    const pullLimit = params.titlePullLimit
+    const pullLimit = state.titlePullLimit
     title.pull = horizon > 0 ? Math.min(Math.max(gravity / TITLE_REFERENCE_GRAVITY, -pullLimit), pullLimit) : 0
     title.swirl = title.pull * Math.min(Math.max(settings.orbitalStrength / TITLE_REFERENCE_ORBIT, -pullLimit), pullLimit) *
-      TITLE_SWIRL_RADIANS * params.titleSwirl
+      TITLE_SWIRL_RADIANS * state.titleSwirl
     title.reach = settings.gravityReach * holeScale
     title.capture = captureRadius * holeScale
-    title.scale = titleScale * intro.titleFly
-    title.fringe = params.titleFringe
-    title.halo = params.titleHalo
-    title.redshift = params.titleRedshift
-    title.grain = intro.titleGrain
-    title.burn = intro.titleBurn
-    title.fall = intro.titleFall
-    title.tidal = params.titleTidal
-    title.spiral = params.titleSpiral
-    title.spread = params.titleSpread
-    title.stream = params.titleStream
-    title.order = params.titleOrder
-    title.trail = params.titleTrail
-    title.trailCopies = params.titleTrailCopies
-    title.trailLag = params.titleTrailLag
-    title.heat = params.titleHeat
-    title.speckSize = params.titleSpeckSize
-    title.currentSize = params.titleCurrentSize
-    title.beyondSpeed = params.titleBeyondSpeed
-    title.wink = params.titleWink
-    title.spiralRadius = params.titleSpiralRadius
-    title.spiralMin = params.titleSpiralMin
-    title.spiralMax = params.titleSpiralMax
-    title.burnGrain = params.titleBurnGrain
-    title.burnFine = params.titleBurnFine
-    title.burnEnds = params.titleBurnEnds
-    title.burnRim = params.titleBurnRim
-    title.burnRimWidth = params.titleBurnRimWidth
-    title.currentContrast = params.titleCurrentContrast
-    title.orderReach = params.titleOrderReach
-    title.captureEdge = params.titleCaptureEdge
-    title.reachFade = params.titleReachFade
-    title.dustSize = params.titleDustSize
-    title.dustClumps = params.titleDustClumps
-    title.dustLow = params.titleDustLow
-    title.dustHigh = params.titleDustHigh
-    title.burnMix = params.titleBurnMix
-    title.burnEdge = params.titleBurnEdge
+    title.scale = titleScale * titleLife.fly
+    title.fringe = state.titleFringe
+    title.halo = state.titleHalo
+    title.redshift = state.titleRedshift
+    title.grain = titleLife.grain
+    title.burn = titleLife.burn
+    title.fall = titleLife.fall
+    title.tidal = state.titleTidal
+    title.spiral = state.titleSpiral
+    title.spread = state.titleSpread
+    title.stream = state.titleStream
+    title.order = state.titleOrder
+    title.trail = state.titleTrail
+    title.trailCopies = state.titleTrailCopies
+    title.trailLag = state.titleTrailLag
+    title.heat = state.titleHeat
+    title.speckSize = state.titleSpeckSize
+    title.currentSize = state.titleCurrentSize
+    title.beyondSpeed = state.titleBeyondSpeed
+    title.wink = state.titleWink
+    title.spiralRadius = state.titleSpiralRadius
+    title.spiralMin = state.titleSpiralMin
+    title.spiralMax = state.titleSpiralMax
+    title.burnGrain = state.titleBurnGrain
+    title.burnFine = state.titleBurnFine
+    title.burnEnds = state.titleBurnEnds
+    title.burnRim = state.titleBurnRim
+    title.burnRimWidth = state.titleBurnRimWidth
+    title.currentContrast = state.titleCurrentContrast
+    title.orderReach = state.titleOrderReach
+    title.captureEdge = state.titleCaptureEdge
+    title.reachFade = state.titleReachFade
+    title.dustSize = state.titleDustSize
+    title.dustClumps = state.titleDustClumps
+    title.dustLow = state.titleDustLow
+    title.dustHigh = state.titleDustHigh
+    title.burnMix = state.titleBurnMix
+    title.burnEdge = state.titleBurnEdge
 
     composite.time = animationTime
     composite.holeX = holeX
     composite.holeY = holeY
     composite.horizon = horizon * holeScale
-    const einstein = state.lensingEnabled && !hidden.lens ? horizon * einsteinRatio * intro.lensScale : 0
+    const einstein = state.lensingEnabled ? horizon * einsteinRatio * state.lensingFormed : 0
     composite.einstein = einstein * holeScale
     // Ray Traced: the Einstein Radius places the camera (cameraU above); the scale keeps the shadow a hole
     // of this mass would cast without spin the size the shadow is drawn, in 3D as it is seen from where the
@@ -2250,7 +2080,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (state.lensingTraced && composite.einstein > 0) {
       composite.traceU = cameraU
       composite.traceScale = horizon * holeScale / Math.tan(0.5 * shadowAngle(cameraU))
-      composite.traceShare = intro.lensScale
+      composite.traceShare = state.lensingFormed
     } else {
       composite.traceU = 0
     }
@@ -2366,7 +2196,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.pairScale = centreScale
     composite.pairPhase = pair.phase
     composite.pairPitch = pair.omega / (LIGHT_SPEED * shortSide)
-    composite.ring = hidden.ring || !state.ringEnabled ? 0 : state.ringBrightness * ringPower
+    composite.ring = !state.ringEnabled ? 0 : state.ringBrightness * ringPower
     composite.ringWidth = state.ringWidth
     composite.ringGlow = state.ringGlow
     // A rolling 3D camera turns the bright side with the rest of the picture
@@ -2457,90 +2287,87 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       readSceneColor(composite.planetHazeColor, state.planetHazeColor)
     }
     readSceneColor(composite.ringReceding, state.ringColorReceding)
-    // The explosion as the camera sees it: its place, and its fronts as much larger as it stands nearer
-    const frontScale = blastAtHole ? centreScale : blastScale
-    composite.centerX = blastAtHole ? centreX : blastX
-    composite.centerY = blastAtHole ? centreY : blastY
-    composite.starGlow = intro.starGlow
-    composite.starRadius = intro.starRadius * shortSide
-    composite.sourcePower = intro.sourcePower
-    composite.glareRadius = params.glareRadius * shortSide
-    composite.exposure = intro.exposure
-    composite.lightRadius = intro.lightFront * explosionReach * frontScale
-    composite.lightWidth = params.lightWidth * shortSide
-    composite.lightPower = intro.lightPower
+    // The blast as the camera sees it: at the black hole, its fronts as much larger as it stands nearer
+    const frontScale = centreScale
+    composite.centerX = centreX
+    composite.centerY = centreY
+    composite.starGlow = blast.starGlow
+    composite.starRadius = blast.starRadius * shortSide
+    composite.sourcePower = blast.sourcePower
+    composite.glareRadius = state.glareRadius * shortSide
+    composite.exposure = blast.exposure
+    composite.lightRadius = blast.lightFront * explosionReach * frontScale
+    composite.lightWidth = state.lightWidth * shortSide
+    composite.lightPower = blast.lightPower
     composite.lightSpeed = lightSpeed * frontScale
-    composite.lightDustContrast = params.lightDustContrast
-    composite.echoPower = intro.echoPower
-    composite.echoDecay = params.echoDecay
-    composite.echoHoldThin = params.echoHoldThin
-    composite.echoHoldThick = params.echoHoldThick
-    composite.echoSwell = params.echoSwell
-    composite.echoSwellMin = params.echoSwellMin
-    composite.echoReach = params.echoReach
-    composite.dustScale = params.dustScale
-    composite.dustThreshold = params.dustThreshold
-    composite.dustSweep = params.dustSweep
-    composite.echoFloor = params.echoFloor
-    composite.dustShock = hidden.echo ? 0 : intro.dustShock
-    composite.dustBlow = params.dustBlow
-    composite.dustDrift = reducedMotion ? 0 : params.dustDrift
-    composite.dustBlowTime = params.dustBlowTime
+    composite.lightDustContrast = state.lightDustContrast
+    composite.echoPower = blast.echoPower
+    composite.echoDecay = state.echoDecay
+    composite.echoHoldThin = state.echoHoldThin
+    composite.echoHoldThick = state.echoHoldThick
+    composite.echoSwell = state.echoSwell
+    composite.echoSwellMin = state.echoSwellMin
+    composite.echoReach = state.echoReach
+    composite.dustScale = state.dustScale
+    composite.dustThreshold = state.dustThreshold
+    composite.dustSweep = state.dustSweep
+    composite.echoFloor = state.echoFloor
+    composite.dustShock = blast.dustShock
+    composite.dustBlow = state.dustBlow
+    composite.dustDrift = reducedMotion ? 0 : state.dustDrift
+    composite.dustBlowTime = state.dustBlowTime
     // The dust is read from where it was, so its picture moves the other way: the way the angle points,
     // on a screen whose y runs down
-    const driftAngle = params.dustDriftAngle * Math.PI / 180
+    const driftAngle = state.dustDriftAngle * Math.PI / 180
     composite.dustDriftX = -Math.cos(driftAngle)
     composite.dustDriftY = Math.sin(driftAngle)
-    composite.dustShockOffset = params.dustShockOffset
-    composite.dustShockSharpness = params.dustShockSharpness
-    composite.dustShockTint = params.dustShockTint
-    composite.dustLayers = params.dustLayers
-    composite.dustFineness = params.dustFineness
-    composite.dustRoughness = params.dustRoughness
-    composite.dustWarp = params.dustWarp
-    composite.dustWarpScale = params.dustWarpScale
-    composite.dustEdge = params.dustEdge
-    composite.dustContrast = params.dustContrast
-    composite.dustGrain = params.dustGrain
-    composite.dustGrainSize = params.dustGrainSize
-    composite.echoTintEase = params.echoTintEase
-    composite.waveRadius = intro.matterFront * explosionReach * frontScale
-    composite.waveStrength = intro.waveStrength * params.waveRefraction
-    composite.waveWidth = params.waveWidth * shortSide
-    composite.remnantGlow = intro.remnantGlow
-    composite.remnantRedshift = intro.remnantRedshift
-    composite.remnantRadius = params.remnantRadius * shortSide
-    composite.remnantEmberAt = params.remnantEmberAt
-    composite.remnantWhiteness = params.remnantWhiteness
-    composite.remnantDeep = params.remnantDeep
-    composite.remnantDim = params.remnantDim
+    composite.dustShockOffset = state.dustShockOffset
+    composite.dustShockSharpness = state.dustShockSharpness
+    composite.dustShockTint = state.dustShockTint
+    composite.dustLayers = state.dustLayers
+    composite.dustFineness = state.dustFineness
+    composite.dustRoughness = state.dustRoughness
+    composite.dustWarp = state.dustWarp
+    composite.dustWarpScale = state.dustWarpScale
+    composite.dustEdge = state.dustEdge
+    composite.dustContrast = state.dustContrast
+    composite.dustGrain = state.dustGrain
+    composite.dustGrainSize = state.dustGrainSize
+    composite.echoTintEase = state.echoTintEase
+    composite.waveRadius = blast.matterFront * explosionReach * frontScale
+    composite.waveStrength = blast.waveStrength * state.waveRefraction
+    composite.waveWidth = state.waveWidth * shortSide
+    composite.remnantGlow = blast.remnantGlow
+    composite.remnantRedshift = blast.remnantRedshift
+    composite.remnantRadius = state.remnantRadius * shortSide
+    composite.remnantEmberAt = state.remnantEmberAt
+    composite.remnantWhiteness = state.remnantWhiteness
+    composite.remnantDeep = state.remnantDeep
+    composite.remnantDim = state.remnantDim
     // The ringing horizon is an oval, long along the axis the two numbers turn it to
     const oval = horizon > 0 && Math.abs(ovalX) + Math.abs(ovalY) > MIN_HOLE_OVAL
     composite.holeOvalX = oval ? ovalX : 0
     composite.holeOvalY = oval ? ovalY : 0
     // The gravitational wave is that wobble carried outward at the speed of light: every point shows the
     // wobble the horizon had when the wave left it. It is off once its last ripples are past the far corner
-    const waveLife = params.lightCrossTime / params.lightReach + ringTiming.decay * GRAVITY_WAVE_FADES
-    const introWave = intro.ringdownTime > 0 && intro.ringdownTime <= waveLife
+    const waveLife = state.lightCrossTime / state.lightReach + ringTiming.decay * GRAVITY_WAVE_FADES
+    const ringWave = sinceRing > 0 && sinceRing <= waveLife
     // Two that became one send the ringing of the hole they leave, from where they met and at the pair's
-    // own speed of light, once the intro's wave is gone. It starts as strong as the pair's spiral had
+    // own speed of light, once a struck hole's wave is gone. It starts as strong as the pair's spiral had
     // grown, which flies on ahead of it until its last arm is past the far corner
     const farthest = Math.hypot(Math.max(centreX, viewportWidth - centreX), Math.max(centreY, viewportHeight - centreY)) / Math.max(centreScale, 0.01)
-    const pairWave = hidden.gravityWave ? 0 : pair.wave * pairUnit
-    const mergerWave = !introWave && pairWave > 0 && sinceMerger >= 0 && sinceMerger <= farthest / pairLight + mergerRing.decay * GRAVITY_WAVE_FADES
+    const pairWave = pair.wave * pairUnit
+    const mergerWave = !ringWave && pairWave > 0 && sinceMerger >= 0 && sinceMerger <= farthest / pairLight + mergerRing.decay * GRAVITY_WAVE_FADES
     composite.pairWave = sinceMerger >= 0 && sinceMerger * pairLight > farthest + shadowRadius ? 0 : pairWave
     composite.pairFront = mergerWave ? sinceMerger : -1
     composite.pairFrontSoft = state.companionHandover / mergerRing.frequency
-    // A fired wave leaves the black hole as the newborn hole's did, once the other two are gone
-    const cueWave = !introWave && !mergerWave && (cue.ringLayers & GRAVITY_WAVE) !== 0 && sinceCueRing > 0 && sinceCueRing <= waveLife
-    if (sinceCueRing > Math.max(waveLife, ringTiming.decay * GRAVITY_WAVE_FADES)) cue.ringLayers = 0
-    composite.gravityWaveAmplitude = hidden.gravityWave || !(introWave || mergerWave || cueWave)
+    composite.gravityWaveAmplitude = !(ringWave || mergerWave)
       ? 0
-      : mergerWave ? pairWave : params.gravityWaveGain * params.ringdownAmplitude * shadowRadius
-    composite.gravityWaveTime = mergerWave ? sinceMerger : cueWave ? sinceCueRing : intro.ringdownTime
-    composite.gravityWaveX = mergerWave || cueWave ? centreX : blastX
-    composite.gravityWaveY = mergerWave || cueWave ? centreY : blastY
-    composite.waveScale = mergerWave || cueWave ? centreScale : blastScale
+      : mergerWave ? pairWave : state.gravityWaveGain * state.ringdownAmplitude * shadowRadius
+    composite.gravityWaveTime = mergerWave ? sinceMerger : sinceRing
+    composite.gravityWaveX = centreX
+    composite.gravityWaveY = centreY
+    composite.waveScale = centreScale
     composite.gravityWaveFrequency = mergerWave ? mergerRing.frequency : ringTiming.frequency
     composite.gravityWaveDecay = mergerWave ? mergerRing.decay : ringTiming.decay
     composite.gravityWaveRadius = shadowRadius
@@ -2551,7 +2378,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const waveOn = composite.pairWave > 0 || composite.gravityWaveAmplitude > 0
     composite.waveLensCompanion = waveOn ? waveLensCompanion : 0
     composite.waveLensMain = waveOn ? waveLensMain : 0
-    composite.backgroundStars = intro.backgroundStars * state.starsBrightness
+    // Sky Light dims the whole sky together: the stars, the nebula, the cosmic web and the plasma
+    composite.backgroundStars = state.skyLight * state.starsBrightness
     composite.starCell = state.starCell
     composite.starDensity = state.starDensity
     composite.starPlacement = state.starsPlacement
@@ -2570,11 +2398,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const skySlide = reducedMotion ? 0 : state.skyParallax * shortSide
     composite.skyShiftX = -from.tilt.x * skySlide
     composite.skyShiftY = from.tilt.y * skySlide
-    composite.starFlare = params.starFlare
-    // The nebula is part of the sky: it shows as the opening lets the stars show
-    composite.nebula = intro.backgroundStars * state.nebula
+    composite.starFlare = state.starFlare
+    composite.nebula = state.skyLight * state.nebula
     // The cosmic web is part of the sky too
-    composite.web = intro.backgroundStars * state.cosmicWeb
+    composite.web = state.skyLight * state.cosmicWeb
     composite.webCell = state.cosmicWebCell / 100 * shortSide
     composite.webWidth = state.cosmicWebWidth
     composite.webGalaxies = state.cosmicWebGalaxies
@@ -2587,7 +2414,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.webSuperContrast = state.cosmicWebSuperContrast
     readSceneColor(composite.webColor, state.cosmicWebColor)
     // The primordial plasma beyond the cosmic web, round the same centre
-    composite.plasma = intro.backgroundStars * state.plasma
+    composite.plasma = state.skyLight * state.plasma
     composite.plasmaRadius = state.plasmaRadius / 100 * shortSide
     composite.plasmaDepth = state.plasmaDepth / 100 * shortSide
     composite.plasmaGrain = state.plasmaGrain
@@ -2636,17 +2463,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.starFaintest = state.starsFaintest
     readSceneColor(composite.starWarm, state.starsColorWarm)
     readSceneColor(composite.starCool, state.starsColorCool)
-    composite.starFlareDecay = params.starFlareDecay
-    composite.colorFlash = params.colorFlash
-    composite.colorLight = params.colorLight
-    composite.colorDust = params.colorDust
-    composite.colorTitle = params.colorTitle
-    composite.colorEmber = params.colorEmber
-    // The camera and the film belong to the intro: its layer switch removes them, and they are gone
-    // by the time the intro ends
-    // The film look lifts as the intro ends, except for the share that is kept after it
-    const film = hidden.camera ? 0 : intro.film + (1 - intro.film) * params.filmHold
-    const shake = hidden.camera ? 0 : intro.shake
+    composite.starFlareDecay = state.starFlareDecay
+    readSceneColor(composite.colorFlash, state.colorFlash)
+    readSceneColor(composite.colorLight, state.colorLight)
+    readSceneColor(composite.colorDust, state.colorDust)
+    readSceneColor(composite.colorTitle, state.colorTitle)
+    readSceneColor(composite.colorEmber, state.colorEmber)
+    // The blast's jolt of the camera
+    const shake = blast.shake
     composite.cameraZoom = cameraZoom
     composite.zoomX = zoomX
     composite.zoomY = zoomY
@@ -2655,21 +2479,22 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.cutShift = state.cameraCutShift
     // The shake's own clock runs at Shake Rate; kept as its lead over the scene's, which is none at rate 1,
     // so the rate can move along a film without the tremor jumping
-    shakeLead += dt * (params.shakeRate - 1)
-    undertoneLead += dt * params.shakeRate * (params.shakeSecondRate - 1)
+    shakeLead += dt * (state.shakeRate - 1)
+    undertoneLead += dt * state.shakeRate * (state.shakeSecondRate - 1)
     const shakeTime = animationTime + shakeLead
     const undertoneTime = shakeTime + undertoneLead
-    const second = Math.max(params.shakeSecond, 0)
+    const second = Math.max(state.shakeSecond, 0)
     composite.shakeX = shake * (Math.sin(shakeTime * SHAKE_X[0]) + second * Math.sin(undertoneTime * SHAKE_X[1])) / (1 + second)
-    composite.shakeY = shake * params.shakeVertical * (Math.sin(shakeTime * SHAKE_Y[0] + 1.3) + second * Math.sin(undertoneTime * SHAKE_Y[1] + 0.4)) / (1 + second)
-    composite.lensFringe = params.lensFringe * film
-    composite.lensFringeEase = params.lensFringeEase
-    composite.vignette = params.vignette * film
-    composite.filmGrain = params.filmGrain * film
-    composite.letterbox = params.letterbox * viewportHeight * film
-    composite.vignetteStart = params.vignetteStart
-    composite.vignetteEnd = params.vignetteEnd
-    composite.filmKnee = params.filmKnee
+    composite.shakeY = shake * state.shakeVertical * (Math.sin(shakeTime * SHAKE_Y[0] + 1.3) + second * Math.sin(undertoneTime * SHAKE_Y[1] + 0.4)) / (1 + second)
+    // The film look: the fringe toward the corners, the vignette, the grain and the letterbox
+    composite.lensFringe = state.lensFringe
+    composite.lensFringeEase = state.lensFringeEase
+    composite.vignette = state.vignette
+    composite.filmGrain = state.filmGrain
+    composite.letterbox = state.letterbox * viewportHeight
+    composite.vignetteStart = state.vignetteStart
+    composite.vignetteEnd = state.vignetteEnd
+    composite.filmKnee = state.filmKnee
     // The bloom over the finished frame, the sheet included
     const bloom = frame.bloom
     bloom.strength = state.bloom
@@ -2926,68 +2751,62 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // palette's colours) is kept by reference, and the particles as they were born, which only a newborn's step
   // reads, by their count alone
   const carried = [
-    hole, pointer, intro, ringTiming, mergerRing, cue, cueFrame, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
+    hole, pointer, blast, titleLife, ringTiming, mergerRing, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
     companionShape, spawn, settings, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaSpace, photonTrace, marksView, shapeShown
   ]
-  const HELD = 26
+  const HELD = 23
   const held = (into: Float64Array) => {
     into[0] = anchorX
     into[1] = anchorY
-    into[2] = originX
-    into[3] = originY
-    into[4] = fadeBacklog
-    into[5] = flashAnchorX
-    into[6] = flashAnchorY
-    into[7] = flashPlaceX
-    into[8] = flashPlaceY
-    into[9] = shakeLead
-    into[10] = neutronTurned
-    into[11] = neutronFlowed
-    into[12] = planetTurned
-    into[13] = undertoneLead
-    into[14] = ringWasFed ? 1 : 0
-    into[15] = horizonTurned
-    into[16] = companionTurned
-    into[17] = tearings
-    into[18] = metresWas
-    into[19] = scene.time
-    into[20] = scene.introTime
-    into[21] = scene.speed
-    into[22] = scene.ringdown
-    into[23] = scene.holeShiftX
-    into[24] = scene.holeShiftY
-    into[25] = field.count
+    into[2] = fadeBacklog
+    into[3] = flashAnchorX
+    into[4] = flashAnchorY
+    into[5] = flashPlaceX
+    into[6] = flashPlaceY
+    into[7] = shakeLead
+    into[8] = neutronTurned
+    into[9] = neutronFlowed
+    into[10] = planetTurned
+    into[11] = undertoneLead
+    into[12] = ringWasFed ? 1 : 0
+    into[13] = horizonTurned
+    into[14] = companionTurned
+    into[15] = tearings
+    into[16] = metresWas
+    into[17] = scene.time
+    into[18] = scene.speed
+    into[19] = scene.ringdown
+    into[20] = scene.holeShiftX
+    into[21] = scene.holeShiftY
+    into[22] = field.count
   }
   const putHeld = (from: Float64Array) => {
     anchorX = from[0]
     anchorY = from[1]
-    originX = from[2]
-    originY = from[3]
-    fadeBacklog = from[4]
-    flashAnchorX = from[5]
-    flashAnchorY = from[6]
-    flashPlaceX = from[7]
-    flashPlaceY = from[8]
-    shakeLead = from[9]
-    neutronTurned = from[10]
-    neutronFlowed = from[11]
-    planetTurned = from[12]
-    undertoneLead = from[13]
-    ringWasFed = from[14] === 1
-    horizonTurned = from[15]
-    companionTurned = from[16]
-    tearings = from[17]
-    metresWas = from[18]
-    scene.time = from[19]
-    scene.introTime = from[20]
-    scene.speed = from[21]
-    scene.ringdown = from[22]
-    scene.holeShiftX = from[23]
-    scene.holeShiftY = from[24]
+    fadeBacklog = from[2]
+    flashAnchorX = from[3]
+    flashAnchorY = from[4]
+    flashPlaceX = from[5]
+    flashPlaceY = from[6]
+    shakeLead = from[7]
+    neutronTurned = from[8]
+    neutronFlowed = from[9]
+    planetTurned = from[10]
+    undertoneLead = from[11]
+    ringWasFed = from[12] === 1
+    horizonTurned = from[13]
+    companionTurned = from[14]
+    tearings = from[15]
+    metresWas = from[16]
+    scene.time = from[17]
+    scene.speed = from[18]
+    scene.ringdown = from[19]
+    scene.holeShiftX = from[20]
+    scene.holeShiftY = from[21]
     // Only the count: the particles below it went up to the card when they were born, and a step reads the
     // main thread's copy only for those born in it
-    field.count = from[25]
+    field.count = from[22]
   }
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
@@ -3024,13 +2843,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const scene: Scene = {
     frame,
     hole,
-    intro,
-    ringTiming,
     pointer,
     width: 0,
     height: 0,
     pixelRatio: 1,
-    introTime: 0,
     time: 0,
     speed: 0,
     ringdown: 0,
@@ -3048,7 +2864,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     setShape,
     hasShape: (written) => written.length === 0 || shapeLibrary.has(written),
     restart,
-    fire,
     placeHole,
     reseed: (next) => {
       seedRandom(random, next)

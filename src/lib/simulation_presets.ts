@@ -4,6 +4,7 @@
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { FLOW_SETTING_KEYS } from './flows'
 import { isShapeKey, isShapeText, shapeOrField } from './shape_spec'
+import { TITLE_TEXT_MAX_LENGTH } from './title_life'
 
 export const SIMULATION_SETTING_KEYS = [
   'numParticles', 'fieldEnabled', 'baseSpeed', 'flightDirection', 'expansion', 'expansionRedshift', 'frameMetres', 'scaleFlight', 'speedVariance', 'farZ', 'trailIntensity', 'speedGlow', 'speedGlowKnee',
@@ -52,6 +53,20 @@ export const SIMULATION_SETTING_KEYS = [
   'orbitCount', 'orbitSize', 'orbitEccentricity', 'orbitSpeed', 'orbitTrail', 'orbitStarSize', 'orbitBrightness',
   'orbitDrag', 'orbitSizeSpread', 'orbitEccentricitySpread', 'orbitInclination', 'orbitTiltSky', 'orbitNodeSpread', 'orbitRetrograde', 'orbitClosest', 'orbitEscape', 'orbitFadeIn', 'orbitTidal', 'orbitTidalShare', 'orbitTidalSpread',
   ...FLOW_SETTING_KEYS, 'flowTrace', 'flowTraceHide', 'flowTraceDoppler', 'flowTraceBeam', 'flowTraceTint', 'flowTraceHeat',
+  'blast', 'star', 'starPeakGlow', 'starRadiusStart', 'starRadiusGrowth', 'colorFlash', 'glarePeak', 'glareRise', 'glareDecay', 'glareRadius', 'exposureDip', 'lightPower',
+  'lightCrossTime', 'lightPowerDecay', 'lightWidth', 'lightDustContrast', 'colorLight', 'echoPower', 'echoPowerDecay', 'echoDecay', 'echoFloor', 'colorDust', 'dustScale', 'dustThreshold',
+  'dustShock', 'dustBlow', 'dustDrift', 'dustSweep', 'matterSpeed', 'waveRefraction', 'waveWidth', 'burstPeak', 'burstCurve', 'blastBirth', 'revealFeather', 'remnantAt',
+  'remnantDecay', 'redshiftDuration', 'remnantRadius', 'colorEmber', 'cameraKick', 'shakeAmount', 'shakeDecay', 'starChargeEase', 'lightReach', 'echoHoldThin', 'echoHoldThick', 'echoSwell',
+  'echoSwellMin', 'echoReach', 'echoTintEase', 'dustBlowTime', 'dustDriftAngle', 'dustShockOffset', 'dustShockSharpness', 'dustShockTint', 'dustLayers', 'dustFineness', 'dustRoughness', 'dustWarp',
+  'dustWarpScale', 'dustEdge', 'dustContrast', 'dustGrain', 'dustGrainSize', 'remnantEmberAt', 'remnantWhiteness', 'remnantDeep', 'remnantDim', 'cameraKickDecay', 'shakeRate', 'shakeSecond',
+  'shakeSecondRate', 'shakeVertical', 'ringing', 'ringdownAmplitude', 'ringdownPitch', 'ringdownLength', 'ringFlicker', 'gravityWaveGain', 'titleText', 'titleFont', 'titleUppercase', 'title',
+  'titleLeave', 'titleEntrance', 'titleExit', 'titleOffset', 'titleSize', 'titleWeight', 'titleTracking', 'colorTitle', 'titleGlow', 'titleFlash', 'titleCooling', 'titleDust',
+  'titlePush', 'titleHalo', 'titleHaloRadius', 'titleStreak', 'titleFringe', 'titleGrain', 'titleFallEase', 'titleDrift', 'titleTidal', 'titleSwirl', 'titleSpiral', 'titleSpread',
+  'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'titleRedshift', 'titleLineHeight', 'titleMaxWidth', 'titleMargin', 'titleInOversize', 'titleInEase', 'titleRiseEase', 'titleRiseLitBy',
+  'titleFlyGrowth', 'titleFlyEase', 'titleFlyFadeAt', 'titleOutGrowth', 'titleOutEase', 'titleFallFadeAt', 'titlePullLimit', 'titleSpeckSize', 'titleCurrentSize', 'titleCurrentContrast', 'titleBeyondSpeed', 'titleWink',
+  'titleOrderReach', 'titleCaptureEdge', 'titleReachFade', 'titleSpiralRadius', 'titleSpiralMin', 'titleSpiralMax', 'titleBurnGrain', 'titleBurnFine', 'titleBurnEnds', 'titleBurnRim', 'titleBurnRimWidth', 'titleBurnMix',
+  'titleBurnEdge', 'titleDustSize', 'titleDustClumps', 'titleDustLow', 'titleDustHigh', 'titleTrailCopies', 'titleTrailLag', 'letterbox', 'vignette', 'filmGrain', 'lensFringe', 'vignetteStart',
+  'vignetteEnd', 'lensFringeEase', 'filmKnee', 'starFlare', 'starFlareDecay', 'skyLight', 'blackHoleFormed', 'lensingFormed', 'ringFormed',
   'colorPalette', 'backgroundR', 'backgroundG', 'backgroundB'
 ] as const satisfies readonly (keyof ParticleState)[]
 
@@ -134,10 +149,12 @@ export function readSimulationSettings (stored: Record<string, unknown>, default
   for (const key of SIMULATION_SETTING_KEYS) {
     const value = stored[key]
     if (key === 'colorPalette') settings[key] = readPalette(value) ?? settings[key]
-    // The strings among the settings are colours and the shapes of the field as written
+    // The strings among the settings are colours, the shapes of the field as written and the title's words
     else if (typeof value === 'string') {
       if (isShapeKey(key)) {
         if (isShapeText(value)) settings[key] = shapeOrField(value)
+      } else if (key === 'titleText') {
+        settings[key] = value.slice(0, TITLE_TEXT_MAX_LENGTH)
       } else if (typeof defaults[key] === 'string' && isHexColor(value)) settings[key] = value.toLowerCase()
     } else if (typeof value === typeof defaults[key] && (typeof value !== 'number' || Number.isFinite(value))) {
       // An old or hand-edited save may hold a fractional count

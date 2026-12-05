@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Proves that an agent can reach every knob of the scene, and that the map in references/knobs.md names
-// each of them, and that a fractal film reaches every target, palette and value it has. Run it from
-// anywhere inside the repository after a setting, an intro parameter, a layer, a preset, or anything of a
-// fractal film is added, renamed or removed:
+// each of them, that a fractal film reaches every target, palette and value it has, and that every film of
+// films/ still plans. Run it from anywhere inside the repository after a setting, a preset, a key of the film
+// format, a word of a script, or anything of a fractal film is added, renamed or removed:
 //
 //   node .claude/skills/space-scene/scripts/audit.mjs          the checks, a line per failure
 //   node .claude/skills/space-scene/scripts/audit.mjs --keys   also prints every key by kind
@@ -33,13 +33,12 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 
 // What the page itself is built from, gathered into one module
 const ENTRY = `
-export { SLIDERS, TOGGLES, COLORS, SHAPES, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, INTRO_KEYS, parseSettings, parseIntroValue } from ${source('lib/agent_values.ts')}
-export { SIMULATION_SHAPE_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
+export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
+export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 export { STYLIZED_LENS_KEYS } from ${source('lib/simulation_specs.ts')}
-export { INTRO_PARAM_SPECS, DEFAULT_INTRO_PARAMS } from ${source('lib/intro_params.ts')}
-export { INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS } from ${source('lib/intro_tracks.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
-export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED } from ${source('lib/film.ts')}
+export { TITLE_DRAWN_KEYS } from ${source('lib/title_life.ts')}
+export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED } from ${source('lib/film.ts')}
 export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
 export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE, writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
 export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS, FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS } from ${source('lib/fractal.ts')}
@@ -47,7 +46,6 @@ export { FRACTAL_TARGETS, FRACTAL_PALETTES } from ${source('lib/fractal_catalog.
 export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
 export { useParticleStore } from ${source('store/particle_store.ts')}
 export { BUILT_IN_PRESETS, DEFAULT_PRESET } from ${source('store/preset_store.ts')}
-export { BUILT_IN_INTRO_PRESETS } from ${source('store/intro_preset_store.ts')}
 `
 
 async function loadRegistries () {
@@ -78,10 +76,10 @@ const attempt = (what, work) => {
 
 const registries = await loadRegistries()
 const {
-  SLIDERS, TOGGLES, COLORS, SHAPES, SIMULATION_SHAPE_DESCRIPTIONS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, INTRO_KEYS, parseSettings, INTRO_PARAM_SPECS,
-  DEFAULT_INTRO_PARAMS, INTRO_LAYERS, CUE_LAYERS, INTRO_LAYER_NOTES, INTRO_TRACKS, TITLE_FONTS, planFilm, FILM_SIZES, CAPTION_PLACES,
+  SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
+  TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, CALM_REFUSED_KEYS,
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED,
-  useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, BUILT_IN_INTRO_PRESETS, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
+  useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
   writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE, planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS,
   FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
@@ -95,10 +93,13 @@ const sliderKeys = Object.keys(SLIDERS)
 const switchKeys = Object.keys(TOGGLES)
 const settingColorKeys = Object.keys(COLORS)
 const shapeKeys = Object.keys(SHAPES)
-const otherKeys = ALL_SETTING_KEYS.filter(key => !(key in SLIDERS) && !(key in TOGGLES) && !(key in COLORS) && !(key in SHAPES))
+const textKeys = Object.keys(TEXTS)
+// A choice is a slider over its options: set by its number or by its option's name
+const choiceKeys = sliderKeys.filter(key => SLIDERS[key].options)
+const otherKeys = ALL_SETTING_KEYS.filter(key => !(key in SLIDERS) && !(key in TOGGLES) && !(key in COLORS) && !(key in SHAPES) && !(key in TEXTS))
 // What the page keeps about itself rather than about the scene; window.space reaches it by pause(),
 // play() and readout()
-const RUNTIME = ['isPaused', 'measuredFps', 'introComplete']
+const RUNTIME = ['isPaused', 'measuredFps', 'openingOver']
 
 // 1. Nothing in the store is out of reach: every value it holds is a setting the API takes or runtime state
 for (const [key, value] of Object.entries(state)) {
@@ -115,7 +116,40 @@ for (const key of settingColorKeys) {
   if (!HEX.test(String(state[key]))) problem(`colour "${key}": its default ${JSON.stringify(state[key])} is not '#rrggbb' in lower case`)
 }
 for (const [key, value] of Object.entries(state)) {
-  if (typeof value === 'string' && !(key in COLORS) && !(key in SHAPES)) problem(`store value "${key}" is a string with no spec in SIMULATION_COLOR_SPECS or SIMULATION_SHAPE_SPECS`)
+  if (typeof value === 'string' && !(key in COLORS) && !(key in SHAPES) && !(key in TEXTS)) problem(`store value "${key}" is a string with no spec in SIMULATION_COLOR_SPECS, SIMULATION_SHAPE_SPECS or SIMULATION_TEXT_SPECS`)
+}
+// Words (the title's) are text in the store with a spec and a description, kept as written up to their length
+for (const key of textKeys) {
+  if (!SETTING_KEYS.includes(key)) problem(`text "${key}" has a spec but is not in SIMULATION_SETTING_KEYS, so set() refuses it`)
+  if (typeof state[key] !== 'string') problem(`text "${key}": its default ${JSON.stringify(state[key])} is no text`)
+  if (!SIMULATION_TEXT_DESCRIPTIONS[key]) problem(`text "${key}" has no description in SIMULATION_TEXT_DESCRIPTIONS, so describe says nothing of it`)
+  for (const value of ['ТЫ', 'TWO\nLINES', '']) {
+    const parsed = attempt(`set({ ${key}: ${JSON.stringify(value)} })`, () => parseSettings({ [key]: value }, ALL_SETTING_KEYS))
+    if (parsed && parsed.next[key] !== value) problem(`set({ ${key}: ${JSON.stringify(value)} }) keeps ${JSON.stringify(parsed.next[key])}`)
+  }
+  for (const value of [3, null, 'x'.repeat(TEXTS[key].maxLength + 1)]) {
+    try {
+      parseSettings({ [key]: value }, ALL_SETTING_KEYS)
+      problem(`set({ ${key}: ${JSON.stringify(value).slice(0, 20)} }) is taken, and is no text the setting holds`)
+    } catch {
+      // Refused, as it should be
+    }
+  }
+}
+// A choice counts its options from 0 in whole steps, and is set by an option's name as by its number
+for (const key of choiceKeys) {
+  const { min, max, step, options } = SLIDERS[key]
+  if (min !== 0 || step !== 1 || max !== options.length - 1) problem(`choice "${key}": its slider runs ${min}..${max} by ${step}, not 0..${options.length - 1} by 1 over its ${options.length} options`)
+  for (const [index, name] of options.entries()) {
+    const parsed = attempt(`set({ ${key}: ${JSON.stringify(name)} })`, () => parseSettings({ [key]: name }, ALL_SETTING_KEYS))
+    if (parsed && parsed.next[key] !== index) problem(`set({ ${key}: ${JSON.stringify(name)} }) keeps ${JSON.stringify(parsed.next[key])}, not ${index}`)
+  }
+  try {
+    parseSettings({ [key]: 'no such option' }, ALL_SETTING_KEYS)
+    problem(`set({ ${key}: "no such option" }) is taken`)
+  } catch {
+    // Refused, as it should be
+  }
 }
 // A shape of the field is text in the store with a spec and a description, its default the field
 for (const key of shapeKeys) {
@@ -144,6 +178,16 @@ for (const key of shapeKeys) {
 const settingsBody = fs.readFileSync(path.join(root, 'src', 'components', 'settings_body.tsx'), 'utf8')
 for (const key of shapeKeys) {
   if (!settingsBody.includes(`<SettingShape field="${key}"`)) problem(`shape "${key}" has no <SettingShape field="${key}" /> row in settings_body.tsx, so the panel cannot set it`)
+}
+for (const key of textKeys) {
+  if (!settingsBody.includes(`<SettingText field="${key}"`)) problem(`text "${key}" has no <SettingText field="${key}" /> row in settings_body.tsx, so the panel cannot set it`)
+}
+// Every slider and colour has its row too: a knob the panel cannot reach is one the viewer cannot try. A
+// flow's rows are built from its letter, so its keys are not spelled in the panel's files
+const panelSource = fs.readdirSync(path.join(root, 'src', 'components'), { recursive: true }).filter(file => /\.tsx$/.test(file))
+  .map(file => fs.readFileSync(path.join(root, 'src', 'components', file), 'utf8')).join('\n')
+for (const key of [...sliderKeys.filter(key => SETTING_KEYS.includes(key)), ...settingColorKeys]) {
+  if (!/^flow[ABC]/.test(key) && !new RegExp(`["'\`]${key}["'\`]`).test(panelSource)) problem(`"${key}" has no row in the Settings panel (src/components), so the viewer cannot set it`)
 }
 // The panel keeps its order (CLAUDE.md, UX, "A setting sits with the thing it changes"): every category of
 // the rail has its section and every section its category, and no group, and no run of rows that opens a
@@ -179,12 +223,12 @@ const MOST_ROWS = 9
     } else if (/^\s*<SettingsFine>/.test(line)) open.push({ name: 'Fine Tuning', rows: 0 })
     else if (group) open.push({ name: group[2] ?? group[3] ?? 'a group', rows: 0 })
     else if (/^\s*<\/(\w+Section|SettingsFine|SettingsGroup|StylizedLens)>/.test(line)) close()
-    else if (/^\s*<(Setting(Slider|Color|Shape)|SettingsSearchable|\w+Row|\w+Control)\b/.test(line) && open.length) open[open.length - 1].rows++
+    else if (/^\s*<(Setting(Slider|Color|Shape|Text)|SettingsSearchable|\w+Row|\w+Control)\b/.test(line) && open.length) open[open.length - 1].rows++
   }
 }
 // The film server and the film mode find the pictures a film's shapes name by their paths, as its graphics'
 const pictured = attempt('a film whose shapes name pictures', () => planFilm({
-  duration: 2, intro: false, settings: { shapeA: 'image:pictures/a.svg' }, tracks: { shapeB: [[0, ''], [1, 'image:pictures/b.png']] }
+  duration: 2, settings: { shapeA: 'image:pictures/a.svg' }, tracks: { shapeB: [[0, ''], [1, 'image:pictures/b.png']] }
 }))
 if (pictured) {
   const named = registries.filmPictures(pictured)
@@ -195,18 +239,22 @@ if (pictured) {
 // space_describe tells every key of every group describe() gives (mcp/describe_text.mjs)
 const { describeText } = await import(pathToFileURL(path.join(root, 'mcp', 'describe_text.mjs')).href)
 const describedText = describeText({
-  sliders: Object.entries(SLIDERS).map(([key, spec]) => ({ key, label: key, min: spec.min, max: spec.max, default: state[key], hint: spec.hint })),
+  sliders: Object.entries(SLIDERS).map(([key, spec]) => ({ key, label: key, min: spec.min, max: spec.max, default: state[key], hint: spec.hint, ...(spec.options ? { options: spec.options } : {}) })),
   toggles: Object.keys(TOGGLES).map(key => ({ key, default: state[key], description: key })),
   colors: settingColorKeys.map(key => ({ key, label: key, default: state[key], hint: COLORS[key].hint })),
   shapes: shapeKeys.map(key => ({ key, label: key, default: state[key], hint: SHAPES[key].hint })),
+  texts: textKeys.map(key => ({ key, label: key, default: state[key], hint: TEXTS[key].hint })),
   other: []
-}, [], [], [], { layers: [], events: [], about: {} })
+}, [])
 const filmless = ['blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'scrollSpeedStep']
-for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys]) {
+for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...textKeys]) {
   if (!filmless.includes(key) && !describedText.includes(`  ${key}  `)) problem(`space_describe (mcp/describe_text.mjs) does not tell "${key}"`)
 }
+for (const key of choiceKeys) {
+  for (const name of SLIDERS[key].options) if (!describedText.includes(`"${name}"`)) problem(`space_describe (mcp/describe_text.mjs) does not tell the option "${name}" of "${key}"`)
+}
 // A hint is one line of the panel's context menu
-for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES)]) {
+for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES), ...Object.entries(TEXTS)]) {
   if (hint.length > 42) problem(`"${key}": its hint is ${hint.length} characters, more than the 42 a line holds: ${hint}`)
 }
 
@@ -226,19 +274,28 @@ for (const key of sliderKeys) {
   }
 }
 
-// 3. The scene reads no setting an agent cannot write
-const sceneSource = fs.readFileSync(path.join(root, 'src', 'lib', 'scene.ts'), 'utf8')
+// 3. The scene reads no setting an agent cannot write, and neither do the things it plays on a clock (the
+// blast, the ringdown, the title's life), which are functions of the settings alone
+const SCENE_FILES = ['scene.ts', 'blast.ts', 'ringdown.ts', 'title_life.ts']
+const sceneSource = SCENE_FILES.map(file => fs.readFileSync(path.join(root, 'src', 'lib', file), 'utf8')).join('\n')
 const sceneReads = [...new Set([...sceneSource.matchAll(/\bstate\.([A-Za-z0-9]+)/g)].map(match => match[1]))]
 if (sceneReads.length < 20) problem('scene.ts no longer reads its settings as state.<key>; update this check')
 for (const key of sceneReads) {
-  if (!SETTING_KEYS.includes(key)) problem(`scene.ts reads state.${key}, which is not in SIMULATION_SETTING_KEYS: no preset, film or agent can set it`)
+  if (!SETTING_KEYS.includes(key)) problem(`the scene (${SCENE_FILES.join(', ')}) reads state.${key}, which is not in SIMULATION_SETTING_KEYS: no preset, film or agent can set it`)
+}
+// A slider nothing reads is a knob that changes nothing: the scene, the renderer or the page reads each (a
+// flow's are read by its letter)
+const readers = ['lib', 'components', 'store'].flatMap(dir => fs.readdirSync(path.join(root, 'src', dir), { recursive: true })
+  .filter(file => /\.tsx?$/.test(file) && !/(simulation_specs|setting_descriptions|simulation_presets|particle_store|settings_body)\.tsx?$/.test(file))
+  .map(file => fs.readFileSync(path.join(root, 'src', dir, file), 'utf8'))).join('\n')
+for (const key of sliderKeys.filter(key => !/^flow[ABC]/.test(key))) {
+  if (!new RegExp(`\\b${key}\\b`).test(readers)) problem(`slider "${key}" is read by nothing outside its registry: it changes nothing`)
 }
 
 // 4. A film takes every setting at its start, and moves every number, switch and colour along its tracks
 const filmSettingKeys = SETTING_KEYS.filter(key => key !== 'blackHoleFollowing')
 attempt('film.settings with every setting', () => planFilm({
   duration: 1,
-  intro: false,
   settings: Object.fromEntries(filmSettingKeys.map(key => [key, defaults[key]]))
 }))
 const trackSwitches = switchKeys.filter(key => SETTING_KEYS.includes(key) && key !== 'blackHoleFollowing')
@@ -253,11 +310,15 @@ const settingTracks = {
 // The stylized lens's keys are moved on the stylized lens, since under the traced one they do nothing
 for (const [key, keyframes] of Object.entries(settingTracks)) {
   const settings = STYLIZED_LENS_KEYS.includes(key) ? { cameraZoom: 2, lensingTraced: false } : { cameraZoom: 2 }
-  const plan = attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, intro: false, settings, tracks: { [key]: keyframes } }))
-  if (plan && plan.notes.length > 0) problem(`film.tracks.${key}: ${plan.notes.join('; ')}`)
+  const plan = attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, settings, tracks: { [key]: keyframes } }))
+  // What the title's words are drawn from is read where the words are set, and a track on it is told so
+  const drawn = TITLE_DRAWN_KEYS.includes(key)
+  const notes = plan ? plan.notes.filter(note => !note.includes('the title\'s words are drawn when they are set')) : []
+  if (plan && drawn && notes.length === plan.notes.length) problem(`film.tracks.${key}: a track on what the title's words are drawn from is not told when it is read`)
+  if (notes.length > 0) problem(`film.tracks.${key}: ${notes.join('; ')}`)
 }
 // A colour moves channel by channel and is written back as the text the store keeps
-const tinted = attempt('a colour setting along a track', () => planFilm({ duration: 2, intro: false, tracks: Object.fromEntries(settingColorKeys.map(key => [key, [[0, '#000000'], [2, '#ff8000', 'linear']]])) }))
+const tinted = attempt('a colour setting along a track', () => planFilm({ duration: 2, tracks: Object.fromEntries(settingColorKeys.map(key => [key, [[0, '#000000'], [2, '#ff8000', 'linear']]])) }))
 if (tinted) {
   registries.applyTracks(tinted, 1)
   for (const key of settingColorKeys) {
@@ -265,7 +326,7 @@ if (tinted) {
   }
 }
 // A shape switches at a key's second to the text written there
-const shaped = attempt('a shape setting along a track', () => planFilm({ duration: 2, intro: false, tracks: Object.fromEntries(shapeKeys.map(key => [key, [[0, 'ТЫ'], [1, 'path:M0 0 L10 0 L5 9 Z', 'hold'], [1.5, '']]])) }))
+const shaped = attempt('a shape setting along a track', () => planFilm({ duration: 2, tracks: Object.fromEntries(shapeKeys.map(key => [key, [[0, 'ТЫ'], [1, 'path:M0 0 L10 0 L5 9 Z', 'hold'], [1.5, '']]])) }))
 if (shaped) {
   for (const [time, expected] of [[0.5, 'ТЫ'], [1.2, 'path:M0 0 L10 0 L5 9 Z'], [2, '']]) {
     registries.applyTracks(shaped, time)
@@ -289,50 +350,41 @@ if (!defaults.lensingTraced) problem('the default lens is not ray traced, which 
 for (const key of STYLIZED_LENS_KEYS) {
   if (!(key in SLIDERS)) problem(`STYLIZED_LENS_KEYS names "${key}", which is no slider`)
 }
-const twisted = attempt('a twist under the traced lens', () => planFilm({ duration: 2, intro: false, tracks: { lensingRotation: [[0, 0], [2, 4]] } }))
+const twisted = attempt('a twist under the traced lens', () => planFilm({ duration: 2, tracks: { lensingRotation: [[0, 0], [2, 4]] } }))
 if (twisted && !twisted.notes.some(note => note.includes('lensingRotation'))) problem('a film that twists the sky under the traced lens is not told that the twist changes nothing')
 const turnedOff = attempt('a twist after the lens turns stylized', () => planFilm({
-  duration: 2, intro: false, tracks: { lensingTraced: [[0, true], [1, false]], lensingRotation: [[1, 0], [2, 4]] }
+  duration: 2, tracks: { lensingTraced: [[0, true], [1, false]], lensingRotation: [[1, 0], [2, 4]] }
 }))
 if (turnedOff && turnedOff.notes.length > 0) problem(`a film that turns to the stylized lens and twists it is told: ${turnedOff.notes.join('; ')}`)
 
-// 5. The opening: every parameter is set in intro.params, every number and colour moves along a track.
-// A parameter that shares its name with a setting is shadowed in tracks, which is worth knowing about
-const choiceKeys = INTRO_KEYS.filter(key => INTRO_PARAM_SPECS[key].options)
-const shadowed = INTRO_KEYS.filter(key => key in SLIDERS)
-for (const key of INTRO_KEYS) {
-  if (!INTRO_PARAM_SPECS[key]) problem(`intro parameter "${key}" has a default but no spec in INTRO_PARAM_SPECS`)
+// 5. What plays on a clock is a setting like any other. A film sets and moves the clocks and shares of the
+// blast, the ringdown and the title; a choice switches at a key's second to the option written there, by its
+// number or its name; words switch as a shape does; the page's opening is a film of films/, planned as any
+// other; and the scene's time slows, stops and runs ahead
+for (const key of CALM_REFUSED_KEYS) {
+  if (!(key in SLIDERS)) problem(`CALM_REFUSED_KEYS names "${key}", which is no slider`)
 }
-for (const key of Object.keys(INTRO_PARAM_SPECS)) {
-  if (!(key in DEFAULT_INTRO_PARAMS)) problem(`intro spec "${key}" has no default in DEFAULT_INTRO_PARAMS`)
+const lastOption = key => SLIDERS[key].options.length - 1
+const chosen = attempt('a choice along a track', () => planFilm({
+  duration: 2, tracks: Object.fromEntries(choiceKeys.map(key => [key, [[0, SLIDERS[key].options[0]], [1, lastOption(key)]]]))
+}))
+if (chosen) {
+  for (const [time, last] of [[0.5, false], [1.2, true]]) {
+    registries.applyTracks(chosen, time)
+    for (const key of choiceKeys) {
+      const expected = last ? lastOption(key) : 0
+      if (chosen.settings[key] !== expected) problem(`film.tracks.${key}: at ${time} s the choice is ${JSON.stringify(chosen.settings[key])}, not ${expected}`)
+    }
+  }
 }
-attempt('film.intro.params with every parameter', () => planFilm({ duration: 1, intro: { params: { ...DEFAULT_INTRO_PARAMS } } }))
-for (const key of INTRO_KEYS) {
-  if (choiceKeys.includes(key) || shadowed.includes(key)) continue
-  const spec = INTRO_PARAM_SPECS[key]
-  attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, tracks: { [key]: [[0, spec.min], [1, spec.max]] } }))
-}
-const inTracks = new Set(INTRO_TRACKS.flatMap(track => track.params ?? []))
-for (const key of INTRO_KEYS) {
-  if (!inTracks.has(key)) problem(`intro parameter "${key}" is on no track of the intro debugger (INTRO_TRACKS)`)
-}
-attempt('film.intro.hide with every layer', () => planFilm({ duration: 1, intro: { hide: [...INTRO_LAYERS] } }))
-
-// 5b. The timeline: what the intro debugger does with time and layers, a film does too. Every layer is
-// switched along a film and read by the scene, every event of the opening is fired again by a cue and
-// played by the scene, and the scene's time slows, stops and runs ahead
-const stateLayers = INTRO_LAYERS.filter(layer => !CUE_LAYERS.includes(layer))
-for (const layer of INTRO_LAYERS) {
-  if (!INTRO_LAYER_NOTES[layer]) problem(`layer "${layer}" has no line in INTRO_LAYER_NOTES, so describe says nothing about it`)
-  if (!sceneSource.includes(`hidden.${layer}`)) problem(`layer "${layer}" is never read by scene.ts (hidden.${layer}), so switching it does nothing`)
-  const plan = attempt(`film.layers.${layer}`, () => planFilm({ duration: 2, intro: false, layers: { [layer]: [[0, true], [1, false]] } }))
-  if (plan && !plan.timeline.some(line => line.includes(`layer ${layer}`))) problem(`film.layers.${layer} is missing from the film's timeline`)
-}
-for (const layer of CUE_LAYERS) {
-  if (!INTRO_LAYERS.includes(layer)) problem(`event "${layer}" in CUE_LAYERS is not a layer`)
-  if (!sceneSource.includes(`LAYER_BIT.${layer}`)) problem(`event "${layer}" is never played by scene.ts (LAYER_BIT.${layer}), so firing it does nothing`)
-  const plan = attempt(`film.cues with ${layer}`, () => planFilm({ duration: 2, intro: false, cues: [{ at: 1, play: [layer] }] }))
-  if (plan && !plan.timeline.some(line => line.includes(`fires ${layer}`))) problem(`a cue with ${layer} is missing from the film's timeline`)
+const worded = attempt('words along a track', () => planFilm({ duration: 2, tracks: Object.fromEntries(textKeys.map(key => [key, [[0, 'ONE'], [1, 'TWO\nLINES']]])) }))
+if (worded) {
+  for (const [time, expected] of [[0.5, 'ONE'], [1.2, 'TWO\nLINES']]) {
+    registries.applyTracks(worded, time)
+    for (const key of textKeys) {
+      if (worded.settings[key] !== expected) problem(`film.tracks.${key}: at ${time} s the words are ${JSON.stringify(worded.settings[key])}, not ${JSON.stringify(expected)}`)
+    }
+  }
 }
 const refused = (what, film) => {
   try {
@@ -342,19 +394,34 @@ const refused = (what, film) => {
     // Refused, as it should be
   }
 }
-for (const layer of stateLayers) refused(`a cue that fires the state "${layer}"`, { duration: 2, intro: false, cues: [{ at: 1, play: [layer] }] })
-refused('a cue inside the opening', { duration: 30, cues: [{ at: 1, play: [CUE_LAYERS[0]] }] })
-attempt('film.cues after the opening', () => planFilm({ duration: 60, cues: [{ at: 50, play: [...CUE_LAYERS], params: { ...DEFAULT_INTRO_PARAMS } }] }))
+for (const key of choiceKeys) refused(`a track of ${key} with a name that is no option`, { duration: 2, tracks: { [key]: [[0, 'no such option']] } })
+// What the film format no longer has is refused by name, not passed over
+for (const gone of ['intro', 'cues', 'layers']) refused(`a film with "${gone}"`, { duration: 2, [gone]: false })
+const openingFile = path.join(root, 'films', 'opening', 'opening.json')
+const openingPlan = attempt('the page\'s opening (films/opening/opening.json)', () => planFilm(JSON.parse(fs.readFileSync(openingFile, 'utf8'))))
+if (openingPlan) {
+  if (openingPlan.notes.length > 0) problem(`the page's opening: ${openingPlan.notes.join('; ')}`)
+  if (openingPlan.shots.length === 0) problem('the page\'s opening has no shots: the end of its first is the second the scene is handed to the viewer')
+  // The film ends on a scene that stands: every clock it ran has by then nothing left to show, so the cut
+  // back to the page's own settings is not seen
+  registries.applyTracks(openingPlan, openingPlan.duration)
+  for (const key of ['fieldAtHole', 'titlePush']) {
+    if (key in openingPlan.settings && openingPlan.tracks.some(track => track.key === key) && openingPlan.settings[key] !== defaults[key] && key === 'fieldAtHole') {
+      problem(`the page's opening ends with ${key} at ${openingPlan.settings[key]}, not the default ${defaults[key]}: the field would jump at its end`)
+    }
+  }
+  for (const key of ['blackHoleFormed', 'lensingFormed', 'ringFormed', 'skyLight']) {
+    if (openingPlan.settings[key] !== defaults[key]) problem(`the page's opening ends with ${key} at ${openingPlan.settings[key]}, not the default ${defaults[key]}: the scene would jump at its end`)
+  }
+}
 for (const speed of [0, 0.1, 4, [[0, 1], [1, 0], [2, 4]]]) {
-  const plan = attempt(`film.speed ${JSON.stringify(speed)}`, () => planFilm({ duration: 2, intro: false, speed }))
+  const plan = attempt(`film.speed ${JSON.stringify(speed)}`, () => planFilm({ duration: 2, speed }))
   if (plan && plan.notes.length > 0) problem(`film.speed ${JSON.stringify(speed)}: ${plan.notes.join('; ')}`)
 }
 
 // 6. Presets, sizes and fonts all load
 const presetNames = BUILT_IN_PRESETS.map(preset => preset.name)
-const introPresetNames = BUILT_IN_INTRO_PRESETS.map(preset => preset.name)
 for (const name of presetNames) attempt(`film.preset "${name}"`, () => planFilm({ duration: 1, preset: name }))
-for (const name of introPresetNames) attempt(`film.intro.preset "${name}"`, () => planFilm({ duration: 1, intro: { preset: name } }))
 for (const size of Object.keys(FILM_SIZES)) attempt(`film.size "${size}"`, () => planFilm({ duration: 1, size }))
 
 // 7. A film as a script: the guide tells every word and its own example runs, a script says what the JSON
@@ -372,56 +439,88 @@ const samePlan = (what, script, film) => {
   const read = attempt(what, () => planFilm(film))
   if (written && read && JSON.stringify(written) !== JSON.stringify(read)) problem(`${what}: the script and the JSON it stands for give different plans`)
 }
-samePlan('a script of values, layers, events and captions', `
+samePlan('a script of values, captions and the scene\'s time', `
   film({ seed: 5, size: 'square' })
   set({ cameraZoom: 2 })
   shot('one', () => { wait(1); to({ cameraZoom: 4 }, 2, 'linear') })
-  hide('gravity'); fire('ringdown', { gravityWaveGain: 2 }); caption('x', 1, { at: 'top' })
+  caption('x', 1, { at: 'top' })
   slow(0.5, () => { wait(2) }, 0.5)
 `, {
   duration: 5,
   seed: 5,
   size: 'square',
-  intro: false,
   settings: { cameraZoom: 2 },
   speed: [[3, 1], [3.5, 0.5], [4.5, 0.5], [5, 1]],
   tracks: { cameraZoom: [[1, 2], [3, 4, 'linear']] },
-  layers: { gravity: [[0, true], [3, false]] },
-  cues: [{ at: 3, play: ['ringdown'], params: { gravityWaveGain: 2 } }],
   captions: [{ text: 'x', from: 3, to: 4, at: 'top' }],
   shots: [{ name: 'one', from: 0, to: 3 }]
 })
-samePlan('a script with the opening', `opening({ title: 'A', hide: ['camera'] }); wait(1)`,
-  (() => {
-    const ends = planFilm({ duration: 60, intro: {} }).introEnds
-    return { duration: Math.ceil(ends * 1e4) / 1e4 + 1, intro: { at: 0, title: 'A', hide: ['camera'] } }
-  })())
+// The clocks and the title: a word of the script is the tracks it stands for
+const trackOf = (plan, key) => plan.tracks.find(track => track.key === key)
+const near = (a, b) => Math.abs(a - b) < 1e-6
+const clocked = scriptPlan('a script that runs the clocks', `
+  wait(1)
+  blast(8, { star: 1 })
+  wait(3)
+  ringdown(4, { pace: 2 })
+  wait(6)
+`)
+if (clocked) {
+  const [star, blast, ringing] = ['star', 'blast', 'ringing'].map(key => trackOf(clocked, key))
+  if (!star || !blast || !ringing) problem('blast() and ringdown() do not write the tracks star, blast and ringing')
+  else {
+    if (!near(trackValue(star, 1.5), 0.5) || !near(trackValue(star, 2.5), 0)) problem('blast({ star: 1 }) does not brighten the star for a second and put it out as it explodes')
+    if (!near(trackValue(blast, 2), 0) || !near(trackValue(blast, 6), 4) || !near(trackValue(blast, 10), 8)) problem('blast(8) after a star of 1 s does not run the Blast Clock from 0 to 8 over the 8 s that follow')
+    if (!near(trackValue(ringing, 4), 0) || !near(trackValue(ringing, 6), 4)) problem('ringdown(4, { pace: 2 }) does not run the Ringdown Clock at twice the film\'s pace')
+  }
+  if (!clocked.timeline.some(line => line.includes('blast')) || !clocked.timeline.some(line => line.includes('ringing'))) problem('the clocks a script runs are missing from the film\'s timeline')
+}
+const titled = scriptPlan('a script with titles', `
+  title('ONE', 3)
+  wait(4)
+  title('TWO', 3, { entrance: 'Gathers from dust', exit: 'Burns away', in: 1, out: 1 })
+  wait(3)
+`)
+if (titled) {
+  const at = time => {
+    registries.applyTracks(titled, time)
+    return titled.settings
+  }
+  const first = at(1.5)
+  if (first.titleText !== 'ONE' || !near(first.title, 1) || !near(first.titleLeave, 0) || SLIDERS.titleEntrance.options[first.titleEntrance] !== 'Fades in') problem('title("ONE", 3) is not there, whole, half way through its seconds')
+  const between = at(3.5)
+  if (!(between.title === 0 || near(between.titleLeave, 1))) problem('a title is still there after its seconds')
+  const second = at(5.5)
+  if (second.titleText !== 'TWO' || !near(second.title, 1) || SLIDERS.titleEntrance.options[second.titleEntrance] !== 'Gathers from dust' || SLIDERS.titleExit.options[second.titleExit] !== 'Burns away') {
+    problem('a second title() does not bring its own words and its own ways of arriving and leaving')
+  }
+}
 
-const numberKeys = [...sliderKeys.filter(key => SETTING_KEYS.includes(key)), 'backgroundR', 'backgroundG', 'backgroundB',
-  ...INTRO_KEYS.filter(key => !(key in SLIDERS) && !INTRO_PARAM_SPECS[key].options && !INTRO_PARAM_SPECS[key].color)]
-const colorKeys = [...settingColorKeys, ...INTRO_KEYS.filter(key => INTRO_PARAM_SPECS[key].color)]
-const edge = (key, end) => key.startsWith('background') ? (end === 'min' ? 0 : 255) : (SLIDERS[key] ?? INTRO_PARAM_SPECS[key])[end]
+const numberKeys = [...sliderKeys.filter(key => SETTING_KEYS.includes(key) && !SLIDERS[key].options), 'backgroundR', 'backgroundG', 'backgroundB']
+const colorKeys = [...settingColorKeys]
+const edge = (key, end) => key.startsWith('background') ? (end === 'min' ? 0 : 255) : SLIDERS[key][end]
 const everything = scriptPlan('a script that moves every value', `
-  opening()
+  wait(0.5)
   set(input.switches)
   to(input.high, 1, 'spring')
   to(input.low, 1, u => u * u)
   drive(Object.fromEntries(Object.keys(input.high).map(key => [key, (s, u) => input.low[key] + (input.high[key] - input.low[key]) * u])), 1)
   to(input.colors, 1)
   to({ speed: 0.2, fade: 1 }, 1)
-  for (const layer of input.layers) { hide(layer); wait(0.1); show(layer) }
-  fire(...input.events)
+  set(input.choices)
+  set(input.words)
+  wait(1)
 `, {
   switches: Object.fromEntries(trackSwitches.map(key => [key, false])),
   high: Object.fromEntries(numberKeys.map(key => [key, edge(key, 'max')])),
   low: Object.fromEntries(numberKeys.map(key => [key, edge(key, 'min')])),
   colors: Object.fromEntries(colorKeys.map(key => [key, '#ffffff'])),
-  layers: [...INTRO_LAYERS],
-  events: [...CUE_LAYERS]
+  choices: Object.fromEntries(choiceKeys.map(key => [key, SLIDERS[key].options[lastOption(key)]])),
+  words: Object.fromEntries(textKeys.map(key => [key, 'WORDS']))
 })
 if (everything) {
   const moved = new Set(everything.tracks.map(track => track.key))
-  for (const key of [...numberKeys, ...colorKeys, ...trackSwitches, ...INTRO_LAYERS]) {
+  for (const key of [...numberKeys, ...colorKeys, ...trackSwitches, ...choiceKeys, ...textKeys]) {
     if (!moved.has(key)) problem(`a script cannot move "${key}", which a film moves`)
   }
   if (!everything.speed || !everything.fade) problem('a script cannot move speed or fade')
@@ -436,7 +535,7 @@ if (switchedShapes) {
   const moved = new Set(switchedShapes.tracks.map(track => track.key))
   for (const key of shapeKeys) if (!moved.has(key)) problem(`a script cannot switch the shape "${key}", which a film switches`)
 }
-for (const key of choiceKeys) scriptPlan(`a script that sets the choice ${key}`, `set({ ${key}: 0 }); opening(); wait(1)`)
+for (const key of choiceKeys) scriptPlan(`a script that sets the choice ${key}`, `set({ ${key}: 0 }); wait(1); set({ ${key}: ${JSON.stringify(SLIDERS[key].options[0])} }); wait(1)`)
 
 const chance = 'film({ seed: 9 }); for (let i = 0; i < 5; i++) { to({ cameraZoom: random(1, 4), gridTilt: Math.random() * 60 }, pick([1, 2])) }'
 if (JSON.stringify(attempt('a script with chance', () => writeFilm(chance))) !== JSON.stringify(attempt('a script with chance', () => writeFilm(chance)))) {
@@ -453,7 +552,8 @@ const lineOf = (what, script, line) => {
 lineOf('a script with an unknown key', 'wait(1)\nto({ nope: 1 }, 1)', 2)
 lineOf('a script with an unknown word', 'wait(1)\n\nzoomIn(2)', 3)
 lineOf('a script that moves one value twice at once', 'meanwhile(() => {\n  to({ cameraZoom: 3 }, 5)\n})\nwait(1)\nto({ cameraZoom: 2 }, 1)', 5)
-lineOf('a script that fires an event inside the opening', 'opening()\nat(1, () => {\n  fire("glare")\n})', 3)
+lineOf('a script that runs one clock twice at once', 'blast(5)\nwait(1)\nblast(5)', 3)
+lineOf('a script with a word the film format no longer has', 'wait(1)\nfire("ringdown")', 2)
 
 // 7b. A long calm film: a track repeats, worked out as the film plays, and a breath is one such track; a
 // round that leaps is told; a calm film is told what startles; a film of an hour with a baked track plans
@@ -462,7 +562,7 @@ samePlan('a script with a breath', `
   set({ particleSize: 1 })
   const round = breathe({ particleSize: [1, 1.8] }, { in: 4, hold: 7, out: 8 })
   wait(3 * round)
-`, { duration: 57, calm: true, intro: false, settings: { particleSize: 1 }, tracks: { particleSize: { keys: [[0, 1], [4, 1.8], [11, 1.8, 'linear'], [19, 1]], every: 19 } } })
+`, { duration: 57, calm: true, settings: { particleSize: 1 }, tracks: { particleSize: { keys: [[0, 1], [4, 1.8], [11, 1.8, 'linear'], [19, 1]], every: 19 } } })
 const breathing = scriptPlan('a script with a breath from another value', `
   film({ duration: 600 })
   to({ particleSize: 2 }, 2)
@@ -478,17 +578,17 @@ if (breathing) {
   if (!breathing.timeline.some(line => line.includes('repeats every 10 s'))) problem('the timeline of a breath does not say how often it repeats')
 }
 lineOf('a script that moves a value after its breath', 'breathe({ particleSize: [1, 2] }, { in: 2, out: 2 })\nwait(5)\nto({ particleSize: 3 }, 1)', 3)
-refused('a repeating track whose round is longer than its keys', { duration: 30, intro: false, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 8 } } })
-refused('a repeating track of no length', { duration: 30, intro: false, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 0 } } })
-const leaping = attempt('a repeating track that leaps', () => planFilm({ duration: 30, intro: false, fade: { keys: [[0, 0], [4, 0.5]], every: 4 } }))
+refused('a repeating track whose round is longer than its keys', { duration: 30, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 8 } } })
+refused('a repeating track of no length', { duration: 30, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 0 } } })
+const leaping = attempt('a repeating track that leaps', () => planFilm({ duration: 30, fade: { keys: [[0, 0], [4, 0.5]], every: 4 } }))
 if (leaping && !leaping.notes.some(note => note.includes('leaps once a round'))) problem('a repeating track whose round ends on another value is not told it leaps')
 const startling = attempt('a calm film that startles', () => planFilm({
-  duration: 60, calm: true, cues: [{ at: 50, play: ['star', 'gravityWave'] }],
-  tracks: { bloom: [[30, 0.2], [35, 0.6, 'hold']], cameraZoom: [[30, 1], [32, 2, 'hold']] }
+  duration: 60, calm: true,
+  tracks: { blast: [[50, 0], [58, 8, 'linear']], bloom: [[30, 0.2], [35, 0.6, 'hold']], cameraZoom: [[30, 1], [32, 2, 'hold']] }
 }))
 if (startling) {
-  for (const what of ['the opening', 'fires star', 'bloom steps', 'cameraZoom jumps']) {
-    if (!startling.notes.some(note => note.startsWith('calm:') && note.includes(what))) problem(`a calm film is not told of ${what}`)
+  for (const what of ['blast is above 0', 'bloom steps', 'cameraZoom jumps']) {
+    if (!startling.notes.some(note => note.startsWith('calm:') && note.includes(what))) problem(`a calm film is not told: ${what}`)
   }
 }
 const quiet = scriptPlan('a calm script', `
@@ -498,21 +598,20 @@ const quiet = scriptPlan('a calm script', `
   to({ fade: 0 }, 6)
   meanwhile(() => { to({ cameraZoom: 1.4 }, 120) })
   wait(140)
-  fire('gravityWave', 'echo')
   to({ fade: 1 }, 8)
 `)
 if (quiet && quiet.notes.length > 0) problem(`a calm film that startles nothing is told: ${quiet.notes.join('; ')}`)
 for (const key of CALM_LIGHT_KEYS) {
-  if (!(key in SLIDERS) && !INTRO_KEYS.includes(key)) problem(`CALM_LIGHT_KEYS names "${key}", which is neither a slider nor an intro parameter`)
+  if (!(key in SLIDERS)) problem(`CALM_LIGHT_KEYS names "${key}", which is no slider`)
 }
 const hourKeys = Array.from({ length: MAX_DURATION * 60 + 1 }, (_, index) => [index / 60, 1 + 0.4 * Math.sin(index / 60)])
-const hour = attempt('a film of an hour with a track baked 60 keys a second', () => planFilm({ duration: MAX_DURATION, intro: false, tracks: { particleSize: hourKeys } }))
+const hour = attempt('a film of an hour with a track baked 60 keys a second', () => planFilm({ duration: MAX_DURATION, tracks: { particleSize: hourKeys } }))
 if (hour && Math.abs(trackValue(hour.tracks[0], 1800.5) - (1 + 0.4 * Math.sin(1800.5))) > 1e-3) problem('a track of an hour is read wrong in its middle')
 
 // 8. A caption's text: every face, way of arriving and way of standing is taken; the marks are read and a
 // broken one is refused; a number in the text is the caption's own, the film's second or any number of the
 // scene; the letters of science are held by the bundled faces, so no film is told its face is the machine's
-const captionOf = (what, caption) => attempt(what, () => planFilm({ duration: 10, intro: false, captions: [{ text: 'x', from: 0, to: 10, ...caption }] }))
+const captionOf = (what, caption) => attempt(what, () => planFilm({ duration: 10, captions: [{ text: 'x', from: 0, to: 10, ...caption }] }))
 for (const font of CAPTION_FONTS) captionOf(`a caption in the face ${font}`, { font })
 for (const reveal of CAPTION_REVEALS) captionOf(`a caption arriving by ${reveal}`, { reveal, revealOver: 1 })
 for (const align of CAPTION_ALIGNS) captionOf(`a caption standing ${align}`, { align })
@@ -534,7 +633,7 @@ if (science && science.notes.length > 0) problem(`the letters of science are not
 const strange = captionOf('a caption in letters no face holds', { text: '事件' })
 if (strange && strange.notes.length === 0) problem('a caption in letters no bundled face holds is not told so')
 for (const text of ['r_{s', '#{nope:1}', '#{titleEntrance}', '#{cameraZoom:12}', 'a^{b_{c}}']) {
-  refused(`a caption with the broken mark ${text}`, { duration: 4, intro: false, captions: [{ text, from: 0, to: 4 }] })
+  refused(`a caption with the broken mark ${text}`, { duration: 4, captions: [{ text, from: 0, to: 4 }] })
 }
 for (const text of ['space_guide', 'Sagittarius A*', 'a ^ b', '{x}']) {
   const plain = captionOf(`a caption with the plain text ${text}`, { text })
@@ -543,7 +642,7 @@ for (const text of ['space_guide', 'Sagittarius A*', 'a ^ b', '{x}']) {
 samePlan('a script with a caption\'s own numbers', `
   caption('#{a:1} and #{b}', 2, { values: { a: [0, 5], b: [[0, 1], [2, 3]] } })
   wait(2)
-`, { duration: 2, intro: false, captions: [{ text: '#{a:1} and #{b}', from: 0, to: 2, values: { a: [[0, 0], [2, 5, 'linear']], b: [[0, 1], [2, 3]] } }] })
+`, { duration: 2, captions: [{ text: '#{a:1} and #{b}', from: 0, to: 2, values: { a: [[0, 0], [2, 5, 'linear']], b: [[0, 1], [2, 3]] } }] })
 for (const name of [...CAPTION_REVEALS, ...CAPTION_ALIGNS, ...CAPTION_EMPHASES, ...CAPTION_KEYS]) {
   if (!FILM_GUIDE.includes(name)) problem(`the film guide does not tell the caption option "${name}"`)
 }
@@ -558,7 +657,7 @@ captionOf('a caption whose words arrive at their seconds', { text: 'one *{two} t
 captionOf('a caption whose lines arrive at their seconds', { text: 'one\ntwo', reveal: 'lines', revealAt: [0, 1] })
 captionOf('a caption said word by word', { text: 'one two', spoken: [[0, 0.5], 0.7] })
 captionOf('a caption with a plate as dark as it needs', { plate: 'auto' })
-const oneTwo = { duration: 4, intro: false }
+const oneTwo = { duration: 4 }
 refused('revealAt that does not count the words', { ...oneTwo, captions: [{ text: 'one two', from: 0, to: 4, reveal: 'words', revealAt: [0] }] })
 refused('revealAt for letters', { ...oneTwo, captions: [{ text: 'one', from: 0, to: 4, reveal: 'letters', revealAt: [0] }] })
 refused('spoken seconds that go back', { ...oneTwo, captions: [{ text: 'one two', from: 0, to: 4, spoken: [1, 0.5] }] })
@@ -567,7 +666,7 @@ refused('an unknown platform', { ...oneTwo, platforms: 'vine' })
 refused('speech whose words are not counted', { ...oneTwo, speech: [{ text: 'one two', from: 0, words: [0] }] })
 for (const name of [...PLATFORM_NAMES, 'all']) attempt(`platforms "${name}"`, () => planFilm({ ...oneTwo, size: 'vertical', platforms: name }))
 const said = 'The shadow is not the hole, it is the light the hole bends around itself, seen from far away.'
-const voiced = attempt('a film with speech', () => planFilm({ duration: 10, intro: false, size: 'vertical', platforms: 'all', subtitles: { emphasis: 'box' }, speech: [{ text: said, from: 1, to: 7 }] }))
+const voiced = attempt('a film with speech', () => planFilm({ duration: 10, size: 'vertical', platforms: 'all', subtitles: { emphasis: 'box' }, speech: [{ text: said, from: 1, to: 7 }] }))
 if (voiced) {
   const subtitles = voiced.captions.filter(caption => caption.subtitle)
   const free = freeMiddle(PLATFORM_NAMES)
@@ -583,7 +682,7 @@ if (voiced) {
 // turned through the square moves their size and height by little
 const spoken = `${said} ${said}`
 const subtitlesAt = (width, height, extra = {}) => attempt(`subtitles at ${width}x${height}`, () =>
-  planFilm({ duration: 16, intro: false, width, height, ...extra, speech: [{ text: spoken, from: 1, to: 15 }] }).captions.filter(caption => caption.subtitle))
+  planFilm({ duration: 16, width, height, ...extra, speech: [{ text: spoken, from: 1, to: 15 }] }).captions.filter(caption => caption.subtitle))
 const wide = subtitlesAt(1920, 888)
 if (wide && wide.some(caption => caption.text.split('\n').some(line => Array.from(line).length > 42))) problem('a wide frame\'s subtitle has a line of more than 42 letters')
 const widePlatforms = subtitlesAt(1920, 1080, { platforms: 'all' })
@@ -603,10 +702,10 @@ samePlan('a script that speaks', `
   wait(1)
   speak('one two', 1.5, [0, 0.8])
   wait(2)
-`, { duration: 3, intro: false, warmup: 2, speech: [{ text: 'one two', from: 1, to: 2.5, words: [0, 0.8] }] })
+`, { duration: 3, warmup: 2, speech: [{ text: 'one two', from: 1, to: 2.5, words: [0, 0.8] }] })
 const handed = attempt('a reel made for a platform', () => planReel({
   size: 'vertical', platforms: 'tiktok', subtitles: { emphasis: 'grow' },
-  clips: [{ film: { duration: 3, intro: false, speech: [{ text: 'one two three', from: 0, to: 2 }] } }]
+  clips: [{ film: { duration: 3, speech: [{ text: 'one two three', from: 0, to: 2 }] } }]
 }))
 if (handed) {
   const clip = handed.clips[0].plan
@@ -691,7 +790,7 @@ const readFractal = fractalPlan('the JSON a fractal script stands for', {
 if (writtenFractal && readFractal && JSON.stringify(writtenFractal.timeline) !== JSON.stringify(readFractal.timeline)) {
   problem('a fractal script and the JSON it stands for give different plans')
 }
-for (const word of ['opening', 'slow', 'hide', 'show', 'fire', 'title']) {
+for (const word of ['slow', 'blast', 'ringdown', 'title']) {
   try {
     writeFractal(`${word}('x'); wait(1)`)
     problem(`a fractal script takes ${word}(), a word of the particle scene`)
@@ -714,7 +813,7 @@ const SHAPE_VALUES = {
   face: [20, 'own'], light: [-0.4, 'own'], night: 0.1, haze: 'own', parallax: 25, seen: [0, 1, 'own'], least: 0.002,
   shape: 'cube', middle: [3, -1, 1], reach: 0.4, spin: [0, 10, 20], pace: 1, pieces: 4, lens: 0.5, redshift: 1
 }
-const shapeFilm = (graphic, more = {}) => ({ duration: 4, intro: false, settings: { companionSize: 0.5 }, graphics: [graphic], ...more })
+const shapeFilm = (graphic, more = {}) => ({ duration: 4, settings: { companionSize: 0.5 }, graphics: [graphic], ...more })
 for (const kind of GRAPHIC_KINDS) {
   // A plot stands in its own axes, with no place a size is measured at, so it takes no "seen"; a body takes
   // none of a stroke's keys
@@ -732,7 +831,7 @@ for (const kind of GRAPHIC_KINDS) {
 }
 for (const place of [[0.5, 0.5], { hole: [1, 0] }, { companion: [0, 1] }, { metres: [1e7, 0] }, { metres: [0, 'seconds'], at: [0.1, 0.2] }, { space: [3, 0, 1] }, { space: [3, 'seconds', 1], shift: [0.1, 0] }]) {
   attempt(`a shape at ${JSON.stringify(place)}`, () => planFilm(shapeFilm({ kind: 'circle', center: place, radius: 1 })))
-  attempt(`a caption at ${JSON.stringify(place)}`, () => planFilm({ duration: 4, intro: false, settings: { companionSize: 0.5 }, captions: [{ text: 'x', at: place }] }))
+  attempt(`a caption at ${JSON.stringify(place)}`, () => planFilm({ duration: 4, settings: { companionSize: 0.5 }, captions: [{ text: 'x', at: place }] }))
 }
 for (const name of ['own', 'seconds', 'lensingRadius', 'gravityWaveGain']) {
   attempt(`a shape whose radius reads "${name}"`, () => planFilm(shapeFilm({ kind: 'circle', center: [0.5, 0.5], radius: name, values: { own: [[0, 0.1], [4, 0.2]] } })))
@@ -744,21 +843,21 @@ refused('a shape at a place that is neither form', shapeFilm({ kind: 'circle', c
 samePlan('a script that draws a shape', `
   draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'r', values: { r: [1, 3] } }, 2)
   wait(2)
-`, { duration: 2, intro: false, graphics: [{ kind: 'circle', center: { hole: [0, 0] }, radius: 'r', from: 0, to: 2, values: { r: [[0, 1], [2, 3, 'linear']] } }] })
+`, { duration: 2, graphics: [{ kind: 'circle', center: { hole: [0, 0] }, radius: 'r', from: 0, to: 2, values: { r: [[0, 1], [2, 3, 'linear']] } }] })
 const told = (what, film, word) => {
   const plan = attempt(what, () => planFilm(film))
   if (plan && !plan.notes.some(note => note.includes(word))) problem(`${what} is not told so`)
 }
-told('a shape riding with a second black hole the film does not have', { duration: 4, intro: false, graphics: [{ kind: 'circle', center: { companion: [0, 0] }, radius: 1 }] }, 'second black hole')
+told('a shape riding with a second black hole the film does not have', { duration: 4, graphics: [{ kind: 'circle', center: { companion: [0, 0] }, radius: 1 }] }, 'second black hole')
 told('a plot whose points are all outside its ranges', shapeFilm({ kind: 'plot', box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], points: [[5, 5], [6, 6]] }), 'plot')
 told('a plot whose marker reads a number that stands still', shapeFilm({ kind: 'plot', box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], points: [[0, 0], [1, 1]], marker: 'lensingRadius' }), 'never changes')
-const bare = attempt('a film that draws nothing', () => planFilm({ duration: 4, intro: false }))
+const bare = attempt('a film that draws nothing', () => planFilm({ duration: 4 }))
 if (bare && bare.graphics.length !== 0) problem('a film that draws nothing has shapes in its plan')
 
 // 8d. The camera's pan: it works only while the camera is zoomed in, so a film that pans and never zooms in
 // is told, and one that does both is not
-told('a film that pans the camera and never zooms in', { duration: 4, intro: false, tracks: { cameraX: [[0, 0], [4, 3]] } }, 'zoomed in')
-const panned = attempt('a film that zooms in and pans', () => planFilm({ duration: 4, intro: false, settings: { cameraZoom: 3, companionSize: 0.5 }, tracks: { cameraX: [[0, 0], [4, 3]], cameraY: [[0, 0], [4, -2]], cameraPair: [[0, -1], [4, 1]] } }))
+told('a film that pans the camera and never zooms in', { duration: 4, tracks: { cameraX: [[0, 0], [4, 3]] } }, 'zoomed in')
+const panned = attempt('a film that zooms in and pans', () => planFilm({ duration: 4, settings: { cameraZoom: 3, companionSize: 0.5 }, tracks: { cameraX: [[0, 0], [4, 3]], cameraY: [[0, 0], [4, -2]], cameraPair: [[0, -1], [4, 1]] } }))
 if (panned && panned.notes.length > 0) problem(`a film that zooms in and pans: ${panned.notes.join('; ')}`)
 for (const key of ['cameraX', 'cameraPair']) if (!FILM_GUIDE.includes(key)) problem(`the film guide has no recipe with "${key}"`)
 
@@ -766,7 +865,7 @@ for (const key of ['cameraX', 'cameraPair']) if (!FILM_GUIDE.includes(key)) prob
 // clip is as long as the clip, a dissolve shortens the reel by its seconds and never two scenes play when that
 // is asked, a clip keeps what it was cut to, and everything wrong is told at once with the clip it is in.
 // A new kind of clip fails here until it has a film below
-const CLIP_FILMS = { film: { duration: 4, intro: false }, fractal: { duration: 4, target: 'spiral', depth: 6 } }
+const CLIP_FILMS = { film: { duration: 4 }, fractal: { duration: 4, target: 'spiral', depth: 6 } }
 const reelOf = (what, reel) => attempt(what, () => planReel(reel))
 for (const kind of CLIP_KINDS) {
   if (!CLIP_FILMS[kind]) {
@@ -810,19 +909,16 @@ notReel('a reel with an unknown key', { clips: [{ film: CLIP_FILMS.film }], clip
 notReel('a clip with an unknown key', { clips: [{ film: CLIP_FILMS.film, form: 1 }] })
 notReel('a transition with an unknown key', { clips: [{ film: CLIP_FILMS.film, transition: { kind: 'black', second: 1 } }] })
 notReel('a reel of too many clips', { clips: Array.from({ length: MAX_REEL_CLIPS + 1 }, () => ({ film: CLIP_FILMS.film })) })
-const several = notReel('a reel with mistakes in two clips', { clips: [{ film: { duration: 4, intro: false, nope: 1 } }, { fractal: { duration: 4, target: 'nowhere' } }] })
+const several = notReel('a reel with mistakes in two clips', { clips: [{ film: { duration: 4, nope: 1 } }, { fractal: { duration: 4, target: 'nowhere' } }] })
 if (several && !(several.includes('clips[0].') && several.includes('clips[1].'))) problem(`a reel with mistakes in two clips does not tell both with their clip: ${several}`)
 if (!isReel({ clips: [] }) || isReel({ duration: 4 })) problem('a description is not told from a reel by its clips')
 
 // 9. The map names every knob, and names nothing that is gone. In references/knobs.md a name in
-// backticks is a key, a layer, a preset, a font, a size or a caption place, and nothing else
+// backticks is a key, a choice's option, a preset, a font, a size or a caption place, and nothing else
 const mapPath = path.join(here, '..', 'references', 'knobs.md')
 const known = {
   setting: ALL_SETTING_KEYS,
-  'intro parameter': INTRO_KEYS,
-  'intro layer': [...INTRO_LAYERS],
   preset: presetNames,
-  'intro preset': introPresetNames,
   'title font': Object.keys(TITLE_FONTS),
   'caption font': [...CAPTION_FONTS],
   'way a caption arrives': [...CAPTION_REVEALS],
@@ -840,16 +936,76 @@ if (!fs.existsSync(mapPath)) {
       if (!named.has(name)) problem(`knobs.md does not name the ${kind} \`${name}\``)
     }
   }
-  const everyName = new Set(Object.values(known).flat())
+  // An option of a choice may be named, and need not be: describe lists them
+  const everyName = new Set([...Object.values(known).flat(), ...choiceKeys.flatMap(key => SLIDERS[key].options), ...SCRIPT_WORDS])
   // A file the map points at (a film, a script) is held to being there, from the repository or the skill
   const isFile = name => /[\\/]/.test(name) || /\.(js|mjs|ts|tsx|json|md|mp4)$/.test(name)
   const skillDir = path.dirname(path.dirname(mapPath))
   for (const name of named) {
     if (isFile(name)) {
       if (![root, skillDir].some(dir => fs.existsSync(path.join(dir, name)))) problem(`knobs.md names the file \`${name}\`, which is not there`)
-    } else if (!everyName.has(name)) problem(`knobs.md names \`${name}\`, which is no key, layer, preset, font, size or caption place of the scene`)
+    } else if (!everyName.has(name)) problem(`knobs.md names \`${name}\`, which is no key, option, preset, font, size or caption place of the scene`)
   }
 }
+
+// 10. Every film of films/ plans: a key, a word or a setting that is gone is found here, in the film that
+// still uses it, with its line. A reel's clips are planned one by one with the input the reel hands them;
+// a film's posters, takes and voices are films too
+let filmsPlanned = 0
+{
+  const filmsDir = path.join(root, 'films')
+  let planned = 0
+  const planOne = (file, kind, input, label) => {
+    const text = attempt(label, () => fs.readFileSync(path.join(root, file), 'utf8'))
+    if (text === undefined) return
+    const script = file.endsWith('.js')
+    const film = script ? text : attempt(label, () => JSON.parse(text))
+    if (film === undefined) return
+    if (!script && Array.isArray(film.clips)) {
+      film.clips.forEach((clip, index) => {
+        const where = `${label}, clip ${index + 1}`
+        for (const clipKind of ['film', 'fractal']) {
+          const part = clip[clipKind]
+          if (typeof part === 'string') planOne(part, clipKind, clip.input ?? {}, `${where} (${part})`)
+          else if (part) {
+            planned++
+            attempt(where, () => clipKind === 'fractal' ? planFractal(part) : planFilm(part))
+          }
+        }
+      })
+      return
+    }
+    planned++
+    attempt(label, () => kind === 'fractal'
+      ? planFractal(script ? writeFractal(film, input).film : film)
+      : planFilm(script ? writeFilm(film, input).film : film))
+  }
+  for (const name of fs.readdirSync(filmsDir)) {
+    const dir = path.join(filmsDir, name)
+    const metaFile = path.join(dir, 'meta.json')
+    if (!fs.statSync(dir).isDirectory() || !fs.existsSync(metaFile)) continue
+    const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
+    planOne(`films/${name}/${meta.film}`, meta.kind, {}, `films/${name}`)
+    for (const part of ['voices', 'posters']) {
+      const folder = path.join(dir, part)
+      if (!fs.existsSync(folder)) continue
+      for (const file of fs.readdirSync(folder).filter(file => /\.(js|json)$/.test(file))) {
+        planOne(`films/${name}/${part}/${file}`, meta.kind === 'fractal' ? 'fractal' : 'film', {}, `films/${name}/${part}/${file}`)
+      }
+    }
+    const takes = path.join(dir, 'takes')
+    if (!fs.existsSync(takes)) continue
+    for (const take of fs.readdirSync(takes)) {
+      const takeMeta = path.join(takes, take, 'meta.json')
+      if (!fs.existsSync(takeMeta)) continue
+      const { film, kind } = JSON.parse(fs.readFileSync(takeMeta, 'utf8'))
+      planOne(`films/${name}/takes/${take}/${film}`, kind, {}, `films/${name}/takes/${take}`)
+    }
+  }
+  if (planned < 20) problem(`only ${planned} films of films/ were planned; update this check`)
+  filmsPlanned = planned
+}
+
 
 if (process.argv.includes('--keys')) {
   const list = (title, names) => console.log(`${title} (${names.length}): ${names.join(' ')}\n`)
@@ -859,14 +1015,9 @@ if (process.argv.includes('--keys')) {
   list('Shapes', shapeKeys)
   list('Other settings', otherKeys)
   list('Kept per device, not in presets or films', DEVICE_KEYS)
-  list('Intro parameters', INTRO_KEYS)
-  list('Intro choices (set, not keyframed)', choiceKeys)
-  list('Intro parameters shadowed in film tracks by a setting of the same name', shadowed)
-  list('Intro layers', [...INTRO_LAYERS])
-  list('Layers that are events a film fires again', [...CUE_LAYERS])
-  list('Layers that are states a film only switches', stateLayers)
+  list('Choices (sliders over their options)', choiceKeys)
+  list('Words', textKeys)
   list('Presets', presetNames)
-  list('Intro presets', introPresetNames)
 }
 
 if (problems.length > 0) {
@@ -874,10 +1025,9 @@ if (problems.length > 0) {
   for (const text of problems) console.log(`  - ${text}`)
   process.exit(1)
 }
-console.log(`Every knob is within reach: ${sliderKeys.length} sliders, ${switchKeys.length} switches, ${settingColorKeys.length} colours, ${shapeKeys.length} shapes, ${otherKeys.length} other settings, ` +
-  `${INTRO_KEYS.length} intro parameters, ${INTRO_LAYERS.length} layers a film switches (${CUE_LAYERS.length} of them events it fires again), ` +
-  `${presetNames.length} presets, ${introPresetNames.length} intro presets. ` +
+console.log(`Every knob is within reach: ${sliderKeys.length} sliders (${choiceKeys.length} of them choices), ${switchKeys.length} switches, ${settingColorKeys.length} colours, ${shapeKeys.length} shapes, ${textKeys.length} text, ${otherKeys.length} other settings, ` +
+  `${presetNames.length} presets. ` +
   `The scene reads ${sceneReads.length} settings, all of them settable; knobs.md names every one. ` +
-  `A script says all of it in ${SCRIPT_WORDS.length} words. ` +
+  `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${filmsPlanned}). ` +
   `A fractal film falls into ${Object.keys(FRACTAL_TARGETS).length} targets in ${Object.keys(FRACTAL_PALETTES).length} palettes, ` +
   `moves ${FRACTAL_TRACK_KEYS.length} values along keyframes, and its script has ${FRACTAL_SCRIPT_WORDS.length} words.`)

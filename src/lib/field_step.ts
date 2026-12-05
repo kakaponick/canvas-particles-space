@@ -7,7 +7,7 @@
 // towards the camera, the pull of the holes within Gravity Reach with relativity's term (wellPull), the
 // orbital force, the turn of space round a spinning hole (spaceTurn), the speed Inertia keeps, the clock of
 // a far camera (ownClock), capture at the horizon and rebirth beyond it, the light a capture leaves in the
-// photon ring, the stroke's width and opacity and the reveal of the opening. A step is a kick, then a move:
+// photon ring, the stroke's width and opacity and the reveal behind a blast's matter front. A step is a kick, then a move:
 // the pull is taken where the particle stands and the speed it leaves moves it (stepSpace says why). A new
 // law of the particles is a few lines of stepFlat and of stepSpace. A third loop, stepSheet, moves what lives on the sheet
 // (Particles on Sheet): matter in the main hole's equator, drawn on the sheet's surface where it stands. A
@@ -468,7 +468,7 @@ ${STEP_DEFINES}
   // how far each is from the camera, its two places round the main hole in the hole's equator (along its two
   // directions and the height off it, CSS pixels seen straight on, for the sheet), how far to the far end of
   // the field it is and the share of its opacity it is shown at, then its own move on the screen and its
-  // distance from the opening's blast, both in CSS pixels
+  // distance from the blast, both in CSS pixels
   bool moved;
   vec4 strokeEnds;
   vec2 strokeAway;
@@ -1428,7 +1428,7 @@ ${SHAPE_SPOT_GLSL}
   // two ends (CSS pixels seen straight on), "distanceFactor" of the way to the far end of the field. On the
   // sheet it lies where the surface does over its two places in the main hole's equator ("inFrom", "inTo"),
   // as far as it rides there. "own" is how far the particle itself moved on the screen, whatever the camera
-  // did, and "fromBlast" its distance from the opening's blast, both in CSS pixels. An end of a stroke nearer
+  // did, and "fromBlast" its distance from the blast, both in CSS pixels. An end of a stroke nearer
   // the camera than the nearer black hole (s_frontAway, 0 in the flat mode) is in front of the holes, and
   // within Front Depth behind that it stays in front while the share seen through the lens there is below
   // the particle's own (ownShare). The renderer draws what is in front into the layer the lens does not
@@ -1451,7 +1451,7 @@ ${SHAPE_SPOT_GLSL}
     float lit = spread > 0.0 ? (spread + 1.0) * pow(ownLight(), spread) : 1.0;
     float opacity = max(min(depthFactor * drift.w * pulse * s_baseBrightness * lit, s_maxOpacity), s_minOpacity) * s_opacityScale * shown;
 
-    // Only particles within reach of the explosion are drawn (the opening's shockwave)
+    // Only particles within reach of the explosion are drawn (the blast's matter front)
     if (s_revealing > 0.5) {
       if (fromBlast > s_revealRadius) return;
       opacity *= min((s_revealRadius - fromBlast) / max(s_revealFeather, 1.0), 1.0);
@@ -2092,7 +2092,7 @@ ${SHAPE_SPOT_GLSL}
     }
     if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(seenTo.z);
     strokeLook = vec2(min(seenTo.z / s_farZ, 1.0), shown);
-    // The opening reveals the field by the true distance from the blast, which happened at the hole's depth
+    // A blast reveals the field by the true distance from it, which happened at the hole's depth
     // where the flat view shows it, in CSS pixels at that depth
     vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, pivot);
     strokeMeasure = vec2(own, length(at - blast) / worldPerPixel);

@@ -3,7 +3,6 @@
   "fps": 60,
   "size": "1080p",
   "seed": 11,
-  "intro": false,
   "warmup": 10,
   "settings": {
     "blackHoleSize": 3,

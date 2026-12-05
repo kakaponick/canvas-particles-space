@@ -498,7 +498,7 @@ function fitCaption (ctx: CanvasRenderingContext2D, plan: CaptionPlan, caption: 
       const longest = (run: CaptionRun) => {
         if (!run.value) return run.text
         const name = run.value.key
-        const track = caption.values[name] ?? plan.tracks.find(entry => entry.key === name && entry.target !== 'layers')
+        const track = caption.values[name] ?? plan.tracks.find(entry => entry.key === name)
         const seen = name === 'seconds' ? [plan.duration] : [captionValue(plan, caption, name, time), ...(track ? track.values : [])]
         return seen.map(value => write(run, value)).reduce((long, written) => written.length > long.length ? written : long)
       }

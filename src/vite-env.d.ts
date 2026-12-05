@@ -6,3 +6,10 @@ declare module 'virtual:film-times' {
   const times: { films: Record<string, number>, scratch: Record<string, number> }
   export default times
 }
+
+// The page's opening as planned when the page is built (openingFilm in vite.config.ts): what
+// src/lib/opening.ts plays
+declare module 'virtual:opening' {
+  const opening: import('./lib/opening').OpeningPlan
+  export default opening
+}

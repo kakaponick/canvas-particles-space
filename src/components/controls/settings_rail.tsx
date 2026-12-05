@@ -10,7 +10,7 @@ import { CATEGORY_PICKER_ID, pickerTriggerId } from './settings_picker_ids'
 
 // Below this width the panel is a sheet along the bottom of the screen (control_panel.tsx), with no room
 // for a rail: a category's name opens the list of them instead. Tailwind's md, where the panel with its
-// rail open and the scene toolbar no longer fit side by side, and where the intro debugger moves over (index.css)
+// rail open and the scene toolbar no longer fit side by side
 const NARROW = '(max-width: 767px)'
 
 function useNarrow () {

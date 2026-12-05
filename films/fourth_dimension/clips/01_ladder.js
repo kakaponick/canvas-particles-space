@@ -54,7 +54,7 @@ film({
     ]
   }
 })
-set({ fade: 1, letterbox: 0.11, filmHold: 1, vignette: 0.4, filmGrain: 0.04 })
+set({ fade: 1, letterbox: 0.11, vignette: 0.4, filmGrain: 0.04 })
 
 const ASPECT = 9 / 16
 const YAW = 0.52

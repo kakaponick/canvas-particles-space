@@ -3,18 +3,14 @@ import { Clapperboard } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useFilmStore } from '../store/film_store'
 import { useFractalStore } from '../store/fractal_store'
-import { useIntroDebugStore } from '../store/intro_debug_store'
 import { FILMS_PANEL_ID, FILM_PARAM } from '../lib/film_page'
-import { isToggleShortcut, toggleIntroDebugger } from '../lib/intro_dock'
-import { loadFilmMode, loadFilmSession, loadFractalMode, loadIntroDebugger } from '../lib/mode_chunks'
+import { loadFilmMode, loadFilmSession, loadFractalMode } from '../lib/mode_chunks'
 
-// What of the film and Mandelbrot modes and the intro debugger the page holds from the start: the toolbar's
-// Films button, the drop that opens a film, the intro debugger's key, and the places they stand in. The modes
-// and the dock themselves (film_mode.tsx with its player, library and session, fractal_mode.tsx,
-// intro_debugger.tsx with its tracks) are chunks of their own (mode_chunks.ts), fetched in idle time once the
-// page is up and mounted the first time they open, so the page's first script carries none of them
+// What of the film and Mandelbrot modes the page holds from the start: the toolbar's Films button, the drop
+// that opens a film, and the places they stand in. The modes themselves (film_mode.tsx with its player,
+// library and session, fractal_mode.tsx) are chunks of their own (mode_chunks.ts), fetched in idle time once
+// the page is up and mounted the first time they open, so the page's first script carries none of them
 
-const IntroDebuggerChunk = lazy(loadIntroDebugger)
 const FilmModeChunk = lazy(loadFilmMode)
 const FilmNoteChunk = lazy(() => loadFilmMode().then(module => ({ default: module.FilmSettingsNote })))
 const FractalModeChunk = lazy(loadFractalMode)
@@ -44,23 +40,6 @@ export function FilmSettingsNote () {
   const shown = useFilmStore(state => state.open && state.tweaking)
   if (!shown) return null
   return <Suspense fallback={null}><FilmNoteChunk /></Suspense>
-}
-
-// The intro debugger's dock. Until it first opens, Alt+Shift+D is answered here; from then on the dock answers it
-export function IntroDebugger () {
-  const opened = useOpenedOnce(useIntroDebugStore(state => state.open))
-  useEffect(() => {
-    if (opened) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!isToggleShortcut(event)) return
-      event.preventDefault()
-      if (!event.repeat) toggleIntroDebugger()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [opened])
-  if (!opened) return null
-  return <Suspense fallback={null}><IntroDebuggerChunk /></Suspense>
 }
 
 // The toolbar button, the one place the mode opens and closes. While Settings stands for the film the

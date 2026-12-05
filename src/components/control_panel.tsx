@@ -9,13 +9,11 @@ import {
   SheetTrigger
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import { ChartGantt, Settings, Maximize, Minimize } from 'lucide-react'
+import { Settings, Maximize, Minimize } from 'lucide-react'
 import SettingsBody from './settings_body'
 import { cn, isTextEntry } from '@/lib/utils'
-import { useIntroDebugStore } from '../store/intro_debug_store'
 import { useParticleStore } from '../store/particle_store'
 import { MeasuredFps } from './controls/frame_rate_control'
-import { INTRO_DOCK_ID, closeIntroDebugger, isInDock, toggleIntroDebugger } from '../lib/intro_dock'
 import HintMenu from './controls/hint_menu'
 import { SETTINGS_PANE_ID, SettingsSearch } from './controls/settings_pane'
 import { useSettingsNav } from '../store/settings_nav_store'
@@ -40,31 +38,6 @@ const SCENE_BUTTON = cn(
   'focus-visible:ring-2 focus-visible:ring-neon-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-bg-dark'
 )
 
-// A leaf, so opening and closing the dock re-renders this button and nothing else
-function IntroDebuggerToggle () {
-  const open = useIntroDebugStore(state => state.open)
-  return (
-    <Button
-      variant="outline"
-      size="icon"
-      data-intro-toggle=""
-      aria-label="Intro debugger"
-      aria-expanded={open}
-      aria-controls={open ? INTRO_DOCK_ID : undefined}
-      aria-keyshortcuts="Alt+Shift+D"
-      title={open ? 'Close intro debugger (Alt+Shift+D)' : 'Intro debugger (Alt+Shift+D)'}
-      onClick={toggleIntroDebugger}
-      className={SCENE_BUTTON}
-    >
-      <ChartGantt aria-hidden="true" className="h-4 w-4" />
-    </Button>
-  )
-}
-
-// The frame rate on the scene itself, while FPS Counter in Playback is on. A readout, not a button: no
-// border and no glow, only a dark backing so it reads over a bright scene, and a fixed width so the buttons
-// beside it do not move as the digits change. This leaf follows the switch and MeasuredFps the number, so
-// neither re-renders the toolbar
 function SceneFps () {
   const shown = useParticleStore(state => state.fpsCounter)
   if (!shown) return null
@@ -119,8 +92,8 @@ function makeSettingsHost () {
   return host
 }
 
-// The panel takes the width of its rail and its pane (settings_width.ts); the intro debugger moves over by
-// as much (index.css), following the panel as it widens or narrows
+// The panel takes the width of its rail and its pane (settings_width.ts); a dock along the bottom moves over
+// by as much (index.css), following the panel as it widens or narrows
 const panelWidth = new ResizeObserver(([entry]) => {
   document.documentElement.style.setProperty('--settings-width', `${entry.target.getBoundingClientRect().width}px`)
 })
@@ -196,7 +169,7 @@ function ControlPanel () {
     }
   }, [])
 
-  // Tells the page Settings is open, so the intro debugger can move over on a wide screen (index.css)
+  // Tells the page Settings is open, so a dock along the bottom can move over on a wide screen (index.css)
   useEffect(() => {
     const root = document.documentElement
     if (isOpen) root.dataset.settingsOpen = ''
@@ -204,14 +177,12 @@ function ControlPanel () {
     return () => { delete root.dataset.settingsOpen }
   }, [isOpen])
 
-  // The open panel closes on Escape by itself and marks the key as handled; this opens it again. Escape in
-  // the intro debugger never opens it: there the key only ever dismisses. A slash opens the panel, or keeps it
+  // The open panel closes on Escape by itself and marks the key as handled; this opens it again. A slash opens the panel, or keeps it
   // open, with the focus in its search; while the films panel is open the slash is the film library's
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.key !== 'Escape' && event.key !== '/') || event.defaultPrevented || event.repeat) return
       if (event.ctrlKey || event.altKey || event.metaKey || isTextEntry(event.target)) return
-      if (event.target instanceof Element && event.target.closest('[data-intro-dock]')) return
       if (event.key === '/') {
         const films = useFilmStore.getState()
         if (films.open && !films.tweaking) return
@@ -238,7 +209,6 @@ function ControlPanel () {
       <div ref={followToolbar} role="group" aria-label="Scene controls" className="fixed right-3 top-3 z-[60] flex gap-2">
         <SceneFps />
         <FilmToggle className={SCENE_BUTTON} />
-        <IntroDebuggerToggle />
         {/* The trigger toggles: it opens Settings and, pressed again, closes it */}
         <SheetTrigger asChild>
           <Button
@@ -271,8 +241,7 @@ function ControlPanel () {
         hideClose
         onInteractOutside={keepOpen}
         onKeyDown={leaveAtTheEnd}
-        // Escape closes the panel the focus is in: in a text field or on a pending confirmation it is theirs, and
-        // in the intro debugger it closes the debugger, not Settings
+        // Escape closes the panel the focus is in: in a text field or on a pending confirmation it is theirs
         onEscapeKeyDown={(event) => {
           if (keepsEscape(event.target)) {
             event.preventDefault()
@@ -281,9 +250,6 @@ function ControlPanel () {
             event.preventDefault()
             searchRef.current?.focus()
             searchRef.current?.select()
-          } else if (isInDock(event.target)) {
-            event.preventDefault()
-            closeIntroDebugger()
           }
         }}
         // Open on the panel itself rather than on its first control, so no focus ring greets a mouse user; the
@@ -295,7 +261,7 @@ function ControlPanel () {
           openToSearch.current = false
         }}
         // Back to the Settings button only when the focus was in the panel, which is gone by now; focus that
-        // is elsewhere, such as on the toolbar or in the intro debugger, stays where it is
+        // is elsewhere, such as on the toolbar, stays where it is
         onCloseAutoFocus={(event) => {
           if (document.activeElement && document.activeElement !== document.body) event.preventDefault()
         }}

@@ -3,7 +3,6 @@
   "fps": 30,
   "size": "1080p",
   "seed": 11,
-  "intro": false,
   "settings": {
     "trailIntensity": 0,
     "baseSpeed": 0,

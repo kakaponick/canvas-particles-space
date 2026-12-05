@@ -3,7 +3,10 @@
   "fps": 30,
   "size": "1080p",
   "seed": 7,
+  "warmup": 0,
   "settings": {
+    "blastBirth": 1, "blackHoleFormed": 0, "lensingFormed": 0, "ringFormed": 0, "skyLight": 0.35, "fieldAtHole": 1,
+    "title": 1, "titlePush": 0, "titleText": "НОВЫЕ\nВОЗМОЖНОСТИ",
     "threeD": false,
     "blackHoleSize": 6.5,
     "lensingTraced": false,
@@ -12,11 +15,17 @@
     "gridDepth": 3,
     "companionWaves": 2
   },
-  "intro": {
-    "at": 0,
-    "title": "НОВЫЕ\nВОЗМОЖНОСТИ"
-  },
   "tracks": {
+    "skyLight": [[0, 0.35], [1.5, 1]],
+    "star": [[0.1, 0], [0.6, 1, "linear"], [0.6, 0, "hold"]],
+    "blast": [[0.6, 0], [30.6, 30, "linear"]],
+    "lensingFormed": [[1, 0], [1.95, 1]],
+    "blackHoleFormed": [[1.3, 0], [1.75, 1, "out"]],
+    "ringFormed": [[1.4, 0], [1.9, 1]],
+    "ringing": [[1.75, 0], [30.6, 28.85, "linear"]],
+    "titlePush": [[0.6, 0], [5.3, 0.05, "out"]],
+    "titleLeave": [[2.9, 0], [5.3, 1, "linear"]],
+    "fieldAtHole": [[2.6, 1], [5.8, 0]],
     "cameraZoom": [[8, 1], [11, 2.4], [14.5, 2.4], [17, 1]],
     "lensingReach": [[16, 0], [18.5, 1], [22, 1], [23.5, 0]],
     "lensingRotation": [[16, 0.15], [18.5, 0], [22, 0], [23.5, 0.15]],

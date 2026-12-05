@@ -102,6 +102,12 @@
       "agent": "Claude (claude.ai)",
       "at": "2026-12-02",
       "did": "Clip 10: solids seen as a camera sees them (its clock, exact lensing with a second picture, redshift); camera orbits from behind the line to the hole's far side"
+    },
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-06",
+      "did": "moved onto the film format where the blast, the ringdown and the title are settings on a clock"
     }
   ],
   "audio": {

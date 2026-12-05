@@ -10,6 +10,12 @@
       "agent": "Claude Code",
       "at": "2026-12-06",
       "did": "wrote the film from an antialgorithm seed (satellite image, colours of food, seen from straight above, type set vertically, swap, a team that does not get along)"
+    },
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-06",
+      "did": "moved onto the film format where the blast, the ringdown and the title are settings on a clock"
     }
   ]
 }

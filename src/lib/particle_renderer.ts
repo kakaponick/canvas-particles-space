@@ -95,7 +95,7 @@ const TRACE_CAPACITY = TRACE_ROWS * MAX_ORBITERS
 // Rows of the stars there are the ring is first given room for, about ten seconds of them
 const FIRST_TRACE_ROWS = 640
 // The levels of the nebula's noise its clouds start at with Sparseness 0 (haze everywhere) and 1 (a few
-// thin wisps), the same span the opening's dust takes
+// thin wisps), the same span the blast's dust takes
 const NEBULA_LEVEL_LOW = 0.2
 const NEBULA_LEVEL_HIGH = 0.62
 
@@ -514,12 +514,12 @@ export interface CompositeSettings {
   // which each level's size on the screen is measured against
   gridDecades: number
   gridSide: number
-  // Colours of the intro, 0xRRGGBB
-  colorFlash: number
-  colorLight: number
-  colorDust: number
-  colorTitle: number
-  colorEmber: number
+  // Colours of the blast and of the title
+  colorFlash: SceneColor
+  colorLight: SceneColor
+  colorDust: SceneColor
+  colorTitle: SceneColor
+  colorEmber: SceneColor
   // Camera and film
   cameraZoom: number
   // The point of the frame the zoom leaves where it is
@@ -815,12 +815,6 @@ function setUniform2f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: nu
 }
 
 // A colour arrives as 0xRRGGBB
-function setUniformColor (gl: WebGL2RenderingContext, uniform: CachedUniform, color: number) {
-  if (uniform.x === color) return
-  uniform.x = color
-  gl.uniform3f(uniform.location, (color >> 16 & 255) / 255, (color >> 8 & 255) / 255, (color & 255) / 255)
-}
-
 function setUniform3f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number) {
   if (uniform.x === x && uniform.y === y && uniform.z === z) return
   uniform.x = x
@@ -858,7 +852,7 @@ function getUniforms<T extends string> (gl: WebGL2RenderingContext, program: Web
  *    goes into a second scene texture, faded the same way, and a second layer of lines: one draw
  *    writes both targets, each stroke into the one on its side,
  * 3. composites the scene to the screen through the black hole shader, which also lays the
- *    intro title behind the lens so it bends like starlight, and lays the front layers over the holes
+ *    title behind the lens so it bends like starlight, and lays the front layers over the holes
  *    where the pixel is, unbent and uncovered,
  * 4. while the space sheet is on, draws its lines over the frame, keeping the brighter of the two.
  * Returns null when a program fails to build.
@@ -1840,11 +1834,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform2f(gl, u.titleDustCut, title.dustLow, Math.max(title.dustHigh, title.dustLow + 0.001))
       setUniform3f(gl, u.titleBurnEdge, title.burnMix, 1 - title.burnMix, Math.max(title.burnEdge, 0.001))
     }
-    setUniformColor(gl, u.colorFlash, settings.colorFlash)
-    setUniformColor(gl, u.colorLight, settings.colorLight)
-    setUniformColor(gl, u.colorDust, settings.colorDust)
-    setUniformColor(gl, u.colorTitle, settings.colorTitle)
-    setUniformColor(gl, u.colorEmber, settings.colorEmber)
+    setUniform3f(gl, u.colorFlash, settings.colorFlash.r, settings.colorFlash.g, settings.colorFlash.b)
+    setUniform3f(gl, u.colorLight, settings.colorLight.r, settings.colorLight.g, settings.colorLight.b)
+    setUniform3f(gl, u.colorDust, settings.colorDust.r, settings.colorDust.g, settings.colorDust.b)
+    setUniform3f(gl, u.colorTitle, settings.colorTitle.r, settings.colorTitle.g, settings.colorTitle.b)
+    setUniform3f(gl, u.colorEmber, settings.colorEmber.r, settings.colorEmber.g, settings.colorEmber.b)
     setUniform1f(gl, u.cameraZoom, Math.max(settings.cameraZoom, 0.05))
     setUniform2f(gl, u.zoomCenter, settings.zoomX * ratio, settings.zoomY * ratio)
     setUniform4f(gl, u.layerZoom, layerZoomX * ratio, layerZoomY * ratio, layerZoom, 0)

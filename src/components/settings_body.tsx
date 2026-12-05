@@ -5,7 +5,7 @@ import { FLOW_KEYS } from '../lib/flows'
 import ColorPalette from './controls/color_palette'
 import SettingSlider from './controls/setting_slider'
 import SettingColor from './controls/setting_color'
-import SettingShape from './controls/setting_shape'
+import SettingShape, { SettingText } from './controls/setting_shape'
 import ColorPickerInput from './controls/color_picker_input'
 import SettingsSection, { SettingsFine, SettingsGroup, SettingsRow, SettingsSearchable, SettingsSwitch } from './controls/settings_section'
 import SettingsRail, { CategoryPicker } from './controls/settings_rail'
@@ -35,7 +35,7 @@ function BackgroundColorControl () {
   )
 }
 
-// A setting, not a transport: the intro debugger has its own PLAY, so this one reads ON/OFF like the others
+// A setting, not a transport, so this one reads ON/OFF like the others
 function MotionRow () {
   const isPaused = useParticleStore(state => state.isPaused)
   const togglePause = useParticleStore(state => state.togglePause)
@@ -385,6 +385,7 @@ function SettingsBody () {
             <SettingColor field="whiteHoleColor" />
           </SettingsGroup>
           <SettingsFine>
+            <SettingSlider field="blackHoleFormed" />
             {/* The groups above, each continued: the spin's drag (its sweep, its push along the sight, its
               fall, the axis it gives the swirl), how the pull falls, then how the hole follows the cursor */}
             <SettingsGroup label="Spin">
@@ -533,6 +534,7 @@ function SettingsBody () {
             <SettingSlider field="ringFlowSpeed" />
           </SettingsGroup>
           <SettingsFine>
+            <SettingSlider field="ringFormed" />
             {/* The line, the glow's shape, then what each thing that falls in leaves: a particle of the field,
               an orbiting star, a flow */}
             <SettingsGroup label="Line">
@@ -582,6 +584,7 @@ function SettingsBody () {
             </SettingsGroup>
           </StylizedLens>
           <SettingsFine>
+            <SettingSlider field="lensingFormed" />
             <StylizedLens repeat>
               <SettingSlider field="lensingBubble" />
             </StylizedLens>
@@ -698,6 +701,227 @@ function SettingsBody () {
               <SettingSlider field="flowTraceBeam" />
               <SettingSlider field="flowTraceTint" />
               <SettingSlider field="flowTraceHeat" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="supernova">
+          {/* Its clock and the star before it, then each part of the blast in the order it happens: the star, the glare, the light front and the dust it lights, the matter behind it, the core left, the camera's jolt */}
+          <SettingSlider field="blast" />
+          <SettingSlider field="star" />
+          <SettingsGroup label="Star">
+            <SettingSlider field="starPeakGlow" />
+            <SettingSlider field="starRadiusStart" />
+            <SettingSlider field="starRadiusGrowth" />
+            <SettingColor field="colorFlash" />
+          </SettingsGroup>
+          <SettingsGroup label="Glare">
+            <SettingSlider field="glarePeak" />
+            <SettingSlider field="glareRise" />
+            <SettingSlider field="glareDecay" />
+            <SettingSlider field="glareRadius" />
+            <SettingSlider field="exposureDip" />
+          </SettingsGroup>
+          <SettingsGroup label="Light Front">
+            <SettingSlider field="lightPower" />
+            <SettingSlider field="lightCrossTime" />
+            <SettingSlider field="lightPowerDecay" />
+            <SettingSlider field="lightWidth" />
+            <SettingSlider field="lightDustContrast" />
+            <SettingColor field="colorLight" />
+          </SettingsGroup>
+          <SettingsGroup label="Dust Echo">
+            <SettingSlider field="echoPower" />
+            <SettingSlider field="echoPowerDecay" />
+            <SettingSlider field="echoDecay" />
+            <SettingSlider field="echoFloor" />
+            <SettingColor field="colorDust" />
+          </SettingsGroup>
+          <SettingsGroup label="Dust">
+            <SettingSlider field="dustScale" />
+            <SettingSlider field="dustThreshold" />
+            <SettingSlider field="dustShock" />
+            <SettingSlider field="dustBlow" />
+            <SettingSlider field="dustDrift" />
+            <SettingSlider field="dustSweep" />
+          </SettingsGroup>
+          <SettingsGroup label="Matter Wave">
+            <SettingSlider field="matterSpeed" />
+            <SettingSlider field="waveRefraction" />
+            <SettingSlider field="waveWidth" />
+            <SettingSlider field="burstPeak" />
+            <SettingSlider field="burstCurve" />
+            <SettingSlider field="blastBirth" />
+            <SettingSlider field="revealFeather" />
+          </SettingsGroup>
+          <SettingsGroup label="Core">
+            <SettingSlider field="remnantAt" />
+            <SettingSlider field="remnantDecay" />
+            <SettingSlider field="redshiftDuration" />
+            <SettingSlider field="remnantRadius" />
+            <SettingColor field="colorEmber" />
+          </SettingsGroup>
+          <SettingsGroup label="Camera Jolt">
+            <SettingSlider field="cameraKick" />
+            <SettingSlider field="shakeAmount" />
+            <SettingSlider field="shakeDecay" />
+          </SettingsGroup>
+          <SettingsFine>
+            <SettingsGroup label="Star">
+              <SettingSlider field="starChargeEase" />
+            </SettingsGroup>
+            <SettingsGroup label="Light Front">
+              <SettingSlider field="lightReach" />
+            </SettingsGroup>
+            <SettingsGroup label="Dust Echo">
+              <SettingSlider field="echoHoldThin" />
+              <SettingSlider field="echoHoldThick" />
+              <SettingSlider field="echoSwell" />
+              <SettingSlider field="echoSwellMin" />
+              <SettingSlider field="echoReach" />
+              <SettingSlider field="echoTintEase" />
+            </SettingsGroup>
+            <SettingsGroup label="Dust">
+              <SettingSlider field="dustBlowTime" />
+              <SettingSlider field="dustDriftAngle" />
+              <SettingSlider field="dustShockOffset" />
+              <SettingSlider field="dustShockSharpness" />
+              <SettingSlider field="dustShockTint" />
+            </SettingsGroup>
+            <SettingsGroup label="Dust Clouds">
+              <SettingSlider field="dustLayers" />
+              <SettingSlider field="dustFineness" />
+              <SettingSlider field="dustRoughness" />
+              <SettingSlider field="dustWarp" />
+              <SettingSlider field="dustWarpScale" />
+              <SettingSlider field="dustEdge" />
+              <SettingSlider field="dustContrast" />
+              <SettingSlider field="dustGrain" />
+              <SettingSlider field="dustGrainSize" />
+            </SettingsGroup>
+            <SettingsGroup label="Core">
+              <SettingSlider field="remnantEmberAt" />
+              <SettingSlider field="remnantWhiteness" />
+              <SettingSlider field="remnantDeep" />
+              <SettingSlider field="remnantDim" />
+            </SettingsGroup>
+            <SettingsGroup label="Camera Jolt">
+              <SettingSlider field="cameraKickDecay" />
+              <SettingSlider field="shakeRate" />
+              <SettingSlider field="shakeSecond" />
+              <SettingSlider field="shakeSecondRate" />
+              <SettingSlider field="shakeVertical" />
+            </SettingsGroup>
+          </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="ringdown">
+          {/* Its clock, the wobble's size, pitch and length, the ring's flicker and the wave it sends out */}
+          <SettingSlider field="ringing" />
+          <SettingSlider field="ringdownAmplitude" />
+          <SettingSlider field="ringdownPitch" />
+          <SettingSlider field="ringdownLength" />
+          <SettingSlider field="ringFlicker" />
+          <SettingSlider field="gravityWaveGain" />
+        </SettingsSection>
+
+        <SettingsSection id="title">
+          {/* Its words and face, how far it has arrived and left and the ways it does, then its type, its light and its fall into the hole */}
+          <SettingText field="titleText" />
+          <SettingSlider field="titleFont" />
+          <SettingSlider field="titleUppercase" />
+          <SettingSlider field="title" />
+          <SettingSlider field="titleLeave" />
+          <SettingSlider field="titleEntrance" />
+          <SettingSlider field="titleExit" />
+          <SettingsGroup label="Type">
+            <SettingSlider field="titleOffset" />
+            <SettingSlider field="titleSize" />
+            <SettingSlider field="titleWeight" />
+            <SettingSlider field="titleTracking" />
+            <SettingColor field="colorTitle" />
+          </SettingsGroup>
+          <SettingsGroup label="Light">
+            <SettingSlider field="titleGlow" />
+            <SettingSlider field="titleFlash" />
+            <SettingSlider field="titleCooling" />
+            <SettingSlider field="titleDust" />
+            <SettingSlider field="titlePush" />
+            <SettingSlider field="titleHalo" />
+            <SettingSlider field="titleHaloRadius" />
+            <SettingSlider field="titleStreak" />
+            <SettingSlider field="titleFringe" />
+          </SettingsGroup>
+          <SettingsGroup label="Fall">
+            <SettingSlider field="titleGrain" />
+            <SettingSlider field="titleFallEase" />
+            <SettingSlider field="titleDrift" />
+            <SettingSlider field="titleTidal" />
+            <SettingSlider field="titleSwirl" />
+            <SettingSlider field="titleSpiral" />
+            <SettingSlider field="titleSpread" />
+            <SettingSlider field="titleStream" />
+            <SettingSlider field="titleOrder" />
+          </SettingsGroup>
+          <SettingsGroup label="Fall Light">
+            <SettingSlider field="titleTrail" />
+            <SettingSlider field="titleHeat" />
+            <SettingSlider field="titleRedshift" />
+          </SettingsGroup>
+          <SettingsFine>
+            <SettingsGroup label="Type">
+              <SettingSlider field="titleLineHeight" />
+              <SettingSlider field="titleMaxWidth" />
+              <SettingSlider field="titleMargin" />
+            </SettingsGroup>
+            <SettingsGroup label="Arriving">
+              <SettingSlider field="titleInOversize" />
+              <SettingSlider field="titleInEase" />
+              <SettingSlider field="titleRiseEase" />
+              <SettingSlider field="titleRiseLitBy" />
+            </SettingsGroup>
+            <SettingsGroup label="Leaving">
+              <SettingSlider field="titleFlyGrowth" />
+              <SettingSlider field="titleFlyEase" />
+              <SettingSlider field="titleFlyFadeAt" />
+              <SettingSlider field="titleOutGrowth" />
+              <SettingSlider field="titleOutEase" />
+              <SettingSlider field="titleFallFadeAt" />
+            </SettingsGroup>
+            <SettingsGroup label="Fall">
+              <SettingSlider field="titlePullLimit" />
+              <SettingSlider field="titleSpeckSize" />
+              <SettingSlider field="titleCurrentSize" />
+              <SettingSlider field="titleCurrentContrast" />
+              <SettingSlider field="titleBeyondSpeed" />
+              <SettingSlider field="titleWink" />
+              <SettingSlider field="titleOrderReach" />
+              <SettingSlider field="titleCaptureEdge" />
+              <SettingSlider field="titleReachFade" />
+            </SettingsGroup>
+            <SettingsGroup label="Spiral">
+              <SettingSlider field="titleSpiralRadius" />
+              <SettingSlider field="titleSpiralMin" />
+              <SettingSlider field="titleSpiralMax" />
+            </SettingsGroup>
+            <SettingsGroup label="Burn">
+              <SettingSlider field="titleBurnGrain" />
+              <SettingSlider field="titleBurnFine" />
+              <SettingSlider field="titleBurnEnds" />
+              <SettingSlider field="titleBurnRim" />
+              <SettingSlider field="titleBurnRimWidth" />
+              <SettingSlider field="titleBurnMix" />
+              <SettingSlider field="titleBurnEdge" />
+            </SettingsGroup>
+            <SettingsGroup label="Dust">
+              <SettingSlider field="titleDustSize" />
+              <SettingSlider field="titleDustClumps" />
+              <SettingSlider field="titleDustLow" />
+              <SettingSlider field="titleDustHigh" />
+            </SettingsGroup>
+            <SettingsGroup label="Fall Light">
+              <SettingSlider field="titleTrailCopies" />
+              <SettingSlider field="titleTrailLag" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
@@ -942,6 +1166,8 @@ function SettingsBody () {
               <SettingSlider field="starsFaintest" />
               <SettingSlider field="starsTwinkle" />
               <SettingSlider field="starsTwinkleSpeed" />
+              <SettingSlider field="starFlare" />
+              <SettingSlider field="starFlareDecay" />
             </SettingsGroup>
             <SettingsGroup label="Placement">
               <SettingSlider field="starsPlacement" />
@@ -955,6 +1181,7 @@ function SettingsBody () {
               <SettingSlider field="skySize" />
               <SettingSlider field="skyEaseBend" />
               <SettingSlider field="skyParallax" />
+              <SettingSlider field="skyLight" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
@@ -1060,6 +1287,20 @@ function SettingsBody () {
           <SettingColor field="gradeShadows" />
           <SettingsFine>
             <SettingSlider field="gradePivot" />
+          </SettingsFine>
+        </SettingsSection>
+
+        <SettingsSection id="film">
+          {/* The bars, the dark corners, the grain and the fringe; then where the corners darken, how the fringe spreads and where highlights roll off */}
+          <SettingSlider field="letterbox" />
+          <SettingSlider field="vignette" />
+          <SettingSlider field="filmGrain" />
+          <SettingSlider field="lensFringe" />
+          <SettingsFine>
+            <SettingSlider field="vignetteStart" />
+            <SettingSlider field="vignetteEnd" />
+            <SettingSlider field="lensFringeEase" />
+            <SettingSlider field="filmKnee" />
           </SettingsFine>
         </SettingsSection>
       </SettingsPane>

@@ -9,6 +9,7 @@ import { LATTICE_LINES_PER_SIDE } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_KEYS, FLOW_METRES_OFF, METRES_HIGHEST, METRES_LOWEST, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
 import { LONGEST_TRACE, MAX_ORBITERS } from './orbiters'
 import { MAX_PHOTONS } from './photons'
+import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
 
 export interface SimulationSettingSpec {
   label: string
@@ -27,11 +28,18 @@ export interface SimulationSettingSpec {
   // min + (max - min) * p^curve, so a range spanning decades keeps room for its low end. Absent, the track is
   // even. Only the panel reads it: the value is the same number, on the same step, everywhere else
   curve?: number
+  // A choice: the value is the place of one of these in the list, shown and said by its name; the agent API
+  // and a film take the name too
+  options?: readonly string[]
 }
 
 // The full explanation of each is SIMULATION_SETTING_DESCRIPTIONS in setting_descriptions.ts
 const spec = (label: string, min: number, max: number, step: number, format: (value: number) => string, hint: string): SimulationSettingSpec =>
   ({ label, min, max, step, format, hint })
+
+// A choice between named options, kept as the place of the chosen one in the list
+const choice = (label: string, options: readonly string[], hint: string): SimulationSettingSpec =>
+  ({ label, min: 0, max: options.length - 1, step: 1, format: value => options[Math.round(value)] ?? options[0], hint, options })
 
 // Gives a spec the name screen readers use; it contains the visible label, so voice control finds it too
 const spoken = (setting: SimulationSettingSpec, spokenName: string): SimulationSettingSpec => ({ ...setting, spokenName })
@@ -40,6 +48,8 @@ const spoken = (setting: SimulationSettingSpec, spokenName: string): SimulationS
 const curved = (setting: SimulationSettingSpec, curve: number): SimulationSettingSpec => ({ ...setting, curve })
 
 const fixed = (digits: number, unit = '') => (value: number) => `${value.toFixed(digits)}${unit}`
+// A switch kept as a number, so it moves along a film's track as any other: on from a half up
+const onOff = (value: number) => value >= 0.5 ? 'on' : 'off'
 const count = (value: number) => Math.round(value).toLocaleString('en-US')
 const percentOfOne = (value: number) => `${Math.round(value * 100)}%`
 // Stops of exposure, with the sign: each is a doubling of the light
@@ -276,7 +286,7 @@ export const SIMULATION_SETTING_SPECS = {
   companionNode: spoken(spec('Tilt Toward', -180, 180, 1, fixed(0, '°'), 'Edge tipped away; 0° = top · 90° = left'), 'Pair Orbit Tilt Toward'),
   companionClosest: spoken(spec('Orbit Floor', 0.1, 2, 0.05, fixed(2, '×'), 'Pair turns no faster inside, × touching'), 'Pair Orbit Floor'),
   companionSpin: curved(spoken(spec('Merger Spin', 0, 6, 0.05, fixed(2, '×'), 'Spin a merger leaves; 1 = real'), 'Merger Spin'), 2),
-  companionOval: curved(spoken(spec('Merger Oval', 0, 20, 0.1, fixed(1, '×'), 'Oval a merger leaves, × the opening\'s'), 'Merger Oval'), 2),
+  companionOval: curved(spoken(spec('Merger Oval', 0, 20, 0.1, fixed(1, '×'), 'Oval a merger leaves, × a ringdown\'s'), 'Merger Oval'), 2),
   companionHandover: curved(spoken(spec('Wave Handover', 0.01, 4, 0.01, fixed(2), 'Wobbles the ringing takes to take over'), 'Merger Wave Handover'), 3),
   companionOwnSpin: spoken(spec('Own Spin', 0, 0.998, 0.002, fixed(3), 'How fast the second hole turns; 0 = not'), 'Second Black Hole Spin'),
   companionSpinTilt: spoken(spec('Own Spin Tilt', 0, 180, 1, fixed(0, '°'), '0° = axis at you · 90° = seen side-on'), 'Second Black Hole Spin Tilt'),
@@ -545,7 +555,168 @@ export const SIMULATION_SETTING_SPECS = {
   gradeContrast: spoken(spec('Contrast', 0.5, 2, 0.01, fixed(2, '×'), 'Higher: darks darker, lights lighter'), 'Grade Contrast'),
   gradeSaturation: spoken(spec('Saturation', 0, 2, 0.01, percentOfOne, 'Colour kept; 0% = black and white'), 'Grade Saturation'),
   gradeTemperature: curved(spoken(spec('Temperature', 2000, 15000, 50, fixed(0, ' K'), 'White as a body this hot; lower: warmer'), 'Grade Temperature'), 2),
-  gradePivot: spoken(spec('Contrast Pivot', 0.02, 1, 0.01, percentOfOne, 'Level that Contrast leaves in place'), 'Grade Contrast Pivot')
+  gradePivot: spoken(spec('Contrast Pivot', 0.02, 1, 0.01, percentOfOne, 'Level that Contrast leaves in place'), 'Grade Contrast Pivot'),
+  // The supernova, the ringdown, the title and the film look: what plays on a clock a film moves (blast.ts,
+  // title_life.ts)
+  blast: spec('Blast Clock', 0, 60, 0.01, fixed(2, ' s'), 'Seconds since the explosion; 0 = none'),
+  star: spoken(spec('Star', 0, 1, 0.01, percentOfOne, 'The star before it explodes; 0 = none'), 'Progenitor Star'),
+  blastBirth: spoken(spec('Births Field', 0, 1, 1, onOff, 'On: the field shows behind the front'), 'Blast Births Field'),
+  ringing: spoken(spec('Clock', 0, 60, 0.01, fixed(2, ' s'), 'Seconds since the horizon rang; 0 = none'), 'Ringdown Clock'),
+  title: spec('Title', 0, 1, 0.01, percentOfOne, 'How far the title has arrived; 0 = none'),
+  titleLeave: spoken(spec('Leaving', 0, 1, 0.01, percentOfOne, 'How far the title has left; 1 = gone'), 'Title Leaving'),
+  titleFont: spoken(choice('Font', TITLE_FONT_NAMES, 'The face the words are set in'), 'Title Font'),
+  titleUppercase: spoken(spec('Uppercase', 0, 1, 1, onOff, 'On: the words are set in capitals'), 'Title Uppercase'),
+  skyLight: spec('Sky Light', 0, 1, 0.01, percentOfOne, 'Share of the sky\'s light let through'),
+  blackHoleFormed: spoken(spec('Formed', 0, 1, 0.01, percentOfOne, 'Share of its size the hole has grown to'), 'Black Hole Formed'),
+  lensingFormed: spoken(spec('Formed', 0, 1, 0.01, percentOfOne, 'Share of its strength the lens has'), 'Lens Formed'),
+  ringFormed: spoken(spec('Formed', 0, 1, 0.01, percentOfOne, 'Share of its light the ring shows'), 'Ring Formed'),
+  starPeakGlow: spoken(spec('Peak Glow', 0, 5, 0.05, fixed(2, '×'), 'Star brightness just before it explodes'), 'Star Peak Glow'),
+  starRadiusStart: spoken(spec('Size at Start', 0, 0.05, 0.001, percentOfOneFine, 'Glow radius at start, % of short side'), 'Star Size at Start'),
+  starRadiusGrowth: spoken(spec('Size Growth', 0, 0.05, 0.001, percentOfOneFine, 'Glow growth to the blast, % of short side'), 'Star Size Growth'),
+  starChargeEase: spoken(spec('Brightening Curve', 0.2, 6, 0.1, fixed(1), 'Higher: dim for longer, then flares up'), 'Star Brightening Curve'),
+  glareRise: spoken(spec('Rise', 0.005, 0.5, 0.005, fixed(3, ' s'), 'Time from the explosion to peak glare'), 'Glare Rise'),
+  glarePeak: spoken(spec('Peak', 0, 20, 0.1, fixed(1, '×'), 'Peak brightness of the explosion'), 'Glare Peak'),
+  glareDecay: spoken(spec('Decay', 0.02, 2, 0.01, fixed(2, ' s'), 'Higher: the glare lingers longer'), 'Glare Decay'),
+  glareRadius: spoken(spec('Radius', 0.002, 0.2, 0.001, percentOfOneFine, 'Halo radius, % of short side'), 'Glare Radius'),
+  exposureDip: spec('Exposure Dip', 0, 2, 0.01, fixed(2, '×'), 'How much the scene darkens under the glare'),
+  lightCrossTime: spoken(spec('Crossing', 0.2, 4, 0.05, fixed(2, ' s'), 'Seconds for light to cross the screen'), 'Light Crossing'),
+  lightPower: spoken(spec('Brightness', 0, 8, 0.1, fixed(1, '×'), 'Light front brightness on dust'), 'Front Brightness'),
+  lightPowerDecay: spoken(spec('Fade', 0.1, 5, 0.05, fixed(2, ' s'), 'Higher: the light front fades slower'), 'Front Fade'),
+  lightWidth: spoken(spec('Width', 0.001, 0.05, 0.001, percentOfOneFine, 'Front thickness, % of short side'), 'Front Width'),
+  lightDustContrast: spoken(spec('Needs Dust', 0, 1, 0.01, fixed(2), '0 = even ring · 1 = only where dust is'), 'Front Needs Dust'),
+  lightReach: spoken(spec('Reach', 0.5, 3, 0.01, fixed(2, '×'), 'Fronts\' run, × the farthest corner'), 'Front Reach'),
+  echoPower: spoken(spec('Brightness', 0, 4, 0.05, fixed(2, '×'), 'Dust glow after the light front passes'), 'Echo Brightness'),
+  echoPowerDecay: spoken(spec('Fade', 0.1, 6, 0.05, fixed(2, ' s'), 'Higher: the whole echo fades slower'), 'Echo Fade'),
+  echoDecay: spoken(spec('Afterglow', 0.02, 2, 0.01, fixed(2, ' s'), 'Higher: dust glows longer, in a wider band'), 'Echo Afterglow'),
+  echoFloor: spoken(spec('Stays Lit', 0, 1, 0.01, fixed(2), 'Glow the dust keeps after the flash'), 'Echo Stays Lit'),
+  dustShock: spec('Matter Lights Dust', 0, 5, 0.05, fixed(2, '×'), 'Dust flare where the matter front hits'),
+  dustScale: spoken(spec('Scale', 40, 800, 5, fixed(0, ' px'), 'Size of the dust structures'), 'Dust Scale'),
+  dustThreshold: spoken(spec('Sparseness', 0, 0.95, 0.01, fixed(2), 'Higher: fewer, thinner wisps'), 'Dust Sparseness'),
+  dustSweep: spec('Matter Clears Dust', 0, 1, 0.01, fixed(2), 'How fully the matter wipes out the dust'),
+  dustBlow: spec('Blast Pushes Dust', 0, 600, 5, fixed(0, ' px'), 'How far the blast pushes the dust'),
+  dustDrift: spoken(spec('Drift Speed', 0, 80, 1, fixed(0, ' px/s'), 'How fast the dust drifts on its own'), 'Dust Drift Speed'),
+  echoHoldThin: spoken(spec('Thin Haze Hold', 0.05, 3, 0.05, fixed(2, '×'), 'Thin haze holds light this × Afterglow'), 'Echo Thin Haze Hold'),
+  echoHoldThick: spoken(spec('Thick Cloud Hold', 0.05, 6, 0.05, fixed(2, '×'), 'Thick cloud holds light this × Afterglow'), 'Echo Thick Cloud Hold'),
+  echoSwell: spoken(spec('Swell', 0, 2, 0.01, fixed(2, '×'), 'Time the glow takes to rise, × Afterglow'), 'Echo Swell'),
+  echoSwellMin: spoken(spec('Least Swell', 0.005, 0.5, 0.005, fixed(3, ' s'), 'Shortest time the glow takes to rise'), 'Echo Least Swell'),
+  echoReach: spoken(spec('Dims Over', 0.05, 4, 0.05, percentOfOne, 'Half as bright this far out, % of width'), 'Echo Dims Over'),
+  dustBlowTime: spoken(spec('Push Time', 0.05, 6, 0.05, fixed(2, ' s'), 'Higher: the blast pushes the dust longer'), 'Dust Push Time'),
+  dustDriftAngle: spoken(spec('Drift Direction', 0, 360, 1, fixed(0, '°'), '0° = right · 90° = up · 180° = left'), 'Dust Drift Direction'),
+  dustShockOffset: spoken(spec('Flare Place', -2, 3, 0.05, fixed(2, '×'), 'Flare ahead of the front, in its widths'), 'Matter Flare Place'),
+  dustShockSharpness: spoken(spec('Flare Sharpness', 0.2, 20, 0.1, fixed(1), 'Higher: a thinner flare at the front'), 'Matter Flare Sharpness'),
+  dustShockTint: spoken(spec('Flare Tint', 0, 1, 0.01, fixed(2), '0 = dust color · 1 = light front color'), 'Matter Flare Tint'),
+  dustLayers: spoken(spec('Noise Layers', 1, 6, 0.05, fixed(2), 'Higher: finer detail on the clouds'), 'Dust Noise Layers'),
+  dustFineness: spoken(spec('Layer Fineness', 1.2, 4, 0.05, fixed(2, '×'), 'How much finer each noise layer is'), 'Dust Layer Fineness'),
+  dustRoughness: spoken(spec('Roughness', 0.1, 0.9, 0.01, fixed(2), 'Higher: grittier clouds, more fine grain'), 'Dust Roughness'),
+  dustWarp: spoken(spec('Curl', 0, 3, 0.05, fixed(2), 'Higher: clouds drawn into curled wisps'), 'Dust Curl'),
+  dustWarpScale: spoken(spec('Curl Size', 0.1, 3, 0.05, fixed(2, '×'), 'Lower: wider curls; higher: tighter'), 'Dust Curl Size'),
+  dustEdge: spoken(spec('Cloud Edges', 0.02, 1, 0.01, fixed(2), 'Higher: softer cloud edges'), 'Dust Cloud Edges'),
+  dustContrast: spoken(spec('Cloud Contrast', 0, 1, 0.01, fixed(2), 'Higher: thick clouds outshine thin ones'), 'Dust Cloud Contrast'),
+  dustGrain: spoken(spec('Grain', 0, 1, 0.01, fixed(2), 'Fine grain over the clouds'), 'Dust Grain'),
+  dustGrainSize: spoken(spec('Grain Size', 0.2, 8, 0.05, fixed(2, '×'), 'Higher: finer grain'), 'Dust Grain Size'),
+  echoTintEase: spoken(spec('Cooling Curve', 0.25, 8, 0.05, fixed(2), 'Higher: struck dust takes its color sooner'), 'Echo Cooling Curve'),
+  matterSpeed: spoken(spec('Speed', 0.05, 0.95, 0.01, fixed(2, ' c'), 'Matter speed; 1 c = speed of light'), 'Matter Speed'),
+  waveRefraction: spoken(spec('Refraction', 0, 80, 1, fixed(0, ' px'), 'How much the matter front bends the view'), 'Matter Refraction'),
+  waveWidth: spoken(spec('Front Width', 0.01, 0.3, 0.005, percentOfOneFine, 'Band width, % of short side'), 'Matter Front Width'),
+  burstPeak: spoken(spec('Speed', 0, 15, 0.1, fixed(1, '×'), 'Extra particle speed after the explosion'), 'Burst Speed'),
+  burstCurve: spoken(spec('Falloff', 0.5, 6, 0.1, fixed(1), 'Higher: the burst slows down sooner'), 'Burst Falloff'),
+  revealFeather: spoken(spec('Softness', 1, 400, 1, fixed(0, ' px'), 'Soft edge where new particles appear'), 'Birth Softness'),
+  starFlare: spoken(spec('Flare', 0, 10, 0.1, fixed(1, '×'), 'Star flash as the light front passes'), 'Stars Flare'),
+  starFlareDecay: spoken(spec('Flare Decay', 0.02, 3, 0.01, fixed(2, ' s'), 'Higher: stars stay flared longer'), 'Stars Flare Decay'),
+  remnantAt: spoken(spec('Starts Fading', 0, 5, 0.05, fixed(2, ' s'), 'Seconds after the blast it starts to dim'), 'Core Starts Fading'),
+  remnantDecay: spoken(spec('Fade', 0.05, 3, 0.01, fixed(2, ' s'), 'Higher: the core dims slower'), 'Core Fade'),
+  redshiftDuration: spec('Redshift Duration', 0.05, 3, 0.05, fixed(2, ' s'), 'Time for the core to go from white to red'),
+  remnantRadius: spoken(spec('Size', 0.002, 0.08, 0.001, percentOfOneFine, 'Core glow radius, % of short side'), 'Core Size'),
+  remnantEmberAt: spoken(spec('Ember At', 0.05, 0.95, 0.01, percentOfOne, 'Share of the redshift it is the ember at'), 'Core Ember At'),
+  remnantWhiteness: spoken(spec('Ember Whiteness', 0, 1, 0.01, fixed(2), 'Flash color left in the ember'), 'Core Ember Whiteness'),
+  remnantDeep: spoken(spec('Deep Red', 0, 2, 0.01, fixed(2, '×'), 'Brightness of the last, deep color'), 'Core Deep Red'),
+  remnantDim: spoken(spec('Dims By', 0, 1, 0.01, percentOfOne, 'Glow lost by the end of the redshift'), 'Core Dims By'),
+  ringdownAmplitude: spec('Wobble Size', 0, 0.3, 0.005, percentOfOneFine, 'Oval squash, % of shadow radius'),
+  ringdownPitch: spec('Wobble Pitch', 0.05, 2, 0.01, fixed(2, '×'), 'Higher: faster wobble, closer ripples'),
+  ringdownLength: spec('Wobble Length', 0.5, 30, 0.1, fixed(1, '×'), 'Higher: the wobble rings longer'),
+  ringFlicker: spec('Ring Flicker', 0, 10, 0.1, fixed(1, '×'), 'How much the ring flickers with the wobble'),
+  gravityWaveGain: spoken(spec('Strength', 0, 30, 0.1, fixed(1, '×'), 'Warp of the sky by the gravitational wave'), 'Wave Strength'),
+  titleOffset: spoken(spec('Position', -0.5, 0.5, 0.01, percentOfOne, 'Title height; negative = above center'), 'Title Position'),
+  titleSize: spoken(spec('Size', 0.2, 0.95, 0.01, percentOfOne, 'Longest line, as % of screen width'), 'Title Size'),
+  titleWeight: spoken(spec('Weight', 100, 900, 10, fixed(0), 'Stroke weight of the letters'), 'Title Weight'),
+  titleTracking: spoken(spec('Letter Spacing', 0, 0.6, 0.01, fixed(2, ' em'), 'Space between letters'), 'Title Letter Spacing'),
+  titleGlow: spoken(spec('Glow', 0, 3, 0.05, fixed(2, '×'), 'Letter brightness after the flash cools'), 'Title Glow'),
+  titleFlash: spoken(spec('Flash', 0, 8, 0.1, fixed(1, '×'), 'Flash where the light hits the letters'), 'Title Flash'),
+  titleCooling: spoken(spec('Cooling', 0.05, 3, 0.05, fixed(2, ' s'), 'Higher: the flash cools slower'), 'Title Cooling'),
+  titleDust: spoken(spec('Dust Texture', 0, 1, 0.01, fixed(2), '0 = solid letters · 1 = grains of dust'), 'Title Dust Texture'),
+  titlePush: spoken(spec('Push-In', 0, 0.4, 0.01, fixed(2), 'How much larger the title is drawn'), 'Title Push-In'),
+  titleHalo: spoken(spec('Halo', 0, 3, 0.05, fixed(2, '×'), 'Brightness of the glow around the letters'), 'Title Halo'),
+  titleHaloRadius: spoken(spec('Halo Size', 1, 60, 1, fixed(0, ' px'), 'How far the glow reaches'), 'Title Halo Size'),
+  titleStreak: spoken(spec('Halo Streak', 1, 8, 0.1, fixed(1, '×'), 'Higher: the glow stretches out sideways'), 'Title Halo Streak'),
+  titleFringe: spoken(spec('Color Fringe', 0, 12, 0.1, fixed(1, ' px'), 'Red and blue edges on the letters'), 'Title Color Fringe'),
+  titleFallEase: spoken(spec('Fall Acceleration', 1, 5, 0.05, fixed(2), 'Higher: hangs, then rushes; Falls in only'), 'Title Fall Acceleration'),
+  titleDrift: spoken(spec('Dust Pull', 0, 3000, 5, fixed(0, ' px'), 'How far the hole pulls the falling dust'), 'Title Dust Pull'),
+  titleSwirl: spoken(spec('Dust Swirl', 0, 4, 0.05, fixed(2, '×'), 'How much the dust swirls around the hole'), 'Title Dust Swirl'),
+  titleRedshift: spoken(spec('Dust Redshift', 0, 1, 0.01, fixed(2), 'How much the dust reddens as it falls'), 'Title Dust Redshift'),
+  titleGrain: spoken(spec('Dissolve Grain', 0, 1, 0.01, fixed(2), '0 = whole · 1 = specks; Falls in only'), 'Title Dissolve Grain'),
+  titleTidal: spoken(spec('Near End First', 1, 5, 0.05, fixed(2), 'Higher: the near end is taken first'), 'Title Near End First'),
+  titleSpiral: spoken(spec('Spiral Tightness', 0, 1, 0.01, fixed(2), 'Higher: tighter spiral; needs Dust Swirl'), 'Title Spiral Tightness'),
+  titleSpread: spoken(spec('Speck Speed Spread', 0, 1, 0.01, fixed(2), 'Specks\' speed spread; needs Dissolve Grain'), 'Title Speck Speed Spread'),
+  titleStream: spoken(spec('Speck Streams', 0, 1, 0.01, fixed(2), 'Patchy speck motion; needs Dissolve Grain'), 'Title Speck Streams'),
+  titleOrder: spoken(spec('Vanish Order', 0, 1, 0.01, fixed(2), '0 = random · 1 = outward from the hole'), 'Title Vanish Order'),
+  titleTrail: spoken(spec('Trail', 0, 1.2, 0.01, fixed(2, '×'), 'Brightness of the letters\' streak'), 'Title Trail'),
+  titleHeat: spoken(spec('Infall Heat', 0, 5, 0.05, fixed(2, '×'), 'How much the title brightens as it falls'), 'Title Infall Heat'),
+  titleEntrance: spoken(choice('Arrives', TITLE_ENTRANCES, 'How the title appears'), 'Title Arrives'),
+  titleExit: spoken(choice('Leaves', TITLE_EXITS, 'How the title leaves'), 'Title Leaves'),
+  titleLineHeight: spoken(spec('Line Spacing', 0.8, 3, 0.05, fixed(2, ' em'), 'Distance between the lines of the title'), 'Title Line Spacing'),
+  titleMaxWidth: spoken(spec('Widest Line', 200, 4000, 10, fixed(0, ' px'), 'Cap on the longest line\'s width'), 'Title Widest Line'),
+  titleMargin: spoken(spec('Edge Margin', 0, 200, 1, fixed(0, ' px'), 'Room kept from screen edges and bars'), 'Title Edge Margin'),
+  titleInOversize: spoken(spec('Fade-In Oversize', 0, 1, 0.01, percentOfOne, 'Extra size it settles from; Fades in'), 'Title Fade-In Oversize'),
+  titleInEase: spoken(spec('Fade-In Curve', 1, 8, 0.1, fixed(1), 'Higher: appears fast, settles longer'), 'Title Fade-In Curve'),
+  titleRiseEase: spoken(spec('Gathering Curve', 1, 8, 0.1, fixed(1), 'Higher: rushes in, then eases; dust, hole'), 'Title Gathering Curve'),
+  titleFlyGrowth: spoken(spec('Fly-Past Growth', 0, 40, 0.5, fixed(1, '×'), 'Sizes it gains by the end; Flies past'), 'Title Fly-Past Growth'),
+  titleFlyEase: spoken(spec('Fly-Past Curve', 1, 8, 0.1, fixed(1), 'Higher: hangs, then rushes; Flies past'), 'Title Fly-Past Curve'),
+  titleOutGrowth: spoken(spec('Fade-Out Growth', 0, 1, 0.01, percentOfOne, 'Size it gains as it goes; Fades out'), 'Title Fade-Out Growth'),
+  titleOutEase: spoken(spec('Fade-Out Curve', 1, 8, 0.1, fixed(1), 'Higher: holds, then goes; Fades out'), 'Title Fade-Out Curve'),
+  titlePullLimit: spoken(spec('Strongest Hole', 1, 20, 0.5, fixed(1, '×'), 'Most a stronger hole counts, × default'), 'Title Strongest Hole'),
+  titleSpeckSize: spoken(spec('Speck Size', 0.5, 12, 0.5, fixed(1, ' px'), 'Size of a grain of the title\'s dust'), 'Title Speck Size'),
+  titleCurrentSize: spoken(spec('Stream Width', 2, 80, 1, fixed(0, ' px'), 'Width of the currents specks move in'), 'Title Stream Width'),
+  titleBeyondSpeed: spoken(spec('Far Dust Speed', 0, 1, 0.01, fixed(2), 'Fall speed of dust beyond Gravity Reach'), 'Title Far Dust Speed'),
+  titleWink: spoken(spec('Wink Out', 0.01, 1, 0.01, percentOfOne, 'Share of the fall a speck takes to vanish'), 'Title Wink Out'),
+  titleSpiralRadius: spoken(spec('Spiral Pivot', 0.05, 1, 0.01, percentOfOne, 'Distance that turns as set, % of height'), 'Title Spiral Pivot'),
+  titleSpiralMin: spoken(spec('Spiral Outer Turn', 0, 1, 0.05, fixed(2, '×'), 'Least the far part winds round'), 'Title Spiral Outer Turn'),
+  titleSpiralMax: spoken(spec('Spiral Inner Turn', 1, 12, 0.1, fixed(1, '×'), 'Most the near part winds round'), 'Title Spiral Inner Turn'),
+  titleBurnGrain: spoken(spec('Burn Tongues', 2, 120, 1, fixed(0, ' px'), 'Size of the fire edge\'s large tongues'), 'Title Burn Tongues'),
+  titleBurnFine: spoken(spec('Burn Teeth', 1, 40, 0.5, fixed(1, ' px'), 'Size of the fire edge\'s small teeth'), 'Title Burn Teeth'),
+  titleBurnEnds: spoken(spec('Burn From Ends', 0, 1, 0.01, fixed(2), '0 = all over at once · 1 = ends inward'), 'Title Burn From Ends'),
+  titleBurnRim: spoken(spec('Burn Rim', 0, 8, 0.1, fixed(1, '×'), 'Glow of the burning edge, × Ember Color'), 'Title Burn Rim'),
+  titleBurnRimWidth: spoken(spec('Burn Rim Width', 0.01, 0.5, 0.01, fixed(2), 'Higher: a wider glowing edge'), 'Title Burn Rim Width'),
+  titleFallFadeAt: spoken(spec('Fall Dims From', 0, 0.95, 0.01, percentOfOne, 'Share of the fall when it starts to dim'), 'Title Fall Dims From'),
+  titleFlyFadeAt: spoken(spec('Fly-Past Dims From', 0, 0.95, 0.01, percentOfOne, 'Share of the flight when it starts to dim'), 'Title Fly-Past Dims From'),
+  titleRiseLitBy: spoken(spec('Gathering Lit By', 0.05, 1, 0.01, percentOfOne, 'Share of the arrival by which it is lit'), 'Title Gathering Lit By'),
+  titleCurrentContrast: spoken(spec('Stream Contrast', 0, 6, 0.1, fixed(1, '×'), 'Higher: streams differ more in speed'), 'Title Stream Contrast'),
+  titleOrderReach: spoken(spec('Vanish Order Reach', 0.05, 2, 0.01, percentOfOne, 'Distance the order spans, % of height'), 'Title Vanish Order Reach'),
+  titleCaptureEdge: spoken(spec('Horizon Edge', 0, 2, 0.01, percentOfOne, 'Width dust fades over at the horizon'), 'Title Horizon Edge'),
+  titleReachFade: spoken(spec('Reach Fade', 0.05, 4, 0.05, fixed(2, '×'), 'Width the pull fades over, × reach'), 'Title Reach Fade'),
+  titleDustSize: spoken(spec('Dust Clump Size', 0.5, 40, 0.1, fixed(1, ' px'), 'Size of the clumps in Dust Texture'), 'Title Dust Clump Size'),
+  titleDustClumps: spoken(spec('Dust Clumping', 0, 1, 0.01, fixed(2), '0 = each speck alone · 1 = soft clumps'), 'Title Dust Clumping'),
+  titleDustLow: spoken(spec('Dust Gaps', 0, 0.95, 0.01, fixed(2), 'Higher: more of the letters left empty'), 'Title Dust Gaps'),
+  titleDustHigh: spoken(spec('Dust Solid', 0.05, 1.5, 0.01, fixed(2), 'Lower: more of the letters fully lit'), 'Title Dust Solid'),
+  titleBurnMix: spoken(spec('Burn Tongue Share', 0, 1, 0.01, fixed(2), '0 = only small teeth · 1 = only tongues'), 'Title Burn Tongue Share'),
+  titleBurnEdge: spoken(spec('Burn Edge', 0.005, 0.15, 0.005, fixed(3), 'Higher: a softer edge where it burns'), 'Title Burn Edge'),
+  titleTrailCopies: spoken(spec('Trail Copies', 0, 8, 1, fixed(0), 'Fainter copies the falling letters leave'), 'Title Trail Copies'),
+  titleTrailLag: spoken(spec('Trail Spacing', 0.01, 0.5, 0.01, percentOfOne, 'How far each copy lags, % of the fall'), 'Title Trail Spacing'),
+  cameraKick: spec('Zoom Punch', 0, 0.5, 0.01, fixed(2, '×'), 'Instant zoom-in at the blast; 0 = none'),
+  shakeAmount: spec('Shake', 0, 60, 0.5, fixed(1, ' px'), 'Camera jolt from the blast; 0 = none'),
+  shakeDecay: spec('Shake Decay', 0.05, 3, 0.05, fixed(2, ' s'), 'Higher: the shake lasts longer'),
+  lensFringe: spec('Lens Fringe', 0, 20, 0.1, fixed(1, ' px'), 'Red and blue edges toward the corners'),
+  vignette: spec('Vignette', 0, 1, 0.01, fixed(2), 'How much the frame corners darken'),
+  filmGrain: spoken(spec('Grain', 0, 0.5, 0.005, fixed(3), 'Flickering grain over the frame; 0 = none'), 'Film Grain'),
+  letterbox: spec('Letterbox', 0, 0.3, 0.005, percentOfOneFine, 'Bar height top and bottom, % of screen'),
+  cameraKickDecay: spec('Punch Decay', 0.02, 2, 0.01, fixed(2, ' s'), 'Higher: the zoom punch lasts longer'),
+  shakeRate: spec('Shake Rate', 0.1, 4, 0.05, fixed(2, '×'), 'Higher: a faster, finer tremor'),
+  shakeSecond: spec('Shake Undertone', 0, 2, 0.01, fixed(2, '×'), 'Weight of the slower second tremor'),
+  shakeSecondRate: spec('Undertone Rate', 0.1, 3, 0.01, fixed(2, '×'), 'Speed of the slower tremor, × its own'),
+  shakeVertical: spec('Shake Up-Down', 0, 3, 0.01, fixed(2, '×'), 'Up-down shake, × the sideways shake'),
+  lensFringeEase: spec('Fringe Curve', 0.25, 6, 0.05, fixed(2), 'Higher: fringes only near the corners'),
+  vignetteStart: spec('Vignette Start', 0, 2, 0.01, fixed(2, '×'), 'Darkening starts here; 1 = frame edge'),
+  vignetteEnd: spec('Vignette End', 0.1, 3, 0.01, fixed(2, '×'), 'Darkest here; 1.41 = frame corner'),
+  filmKnee: spec('Highlight Knee', 0.3, 0.99, 0.01, fixed(2), 'Highlights roll off above this level')
 } satisfies Record<string, SimulationSettingSpec>
 
 export type SimulationSliderKey = keyof typeof SIMULATION_SETTING_SPECS
@@ -615,6 +786,11 @@ export const SIMULATION_COLOR_SPECS = {
   bloomColor: color('Color', 'Tint of the glow round bright things', 'Bloom Color'),
   gradeTint: color('Tint', 'Colour the frame\'s light is multiplied by', 'Grade Tint'),
   gradeShadows: color('Shadows', 'Colour that black is lifted to', 'Grade Shadows'),
+  colorFlash: color('Flash Color', 'Color of the star and the explosion'),
+  colorLight: color('Color', 'Color of the light front', 'Light Color'),
+  colorDust: color('Color', 'Color of the glowing dust', 'Dust Color'),
+  colorTitle: color('Color', 'Color of the lit letters', 'Title Color'),
+  colorEmber: color('Ember Color', 'Color of the cooling core and falling dust'),
   ...FLOW_COLOR_SPECS
 } satisfies Record<string, SimulationColorSpec>
 
@@ -638,6 +814,23 @@ export const SIMULATION_SHAPE_SPECS = {
 } satisfies Record<string, SimulationShapeSpec>
 
 export type SimulationShapeKey = keyof typeof SIMULATION_SHAPE_SPECS
+
+// A setting that is plain words (the title's): kept in the store as written, edited in a text row
+// (SettingShape), set through the agent API as that text and switched at a key's second along a film's track
+export interface SimulationTextSpec {
+  label: string
+  // In the row's context menu (at most 42 characters)
+  hint: string
+  // The most letters it holds
+  maxLength: number
+}
+
+// The full explanation of each is SIMULATION_TEXT_DESCRIPTIONS in setting_descriptions.ts
+export const SIMULATION_TEXT_SPECS = {
+  titleText: { label: 'Words', hint: 'The title\'s words; Shift+Enter: new line', maxLength: TITLE_TEXT_MAX_LENGTH }
+} satisfies Record<string, SimulationTextSpec>
+
+export type SimulationTextKey = keyof typeof SIMULATION_TEXT_SPECS
 
 // The settings only the stylized lens reads; the ray traced lens, the default, leaves them alone
 export const STYLIZED_LENS_KEYS = [

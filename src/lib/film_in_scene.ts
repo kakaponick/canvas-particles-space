@@ -1,8 +1,8 @@
 // Plays a film inside the page's own scene: every frame, the film's tracks at its second are written into the
-// scene's settings and layers, and its graphics, captions and fade are drawn over the frame, so the person at
+// scene's settings, and its graphics, captions and fade are drawn over the frame, so the person at
 // the page sits inside the film, sees what it shows as it runs and can still turn the camera. What stays the
 // film mode's (film_live.ts): the film's own frame and size (captions stand in shares of the page instead),
-// its pace, and the cues that fire the opening's events again. Opened by window.space.film.live, or by
+// and its pace. Opened by window.space.film.live, or by
 // ?live=<film> in the address, which plays that film of the library and starts it again after every reload.
 import { applyTracks, filmFade, filmPictures, filmShapes, planFilm, type FilmPlan } from './film'
 import { writeFilm } from './film_script'
@@ -10,11 +10,10 @@ import { libraryPicture, libraryText, resolveLibraryFilm } from './film_library'
 import { drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
 import { SETTING_KEYS, SLIDERS, clamp, fail, parseSettings, type Patch } from './agent_values'
-import { INTRO_LAYERS, type IntroLayer } from './intro_tracks'
+import { openingControl } from './opening'
 import { sceneHooks } from './scene_hooks'
 import type { Scene } from './scene'
 import { useParticleStore } from '../store/particle_store'
-import { useIntroDebugStore } from '../store/intro_debug_store'
 import { useFilmStore } from '../store/film_store'
 
 export interface SceneFilmOptions {
@@ -41,16 +40,13 @@ interface Playing {
   zero: number
   second: number
   ended: boolean
-  // The layers the film hides, as last given to the page, so they are written only when they change
-  layers: string
   // The canvas over the scene's that the graphics and captions are drawn on
   overlay: HTMLCanvasElement
   // The page's size in CSS pixels, the frame the film plays on, as last drawn
   width: number
   height: number
-  // The scene's settings and hidden layers before the film, put back by stop
+  // The scene's settings before the film, put back by stop
   before: Patch
-  hiddenBefore: IntroLayer[]
 }
 
 let playing: Playing | null = null
@@ -74,19 +70,9 @@ function write (patch: Patch) {
   useParticleStore.setState(next)
 }
 
-function writeLayers (state: Playing) {
-  const hidden = INTRO_LAYERS.filter(layer => state.plan.hidden[layer])
-  const key = hidden.join(',')
-  if (key === state.layers) return
-  state.layers = key
-  const debug = useIntroDebugStore.getState()
-  debug.applySetup(debug.params, debug.title, hidden)
-}
-
 function startAt (state: Playing, second: number) {
   applyTracks(state.plan, second, state.width, state.height)
   write({ ...settingsOf(state.plan, SETTING_KEYS), blackHoleFollowing: false })
-  writeLayers(state)
   state.zero = performance.now() - second * 1000
   state.second = second
   state.ended = false
@@ -108,7 +94,6 @@ function before () {
   state.second = second
   applyTracks(state.plan, second, state.width, state.height)
   write(settingsOf(state.plan, state.moving))
-  writeLayers(state)
 }
 
 // Once the frame is drawn: the film's fade, graphics and captions over it, in the page's own pixels
@@ -169,14 +154,15 @@ export async function playInScene (source: unknown, options: SceneFilmOptions = 
   // Its pictures, faces and shapes before its first frame, the shapes made as the page makes its own
   const pictures = await libraryPictures(plan)
   const [images] = await Promise.all([loadGraphicImages(plan, pictures), loadCaptionFonts(plan), sceneHooks.makeShapes?.([...filmShapes(plan).keys()], pictures)])
+  // The page's own opening gives way to the film
+  openingControl.skip?.()
   const before = playing?.before ?? getSettings()
-  const hiddenBefore = playing?.hiddenBefore ?? INTRO_LAYERS.filter(layer => useIntroDebugStore.getState().hidden[layer])
   stopInScene({ keep: true })
   // What the tracks move, and what a journey through the powers of ten moves after them
   const moving = [...new Set([...plan.tracks.filter(track => track.target === 'settings').map(track => track.key), ...(plan.powers?.moves ?? [])])]
   playing = {
-    plan, view: { ...plan }, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, layers: '', overlay: makeOverlay(),
-    width: window.innerWidth, height: window.innerHeight, before, hiddenBefore
+    plan, view: { ...plan }, images, moving, loop: options.loop ?? true, zero: 0, second: 0, ended: false, overlay: makeOverlay(),
+    width: window.innerWidth, height: window.innerHeight, before
   }
   // Before the film writes the scene's settings, so the page says nothing of the hole the film anchors
   useFilmStore.setState({ inScene: true })
@@ -207,7 +193,7 @@ function getSettings (): Patch {
   return Object.fromEntries(SETTING_KEYS.map(key => [key, state[key]]))
 }
 
-// Stops the film; the scene's settings and layers from before it come back unless `keep` is asked
+// Stops the film; the scene's settings from before it come back unless `keep` is asked
 export function stopInScene (options: { keep?: boolean } = {}) {
   const state = playing
   if (!state) return { stopped: false }
@@ -216,11 +202,7 @@ export function stopInScene (options: { keep?: boolean } = {}) {
   if (sceneHooks.after === afterFrame) sceneHooks.after = null
   state.overlay.remove()
   useFilmStore.setState({ inScene: false })
-  if (!options.keep) {
-    useParticleStore.setState(state.before as never)
-    const debug = useIntroDebugStore.getState()
-    debug.applySetup(debug.params, debug.title, state.hiddenBefore)
-  }
+  if (!options.keep) useParticleStore.setState(state.before as never)
   return { stopped: true, kept: Boolean(options.keep) }
 }
 

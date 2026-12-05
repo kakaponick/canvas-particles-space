@@ -2,7 +2,7 @@
 // Frame time, measured the way CLAUDE.md's Measuring asks, and the bytes of the films for a change that wants
 // them compared. Needs Node 22+ and Chrome, Chromium or Edge.
 //
-//   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--debug] [--set '<json>']
+//   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set '<json>']
 //   node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]
 //   node scripts/bench.mjs passes [<dist> ...] [--set '<json>'] [--ratio 1] [--seconds 5] [--uniforms]
 //
@@ -26,12 +26,12 @@
 // draw that was off (the second pair agrees), a film that is not deterministic on the commit before the
 // change, and a picture the change moved.
 //
-// page serves each build in headless Chrome at 1920x1080, clicks CLICK TO START, waits 7 s for the opening
-// to end and counts rAF ticks over 4 s; main thread a frame is CDP's TaskDuration over that time divided by
-// the ticks. The builds take turns run by run, so a busy machine weighs on both alike. --debug loads the
-// page with ?debug, which opens the intro debugger. --set '{"threeD":true,"cameraYaw":40}' measures another
-// scene than the default: the page is loaded with ?agent and the settings go through window.space.set once
-// the opening has ended, a second before the count; against a commit, name only settings both builds have.
+// page serves each build in headless Chrome at 1920x1080 with ?agent, skips the page's opening
+// (window.space.opening.skip, so the scene measured is the one that stands, not the blast's afterglow), waits
+// 7 s and counts rAF ticks over 4 s; main thread a frame is CDP's TaskDuration over that time divided by the
+// ticks. The builds take turns run by run, so a busy machine weighs on both alike.
+// --set '{"threeD":true,"cameraYaw":40}' measures another scene than the default: the settings go through
+// window.space.set a second before the count; against a commit, name only settings both builds have.
 // A setting a build refuses stops the run: two scenes are not timed against each other. Every run starts
 // from the page's defaults, since the page keeps a --set from one load to the next.
 //
@@ -75,7 +75,6 @@ const against = flag('--against')
 // The seconds of a film whose frames are compared; a film that ends sooner gives its last frame
 const at = (flag('--at') ?? '1.5,4,8,12').split(',').map(Number)
 const taken = name => args.includes(name) ? (args.splice(args.indexOf(name), 1), true) : false
-const debug = taken('--debug')
 // Settings of the scene to measure, as window.space.set takes them
 const scene = flag('--set')
 if (scene !== undefined) JSON.parse(scene)
@@ -85,7 +84,7 @@ const seconds = Number(flag('--seconds') ?? 5)
 const uniforms = taken('--uniforms')
 const [command, ...rest] = args
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-const USAGE = 'node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--debug] [--set \'<json>\']\n' +
+const USAGE = 'node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set \'<json>\']\n' +
   'node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]\n' +
   'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\'] [--ratio 1] [--seconds 5] [--uniforms]'
 
@@ -225,10 +224,15 @@ async function openBrowser () {
 // not from the scene the run before it left, whose field had had its whole run to settle
 const forget = (send, server) => send('Storage.clearDataForOrigin', { origin: `http://127.0.0.1:${server.address().port}`, storageTypes: 'local_storage' })
 
-// Gives the page the scene of --set once its agent API is there (a chunk of its own, which comes a moment
-// after the page). A refusal stops the run: the scene measured would not be the one asked for
-async function setScene (evaluate, label) {
+// Waits for the page's agent API (a chunk of its own, which comes a moment after the page) and ends the
+// page's opening, so every build is measured on the scene that stands
+async function skipOpening (evaluate) {
   for (let i = 0; i < 100 && !(await evaluate('typeof window.space === "object"')); i++) await sleep(100)
+  await evaluate('window.space.opening?.skip()')
+}
+
+// Gives the page the scene of --set. A refusal stops the run: the scene measured would not be the one asked for
+async function setScene (evaluate, label) {
   const told = await evaluate(`(() => { try { return JSON.stringify(window.space.set(${scene}).clamped) } catch (error) { return 'refused: ' + error.message } })()`)
   if (String(told).startsWith('refused')) throw new Error(`${label} took no --set (${told}): name only settings every build measured has`)
   if (told !== '[]' && told !== '{}') console.log(`${label}  set: ${told}`)
@@ -248,13 +252,10 @@ async function page (builds) {
   const evaluate = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.result.value
   try {
     await compare(builds.map(({ label }) => label), 'ms/frame main thread', 2, async (index, run) => {
-      const query = [debug && 'debug', scene !== undefined && 'agent'].filter(Boolean).join('&')
       await forget(send, servers[index])
-      await send('Page.navigate', { url: `http://127.0.0.1:${servers[index].address().port}/${query && `?${query}`}` })
+      await send('Page.navigate', { url: `http://127.0.0.1:${servers[index].address().port}/?agent` })
       await sleep(2500)
-      for (const type of ['mousePressed', 'mouseReleased']) {
-        await send('Input.dispatchMouseEvent', { type, x: 960, y: 540, button: 'left', clickCount: 1 })
-      }
+      await skipOpening(evaluate)
       await sleep(7000)
       if (scene !== undefined) {
         await setScene(evaluate, builds[index].label)
@@ -294,9 +295,7 @@ async function passes (builds) {
       await forget(send, servers[index])
       await send('Page.navigate', { url: `http://127.0.0.1:${servers[index].address().port}/?agent` })
       await sleep(2500)
-      for (const type of ['mousePressed', 'mouseReleased']) {
-        await send('Input.dispatchMouseEvent', { type, x: 960, y: 540, button: 'left', clickCount: 1 })
-      }
+      await skipOpening(evaluate)
       await sleep(7000)
       if (scene !== undefined) await setScene(evaluate, label)
       await sleep(SETTLE_MS)

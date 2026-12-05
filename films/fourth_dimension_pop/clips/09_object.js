@@ -96,7 +96,7 @@ film({
     ...WHIRL
   }
 })
-set({ vignette: 0.4, filmHold: 1 })
+set({ vignette: 0.4 })
 chapter('09', 'WHAT A BLACK HOLE IS')
 
 // The star as a drawing over the hole: a white-hot ball and its glow, dark once light cannot climb out

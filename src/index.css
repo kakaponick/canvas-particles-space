@@ -14,7 +14,7 @@
   src: url('/fonts/geist-mono-latin-variable.woff2') format('woff2');
 }
 
-/* Intro title face; Cyrillic loads only when the title uses it */
+/* The title's face; Cyrillic loads only when the title uses it */
 @font-face {
   font-family: 'Unbounded';
   font-style: normal;
@@ -158,25 +158,9 @@ html::-webkit-scrollbar {
   user-select: none;
 }
 
-/* An expanded intro track's parameters */
-.intro-param-grid {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-}
-
-/* The first-visit hints step aside while the intro debugger is open: its user is tuning the intro, and on
-   a phone the lifted hint line would sit on the replayed title. They step aside for open Settings too,
-   which would cut the centred line in two */
-:root[data-intro-open] .interaction-hints,
+/* The first-visit hints step aside for open Settings, which would cut the centred line in two */
 :root[data-settings-open] .interaction-hints {
   display: none;
-}
-
-/* With Settings open on a wide screen, the intro debugger moves over so neither covers the other. The panel
-   is as wide as its widest row (settings_width.ts), which control_panel.tsx puts in --settings-width */
-@media (min-width: 768px) {
-  :root[data-settings-open] [data-intro-dock] {
-    left: min(var(--settings-width, 340px), 100vw);
-  }
 }
 
 /* The glow of a panel's title, and of the name of the category on show in Settings, a little softer */
@@ -281,7 +265,7 @@ html::-webkit-scrollbar {
   display: block;
 }
 
-/* The intro debugger's seek bar: track, played part, chapter cuts and the playhead's handle share one
+/* The film player's seek bar: track, played part, chapter cuts and the playhead's handle share one
    centre line, and thicken together while the bar is hovered, focused or dragged */
 .seek-bar {
   --seek-line: 9px;
@@ -384,13 +368,4 @@ html::-webkit-scrollbar {
 
 .overflow-y-auto::-webkit-scrollbar-thumb:hover {
   background: theme('colors.neon-cyan / 80%');
-}
-
-/* The intro preset row scrolls sideways and fades out at its end, so it reads as one that
-   scrolls; the end padding lets the last preset scroll clear of the fade */
-.preset-scroller {
-  padding-inline-end: 1.5rem;
-  /* A preset reached by Tab scrolls clear of the fade, so its focus outline shows */
-  scroll-padding-inline-end: 1.5rem;
-  mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
 }

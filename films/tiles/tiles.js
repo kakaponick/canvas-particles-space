@@ -58,7 +58,7 @@ film({
     gradeExposure: -0.25, gradeContrast: 1.15, gradePivot: 0.3, gradeShadows: '#020807'
   }
 })
-set({ fade: 1, vignette: 0.45, filmGrain: 0.04, filmHold: 1 })
+set({ fade: 1, vignette: 0.45, filmGrain: 0.04 })
 
 const say = (line, seconds, more = {}) => caption(LINES[line], seconds, { at: [0.5, 0.925], font: 'noto', size: 0.034, width: 0.8, plate: 'auto', ...more })
 

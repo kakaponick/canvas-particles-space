@@ -6,8 +6,6 @@ import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_QUALITIES, useFilmStore } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
 import { useFractalStore } from '../store/fractal_store'
-import { useIntroDebugStore } from '../store/intro_debug_store'
-import { closeIntroDebugger } from '../lib/intro_dock'
 import { LIBRARY, libraryDetails, libraryFilmOf, loadLibraryDetails, type LibraryFilm } from '../lib/film_library'
 import {
   cancelVideo, copyFilmLink, copyFilmText, mirrorFilmSettings, openFiles, openFilm, openFromScene, openLibraryFilm,
@@ -833,14 +831,12 @@ function FilmMode () {
     else if (!open) returning.current = false
   }, [open, tweaking])
 
-  // The particle scene rests while the mode is open, and comes back as it was; the Mandelbrot mode and the
-  // intro debugger give way to it
+  // The particle scene rests while the mode is open, and comes back as it was; the Mandelbrot mode gives way to it
   useEffect(() => {
     if (!open) return
     const wasPaused = useParticleStore.getState().isPaused
     useParticleStore.setState({ isPaused: true })
     useFractalStore.getState().setOpen(false)
-    closeIntroDebugger()
     startFilmSettings()
     // The stage leaves with the mode and takes the film with it (attachStage)
     return () => {
@@ -851,16 +847,10 @@ function FilmMode () {
     }
   }, [open])
 
-  // The Mandelbrot mode and the intro debugger stand in for the film: opening either leaves the mode
-  useEffect(() => {
-    const leave = () => useFilmStore.getState().setOpen(false)
-    const offFractal = useFractalStore.subscribe((state, before) => { if (state.open && !before.open) leave() })
-    const offDebugger = useIntroDebugStore.subscribe((state, before) => { if (state.open && !before.open) leave() })
-    return () => {
-      offFractal()
-      offDebugger()
-    }
-  }, [])
+  // The Mandelbrot mode stands in for the film: opening it leaves the mode
+  useEffect(() => useFractalStore.subscribe((state, before) => {
+    if (state.open && !before.open) useFilmStore.getState().setOpen(false)
+  }), [])
 
   // The Settings panel follows the film's values while it stands for the film
   useEffect(() => {

@@ -263,8 +263,9 @@ export function linesOfReel (film) {
     const nothing = () => {}
     const stage = {
       input: { lines: {}, cues },
-      film: nothing, set: nothing, fire: nothing, title: nothing, hide: nothing, show: nothing, mark: nothing,
-      opening: () => pass(6),
+      film: nothing, set: nothing, title: nothing, mark: nothing,
+      // A clock runs beside what follows, as a title does
+      blast: nothing, ringdown: nothing,
       wait: pass,
       to: (values, seconds) => pass(seconds),
       drive: (values, seconds) => pass(seconds),

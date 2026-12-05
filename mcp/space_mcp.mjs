@@ -82,7 +82,7 @@ const TOOLS = [
   },
   {
     name: 'space_describe',
-    description: 'What a film can set and animate: settings, intro parameters and presets, with ranges. ' +
+    description: 'What a film can set and animate: settings and presets, with ranges. ' +
       'Without a filter it lists every key in one line each; a filter word ("lens", "ring", "title", "orbit") gives the full meaning of the matches. ' +
       'Take the word from the law\'s section of .claude/skills/space-scene/references/knobs.md.',
     inputSchema: {
@@ -109,7 +109,7 @@ const TOOLS = [
     description: 'Draws frames of a film side by side in one picture, each with its second, exactly as the render will make them. ' +
       'A film cut into shots is shown as its storyboard: one frame from the middle of each shot, with its name. ' +
       'It prints the timeline the film was understood as. Use it to check a film before rendering. With "still" it draws one frame as it is: ' +
-      'a tracer (a 2 s 720p film with "intro": false that tests one effect, at "at": [1]), a poster or a YouTube thumbnail.',
+      'a tracer (a 2 s 720p film that tests one effect, at "at": [1]), a poster or a YouTube thumbnail.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -627,14 +627,11 @@ async function runTool (name, args, report) {
 
   if (name === 'space_describe') {
     const filter = typeof args.filter === 'string' && args.filter.trim() !== '' ? args.filter.trim() : undefined
-    const [settings, intro, presets, introPresets, layerInfo] = await Promise.all([
+    const [settings, presets] = await Promise.all([
       page.evaluate(filter ? inPage('describe', filter) : 'window.space.describe()'),
-      page.evaluate(filter ? inPage('intro.describe', filter) : 'window.space.intro.describe()'),
-      page.evaluate('window.space.preset.list().presets'),
-      page.evaluate('window.space.intro.preset.list().presets'),
-      page.evaluate('window.space.intro.layers()')
+      page.evaluate('window.space.preset.list().presets')
     ])
-    return text(describeText(settings, intro, presets, introPresets, layerInfo, filter))
+    return text(describeText(settings, presets, filter))
   }
 
   if (name === 'space_check') {

@@ -172,7 +172,7 @@ export async function loadFilm (name: string, text: string, files: GivenFiles, a
     notes: [...read.notes, ...plan.notes],
     audio,
     chapters: 'clips' in plan && plan.clips.length > 1 ? plan.clips.map(clip => ({ name: clip.name, start: clip.start / plan.fps })) : [],
-    loops: 'clips' in plan ? plan.loops : read.kind === 'film' && 'cues' in plan && plan.loop > 0
+    loops: 'clips' in plan ? plan.loops : read.kind === 'film' && 'warmup' in plan && plan.loop > 0
   }
 }
 
@@ -1255,5 +1255,5 @@ export function filmFromScene (seconds = 20) {
     if (key === 'blackHoleFollowing') continue
     if (JSON.stringify(state[key]) !== JSON.stringify(defaults[key])) settings[key] = state[key]
   }
-  return { duration: seconds, fps: 60, size: '1080p', seed: 1, intro: false, settings }
+  return { duration: seconds, fps: 60, size: '1080p', seed: 1, settings }
 }

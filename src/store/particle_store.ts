@@ -217,7 +217,7 @@ export interface ParticleState extends FlowState {
   pulseIntensity: number
   blackHoleFollowing: boolean
   // Where the black hole rests when it does not follow the cursor, as shares of the viewport's width
-  // and height. The intro can start from here too
+  // and height
   blackHoleX: number
   blackHoleY: number
   colorPalette: ParticleColor[]
@@ -613,8 +613,8 @@ export interface ParticleState extends FlowState {
   companionTilt: number
   companionNode: number
   // The merger: the share of touching inside which the pair turns no faster, the spin the merged hole
-  // keeps as a multiple of what two holes without spin leave, how many times longer its oval is than that of
-  // a hole forming in the opening, and the wobbles over which its ringing takes over from the pair's wave
+  // keeps as a multiple of what two holes without spin leave, how many times longer its oval is than the one
+  // a ringdown draws, and the wobbles over which its ringing takes over from the pair's wave
   companionClosest: number
   companionSpin: number
   companionOval: number
@@ -701,11 +701,180 @@ export interface ParticleState extends FlowState {
   // a share of Field Depth
   threeDEase: number
   threeDNearest: number
+  // What plays on a clock of its own, each a knob a film moves along a track: the supernova at the black
+  // hole's place (blast.ts), the ringing of its horizon, the title (title_life.ts) and the film look. The
+  // clocks (blast, ringing) are seconds since the thing happened and 0 while it has not; the rest is its look
+  blast: number
+  star: number
+  starPeakGlow: number
+  starRadiusStart: number
+  starRadiusGrowth: number
+  colorFlash: string
+  glarePeak: number
+  glareRise: number
+  glareDecay: number
+  glareRadius: number
+  exposureDip: number
+  lightPower: number
+  lightCrossTime: number
+  lightPowerDecay: number
+  lightWidth: number
+  lightDustContrast: number
+  colorLight: string
+  echoPower: number
+  echoPowerDecay: number
+  echoDecay: number
+  echoFloor: number
+  colorDust: string
+  dustScale: number
+  dustThreshold: number
+  dustShock: number
+  dustBlow: number
+  dustDrift: number
+  dustSweep: number
+  matterSpeed: number
+  waveRefraction: number
+  waveWidth: number
+  burstPeak: number
+  burstCurve: number
+  blastBirth: number
+  revealFeather: number
+  remnantAt: number
+  remnantDecay: number
+  redshiftDuration: number
+  remnantRadius: number
+  colorEmber: string
+  cameraKick: number
+  shakeAmount: number
+  shakeDecay: number
+  starChargeEase: number
+  lightReach: number
+  echoHoldThin: number
+  echoHoldThick: number
+  echoSwell: number
+  echoSwellMin: number
+  echoReach: number
+  echoTintEase: number
+  dustBlowTime: number
+  dustDriftAngle: number
+  dustShockOffset: number
+  dustShockSharpness: number
+  dustShockTint: number
+  dustLayers: number
+  dustFineness: number
+  dustRoughness: number
+  dustWarp: number
+  dustWarpScale: number
+  dustEdge: number
+  dustContrast: number
+  dustGrain: number
+  dustGrainSize: number
+  remnantEmberAt: number
+  remnantWhiteness: number
+  remnantDeep: number
+  remnantDim: number
+  cameraKickDecay: number
+  shakeRate: number
+  shakeSecond: number
+  shakeSecondRate: number
+  shakeVertical: number
+  ringing: number
+  ringdownAmplitude: number
+  ringdownPitch: number
+  ringdownLength: number
+  ringFlicker: number
+  gravityWaveGain: number
+  titleText: string
+  titleFont: number
+  titleUppercase: number
+  title: number
+  titleLeave: number
+  titleEntrance: number
+  titleExit: number
+  titleOffset: number
+  titleSize: number
+  titleWeight: number
+  titleTracking: number
+  colorTitle: string
+  titleGlow: number
+  titleFlash: number
+  titleCooling: number
+  titleDust: number
+  titlePush: number
+  titleHalo: number
+  titleHaloRadius: number
+  titleStreak: number
+  titleFringe: number
+  titleGrain: number
+  titleFallEase: number
+  titleDrift: number
+  titleTidal: number
+  titleSwirl: number
+  titleSpiral: number
+  titleSpread: number
+  titleStream: number
+  titleOrder: number
+  titleTrail: number
+  titleHeat: number
+  titleRedshift: number
+  titleLineHeight: number
+  titleMaxWidth: number
+  titleMargin: number
+  titleInOversize: number
+  titleInEase: number
+  titleRiseEase: number
+  titleRiseLitBy: number
+  titleFlyGrowth: number
+  titleFlyEase: number
+  titleFlyFadeAt: number
+  titleOutGrowth: number
+  titleOutEase: number
+  titleFallFadeAt: number
+  titlePullLimit: number
+  titleSpeckSize: number
+  titleCurrentSize: number
+  titleCurrentContrast: number
+  titleBeyondSpeed: number
+  titleWink: number
+  titleOrderReach: number
+  titleCaptureEdge: number
+  titleReachFade: number
+  titleSpiralRadius: number
+  titleSpiralMin: number
+  titleSpiralMax: number
+  titleBurnGrain: number
+  titleBurnFine: number
+  titleBurnEnds: number
+  titleBurnRim: number
+  titleBurnRimWidth: number
+  titleBurnMix: number
+  titleBurnEdge: number
+  titleDustSize: number
+  titleDustClumps: number
+  titleDustLow: number
+  titleDustHigh: number
+  titleTrailCopies: number
+  titleTrailLag: number
+  letterbox: number
+  vignette: number
+  filmGrain: number
+  lensFringe: number
+  vignetteStart: number
+  vignetteEnd: number
+  lensFringeEase: number
+  filmKnee: number
+  starFlare: number
+  starFlareDecay: number
+  skyLight: number
+  blackHoleFormed: number
+  lensingFormed: number
+  ringFormed: number
   frameRateCap: number
   measuredFps: number
   // Show the measured frame rate in the scene toolbar
   fpsCounter: boolean
-  introComplete: boolean
+  // The opening has handed the scene to the viewer (opening.ts): the hints show
+  openingOver: boolean
 
   setBaseSpeed: (speed: number) => void
   toggleRing: () => void
@@ -729,7 +898,7 @@ export interface ParticleState extends FlowState {
   setFrameRateCap: (fps: number) => void
   setMeasuredFps: (fps: number) => void
   toggleFpsCounter: () => void
-  setIntroComplete: (complete: boolean) => void
+  setOpeningOver: (over: boolean) => void
 }
 
 // A position on screen as a share of its size, kept to a tenth of a percent so presets compare equal
@@ -1221,11 +1390,176 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   flowTraceBeam: 4,
   flowTraceTint: 1,
   flowTraceHeat: 0,
+  blast: 0,
+  star: 0,
+  starPeakGlow: 1.4,
+  starRadiusStart: 0.004,
+  starRadiusGrowth: 0.01,
+  colorFlash: '#fff7eb',
+  glarePeak: 6,
+  glareRise: 0.04,
+  glareDecay: 0.2,
+  glareRadius: 0.025,
+  exposureDip: 0.35,
+  lightPower: 3,
+  lightCrossTime: 0.8,
+  lightPowerDecay: 1.2,
+  lightWidth: 0.008,
+  lightDustContrast: 0.94,
+  colorLight: '#dbebff',
+  echoPower: 0.9,
+  echoPowerDecay: 3.5,
+  echoDecay: 0.3,
+  echoFloor: 0.35,
+  colorDust: '#ffd6a8',
+  dustScale: 220,
+  dustThreshold: 0.55,
+  dustShock: 1.2,
+  dustBlow: 90,
+  dustDrift: 10,
+  dustSweep: 1,
+  matterSpeed: 0.4,
+  waveRefraction: 24,
+  waveWidth: 0.06,
+  burstPeak: 5,
+  burstCurve: 2,
+  blastBirth: 0,
+  revealFeather: 80,
+  remnantAt: 0.4,
+  remnantDecay: 0.35,
+  redshiftDuration: 0.7,
+  remnantRadius: 0.012,
+  colorEmber: '#ff5c1f',
+  cameraKick: 0,
+  shakeAmount: 0,
+  shakeDecay: 0.5,
+  starChargeEase: 2,
+  lightReach: 1.15,
+  echoHoldThin: 0.4,
+  echoHoldThick: 1.8,
+  echoSwell: 0.15,
+  echoSwellMin: 0.02,
+  echoReach: 0.5,
+  echoTintEase: 2,
+  dustBlowTime: 1.2,
+  dustDriftAngle: 217,
+  dustShockOffset: 0.6,
+  dustShockSharpness: 3,
+  dustShockTint: 0.5,
+  dustLayers: 3,
+  dustFineness: 2.1,
+  dustRoughness: 0.5,
+  dustWarp: 0.9,
+  dustWarpScale: 0.8,
+  dustEdge: 0.22,
+  dustContrast: 0.55,
+  dustGrain: 0.3,
+  dustGrainSize: 1.7,
+  remnantEmberAt: 0.5,
+  remnantWhiteness: 0.25,
+  remnantDeep: 0.6,
+  remnantDim: 0.7,
+  cameraKickDecay: 0.16,
+  shakeRate: 1,
+  shakeSecond: 0.6,
+  shakeSecondRate: 1,
+  shakeVertical: 1,
+  ringing: 0,
+  ringdownAmplitude: 0.035,
+  ringdownPitch: 0.28,
+  ringdownLength: 5.1,
+  ringFlicker: 2,
+  gravityWaveGain: 5.5,
+  titleText: 'Experience\nthe speed of light',
+  titleFont: 0,
+  titleUppercase: 1,
+  title: 0,
+  titleLeave: 0,
+  titleEntrance: 0,
+  titleExit: 0,
+  titleOffset: -0.3,
+  titleSize: 0.6,
+  titleWeight: 500,
+  titleTracking: 0.08,
+  colorTitle: '#ffe6c7',
+  titleGlow: 0.9,
+  titleFlash: 1.2,
+  titleCooling: 0.45,
+  titleDust: 0.45,
+  titlePush: 0.05,
+  titleHalo: 0.5,
+  titleHaloRadius: 10,
+  titleStreak: 3,
+  titleFringe: 1.5,
+  titleGrain: 1,
+  titleFallEase: 2,
+  titleDrift: 160,
+  titleTidal: 2,
+  titleSwirl: 1,
+  titleSpiral: 1,
+  titleSpread: 0.75,
+  titleStream: 0.5,
+  titleOrder: 0.3,
+  titleTrail: 0.8,
+  titleHeat: 1.6,
+  titleRedshift: 0.7,
+  titleLineHeight: 1.3,
+  titleMaxWidth: 1400,
+  titleMargin: 16,
+  titleInOversize: 0.12,
+  titleInEase: 4,
+  titleRiseEase: 3,
+  titleRiseLitBy: 0.4,
+  titleFlyGrowth: 9,
+  titleFlyEase: 4,
+  titleFlyFadeAt: 0.55,
+  titleOutGrowth: 0.06,
+  titleOutEase: 3,
+  titleFallFadeAt: 0.6,
+  titlePullLimit: 4,
+  titleSpeckSize: 2,
+  titleCurrentSize: 11,
+  titleCurrentContrast: 1.8,
+  titleBeyondSpeed: 0.15,
+  titleWink: 0.15,
+  titleOrderReach: 0.6,
+  titleCaptureEdge: 0.25,
+  titleReachFade: 1,
+  titleSpiralRadius: 0.3,
+  titleSpiralMin: 0.4,
+  titleSpiralMax: 3,
+  titleBurnGrain: 18,
+  titleBurnFine: 5,
+  titleBurnEnds: 0.45,
+  titleBurnRim: 2.5,
+  titleBurnRimWidth: 0.1,
+  titleBurnMix: 0.6,
+  titleBurnEdge: 0.06,
+  titleDustSize: 2.4,
+  titleDustClumps: 0.55,
+  titleDustLow: 0.15,
+  titleDustHigh: 0.8,
+  titleTrailCopies: 3,
+  titleTrailLag: 0.13,
+  letterbox: 0,
+  vignette: 0,
+  filmGrain: 0,
+  lensFringe: 0,
+  vignetteStart: 0.45,
+  vignetteEnd: 1.45,
+  lensFringeEase: 1,
+  filmKnee: 0.8,
+  starFlare: 3,
+  starFlareDecay: 0.18,
+  skyLight: 1,
+  blackHoleFormed: 1,
+  lensingFormed: 1,
+  ringFormed: 1,
   ...createFlowState(),
   frameRateCap: 0,
   measuredFps: 0,
   fpsCounter: false,
-  introComplete: false,
+  openingOver: false,
   // Star colors by temperature, from ~3500 K amber to ~12000 K blue-white
   colorPalette: [
     { r: 255, g: 196, b: 137, enabled: true, percent: 12 },
@@ -1251,7 +1585,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   setFrameRateCap: (fps) => set({ frameRateCap: fps }),
   setMeasuredFps: (fps) => set({ measuredFps: fps }),
   toggleFpsCounter: () => set((state) => ({ fpsCounter: !state.fpsCounter })),
-  setIntroComplete: (complete) => set({ introComplete: complete }),
+  setOpeningOver: (over) => set({ openingOver: over }),
 
   addColor: (color) => set((state) => ({
     colorPalette: [...state.colorPalette, color]

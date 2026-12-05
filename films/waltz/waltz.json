@@ -3,7 +3,6 @@
   "fps": 60,
   "size": "vertical",
   "seed": 8,
-  "intro": false,
   "settings": {
     "threeD": false,
     "blackHoleSize": 7,

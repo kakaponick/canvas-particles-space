@@ -56,8 +56,7 @@ function captionPlan (plan: FractalPlan) {
       reach('depth', [begin.depth, end.depth, plan.from, plan.depth]),
       reach('steps', [begin.maxIter, end.maxIter])
     ],
-    settings: numbers,
-    params: {}
+    settings: numbers
   }
   const frame = spotFrame(plan.width / 2, plan.height / 2, plan.height * POINTER_RADIUS)
   const update = (view: FractalFrameView) => {

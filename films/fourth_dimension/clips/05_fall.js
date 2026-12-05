@@ -64,7 +64,7 @@ film({
     orbitStarSize: 3
   }
 })
-set({ letterbox: 0.11, filmHold: 1, vignette: 0.4, filmGrain: 0.04 })
+set({ letterbox: 0.11, vignette: 0.4, filmGrain: 0.04 })
 
 shot('only a hypothesis', () => {
   wait(1)

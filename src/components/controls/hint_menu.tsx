@@ -187,7 +187,7 @@ function HintMenu () {
     // On the window in the capture phase, ahead of the document listener that closes Settings on Escape
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      // Escape here closes the menu, not Settings or the intro debugger behind it
+      // Escape here closes the menu, not Settings behind it
       event.preventDefault()
       event.stopPropagation()
       close(true)

@@ -133,8 +133,7 @@ film({
   }
 })
 // No mass yet: the hole is not there to see
-hide('hole')
-hide('ring')
+set({ blackHoleFormed: 0, ringFormed: 0 })
 chapter('05', 'THE TEXTBOOK PICTURE')
 
 const part = value => +value.toFixed(4)
@@ -183,9 +182,7 @@ shot('textbook', () => {
   // stays to the clip's end
   const lands = start + heard('textbook', 'mass', 0.84)
   at(lands, () => {
-    show('hole')
-    show('ring')
-    set({ ringBrightness: 5 })
+    set({ blackHoleFormed: 1, ringFormed: 1, ringBrightness: 5 })
     to({ ringBrightness: RING.ringBrightness }, 1.6, 'out')
   })
   at(lands, () => {

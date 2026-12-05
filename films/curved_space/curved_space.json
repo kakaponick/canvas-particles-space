@@ -3,7 +3,6 @@
   "fps": 30,
   "size": "1080p",
   "seed": 5,
-  "intro": false,
   "settings": {
     "gridSky": 0.8,
     "gridCell": 6,

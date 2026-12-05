@@ -68,7 +68,7 @@ film({
     ...TEXTBOOK
   }
 })
-set({ letterbox: 0.11, filmHold: 1, vignette: 0.4, filmGrain: 0.04 })
+set({ letterbox: 0.11, vignette: 0.4, filmGrain: 0.04 })
 
 // A caption or a drawing whose seconds come out of the narration is left out when they leave it no time
 const cap = (text, seconds, look) => { if (seconds > 0.15) caption(text, seconds, look) }

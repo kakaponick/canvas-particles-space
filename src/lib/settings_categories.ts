@@ -1,6 +1,6 @@
 import {
-  Aperture, Atom, Blend, BookMarked, Camera, Cloud, DraftingCompass, Earth, Eclipse, Flame, Gauge, Grid3x3, Lightbulb,
-  Network, Orbit, Palette, Rotate3d, Shapes, Sparkles, Star, Sun, Torus, Wind, Zap, type LucideIcon
+  Aperture, Atom, AudioWaveform, Blend, BookMarked, Camera, Cloud, DraftingCompass, Earth, Eclipse, Film, Flame, Gauge, Grid3x3, Lightbulb,
+  Network, Orbit, Palette, Rotate3d, Shapes, Sparkle, Sparkles, Star, Sun, Torus, Type, Wind, Zap, type LucideIcon
 } from 'lucide-react'
 import { isGraded } from './grade'
 import type { ParticleState } from '../store/particle_store'
@@ -26,7 +26,8 @@ export interface SettingsCategory {
 const SWITCHED = 'OFF · changes wait for the switch'
 
 // The rail's runs, set apart by a rule: the page and its camera, the field, the body at the centre and what
-// moves round it, the diagrams of space drawn round it, the sky behind, and the image as a whole. A category
+// moves round it, what plays out there on a clock a film moves, the diagrams of space drawn round it, the sky
+// behind, and the image as a whole. A category
 // is one thing of the scene with one state of its own: a setting sits in the category of the thing it
 // changes, and a thing that is on or off by itself (a star in the hole's stead, the light on the sheet) is a
 // category, not a group of another's (CLAUDE.md, UX)
@@ -51,6 +52,11 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, off: SWITCHED },
     { id: 'orbiting-stars', title: 'Orbiting Stars', icon: Orbit, help: 'Stars on orbits round the hole', on: state => state.orbitCount > 0, off: 'OFF · raise Count to add stars' },
     { id: 'flows', title: 'Flows', icon: Wind, help: 'Bands of matter sent round the hole', on: state => FLOW_KEYS.some(keys => state[keys.brightness] > 0), off: 'OFF · raise Flow A, B or C' }
+  ],
+  [
+    { id: 'supernova', title: 'Supernova', icon: Sparkle, help: 'A star explodes at the hole, on a clock', on: state => state.blast > 0 || state.star > 0, off: 'OFF · raise Blast Clock or Star' },
+    { id: 'ringdown', title: 'Ringdown', icon: AudioWaveform, help: 'The struck horizon wobbles and waves', on: state => state.ringing > 0, off: 'OFF · raise Clock to strike it' },
+    { id: 'title', title: 'Title', icon: Type, help: 'Words in space that the hole can take', on: state => state.title > 0 && state.titleLeave < 1, off: 'OFF · raise Title to bring it in' }
   ],
   [
     {
@@ -90,7 +96,8 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   ],
   [
     { id: 'bloom', title: 'Bloom', icon: Sun, help: 'Glow round whatever is bright', on: state => state.bloom > 0, off: 'OFF · raise Bloom to show it' },
-    { id: 'grade', title: 'Grade', icon: Palette, help: 'Light and colour of the whole picture', on: isGraded, off: 'NEUTRAL · move a slider to grade' }
+    { id: 'grade', title: 'Grade', icon: Palette, help: 'Light and colour of the whole picture', on: isGraded, off: 'NEUTRAL · move a slider to grade' },
+    { id: 'film', title: 'Film Look', icon: Film, help: 'Letterbox, vignette, grain and fringe', on: state => state.letterbox > 0 || state.vignette > 0 || state.filmGrain > 0 || state.lensFringe > 0, off: 'OFF · raise one of its effects' }
   ]
 ]
 

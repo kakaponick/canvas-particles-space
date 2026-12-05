@@ -11,8 +11,8 @@ A map of the laws. Each section is one law and is built the same way:
 A key's range, default, unit, figures and real-physics anchor live in its description: read them with
 describe and a filter word when you set the key.
 
-A name in backticks in this file is always a key, a layer, a preset, a font, a film size, a caption place
-or a file. The audit script reads the file by that rule and fails when a name is missing or no longer
+A name in backticks in this file is always a key, an option of a choice, a word of a film's script, a preset,
+a font, a film size, a caption place or a file. The audit script reads the file by that rule and fails when a name is missing or no longer
 exists.
 
 ## Contents
@@ -29,9 +29,11 @@ exists.
 10. Background stars and the sky
 11. Where the black hole is, and the camera (its bloom, and the grade of the whole frame)
 12. The page only
-13. The opening: every parameter by its track
-14. Layers of the opening
-15. Presets, fonts, sizes, caption places
+13. A supernova at the hole: the blast on its clock
+14. The ringdown: a struck horizon on its clock
+15. The title
+16. The film look
+17. Presets, fonts, sizes, caption places
 
 ## 1. The unit everything is measured in
 
@@ -178,7 +180,7 @@ the trails that stay (`trailIntensity`), its brightness the speed.
   moved along a track carries its field with it.
 - `colorPalette` is an array of colours with shares; a particle takes its colour at birth, so a new palette
   arrives as particles are recycled. Set it at the start; the background channels move along tracks.
-- The tint of a fast flight (the `doppler` layer) is the Doppler shift of light met head-on and from the
+- The tint of a fast flight is the Doppler shift of light met head-on and from the
   side: `flightTintAhead` round the point the field flies out of, `flightTintEdge` toward the edges. Its
   gate is the flight speed: it begins at `flightTintFrom`, which at the defaults lies above `baseSpeed`,
   so lower `flightTintFrom` to tint a slow flight; it is whole at `flightTintFull`. `flightTintGradient`
@@ -376,7 +378,7 @@ stands, with its flight speed share and, under `gravityInertia`, the speed the s
 | How unlike one another the circles are: their sizes, their paces, which way they turn | `shapeStirSpread`, `shapeStirRateSpread`, `shapeStirClockwise` |
 | In 3D, how far it turns to face the camera | `shapeFace` |
 
-- Words are drawn as the opening's title is, in its look: its face (`unbounded`, `orbitron` or
+- Words are drawn as the title is (section 15), in its look: its face (`unbounded`, `orbitron` or
   `geistMono`), its capitals, `titleWeight`, `titleTracking` and `titleLineHeight`. A film's shapes take the
   film's title look; on the page they are drawn again when the title's look changes. `orbitron` has no
   Cyrillic, so Russian words in it fall to the machine's own face.
@@ -445,7 +447,7 @@ across the picture; an observer inside the expansion sees nothing cross the sky,
 
 Gate: `gravityStrength` away from 0 (the swirl too: Orbital Force is a share of the pull, so at 0 nothing
 swirls), a particle within `gravityReach` radii of a hole, and in the flat mode inside the layer
-`gravityDepth` round `blackHoleDepth`; the `gravity` layer shown. Speed that lasts (rings, slingshots,
+`gravityDepth` round `blackHoleDepth`. Speed that lasts (rings, slingshots,
 bent paths) needs `gravityInertia` above 0 and is grown: give it 5 to 10 s of warm-up.
 
 What a particle does: in every frame it spends within reach it is pushed toward the hole by the pull and
@@ -784,7 +786,7 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   Under Follow Spin the contrast is still `ringDoppler` times that sine: at the default 0.2 the ring of a
   fast-spinning hole stays nearly even, and about 0.9 shows a bright and a dim side. Raised from the start
   of a film it lights the sides of holes that do not spin yet, so a merger raises it along a track.
-- The `Kerr` preset is the `Schwarzschild` preset (section 15 says what that sets) spinning near its
+- The `Kerr` preset is the `Schwarzschild` preset (section 17 says what that sets) spinning near its
   fastest, seen nearly side-on, with the ring's bright side on the flat side.
 
 ### A neutron star in the hole's stead
@@ -815,8 +817,8 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 
 ### A white hole: the shadow lit as its surface
 
-Gate: `whiteHole` above 0 and a shadow (`blackHoleSize` above 0; a hole still growing in the opening has none
-yet). `horizonScale` does not matter: the surface is the shadow itself.
+Gate: `whiteHole` above 0 and a shadow (`blackHoleSize` above 0; a hole still forming, `blackHoleFormed` near 0, has
+none yet). `horizonScale` does not matter: the surface is the shadow itself.
 
 | What you want | Keys |
 |---|---|
@@ -832,15 +834,15 @@ yet). `horizonScale` does not matter: the surface is the shadow itself.
   is `gridHorizon`.
 - Matter does not come out of the hole by the field's laws (the field falls in). The outflow is a flow: `flowC`
   2, `flowCFrom` 1.1 (the slider's step: 1.05 is set to 1.1), `flowCTo` 14, `flowCSwirl` 0, a life of 3 seconds,
-  with `fieldEnabled` off. The `White Hole` preset (section 15) sets all of it.
+  with `fieldEnabled` off. The `White Hole` preset (section 17) sets all of it.
 - A stand-in: a white hole's surface is the horizon run backward in time, and its light is drawn flat, not
   computed from its emission. A second hole's shadow stays black; its own grid (`gridHorizonCompanion`) lies on
   black.
 
 ### A planet in the hole's stead
 
-Gate: `planet` above 0 and a hole under it (`blackHoleSize` above 0; a hole still growing in the opening grows the
-planet with it). A said look: no warm-up.
+Gate: `planet` above 0 and a hole under it (`blackHoleSize` above 0; a hole still forming, `blackHoleFormed` below 1,
+grows the planet with it). A said look: no warm-up.
 
 | What you want | Keys |
 |---|---|
@@ -910,7 +912,7 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
   the Einstein ring, the mirrored image inside it and the thin photon rings come from the physics, and
   `lensingRadius` (where the camera stands) and `lensingAbsorption` are its only knobs. The other lens keys
   shape the stylized lens; a film that moves them under the traced lens gets a note saying so.
-- The physically faithful setup is the `Schwarzschild` preset (section 15 says what it sets). `Default`
+- The physically faithful setup is the `Schwarzschild` preset (section 17 says what it sets). `Default`
   traces the lens too and tunes the rest for the look.
 - For a real hole `lensingRadius` says how far away the camera is (describe gives the conversion): a near
   camera sees a small ring and a very wide field around the hole, a far one a wide ring. Its top, 30, is
@@ -1093,7 +1095,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
 | Strength of the spiral gravitational wave of the pair, × the quadrupole formula's | `companionWaves` |
 | The plane the two circle in: its tilt from the plane across the line of flight, and the side of the screen it tips away from the camera | `companionTilt`, `companionNode` |
 | Where the closing pair stops speeding up, as a share of touching | `companionClosest` |
-| What a merger leaves: its spin × the real one, its oval × the opening's, the wobbles its ringing takes to take over the wave | `companionSpin`, `companionOval`, `companionHandover` |
+| What a merger leaves: its spin × the real one, its oval × a ringdown's, the wobbles its ringing takes to take over the wave | `companionSpin`, `companionOval`, `companionHandover` |
 | The second hole's own spin and its axis, as the main hole's | `companionOwnSpin`, `companionSpinTilt`, `companionSpinAxis` |
 | How fast the spins and the orbit turn each other, × the real precession | `companionPrecession` |
 | Its ring: lit by what falls in, × the main ring's feed; its Doppler sides, × the main ring's | `companionRingFeed`, `companionRingSides` |
@@ -1120,9 +1122,9 @@ particles alone barely show them. The plane's precession needs a spin on either 
   frame (a key with the hold ease at the film's start) puts the gap back at Distance.
 - The last turns, the merger and the ringing are one motion. The main hole is drawn out toward the
   companion as the shadows merge, and the oval keeps turning the way the pair did while it dies away. Its
-  tone is the merged hole's own and runs on the pair's clock, so `companionSpeed` scales it while the
-  opening's `ringdownPitch`, `ringdownLength` and `lightCrossTime` leave it alone.
-- What a merger leaves: `ringdownAmplitude` (an intro parameter that works without the opening) times
+  tone is the merged hole's own and runs on the pair's clock, so `companionSpeed` scales it while
+  `ringdownPitch`, `ringdownLength` and `lightCrossTime` leave it alone.
+- What a merger leaves: `ringdownAmplitude` (section 14; it works with the Ringdown Clock at 0) times
   `companionOval` is how far the merged hole is drawn out, less for unequal masses. `companionSpin` scales
   the spin it leaves: higher flattens the merged shadow and raises and lengthens its tone; 0 leaves a still
   hole that rings lowest. `companionHandover` low leaves a seam between the spiral wave and the ringing,
@@ -1133,7 +1135,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
   arms. The wave grows with the second hole's mass, as Size over the gap. A value copied from a clip of
   `films/` (3 in `films/fourth_dimension/clips/03_ripple.js`, 6 in
   `films/fourth_dimension_pop/clips/08_ripple.js`) is of the scale whose 1 was 0.16 radii as equal
-  holes touch: multiply it by 8.64 / (1 + `companionSize`). `gravityWaveGain` shapes only the opening's wave and a fired one.
+  holes touch: multiply it by 8.64 / (1 + `companionSize`). `gravityWaveGain` shapes only the wave of a lone hole's ringdown (section 14).
 - A ripple that reads all through a merger: the wave grows as the pair closes, weak while they are far
   apart and steep at the merger, so move both strengths against the approach: `companionWaves` 14.4 and
   `gridWaveLift` 30 while `companionDistance` leaves 6, down to 7.7 and 11 as it reaches 0 (`companionSize` 0.8). Held high to
@@ -1148,7 +1150,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
   creases between the holes, and a lower camera (74 or 76) did not bring the crests out (shot "small" of
   `films/fourth_dimension_pop/clips/08_ripple.js`). Close the clearing to 1.04 while the pair closes, over the
   last 2.5 s before the merger: closed after it, a black pit stands round the merged hole.
-- A wave comes from something that moved: fire `ringdown` or `gravityWave` where a pair has just merged or
+- A wave comes from something that moved: run `ringing` (section 14) where a pair has just merged or
   a hole has just formed, and let a ripple in a film come from a pair closing in, ending in the ringing of
   their merger.
 - A wave stretches the picture across its path, never along it, and weakens as 1 over the distance. The
@@ -1159,7 +1161,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
   straight at; 90 stands it edge-on, so the two pass in front of each other at every half turn;
   `companionNode` picks the side that tips away (0 the top: at 90 the orbit is a horizontal line). With a
   spin on either hole the plane precesses; without one it stays where it is set.
-- A hole alone (the opening's ringing, a fired `ringdown` or `gravityWave` with `companionSize` 0) rings in
+- A hole alone (`ringing` above 0 with `companionSize` 0) rings in
   the plane `loneTilt` and `loneNode` set. A film that removes the second hole after a merger and keeps the
   ringing in the orbit's plane sets these two to the pair's tilt and node.
 - The two holes stand at their own depths, so seen along the orbit's plane one passes in front of the
@@ -1372,8 +1374,8 @@ straight-on (section 11).
 - `gridLine` is the width where the camera looks; nearer lines widen up to `gridLineNear` times. The lines
   clear round each hole between `gridClearing` and `gridClearingEdge`; both at 0 let the sheet cross the
   shadow. In 3D a piece nearer the camera than the holes passes in front of them, uncleared.
-- `gridWaveLift` scales every wave on the sheet at once (`companionWaves`, `gravityWaveGain`, a fired
-  `gravityWave`) and leaves the sky alone: 0 keeps the sheet still under a rippling sky, high values raise
+- `gridWaveLift` scales every wave on the sheet at once (`companionWaves`, `gravityWaveGain`) and leaves
+  the sky alone: 0 keeps the sheet still under a rippling sky, high values raise
   steep hills of a merger (merger strengths: section 8).
 - `gridWaveOrbit` matters while a pair's orbit is tilted to the sheet: at 0 the spiral follows the two
   wells as they land on the sheet and stalls where the orbit is seen edge-on; at 1 it turns at the pair's
@@ -1623,7 +1625,7 @@ needs `gridHorizonPace` above 0 and the shift `gridHorizonShift` above 0.
 
 ## 10. Background stars and the sky
 
-Gate: `starsBrightness` and `starDensity` above 0, and the `stars` layer shown.
+Gate: `starsBrightness`, `starDensity` and `skyLight` above 0.
 
 | What | Keys |
 |---|---|
@@ -1662,7 +1664,7 @@ Gate: `starsBrightness` and `starDensity` above 0, and the `stars` layer shown.
 
 ### The nebula
 
-Gate: `nebula` above 0, and the `stars` layer shown.
+Gate: `nebula` and `skyLight` above 0.
 
 | What | Keys |
 |---|---|
@@ -1672,7 +1674,7 @@ Gate: `nebula` above 0, and the `stars` layer shown.
 | The noise they are made of: how many layers, each how many times finer, with what share of the light of the one before; the curling noise's size and the grain's | `nebulaDetail`, `nebulaLacunarity`, `nebulaRoughness`, `nebulaCurlSize`, `nebulaGrainSize` |
 | Its colours: main, the second in patches (size, share of the sky, softness), the core of the thickest cloud (how far, from what thickness) | `nebulaColor`, `nebulaColorDeep`, `nebulaPatch`, `nebulaPatchShare`, `nebulaPatchSoftness`, `nebulaColorCore`, `nebulaCore`, `nebulaCoreFrom` |
 
-- Clouds of gas and dust behind the stars, bent and rippled like them. They are made as the opening's dust
+- Clouds of gas and dust behind the stars, bent and rippled like them. They are made as a blast's dust
   is (section 13) with numbers of their own: at the dust's values (`nebulaScale` = `dustScale`,
   `nebulaSparseness` = `dustThreshold`, the rest at its defaults) the two are the same clouds.
 - `nebulaSparseness` low fills the sky with clouds and narrow dark gaps, high leaves a few wisps.
@@ -1691,7 +1693,7 @@ Gate: `nebula` above 0, and the `stars` layer shown.
 
 ### The cosmic web
 
-Gate: `cosmicWeb` above 0, and the `stars` layer shown. It is drawn flat round the sky's centre, under the
+Gate: `cosmicWeb` and `skyLight` above 0. It is drawn flat round the sky's centre, under the
 grid, in 2D only.
 
 | What it changes | Keys |
@@ -1718,7 +1720,7 @@ grid, in 2D only.
 
 ### The primordial plasma
 
-Gate: `plasma` above 0, and the `stars` layer shown. Drawn flat round the sky's centre, as the cosmic web is,
+Gate: `plasma` and `skyLight` above 0. Drawn flat round the sky's centre, as the cosmic web is,
 in 2D only.
 
 | What it changes | Keys |
@@ -1768,11 +1770,9 @@ camera"):
 
 - Setting a position anchors the hole. A film has no cursor: the hole rests at its position and tracks
   move it through the same spring, so a low `followFrequency` makes it heavy and late.
-- `cameraZoom` is both a setting and an intro parameter of the same name (the camera the opening starts
-  with, which always settles back to 1); the two multiply. In a film's tracks the name means the setting;
-  the opening's own goes in the intro's parameters.
+- A blast punches `cameraZoom` in for an instant (`cameraKick`, section 13); the two multiply.
 - The zoom redraws the scene: particles, traces, the ring and the grids stay sharp at any zoom, and while
-  the zoom changes the trails streak as a moving camera's would. The title and the opening's dust are the
+  the zoom changes the trails streak as a moving camera's would. The title and a blast's dust are the
   two things that soften when magnified.
 - Below 1 the picture is shown smaller and repeats, mirrored, beyond its own edges: a tunnel of the scene.
   For a wider sky, use the 3D camera's moves.
@@ -1790,7 +1790,7 @@ camera"):
   the hold ease for a cut. Raised to their tops the thresholds never cut, and a jump smears every particle
   across the frame, a whip pan; at 0 any move starts the trails afresh and nothing streaks.
 - `threeD` is another law of gravity, not only another view: section 3, "Flat and 3D are two laws", and
-  section 4, the horizon a sphere, so fewer particles fall in. The opening, too, reveals the field in a
+  section 4, the horizon a sphere, so fewer particles fall in. A blast that bears the field (`blastBirth`), too, reveals it in a
   sphere that grows from the blast.
 - The camera distance: the 3D camera circles the point at `blackHoleDepth` on the line of flight, half the
   frame's long side over the shadow's radius away: about 11 radii at the default size in a wide or a
@@ -1888,7 +1888,7 @@ no depths, so there all of this is still.
   growth). At 0 the lens takes everything behind the hole's plane there.
 - `threeDFrontAdd` 1 adds the light in front to what is behind, so what crosses the ring brightens it; at 0
   the brighter of the two is kept and a faint particle leaves the ring as it is. `threeDFrontWaves` is how
-  much the waves and the opening's matter front slide what is in front: 1 for a wave that passes between
+  much the waves and a blast's matter front slide what is in front: 1 for a wave that passes between
   the holes and the camera.
 - With two holes an end within the image's reach of either is moved by both holes' rays. Beyond it, what
   lies between them is behind the nearer one alone, which bends and covers it within `threeDFrontReach` of
@@ -1953,7 +1953,7 @@ left as it is and takes no pass.
 - Bands. A slow dark gradient (a nebula with `nebulaGrain` 0, the wide skirt of a glow, the vignette, a sky
   that `gradeShadows` lifted) lies on a few 8-bit levels and shows as contours, and the video's encoder
   draws them whatever the page does: it smooths away any noise under about two levels, a dither included.
-  What breaks them in the video is grain the encoder keeps: `filmGrain` 0.04 with `filmHold` 1. Measured
+  What breaks them in the video is grain the encoder keeps: `filmGrain` 0.04. Measured
   at 1080p and quality high on a nebula without grain under a vignette, by the share of the gradient's
   pixels that lie in runs of 12 px and more of one value in a frame of the mp4: 0.74 with no grain, 0.73
   at 0.01, 0.66 at 0.02, 0.02 at 0.04, where the still picture costs 20 Mbit/s in place of 0.2. Judge it
@@ -1964,122 +1964,135 @@ left as it is and takes no pass.
 `frameRateCap`, `fpsCounter` and `scrollSpeedStep` belong to a device or to a hand on the wheel. They act
 on the live page alone, and the first two are in no preset.
 
-## 13. The opening: every parameter by its track
+## 13. A supernova at the hole: the blast on its clock
 
-Gate: the opening plays unless a film sets "intro": false. Its film stock stays past `introEnd`, or shows
-in a film without the opening, only with `filmHold` above 0; a cue fires an event again only after
-`introEnd`.
+Gate: `blast` above 0, the Blast Clock: seconds since a star exploded where the black hole stands (0 is no
+explosion), or `star` above 0 for the star before it. Nothing here plays by itself: the frame is read off
+the clock, so a film moves it along a track and the Settings panel scrubs it. Each part has a strength of
+its own and is not drawn at 0. With `blastBirth` 1 the field is born behind the matter front: at `blast` 0
+there is then no field at all.
 
-The opening is a star that explodes, light and matter fronts crossing the frame, a core that collapses, a
-black hole that forms, rings and sends a gravitational wave, and a title that the hole takes. Times are
-seconds from its start. Only the explosion's own events count from `collapseAt`: the glare, the light and
-matter fronts, the echo, the camera's kick and shake. The later moments stay where they are when
-`collapseAt` moves, so an explosion moved by some seconds takes `remnantAt`, `horizonAt`, `dissolveAt`,
-`releaseAt` and `introEnd` with it by as many (and `titleInAt`, when the title has an entrance of its own);
-left behind, the opening still ends at its old second and the shadow can form before the star explodes.
+A said look: the same clock and the same knobs give the same frame, so a tracer is one still with `blast`
+set (0.5 for the fronts in mid-frame) and a warm-up of 0. The page's own opening is the film
+`films/opening/opening.json`: the star, the blast, a hole that forms and rings, a title the hole takes,
+every part a track, and a tested start for any of them.
 
-| Track | Parameters |
+| What it changes | Keys |
 |---|---|
-| Progenitor star | `starChargeStart`, `collapseAt`, `starPeakGlow`, `starRadiusStart`, `starRadiusGrowth`, `colorFlash` |
-| Glare in the camera | `glareRise`, `glarePeak`, `glareDecay`, `glareRadius`, `exposureDip` |
-| Light front | `lightCrossTime`, `lightPower`, `lightPowerDecay`, `lightWidth`, `lightDustContrast`, `colorLight` |
-| Dust echo | `echoPower`, `echoPowerDecay`, `echoDecay`, `echoFloor`, `dustShock`, `dustScale`, `dustThreshold`, `dustBlow`, `dustDrift`, `dustSweep`, `colorDust` |
-| Matter wave | `matterSpeed`, `waveRefraction`, `waveWidth` |
-| Particle birth and burst | `revealFeather`, `burstPeak`, `burstCurve` |
-| Background stars | `starsInitial`, `starsFadeIn`, `starFlare` |
-| Collapsing core | `remnantAt`, `remnantDecay`, `redshiftDuration`, `remnantRadius`, `colorEmber` |
-| Shadow, lens, ring | `horizonAt`, `horizonGrowth`, `lensDuration`, `ringDelay`, `ringFadeIn` |
-| Ringdown and wave | `ringdownAmplitude`, `ringdownPitch`, `ringdownLength`, `ringFlicker`, `gravityWaveGain` |
-| Title: type | `titleOffset`, `titleSize`, `titleWeight`, `titleTracking`, `colorTitle` |
-| Title: light | `titleGlow`, `titleFlash`, `titleCooling`, `titleDust`, `titlePush`, `titleHalo`, `titleHaloRadius`, `titleStreak`, `titleFringe` |
-| Title: arriving | `titleEntrance`, `titleInAt`, `titleInDuration` |
-| Title: leaving | `titleExit`, `dissolveAt`, `dissolveDuration`, `titleFallEase`, `titleGrain`, `titleTidal`, `titleSpiral`, `titleSpread`, `titleStream`, `titleOrder`, `titleTrail`, `titleHeat`, `titleDrift`, `titleSwirl`, `titleRedshift` |
-| Camera and film stock | `cameraSettle`, `cameraKick`, `shakeAmount`, `shakeDecay`, `lensFringe`, `vignette`, `filmGrain`, `letterbox`, `filmHold` |
-| The hole's motion and the end | `releaseAt`, `introEnd`, `centerHoldFrequency`, `originAtHole` |
+| The clock, and the star before it | `blast`, `star` |
+| The star: its glow at its brightest, its size and growth, how it brightens | `starPeakGlow`, `starRadiusStart`, `starRadiusGrowth`, `starChargeEase`, `colorFlash` |
+| The glare in the camera: its rise, peak and decline, its size, how far the exposure dips | `glareRise`, `glarePeak`, `glareDecay`, `glareRadius`, `exposureDip` |
+| The light front: the seconds light takes to cross the frame, its brightness and fade, its width, how much it needs dust to show | `lightCrossTime`, `lightReach`, `lightPower`, `lightPowerDecay`, `lightWidth`, `lightDustContrast`, `colorLight` |
+| The echo the light leaves on the dust | `echoPower`, `echoPowerDecay`, `echoDecay`, `echoFloor`, `echoHoldThin`, `echoHoldThick`, `echoSwell`, `echoSwellMin`, `echoReach`, `echoTintEase`, `colorDust` |
+| The dust: its size and coverage, what the matter front and the blast do to it | `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
+| The dust's clouds: the noise they are made of | `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize` |
+| The matter front: its speed as a share of light's, how it bends what is under it, the burst of flight speed behind it, whether it bears the field | `matterSpeed`, `waveRefraction`, `waveWidth`, `burstPeak`, `burstCurve`, `blastBirth`, `revealFeather` |
+| The core left behind: when it starts to dim, how it reddens, its size | `remnantAt`, `remnantDecay`, `redshiftDuration`, `remnantRadius`, `remnantEmberAt`, `remnantWhiteness`, `remnantDeep`, `remnantDim`, `colorEmber` |
+| The camera's jolt: a punch of zoom and a shake | `cameraKick`, `cameraKickDecay`, `shakeAmount`, `shakeDecay`, `shakeRate`, `shakeSecond`, `shakeSecondRate`, `shakeVertical` |
+| What forms with it, each a share of the thing as set: the shadow, the lens, the ring, the sky's light | `blackHoleFormed`, `lensingFormed`, `ringFormed`, `skyLight` |
+| How the background stars flare as the light front passes them | `starFlare`, `starFlareDecay` |
 
-- `lightCrossTime` is the speed of light on screen. The matter front moves at `matterSpeed` of it and the
-  gravitational wave at exactly it, so one key sets the pace of the whole explosion.
-- The ringdown's pitch and length are multiples of what a real hole of that size does, so a bigger hole
-  rings lower and longer by itself. They shape the opening's ringdown and a fired one, where the oval
-  stands still and squashes one way and then the other; a merger rings by its own clock (section 8).
-- `titleEntrance` and `titleExit` are choices: set by an option's name or index, at the start or in a cue.
-  The falling-dust parameters act when the title falls into the hole; `titleDrift` and `titleSwirl` follow
-  `gravityStrength` and `orbitalStrength`.
-- The five colours take a hex string and move along tracks, channel by channel.
-- With `originAtHole` 1 the whole opening happens where the hole is placed.
-- Film stock: `lensFringe`, `vignette`, `filmGrain` and `letterbox` belong to the opening and leave with
-  it. `filmHold` is the share of them that stays: 1 keeps the bars, the grain and the rest for a whole
-  film, a track on it fades the look in and out, and in a film without the opening it is what shows them
-  at all. `filmKnee` rolls off the highlights of every frame, whatever `filmHold` is.
-- The title's words, face and case are set by the title command on the page, by the intro's title, font
-  and uppercase in a film, or by a cue's own when a film fires another title.
-
-### Fine tuning: the numbers that shape each event
-
-Each has its default at the constant it replaced, and the intro debugger keeps them in the Fine Tuning
-group of their track; describe gives each one's meaning.
-
-| Track | Fine tuning |
-|---|---|
-| Progenitor star | `starChargeEase` |
-| Light front | `lightReach` |
-| Dust echo | `echoHoldThin`, `echoHoldThick`, `echoSwell`, `echoSwellMin`, `echoReach`, `dustBlowTime`, `dustDriftAngle`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize`, `echoTintEase` |
-| Background stars | `starFlareDecay`, `starsFadeSmooth` |
-| Collapsing core | `remnantEmberAt`, `remnantWhiteness`, `remnantDeep`, `remnantDim` |
-| Shadow, lens, ring | `horizonEase`, `lensSmooth`, `ringSmooth` |
-| Title: type | `titleLineHeight`, `titleMaxWidth`, `titleMargin` |
-| Title: light | `titleDustSize`, `titleDustClumps`, `titleDustLow`, `titleDustHigh` |
-| Title: arriving | `titleInOversize`, `titleInEase`, `titleRiseEase`, `titlePushEase`, `titleRiseLitBy` |
-| Title: leaving | `titleFlyGrowth`, `titleFlyEase`, `titleOutGrowth`, `titleOutEase`, `titlePullLimit`, `titleSpeckSize`, `titleCurrentSize`, `titleBeyondSpeed`, `titleWink`, `titleSpiralRadius`, `titleSpiralMin`, `titleSpiralMax`, `titleBurnGrain`, `titleBurnFine`, `titleBurnEnds`, `titleBurnRim`, `titleBurnRimWidth`, `titleFallFadeAt`, `titleFlyFadeAt`, `titleCurrentContrast`, `titleOrderReach`, `titleCaptureEdge`, `titleReachFade`, `titleBurnMix`, `titleBurnEdge`, `titleTrailCopies`, `titleTrailLag` |
-| Camera and film stock | `cameraCreep`, `cameraSettleEase`, `cameraKickDecay`, `shakeRate`, `shakeSecond`, `shakeSecondRate`, `shakeVertical`, `lensFringeEase`, `filmSmooth`, `vignetteStart`, `vignetteEnd`, `filmKnee` |
-| The hole's motion and the end | `turnSmooth` |
-
-- `lightReach` multiplies the on-screen speed of light: the matter front, the birth of the particles and
-  the gravitational wave quicken with it, and the ringdown, which follows that speed, rings higher and
-  shorter.
-- A key that ends in Smooth shapes a fade between two moments (`starsFadeSmooth`, `lensSmooth`,
-  `ringSmooth`, `filmSmooth`, `turnSmooth`): 0 an even pace, 1 the smooth step, 3 close to a cut. A key
-  that ends in Ease is the power of a curve, 1 an even pace (`starChargeEase`, `horizonEase`,
-  `cameraSettleEase`, `titlePushEase`, and one for each way a title moves: `titleInEase`, `titleRiseEase`,
-  `titleFlyEase`, `titleOutEase`, `titleFallEase`).
-- `titleLineHeight` and `titleMaxWidth` are read when the words are drawn, as `titleSize`, `titleWeight`,
-  `titleTracking`, `titleHaloRadius` and `titleStreak` are: set them in the intro's params or a cue's own;
-  a track on one moves nothing, and the film is told so. `titleMargin` is read every frame.
-- The dust's clouds (`dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`) keep their
-  coverage at any count, so `dustThreshold` keeps its meaning: one layer and no curl is soft blotches, six
-  layers with a high roughness grit, a high curl streams. `dustEdge` sets how softly a cloud rises out of
-  nothing (0.03 cuts it out hard), `dustContrast` how far its thick parts outshine its thin ones, `dustGrain`
-  and `dustGrainSize` the fine grain over it. Behind the matter front `dustSweep` has cleared
-  the dust, so a negative `dustShockOffset` shows little.
-- The falling title follows `gravityStrength` and `orbitalStrength`, up to `titlePullLimit`; the
-  titleBurn keys shape the Burns away exit alone.
+- The clock is a track: `blast` from 0 at the film's second 2 to 30 at its second 32, linear, runs it at a
+  second a second; a track that covers fewer seconds of the clock is slow motion, one that runs down plays
+  the fronts back in, and a hold key back to 0 ends the blast. In a script `blast` is also the word
+  that writes that track, with the star before it. The film's own pace of time slows the field, never a clock:
+  a slow-motion blast slows both.
+- `lightCrossTime` is the speed of light on screen. The matter front moves at `matterSpeed` of it and a
+  ringdown's gravitational wave at exactly it, so one key sets the pace of the whole explosion.
+  `lightReach` multiplies that speed: the matter front, the birth of the field and the wave quicken with
+  it, and the ringdown, which follows it, rings higher and shorter.
+- The blast happens where the hole stands: `blackHoleX` and `blackHoleY` place it. `fieldAtHole` 1 has
+  the field fly out of that place too, which a blast that bears the field wants.
+- A hole that forms is three tracks from 0 to 1: `blackHoleFormed` (the shadow, the horizon and
+  everything measured in its radii), `lensingFormed` and `ringFormed`. `skyLight` is the whole sky's light
+  at once (the stars, the nebula, the web, the plasma): a track fades it whatever it is made of.
+- `remnantAt` counts in seconds of the clock, as every time here does.
+- The five colours (`colorFlash`, `colorLight`, `colorDust`, `colorEmber` and the title's) take a hex
+  string and move along tracks, channel by channel.
+- The dust's clouds keep their coverage at any count of layers, so `dustThreshold` keeps its meaning: one
+  layer and no curl is soft blotches, six layers with a high roughness grit, a high curl streams.
+  `dustEdge` sets how softly a cloud rises out of nothing (0.03 cuts it out hard), `dustContrast` how far
+  its thick parts outshine its thin ones, `dustGrain` and `dustGrainSize` the fine grain over it. Behind
+  the matter front `dustSweep` has cleared the dust, so a negative `dustShockOffset` shows little.
 - `shakeSecond` 0 is a clean buzz, 2 a lurch with a buzz on it; `shakeVertical` 0 a sway.
-  `lensFringeEase` high keeps the middle clean and fringes only the edges.
+- A calm film is told of a clock above 0: a star exploding flashes and shakes the frame.
 
-## 14. Layers of the opening
+## 14. The ringdown: a struck horizon on its clock
 
-Gate: a layer shows while it is not hidden; an event layer plays again only when a cue fires it, at the
-black hole, after the opening is over.
+Gate: `ringing` above 0, the Ringdown Clock: seconds since the horizon was struck (0 is a quiet hole), and
+a shadow to wobble (`blackHoleSize` and `blackHoleFormed` above 0). `ringdownAmplitude` above 0 for the
+wobble and the wave it carries, `gravityWaveGain` above 0 for the wave in the sky, a lit ring for
+`ringFlicker`. A said look: one still with `ringing` set.
 
-Each can be hidden on its own to see what it contributes, or to leave it out of a film: `star`, `glare`,
-`light`, `echo`, `stars`, `shockwave`, `reveal`, `burst`, `remnant`, `ringdown`, `gravityWave`, `title`,
-`hole`, `lens`, `ring`, `gravity`, `doppler`, `camera`.
+| What it changes | Keys |
+|---|---|
+| The clock | `ringing` |
+| The wobble: how far the shadow squashes, its pitch and its length × a real hole's | `ringdownAmplitude`, `ringdownPitch`, `ringdownLength` |
+| How much the photon ring flickers with it, and how far the wave stretches the sky | `ringFlicker`, `gravityWaveGain` |
 
-The last six are the scene's own features as the opening brings them in. Hiding `gravity` flies the
-particles straight through; hiding `camera` leaves the opening's zoom, shake and film stock out.
+- The clock is a track like the blast's (`ringing` from 0 to 12 over 12 seconds, linear); in a script the word
+  `ringdown` writes it. The wave leaves the hole when the clock starts and crosses the frame at the
+  speed of light (`lightCrossTime`), so the clock runs for as long as the wave should be seen.
+- The pitch and length are multiples of what a real hole of that size does, so a bigger hole rings lower
+  and longer by itself. The oval stands still and squashes one way and then the other; a merger rings by
+  its own clock, turning (section 8).
+- A wave comes from something that moved: start the clock where a hole has just formed
+  (`blackHoleFormed` reaching 1), and let a ripple in a film come from a pair closing in (section 8).
+- A hole alone rings in the plane `loneTilt` and `loneNode` set (section 8).
+- A calm film is told of the clock above 0: it wobbles the shadow and flickers the ring.
 
-A layer is one of two kinds, and the list of layers from the page says which, with a line on each:
+## 15. The title
 
-- An event happens once: `star`, `glare`, `light`, `echo`, `shockwave`, `burst`, `remnant`, `ringdown`,
-  `gravityWave`, `title`, `camera`. A film fires it again with a cue. Fired, `camera` is the jolt and shake
-  of the blast alone, and `title` is a title that arrives and leaves again, with words of its own if the
-  cue gives them.
-- A state is there or not: `stars`, `reveal`, `hole`, `lens`, `ring`, `gravity`, `doppler`.
+Gate: `title` above 0 with `titleLeave` below 1, and words in `titleText`. Lit by the light front (the
+default of `titleEntrance`) the words stand as dark dust and show only where a blast's light front has
+passed, so `blast` runs with it; the other three ways need no blast.
 
-Every layer of either kind can be switched on and off along a film. What a fired event looks like is its
-parameters in the table of section 13.
+| What it changes | Keys |
+|---|---|
+| The words, their face and capitals | `titleText`, `titleFont`, `titleUppercase` |
+| How far it has arrived and left, and the ways it does | `title`, `titleLeave`, `titleEntrance`, `titleExit` |
+| Its type: its place, size, weight and spacing, its lines | `titleOffset`, `titleSize`, `titleWeight`, `titleTracking`, `titleLineHeight`, `titleMaxWidth`, `titleMargin`, `colorTitle` |
+| Its light: glow, the flash the light front leaves and its cooling, the dust it is made of, a push-in, the halo and its streak, a fringe | `titleGlow`, `titleFlash`, `titleCooling`, `titleDust`, `titleDustSize`, `titleDustClumps`, `titleDustLow`, `titleDustHigh`, `titlePush`, `titleHalo`, `titleHaloRadius`, `titleStreak`, `titleFringe` |
+| Arriving: the oversize a fade settles from and its curve, the curve of gathering, when it is lit | `titleInOversize`, `titleInEase`, `titleRiseEase`, `titleRiseLitBy` |
+| Leaving past the camera or by fading | `titleFlyGrowth`, `titleFlyEase`, `titleFlyFadeAt`, `titleOutGrowth`, `titleOutEase` |
+| The fall into the hole: the grain it breaks into, its pace, how the hole's pull draws it | `titleGrain`, `titleFallEase`, `titleFallFadeAt`, `titleDrift`, `titleTidal`, `titleSwirl`, `titleSpiral`, `titleSpread`, `titleStream`, `titleOrder`, `titlePullLimit`, `titleSpeckSize`, `titleCurrentSize`, `titleCurrentContrast`, `titleBeyondSpeed`, `titleWink`, `titleOrderReach`, `titleCaptureEdge`, `titleReachFade`, `titleSpiralRadius`, `titleSpiralMin`, `titleSpiralMax` |
+| The fall's light: trails, heat, redshift | `titleTrail`, `titleTrailCopies`, `titleTrailLag`, `titleHeat`, `titleRedshift` |
+| Burning away | `titleBurnGrain`, `titleBurnFine`, `titleBurnEnds`, `titleBurnRim`, `titleBurnRimWidth`, `titleBurnMix`, `titleBurnEdge` |
 
-## 15. Presets, fonts, sizes, caption places
+- `title` is how far the title has arrived in the way `titleEntrance` sets, `titleLeave` how far it has
+  left in the way `titleExit` sets. A film moves the first from 0 to 1, then the second from 0 to 1, and
+  sets both back to 0 before the next title; in a script the word `title` writes all of it:
+  the words, their seconds, the two ways.
+- `titleEntrance`, `titleExit` and `titleFont` are choices and `titleUppercase` is 0 or 1: each is set by
+  its number or by an option's name (describe lists them) and switches at a key's second along a track.
+- The words are drawn when they are set: at the film's start and at each key of `titleText`. What they are
+  drawn from (`titleFont`, `titleUppercase`, `titleSize`, `titleMaxWidth`, `titleLineHeight`,
+  `titleWeight`, `titleTracking`, `titleHalo`, `titleHaloRadius`, `titleStreak`) is read at those seconds
+  alone: give it a hold key where the words change, and the film is told when a track on one would move
+  nothing. `titleMargin` is read every frame.
+- `titleSize` is the longest line as a share of the frame's width, so short words stand tall. `titlePush`
+  draws the title larger by a share; a track on it from 0 pushes in on the words over their life.
+- The falling title follows `gravityStrength` and `orbitalStrength`, up to `titlePullLimit`; the titleBurn
+  keys shape the Burns away exit alone.
+- A key that ends in Ease is the power of a curve, 1 an even pace (`starChargeEase`, and one for each way
+  a title moves: `titleInEase`, `titleRiseEase`, `titleFlyEase`, `titleOutEase`, `titleFallEase`).
+- The title is light behind the lens: the hole bends it like the sky.
+
+## 16. The film look
+
+Gate: each above 0: `letterbox`, `vignette`, `filmGrain`, `lensFringe`.
+
+| What it changes | Keys |
+|---|---|
+| Bars at the top and bottom, dark corners, grain, a colour fringe towards the edges | `letterbox`, `vignette`, `filmGrain`, `lensFringe` |
+| Where the corners darken, how the fringe spreads, where highlights roll off | `vignetteStart`, `vignetteEnd`, `lensFringeEase`, `filmKnee` |
+
+- They are settings like any other: set them at a film's start for the whole film, or fade one in along a
+  track.
+- `filmKnee` rolls off the highlights of every frame, whatever the rest are.
+- `lensFringeEase` high keeps the middle clean and fringes only the edges.
+
+## 17. Presets, fonts, sizes, caption places
 
 - Simulation presets: `Default`, `Schwarzschild`, `Kerr`, `White Hole`; preset.list() on the page names them with a
   line each, and each is defined in `src/store/preset_store.ts`. `Default` is the store's defaults.
@@ -2091,9 +2104,6 @@ parameters in the table of section 13.
   `ringSide` on the flat, approaching side. `White Hole` is `Schwarzschild` with `whiteHole` 1 (the shadow lit
   as its surface, `whiteHoleColor` its light), `gridHorizon` 0.8 with 12 `gridHorizonCells`, `gridSky` 0.5 (the
   sky's grid, bent round it), the field off and the outflow of section 4 (`flowC`).
-- Looks of the opening: `Default`, `Slow Burn`, `Flashbang`, `Anamorphic`, `Event Horizon`, `Nebula`,
-  `Silent Dark`, `Supernova`, `Whirlpool`, `Swallowed`, `Requiem`. A look sets intro parameters, sometimes
-  the title's face and some scene settings; parameters given beside it are laid over it.
 - Title fonts: `unbounded`, `orbitron`, `geistMono`. The first and the last follow `titleWeight`.
 - Caption fonts: the three above, `noto` (a plain text face for sentences and formulas) and `system` (the
   machine's own, so it differs between machines). Behind every bundled one stand faces with Greek,

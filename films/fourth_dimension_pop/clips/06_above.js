@@ -491,8 +491,7 @@ shot('round', () => {
     to({ gridSheet: 0 }, SHEET_OUT)
   })
   at(lit, () => {
-    set({ lensingEnabled: true })
-    show('ring')
+    set({ lensingEnabled: true, ringFormed: 1 })
     to({ lensingRadius: 2.5, ringBrightness: 2 }, 1.5)
   })
   // and the camera goes round it in 3D, straight on at first, where it sees what the flat mode saw: over and

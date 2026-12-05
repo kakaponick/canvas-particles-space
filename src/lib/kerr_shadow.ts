@@ -14,7 +14,7 @@ import { shadowCurve } from './kerr_trace'
 
 export const SHADOW_SAMPLES = 128
 // A camera this much nearer or farther redraws the outline: its shape changes slowly with the distance,
-// and the opening's growing hole would otherwise redraw it every frame
+// and a hole growing in (Black Hole Formed) would otherwise redraw it every frame
 const DISTANCE_STEP = 0.02
 
 export interface ShadowShape {

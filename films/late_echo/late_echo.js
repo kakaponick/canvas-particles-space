@@ -40,7 +40,7 @@ film({
     gradeSaturation: 0, gradeContrast: 1.6, gradePivot: 0.2
   }
 })
-set({ fade: 1, filmGrain: 0.07, filmHold: 1 })
+set({ fade: 1, filmGrain: 0.07 })
 
 // Words in a stack, heavy, against the left edge
 const stack = (words, seconds, more = {}) => caption(words, seconds, {

@@ -1,7 +1,7 @@
 // A shape of the field (Shape A, Shape B; shape_spec.ts says how one is written) turned into the places its
 // particles gather at: the shape is drawn on a 2D canvas and its places are spread over the drawing
 // (shape_spread.ts) by a worker of its own (shape_worker.ts), so the scene's frames do not wait for them.
-// Words are drawn as the opening's title is (title_sprite.ts), in the title's look as it stands; a picture is
+// Words are drawn as the title is (title_sprite.ts), in the title's look as it stands; a picture is
 // read as a film's pictures are (picture.ts).
 //
 // The scene reads no network and no window: the page makes a table when a shape first shows and a film's
@@ -36,7 +36,7 @@ function canvasOf (width: number, height: number) {
 }
 
 async function drawText (text: string, look: ShapeLook, fontTimeoutMs: number): Promise<Drawn> {
-  // As the opening draws its title, with no glow, the widest line MASK_SIDE pixels wide
+  // As the title is drawn, with no glow, the widest line MASK_SIDE pixels wide
   const style = { ...look, text, size: 1, maxWidth: MASK_SIDE, haloRadius: 0, haloStreak: 1 }
   await waitForTitleFont(style, fontTimeoutMs)
   const { canvas, width } = renderTitleSprite(style, MASK_SIDE, 1)

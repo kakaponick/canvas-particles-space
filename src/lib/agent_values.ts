@@ -1,11 +1,13 @@
-// How the agent API reads the values it is given: one place that checks a setting, an intro parameter or a
-// preset name against the registries the panels are built from, shared by window.space (scene_api.ts) and
+// How the agent API reads the values it is given: one place that checks a setting or a preset name against
+// the registry the Settings panel is built from, shared by window.space (scene_api.ts) and
 // by films (film.ts). Every check fails with a reason an agent can act on.
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
-import { SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec } from './simulation_specs'
+import {
+  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_TEXT_SPECS,
+  type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec, type SimulationTextSpec
+} from './simulation_specs'
 import { readShapeSpec, shapeOrField } from './shape_spec'
-import { DEFAULT_INTRO_PARAMS, INTRO_PARAM_SPECS, cssToColor, type IntroParamKey } from './intro_params'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
 
 export type Patch = Record<string, unknown>
@@ -17,6 +19,8 @@ export const sliderName = (spec: SimulationSettingSpec | SimulationColorSpec) =>
 export const COLORS = SIMULATION_COLOR_SPECS as Record<string, SimulationColorSpec>
 // The shapes of the field: each takes its shape as written (shape_spec.ts) and switches at a key's second
 export const SHAPES = SIMULATION_SHAPE_SPECS as Record<string, SimulationShapeSpec>
+// The settings that are plain words (the title's): each takes its text and switches at a key's second
+export const TEXTS = SIMULATION_TEXT_SPECS as Record<string, SimulationTextSpec>
 export const TOGGLES: Record<string, string> = {
   fieldEnabled: 'The particle field: the flight through space and everything gravity does with it. false steps and draws no particle of it, so the flows, the grids and the lens are the whole scene and a step costs almost nothing; turned on again the field is made anew at every depth.',
   blackHoleFollowing: 'The black hole follows the cursor; false anchors it at blackHoleX, blackHoleY.',
@@ -31,7 +35,6 @@ export const SETTING_KEYS: readonly string[] = SIMULATION_SETTING_KEYS
 // Kept per device, so they are in no preset and no film
 export const DEVICE_KEYS = ['frameRateCap', 'fpsCounter']
 export const ALL_SETTING_KEYS = [...SETTING_KEYS, ...DEVICE_KEYS]
-export const INTRO_KEYS = Object.keys(DEFAULT_INTRO_PARAMS) as IntroParamKey[]
 
 export function fail (message: string): never {
   throw new Error(message)
@@ -102,6 +105,27 @@ export function asShape (key: string, value: unknown) {
   return shapeOrField(value)
 }
 
+// Plain words as written, up to the most the setting holds; `where` names the place for a mistake's message
+export function asText (key: string, value: unknown, where = key) {
+  if (typeof value !== 'string') fail(`${where} takes text, got ${JSON.stringify(value)}`)
+  const most = TEXTS[key].maxLength
+  if (value.length > most) fail(`${where} holds at most ${most} letters, got ${value.length}`)
+  return value
+}
+
+// A choice's place in its list: the place itself, or the option's name in any case
+export function asChoice (key: string, value: unknown, options: readonly string[]) {
+  if (typeof value === 'string') {
+    const named = options.findIndex(option => option.toLowerCase() === value.trim().toLowerCase())
+    if (named >= 0) return named
+  }
+  const place = typeof value === 'string' && value.trim() !== '' ? Number(value) : value
+  if (typeof place !== 'number' || !Number.isInteger(place) || place < 0 || place >= options.length) {
+    fail(`${key} takes one of: ${options.map((option, index) => `${index} "${option}"`).join(', ')}; got ${JSON.stringify(value)}`)
+  }
+  return place
+}
+
 export function asChannel (key: string, value: unknown) {
   return Math.round(clamp(asNumber(key, value), 0, 255))
 }
@@ -139,7 +163,7 @@ export function parseSettings (patch: unknown, known: readonly string[]) {
     if (!known.includes(key)) {
       unknownKey(key, known)
     } else if (slider) {
-      const number = asNumber(key, value)
+      const number = slider.options ? asChoice(key, value, slider.options) : asNumber(key, value)
       next[key] = onSliderGrid(number, slider.min, slider.max, slider.step)
       if (next[key] !== number) clamped[key] = next[key]
     } else if (key in TOGGLES) {
@@ -148,6 +172,8 @@ export function parseSettings (patch: unknown, known: readonly string[]) {
       next[key] = asColor(key, value)
     } else if (key in SHAPES) {
       next[key] = asShape(key, value)
+    } else if (key in TEXTS) {
+      next[key] = asText(key, value)
     } else if (key === 'colorPalette') {
       next.colorPalette = asPalette(value)
     } else if (key === 'backgroundR' || key === 'backgroundG' || key === 'backgroundB') {
@@ -168,20 +194,4 @@ export function findPreset<T extends { id: string, name: string }> (list: readon
   const wanted = String(name).trim().toLowerCase()
   return list.find(preset => preset.id === name || preset.name.toLowerCase() === wanted) ??
     fail(`No preset "${name}". Presets: ${list.map(preset => preset.name).join(', ')}`)
-}
-
-export function parseIntroValue (key: IntroParamKey, value: unknown) {
-  const spec = INTRO_PARAM_SPECS[key]
-  if (spec.color) {
-    if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) return cssToColor(value)
-    return Math.round(clamp(asNumber(key, value), 0, 0xffffff))
-  }
-  if (spec.options) {
-    const named = typeof value === 'string' ? spec.options.findIndex(option => option.toLowerCase() === value.toLowerCase()) : -1
-    if (named >= 0) return named
-    const index = Math.round(asNumber(key, value))
-    if (index < 0 || index >= spec.options.length) fail(`${key} takes one of: ${spec.options.map((option, i) => `${i} "${option}"`).join(', ')}`)
-    return index
-  }
-  return clamp(asNumber(key, value), spec.min, spec.max)
 }

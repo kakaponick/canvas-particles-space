@@ -1,4 +1,4 @@
-// The intro title as two masks in one opaque bitmap: the letters in the red channel and their glow,
+// The title as two masks in one opaque bitmap: the letters in the red channel and their glow,
 // the same letters blurred, in the green one. The composite shader turns the letters into dust that
 // the explosion's light front lights up, so the sprite carries only shapes.
 
@@ -61,7 +61,7 @@ export function titleLines (style: TitleStyle): string[] {
 }
 
 // Resolves once the face is ready for these glyphs (Cyrillic loads its own file), or after
-// `timeoutMs` so the intro never waits on the network
+// `timeoutMs` so the page never waits on the network
 export function waitForTitleFont (style: TitleStyle, timeoutMs: number): Promise<void> {
   const sample = titleLines(style).join(' ') || 'A'
   const loaded = document.fonts?.load(fontString(style, 64), sample).then(() => undefined) ?? Promise.resolve()

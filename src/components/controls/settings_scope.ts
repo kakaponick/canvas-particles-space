@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import { rowFound, useSettingsNav } from '../../store/settings_nav_store'
 
 // Where a row of the Settings panel sits, for the search: the names of its category and group, which a
-// search finds it by along with its own name. Outside the panel (the intro debugger's sliders) there is no
+// search finds it by along with its own name. Outside the panel there is no
 // scope, and a row is never hidden. Inside a block the search answers as a whole (SettingsSearchable), the
 // block's rows leave it to the block
 export interface SettingsScope {

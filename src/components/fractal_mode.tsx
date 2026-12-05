@@ -5,8 +5,6 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useFractalStore } from '../store/fractal_store'
 import { useParticleStore } from '../store/particle_store'
-import { useIntroDebugStore } from '../store/intro_debug_store'
-import { closeIntroDebugger } from '../lib/intro_dock'
 import { FRACTAL_PALETTES, FRACTAL_TARGETS, PALETTE_LABELS, magnification } from '../lib/fractal_catalog'
 import type { LiveView } from '../lib/fractal_live'
 import SliderControl from './controls/slider_control'
@@ -302,7 +300,6 @@ function FractalMode () {
     if (!open) return
     const wasPaused = useParticleStore.getState().isPaused
     useParticleStore.setState({ isPaused: true })
-    closeIntroDebugger()
     // A fall is motion: with reduced motion asked for it waits for Play
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) useFractalStore.getState().setPlaying(false)
     return () => {
@@ -311,11 +308,6 @@ function FractalMode () {
       if (useFractalStore.getState().saving) void import('../lib/film_render').then(({ cancelFilm }) => cancelFilm())
     }
   }, [open])
-
-  // The intro debugger belongs to the particle scene: opening it leaves the mode
-  useEffect(() => useIntroDebugStore.subscribe((state, before) => {
-    if (state.open && !before.open) useFractalStore.getState().setOpen(false)
-  }), [])
 
   return (
     <>

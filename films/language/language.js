@@ -3,7 +3,7 @@
 //   node .claude/skills/space-scene/scripts/space.mjs render films/language/language.js films/language/out/language.mp4
 /* global film, set, to, drive, wait, shot, slow, together, caption, title, fire, input */
 film({ seed: 12, settings: { gridSky: 0.4, orbitCount: 10, orbitEccentricity: 0.6, orbitTrail: 8 } })
-set({ fade: 1, letterbox: 0.1, filmHold: 1 })
+set({ fade: 1, letterbox: 0.1 })
 
 // A part of a film is a function: a move in on the hole with a label on it
 function moveIn (zoom, seconds, words) {
@@ -38,7 +38,10 @@ shot('approach', () => {
 shot('waves', () => {
   caption('Четыре волны, каждая сильнее: цикл')
   for (let wave = 0; wave < 4; wave++) {
-    fire('ringdown', 'gravityWave', { gravityWaveGain: 1 + wave })
+    set({ gravityWaveGain: 1 + wave })
+    // The last wave rings to the film's end
+    if (wave < 3) ringdown(1.5)
+    else ringdown()
     wait(1.5)
   }
 })

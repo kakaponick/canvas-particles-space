@@ -1,5 +1,5 @@
 // WebGL shaders for the particle renderer: trail fade, particle segments and the composite pass,
-// which draws the black hole, the explosion's light and the intro title over the scene. They run on WebGL2:
+// which draws the black hole, the explosion's light and the title over the scene. They run on WebGL2:
 // the composite pass and the sheet are still written in GLSL ES 1.00, which WebGL2 compiles as it is, and
 // the programs that fade and stamp strokes are GLSL ES 3.00, which lets one draw write two targets.
 
@@ -687,7 +687,7 @@ export const compositeFragmentShaderSource = `
 
   uniform sampler2D u_image;     // the particle scene: its light above the background
   uniform vec3 u_background;     // the background colour, which the scene's light lies on
-  uniform sampler2D u_title;     // white alpha mask of the intro title
+  uniform sampler2D u_title;     // white alpha mask of the title
   uniform vec2 u_resolution;
   uniform float u_pixelRatio;
   uniform float u_time;
@@ -903,7 +903,7 @@ export const compositeFragmentShaderSource = `
   uniform vec2 u_titleDustCut;   // the grain below which a letter is empty and above which it is solid
   uniform vec3 u_titleBurnEdge;  // the fire's edge: the share of its large grain, the rest, and how soft it is
 
-  // Colours of the intro
+  // Colours of the blast and of the title
   uniform vec3 u_colorFlash;     // the star, the glare and the white-hot core
   uniform vec3 u_colorLight;     // the light front and the flash it leaves on the title
   uniform vec3 u_colorDust;      // dust glowing after the front has passed
@@ -1251,7 +1251,7 @@ ${DENT_GLSL}
     return mix(color, pow(light, vec3(1.0 / 2.2)) * u_planet.x, 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
   }
 
-  // The nebula: clouds made as the opening's dust is, with every number its own. The noise is read
+  // The nebula: clouds made as the blast's dust is, with every number its own. The noise is read
   // through a slower one that bends it into wisps (u_nebulaShape.w), sharpened into clouds from a level
   // (yz), made denser in the middle (u_nebulaLook.x) and grained (y). Its colour turns to the second one in
   // patches (u_nebulaPatch) and to the core colour where the cloud is thickest (u_nebulaLook.zw). This is
