@@ -325,7 +325,10 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
   `flowTraceBeam` is the power of g the brightness goes as: 4 is nature's for the whole light of a
   surface, 0 leaves both sides equally bright. `flowTraceTint` is how far each doubling of g turns the
   colour toward `ringColorApproaching` and `ringColorReceding`: 1 turns it wholly at twice or half, 0
-  keeps a flow its own colour. The disc turns the way its brightest flow does, and flows that turn the
+  keeps a flow its own colour. `flowTraceHeat` is the power of a thin disc's heat at each radius the light
+  takes (its fourth power in brightness, itself in the colour's frequency): 1 is the real disc, a bright
+  inner ring about 4 Schwarzschild radii out with a faint red skirt, 0.25 keeps a wide disc in view, 0 is
+  off. The disc turns the way its brightest flow does, and flows that turn the
   other way are shifted as if they turned with it. It needs `lensingTraced` and the lens on; without
   them, and for a flow it does not take (`flowATilt` or `flowAFace` above 0, `flowAPair` above -1 with a
   second hole, on the sheet), the flows are drawn as strokes. The

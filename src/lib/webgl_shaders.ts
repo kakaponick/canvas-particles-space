@@ -628,7 +628,7 @@ export const compositeFragmentShaderSource = `
   uniform sampler2D u_shadowShape; // a spinning hole's shadow: its radius all the way round, in round-shadow radii, from the axis's right toward its up; the main hole's in the first row, the second hole's in the second
 #ifdef TRACED_DISC
   uniform vec4 u_disc;           // the traced disc: its share (0 = off), how much of what is behind it a stroke hides, the Doppler shift as a multiple of nature's, 1 / twice its map's reach in Schwarzschild radii
-  uniform vec2 u_discLook;       // the power of the shift its brightness goes as, the share of its colour a doubling of the shift turns
+  uniform vec3 u_discLook;       // the power of the shift its brightness goes as, the share of its colour a doubling of the shift turns, the power of a thin disc's heat its light takes (0: none)
   uniform vec3 u_discX;          // the equator's two directions and the axis the disc turns about (anticlockwise seen from its tip), in the camera's right, down and ahead
   uniform vec3 u_discY;
   uniform vec3 u_discAxis;
@@ -1579,7 +1579,8 @@ ${DENT_GLSL}
   // the pixel's direction on the screen. The matter turns on a circular orbit at nature's speed about
   // u_discAxis, and its light is shifted by g (discShift) raised to the Doppler multiple, brighter as g to
   // the power u_discLook.x (4 is a surface's light) and turned toward the ring's approaching and receding
-  // colours by u_discLook.y for each doubling of g
+  // colours by u_discLook.y for each doubling of g, and by the heat a thin disc has there (discHeat) to the
+  // power u_discLook.z
   vec4 discLight (vec2 offset, float dist) {
     float slope = dist / u_trace.y;
     // A ray never comes nearer the hole than its impact parameter less one Schwarzschild radius, so one that
@@ -1616,8 +1617,12 @@ ${DENT_GLSL}
       vec4 matter = texture2D(u_discMap, onMap);
       if (there[i] > 0.0 && abs(onMap.x - 0.5) < 0.5 && abs(onMap.y - 0.5) < 0.5 && matter.a > 0.0) {
         float shift = pow(discShift(r, spin), u_disc.z);
-        vec3 toward = (shift > 1.0 ? u_ringApproaching : u_ringReceding) * max(matter.r, max(matter.g, matter.b));
-        light += through * mix(matter.rgb, toward, min(abs(log2(shift)) * u_discLook.y, 1.0)) * pow(shift, u_discLook.x) * u_disc.x;
+        // Disc Heat: the gas there is that share of the disc's hottest, its colour's frequency goes as its
+        // heat and its light as the fourth power, so the colour seen is the shift's times the heat's
+        float warm = u_discLook.z > 0.0 ? pow(discHeat(r), u_discLook.z) : 1.0;
+        float seen = shift * warm;
+        vec3 toward = (seen > 1.0 ? u_ringApproaching : u_ringReceding) * max(matter.r, max(matter.g, matter.b));
+        light += through * mix(matter.rgb, toward, min(abs(log2(seen)) * u_discLook.y, 1.0)) * pow(shift, u_discLook.x) * (warm * warm * warm * warm) * u_disc.x;
         through *= 1.0 - matter.a * u_disc.y * u_disc.x;
       }
     }

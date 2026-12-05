@@ -146,6 +146,7 @@ export interface CompositeSettings {
   discDoppler: number
   discBeam: number
   discTint: number
+  discHeat: number
   discReach: number
   discTurn: Float32Array
   // The hole's spin (a/M, 0 = none), the angle between its axis and the line to the camera and the turn
@@ -1848,7 +1849,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform4f(gl, u.trace, settings.traceU, settings.traceScale * ratio, settings.traceShare, 0)
     setUniform4f(gl, u.disc, settings.discShare, settings.discHide, settings.discDoppler, 0.5 / (Math.max(settings.discReach, 0.01) * CRITICAL_IMPACT))
     if (settings.discShare > 0) {
-      setUniform2f(gl, u.discLook, settings.discBeam, settings.discTint)
+      setUniform3f(gl, u.discLook, settings.discBeam, settings.discTint, settings.discHeat)
       const turn = settings.discTurn
       setUniform3f(gl, u.discX, turn[0], turn[1], turn[2])
       setUniform3f(gl, u.discY, turn[3], turn[4], turn[5])

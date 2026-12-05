@@ -681,6 +681,7 @@ function SettingsBody () {
               <SettingSlider field="flowTraceDoppler" />
               <SettingSlider field="flowTraceBeam" />
               <SettingSlider field="flowTraceTint" />
+              <SettingSlider field="flowTraceHeat" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>

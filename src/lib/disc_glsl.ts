@@ -130,4 +130,13 @@ export const DISC_GLSL = `
     float radius = max(r, DISC_CLOSEST_ORBIT);
     return sqrt(1.0 - 1.5 / radius) / (1.0 - sqrt(0.5 / (radius * radius * radius)) * l);
   }
+
+  // The heat of a thin disc's gas "r" Schwarzschild radii from the hole, as a share of the disc's hottest:
+  // T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4) with the inner edge r_in the last stable orbit, 3, hottest at
+  // 49/36 of it (0.48787 there) and held inside that ring, where the gas plunges faster than it cools. The
+  // field's step holds the same law for matter in orbit (discHeat in field_step.ts)
+  float discHeat (float r) {
+    float x = max(r / 3.0, 49.0 / 36.0);
+    return pow(x, -0.75) * pow(1.0 - inversesqrt(x), 0.25) / 0.48787;
+  }
 `

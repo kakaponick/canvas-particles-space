@@ -559,6 +559,8 @@ export interface ParticleState extends FlowState {
   flowTraceDoppler: number
   flowTraceBeam: number
   flowTraceTint: number
+  // The power of a thin disc's heat the traced disc's light and colour take: 1 is the law, 0 none
+  flowTraceHeat: number
   // A second black hole (companion.ts): its radius in main hole radii (0 = none), the gap between the
   // two centres in main hole radii, the rate of the pair's time (its sign is its direction) and the
   // strength of the gravitational waves the pair sends out
@@ -1151,6 +1153,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   flowTraceDoppler: 1,
   flowTraceBeam: 4,
   flowTraceTint: 1,
+  flowTraceHeat: 0,
   ...createFlowState(),
   frameRateCap: 0,
   measuredFps: 0,

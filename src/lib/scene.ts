@@ -492,6 +492,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       discDoppler: 1,
       discBeam: 4,
       discTint: 1,
+      discHeat: 0,
       discReach: 1,
       discTurn: new Float32Array(9),
       spin: 0,
@@ -2267,6 +2268,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.discDoppler = Math.max(state.flowTraceDoppler, 0)
     composite.discBeam = Math.max(state.flowTraceBeam, 0)
     composite.discTint = Math.max(state.flowTraceTint, 0)
+    composite.discHeat = Math.max(state.flowTraceHeat, 0)
     // Spin bends the outline of the shadow and the photon ring in either lens, and the light itself under
     // Ray Traced
     composite.spin = spin
