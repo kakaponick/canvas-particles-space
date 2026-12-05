@@ -154,8 +154,8 @@ export interface StepSettings {
   captureX: number
   captureY: number
   // The hole's spin, a/M, as a vector: to the right on screen, up, and toward the camera, times the Frame
-  // Drag setting. Space near the hole turns about it and carries the particles round (DRAG_SHARE); all
-  // zero is a hole that does not spin, or one that does not drag
+  // Drag setting. Space near the hole turns about it and carries the particles round (spaceTurn in
+  // field_step.ts); all zero is a hole that does not spin, or one that does not drag
   spinRight: number
   spinUp: number
   spinToward: number
@@ -187,14 +187,17 @@ export interface StepSettings {
   // drawn this wide
   lineWidth: number
   minLineWidth: number
+  // The pull at the edge of the main hole's shadow, CSS pixels per 60 Hz frame squared (GM / R^2), which
+  // the scene works out from Gravity and the hole's size; the orbital force as a share of it
   gravityStrength: number
   orbitalStrength: number
   // The power of the distance the pull falls by (2 is Newton's inverse square), and the power of the bell
   // of the flat step's depth band (3: (1 - u^2 / 4)^3; 0 a band with hard edges)
   gravityFalloff: number
   gravityBell: number
-  // How many powers of the distance faster than the pull the spin's drag falls, and, in the flat step, the share of the drag along the line of sight that spin
-  // lying in the screen gives (1 is the turn of space about the axis; 0 none)
+  // How many powers of the distance faster than nature's 1 / r^3 the turn of space round a spinning hole
+  // falls, and, in the flat step, the share of that turn along the line of sight that spin lying in the
+  // screen gives (1 is the turn of space about the axis; 0 none)
   dragFalloff: number
   dragSight: number
   // The axis the orbital force turns a particle about in space, a unit vector in the scene's axes (x right,
@@ -206,6 +209,8 @@ export interface StepSettings {
   // Share of the sideways speed the black holes give a particle that it keeps from one 60 Hz frame to the
   // next: 0 moves it only while it is pulled, 1 keeps it all, as a body in free fall does
   inertia: number
+  // How far matter near a hole moves by a far camera's clock instead of its own (Far Clock)
+  farClock: number
   farZ: number
   depthFade: number
   pulseSpeedMultiplier: number
@@ -307,8 +312,8 @@ export interface StepSettings {
   sheet: GridSettings
   // A shape the field gathers into
   shape: ShapeStep
-  // The share of the Schwarzschild radius cut out of Newton's pull (Relativity): the Paczynski-Wiita
-  // potential the orbiting stars move in at 1, Newton's at 0
+  // The share of relativity's term in the pull (Relativity): at 1 the particles move as the orbiting stars
+  // do, on the geodesics of a Schwarzschild hole; at 0 by Newton's pull alone
   relativity: number
   // Matter in orbit (Orbit Birth): the share of the field born in orbit; the middle of its band and the
   // band's width, in black hole radii; its height off the equator as a share of the radius; the scatter of
@@ -351,21 +356,6 @@ export interface StepSettings {
   burstSeed: number
 }
 
-// Inertia for one step: a push of the holes is a change of speed that lasts. Per 60 Hz frame the speed
-// keeps the share `inertia` and gains the push, so over a step of `frameScale` frames it keeps `keep`
-// and gains the push `gain` times, which at 0 is the push alone, the motion the scene had before
-// particles kept any speed. `velocityGain` turns the push of the step back into speed per 60 Hz frame.
-// One object, filled each step, so the step allocates nothing
-const inertiaStep = { inertial: false, keep: 0, gain: 1, velocityGain: 0 }
-export function fillInertiaStep (inertia: number, frameScale: number) {
-  const inertial = inertia > 0 && frameScale > 0
-  const keep = inertial ? (inertia < 1 ? Math.pow(inertia, frameScale) : 1) : 0
-  inertiaStep.inertial = inertial
-  inertiaStep.keep = keep
-  inertiaStep.gain = inertial && inertia < 1 ? (1 - keep) / (1 - inertia) : inertial ? frameScale : 1
-  inertiaStep.velocityGain = inertial ? inertiaStep.gain / frameScale : 0
-  return inertiaStep
-}
 const isLittleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1
 
 // Packs a color so its bytes read r, g, b, a in memory, the order the GPU attribute expects
@@ -518,12 +508,13 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     orbitalStrength: 0,
     gravityFalloff: 2,
     gravityBell: 3,
-    dragFalloff: 1,
+    dragFalloff: 0,
     dragSight: 1,
     swirlX: 0,
     swirlY: 0,
     swirlZ: -1,
     inertia: 0,
+    farClock: 0,
     farZ: 1,
     depthFade: 0,
     pulseSpeedMultiplier: 0,

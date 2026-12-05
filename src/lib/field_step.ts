@@ -4,17 +4,19 @@
 // from that buffer. The main thread hands over the step's numbers and is done: no loop over the particles
 // runs in JavaScript.
 // The laws are the two loops this shader took over, the flat one and the one in space (3D): the flight
-// towards the camera, the pull of the holes within Gravity Reach, the orbital force, the spin's drag, the
-// speed Inertia keeps, capture at the horizon and rebirth beyond it, the light a capture leaves in the
-// photon ring, the stroke's width and opacity and the reveal of the opening. A new law of the particles is
-// a few lines of stepFlat and of stepSpace. A third loop, stepSheet, moves what lives on the sheet
+// towards the camera, the pull of the holes within Gravity Reach with relativity's term (wellPull), the
+// orbital force, the turn of space round a spinning hole (spaceTurn), the speed Inertia keeps, the clock of
+// a far camera (ownClock), capture at the horizon and rebirth beyond it, the light a capture leaves in the
+// photon ring, the stroke's width and opacity and the reveal of the opening. A step is a kick, then a move:
+// the pull is taken where the particle stands and the speed it leaves moves it (stepSpace says why). A new
+// law of the particles is a few lines of stepFlat and of stepSpace. A third loop, stepSheet, moves what lives on the sheet
 // (Particles on Sheet): matter in the main hole's equator, drawn on the sheet's surface where it stands. A
 // fourth, stepShape, holds what a shape takes (Shape): matter told where to go, drawn to its place in the
 // shape by a spring.
 // A random number is drawn from the particle's own number and the step's, so the same seed and the same
 // steps give the same field on the same machine.
 import { RING_BINS } from './ring_energy'
-import { fillInertiaStep, type PaletteSampler, type StepSettings } from './particle_simulation'
+import type { PaletteSampler, StepSettings } from './particle_simulation'
 import { SHADOW_RADII } from './orbiters'
 import { SHAPE_CURVE, SHAPE_SIDE } from './shape_spec'
 
@@ -48,7 +50,7 @@ export const COLOR_KEPT = 0x40000000
 const STEP_KEYS = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'captureRadius',
   'captureX', 'captureY', 'spinRight', 'spinUp', 'spinToward', 'companionX', 'companionY', 'companionRadius',
-  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth',
+  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock',
   'gravityDepth', 'lineWidth', 'minLineWidth', 'gravityStrength', 'orbitalStrength', 'gravityFalloff', 'gravityBell', 'dragFalloff', 'dragSight', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'speedGlow', 'speedKnee', 'revealRadius', 'revealX',
   'revealY', 'revealFeather', 'opacityScale', 'threeD', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
@@ -58,7 +60,7 @@ const STEP_KEYS = [
   'holeVelX', 'holeVelY', 'holeVelZ', 'companionVelX', 'companionVelY', 'companionVelZ', 'doppler', 'beam', 'shiftTint',
   'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstSpread', 'burstSeed'
 ] as const satisfies readonly (keyof StepSettings)[]
-const DERIVED_KEYS = ['hasHole', 'ringFed', 'revealing', 'inertial', 'keep', 'gain', 'velocityGain', 'spawnRadius', 'speedVariance'] as const
+const DERIVED_KEYS = ['hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance'] as const
 const STEP_NAMES: readonly string[] = [...STEP_KEYS, ...DERIVED_KEYS]
 // The vec4s they fill, the last one padded with zeros
 export const STEP_VECTOR_COUNT = Math.ceil(STEP_NAMES.length / 4)
@@ -74,15 +76,12 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   for (let i = 0; i < STEP_KEYS.length; i++) out[i] = finite(settings[STEP_KEYS[i]])
   const flat = settings.holeX === settings.holeX && settings.holeY === settings.holeY
   const inSpace = settings.holeWorldX === settings.holeWorldX && settings.holeWorldY === settings.holeWorldY && settings.holeWorldZ === settings.holeWorldZ
-  const inertia = fillInertiaStep(settings.inertia, settings.frameScale)
   let slot = STEP_KEYS.length
   out[slot++] = settings.holeRadius > 0 && (settings.threeD > 0 ? inSpace : flat) ? 1 : 0
   out[slot++] = settings.ringEnergy ? 1 : 0
   out[slot++] = settings.revealRadius < Infinity ? 1 : 0
-  out[slot++] = inertia.inertial ? 1 : 0
-  out[slot++] = inertia.keep
-  out[slot++] = inertia.gain
-  out[slot++] = inertia.velocityGain
+  // Whether the field keeps any of the speed the holes give it (Inertia above 0)
+  out[slot++] = settings.inertia > 0 && settings.frameScale > 0 ? 1 : 0
   out[slot++] = spawnRadius
   out[slot++] = speedVariance
 }
@@ -319,8 +318,6 @@ ${STEP_DEFINES}
   // Random spawns at the far end tried for a captured particle before it comes back across what is seen
   // instead (a loop bound the shader's time holds)
   const int RESPAWN_TRIES = 4;
-  // How fast the space round a spinning hole carries a particle, against how fast the hole pulls it in
-  const float DRAG_SHARE = 0.5;
   // A kept speed below a hundredth of a scene unit a second (squared, per 60 Hz frame) is let go
   const float SPEED_FLOOR_SQ = ${((0.01 / 60) ** 2).toExponential(6)};
   // The nearest the camera a particle flying away from it is made anew, in scene units: a place at depth 0
@@ -328,9 +325,6 @@ ${STEP_DEFINES}
   const float NEAREST_BIRTH = 1.0;
   // Schwarzschild radii in the radius of the shadow, sqrt(27) / 2, as the orbiting stars count them
   const float SHADOW_RADII = ${SHADOW_RADII};
-  // The pull is held this many Schwarzschild radii clear of the Schwarzschild radius, where the
-  // Paczynski-Wiita potential has no end (orbiters.ts holds the stars the same)
-  const float MIN_CLEARANCE = 0.15;
   // The fastest a particle is taken to move for its light, as a share of the speed of light: past it the
   // Doppler factor has no end
   const float MOST_BETA = 0.98;
@@ -386,47 +380,103 @@ ${STEP_DEFINES}
     return s_gravityFalloff == 2.0 ? ratioSq : pow(ratioSq, 0.5 * s_gravityFalloff);
   }
 
-  // The spin's drag as a share of the pull, from radius / distance: DRAG_SHARE at one radius, falling Drag
-  // Falloff powers of the distance faster than the pull
-  float dragFall (float ratio) {
-    return DRAG_SHARE * (s_dragFalloff == 1.0 ? ratio : pow(ratio, s_dragFalloff));
-  }
-
-  // What the pull at "dist" from a hole whose shadow is "shadow" across (the same unit) is multiplied by
-  // for Relativity: the Paczynski-Wiita potential the orbiting stars move in, -GM / (r - r_s), whose pull is
-  // Newton's times (r / (r - r_s))^2. It puts the last stable orbit at three Schwarzschild radii (1.15
-  // shadow radii) and the plunge inside it where relativity puts them; Relativity takes that share of r_s
-  float wellPull (float dist, float shadow) {
-    if (s_relativity <= 0.0) return 1.0;
-    float schwarzschild = shadow / SHADOW_RADII;
-    float clear = max(dist - s_relativity * schwarzschild, MIN_CLEARANCE * schwarzschild);
-    float ratio = dist / clear;
-    return ratio * ratio;
-  }
-
-  // The pull a hole whose shadow is "shadow" gives at "dist" (the same unit) per 60 Hz frame, in that unit:
-  // the law the step pushes by, which a particle born in orbit takes its speed from. "unitScale" turns CSS
-  // pixels at the hole's distance into that unit (1 in the flat step)
+  // Newton's pull at "dist" from a hole whose shadow is "shadow" across, per 60 Hz frame squared, in the
+  // unit "unitScale" turns CSS pixels at the hole's distance into (1 in the flat step): the law the step
+  // pushes by. GM / R^2 at the edge of the main hole's shadow is s_gravityStrength, in CSS pixels, and a
+  // hole's mass is its size, so a second hole half as wide pulls twice as hard at its own edge
   float pullAt (float dist, float shadow, float unitScale) {
-    return s_gravityStrength * 0.6 * unitScale * pullFall(shadow * shadow / max(dist * dist, 0.000001)) * wellPull(dist, shadow);
+    return s_gravityStrength * unitScale * (s_holeRadius * unitScale / shadow) * pullFall(shadow * shadow / max(dist * dist, 0.000001));
   }
 
-  // The speed of light in the unit of "shadow" per 60 Hz frame, from the field's own gravity: with the
-  // shadow 2.6 Schwarzschild radii across, c^2 = 2 GM / r_s, and GM what Gravity gives, 0.6 Gravity times
-  // the square of the shadow's radius (in CSS pixels; "unitScale" turns them into the unit). So a particle
-  // on the last stable orbit moves at 0.6 of the speed of light, as the potential gives (relativity: 0.5)
-  float lightSpeed (float shadow, float unitScale) {
-    return sqrt(max(2.0 * 0.6 * SHADOW_RADII * s_gravityStrength * unitScale * shadow, 0.0));
+  // The speed of light per 60 Hz frame, in the unit "unitScale" turns CSS pixels into. It follows from the
+  // field's own gravity: the shadow is SHADOW_RADII Schwarzschild radii across and c^2 = 2 GM / r_s. The
+  // scene hands the pull over as Gravity times the one the orbiting stars' speed of light gives a hole
+  // of this size (advance in scene.ts), so at Gravity 1 the field's light and clock are theirs, at any
+  // size of the frame. 0 while gravity is off or pushes
+  float lightIn (float unitScale) {
+    return sqrt(max(2.0 * SHADOW_RADII * s_gravityStrength * s_holeRadius, 0.0)) * unitScale;
+  }
+
+  // What Newton's pull is multiplied by for Relativity. By its own clock a body round a Schwarzschild hole
+  // moves by -GM / r^2 (1 + 3 L^2 / (c^2 r^2)), L its angular momentum per mass round the hole, and that
+  // term is the whole of relativity for it: the last stable orbit at three Schwarzschild radii, the plunge
+  // inside it, the turn of an ellipse's long axis by 6 pi GM / (c^2 a (1 - e^2)) a pass, as the orbiting
+  // stars move (orbiters.ts). "momentumSq" is L^2, in one unit with "dist" and the speed of light "light";
+  // what keeps no speed falls as Newton has it. Relativity takes that share of the term
+  float wellPull (float momentumSq, float dist, float light) {
+    if (s_relativity <= 0.0 || light <= 0.0) return 1.0;
+    return 1.0 + 3.0 * s_relativity * momentumSq / max(light * light * dist * dist, 0.000001);
+  }
+
+  // The speed of a circular orbit at "dist" from a hole whose Newton's pull there is "pull", which matter
+  // born in orbit starts at: v^2 = r g (1 + 3 v^2 / c^2), so v^2 = r g / (1 - 3 r g / c^2), a third of
+  // the speed of light squared on the last stable orbit. Held near the photon sphere, inside which no
+  // orbit is a circle
+  float circularSpeed (float dist, float pull, float light) {
+    float newton = dist * pull;
+    float share = light > 0.0 ? 3.0 * s_relativity * newton / (light * light) : 0.0;
+    return sqrt(newton / max(1.0 - share, 0.1));
+  }
+
+  // The rate of a far camera's clock at which a body's own clock runs (Far Clock): d tau / dt =
+  // (1 - r_s / r) / E, with E = sqrt((1 - r_s / r) (1 + u_t^2) + u_r^2) its energy per mass, u_t its speed
+  // round the hole and u_r along the radius, in the speed of light. "from" runs from the hole to the body
+  // and is "dist" long, round a hole whose shadow is "shadow" across. At rest it is sqrt(1 - r_s / r); at
+  // the horizon it is 0, which is why a far camera never sees anything cross it
+  float ownClock (vec3 from, float dist, float shadow, vec3 velocity, float light) {
+    float lapse = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
+    float along = 0.0;
+    float aroundSq = 0.0;
+    if (light > 0.0) {
+      vec3 u = velocity / light;
+      along = dot(u, from) / max(dist, 0.000001);
+      aroundSq = max(dot(u, u) - along * along, 0.0);
+    }
+    return lapse / sqrt(max(lapse * (1.0 + aroundSq) + along * along, 0.000001));
+  }
+
+  // The turn of space round a spinning hole (Lense-Thirring) at "dist" from one whose shadow is "shadow"
+  // across, in radians per 60 Hz frame for a spin of 1: 2 G J / (c^2 r^3) with J = spin G M^2 / c, which
+  // is c r_s^2 / (2 r^3), and Drag Falloff powers of the distance faster than that (0 is nature's). Held at
+  // the Schwarzschild radius, the most space turns
+  float spaceTurn (float dist, float shadow, float light) {
+    float schwarzschild = shadow / SHADOW_RADII;
+    float held = max(dist, schwarzschild);
+    float turn = light * schwarzschild * schwarzschild / (2.0 * held * held * held);
+    return s_dragFalloff == 0.0 ? turn : turn * pow(shadow / held, s_dragFalloff);
+  }
+
+  // "v" turned by "angle" about the unit vector "axis"
+  vec3 turnAbout (vec3 v, vec3 axis, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0 - c));
+  }
+
+  // Inertia over a step of "span" frames (the frame's own, or fewer by Far Clock): the share of its speed
+  // a particle keeps, how many times the push moves it and how many times it adds to its speed. Per 60 Hz
+  // frame the speed keeps the share Inertia and gains the push. Matter in orbit ("whole") and the field at
+  // Inertia 1 keep all of it, which is free fall; at Inertia 0 the push is a step taken once and nothing
+  // of it is kept, the motion the scene had before particles kept any speed
+  vec3 inertiaOver (float span, bool whole) {
+    if (whole || s_inertia >= 1.0) return vec3(1.0, span, 1.0);
+    if (s_inertia <= 0.0) return vec3(0.0, 1.0, 0.0);
+    float keep = pow(s_inertia, span);
+    float gain = (1.0 - keep) / (1.0 - s_inertia);
+    return vec3(keep, gain, gain / max(span, 0.000001));
   }
 
   // The doublings of its frequency the light of a particle moving at "velocity" is seen shifted by, toward
   // the eye along "toEye" (a unit direction), with the speed of light "light" in the same unit: the Doppler
-  // factor g = sqrt(1 - beta^2) / (1 - beta . n), raised to Doppler. Light that comes in g times bluer
-  // comes in g^Beaming times brighter, which the caller lights it by
+  // factor g = sqrt(1 - beta^2) / (1 - beta . n), raised to Doppler. The speed a particle keeps is the one
+  // its own clock counts, u, which has no limit; seen, it is beta = u / sqrt(1 + u^2). Light that comes in
+  // g times bluer comes in g^Beaming times brighter, which the caller lights it by
   float dopplerShift (vec3 velocity, vec3 toEye, float light) {
     if (light <= 0.0) return 0.0;
-    float betaSq = min(dot(velocity, velocity) / (light * light), MOST_BETA * MOST_BETA);
-    float along = clamp(dot(velocity, toEye) / light, -MOST_BETA, MOST_BETA);
+    vec3 u = velocity / light;
+    vec3 beta = u / sqrt(1.0 + dot(u, u));
+    float betaSq = min(dot(beta, beta), MOST_BETA * MOST_BETA);
+    float along = clamp(dot(beta, toEye), -MOST_BETA, MOST_BETA);
     return s_doppler * log2(sqrt(1.0 - betaSq) / (1.0 - along));
   }
 
@@ -685,7 +735,7 @@ ${SHAPE_SPOT_GLSL}
 
   // ---- Particles on Sheet: matter that lives in the main hole's equator ----
   // A particle on the sheet has a place in the equator and a speed there, in the main hole's radii, and moves
-  // by the law the flight's matter in orbit moves by: the Paczynski-Wiita pull (wellPull), whose last stable
+  // by the law the flight's matter in orbit moves by: Newton's pull with relativity's term (wellPull), whose last stable
   // orbit stands at three Schwarzschild radii and inside which matter plunges, a second hole's pull, and
   // Viscosity, which takes its angular momentum so that it spirals in. It is drawn on the sheet where the
   // sheet's own measure puts it: the sheet stands where light passing the hole at a distance is seen and lies
@@ -718,16 +768,19 @@ ${SHAPE_SPOT_GLSL}
     return at * (seen * width * s_holeRadius / r);
   }
 
-  // The pull at "at" (the hole's radii) in radii per 60 Hz frame squared: the main hole's and the second's,
-  // the same law the flight's matter in orbit feels, in its own measure
-  vec2 sheetPull (vec2 at, vec2 second, float secondRadius) {
-    float toRadii = s_gravityStrength * 0.6 / max(s_holeRadius, 0.000001);
+  // The pull at "at" (the hole's radii) on what moves at "speed" there, in radii per 60 Hz frame squared:
+  // the main hole's and the second's, the same law the flight's matter in orbit feels, in its own measure,
+  // with the speed of light "light" in it
+  vec2 sheetPull (vec2 at, vec2 speed, vec2 second, float secondRadius, float light) {
+    float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     float r = max(length(at), 0.000001);
-    vec2 pull = -at / r * (toRadii * pullFall(1.0 / (r * r)) * wellPull(r, 1.0));
+    float momentum = at.x * speed.y - at.y * speed.x;
+    vec2 pull = -at / r * (pullAt(r, 1.0, toRadii) * wellPull(momentum * momentum, r, light));
     if (secondRadius > 0.0) {
-      vec2 toSecond = second - at;
-      float d = max(length(toSecond), 0.000001);
-      pull += toSecond / d * (toRadii * pullFall(secondRadius * secondRadius / (d * d)) * wellPull(d, secondRadius));
+      vec2 from = at - second;
+      float d = max(length(from), 0.000001);
+      float about = from.x * speed.y - from.y * speed.x;
+      pull -= from / d * (pullAt(d, secondRadius, toRadii) * wellPull(about * about, d, light));
     }
     return pull;
   }
@@ -745,7 +798,8 @@ ${SHAPE_SPOT_GLSL}
     float angle = chance() * TWO_PI;
     vec2 outward = vec2(cos(angle), sin(angle));
     vec2 at = outward * r;
-    float circular = sqrt(length(sheetPull(at, vec2(0.0), 0.0)) * r);
+    float light = lightIn(1.0 / max(s_holeRadius, 0.000001));
+    float circular = circularSpeed(r, length(sheetPull(at, vec2(0.0), vec2(0.0), 0.0, light)), light);
     float scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
     // The flat orbital force turns a particle toward (-toHole.y, toHole.x), as orbitBirth sets it going
     vec2 along = vec2(outward.y, -outward.x) * s_orbitSense;
@@ -754,7 +808,7 @@ ${SHAPE_SPOT_GLSL}
   }
 
   // The loop on the sheet: the particle moves in the equator by the pull of the holes in pieces each short
-  // beside its distance from the nearer hole, never faster than light,
+  // beside its distance from the nearer hole, in its own time (Far Clock), its speed held under light's,
   // loses angular momentum to Viscosity, is taken at the well's bottom (or a second hole's throat) and made
   // anew, and its stroke is laid on the surface from where the sheet drew it to where it draws it now
   void stepSheet () {
@@ -768,19 +822,26 @@ ${SHAPE_SPOT_GLSL}
     float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2.w > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;
     bool taken = false;
     if (hasHole && s_gravityStrength > 0.0) {
-      float light = MOST_BETA * lightSpeed(1.0, 1.0 / max(s_holeRadius, 0.000001));
+      float light = lightIn(1.0 / max(s_holeRadius, 0.000001));
       float left = s_frameScale;
       for (int i = 0; i < SHEET_STEPS; i++) {
         if (left <= 0.0) break;
         float near = length(at);
         if (secondRadius > 0.0) near = min(near, length(at - second));
-        vec2 pull = sheetPull(at, second, secondRadius);
+        vec2 pull = sheetPull(at, speed, second, secondRadius, light);
         float fast = max(length(speed), sqrt(length(pull) * max(near, 0.000001)));
         float piece = i == SHEET_STEPS - 1 ? left : min(left, SHEET_PIECE * near / max(fast, 0.000001));
-        speed += pull * piece;
+        // The piece in the particle's own time, by Far Clock
+        float span = piece;
+        if (s_farClock > 0.0) {
+          float pace = ownClock(vec3(at, 0.0), length(at), 1.0, vec3(speed, 0.0), light);
+          if (secondRadius > 0.0) pace *= ownClock(vec3(at - second, 0.0), length(at - second), secondRadius, vec3(speed, 0.0), light);
+          span *= mix(1.0, pace, s_farClock);
+        }
+        speed += pull * span;
         float fastest = length(speed);
-        if (fastest > light) speed *= light / fastest;
-        at += speed * piece;
+        if (fastest > MOST_BETA * light) speed *= MOST_BETA * light / fastest;
+        at += speed * span;
         left -= piece;
         if (length(at) < well.y || (secondRadius > 0.0 && length(at - second) < secondRadius)) {
           taken = true;
@@ -841,7 +902,7 @@ ${SHAPE_SPOT_GLSL}
     if (s_doppler > 0.0 && hasHole && s_gravityStrength > 0.0) {
       vec3 velocity = u_sheetU.xyz * speed.x + u_sheetV.xyz * speed.y;
       vec3 place3 = u_sheetU.xyz * (to.x * u_ride.z) + u_sheetV.xyz * (to.y * u_ride.z) + u_sheetO.xyz;
-      float shift = dopplerShift(velocity, -normalize(place3), lightSpeed(1.0, 1.0 / max(s_holeRadius, 0.000001)));
+      float shift = dopplerShift(velocity, -normalize(place3), lightIn(1.0 / max(s_holeRadius, 0.000001)));
       light *= exp2(s_beam * shift);
       strokeShift = shift * s_shiftTint;
     }
@@ -853,7 +914,7 @@ ${SHAPE_SPOT_GLSL}
   // hole, or round the second by Around Second, evenly by area, in the main hole's equator (the plane
   // across the swirl's axis; the screen in the flat step) lifted off it by up to Orbit Thickness of its
   // radius, moving round the hole the way Orbital Force turns at the speed of a circular orbit in the pull
-  // the step pushes by, sqrt(pull x distance), scattered by Orbit Scatter, plus the speed of the hole it
+  // the step pushes by (circularSpeed), scattered by Orbit Scatter, plus the speed of the hole it
   // orbits. It does not fly (its speed share is 0), keeps all its speed whatever Inertia says and feels no
   // Orbital Force, so from then on gravity alone moves it: it precesses, plunges inside the last stable
   // orbit, and round a pair it is shared, torn and passed between the two. False without a pull to orbit in
@@ -880,14 +941,14 @@ ${SHAPE_SPOT_GLSL}
       vec3 across = cross(swirl, first);
       vec3 offset = ((first * cos(angle) + across * sin(angle)) * dist - swirl * lift) * worldPerPixel;
       float away = dist * worldPerPixel;
-      float speed = sqrt(pullAt(away, shadow * worldPerPixel, worldPerPixel) * away) * scatter;
+      float speed = circularSpeed(away, pullAt(away, shadow * worldPerPixel, worldPerPixel), lightIn(worldPerPixel)) * scatter;
       place = vec4(centre + offset, 0.0);
       drift = vec4(normalize(cross(-offset, swirl)) * (speed * s_orbitSense) + carried, alpha);
     } else {
       vec2 centre = second ? vec2(s_companionX, s_companionY) : vec2(s_holeX, s_holeY);
       vec2 carried = second ? vec2(s_companionVelX, s_companionVelY) : vec2(s_holeVelX, s_holeVelY);
       vec2 outward = vec2(cos(angle), sin(angle));
-      float speed = sqrt(pullAt(dist, shadow, 1.0) * dist) * scatter;
+      float speed = circularSpeed(dist, pullAt(dist, shadow, 1.0), lightIn(1.0)) * scatter;
       // The flat orbital force turns a particle toward (-toHole.y, toHole.x), and toHole is -outward
       vec2 along = vec2(outward.y, -outward.x) * s_orbitSense;
       float toScene = s_holeDepth / s_focal;
@@ -908,7 +969,7 @@ ${SHAPE_SPOT_GLSL}
     bool inSpace = s_threeD > 0.5;
     float worldPerPixel = inSpace ? s_holeDepth / s_focal : 1.0;
     float shadow = s_holeRadius * worldPerPixel;
-    float light = lightSpeed(shadow, worldPerPixel);
+    float light = lightIn(worldPerPixel);
     vec3 star = vec3(s_burstX, s_burstY, s_burstZ) * (shadow / SHADOW_RADII);
     vec3 velocity = vec3(s_burstVX, s_burstVY, s_burstVZ) * light;
     vec3 shake = vec3(chance(), chance(), chance()) * 2.0 - 1.0;
@@ -1116,7 +1177,8 @@ ${SHAPE_SPOT_GLSL}
   }
 
   // The flat loop: the holes pull a particle where it lands on the screen, inside a layer of depth round
-  // the black hole, and the event horizon takes whatever covers the hole at any depth
+  // the black hole, and the event horizon takes whatever covers the hole at any depth. A step is a kick,
+  // then a move, as in space (stepSpace says why)
   void stepFlat () {
     vec2 vanish = vec2(s_vanishX, s_vanishY);
     vec2 at = place.xy;
@@ -1126,37 +1188,19 @@ ${SHAPE_SPOT_GLSL}
     // Matter in orbit and from a torn star does not fly, keeps all its speed and feels no Orbital Force
     bool orbiting = place.w <= 0.0;
     float pz = startZ - s_speed * s_frameScale * max(place.w, 0.0);
-    // Flying away, it is made anew once it passes the far end of the field
-    if (s_speed < 0.0 && pz > s_farZ) {
+    // Flying in, it is made anew once it passes the camera; flying away, once it passes the far end
+    if (pz <= 0.0 || (s_speed < 0.0 && pz > s_farZ)) {
       reborn = 1;
       return;
     }
-    // A particle the holes set moving drifts on with what it kept of that speed; along the line of sight
-    // only while spin lying in the screen pushes it there (Drag Along Sight)
+    // A particle the holes set moving drifts on with what it kept of that speed
     bool inertial = s_inertial > 0.5 || orbiting;
-    float keep = orbiting ? 1.0 : s_keep;
-    float gain = orbiting ? s_frameScale : s_gain;
-    float velocityGain = orbiting ? 1.0 : s_velocityGain;
-    bool sight = s_dragSight > 0.0;
-    vec2 kept = vec2(0.0);
-    float keptZ = 0.0;
-    if (inertial) {
-      kept = drift.xy * keep;
-      at += kept * s_frameScale;
-      if (sight) {
-        keptZ = drift.z * keep;
-        pz += keptZ * s_frameScale;
-      }
-    }
-    if (pz <= 0.0) {
-      reborn = 1;
-      return;
-    }
+    vec2 kept = inertial ? drift.xy : vec2(0.0);
 
-    float endScale = s_focal / pz;
-    vec2 end = at * endScale + vanish;
     bool hasHole = s_hasHole > 0.5;
+    bool hasSecond = hasHole && s_companionRadius > 0.0;
     vec2 hole = vec2(s_holeX, s_holeY);
+    vec2 second = vec2(s_companionX, s_companionY);
     // Gravity acts within a depth band round the hole's plane, a compact bell, (1 - u^2 / 4)^p with p Layer
     // Softness (3), that is zero beyond two scales; the horizon takes a particle at any depth
     float depthBand = max(s_gravityDepth, 0.000001);
@@ -1164,126 +1208,139 @@ ${SHAPE_SPOT_GLSL}
     float depthOffset = (pz - s_holeDepth) / depthBand;
     float bell = max(1.0 - depthOffset * depthOffset * 0.25, 0.000001);
     float depthWeight = s_gravityBell == 3.0 ? bell * bell * bell : pow(bell, s_gravityBell);
-    // Gravity does not depend on the flight speed
-    float pullScale = s_gravityStrength * 0.6 * s_frameScale;
-    float radiusSq = s_holeRadius * s_holeRadius;
     float orbitScale = orbiting ? 0.0 : s_orbitalStrength * 0.02;
     // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reachSq = orbiting ? 3.0e38 : s_gravityReach * s_gravityReach;
+    float secondShare = s_companionRadius / max(s_holeRadius, 0.000001);
+    float secondReachSq = orbiting ? 3.0e38 : reachSq * secondShare * secondShare;
+    float light = lightIn(1.0);
 
+    // Where it is seen before the holes move it, and the speed it keeps there, in CSS pixels: the flat mode
+    // sees the field as if in the hole's plane, so the pull, the orbital force, the push of turning space
+    // on what moves through it (the share of spin toward the camera) and the rate of its own clock are all
+    // taken by the distance on the screen, and fade with the layer. Gravity does not depend on the flight
+    float seenScale = s_focal / pz;
+    vec2 on = at * seenScale + vanish;
+    vec2 seenKept = kept * seenScale;
+    vec2 force = vec2(0.0);
+    float pace = 1.0;
+    bool nearMain = false;
+    bool nearSecond = false;
     if (hasHole) {
-      vec2 toHole = hole - end;
-      float distSq = dot(toHole, toHole);
+      vec2 from = on - hole;
+      float distSq = dot(from, from);
       if (distSq < reachSq) {
-        // The capture circle stands off the hole's centre only for a spinning hole
-        vec2 toCapture = vec2(s_captureX, s_captureY) - end;
-        if (dot(toCapture, toCapture) < s_captureRadius * s_captureRadius) {
-          if (s_ringFed > 0.5) deposit = vec3(-toHole, s_ringCaptureEnergy);
-          reborn = 2;
-          horizonAt = vec3(vec2(s_captureX, s_captureY) - vanish, 0.0);
-          horizonRadius = s_captureRadius;
-          return;
-        }
+        nearMain = true;
         if (banded) {
-          float skim = s_holeRadius * s_ringSkimReach;
-          if (s_ringFed > 0.5 && distSq < skim * skim) deposit = vec3(-toHole, s_ringSkimEnergy * s_frameScale * depthWeight);
-
-          // Pull and orbit are screen pixels a frame, turned back into scene units at this depth. Frame
-          // dragging turns space about the spin's axis Drag Falloff powers of the distance more steeply
-          // than the pull falls: the share toward the camera turns the particles in the screen, the share
-          // that lies in the screen sweeps those nearer than the hole's plane one way and those beyond it
-          // the other, and carries those on one side of its axis toward the camera and those on the other
-          // away, as far as Drag Along Sight lets it
-          float clampedSq = max(distSq, 1.0);
-          float invDistance = inversesqrt(clampedSq);
-          float pull = pullScale * pullFall(radiusSq / clampedSq) * wellPull(sqrt(clampedSq), s_holeRadius) * depthWeight;
-          float drag = dragFall(s_holeRadius * invDistance);
-          float orbit = pull * (orbitScale + s_spinToward * drag);
-          float across = pull * depthOffset * drag * clampedSq * invDistance;
-          float toScene = pz / s_focal * invDistance;
-          vec2 push = vec2(toHole.x * pull - toHole.y * orbit - across * s_spinUp, toHole.y * pull + toHole.x * orbit - across * s_spinRight) * toScene;
-          if (inertial) {
-            kept += push * velocityGain;
-            push *= gain;
-          }
-          at += push;
-          if (sight && (s_spinRight != 0.0 || s_spinUp != 0.0)) {
-            float pushZ = -(s_spinRight * toHole.y + s_spinUp * toHole.x) * pull * drag * s_dragSight * toScene;
-            if (inertial) {
-              keptZ += pushZ * velocityGain;
-              pushZ *= gain;
-            }
-            pz += pushZ;
-            if (pz <= 0.0) {
-              reborn = 1;
-              return;
-            }
-            endScale = s_focal / pz;
-          }
-          end = at * endScale + vanish;
+          float away = sqrt(max(distSq, 1.0));
+          float momentum = from.x * seenKept.y - from.y * seenKept.x;
+          float pull = pullAt(away, s_holeRadius, 1.0) * wellPull(momentum * momentum, away, light) * depthWeight / away;
+          force += vec2(from.y, -from.x) * (pull * orbitScale) - from * pull;
+          if (inertial && s_spinToward != 0.0) force -= from * ((3.0 + s_dragFalloff) * s_spinToward * spaceTurn(away, s_holeRadius, light) * depthWeight * momentum / (away * away));
+          if (s_farClock > 0.0) pace *= mix(1.0, ownClock(vec3(from, 0.0), away, s_holeRadius, vec3(seenKept, 0.0), light), s_farClock * depthWeight);
+        }
+      }
+    }
+    if (hasSecond) {
+      vec2 from = on - second;
+      float distSq = dot(from, from);
+      if (distSq < secondReachSq) {
+        nearSecond = true;
+        if (banded) {
+          float away = sqrt(max(distSq, 1.0));
+          float momentum = from.x * seenKept.y - from.y * seenKept.x;
+          float pull = pullAt(away, s_companionRadius, 1.0) * wellPull(momentum * momentum, away, light) * depthWeight / away;
+          force += vec2(from.y, -from.x) * (pull * orbitScale) - from * pull;
+          if (inertial && s_companionSpinToward != 0.0) force -= from * ((3.0 + s_dragFalloff) * s_companionSpinToward * spaceTurn(away, s_companionRadius, light) * depthWeight * momentum / (away * away));
+          if (s_farClock > 0.0) pace *= mix(1.0, ownClock(vec3(from, 0.0), away, s_companionRadius, vec3(seenKept, 0.0), light), s_farClock * depthWeight);
         }
       }
     }
 
-    // The second black hole takes, pulls and drags particles the same way, and the light they leave lands in
-    // its own ring: a deposit below 0 is the second hole's
-    if (hasHole && s_companionRadius > 0.0) {
-      vec2 companion = vec2(s_companionX, s_companionY);
-      vec2 toHole = companion - end;
-      float distSq = dot(toHole, toHole);
-      float share = s_companionRadius / s_holeRadius;
-      bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
-      if (distSq < reachSq * share * share) {
-        if (distSq < s_companionCapture * s_companionCapture) {
-          if (companionFed) deposit = vec3(-toHole, -s_ringCaptureEnergy);
-          reborn = 2;
-          horizonAt = vec3(companion - vanish, 0.0);
-          horizonRadius = s_companionCapture;
-          return;
-        }
-        if (banded) {
-          float skim = s_companionRadius * s_ringSkimReach;
-          if (companionFed && distSq < skim * skim) deposit = vec3(-toHole, -s_ringSkimEnergy * s_frameScale * depthWeight);
-          float clampedSq = max(distSq, 1.0);
-          float invDistance = inversesqrt(clampedSq);
-          float pull = pullScale * pullFall(s_companionRadius * s_companionRadius / clampedSq) * wellPull(sqrt(clampedSq), s_companionRadius) * depthWeight;
-          // Its spin drags them as the main hole's does, in the screen and across its plane
-          float drag = dragFall(s_companionRadius * invDistance);
-          float orbit = pull * (orbitScale + s_companionSpinToward * drag);
-          float across = pull * depthOffset * drag * clampedSq * invDistance;
-          float toScene = pz / s_focal * invDistance;
-          vec2 push = vec2(toHole.x * pull - toHole.y * orbit - across * s_companionSpinUp, toHole.y * pull + toHole.x * orbit - across * s_companionSpinRight) * toScene;
-          if (inertial) {
-            kept += push * velocityGain;
-            push *= gain;
-          }
-          at += push;
-          // and carries the two sides of its axis toward and away from the camera, as the main hole's does
-          if (sight && (s_companionSpinRight != 0.0 || s_companionSpinUp != 0.0)) {
-            float pushZ = -(s_companionSpinRight * toHole.y + s_companionSpinUp * toHole.x) * pull * drag * s_dragSight * toScene;
-            if (inertial) {
-              keptZ += pushZ * velocityGain;
-              pushZ *= gain;
-            }
-            pz += pushZ;
-            if (pz <= 0.0) {
-              reborn = 1;
-              return;
-            }
-            endScale = s_focal / pz;
-          }
-          end = at * endScale + vanish;
-        }
+    // The step it takes, in its own time: the kick, then the move at the speed the kick left. The push is
+    // screen pixels a frame, turned back into scene units at this depth
+    float span = s_frameScale * pace;
+    vec3 inertia = inertiaOver(span, orbiting);
+    vec2 push = force * (span / seenScale);
+    at += kept * (inertia.x * span) + push * inertia.y;
+    kept = kept * inertia.x + push * inertia.z;
+
+    // Space round a spinning hole turns about the spin's axis and carries what is in it round; it is no
+    // force, and nothing of it is kept as speed. The share of spin toward the camera turns the particles in
+    // the screen, anticlockwise to the eye, and the speed they keep with them; the share that lies in the
+    // screen sweeps those nearer than the hole's plane one way across the axis and those beyond it the
+    // other, and carries those on one side of the axis toward the camera and those on the other away, as
+    // far as Drag Along Sight lets it. "carried" is how far it took the particle, on the screen and in
+    // depth, for its light
+    vec3 carried = vec3(0.0);
+    if (nearMain && banded && (s_spinToward != 0.0 || s_spinRight != 0.0 || s_spinUp != 0.0)) {
+      vec2 from = at * seenScale + vanish - hole;
+      float away = max(length(from), 1.0);
+      float angle = spaceTurn(away, s_holeRadius, light) * span * depthWeight;
+      float c = cos(angle * s_spinToward);
+      float s = sin(angle * s_spinToward);
+      vec2 swept = vec2(from.x * c + from.y * s, from.y * c - from.x * s) - vec2(s_spinUp, s_spinRight) * (angle * depthOffset * away);
+      if (inertial) kept = vec2(kept.x * c + kept.y * s, kept.y * c - kept.x * s);
+      float deep = (s_spinRight * from.y + s_spinUp * from.x) * angle * s_dragSight / seenScale;
+      carried += vec3(swept - from, deep);
+      at = (hole + swept - vanish) / seenScale;
+      pz += deep;
+    }
+    if (nearSecond && banded && (s_companionSpinToward != 0.0 || s_companionSpinRight != 0.0 || s_companionSpinUp != 0.0)) {
+      vec2 from = at * seenScale + vanish - second;
+      float away = max(length(from), 1.0);
+      float angle = spaceTurn(away, s_companionRadius, light) * span * depthWeight;
+      float c = cos(angle * s_companionSpinToward);
+      float s = sin(angle * s_companionSpinToward);
+      vec2 swept = vec2(from.x * c + from.y * s, from.y * c - from.x * s) - vec2(s_companionSpinUp, s_companionSpinRight) * (angle * depthOffset * away);
+      if (inertial) kept = vec2(kept.x * c + kept.y * s, kept.y * c - kept.x * s);
+      float deep = (s_companionSpinRight * from.y + s_companionSpinUp * from.x) * angle * s_dragSight / seenScale;
+      carried += vec3(swept - from, deep);
+      at = (second + swept - vanish) / seenScale;
+      pz += deep;
+    }
+    if (pz <= 0.0) {
+      reborn = 1;
+      return;
+    }
+    vec2 end = at * (s_focal / pz) + vanish;
+
+    // The horizons take what is seen to have reached them, at any depth, and what skims one inside the
+    // layer leaves light in its ring: a deposit below 0 is the second hole's
+    if (nearMain) {
+      vec2 toHole = hole - end;
+      // The capture circle stands off the hole's centre only for a spinning hole
+      vec2 toCapture = vec2(s_captureX, s_captureY) - end;
+      if (dot(toCapture, toCapture) < s_captureRadius * s_captureRadius) {
+        if (s_ringFed > 0.5) deposit = vec3(-toHole, s_ringCaptureEnergy);
+        reborn = 2;
+        horizonAt = vec3(vec2(s_captureX, s_captureY) - vanish, 0.0);
+        horizonRadius = s_captureRadius;
+        return;
       }
+      float skim = s_holeRadius * s_ringSkimReach;
+      if (banded && s_ringFed > 0.5 && dot(toHole, toHole) < skim * skim) deposit = vec3(-toHole, s_ringSkimEnergy * s_frameScale * depthWeight);
+    }
+    if (nearSecond) {
+      vec2 toHole = second - end;
+      bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
+      if (dot(toHole, toHole) < s_companionCapture * s_companionCapture) {
+        if (companionFed) deposit = vec3(-toHole, -s_ringCaptureEnergy);
+        reborn = 2;
+        horizonAt = vec3(second - vanish, 0.0);
+        horizonRadius = s_companionCapture;
+        return;
+      }
+      float skim = s_companionRadius * s_ringSkimReach;
+      if (banded && companionFed && dot(toHole, toHole) < skim * skim) deposit = vec3(-toHole, -s_ringSkimEnergy * s_frameScale * depthWeight);
     }
 
     // Matter in orbit loses angular momentum to Viscosity, round the nearer hole: its speed round that hole
     // falls by Viscosity of itself for each radian it turns, so it spirals in over 1 / (2 pi Viscosity)
     // turns, as gas in a disc does. Matter that flies off past Orbit Escape is made anew
     if (orbiting && hasHole) {
-      vec2 second = vec2(s_companionX, s_companionY);
-      bool nearSecond = s_companionRadius > 0.0 && dot(end - second, end - second) < dot(end - hole, end - hole);
-      vec2 centre = nearSecond ? second : hole;
+      bool bySecond = hasSecond && dot(end - second, end - second) < dot(end - hole, end - hole);
+      vec2 centre = bySecond ? second : hole;
       if (s_viscosity > 0.0) {
         vec2 outward = at - (centre - vanish) * (pz / s_focal);
         float away = length(outward);
@@ -1291,7 +1348,7 @@ ${SHAPE_SPOT_GLSL}
           outward /= away;
           float radial = dot(kept, outward);
           vec2 around = kept - outward * radial;
-          float turned = length(around) / away * s_frameScale;
+          float turned = length(around) / away * span;
           kept = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
         }
       }
@@ -1302,38 +1359,40 @@ ${SHAPE_SPOT_GLSL}
     }
 
     place.xyz = vec3(at, pz);
-    if (inertial) {
-      bool keeps = dot(kept, kept) + keptZ * keptZ > SPEED_FLOOR_SQ;
-      drift.xy = keeps ? kept : vec2(0.0);
-      if (sight) drift.z = keeps ? keptZ : 0.0;
-    }
+    if (inertial) drift.xy = dot(kept, kept) > SPEED_FLOOR_SQ ? kept : vec2(0.0);
 
     // A particle that did not move draws nothing
     moved = end != start;
     strokeEnds = vec4(start, end);
     // Light from near a hole is seen dimmed by its climb out of the well, by the distance on the screen: the
     // flat mode sees the field as if in the hole's plane
-    float light = 1.0;
+    float shown = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      light = wellLight(length(hole - end), s_holeRadius);
-      if (s_companionRadius > 0.0) light *= wellLight(length(vec2(s_companionX, s_companionY) - end), s_companionRadius);
+      shown = wellLight(length(hole - end), s_holeRadius);
+      if (hasSecond) shown *= wellLight(length(second - end), s_companionRadius);
     }
-    // Its light shifted by its own motion, seen from the camera, which the flat step puts at the origin of
-    // the scene looking down its depth: a disc in the screen moves across the sight, so it is only dimmed
-    // (the transverse shift), and what Drag Along Sight moves in depth turns bluer coming and redder going
-    if (s_doppler > 0.0 && inertial && hasHole && s_gravityStrength > 0.0) {
-      float shift = dopplerShift(vec3(kept, keptZ) * (s_focal / pz), -normalize(vec3(at, pz)), lightSpeed(s_holeRadius, 1.0));
-      light *= exp2(s_beam * shift);
+    // Its light shifted by its own motion, the speed it keeps and the turn of space that carries it, seen
+    // from the camera, which the flat step puts at the origin of the scene looking down its depth: a disc
+    // in the screen moves across the sight, so it is only dimmed (the transverse shift), and what Drag Along
+    // Sight carries in depth turns bluer coming and redder going
+    if (s_doppler > 0.0 && hasHole && light > 0.0 && span > 0.0 && (inertial || carried != vec3(0.0))) {
+      vec3 moving = vec3(kept, 0.0) * (s_focal / pz) + vec3(carried.xy, carried.z * s_focal / pz) / span;
+      float shift = dopplerShift(moving, -normalize(vec3(at, pz)), light);
+      shown *= exp2(s_beam * shift);
       strokeShift = shift * s_shiftTint;
     }
-    strokeLook = vec2(pz / s_farZ, light);
+    strokeLook = vec2(pz / s_farZ, shown);
     strokeMeasure = vec2(length(end - start), length(end - vec2(s_revealX, s_revealY)));
   }
 
   // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
   // sphere of Gravity Reach, the orbital force turns particles round the swirl's axis (the line of flight,
   // turned toward the spin's axis by Swirl Follows Spin), the horizon is a sphere, and the camera sees each
-  // particle through its pose now and its pose in the frame before
+  // particle through its pose now and its pose in the frame before.
+  // A step is a kick, then a move: the holes' pull is worked out where the particle stands, changes its
+  // speed, and the new speed moves it. The other order, a pull taken where the old speed would have carried
+  // it, points a little behind the hole for anything going round it and takes its angular momentum as a
+  // friction would: a circular orbit three radii out fell in within one turn
   void stepSpace () {
     float pivot = s_holeDepth;
     float worldPerPixel = pivot / s_focal;
@@ -1350,103 +1409,135 @@ ${SHAPE_SPOT_GLSL}
     }
 
     bool inertial = s_inertial > 0.5 || orbiting;
-    float gain = orbiting ? s_frameScale : s_gain;
-    float velocityGain = orbiting ? 1.0 : s_velocityGain;
-    vec3 kept = vec3(0.0);
-    if (inertial) {
-      kept = drift.xyz * (orbiting ? 1.0 : s_keep);
-      at += kept * s_frameScale;
-    }
+    vec3 kept = inertial ? drift.xyz : vec3(0.0);
 
     bool hasHole = s_hasHole > 0.5;
+    bool hasSecond = hasHole && s_companionRadius > 0.0;
     vec3 hole = vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
+    vec3 second = vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ);
     // Lengths round the black hole arrive in CSS pixels at its depth; there they are this many scene units
     float radius = s_holeRadius * worldPerPixel;
+    float secondRadius = s_companionRadius * worldPerPixel;
     // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
-    float pullScale = s_gravityStrength * 0.6 * s_frameScale * worldPerPixel;
+    float secondReach = orbiting ? 1.0e18 : reach * s_companionRadius / max(s_holeRadius, 0.000001);
     float orbitScale = orbiting ? 0.0 : s_orbitalStrength * 0.02;
     vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
+    float light = lightIn(worldPerPixel);
+    // The spins' axes stand in the scene (its y runs down and its z away from the camera)
+    vec3 spin = vec3(s_spinRight, -s_spinUp, -s_spinToward);
+    vec3 secondSpin = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);
 
+    // What the holes do to it where it stands: the pull along the distance, the orbital force round the
+    // swirl's axis, and the push a spinning hole's turning space gives what moves through it, out for what
+    // goes round with the turn and in for what goes against it. And how fast its own clock runs there
+    vec3 force = vec3(0.0);
+    float pace = 1.0;
+    bool nearMain = false;
+    bool nearSecond = false;
     if (hasHole) {
-      vec3 toHole = hole - at;
-      float distSq = dot(toHole, toHole);
+      vec3 from = at - hole;
+      float distSq = dot(from, from);
       if (distSq < reach * reach) {
-        // The light lands on the ring where the particle is seen round the hole
-        vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
-        float capture = s_captureRadius * worldPerPixel;
-        if (distSq < capture * capture) {
-          if (s_ringFed > 0.5) deposit = vec3(ringAt.xy, s_ringCaptureEnergy);
-          reborn = 2;
-          horizonAt = hole;
-          horizonRadius = capture;
-          return;
-        }
-        float skim = radius * s_ringSkimReach;
-        if (s_ringFed > 0.5 && distSq < skim * skim) deposit = vec3(ringAt.xy, s_ringSkimEnergy * s_frameScale);
-
-        // Pull along the distance, orbit round the swirl's axis through the hole, and space carried round
-        // the spin's axis, which stands in the scene (its y runs down and its z away from the camera)
-        float clampedSq = max(distSq, 1.0);
-        float away = sqrt(clampedSq);
-        float pull = pullScale * pullFall(radius * radius / clampedSq) * wellPull(away, radius) / away;
-        float orbit = pull * orbitScale;
-        vec3 push = toHole * pull + cross(toHole, swirl) * orbit;
-        push -= cross(vec3(s_spinRight, -s_spinUp, -s_spinToward), toHole) * (pull * dragFall(radius / away));
-        if (inertial) {
-          kept += push * velocityGain;
-          push *= gain;
-        }
-        at += push;
+        nearMain = true;
+        float away = sqrt(max(distSq, 1.0));
+        vec3 momentum = cross(from, kept);
+        float pull = pullAt(away, radius, worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
+        force += cross(swirl, from) * (pull * orbitScale) - from * pull;
+        if (inertial && dot(spin, spin) > 0.0) force += from * ((3.0 + s_dragFalloff) * spaceTurn(away, radius, light) * dot(spin, momentum) / (away * away));
+        if (s_farClock > 0.0) pace *= mix(1.0, ownClock(from, away, radius, kept, light), s_farClock);
+      }
+    }
+    if (hasSecond) {
+      vec3 from = at - second;
+      float distSq = dot(from, from);
+      if (distSq < secondReach * secondReach) {
+        nearSecond = true;
+        float away = sqrt(max(distSq, 1.0));
+        vec3 momentum = cross(from, kept);
+        float pull = pullAt(away, secondRadius, worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
+        force += cross(swirl, from) * (pull * orbitScale) - from * pull;
+        if (inertial && dot(secondSpin, secondSpin) > 0.0) force += from * ((3.0 + s_dragFalloff) * spaceTurn(away, secondRadius, light) * dot(secondSpin, momentum) / (away * away));
+        if (s_farClock > 0.0) pace *= mix(1.0, ownClock(from, away, secondRadius, kept, light), s_farClock);
       }
     }
 
-    if (hasHole && s_companionRadius > 0.0) {
-      vec3 companion = vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ);
-      vec3 toHole = companion - at;
+    // The step it takes, in its own time: the kick, then the move at the speed the kick left
+    float span = s_frameScale * pace;
+    vec3 inertia = inertiaOver(span, orbiting);
+    vec3 push = force * span;
+    at += kept * (inertia.x * span) + push * inertia.y;
+    kept = kept * inertia.x + push * inertia.z;
+
+    // Space round a spinning hole turns about the spin's axis and carries what is in it round: the place
+    // turns, and the speed kept turns with it, so the turn is no force and gives nothing angular momentum
+    // to keep. "carried" is how far it took the particle, for its light
+    vec3 carried = vec3(0.0);
+    if (nearMain && dot(spin, spin) > 0.0) {
+      vec3 from = at - hole;
+      float size = length(spin);
+      float angle = size * spaceTurn(length(from), radius, light) * span;
+      vec3 swept = turnAbout(from, spin / size, angle);
+      carried += swept - from;
+      at = hole + swept;
+      if (inertial) kept = turnAbout(kept, spin / size, angle);
+    }
+    if (nearSecond && dot(secondSpin, secondSpin) > 0.0) {
+      vec3 from = at - second;
+      float size = length(secondSpin);
+      float angle = size * spaceTurn(length(from), secondRadius, light) * span;
+      vec3 swept = turnAbout(from, secondSpin / size, angle);
+      carried += swept - from;
+      at = second + swept;
+      if (inertial) kept = turnAbout(kept, secondSpin / size, angle);
+    }
+
+    // The horizons take what has reached them, and what skims one leaves light in its ring, where the
+    // particle is seen round the hole
+    if (nearMain) {
+      vec3 toHole = hole - at;
       float distSq = dot(toHole, toHole);
-      float share = s_companionRadius / s_holeRadius;
-      if (distSq < reach * reach * share * share) {
-        bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
-        vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
-        float capture = s_companionCapture * worldPerPixel;
-        if (distSq < capture * capture) {
-          if (companionFed) deposit = vec3(ringAt.xy, -s_ringCaptureEnergy);
-          reborn = 2;
-          horizonAt = companion;
-          horizonRadius = capture;
-          return;
-        }
-        float companionRadius = s_companionRadius * worldPerPixel;
-        float skim = companionRadius * s_ringSkimReach;
-        if (companionFed && distSq < skim * skim) deposit = vec3(ringAt.xy, -s_ringSkimEnergy * s_frameScale);
-        float clampedSq = max(distSq, 1.0);
-        float away = sqrt(clampedSq);
-        float pull = pullScale * pullFall(companionRadius * companionRadius / clampedSq) * wellPull(away, companionRadius) / away;
-        float orbit = pull * orbitScale;
-        vec3 push = toHole * pull + cross(toHole, swirl) * orbit;
-        push -= cross(vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward), toHole) * (pull * dragFall(companionRadius / away));
-        if (inertial) {
-          kept += push * velocityGain;
-          push *= gain;
-        }
-        at += push;
+      vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
+      float capture = s_captureRadius * worldPerPixel;
+      if (distSq < capture * capture) {
+        if (s_ringFed > 0.5) deposit = vec3(ringAt.xy, s_ringCaptureEnergy);
+        reborn = 2;
+        horizonAt = hole;
+        horizonRadius = capture;
+        return;
       }
+      float skim = radius * s_ringSkimReach;
+      if (s_ringFed > 0.5 && distSq < skim * skim) deposit = vec3(ringAt.xy, s_ringSkimEnergy * s_frameScale);
+    }
+    if (nearSecond) {
+      vec3 toHole = second - at;
+      float distSq = dot(toHole, toHole);
+      bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
+      vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
+      float capture = s_companionCapture * worldPerPixel;
+      if (distSq < capture * capture) {
+        if (companionFed) deposit = vec3(ringAt.xy, -s_ringCaptureEnergy);
+        reborn = 2;
+        horizonAt = second;
+        horizonRadius = capture;
+        return;
+      }
+      float skim = secondRadius * s_ringSkimReach;
+      if (companionFed && distSq < skim * skim) deposit = vec3(ringAt.xy, -s_ringSkimEnergy * s_frameScale);
     }
 
     // Matter in orbit loses angular momentum to Viscosity round the nearer hole (the flat step says how),
     // and matter that flies off past Orbit Escape is made anew
     if (orbiting && hasHole) {
-      vec3 second = vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ);
-      bool nearSecond = s_companionRadius > 0.0 && dot(at - second, at - second) < dot(at - hole, at - hole);
+      bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);
       if (s_viscosity > 0.0) {
-        vec3 outward = at - (nearSecond ? second : hole);
+        vec3 outward = at - (bySecond ? second : hole);
         float away = length(outward);
         if (away > 0.000001) {
           outward /= away;
           float radial = dot(kept, outward);
           vec3 around = kept - outward * radial;
-          float turned = length(around) / away * s_frameScale;
+          float turned = length(around) / away * span;
           kept = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
         }
       }
@@ -1476,13 +1567,15 @@ ${SHAPE_SPOT_GLSL}
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance
     if (hasHole && s_redshift > 0.0) {
       shown *= wellLight(length(at - hole), radius);
-      if (s_companionRadius > 0.0) shown *= wellLight(length(at - vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ)), s_companionRadius * worldPerPixel);
+      if (hasSecond) shown *= wellLight(length(at - second), secondRadius);
     }
-    // and shifted by its own motion as the camera sees it: the side of an orbit coming toward the camera
-    // bluer and brighter, the side going away redder and dimmer, and all of it dimmed by the transverse shift
-    if (s_doppler > 0.0 && inertial && hasHole && s_gravityStrength > 0.0) {
-      vec3 seenVelocity = vec3(dot(u_pose[0].xyz, kept), dot(u_pose[1].xyz, kept), dot(u_pose[2].xyz, kept));
-      float shift = dopplerShift(seenVelocity, -normalize(seenTo), lightSpeed(radius, worldPerPixel));
+    // and shifted by its own motion as the camera sees it, the speed it keeps and the turn of space that
+    // carries it: the side of an orbit coming toward the camera bluer and brighter, the side going away
+    // redder and dimmer, and all of it dimmed by the transverse shift
+    if (s_doppler > 0.0 && hasHole && light > 0.0 && span > 0.0 && (inertial || carried != vec3(0.0))) {
+      vec3 moving = kept + carried / span;
+      vec3 seenVelocity = vec3(dot(u_pose[0].xyz, moving), dot(u_pose[1].xyz, moving), dot(u_pose[2].xyz, moving));
+      float shift = dopplerShift(seenVelocity, -normalize(seenTo), light);
       shown *= exp2(s_beam * shift);
       strokeShift = shift * s_shiftTint;
     }

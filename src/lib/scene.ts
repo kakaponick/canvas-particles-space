@@ -33,9 +33,13 @@ import { createSceneColor, readSceneColor } from './scene_color'
 import { turnPlanet } from './planet_map'
 import type { ShapeTable } from './shape_spec'
 
-// The crumbling title follows the black hole's gravity: at these settings (the defaults) the dust
-// travels Dust Pull and turns by this many radians at Dust Swirl 1
-const TITLE_REFERENCE_GRAVITY = 2.5
+// The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
+// turns by this many radians at Dust Swirl 1
+const TITLE_REFERENCE_GRAVITY = 1
+// In 3D the horizon's sphere takes what comes this near, in Schwarzschild radii, however small Horizon
+// makes it: there (1 - 1 / 1.05)^2, a fifth of a percent, of a particle's light is left (Gravity Redshift),
+// under one step of the picture's 8 bits, and a far camera's clock (Far Clock) would hold it there for ever
+const HORIZON_GONE = 1.05
 // Where a neutron star's flowed plasma wraps, in cells of its coarsest veins (see neutronFlowed)
 const FLOW_WRAP = 4096
 const TITLE_REFERENCE_ORBIT = 40
@@ -1416,10 +1420,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.companionX = hole.x + companionSceneX * pairUnit * flatCompanionScale
     settings.companionY = hole.y + companionSceneY * pairUnit * flatCompanionScale
     settings.companionRadius = companionRadius
-    // Each hole captures on the circle that fits its outline, as large as the flat mode draws it
-    settings.companionCapture = companionRadius * state.horizonScale * companionShape.radius * flatCompanionScale
+    // What a hole takes. The flat mode sees the field as if in the hole's plane, and takes what is seen to
+    // cross the circle that fits the shadow's outline, as large as it draws it. In 3D the surface of no
+    // return is the horizon's sphere, the shadow's radius over SHADOW_RADII, times Horizon, never smaller
+    // than HORIZON_GONE while there is one: what stands in front of the hole is seen against the shadow
+    // down to there, fading. A planet's surface takes what reaches it
+    const sphere = state.horizonScale > 0 ? Math.max(state.horizonScale, HORIZON_GONE) / SHADOW_RADII : 0
+    settings.companionCapture = threeD ? companionRadius * sphere : companionRadius * state.horizonScale * companionShape.radius * flatCompanionScale
     settings.holeRadius = horizon
-    settings.captureRadius = captureRadius * shadowShape.radius * flatHoleScale
+    settings.captureRadius = threeD ? horizon * Math.max(sphere, planetAt) : captureRadius * shadowShape.radius * flatHoleScale
     settings.captureX = captureX
     settings.captureY = captureY
     // The particles are dragged round by the spin the shadow is drawn for: the same vector, held to the
@@ -1455,7 +1464,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.lineWidth = state.particleSize
     settings.minLineWidth = state.particleSizeMin
     settings.endFade = state.threeDEndFade
-    settings.gravityStrength = hidden.gravity ? 0 : state.gravityStrength
+    // The field's gravity is the stars': GM = c^2 r_s / 2, with c the speed of light the orbiting stars and
+    // the pair count in (LIGHT_SPEED short sides a second) and r_s the shadow's radius over SHADOW_RADII.
+    // So the pull at the shadow's edge is c^2 / (2 SHADOW_RADII R), here in CSS pixels per 60 Hz frame
+    // squared, and Gravity is the multiple of it: at 1 the field's clock is the stars' at Orbit Speed 1,
+    // at any size of the frame, and a larger hole pulls less at its edge, as a heavier one does. The
+    // radius is held at a pixel, a floor against a division by nothing while a hole forms
+    const lightStep = LIGHT_SPEED * shortSide / REFERENCE_FPS
+    const gravity = hidden.gravity ? 0 : state.gravityStrength
+    settings.gravityStrength = horizon > 0 ? gravity * lightStep * lightStep / (2 * SHADOW_RADII * Math.max(horizon, 1)) : 0
+    settings.farClock = state.gravityFarClock
     settings.orbitalStrength = hidden.gravity ? 0 : state.orbitalStrength
     settings.gravityFalloff = state.gravityFalloff
     settings.gravityBell = state.gravityDepthBell
@@ -1964,8 +1982,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const keys = FLOW_KEYS[slot]
       const flow = frame.flows[slot]
       // Gravity Pace: the flow turns at Kepler's rate for the hole it turns round, with the pull the field
-      // feels: 0.6 Gravity CSS pixels a 60 Hz frame squared at the shadow's edge, falling as the inverse
-      // square, so in that hole's radii GM = 0.6 Gravity over its radius in CSS pixels, per frame squared.
+      // feels: the step's pull at the edge of the main hole's shadow, CSS pixels a 60 Hz frame squared,
+      // falling as the inverse square, and a hole's mass its size, so in the radii of a hole R across
+      // GM = that pull times the main hole's radius over R squared, per frame squared.
       // Its turn falls as Kepler's r^-1.5, and a fall or an outflow takes the time a free fall from rest at
       // infinity takes between its two radii, along the r^1.5 path a flow follows
       let swirl = state[keys.swirl]
@@ -1980,7 +1999,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // A flow measured in metres keeps its own Swirl and Life: the hole's pull is in CSS pixels, and its radius in
       // them follows Frame Size, so a Kepler pace would change with the zoom
       if (pace > 0 && !inMetres && settings.gravityStrength > 0 && paceUnit > 0) {
-        const pull = 0.6 * settings.gravityStrength / paceUnit * REFERENCE_FPS * REFERENCE_FPS
+        const pull = settings.gravityStrength * horizon / (paceUnit * paceUnit) * REFERENCE_FPS * REFERENCE_FPS
         swirl += (Math.sign(swirl) * Math.sqrt(pull) / (2 * Math.PI) - swirl) * pace
         fall += (1.5 - fall) * pace
         falloff += (1.5 - falloff) * pace
@@ -2139,7 +2158,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     title.dust = params.titleDust
     // The crumbling dust follows the black hole's own settings: no hole, no pull
     const pullLimit = params.titlePullLimit
-    title.pull = horizon > 0 ? Math.min(Math.max(settings.gravityStrength / TITLE_REFERENCE_GRAVITY, -pullLimit), pullLimit) : 0
+    title.pull = horizon > 0 ? Math.min(Math.max(gravity / TITLE_REFERENCE_GRAVITY, -pullLimit), pullLimit) : 0
     title.swirl = title.pull * Math.min(Math.max(settings.orbitalStrength / TITLE_REFERENCE_ORBIT, -pullLimit), pullLimit) *
       TITLE_SWIRL_RADIANS * params.titleSwirl
     title.reach = settings.gravityReach * holeScale
@@ -2775,6 +2794,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Sheet Marks (sheet_marks.ts): the traced path of light and its twin, the spin's axis, the drag's rings
     if (marked) {
       marksView.shadow = horizon
+      marksView.light = Math.sqrt(Math.max(gravity, 0)) * LIGHT_SPEED * shortSide
       marksView.wellWidth = wellWidth
       marksView.dragX = sceneRight * dragShare
       marksView.dragY = -sceneUp * dragShare
