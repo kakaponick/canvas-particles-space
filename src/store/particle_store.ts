@@ -37,6 +37,8 @@ export interface ParticleState extends FlowState {
   gravityInertia: number
   // The share of the Schwarzschild radius cut out of Newton's pull: the Paczynski-Wiita potential at 1
   gravityRelativity: number
+  // How far the matter round a hole moves by a far camera's clock instead of its own: 1 is what such a camera sees
+  gravityFarClock: number
   // Matter in orbit: the share of the field born in orbit, its band (middle, width, in hole radii), its
   // height, the scatter of its speed, the share round the second hole, and the viscosity that drains it
   fieldOrbit: number
@@ -702,6 +704,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gravityDepthBell: 3,
   gravityInertia: 0,
   gravityRelativity: 1,
+  gravityFarClock: 1,
   fieldOrbit: 0,
   fieldOrbitRadius: 3,
   fieldOrbitSpread: 2,

@@ -208,6 +208,7 @@ export const SIMULATION_SETTING_SPECS = {
   orbitalSpinFollowCurve: spec('Follow Curve', 0, 4, 0.05, fixed(2), 'Higher: only fast spins turn the swirl'),
   gravityInertia: spec('Inertia', 0, 1, 0.01, fixed(2), 'Speed kept from gravity; 0 = none'),
   gravityRelativity: spec('Relativity', 0, 1, 0.01, percentOfOne, 'Pull near the horizon; 100% = real'),
+  gravityFarClock: spec('Far Clock', 0, 1, 0.01, percentOfOne, 'Time as a far camera sees it; 100% = real'),
   fieldOrbit: spec('Orbit Birth', 0, 1, 0.01, percentOfOne, 'Share of particles born in orbit'),
   fieldOrbitRadius: curved(spec('Orbit Radius', 1, 40, 0.1, fixed(1, '×'), 'Middle of the orbit band, in hole radii'), 2),
   fieldOrbitSpread: curved(spec('Orbit Spread', 0, 40, 0.1, fixed(1, '×'), 'Width of the orbit band, in hole radii'), 2),

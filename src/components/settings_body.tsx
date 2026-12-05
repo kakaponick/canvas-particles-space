@@ -380,6 +380,7 @@ function SettingsBody () {
             <SettingsGroup label="Gravity">
               <SettingSlider field="gravityFalloff" />
               <SettingSlider field="gravityRelativity" />
+              <SettingSlider field="gravityFarClock" />
               <SettingSlider field="gravityDepthBell" />
             </SettingsGroup>
             <SettingsGroup label="Position">
