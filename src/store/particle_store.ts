@@ -78,11 +78,15 @@ export interface ParticleState extends FlowState {
   // spin lying in the screen carries the particles along the line of sight, 1 the turn of space about it
   frameDragFalloff: number
   frameDragSight: number
-  // Jets: the share of what a spinning hole takes that it throws out along its axis at spin 1, the jets'
-  // speed in the speed of light, their cone's half-angle in degrees and their length in hole radii
-  jet: number
-  jetSpeed: number
-  jetSpread: number
+  // The magnetic field that throws jets out of a disc's gas: how firmly it holds gas to its lines (0 is no
+  // field), how far out in the disc it is ordered, in hole radii, how far from the axis it turns matter,
+  // in the line's foot, the power of the lines' shape, the height above the disc where it takes hold, as a
+  // share of the distance from the axis, and how far a jet flies, in hole radii
+  magnet: number
+  magnetReach: number
+  magnetLever: number
+  magnetShape: number
+  magnetHeight: number
   jetLength: number
   // Reach of the black hole's gravity, in multiples of its size
   gravityReach: number
@@ -751,9 +755,11 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   frameDragSweep: 1,
   frameDragFalloff: 0,
   frameDragSight: 1,
-  jet: 0,
-  jetSpeed: 0.9,
-  jetSpread: 5,
+  magnet: 0,
+  magnetReach: 1.15,
+  magnetLever: 3,
+  magnetShape: 1,
+  magnetHeight: 0.02,
   jetLength: 40,
   gravityReach: 5,
   ringEnabled: true,

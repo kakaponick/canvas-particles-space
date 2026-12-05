@@ -563,6 +563,7 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 | The share of them born round the second hole, moving with it | `fieldOrbitSecond` |
 | How fast they lose angular momentum and spiral in | `fieldViscosity` |
 | How far they glow by a thin disc's heat at their radius: redder and dimmer outward, 1 the law | `fieldOrbitHeat` |
+| The magnetic field that lifts their gas into jets: how stiff it is (0 none), how far out in the disc it stands, how far from the axis it turns matter, the shape of its lines, the height above the disc where it takes hold, how far a jet flies | `magnet`, `magnetReach`, `magnetLever`, `magnetShape`, `magnetHeight`, `jetLength` |
 
 - Born in the main hole's equator (in 3D the plane across the swirl's axis; flat, the screen), at a
   circular orbit's speed in the pull it feels, relativity's term included (a third of the speed of light
@@ -598,6 +599,49 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
   as the fourth power of its heat, 0.65 of the light at 6 Schwarzschild radii and 0.08 at 15. 1 is the law,
   a bright inner ring with a faint skirt; about 0.25 keeps a wide disc in view; 0, the default, leaves it lit
   by its speed alone. It lights a torn star's debris and matter on the sheet the same way.
+
+### Magnetic field: jets out of a disc's gas
+
+Gate: `magnet` above 0, 3D, `gravityStrength` above 0, and matter in orbit that reaches the field standing
+above `magnetHeight`: `fieldOrbit` with `fieldViscosity` above 0 (or `fieldOrbitRadius` inside
+`magnetReach`) and `fieldOrbitThick` above `magnetHeight`. With `magnetReach` at its default the jets are
+the hole's own and also need `blackHoleSpin` above 0.55. A grown look: the jets fill as the disc feeds them,
+some seconds after the gas first reaches the field.
+
+- No jet is told. The field's lines stand about the disc's axis, leave the equator leaning out and close
+  round the axis as they rise; gas above the disc's body on a line whose foot lies within `magnetReach` is
+  held to that line and turned with it, a bead on a turning wire. A line rooted inside the last stable orbit
+  (1.15 radii) threads the hole and turns at half its horizon's rate; one rooted in the disc turns with the
+  disc. A wire that turns faster than an orbit flings its bead out and up into a jet; a slower one brakes
+  it into the hole.
+- `blackHoleSpin` at the default reach: 0.5 and below no jets, all the gas is taken; 0.6 a tenth of what
+  falls in leaves in the jets; 0.7 and above a quarter, all that stands above `magnetHeight`.
+- `magnet` is how stiff the field is, in the orbit's rate at a line's foot. 30: jets at 0.9 c within 15
+  degrees of the axis at 100 Schwarzschild radii (38 hole radii). 100, rigid: 0.95 c, faster with spin
+  (Lorentz factor 2.4 at spin 0.6, 3.5 at 0.998). 10: 0.84 c within 20 degrees. 3: a wind at 0.62 c, 36
+  degrees wide. Raise it over a second or two for a jet that switches on.
+- `magnetLever` sets the speed: 1.5 gives 0.71 c, 3 gives 0.9 c, 6 gives 0.975 c (Lorentz factor 4.5).
+- `magnetShape` sets the width: 0.75 opens the jets to 23 degrees, 1 is 15, 1.25 closes them to 10. A jet
+  is a hollow funnel, its wall the lines rooted at the field's edge: nothing rises along the axis itself.
+- `magnetHeight` against `fieldOrbitThick` sets how much of the disc feeds the jets: at thickness 4%, 2%
+  loads a quarter of the gas, 1% more than half, 4% none.
+- `magnetReach` above about 1.3 puts the field into the disc, whose own lines throw jets at any spin: at
+  1.55 a hole of spin 0 has jets at 0.86 c, at 2 at 0.82 c and wider. These lines need a few turns to lift
+  their gas: at `fieldViscosity` 0.02 a twentieth of the infall leaves in them, at 0.005 a quarter.
+- Their light is their own speed, beamed by `particleDoppler`: seen from the side both jets are dimmed and
+  reddened by the transverse shift (at 0.9 c to 8% of their light at `particleBeam` 3), and one that
+  points within some tens of degrees of the camera outshines its twin, which goes dark. For a side view
+  that shows both, lower `particleBeam` or `particleDoppler`. `fieldOrbitHeat` does not dim them.
+- `jetLength` is how far they fly, in hole radii, before the matter is made anew. A jet is as wide as
+  about a quarter of its length where it ends, so a small hole shows it whole (`blackHoleSize` 2 with
+  `jetLength` 30).
+- Trap: the disc lies across the swirl's axis, which follows the spin's only as far as `orbitalSpinFollow`
+  and `orbitalSpinFollowCurve` turn it: at spin 0.9 and the defaults it is tilted 6 degrees against the
+  hole's equator. `frameDrag` thickens such a disc near the hole, all of its gas then stands above
+  `magnetHeight`, and all of it goes to the jets: the hole takes nothing. `orbitalSpinFollowCurve` 0 lays
+  the disc in the hole's equator, and the share is then `magnetHeight`'s.
+- Trap: the flat mode has no height for a jet: the field does nothing there. A second hole has no field.
+  Matter the field holds is not wound in by `fieldViscosity`.
 
 ## 4. Capture: the event horizon
 
@@ -641,7 +685,6 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 | How hard the spin carries the particles round, × what the spin itself gives | `frameDrag` |
 | How hard spin lying in the screen sweeps near and far particles apart, × the swirl | `frameDragSweep` |
 | How hard it carries the two sides of its axis toward and away from the camera (flat mode) | `frameDragSight` |
-| The share of what it takes that it throws out in jets along its axis, their speed, cone and length | `jet`, `jetSpeed`, `jetSpread`, `jetLength` |
 | How many powers of the distance faster than nature the turn of space fades (0 the real thing) | `frameDragFalloff` |
 
 - Spin reshapes the shadow under either lens: the side turning toward the camera flattens and the shadow
@@ -799,23 +842,6 @@ planet with it). A said look: no warm-up.
   (places on the sheet) stands where the sheet is drawn, not on the ball.
 - The Earth is its one map now (`public/maps/earth.jpg`); the page reads it the first time a planet is shown and a
   film before its first frame, and until then the ball is the ocean's blue.
-
-### Jets: what a spinning hole throws out
-
-Gate: `jet` above 0, `blackHoleSpin` above 0 (the jets go as its square), `gravityStrength` above 0 and
-matter falling in: a flight through the hole, or matter in orbit that `fieldViscosity` winds in. A grown
-look: a jet is as full as the infall that feeds it, after some seconds.
-
-- Of what the main hole takes, `jet` × spin² is made anew on the spin's axis just outside the hole and
-  flies out along it, both ways, within `jetSpread` degrees at `jetSpeed` of light's, to `jetLength`
-  radii. It is told, as a flow is: a real jet is launched by the magnetic field of the gas, which the
-  field does not carry. The disc lies across the axis as far as `orbitalSpinFollow` turns the swirl there.
-- Its light is its own speed, beamed by `particleDoppler`: seen from the side both jets are dimmed and
-  reddened by the transverse shift (at 0.9 c to 8% of their light at `particleBeam` 3), and one that
-  points within some tens of degrees of the camera outshines its twin, which goes dark. For a side view
-  that shows both, lower `particleBeam` or `particleDoppler`.
-- Trap: with `horizonScale` raised the jet starts outside it, farther from the hole. The flat mode shows
-  only the share of the jet that lies in the screen (`spinTilt` near 90). A second hole throws none.
 
 ## 5. The lens: how light bends
 

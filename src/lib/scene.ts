@@ -1491,19 +1491,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // spins the more about the spin's axis as it stands in the scene, by Swirl Follows Spin, along the
     // spin raised to Follow Curve
     const spinLength = Math.hypot(sceneRight, sceneUp, sceneToward)
-    // Jets: a spinning hole throws a share of what it takes out along its spin's axis, as the spin squared
-    // (the power a spinning hole gives a jet goes as its spin squared), at Jet Speed of light's as it is
-    // seen, which the step takes by the matter's own clock, u = beta / sqrt(1 - beta^2). No spin or no
-    // pull, no jets
-    const jetSpin = Math.min(spinLength, SPIN_MAX)
-    const jetBeta = Math.min(Math.max(state.jetSpeed, 0), 0.995)
-    settings.jet = gravity > 0 && horizon > 0 && spinLength > 0 ? state.jet * jetSpin * jetSpin : 0
-    settings.jetX = spinLength > 0 ? sceneRight / spinLength : 0
-    settings.jetY = spinLength > 0 ? -sceneUp / spinLength : 0
-    settings.jetZ = spinLength > 0 ? -sceneToward / spinLength : -1
-    settings.jetSpeed = jetBeta / Math.sqrt(1 - jetBeta * jetBeta)
-    settings.jetSpread = state.jetSpread * DEGREE
-    settings.jetLength = state.jetLength
     // Expansion: the share of every distance space grows by a second, here per 60 Hz frame
     settings.expansion = state.expansion / REFERENCE_FPS
     settings.farRedshift = state.expansionRedshift
@@ -1517,6 +1504,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.swirlX = swirlHeld ? swirlX / swirlLength : 0
     settings.swirlY = swirlHeld ? swirlY / swirlLength : 0
     settings.swirlZ = swirlHeld ? swirlZ / swirlLength : -1
+    // The magnetic field round the hole (magnetise in field_step.ts) stands about the swirl's axis, the
+    // disc's own. Its lines that thread the hole turn at half the rate of the horizon, which for a spin of
+    // chi is chi c / (r_s (1 + sqrt(1 - chi^2))), about the spin's axis: here the share of it about the
+    // swirl's, in c / r_s. No pull, no field
+    const magnetSpin = Math.min(spinLength, SPIN_MAX)
+    const spinAlongSwirl = spinLength > 0 ? (sceneRight * settings.swirlX - sceneUp * settings.swirlY - sceneToward * settings.swirlZ) / spinLength : 0
+    settings.magnet = gravity > 0 && horizon > 0 ? state.magnet : 0
+    settings.magnetTurn = 0.5 * magnetSpin / (1 + Math.sqrt(1 - magnetSpin * magnetSpin)) * spinAlongSwirl
+    settings.magnetShape = state.magnetShape
+    settings.magnetReach = state.magnetReach
+    settings.magnetLever = state.magnetLever
+    settings.magnetHeight = state.magnetHeight
+    settings.jetLength = state.jetLength
     // The equator faces the way the swirl turns about: down the line of flight while the hole stands still
     // or the scene is flat, the spin's axis as far as the swirl follows it. Its two directions are the
     // scene's x and y carried there by the shortest turn, so a plane that does not tilt keeps its places

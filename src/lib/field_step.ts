@@ -50,7 +50,7 @@ export const COLOR_KEPT = 0x40000000
 const STEP_KEYS = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'captureRadius',
   'captureX', 'captureY', 'spinRight', 'spinUp', 'spinToward', 'companionX', 'companionY', 'companionRadius',
-  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'jet', 'jetX', 'jetY', 'jetZ', 'jetSpeed', 'jetSpread', 'jetLength',
+  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'magnet', 'magnetTurn', 'magnetShape', 'magnetReach', 'magnetLever', 'magnetHeight', 'jetLength',
   'gravityDepth', 'lineWidth', 'minLineWidth', 'gravityStrength', 'orbitalStrength', 'gravityFalloff', 'gravityBell', 'dragFalloff', 'dragSight', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'speedGlow', 'speedKnee', 'revealRadius', 'revealX',
   'revealY', 'revealFeather', 'opacityScale', 'threeD', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
@@ -331,9 +331,10 @@ ${STEP_DEFINES}
   // The speed share that marks a particle living on the sheet (stepSheet): its place is then where it stands
   // in the main hole's equator, in the hole's radii, and its speed is in those radii per 60 Hz frame
   const float SHEET_PLACE = -2.0;
-  // The speed share that marks matter a spinning hole threw out along its axis (jetBirth): like matter in
-  // orbit it does not fly and keeps all its speed, and it is made anew past Jet Length
-  const float JET_PLACE = -3.0;
+  // What the speed share of matter in orbit or from a torn star is lowered by while the magnetic field
+  // holds it on one of its lines (magnetise), so each stays what it was when the field lets it go: at or
+  // below this, the field holds it. It is made anew past Jet Length
+  const float LINE_PLACE = -3.0;
   // Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side,
   // and, while space shrinks, within this share of Field Depth of the middle it shrinks toward
   const float EXPANSE_SIDE = 1.0;
@@ -368,8 +369,6 @@ ${STEP_DEFINES}
   // took it and it is made anew outside that horizon. The horizon: in the flat step a circle on the screen,
   // its centre from the vanishing point and its radius in CSS pixels; in space a sphere, in scene units
   int reborn;
-  // The main hole took it (the hole whose spin throws jets)
-  bool mainTook;
   vec3 horizonAt;
   float horizonRadius;
   // The stroke a particle that moved is to draw, which the step leaves for stroke(): its ends on the screen,
@@ -1062,42 +1061,100 @@ ${SHAPE_SPOT_GLSL}
     }
   }
 
-  // Matter thrown out in a jet (Jets). A spinning hole threaded by the magnetic field of the gas it takes
-  // turns a share of what falls in round and out along its spin's axis, both ways, close to the speed of
-  // light; the field keeps no magnetism, so the jet is told: a share of what the main hole takes (the scene
-  // hands it over times the spin squared, as the power a spinning hole gives a jet goes) is made anew just
-  // outside the hole on the axis, flying along it within Jet Spread at Jet Speed. From there it is matter
-  // like a torn star's: it does not fly with the field, keeps all its speed, feels the pull, and is made
-  // anew past Jet Length; its light is its own speed, beamed by Doppler, so a jet that points toward the
-  // camera outshines its twin. The flat mode shows the share of the jet that lies in the screen. False
-  // where there is no such share or no speed of light to fly at
-  bool jetBirth (float alpha) {
-    bool inSpace = s_threeD > 0.5;
-    vec3 axis = vec3(s_jetX, s_jetY, s_jetZ);
-    vec3 first = normalize(cross(axis, abs(axis.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
-    vec3 across = cross(axis, first);
-    float side = chance() < 0.5 ? 1.0 : -1.0;
-    float turn = chance() * TWO_PI;
-    float lean = tan(s_jetSpread) * sqrt(chance());
-    vec3 way = normalize(axis + (first * cos(turn) + across * sin(turn)) * lean) * side;
-    // It starts outside what takes matter and outside two Schwarzschild radii, a little farther for each
-    float from = max(s_captureRadius * 1.2 + 1.0, s_holeRadius * 2.0 / SHADOW_RADII) * (1.0 + 0.5 * chance());
-    if (inSpace) {
-      float worldPerPixel = s_holeDepth / s_focal;
-      float speed = s_jetSpeed * lightIn(worldPerPixel);
-      if (speed <= 0.0) return false;
-      place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + way * (from * worldPerPixel), JET_PLACE);
-      drift = vec4(way * speed + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), alpha);
-    } else {
-      float inScreen = length(way.xy);
-      float speed = s_jetSpeed * lightIn(1.0) * inScreen;
-      if (inScreen < 0.05 || speed <= 0.0) return false;
-      float toScene = s_holeDepth / s_focal;
-      vec2 along = way.xy / inScreen;
-      place = vec4((vec2(s_holeX, s_holeY) + along * from - vec2(s_vanishX, s_vanishY)) * toScene, s_holeDepth, JET_PLACE);
-      drift = vec4((along * speed + vec2(s_holeVelX, s_holeVelY)) * toScene, 0.0, alpha);
+  // The magnetic field round the main hole (Magnetic Field), which throws jets out of a disc's gas. It is
+  // told by its lines, which stand about the swirl's axis, the disc's own: a line is where the flux
+  // r^nu - |z| r^(nu - 1) is one number, r the distance from the hole and |z| the height off the equator,
+  // and nu is Field Shape: at 1 the lines are parabolas that leave the equator leaning 45 degrees out and
+  // close round the axis as they rise (Blandford and Znajek's field), below 1 they open toward a cone,
+  // above 1 they close faster. A line is named by its foot, the distance at which it crosses the equator.
+  // This is the flux at "dist" from the hole and "up" off its equator, over r^(nu - 1), and that power
+  float fluxOn (float dist, float up, out float power) {
+    power = s_magnetShape == 1.0 ? 1.0 : pow(dist, s_magnetShape - 1.0);
+    return power * (dist - up);
+  }
+
+  // What the field does over "span" frames to matter in orbit "from" the hole (whose shadow is "shadow"
+  // across), moving at "velocity" beside it: both come back changed, and "tied" says whether the field
+  // holds it. "fluxBefore" is the flux it stood on before this piece's move, below 0 when it was free.
+  // The field is ordered out to Field Reach in the disc: the lines whose feet lie inside it. Farther out
+  // a disc's field is tangled, which is what Viscosity stands for. The disc's body is too dense for the
+  // field to move, so the field takes hold of gas that stands higher off the equator than Field Height of
+  // its distance from the axis on one of those lines, and lets go of what comes back down to half that
+  // turning no faster than an orbit, which falls on as the disc's gas does. What it has spun up past an
+  // orbit it keeps: let go there, that gas flew out across the disc in a spray.
+  // What it holds it holds to its line and turns with it:
+  // - a line turns as what it is rooted in. One whose foot lies inside the last stable orbit (three
+  //   Schwarzschild radii) threads the hole and turns at half the rate of the horizon, which the scene
+  //   hands over (s_magnetTurn, 0 for a hole that does not spin); one rooted in the disc turns at the rate
+  //   of a circular orbit at its foot;
+  // - the speed round the axis goes to the line's, and the speed across the line dies, both at Magnetic
+  //   Field times the rate of an orbit at the foot, and the place is put back on the line it left by the
+  //   share of the speed across that died. So gas is a bead on a turning wire: where the wire leans out
+  //   more than 30 degrees from the axis and turns as fast as an orbit or faster, the bead is flung out
+  //   along it (Blandford and Payne), and the lines carry it round toward the axis into a jet. A line that
+  //   turns slower than an orbit brakes its gas instead, which slides down it into the hole: a hole that
+  //   spins slowly throws no jet through its own lines;
+  // - the field turns matter only as far from the axis as Field Lever times the foot (the Alfven radius,
+  //   past which the matter's own inertia winds the lines up): there the speed round the axis is the most
+  //   it gets, so the lever sets how fast a jet ends. Past it the lines still guide the matter.
+  // The speed kept is the one its own clock counts, so a line that turns faster than light far out gives
+  // a speed past light's by that clock and below it as seen
+  void magnetise (inout vec3 from, inout vec3 velocity, vec3 axis, float shadow, float unitScale, float light, float span, float fluxBefore, inout bool tied) {
+    float lift = dot(from, axis);
+    float up = abs(lift);
+    float dist = length(from);
+    float across = sqrt(max(dist * dist - up * up, 0.0));
+    float power;
+    float flux = fluxOn(dist, up, power);
+    float foot = s_magnetShape == 1.0 ? flux : pow(max(flux, 0.0), 1.0 / s_magnetShape);
+    // On the axis there is nothing to turn about
+    if (across <= 0.000001 * dist) return;
+    vec3 outward = (from - axis * lift) / across;
+    vec3 rise = axis * (lift < 0.0 ? -1.0 : 1.0);
+    vec3 around = cross(axis, outward);
+    if (!tied) {
+      if (up <= s_magnetHeight * across || foot >= s_magnetReach * shadow) return;
+      tied = true;
+    } else if (up < 0.5 * s_magnetHeight * across && abs(dot(velocity, around)) <= circularSpeed(dist, pullAt(dist, shadow, unitScale), light)) {
+      tied = false;
+      return;
     }
-    return true;
+    // The line's direction, out from the axis and up off the equator: across the flux's slope
+    vec2 lean = vec2(dist * dist + (s_magnetShape - 1.0) * up * up - s_magnetShape * dist * up, across * (s_magnetShape * dist - (s_magnetShape - 1.0) * up));
+    vec2 slope = vec2(lean.y, -lean.x) / (dist * dist);
+    float leanLength = length(lean);
+    lean = leanLength > 0.0 ? lean / leanLength : vec2(0.0, 1.0);
+    vec3 line = outward * lean.x + rise * lean.y;
+
+    float schwarzschild = shadow / SHADOW_RADII;
+    float last = 3.0 * schwarzschild;
+    float held = max(foot, 0.9 * last);
+    float orbit = circularSpeed(held, pullAt(held, shadow, unitScale), light) / held * s_orbitSense;
+    float rate = mix(s_magnetTurn * light / schwarzschild, orbit, smoothstep(0.9 * last, 1.1 * last, foot));
+    float root = max(foot, schwarzschild);
+    float tie = s_magnet * sqrt(pullAt(root, shadow, unitScale) / root);
+    float edge = s_magnetLever * root;
+    float turned = 1.0 - smoothstep(0.8 * edge, 1.2 * edge, across);
+    // and just above the disc's body the gas still rubs on the disc: the field turns it the less the nearer
+    // it stands to the height where the field lets go. Turned there in full, what dips back into the body
+    // left it faster than an orbit and flew out across the disc
+    turned *= smoothstep(0.5 * s_magnetHeight * across, 2.0 * s_magnetHeight * across, up);
+
+    float turning = dot(velocity, around);
+    float along = dot(velocity, line);
+    vec3 off = velocity - around * turning - line * along;
+    float keepOff = exp(-tie * span);
+    velocity = line * along + off * keepOff + around * mix(rate * across, turning, exp(-tie * turned * span));
+    // Back onto the line it stood on, no farther than a quarter of its distance (a floor under the slope
+    // keeps the division whole on the axis)
+    if (fluxBefore >= 0.0) {
+      float shift = (fluxBefore - flux) / power / max(dot(slope, slope), 0.000001) * (1.0 - keepOff);
+      vec2 back = slope * shift;
+      float most = 0.25 * dist;
+      float backLength = length(back);
+      if (backLength > most) back *= most / backLength;
+      from += outward * back.x + rise * back.y;
+    }
   }
 
   // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette
@@ -1157,8 +1214,6 @@ ${SHAPE_SPOT_GLSL}
       sheetBirth(alpha);
       return;
     }
-    // A spinning hole throws a share of what it takes out along its axis (Jets)
-    if (mainTook && s_jet > 0.0 && chance() < s_jet && jetBirth(alpha)) return;
     if (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && orbitBirth(alpha)) return;
     place = vec4(at, bornZ, 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0));
     drift = vec4(0.0, 0.0, 0.0, alpha);
@@ -1474,7 +1529,6 @@ ${SHAPE_SPOT_GLSL}
       if (taken == 1) {
         if (s_ringFed > 0.5) deposit = vec3(-toHole, s_ringCaptureEnergy);
         reborn = 2;
-        mainTook = true;
         horizonAt = vec3(vec2(s_captureX, s_captureY) - vanish, 0.0);
         horizonRadius = s_captureRadius;
         return;
@@ -1513,7 +1567,7 @@ ${SHAPE_SPOT_GLSL}
           kept = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
         }
       }
-      if (length(end - hole) > (place.w == JET_PLACE ? s_jetLength : s_orbitEscape) * s_holeRadius) {
+      if (length(end - hole) > s_orbitEscape * s_holeRadius) {
         reborn = 1;
         return;
       }
@@ -1537,7 +1591,7 @@ ${SHAPE_SPOT_GLSL}
       }
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
-    if (orbiting && place.w != JET_PLACE && hasHole && s_heat > 0.0) {
+    if (orbiting && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(second - end) < length(hole - end);
       shown *= heated(cooler ? discHeat(length(second - end), s_companionRadius) : discHeat(length(hole - end), s_holeRadius));
     }
@@ -1606,6 +1660,11 @@ ${SHAPE_SPOT_GLSL}
     // The spins' axes stand in the scene (its y runs down and its z away from the camera)
     vec3 spin = vec3(s_spinRight, -s_spinUp, -s_spinToward);
     vec3 secondSpin = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);
+    // The magnetic field round the main hole works on matter in orbit, in the hole's own frame, and
+    // "tied" is whether it holds this particle on one of its lines (magnetise)
+    bool magnetic = s_magnet > 0.0 && orbiting && hasHole;
+    bool tied = magnetic && place.w <= LINE_PLACE;
+    vec3 holeSpeed = vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
 
     // The frame is stepped in pieces, each a kick and then a move. What keeps its speed takes pieces short
     // beside its distance from the nearer hole (FIELD_PIECE of it), as the stars' steps and the sheet's are
@@ -1665,10 +1724,25 @@ ${SHAPE_SPOT_GLSL}
         piece = min(left, FIELD_PIECE * nearest / max(fast, 0.000001));
       }
       float span = piece * pace;
+      // The line of the magnetic field it stands on before the move, for the field to put it back on
+      float fluxBefore = -1.0;
+      if (tied) {
+        float power;
+        fluxBefore = fluxOn(length(at - hole), abs(dot(at - hole, swirl)), power);
+      }
       vec3 inertia = inertiaOver(span, orbiting);
       vec3 push = force * span;
       at += kept * (inertia.x * span) + push * inertia.y;
       kept = kept * inertia.x + push * inertia.z;
+
+      // The magnetic field takes hold of gas above the disc, turns it with its lines and holds it to them
+      if (magnetic && byMain) {
+        vec3 from = at - hole;
+        vec3 own = kept - holeSpeed;
+        magnetise(from, own, swirl, radius, worldPerPixel, light, span, fluxBefore, tied);
+        at = hole + from;
+        kept = own + holeSpeed;
+      }
 
       // Space round a spinning hole turns about the spin's axis and carries what is in it round: the place
       // turns, and the speed kept turns with it, so the turn is no force and gives nothing angular momentum
@@ -1715,7 +1789,6 @@ ${SHAPE_SPOT_GLSL}
       if (taken == 1) {
         if (s_ringFed > 0.5) deposit = vec3(ringAt.xy, s_ringCaptureEnergy);
         reborn = 2;
-        mainTook = true;
         horizonAt = hole;
         horizonRadius = capture;
         return;
@@ -1739,10 +1812,11 @@ ${SHAPE_SPOT_GLSL}
     }
 
     // Matter in orbit loses angular momentum to Viscosity round the nearer hole (the flat step says how),
-    // and matter that flies off past Orbit Escape is made anew
+    // which is a disc's tangled field: what the ordered field holds on a line loses none. Matter that
+    // flies off past Orbit Escape is made anew, and a jet past Jet Length
     if (orbiting && hasHole) {
       bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);
-      if (s_viscosity > 0.0) {
+      if (s_viscosity > 0.0 && !tied) {
         vec3 outward = at - (bySecond ? second : hole);
         float away = length(outward);
         if (away > 0.000001) {
@@ -1753,13 +1827,15 @@ ${SHAPE_SPOT_GLSL}
           kept = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
         }
       }
-      if (length(at - hole) > (place.w == JET_PLACE ? s_jetLength : s_orbitEscape) * radius) {
+      if (length(at - hole) > (tied ? s_jetLength : s_orbitEscape) * radius) {
         reborn = 1;
         return;
       }
     }
 
     place.xyz = at;
+    // What the field took hold of or let go this step
+    if (tied != (place.w <= LINE_PLACE)) place.w += tied ? LINE_PLACE : -LINE_PLACE;
     if (inertial) drift.xyz = dot(kept, kept) > SPEED_FLOOR_SQ ? kept : vec3(0.0);
 
     // Its stroke, from where it stood through the camera of the frame before to where it stands through this
@@ -1785,8 +1861,9 @@ ${SHAPE_SPOT_GLSL}
         strokeShift += wellShift(length(at - second), secondRadius) * s_shiftTint;
       }
     }
-    // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
-    if (orbiting && place.w != JET_PLACE && hasHole && s_heat > 0.0) {
+    // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole; what the
+    // magnetic field has lifted off the disc shines by its own motion alone
+    if (orbiting && !tied && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
       shown *= heated(cooler ? discHeat(length(at - second), secondRadius) : discHeat(length(at - hole), radius));
     }
@@ -1817,7 +1894,6 @@ ${SHAPE_SPOT_GLSL}
     strokeShift = 0.0;
     deposit = vec3(0.0);
     reborn = 0;
-    mainTook = false;
     moved = false;
     strokeAway = vec2(1.0);
     rideFrom = vec3(0.0);

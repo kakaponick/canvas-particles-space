@@ -252,6 +252,12 @@ function SettingsBody () {
             <SettingSlider field="fieldViscosity" />
             <SettingSlider field="fieldOrbitHeat" />
           </SettingsGroup>
+          {/* The field that lifts gas off that disc and throws it out along the axis in jets */}
+          <SettingsGroup label="Magnetic Field" quiet>
+            <SettingSlider field="magnet" />
+            <SettingSlider field="magnetReach" />
+            <SettingSlider field="magnetLever" />
+          </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />
             <SettingSlider field="scaleFlight" />
@@ -261,6 +267,11 @@ function SettingsBody () {
               <SettingSlider field="fieldOrbitThick" />
               <SettingSlider field="fieldOrbitScatter" />
               <SettingSlider field="fieldOrbitSecond" />
+            </SettingsGroup>
+            <SettingsGroup label="Magnetic Field">
+              <SettingSlider field="magnetShape" />
+              <SettingSlider field="magnetHeight" />
+              <SettingSlider field="jetLength" />
             </SettingsGroup>
           </SettingsFine>
         </ParticlesSection>
@@ -353,7 +364,6 @@ function SettingsBody () {
             <SettingSlider field="spinTilt" />
             <SettingSlider field="spinAxis" />
             <SettingSlider field="frameDrag" />
-            <SettingSlider field="jet" />
           </SettingsGroup>
           <SettingsGroup label="Gravity" quiet>
             <SettingSlider field="gravityStrength" />
@@ -380,9 +390,6 @@ function SettingsBody () {
               <SettingSlider field="frameDragFalloff" />
               <SettingSlider field="orbitalSpinFollow" />
               <SettingSlider field="orbitalSpinFollowCurve" />
-              <SettingSlider field="jetSpeed" />
-              <SettingSlider field="jetSpread" />
-              <SettingSlider field="jetLength" />
             </SettingsGroup>
             <SettingsGroup label="Gravity">
               <SettingSlider field="gravityFalloff" />

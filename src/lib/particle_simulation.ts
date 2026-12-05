@@ -217,15 +217,18 @@ export interface StepSettings {
   // redshift of light from the far end of the field
   expansion: number
   farRedshift: number
-  // Jets: the share of what the main hole takes that it throws out along its spin's axis (the knob times
-  // the spin squared), that axis in the scene (x right, y down, z away), the jet's speed by its own clock
-  // in the speed of light, its cone's half-angle in radians and its length in hole radii
-  jet: number
-  jetX: number
-  jetY: number
-  jetZ: number
-  jetSpeed: number
-  jetSpread: number
+  // The magnetic field round the main hole (magnetise in field_step.ts): how firmly it holds gas to its
+  // lines, in the rate of an orbit at a line's foot; the rate the lines that thread the hole turn at, half
+  // the horizon's, in the speed of light over the Schwarzschild radius, about the swirl's axis; the power
+  // of the lines' shape; how far out in the disc the field is ordered, in hole radii; how far from the axis
+  // it turns matter, in the line's foot; the height off the equator above which it takes hold, as a share
+  // of the distance from the axis; and how far a jet flies, in hole radii
+  magnet: number
+  magnetTurn: number
+  magnetShape: number
+  magnetReach: number
+  magnetLever: number
+  magnetHeight: number
   jetLength: number
   farZ: number
   depthFade: number
@@ -534,12 +537,12 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     heat: 0,
     expansion: 0,
     farRedshift: 0,
-    jet: 0,
-    jetX: 0,
-    jetY: 0,
-    jetZ: -1,
-    jetSpeed: 0,
-    jetSpread: 0,
+    magnet: 0,
+    magnetTurn: 0,
+    magnetShape: 1,
+    magnetReach: 0,
+    magnetLever: 1,
+    magnetHeight: 0,
     jetLength: 40,
     farZ: 1,
     depthFade: 0,
