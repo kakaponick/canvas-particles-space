@@ -35,7 +35,7 @@ export interface ParticleState extends FlowState {
   gravityFalloff: number
   gravityDepthBell: number
   gravityInertia: number
-  // The share of the Schwarzschild radius cut out of Newton's pull: the Paczynski-Wiita potential at 1
+  // The share of relativity's term in the pull: at 1 the particles move on a Schwarzschild hole's geodesics
   gravityRelativity: number
   // How far the matter round a hole moves by a far camera's clock instead of its own: 1 is what such a camera sees
   gravityFarClock: number

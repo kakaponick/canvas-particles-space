@@ -568,10 +568,16 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 - Its light is still its own speed on the screen, and `particleDoppler` turns the side of the disc coming
   toward the camera bluer and brighter (section 2). Seen face on (the flat mode, `cameraPitch` 0) an orbit
   crosses the sight and is only dimmed.
-- The step moves it once a frame: the last stable orbit takes about 50 frames a turn at `gravityStrength`
-  1 and the default size, fewer as the square root of `gravityStrength` and more with the hole's size. An
-  orbit closer than about 30 frames a turn (the innermost orbits from `gravityStrength` 3 up) is stepped
-  coarsely and its precession is the step's as much as the law's. A film at 60 fps or above keeps it fine.
+- The step takes a frame of it in pieces a tenth of its distance from the nearer hole long, eight at most:
+  the last stable orbit takes about 50 frames a turn at `gravityStrength` 1 and the default size, fewer as
+  the square root of `gravityStrength` and more with the hole's size, and is stepped finely there. Round a
+  hole a quarter of the default size, or from `gravityStrength` 10 up, the innermost orbits outrun the eight
+  pieces and their precession is the step's as much as the law's.
+- `fieldOrbitHeat` lights it as a thin disc's gas is lit: hottest in a ring about 4 Schwarzschild radii out
+  (1.6 radii), the gas farther out redder (toward `ringColorReceding`, by `particleDopplerTint`) and dimmer
+  as the fourth power of its heat, 0.65 of the light at 6 Schwarzschild radii and 0.08 at 15. 1 is the law,
+  a bright inner ring with a faint skirt; about 0.25 keeps a wide disc in view; 0, the default, leaves it lit
+  by its speed alone. It lights a torn star's debris and matter on the sheet the same way.
 
 ## 4. Capture: the event horizon
 
