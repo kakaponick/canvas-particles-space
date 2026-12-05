@@ -211,6 +211,8 @@ export interface StepSettings {
   inertia: number
   // How far matter near a hole moves by a far camera's clock instead of its own (Far Clock)
   farClock: number
+  // How far matter in orbit glows by the heat of a thin disc at its radius (Disc Heat): 1 is the law
+  heat: number
   farZ: number
   depthFade: number
   pulseSpeedMultiplier: number
@@ -515,6 +517,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     swirlZ: -1,
     inertia: 0,
     farClock: 0,
+    heat: 0,
     farZ: 1,
     depthFade: 0,
     pulseSpeedMultiplier: 0,

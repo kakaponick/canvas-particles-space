@@ -249,6 +249,7 @@ function SettingsBody () {
             <SettingSlider field="fieldOrbitRadius" />
             <SettingSlider field="fieldOrbitSpread" />
             <SettingSlider field="fieldViscosity" />
+            <SettingSlider field="fieldOrbitHeat" />
           </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />

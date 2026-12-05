@@ -48,6 +48,8 @@ export interface ParticleState extends FlowState {
   fieldOrbitScatter: number
   fieldOrbitSecond: number
   fieldViscosity: number
+  // How far matter in orbit glows by the heat of a thin disc at its radius: redder and dimmer outward
+  fieldOrbitHeat: number
   // A particle's light shifted by its motion: the power of nature's Doppler factor, of the brightness, and
   // the turn of its colour per doubling
   particleDoppler: number
@@ -713,6 +715,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   fieldOrbitScatter: 0.03,
   fieldOrbitSecond: 0,
   fieldViscosity: 0.01,
+  fieldOrbitHeat: 0,
   particleDoppler: 1,
   particleBeam: 3,
   particleDopplerTint: 1,

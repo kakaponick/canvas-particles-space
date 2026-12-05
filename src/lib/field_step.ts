@@ -50,7 +50,7 @@ export const COLOR_KEPT = 0x40000000
 const STEP_KEYS = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'captureRadius',
   'captureX', 'captureY', 'spinRight', 'spinUp', 'spinToward', 'companionX', 'companionY', 'companionRadius',
-  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock',
+  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat',
   'gravityDepth', 'lineWidth', 'minLineWidth', 'gravityStrength', 'orbitalStrength', 'gravityFalloff', 'gravityBell', 'dragFalloff', 'dragSight', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'speedGlow', 'speedKnee', 'revealRadius', 'revealX',
   'revealY', 'revealFeather', 'opacityScale', 'threeD', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
@@ -504,6 +504,31 @@ ${DRAWN_GLSL}
     return pow(max(1.0 - shadow / (2.6 * max(dist, 0.000001)), 0.0), 2.0 * s_redshift);
   }
 
+  // The doublings of its frequency the same climb takes from that light: it arrives sqrt(1 - r_s / r) times
+  // redder, to the power of Redshift, so what nears a horizon reddens as it fades. Held at four doublings
+  float wellShift (float dist, float shadow) {
+    return s_redshift * 0.5 * log2(max(1.0 - shadow / (2.6 * max(dist, 0.000001)), 0.004));
+  }
+
+  // Disc Heat: how hot the gas of a thin disc is at "dist" from a hole whose shadow is "shadow" across, as a
+  // share of the disc's hottest. Gas that spirals in turns the energy of its fall into heat, and a disc
+  // whose inner edge, the last stable orbit r_in = 3 r_s, passes none of it on stands at
+  // T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4), hottest at 49/36 of r_in (0.48787 there). Inside that ring
+  // the gas plunges faster than it cools and is taken to keep its heat
+  float discHeat (float dist, float shadow) {
+    float x = max(dist * SHADOW_RADII / (3.0 * shadow), 49.0 / 36.0);
+    return pow(x, -0.75) * pow(1.0 - inversesqrt(x), 0.25) / 0.48787;
+  }
+
+  // What Disc Heat does to the light of matter in orbit that is "warm" of the disc's hottest: a glowing
+  // body's light goes as the fourth power of its heat and its colour's frequency as the heat itself, both
+  // to the power of Disc Heat, so the hottest ring keeps its own colour and the gas farther out is redder
+  // and dimmer. Gives the share of the light kept and adds the doublings to the stroke's shift
+  float heated (float warm) {
+    strokeShift += s_heat * log2(warm) * s_shiftTint;
+    return pow(warm, 4.0 * s_heat);
+  }
+
   // Numbers in [0, 1) of this particle alone, the same in every step, each from a word of its own: its own
   // light (Light Spread), its own width (Size Spread) and its own pace of pulsing (Pulse)
   float ownLight () {
@@ -899,7 +924,16 @@ ${SHAPE_SPOT_GLSL}
     float light = 1.0;
     if (hasHole && s_redshift > 0.0) {
       light = wellLight(r, 1.0);
-      if (secondRadius > 0.0) light *= wellLight(length(at - second), secondRadius);
+      strokeShift += wellShift(r, 1.0) * s_shiftTint;
+      if (secondRadius > 0.0) {
+        light *= wellLight(length(at - second), secondRadius);
+        strokeShift += wellShift(length(at - second), secondRadius) * s_shiftTint;
+      }
+    }
+    // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole
+    if (hasHole && s_heat > 0.0) {
+      bool bySecond = secondRadius > 0.0 && length(at - second) < r;
+      light *= heated(bySecond ? discHeat(length(at - second), secondRadius) : discHeat(r, 1.0));
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
     // camera bluer and brighter, the side going away redder and dimmer
@@ -908,7 +942,7 @@ ${SHAPE_SPOT_GLSL}
       vec3 place3 = u_sheetU.xyz * (to.x * u_ride.z) + u_sheetV.xyz * (to.y * u_ride.z) + u_sheetO.xyz;
       float shift = dopplerShift(velocity, -normalize(place3), lightIn(1.0 / max(s_holeRadius, 0.000001)));
       light *= exp2(s_beam * shift);
-      strokeShift = shift * s_shiftTint;
+      strokeShift += shift * s_shiftTint;
     }
     strokeLook = vec2(0.0, light);
     strokeMeasure = vec2(length(to - from), length(hole + to - vec2(s_revealX, s_revealY)));
@@ -1405,7 +1439,16 @@ ${SHAPE_SPOT_GLSL}
     float shown = 1.0;
     if (hasHole && s_redshift > 0.0) {
       shown = wellLight(length(hole - end), s_holeRadius);
-      if (hasSecond) shown *= wellLight(length(second - end), s_companionRadius);
+      strokeShift += wellShift(length(hole - end), s_holeRadius) * s_shiftTint;
+      if (hasSecond) {
+        shown *= wellLight(length(second - end), s_companionRadius);
+        strokeShift += wellShift(length(second - end), s_companionRadius) * s_shiftTint;
+      }
+    }
+    // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
+    if (orbiting && hasHole && s_heat > 0.0) {
+      bool cooler = hasSecond && length(second - end) < length(hole - end);
+      shown *= heated(cooler ? discHeat(length(second - end), s_companionRadius) : discHeat(length(hole - end), s_holeRadius));
     }
     // Its light shifted by its own motion, the speed it keeps and the turn of space that carries it, seen
     // from the camera, which the flat step puts at the origin of the scene looking down its depth: a disc
@@ -1415,7 +1458,7 @@ ${SHAPE_SPOT_GLSL}
       vec3 moving = vec3(kept, 0.0) * (s_focal / pz) + vec3(carried.xy, carried.z * s_focal / pz) / lived;
       float shift = dopplerShift(moving, -normalize(vec3(at, pz)), light);
       shown *= exp2(s_beam * shift);
-      strokeShift = shift * s_shiftTint;
+      strokeShift += shift * s_shiftTint;
     }
     strokeLook = vec2(pz / s_farZ, shown);
     strokeMeasure = vec2(length(end - start), length(end - vec2(s_revealX, s_revealY)));
@@ -1635,7 +1678,16 @@ ${SHAPE_SPOT_GLSL}
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance
     if (hasHole && s_redshift > 0.0) {
       shown *= wellLight(length(at - hole), radius);
-      if (hasSecond) shown *= wellLight(length(at - second), secondRadius);
+      strokeShift += wellShift(length(at - hole), radius) * s_shiftTint;
+      if (hasSecond) {
+        shown *= wellLight(length(at - second), secondRadius);
+        strokeShift += wellShift(length(at - second), secondRadius) * s_shiftTint;
+      }
+    }
+    // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
+    if (orbiting && hasHole && s_heat > 0.0) {
+      bool cooler = hasSecond && length(at - second) < length(at - hole);
+      shown *= heated(cooler ? discHeat(length(at - second), secondRadius) : discHeat(length(at - hole), radius));
     }
     // and shifted by its own motion as the camera sees it, the speed it keeps and the turn of space that
     // carries it: the side of an orbit coming toward the camera bluer and brighter, the side going away
@@ -1645,7 +1697,7 @@ ${SHAPE_SPOT_GLSL}
       vec3 seenVelocity = vec3(dot(u_pose[0].xyz, moving), dot(u_pose[1].xyz, moving), dot(u_pose[2].xyz, moving));
       float shift = dopplerShift(seenVelocity, -normalize(seenTo), light);
       shown *= exp2(s_beam * shift);
-      strokeShift = shift * s_shiftTint;
+      strokeShift += shift * s_shiftTint;
     }
     strokeLook = vec2(min(seenTo.z / s_farZ, 1.0), shown);
     // The opening reveals the field by the true distance from the blast, which happened at the hole's depth

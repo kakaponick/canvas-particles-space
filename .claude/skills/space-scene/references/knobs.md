@@ -506,6 +506,7 @@ it, with the pull of both holes, the spin's drag and `gravityRelativity`.
 | Their height off the equator, as a share of their radius; the scatter of their speeds round a circular orbit's | `fieldOrbitThick`, `fieldOrbitScatter` |
 | The share of them born round the second hole, moving with it | `fieldOrbitSecond` |
 | How fast they lose angular momentum and spiral in | `fieldViscosity` |
+| How far they glow by a thin disc's heat at their radius: redder and dimmer outward, 1 the law | `fieldOrbitHeat` |
 
 - Born in the main hole's equator (in 3D the plane across the swirl's axis; flat, the screen), at
   sqrt(pull x distance), the way `orbitalStrength` turns (its sign alone), plus the speed of the hole it
