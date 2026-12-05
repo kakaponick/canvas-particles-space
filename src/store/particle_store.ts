@@ -672,11 +672,8 @@ export interface ParticleState extends FlowState {
 // A position on screen as a share of its size, kept to a tenth of a percent so presets compare equal
 const toShare = (value: number) => Math.round(Math.min(Math.max(value, 0), 1) * 1000) / 1000
 
-// Phones get half the particles: the simulation runs on the CPU every frame
-const isSmallScreen = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
-
 export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
-  numParticles: isSmallScreen ? 12000 : 24000,
+  numParticles: 24000,
   fieldEnabled: true,
   baseSpeed: 1.5,
   flightDirection: 1,
