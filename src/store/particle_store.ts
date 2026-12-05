@@ -437,6 +437,15 @@ export interface ParticleState extends FlowState {
   bloomReach: number
   bloomTail: number
   bloomColor: string
+  // The grade (grade.ts): the frame's exposure in stops, its contrast and the level that turns about, the
+  // colour it keeps, the temperature of its white in kelvin, and the colours its light and its black take
+  gradeExposure: number
+  gradeContrast: number
+  gradePivot: number
+  gradeSaturation: number
+  gradeTemperature: number
+  gradeTint: string
+  gradeShadows: string
   // Width of the lensed grid's lines, CSS pixels; the CSS pixels a cell of it pulled in shrinks to before its
   // lines start to merge into a haze, and the share of that by which the haze is whole
   gridSkyLine: number
@@ -1021,6 +1030,13 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   bloomReach: 0.08,
   bloomTail: 0.85,
   bloomColor: '#ffffff',
+  gradeExposure: 0,
+  gradeContrast: 1,
+  gradePivot: 0.46,
+  gradeSaturation: 1,
+  gradeTemperature: 6500,
+  gradeTint: '#ffffff',
+  gradeShadows: '#000000',
   gridSkyLine: 1.5,
   gridSkyHaze: 6,
   gridSkyHazeSpan: 0.5,

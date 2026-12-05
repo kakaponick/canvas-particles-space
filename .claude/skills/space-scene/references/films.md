@@ -175,6 +175,9 @@ The rules of zoom, pan and cut are knobs.md section 11; this is how to use them.
 - A title after the opening is a cue with words, lensed and lit like the opening's: the guide's recipe
   "A chapter title" is a card. One title is on screen at a time; a new one replaces the one showing.
 - Bars, grain and the rest of the opening's film stock over a whole film: knobs.md section 13 (`filmHold`).
+- The look of the whole frame (how much light it holds, its contrast, how much colour it keeps, the white
+  it stands under): the grade, knobs.md section 11, "The grade". One look for a film, moved where the story
+  turns; the same section says what breaks the bands of a dark gradient in the video.
 
 ## 6. Sound
 

@@ -42,6 +42,8 @@ const curved = (setting: SimulationSettingSpec, curve: number): SimulationSettin
 const fixed = (digits: number, unit = '') => (value: number) => `${value.toFixed(digits)}${unit}`
 const count = (value: number) => Math.round(value).toLocaleString('en-US')
 const percentOfOne = (value: number) => `${Math.round(value * 100)}%`
+// Stops of exposure, with the sign: each is a doubling of the light
+const stops = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)} EV`
 const percentOfOneFine = (value: number) => `${(value * 100).toFixed(1)}%`
 const degrees = (value: number) => `${Math.round(value * 180 / Math.PI)}°`
 // A length given as the power of ten of metres it is, shown with a caret and said in words
@@ -526,7 +528,12 @@ export const SIMULATION_SETTING_SPECS = {
   bloomThreshold: spoken(spec('Threshold', 0, 1, 0.01, percentOfOne, 'Brightness the glow starts at; lower: more'), 'Bloom Threshold'),
   bloomKnee: spoken(spec('Knee', 0, 1, 0.01, percentOfOne, 'Softness of the threshold\'s edge'), 'Bloom Knee'),
   bloomReach: curved(spoken(spec('Reach', 0.005, 0.5, 0.005, percentOfOneFine, 'How far the halo spreads, share of height'), 'Bloom Reach'), 2),
-  bloomTail: spoken(spec('Tail', 0, 1.5, 0.01, fixed(2), 'Light of the wide halo; lower: tighter'), 'Bloom Tail')
+  bloomTail: spoken(spec('Tail', 0, 1.5, 0.01, fixed(2), 'Light of the wide halo; lower: tighter'), 'Bloom Tail'),
+  gradeExposure: spoken(spec('Exposure', -4, 4, 0.05, stops, 'Whole frame\'s light, in stops; 0 = as is'), 'Grade Exposure'),
+  gradeContrast: spoken(spec('Contrast', 0.5, 2, 0.01, fixed(2, '×'), 'Higher: darks darker, lights lighter'), 'Grade Contrast'),
+  gradeSaturation: spoken(spec('Saturation', 0, 2, 0.01, percentOfOne, 'Colour kept; 0% = black and white'), 'Grade Saturation'),
+  gradeTemperature: curved(spoken(spec('Temperature', 2000, 15000, 50, fixed(0, ' K'), 'White as a body this hot; lower: warmer'), 'Grade Temperature'), 2),
+  gradePivot: spoken(spec('Contrast Pivot', 0.02, 1, 0.01, percentOfOne, 'Level that Contrast leaves in place'), 'Grade Contrast Pivot')
 } satisfies Record<string, SimulationSettingSpec>
 
 export type SimulationSliderKey = keyof typeof SIMULATION_SETTING_SPECS
@@ -593,6 +600,8 @@ export const SIMULATION_COLOR_SPECS = {
   starsColorCool: color('Cool Tint', 'Color of the coolest background stars',
     'Star Cool Tint'),
   bloomColor: color('Color', 'Tint of the glow round bright things', 'Bloom Color'),
+  gradeTint: color('Tint', 'Colour the frame\'s light is multiplied by', 'Grade Tint'),
+  gradeShadows: color('Shadows', 'Colour that black is lifted to', 'Grade Shadows'),
   ...FLOW_COLOR_SPECS
 } satisfies Record<string, SimulationColorSpec>
 

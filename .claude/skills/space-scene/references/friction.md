@@ -312,6 +312,31 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### The pass bench lost the card's clock in the middle of a series (2026-12-06)
+- Wanted / got: five runs each of master's build and the change's with Bloom on, in turn; got one good run
+  of the control and two of the change, then "this browser gives no EXT_disjoint_timer_query_webgl2" from
+  every run for half an hour, while `space.mjs still` went on drawing and `bench.mjs page` counted 33
+  frames a second where the same builds had drawn 305.
+- Cause: not found. Four other worktrees' dev servers, film servers and browsers shared the card; a browser
+  that starts on a software renderer has no such extension and draws at that pace, and `pass_timer.js` also
+  says "no timer" when the page drew nothing.
+- Now: when the bench says so, run `bench.mjs page` on the same build: a frame rate a tenth of the usual
+  means the bench's browser is not on the card, and the series waits for the machine, not for the build.
+  Still missing: the bench naming the renderer its browser got (`UNMASKED_RENDERER_WEBGL`) and telling a
+  page that drew nothing from a card without the extension.
+- Where: `scripts/bench.mjs passes`, `scripts/pass_timer.js` (`timer: Boolean(ext)`).
+
+### Judging bands and fine noise from a still (2026-12-05)
+- Wanted / got: whether half an 8-bit step of dither takes the contours out of a dark gradient; the still
+  said "a little" (0.66 to 0.60 of the gradient's pixels in runs of 12 px and more of one value), a frame
+  of the rendered mp4 said "not at all" (0.74 with and without), and neither is the canvas's own pixels.
+- Cause: a still is a JPEG at 0.9 and a render is H.264 at a quantizer of 20; both smooth away noise under
+  about two 8-bit levels, so what they show of a dither or of a faint grain is the encoder's doing.
+- Now: judge what the viewer gets in a frame of the render (`ffmpeg -ss <second> -i film.mp4 -frames:v 1
+  frame.png`) and count the runs of equal values along rows of the gradient; a look that lives under two
+  levels is not judged from a still. Still missing: a lossless still from `space.mjs still`.
+- Where: `toDataURL('image/jpeg', 0.9)` in `src/lib/film_render.ts`; knobs.md, "The grade", Bands.
+
 ### A lab film with a key its script does not take went to the operator's screen (2026-12-05)
 - Wanted / got: a lab film of matter in orbit on the operator's screen, then its stills; the script's
   `film()` held `intro: false, warmup: 0`, which a JSON film takes and a script does not. `screen.mjs live`

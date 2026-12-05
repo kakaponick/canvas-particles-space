@@ -21,7 +21,7 @@ import {
   flowVertexShaderSource,
   bloomDownFragmentShaderSource,
   bloomUpFragmentShaderSource,
-  bloomFinalFragmentShaderSource,
+  finishFragmentShaderSource,
   NEBULA_LAYERS,
   STARS_PER_CELL,
   STAR_RINGS
@@ -31,6 +31,7 @@ import {
   type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput
 } from './field_feedback'
 import type { SceneColor } from './scene_color'
+import type { GradeSettings } from './grade'
 import type { StepSettings } from './particle_simulation'
 import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_SECONDS } from './orbiters'
 import type { TitleSprite } from './title_sprite'
@@ -61,10 +62,10 @@ const FRONT_TEXTURE_UNIT = 6
 const FRONT_LINES_TEXTURE_UNIT = 7
 // The traced disc's map of the equator, which the flows that lie in it are drawn into
 const DISC_TEXTURE_UNIT = 8
-// The bloom: the finished frame on a unit of its own, and its levels on one more, which they take in turn,
-// each the source of the next pass and the target of the one before: eight textures on units of their own
-// would pass the 16 a fragment shader is sure to have
-const BLOOM_FRAME_TEXTURE_UNIT = 9
+// The finished frame, which the bloom and the grade read (the finish pass), on a unit of its own, and the
+// bloom's levels on one more, which they take in turn, each the source of the next pass and the target of
+// the one before: eight textures on units of their own would pass the 16 a fragment shader is sure to have
+const FRAME_TEXTURE_UNIT = 9
 const BLOOM_TEXTURE_UNIT = 10
 // The light front's delay field on the sheet (light_front.ts), which the grid vertex shader reads
 const FLASH_TEXTURE_UNIT = 11
@@ -690,6 +691,8 @@ export interface FrameInput extends FieldInput {
   flowSeed: number
   // The halo a camera spreads round whatever is bright, laid over the finished frame and the sheet
   bloom: BloomSettings
+  // The film's grade (grade.ts), the last thing done to the frame, the halo included
+  grade: GradeSettings
   // The photons of the sheet's flash (photons.ts), drawn on the sheet over it
   photons: PhotonSettings
   // Sheet Beams' two beams along the dented surface (beams.ts), drawn by the photon program
@@ -700,8 +703,8 @@ export interface FrameInput extends FieldInput {
   marks: SheetMarks
 }
 
-// The bloom (Bloom, Bloom Threshold, Bloom Knee, Bloom Reach, Bloom Tail, Bloom Color): 0 strength draws
-// the frame straight to the screen, with no pass and no texture more
+// The bloom (Bloom, Bloom Threshold, Bloom Knee, Bloom Reach, Bloom Tail, Bloom Color): 0 strength, with no
+// grade either, draws the frame straight to the screen, with no pass and no texture more
 export interface BloomSettings {
   strength: number
   // Where the light the halo takes begins, and the half width of the soft edge round it, on the frame's 0-1
@@ -870,7 +873,7 @@ export interface RendererPrograms {
   flow: ProgramBuild | null
   bloomDown: ProgramBuild | null
   bloomUp: ProgramBuild | null
-  bloomFinal: ProgramBuild | null
+  finish: ProgramBuild | null
   field: FieldPrograms
 }
 
@@ -908,7 +911,7 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
     }),
     bloomDown: startProgram(gl, compositeVertexShaderSource, bloomDownFragmentShaderSource, position),
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
-    bloomFinal: startProgram(gl, compositeVertexShaderSource, bloomFinalFragmentShaderSource, position),
+    finish: startProgram(gl, compositeVertexShaderSource, finishFragmentShaderSource, position),
     field: startFieldPrograms(gl)
   }
 }
@@ -919,7 +922,7 @@ export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: Rend
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   if (!parallel) return true
   // The composite first: it is by far the longest to compile, and the others are done before it
-  const builds = [programs.composite, ...Object.values(programs.field), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomDown, programs.bloomUp, programs.bloomFinal]
+  const builds = [programs.composite, ...Object.values(programs.field), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomDown, programs.bloomUp, programs.finish]
   for (const build of builds) {
     if (build && !gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)) return false
   }
@@ -943,11 +946,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowProgram = finishProgram(gl, built.flow)
   const bloomDownProgram = finishProgram(gl, built.bloomDown)
   const bloomUpProgram = finishProgram(gl, built.bloomUp)
-  const bloomFinalProgram = finishProgram(gl, built.bloomFinal)
-  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, bloomDownProgram, bloomUpProgram, bloomFinalProgram]
+  const lastProgram = finishProgram(gl, built.finish)
+  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, bloomDownProgram, bloomUpProgram, lastProgram]
 
   if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram ||
-    !bloomDownProgram || !bloomUpProgram || !bloomFinalProgram) {
+    !bloomDownProgram || !bloomUpProgram || !lastProgram) {
     for (const program of programs) {
       if (program) gl.deleteProgram(program)
     }
@@ -1022,12 +1025,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   ] as const)
   const bloomDownUniforms = getUniforms(gl, bloomDownProgram, ['source', 'texel', 'target', 'bright'] as const)
   const bloomUpUniforms = getUniforms(gl, bloomUpProgram, ['texel', 'target', 'weight'] as const)
-  const bloomFinalUniforms = getUniforms(gl, bloomFinalProgram, ['resolution', 'texel', 'tint', 'letterbox'] as const)
+  const lastUniforms = getUniforms(gl, lastProgram, ['resolution', 'texel', 'tint', 'letterbox', 'grade', 'gain', 'lift', 'knee'] as const)
   gl.useProgram(bloomUpProgram)
   gl.uniform1i(gl.getUniformLocation(bloomUpProgram, 'u_source'), BLOOM_TEXTURE_UNIT)
-  gl.useProgram(bloomFinalProgram)
-  gl.uniform1i(gl.getUniformLocation(bloomFinalProgram, 'u_frame'), BLOOM_FRAME_TEXTURE_UNIT)
-  gl.uniform1i(gl.getUniformLocation(bloomFinalProgram, 'u_bloom'), BLOOM_TEXTURE_UNIT)
+  gl.useProgram(lastProgram)
+  gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_frame'), FRAME_TEXTURE_UNIT)
+  gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_bloom'), BLOOM_TEXTURE_UNIT)
   // The sheet's surface and pose go to the grid and flow programs through the same setter
   const setSheetUniform = (uniform: CachedUniform, x: number, y: number, z: number, w: number) => setUniform4f(gl, uniform, x, y, z, w)
 
@@ -1288,16 +1291,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
   let discSized = false
 
-  // The bloom's textures: the finished frame, which the composite pass and the sheet draw into while Bloom
-  // is above 0, and the levels it is halved into, the first half the frame's size. The levels hold light
-  // in half floats, so a halo summed from eight of them neither stops at full nor bands; drawing into them
-  // takes EXT_color_buffer_float, which every desktop WebGL2 has (Devices). They get their sizes the first
-  // time the bloom is on, and again after a resize; with Bloom at 0 they hold a texel each
+  // The finish pass's textures: the finished frame, which the composite pass and the sheet draw into while
+  // the frame blooms or is graded, and the levels the bloom halves it into, the first half the frame's size.
+  // All hold light in half floats: the frame, so the grade works on more than the 8 bits the screen takes
+  // and the frame is cut to them once, with a dither, at the very end; the levels, so a halo summed from
+  // eight of them neither stops at full nor bands. Drawing into them takes EXT_color_buffer_float, which
+  // every desktop WebGL2 has (Devices). They get their sizes the first time a frame is finished, and again
+  // after a resize; until then they hold a texel each
   gl.getExtension('EXT_color_buffer_float')
-  const bloomFrame = createLinearTexture(BLOOM_FRAME_TEXTURE_UNIT)
-  const bloomFrameBuffer = gl.createFramebuffer()
-  gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFrameBuffer)
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, bloomFrame, 0)
+  const finishFrame = createLinearTexture(FRAME_TEXTURE_UNIT)
+  const finishFrameBuffer = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, finishFrame, 0)
   interface BloomLevel {
     texture: WebGLTexture | null
     framebuffer: WebGLFramebuffer | null
@@ -1314,7 +1319,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
-  let bloomSized = false
+  let finishSized = false
 
   // Canvas 2D source-over: color blends by its alpha, the scene alpha stays opaque
   gl.disable(gl.DEPTH_TEST)
@@ -1343,7 +1348,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     flowsLaid = false
     frontLinesShown = false
-    bloomSized = false
+    finishSized = false
     // The picture is drawn again at the new size; the orbits' traces are lines and outlast it
     wipeScene()
 
@@ -2305,11 +2310,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       orbitsShown = true
     }
     if (!frame.present) return
-    // With Bloom the frame and the sheet go into a texture, which the bloom lays on the screen with its halo
+    // A frame that blooms or is graded goes into a texture, the sheet with it, and the finish pass lays it
+    // on the screen; any other goes straight there
     const bloomed = frame.bloom.strength > 0
-    if (bloomed) {
-      if (!bloomSized) sizeBloom()
-      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFrameBuffer)
+    const finished = bloomed || frame.grade.on
+    if (finished) {
+      if (!finishSized) sizeFinish()
+      gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
     }
     composite(frame.composite, frame.title, frame.background)
     if (frame.grid.brightness > 0) drawGrid(frame.grid, frame.composite, sheetFront(frame), false)
@@ -2354,14 +2361,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       marksDrawer?.draw(frame.marks, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, marksBody, sheetFront(frame))
     }
-    if (bloomed) bloom(frame.bloom, frame.composite.letterbox)
+    if (finished) {
+      const halo = bloomed ? bloom(frame.bloom) : 0
+      finish(frame.bloom, halo, frame.grade, frame.composite)
+    }
   }
 
-  // Gives the bloom's frame the frame's size, and each level half the size of the one above it
-  function sizeBloom () {
-    bloomSized = true
-    gl.activeTexture(gl.TEXTURE0 + BLOOM_FRAME_TEXTURE_UNIT)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  // Gives the finished frame's texture the frame's size, and each level of the bloom half the size of the
+  // one above it
+  function sizeFinish () {
+    finishSized = true
+    gl.activeTexture(gl.TEXTURE0 + FRAME_TEXTURE_UNIT)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
     gl.activeTexture(gl.TEXTURE0 + BLOOM_TEXTURE_UNIT)
     let levelWidth = width
     let levelHeight = height
@@ -2376,13 +2387,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
   }
 
-  // The halo over the frame the composite pass and the sheet drew into the bloom's frame: its light above
-  // the threshold halved level by level, down as far as Bloom Reach asks, then each level added back into
-  // the one above it at Bloom Tail's share, and the first laid over the frame on the screen. The reach is a
-  // share of the frame's height, so a 720p and a 4K frame of a film bloom alike: a level k halvings down
-  // spreads its light some 2^(k+1) pixels, and the deepest level is weighed by how far into it the reach
-  // goes, so the halo widens smoothly as Bloom Reach moves
-  function bloom (settings: BloomSettings, letterbox: number) {
+  // The halo of the frame the composite pass and the sheet drew into the finished frame's texture: its light
+  // above the threshold halved level by level, down as far as Bloom Reach asks, then each level added back
+  // into the one above it at Bloom Tail's share, the first left for the finish pass to lay over the frame.
+  // The reach is a share of the frame's height, so a 720p and a 4K frame of a film bloom alike: a level k
+  // halvings down spreads its light some 2^(k+1) pixels, and the deepest level is weighed by how far into it
+  // the reach goes, so the halo widens smoothly as Bloom Reach moves. Returns what the finish pass multiplies
+  // the first level by: Bloom over the levels' summed weights, so Bloom alone sets how bright the halo is
+  function bloom (settings: BloomSettings) {
     const depth = Math.min(Math.max(Math.log2(Math.max(settings.reach * height, 1)) - 1, 1), BLOOM_LEVELS)
     const count = Math.ceil(depth)
     const deepest = depth - (count - 1)
@@ -2400,7 +2412,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const down = bloomDownUniforms
     const knee = Math.max(settings.knee, 0)
     setUniform4f(gl, down.bright, settings.threshold, knee, 1 / (4 * knee + 0.00001), 1)
-    setSamplerUnit(down.source, BLOOM_FRAME_TEXTURE_UNIT)
+    setSamplerUnit(down.source, FRAME_TEXTURE_UNIT)
     gl.activeTexture(gl.TEXTURE0 + BLOOM_TEXTURE_UNIT)
     let sourceWidth = width
     let sourceHeight = height
@@ -2434,22 +2446,38 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform1f(gl, up.weight, level === count - 1 ? tail * deepest : tail)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
-    gl.disable(gl.BLEND)
+    gl.bindTexture(gl.TEXTURE_2D, bloomLevels[0].texture)
+    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    return settings.strength / total
+  }
+
+  // The finish pass (finishFragmentShaderSource): the finished frame onto the screen, with the bloom's halo
+  // at `halo` of its first level (0 with no bloom, and that level is not read), graded while the grade is
+  // on, and dithered as it is cut to 8 bits. The knee is the composite pass's own, which the grade undoes
+  // and does again
+  function finish (halo: BloomSettings, haloScale: number, grade: GradeSettings, film: CompositeSettings) {
     const first = bloomLevels[0]
-    gl.bindTexture(gl.TEXTURE_2D, first.texture)
+    gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, width, height)
-    gl.useProgram(bloomFinalProgram)
-    const final = bloomFinalUniforms
-    const scale = settings.strength / total
-    setUniform2f(gl, final.resolution, width, height)
-    setUniform2f(gl, final.texel, 0.5 / first.width, 0.5 / first.height)
-    setUniform3f(gl, final.tint, settings.color.r * scale, settings.color.g * scale, settings.color.b * scale)
-    setUniform1f(gl, final.letterbox, letterbox * ratio)
+    gl.useProgram(lastProgram)
+    const u = lastUniforms
+    setUniform2f(gl, u.resolution, width, height)
+    setUniform2f(gl, u.texel, 0.5 / first.width, 0.5 / first.height)
+    setUniform4f(gl, u.tint, halo.color.r * haloScale, halo.color.g * haloScale, halo.color.b * haloScale, haloScale > 0 ? 1 : 0)
+    setUniform1f(gl, u.letterbox, film.letterbox * ratio)
+    if (grade.on) {
+      setUniform4f(gl, u.grade, 1, grade.contrast, Math.max(grade.pivot, 0.001), grade.saturation)
+      setUniform3f(gl, u.gain, grade.gain.r, grade.gain.g, grade.gain.b)
+      setUniform3f(gl, u.lift, grade.lift.r, grade.lift.g, grade.lift.b)
+      const knee = Math.min(film.filmKnee, 0.999)
+      setUniform3f(gl, u.knee, knee, 1 - knee, decayRate(1 - knee))
+    } else {
+      setUniform4f(gl, u.grade, 0, 1, 1, 1)
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     gl.enable(gl.BLEND)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
   }
 
   // Points a sampler at a texture unit, skipping the call when it already is
@@ -2615,8 +2643,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteFramebuffer(linesBoth)
     gl.deleteFramebuffer(discFramebuffer)
     gl.deleteTexture(discMap)
-    gl.deleteFramebuffer(bloomFrameBuffer)
-    gl.deleteTexture(bloomFrame)
+    gl.deleteFramebuffer(finishFrameBuffer)
+    gl.deleteTexture(finishFrame)
     for (const level of bloomLevels) {
       gl.deleteFramebuffer(level.framebuffer)
       gl.deleteTexture(level.texture)

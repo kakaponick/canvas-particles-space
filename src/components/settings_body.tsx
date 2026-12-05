@@ -1026,6 +1026,19 @@ function SettingsBody () {
             <SettingColor field="bloomColor" />
           </SettingsFine>
         </SettingsSection>
+
+        <SettingsSection id="grade">
+          {/* The frame's light, then its colour: how much of it, the white it stands under, what its light and its black are tinted */}
+          <SettingSlider field="gradeExposure" />
+          <SettingSlider field="gradeContrast" />
+          <SettingSlider field="gradeSaturation" />
+          <SettingSlider field="gradeTemperature" />
+          <SettingColor field="gradeTint" />
+          <SettingColor field="gradeShadows" />
+          <SettingsFine>
+            <SettingSlider field="gradePivot" />
+          </SettingsFine>
+        </SettingsSection>
       </SettingsPane>
     </div>
   )

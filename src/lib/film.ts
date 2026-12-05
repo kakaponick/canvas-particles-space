@@ -1541,7 +1541,7 @@ export function noteRounds (tracks: [string, FilmTrack][], notes: string[]) {
 // echo, the remnant and a title are calm
 const CALM_REFUSED_CUES: readonly CueLayer[] = ['star', 'glare', 'light', 'shockwave', 'burst', 'camera', 'ringdown']
 // The numbers that set how much light the frame holds, chosen by hand from the registries: the field's own
-// light, the sky, the photon ring, the flows, the grids' light, the bloom, and the opening's light that a
+// light, the sky, the photon ring, the flows, the grids' light, the bloom, the grade, and the opening's light that a
 // cue's params or a track can raise. A key added here must be a slider or an intro parameter (the audit holds
 // it); a switch that turns a lit thing on or off is a step the eye sees too, and is the author's
 export const CALM_LIGHT_KEYS = [
@@ -1550,7 +1550,7 @@ export const CALM_LIGHT_KEYS = [
   'ringBrightness', 'ringGlow', 'ringBase',
   'flowA', 'flowB', 'flowC',
   'gridSheet', 'gridSky', 'gridLattice', 'gridFront',
-  'bloom', 'bloomThreshold',
+  'bloom', 'bloomThreshold', 'gradeExposure', 'gradeContrast',
   'exposureDip', 'starPeakGlow', 'titleGlow', 'titleFlash'
 ]
 // The camera's keys a jump of which in one step of the scene is a cut, by the threshold the scene cuts at:
@@ -2622,6 +2622,12 @@ Recipes
                            "tracks": { "particleSize": { "keys": [[0, 1], [4, 1.8], [11, 1.8, "linear"], [19, 1]], "every": 19 } }
                            (4 s in, 7 held, 8 out, to the film's end, however long; breathe() in a script writes it)
   Letterbox for a whole film:"tracks": { "letterbox": [[0, 0.12]], "filmHold": [[0, 1]] }
+  A film in black and white: "settings": { "gradeSaturation": 0 }
+  A film's own colour:     "settings": { "gradeShadows": "#061420", "gradeTint": "#ffd9b0" }
+                           (the grade, the last thing done to the frame: its exposure, contrast, saturation, the
+                           white it stands under in kelvin, the colours of its light and its black; describe "grade")
+  Grain against bands:     "tracks": { "filmGrain": [[0, 0.04]], "filmHold": [[0, 1]] }
+                           (a slow dark gradient shows contours in the video; the encoder keeps grain from 0.04)
   The camera pulls back:   "tracks": { "cameraZoom": [[0, 1], [6, 0.5]] }
   The field flies away:    "settings": { "flightDirection": -1 }   (the streaks gather at the vanishing point)
   From the universe to an atom: "intro": false, "warmup": 0, "settings": { "scaleFlight": 1.8, "baseSpeed": 0 },

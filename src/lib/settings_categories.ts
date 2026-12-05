@@ -1,7 +1,8 @@
 import {
   Aperture, Atom, Blend, BookMarked, Camera, Cloud, DraftingCompass, Earth, Eclipse, Flame, Gauge, Grid3x3, Lightbulb,
-  Network, Orbit, Rotate3d, Shapes, Sparkles, Star, Sun, Torus, Wind, Zap, type LucideIcon
+  Network, Orbit, Palette, Rotate3d, Shapes, Sparkles, Star, Sun, Torus, Wind, Zap, type LucideIcon
 } from 'lucide-react'
+import { isGraded } from './grade'
 import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
 
@@ -88,7 +89,8 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
     { id: 'plasma', title: 'Primordial Plasma', icon: Flame, help: 'The young universe glowing beyond it all', on: state => state.plasma > 0, off: 'OFF · raise Brightness to show it' }
   ],
   [
-    { id: 'bloom', title: 'Bloom', icon: Sun, help: 'Glow round whatever is bright', on: state => state.bloom > 0, off: 'OFF · raise Bloom to show it' }
+    { id: 'bloom', title: 'Bloom', icon: Sun, help: 'Glow round whatever is bright', on: state => state.bloom > 0, off: 'OFF · raise Bloom to show it' },
+    { id: 'grade', title: 'Grade', icon: Palette, help: 'Light and colour of the whole picture', on: isGraded, off: 'NEUTRAL · move a slider to grade' }
   ]
 ]
 

@@ -30,6 +30,7 @@ import { CLOSEST_CAMERA, CRITICAL_IMPACT, cameraFor, einsteinRatioAt, shadowAngl
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
+import { createGrade, readGrade } from './grade'
 import { turnPlanet } from './planet_map'
 import type { ShapeTable } from './shape_spec'
 
@@ -770,6 +771,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     flows: FLOW_KEYS.map(() => createFlowSettings()),
     flowSeed: 0,
     bloom: { strength: 0, threshold: 0.3, knee: 0.25, reach: 0.08, tail: 0.85, color: createSceneColor() },
+    grade: createGrade(),
     photons: createPhotonSettings(),
     beams: createBeamSettings(),
     fieldRing: createFieldRingSettings(),
@@ -2679,6 +2681,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       bloom.tail = state.bloomTail
       readSceneColor(bloom.color, state.bloomColor)
     }
+    // The grade, the last thing done to the frame
+    readGrade(frame.grade, state)
 
     // The space grid: the flat one is read through the lens in the composite pass, the sheet is laid
     // over the frame with its well under the black hole

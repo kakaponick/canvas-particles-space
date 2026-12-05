@@ -20,7 +20,7 @@
     ['flows', /a_flowCorner/],
     ['photons', /vec4 u_run\b/],
     ['marks', /vec4 u_dash\b/],
-    ['bloom', /sampler2D u_bloom\b/],
+    ['finish', /sampler2D u_bloom\b/],
     ['bloom levels', /sampler2D u_source\b/],
     ['ring fade', /gl_VertexID == 1 \? 3\.0/]
   ]

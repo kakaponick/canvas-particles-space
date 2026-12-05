@@ -65,3 +65,22 @@ The readings of that day stand several times above this file's earlier ones (the
 2026-11-29), on the control as on the new build, and single runs of one build differed by a tenth and more.
 Whether other work shared the card that day or a pass has grown since was not looked into: they compare
 builds of one series, not days.
+
+## The finish pass (2026-12-06)
+
+The bloom's last pass became the finish pass, which grades too, and the frame it reads became a half-float
+texture (`docs/scene.md`, "The finish"). A frame that neither blooms nor is graded draws what it drew: the
+composite program's text is the same. NVIDIA GeForce RTX 3070, Chrome on ANGLE's D3D11, the default scene
+with Bloom 3 at 1920×1080, `node scripts/bench.mjs passes <dist> --set '{"bloom":3}'`, the control being
+master `379a8af`; microseconds a frame.
+
+| The build | The composite | The bloom's levels | The last pass |
+|---|---|---|---|
+| The control, one run | 1885.8 | 1014.6 | 456.4 |
+| The finish pass, one run | 1719.0 | 684.5 | 457.7 |
+| The finish pass, a run the card was busy in | 2083.8 | 2550.0 | 541.2 |
+
+Single runs, which tell no build from the other: the series of five was not taken, since after these the
+bench's browser no longer started on the card (friction.md, "The pass bench lost the card's clock"). The
+next change to the finish pass takes the series first, and a run with a grade alone
+(`--set '{"gradeSaturation":0.5}'`), which was not timed.
