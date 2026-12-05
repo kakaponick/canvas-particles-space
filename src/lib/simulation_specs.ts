@@ -226,6 +226,8 @@ export const SIMULATION_SETTING_SPECS = {
   fieldOrbitScatter: spec('Orbit Scatter', 0, 0.5, 0.01, percentOfOne, 'Spread of speeds round a circular orbit'),
   fieldOrbitSecond: spec('Around Second', 0, 1, 0.01, percentOfOne, 'Share of orbit matter round the 2nd hole'),
   fieldViscosity: curved(spec('Viscosity', 0, 0.2, 0.001, fixed(3), 'Higher: orbit matter spirals in sooner'), 2),
+  fieldCollisions: curved(spec('Collisions', 0, 10, 0.01, fixed(2, '×'), 'Higher: orbit matter flows as one gas'), 2),
+  fieldPressure: spec('Pressure', 0, 1, 0.01, percentOfOne, 'Higher: orbit gas pushes itself apart'),
   fieldOrbitHeat: spec('Orbit Heat', 0, 1, 0.01, percentOfOne, 'Outer orbits redder, dimmer; 100% = real'),
   followFrequency: curved(spec('Follow Stiffness', 0.1, 60, 0.1, fixed(1, ' rad/s'), 'Lower: the hole trails the cursor more'), 2),
   followDamping: spec('Follow Damping', 0.05, 3, 0.05, fixed(2, '×'), 'Below 1: the hole swings past its place'),

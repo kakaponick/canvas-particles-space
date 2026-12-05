@@ -84,3 +84,33 @@ Single runs, which tell no build from the other: the series of five was not take
 bench's browser no longer started on the card (friction.md, "The pass bench lost the card's clock"). The
 next change to the finish pass takes the series first, and a run with a grade alone
 (`--set '{"gradeSaturation":0.5}'`), which was not timed.
+
+## The gas of matter in orbit (2026-12-06)
+
+Collisions and Pressure (`fieldCollisions`, `fieldPressure`), on master `d95dc0d`: with either above 0 a
+frame draws the particles once more, as points into the gas's map (the census), a pass over the map (the
+means), and the step reads four cells of it for each particle in orbit, eight with Pressure. With both at 0
+the step does one comparison a particle and no pass is drawn.
+
+The card's own clock could not be read for it: of `node scripts/bench.mjs passes <dist>` on each build in
+turn one run read (master's step 397.8 us at 666 frames a second, a card other worktrees were drawing on)
+and every other gave no timer or 0.0 for every pass (friction.md, "The pass bench lost the card's clock").
+So the step of the two builds was timed side by side in one context of the worktree's dev page instead, by
+the page's clock: each build's step shader as its tree writes it, the same 200 000 records and numbers, flat,
+batches of 60 steps taken in turn and each waited for (`gl.finish` and a read of the buffer). NVIDIA GeForce
+RTX 3070, Chrome on ANGLE's D3D11, beside the other worktrees' browsers, so the microseconds are a busy
+card's and only the two columns of a row compare.
+
+| 200 000 particles, a step | Master's step | This change's |
+|---|---|---|
+| The flight (the default scene's matter), gas off | 5350 (4860–5932) | 5125 (4803–5485) |
+| The same, taken again after the rows below | 6612 (5235–9145) | 6403 (5275–9202) |
+| All of it in orbit, gas off | 6527 (4988–8628) | 5777 (5033–10 367) |
+| All of it in orbit, Collisions 2: the census, the means and the step | | 12 980 (12 063–17 947) |
+| All of it in orbit, Collisions 2 and Pressure 0.1 | | 16 133 (11 252–18 885) |
+
+Medians of ten batches, their least and most in brackets. With the gas off the two builds' steps lie within
+each other's ranges. With all the field a gas the census, the means and the step together take 2.2 times
+the step alone, 2.8 times with Pressure. Not taken: `bench.mjs passes` on a quiet card, for the census and
+the means as passes of their own and the step's microseconds at 24 000 particles; the next change to the
+gas takes it first.

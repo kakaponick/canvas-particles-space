@@ -185,8 +185,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   is refilled by Orbit Birth, so it looks steady.
 - Now: the still that tells is a ring with no way to refill or thicken: `fieldOrbit` 1, `fieldOrbitSpread`
   0, `fieldOrbitScatter` 0, `fieldOrbitThick` 0, `fieldViscosity` 0, `baseSpeed` 0; it stays a thin circle
-  while orbits hold. For numbers, copy the kick and the move of `stepSpace` into a throwaway script. Still
-  missing: a script that runs the step's shader on a handful of particles and prints their records.
+  while orbits hold. For numbers, copy the kick and the move of `stepSpace` into a throwaway script, and
+  run the step's own shader on made-up records with `.claude/skills/space-scene/scripts/step_lab.js`, which
+  reads them back.
 - Where: `stepFlat`, `stepSpace` in `src/lib/field_step.ts`.
 
 ### A pair that spiralled in stays one hole when a live film loops (2026-12-05)
@@ -346,6 +347,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   page that drew nothing from a card without the extension.
 - Where: `scripts/bench.mjs passes`, `scripts/pass_timer.js` (`timer: Boolean(ext)`).
 
+### The step of two builds timed without the card's clock (2026-12-06)
+- Wanted / got: `bench.mjs passes` on master's build and the gas's, three times in turn; one run read (the
+  step 397.8 us at 666 frames a second, a busy card), the rest said "no EXT_disjoint_timer_query_webgl2",
+  and with the bench's wait before its count raised from 7 s to 40 s (a copy of the script) the page drew
+  110 to 277 frames a second and every pass read 0.0.
+- Cause: as in the entry above: other worktrees' browsers on the card.
+- Now: for the step alone, write each build's step shader out with esbuild (an entry that imports
+  `fieldStepVertexShaderSource` from each tree), make both programs in one context of a worktree's dev page
+  and take batches of steps in turn, each waited for with `gl.finish` and a read of the buffer, by the
+  page's clock: a busy card weighs on both alike and their ratio reads (`docs/frame_cost.md`, "The gas of
+  matter in orbit"). Still missing: that as a mode of the bench.
+- Where: `scripts/bench.mjs passes`; `.claude/skills/space-scene/scripts/step_lab.js` has the page's side.
+
 ### Judging bands and fine noise from a still (2026-12-05)
 - Wanted / got: whether half an 8-bit step of dither takes the contours out of a dark gradient; the still
   said "a little" (0.66 to 0.60 of the gradient's pixels in runs of 12 px and more of one value), a frame
@@ -356,6 +370,27 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   frame.png`) and count the runs of equal values along rows of the gradient; a look that lives under two
   levels is not judged from a still. Still missing: a lossless still from `space.mjs still`.
 - Where: `toDataURL('image/jpeg', 0.9)` in `src/lib/film_render.ts`; knobs.md, "The grade", Bands.
+
+### The ragged edge of a spreading ring taken for a fault of the gas's map (2026-12-06)
+- Wanted / got: a tracer of Collisions on a thin ring; the ring spread as the numbers said, but its edges
+  showed a step drawn out into a one-armed spiral, which read as a fault at the map's seam. Hours went to
+  the seam, the card's points, the blend state and the hole's speed, all of which were sound.
+- Cause: the edge of a ring that spreads by collisions is ragged by a cell or two of the map, the grain of
+  the particles, and the shear draws each step into a spiral. The eighths of the turn the Node copy of the
+  step printed hid it; by 64ths the copy has the same jumps (0.25 to 0.44 radii at 5 s).
+- Now: before blaming the card, run the step itself on made-up records and read them back
+  (`.claude/skills/space-scene/scripts/step_lab.js`, on the worktree's dev page through chrome-devtools),
+  and compare the edge by 64ths with the Node copy's. Turning the map by a whole number of cells is no test
+  of its seam alone: the picture comes out the same to the pixel, which only says the seam is sound.
+- Where: `takeGas` in `src/lib/field_feedback.ts`, `gasMeet` in `src/lib/field_step.ts`.
+
+### An experiment undone with git checkout took the uncommitted work with it (2026-12-06)
+- Wanted / got: one line of `field_step.ts` put back after an experiment; `git checkout <file>` put back
+  the whole file as it was at the last commit, and an edit made after that commit went with it, unnoticed
+  until the diff was read.
+- Now: commit the work in progress on the task's own branch before an experiment in a file it touches, and
+  undo the experiment by its own edit; the branch is squashed into one commit at the end anyway.
+- Where: any task's worktree.
 
 ### A lab film with a key its script does not take went to the operator's screen (2026-12-05)
 - Wanted / got: a lab film of matter in orbit on the operator's screen, then its stills; the script's

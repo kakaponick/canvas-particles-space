@@ -1,5 +1,7 @@
 // The particle field on the graphics card: the two buffers its particles live in, the pass that steps them
-// from one into the other (field_step.ts) and the pass that adds what they leave to the photon ring's light.
+// from one into the other (field_step.ts), the pass that adds what they leave to the photon ring's light, and
+// the passes that count the field before a step for what the step reads of it: the census of a shape that
+// gathers, and the map of the gas of matter in orbit.
 // Its GL objects are made by createFieldFeedback, which the renderer calls, so a restored context builds
 // them again with the rest.
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
@@ -14,7 +16,8 @@ import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
   FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
-  fillPalette, fillStepNumbers, ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
+  fillPalette, fillStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
+  ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
   shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource
 } from './field_step'
 
@@ -104,6 +107,10 @@ export interface FieldCopy {
 export const SHAPE_CENSUS_TEXTURE_UNIT = 17
 export const SHAPE_ROWS_TEXTURE_UNIT = 18
 export const SHAPE_TALLY_TEXTURE_UNIT = 19
+// The means of the gas of matter in orbit, which the step's collisions and pressure read, and the census they
+// are worked out from. (20 is left to the change that took it beside this one)
+export const GAS_MEANS_TEXTURE_UNIT = 21
+export const GAS_SUMS_TEXTURE_UNIT = 22
 
 // What a frame says about the field
 export interface FieldInput {
@@ -163,6 +170,8 @@ export interface FieldPrograms {
   census: ProgramBuild | null
   rows: ProgramBuild | null
   tally: ProgramBuild | null
+  gasCensus: ProgramBuild | null
+  gasMeans: ProgramBuild | null
 }
 
 export function startFieldPrograms (gl: WebGL2RenderingContext): FieldPrograms {
@@ -181,7 +190,13 @@ export function startFieldPrograms (gl: WebGL2RenderingContext): FieldPrograms {
       a_look: ATTRIBUTE_LOCATIONS.fieldLook
     }),
     rows: startProgram(gl, COVER_VERTEX, shapeRowsFragmentShaderSource, {}),
-    tally: startProgram(gl, COVER_VERTEX, shapeTallyFragmentShaderSource, {})
+    tally: startProgram(gl, COVER_VERTEX, shapeTallyFragmentShaderSource, {}),
+    gasCensus: startProgram(gl, gasCensusVertexShaderSource, gasCensusFragmentShaderSource, {
+      a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
+      a_drift: ATTRIBUTE_LOCATIONS.fieldDrift,
+      a_look: ATTRIBUTE_LOCATIONS.fieldLook
+    }),
+    gasMeans: startProgram(gl, COVER_VERTEX, gasMeansFragmentShaderSource, {})
   }
 }
 
@@ -192,8 +207,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   const censusProgram = finishProgram(gl, programs.census)
   const rowsProgram = finishProgram(gl, programs.rows)
   const tallyProgram = finishProgram(gl, programs.tally)
-  const made = [stepProgram, depositProgram, coverProgram, censusProgram, rowsProgram, tallyProgram]
-  if (!stepProgram || !depositProgram || !coverProgram || !censusProgram || !rowsProgram || !tallyProgram) {
+  const gasCensusProgram = finishProgram(gl, programs.gasCensus)
+  const gasMeansProgram = finishProgram(gl, programs.gasMeans)
+  const made = [stepProgram, depositProgram, coverProgram, censusProgram, rowsProgram, tallyProgram, gasCensusProgram, gasMeansProgram]
+  if (!stepProgram || !depositProgram || !coverProgram || !censusProgram || !rowsProgram || !tallyProgram || !gasCensusProgram || !gasMeansProgram) {
     for (const program of made) if (program) gl.deleteProgram(program)
     return null
   }
@@ -222,13 +239,21 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     sheetPairFront: uniform('u_sheetPairFront'),
     sheetShape: uniform('u_sheetShape'),
     rideShape: uniform('u_rideShape'),
-    shape: uniform('u_shape')
+    shape: uniform('u_shape'),
+    gas: uniform('u_gas')
   }
   gl.useProgram(stepProgram)
   gl.uniform1i(uniform('u_behindShape'), SHADOW_TEXTURE_UNIT)
   gl.uniform1i(uniform('u_rayImage'), RAY_IMAGE_TEXTURE_UNIT)
   gl.uniform1i(uniform('u_shapePoints'), SHAPE_TEXTURE_UNIT)
   gl.uniform1i(uniform('u_shapeTally'), SHAPE_TALLY_TEXTURE_UNIT)
+  gl.uniform1i(uniform('u_gasMeans'), GAS_MEANS_TEXTURE_UNIT)
+  const gasUniforms = {
+    step: gl.getUniformLocation(gasCensusProgram, 'u_step'),
+    gas: gl.getUniformLocation(gasCensusProgram, 'u_gas')
+  }
+  gl.useProgram(gasMeansProgram)
+  gl.uniform1i(gl.getUniformLocation(gasMeansProgram, 'u_gasSums'), GAS_SUMS_TEXTURE_UNIT)
   const censusUniforms = {
     step: gl.getUniformLocation(censusProgram, 'u_step'),
     pose: gl.getUniformLocation(censusProgram, 'u_pose'),
@@ -329,6 +354,25 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // comes to hold this step (main in field_step.ts)
   let heldBefore = 0
   let morphBefore = 0
+
+  // The gas of matter in orbit (Collisions, Pressure): the census of it (gasCensusVertexShaderSource), floats
+  // added up as the shape's census is, with a spare column at each end of the angle, and its means, which the
+  // step reads. A texel stands in for the means until a gas is first asked for, so the step's sampler always
+  // reads a whole texture and a scene with no gas keeps no map
+  const gasMeansTexture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + GAS_MEANS_TEXTURE_UNIT)
+  gl.bindTexture(gl.TEXTURE_2D, gasMeansTexture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, null)
+  gl.activeTexture(gl.TEXTURE0)
+  let gasSums: { texture: WebGLTexture | null, framebuffer: WebGLFramebuffer | null } | null = null
+  let gasMeansFramebuffer: WebGLFramebuffer | null = null
+  // What the step was last told of the gas: its two numbers, and whether it is on at all
+  let gasCollisionsSent = 0
+  let gasPressureSent = 0
 
   function readFrom (buffer: WebGLBuffer | null, location: number, size: number, offset: number) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
@@ -524,6 +568,24 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     }
     // The field round the shape is counted only for a step that may claim some of it
     if (sendShape(settings.shape)) takeCensus(count, settings.threeD > 0)
+    // Matter in orbit is a gas while Collisions or Pressure is above 0 and a hole pulls: its map is made
+    // from the records as they stand, and the step told its two numbers; otherwise the step is told once
+    // that there is none
+    const collisions = settings.gasCollisions
+    const pressure = settings.gasPressure
+    const gassy = (collisions > 0 || pressure > 0) && settings.gravityStrength > 0 && settings.holeRadius > 0
+    if (gassy) {
+      takeGas(count, collisions, pressure)
+      if (collisions !== gasCollisionsSent || pressure !== gasPressureSent) {
+        gl.uniform4f(stepUniforms.gas, collisions, pressure, 1, 0)
+        gasCollisionsSent = collisions
+        gasPressureSent = pressure
+      }
+    } else if (gasCollisionsSent !== 0 || gasPressureSent !== 0) {
+      gl.uniform4f(stepUniforms.gas, 0, 0, 0, 0)
+      gasCollisionsSent = 0
+      gasPressureSent = 0
+    }
 
     // The step reads one buffer and the feedback writes the other; nothing is drawn
     gl.bindVertexArray(stepArrays[current])
@@ -537,6 +599,44 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindVertexArray(null)
     current = 1 - current
+  }
+
+  // The gas of matter in orbit as the step is about to find it: the census of the records, then its means,
+  // which the step's collisions and pressure read (gasMeet in field_step.ts). The map is made the first time
+  // a gas is asked for. Leaves the step's program in use, the frame buffer unbound and the viewport for the
+  // caller to set
+  function takeGas (count: number, collisions: number, pressure: number) {
+    if (!gasSums) {
+      gasSums = censusTarget(GAS_SUMS_TEXTURE_UNIT, GAS_SIDE + 2, GAS_SIDE, gl.RGBA32F)
+      gl.activeTexture(gl.TEXTURE0 + GAS_MEANS_TEXTURE_UNIT)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, GAS_SIDE * 2, GAS_SIDE, 0, gl.RGBA, gl.FLOAT, null)
+      gasMeansFramebuffer = gl.createFramebuffer()
+      gl.bindFramebuffer(gl.FRAMEBUFFER, gasMeansFramebuffer)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gasMeansTexture, 0)
+      gl.activeTexture(gl.TEXTURE0)
+    }
+    gl.useProgram(gasCensusProgram)
+    gl.uniform4fv(gasUniforms.step, numbers)
+    gl.uniform4f(gasUniforms.gas, collisions, pressure, 1, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gasSums.framebuffer)
+    gl.viewport(0, 0, GAS_SIDE + 2, GAS_SIDE)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.blendFunc(gl.ONE, gl.ONE)
+    gl.bindVertexArray(stepArrays[current])
+    gl.drawArrays(gl.POINTS, 0, count)
+    // The means are written, not blended
+    gl.disable(gl.BLEND)
+    gl.bindVertexArray(coverArray)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gasMeansFramebuffer)
+    gl.viewport(0, 0, GAS_SIDE * 2, GAS_SIDE)
+    gl.useProgram(gasMeansProgram)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.bindVertexArray(null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.useProgram(stepProgram)
   }
 
   // Counts what a shape is to claim and the ranks it holds as the step is about to find them, for the claims
@@ -654,6 +754,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     for (const target of [census, censusRows, tally]) {
       gl.deleteFramebuffer(target.framebuffer)
       gl.deleteTexture(target.texture)
+    }
+    gl.deleteTexture(gasMeansTexture)
+    gl.deleteFramebuffer(gasMeansFramebuffer)
+    if (gasSums) {
+      gl.deleteFramebuffer(gasSums.framebuffer)
+      gl.deleteTexture(gasSums.texture)
     }
     for (const program of made) gl.deleteProgram(program)
   }

@@ -1712,6 +1712,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.orbitSecond = state.fieldOrbitSecond
     settings.orbitSense = state.orbitalStrength < 0 ? -1 : 1
     settings.viscosity = state.fieldViscosity
+    settings.gasCollisions = state.fieldCollisions
+    settings.gasPressure = state.fieldPressure
     settings.heat = state.fieldOrbitHeat
     const band = state.fieldOrbitRadius + state.fieldOrbitSpread
     settings.orbitEscape = Math.max(state.gravityReach, 3 * band, companionRadius > 0 ? 2 * (pair.gap + band) : 0)

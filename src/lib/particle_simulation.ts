@@ -348,6 +348,11 @@ export interface StepSettings {
   orbitEscape: number
   orbitSense: number
   viscosity: number
+  // The gas of matter in orbit (the map of field_feedback.ts): the rate its speed relaxes toward the mean of
+  // the matter round it, in the orbit's angular speed there (Collisions), and its sound speed as a share of
+  // a circular orbit's speed (Pressure); both 0 leave it a cloud of test particles
+  gasCollisions: number
+  gasPressure: number
   // How fast the two holes move, which matter born round them moves with: in space scene units per 60 Hz
   // frame, flat CSS pixels on the screen per 60 Hz frame
   holeVelX: number
@@ -614,6 +619,8 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     orbitEscape: 40,
     orbitSense: 1,
     viscosity: 0,
+    gasCollisions: 0,
+    gasPressure: 0,
     holeVelX: 0,
     holeVelY: 0,
     holeVelZ: 0,

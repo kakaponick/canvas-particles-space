@@ -251,6 +251,8 @@ function SettingsBody () {
             <SettingSlider field="fieldOrbitRadius" />
             <SettingSlider field="fieldOrbitSpread" />
             <SettingSlider field="fieldViscosity" />
+            <SettingSlider field="fieldCollisions" />
+            <SettingSlider field="fieldPressure" />
             <SettingSlider field="fieldOrbitHeat" />
           </SettingsGroup>
           {/* The field that lifts gas off that disc and throws it out along the axis in jets */}

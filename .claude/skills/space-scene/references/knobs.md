@@ -562,6 +562,8 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 | Their height off the equator, as a share of their radius; the scatter of their speeds round a circular orbit's | `fieldOrbitThick`, `fieldOrbitScatter` |
 | The share of them born round the second hole, moving with it | `fieldOrbitSecond` |
 | How fast they lose angular momentum and spiral in | `fieldViscosity` |
+| How fast they take the motion of the matter round them, in the orbit's angular speed: streams merge, a ring spreads both ways | `fieldCollisions` |
+| Their sound speed as a share of a circular orbit's speed: gas pushes from dense to thin | `fieldPressure` |
 | How far they glow by a thin disc's heat at their radius: redder and dimmer outward, 1 the law | `fieldOrbitHeat` |
 | The magnetic field that lifts their gas into jets: how stiff it is (0 none), how far out in the disc it stands, how far from the axis it turns matter, the shape of its lines, the height above the disc where it takes hold, how far a jet flies | `magnet`, `magnetReach`, `magnetLever`, `magnetShape`, `magnetHeight`, `jetLength` |
 
@@ -584,6 +586,40 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
   alpha (H / R)^2, 0.001 to 0.01. 0 keeps every orbit. A turn far out is long (at `gravityStrength` 1 and
   the default size 11 s five radii out, under a second on the last stable orbit), so a disc that must
   drain within a shot takes 0.1 to 0.2, or a stronger `gravityStrength`.
+- `fieldCollisions` and `fieldPressure` make matter in orbit a gas. At 0, their defaults, it is a cloud of
+  test particles, each feeling the holes and nothing of its neighbours: streams that cross pass through
+  each other, and a ring never spreads. Gate: matter in orbit round the main hole, enough of it to have
+  neighbours (below).
+- `fieldCollisions`: a particle's speed in the equator goes toward the mean of the matter round it, at
+  this many times the orbit's angular speed there (1: 63% of the way in the time the orbit turns a
+  radian, at any frame rate). The whole keeps its angular momentum, so where `fieldViscosity` takes it away
+  to nowhere, collisions carry it outward: the inner gas is held back and falls in, the outer is sped up.
+  A ring 0.3 radii wide four radii out, `fieldViscosity` 0, `gravityStrength` 1: at 1 it reaches from 3.0
+  to 5.0 radii after two turns (15 s) and from 2.0 to 6.5 after eight, when the first of it is at the
+  hole; at 4 from 1.9 to 5.6 within 5 s, and it feeds the hole from then on. That is a disc whose
+  viscosity is `fieldCollisions` / 6 times a cell squared times the orbit's turn, a cell being a twentieth
+  of the distance from the hole: an alpha disc as tall as a twentieth of its radius with alpha =
+  `fieldCollisions` / 6. Streams that cross stop each other within a turn at 1 and flow on as one, an
+  eccentric ring where the stream was eccentric: a torn star's debris (section 7) settles into a disc
+  instead of drawing a rosette of loops.
+- `fieldPressure`: the push is the share squared times the hole's pull times the change of the density's
+  logarithm per e-fold of the distance, down the density. 0.05, a thin disc, softens an edge and hardly
+  moves a ring wider than a twentieth of its radius. 0.1 widens a ring 0.4 radii wide four radii out to
+  3.2..4.9 radii within 2.5 s, at about three quarters of its sound speed, and holds it about that wide.
+  From 0.2 a ring bursts: its edges fly off at near the speed that leaves the hole. With
+  `fieldCollisions` the two are a disc of gas: collisions carry the angular momentum, pressure sets how
+  wide a ring stands.
+- The gas is read from a map of the main hole's equator, made anew each frame: 128 cells round the hole,
+  each a twentieth of its distance from the hole wide and deep, from 0.3 to 160 radii. So it needs
+  neighbours: a particle alone in its cell has no mean to go to, and a wide disc of a few thousand
+  particles hardly collides (24 000 in a band a few radii wide do; raise `numParticles` or narrow the
+  band). Pressure sees what is at least a cell wide: a hairline ring is not pushed apart. The edge of a
+  spreading ring is ragged by a cell or two, steps the shear draws out into a spiral: the grain of the
+  particles, not an arm of the law. Round the main hole only: what is nearer a second hole, on the sheet,
+  held on a line of the magnetic field, or in the flight is left as it was. In 3D the map counts a column
+  of the disc as one place and changes only the speed in the equator, so matter keeps its height
+  (`fieldOrbitThick`) and a tilted stream its tilt. Collisions go by the frame's time, not by
+  `gravityFarClock`.
 - A particle flung past three times the band, `gravityReach` or twice a second hole's orbit is born again.
   Raising `fieldOrbit` moves particles into orbit at once; lowering it sends them back to the flight.
 - Its light is still its own speed on the screen, and `particleDoppler` turns the side of the disc coming
@@ -1030,6 +1066,13 @@ above 0, since the debris is particles of the field.
 - The debris does not fly with the field and keeps all its speed whatever `gravityInertia` says, until a
   horizon takes it; then it is born again as the rest of the field is. `gravityRelativity` 1 makes its
   orbits precess and plunge as the stars' do.
+- With `fieldCollisions` above 0 (section 3, matter in orbit) the debris is a gas: where its stream comes
+  back round and crosses itself it stops against itself and settles into a disc. One star torn once, on an
+  ellipse relativity turns 65 degrees a pass: `orbitCount` 1, `orbitSize` 5, `orbitEccentricity` 0.6, both
+  spreads and `orbitInclination` 0, `orbitTidalShare` 0.5, `orbitTidalSpread` 0.03, and `orbitTidal` 60 for
+  a tenth of a second, then 0, so no second star is torn. At `fieldCollisions` 0 the debris draws a rosette
+  of loops that pass through each other for as long as it lasts; at 2 it is one compact eccentric disc
+  round the hole within 15 s.
 - A Sun-like star is torn apart about 50 Schwarzschild radii from a million-solar-mass hole and swallowed
   whole by one of a hundred million, where `orbitTidal` lies inside `orbitClosest`.
 
