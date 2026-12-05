@@ -281,6 +281,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   still needs it; read a run whose passes are several times the others' as a busy card, not as the build.
 - Where: `scripts/bench.mjs passes`, `scripts/screen.mjs`.
 
+### The operator's screen went on running from a worktree that was dropped (2026-12-05)
+- Wanted / got: lab films on the operator's screen from a task's worktree, then the worktree dropped; the
+  drop went through, and the screen's own server (`screen.mjs serve`, port 5199) went on running from the
+  script of the folder that was gone, since the first `live` call of the day had started it from there.
+- Cause: `screen.mjs` starts the screen from the checkout it is called in and leaves it running; the drop
+  stops the worktree's dev server, not the screen.
+- Now: after a drop, `Get-CimInstance Win32_Process` filtered by `screen.mjs` shows where the screen runs
+  from; if from a folder that is gone, stop it and start `node scripts/screen.mjs serve` in the main
+  checkout (it shows what it showed, its state is in the temporary folder). Still missing: `live` starting
+  the screen from the main checkout whatever worktree calls it.
+- Where: `scripts/screen.mjs`, `scripts/worktree.mjs`.
+
 ### A worktree's own preview server kept its folder from being dropped (2026-12-05)
 - Wanted / got: `node scripts/worktree.mjs drop <worktree>` after a look at the Settings panel served by
   `pnpm exec vite preview` from that worktree, run in the background and stopped with the harness's stop;
