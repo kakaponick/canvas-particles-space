@@ -72,7 +72,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The clock near a hole | `gravityFarClock` 1, a far camera's: matter slows toward the horizon and never crosses it | 0, the falling matter's own clock: it crosses the horizon in its own short time, which no far camera sees |
 | Frame dragging | `frameDrag` 1, `frameDragFalloff` 0 (the turn of space as 1 / r^3), `frameDragSight` 1; orbits' planes `orbitDrag` 1 | `frameDragFalloff` above 0, a vortex held near the shadow |
 | Capture | `horizonScale` 1: in 3D the horizon's own sphere (held at 1.05 Schwarzschild radii, where matter has faded from sight), in the flat mode the shadow's edge, where every ray the camera sees ends in the hole | |
-| The lens | `lensingTraced` on, `lensingAbsorption` 0 | the stylized lens and its keys; and in the flat mode the particles, seen through the lens as if they lay behind the hole (section 5) |
+| The lens | `lensingTraced` on, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1, in 3D) | the stylized lens and its keys; and in the flat mode the particles, seen through the lens as if they lay behind the hole (section 5) |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
 | A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, 4.3 by default); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
 | Curved space | the shape of the sheet's well and the grid's pull: the slowing of time, or with `gridWellShape` 1 the curving of space itself (Flamm's paraboloid) | their size (`gridDepth`, `gridSkyPull`), a diagram's; the well of space cut at the sheet's edge |
@@ -1717,7 +1717,7 @@ layers); `cameraZoom` above 1 for a pan (`cameraX`, `cameraY`, `cameraPair`), an
 | How much of the 3D column fades at each of its ends, as a share of `farZ` | `threeDEndFade` |
 | The 3D camera: seconds it takes into and out of 3D, and the nearest point it circles, as a share of `farZ` | `threeDEase`, `threeDNearest` |
 | What counts as a cut of the camera, where the trails start afresh: a zoom, a move of the picture and, in 3D, a turn, each in one frame | `cameraCutZoom`, `cameraCutShift`, `cameraCutTurn` |
-| What stands in front of the holes in 3D (the subsection below) | `threeDFrontDepth`, `threeDFrontCurve`, `threeDFrontBend`, `threeDFrontBetween`, `threeDFrontReach`, `threeDFrontReachBare`, `threeDFrontLetGo`, `threeDFrontAdd`, `threeDFrontWaves` |
+| What stands in front of the holes in 3D, and matter near a hole drawn where its rays show it (the subsection below) | `threeDImage`, `threeDImageReach`, `threeDFrontDepth`, `threeDFrontCurve`, `threeDFrontReach`, `threeDFrontReachBare`, `threeDFrontLetGo`, `threeDFrontAdd`, `threeDFrontWaves` |
 
 The camera's rules (the craft of a slow push and of keeping the hole off the frame's edge: films.md, "The
 camera"):
@@ -1811,32 +1811,46 @@ each place of the camera shows:
 - A move through the sheet passes it: what lies behind the camera or nearer than its nearest is cut, as a
   stroke is.
 
-### 3D: what stands in front of the holes
+### 3D: what stands in front of the holes, and matter where the rays show it
 
-Gate: `threeD` on and something nearer the camera than a hole. The flat mode's horizon takes whatever
-covers the hole, so there all of this is still.
+Gate: `threeD` on and something nearer the camera than a hole; for the image, `lensingEnabled` on and
+matter within `threeDImageReach` of a hole. The flat mode's horizon takes whatever covers the hole and has
+no depths, so there all of this is still.
 
 - In 3D whatever lies between the camera and a hole (a particle, a star's trace, a flow, a line of the
-  lattice or the sheet) is drawn over the shadow, the lens and the ring where it is, unbent; what lies
-  beyond is seen through the lens. So a camera circled to the side sees the column pass in front of the
+  lattice or the sheet) is drawn over the shadow, the lens and the ring; what lies far beyond is seen
+  through the lens, as sky is. So a camera circled to the side sees the column pass in front of the
   hole on its near side and behind it on its far side, and a fly-by sees the particles it passes cross
   the shadow. A particle that changes side leaves its trail where it was drawn.
-- The boundary is a band, `threeDFrontDepth` radii deep behind the hole, over which the share seen through
-  the lens grows as a thin lens's bend does (`threeDFrontCurve` bends that growth). At 0 the lens empties a
-  half disc round the shadow with a straight edge, the hole's plane; past 3 most of a disc near the hole is
-  drawn where it is and its far side stops lifting over the shadow.
-- `threeDFrontBend` draws the band once, bent by its share of the lens, so a disc's far side rises smoothly
-  into the lens's ring as it lies deeper. That bend is the plain point mass, so with the stylized lens far
-  from its defaults the band's far edge shows a seam.
+- `threeDImage` (Ray Image, 1 the real thing) draws matter near a hole at its primary image, the place the
+  hole's rays show it: the far side of a disc arched over the shadow and never inside its edge, what stands
+  beside the hole half a Schwarzschild radius farther out, what stands in front left where it is. It is the
+  particles', the flows' and the orbiting stars' traces' counterpart of `flowTrace`: a thin ring of matter
+  in orbit 4 radii out (`fieldOrbit` 1, `fieldOrbitRadius` 4, `fieldOrbitSpread` 0), seen 10° above its
+  plane, stands within 0.03 radii of the traced disc's over the shadow with the lens's camera where the 3D
+  camera is (`lensingFromCamera` 1). Its camera is the 3D camera's own, so with `lensingFromCamera` 0 the
+  lens and the matter are seen from two distances and a traced disc and the particles part. At 0 matter is
+  drawn at its straight projection, in front unbent and behind through the lens as if it were sky: a disc's
+  far side is then thrown out to the sky's Einstein ring, far too high. A track from 0 to 1 lifts the far
+  side into place.
+- `threeDImageReach` is how far from a hole, in its radii by the true distance, matter is drawn so: 6
+  holds a disc and what falls into it. Past it the matter is let go over `threeDFrontLetGo` times the reach.
+  Only the primary image is drawn: the second image, the thin arc under the shadow that the traced disc
+  shows, is not, and matter beyond the reach behind the hole is the lens's, which shows it twice.
+- Not moved by the rays: what a Shape holds (it is laid on the screen), what lives on the sheet and the
+  lattice (diagrams).
+- Beyond the image's reach the boundary is a band, `threeDFrontDepth` radii deep behind the hole, over
+  which the share seen through the lens grows as a thin lens's bend does (`threeDFrontCurve` bends that
+  growth). At 0 the lens takes everything behind the hole's plane there.
 - `threeDFrontAdd` 1 adds the light in front to what is behind, so what crosses the ring brightens it; at 0
   the brighter of the two is kept and a faint particle leaves the ring as it is. `threeDFrontWaves` is how
   much the waves and the opening's matter front slide what is in front: 1 for a wave that passes between
   the holes and the camera.
-- With two holes, what lies between them is behind the nearer one alone, which bends and covers it within
-  `threeDFrontReach` of its Einstein rings or `threeDFrontReachBare` of its shadow's radii, whichever is
-  wider, letting go over `threeDFrontLetGo` times that; elsewhere it is drawn where it is, so the matter
-  round the farther hole keeps its shape while the other circles. `threeDFrontBetween` draws that matter
-  once, where the nearer lens alone shows it, and with `threeDFrontBend` blends by its depth in the band.
+- With two holes an end within the image's reach of either is moved by both holes' rays. Beyond it, what
+  lies between them is behind the nearer one alone, which bends and covers it within `threeDFrontReach` of
+  its Einstein rings or `threeDFrontReachBare` of its shadow's radii, whichever is wider, letting go over
+  `threeDFrontLetGo` times that; elsewhere it is drawn where it is, so the matter round the farther hole
+  keeps its shape while the other circles.
 
 ### Bloom: the camera's halo
 

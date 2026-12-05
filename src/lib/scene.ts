@@ -1801,12 +1801,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const bareReach = Math.max(state.threeDFrontReachBare, 0.01)
     settings.frontReach = lensOn ? Math.max(state.threeDFrontReach * einsteinRatio, bareReach) : bareReach
     settings.frontLetGo = Math.max(state.threeDFrontLetGo, 1.01)
-    // Front Curve bends the thin lens's share across Front Depth; Front Bend and Between Bend draw a share
-    // of the band, and of what stands between two holes, once where the nearer lens shows it, with the
-    // lenses' Einstein radii set below; a spinning hole's outline is what hides the band behind it
+    // Front Curve bends the thin lens's share across Front Depth; a spinning hole's outline is what hides
+    // the band behind it
     settings.frontPower = Math.max(state.threeDFrontCurve, 0.01)
-    settings.frontBend = frontAway > 0 ? state.threeDFrontBend : 0
-    settings.frontBetween = frontAway > 0 ? state.threeDFrontBetween : 0
+    // Ray Image: matter within Image Reach of a hole is drawn where the hole's rays show it. It is light bent
+    // by the hole, so it comes and goes with the lens, and grows in with it through the opening
+    settings.rayImage = frontAway > 0 && lensOn && state.threeDImageReach > 0 ? Math.min(Math.max(state.threeDImage, 0), 1) * Math.min(Math.max(intro.lensScale, 0), 1) : 0
+    settings.rayReach = state.threeDImageReach
     settings.spinShape = frontAway > 0 && spin > 0 ? 1 : 0
     settings.spinTurn = spinAxis
     // The plane the waves and the ringing oval lie in, as the camera sees its two directions (right and
@@ -2351,10 +2352,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
     }
     composite.companionEinstein = companionRadius > 0 ? einstein * companionScale * pair.companion / pair.growth : 0
-    // The lenses the band behind the nearer hole is bent by where Front Bend or Between Bend draws it, in the
-    // step's measure, CSS pixels on the screen
-    settings.holeEinstein = settings.frontAway > 0 ? composite.einstein : 0
-    settings.companionEinstein = settings.companionSeen > 0 ? composite.companionEinstein : 0
     // How the light in front of the holes is laid over the rest, and how far the waves slide it
     composite.frontAdd = state.threeDFrontAdd
     composite.frontWaves = state.threeDFrontWaves

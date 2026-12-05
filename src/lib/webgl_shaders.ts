@@ -10,6 +10,8 @@ import { DISC_GLSL } from './disc_glsl'
 import { LATTICE_SEGMENTS } from './space_lattice'
 import { FLOW_SEGMENTS } from './flows'
 import { FRONT_FIELD_ANGLES, FRONT_FIELD_RADII } from './light_front'
+import { SHADOW_RADII } from './orbiters'
+import { RAY_IMAGE_SIDE } from './ray_image'
 
 // Attribute locations shared by every program; location 0 is always the full-screen quad
 export const ATTRIBUTE_LOCATIONS = {
@@ -197,10 +199,17 @@ ${DENT_GLSL}
 // a thing "away" from the camera, with the hole "plane" from it and that depth behind the plane, all in one
 // measure. 0 depth is a hard plane. Whatever lies behind the hole and is seen within a shadow ("main" and
 // "second": the centre on the screen, where "at" is measured, and the radius; 0 for no hole), a spinning
-// hole's outline for the main one, is the lens's whole, which the shadow covers. Front Bend and Between Bend
-// draw a share of that matter once instead, in front, where a point mass bent by its share of the lens shows
-// it. The field's step and the line shaders read this one text
+// hole's outline for the main one, is the lens's whole, which the shadow covers.
+// Ray Image: matter near a hole is seen where the hole's rays show it, its primary image, and that is
+// nowhere the lens's layer can draw it (the lens reads that layer as sky infinitely far behind). So what
+// stands within Image Reach of a hole, by the true distance, is drawn in front whole, each end of a stroke
+// moved outward along the line on the picture from the hole's centre through its straight projection by
+// what the hole's rays add there (ray_image.ts): the far side of a disc lifted over the shadow, what stands
+// beside the hole pushed half a Schwarzschild radius out, what stands in front left where it is. Past the
+// reach the matter is let go smoothly to the sides it has without it. The field's step and the line shaders
+// read this one text
 export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning main hole's shadow (kerr_shadow.ts): its radius all the way round, in round-shadow radii
+  uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's (ray_image.ts): rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
 
   // How far a shadow of "radius" reaches toward "from" on the picture: round, or while "spin.x" is 1 the
   // outline of a spinning hole whose axis is turned "spin.y" on the picture (the second hole does not spin)
@@ -219,88 +228,157 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return power == 1.0 ? share : pow(share, power);
   }
 
-  // Where a hole's lens shows a thing seen at "at" without it, bent by a share of the lens: a point mass's
-  // outer image, beta (1 + sqrt(1 + 4 share E^2 / beta^2)) / 2, for "einstein" its Einstein radius
-  vec2 imageOf (vec2 at, vec4 hole, float einstein, float share) {
-    vec2 from = at - hole.xy;
-    float b = max(dot(from, from), 0.00000001);
-    return hole.xy + from * (0.5 + 0.5 * sqrt(1.0 + 4.0 * share * einstein * einstein / b));
-  }
-
   // 1 when a hole's shadow covers a point of the picture
   float shadowed (vec2 at, vec4 hole, vec2 spin) {
     vec2 from = at - hole.xy;
     return length(from) < shadowToward(from, hole.z, spin) ? 1.0 : 0.0;
   }
 
-  // The sides of a thing "away" from the camera seen at "at" (main, second: each hole's shadow there and its
-  // distance from the camera): x the share of it seen through the layer behind the holes, y the share of
-  // the lens the rest is bent by where it is drawn in front, z 1 when that lens is the second hole's.
-  // band: Front Depth, how far the nearer hole's lens reaches on the picture in its shadow's radii, the
-  // multiple of that by which it lets go, Front Curve. bend: Front Bend and Between Bend, the two holes'
-  // Einstein radii. spin: 1 while the main hole spins, its axis's turn on the picture.
+  // The share of a thing "away" from the camera seen at "at" that is seen through the layer behind the holes
+  // (main, second: each hole's shadow there and its distance from the camera). band: Front Depth, how far
+  // the nearer hole's lens reaches on the picture in its shadow's radii, the multiple of that by which it
+  // lets go, Front Curve. spin: 1 while the main hole spins, its axis's turn on the picture.
   // Behind both holes it is all the lens's. What stands behind the nearer hole and before the farther is the
   // nearer one's alone to bend, which the layer behind cannot draw (it is read through both lenses): it goes
-  // there only where the nearer hole's lens reaches it on the picture, and is drawn where it is elsewhere,
-  // so the matter round the farther hole is not bent by its own hole's lens. Front Bend draws a share of the
-  // band behind the nearer hole, and Between Bend of what stands between the two, once and in front, where
-  // the nearer hole's lens alone shows it, and hides what its shadow covers there
-  vec3 behindShares (float away, vec2 at, vec4 main, vec4 second, vec4 band, vec4 bend, vec2 spin) {
+  // there only where the nearer hole's lens reaches it on the picture, and is drawn in front elsewhere,
+  // so the matter round the farther hole is not bent by its own hole's lens
+  float behindShare (float away, vec2 at, vec4 main, vec4 second, vec4 band, vec2 spin) {
     float rawOne = main.z > 0.0 ? lensShare(away - main.w, main.w, band.x, band.w) : 0.0;
     float one = rawOne > 0.0 && rawOne < 1.0 ? max(rawOne, shadowed(at, main, spin)) : rawOne;
-    if (second.z <= 0.0) {
-      if (bend.x <= 0.0 || rawOne <= 0.0 || rawOne >= 1.0) return vec3(one, 0.0, 0.0);
-      float share = rawOne * bend.x;
-      return vec3(mix(one, shadowed(imageOf(at, main, bend.z, share), main, spin), bend.x), share, 0.0);
-    }
+    if (second.z <= 0.0) return one;
     float rawTwo = lensShare(away - second.w, second.w, band.x, band.w);
     float two = rawTwo > 0.0 && rawTwo < 1.0 ? max(rawTwo, shadowed(at, second, vec2(0.0))) : rawTwo;
-    bool mainNearer = main.w <= second.w;
-    vec4 nearer = mainNearer ? main : second;
+    vec4 nearer = main.w <= second.w ? main : second;
     float reached = 1.0 - smoothstep(band.y, band.z * band.y, length(at - nearer.xy) / nearer.z);
-    float split = max(min(one, two), max(one, two) * reached);
-    float rawNear = mainNearer ? rawOne : rawTwo;
-    float law = mix(bend.x, bend.y, rawNear);
-    if ((mainNearer ? rawTwo : rawOne) > 0.0 || rawNear <= 0.0 || law <= 0.0) return vec3(split, 0.0, 0.0);
-    float share = rawNear * law;
-    vec2 nearSpin = mainNearer ? spin : vec2(0.0);
-    float hidden = shadowed(imageOf(at, nearer, mainNearer ? bend.z : bend.w, share), nearer, nearSpin);
-    return vec3(mix(split, hidden, law), share, mainNearer ? 0.0 : 1.0);
+    return max(min(one, two), max(one, two) * reached);
   }
 
-  // Where a thing seen at "at", whose sides behindShares gave, is drawn in front of the holes
-  vec2 bentBy (vec2 at, vec3 sides, vec4 main, vec4 second, vec4 bend) {
-    if (sides.y <= 0.0) return at;
-    return sides.z > 0.5 ? imageOf(at, second, bend.w, sides.y) : imageOf(at, main, bend.z, sides.y);
+  // ---- Ray Image: where a hole's rays show what stands near it (ray_image.ts holds the law) ----
+  // Lengths are in Schwarzschild radii. What the weak field adds to the straight projection of a point "far"
+  // from the hole whose direction from it stands at the angle of this sine and cosine from the ray's way to
+  // the camera, K / (2 (b0 + sqrt(b0^2 + K))) with b0 = far sine and K = 2 far (1 - cosine)^2 "share": the
+  // thin lens straight behind the hole, half a radius beside it, nothing in front. "share" is 1 for a camera
+  // far away; a camera D from the hole sees what lies d behind the hole by D / (D + d) of that lens
+  float weakAdds (float far, float sine, float cosine, float share) {
+    float straight = far * sine;
+    // 1 - cosine, which in front of the hole is the small difference of two near numbers
+    float turn = cosine > 0.0 ? sine * sine / (1.0 + cosine) : 1.0 - cosine;
+    float lens = 2.0 * far * turn * turn * share;
+    return lens / max(2.0 * (straight + sqrt(straight * straight + lens)), 0.000001);
+  }
+
+  // The exact image's multiple of the weak field's, from the table: past straight behind the hole (a sine
+  // below 0) it is read as far before it
+  float rayMultiple (float far, float sine, float cosine) {
+    vec2 at = vec2(atan(abs(sine), cosine) / 3.14159265, inversesqrt(far));
+    return texture(u_rayImage, (at * RAY_LAST + 0.5) / RAY_SIDE).r;
+  }
+
+  // From a hole's centre to a point seen at "at" on the picture, "away" from the camera, in the measure of
+  // "away" (hole: its centre on the picture, its shadow's radius there, its distance from the camera; eye:
+  // the vanishing point on the picture and the focal length there). w is the shadow's radius in that measure
+  vec4 fromHole (vec2 at, float away, vec4 hole, vec3 eye) {
+    vec3 point = vec3((at - eye.xy) * (away / eye.z), away);
+    vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
+    return vec4(point - centre, hole.z * hole.w / eye.z);
+  }
+
+  // How far a hole's rays move a point of the picture, in the picture's own pixels: outward along the line
+  // from the hole's centre through it, by what the rays add to its straight projection. The table is a far
+  // camera's. A camera D from the hole sees the bent ray leave it "turned" farther round, by what the lens
+  // adds over D, so the ray has swept that much more at the point: the sum is taken there too, from a first
+  // guess by the weak lens of a camera at D, and the two give the place where what the lens adds is what
+  // the turn was taken for (a secant's step; against rays found directly it stands within 0.01 of a shadow's
+  // radius for a ring 4 radii out seen from 23 radii, and 0.08 from 9). The picture's measure of a
+  // Schwarzschild radius is the shadow's own toward the point, a spinning hole's outline with it
+  vec2 rayShift (vec2 at, float away, vec4 hole, vec3 eye, vec2 spin) {
+    vec4 from = fromHole(at, away, hole, eye);
+    vec3 point = vec3((at - eye.xy) * (away / eye.z), away);
+    float dist = max(length(from.xyz), 0.000001 * from.w);
+    // No nearer than the horizon, where the table ends
+    float far = max(dist * SHADOW_RADII / from.w, 1.0);
+    vec3 toEye = -normalize(point);
+    float cosine = dot(from.xyz, toEye) / dist;
+    float sine = length(cross(from.xyz, toEye)) / dist;
+    float camera = hole.w * SHADOW_RADII / from.w;
+    float multiple = rayMultiple(far, sine, cosine);
+    float first = multiple * weakAdds(far, sine, cosine, 1.0);
+    float guess = multiple * weakAdds(far, sine, cosine, camera / (camera + max(-far * cosine, 0.0)));
+    float turned = guess / camera;
+    float c = cos(turned);
+    float s = sin(turned);
+    float sineThere = sine * c + cosine * s;
+    float cosineThere = cosine * c - sine * s;
+    float second = far * (sineThere - sine) + rayMultiple(far, sineThere, cosineThere) * weakAdds(far, sineThere, cosineThere, 1.0);
+    float missed = second - guess;
+    float adds = first - missed > 0.000001 ? guess * first / (first - missed) : guess;
+    vec2 across = at - hole.xy;
+    float offset = length(across);
+    vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
+    return outward * (max(adds, 0.0) * shadowToward(across, hole.z, spin) / SHADOW_RADII);
+  }
+
+  // Ray Image for an end seen at "at", "away" from the camera: the way the holes' rays move it on the
+  // picture, and in z the share of it that is the image's, drawn in front whatever its depth. ray: Ray
+  // Image, Image Reach in a hole's radii, the multiple of that by which the image lets go. An end within
+  // reach of either hole is moved by both, each in its own Schwarzschild radius: the table has no far edge
+  vec3 rayMove (vec2 at, float away, vec4 main, vec4 second, vec3 eye, vec3 ray, vec2 spin) {
+    float near = 0.0;
+    for (int i = 0; i < 2; i++) {
+      vec4 hole = i == 0 ? main : second;
+      if (hole.z <= 0.0) continue;
+      vec4 from = fromHole(at, away, hole, eye);
+      near = max(near, 1.0 - smoothstep(ray.y, ray.y * ray.z, length(from.xyz) / from.w));
+    }
+    if (near <= 0.0) return vec3(0.0);
+    vec2 moved = vec2(0.0);
+    for (int i = 0; i < 2; i++) {
+      vec4 hole = i == 0 ? main : second;
+      if (hole.z > 0.0) moved += rayShift(at, away, hole, eye, i == 0 ? spin : vec2(0.0));
+    }
+    near *= ray.x;
+    return vec3(moved * near, near);
+  }
+
+  // A stroke whose two ends the rays move apart round a hole: what passes straight behind a hole is seen
+  // sweeping round its ring, and a straight stroke between two places far apart on that ring would cross
+  // the shadow. True when the two moves ("from", "to") stand more than a sixth of a turn apart and both are
+  // longer than a quarter of the shadow's radius "radius"; what passes in front of the hole is barely moved
+  bool rayTorn (vec2 from, vec2 to, float radius) {
+    float least = 0.25 * radius;
+    return dot(from, from) > least * least && dot(to, to) > least * least && dot(from, to) < 0.5 * length(from) * length(to);
   }
 `.replace('HALF_SAMPLE', (0.5 / SHADOW_SAMPLES).toFixed(8))
+  .replace('RAY_LAST', `${RAY_IMAGE_SIDE - 1}.0`)
+  .replace('RAY_SIDE', `${RAY_IMAGE_SIDE}.0`)
+  .replace(/SHADOW_RADII/g, SHADOW_RADII.toFixed(8))
 
 // The line shaders take the side of each end of a piece: the composite pass lays the front layer over the
 // holes unbent and reads the other through the lens. One draw writes both (the stroke fragment shader),
 // a piece in the band behind the hole into both at their shares, which run from the one end's to the
 // other's along it, so a piece that crosses the boundary passes from one layer into the other where it does
-const SIDE_GLSL = `  uniform vec4 u_side;        // x: 1 while something can stand in front of the black holes (0: all of it is behind them); y: Front Depth, in the shader's own measure of depth; z: how far the nearer hole's lens reaches on the picture, in its shadow's radii; w: the multiple of that by which it lets go
+const SIDE_GLSL = `  uniform vec4 u_side;        // x: 1 while something can stand in front of the black holes (0: all of it is behind them); y: Front Depth, in the shader's own measure of depth; z: how far the nearer hole's lens reaches on the picture, in its shadow's radii; w: the multiple of a reach by which it lets go (the nearer hole's, and the image's)
   uniform vec4 u_sideMain;    // the main hole's shadow in the layer: its centre and radius, device pixels at the camera's zoom; the hole's distance from the camera, in the shader's own measure
   uniform vec4 u_sideSecond;  // the second hole's (radius 0 without one)
-  uniform vec4 u_sideBend;    // Front Bend, Between Bend, the main hole's and the second's Einstein radii in the layer
-  uniform vec3 u_sideShape;   // Front Curve; 1 while the main hole spins, its axis's turn on the picture
+  uniform vec4 u_sideEye;     // the camera as the layer has it: its vanishing point and its focal length, device pixels at the camera's zoom; Ray Image (0: matter is drawn at its straight projection)
+  uniform vec4 u_sideShape;   // Front Curve; 1 while the main hole spins, its axis's turn on the picture; Image Reach, in a hole's radii
   varying float v_front;      // the share of a piece drawn in front of the holes, the rest seen through the lens
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
 ${BEHIND_GLSL}
-  // The sides of an end of a piece "away" from the camera that lands at "at" in the layer: x the share in
-  // front, y and z the lens it is bent by there (behindShares)
-  vec3 sideOf (float away, vec2 at) {
+  // The side of an end of a piece "away" from the camera that lands at "at" in the layer: x the share in
+  // front, y and z the way the holes' rays move it there (Ray Image, by "imaged" of it: 0 for what is laid
+  // on the sheet, which is drawn on a diagram's surface)
+  vec3 sideOf (float away, vec2 at, float imaged) {
     if (u_side.x <= 0.0) return vec3(0.0);
-    vec3 sides = behindShares(away, at, u_sideMain, u_sideSecond, vec4(u_side.yzw, u_sideShape.x), u_sideBend, u_sideShape.yz);
-    return vec3(1.0 - sides.x, sides.yz);
+    float behind = behindShare(away, at, u_sideMain, u_sideSecond, vec4(u_side.yzw, u_sideShape.x), u_sideShape.yz);
+    if (u_sideEye.w * imaged <= 0.0) return vec3(1.0 - behind, 0.0, 0.0);
+    vec3 moved = rayMove(at, away, u_sideMain, u_sideSecond, u_sideEye.xyz, vec3(u_sideEye.w * imaged, u_sideShape.w, u_side.w), u_sideShape.yz);
+    return vec3(1.0 - behind * (1.0 - moved.z), moved.xy);
   }
 
-  // Where an end of a piece at "at" is drawn, as its sides say ("side", and "other" those of the other end):
-  // bent by its share of the nearer lens while any of it is in front, or as the other end is while only
-  // that is, so a piece that crosses does not reach from the one place to the other
-  vec2 placedBy (vec2 at, vec3 side, vec3 other) {
-    vec3 by = side.x > 0.0 ? side : other;
-    return by.x > 0.0 ? bentBy(at, vec3(0.0, by.yz), u_sideMain, u_sideSecond, u_sideBend) : at;
+  // Whether the rays tear a piece whose ends took these sides (rayTorn): it is not drawn
+  bool tornBy (vec3 side, vec3 other) {
+    return rayTorn(side.yz, other.yz, max(u_sideMain.z, u_sideSecond.z));
   }
 `
 
@@ -518,15 +596,20 @@ ${SIDE_GLSL}
     v_front = 0.0;
     v_cut = vec2(0.0);
     if (u_turnX.w > 0.0) {
-      // Each end takes its side of the holes, and the stretch runs from the one share to the other
+      // Each end takes its side of the holes, and the stretch runs from the one share to the other, each end
+      // where the holes' rays show it (Ray Image)
       vec3 from = a_from.xyz * u_orbit.z;
       vec3 to = a_to.xyz * u_orbit.z;
       vec2 first = u_zoom.xy + (u_orbit.xy + seenOrbit(from) - u_zoom.xy) * u_zoom.z;
       vec2 last = u_zoom.xy + (u_orbit.xy + seenOrbit(to) - u_zoom.xy) * u_zoom.z;
-      vec3 sideFirst = sideOf(awayOf(from), first);
-      vec3 sideLast = sideOf(awayOf(to), last);
-      start = placedBy(first, sideFirst, sideLast);
-      delta = placedBy(last, sideLast, sideFirst) - start;
+      vec3 sideFirst = sideOf(awayOf(from), first, 1.0);
+      vec3 sideLast = sideOf(awayOf(to), last, 1.0);
+      if (tornBy(sideFirst, sideLast)) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+      }
+      start = first + sideFirst.yz;
+      delta = last + sideLast.yz - start;
       v_front = a_position.x < 0.0 ? sideFirst.x : sideLast.x;
     } else {
       // Flat, the orbits are seen straight on, down the scene's z
@@ -2948,14 +3031,11 @@ ${DENT_GLSL}
       return;
     }
 
-    // Each end takes its side of the holes, and the piece runs from the one share to the other
-    vec2 firstPx = onLayer(first);
-    vec2 lastPx = onLayer(last);
-    vec3 sideFirst = sideOf(first.z, firstPx);
-    vec3 sideLast = sideOf(last.z, lastPx);
-    vec2 startPx = placedBy(firstPx, sideFirst, sideLast);
-    vec2 delta = placedBy(lastPx, sideLast, sideFirst) - startPx;
-    v_front = a_position.x < 0.0 ? sideFirst.x : sideLast.x;
+    // Each end takes its side of the holes, and the piece runs from the one share to the other. The lattice
+    // is a diagram of space, bent by its own law (bent), so the holes' rays do not move it (Ray Image)
+    vec2 startPx = onLayer(first);
+    vec2 delta = onLayer(last) - startPx;
+    v_front = a_position.x < 0.0 ? sideOf(first.z, startPx, 0.0).x : sideOf(last.z, startPx + delta, 0.0).x;
     v_cut = vec2(0.0);
     float len = length(delta);
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
@@ -3165,6 +3245,8 @@ ${RIDE_GLSL}${SIDE_GLSL}
     // How far each end stands, as a share of the black hole's distance, which its side is told by
     float awayOlder = from.z;
     float awayNewer = to.z;
+    // What is laid on the sheet is drawn on a diagram's surface, where the holes' rays do not move it
+    float imaged = 1.0;
     if (u_ride.x > 0.0) {
       // Particles on Sheet: a particle of the flow is laid from its place in the scene, its tilt and its
       // height in the disc with it, as one of the field is: dropped onto the equator, ridden by its height
@@ -3175,6 +3257,7 @@ ${RIDE_GLSL}${SIDE_GLSL}
       float shareOlder = rideShare(olderIn.z);
       float shareNewer = rideShare(newerIn.z);
       if (shareOlder + shareNewer > 0.0) {
+        imaged = 0.0;
         vec3 laidFrom = underneath(olderIn.xy);
         vec3 laidTo = underneath(newerIn.xy);
         // An end nearer than the sheet camera's near plane is cut back to it, the stroke with it
@@ -3215,14 +3298,18 @@ ${RIDE_GLSL}${SIDE_GLSL}
     vec2 start = u_zoom.xy + (from.xy - u_zoom.xy) * u_zoom.z;
     vec2 finish = u_zoom.xy + (to.xy - u_zoom.xy) * u_zoom.z;
     // A particle goes wholly to one side, past a share of its own, as the field's do, each end of its stroke
-    // by its own depth, and an end in front is drawn where its share of the nearer lens shows it
+    // by its own depth, and each end is drawn where the holes' rays show it (Ray Image)
     float own = fract(a_flowSeed.w * 29.0 + a_flowSeed.x * 17.0);
-    vec3 sideOlder = sideOf(awayOlder, start);
-    vec3 sideNewer = sideOf(awayNewer, finish);
+    vec3 sideOlder = sideOf(awayOlder, start, imaged);
+    vec3 sideNewer = sideOf(awayNewer, finish, imaged);
+    if (tornBy(sideOlder, sideNewer)) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
     float frontOlder = sideOlder.x > own ? 1.0 : 0.0;
     float frontNewer = sideNewer.x > own ? 1.0 : 0.0;
-    start = placedBy(start, sideOlder * frontOlder, sideNewer * frontNewer);
-    vec2 delta = placedBy(finish, sideNewer * frontNewer, sideOlder * frontOlder) - start;
+    start += sideOlder.yz;
+    vec2 delta = finish + sideNewer.yz - start;
     v_cut = vec2(0.0);
     float len = length(delta);
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);

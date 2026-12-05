@@ -37,6 +37,7 @@ import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_SECONDS } from './
 import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
+import { RAY_IMAGE_SIDE, RAY_IMAGE_TEXTURE_UNIT, rayImageTable } from './ray_image'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_SEED_FLOATS, FLOW_VERTEX_COUNT, createFlowCorners, createFlowSeeds, type FlowSettings } from './flows'
@@ -838,7 +839,7 @@ function setUniform4f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: nu
 }
 
 // The uniforms every line program takes its side of the holes by (SIDE_GLSL)
-type SideUniforms = Record<'side' | 'sideMain' | 'sideSecond' | 'sideBend' | 'sideShape', CachedUniform>
+type SideUniforms = Record<'side' | 'sideMain' | 'sideSecond' | 'sideEye' | 'sideShape', CachedUniform>
 
 function getUniforms<T extends string> (gl: WebGL2RenderingContext, program: WebGLProgram, names: readonly T[]) {
   const uniforms = {} as Record<T, CachedUniform>
@@ -991,7 +992,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   const fadeUniforms = getUniforms(gl, fadeProgram, ['fade'] as const)
   const particleUniforms = getUniforms(gl, particleProgram, ['floor', 'resolution', 'pixelRatio', 'center', 'flight', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'tint', 'shiftToward', 'shiftAway', 'zoom', 'zoomFrom'] as const)
-  const orbitUniforms = getUniforms(gl, orbitProgram, ['resolution', 'zoom', 'orbit', 'dimmed', 'turnX', 'turnY', 'turnZ', 'orbitFrom', 'side', 'sideMain', 'sideSecond', 'sideBend', 'sideShape'] as const)
+  const orbitUniforms = getUniforms(gl, orbitProgram, ['resolution', 'zoom', 'orbit', 'dimmed', 'turnX', 'turnY', 'turnZ', 'orbitFrom', 'side', 'sideMain', 'sideSecond', 'sideEye', 'sideShape'] as const)
   const COMPOSITE_UNIFORMS = [
     'background', 'resolution', 'pixelRatio', 'time', 'hole', 'horizon', 'einstein', 'falloff', 'falloffPivot', 'lensCore', 'maxBend', 'lensReach', 'lensBubble', 'twistLimit', 'swirl', 'absorption', 'trace', 'spin', 'disc', 'discLook', 'discX', 'discY', 'discAxis', 'horizonGrid', 'horizonAxis', 'horizonTurn', 'horizonLook', 'companionGrid', 'companionHole', 'whiteHole', 'whiteColor', 'ring',
     'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringLine', 'ringGlowShape', 'ringColor', 'ringApproaching', 'ringReceding',
@@ -1017,11 +1018,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   ] as const)
 
   const latticeUniforms = getUniforms(gl, latticeProgram, [
-    'resolution', 'zoom', 'row0', 'row1', 'row2', 'shift', 'vanish', 'hole', 'companion', 'lattice', 'anchor', 'color', 'fade', 'side', 'sideMain', 'sideSecond', 'sideBend', 'sideShape'
+    'resolution', 'zoom', 'row0', 'row1', 'row2', 'shift', 'vanish', 'hole', 'companion', 'lattice', 'anchor', 'color', 'fade', 'side', 'sideMain', 'sideSecond', 'sideEye', 'sideShape'
   ] as const)
 
   const flowUniforms = getUniforms(gl, flowProgram, [
-    'resolution', 'zoom', 'place', 'turnX', 'turnY', 'turnZ', 'law', 'shape', 'draw', 'style', 'path', 'arms', 'age', 'light', 'ride', 'rideShape', ...SHEET_UNIFORMS, 'inPlaneU', 'inPlaneV', 'inPlaneH', 'flowFrom', 'side', 'sideMain', 'sideSecond', 'sideBend', 'sideShape'
+    'resolution', 'zoom', 'place', 'turnX', 'turnY', 'turnZ', 'law', 'shape', 'draw', 'style', 'path', 'arms', 'age', 'light', 'ride', 'rideShape', ...SHEET_UNIFORMS, 'inPlaneU', 'inPlaneV', 'inPlaneH', 'flowFrom', 'side', 'sideMain', 'sideSecond', 'sideEye', 'sideShape'
   ] as const)
   const bloomDownUniforms = getUniforms(gl, bloomDownProgram, ['source', 'texel', 'target', 'bright'] as const)
   const bloomUpUniforms = getUniforms(gl, bloomUpProgram, ['texel', 'target', 'weight'] as const)
@@ -1082,10 +1083,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     return discProgram
   }
-  // The line programs read a spinning hole's outline in the band behind it
+  // The line programs read a spinning hole's outline in the band behind it, and what the holes' rays add
+  // to matter near them (Ray Image)
   for (const program of [orbitProgram, latticeProgram, flowProgram]) {
     gl.useProgram(program)
     gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), SHADOW_TEXTURE_UNIT)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), RAY_IMAGE_TEXTURE_UNIT)
   }
   // The sheet reads the light front's delay field
   gl.useProgram(gridProgram)
@@ -1161,6 +1164,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // The light front's delay field: a row of radii for each angle, half floats, read between the nodes
   const flashTexture = createLinearTexture(FLASH_TEXTURE_UNIT)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, 0, gl.RED, gl.FLOAT, null)
+  // Ray Image's table (ray_image.ts): a texel stands in until matter is first drawn where a hole's rays show
+  // it, so the samplers always read a whole texture; then half floats, read between the table's points. Its
+  // sums (some 15 ms, once a page) are done here, before the first frame, so the frame in which a hole first
+  // stands in 3D does not wait for them
+  const rayTexture = createLinearTexture(RAY_IMAGE_TEXTURE_UNIT)
+  let raySent = false
+  rayImageTable()
   // A planet's map: a texel of the ocean's deep blue until the page hands the map over (setPlanetMap). It
   // wraps round in longitude and is read through its smaller levels, so a small planet does not shimmer
   const planetTexture = createLinearTexture(PLANET_TEXTURE_UNIT)
@@ -1520,18 +1530,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // The side a line program's piece takes of the holes (SIDE_GLSL): `front` 1 while the layer in front of
   // them is bound beside the layer of lines, Front Depth, the nearer hole's reach and how it lets go, and the
-  // two shadows where the layers of lines hold them, at the camera's zoom, with the two lenses' Einstein
-  // radii, Front Bend and Between Bend, Front Curve and a spinning hole's outline (BEHIND_GLSL). `depth`
-  // turns the step's measure of a hole's distance from the camera into the shader's own
-  function sendSides (u: SideUniforms, front: number, step: StepSettings, depth: number) {
+  // two shadows where the layers of lines hold them, at the camera's zoom, with Front Curve and a spinning
+  // hole's outline, and for Ray Image (`image` of it: 0 for the lattice, a diagram the rays do not move)
+  // the camera as the layer has it and Image Reach (BEHIND_GLSL). `depth` turns the step's measure of a
+  // hole's distance from the camera into the shader's own
+  function sendSides (u: SideUniforms, front: number, step: StepSettings, depth: number, image = 1) {
     const scale = ratio * layerZoom
-    setUniform4f(gl, u.side, front, step.frontDepth * depth, step.frontReach, step.frontLetGo)
-    setUniform4f(gl, u.sideBend, step.frontBend, step.frontBetween, step.holeEinstein * scale, step.companionEinstein * scale)
-    setUniform3f(gl, u.sideShape, step.frontPower, step.spinShape, step.spinTurn)
-    const main = u.sideMain
-    const second = u.sideSecond
     const x = layerZoomX * ratio
     const y = layerZoomY * ratio
+    setUniform4f(gl, u.side, front, step.frontDepth * depth, step.frontReach, step.frontLetGo)
+    setUniform4f(gl, u.sideEye, x + (step.vanishX * ratio - x) * layerZoom, y + (step.vanishY * ratio - y) * layerZoom, step.focal * scale, step.rayImage * image)
+    setUniform4f(gl, u.sideShape, step.frontPower, step.spinShape, step.spinTurn, step.rayReach)
+    const main = u.sideMain
+    const second = u.sideSecond
     if (step.holeSeen > 0) {
       setUniform4f(gl, main, x + (step.holeX * ratio - x) * layerZoom, y + (step.holeY * ratio - y) * layerZoom, step.holeSeen * scale, step.holeFront * depth)
     } else {
@@ -1608,7 +1619,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, u.fade, lattice.fadeFrom, lattice.farthest, lattice.gone)
     // The lattice's depth is in scene units, pivot / focal of them in a CSS pixel
     const sceneUnits = lattice.pivot / Math.max(lattice.focal, 1)
-    sendSides(u, front, step, sceneUnits)
+    sendSides(u, front, step, sceneUnits, 0)
     const light = lattice.brightness * lattice.gain
     setUniform4f(gl, u.color, Math.min(color.r * light, 1), Math.min(color.g * light, 1), Math.min(color.b * light, 1), 1)
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.latticeLine)
@@ -1765,6 +1776,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 1, SHADOW_SAMPLES, 1, gl.RED, gl.FLOAT, settings.companionShape.table)
       gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
     }
+  }
+
+  // Ray Image's table, sent the first time a step draws matter where the holes' rays show it: before the
+  // field's step, which reads it in a frame that is not shown too
+  function sendRayImage (step: StepSettings) {
+    if (raySent || !(step.rayImage > 0)) return
+    raySent = true
+    gl.activeTexture(gl.TEXTURE0 + RAY_IMAGE_TEXTURE_UNIT)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, 0, gl.RED, gl.FLOAT, rayImageTable())
+    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
   }
 
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
@@ -2194,6 +2215,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       // The field is stepped on the graphics card, and what it left lights the photon ring
       sendShadows(frame.composite)
+      sendRayImage(frame.step)
       field.step(frame)
       field.lightRing(frame)
       ringLit = field.ringKept && frame.step.ringEnergy !== null
@@ -2658,6 +2680,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(planetTexture)
     gl.deleteTexture(ringTexture)
     gl.deleteTexture(shadowTexture)
+    gl.deleteTexture(rayTexture)
     gl.deleteTexture(flashTexture)
     gl.deleteBuffer(quadBuffer)
     field.dispose()

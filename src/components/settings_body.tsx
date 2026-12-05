@@ -182,10 +182,12 @@ function SettingsBody () {
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
+          {/* Matter near a hole drawn where the hole's rays show it */}
+          <SettingSlider field="threeDImage" />
           <SettingsFine>
             {/* How the camera gets into 3D, where it looks and stands beyond its circle and how it sways, the
-              column of the field, then how the lens takes over what lies behind the holes and how what stands
-              in front of them is laid over them */}
+              column of the field, then how the lens takes over what lies behind the holes, how far from a hole
+              matter is drawn at its image and how what stands in front of the holes is laid over them */}
             <SettingSlider field="threeDEase" />
             <SettingsGroup label="Look">
               <SettingSlider field="cameraLookYaw" />
@@ -211,8 +213,7 @@ function SettingsBody () {
             <SettingsGroup label="Front Layers">
               <SettingSlider field="threeDFrontDepth" />
               <SettingSlider field="threeDFrontCurve" />
-              <SettingSlider field="threeDFrontBend" />
-              <SettingSlider field="threeDFrontBetween" />
+              <SettingSlider field="threeDImageReach" />
               <SettingSlider field="threeDFrontReach" />
               <SettingSlider field="threeDFrontReachBare" />
               <SettingSlider field="threeDFrontLetGo" />

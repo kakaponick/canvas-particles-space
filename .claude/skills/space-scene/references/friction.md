@@ -312,6 +312,26 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### The pass bench found no clock, then read zeros (2026-12-06)
+- Wanted / got: `bench.mjs passes` on master's build and a branch's, three times in turn; fourteen runs of
+  eighteen ended in "this browser gives no EXT_disjoint_timer_query_webgl2", the four that answered were
+  still in the opening (the strokes stamped into one target, no hole in 3D yet), and with the wait for the
+  opening raised to 40 s every pass of both builds read 0.0 us.
+- Cause: the first is a scene that had not drawn: in a fresh profile the programs' cold compile took 14 to
+  34 s here, the bench waits 9.5 s, and the timer is asked for at the first draw, so "no timer" says
+  "nothing drew". The second is not traced: every run whose strokes went into two targets (the default
+  scene once its hole stands in 3D) read 0.0, master's build too, and another agent's film was playing on
+  the operator's screen on the same card (`screen.mjs status` named it), which one agent cannot stop for
+  another.
+- Now: read that error as a page that had not drawn yet, and time one pass without the queries: a throwaway
+  that loads the build as the bench does, takes the turn alone (`takeTurn(what, say, { alone: true })`, the
+  options third) and wraps the pass between two read-backs of one pixel from a framebuffer of its own
+  (`readPixels` waits for the card; `gl.finish()` returns at once in Chrome), builds in turn, medians. The
+  step so read, read-backs included: 1.8 to 1.9 ms at 24 000 particles, 5.4 to 6.4 ms at 200 000. Still
+  missing: the bench waiting for the first draw and saying "the scene never drew" when it did not, and a
+  timing that survives a busy card.
+- Where: `scripts/bench.mjs passes`, `scripts/pass_timer.js`, `scripts/turn.mjs`.
+
 ### The pass bench lost the card's clock in the middle of a series (2026-12-06)
 - Wanted / got: five runs each of master's build and the change's with Bloom on, in turn; got one good run
   of the control and two of the change, then "this browser gives no EXT_disjoint_timer_query_webgl2" from

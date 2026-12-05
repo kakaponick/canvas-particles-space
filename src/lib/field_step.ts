@@ -55,7 +55,7 @@ const STEP_KEYS = [
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'speedGlow', 'speedKnee', 'revealRadius', 'revealX',
   'revealY', 'revealFeather', 'opacityScale', 'threeD', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
   'companionWorldY', 'companionWorldZ', 'endFade', 'frontAway', 'frontDepth', 'frontReach', 'holeSeen', 'companionSeen', 'holeFront', 'companionFront',
-  'frontLetGo', 'frontPower', 'frontBend', 'frontBetween', 'holeEinstein', 'companionEinstein', 'spinShape', 'spinTurn', 'redshift', 'lightSpread', 'sizeSpread', 'rideStretch', 'sheetOrbit',
+  'frontLetGo', 'frontPower', 'rayImage', 'rayReach', 'spinShape', 'spinTurn', 'redshift', 'lightSpread', 'sizeSpread', 'rideStretch', 'sheetOrbit',
   'relativity', 'orbitShare', 'orbitRadius', 'orbitSpread', 'orbitThick', 'orbitScatter', 'orbitSecond', 'orbitEscape', 'orbitSense', 'viscosity',
   'holeVelX', 'holeVelY', 'holeVelZ', 'companionVelX', 'companionVelY', 'companionVelZ', 'doppler', 'beam', 'shiftTint',
   'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstSpread', 'burstSeed'
@@ -1243,8 +1243,10 @@ ${SHAPE_SPOT_GLSL}
   // within Front Depth behind that it stays in front while the share seen through the lens there is below
   // the particle's own (ownShare). The renderer draws what is in front into the layer the lens does not
   // bend: the opacity is written below 0 when the start is in front, and a stroke whose two ends are on two
-  // sides crosses to the other layer where the boundary passes between them. An end in front that Front
-  // Bend or Between Bend takes is drawn where the nearer lens shows it (behindShares in BEHIND_GLSL)
+  // sides crosses to the other layer where the boundary passes between them. With Ray Image an end within
+  // Image Reach of a hole is drawn in front whatever its depth, where the hole's rays show it: its primary
+  // image (rayMove in BEHIND_GLSL; ray_image.ts holds the law). What a shape holds is laid on the screen
+  // where the shape has it, and what lives on the sheet on a diagram's surface: the rays move neither
   void stroke (vec2 start, vec2 end, vec2 away, float distanceFactor, vec3 inFrom, vec3 inTo, float shown, float own, float fromBlast) {
     float depthFactor = 1.0 - distanceFactor * s_depthFade;
     float lineWidth = max((1.0 - distanceFactor) * s_lineWidth, s_minLineWidth);
@@ -1328,22 +1330,37 @@ ${SHAPE_SPOT_GLSL}
       vec4 mainHole = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
       vec4 secondHole = vec4(s_companionX, s_companionY, s_companionSeen, s_companionFront);
       vec4 band = vec4(s_frontDepth, s_frontReach, s_frontLetGo, s_frontPower);
-      vec4 bend = vec4(s_frontBend, s_frontBetween, s_holeEinstein, s_companionEinstein);
       vec2 spin = vec2(s_spinShape, s_spinTurn);
-      vec3 first = behindShares(away.x, start, mainHole, secondHole, band, bend, spin);
-      vec3 last = behindShares(away.y, end, mainHole, secondHole, band, bend, spin);
+      vec2 behind = vec2(0.0);
+      vec4 shifted = vec4(0.0);
+      // Each end's share seen through the lens, and with Ray Image the way the holes' rays move it and the
+      // share of it that is theirs, which is drawn in front
+      bool imaged = s_rayImage > 0.0 && !sheetLaid && look.y < CLAIMED;
+      vec3 eye = vec3(s_vanishX, s_vanishY, s_focal);
+      vec3 ray = vec3(s_rayImage, s_rayReach, s_frontLetGo);
+      for (int i = 0; i < 2; i++) {
+        vec2 at = i == 0 ? start : end;
+        float depth = i == 0 ? away.x : away.y;
+        float share = behindShare(depth, at, mainHole, secondHole, band, spin);
+        if (imaged) {
+          vec3 by = rayMove(at, depth, mainHole, secondHole, eye, ray, spin);
+          share *= 1.0 - by.z;
+          if (i == 0) shifted.xy = by.xy;
+          else shifted.zw = by.xy;
+        }
+        if (i == 0) behind.x = share;
+        else behind.y = share;
+      }
+      // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn
+      if (rayTorn(shifted.xy, shifted.zw, max(s_holeSeen, s_companionSeen))) return;
+      start += shifted.xy;
+      end += shifted.zw;
       // Below 0 at an end in front; between two ends on two sides the boundary is where this passes 0
       float ownSide = max(ownShare(), 0.000001);
-      float before = first.x - ownSide;
-      float after = last.x - ownSide;
+      float before = behind.x - ownSide;
+      float after = behind.y - ownSide;
       front = before < 0.0;
       if (front != (after < 0.0)) cut = clamp(before / (before - after), 0.001, 0.999);
-      // A stroke any of which is in front is drawn where the nearer lens shows it, an end behind bent as the
-      // other end is, so a stroke that crosses does not reach from the one place to the other
-      if (min(before, after) < 0.0) {
-        start = bentBy(start, before < 0.0 ? first : last, mainHole, secondHole, bend);
-        end = bentBy(end, after < 0.0 ? last : first, mainHole, secondHole, bend);
-      }
     }
     segment = vec4(start, end);
     style = vec4(lineWidth, front ? -opacity : opacity, cut, strokeShift);

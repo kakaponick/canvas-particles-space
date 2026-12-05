@@ -306,18 +306,18 @@ export interface StepSettings {
   holeFront: number
   companionFront: number
   // How far from the nearer hole's centre on the picture, in radii of its shadow, its lens takes what stands
-  // behind it and before the farther hole, and the multiple of that by which it lets go
+  // behind it and before the farther hole, and the multiple of a reach by which it lets go (that one, and
+  // Image Reach)
   frontReach: number
   frontLetGo: number
   // The power the thin lens's share across Front Depth is raised to (Front Curve)
   frontPower: number
-  // The share of the band behind the nearer hole (Front Bend), and of what stands between two holes (Between
-  // Bend), drawn once in front where the nearer lens alone, bent by its share, shows it; the two holes'
-  // Einstein radii on the screen, CSS pixels (0 without a lens)
-  frontBend: number
-  frontBetween: number
-  holeEinstein: number
-  companionEinstein: number
+  // Ray Image: the share of the way to its primary image, where a hole's rays show it, that matter near a
+  // hole is drawn at (ray_image.ts; 0 while nothing can be in front, with the lens off, and for matter
+  // drawn at its straight projection), and how far from a hole that reaches, in the hole's radii, by the
+  // true distance (Image Reach)
+  rayImage: number
+  rayReach: number
   // 1 while the main hole spins and something can stand in front of it: the band reads its shadow's
   // outline (kerr_shadow.ts), turned spinTurn radians on the picture
   spinShape: number
@@ -596,10 +596,8 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     frontReach: 1.5,
     frontLetGo: 2,
     frontPower: 1,
-    frontBend: 0,
-    frontBetween: 0,
-    holeEinstein: 0,
-    companionEinstein: 0,
+    rayImage: 0,
+    rayReach: 6,
     spinShape: 0,
     spinTurn: 0,
     ride: 0,

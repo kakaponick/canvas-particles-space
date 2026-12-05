@@ -4,6 +4,7 @@
 // them again with the rest.
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
 // those newborns go up once (`fieldBorn`). After that a particle is the card's: nothing of it is read back.
+import { RAY_IMAGE_TEXTURE_UNIT } from './ray_image'
 import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
@@ -225,6 +226,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   }
   gl.useProgram(stepProgram)
   gl.uniform1i(uniform('u_behindShape'), SHADOW_TEXTURE_UNIT)
+  gl.uniform1i(uniform('u_rayImage'), RAY_IMAGE_TEXTURE_UNIT)
   gl.uniform1i(uniform('u_shapePoints'), SHAPE_TEXTURE_UNIT)
   gl.uniform1i(uniform('u_shapeTally'), SHAPE_TALLY_TEXTURE_UNIT)
   const censusUniforms = {
