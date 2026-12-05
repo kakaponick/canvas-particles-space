@@ -118,6 +118,7 @@ export interface ParticleState extends FlowState {
   ringStarSides: number
   // How quickly the black hole catches up with its target, radians per second
   followFrequency: number
+  followDamping: number
   // Static background stars: brightness, share of grid cells holding a star, grid cell size in CSS pixels
   starsBrightness: number
   starDensity: number
@@ -136,12 +137,18 @@ export interface ParticleState extends FlowState {
   cosmicWebGalaxies: number
   cosmicWebSize: number
   cosmicWebHole: number
+  cosmicWebFill: number
+  cosmicWebClusters: number
+  cosmicWebVoids: number
+  cosmicWebSuper: number
+  cosmicWebSuperContrast: number
   cosmicWebColor: string
   plasma: number
   plasmaRadius: number
   plasmaDepth: number
   plasmaGrain: number
   plasmaMottle: number
+  plasmaWall: number
   plasmaBoil: number
   plasmaColor: string
   plasmaHotColor: string
@@ -354,7 +361,10 @@ export interface ParticleState extends FlowState {
   gridFrontField: number
   gridFrontFieldEven: number
   gridFrontFieldLine: number
+  gridFrontFieldWidth: number
   gridFrontColor: string
+  gridFrontGhostColor: string
+  gridFrontFieldColor: string
   // The flash's photons, light itself on the paths of light past the hole: their brightness (0: none), how
   // many, how far back their trails reach, the strokes' width, the run a taken photon fades over, their colour
   gridFrontPhotons: number
@@ -370,6 +380,7 @@ export interface ParticleState extends FlowState {
   gridBeamRun: number
   gridBeamTrail: number
   gridBeamWidth: number
+  gridBeamFade: number
   gridBeamColor: string
   // Sheet Marks (sheet_marks.ts): the traced path of light and its straight twin, the spin's axis, the drag's rings
   lightPath: number
@@ -513,6 +524,7 @@ export interface ParticleState extends FlowState {
   orbitSpeed: number
   orbitTrail: number
   orbitStarSize: number
+  orbitBrightness: number
   // How the orbits are made and held: how hard the hole's spin swings them, as a multiple of what the spin
   // gives; how much they differ from the size and the eccentricity set; the closest a new orbit comes and
   // the distance at which a star has escaped, both in Schwarzschild radii; seconds a new star takes to light up
@@ -605,6 +617,9 @@ export interface ParticleState extends FlowState {
   // swings round the black hole
   cameraFloat: number
   cameraBank: number
+  cameraFloatRate: number
+  cameraBankLag: number
+  cameraBankMax: number
   // Where the 3D camera stands and looks beyond its circle: degrees it rolls (positive turns the picture
   // anticlockwise), degrees its head turns right and up from the black hole, and black hole radii it moves
   // right, up and in toward what it circles
@@ -736,6 +751,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   ringStarSpread: 0.2,
   ringStarSides: 0.5,
   followFrequency: 6,
+  followDamping: 1,
   starsBrightness: 1,
   starDensity: 0.12,
   starCell: 26,
@@ -746,12 +762,18 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   cosmicWebGalaxies: 24,
   cosmicWebSize: 0.12,
   cosmicWebHole: 0,
+  cosmicWebFill: 0.42,
+  cosmicWebClusters: 2,
+  cosmicWebVoids: 0.03,
+  cosmicWebSuper: 3.1,
+  cosmicWebSuperContrast: 1,
   cosmicWebColor: '#ffe6c8',
   plasma: 0,
   plasmaRadius: 40,
   plasmaDepth: 3,
   plasmaGrain: 18,
   plasmaMottle: 0.35,
+  plasmaWall: 0.55,
   plasmaBoil: 0.3,
   plasmaColor: '#ff9a4a',
   plasmaHotColor: '#fff2e0',
@@ -915,7 +937,10 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridFrontField: 0,
   gridFrontFieldEven: 0,
   gridFrontFieldLine: 0,
+  gridFrontFieldWidth: 2,
   gridFrontColor: '#fff1c8',
+  gridFrontGhostColor: '#d9ebff',
+  gridFrontFieldColor: '#ffffff',
   gridFrontPhotons: 0,
   gridPhotonCount: 2048,
   gridPhotonTrail: 2,
@@ -929,6 +954,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridBeamRun: 0,
   gridBeamTrail: 3,
   gridBeamWidth: 3,
+  gridBeamFade: 1,
   gridBeamColor: '#ffd27a',
   lightPath: 0,
   lightPathRun: 1,
@@ -1044,6 +1070,9 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   cameraSpin: 0,
   cameraFloat: 0.3,
   cameraBank: 0.08,
+  cameraFloatRate: 1,
+  cameraBankLag: 0.4,
+  cameraBankMax: 90,
   cameraRoll: 0,
   cameraLookYaw: 0,
   cameraLookPitch: 0,
@@ -1095,6 +1124,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   orbitSpeed: 1,
   orbitTrail: 8,
   orbitStarSize: 5,
+  orbitBrightness: 1,
   orbitDrag: 1,
   orbitSizeSpread: 0.8,
   orbitEccentricitySpread: 0.4,

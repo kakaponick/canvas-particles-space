@@ -741,6 +741,7 @@ export const compositeFragmentShaderSource = `
   uniform vec3 u_dustMotion;       // the way the dust is read from as it drifts, how fast the blast's push eases off (a rate for exp2)
   uniform vec3 u_dustNoise;        // the clouds' layers of noise (a share brings the last in partly), how much finer and how much fainter each is than the last
   uniform vec2 u_dustWarp;         // how far the slower noise curls the clouds, and how fine it is as a multiple of their size
+  uniform vec4 u_dustCloud;        // the width of a cloud's edge in the noise's own range, how much a thick cloud outshines a thin one, the grain's share of the light and its fineness against the last layer
   uniform float u_echoTintEase;    // the light's share of struck dust's colour is the freshness of its glow to this power
   uniform vec3 u_dustFlare;        // the flare at the matter front: widths of the front outside its middle, its thinness (a rate for exp2), the share of the light's colour in it
   uniform sampler2D u_orbitTrails; // the orbiting stars and the traces they leave
@@ -750,11 +751,14 @@ export const compositeFragmentShaderSource = `
   uniform vec4 u_front;            // 1 while something can stand in front of the holes (0 leaves both layers unread), 1 while the second holds lines; Front Add, the share of the light in front added to what is there instead of the brighter of the two; Front Waves, the share of the waves' and the matter front's slide the light in front takes
   uniform float u_web;             // the cosmic web's brightness; 0 turns it off
   uniform float u_webHole;         // the radius round the sky's centre the web fades inside, CSS pixels (0: none)
+  uniform vec4 u_webMix;           // the share of galaxy places that hold a galaxy at a density of 1, the light of the clusters where three walls meet, the density of the voids, how far the superclusters set rich filaments apart from bare ones
+  uniform float u_webSuper;        // how many voids across a supercluster's cell is
   uniform vec4 u_webShape;         // a void's width in CSS pixels, the filaments' half width as a share of it, galaxy places across a void, a galaxy's width as a share of the gap between places
   uniform vec3 u_webColor;
   uniform float u_plasma;          // brightness of the primordial plasma beyond the last scattering surface (0: none)
   uniform vec4 u_plasmaShape;      // the wall's radius round the sky's centre and how far past it the plasma is hottest, CSS pixels; its mottles' size in CSS pixels and their share of its light
   uniform float u_plasmaBoil;      // how fast the mottles change, in their own sizes a second
+  uniform float u_plasmaWall;      // the plasma's light at its wall, as a share of its light where it is hottest
   uniform vec3 u_plasmaColor;      // the plasma at the wall, as it is seen there
   uniform vec3 u_plasmaHot;        // the plasma where it is hottest
   uniform float u_skyGrid;        // brightness of the flat grid on the sky behind the hole; 0 turns it off
@@ -896,8 +900,8 @@ export const compositeFragmentShaderSource = `
     // slides the level the clouds start at, from haze everywhere to a few thin wisps
     n *= 0.875 / total;
     float edge = mix(0.2, 0.62, u_dustThreshold);
-    float cloud = smoothstep(edge, edge + 0.22, n);
-    return cloud * (0.45 + 0.55 * cloud) * (0.7 + 0.3 * valueNoise(p * 1.7));
+    float cloud = smoothstep(edge, edge + u_dustCloud.x, n);
+    return cloud * (1.0 - u_dustCloud.y + u_dustCloud.y * cloud) * (1.0 - u_dustCloud.z + u_dustCloud.z * valueNoise(p * u_dustCloud.w));
   }
 
   // How far the camera's lens splits red from blue at a pixel: Lens Fringe at the corners, towards the
@@ -950,12 +954,13 @@ ${DENT_GLSL}
   }
 
   // The cosmic web's density at a place of it, in voids: galaxies on the walls between voids (filaments, in a
-  // slice) and thickest where three meet (clusters), a few in the voids; and a foam three times larger over it,
-  // the superclusters, so some filaments are rich and others nearly bare, as the surveys show
+  // slice) and thickest where three meet (clusters, Cluster Light), a few in the voids (Void Galaxies); and a
+  // foam Supercluster Size times larger over it, the superclusters, so some filaments are rich and others
+  // nearly bare, as the surveys show, by Supercluster Contrast (0: every filament alike)
   float webDensity (vec2 p) {
     vec2 fine = webFoam(p, u_webShape.y);
-    vec2 coarse = webFoam(p / 3.1 + vec2(13.7, 5.3), 0.22);
-    return (0.6 * fine.x + 2.0 * fine.y + 0.03) * (0.35 + 0.65 * coarse.x + 0.9 * coarse.y);
+    vec2 coarse = webFoam(p / u_webSuper + vec2(13.7, 5.3), 0.22);
+    return (0.6 * fine.x + u_webMix.y * fine.y + u_webMix.z) * mix(1.0, 0.35 + 0.65 * coarse.x + 0.9 * coarse.y, u_webMix.w);
   }
 
   // The cosmic web's light at a point of the picture, CSS pixels from the sky's centre. Its galaxies stand at the
@@ -964,14 +969,13 @@ ${DENT_GLSL}
   // so the web's light per area is the same at every scale, as a real one's is, and a level whose places come
   // within a few pixels is drawn as that same light spread evenly, then the whole web once a void is
   const float WEB_GAIN = 8.0;
-  const float WEB_KEPT = 0.42;
   vec3 cosmicWeb (vec2 fromCentre) {
     float voidPx = u_webShape.x;
     vec2 p = fromCentre / voidPx + vec2(37.13, 91.71);
     float density = webDensity(p);
     float k = u_webShape.w;
     // The average a place gives, its light spread over its square: the mean of glow is 0.5
-    float mean = WEB_KEPT * 0.5 * 3.14159 * k * k;
+    float mean = u_webMix.x * 0.5 * 3.14159 * k * k;
     float light = 0.0;
     float across = u_webShape.z;
     float bright = 1.0;
@@ -983,7 +987,7 @@ ${DENT_GLSL}
         vec2 q = p * across;
         vec2 place = floor(q);
         vec2 at = place + 0.2 + 0.6 * vec2(hash12(place + 3.1 + float(level) * 71.0), hash12(place + 8.7 + float(level) * 53.0));
-        float kept = step(hash12(place + 5.3 + float(level) * 29.0), WEB_KEPT * webDensity(at / across));
+        float kept = step(hash12(place + 5.3 + float(level) * 29.0), u_webMix.x * webDensity(at / across));
         float glow = 0.25 + 0.75 * pow(hash12(place + 19.7 + float(level) * 13.0), 3.0) * 2.0;
         float r = k * placePx;
         float rd = max(r, 0.7);
@@ -994,8 +998,10 @@ ${DENT_GLSL}
       across *= 4.0;
       bright *= 0.5;
     }
-    // A void a few pixels across: the even glow of the web's average density
-    light = mix(light, (0.03 + 1.4 * u_webShape.y) * mean * 1.5, smoothstep(10.0, 3.0, voidPx));
+    // A void a few pixels across: the even glow of the web's average density, the voids' and 1.4 filament
+    // widths' worth at Cluster Light 2, of which the walls give six tenths and the clusters four (measured
+    // over the foam at the usual width)
+    light = mix(light, (u_webMix.z + (0.83 + 0.285 * u_webMix.y) * u_webShape.y) * mean * 1.5, smoothstep(10.0, 3.0, voidPx));
     // Room in the middle for a map laid over it
     if (u_webHole > 0.0) light *= smoothstep(0.6 * u_webHole, u_webHole, length(fromCentre));
     return u_webColor * light * WEB_GAIN;
@@ -1039,7 +1045,7 @@ ${DENT_GLSL}
     float n = 0.5 * valueNoise3(vec3(p, boil)) + 0.3 * valueNoise3(vec3(p * 2.13 + 7.1, boil * 1.7))
       + 0.2 * valueNoise3(vec3(p * 4.37 + 3.7, boil * 2.3));
     float mottle = 1.0 + u_plasmaShape.w * (2.0 * n - 1.0);
-    return mix(u_plasmaColor, u_plasmaHot, heat) * (0.55 + 0.45 * heat) * mottle * wall;
+    return mix(u_plasmaColor, u_plasmaHot, heat) * mix(u_plasmaWall, 1.0, heat) * mottle * wall;
   }
 
   vec3 hash33 (vec3 p) {
@@ -1112,6 +1118,8 @@ ${DENT_GLSL}
       // The next layer grows in the broad band round this one's ridge, not in its thin line alone, so its
       // veins run on beside the ridge as lines rather than show through it as dots
       weight = clamp(broad * broad * weight * u_neutronPlasma.y, 0.0, 1.0);
+      // How much finer and fainter each layer is, and the limb's cube below, are constants for the frame's
+      // time: as uniforms they cost the composite pass of a scene with no star (docs/frame_cost.md)
       q = q * 2.03 + vec3(1.7, 9.2, 4.1);
       cell /= 2.03;
       share *= 0.6;
@@ -1152,6 +1160,7 @@ ${DENT_GLSL}
     float sun = dot(n, u_planetSun.xyz);
     vec3 light = ground * (u_planet.z + (1.0 - u_planet.z) * max(sun, 0.0));
     if (u_planet.w > 0.0) {
+      // The power is a constant for the frame's time, as the neutron star's are (docs/frame_cost.md)
       float slant = pow(1.0 - n.z, 2.5);
       light = mix(light, pow(u_planetHaze, vec3(2.2)) * smoothstep(-0.3, 0.6, sun), clamp(u_planet.w * slant, 0.0, 1.0));
     }
@@ -1294,6 +1303,8 @@ ${DENT_GLSL}
     float brightness = hash12(key + 3.7);
     float twinkle = u_starLook.y + u_starLook.z * sin(u_time * (u_starLook.w * (2.0 + 3.0 * brightness)) + presence * 400.0);
     vec3 tint = mix(u_starWarm.rgb, u_starCool.rgb, hash12(key + 29.0));
+    // The square is a constant for the frame's time: this runs for every star of every pixel, the hottest
+    // loop of the pass (docs/frame_cost.md)
     return tint * exp(-d * d / u_starLook.x) * (u_starWarm.a + u_starCool.a * brightness * brightness) * twinkle * (1.0 + flare);
   }
 

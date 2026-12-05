@@ -827,6 +827,7 @@ that precess, faster the closer they come, as around a real black hole. They cir
 | Shape of the orbits | `orbitSize`, `orbitEccentricity` |
 | Rate of their time; the sign is the direction | `orbitSpeed` |
 | How long a trace stays lit, and its width | `orbitTrail`, `orbitStarSize` |
+| The light of the stars and their traces | `orbitBrightness` |
 | How much the orbits differ from the size and the stretch set | `orbitSizeSpread`, `orbitEccentricitySpread` |
 | The widest an orbit's plane is tipped out of the hole's equator | `orbitInclination` |
 | How the tilts are drawn up to it, and the arc of the equator the orbits are tipped about | `orbitTiltSky`, `orbitNodeSpread` |
@@ -1012,8 +1013,10 @@ straight-on (section 11).
 | The sheet in the picture: the share of it behind the holes drawn through the lens, and how its pose turns while 3D eases in | `gridLensed`, `gridEaseTurn` |
 | The sheet's light: how many times brighter a line is at a throat and how close to it that glow keeps; the light the holes shed on it, where it falls to half, and its colour | `gridThroatGlow`, `gridThroatCurve`, `gridLight`, `gridLightReach`, `gridLightColor` |
 | A flash running over the sheet's lines: its band's brightness (0 is off), where it flashed (the main well's radii, x right, y away, as a film's sheet places), how long its light has run, the band's width and its rising share, a ghost ring where the light would be with no hole, a train of flashes and the run between them, the hole's pull on light, the zone it ends at and that zone's dashed edge, and its colour | `gridFront`, `gridFrontX`, `gridFrontY`, `gridFrontRun`, `gridFrontWidth`, `gridFrontLead`, `gridFrontGhost`, `gridFrontPulses`, `gridFrontPulseGap`, `gridFrontStrength`, `gridFrontField`, `gridFrontFieldEven`, `gridFrontFieldLine`, `gridFrontColor` |
+| The ghost ring's colour; the width and the colour of the dashed circle at the field's edge | `gridFrontGhostColor`, `gridFrontFieldWidth`, `gridFrontFieldColor` |
 | The flash's light as photons on the paths of light past the hole: their brightness (0 is off), how many, how far their trails reach back (radii of run), the strokes' width, the run a fallen photon fades over, and their colour | `gridFrontPhotons`, `gridPhotonCount`, `gridPhotonTrail`, `gridPhotonWidth`, `gridPhotonFade`, `gridPhotonColor` |
 | Two beams racing along the dented sheet, one far from the well and one down its wall: their brightness (0 is off), where they start, how near and how far from the well they pass (radii), how far each has run along the surface, the trail, the strokes' width and their colour | `gridBeams`, `gridBeamX`, `gridBeamNear`, `gridBeamFar`, `gridBeamRun`, `gridBeamTrail`, `gridBeamWidth`, `gridBeamColor` |
+| The run over which a beam that has reached the throat fades | `gridBeamFade` |
 
 - The sheet is a surface of the scene: a piece of the main hole's equator (the plane matter, the flows and
   the orbiting stars follow; across the line of flight while the hole does not spin), dented where the
@@ -1100,7 +1103,7 @@ straight-on (section 11).
   out: square cells (`gridRings` 0) draw its whole shape. Added to the sheet's blue the default warm white
   turns white at any strength; a stronger warm colour reads warm: `gridFrontColor` #ffa040 at `gridFront`
   1.2 over `gridSheet` 0.35.
-  `gridFrontGhost` (0 to 1) adds a thin cool-white ring where the light would stand with no hole: a circle of
+  `gridFrontGhost` (0 to 1) adds a thin ring, cool white unless `gridFrontGhostColor` sets it, where the light would stand with no hole: a circle of
   radius `gridFrontRun` round the flash, the band's own shape. The delay is then the gap between it and the
   warm band, which the eye reads at once, where the band alone shows only a slight dent: a little everywhere
   (the index is above 1 at any distance), about 2 radii behind the hole for a flash 4 to 10 radii away.
@@ -1108,7 +1111,8 @@ straight-on (section 11).
   first flash alone.
   `gridFrontStrength` (1 to 20) makes the hole's pull on light that many times the real one (the index's
   excess over 1, same shape), and `gridFrontField` (radii, 0 = everywhere) ends it at a zone, easing out over
-  its outer tenth; `gridFrontFieldLine` draws the zone's edge as a white dashed circle on the sheet. Together
+  its outer tenth; `gridFrontFieldLine` draws the zone's edge as a dashed circle on the sheet (white and 2 px wide unless
+  `gridFrontFieldColor` and `gridFrontFieldWidth` set it). Together
   they are the textbook's drawing of a strong field: the front runs free outside the circle and lags inside
   it, bowing back toward the flash. Strength 4 in a field of 3 radii lags the front by about the zone's radius
   on the line through the hole. Above 1 it is larger than life, not physics: a film says so on screen.
@@ -1470,9 +1474,13 @@ grid, in 2D only.
 | How thick its filaments are, as a share of a void | `cosmicWebWidth` |
 | Its galaxies: how many places across a void, each one's width as a share of the gap | `cosmicWebGalaxies`, `cosmicWebSize` |
 | A clear middle for a map laid over it, % of the short side | `cosmicWebHole` |
+| How many of its galaxy places are filled; how dense its clusters and its voids are; the superclusters' size in voids and how far they set rich filaments apart from bare ones | `cosmicWebFill`, `cosmicWebClusters`, `cosmicWebVoids`, `cosmicWebSuper`, `cosmicWebSuperContrast` |
 
 - A void is a cell of a Voronoi foam, its galaxies thickest on the walls and where three cells meet, a
-  foam three times larger over it making rich and bare superclusters. A pull back over orders of magnitude
+  foam `cosmicWebSuper` times larger over it (3.1) making rich and bare superclusters, by
+  `cosmicWebSuperContrast` (0 makes every filament alike). `cosmicWebFill` is the share of galaxy places
+  that hold a galaxy, `cosmicWebClusters` the weight of the knots where three voids meet and
+  `cosmicWebVoids` the few galaxies inside the voids. A pull back over orders of magnitude
   drives `cosmicWebCell` as a void's real width over the frame's (about 50 Mpc, times 100): the galaxies
   shrink with the web and its light per area stays the same at every scale.
 - Once a galaxy's place is a few pixels apart the points merge into their shared light, and once a void is
@@ -1493,6 +1501,7 @@ in 2D only.
 | How far past the wall it is hottest, % of the short side | `plasmaDepth` |
 | Its colours at the wall and where it is hottest | `plasmaColor`, `plasmaHotColor` |
 | Its mottles: size, share of its light, how fast they change | `plasmaGrain`, `plasmaMottle`, `plasmaBoil` |
+| Its light at the wall, as a share of its light where it is hottest | `plasmaWall` |
 
 - Looking further is looking further back: past the cosmic web's galaxies lies the wall where the young
   universe's light was let go (the microwave background, 45.7 billion light years today) and, past it, ever
@@ -1513,6 +1522,7 @@ layers); `cameraZoom` above 1 for a pan (`cameraX`, `cameraY`, `cameraPair`), an
 |---|---|
 | Where it rests, as shares of the frame | `blackHoleX`, `blackHoleY` |
 | Whether it follows the cursor, and how stiffly it moves to where it is sent | `blackHoleFollowing`, `followFrequency` |
+| How it stops there: swinging past and ringing back (below 1), without overshoot (1), creeping up (above) | `followDamping` |
 | Magnification around the hole | `cameraZoom` |
 | Where a zoomed-in camera looks: radii right of the hole and above it | `cameraX`, `cameraY` |
 | Which of two holes it looks at: -1 the main one, 0 their centre, 1 the second | `cameraPair` |
@@ -1520,6 +1530,7 @@ layers); `cameraZoom` above 1 for a pan (`cameraX`, `cameraY`, `cameraPair`), an
 | Where the 3D camera stands: around the hole, above or below it, and how fast it circles on its own | `cameraYaw`, `cameraPitch`, `cameraSpin` |
 | The 3D camera off its circle: its roll, its head turned right and up from the hole, and its move right, up and in, in radii | `cameraRoll`, `cameraLookYaw`, `cameraLookPitch`, `cameraMoveRight`, `cameraMoveUp`, `cameraMoveIn` |
 | A hand on the 3D camera: the degrees it sways, and how far it leans into a swing round the hole | `cameraFloat`, `cameraBank` |
+| That hand's pace; how late the lean follows a swing (seconds) and the fastest swing it leans into (degrees a second) | `cameraFloatRate`, `cameraBankLag`, `cameraBankMax` |
 | How much of the 3D column fades at each of its ends, as a share of `farZ` | `threeDEndFade` |
 | The 3D camera: seconds it takes into and out of 3D, and the nearest point it circles, as a share of `farZ` | `threeDEase`, `threeDNearest` |
 | What counts as a cut of the camera, where the trails start afresh: a zoom, a move of the picture and, in 3D, a turn, each in one frame | `cameraCutZoom`, `cameraCutShift`, `cameraCutTurn` |
@@ -1576,7 +1587,7 @@ camera"):
 - The camera is never dead still and leans into its turns: `cameraFloat` (0.3° by default) sways its roll
   and head slowly, as a hand-held camera does, on the scene's own clock, so a film draws the same frames
   each time; `cameraBank` (0.08 by default) rolls it that many degrees for each degree a second it swings
-  round the hole, smoothed over 0.4 s. Both are added to the keys' own roll and head. 0 gives the locked-off
+  round the hole, smoothed over `cameraBankLag` (0.4 s). Both are added to the keys' own roll and head. 0 gives the locked-off
   tripod; raise `cameraFloat` to 1 for a nervous, close shot, `cameraBank` to 0.2 for a drone's swoop.
 - In a film a camera key's default ease is a camera operator's (the circle, the head, the moves, the roll,
   `cameraZoom`, `cameraX`, `cameraY`, `cameraPair` and `gridTilt`): a move starts and lands with no jolt, and
@@ -1731,7 +1742,7 @@ group of their track; describe gives each one's meaning.
 |---|---|
 | Progenitor star | `starChargeEase` |
 | Light front | `lightReach` |
-| Dust echo | `echoHoldThin`, `echoHoldThick`, `echoSwell`, `echoSwellMin`, `echoReach`, `dustBlowTime`, `dustDriftAngle`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `echoTintEase` |
+| Dust echo | `echoHoldThin`, `echoHoldThick`, `echoSwell`, `echoSwellMin`, `echoReach`, `dustBlowTime`, `dustDriftAngle`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize`, `echoTintEase` |
 | Background stars | `starFlareDecay`, `starsFadeSmooth` |
 | Collapsing core | `remnantEmberAt`, `remnantWhiteness`, `remnantDeep`, `remnantDim` |
 | Shadow, lens, ring | `horizonEase`, `lensSmooth`, `ringSmooth` |
@@ -1755,7 +1766,9 @@ group of their track; describe gives each one's meaning.
   a track on one moves nothing, and the film is told so. `titleMargin` is read every frame.
 - The dust's clouds (`dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`) keep their
   coverage at any count, so `dustThreshold` keeps its meaning: one layer and no curl is soft blotches, six
-  layers with a high roughness grit, a high curl streams. Behind the matter front `dustSweep` has cleared
+  layers with a high roughness grit, a high curl streams. `dustEdge` sets how softly a cloud rises out of
+  nothing (0.03 cuts it out hard), `dustContrast` how far its thick parts outshine its thin ones, `dustGrain`
+  and `dustGrainSize` the fine grain over it. Behind the matter front `dustSweep` has cleared
   the dust, so a negative `dustShockOffset` shows little.
 - The falling title follows `gravityStrength` and `orbitalStrength`, up to `titlePullLimit`; the
   titleBurn keys shape the Burns away exit alone.

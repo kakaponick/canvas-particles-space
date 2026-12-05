@@ -89,6 +89,7 @@ export interface GridSettings {
   // The share of the zone's slowing spread evenly across it
   frontFieldEven: number
   frontColor: SceneColor
+  frontGhostColor: SceneColor
   // The share of the sheet behind the holes drawn into the layer the lens reads, the rest over the frame
   lensed: number
   // The sheet's waves for SHEET_GLSL, six slots of four (sendSheet): the ringing hole's wave, how it
@@ -176,6 +177,7 @@ export function createGridSettings (): GridSettings {
     frontField: 0,
     frontFieldEven: 0,
     frontColor: createSceneColor(),
+    frontGhostColor: createSceneColor(),
     lensed: 0,
     wave: new Float32Array(SHEET_WAVE_FLOATS),
     rideSoft: 1,

@@ -255,6 +255,32 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Constants of the composite turned into uniforms cost a scene that draws none of them (2026-12-05)
+- Wanted / got: knobs for numbers the composite shader held as constants (how much finer and fainter each
+  layer of the neutron star's veins is, its limb's power, the power of the planet's air, the ring's beaming,
+  the power of a star's brightness); got the composite pass of the default scene, with no star in the hole's
+  stead and no planet, a tenth dearer: about 1990 us against 2250 us a frame, medians of alternating runs.
+- Cause: not found below the driver. The star's power alone did not account for it in any form (a pow, a
+  pow behind a test of the uniform, a blend of multiplies), and taking back the neutron star's, the planet's
+  and the ring's together brought the pass back to the control's; ANGLE on D3D11 is free to take both sides
+  of a branch on a uniform, so "gated" in the source is not a promise about the card.
+- Now: a change to the composite's arithmetic, inside a gated block too, is timed against a control before
+  its knob is kept: build master's code in the same worktree (`git stash`, `pnpm build`, copy `dist`), then
+  `bench.mjs passes <one dist>` for each build in turn, five times, and compare the medians. Two builds named
+  in one run gave 0.0 for the second half the time, and a single pair differs by more than the effect.
+- Where: `neutronStar`, `planetBody`, `starShade` and the ring's block in `src/lib/webgl_shaders.ts`;
+  `docs/frame_cost.md`, "Constants that stay constants".
+
+### The pass bench timed beside the operator's screen (2026-12-05)
+- Wanted / got: the composite's microseconds for two builds; got pairs that disagreed by 250 us, two readings
+  of 13 000 us and several of 0.0, while the lab film I had put on the operator's screen was still playing
+  from this worktree's dev server on the same card.
+- Cause: the screen's page draws the scene for as long as it is open; the bench's turn (`scripts/turn.mjs`)
+  keeps other benches and previews away, not a page the operator watches.
+- Now: `node scripts/screen.mjs stop` before a bench, and the film shown again after it if the operator
+  still needs it; read a run whose passes are several times the others' as a busy card, not as the build.
+- Where: `scripts/bench.mjs passes`, `scripts/screen.mjs`.
+
 ### A worktree's own preview server kept its folder from being dropped (2026-12-05)
 - Wanted / got: `node scripts/worktree.mjs drop <worktree>` after a look at the Settings panel served by
   `pnpm exec vite preview` from that worktree, run in the background and stopped with the harness's stop;

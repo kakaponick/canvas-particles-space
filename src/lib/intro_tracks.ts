@@ -96,7 +96,7 @@ const FINE = {
   star: ['starChargeEase'],
   light: ['lightReach'],
   echo: ['echoHoldThin', 'echoHoldThick', 'echoSwell', 'echoSwellMin', 'echoReach', 'dustBlowTime', 'dustDriftAngle', 'dustShockOffset', 'dustShockSharpness', 'dustShockTint',
-    'dustLayers', 'dustFineness', 'dustRoughness', 'dustWarp', 'dustWarpScale', 'echoTintEase'],
+    'dustLayers', 'dustFineness', 'dustRoughness', 'dustWarp', 'dustWarpScale', 'dustEdge', 'dustContrast', 'dustGrain', 'dustGrainSize', 'echoTintEase'],
   remnant: ['remnantEmberAt', 'remnantWhiteness', 'remnantDeep', 'remnantDim'],
   hole: ['horizonEase'],
   lens: ['lensSmooth'],

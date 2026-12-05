@@ -77,10 +77,6 @@ const SHAPE_LIBRARY = 24
 const STAR_SIZE = 1.55
 const STAR_SPREAD = 0.6
 const FULL_TURN = Math.PI * 2
-// Camera Bank: seconds over which the swing it leans into is smoothed, and the fastest swing it leans into
-// (degrees a second), so a whip leans no further than a fast turn
-const BANK_LAG = 0.4
-const MAX_SWING = 90
 // A flow measured in metres is drawn with one radius no shorter and no longer than these shares of the short
 // side: past them it is a speck or wholly off the frame, and the shader's single floats lose it
 const MIN_METRE_UNIT = 1e-6
@@ -662,12 +658,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       webGalaxies: 24,
       webSize: 0.12,
       webHole: 0,
+      webFill: 0.42,
+      webClusters: 2,
+      webVoids: 0.03,
+      webSuper: 3.1,
+      webSuperContrast: 1,
       webColor: createSceneColor(),
       plasma: 0,
       plasmaRadius: 0,
       plasmaDepth: 1,
       plasmaGrain: 18,
       plasmaMottle: 0.35,
+      plasmaWall: 0.55,
       plasmaBoil: 0.3,
       plasmaColor: createSceneColor(),
       plasmaHot: createSceneColor(),
@@ -721,6 +723,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       dustRoughness: 0.5,
       dustWarp: 0.9,
       dustWarpScale: 0.8,
+      dustEdge: 0.22,
+      dustContrast: 0.55,
+      dustGrain: 0.3,
+      dustGrainSize: 1.7,
       echoTintEase: 2,
       skyGrid: 0,
       gridCell: 64,
@@ -1196,7 +1202,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (intro.holdAtCenter) {
       stepSpring(hole, originX, originY, dt, params.centerHoldFrequency)
     } else {
-      stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency)
+      stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
     }
     // The pair's lengths are in radii of the main hole before it grew; alone, the hole is its centre. The
     // flat mode draws the holes at no depth: it shows their orbit as it lies across the screen, and only
@@ -1237,21 +1243,24 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       yaw = eased * (state.cameraYaw * DEGREE + view.spin)
       pitch = eased * state.cameraPitch * DEGREE
       // Camera Bank: the camera leans into a swing round the hole, by degrees for each degree a second it
-      // swings, the swing smoothed over BANK_LAG seconds; a turn of more than Cut at Turn in one frame is a
-      // cut and leans nothing
+      // swings, the swing smoothed over Bank Lag seconds and counted up to Bank Limit degrees a second, so a
+      // whip leans no further than a fast turn; a turn of more than Cut at Turn in one frame is a cut and
+      // leans nothing
       const circle = state.cameraYaw + view.spin / DEGREE
       if (dt > 0 && view.circle > -1e8) {
         const turn = circle - view.circle
-        const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-MAX_SWING, Math.min(turn / dt, MAX_SWING))
-        view.swing += (swing - view.swing) * Math.min(dt / BANK_LAG, 1)
+        const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-state.cameraBankMax, Math.min(turn / dt, state.cameraBankMax))
+        view.swing += (swing - view.swing) * Math.min(dt / Math.max(state.cameraBankLag, 1e-3), 1)
       }
       view.circle = circle
       // Camera Float: a hand on the camera, a slow sway of its roll and head of about this many degrees that
-      // does not repeat within a film, on the scene's own clock; still under reduced motion
+      // does not repeat within a film, on the scene's own clock, Float Pace times as fast as a slow hand's;
+      // still under reduced motion
       const hand = reducedMotion ? 0 : state.cameraFloat
-      roll = eased * (state.cameraRoll + state.cameraBank * view.swing + hand * sway(scene.time, 0.6, 1)) * DEGREE
-      lookYaw = eased * (state.cameraLookYaw + 0.7 * hand * sway(scene.time, 0.45, 2)) * DEGREE
-      lookPitch = eased * (state.cameraLookPitch + 0.5 * hand * sway(scene.time, 0.7, 0.5)) * DEGREE
+      const pace = state.cameraFloatRate
+      roll = eased * (state.cameraRoll + state.cameraBank * view.swing + hand * sway(scene.time, 0.6 * pace, 1)) * DEGREE
+      lookYaw = eased * (state.cameraLookYaw + 0.7 * hand * sway(scene.time, 0.45 * pace, 2)) * DEGREE
+      lookPitch = eased * (state.cameraLookPitch + 0.5 * hand * sway(scene.time, 0.7 * pace, 0.5)) * DEGREE
       // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
       const moveUnit = eased * (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
       moveRight = state.cameraMoveRight * moveUnit
@@ -1919,7 +1928,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
         shadowRadius, shadowRadius * captureReach, sceneRight, -sceneUp, -sceneToward, equator, shortSide,
-        Math.min(holeGrowth, 1), state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn
+        Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn
       )
       // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
       if (orbiters.torn && state.orbitTidalShare > 0) {
@@ -2438,6 +2447,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.dustRoughness = params.dustRoughness
     composite.dustWarp = params.dustWarp
     composite.dustWarpScale = params.dustWarpScale
+    composite.dustEdge = params.dustEdge
+    composite.dustContrast = params.dustContrast
+    composite.dustGrain = params.dustGrain
+    composite.dustGrainSize = params.dustGrainSize
     composite.echoTintEase = params.echoTintEase
     composite.waveRadius = intro.matterFront * explosionReach * frontScale
     composite.waveStrength = intro.waveStrength * params.waveRefraction
@@ -2515,6 +2528,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.webGalaxies = state.cosmicWebGalaxies
     composite.webSize = state.cosmicWebSize
     composite.webHole = state.cosmicWebHole / 100 * shortSide
+    composite.webFill = state.cosmicWebFill
+    composite.webClusters = state.cosmicWebClusters
+    composite.webVoids = state.cosmicWebVoids
+    composite.webSuper = state.cosmicWebSuper
+    composite.webSuperContrast = state.cosmicWebSuperContrast
     readSceneColor(composite.webColor, state.cosmicWebColor)
     // The primordial plasma beyond the cosmic web, round the same centre
     composite.plasma = intro.backgroundStars * state.plasma
@@ -2522,6 +2540,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.plasmaDepth = state.plasmaDepth / 100 * shortSide
     composite.plasmaGrain = state.plasmaGrain
     composite.plasmaMottle = state.plasmaMottle
+    composite.plasmaWall = state.plasmaWall
     composite.plasmaBoil = state.plasmaBoil
     readSceneColor(composite.plasmaColor, state.plasmaColor)
     readSceneColor(composite.plasmaHot, state.plasmaHotColor)
@@ -2683,6 +2702,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         grid.frontField = Math.max(state.gridFrontField, 0)
         grid.frontFieldEven = Math.min(Math.max(state.gridFrontFieldEven, 0), 1)
         readSceneColor(grid.frontColor, state.gridFrontColor)
+        readSceneColor(grid.frontGhostColor, state.gridFrontGhostColor)
       }
     }
     // The flash's photons (photons.ts), at the flash's place and run, riding the sheet as its lit lines do
@@ -2716,7 +2736,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       beams.run = state.gridBeamRun
       beams.trail = state.gridBeamTrail
       beams.width = state.gridBeamWidth
-      beams.fade = 1
+      beams.fade = state.gridBeamFade
       const depth = grid.depth / grid.throat
       const rim = grid.span / Math.max(grid.throat, 0.000001)
       if (beams.start !== state.gridBeamX || beams.near !== state.gridBeamNear || beams.far !== state.gridBeamFar || beams.depth !== depth || beams.star !== grid.star ||
@@ -2744,15 +2764,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const dash = FIELD_RING_FILL * 2 * Math.PI * state.gridFrontField / FIELD_RING_DASHES
       ring.run = dash
       ring.trail = dash
-      ring.width = 2
+      ring.width = state.gridFrontFieldWidth
       ring.fade = 1
       if (ring.radius !== state.gridFrontField) {
         ring.radius = state.gridFrontField
         ring.version++
       }
-      ring.color.r = 1
-      ring.color.g = 1
-      ring.color.b = 1
+      readSceneColor(ring.color, state.gridFrontFieldColor)
     }
     // Sheet Marks (sheet_marks.ts): the traced path of light and its twin, the spin's axis, the drag's rings
     if (marked) {

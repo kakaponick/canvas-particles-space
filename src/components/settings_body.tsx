@@ -199,7 +199,10 @@ function SettingsBody () {
             </SettingsGroup>
             <SettingsGroup label="Sway">
               <SettingSlider field="cameraFloat" />
+              <SettingSlider field="cameraFloatRate" />
               <SettingSlider field="cameraBank" />
+              <SettingSlider field="cameraBankLag" />
+              <SettingSlider field="cameraBankMax" />
             </SettingsGroup>
             <SettingsGroup label="Field Column">
               <SettingSlider field="threeDEndFade" />
@@ -381,6 +384,7 @@ function SettingsBody () {
             </SettingsGroup>
             <SettingsGroup label="Position">
               <SettingSlider field="followFrequency" />
+              <SettingSlider field="followDamping" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
@@ -575,6 +579,7 @@ function SettingsBody () {
           <SettingsGroup label="Look">
             <SettingSlider field="orbitTrail" />
             <SettingSlider field="orbitStarSize" />
+            <SettingSlider field="orbitBrightness" />
           </SettingsGroup>
           <SettingsFine>
             {/* How the orbits are made and swung, how a star lights up, then what a torn star leaves */}
@@ -801,12 +806,17 @@ function SettingsBody () {
               <SettingSlider field="gridFrontWidth" />
               <SettingSlider field="gridFrontLead" />
               <SettingSlider field="gridFrontGhost" />
+              <SettingColor field="gridFrontGhostColor" />
               <SettingSlider field="gridFrontPulses" />
               <SettingSlider field="gridFrontPulseGap" />
               <SettingSlider field="gridFrontStrength" />
+            </SettingsGroup>
+            <SettingsGroup label="Front Field" quiet>
               <SettingSlider field="gridFrontField" />
               <SettingSlider field="gridFrontFieldEven" />
               <SettingSlider field="gridFrontFieldLine" />
+              <SettingSlider field="gridFrontFieldWidth" />
+              <SettingColor field="gridFrontFieldColor" />
             </SettingsGroup>
             <SettingsGroup label="Photons">
               <SettingSlider field="gridPhotonCount" />
@@ -820,6 +830,7 @@ function SettingsBody () {
               <SettingSlider field="gridBeamFar" />
               <SettingSlider field="gridBeamTrail" />
               <SettingSlider field="gridBeamWidth" />
+              <SettingSlider field="gridBeamFade" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
@@ -962,9 +973,20 @@ function SettingsBody () {
           <SettingSlider field="cosmicWebWidth" />
           <SettingColor field="cosmicWebColor" />
           <SettingsFine>
+            {/* Its galaxies and how many of their places are filled, the room in the middle, then what is dense and
+              what is empty, and the superclusters over it */}
             <SettingSlider field="cosmicWebGalaxies" />
             <SettingSlider field="cosmicWebSize" />
+            <SettingSlider field="cosmicWebFill" />
             <SettingSlider field="cosmicWebHole" />
+            <SettingsGroup label="Density">
+              <SettingSlider field="cosmicWebClusters" />
+              <SettingSlider field="cosmicWebVoids" />
+            </SettingsGroup>
+            <SettingsGroup label="Superclusters">
+              <SettingSlider field="cosmicWebSuper" />
+              <SettingSlider field="cosmicWebSuperContrast" />
+            </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
 
@@ -979,6 +1001,7 @@ function SettingsBody () {
             <SettingSlider field="plasmaGrain" />
             <SettingSlider field="plasmaMottle" />
             <SettingSlider field="plasmaBoil" />
+            <SettingSlider field="plasmaWall" />
           </SettingsFine>
         </SettingsSection>
 

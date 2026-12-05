@@ -456,6 +456,10 @@ export interface CompositeSettings {
   dustRoughness: number
   dustWarp: number
   dustWarpScale: number
+  dustEdge: number
+  dustContrast: number
+  dustGrain: number
+  dustGrainSize: number
   echoTintEase: number
   // The cosmic web: brightness (0 = off), a void's width in CSS pixels, the filaments' half width as a share of a
   // void, galaxy places across a void, a galaxy's width as a share of the gap between places, and its colour
@@ -466,6 +470,11 @@ export interface CompositeSettings {
   webSize: number
   // The radius round the sky's centre the web is faded inside, CSS pixels (0: none)
   webHole: number
+  webFill: number
+  webClusters: number
+  webVoids: number
+  webSuper: number
+  webSuperContrast: number
   webColor: SceneColor
   // The primordial plasma: brightness (0 turns it off), the wall's radius and the depth past it where it is
   // hottest in CSS pixels, its mottles' size in CSS pixels, their share of its light and how fast they change,
@@ -475,6 +484,7 @@ export interface CompositeSettings {
   plasmaDepth: number
   plasmaGrain: number
   plasmaMottle: number
+  plasmaWall: number
   plasmaBoil: number
   plasmaColor: SceneColor
   plasmaHot: SceneColor
@@ -990,8 +1000,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'titleFlash', 'titleCooling', 'titleDust', 'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
     'titleFringe', 'titleHalo', 'titleRedshift', 'titleGrain', 'titleBurn', 'titleFall', 'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleTrailShape', 'titleHeat', 'dustSweep', 'echoFloor', 'dustShock', 'dustBlow', 'dustDrift',
     'titleSpeck', 'titleWinkRest', 'titleWind', 'titleBurnShape', 'titleBurnRimWidth', 'titleFallShape', 'titleDustShape', 'titleDustCut', 'titleBurnEdge',
-    'echoShape', 'echoSwell', 'dustMotion', 'dustFlare', 'dustNoise', 'dustWarp', 'echoTintEase', 'starFlareRate', 'remnantShape', 'vignetteSpan', 'knee',
-    'web', 'webShape', 'webHole', 'webColor', 'plasma', 'plasmaShape', 'plasmaBoil', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'gridDecades', 'skyGridLine', 'orbits', 'front', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaShape', 'nebulaLook', 'nebulaPatch', 'nebulaDrift', 'nebulaSpace', 'nebulaNoise', 'nebulaNorm', 'gridPull', 'gridColor', 'gridHaze', 'gridShape',
+    'echoShape', 'echoSwell', 'dustMotion', 'dustFlare', 'dustNoise', 'dustWarp', 'dustCloud', 'echoTintEase', 'starFlareRate', 'remnantShape', 'vignetteSpan', 'knee',
+    'web', 'webShape', 'webHole', 'webMix', 'webSuper', 'webColor', 'plasma', 'plasmaShape', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'gridDecades', 'skyGridLine', 'orbits', 'front', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaShape', 'nebulaLook', 'nebulaPatch', 'nebulaDrift', 'nebulaSpace', 'nebulaNoise', 'nebulaNorm', 'gridPull', 'gridColor', 'gridHaze', 'gridShape',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutron', 'neutronVeins', 'neutronShade', 'neutronColor', 'neutronVein', 'neutronPlasma', 'neutronCore', 'neutronFlow',
     'planet', 'planetX', 'planetY', 'planetZ', 'planetSun', 'planetHaze',
     'cameraZoom', 'zoomCenter', 'layerZoom', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
@@ -2018,6 +2028,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, u.dustFlare, settings.dustShockOffset, expRate(-settings.dustShockSharpness), settings.dustShockTint)
     setUniform3f(gl, u.dustNoise, Math.min(Math.max(settings.dustLayers, 1), 6), Math.max(settings.dustFineness, 1), Math.max(settings.dustRoughness, 0.01))
     setUniform2f(gl, u.dustWarp, settings.dustWarp, Math.max(settings.dustWarpScale, 0.01))
+    setUniform4f(gl, u.dustCloud, Math.max(settings.dustEdge, 0.001), Math.min(Math.max(settings.dustContrast, 0), 1), Math.min(Math.max(settings.dustGrain, 0), 1), settings.dustGrainSize)
     setUniform1f(gl, u.echoTintEase, Math.max(settings.echoTintEase, 0.01))
     setUniform1f(gl, u.orbits, orbitsShown ? 1 : 0)
     // The front layers are read while they hold light: the trails in front until they are dark, the lines
@@ -2028,6 +2039,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (settings.plasma > 0) {
       setUniform4f(gl, u.plasmaShape, Math.max(settings.plasmaRadius, 0), Math.max(settings.plasmaDepth, 0), Math.max(settings.plasmaGrain, 1), Math.min(Math.max(settings.plasmaMottle, 0), 1))
       setUniform1f(gl, u.plasmaBoil, settings.plasmaBoil)
+      setUniform1f(gl, u.plasmaWall, Math.min(Math.max(settings.plasmaWall, 0), 1))
       setUniform3f(gl, u.plasmaColor, settings.plasmaColor.r, settings.plasmaColor.g, settings.plasmaColor.b)
       setUniform3f(gl, u.plasmaHot, settings.plasmaHot.r, settings.plasmaHot.g, settings.plasmaHot.b)
     }
@@ -2035,6 +2047,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform4f(gl, u.webShape, Math.max(settings.webCell, 0.01), Math.max(settings.webWidth, 0.001), Math.max(settings.webGalaxies, 1), Math.max(settings.webSize, 0.001))
       setUniform3f(gl, u.webColor, settings.webColor.r, settings.webColor.g, settings.webColor.b)
       setUniform1f(gl, u.webHole, settings.webHole)
+      setUniform4f(gl, u.webMix, Math.max(settings.webFill, 0), Math.max(settings.webClusters, 0), Math.max(settings.webVoids, 0), Math.min(Math.max(settings.webSuperContrast, 0), 1))
+      // No smaller than a void's own cell: the foam over the web is the larger one
+      setUniform1f(gl, u.webSuper, Math.max(settings.webSuper, 1))
     }
     setUniform1f(gl, u.skyGrid, settings.skyGrid)
     if (settings.skyGrid > 0 || settings.horizonGrid > 0) setUniform3f(gl, u.gridColor, settings.gridColor.r, settings.gridColor.g, settings.gridColor.b)
@@ -2119,9 +2134,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform3f(gl, u.flashField, frontField ? frontField.inner : 0, (FRONT_FIELD_RADII - 1) / Math.max(frontField ? frontField.outer - frontField.inner : 1, 0.001),
         (FRONT_FIELD_ANGLES - 1) / Math.PI)
       setUniform3f(gl, u.flashColor, grid.frontColor.r * flash, grid.frontColor.g * flash, grid.frontColor.b * flash)
-      // The ghost is a cool white, so it never reads as the warm light itself
+      // The ghost in its own colour (Ghost Color), a cool white unless set, so it never reads as the warm light itself
       const ghost = grid.frontGhost * flash
-      setUniform4f(gl, u.flashGhost, 0.85 * ghost, 0.92 * ghost, ghost, ghost > 0 ? 1 : 0)
+      setUniform4f(gl, u.flashGhost, grid.frontGhostColor.r * ghost, grid.frontGhostColor.g * ghost, grid.frontGhostColor.b * ghost, ghost > 0 ? 1 : 0)
     }
     if (intoLayer) {
       setUniform2f(gl, u.kept, lensed, 0)
