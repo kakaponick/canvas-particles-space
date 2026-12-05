@@ -6,7 +6,7 @@ import { FLOW_SETTING_KEYS } from './flows'
 import { isShapeKey, isShapeText, shapeOrField } from './shape_spec'
 
 export const SIMULATION_SETTING_KEYS = [
-  'numParticles', 'fieldEnabled', 'baseSpeed', 'flightDirection', 'frameMetres', 'scaleFlight', 'speedVariance', 'farZ', 'trailIntensity', 'speedGlow', 'speedGlowKnee',
+  'numParticles', 'fieldEnabled', 'baseSpeed', 'flightDirection', 'expansion', 'expansionRedshift', 'frameMetres', 'scaleFlight', 'speedVariance', 'farZ', 'trailIntensity', 'speedGlow', 'speedGlowKnee',
   'particleSize', 'particleSizeMin', 'particleSizeSpread', 'particleLightSpread', 'gravityRedshift', 'spawnRadius', 'fieldAtHole', 'blackHoleDepth', 'gravityDepth', 'scrollSpeedStep',
   'baseBrightness', 'depthFade', 'minOpacity', 'maxOpacity', 'pulseIntensity', 'pulseSpeedMultiplier',
   'flightTintAhead', 'flightTintEdge', 'flightTintBehind', 'flightTintGradient', 'flightTintLimit', 'flightTintFrom', 'flightTintFull',
@@ -15,7 +15,7 @@ export const SIMULATION_SETTING_KEYS = [
   'nebulaDriftFollow', 'nebulaDetail', 'nebulaLacunarity', 'nebulaRoughness', 'nebulaCurlSize', 'nebulaGrainSize',
   'starsSize', 'starsColorWarm', 'starsColorCool', 'starsTwinkle', 'starsTwinkleSpeed', 'starsFaintest',
   'starsPlacement', 'starsPerCell', 'starsNeighbors', 'starsCellWarp', 'starsSkyEven', 'skyCenter', 'skySize', 'skyEaseBend', 'skyParallax',
-  'blackHoleSize', 'horizonScale', 'blackHoleSpin', 'spinTilt', 'spinAxis', 'frameDrag', 'frameDragSweep', 'frameDragFalloff', 'frameDragSight', 'gravityReach', 'gravityStrength', 'gravityFalloff', 'gravityDepthBell', 'orbitalStrength', 'orbitalSpinFollow', 'orbitalSpinFollowCurve', 'gravityInertia', 'gravityRelativity', 'gravityFarClock', 'followFrequency', 'followDamping',
+  'blackHoleSize', 'horizonScale', 'blackHoleSpin', 'spinTilt', 'spinAxis', 'frameDrag', 'frameDragSweep', 'frameDragFalloff', 'frameDragSight', 'jet', 'jetSpeed', 'jetSpread', 'jetLength', 'gravityReach', 'gravityStrength', 'gravityFalloff', 'gravityDepthBell', 'orbitalStrength', 'orbitalSpinFollow', 'orbitalSpinFollowCurve', 'gravityInertia', 'gravityRelativity', 'gravityFarClock', 'followFrequency', 'followDamping',
   'fieldOrbit', 'fieldOrbitRadius', 'fieldOrbitSpread', 'fieldOrbitThick', 'fieldOrbitScatter', 'fieldOrbitSecond', 'fieldViscosity', 'fieldOrbitHeat',
   'particleDoppler', 'particleBeam', 'particleDopplerTint',
   'blackHoleFollowing', 'blackHoleX', 'blackHoleY', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'cameraCutZoom', 'cameraCutShift',

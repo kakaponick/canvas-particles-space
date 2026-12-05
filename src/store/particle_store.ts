@@ -18,6 +18,10 @@ export interface ParticleState extends FlowState {
   baseSpeed: number
   // The way the field flies: 1 toward the camera, -1 away from it, a share of Base Speed between
   flightDirection: number
+  // The share of every distance space grows by a second between the flight's matter (below 0 it shrinks),
+  // and the redshift of light from the far end of the field while it does
+  expansion: number
+  expansionRedshift: number
   // The frame's short side in metres, as a power of ten: the measure of a flow given in metres, and what
   // Scale Flight follows. Base Speed a power of ten a second it moves by: the field flies in while the
   // frame shrinks and back while it grows
@@ -74,6 +78,12 @@ export interface ParticleState extends FlowState {
   // spin lying in the screen carries the particles along the line of sight, 1 the turn of space about it
   frameDragFalloff: number
   frameDragSight: number
+  // Jets: the share of what a spinning hole takes that it throws out along its axis at spin 1, the jets'
+  // speed in the speed of light, their cone's half-angle in degrees and their length in hole radii
+  jet: number
+  jetSpeed: number
+  jetSpread: number
+  jetLength: number
   // Reach of the black hole's gravity, in multiples of its size
   gravityReach: number
   ringEnabled: boolean
@@ -699,6 +709,8 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   fieldEnabled: true,
   baseSpeed: 1.5,
   flightDirection: 1,
+  expansion: 0,
+  expansionRedshift: 1,
   frameMetres: 0,
   scaleFlight: 0,
   gravityStrength: 1,
@@ -730,6 +742,10 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   frameDragSweep: 1,
   frameDragFalloff: 0,
   frameDragSight: 1,
+  jet: 0,
+  jetSpeed: 0.9,
+  jetSpread: 5,
+  jetLength: 40,
   gravityReach: 5,
   ringEnabled: true,
   ringFeedEnabled: true,

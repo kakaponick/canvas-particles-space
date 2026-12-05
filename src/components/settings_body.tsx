@@ -230,6 +230,7 @@ function SettingsBody () {
           <SettingsGroup label="Motion">
             <SettingSlider field="baseSpeed" />
             <SettingSlider field="flightDirection" />
+            <SettingSlider field="expansion" />
             <SettingSlider field="speedVariance" />
             <SettingSlider field="scrollSpeedStep" />
           </SettingsGroup>
@@ -254,6 +255,7 @@ function SettingsBody () {
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />
             <SettingSlider field="scaleFlight" />
+            <SettingSlider field="expansionRedshift" />
             <SettingSlider field="particleSizeMin" />
             <SettingsGroup label="Orbiting Matter">
               <SettingSlider field="fieldOrbitThick" />
@@ -351,6 +353,7 @@ function SettingsBody () {
             <SettingSlider field="spinTilt" />
             <SettingSlider field="spinAxis" />
             <SettingSlider field="frameDrag" />
+            <SettingSlider field="jet" />
           </SettingsGroup>
           <SettingsGroup label="Gravity" quiet>
             <SettingSlider field="gravityStrength" />
@@ -377,6 +380,9 @@ function SettingsBody () {
               <SettingSlider field="frameDragFalloff" />
               <SettingSlider field="orbitalSpinFollow" />
               <SettingSlider field="orbitalSpinFollowCurve" />
+              <SettingSlider field="jetSpeed" />
+              <SettingSlider field="jetSpread" />
+              <SettingSlider field="jetLength" />
             </SettingsGroup>
             <SettingsGroup label="Gravity">
               <SettingSlider field="gravityFalloff" />

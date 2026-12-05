@@ -50,7 +50,7 @@ export const COLOR_KEPT = 0x40000000
 const STEP_KEYS = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'captureRadius',
   'captureX', 'captureY', 'spinRight', 'spinUp', 'spinToward', 'companionX', 'companionY', 'companionRadius',
-  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat',
+  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'jet', 'jetX', 'jetY', 'jetZ', 'jetSpeed', 'jetSpread', 'jetLength',
   'gravityDepth', 'lineWidth', 'minLineWidth', 'gravityStrength', 'orbitalStrength', 'gravityFalloff', 'gravityBell', 'dragFalloff', 'dragSight', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'speedGlow', 'speedKnee', 'revealRadius', 'revealX',
   'revealY', 'revealFeather', 'opacityScale', 'threeD', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
@@ -331,6 +331,13 @@ ${STEP_DEFINES}
   // The speed share that marks a particle living on the sheet (stepSheet): its place is then where it stands
   // in the main hole's equator, in the hole's radii, and its speed is in those radii per 60 Hz frame
   const float SHEET_PLACE = -2.0;
+  // The speed share that marks matter a spinning hole threw out along its axis (jetBirth): like matter in
+  // orbit it does not fly and keeps all its speed, and it is made anew past Jet Length
+  const float JET_PLACE = -3.0;
+  // Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side,
+  // and, while space shrinks, within this share of Field Depth of the middle it shrinks toward
+  const float EXPANSE_SIDE = 1.0;
+  const float EXPANSE_MIDDLE = 0.02;
   // The most pieces a frame of a particle on the sheet is stepped in (a bound the shader's time holds), and
   // the share of its distance from the nearer hole a piece may carry it: near the hole an orbit takes a few
   // frames, and longer pieces cut its curve into a polygon and fling what passes close out of the field
@@ -361,6 +368,8 @@ ${STEP_DEFINES}
   // took it and it is made anew outside that horizon. The horizon: in the flat step a circle on the screen,
   // its centre from the vanishing point and its radius in CSS pixels; in space a sphere, in scene units
   int reborn;
+  // The main hole took it (the hole whose spin throws jets)
+  bool mainTook;
   vec3 horizonAt;
   float horizonRadius;
   // The stroke a particle that moved is to draw, which the step leaves for stroke(): its ends on the screen,
@@ -594,6 +603,35 @@ ${DRAWN_GLSL}
     strokeEnds = vec4(start, end);
     strokeAway = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);
     return true;
+  }
+
+  // Expansion: space itself grows, by the same share of every distance a second, so the flight's matter
+  // moves apart and from any place the rest recedes at a speed that goes as its distance, Hubble's law.
+  // It is drawn from the point the camera circles, the middle of the field at the hole's depth: "p" is
+  // carried away from there by the share space grew this step (toward it while space shrinks). Matter in
+  // orbit, on the sheet or in a shape is bound and keeps its size, as a galaxy does
+  vec3 expanded (vec3 p) {
+    vec3 middle = vec3(0.0, 0.0, s_holeDepth);
+    return middle + (p - middle) * exp(s_expansion * s_frameScale);
+  }
+
+  // Whether Expansion has carried a particle out of the field: past its far end or its side while space
+  // grows, into the middle while it shrinks. It is then made anew anywhere in the field (rebirth): matter
+  // made evenly everywhere in a space that grows evenly keeps the field as full at every place
+  bool expandedOut (vec3 p) {
+    if (s_expansion > 0.0) return p.z > s_farZ || dot(p.xy, p.xy) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
+    vec3 from = p - vec3(0.0, 0.0, s_holeDepth);
+    return dot(from, from) < EXPANSE_MIDDLE * EXPANSE_MIDDLE * s_farZ * s_farZ;
+  }
+
+  // The doublings of its frequency the light of the flight's matter "away" from the camera is stretched
+  // by on its way through growing space: 1 + z = 1 + Far Redshift times its share of Field Depth, Hubble's
+  // law for light (z = H d / c), bluer by as much while space shrinks. Its light dims by the Doppler's
+  // Beaming, as any shift's does. Gives the share of the light kept and adds the doublings to the stroke
+  float stretched (float away) {
+    float shift = (s_expansion > 0.0 ? -1.0 : 1.0) * log2(1.0 + s_farRedshift * clamp(away / s_farZ, 0.0, 1.0));
+    strokeShift += shift * s_shiftTint;
+    return exp2(s_beam * shift);
   }
 
   // ---- A shape the field gathers into (Shape) ----
@@ -1024,6 +1062,44 @@ ${SHAPE_SPOT_GLSL}
     }
   }
 
+  // Matter thrown out in a jet (Jets). A spinning hole threaded by the magnetic field of the gas it takes
+  // turns a share of what falls in round and out along its spin's axis, both ways, close to the speed of
+  // light; the field keeps no magnetism, so the jet is told: a share of what the main hole takes (the scene
+  // hands it over times the spin squared, as the power a spinning hole gives a jet goes) is made anew just
+  // outside the hole on the axis, flying along it within Jet Spread at Jet Speed. From there it is matter
+  // like a torn star's: it does not fly with the field, keeps all its speed, feels the pull, and is made
+  // anew past Jet Length; its light is its own speed, beamed by Doppler, so a jet that points toward the
+  // camera outshines its twin. The flat mode shows the share of the jet that lies in the screen. False
+  // where there is no such share or no speed of light to fly at
+  bool jetBirth (float alpha) {
+    bool inSpace = s_threeD > 0.5;
+    vec3 axis = vec3(s_jetX, s_jetY, s_jetZ);
+    vec3 first = normalize(cross(axis, abs(axis.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+    vec3 across = cross(axis, first);
+    float side = chance() < 0.5 ? 1.0 : -1.0;
+    float turn = chance() * TWO_PI;
+    float lean = tan(s_jetSpread) * sqrt(chance());
+    vec3 way = normalize(axis + (first * cos(turn) + across * sin(turn)) * lean) * side;
+    // It starts outside what takes matter and outside two Schwarzschild radii, a little farther for each
+    float from = max(s_captureRadius * 1.2 + 1.0, s_holeRadius * 2.0 / SHADOW_RADII) * (1.0 + 0.5 * chance());
+    if (inSpace) {
+      float worldPerPixel = s_holeDepth / s_focal;
+      float speed = s_jetSpeed * lightIn(worldPerPixel);
+      if (speed <= 0.0) return false;
+      place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + way * (from * worldPerPixel), JET_PLACE);
+      drift = vec4(way * speed + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), alpha);
+    } else {
+      float inScreen = length(way.xy);
+      float speed = s_jetSpeed * lightIn(1.0) * inScreen;
+      if (inScreen < 0.05 || speed <= 0.0) return false;
+      float toScene = s_holeDepth / s_focal;
+      vec2 along = way.xy / inScreen;
+      place = vec4((vec2(s_holeX, s_holeY) + along * from - vec2(s_vanishX, s_vanishY)) * toScene, s_holeDepth, JET_PLACE);
+      drift = vec4((along * speed + vec2(s_holeVelX, s_holeVelY)) * toScene, 0.0, alpha);
+    }
+    return true;
+  }
+
   // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette
   // by its weight. One a horizon took comes back outside it, so a horizon wider than the birth disc cannot
   // swallow the whole field: a few places are tried, then it is put on the horizon's rim
@@ -1034,6 +1110,8 @@ ${SHAPE_SPOT_GLSL}
     // (a flight toward the camera draws no number here, so its field is the one it always was)
     float bornZ = s_farZ;
     if (s_speed < 0.0) bornZ = max(chance() * -s_speed * s_frameScale, NEAREST_BIRTH);
+    // While space grows or shrinks (Expansion) matter is made anew at every depth of the field alike
+    if (s_expansion != 0.0) bornZ = mix(NEAREST_BIRTH, s_farZ, chance());
     // What a place where it is born is multiplied by to stand beside the horizon, and how far behind the
     // horizon's centre that lies
     float spawnScale = inSpace ? 1.0 : s_focal / bornZ;
@@ -1079,6 +1157,8 @@ ${SHAPE_SPOT_GLSL}
       sheetBirth(alpha);
       return;
     }
+    // A spinning hole throws a share of what it takes out along its axis (Jets)
+    if (mainTook && s_jet > 0.0 && chance() < s_jet && jetBirth(alpha)) return;
     if (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && orbitBirth(alpha)) return;
     place = vec4(at, bornZ, 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0));
     drift = vec4(0.0, 0.0, 0.0, alpha);
@@ -1226,6 +1306,16 @@ ${SHAPE_SPOT_GLSL}
     // Matter in orbit and from a torn star does not fly, keeps all its speed and feels no Orbital Force
     bool orbiting = place.w <= 0.0;
     float pz = startZ - s_speed * s_frameScale * max(place.w, 0.0);
+    // Space grows between the flight's matter (Expansion)
+    if (s_expansion != 0.0 && !orbiting) {
+      vec3 grown = expanded(vec3(at, pz));
+      at = grown.xy;
+      pz = grown.z;
+      if (expandedOut(grown)) {
+        reborn = 1;
+        return;
+      }
+    }
     // Flying in, it is made anew once it passes the camera; flying away, once it passes the far end
     if (pz <= 0.0 || (s_speed < 0.0 && pz > s_farZ)) {
       reborn = 1;
@@ -1384,6 +1474,7 @@ ${SHAPE_SPOT_GLSL}
       if (taken == 1) {
         if (s_ringFed > 0.5) deposit = vec3(-toHole, s_ringCaptureEnergy);
         reborn = 2;
+        mainTook = true;
         horizonAt = vec3(vec2(s_captureX, s_captureY) - vanish, 0.0);
         horizonRadius = s_captureRadius;
         return;
@@ -1422,7 +1513,7 @@ ${SHAPE_SPOT_GLSL}
           kept = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
         }
       }
-      if (length(end - hole) > s_orbitEscape * s_holeRadius) {
+      if (length(end - hole) > (place.w == JET_PLACE ? s_jetLength : s_orbitEscape) * s_holeRadius) {
         reborn = 1;
         return;
       }
@@ -1446,7 +1537,7 @@ ${SHAPE_SPOT_GLSL}
       }
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
-    if (orbiting && hasHole && s_heat > 0.0) {
+    if (orbiting && place.w != JET_PLACE && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(second - end) < length(hole - end);
       shown *= heated(cooler ? discHeat(length(second - end), s_companionRadius) : discHeat(length(hole - end), s_holeRadius));
     }
@@ -1460,6 +1551,7 @@ ${SHAPE_SPOT_GLSL}
       shown *= exp2(s_beam * shift);
       strokeShift += shift * s_shiftTint;
     }
+    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(pz);
     strokeLook = vec2(pz / s_farZ, shown);
     strokeMeasure = vec2(length(end - start), length(end - vec2(s_revealX, s_revealY)));
   }
@@ -1482,6 +1574,14 @@ ${SHAPE_SPOT_GLSL}
     // Matter in orbit and from a torn star does not fly, keeps all its speed and feels no Orbital Force
     bool orbiting = place.w <= 0.0;
     at.z -= s_speed * s_frameScale * max(place.w, 0.0);
+    // Space grows between the flight's matter (Expansion)
+    if (s_expansion != 0.0 && !orbiting) {
+      at = expanded(at);
+      if (expandedOut(at)) {
+        reborn = 1;
+        return;
+      }
+    }
     if (at.z <= 0.0 || (s_speed < 0.0 && at.z > s_farZ)) {
       reborn = 1;
       return;
@@ -1615,6 +1715,7 @@ ${SHAPE_SPOT_GLSL}
       if (taken == 1) {
         if (s_ringFed > 0.5) deposit = vec3(ringAt.xy, s_ringCaptureEnergy);
         reborn = 2;
+        mainTook = true;
         horizonAt = hole;
         horizonRadius = capture;
         return;
@@ -1652,7 +1753,7 @@ ${SHAPE_SPOT_GLSL}
           kept = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
         }
       }
-      if (length(at - hole) > s_orbitEscape * radius) {
+      if (length(at - hole) > (place.w == JET_PLACE ? s_jetLength : s_orbitEscape) * radius) {
         reborn = 1;
         return;
       }
@@ -1685,7 +1786,7 @@ ${SHAPE_SPOT_GLSL}
       }
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
-    if (orbiting && hasHole && s_heat > 0.0) {
+    if (orbiting && place.w != JET_PLACE && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
       shown *= heated(cooler ? discHeat(length(at - second), secondRadius) : discHeat(length(at - hole), radius));
     }
@@ -1699,6 +1800,7 @@ ${SHAPE_SPOT_GLSL}
       shown *= exp2(s_beam * shift);
       strokeShift += shift * s_shiftTint;
     }
+    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(seenTo.z);
     strokeLook = vec2(min(seenTo.z / s_farZ, 1.0), shown);
     // The opening reveals the field by the true distance from the blast, which happened at the hole's depth
     // where the flat view shows it, in CSS pixels at that depth
@@ -1715,6 +1817,7 @@ ${SHAPE_SPOT_GLSL}
     strokeShift = 0.0;
     deposit = vec3(0.0);
     reborn = 0;
+    mainTook = false;
     moved = false;
     strokeAway = vec2(1.0);
     rideFrom = vec3(0.0);

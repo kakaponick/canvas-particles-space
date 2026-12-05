@@ -1489,6 +1489,22 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // spins the more about the spin's axis as it stands in the scene, by Swirl Follows Spin, along the
     // spin raised to Follow Curve
     const spinLength = Math.hypot(sceneRight, sceneUp, sceneToward)
+    // Jets: a spinning hole throws a share of what it takes out along its spin's axis, as the spin squared
+    // (the power a spinning hole gives a jet goes as its spin squared), at Jet Speed of light's as it is
+    // seen, which the step takes by the matter's own clock, u = beta / sqrt(1 - beta^2). No spin or no
+    // pull, no jets
+    const jetSpin = Math.min(spinLength, SPIN_MAX)
+    const jetBeta = Math.min(Math.max(state.jetSpeed, 0), 0.995)
+    settings.jet = gravity > 0 && horizon > 0 && spinLength > 0 ? state.jet * jetSpin * jetSpin : 0
+    settings.jetX = spinLength > 0 ? sceneRight / spinLength : 0
+    settings.jetY = spinLength > 0 ? -sceneUp / spinLength : 0
+    settings.jetZ = spinLength > 0 ? -sceneToward / spinLength : -1
+    settings.jetSpeed = jetBeta / Math.sqrt(1 - jetBeta * jetBeta)
+    settings.jetSpread = state.jetSpread * DEGREE
+    settings.jetLength = state.jetLength
+    // Expansion: the share of every distance space grows by a second, here per 60 Hz frame
+    settings.expansion = state.expansion / REFERENCE_FPS
+    settings.farRedshift = state.expansionRedshift
     const swirlShare = spinLength > 0 ? state.orbitalSpinFollow * Math.pow(Math.min(spinLength, 1), state.orbitalSpinFollowCurve) : 0
     const toSpin = spinLength > 0 ? swirlShare / spinLength : 0
     const swirlX = sceneRight * toSpin

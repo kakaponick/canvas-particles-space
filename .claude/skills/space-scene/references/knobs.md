@@ -131,6 +131,7 @@ the trails that stay (`trailIntensity`), its brightness the speed.
 | What point it is born around | `fieldAtHole` |
 | How fast | `baseSpeed`, `speedVariance` |
 | Which way it flies, and how far it flies with the frame's pace through the powers of ten | `flightDirection`, `scaleFlight` |
+| Space itself growing between its matter (Hubble's law), and the redshift of light from the far end | `expansion`, `expansionRedshift` |
 | What a particle looks like | `particleSize`, `particleSizeMin`, `trailIntensity`, `speedGlow`, `speedGlowKnee`, `baseBrightness` |
 | How much the particles differ from each other: in width, in their own light | `particleSizeSpread`, `particleLightSpread` |
 | The light lost climbing out of a hole's well (1 = nature) | `gravityRedshift` |
@@ -421,6 +422,25 @@ stands, with its flight speed share and, under `gravityInertia`, the speed the s
   sees it, so the default 3D camera already sees it at an angle and a camera that circles sees it edge on.
   `shapeSpread` scatters in depth too: a slab that thick.
 
+### Expansion: space that grows
+
+Gate: `expansion` away from 0. A said law, a grown look: the streaks show at once, the field's even fill
+after a few seconds. The camera stands outside the middle the matter recedes from, so it sees the flow
+across the picture; an observer inside the expansion sees nothing cross the sky, only recede and redden.
+
+- Every particle of the flight is carried from the middle of the field (the point the camera circles, at
+  the hole's depth) by the share of its distance `expansion` gives a second, so its speed goes as its
+  distance: streaks that grow longer outward and a dark middle, Hubble's law drawn from one place. 0.1 to
+  0.2 reads; `baseSpeed` 0 shows it alone, and `blackHoleSize` 0 takes the hole out of a film about the
+  universe. Below 0 it runs backward, the field falling together.
+- `expansionRedshift` is the redshift z at the far end of the field: far matter turns toward
+  `ringColorReceding` (by `particleDopplerTint`) and dims (by `particleBeam`), so a deep field fades red
+  with distance. While space shrinks the shift is blue and brightens, which whitens a dense field: lower
+  it for a contraction.
+- Trap: matter in orbit, on the sheet, in a shape and in a jet is bound and is not carried. Matter that
+  leaves the field is made anew anywhere in it, so the field stays as full: a film that wants the field to
+  thin lowers `numParticles` along a track.
+
 ## 3. Gravity on the particles
 
 Gate: `gravityStrength` away from 0 (the swirl too: Orbital Force is a share of the pull, so at 0 nothing
@@ -621,6 +641,7 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 | How hard the spin carries the particles round, × what the spin itself gives | `frameDrag` |
 | How hard spin lying in the screen sweeps near and far particles apart, × the swirl | `frameDragSweep` |
 | How hard it carries the two sides of its axis toward and away from the camera (flat mode) | `frameDragSight` |
+| The share of what it takes that it throws out in jets along its axis, their speed, cone and length | `jet`, `jetSpeed`, `jetSpread`, `jetLength` |
 | How many powers of the distance faster than nature the turn of space fades (0 the real thing) | `frameDragFalloff` |
 
 - Spin reshapes the shadow under either lens: the side turning toward the camera flattens and the shadow
@@ -778,6 +799,23 @@ planet with it). A said look: no warm-up.
   (places on the sheet) stands where the sheet is drawn, not on the ball.
 - The Earth is its one map now (`public/maps/earth.jpg`); the page reads it the first time a planet is shown and a
   film before its first frame, and until then the ball is the ocean's blue.
+
+### Jets: what a spinning hole throws out
+
+Gate: `jet` above 0, `blackHoleSpin` above 0 (the jets go as its square), `gravityStrength` above 0 and
+matter falling in: a flight through the hole, or matter in orbit that `fieldViscosity` winds in. A grown
+look: a jet is as full as the infall that feeds it, after some seconds.
+
+- Of what the main hole takes, `jet` × spin² is made anew on the spin's axis just outside the hole and
+  flies out along it, both ways, within `jetSpread` degrees at `jetSpeed` of light's, to `jetLength`
+  radii. It is told, as a flow is: a real jet is launched by the magnetic field of the gas, which the
+  field does not carry. The disc lies across the axis as far as `orbitalSpinFollow` turns the swirl there.
+- Its light is its own speed, beamed by `particleDoppler`: seen from the side both jets are dimmed and
+  reddened by the transverse shift (at 0.9 c to 8% of their light at `particleBeam` 3), and one that
+  points within some tens of degrees of the camera outshines its twin, which goes dark. For a side view
+  that shows both, lower `particleBeam` or `particleDoppler`.
+- Trap: with `horizonScale` raised the jet starts outside it, farther from the hole. The flat mode shows
+  only the share of the jet that lies in the screen (`spinTilt` near 90). A second hole throws none.
 
 ## 5. The lens: how light bends
 

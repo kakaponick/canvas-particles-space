@@ -213,6 +213,20 @@ export interface StepSettings {
   farClock: number
   // How far matter in orbit glows by the heat of a thin disc at its radius (Disc Heat): 1 is the law
   heat: number
+  // Expansion: the share of every distance space grows by in a 60 Hz frame (below 0 it shrinks), and the
+  // redshift of light from the far end of the field
+  expansion: number
+  farRedshift: number
+  // Jets: the share of what the main hole takes that it throws out along its spin's axis (the knob times
+  // the spin squared), that axis in the scene (x right, y down, z away), the jet's speed by its own clock
+  // in the speed of light, its cone's half-angle in radians and its length in hole radii
+  jet: number
+  jetX: number
+  jetY: number
+  jetZ: number
+  jetSpeed: number
+  jetSpread: number
+  jetLength: number
   farZ: number
   depthFade: number
   pulseSpeedMultiplier: number
@@ -518,6 +532,15 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     inertia: 0,
     farClock: 0,
     heat: 0,
+    expansion: 0,
+    farRedshift: 0,
+    jet: 0,
+    jetX: 0,
+    jetY: 0,
+    jetZ: -1,
+    jetSpeed: 0,
+    jetSpread: 0,
+    jetLength: 40,
     farZ: 1,
     depthFade: 0,
     pulseSpeedMultiplier: 0,
