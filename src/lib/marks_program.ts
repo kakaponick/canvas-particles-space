@@ -2,11 +2,13 @@
 // lines, each riding the sheet's surface as its lit lines do or standing in the sheet's own space. A line is a
 // row of the marks' table, which stands on the graphics card as a texture uploaded only when the scene changes
 // it; a frame hands each line a few uniforms and one instanced draw of its pieces and its arrowhead's two
-// barbs. Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
+// barbs, and a line drawn several times round the hole (a ring's arcs, the lines of one foot of the field)
+// is that one draw too, each copy at a turn of its own: a draw a copy was up to 96 draws for the field's
+// lines. Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
 
 import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, STROKE_REACH, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
-import { MARK_POINTS, MARK_ROWS, type SheetMarks } from './sheet_marks'
+import { MARK_POINTS, MARK_ROWS, MAX_MARK_COPIES, type SheetMarks } from './sheet_marks'
 
 // The texture unit the table stands on, beside the renderer's fixed ones (0 to 12) and the Earth's (13)
 export const MARKS_TEXTURE_UNIT = 14
@@ -19,8 +21,9 @@ const marksVertexShaderSource = MODERN_VERTEX + `
   uniform vec4 u_lens;        // the scene camera's zoom: the point it leaves in place, the zoom; unused
   uniform vec4 u_jolt;        // the scene camera's shake; unused
   uniform vec4 u_line;        // the line's row, its last point, the stretch drawn from and to (point indices)
+  uniform vec4 u_copy;        // the point whose piece is left out (-1 = none); unused
+  uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: cosine and sine of the turn about the hole, round the sheet's up, it is drawn at; unused
   uniform vec4 u_style;       // the stroke's width and the arrowhead's barbs in CSS pixels, 1 when the points carry their depth, the nearer hole's distance as a share of the main one's (0 = nothing in front)
-  uniform vec4 u_turn;        // cosine and sine of the turn about the hole, round the sheet's up, the line is drawn at; unused
 ${SHEET_GLSL}
   out vec2 v_ends;            // distance along the piece from its start and from its end
   out float v_across;         // signed distance from its axis
@@ -29,8 +32,10 @@ ${SHEET_GLSL}
   out float v_front;          // 1 for a piece nearer the camera than the holes, which passes in front of the shadow
   out float v_light;          // a stroke thinner than a pixel is dimmed by the area it would cover
 
-  // The line's point at a fractional index, in the sheet camera's space, and its length along the line
+  // The line's point at a fractional index, in the sheet camera's space, turned as this copy is, and its
+  // length along the line
   float alongAt;
+  vec2 turn;
   vec3 pointAt (float index) {
     int row = int(u_line.x);
     float i = clamp(index, 0.0, u_line.y);
@@ -38,7 +43,7 @@ ${SHEET_GLSL}
     int b = min(a + 1, int(u_line.y));
     vec4 p = mix(texelFetch(u_points, ivec2(a, row), 0), texelFetch(u_points, ivec2(b, row), 0), i - float(a));
     alongAt = p.w;
-    vec2 at = vec2(p.x * u_turn.x - p.y * u_turn.y, p.x * u_turn.y + p.y * u_turn.x) * u_sheetWell.x;
+    vec2 at = vec2(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x) * u_sheetWell.x;
     float depth;
     if (u_style.z > 0.5) depth = u_sheetWell.z + p.z * u_sheetWell.x;
     else depth = sheetDepth(at) + sheetWave(at);
@@ -57,7 +62,11 @@ ${SHEET_GLSL}
     v_front = 0.0;
     v_light = 0.0;
     float last = u_line.y;
-    float piece = float(gl_InstanceID);
+    // The instances are the copies' pieces and barbs, a copy after a copy
+    int each = int(last) + 2;
+    int copy = gl_InstanceID / each;
+    float piece = float(gl_InstanceID - copy * each);
+    turn = u_turns[copy].xy;
     float near = u_sheetV.w;
     vec3 first;
     vec3 second;
@@ -65,7 +74,7 @@ ${SHEET_GLSL}
     float alongFirst = 0.0;
     float alongSecond = 0.0;
     if (piece < last) {
-      if (piece + 1.0 <= u_line.z || piece >= u_line.w) {
+      if (piece + 1.0 <= u_line.z || piece >= u_line.w || piece == u_copy.x) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
       }
@@ -185,7 +194,7 @@ export function startMarksProgram (gl: WebGL2RenderingContext) {
 export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramBuild | null = null): MarksDrawer | null {
   const program = started ? finishProgram(gl, started) : createProgram(gl, marksVertexShaderSource, marksFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
   if (!program) return null
-  const names = ['points', 'frame', 'lens', 'jolt', 'line', 'style', 'turn', 'color', 'shadow', 'dash', ...SHEET_UNIFORMS] as const
+  const names = ['points', 'frame', 'lens', 'jolt', 'line', 'style', 'copy', 'color', 'shadow', 'dash', ...SHEET_UNIFORMS] as const
   const u = {} as Record<(typeof names)[number], Uniform>
   for (const name of names) u[name] = { location: gl.getUniformLocation(program, `u_${name}`), x: NaN, y: NaN, z: NaN, w: NaN }
   // A uniform, every one a vec4, is sent only when its value changed
@@ -197,6 +206,8 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
     uniform.w = w
     gl.uniform4f(uniform.location, x, y, z, w)
   }
+
+  const turns = gl.getUniformLocation(program, 'u_turns')
 
   const texture = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + MARKS_TEXTURE_UNIT)
@@ -235,10 +246,11 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
       const line = marks.draws[slot]
       set(u.line, line.row, line.last, line.from, line.to)
       set(u.style, Math.max(line.width, 0), line.arrow, line.free, front)
-      set(u.turn, line.turnCos, line.turnSin, 0, 0)
+      set(u.copy, line.skip, 0, 0, 0)
+      gl.uniform4fv(turns, line.turns, 0, 4 * line.copies)
       set(u.dash, line.dash, line.dashShare, 0, 0)
       set(u.color, line.r, line.g, line.b, 0)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, line.last + 2)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, (line.last + 2) * line.copies)
     }
     gl.blendEquation(gl.FUNC_ADD)
   }

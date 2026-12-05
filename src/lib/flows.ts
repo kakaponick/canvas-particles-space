@@ -34,7 +34,10 @@ export const FLOW_CAPACITY = 40000
 export const FLOW_SEGMENTS = 12
 export const FLOW_SEED_FLOATS = 4
 export const FLOW_CORNER_FLOATS = 3
-export const FLOW_VERTEX_COUNT = FLOW_SEGMENTS * 6
+// A piece is a quad of four corners drawn as two triangles by six indices: the vertex shader, which places
+// every corner along the flow's path and through the holes' rays, runs for four corners a piece, not six
+export const FLOW_VERTEX_COUNT = FLOW_SEGMENTS * 4
+export const FLOW_INDEX_COUNT = FLOW_SEGMENTS * 6
 // The nearest the hole's centre a flow is followed to, in black hole radii: an orbit's rate has no end there
 const FLOW_NEAREST = 0.05
 // The least fall power, share of a life to appear or leave in, and share of the hole's distance a near fade
@@ -408,14 +411,14 @@ export function createFlowSeeds (seed = 0): Float32Array {
   return seeds
 }
 
-// The corners of the pieces of one trail, two triangles a piece: 0 at the piece's newer end and 1 at its
-// older one, the side of the stroke, and the piece's number from the particle back
+// The corners of the pieces of one trail, four a piece: 0 at the piece's newer end and 1 at its older one,
+// the side of the stroke, and the piece's number from the particle back
 export function createFlowCorners (): Float32Array {
   const corners = new Float32Array(FLOW_VERTEX_COUNT * FLOW_CORNER_FLOATS)
-  const quad = [0, -1, 1, -1, 0, 1, 0, 1, 1, -1, 1, 1]
+  const quad = [0, -1, 1, -1, 0, 1, 1, 1]
   let offset = 0
   for (let piece = 0; piece < FLOW_SEGMENTS; piece++) {
-    for (let corner = 0; corner < 6; corner++) {
+    for (let corner = 0; corner < 4; corner++) {
       corners[offset] = quad[corner * 2]
       corners[offset + 1] = quad[corner * 2 + 1]
       corners[offset + 2] = piece
@@ -423,4 +426,14 @@ export function createFlowCorners (): Float32Array {
     }
   }
   return corners
+}
+
+// The two triangles of every piece, by its corners' numbers
+export function createFlowIndices (): Uint8Array {
+  const indices = new Uint8Array(FLOW_INDEX_COUNT)
+  const triangles = [0, 1, 2, 2, 1, 3]
+  for (let piece = 0; piece < FLOW_SEGMENTS; piece++) {
+    for (let corner = 0; corner < 6; corner++) indices[piece * 6 + corner] = piece * 4 + triangles[corner]
+  }
+  return indices
 }

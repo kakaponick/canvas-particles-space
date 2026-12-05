@@ -6,6 +6,7 @@
 // draws the same frames.
 import { REFERENCE_FPS, createParticleField, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings } from './particle_simulation'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
+import { rayImageTable } from './ray_image'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, sampleBlast } from './blast'
@@ -826,6 +827,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     view.blend = from.settings.threeD ? 1 : 0
     metresWas = NaN
     field.count = 0
+    settings.gasMatter = 0
     frame.fieldBorn = 0
     frame.fieldTick = 0
     frame.ringClear = true
@@ -893,7 +895,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function build (wait: boolean) {
     if (renderer) return true
     // A lost context reports every program done and none linked: the restored context builds its own
-    if (!programs || gl.isContextLost() || (!wait && !rendererProgramsDone(gl, programs))) return false
+    if (!programs || gl.isContextLost()) return false
+    if (!wait && !rendererProgramsDone(gl, programs)) {
+      // While the driver compiles, nothing is drawn: Ray Image's table, some 20 ms of sums, is worked out in
+      // that wait (once a page), not in the task that makes the renderer and draws the first frame
+      rayImageTable()
+      return false
+    }
     renderer = createParticleRenderer(gl, programs)
     programs = null
     if (!renderer) {
@@ -1552,6 +1560,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.viscosity = state.fieldViscosity
     settings.gasCollisions = state.fieldCollisions
     settings.gasPressure = state.fieldPressure
+    // The field has matter in orbit from the first frame a share of it is born there
+    if (state.fieldOrbit > 0) settings.gasMatter = 1
     settings.heat = state.fieldOrbitHeat
     const band = state.fieldOrbitRadius + state.fieldOrbitSpread
     settings.orbitEscape = Math.max(state.gravityReach, 3 * band, companionRadius > 0 ? 2 * (pair.gap + band) : 0)
@@ -1833,6 +1843,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         settings.burstVZ = orbiters.tornAt[5]
         settings.burstSpread = state.orbitTidalSpread
         settings.burstSeed = ++tearings % 65536
+        settings.gasMatter = 1
       }
       frame.orbitRowNew = orbiters.rowNew
       frame.orbitDimmed = orbiters.dimmed
@@ -2661,7 +2672,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       marksView.dragY = -sceneUp * dragShare
       marksView.dragZ = -sceneToward * dragShare
       // The axis the spin turns about, or Spin Tilt and Spin Axis while there is none
-      const spinLength = Math.hypot(sceneRight, sceneUp, sceneToward)
       marksView.spinning = spinLength > 0
       if (spinLength > 0) {
         marksView.axisX = sceneRight / spinLength

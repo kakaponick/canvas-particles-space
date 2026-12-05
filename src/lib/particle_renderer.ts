@@ -40,7 +40,7 @@ import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
 import { RAY_IMAGE_SIDE, RAY_IMAGE_TEXTURE_UNIT, rayImageTable } from './ray_image'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
-import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_SEED_FLOATS, FLOW_VERTEX_COUNT, createFlowCorners, createFlowSeeds, type FlowSettings } from './flows'
+import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { CRITICAL_IMPACT } from './lens_trace'
 import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, type FrontField } from './light_front'
@@ -1121,6 +1121,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // buffers the first time a flow is shown, the numbers again when the seed changes
   const flowSeedBuffer = gl.createBuffer()
   const flowCornerBuffer = gl.createBuffer()
+  const flowIndexBuffer = gl.createBuffer()
   let flowFilled = false
   let flowSeeded = Number.NaN
   // Whether the layer of lines holds the flows as they now stand. A step that is not shown leaves them
@@ -1160,8 +1161,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, 0, gl.RED, gl.FLOAT, null)
   // Ray Image's table (ray_image.ts): a texel stands in until matter is first drawn where a hole's rays show
   // it, so the samplers always read a whole texture; then half floats, read between the table's points. Its
-  // sums (some 15 ms, once a page) are done here, before the first frame, so the frame in which a hole first
-  // stands in 3D does not wait for them
+  // sums (some 20 ms, once a page) are done before the first frame, so the frame in which a hole first stands
+  // in 3D does not wait for them: by the scene while the driver compiles (build in scene.ts), and here only
+  // for a renderer made without that wait (a film's render, a restored context)
   const rayTexture = createLinearTexture(RAY_IMAGE_TEXTURE_UNIT)
   let raySent = false
   rayImageTable()
@@ -1635,6 +1637,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.bindBuffer(gl.ARRAY_BUFFER, flowCornerBuffer)
       gl.bufferData(gl.ARRAY_BUFFER, createFlowCorners(), gl.STATIC_DRAW)
       gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowCorner, FLOW_CORNER_FLOATS, gl.FLOAT, false, 0, 0)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flowIndexBuffer)
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, createFlowIndices(), gl.STATIC_DRAW)
       gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowSeed, 1)
     }
     if (frame.flowSeed !== flowSeeded) {
@@ -1674,6 +1678,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform4f(gl, u.ride, 0, 1, 1, 0)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flowIndexBuffer)
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCorner)
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowSeed)
     gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
@@ -1718,7 +1723,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform4f(gl, u.arms, flow.arms, flow.armWidth, flow.armTurn, flow.armWind)
       setUniform3f(gl, u.age, flow.phase, flow.lives, flow.piece)
       setUniform4f(gl, u.light, flow.color.r, flow.color.g, flow.color.b, brightness)
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, FLOW_VERTEX_COUNT, flow.count)
+      gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_BYTE, 0, flow.count)
     }
     gl.blendEquation(gl.FUNC_ADD)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCorner)
@@ -2683,6 +2688,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteBuffer(latticeBuffer)
     gl.deleteBuffer(flowSeedBuffer)
     gl.deleteBuffer(flowCornerBuffer)
+    gl.deleteBuffer(flowIndexBuffer)
     for (const program of programs) gl.deleteProgram(program)
     if (discProgram) gl.deleteProgram(discProgram)
     dropProgram(gl, discBuild)

@@ -353,6 +353,9 @@ export interface StepSettings {
   // a circular orbit's speed (Pressure); both 0 leave it a cloud of test particles
   gasCollisions: number
   gasPressure: number
+  // Whether the field has had matter in orbit since it was last emptied (1) or never (0): a share born in
+  // orbit, a torn star's debris. With none there is no gas, and its map is not made
+  gasMatter: number
   // How fast the two holes move, which matter born round them moves with: in space scene units per 60 Hz
   // frame, flat CSS pixels on the screen per 60 Hz frame
   holeVelX: number
@@ -621,6 +624,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     viscosity: 0,
     gasCollisions: 0,
     gasPressure: 0,
+    gasMatter: 0,
     holeVelX: 0,
     holeVelY: 0,
     holeVelZ: 0,

@@ -242,7 +242,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   the unstable circle left outward is a bound whirl, not a plunge.
 - Now: test the last stable orbit by taking a thousandth of the angular momentum away: 3.5 then holds
   (3.447..3.5) and 3.1, 2.9 and 2.5 are taken within four turns, at steps of 0.12 and 0.02 alike.
-- Where: `pullMain`, `kick` in `src/lib/orbiters.ts`.
+- Where: the pulls and the kick of `stepOrbiters` in `src/lib/orbiters.ts`.
 
 ### Reading where a ring stands off a tracer's still (2026-12-05)
 - Wanted / got: the radius of the ring Inertia closes, to test the law of knobs.md section 3 ("Where that
@@ -349,25 +349,39 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
-### The pass bench found no clock, then read zeros (2026-12-06)
-- Wanted / got: `bench.mjs passes` on master's build and a branch's, three times in turn; fourteen runs of
-  eighteen ended in "this browser gives no EXT_disjoint_timer_query_webgl2", the four that answered were
-  still in the opening (the strokes stamped into one target, no hole in 3D yet), and with the wait for the
-  opening raised to 40 s every pass of both builds read 0.0 us.
-- Cause: the first is a scene that had not drawn: in a fresh profile the programs' cold compile took 14 to
-  34 s here, the bench waits 9.5 s, and the timer is asked for at the first draw, so "no timer" says
-  "nothing drew". The second is not traced: every run whose strokes went into two targets (the default
-  scene once its hole stands in 3D) read 0.0, master's build too, and another agent's film was playing on
-  the operator's screen on the same card (`screen.mjs status` named it), which one agent cannot stop for
-  another.
-- Now: read that error as a page that had not drawn yet, and time one pass without the queries: a throwaway
-  that loads the build as the bench does, takes the turn alone (`takeTurn(what, say, { alone: true })`, the
-  options third) and wraps the pass between two read-backs of one pixel from a framebuffer of its own
-  (`readPixels` waits for the card; `gl.finish()` returns at once in Chrome), builds in turn, medians. The
-  step so read, read-backs included: 1.8 to 1.9 ms at 24 000 particles, 5.4 to 6.4 ms at 200 000. Still
-  missing: the bench waiting for the first draw and saying "the scene never drew" when it did not, and a
-  timing that survives a busy card.
-- Where: `scripts/bench.mjs passes`, `scripts/pass_timer.js`, `scripts/turn.mjs`.
+### Timing a shader's cold compile beside other agents (2026-12-06)
+- Wanted / got: which part of the step's shader its cold compile goes on (it had grown from 8 s to 20 s), by
+  compiling the text with one part cut out at a time; got one text taking 22 to 49 s from one run to the
+  next, and the processor's time of the browser's own processes no steadier (36 to 59 s for one text), so
+  three rounds told no variant from the whole.
+- Cause: the compile is one thread of the browser's GPU process (ANGLE hands HLSL to D3DCompile), and fifty
+  Chrome processes of other worktrees shared the processor; a turn taken alone (`turn.mjs`) keeps other
+  drawings out, not other compiles and builds.
+- Now: read a difference only when it is a multiple (the loops cut to one piece, and `stroke` cut out, each
+  gave a half or less every time), and take rounds of every variant in turn, never one variant three times
+  running. What the rounds settled is in `docs/frame_cost.md`, "The step's cold compile". Still missing: a
+  mode of the bench that compiles a program's text cold with parts cut out.
+- Where: a throwaway that caught the step's text from the page (`shaderSource`, `transformFeedbackVaryings`)
+  and compiled each variant in a context of its own on `about:blank`, from `linkProgram` to
+  `COMPLETION_STATUS_KHR`.
+
+### The pass bench read 0.0 for every pass (2026-12-06)
+- Wanted / got: `bench.mjs passes` on master's build and a change's, each twice in turn; every pass of every
+  run read 0.0 us, at 100 to 450 frames a second where the bench's header promises two thousand. Earlier
+  that day the same bench said "no EXT_disjoint_timer_query_webgl2" fourteen times of eighteen.
+- Cause: the bench's browser drew on the machine's integrated card ("ANGLE (AMD, AMD Radeon(TM) Graphics
+  ... Direct3D11)", which the bench now names in each run's first line), whose clock answers no query; the
+  numbers of `docs/frame_cost.md` were read on the RTX 3070 beside it. Which card a headless Chrome gets is
+  Windows' choice, and that day every worktree's browser got the integrated one, where the programs' cold
+  compile also takes half a minute: the "no timer" was a page that had not drawn in the 9.5 s the bench
+  then waited.
+- Now: the bench waits for the first frame, names the card and stops when every pass reads 0.0. Read the
+  card's name before any number; on the integrated card check a change by what needs no clock: a law's
+  arithmetic in Node against its old text bit for bit, the draws and vertices of a pass (its "a frame" and
+  "each"), previews byte for byte. Still missing: the bench's browser put on the discrete card (Chrome's
+  `--force_high_performance_gpu`, or Windows' graphics preference for the Chrome the bench starts; neither
+  was tried).
+- Where: `scripts/bench.mjs passes` (`openBrowser`, `firstFrame`), `scripts/pass_timer.js`.
 
 ### A script's helper named as one of the script's words (2026-12-06)
 - Wanted / got: a helper `const mark = ...` in a film's script; "Identifier 'mark' has already been
@@ -378,26 +392,12 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   every edit, before the first call that takes the machine's turn.
 - Where: `.claude/skills/space-scene/scripts/plan.mjs`, `SCRIPT_WORDS` in `src/lib/film_script.ts`.
 
-### The pass bench lost the card's clock in the middle of a series (2026-12-06)
-- Wanted / got: five runs each of master's build and the change's with Bloom on, in turn; got one good run
-  of the control and two of the change, then "this browser gives no EXT_disjoint_timer_query_webgl2" from
-  every run for half an hour, while `space.mjs still` went on drawing and `bench.mjs page` counted 33
-  frames a second where the same builds had drawn 305.
-- Cause: not found. Four other worktrees' dev servers, film servers and browsers shared the card; a browser
-  that starts on a software renderer has no such extension and draws at that pace, and `pass_timer.js` also
-  says "no timer" when the page drew nothing.
-- Now: when the bench says so, run `bench.mjs page` on the same build: a frame rate a tenth of the usual
-  means the bench's browser is not on the card, and the series waits for the machine, not for the build.
-  Still missing: the bench naming the renderer its browser got (`UNMASKED_RENDERER_WEBGL`) and telling a
-  page that drew nothing from a card without the extension.
-- Where: `scripts/bench.mjs passes`, `scripts/pass_timer.js` (`timer: Boolean(ext)`).
-
 ### The step of two builds timed without the card's clock (2026-12-06)
 - Wanted / got: `bench.mjs passes` on master's build and the gas's, three times in turn; one run read (the
   step 397.8 us at 666 frames a second, a busy card), the rest said "no EXT_disjoint_timer_query_webgl2",
   and with the bench's wait before its count raised from 7 s to 40 s (a copy of the script) the page drew
   110 to 277 frames a second and every pass read 0.0.
-- Cause: as in the entry above: other worktrees' browsers on the card.
+- Cause: the bench's browser was on the integrated card ("The pass bench read 0.0 for every pass").
 - Now: for the step alone, write each build's step shader out with esbuild (an entry that imports
   `fieldStepVertexShaderSource` from each tree), make both programs in one context of a worktree's dev page
   and take batches of steps in turn, each waited for with `gl.finish` and a read of the buffer, by the

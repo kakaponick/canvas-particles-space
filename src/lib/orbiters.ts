@@ -265,91 +265,6 @@ export function clearOrbiters (orbiters: Orbiters) {
   orbiters.dimmed = 0
 }
 
-// The star being stepped: its place, then its velocity. Made once, so a step allocates nothing
-const star = new Float64Array(6)
-
-// The second hole as the stars feel it this frame, in their unit: G times its mass, its place from the
-// main hole, the pull it gives the main hole itself (which the stars' frame rides, so it is taken from
-// theirs), and its Schwarzschild radius squared. Made once, so a step allocates nothing
-const second = new Float64Array(8)
-
-// The main hole's pull over `h`: the geodesic's, -(GM / r^3) (1 + 3 L^2 / r^2) times the place. It is along
-// the radius, so it leaves L as it found it and runs backwards exactly. Inside the Schwarzschild radius,
-// where a star is only with no horizon (Event Horizon 0), the distance is held at that radius: the law's
-// 1 / r^5 would divide by zero at the centre
-function pullMain (h: number) {
-  const px = star[0]
-  const py = star[1]
-  const pz = star[2]
-  const cx = py * star[5] - pz * star[4]
-  const cy = pz * star[3] - px * star[5]
-  const cz = px * star[4] - py * star[3]
-  const distanceSq = px * px + py * py + pz * pz
-  const heldSq = distanceSq > 1 ? distanceSq : 1
-  const pull = -0.5 / (heldSq * Math.sqrt(heldSq)) * (1 + 3 * (cx * cx + cy * cy + cz * cz) / heldSq) * h
-  star[3] += pull * px
-  star[4] += pull * py
-  star[5] += pull * pz
-}
-
-// The second hole's pull over `h`, Newton's: toward where it stands, less what it gives the main hole. Its
-// distance is held at its own Schwarzschild radius, for the same division
-function pullSecond (h: number) {
-  const dx = star[0] - second[1]
-  const dy = star[1] - second[2]
-  const dz = star[2] - second[3]
-  const distanceSq = dx * dx + dy * dy + dz * dz
-  const heldSq = distanceSq > second[7] ? distanceSq : second[7]
-  const pull = -second[0] / (heldSq * Math.sqrt(heldSq)) * h
-  star[3] += pull * dx - second[4] * h
-  star[4] += pull * dy - second[5] * h
-  star[5] += pull * dz - second[6] * h
-}
-
-// Half a kick of the leapfrog, `h` long, at the star's place: half the pulls, the turn the spin's field gives
-// the velocity over the whole of `h`, the other half of the pulls in the opposite order. The turn is
-// Boris's: it keeps the speed as the field leaves it and runs backwards exactly, so the leapfrog still does.
-// (jx, jy, jz) is the hole's angular momentum in the scene, in Schwarzschild radii and the speed of light;
-// 0 leaves the pulls alone
-function kick (h: number, jx: number, jy: number, jz: number) {
-  const half = h * 0.5
-  const paired = second[0] > 0
-  pullMain(half)
-  if (paired) pullSecond(half)
-  if (jx !== 0 || jy !== 0 || jz !== 0) {
-    const px = star[0]
-    const py = star[1]
-    const pz = star[2]
-    let vx = star[3]
-    let vy = star[4]
-    let vz = star[5]
-    const r = Math.sqrt(px * px + py * py + pz * pz)
-    // The gravitomagnetic field of a spinning mass, B = (3 (J.r) r / r^2 - J) / r^3, held at the
-    // Schwarzschild radius, pushes 2 B x v: a star moving with the hole's turn is pushed out and one against
-    // it pulled in, and the plane of an orbit turns about the spin's axis at 2 J / r^3 (the node's
-    // precession), the same way the field's particles are carried round. The velocity turns about -2 B
-    const held = r > 1 ? r : 1
-    const inv = 1 / (held * held * held)
-    const along = 3 * (jx * px + jy * py + jz * pz) / (held * held)
-    const t = -h * inv
-    const tx = (along * px - jx) * t
-    const ty = (along * py - jy) * t
-    const tz = (along * pz - jz) * t
-    const s = 2 / (1 + tx * tx + ty * ty + tz * tz)
-    const wx = vx + (vy * tz - vz * ty)
-    const wy = vy + (vz * tx - vx * tz)
-    const wz = vz + (vx * ty - vy * tx)
-    vx += (wy * tz - wz * ty) * s
-    vy += (wz * tx - wx * tz) * s
-    vz += (wx * ty - wy * tx) * s
-    star[3] = vx
-    star[4] = vy
-    star[5] = vz
-  }
-  if (paired) pullSecond(half)
-  pullMain(half)
-}
-
 /**
  * Advances the stars by `dt` seconds and writes the stretch each is flying into `orbiters.row`. Lengths
  * are CSS pixels; `speed` is the rate of their time, and its sign their direction; (spinX, spinY, spinZ)
@@ -445,25 +360,32 @@ export function stepOrbiters (
   // which the pair holds inside `secondNearest`, where two holes about to be one are no two points
   const apart = Math.max(Math.sqrt(apartSq), secondNearest)
   const secondPull = paired ? 0.5 * secondMass / (apart * apart * apart) : 0
-  second[0] = paired ? 0.5 * secondMass : 0
-  second[1] = secondX
-  second[2] = secondY
-  second[3] = secondZ
-  second[4] = secondPull * secondX
-  second[5] = secondPull * secondY
-  second[6] = secondPull * secondZ
-  second[7] = secondRadius * secondRadius
+  // The second hole as the stars feel it this frame, in their unit: G times its mass, the pull it gives the
+  // main hole itself (which the stars' frame rides, so it is taken from theirs), and its Schwarzschild radius
+  // squared
+  const secondGrip = paired ? 0.5 * secondMass : 0
+  const givenX = secondPull * secondX
+  const givenY = secondPull * secondY
+  const givenZ = secondPull * secondZ
+  const secondSq = secondRadius * secondRadius
   // It takes a star at its own horizon's sphere, as many of its Schwarzschild radii as the main one does
   const secondTaken = paired ? taken * secondRadius : 0
   const light = 2 * redshift
+  // (jx, jy, jz) is the hole's angular momentum in the scene, in Schwarzschild radii and the speed of light;
+  // 0 leaves the pulls alone
+  const spun = jx !== 0 || jy !== 0 || jz !== 0
 
   for (let i = 0; i < count; i++) {
-    star[0] = x[i]
-    star[1] = y[i]
-    star[2] = z[i]
-    star[3] = vx[i]
-    star[4] = vy[i]
-    star[5] = vz[i]
+    // The star being stepped, its place and its velocity, in names of this one loop: a step reads and writes
+    // them a few hundred times a star, and held in the cells of an array, with a call for each pull, the same
+    // arithmetic took a third longer and more (56 against 42 microseconds a frame for 128 stars, 222 against 121
+    // with a second hole, a spin and the far camera's clock)
+    let px = x[i]
+    let py = y[i]
+    let pz = z[i]
+    let ux = vx[i]
+    let uy = vy[i]
+    let uz = vz[i]
     // Leapfrog: half a kick, a drift, half a kick. It keeps an orbit's energy over thousands of turns
     // and runs backwards as well as forwards, which is how a negative speed reverses the orbits
     for (let s = 0; s < steps; s++) {
@@ -471,28 +393,97 @@ export function stepOrbiters (
       if (farClock > 0) {
         // The far camera's clock: d tau / dt = (1 - 1 / r) / E, E the star's energy per mass, from its speed
         // along the radius and across it where the step begins; nothing moves at the horizon or inside it
-        const distanceSq = star[0] * star[0] + star[1] * star[1] + star[2] * star[2]
+        const distanceSq = px * px + py * py + pz * pz
         const distance = Math.sqrt(distanceSq)
         let slowed = 0
         if (distance > 1) {
           const climb = 1 - 1 / distance
-          const along = (star[0] * star[3] + star[1] * star[4] + star[2] * star[5]) / distance
+          const along = (px * ux + py * uy + pz * uz) / distance
           const alongSq = along * along
-          const acrossSq = star[3] * star[3] + star[4] * star[4] + star[5] * star[5] - alongSq
+          const acrossSq = ux * ux + uy * uy + uz * uz - alongSq
           slowed = climb / Math.sqrt(climb * (1 + acrossSq) + alongSq)
         }
         pace = step * (1 + farClock * (slowed - 1))
       }
       const half = pace * 0.5
-      kick(half, jx, jy, jz)
-      star[0] += star[3] * pace
-      star[1] += star[4] * pace
-      star[2] += star[5] * pace
-      kick(half, jx, jy, jz)
+      const quarter = half * 0.5
+      for (let side = 0; side < 2; side++) {
+        // Half a kick of the leapfrog, `half` long, at the star's place: half the pulls, the turn the spin's
+        // field gives the velocity over the whole of it, the other half of the pulls in the opposite order.
+        // The star stands still through it, so its distances are worked out once.
+        // The main hole's pull is the geodesic's, -(GM / r^3) (1 + 3 L^2 / r^2) times the place. It is along
+        // the radius, so it leaves L as it found it and runs backwards exactly. Inside the Schwarzschild
+        // radius, where a star is only with no horizon (Event Horizon 0), the distance is held at that
+        // radius: the law's 1 / r^5 would divide by zero at the centre
+        const distanceSq = px * px + py * py + pz * pz
+        const heldSq = distanceSq > 1 ? distanceSq : 1
+        const held = Math.sqrt(heldSq)
+        const grip = -0.5 / (heldSq * held)
+        let cx = py * uz - pz * uy
+        let cy = pz * ux - px * uz
+        let cz = px * uy - py * ux
+        let pull = grip * (1 + 3 * (cx * cx + cy * cy + cz * cz) / heldSq) * quarter
+        ux += pull * px
+        uy += pull * py
+        uz += pull * pz
+        // The second hole's pull, Newton's: toward where it stands, less what it gives the main hole. Its
+        // distance is held at its own Schwarzschild radius, for the same division
+        let dx = 0
+        let dy = 0
+        let dz = 0
+        let toSecond = 0
+        if (paired) {
+          dx = px - secondX
+          dy = py - secondY
+          dz = pz - secondZ
+          const gapSq = dx * dx + dy * dy + dz * dz
+          const gapHeld = gapSq > secondSq ? gapSq : secondSq
+          toSecond = -secondGrip / (gapHeld * Math.sqrt(gapHeld)) * quarter
+          ux += toSecond * dx - givenX * quarter
+          uy += toSecond * dy - givenY * quarter
+          uz += toSecond * dz - givenZ * quarter
+        }
+        if (spun) {
+          // The gravitomagnetic field of a spinning mass, B = (3 (J.r) r / r^2 - J) / r^3, held at the
+          // Schwarzschild radius, pushes 2 B x v: a star moving with the hole's turn is pushed out and one
+          // against it pulled in, and the plane of an orbit turns about the spin's axis at 2 J / r^3 (the
+          // node's precession), the same way the field's particles are carried round. The velocity turns
+          // about -2 B, and the turn is Boris's: it keeps the speed as the field leaves it and runs
+          // backwards exactly, so the leapfrog still does
+          const inv = 1 / (held * held * held)
+          const along = 3 * (jx * px + jy * py + jz * pz) / (held * held)
+          const t = -half * inv
+          const tx = (along * px - jx) * t
+          const ty = (along * py - jy) * t
+          const tz = (along * pz - jz) * t
+          const turned = 2 / (1 + tx * tx + ty * ty + tz * tz)
+          const wx = ux + (uy * tz - uz * ty)
+          const wy = uy + (uz * tx - ux * tz)
+          const wz = uz + (ux * ty - uy * tx)
+          ux += (wy * tz - wz * ty) * turned
+          uy += (wz * tx - wx * tz) * turned
+          uz += (wx * ty - wy * tx) * turned
+        }
+        if (paired) {
+          ux += toSecond * dx - givenX * quarter
+          uy += toSecond * dy - givenY * quarter
+          uz += toSecond * dz - givenZ * quarter
+        }
+        cx = py * uz - pz * uy
+        cy = pz * ux - px * uz
+        cz = px * uy - py * ux
+        pull = grip * (1 + 3 * (cx * cx + cy * cy + cz * cz) / heldSq) * quarter
+        ux += pull * px
+        uy += pull * py
+        uz += pull * pz
+        // The drift between the two
+        if (side === 0) {
+          px += ux * pace
+          py += uy * pace
+          pz += uz * pace
+        }
+      }
     }
-    let px = star[0]
-    let py = star[1]
-    let pz = star[2]
     const r = Math.sqrt(px * px + py * py + pz * pz)
     const fromSecond = paired ? Math.sqrt((px - secondX) * (px - secondX) + (py - secondY) * (py - secondY) + (pz - secondZ) * (pz - secondZ)) : 0
     // Inside Tidal Radius the hole's tides tear the star apart: it is gone, one star a frame becomes the
@@ -504,9 +495,9 @@ export function stepOrbiters (
       at[0] = px
       at[1] = py
       at[2] = pz
-      at[3] = star[3] * way
-      at[4] = star[4] * way
-      at[5] = star[5] * way
+      at[3] = ux * way
+      at[4] = uy * way
+      at[5] = uz * way
       orbiters.torn = true
     }
 
@@ -532,9 +523,9 @@ export function stepOrbiters (
       x[i] = px
       y[i] = py
       z[i] = pz
-      vx[i] = star[3]
-      vy[i] = star[4]
-      vz[i] = star[5]
+      vx[i] = ux
+      vy[i] = uy
+      vz[i] = uz
       age[i] += dt
     }
 

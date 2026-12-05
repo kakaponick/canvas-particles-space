@@ -49,7 +49,10 @@
 // is how the stamp's pixels are measured. With "frameRateCap":60 the frames are a display's, and the card
 // clocks down between them, so compare the passes of one run with each other, not with another run's.
 // Name a build twice (passes before after before after) to see what repeats: a run the machine was busy in
-// shows in the step, at up to twice its time.
+// shows in the step, at up to twice its time. Each run starts in a fresh profile, where every program is
+// compiled cold (seconds on a fast card, half a minute on a slow one): passes waits for the build's first
+// frame before it counts and says so when none comes, and names the card its browser draws on, so a browser
+// that started on a software renderer, which has no clock to read, is told from a page that drew nothing.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -278,6 +281,20 @@ async function page (builds) {
 // flown through its column
 const SETTLE_MS = 6000
 
+// The page draws nothing until the driver has compiled its programs, and each run starts in a fresh profile,
+// where that is a cold compile: seconds on a fast card, half a minute on a slow one. The count waits for the
+// first frame, this long at most
+const FIRST_FRAME_MS = 180000
+
+async function firstFrame (evaluate, label) {
+  for (let waited = 0; waited < FIRST_FRAME_MS; waited += 500) {
+    const read = JSON.parse(await evaluate('window.passTimer.read()'))
+    if (Object.entries(read.passes).some(([name, pass]) => name.startsWith('composite') && pass.draws > 0)) return
+    await sleep(500)
+  }
+  throw new Error(`${label} drew no frame in ${FIRST_FRAME_MS / 1000} s: its programs did not compile, or the page did not start`)
+}
+
 // builds: [{ label, dist }]
 async function passes (builds) {
   for (const { dist } of builds) {
@@ -295,14 +312,17 @@ async function passes (builds) {
       await forget(send, servers[index])
       await send('Page.navigate', { url: `http://127.0.0.1:${servers[index].address().port}/?agent` })
       await sleep(2500)
+      await firstFrame(evaluate, label)
       await skipOpening(evaluate)
+      // The card this browser draws on: one that started on a software renderer has no clock to read
+      const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
       await sleep(7000)
       if (scene !== undefined) await setScene(evaluate, label)
       await sleep(SETTLE_MS)
       await evaluate('window.passTimer.reset()')
       await sleep(seconds * 1000)
       const read = JSON.parse(await evaluate('window.passTimer.read()'))
-      if (!read.timer) throw new Error('this browser gives no EXT_disjoint_timer_query_webgl2: the card\'s clock cannot be read')
+      if (!read.timer) throw new Error(`this browser, on ${card}, gives no EXT_disjoint_timer_query_webgl2: the card's clock cannot be read`)
       const canvas = await evaluate('(() => { const canvas = document.querySelector("canvas"); return canvas.width + "x" + canvas.height })()')
       const rows = Object.entries(read.passes)
       // A frame drawn is a composite pass: under a frame-rate cap the page draws less often than rAF ticks
@@ -311,10 +331,13 @@ async function passes (builds) {
       const perFrame = pass => pass.answered > 0 ? pass.nanoseconds / pass.answered * pass.draws / frames / 1000 : 0
       const sum = rows.reduce((total, [, pass]) => total + perFrame(pass), 0)
       sums.push(`${label} ${sum.toFixed(1)}`)
-      console.log(`${label}  ${canvas}, ${(frames / seconds).toFixed(0)} frames drawn a second, ${sum.toFixed(1)} us a frame in draws${read.jumps > 0 ? `; the card's clock jumped ${read.jumps} times, run again` : ''}`)
+      console.log(`${label}  ${canvas} on ${card}, ${(frames / seconds).toFixed(0)} frames drawn a second, ${sum.toFixed(1)} us a frame in draws${read.jumps > 0 ? `; the card's clock jumped ${read.jumps} times, run again` : ''}`)
       for (const [name, pass] of rows.sort((a, b) => perFrame(b[1]) - perFrame(a[1]))) {
         console.log(`  ${perFrame(pass).toFixed(1).padStart(8)} us  ${name}  (${(pass.draws / frames).toFixed(2)} a frame, ${(pass.size / pass.draws).toFixed(0)} each)`)
       }
+      // A card whose clock answers no query reads 0.0 for every pass, which is no timing: the draws above
+      // are counted, not timed
+      if (sum === 0) throw new Error(`${label}: every pass read 0.0 on ${card}: its clock answers no query, so nothing was timed`)
       if (uniforms) {
         const sent = Object.entries(read.uniforms).map(([name, count]) => [name, count / frames]).filter(([, rate]) => rate >= 0.05).sort((a, b) => b[1] - a[1])
         console.log(`  ${sent.reduce((total, [, rate]) => total + rate, 0).toFixed(1)} uniforms sent a frame:`)

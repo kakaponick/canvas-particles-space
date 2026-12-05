@@ -328,7 +328,10 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
       vec4 hole = i == 0 ? main : second;
       if (hole.z <= 0.0) continue;
       vec4 from = fromHole(at, away, hole, eye);
-      near = max(near, 1.0 - smoothstep(ray.y, ray.y * ray.z, length(from.xyz) / from.w));
+      // Past where the image lets go, which nearly every end is, by the squares: no root is taken
+      float gone = ray.y * ray.z * from.w;
+      float apartSq = dot(from.xyz, from.xyz);
+      if (apartSq < gone * gone) near = max(near, 1.0 - smoothstep(ray.y, ray.y * ray.z, sqrt(apartSq) / from.w));
     }
     if (near <= 0.0) return vec3(0.0);
     vec2 moved = vec2(0.0);
@@ -346,7 +349,11 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
   // longer than a quarter of the shadow's radius "radius"; what passes in front of the hole is barely moved
   bool rayTorn (vec2 from, vec2 to, float radius) {
     float least = 0.25 * radius;
-    return dot(from, from) > least * least && dot(to, to) > least * least && dot(from, to) < 0.5 * length(from) * length(to);
+    float fromSq = dot(from, from);
+    float toSq = dot(to, to);
+    float along = dot(from, to);
+    // A cosine below a half, by the squares
+    return fromSq > least * least && toSq > least * least && (along < 0.0 || along * along < 0.25 * fromSq * toSq);
   }
 `.replace('HALF_SAMPLE', (0.5 / SHADOW_SAMPLES).toFixed(8))
   .replace('RAY_LAST', `${RAY_IMAGE_SIDE - 1}.0`)
@@ -1702,7 +1709,8 @@ ${DENT_GLSL}
         float shift = pow(discShift(r, spin), u_disc.z);
         // Disc Heat: the gas there is that share of the disc's hottest, its colour's frequency goes as its
         // heat and its light as the fourth power, so the colour seen is the shift's times the heat's
-        float warm = u_discLook.z > 0.0 ? pow(discHeat(r), u_discLook.z) : 1.0;
+        float warm = 1.0;
+        if (u_discLook.z > 0.0) warm = exp2(u_discLook.z * discHeat(r));
         float seen = shift * warm;
         vec3 toward = (seen > 1.0 ? u_ringApproaching : u_ringReceding) * max(matter.r, max(matter.g, matter.b));
         light += through * mix(matter.rgb, toward, min(abs(log2(seen)) * u_discLook.y, 1.0)) * pow(shift, u_discLook.x) * (warm * warm * warm * warm) * u_disc.x;

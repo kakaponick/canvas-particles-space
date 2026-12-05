@@ -112,6 +112,9 @@
   wrap('drawElements', original => function (mode, count, type, offset) {
     timed(this, count, () => original.call(this, mode, count, type, offset))
   })
+  wrap('drawElementsInstanced', original => function (mode, count, type, offset, instances) {
+    timed(this, instances, () => original.call(this, mode, count, type, offset, instances))
+  })
 
   // The uniforms a frame sends, by name: what the dirty-checked setters let through
   wrap('getUniformLocation', original => function (program, name) {

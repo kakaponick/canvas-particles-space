@@ -334,11 +334,14 @@ const GAS_GLSL = `
   }
 
   // The angular speed of a circular orbit in Newton's pull "radii" hole radii from the main hole, in radians
-  // per 60 Hz frame: the pull the step pushes by (pullAt) over the distance, under the root
-  float gasTurn (float radii) {
+  // per 60 Hz frame, and its square: the pull the step pushes by (pullAt) over the distance, under the root
+  float gasTurnSq (float radii) {
     float ratioSq = 1.0 / max(radii * radii, 0.000001);
     float fall = s_gravityFalloff == 2.0 ? ratioSq : pow(ratioSq, 0.5 * s_gravityFalloff);
-    return sqrt(max(s_gravityStrength * fall / max(radii * s_holeRadius, 0.000001), 0.0));
+    return max(s_gravityStrength * fall / max(radii * s_holeRadius, 0.000001), 0.0);
+  }
+  float gasTurn (float radii) {
+    return sqrt(gasTurnSq(radii));
   }
 
   // The share of the way to the mean speed of the gas round it a particle goes in this frame: its speed
@@ -482,6 +485,9 @@ ${STEP_DEFINES}
   // particle, per e-fold of the distance from the main hole and per radian round it, times Pressure squared
   // (gasMeet); 0 for what is no gas
   vec2 gasGrade;
+  // The main hole's equator as the frame laid it out for the gas (gasPlane), which the loops' pieces push along
+  vec3 gasRight;
+  vec3 gasUp;
 
   // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
   // Falloff 2, Newton's law, and the power the knob names otherwise
@@ -602,36 +608,38 @@ ${DRAWN_GLSL}
     return nextOf(seed);
   }
 
-  // The share of its light a particle at "dist" from a hole whose shadow is "shadow" across (the same unit)
-  // keeps on its way out of the hole's well: (1 - r_s / r)^2 for a body at rest there, to the power of
-  // Redshift. The shadow's radius is 2.6 Schwarzschild radii, nature's
-  float wellLight (float dist, float shadow) {
-    return pow(max(1.0 - shadow / (2.6 * max(dist, 0.000001)), 0.0), 2.0 * s_redshift);
+  // What the climb out of a hole's well does to the light of a particle at "dist" from a hole whose shadow
+  // is "shadow" across (the same unit). It keeps (1 - r_s / r)^2 of its light, for a body at rest there, to
+  // the power of Redshift, which this gives; and it arrives sqrt(1 - r_s / r) times redder, to the power of
+  // Redshift, so what nears a horizon reddens as it fades: those doublings of its frequency, held at four,
+  // are added to the stroke's shift. The shadow's radius is 2.6 Schwarzschild radii, nature's. Both come of
+  // one climb, and at Redshift 1 the light is its square, with no power taken
+  float climbed (float dist, float shadow) {
+    float climb = max(1.0 - shadow / (2.6 * max(dist, 0.000001)), 0.0);
+    strokeShift += s_redshift * 0.5 * log2(max(climb, 0.004)) * s_shiftTint;
+    float kept = climb * climb;
+    if (s_redshift != 1.0) kept = pow(climb, 2.0 * s_redshift);
+    return kept;
   }
 
-  // The doublings of its frequency the same climb takes from that light: it arrives sqrt(1 - r_s / r) times
-  // redder, to the power of Redshift, so what nears a horizon reddens as it fades. Held at four doublings
-  float wellShift (float dist, float shadow) {
-    return s_redshift * 0.5 * log2(max(1.0 - shadow / (2.6 * max(dist, 0.000001)), 0.004));
-  }
-
-  // Disc Heat: how hot the gas of a thin disc is at "dist" from a hole whose shadow is "shadow" across, as a
-  // share of the disc's hottest. Gas that spirals in turns the energy of its fall into heat, and a disc
-  // whose inner edge, the last stable orbit r_in = 3 r_s, passes none of it on stands at
-  // T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4), hottest at 49/36 of r_in (0.48787 there). Inside that ring
-  // the gas plunges faster than it cools and is taken to keep its heat
+  // Disc Heat: how hot the gas of a thin disc is at "dist" from a hole whose shadow is "shadow" across, in
+  // doublings of the disc's hottest (0 there, below 0 everywhere else). Gas that spirals in turns the energy
+  // of its fall into heat, and a disc whose inner edge, the last stable orbit r_in = 3 r_s, passes none of
+  // it on stands at T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4), hottest at 49/36 of r_in (0.48787 there).
+  // Inside that ring the gas plunges faster than it cools and is taken to keep its heat. The law's powers
+  // are sums of logarithms here, since what reads it wants the logarithm (heated)
   float discHeat (float dist, float shadow) {
     float x = max(dist * SHADOW_RADII / (3.0 * shadow), 49.0 / 36.0);
-    return pow(x, -0.75) * pow(1.0 - inversesqrt(x), 0.25) / 0.48787;
+    return -0.75 * log2(x) + 0.25 * log2(1.0 - inversesqrt(x)) - log2(0.48787);
   }
 
-  // What Disc Heat does to the light of matter in orbit that is "warm" of the disc's hottest: a glowing
-  // body's light goes as the fourth power of its heat and its colour's frequency as the heat itself, both
-  // to the power of Disc Heat, so the hottest ring keeps its own colour and the gas farther out is redder
-  // and dimmer. Gives the share of the light kept and adds the doublings to the stroke's shift
-  float heated (float warm) {
-    strokeShift += s_heat * log2(warm) * s_shiftTint;
-    return pow(warm, 4.0 * s_heat);
+  // What Disc Heat does to the light of matter in orbit whose heat is "doublings" of the disc's hottest: a
+  // glowing body's light goes as the fourth power of its heat and its colour's frequency as the heat
+  // itself, both to the power of Disc Heat, so the hottest ring keeps its own colour and the gas farther
+  // out is redder and dimmer. Gives the share of the light kept and adds the doublings to the stroke's shift
+  float heated (float doublings) {
+    strokeShift += s_heat * doublings * s_shiftTint;
+    return exp2(4.0 * s_heat * doublings);
   }
 
   // Numbers in [0, 1) of this particle alone, the same in every step, each from a word of its own: its own
@@ -666,13 +674,23 @@ ${DRAWN_GLSL}
     return drawn(uint(gl_VertexID) * 2166136261u + 16777619u);
   }
 
+  // Whether a stroke from "start" to "end" on the screen lies off the picture past one of its edges, by the
+  // margin stroke clips to: stroke would clip all of it away, so a loop that finds it so leaves its light,
+  // its shifts and its image alone
+  bool offPicture (vec2 start, vec2 end) {
+    float margin = max(MIN_CLIP_MARGIN, s_lineWidth * 0.5 + 2.0);
+    vec2 least = min(start, end);
+    vec2 most = max(start, end);
+    return most.x < -margin || most.y < -margin || least.x > s_width + margin || least.y > s_height + margin;
+  }
+
   // How the 3D camera sees a particle that went from "from" to "at" in this step: its stroke from where it
   // stood, through the camera of the frame before, to where it stands, through this one, cut where it
   // crosses the near plane; and its own move on the screen, from "ownFrom" to where it stands, both through
   // the camera of this frame, so a camera that turns or moves lights nothing that stands still (where either
   // is nearer than the near plane, the stroke's own length stands in for it). Writes the stroke's ends and
   // distances and gives where the particle stands as this camera sees it; false for a stroke that is not
-  // seen or has no length
+  // seen, has no length or lies off the picture
   bool seenStroke (vec3 from, vec3 ownFrom, vec3 at, out vec3 seenTo, out float own) {
     float pivot = s_holeDepth;
     vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
@@ -693,7 +711,7 @@ ${DRAWN_GLSL}
     vec2 vanish = vec2(s_vanishX, s_vanishY);
     vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
     vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
-    if (end == start) return false;
+    if (end == start || offPicture(start, end)) return false;
     if (own < 0.0) own = length(end - start);
     moved = true;
     strokeEnds = vec4(start, end);
@@ -790,6 +808,9 @@ ${GAS_GLSL}
     vec3 right;
     vec3 up;
     gasPlane(right, up);
+    // The loops' pieces push along the same plane (gasPush), which is laid out here once a frame
+    gasRight = right;
+    gasUp = up;
     vec2 spot = vec2(dot(from, right), dot(from, up)) / shadow;
     vec4 means;
     float mass;
@@ -809,18 +830,14 @@ ${GAS_GLSL}
   // sound speed Pressure times the speed of a circular orbit there, whose square over the distance is the
   // orbit's turn squared times the distance: the hole's pull there, times Pressure squared, times the
   // change of the logarithm of the density per e-fold of the distance and per radian round the hole, down
-  // the density. The change is the one the frame found (gasGrade); the pull and the directions are the
-  // piece's own
+  // the density. The change is the one the frame found (gasGrade) and the plane the one it laid out (gasRight,
+  // gasUp); the pull and the directions in the plane are the piece's own
   vec3 gasPush (vec3 from, float shadow) {
-    vec3 right;
-    vec3 up;
-    gasPlane(right, up);
-    vec2 spot = vec2(dot(from, right), dot(from, up)) / shadow;
+    vec2 spot = vec2(dot(from, gasRight), dot(from, gasUp)) / shadow;
     float radii = max(length(spot), 0.000001);
     vec2 away = spot / radii;
-    float turn = gasTurn(radii);
-    vec2 push = (away * gasGrade.x + vec2(-away.y, away.x) * gasGrade.y) * (-turn * turn * radii * shadow);
-    return right * push.x + up * push.y;
+    vec2 push = (away * gasGrade.x + vec2(-away.y, away.x) * gasGrade.y) * (-gasTurnSq(radii) * radii * shadow);
+    return gasRight * push.x + gasUp * push.y;
   }
 
   // ---- A shape the field gathers into (Shape) ----
@@ -1142,6 +1159,7 @@ ${SHAPE_SPOT_GLSL}
     vec2 from = sheetSpot(was, well.x);
     vec2 to = sheetSpot(at, well.x);
     moved = to != from;
+    if (!moved) return;
     sheetLaid = true;
     // Seen straight on at the hole's distance, which stroke() lays on the surface
     strokeEnds = vec4(hole + from, hole + to);
@@ -1150,17 +1168,13 @@ ${SHAPE_SPOT_GLSL}
     // Light from near the hole climbs out of its well, by the particle's own distance
     float light = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      light = wellLight(r, 1.0);
-      strokeShift += wellShift(r, 1.0) * s_shiftTint;
-      if (secondRadius > 0.0) {
-        light *= wellLight(length(at - second), secondRadius);
-        strokeShift += wellShift(length(at - second), secondRadius) * s_shiftTint;
-      }
+      light = climbed(r, 1.0);
+      if (secondRadius > 0.0) light *= climbed(length(at - second), secondRadius);
     }
     // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole
     if (hasHole && s_heat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
-      light *= heated(bySecond ? discHeat(length(at - second), secondRadius) : discHeat(r, 1.0));
+      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : 1.0));
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
     // camera bluer and brighter, the side going away redder and dimmer
@@ -1292,8 +1306,12 @@ ${SHAPE_SPOT_GLSL}
   void magnetise (inout vec3 from, inout vec3 velocity, vec3 axis, float shadow, float unitScale, float light, float span, float fluxBefore, inout bool tied) {
     float lift = dot(from, axis);
     float up = abs(lift);
-    float dist = length(from);
-    float across = sqrt(max(dist * dist - up * up, 0.0));
+    float distSq = dot(from, from);
+    float acrossSq = max(distSq - up * up, 0.0);
+    // The disc's body, where most of the gas is and the field has no hold: no root is taken for it
+    if (!tied && up * up <= s_magnetHeight * s_magnetHeight * acrossSq) return;
+    float dist = sqrt(distSq);
+    float across = sqrt(acrossSq);
     float power;
     float flux = fluxOn(dist, up, power);
     float foot = s_magnetShape == 1.0 ? flux : pow(max(flux, 0.0), 1.0 / s_magnetShape);
@@ -1500,7 +1518,9 @@ ${SHAPE_SPOT_GLSL}
     // blend, so overlapping stamps of a slow particle do not add up and its edge stays sharp. The speed is
     // taken per 60 Hz frame, so the result is the same at any refresh rate, and Speed Glow bends the link
     float reference = own / max(s_frameScale, 0.0001);
-    opacity *= pow(max(reference / (reference + s_speedKnee), 0.000001), s_speedGlow);
+    float glow = max(reference / (reference + s_speedKnee), 0.000001);
+    if (s_speedGlow != 1.0) glow = pow(glow, s_speedGlow);
+    opacity *= glow;
 
     float margin = max(MIN_CLIP_MARGIN, s_lineWidth * 0.5 + 2.0);
     vec2 low = vec2(-margin);
@@ -1531,18 +1551,20 @@ ${SHAPE_SPOT_GLSL}
       for (int i = 0; i < 2; i++) {
         vec2 at = i == 0 ? start : end;
         float depth = i == 0 ? away.x : away.y;
-        float share = behindShare(depth, at, mainHole, secondHole, band, spin);
+        vec3 by = vec3(0.0);
         if (imaged) {
-          vec3 by = rayMove(at, depth, mainHole, secondHole, eye, ray, spin);
-          share *= 1.0 - by.z;
+          by = rayMove(at, depth, mainHole, secondHole, eye, ray, spin);
           if (i == 0) shifted.xy = by.xy;
           else shifted.zw = by.xy;
         }
+        // An end that is the image's whole is in front whatever the lens would take of it
+        float share = 0.0;
+        if (by.z < 1.0) share = behindShare(depth, at, mainHole, secondHole, band, spin) * (1.0 - by.z);
         if (i == 0) behind.x = share;
         else behind.y = share;
       }
       // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn
-      if (rayTorn(shifted.xy, shifted.zw, max(s_holeSeen, s_companionSeen))) return;
+      if (imaged && rayTorn(shifted.xy, shifted.zw, max(s_holeSeen, s_companionSeen))) return;
       start += shifted.xy;
       end += shifted.zw;
       // Below 0 at an end in front; between two ends on two sides the boundary is where this passes 0
@@ -1786,30 +1808,27 @@ ${SHAPE_SPOT_GLSL}
     place.xyz = vec3(at, pz);
     if (inertial) drift.xy = dot(kept, kept) > SPEED_FLOOR_SQ ? kept : vec2(0.0);
 
-    // A particle that did not move draws nothing
-    moved = end != start;
+    // A particle that did not move draws nothing, and neither does one off the picture
+    moved = end != start && !offPicture(start, end);
+    if (!moved) return;
     strokeEnds = vec4(start, end);
     // Light from near a hole is seen dimmed by its climb out of the well, by the distance on the screen: the
     // flat mode sees the field as if in the hole's plane
     float shown = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      shown = wellLight(length(hole - end), s_holeRadius);
-      strokeShift += wellShift(length(hole - end), s_holeRadius) * s_shiftTint;
-      if (hasSecond) {
-        shown *= wellLight(length(second - end), s_companionRadius);
-        strokeShift += wellShift(length(second - end), s_companionRadius) * s_shiftTint;
-      }
+      shown = climbed(length(hole - end), s_holeRadius);
+      if (hasSecond) shown *= climbed(length(second - end), s_companionRadius);
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
     if (orbiting && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(second - end) < length(hole - end);
-      shown *= heated(cooler ? discHeat(length(second - end), s_companionRadius) : discHeat(length(hole - end), s_holeRadius));
+      shown *= heated(discHeat(cooler ? length(second - end) : length(hole - end), cooler ? s_companionRadius : s_holeRadius));
     }
     // Its light shifted by its own motion, the speed it keeps and the turn of space that carries it, seen
     // from the camera, which the flat step puts at the origin of the scene looking down its depth: a disc
     // in the screen moves across the sight, so it is only dimmed (the transverse shift), and what Drag Along
     // Sight carries in depth turns bluer coming and redder going
-    if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (inertial || carried != vec3(0.0))) {
+    if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (kept != vec2(0.0) || carried != vec3(0.0))) {
       vec3 moving = vec3(kept, 0.0) * (s_focal / pz) + vec3(carried.xy, carried.z * s_focal / pz) / lived;
       float shift = dopplerShift(moving, -normalize(vec3(at, pz)), light);
       shown *= exp2(s_beam * shift);
@@ -2067,23 +2086,19 @@ ${SHAPE_SPOT_GLSL}
     }
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance
     if (hasHole && s_redshift > 0.0) {
-      shown *= wellLight(length(at - hole), radius);
-      strokeShift += wellShift(length(at - hole), radius) * s_shiftTint;
-      if (hasSecond) {
-        shown *= wellLight(length(at - second), secondRadius);
-        strokeShift += wellShift(length(at - second), secondRadius) * s_shiftTint;
-      }
+      shown *= climbed(length(at - hole), radius);
+      if (hasSecond) shown *= climbed(length(at - second), secondRadius);
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole; what the
     // magnetic field has lifted off the disc shines by its own motion alone
     if (orbiting && !tied && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
-      shown *= heated(cooler ? discHeat(length(at - second), secondRadius) : discHeat(length(at - hole), radius));
+      shown *= heated(discHeat(cooler ? length(at - second) : length(at - hole), cooler ? secondRadius : radius));
     }
     // and shifted by its own motion as the camera sees it, the speed it keeps and the turn of space that
     // carries it: the side of an orbit coming toward the camera bluer and brighter, the side going away
     // redder and dimmer, and all of it dimmed by the transverse shift
-    if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (inertial || carried != vec3(0.0))) {
+    if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (kept != vec3(0.0) || carried != vec3(0.0))) {
       vec3 moving = kept + carried / lived;
       vec3 seenVelocity = vec3(dot(u_pose[0].xyz, moving), dot(u_pose[1].xyz, moving), dot(u_pose[2].xyz, moving));
       float shift = dopplerShift(seenVelocity, -normalize(seenTo), light);
@@ -2387,6 +2402,7 @@ export const gasMeansFragmentShaderSource = `#version 300 es
   precision highp float;
   precision highp int;
   uniform highp sampler2D u_gasSums;
+  uniform vec4 u_gas;   // as the step reads it
   out vec4 means;
 
   const int GAS_SIDE = ${GAS_SIDE};
@@ -2408,6 +2424,11 @@ export const gasMeansFragmentShaderSource = `#version 300 es
     bool second = at.x >= GAS_SIDE;
     if (second) at.x -= GAS_SIDE;
     vec4 here = sumsAt(at.x, at.y);
+    // The cells round this one are read for the mass and its change, which only Pressure pushes by
+    if (u_gas.y <= 0.0) {
+      means = vec4(here.a > 0.0 ? here.g / here.a : 0.0, here.a > 0.0 ? here.b / here.a : 0.0, 0.0, 0.0);
+      return;
+    }
     float inBehind = sumsAt(at.x - 1, at.y - 1).r;
     float inside = sumsAt(at.x, at.y - 1).r;
     float inAhead = sumsAt(at.x + 1, at.y - 1).r;

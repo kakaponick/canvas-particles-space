@@ -114,3 +114,70 @@ each other's ranges. With all the field a gas the census, the means and the step
 the step alone, 2.8 times with Pressure. Not taken: `bench.mjs passes` on a quiet card, for the census and
 the means as passes of their own and the step's microseconds at 24 000 particles; the next change to the
 gas takes it first.
+
+## The review of the magnetic field, Field Lines, Ray Image and the gas (2026-12-06)
+
+A review of that code for what it costs a frame, on master `ed71ada`. No pass's time on the card was read
+for it: the bench's browser drew on the machine's integrated card, whose clock answers no query (every pass
+0.0; friction.md, "The pass bench read 0.0 for every pass"). What is below was counted or timed without that
+clock, and the shader's arithmetic that changed is named with no number: the next change to the step that
+has the discrete card takes `node scripts/bench.mjs passes <before> <after> <before> <after>` on a disc in
+orbit (`--set '{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}'`) first.
+
+What a frame draws, counted:
+
+| The thing | Before | After |
+|---|---|---|
+| Field Lines, 4 feet of 12 lines | 96 draws, 24 672 instances (each half of a line drew the whole row and threw half away) | 4 draws, 12 336 instances |
+| Drag Rings, 6 rings of 6 arcs | 36 draws | 6 draws |
+| A flow's particle | 72 vertices through the flow's path and the holes' rays | 48 (a quad's four corners by six indices) |
+| The gas with Collisions above 0 and nothing in orbit | the census: every record read once more | no pass |
+| The gas's means at Pressure 0 | 256 x 128 texels, nine cells read for each | 128 x 128, one cell each |
+| Field Lines' rows while the hole grows on the screen | laid again every frame (the winding was in pixels) | laid once |
+
+The orbiting stars' step on the main thread, microseconds a frame for 128 stars (Node 24, the best of seven
+turns of 2000 frames each, the two texts in turn; the stars' places and rows the same bits after 600 frames):
+
+| The stars | Before | After |
+|---|---|---|
+| No spin | 55.9 | 41.8 |
+| A spinning hole | 81.2 | 59.7 |
+| A spinning hole, Far Clock 1 | 191.1 | 132.2 |
+| A second hole, a spin, Far Clock 0.5 | 222.4 | 120.7 |
+| 64 stars run backwards, no horizon, a second hole | 63.6 | 32.1 |
+
+Ray Image's table, 20.6 ms of sums once a page, left the task that makes the renderer for the wait in which
+the driver compiles. Its solver at a ten-thousandth of its precision took 18.5 ms and moved 24 of the
+table's 4096 half floats, and stayed as it was.
+
+In the step's shader, with no number: matter in the disc's body leaves `magnetise` before any root (the
+field holds only what stands above Field Height); Orbit Heat is two logarithms and a power of two where it
+was three powers and a logarithm, worked out for the nearer hole alone; the well's light and its shift come
+of one climb, with no power at Redshift 1, nor for Speed Glow at 1; a stroke off the picture is dropped
+before its light is worked out; the gas's plane is laid out once a frame, not in each of a loop's eight
+pieces. Previews of eight lab films on both builds: five the same bytes (field lines, jets of a gas, the ray
+image, the stars' orbits, the sheet's marks), and the three whose arithmetic changed apart by 1 level of 255
+at most (Orbit Heat), 4 (the traced disc's heat) and a mean of 0.09 (Pressure, whose particles a rounding
+moves).
+
+### The step's cold compile
+
+The step's program took 7.2 to 8.5 s to compile cold before the magnetic field, the ray image and the gas
+(`e68b81d`) and 18.4 to 21.8 s after them (`6986c75`), on the integrated card; the composite, 20 to 27 s
+there, still decides when the first frame comes. Parts of the text cut out, the least of three compiles
+each, on a machine busy enough that one text read 22 to 49 s:
+
+| The step's text | Seconds |
+|---|---|
+| Whole | 36.6 |
+| A loop of one piece (`FIELD_STEPS` 1) | 16.2 |
+| No `stroke` | 11.5 |
+| No ray image | 20.4 |
+| No gas | 22.3 |
+| No `magnetise` | 31.9 |
+| One piece, no magnetic field, gas or ray image | 4.3 |
+
+So the time goes on the loops' eight pieces and on `stroke`, each with what the three laws put into it.
+Loops the compiler cannot unroll (a bound that reads a uniform) did not shorten it: 36.6 to 40.0 s of the
+processor against 38.1 to 46.5 s whole, inside one text's spread, so the text was left as it is. What would
+shorten it was not found.

@@ -250,7 +250,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   gl.uniform1i(uniform('u_gasMeans'), GAS_MEANS_TEXTURE_UNIT)
   const gasUniforms = {
     step: gl.getUniformLocation(gasCensusProgram, 'u_step'),
-    gas: gl.getUniformLocation(gasCensusProgram, 'u_gas')
+    gas: gl.getUniformLocation(gasCensusProgram, 'u_gas'),
+    means: gl.getUniformLocation(gasMeansProgram, 'u_gas')
   }
   gl.useProgram(gasMeansProgram)
   gl.uniform1i(gl.getUniformLocation(gasMeansProgram, 'u_gasSums'), GAS_SUMS_TEXTURE_UNIT)
@@ -370,9 +371,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   gl.activeTexture(gl.TEXTURE0)
   let gasSums: { texture: WebGLTexture | null, framebuffer: WebGLFramebuffer | null } | null = null
   let gasMeansFramebuffer: WebGLFramebuffer | null = null
-  // What the step was last told of the gas: its two numbers, and whether it is on at all
+  // What the step was last told of the gas: its two numbers, and whether it is on at all; and what the
+  // passes that make its map were
   let gasCollisionsSent = 0
   let gasPressureSent = 0
+  let mapCollisionsSent = NaN
+  let mapPressureSent = NaN
 
   function readFrom (buffer: WebGLBuffer | null, location: number, size: number, offset: number) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
@@ -568,12 +572,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     }
     // The field round the shape is counted only for a step that may claim some of it
     if (sendShape(settings.shape)) takeCensus(count, settings.threeD > 0)
-    // Matter in orbit is a gas while Collisions or Pressure is above 0 and a hole pulls: its map is made
-    // from the records as they stand, and the step told its two numbers; otherwise the step is told once
-    // that there is none
+    // Matter in orbit is a gas while Collisions or Pressure is above 0, a hole pulls and the field has had
+    // matter in orbit: its map is made from the records as they stand, and the step told its two numbers;
+    // otherwise the step is told once that there is none, and no record is read for a map nothing would read
     const collisions = settings.gasCollisions
     const pressure = settings.gasPressure
-    const gassy = (collisions > 0 || pressure > 0) && settings.gravityStrength > 0 && settings.holeRadius > 0
+    const gassy = (collisions > 0 || pressure > 0) && settings.gasMatter > 0 && settings.gravityStrength > 0 && settings.holeRadius > 0
     if (gassy) {
       takeGas(count, collisions, pressure)
       if (collisions !== gasCollisionsSent || pressure !== gasPressureSent) {
@@ -615,9 +619,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gasMeansTexture, 0)
       gl.activeTexture(gl.TEXTURE0)
     }
+    const told = collisions !== mapCollisionsSent || pressure !== mapPressureSent
+    mapCollisionsSent = collisions
+    mapPressureSent = pressure
     gl.useProgram(gasCensusProgram)
     gl.uniform4fv(gasUniforms.step, numbers)
-    gl.uniform4f(gasUniforms.gas, collisions, pressure, 1, 0)
+    if (told) gl.uniform4f(gasUniforms.gas, collisions, pressure, 1, 0)
     gl.bindFramebuffer(gl.FRAMEBUFFER, gasSums.framebuffer)
     gl.viewport(0, 0, GAS_SIDE + 2, GAS_SIDE)
     gl.clearColor(0, 0, 0, 0)
@@ -629,8 +636,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.disable(gl.BLEND)
     gl.bindVertexArray(coverArray)
     gl.bindFramebuffer(gl.FRAMEBUFFER, gasMeansFramebuffer)
-    gl.viewport(0, 0, GAS_SIDE * 2, GAS_SIDE)
+    // The map's second half and the change of the mass are Pressure's: with none, neither is made
+    gl.viewport(0, 0, pressure > 0 ? GAS_SIDE * 2 : GAS_SIDE, GAS_SIDE)
     gl.useProgram(gasMeansProgram)
+    if (told) gl.uniform4f(gasUniforms.means, collisions, pressure, 1, 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)

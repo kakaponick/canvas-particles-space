@@ -118,6 +118,9 @@ async () => {
   const collisions = opts.collisions ?? 4
   const pressure = opts.pressure ?? 0
   gl.uniform4f(gl.getUniformLocation(census, 'u_gas'), collisions, pressure, 1, 0)
+  // The means read Pressure: with none they leave the mass and its change unmade
+  gl.useProgram(means)
+  gl.uniform4f(gl.getUniformLocation(means, 'u_gas'), collisions, pressure, 1, 0)
   gl.useProgram(stepProgram)
   const at = name => gl.getUniformLocation(stepProgram, name)
   gl.uniform1i(at('u_behindShape'), 4)

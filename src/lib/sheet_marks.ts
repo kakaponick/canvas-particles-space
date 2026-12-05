@@ -22,7 +22,8 @@
 // field or a star's surface change (a few milliseconds, `traceLightPath`); the axis and the rings' places only
 // when the spin, the equator or their knobs change, and the field's lines only when their shape or the rates
 // that wind them change; a frame otherwise moves the rings' and the lines' turn on and hands the renderer one
-// draw per line (marks_program.ts). With all of them at 0 nothing here runs.
+// draw per line, or one for all the copies of a line turned round the hole: a ring's arcs, the lines of one
+// foot of the field (marks_program.ts). With all of them at 0 nothing here runs.
 
 import { FRONT_RS, frontIndex } from './light_front'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -50,27 +51,31 @@ export const MAX_FIELD_FEET = 4
 export const MAX_FIELD_LINES = 12
 export const MARK_ROW_FIELD = MARK_ROW_RINGS + MAX_DRAG_RINGS
 export const MARK_ROWS = MARK_ROW_FIELD + MAX_FIELD_FEET
-// The most lines a frame draws: both paths, both halves of the axis, its turn, every arc of every ring and
-// both halves of every line of the field
-export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS * MAX_RING_ARCS + 2 * MAX_FIELD_FEET * MAX_FIELD_LINES
+// The most copies of one line a draw turns round the hole: a ring's arcs, the lines of one foot of the field
+export const MAX_MARK_COPIES = Math.max(MAX_RING_ARCS, MAX_FIELD_LINES)
+// The most draws a frame makes: both paths, both halves of the axis, its turn, a draw a ring and a draw a foot
+// of the field
+export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS + MAX_FIELD_FEET
 
-// One line a frame draws: its row of the table and its last point, the stretch of it drawn (point indices,
-// fractional), its stroke's width and its arrowhead's barbs (CSS pixels; 0: none), its dashes (a dash and its
-// gap in throat radii along the line, 0: solid, and the dash's share), whether its points carry their own
-// depth (1) or lie on the surface (0), the turn about the hole, round the sheet's up, it is drawn at, and
-// its colour at its brightness
+// One draw of a frame: a line's row of the table and its last point, the stretch of it drawn (point indices,
+// fractional) and the piece of it left out (the point it starts from; -1: none), its stroke's width and its
+// arrowhead's barbs (CSS pixels; 0: none), its dashes (a dash and its gap in throat radii along the line, 0:
+// solid, and the dash's share), whether its points carry their own depth (1) or lie on the surface (0), how
+// many copies of it are drawn and the turn about the hole, round the sheet's up, of each (its cosine and
+// sine, four floats a copy as the card keeps them), and its colour at its brightness
 export interface MarkDraw {
   row: number
   last: number
   from: number
   to: number
+  skip: number
   width: number
   arrow: number
   dash: number
   dashShare: number
   free: number
-  turnCos: number
-  turnSin: number
+  copies: number
+  turns: Float32Array
   r: number
   g: number
   b: number
@@ -103,6 +108,8 @@ export interface SheetMarks {
   lightKey: Float64Array
   axisKey: Float64Array
   ringKey: Float64Array
+  // Each ring's distance in the equator, in the hole's radii, kept with the rings' places
+  ringAt: Float64Array
   // How far each ring has turned, radians, run up on the scene's clock
   turned: Float64Array
   // The field's lines: what each foot's row was laid from, and how far the lines of each foot have turned
@@ -119,7 +126,7 @@ export interface SheetMarks {
 export function createSheetMarks (): SheetMarks {
   const draws: MarkDraw[] = []
   for (let slot = 0; slot < MAX_MARK_DRAWS; slot++) {
-    draws.push({ row: 0, last: 0, from: 0, to: 0, width: 1, arrow: 0, dash: 0, dashShare: 1, free: 0, turnCos: 1, turnSin: 0, r: 0, g: 0, b: 0 })
+    draws.push({ row: 0, last: 0, from: 0, to: 0, skip: -1, width: 1, arrow: 0, dash: 0, dashShare: 1, free: 0, copies: 1, turns: new Float32Array(4 * MAX_MARK_COPIES), r: 0, g: 0, b: 0 })
   }
   return {
     table: new Float32Array(MARK_ROWS * MARK_POINTS * 4),
@@ -135,11 +142,12 @@ export function createSheetMarks (): SheetMarks {
     axisZ: -1,
     holeShare: 1,
     body: 1,
-    lightKey: new Float64Array(8).fill(NaN),
-    axisKey: new Float64Array(12).fill(NaN),
-    ringKey: new Float64Array(4).fill(NaN),
+    lightKey: new Float64Array(KEY_NUMBERS).fill(NaN),
+    axisKey: new Float64Array(KEY_NUMBERS).fill(NaN),
+    ringKey: new Float64Array(KEY_NUMBERS).fill(NaN),
+    ringAt: new Float64Array(MAX_DRAG_RINGS),
     turned: new Float64Array(MAX_DRAG_RINGS),
-    fieldKeys: Array.from({ length: MAX_FIELD_FEET }, () => new Float64Array(8).fill(NaN)),
+    fieldKeys: Array.from({ length: MAX_FIELD_FEET }, () => new Float64Array(KEY_NUMBERS).fill(NaN)),
     fieldTurned: new Float64Array(MAX_FIELD_FEET),
     lightColor: createSceneColor(),
     straightColor: createSceneColor(),
@@ -149,16 +157,23 @@ export function createSheetMarks (): SheetMarks {
   }
 }
 
-// Whether the numbers in `key` are those given, writing them there when not
-export function keyChanged (key: Float64Array, ...values: number[]) {
-  let changed = false
-  for (let slot = 0; slot < values.length; slot++) {
-    if (key[slot] !== values[slot]) {
-      key[slot] = values[slot]
-      changed = true
-    }
-  }
-  return changed
+// The numbers a key holds: what a line was last made from
+const KEY_NUMBERS = 9
+
+// Whether the numbers in `key` are those given, writing them there when not. They are named, not gathered:
+// a frame calls this for every line while a mark is on, and a gathered list is an array made each call
+export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, i = 0) {
+  if (key[0] === a && key[1] === b && key[2] === c && key[3] === d && key[4] === e && key[5] === f && key[6] === g && key[7] === h && key[8] === i) return false
+  key[0] = a
+  key[1] = b
+  key[2] = c
+  key[3] = d
+  key[4] = e
+  key[5] = f
+  key[6] = g
+  key[7] = h
+  key[8] = i
+  return true
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -433,13 +448,12 @@ export function dragRate (distance: number, shadow: number, light: number, dragF
  */
 export function sheetDistance (seen: number, width: number): number {
   const lowest = 1.5 / SHADOW_RADII
-  const spot = (own: number) => own / Math.sqrt(Math.max(1 - 1 / (SHADOW_RADII * own), 1e-6))
   if (!(seen > 1)) return lowest * width
   let low = lowest
   let high = Math.max(seen, lowest)
   for (let halving = 0; halving < 48; halving++) {
     const middle = 0.5 * (low + high)
-    if (spot(middle) > seen) high = middle
+    if (middle / Math.sqrt(Math.max(1 - 1 / (SHADOW_RADII * middle), 1e-6)) > seen) high = middle
     else low = middle
   }
   return 0.5 * (low + high) * width
@@ -578,21 +592,27 @@ export function createMarksView (): MarksView {
 // A dash and its gap are as long as each other
 const DASH_SHARE = 0.5
 
+// One more draw of the frame: `copies` of a line, the first at `turn` about the hole and each next `between`
+// farther round, with the piece that starts at point `skip` left out (-1: none)
 function addDraw (marks: SheetMarks, row: number, from: number, to: number, width: number, arrow: number, dash: number, free: number,
-  turn: number, color: SceneColor, brightness: number) {
+  turn: number, color: SceneColor, brightness: number, copies = 1, between = 0, skip = -1) {
   if (marks.count >= MAX_MARK_DRAWS) return
   const line = marks.draws[marks.count++]
   line.row = row
   line.last = MARK_POINTS - 1
   line.from = from
   line.to = to
+  line.skip = skip
   line.width = width
   line.arrow = Math.max(arrow, 0)
   line.dash = Math.max(dash, 0)
   line.dashShare = DASH_SHARE
   line.free = free
-  line.turnCos = Math.cos(turn)
-  line.turnSin = Math.sin(turn)
+  line.copies = Math.min(Math.max(copies, 1), MAX_MARK_COPIES)
+  for (let copy = 0; copy < line.copies; copy++) {
+    line.turns[4 * copy] = Math.cos(turn + copy * between)
+    line.turns[4 * copy + 1] = Math.sin(turn + copy * between)
+  }
   line.r = color.r * brightness
   line.g = color.g * brightness
   line.b = color.b * brightness
@@ -690,21 +710,24 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     const about = e[6] * view.dragX + e[7] * view.dragY + e[8] * view.dragZ
     // A ring is laid the way it turns, so each arc's head leads
     const sense = about < 0 ? -1 : 1
-    if (keyChanged(marks.ringKey, count, inner, gap, sense)) {
-      for (let ring = 0; ring < count; ring++) layCircle(table, MARK_ROW_RINGS + ring, inner * Math.pow(gap, ring), sense)
+    // The rings' places, and with them the distance in the equator each is drawn for, which a search finds
+    if (keyChanged(marks.ringKey, count, inner, gap, sense, view.wellWidth)) {
+      for (let ring = 0; ring < count; ring++) {
+        const seen = inner * Math.pow(gap, ring)
+        layCircle(table, MARK_ROW_RINGS + ring, seen, sense)
+        marks.ringAt[ring] = sheetDistance(seen, view.wellWidth)
+      }
       marks.version++
     }
     readSceneColor(marks.ringColor, state.dragRingColor)
     const span = Math.min(Math.max(state.dragRingArc, 0), 1) * last / arcs
     for (let ring = 0; ring < count; ring++) {
-      const distance = sheetDistance(inner * Math.pow(gap, ring), view.wellWidth) * view.shadow
-      const rate = dragRate(distance, view.shadow, view.light, state.frameDragFalloff) * about * state.dragRingPace
+      const rate = dragRate(marks.ringAt[ring] * view.shadow, view.shadow, view.light, state.frameDragFalloff) * about * state.dragRingPace
       marks.turned[ring] = (marks.turned[ring] + rate * view.dt) % (2 * Math.PI)
-      for (let arc = 0; arc < arcs; arc++) {
-        // Each ring's arcs start a little further round than the ring's inside it, so the heads do not line up
-        const turn = marks.turned[ring] + (arc + 0.35 * ring) * 2 * Math.PI / arcs
-        addDraw(marks, MARK_ROW_RINGS + ring, 0, span, state.dragRingWidth, state.dragRingHead, 0, 0, turn, marks.ringColor, state.dragRings)
-      }
+      // A ring's arcs are one draw, each a turn of the first. Each ring's arcs start a little further round
+      // than the ring's inside it, so the heads do not line up
+      addDraw(marks, MARK_ROW_RINGS + ring, 0, span, state.dragRingWidth, state.dragRingHead, 0, 0,
+        marks.turned[ring] + 0.35 * ring * 2 * Math.PI / arcs, marks.ringColor, state.dragRings, arcs, 2 * Math.PI / arcs)
     }
   }
 
@@ -725,28 +748,30 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     const body = view.body * holeShare
     const reach = state.fieldLineLength * holeShare
     const lever = Math.max(state.magnetLever, 1)
-    const schwarzschild = view.shadow / SHADOW_RADII
     readSceneColor(marks.fieldColor, state.fieldLineColor)
     const dash = state.fieldLineDash * holeShare
+    // What the hole's own units, its shadow's radius and the time light takes to cross it, are in the scene's
+    const perSecond = view.shadow > 0 ? view.light / view.shadow : 0
     for (let slot = 0; slot < feet; slot++) {
       const foot = Math.max(state.magnetReach, 0.01) * (slot + 1) / feet
-      const rate = lineRate(foot * view.shadow, view.shadow, view.light, view.holeTurn, view.orbitSense, view.relativity, orbitAt) * about
+      // The line's rate in the hole's own units, so the winding, which is a shape, does not move with the
+      // shadow's size on the screen: a hole that grows or a frame that is resized lays no row again
+      const unit = lineRate(foot, 1, 1, view.holeTurn, view.orbitSense, view.relativity, orbitAt) * about
+      const rate = unit * perSecond
       // Radians of winding for each throat radius of the line past the lever
-      const leverAt = lever * Math.max(foot * view.shadow, schwarzschild)
-      const flown = Math.min(Math.abs(rate) * leverAt, view.light)
-      const flung = Math.min(Math.abs(rate) / Math.max(orbitAt[0], 1e-9), 1)
-      const wind = flown > 0 ? -rate / flown * flung * state.fieldLineTwist * view.shadow / holeShare : 0
+      const flown = Math.min(Math.abs(unit) * lever * Math.max(foot, 1 / SHADOW_RADII), 1)
+      const flung = Math.min(Math.abs(unit) / Math.max(orbitAt[0], 1e-9), 1)
+      const wind = rate !== 0 && flown > 0 ? -unit / flown * flung * state.fieldLineTwist / holeShare : 0
       const row = MARK_ROW_FIELD + slot
       if (keyChanged(marks.fieldKeys[slot], foot * holeShare, shape, body, reach, lever, wind)) {
         layFieldLine(table, row, foot * holeShare, shape, body, reach, lever, wind)
         marks.version++
       }
       marks.fieldTurned[slot] = (marks.fieldTurned[slot] + rate * state.fieldLinePace * view.dt) % (2 * Math.PI)
-      for (let line = 0; line < count; line++) {
-        const turn = marks.fieldTurned[slot] + line * 2 * Math.PI / count
-        addDraw(marks, row, 0, MARK_POINTS / 2 - 1, state.fieldLineWidth, 0, dash, 1, turn, marks.fieldColor, state.fieldLines)
-        addDraw(marks, row, MARK_POINTS / 2, last, state.fieldLineWidth, 0, dash, 1, turn, marks.fieldColor, state.fieldLines)
-      }
+      // The lines of one foot are one draw: the row's two halves, without the piece that would join them
+      // through the body, at each line's turn
+      addDraw(marks, row, 0, last, state.fieldLineWidth, 0, dash, 1, marks.fieldTurned[slot], marks.fieldColor, state.fieldLines,
+        count, 2 * Math.PI / count, MARK_POINTS / 2 - 1)
     }
   }
 }
