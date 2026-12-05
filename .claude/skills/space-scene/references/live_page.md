@@ -62,6 +62,10 @@ again, so a change to the same film needs no second call. Not live: the film's o
 shares of the page, so a page of another shape than the film's places them a little differently), and its
 pace; the film mode (`/?film=<film>`, through `screen.mjs show`) plays them as the render will.
 
+In the film mode (`/?film=<film>`) the transport's Timeline button, or T, opens the film's timeline under the
+player: every track as a lane of keys, which the operator can drag, retime, revalue, add and delete; the
+changed film is `<name>-edited.json`, saved with Save File.
+
 The page drives its film by the browser's frames, so a hidden tab holds it still; it runs on as soon as the
 operator looks.
 

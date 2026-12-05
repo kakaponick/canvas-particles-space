@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  ChevronsLeft, ChevronsRight, Clapperboard, FolderOpen, Gauge, Keyboard, LoaderCircle, LocateFixed, Maximize, Minimize, Pause, Play, Repeat, RotateCcw,
+  ChartGantt, ChevronsLeft, ChevronsRight, Clapperboard, FolderOpen, Gauge, Keyboard, LoaderCircle, LocateFixed, Maximize, Minimize, Pause, Play, Repeat, RotateCcw,
   RotateCw, SkipForward, Volume1, Volume2, VolumeX, type LucideIcon
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_RATES, useFilmStore } from '../store/film_store'
+import { useTimelineStore } from '../store/timeline_store'
+import { loadFilmTimeline } from '../lib/mode_chunks'
 import { clock, pickFiles, saveLeft, setMenuHoldsEscape, titleOf } from '../lib/film_ui'
 import { setFilmStage } from '../lib/film_page'
 import {
@@ -182,6 +184,7 @@ const SHORTCUTS: { group: string, keys: { keys: string[], does: string }[] }[] =
     group: 'Films',
     keys: [
       { keys: ['F'], does: 'Full screen; or double-click the film' },
+      { keys: ['T'], does: 'The timeline: the film\'s keys, to see and change' },
       { keys: ['Shift', 'N'], does: 'Next film of the library' },
       { keys: ['Shift', 'P'], does: 'Previous film of the library' },
       { keys: ['/'], does: 'Search the library' },
@@ -256,6 +259,11 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
       if (key.toLowerCase() === 'f' && !event.repeat) {
         take()
         toggleFullscreen()
+        return
+      }
+      if (key.toLowerCase() === 't' && !event.repeat) {
+        take()
+        useTimelineStore.getState().setOpen(!useTimelineStore.getState().open)
         return
       }
       const state = useFilmStore.getState()
@@ -878,6 +886,28 @@ function LoopButton () {
   )
 }
 
+// Opens and closes the timeline's dock under the transport, and shows it open. A leaf
+const TIMELINE_ID = 'film-timeline'
+function TimelineButton () {
+  const open = useTimelineStore(state => state.open)
+  return (
+    <span aria-expanded={open} aria-controls={open ? TIMELINE_ID : undefined} className="contents">
+      <TransportButton label="Timeline" keys="T" shown="T" pressed={open} on={open} onClick={() => useTimelineStore.getState().setOpen(!open)}>
+        <ChartGantt aria-hidden="true" className="h-[18px] w-[18px]" />
+      </TransportButton>
+    </span>
+  )
+}
+
+// The timeline's dock (film_timeline.tsx), a chunk of its own fetched the first time it opens. It stands
+// under the transport, so the picture gives it its height; in full screen the film has the whole screen
+const FilmTimelineChunk = lazy(loadFilmTimeline)
+function TimelineDock () {
+  const open = useTimelineStore(state => state.open)
+  if (!open) return null
+  return <div id={TIMELINE_ID} className="contents"><Suspense fallback={null}><FilmTimelineChunk /></Suspense></div>
+}
+
 // Puts a globe the viewer turned or zoomed back as the film draws it: a finger's R
 function ResetViewButton () {
   const shown = useFilmStore(state => state.zooms && state.turned)
@@ -948,6 +978,7 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
         <ResetViewButton />
         <SpeedMenu />
         <LoopButton />
+        {!fullscreen && <TimelineButton />}
         <TransportButton label="Keyboard shortcuts" keys="Shift+Slash" shown="?" onClick={onShortcuts} className="[@media(pointer:coarse)]:hidden">
           <Keyboard aria-hidden="true" className="h-5 w-5" />
         </TransportButton>
@@ -1513,6 +1544,7 @@ export function Stage () {
       </div>
       {/* The transport stays while one film gives way to the next, so the stage keeps its height */}
       {hasFilm && <Transport fullscreen={fullscreen} hidden={hideControls} onFullscreen={toggleFullscreen} onShortcuts={openShortcuts} transportRef={transport} />}
+      {hasFilm && !fullscreen && <TimelineDock />}
       <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} container={stage.current} onClosed={shortcutsClosed} />
     </div>
   )

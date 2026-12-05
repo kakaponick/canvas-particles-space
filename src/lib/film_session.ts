@@ -251,6 +251,41 @@ export async function openFilm (entry: FilmEntry) {
   }
 }
 
+// The film as the timeline reads it (film_timeline.tsx): its kind and the JSON it was read as, which for a
+// script is the JSON it comes to; null with no film
+export const filmSource = () => loaded ? { kind: loaded.kind, source: loaded.source } : null
+
+// A change made in the timeline: the film is read again from its changed JSON, as any film is, and plays on
+// from the second it was at. It keeps its place in the mode under its name with "-edited", as JSON, so saving
+// and copying it give the changed film. A change the planner refuses leaves the film as it was and returns
+// the planner's words; null when the change was taken
+export async function editFilm (source: Patch): Promise<string | null> {
+  const { entry, time, playing } = useFilmStore.getState()
+  const before = loaded
+  if (!entry || !before || before.kind !== 'film') return 'Only a film of the scene is changed here'
+  const name = /-edited\.json$/i.test(entry.name) ? entry.name : editedName(entry.name, 'json')
+  const text = JSON.stringify(source, null, 2) + '\n'
+  const mine = ++loads
+  try {
+    const { loadFilm } = await engine()
+    const film = await loadFilm(name, text, given, before.audio)
+    if (mine !== loads) return null
+    loaded = film
+    nameInAddress(null)
+    useFilmStore.setState({
+      entry: { ...entry, name, text, origin: entry.origin === 'library' ? 'file' : entry.origin },
+      problem: '',
+      facts: { kind: film.kind, duration: film.duration, fps: film.fps, width: film.width, height: film.height, notes: film.notes, audio: film.audio !== null, chapters: film.chapters }
+    })
+    // The new player starts at the second the old one stood at
+    startSecond = Math.min(time, film.duration)
+    void startPlayer(playing)
+    return null
+  } catch (error) {
+    return messageOf(error)
+  }
+}
+
 // A film of the library by its folder's name or its path in films/; it is kept under its path
 export async function openLibraryFilm (name: string) {
   const path = resolveLibraryFilm(name)
