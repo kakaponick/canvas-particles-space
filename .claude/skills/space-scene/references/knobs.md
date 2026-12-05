@@ -632,6 +632,8 @@ some seconds after the gas first reaches the field.
   reddened by the transverse shift (at 0.9 c to 8% of their light at `particleBeam` 3), and one that
   points within some tens of degrees of the camera outshines its twin, which goes dark. For a side view
   that shows both, lower `particleBeam` or `particleDoppler`. `fieldOrbitHeat` does not dim them.
+- `fieldLines` draws the field itself, its lines turning and wound past the lever, over the jets or
+  without them (section 9, "Sheet Marks").
 - `jetLength` is how far they fly, in hole radii, before the matter is made anew. A jet is as wide as
   about a quarter of its length where it ends, so a small hole shows it whole (`blackHoleSize` 2 with
   `jetLength` 30).
@@ -1333,11 +1335,12 @@ straight-on (section 11).
   wells as they land on the sheet and stalls where the orbit is seen edge-on; at 1 it turns at the pair's
   own even pace.
 
-### Sheet Marks: the path of light, the spin's axis, the drag's rings
+### Sheet Marks: the path of light, the spin's axis, the drag's rings, the field's lines
 
 Gate: `blackHoleSize` above 0 (there is no sheet to lay them on without a hole), and the mark's own
-brightness: `lightPath` or `lightPathStraight`, `spinAxisLine`, `dragRings`. The sheet's lines need not show
-(`gridSheet` 0 keeps its surface and pose); the turn arrow and the rings need `blackHoleSpin` above 0.
+brightness: `lightPath` or `lightPathStraight`, `spinAxisLine`, `dragRings`, `fieldLines`. The sheet's lines
+need not show (`gridSheet` 0 keeps its surface and pose); the turn arrow and the rings need `blackHoleSpin`
+above 0, the field's lines `magnet` above 0.
 
 What a diagram draws round a body and physics places, worked out by the scene and drawn over the frame
 after the sheet, riding its surface (the paths and the rings) or standing in its space (the axis), so each
@@ -1355,6 +1358,9 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
 | The arrow round the axis in the sense of the turn: its radius, height, arc and head | `spinAxisTurn`, `spinAxisTurnAt`, `spinAxisTurnArc`, `spinAxisHead` |
 | Rings round the body turned by frame dragging: how many, the first's radius, the gap, the pace | `dragRings`, `dragRingCount`, `dragRingInner`, `dragRingGap`, `dragRingPace` |
 | Their arrowed arcs and colour | `dragRingArcs`, `dragRingArc`, `dragRingWidth`, `dragRingHead`, `dragRingColor` |
+| The magnetic field's lines: how many rings of feet they rise from, how many round the axis from each, how far they reach | `fieldLines`, `fieldLineFeet`, `fieldLineCount`, `fieldLineLength` |
+| Their turn, × the law's rate, and their winding past the lever, as a share of the law's | `fieldLinePace`, `fieldLineTwist` |
+| Their stroke, dash and colour | `fieldLineWidth`, `fieldLineDash`, `fieldLineColor` |
 
 - The path is the scene's ray through the medium the flash's photons and Light Front run through (docs/
   scene.md, "Sheet Marks"), shot from the source until it lands on the observer: at `lightPathStrength` 1
@@ -1381,6 +1387,19 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
   `gravityStrength` 1, the default size and a fast spin, a turn in six seconds at the shadow's edge, in
   two and a half minutes three radii out and in twelve minutes five radii out; `dragRingPace` speeds all
   rings alike (tens for a turn a few seconds long a few radii out), a stand-in that keeps their ratios.
+- The field's lines are the diagram of `magnet` (section 3, "Magnetic field: jets out of a disc's gas"):
+  the level lines of the flux its step holds gas to, so `magnetShape` shapes them, `magnetReach` is the
+  foot of the outermost ring and the jets' gas runs along that ring's lines. Seen in a tracer over the
+  jets at `blackHoleSpin` 0.9: the jets' funnel is the outer lines' envelope. A ring of feet inside the
+  hole's outline is drawn from where its lines leave it. In 3D they stand where the field does; in the
+  flat mode on the sheet's diagram, where no jet rises.
+- A line turns at its line's rate in the step: the hole's lines (feet inside 1.15 radii) at half the
+  horizon's rate, the disc's with the disc. That is tens of turns a second for a small hole, which frames
+  show as spokes: `fieldLinePace` 0.02, the default, is a turn the eye follows; 1 is the law's.
+- Past `magnetLever` times its foot from the axis a line winds round the axis, trailing its turn: at spin
+  0.9 about three turns in 30 radii, less for a slower line, none round a hole that does not spin.
+  `fieldLineTwist` 0 unwinds them into nested parabolas, the picture of the field's shape alone. Many
+  wound lines hide each other: 2 rings of 4 lines read, 3 of 6 are a spring.
 - A film's words stand at them: { light: share } along the bent path (0 the source, 1 the observer, in
   the light's time), { straight: share } along its twin, { axis: radii } along the axis from the centre.
 - What it costs: the path is traced again only when the source, the observer, the side, the field or the

@@ -2,7 +2,7 @@
 // lines, each riding the sheet's surface as its lit lines do or standing in the sheet's own space. A line is a
 // row of the marks' table, which stands on the graphics card as a texture uploaded only when the scene changes
 // it; a frame hands each line a few uniforms and one instanced draw of its pieces and its arrowhead's two
-// barbs. Off (Light Path, Spin Axis Line and Drag Rings at 0) nothing of it is bound or drawn
+// barbs. Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
 
 import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, STROKE_REACH, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
@@ -20,7 +20,7 @@ const marksVertexShaderSource = MODERN_VERTEX + `
   uniform vec4 u_jolt;        // the scene camera's shake; unused
   uniform vec4 u_line;        // the line's row, its last point, the stretch drawn from and to (point indices)
   uniform vec4 u_style;       // the stroke's width and the arrowhead's barbs in CSS pixels, 1 when the points carry their depth, the nearer hole's distance as a share of the main one's (0 = nothing in front)
-  uniform vec4 u_turn;        // cosine and sine of the turn about the hole a line on the surface is drawn at; unused
+  uniform vec4 u_turn;        // cosine and sine of the turn about the hole, round the sheet's up, the line is drawn at; unused
 ${SHEET_GLSL}
   out vec2 v_ends;            // distance along the piece from its start and from its end
   out float v_across;         // signed distance from its axis
@@ -38,15 +38,10 @@ ${SHEET_GLSL}
     int b = min(a + 1, int(u_line.y));
     vec4 p = mix(texelFetch(u_points, ivec2(a, row), 0), texelFetch(u_points, ivec2(b, row), 0), i - float(a));
     alongAt = p.w;
-    vec2 at = p.xy;
+    vec2 at = vec2(p.x * u_turn.x - p.y * u_turn.y, p.x * u_turn.y + p.y * u_turn.x) * u_sheetWell.x;
     float depth;
-    if (u_style.z > 0.5) {
-      at *= u_sheetWell.x;
-      depth = u_sheetWell.z + p.z * u_sheetWell.x;
-    } else {
-      at = vec2(at.x * u_turn.x - at.y * u_turn.y, at.x * u_turn.y + at.y * u_turn.x) * u_sheetWell.x;
-      depth = sheetDepth(at) + sheetWave(at);
-    }
+    if (u_style.z > 0.5) depth = u_sheetWell.z + p.z * u_sheetWell.x;
+    else depth = sheetDepth(at) + sheetWave(at);
     return sheetSeen(at, depth);
   }
 

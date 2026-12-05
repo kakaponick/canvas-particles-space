@@ -41,6 +41,7 @@ export const SIMULATION_SETTING_KEYS = [
   'lightPathStrength', 'lightPathWidth', 'lightPathArrow', 'lightPathStraightWidth', 'lightPathDash', 'lightPathColor', 'lightPathStraightColor',
   'spinAxisLine', 'spinAxisLength', 'spinAxisTurn', 'spinAxisTurnAt', 'spinAxisTurnArc', 'spinAxisWidth', 'spinAxisDash', 'spinAxisHead', 'spinAxisColor',
   'dragRings', 'dragRingCount', 'dragRingInner', 'dragRingGap', 'dragRingPace', 'dragRingArcs', 'dragRingArc', 'dragRingWidth', 'dragRingHead', 'dragRingColor',
+  'fieldLines', 'fieldLineFeet', 'fieldLineCount', 'fieldLineLength', 'fieldLinePace', 'fieldLineTwist', 'fieldLineWidth', 'fieldLineDash', 'fieldLineColor',
   'bloom', 'bloomThreshold', 'bloomKnee', 'bloomReach', 'bloomTail', 'bloomColor',
   'gradeExposure', 'gradeContrast', 'gradePivot', 'gradeSaturation', 'gradeTemperature', 'gradeTint', 'gradeShadows',
   'gridHorizon', 'gridHorizonCells', 'gridHorizonPace', 'gridHorizonLine', 'gridHorizonHaze',

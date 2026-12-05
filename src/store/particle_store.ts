@@ -435,6 +435,18 @@ export interface ParticleState extends FlowState {
   dragRingWidth: number
   dragRingHead: number
   dragRingColor: string
+  // Field Lines: the magnetic field's lines drawn round the hole (0: none), how many feet they are drawn from
+  // and how many round the axis from each, how far they reach, in hole radii, their turn as a multiple of
+  // the law's and their winding as a share of it, their stroke, dash and colour
+  fieldLines: number
+  fieldLineFeet: number
+  fieldLineCount: number
+  fieldLineLength: number
+  fieldLinePace: number
+  fieldLineTwist: number
+  fieldLineWidth: number
+  fieldLineDash: number
+  fieldLineColor: string
   bloom: number
   bloomThreshold: number
   bloomKnee: number
@@ -1030,6 +1042,15 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   dragRingWidth: 1.6,
   dragRingHead: 7,
   dragRingColor: '#6fc3ff',
+  fieldLines: 0,
+  fieldLineFeet: 2,
+  fieldLineCount: 4,
+  fieldLineLength: 12,
+  fieldLinePace: 0.02,
+  fieldLineTwist: 1,
+  fieldLineWidth: 1.4,
+  fieldLineDash: 0,
+  fieldLineColor: '#c79bff',
   bloom: 0,
   bloomThreshold: 0.3,
   bloomKnee: 0.25,

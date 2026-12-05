@@ -876,6 +876,10 @@ function SettingsBody () {
             <SettingSlider field="dragRings" />
             <SettingColor field="dragRingColor" />
           </SettingsGroup>
+          <SettingsGroup label="Field Lines" quiet>
+            <SettingSlider field="fieldLines" />
+            <SettingColor field="fieldLineColor" />
+          </SettingsGroup>
           <SettingsFine>
             <SettingsGroup label="Light Path">
               <SettingSlider field="lightPathSide" />
@@ -905,6 +909,15 @@ function SettingsBody () {
               <SettingSlider field="dragRingArc" />
               <SettingSlider field="dragRingWidth" />
               <SettingSlider field="dragRingHead" />
+            </SettingsGroup>
+            <SettingsGroup label="Field Lines">
+              <SettingSlider field="fieldLineFeet" />
+              <SettingSlider field="fieldLineCount" />
+              <SettingSlider field="fieldLineLength" />
+              <SettingSlider field="fieldLinePace" />
+              <SettingSlider field="fieldLineTwist" />
+              <SettingSlider field="fieldLineWidth" />
+              <SettingSlider field="fieldLineDash" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>

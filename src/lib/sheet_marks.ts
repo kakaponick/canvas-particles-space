@@ -13,11 +13,16 @@
 //   it stands on the diagram's sheet as the hole's axis stands on its equator.
 // - Drag Rings (dragRings): rings on the sheet round the body whose arcs turn at the rate the scene's frame
 //   dragging carries matter round there (dragRate, the field step's law), the textbook's twisting of space.
+// - Field Lines (fieldLines): the lines of the magnetic field that throws jets out of a disc's gas (Magnetic
+//   Field; magnetise in field_step.ts), standing in the sheet's space about its own up, the disc's axis. They
+//   are the level lines of the same flux the step holds gas to, each turning at the rate the step turns its
+//   line at (lineRate), and wound round the axis past the distance where the field stops turning matter.
 //
 // What costs the main thread: the light's path is traced only when the source, the observer, the side, the
 // field or a star's surface change (a few milliseconds, `traceLightPath`); the axis and the rings' places only
-// when the spin, the equator or their knobs change; a frame otherwise moves the rings' turn on and hands the
-// renderer one draw per line (marks_program.ts). With all three at 0 nothing here runs.
+// when the spin, the equator or their knobs change, and the field's lines only when their shape or the rates
+// that wind them change; a frame otherwise moves the rings' and the lines' turn on and hands the renderer one
+// draw per line (marks_program.ts). With all of them at 0 nothing here runs.
 
 import { FRONT_RS, frontIndex } from './light_front'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -39,15 +44,21 @@ export const MARK_ROW_AXIS = 2
 export const MARK_ROW_AXIS_BACK = 3
 export const MARK_ROW_TURN = 4
 export const MARK_ROW_RINGS = 5
-export const MARK_ROWS = MARK_ROW_RINGS + MAX_DRAG_RINGS
-// The most lines a frame draws: both paths, both halves of the axis, its turn, and every arc of every ring
-export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS * MAX_RING_ARCS
+// The field's lines: the feet they are drawn from at most (a row a foot: every line of one foot is the same
+// line turned round the axis), and the lines round the axis from one foot at most
+export const MAX_FIELD_FEET = 4
+export const MAX_FIELD_LINES = 12
+export const MARK_ROW_FIELD = MARK_ROW_RINGS + MAX_DRAG_RINGS
+export const MARK_ROWS = MARK_ROW_FIELD + MAX_FIELD_FEET
+// The most lines a frame draws: both paths, both halves of the axis, its turn, every arc of every ring and
+// both halves of every line of the field
+export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS * MAX_RING_ARCS + 2 * MAX_FIELD_FEET * MAX_FIELD_LINES
 
 // One line a frame draws: its row of the table and its last point, the stretch of it drawn (point indices,
 // fractional), its stroke's width and its arrowhead's barbs (CSS pixels; 0: none), its dashes (a dash and its
 // gap in throat radii along the line, 0: solid, and the dash's share), whether its points carry their own
-// depth (1) or lie on the surface (0), the turn about the hole a line on the surface is drawn at, and its
-// colour at its brightness
+// depth (1) or lie on the surface (0), the turn about the hole, round the sheet's up, it is drawn at, and
+// its colour at its brightness
 export interface MarkDraw {
   row: number
   last: number
@@ -94,11 +105,15 @@ export interface SheetMarks {
   ringKey: Float64Array
   // How far each ring has turned, radians, run up on the scene's clock
   turned: Float64Array
+  // The field's lines: what each foot's row was laid from, and how far the lines of each foot have turned
+  fieldKeys: Float64Array[]
+  fieldTurned: Float64Array
   // The colours read from the settings, kept here so a frame allocates nothing
   lightColor: SceneColor
   straightColor: SceneColor
   axisColor: SceneColor
   ringColor: SceneColor
+  fieldColor: SceneColor
 }
 
 export function createSheetMarks (): SheetMarks {
@@ -124,10 +139,13 @@ export function createSheetMarks (): SheetMarks {
     axisKey: new Float64Array(12).fill(NaN),
     ringKey: new Float64Array(4).fill(NaN),
     turned: new Float64Array(MAX_DRAG_RINGS),
+    fieldKeys: Array.from({ length: MAX_FIELD_FEET }, () => new Float64Array(8).fill(NaN)),
+    fieldTurned: new Float64Array(MAX_FIELD_FEET),
     lightColor: createSceneColor(),
     straightColor: createSceneColor(),
     axisColor: createSceneColor(),
-    ringColor: createSceneColor()
+    ringColor: createSceneColor(),
+    fieldColor: createSceneColor()
   }
 }
 
@@ -428,13 +446,106 @@ export function sheetDistance (seen: number, width: number): number {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// The magnetic field's lines
+
+// The rate of a circular orbit `distance` from a hole whose Schwarzschild radius is `schwarzschild` (one
+// unit), radians a second by the orbiting matter's own clock, with the field's speed of light `light` in that
+// unit a second and Relativity's share: circularSpeed in field_step.ts over the distance, with Newton's pull
+// c^2 r_s / (2 r^2)
+function orbitRate (distance: number, schwarzschild: number, light: number, relativity: number): number {
+  const newton = light * light * schwarzschild / (2 * distance)
+  const share = 3 * relativity * newton / (light * light)
+  return Math.sqrt(newton / Math.max(1 - share, 0.1)) / distance
+}
+
+/**
+ * The rate a line of the magnetic field turns at, radians a second about the field's axis, for a line that
+ * crosses the equator `foot` from a hole whose shadow is `shadow` across (the same unit, CSS pixels), with
+ * the field's speed of light `light` in that unit a second: the field step's law (magnetise in
+ * field_step.ts). A line whose foot lies inside the last stable orbit, three Schwarzschild radii, threads the
+ * hole and turns at half the horizon's rate, `holeTurn` in c / r_s about that axis; one rooted in the disc
+ * turns at the rate of an orbit at its foot, the way `sense` the disc goes round. `orbit`, when given, takes
+ * the orbit's rate there. A change to that law in the shader changes it here
+ */
+export function lineRate (foot: number, shadow: number, light: number, holeTurn: number, sense: number, relativity: number, orbit: Float64Array | null = null): number {
+  if (!(shadow > 0)) return 0
+  const schwarzschild = shadow / SHADOW_RADII
+  const last = 3 * schwarzschild
+  const held = Math.max(foot, 0.9 * last)
+  const round = orbitRate(held, schwarzschild, light, relativity)
+  if (orbit) orbit[0] = round
+  const t = Math.min(Math.max((foot - 0.9 * last) / (0.2 * last), 0), 1)
+  const inDisc = t * t * (3 - 2 * t)
+  return holeTurn * light / schwarzschild * (1 - inDisc) + round * sense * inDisc
+}
+
+// A half of a line, from where it leaves the body out to its end: its points' distance from the axis, their
+// height, how far round the axis they are wound and their length along the line
+const HALF = MARK_POINTS / 2
+const halfLine = new Float64Array(HALF * 4)
+const orbitAt = new Float64Array(1)
+
+/**
+ * A line of the field into `table` at `row`, both its halves: the first half of the row runs from the line's
+ * end on the side the wells go down away from (above the sheet) in to where it leaves the body, the second
+ * from there out to its end below. The line is where the flux r^nu - |z| r^(nu - 1) is `foot`^nu, so it
+ * crosses the equator `foot` out; it is drawn from `body` out (or from its foot, when that is farther) to
+ * `reach` from the hole, and past `lever` times its foot from the axis it is wound round the axis by `wind`
+ * radians for each unit of its length. All in throat radii but `shape`, the power nu; denser near the body,
+ * where it bends most
+ */
+export function layFieldLine (table: Float32Array, row: number, foot: number, shape: number, body: number, reach: number, lever: number, wind: number) {
+  const from = Math.max(foot, body)
+  const to = Math.max(reach, from * 1.001)
+  let along = 0
+  let wound = 0
+  let lastOut = 0
+  let lastUp = 0
+  for (let point = 0; point < HALF; point++) {
+    const t = point / (HALF - 1)
+    const r = from + (to - from) * t * t
+    const up = r * (1 - Math.pow(foot / r, shape))
+    const out = Math.sqrt(Math.max(r * r - up * up, 0))
+    if (point > 0) {
+      const piece = Math.hypot(out - lastOut, up - lastUp)
+      along += piece
+      if (out > lever * foot) wound += wind * piece
+    }
+    lastOut = out
+    lastUp = up
+    halfLine[4 * point] = out
+    halfLine[4 * point + 1] = up
+    halfLine[4 * point + 2] = wound
+    halfLine[4 * point + 3] = along
+  }
+  const base = row * MARK_POINTS * 4
+  for (let point = 0; point < HALF; point++) {
+    const out = halfLine[4 * point]
+    const x = out * Math.cos(halfLine[4 * point + 2])
+    const y = out * Math.sin(halfLine[4 * point + 2])
+    const above = base + 4 * (HALF - 1 - point)
+    const below = base + 4 * (HALF + point)
+    table[above] = x
+    table[above + 1] = y
+    table[above + 2] = -halfLine[4 * point + 1]
+    table[above + 3] = along - halfLine[4 * point + 3]
+    table[below] = x
+    table[below + 1] = y
+    table[below + 2] = halfLine[4 * point + 1]
+    table[below + 3] = along + halfLine[4 * point + 3]
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // The frame's lines
 
 // What of the frame the marks are laid from, filled by the scene each frame: the shadow's radius (CSS pixels,
 // as the field's step takes it), Well Width, the spin the field is dragged by in the scene's coordinates (x
 // right, y down, z away from the camera; its length the spin times Frame Drag), the axis it turns about as a
-// unit vector (Spin Tilt and Spin Axis while there is no spin), the body's outline in radii of the hole, and
-// the seconds the scene stepped
+// unit vector (Spin Tilt and Spin Axis while there is no spin), the body's outline in radii of the hole, the
+// seconds the scene stepped, and what the magnetic field's lines turn by: the axis the field stands about in
+// the scene's coordinates (the swirl's), the rate its lines through the hole turn at about it, in c / r_s,
+// the way the disc goes round it and Relativity's share
 export interface MarksView {
   shadow: number
   // The field's speed of light, CSS pixels a second
@@ -449,10 +560,19 @@ export interface MarksView {
   spinning: boolean
   body: number
   dt: number
+  fieldX: number
+  fieldY: number
+  fieldZ: number
+  holeTurn: number
+  orbitSense: number
+  relativity: number
 }
 
 export function createMarksView (): MarksView {
-  return { shadow: 0, light: 0, wellWidth: 1, dragX: 0, dragY: 0, dragZ: 0, axisX: 0, axisY: 0, axisZ: -1, spinning: false, body: 1, dt: 0 }
+  return {
+    shadow: 0, light: 0, wellWidth: 1, dragX: 0, dragY: 0, dragZ: 0, axisX: 0, axisY: 0, axisZ: -1, spinning: false, body: 1, dt: 0,
+    fieldX: 0, fieldY: 0, fieldZ: -1, holeTurn: 0, orbitSense: 1, relativity: 1
+  }
 }
 
 // A dash and its gap are as long as each other
@@ -480,15 +600,17 @@ function addDraw (marks: SheetMarks, row: number, from: number, to: number, widt
 
 /**
  * Lays this frame's lines out from the settings and the sheet as it lies (`grid`, laid out this frame), filling
- * the table again only where what a line is made from changed. With Light Path, Straight Path, Spin Axis Line
- * and Drag Rings all at 0, or no sheet, it draws nothing and does nothing else
+ * the table again only where what a line is made from changed. With Light Path, Straight Path, Spin Axis Line,
+ * Drag Rings and Field Lines all at 0, or no sheet, it draws nothing and does nothing else
  */
 export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: GridSettings, view: MarksView) {
   marks.count = 0
   marks.lit = false
   marks.axis = false
   const lightShown = state.lightPath > 0 || state.lightPathStraight > 0
-  if (!(grid.throat > 0) || (!lightShown && !(state.spinAxisLine > 0) && !(state.dragRings > 0))) return
+  // The field's lines are drawn while there is a field
+  const fieldShown = state.fieldLines > 0 && state.magnet > 0
+  if (!(grid.throat > 0) || (!lightShown && !(state.spinAxisLine > 0) && !(state.dragRings > 0) && !fieldShown)) return
   const table = marks.table
   const last = MARK_POINTS - 1
   const holeShare = 1 / Math.max(view.wellWidth, 0.000001)
@@ -582,6 +704,48 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
         // Each ring's arcs start a little further round than the ring's inside it, so the heads do not line up
         const turn = marks.turned[ring] + (arc + 0.35 * ring) * 2 * Math.PI / arcs
         addDraw(marks, MARK_ROW_RINGS + ring, 0, span, state.dragRingWidth, state.dragRingHead, 0, 0, turn, marks.ringColor, state.dragRings)
+      }
+    }
+  }
+
+  // The magnetic field's lines, about the sheet's up, which is the disc's axis: from feet spread evenly out to
+  // Field Reach, Field Lines Count of them round the axis from each foot, every foot's lines turning at their
+  // own rate. A line wound past its lever trails the turn: the gas that carries it there keeps its angular
+  // momentum and falls behind the foot by the line's rate times the time it has flown, at the speed the field
+  // gave it at the lever (the rate times the lever's distance, light's at most). A line that turns slower than
+  // an orbit at its foot flings nothing out and is wound that much less
+  if (fieldShown) {
+    const e = grid.equator
+    const handed = e[6] * (e[1] * e[5] - e[2] * e[4]) + e[7] * (e[2] * e[3] - e[0] * e[5]) + e[8] * (e[0] * e[4] - e[1] * e[3]) < 0 ? -1 : 1
+    // An angle on the plane runs from its first direction toward its second, the turn about the way down
+    const about = (e[6] * view.fieldX + e[7] * view.fieldY + e[8] * view.fieldZ) * handed
+    const feet = Math.min(Math.max(Math.round(state.fieldLineFeet), 1), MAX_FIELD_FEET)
+    const count = Math.min(Math.max(Math.round(state.fieldLineCount), 1), MAX_FIELD_LINES)
+    const shape = Math.max(state.magnetShape, 0.01)
+    const body = view.body * holeShare
+    const reach = state.fieldLineLength * holeShare
+    const lever = Math.max(state.magnetLever, 1)
+    const schwarzschild = view.shadow / SHADOW_RADII
+    readSceneColor(marks.fieldColor, state.fieldLineColor)
+    const dash = state.fieldLineDash * holeShare
+    for (let slot = 0; slot < feet; slot++) {
+      const foot = Math.max(state.magnetReach, 0.01) * (slot + 1) / feet
+      const rate = lineRate(foot * view.shadow, view.shadow, view.light, view.holeTurn, view.orbitSense, view.relativity, orbitAt) * about
+      // Radians of winding for each throat radius of the line past the lever
+      const leverAt = lever * Math.max(foot * view.shadow, schwarzschild)
+      const flown = Math.min(Math.abs(rate) * leverAt, view.light)
+      const flung = Math.min(Math.abs(rate) / Math.max(orbitAt[0], 1e-9), 1)
+      const wind = flown > 0 ? -rate / flown * flung * state.fieldLineTwist * view.shadow / holeShare : 0
+      const row = MARK_ROW_FIELD + slot
+      if (keyChanged(marks.fieldKeys[slot], foot * holeShare, shape, body, reach, lever, wind)) {
+        layFieldLine(table, row, foot * holeShare, shape, body, reach, lever, wind)
+        marks.version++
+      }
+      marks.fieldTurned[slot] = (marks.fieldTurned[slot] + rate * state.fieldLinePace * view.dt) % (2 * Math.PI)
+      for (let line = 0; line < count; line++) {
+        const turn = marks.fieldTurned[slot] + line * 2 * Math.PI / count
+        addDraw(marks, row, 0, MARK_POINTS / 2 - 1, state.fieldLineWidth, 0, dash, 1, turn, marks.fieldColor, state.fieldLines)
+        addDraw(marks, row, MARK_POINTS / 2, last, state.fieldLineWidth, 0, dash, 1, turn, marks.fieldColor, state.fieldLines)
       }
     }
   }

@@ -1836,7 +1836,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const wellStar = planetAt > 0 ? Math.max(state.neutronSurface, planetAt / wellWidth, 1) : state.neutronSurface
     // The flash's photons ride the sheet too, drawn or not
     // and so do Sheet Marks
-    const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0
+    const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || (state.fieldLines > 0 && state.magnet > 0)
     if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
       const shared = threeD ? eased : 0
       // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
@@ -2827,7 +2827,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
       readSceneColor(ring.color, state.gridFrontFieldColor)
     }
-    // Sheet Marks (sheet_marks.ts): the traced path of light and its twin, the spin's axis, the drag's rings
+    // Sheet Marks (sheet_marks.ts): the traced path of light and its twin, the spin's axis, the drag's rings,
+    // the magnetic field's lines
     if (marked) {
       marksView.shadow = horizon
       marksView.light = Math.sqrt(Math.max(gravity, 0)) * LIGHT_SPEED * shortSide
@@ -2850,6 +2851,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // The body a line behind it hides in: the shadow, a neutron star's surface or a planet's
       marksView.body = Math.max(state.neutronStar > 0 ? Math.max(state.neutronSurface, 1) : 1, planetAt)
       marksView.dt = dt
+      // The magnetic field's lines turn as the step turns them (magnetise): about the swirl's axis, the
+      // hole's own at half its horizon's rate, the disc's with the disc
+      marksView.fieldX = settings.swirlX
+      marksView.fieldY = settings.swirlY
+      marksView.fieldZ = settings.swirlZ
+      marksView.holeTurn = settings.magnetTurn
+      marksView.orbitSense = settings.orbitSense
+      marksView.relativity = settings.relativity
     }
     layMarks(frame.marks, state, grid, marksView)
     if (state.gridSheet > 0 || (settings.ride > 0 && state.gridRideWave > 0) || state.gridFrontPhotons > 0 || state.gridBeams > 0 || ring.brightness > 0 || marked) waveSheet(grid, composite)
