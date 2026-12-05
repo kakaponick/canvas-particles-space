@@ -2171,10 +2171,10 @@ function describeTimeline (plan: FilmPlan, more: { at: number, text: string }[])
         : graphic.kind === 'body'
           ? `a falling ${graphic.body} of reach ${graphic.reach} from ${graphic.middle.map(value => +value.toFixed(2)).join(', ')} round the hole`
           : graphic.kind === 'globe'
-          ? `a globe of ${graphic.src.startsWith('data:') ? 'a map given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
-          : graphic.kind === 'image'
-            ? `the picture ${graphic.src.startsWith('data:') ? 'given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
-            : `${graphic.kind === 'circle' ? (graphic.arc ? 'an arc' : 'a circle') + ` of radius ${amount(graphic.radius)}` : 'a box'} ${where(graphic.center)}`
+            ? `a globe of ${graphic.src.startsWith('data:') ? 'a map given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
+            : graphic.kind === 'image'
+              ? `the picture ${graphic.src.startsWith('data:') ? 'given as data' : graphic.src.length > 40 ? '...' + graphic.src.slice(-37) : graphic.src} ${where(graphic.center)}`
+              : `${graphic.kind === 'circle' ? (graphic.arc ? 'an arc' : 'a circle') + ` of radius ${amount(graphic.radius)}` : 'a box'} ${where(graphic.center)}`
     entries.push({ at: graphic.from, text: `${span(graphic.from, graphic.to)}  draws ${what}${graphic.draw > 0 ? `, drawn over ${seconds(graphic.draw)} s` : ''}` })
   }
   return entries.sort((a, b) => a.at - b.at).map(entry => entry.text)
