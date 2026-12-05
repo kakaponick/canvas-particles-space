@@ -176,6 +176,42 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### Where growth and a pull are even, in the whole field (2026-12-06)
+- Wanted / got: the ring r = (GM / H^2)^(1/3) from a mass, where Expansion and the pull are even, dark
+  between matter falling in and matter receding (`gravityInertia` 1); the whole field, straight on, drew
+  radial streaks from the middle to the frame's edges and no ring, at any pull.
+- Cause: the even place is a sphere inside a column 5000 deep, and the matter before and behind it
+  crosses the same pixels at Hubble's pace. A thin slab across the sight (`farZ` 500, `blackHoleDepth`
+  50, `spawnRadius` 2500, `cameraMoveIn` -59) drew no flight at all; why was not found.
+- Now: the field as one narrow current through the mass, seen from the side: `spawnRadius` 150,
+  `cameraYaw` 70, lit by its speed (`speedGlow` 0.35, `speedGlowKnee` 0.06), so it dims where it stands,
+  with marks at that radius either way along it. GM in short sides cubed a second squared is
+  `gravityStrength` × 0.277 × the shadow's radius as a share of the short side. Matter carried from within
+  two thirds of the radius turns back and falls; from beyond, it leaves. Still missing: that recipe in
+  knobs.md, "Expansion", and a field that can be a sheet across the sight.
+- Where: `films/standoff/standoff.js`.
+
+### The hole's place under a camera that moves in or rolls (2026-12-06)
+- Wanted / got: the hole low in the frame for a close 3D shot, `blackHoleY` 0.84 with `cameraMoveIn` 34
+  of the 44 radii to a hole of size 2: an empty frame, the disc under its edge. And under `cameraRoll` 90
+  a hole sent right with `blackHoleX` went up the screen.
+- Cause: Position moves the picture by a share of the frame as the camera at rest sees it: a move in
+  magnifies that offset with all the rest, and a roll turns it with the picture.
+- Now: in 3D stand the hole off the middle with the camera's head, which holds at any distance:
+  `cameraLookPitch` atan(2 × offset × tan 29.4°) degrees for an offset in shares of a 16:9 frame's height
+  (18 puts the hole at 0.79 of the height, 21 at 0.84). Under a roll of 90 the hole stands at
+  x = 0.5 + (`blackHoleY` - 0.5) × 9 / 16 and y = 0.5 - (`blackHoleX` - 0.5) × 16 / 9; under -90 both
+  signs turn. Still missing: that in knobs.md, section 11.
+- Where: `films/spin_cycle/spin_cycle.js`; shots nick and rays of `films/late_echo/late_echo.js`.
+
+### A close 3D shot by Zoom drew a disc as one pale mass (2026-12-06)
+- Wanted / got: a disc and the foot of its jet close up, round a hole of size 2, by `cameraZoom` 4.5; every
+  stroke came out 4.5 times as wide and the disc a flat blob.
+- Cause: Zoom magnifies the picture, the strokes' widths with it.
+- Now: `cameraMoveIn` (34 of the 44 radii) frames the same and draws the strokes as thin as they are from
+  there. Still missing: a word on widths where knobs.md, section 11, calls a zoom a longer lens.
+- Where: `films/spin_cycle/spin_cycle.js`.
+
 ### Whether an orbit holds in the field's step could not be read in numbers (2026-12-05)
 - Wanted / got: to know whether the field's step keeps a circular orbit; the step runs on the card and
   nothing reads a particle back, so its arithmetic was copied into a Node script, which showed the step
@@ -332,6 +368,15 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   missing: the bench waiting for the first draw and saying "the scene never drew" when it did not, and a
   timing that survives a busy card.
 - Where: `scripts/bench.mjs passes`, `scripts/pass_timer.js`, `scripts/turn.mjs`.
+
+### A script's helper named as one of the script's words (2026-12-06)
+- Wanted / got: a helper `const mark = ...` in a film's script; "Identifier 'mark' has already been
+  declared", learnt from a check that had stood four minutes in the queue behind another agent's bench.
+- Cause: the script's words are names of its scope (`mark`, `at`, `draw`, `fire`, `title`, `slow`,
+  `show`, `hide`, `pick`, `random`, `speak`, `spring`, `input`, `now` and the rest of the guide's).
+- Now: `plan.mjs <film>` reads a script in Node in four seconds and stands in no queue: run it after
+  every edit, before the first call that takes the machine's turn.
+- Where: `.claude/skills/space-scene/scripts/plan.mjs`, `SCRIPT_WORDS` in `src/lib/film_script.ts`.
 
 ### The pass bench lost the card's clock in the middle of a series (2026-12-06)
 - Wanted / got: five runs each of master's build and the change's with Bloom on, in turn; got one good run

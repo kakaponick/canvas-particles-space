@@ -1,0 +1,15 @@
+{
+  "title": "Эхо опоздало",
+  "about": "Задержка Шапиро: фронты сигнала проходят мимо массы и отстают; чёрно-белый кадр, повёрнутый на четверть.",
+  "kind": "film",
+  "film": "late_echo.js",
+  "created": "2026-12-06T01:04:34+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-06",
+      "did": "wrote the film from an antialgorithm seed (photocopy zine, turned, stacked words, signal, an animal, scissors)"
+    }
+  ]
+}

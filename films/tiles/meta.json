@@ -1,0 +1,15 @@
+{
+  "title": "Плитка",
+  "about": "Игра в три раунда: по плитке на горизонте, по кольцу и по падающему газу угадать, вращается ли чёрная дыра.",
+  "kind": "film",
+  "film": "tiles.js",
+  "created": "2026-12-06T01:04:34+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-06",
+      "did": "wrote the film from an antialgorithm seed (mosaic tiles, guess, a machine, a public pool, compass)"
+    }
+  ]
+}

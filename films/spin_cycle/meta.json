@@ -1,0 +1,15 @@
+{
+  "title": "Отжим",
+  "about": "Откуда у чёрной дыры струи: газ диска на вращающихся линиях магнитного поля, как бельё в барабане.",
+  "kind": "film",
+  "film": "spin_cycle.js",
+  "created": "2026-12-06T01:04:33+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-06",
+      "did": "wrote the film from an antialgorithm seed (folded paper, follow, a street, a laundromat, pump)"
+    }
+  ]
+}

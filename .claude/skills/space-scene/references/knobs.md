@@ -1073,7 +1073,8 @@ above 0, since the debris is particles of the field.
   a tenth of a second, then 0, so no second star is torn. At `fieldCollisions` 0 the debris draws a rosette
   of loops that pass through each other for as long as it lasts; at 2 it is one compact eccentric disc
   round the hole within 15 s.
-- A Sun-like star is torn apart about 50 Schwarzschild radii from a million-solar-mass hole and swallowed
+- A Sun-like star is torn apart about 24 Schwarzschild radii from a million-solar-mass hole (its own radius
+  times the cube root of the masses' ratio, a hundred Suns across: 47 of the hole's GM / c^2) and swallowed
   whole by one of a hundred million, where `orbitTidal` lies inside `orbitClosest`.
 
 ## 8. A second black hole and its waves
@@ -1296,7 +1297,7 @@ straight-on (section 11).
   within 2 radii of it): a caption or a check says "one way" and uses that. `node
   scripts/light_front_check.mjs <rF> <b>` prints the field, the traced ray and both formulas.
   The lag shows best from straight above (3D `cameraPitch` 0, or the flat mode's `gridTilt` 0) with a
-  narrow band: `gridFrontWidth` 1 and `gridCell` 1, framed a few radii round the hole. A second hole is not
+  narrow band: `gridFrontWidth` 1 and `gridCell` 2, its least, framed a few radii round the hole. A second hole is not
   in the field: the front runs over its well as if it were not there (its lines are still cut at its
   throat). The flash's place is read from the hole while `gridFrontRun` is 0 and then stays on the sheet: a
   hole that moves across the sheet after the flash (in the flat mode dragged, following the cursor or on a

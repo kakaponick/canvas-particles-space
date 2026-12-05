@@ -1,0 +1,15 @@
+{
+  "title": "Ничья",
+  "about": "Расширение пространства против тяготения: у массы вещество падает внутрь, вдали улетает, между ними кольцо, где не побеждает никто; бледный кадр цвета морской воды.",
+  "kind": "film",
+  "film": "standoff.js",
+  "created": "2026-12-06T01:12:43+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-06",
+      "did": "wrote the film from an antialgorithm seed (underwater photo, very pale and high key, strong diagonal, only small type, share, two rivals, ring)"
+    }
+  ]
+}

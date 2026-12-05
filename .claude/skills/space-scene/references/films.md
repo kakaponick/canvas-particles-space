@@ -423,6 +423,23 @@ Tours and language:
   warm bent path with its straight dashed twin, a title in the corner, leader lines, a legend and an inset.
 - `reel.json`: a reel of `horizon.js`, a fractal clip and `graphics.js`.
 
+One law each, told as popular science in Russian, each with a frame of its own (the grade, knobs.md section 11):
+
+- `flyby.js`: a star torn at its tidal radius seen from straight above, in false colour, an instrument's
+  margin down the left edge with its words set vertically (tidal disruption: a star's debris in the field's
+  gravity; the star's fall from far out run four times faster under the title).
+- `tiles.js`: a guessing game at the shadow's edge, the horizon grid laid as tiles on a hole that stands and
+  on one that spins, then gas dropped straight that the turning space winds (straight infall, carried round
+  a spinning hole; signs with dark letters on a plate).
+- `late_echo.js`: Light Front's train of flashes passing a hole and the same flash as photons, black and
+  white, the frame turned a quarter (the hole's place turns with it), words in stacks on black strips.
+- `standoff.js`: Expansion against the pull along one narrow current of the field seen from the side, marks
+  where the two are even, the frame's black lifted to a pale sea green (stream past one way, a ring of
+  matter in orbit).
+- `spin_cycle.js`: Magnetic Field's jets with Field Lines drawn over them, the hole held low by the
+  camera's head, a sentence that climbs the funnel's wall, the jet seen down its barrel, the spin slowed
+  until the jets die (leave a disc in two jets).
+
 The Ray Traced lens and spin:
 
 - `ray_closer.js`: the camera from 190 to 2 Schwarzschild radii by `lensingRadius` alone, a dolly zoom.
