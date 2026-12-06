@@ -4,7 +4,7 @@
 // frame the machine has no time for is stepped and not shown, and when even that falls behind, the film
 // slows down rather than jumping.
 import { fail, type Patch } from './agent_values'
-import { FILM_KEYS, MAX_SIDE, MIN_SIDE, filmPictures, planFilm } from './film'
+import { FILM_KEYS, MAX_SIDE, MIN_SIDE, filmPictures, planFilm, type FilmPlan } from './film'
 import { writeFilm, writeFractal } from './film_script'
 import { FRACTAL_KEYS, planFractal } from './fractal'
 import { isReel, planReel } from './reel'
@@ -30,6 +30,10 @@ export type GivenFiles = ReadonlyMap<string, GivenFile>
 export interface LoadedFilm {
   kind: FilmKind
   source: Patch
+  // A film of the scene as the planner read it, which the film mode's timeline shows; never played, so its
+  // settings stay the film's first (a player plans its own, which it writes its tracks into). Null for a
+  // fractal film and a reel, and for a film given another frame (fitFrame), which this plan is not of
+  plan: FilmPlan | null
   duration: number
   fps: number
   frames: number
@@ -162,6 +166,7 @@ export async function loadFilm (name: string, text: string, files: GivenFiles, a
   return {
     kind: read.kind,
     source,
+    plan: read.kind === 'film' ? plan as FilmPlan : null,
     duration: plan.duration,
     fps: plan.fps,
     frames: plan.frames,
@@ -187,7 +192,17 @@ export function fitFrame (film: LoadedFilm, boxWidth: number, boxHeight: number)
   if (width === film.width / film.scale && height === film.height / film.scale) return film
   const source: Patch = { ...film.source, width, height }
   delete source.size
-  return { ...film, source, width: Math.round(width * film.scale), height: Math.round(height * film.scale) }
+  return { ...film, source, plan: null, width: Math.round(width * film.scale), height: Math.round(height * film.scale) }
+}
+
+// The keys of a film whose change a player takes without being made anew (createFilmPlayer's retrack)
+const TRACK_KEYS = ['tracks', 'speed', 'fade']
+// Whether two films differ in nothing but their tracks: every other key is the same text
+const sameBut = (before: Patch, after: Patch) => {
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (!TRACK_KEYS.includes(key) && before[key] !== after[key] && JSON.stringify(before[key]) !== JSON.stringify(after[key])) return false
+  }
+  return true
 }
 
 // What the live player needs of a film's own player. A particle film steps every frame before the one it
@@ -215,6 +230,9 @@ interface FramePlayer {
   // Settings the viewer took over, and the film's own values for the Settings panel; null with no scene
   setOverrides: (values: Record<string, unknown>) => void
   filmValues: (keys: readonly string[]) => Record<string, unknown> | null
+  // A film's tracks as the timeline changed them (createFilmPlayer's retrack): the last frame left as it was,
+  // or null where a new player is needed; a fractal film and a reel have no timeline to change
+  retrack: ((next: LoadedFilm) => number | null) | null
   // A looping film at its last frame draws its first next, which follows it (createFilmPlayer's wrap)
   wraps: () => boolean
   // Copies of itself the player keeps for seeks, where its kind can; none for a fractal film, which draws any frame
@@ -256,13 +274,13 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?:
       round: player.round,
       tail: player.fadeFrames
     }
-    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, wraps: player.wraps, keeper }
+    return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, retrack: next => player.retrack(next.plan ?? planFilm(next.source)), filmValues: player.filmValues, wraps: player.wraps, keeper }
   }
   if (film.kind === 'fractal') {
     const plan = planFractal(film.source)
     await loadFonts(plan)
     const player = createFractalPlayer(plan, pixel)
-    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setSubtitleFloor: () => {}, setOverrides: () => {}, filmValues: () => null, wraps: () => false, keeper: null }
+    return { canvas: player.canvas, stepsEvery: false, goesBack: true, draw: (index, show) => show ? player.drawFrame(index) : undefined, dispose: player.dispose, setLook: () => {}, looks: () => false, zooms: () => false, holds: () => false, setTilt: () => {}, setSubtitleFloor: () => {}, setOverrides: () => {}, retrack: null, filmValues: () => null, wraps: () => false, keeper: null }
   }
   const plan = planReel(film.source)
   const player = await createReelPlayer(plan, pixel, { images: film.images, measure: false, stepped }, Math.min(first, plan.frames - 1))
@@ -279,6 +297,7 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?:
     setTilt: player.setTilt,
     setSubtitleFloor: player.setSubtitleFloor,
     setOverrides: player.setOverrides,
+    retrack: null,
     filmValues: player.filmValues,
     // A reel goes round only when it is one looping film shown whole, as that film does
     wraps: player.wraps,
@@ -459,6 +478,8 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   let wanted: number | null = null
   let seekFrom = 0
   let seekSteps = 4
+  // The frame on screen was stepped by tracks the film no longer has (retrack): a seek to it draws it again
+  let redraw = false
 
   // The sound: muted by the person, held muted by the browser, held while the picture catches up, or broken
   const sound = options.audio ? document.createElement('audio') : null
@@ -974,7 +995,8 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   const seekTick = () => {
     const target = wanted
     if (target === null) return
-    if (target === shown && target === drawn) return arrive(target)
+    if (target === shown && target === drawn && !redraw) return arrive(target)
+    redraw = false
     if (!player.stepsEvery) {
       run(async () => {
         jump(target)
@@ -1189,6 +1211,35 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     },
     filmValues (keys: readonly string[]) {
       return player.filmValues(keys)
+    },
+    // The film with tracks the timeline changed. Where its player takes them (createFilmPlayer's retrack) the
+    // scene, its warm-up and the copies up to the last frame the new tracks leave alone stay, and a frame on
+    // screen after that one is drawn again from the newest copy at or before it; false where the film needs a
+    // new player
+    retrack (next: LoadedFilm) {
+      // Between two steps of a seek or under a player being made the tracks stay: the film takes a new player
+      if (busy || disposed || !sameBut(film.source, next.source)) return false
+      const upTo = player.retrack?.(next) ?? null
+      if (upTo === null) return false
+      film = next
+      for (const frame of [...kept.keys()]) if (frame > upTo) forget(frame)
+      if (cursorAt > upTo) dropCursor()
+      // The frames played and the paused frame's tail were stepped by the tracks as they stood
+      dropPlayed()
+      dropTail()
+      blockedAt = -2
+      asideFresh = false
+      if (drawn > upTo) {
+        // So was what stands in the player: it goes on from a copy, by the new tracks
+        pure = false
+        stale = true
+        redraw = true
+        wanted = Math.max(0, wanted ?? shown)
+        seekFrom = -1
+        stopSound()
+      }
+      send(true)
+      return true
     },
     // What the copies hold, for a check of them: the frames kept, the spacing in frames, the bytes, and the
     // frame the copies have been taken to

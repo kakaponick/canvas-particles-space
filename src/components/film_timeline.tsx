@@ -29,6 +29,9 @@ useFilmStore.subscribe((state, before) => {
 
 // A pointer moves a key once it has gone this far, in pixels: under it a press picks the key
 const DRAG_SLOP = 3
+// A lane of more keys than this is drawn as one stretch: a script's drive() writes sixty keys a second, an
+// hour of it 216 000, and a button to each would be the page's whole work for seconds
+const MOST_KEYS = 200
 const NAMES = 'grid-cols-[minmax(0,13rem)_minmax(0,1fr)]'
 // A lane's time keeps clear of the dock's edges, so a key at the film's first or last second shows whole
 const TIME = 'relative mx-3'
@@ -234,7 +237,16 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
       <div {...scrub} className={cn(TIME, 'cursor-pointer touch-none select-none')}>
         {/* From its first key to its last the lane moves; a repeating one goes on to the film's end */}
         <span aria-hidden="true" className="absolute top-1/2 h-px bg-text-light/30" style={{ left: shareOf(times[0], duration), right: lane.track.every !== undefined ? 0 : `calc(100% - ${shareOf(times[times.length - 1], duration)})` }} />
-        {times.map((time, index) => {
+        {times.length > MOST_KEYS && (
+          <span
+            className="absolute inset-y-1 truncate border-x border-neon-cyan/50 bg-neon-cyan/10 px-1 leading-4 text-text-light/70"
+            style={{ left: shareOf(times[0], duration), width: `${Math.max((times[times.length - 1] - times[0]) / duration, 0) * 100}%` }}
+            title={`${times.length} keys from ${clock(times[0], true)} to ${clock(times[times.length - 1], true)}: too many to show one by one`}
+          >
+            {times.length} keys
+          </span>
+        )}
+        {times.length <= MOST_KEYS && times.map((time, index) => {
           const shown = held?.index === index ? held.time : time
           const isPicked = picked === index
           return (
@@ -357,13 +369,18 @@ function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, ind
 
 // A lane for a setting the film does not move yet, picked by its key or its name
 function AddLane ({ timeline, source }: { timeline: Timeline, source: Patch }) {
-  const free = useMemo(() => freeKeys(timeline), [timeline])
+  // The settings to choose from are some seven hundred: they are listed once the field is entered, and not
+  // again with every change of the film while it is not
+  const [listing, setListing] = useState(false)
+  const free = useMemo(() => listing ? freeKeys(timeline) : [], [listing, timeline])
   return (
     <>
       <input
         list="film-timeline-keys"
         placeholder="Add a lane: a setting"
         aria-label="Add a lane for a setting, by its key"
+        onFocus={() => setListing(true)}
+        onBlur={() => setListing(false)}
         onChange={(event) => {
           const key = event.currentTarget.value.trim()
           if (!free.some(entry => entry.key === key)) return
@@ -393,7 +410,7 @@ function FilmTimeline () {
     if (!film) return { note: 'No film is open' }
     if (film.kind !== 'film') return { note: film.kind === 'reel' ? 'A reel is its clips: open a clip to see its timeline' : 'A fractal film has no timeline here' }
     try {
-      return { source: film.source, timeline: readTimeline(film.source) }
+      return film.plan ? { source: film.source, timeline: readTimeline(film.source, film.plan) } : { note: 'No film is open' }
     } catch (error) {
       return { note: error instanceof Error ? error.message : String(error) }
     }

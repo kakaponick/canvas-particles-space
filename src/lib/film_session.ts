@@ -252,11 +252,11 @@ export async function openFilm (entry: FilmEntry) {
 }
 
 // The film as the timeline reads it (film_timeline.tsx): its kind and the JSON it was read as, which for a
-// script is the JSON it comes to; null with no film
-export const filmSource = () => loaded ? { kind: loaded.kind, source: loaded.source } : null
+// script is the JSON it comes to, with the plan it was read as; null with no film
+export const filmSource = () => loaded ? { kind: loaded.kind, source: loaded.source, plan: loaded.plan } : null
 
 // A change made in the timeline: the film is read again from its changed JSON, as any film is, and plays on
-// from the second it was at. It keeps its place in the mode under its name with "-edited", as JSON, so saving
+// from the second it was at, in the player it has where that player can take the new tracks. It keeps its place in the mode under its name with "-edited", as JSON, so saving
 // and copying it give the changed film. A change the planner refuses leaves the film as it was and returns
 // the planner's words; null when the change was taken
 export async function editFilm (source: Patch): Promise<string | null> {
@@ -267,7 +267,7 @@ export async function editFilm (source: Patch): Promise<string | null> {
   const text = JSON.stringify(source, null, 2) + '\n'
   const mine = ++loads
   try {
-    const { loadFilm } = await engine()
+    const { loadFilm, fitFrame } = await engine()
     const film = await loadFilm(name, text, given, before.audio)
     if (mine !== loads) return null
     loaded = film
@@ -277,7 +277,11 @@ export async function editFilm (source: Patch): Promise<string | null> {
       problem: '',
       facts: { kind: film.kind, duration: film.duration, fps: film.fps, width: film.width, height: film.height, notes: film.notes, audio: film.audio !== null, chapters: film.chapters }
     })
-    // The new player starts at the second the old one stood at
+    // The player takes the new tracks where it can, keeping its scene and the copies they leave alone; where it
+    // cannot (the film's first second, its words, its frame) a new player is made, which starts at the second
+    // the old one stood at
+    const host = stage
+    if (player && host && player.retrack(fitFrame(film, host.clientWidth, host.clientHeight))) return null
     startSecond = Math.min(time, film.duration)
     void startPlayer(playing)
     return null

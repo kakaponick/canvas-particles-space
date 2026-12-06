@@ -44,6 +44,21 @@ function mixColor (from: number, to: number, share: number) {
   return (channel(16) << 16) | (channel(8) << 8) | channel(0)
 }
 
+// The film's second from which two tracks of one key differ: Infinity when they are the same, 0 when they
+// differ from the film's first second on. A key changes the way to it from the key before, and a track holds
+// its first key's value until that key, so a first key that only moved leaves the seconds before it alone
+export function tracksPart (before: FilmTrack, after: FilmTrack) {
+  if (before.toggle !== after.toggle || before.color !== after.color || before.choice !== after.choice || before.every !== after.every || (before.words === undefined) !== (after.words === undefined)) return 0
+  const held = (track: FilmTrack, index: number) => track.words ? track.words[track.values[index]] : track.values[index]
+  const shared = Math.min(before.times.length, after.times.length)
+  for (let index = 0; index < shared; index++) {
+    if (before.times[index] === after.times[index] && held(before, index) === held(after, index) && before.eases[index] === after.eases[index] && before.slopes?.[index] === after.slopes?.[index]) continue
+    if (index > 0) return before.times[index - 1]
+    return held(before, 0) === held(after, 0) ? Math.min(before.times[0], after.times[0]) : 0
+  }
+  return before.times.length === after.times.length ? Infinity : before.times[shared - 1]
+}
+
 export function trackValue (track: FilmTrack, time: number) {
   const { times, values, eases, every } = track
   const last = times.length - 1

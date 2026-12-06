@@ -46,6 +46,10 @@ export function createOpening (): Opening {
   let source: ParticleState | null = null
   let time = 0
   let over = false
+  // A colour track's value as last written and the text made of it, by track, so a colour that stands still
+  // makes no new text each frame
+  const colorAt: number[] = []
+  const colorText: string[] = []
 
   function step (state: ParticleState, dt: number) {
     if (over) return state
@@ -54,12 +58,14 @@ export function createOpening (): Opening {
       over = true
       return state
     }
+    // The page's settings are copied when they change, with what the film sets at its start over them; the
+    // tracks then write only their own keys each frame
     if (state !== source) {
       Object.assign(shown, state)
+      for (const key in film.settings) shown[key] = film.settings[key]
       source = state
     }
     const own = state as unknown as Record<string, unknown>
-    for (const key in film.settings) shown[key] = film.settings[key]
     for (let index = 0; index < film.tracks.length; index++) {
       const track = film.tracks[index]
       const last = track.times.length - 1
@@ -67,7 +73,13 @@ export function createOpening (): Opening {
       if (track.words) value = track.words[value as number] ?? ''
       else if (track.choice) value = value as number
       else if (track.toggle) value = value === 1
-      else if (track.color) value = colorToCss(value as number)
+      else if (track.color) {
+        if (colorAt[index] !== value) {
+          colorAt[index] = value as number
+          colorText[index] = colorToCss(value as number)
+        }
+        value = colorText[index]
+      }
       else if (film.lands[index] && typeof own[track.key] === 'number') {
         // The last move of a track that comes back to the default goes to the page's own value
         const to = own[track.key] as number

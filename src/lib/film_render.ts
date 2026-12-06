@@ -9,7 +9,8 @@ import { getRenderingContext } from './particle_renderer'
 import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { TitleSprite } from './title_sprite'
-import { titleStyleOf } from './title_life'
+import { TITLE_DRAWN_KEYS, titleStyleOf } from './title_life'
+import { tracksPart, type FilmTrack } from './film_track'
 import type { StreamTargetChunk } from 'mediabunny'
 import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
@@ -76,6 +77,12 @@ const settingsNumber = (value: unknown) => typeof value === 'number' ? value : 0
 const MAX_LOOK_PITCH = 89
 // The camera's Zoom the viewer's zoom keeps within: the slider's own range
 const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
+
+// What of a plan a player is made for: a film that differs in one of these is another film
+const FRAME_KEYS = ['duration', 'fps', 'frames', 'width', 'height', 'scale', 'seed', 'warmup', 'loop'] as const
+// The settings whose tracks something is made from before the first frame (the title's sprites, a planet's
+// map): a change to one of these tracks needs a new player
+const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'planet'])
 
 // Warm-up steps a looping film's second scene takes for each frame of the film before the blend, where the
 // film has room for them; a shorter film crowds them into the frames it has
@@ -582,6 +589,36 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
 
   // The film's own value of each of `keys` at the frame last drawn: its tracks', without the viewer's
   // settings or turn, for a panel that shows them
+  // The film's tracks as the film mode's timeline changed them (film_live.ts, retrack): the plan this player
+  // plays takes them, and the scene, its warm-up and everything made before the first frame stay. That holds
+  // only where nothing made then came from what changed: words (a title's, a shape's) and the settings a title
+  // is drawn from have their sprites, a planet's track its map, a looping film its second scene and a journey
+  // its sections, and a change from the film's first second on is in the warm-up and the first copy. Returns
+  // the last frame the change leaves as it was, or null where the film needs a new player
+  const retrack = (next: FilmPlan): number | null => {
+    if (loops || plan.powers || next.powers || FRAME_KEYS.some(key => plan[key] !== next[key])) return null
+    if (plan.tracks.length !== next.tracks.length || (plan.speed === null) !== (next.speed === null) || (plan.fade === null) !== (next.fade === null)) return null
+    let from = Infinity
+    const part = (before: FilmTrack, after: FilmTrack) => {
+      if (before.key !== after.key || before.target !== after.target) return false
+      const at = tracksPart(before, after)
+      if (at !== Infinity && (before.words || PREPARED_KEYS.has(before.key))) return false
+      from = Math.min(from, at)
+      return true
+    }
+    for (let index = 0; index < plan.tracks.length; index++) if (!part(plan.tracks[index], next.tracks[index])) return null
+    if (plan.speed && next.speed && !part(plan.speed, next.speed)) return null
+    if (plan.fade && next.fade && !part(plan.fade, next.fade)) return null
+    if (from <= 0) return null
+    // A track left as it was stays the one the player's own parts hold (the title's)
+    plan.tracks = plan.tracks.map((before, index) => tracksPart(before, next.tracks[index]) === Infinity ? before : next.tracks[index])
+    plan.speed = next.speed
+    plan.fade = next.fade
+    plan.timeline = next.timeline
+    plan.notes = next.notes
+    return from === Infinity ? plan.frames : Math.floor(from * plan.fps + 1e-6)
+  }
+
   const filmValues = (keys: readonly string[]) => {
     const values: Record<string, unknown> = {}
     for (const key of keys) values[key] = key in kept ? kept[key] : own[key]
@@ -591,7 +628,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, round, fadeFrames }
+  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, retrack, filmValues, wraps, save, load, drop, round, fadeFrames }
 }
 
 // A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the

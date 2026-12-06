@@ -349,6 +349,22 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### The page bench told nothing on a busy card, and built no commit (2026-12-06)
+- Wanted / got: the main thread a frame of master against the commit two changes back, to see whether they
+  made the per-frame path dearer. `bench.mjs page --against db01539` ended in "pnpm build exited with status
+  2" from its temporary checkout; with that commit built in a worktree beside and both `dist` folders named,
+  eleven runs of each gave 1 to 297 frames a second (a free card gives some 1400) and 0.37 to 19 ms a frame,
+  one run 3593: "within noise", which says nothing either way.
+- Cause: the build's failure is not traced (the same commit builds in a sibling worktree; `checkout` hides
+  the build's output). The spread is the card, and which one was not read: that day the bench's browser drew
+  on the machine's integrated card (the entry below), and other agents' dev pages and the operator's screen
+  drew beside it throughout, so `TaskDuration`, which counts a frame's wait for the card, moves with them.
+- Now: on a busy machine time the script alone: CDP's `ScriptDuration` over four seconds divided by the frames,
+  without `--disable-gpu-vsync` and `--disable-frame-rate-limit`, the builds in turn; six runs of each gave
+  medians of 473, 411 and 450 us a frame for three builds whose ranges overlap. Still missing: that measure
+  as a mode of `bench.mjs`, and the build's own words when `--against` fails.
+- Where: `scripts/bench.mjs` (`checkout`, `build`, `page`).
+
 ### Timing a shader's cold compile beside other agents (2026-12-06)
 - Wanted / got: which part of the step's shader its cold compile goes on (it had grown from 8 s to 20 s), by
   compiling the text with one part cut out at a time; got one text taking 22 to 49 s from one run to the

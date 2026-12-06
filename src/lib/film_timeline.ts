@@ -2,7 +2,7 @@
 // A change is written into the film's JSON, which is then read again as any film is (editFilm in
 // film_session.ts), so the timeline can make no film the planner would refuse: what is wrong with a change is
 // the planner's own message, and the film stays as it was.
-import { MAX_SPEED, planFilm, type FilmPlan } from './film'
+import { MAX_SPEED, type FilmPlan } from './film'
 import { type Ease, type FilmTrack } from './film_track'
 import { COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, sliderName, type Patch } from './agent_values'
 
@@ -62,9 +62,8 @@ function laneOf (track: FilmTrack, id: string, source: Patch): TimelineLane {
   return { id, name, kind, track, min, max, step, options: slider?.options, editable }
 }
 
-// The film as the dock shows it; it throws what the planner throws
-export function readTimeline (source: Patch): Timeline {
-  const plan = planFilm(source)
+// The film as the dock shows it, from the plan it was read as (LoadedFilm.plan): nothing is planned again
+export function readTimeline (source: Patch, plan: FilmPlan): Timeline {
   const lanes: TimelineLane[] = []
   if (plan.speed) lanes.push(laneOf(plan.speed, 'speed', source))
   if (plan.fade) lanes.push(laneOf(plan.fade, 'fade', source))
