@@ -161,7 +161,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   Width), depth 1.2 of the old radii; the core a soft oval in the disc's plane wider and taller than the
   shadow; seen from 76 degrees, so a mass under the sheet hangs clear below the disc instead of projecting
   onto its near edge; the disc's count swept at the framing (2500). A dish with no throat is now a star's or a
-  planet's surface (`neutronSurface` alone, or `planet` with `planetSurface`, which also draws a ball).
+  planet's surface (`neutronSurface` alone, which from 1 up also takes the matter that reaches it, or `planet`
+  with `planetSurface`, which also draws a ball).
 - Where: the third picture of `films/fourth_dimension_pop/clips/10_more.js`.
 
 ### Matching a reference by the reviewer's notes, not by the reference (2026-11-27)
@@ -190,6 +191,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   degrees), with `gridClearing` 0, or the shadow's clearing hides the rim at Well Width 1. Still missing:
   a knob that sends one photon at a chosen impact parameter.
 - Where: `gridFrontX`, `gridPhotonCount`, `gridClearing`; `tracePhoton` in `src/lib/photons.ts`.
+
+### A neutron star's surface taken for the radius Star Surface names (2026-12-08)
+- Wanted / got: matter taken at a neutron star's surface "at a radius of 3 r_s", as its package says; `advance`
+  holds a planet's surface in shadow radii by the true distance (`planetAt`), so the star's was first taken
+  the same way, at `neutronSurface` shadow radii from the middle.
+- Cause: Star Surface is where the star's rim is seen, the grazing ray's impact parameter, and the surface
+  itself lies nearer by a cubic (3 r_s is Star Surface 1.41, not 1.15). That stood only in the knob's
+  description ("whose surface is seen this many shadow radii from its middle") and in `sheetSlow`'s
+  arithmetic; knobs.md and the package said "its surface" for both.
+- Now: `docs/scene.md`, "Its surface lies inside the rim seen", and `starRim`, `starRadius` in
+  `src/lib/hole_stead.ts`; knobs.md gives both radii at three surfaces. A planet's Planet Surface is its
+  own radius, drawn unbent: the two bodies' surfaces are in two measures until a planet's face is bent too.
+- Where: `neutronSurface`, `planetSurface`; `surfaceDepth` in `src/lib/ray_image.ts`.
 
 ### Where growth and a pull are even, in the whole field (2026-12-06)
 - Wanted / got: the ring r = (GM / H^2)^(1/3) from a mass, where Expansion and the pull are even, dark
@@ -371,6 +385,46 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   `SPACE_DIST=<the copy>`, so the queue does not hold the build. Still missing: `check` and `describe`
   answered from Node, without the turn.
 - Where: `.claude/skills/space-scene/scripts/space.mjs` and `plan.mjs`, `scripts/turn.mjs`.
+
+### A shader's reserved word put a scene that did not start on the operator's screen (2026-12-08)
+- Wanted / got: a lab film of a change to the composite on the operator's screen, then its stills; the
+  build, the lint, the audit and `pnpm test` were clean, `screen.mjs live` said the screen shows the film,
+  and the first still, after five minutes in the queue, said "The scene could not start: its shaders did not
+  build". The operator's screen had shown a scene that never started for those minutes.
+- Cause: a local named `half` in the composite's GLSL, which GLSL ES reserves (as `fixed`, `input`,
+  `output`, `sampler`, `filter`, `common`, `partition`, `active`, `inline`, `noinline`, `volatile`,
+  `superp`, `hvec2`, and in ES 3.00 the names of its built-ins, `round`, `trunc`, `sign`). Nothing a
+  shell runs compiles a shader, and `live` shows a page without asking whether its scene drew.
+- Now: before a shader's text goes to the screen, read its new locals against that list. Still missing: the
+  shaders compiled from the shell (A3 of `docs/physics_plan.md`), and a `live` that says when the page it
+  showed reports no scene.
+- Where: `neutronSeen` in `src/lib/composite_bodies.ts`; `scripts/screen.mjs`.
+
+### A number added to the middle of stepOrbiters' list broke its law's call without a word (2026-12-08)
+- Wanted / got: the main body's mass handed to `stepOrbiters` after `capture`; the build was clean, and after
+  a rebase `pnpm test` stopped in `samplePaletteColor` with "Cannot read properties of null (reading
+  'colors')", which names nothing of the change.
+- Cause: `stepOrbiters` takes 28 values by their place, and `scripts/laws/stars.mjs`, which landed meanwhile,
+  calls it from JavaScript, where tsc does not look: every value after the new one moved one place on.
+- Now: after a change to a signature the laws call, grep `scripts/laws/` for the name and run `pnpm test`
+  before the rebase is called done. Still missing: `stepOrbiters` taking its numbers by name, or the laws
+  checked by tsc.
+- Where: `stepOrbiters` in `src/lib/orbiters.ts`; `createStar` in `scripts/laws/stars.mjs`.
+
+### A rebase made a compiled declaration a line no driver had seen (2026-12-08)
+- Wanted / got: a step number added and its shader text landed with no browser, every line of it compiled
+  on the dev page an hour before; after a rebase `node scripts/gl_calls.mjs --seen` printed one line in
+  neither text, `uniform vec4 u_step[33];`, and the step's text stayed on the branch.
+- Cause: the page had compiled that declaration with a comment after it. A change that landed meanwhile
+  writes it through `packed` (`step_numbers.ts`), without the comment, at master's 32: the new count and
+  the new spelling had never gone to a driver together. `--seen` reads lines as they are written, as the
+  landing rule does.
+- Now: a count that a generator writes into a declaration (`u_step[N]`, a row's `vec4`) is a line of its
+  own: with no browser to hand, a change that moves the count waits for one, so find that out before the
+  text is written round it (`node scripts/gl_calls.mjs --seen` on a copy with the key added). Still
+  missing: the shaders compiled from the shell (A3 of `docs/physics_plan.md`).
+- Where: `STEP_KEYS` and `packed` in `src/lib/step_numbers.ts`; `scripts/gl_calls.mjs --seen`.
+
 ### A headless page's frame taken for a 60 Hz one (2026-12-08)
 - Wanted / got: 600 frames of the built page as ten seconds of the scene, to see whether a sum of the field
   holds, from a headless Chrome started without the flags `bench.mjs` takes the frame-rate limit off with;

@@ -20,15 +20,16 @@ export default function stars ({ law, waiting }, m) {
   // One star and the way to fly it. Lengths are handed over so that a Schwarzschild radius is a pixel and
   // light crosses one in a second: `seconds` is then r_s / c, and its sign the way the star's time runs.
   // `size` and `eccentricity` are the orbit the star is born on (shadow radii, and no spread), in the scene's
-  // x and y; `farClock` is Far Clock. No horizon takes it and it is never far enough to be replaced, so the
-  // star flown is the star read
-  function createStar ({ size = 4, eccentricity = 0.5, farClock = 0 } = {}) {
+  // x and y; `farClock` is Far Clock; `mass` is the mass of what stands at the hole as a share of the hole's
+  // (a planet's own). No horizon takes it and it is never far enough to be replaced, so the star flown is the
+  // star read
+  function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1 } = {}) {
     const orbiters = createOrbiters(createRandom(1))
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
     const star = {
       fly (seconds) {
         stepOrbiters(
-          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, 0, 0, 0, EQUATOR, 1 / LIGHT_SPEED,
+          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, mass, 0, 0, 0, EQUATOR, 1 / LIGHT_SPEED,
           1, 1, palette, null, tuning, TURN, farClock, 0, 0, 0, 0, 0, 0, 0
         )
       },
@@ -123,6 +124,41 @@ export default function stars ({ law, waiting }, m) {
     // drift is real, moves it by 8e-6 over these turns
     t.below('the drift between the first and the last hundred turns, as a share of it', Math.abs(last / first - 1), 1e-6)
     t.below('L\'s farthest from its start, as a share of it', momentumOff, 1e-9)
+  })
+
+  law('Round a planet of a quarter of the mass of the hole a star keeps its orbit and takes twice as long over it', t => {
+    // Far out, where the orbit is Kepler's: a = 200 r_s, T = 2 pi sqrt(a^3 / GM), and GM a quarter of the hole's
+    const a = 200
+    const e = 0.5
+    const share = 0.25
+    const star = createStar({ size: a / SHADOW_RADII, eccentricity: e, mass: share })
+    const passes = []
+    let nearest = Infinity
+    let farthest = 0
+    let along = star.along
+    let flown = 0
+    for (let frame = 0; passes.length < 3 && frame < 2e6; frame++) {
+      star.fly(LONGEST_FRAME)
+      flown += LONGEST_FRAME
+      const nextAlong = star.along
+      if (along < 0 && nextAlong >= 0) passes.push(flown - LONGEST_FRAME * nextAlong / (nextAlong - along))
+      nearest = Math.min(nearest, star.r)
+      farthest = Math.max(farthest, star.r)
+      along = nextAlong
+    }
+    t.is('pericentres found', passes.length, 3)
+    const hole = 2 * Math.PI * Math.sqrt(a * a * a / GM)
+    t.within('its period, in the period it has round the hole', (passes[2] - passes[0]) / 2 / hole, 1 / Math.sqrt(share), 0.01)
+    t.within('its pericentre, r_s', nearest, a * (1 - e), 0.02)
+    t.within('its apocentre, r_s', farthest, a * (1 + e), 0.02)
+  })
+
+  law('Round a planet of no mass a star flies straight on, at the speed it had', t => {
+    const star = createStar({ mass: 0 })
+    star.put(10, 0, 0.01, 0.2)
+    for (let frame = 0; frame < 1000; frame++) star.fly(FRAME)
+    const flown = 1000 * FRAME
+    t.below('how far it is from the straight line, r_s', Math.hypot(star.x - (10 + 0.01 * flown), star.y - 0.2 * flown), 1e-9)
   })
 
   // A circle at r has L^2 = GM r^2 / (r - 1.5 r_s). The star keeps the circle's velocity and stands 1% nearer

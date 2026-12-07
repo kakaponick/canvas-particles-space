@@ -20,7 +20,10 @@
 // no far edge, and no unit: one table for every hole, each in its own Schwarzschild radius. The step and the
 // line shaders read it (rayShift in BEHIND_GLSL of behind_glsl.ts) and move a stroke's end outward by
 // delta along the line on the picture from the hole's centre through its straight projection; a camera at
-// a distance of its own is allowed for there, by reading the table a second time.
+// a distance of its own is allowed for there, by reading the table a second time. A neutron star's face is
+// drawn by the same table (neutronSeen in composite_bodies.ts): the surface is a sphere of one radius, so
+// the pixel b from its middle shows the place psi round it where b(R, psi) is b, out to the rim's ray
+// (surfaceDepth, surfaceEdge below).
 //
 // Checked against rays integrated directly (RK4 on u'' + u = 1.5 u^2): b to 0.03% at sixteen points from
 // 1.05 to 50 r_s, the table read as the card reads it to 0.05% of b over 20 000 points; straight behind and
@@ -122,6 +125,31 @@ export function weakDelta (u: number, psi: number) {
   const turn = 1 - Math.cos(psi)
   const lens = 2 * turn * turn / u
   return lens / (2 * (straight + Math.sqrt(straight * straight + lens)))
+}
+
+/**
+ * How deep in its own well the surface of a star lies whose rim is seen `seen` shadow radii from its middle:
+ * r_s / R, the Schwarzschild radius in its radius. The rim is the ray that grazes the surface, seen
+ * R / sqrt(1 - r_s / R) from the centre, and the shadow's radius is the photon sphere's such ray, so the
+ * depth is the root of a cubic: 2 / 3 at 1, a surface on the photon sphere, 1 / 3 at sqrt(2), a star three
+ * Schwarzschild radii across. A rim inside the shadow's is taken at the shadow's.
+ */
+export function surfaceDepth (seen: number) {
+  const x = 1 / Math.max(seen, 1)
+  return x / (3 * Math.cos(Math.acos(-x) / 3))
+}
+
+/**
+ * How far round a star from the direction of the camera its surface is seen, in radians, for a surface
+ * `u` deep in its well (r_s / R, surfaceDepth): where the ray that grazes it, the rim's, leaves it. A
+ * quarter turn for a ball that bends no light (0), a third of a turn at three Schwarzschild radii, and the
+ * whole star, a half turn, from 1.76 radii in: nearer the photon sphere the rays wind round the star and
+ * show it again, which is held at the half turn the table ends at.
+ */
+export function surfaceEdge (u: number) {
+  if (!(u > 0)) return 0.5 * Math.PI
+  if (u >= 2 / 3) return Math.PI
+  return Math.min(raySweep(u, 1 / (u * Math.sqrt(1 - u)), false), Math.PI)
 }
 
 let made: Float32Array | null = null

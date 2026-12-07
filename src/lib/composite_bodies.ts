@@ -5,7 +5,13 @@
 
 import { RING_BINS } from './ring_energy'
 import { DISC_GLSL } from './disc_glsl'
+import { RAY_IMAGE_SIDE } from './ray_image'
 import type { UniformRows } from './uniform_rows'
+
+// The halvings that find the place of a neutron star's surface a pixel shows (neutronSeen): a bound the
+// frame's time holds, each one a read of Ray Image's table for every pixel of the star. Ten leave the place
+// within a thousandth of the part of the star that is seen
+const NEUTRON_HALVINGS = 10
 
 // The traced disc's packed uniforms, declared in the program built for it alone (TRACED_DISC)
 export const DISC_ROWS = {
@@ -91,9 +97,39 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
     ) - 0.5);
   }
 
+  // Where on a neutron star the ray through a pixel left its surface: the sine and cosine of the angle
+  // round the star's middle from the line to the camera, for a pixel "share" of the way from the middle to
+  // the rim. The star's own gravity bends the light of its face (u_neutronBend.x: Schwarzschild radii in
+  // its radius): the ray seen b from the middle left the sphere where a point of it is seen b from the
+  // centre, b(R, psi), the law Ray Image draws matter by, read from its table (ray_image.ts: what the lens
+  // adds to R sin(psi), as a multiple of the weak field's), so matter that lands on the star is drawn where
+  // its surface is. The rim's ray grazes the surface u_neutronBend.y round the star, past the quarter turn
+  // a flat ball ends at, and from the middle to there b only grows, so the angle is found by halving
+  vec2 neutronSeen (float share) {
+    float u = u_neutronBend.x;
+    float seen = share / (u * sqrt(1.0 - u));
+    float row = (sqrt(u) * RAY_LAST + 0.5) / RAY_SIDE;
+    float low = 0.0;
+    float high = u_neutronBend.y;
+    for (int i = 0; i < NEUTRON_HALVINGS; i++) {
+      float psi = 0.5 * (low + high);
+      float straight = sin(psi) / u;
+      // 1 - cos(psi), which near the middle is the small difference of two near numbers
+      float halfSine = sin(0.5 * psi);
+      float turn = 2.0 * halfSine * halfSine;
+      float lens = 2.0 * turn * turn / u;
+      float adds = texture2D(u_rayImage, vec2((psi / PI * RAY_LAST + 0.5) / RAY_SIDE, row)).r * lens / max(2.0 * (straight + sqrt(straight * straight + lens)), 0.000001);
+      if (straight + adds < seen) low = psi;
+      else high = psi;
+    }
+    float psi = 0.5 * (low + high);
+    return vec2(sin(psi), cos(psi));
+  }
+
   // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of
-  // the radius of its surface turning about the picture's up, its plasma a deep colour crossed by bright
-  // veins read on the ball, so they turn with it and crowd toward the limb as a sphere's markings do.
+  // the radius its rim is seen at turning about the picture's up, its plasma a deep colour crossed by bright
+  // veins read on the ball, so they turn with it and crowd toward the limb as a sphere's markings do, and
+  // where its gravity bends its light they are read farther round it, past its poles (neutronSeen).
   // The veins are a ridged multifractal: each layer of noise is twice as fine as the last and grows only in
   // the broad band round the ridge the layer before drew (Branching), so the fine veins run on beside the
   // coarse ones as streaks and swirls of current rather than lie in their own cells. The plasma flows: each
@@ -117,9 +153,16 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
     }
     vec2 p = fromHole / u_neutron_radius;
     vec3 n = vec3(p.x, -p.y, sqrt(max(1.0 - dot(p, p), 0.0)));
+    // The place of the surface the pixel shows: on a ball that bends no light the one facing it, which is n;
+    // n stays the way the light leaves the surface, which its shading goes by
+    vec3 at = n;
+    if (u_neutronBend.x > 0.0) {
+      vec2 place = neutronSeen(min(d, 1.0));
+      at = vec3(vec2(p.x, -p.y) * (place.x / max(d, 0.000001)), place.y);
+    }
     float c = cos(u_neutron_turned);
     float s = sin(u_neutron_turned);
-    vec3 q = vec3(c * n.x + s * n.z, n.y, c * n.z - s * n.x) * u_neutronVeins_across;
+    vec3 q = vec3(c * at.x + s * at.z, at.y, c * at.z - s * at.x) * u_neutronVeins.x;
     float flowed = u_neutronFlow_flowed;
     vec3 slow = valueNoise33(q * 0.5 + vec3(0.31, 0.83, -0.47) * flowed * 0.35);
     if (u_neutronShade_warp > 0.0) q += u_neutronShade_warp * 2.0 * (slow - 0.5);
@@ -154,7 +197,9 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
     vec3 body = u_neutronColor * (1.0 - u_neutronShade_limb * (1.0 - n.z)) * max(stir, 0.0) +
       vein * veins * u_neutronVeins_light + u_neutronVein * pow(1.0 - n.z, 3.0) * u_neutronVeins_limb;
     return mix(glow, body * u_neutron_light, smoothstep(1.0, 1.0 - 2.0 * px / u_neutron_radius, d));
-  }`
+  }`.replace('NEUTRON_HALVINGS', String(NEUTRON_HALVINGS))
+  .replace(/RAY_LAST/g, `${RAY_IMAGE_SIDE - 1}.0`)
+  .replace(/RAY_SIDE/g, `${RAY_IMAGE_SIDE}.0`)
 
 export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet above 0), "fromHole" from its middle: a ball of the radius of
   // its surface wrapped in its map, seen from far enough that its face is a disc, lit by its sun as a matte

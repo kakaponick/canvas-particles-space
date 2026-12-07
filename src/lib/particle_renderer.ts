@@ -218,6 +218,10 @@ export interface CompositeSettings {
   // its two colours
   neutron: number
   neutronSurface: number
+  // How deep in its well its surface lies as its face is drawn (Schwarzschild radii in its radius, 0: a flat
+  // ball), and how far round it the rim's ray leaves the surface, in radians (ray_image.ts)
+  neutronDepth: number
+  neutronEdge: number
   neutronGlow: number
   neutronTurn: number
   neutronVeins: number
@@ -1055,7 +1059,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'titleWinkRest', 'titleBurnRimWidth',
     'echoTintEase', 'starFlareRate',
     'web', 'webHole', 'webSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'skyGridLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaDrift', 'nebulaSpace', 'gridPull', 'gridColor',
-    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronColor', 'neutronVein', 'neutronCore',
+    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronColor', 'neutronVein', 'neutronCore', 'neutronBend',
     'planetX', 'planetY', 'planetZ', 'planetHaze',
     'cameraZoom', 'zoomCenter', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
   ] as const
@@ -1113,6 +1117,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_frontLines'), TEXTURE_UNITS.frontLines)
     gl.uniform1i(gl.getUniformLocation(program, 'u_discMap'), TEXTURE_UNITS.discMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1869,10 +1874,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
   }
 
-  // Ray Image's table, sent the first time a step draws matter where the holes' rays show it: before the
-  // field's step, which reads it in a frame that is not shown too
-  function sendRayImage (step: StepSettings) {
-    if (raySent || !(step.rayImage > 0)) return
+  // Ray Image's table, sent the first time a step draws matter where the holes' rays show it, before the
+  // field's step, which reads it in a frame that is not shown too, or a neutron star's face is drawn bent
+  function sendRayImage (wanted: boolean) {
+    if (raySent || !wanted) return
     raySent = true
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.rayImage)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, 0, gl.RED, gl.FLOAT, rayImageTable())
@@ -2061,6 +2066,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'stir', settings.neutronStir)
       setUniform3f(gl, u.neutronCore, settings.neutronCoreColor.r, settings.neutronCoreColor.g, settings.neutronCoreColor.b)
       put2(gl, u.neutronFlow, 'flowed', settings.neutronFlowed, 'cross', settings.neutronCross)
+      // Its face bent by its own gravity reads Ray Image's table, sent the first time either needs it
+      setUniform2f(gl, u.neutronBend, settings.neutronDepth, settings.neutronEdge)
+      sendRayImage(settings.neutronDepth > 0)
     }
     // The planet stands where the hole is drawn, as large as the hole is drawn: none while there is no hole
     put4(gl, u.planet,
@@ -2460,7 +2468,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       // The field is stepped on the graphics card, and what it left lights the photon ring
       sendShadows(frame.composite)
-      sendRayImage(frame.step)
+      sendRayImage(frame.step.rayImage > 0)
       field.step(frame)
       field.lightRing(frame)
       ringLit = field.ringKept && frame.step.ringEnergy !== null

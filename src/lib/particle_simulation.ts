@@ -146,6 +146,9 @@ export interface StepSettings {
   holeX: number
   holeY: number
   holeRadius: number
+  // The mass of what stands at the main hole as a share of a hole's that size: 1, or a planet's own. No
+  // number of the step yet (STEP_KEYS): its text pulls by the hole's (E11 of docs/physics_plan.md)
+  holeMass: number
   captureRadius: number
   // Centre of the capture circle: the hole's, except that a spinning hole's shadow, which the particles
   // vanish into, stands off to one side of it
@@ -506,6 +509,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     holeX: NaN,
     holeY: NaN,
     holeRadius: 0,
+    holeMass: 1,
     captureRadius: 0,
     captureX: 0,
     captureY: 0,

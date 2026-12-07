@@ -251,6 +251,13 @@ function spawnOrbiter (
 }
 
 // Forgets the stars and the traces they left
+// Slows a star just made to the speed its orbit has round a body lighter than the hole
+function slowOrbiter (orbiters: Orbiters, i: number, share: number) {
+  orbiters.vx[i] *= share
+  orbiters.vy[i] *= share
+  orbiters.vz[i] *= share
+}
+
 export function clearOrbiters (orbiters: Orbiters) {
   orbiters.count = 0
   orbiters.rowCount = 0
@@ -265,7 +272,9 @@ export function clearOrbiters (orbiters: Orbiters) {
  * born near (two directions in it, then the one it faces); `trail` is the seconds a trace stays lit;
  * `tuning` is how the orbits are made and held; `turn` is the camera's turn, row by row, through which a
  * swallowed star is seen round the hole. `capture` is the distance a star is taken at, in Schwarzschild
- * radii (never nearer than LEAST_CAPTURE; 0 takes none); `farClock` is the share of a far camera's clock a
+ * radii (never nearer than LEAST_CAPTURE; 0 takes none); `mass` is the mass of what stands at the hole as a
+ * share of a hole's that size, 1 or a planet's own, while the unit of length stays the hole's Schwarzschild
+ * radius; `farClock` is the share of a far camera's clock a
  * star moves by (0 its own, 1 the far one); `redshift` is the power of the light a star keeps climbing out
  * of the well. The second hole is its mass in main hole masses (0: none), its place from the main hole, its
  * Schwarzschild radius and the gap inside which the pair turns no faster, in the stars' unit. Returns the
@@ -280,6 +289,7 @@ export function stepOrbiters (
   dt: number,
   shadowRadius: number,
   capture: number,
+  mass: number,
   spinX: number,
   spinY: number,
   spinZ: number,
@@ -321,7 +331,13 @@ export function stepOrbiters (
   orbiters.nodeSpread = tuning.nodeSpread
   orbiters.retrograde = tuning.retrograde
   const inclination = tuning.inclination * DEGREE
-  for (let i = remade ? 0 : orbiters.count; i < count; i++) spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette)
+  // An orbit is made for a hole's mass: round a lighter body the same orbit is flown slower by the root of
+  // its share, as Kepler's speeds go
+  const slower = Math.sqrt(mass)
+  for (let i = remade ? 0 : orbiters.count; i < count; i++) {
+    spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette)
+    if (slower !== 1) slowOrbiter(orbiters, i, slower)
+  }
   orbiters.count = count
 
   // The stars go on with the stretch they are flying until it is long enough; a change in their number
@@ -340,7 +356,7 @@ export function stepOrbiters (
   const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
   const step = elapsed / steps
   // The hole's angular momentum: J = spin M^2 = spin / 4 in Schwarzschild radii, times Spin Drag
-  const share = 0.25 * tuning.drag
+  const share = 0.25 * tuning.drag * mass * mass
   const jx = spinX * share
   const jy = spinY * share
   const jz = spinZ * share
@@ -389,8 +405,8 @@ export function stepOrbiters (
         const distanceSq = px * px + py * py + pz * pz
         const distance = Math.sqrt(distanceSq)
         let slowed = 0
-        if (distance > 1) {
-          const climb = 1 - 1 / distance
+        if (distance > mass) {
+          const climb = 1 - mass / distance
           const along = (px * ux + py * uy + pz * uz) / distance
           const alongSq = along * along
           const acrossSq = ux * ux + uy * uy + uz * uz - alongSq
@@ -411,7 +427,7 @@ export function stepOrbiters (
         const distanceSq = px * px + py * py + pz * pz
         const heldSq = distanceSq > 1 ? distanceSq : 1
         const held = Math.sqrt(heldSq)
-        const grip = -0.5 / (heldSq * held)
+        const grip = -0.5 * mass / (heldSq * held)
         let cx = py * uz - pz * uy
         let cy = pz * ux - px * uz
         let cz = px * uy - py * ux
@@ -507,6 +523,7 @@ export function stepOrbiters (
         depositRingEnergy(ringEnergy, seenX + seenY * flareSpread, seenY - seenX * flareSpread, flareSide)
       }
       spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette)
+      if (slower !== 1) slowOrbiter(orbiters, i, slower)
       px = x[i]
       py = y[i]
       pz = z[i]
@@ -544,7 +561,7 @@ export function stepOrbiters (
     // Schwarzschild radius, and the second hole's well takes its share the same way
     let left = 1
     if (light > 0) {
-      left = climb > 1 ? Math.pow(1 - 1 / climb, light) : 0
+      left = climb > mass ? Math.pow(1 - mass / climb, light) : 0
       if (paired) left *= secondClimb > secondRadius ? Math.pow(1 - secondRadius / secondClimb, light) : 0
     }
     row[o + 7] = opacity * left * (age[i] < fadeIn ? age[i] / fadeIn : 1)

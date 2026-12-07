@@ -52,7 +52,7 @@ export const TEXTURE_UNITS = {
   shapeRows: 18,
   shapeTally: 19,
   // What a hole's rays add to the straight projection of matter near it (ray_image.ts), which the step and
-  // the line programs read
+  // the line programs read, and the composite for a neutron star's face
   rayImage: 20,
   // The means of the gas of matter in orbit, which the step's collisions and pressure read, and the census
   // they are worked out from (field_feedback.ts)

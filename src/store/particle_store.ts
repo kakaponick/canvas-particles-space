@@ -340,6 +340,7 @@ export interface ParticleState extends FlowState {
   gridWellShape: number
   neutronSurface: number
   neutronStar: number
+  neutronBend: number
   neutronGlow: number
   neutronTurn: number
   neutronVeins: number
@@ -493,12 +494,14 @@ export interface ParticleState extends FlowState {
   // The white hole: the share of the shadow its surface's light fills (0 = a black hole's shadow), and that light's colour
   whiteHole: number
   whiteHoleColor: string
-  // A planet in the hole's stead (planet_map.ts): its light (0 = none) and its surface in shadow radii; the
+  // A planet in the hole's stead (planet_map.ts): its light (0 = none), its surface in shadow radii and its
+  // mass as a share of the hole's; the
   // place of its map at the picture's middle, its roll and its turn in degrees a second; its sun, in shares of
   // its radius from the middle; the light its night keeps, the air at its rim and its colour, and the degrees
   // the camera swings round it at a phone's fullest tilt
   planet: number
   planetSurface: number
+  planetMass: number
   planetLatitude: number
   planetLongitude: number
   planetRoll: number
@@ -1129,6 +1132,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridWellShape: 0,
   neutronSurface: 0,
   neutronStar: 0,
+  neutronBend: 1,
   neutronGlow: 0.35,
   neutronTurn: 0.05,
   neutronVeins: 4.5,
@@ -1262,6 +1266,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   whiteHoleColor: '#fff4e6',
   planet: 0,
   planetSurface: 1.5,
+  planetMass: 1,
   planetLatitude: 15,
   planetLongitude: 15,
   planetRoll: 0,

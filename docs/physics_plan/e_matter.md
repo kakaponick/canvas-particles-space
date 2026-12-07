@@ -25,6 +25,7 @@ Sources: step 2.1 to 2.3, registry's table, light 3.3. Waits for the operator's 
 | `particleBeam` | 3 | 4 (F1) |
 | `fieldLinePace` | 0.02 | 1 |
 | `threeDFrontWaves` | 0 | 1 |
+| `planetMass` | 1, the hole's mass | 0, a planet's (E11 made the knob) |
 
 - **Why it is more than a table.** At Inertia 0 the flight's matter takes a frame whole; at 1 it keeps its
   speed and takes up to `FIELD_STEPS` pieces, so the step's pass is measured. Inertia 1 with Orbital Force
@@ -184,18 +185,58 @@ Sources: bodies 2.11, 2.12.
 - **Done when.** A film of the blast: `measure()` shows the field's mean speed outward within the front
   above 0; a flow at Gravity Pace 1 turns at sqrt(GM / r^3) within 1% at three radii.
 
-### E11. A planet and a neutron star are bodies with a mass of their own
+### E11. A planet's and a neutron star's mass, seen and timed
 
 Sources: bodies 2.13, light 2.16.
 
-- **Now.** A planet has the hole's mass under Earth's map, with a surface 3.9 r_s out: a neutron star's
-  compactness. Its lens is the hole's. `captureReach` holds no `neutronSurface`: the flight's matter
-  passes through a neutron star to the horizon. The star is drawn as a flat ball; of a star 3 r_s across
-  about three quarters of the surface is seen.
-- **Target.** Planet Mass, a share of the hole's mass that scales its pull, its lens and its well. The
-  neutron star's surface takes what reaches it, as the planet's does. Its surface is drawn through the
-  table Ray Image reads (`ray_image.ts`): a place at the angle psi on a sphere of radius R is seen b(R,
-  psi) from the centre.
-- **Done when.** At Planet Mass 0 a tracer still shows the Lensed Grid straight behind the planet; a
-  particle aimed at a neutron star ends at its surface; the star's poles are both in the picture when it
-  is seen from its equator at a radius of 3 r_s.
+- **Landed.** Planet Mass (`planetMass`, a share of the hole's mass, which the lens, the Lensed Grid, Ray
+  Image, the sheet's well, the orbiting stars and a flow's pace go by), a neutron star's surface that takes
+  what reaches it, and its face bent by its own gravity through Ray Image's table (Surface Bend,
+  `neutronBend`). The laws stand in `docs/scene.md`, "A planet in the hole's stead" and "A neutron star
+  in the hole's stead"; their arithmetic is `src/lib/hole_stead.ts` and `ray_image.ts`, held by `pnpm
+  test` on what `advance` hands the composite, the step and the sheet (`scripts/laws/bodies.mjs`,
+  `rays.mjs`, `stars.mjs`). Every line of the composite's text is master's or one the dev page compiled on
+  08.12.2026 at 00:46 MSK, a planet drawn with its mass partway (`node scripts/gl_calls.mjs --seen`).
+- **Left: the field's pull by the mass.** The field still falls to a planet of any mass as to a hole.
+  `advance` hands the step's settings the share (`holeMass`); the step's text that reads it is one commit
+  on the branch `t3/e11-planet-neutron-star-mass`, "The field is pulled by a planet's own mass". It puts
+  `'holeMass'` into `STEP_KEYS` after `'holeRadius'`, and `stepFlat`, `stepSpace`, `orbitBirth`, the
+  sheet's pull, the gas's turn and the magnetic field's take `heavy`, the hole's radius times
+  `s_holeMass`, where they took the radius. The page compiled every line of it but one: the hundred and
+  twenty-ninth number makes the declaration `uniform vec4 u_step[33];`, which went to the driver with a
+  comment after it that `packed` (`step_numbers.ts`) has since stopped writing, and master has it at 32. It
+  lands once a browser has compiled the step.
+- **Left: the light of a lighter planet's field.** The climb's reddening and a disc's heat (`climbed`,
+  `discHeat`: five calls in `stepFlat`, `stepSpace` and `stepSheet`) are told by the hole's radius in
+  that commit too. They take `heavy` and `s_holeMass` in lines no driver has seen.
+- **Left: names for the star's bend.** `u_neutronBend` is a plain vec2 read by its letters and one line of
+  `neutronStar` reads `u_neutronVeins.x`, as the page compiled them. With the next compile of the pass
+  `neutronBend: ['depth', 'edge']` joins `BODIES_ROWS` and that line reads `u_neutronVeins_across`.
+- **Left: the star's face as a mirror.** `neutronSeen` is a law written twice, in the pass and in
+  `scripts/laws/rays.mjs`, which copies its arithmetic by hand to hold it against a ray followed directly.
+  It reads Ray Image's table, and `scripts/mirrors/glsl_run.mjs` reads no sampler: once it does, the
+  function is a row of `scripts/mirrors/rows.mjs` and the copy goes.
+- Planet Mass stands at 1, the hole's mass; nature's 0 is E1's to move.
+- **Not checked: needs a browser.**
+  - The Lensed Grid straight behind the planet at Planet Mass 0, and bent at 1: a still of `planet` 1,
+    `planetSurface` 1.5, `gridSky` 0.6, `lensingRadius` 3, `ringEnabled` false, the 3D camera straight
+    on, at `planetMass` 0 and at 1. The numbers the composite is handed there are held (an Einstein radius
+    of 0, which gates its lens); the picture was not drawn.
+  - With the step's text landed: at `planetMass` 0 the field of that still, `gravityInertia` 1, flies
+    straight past the planet. The stars' side of it is held.
+  - A particle ending at a neutron star's surface: `neutronSurface` 2 with no ball and no lens,
+    `fieldOrbit` 1, `fieldOrbitRadius` 3.5, `fieldViscosity` 0.08, `gravityRedshift` 0, the camera
+    straight on. Matter spirals in and ends 1.77 radii from the middle in 3D (the surface's own radius),
+    2 in the flat mode (the rim seen); before, it went on to the horizon. The radius the step is handed is
+    held; a particle was not seen to end there.
+  - The star's face: `neutronStar` 1, `neutronSurface` 1.4, at `neutronBend` 0 and 1. At 1 the veins
+    run on past the poles, which stand 0.94 of the way to the rim. The place each pixel shows is held in
+    the shader's own arithmetic; the face was not drawn.
+  - A frame's cost: `node scripts/bench.mjs passes` of the build before this package's commit against the
+    one after, each in turn, five times, the screen stopped, on the default scene (the composite has one
+    more uniform and sampler, behind the star's gate; the step one more number once its text lands) and
+    with `--set '{"neutronStar":1,"neutronSurface":1.4}'` at `neutronBend` 0 and 1 (ten reads of the
+    table for each pixel of the star). No number was taken before the browser was put away.
+- **Done when.** The step's text has compiled and landed; the three stills show what their lines say; and
+  `docs/frame_cost.md` has the row: the composite and the step of the default scene within the spread of
+  the control's, and what the star's bent face adds to the composite.

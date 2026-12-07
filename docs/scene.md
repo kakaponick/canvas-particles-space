@@ -48,7 +48,8 @@ Changes with it:
 
 - Relativity is the term of the Schwarzschild geodesic the stars follow: by its own clock a body moves by Newton's pull times 1 + 3 L^2 / (c^2 r^2), L its angular momentum per mass (`wellPull`), which puts the last stable orbit at three Schwarzschild radii and turns an ellipse by 6 pi GM / (c^2 a (1 - e^2)) a pass; what keeps no speed falls by Newton's pull.
 - Speeds are the ones a body's own clock counts, without limit; the Doppler shift sees them as u / sqrt(1 + u^2). So a place in Schwarzschild radii and a speed in the speed of light mean the same to the stars and to the field.
-- In 3D a hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface; the flat step takes what is seen to cross the shadow's edge.
+- In 3D a hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface or a neutron star's; the flat step takes what is seen to cross the shadow's edge.
+- What stands at the main hole has a mass of its own, a share of the hole's (a planet's Planet Mass; 1 otherwise), which `advance` hands the step's settings (`holeMass`). The step's text does not read it yet: its laws go by `s_holeRadius`, the hole's, at any share. "A planet in the hole's stead" says what goes by the mass.
 - A particle's speed share says what it is: above 0 it flies with the field; 0 is matter born in orbit (`orbitBirth`, at `circularSpeed`), below 0 the debris of a torn star (`burstBirth`). Either keeps all its speed, feels no Orbital Force and no Gravity Reach, loses angular momentum to Viscosity round the nearer hole, and is made anew past Orbit Escape; which particle is matter in orbit is its own number against Orbit Birth (`ownOrbit`), so a change of the share moves particles between the two at once.
 
 Reads:
@@ -245,15 +246,30 @@ Checked:
 
 Its laws:
 
-### The hole's mass, the hole's unit
+### Its own mass, the hole's unit
 
-The shadow is still there under it, so Black Hole Size stays the unit of every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`), and outside it the pull, the lens and the sheet are the hole's own, unchanged.
+The shadow is still there under it, so Black Hole Size stays the unit of every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`) and Planet Mass of the hole's mass (`bodyMass` in `src/lib/hole_stead.ts`, which holds this arithmetic: 1 for a hole and for a neutron star), which its lens, its well and its pull on the stars go by. At 0 it bends nothing and holds no star, which is what a planet beside a hole its size does.
 
+- **The field's pull is still the hole's**, at any share: `advance` hands the step's settings the share (`holeMass`, by `stepMass`, held above `LEAST_MASS`), and the step's text does not read it. Under a planet of no mass the field still falls as to a hole, with the far camera's clock and the climb's reddening a hole gives. The text that takes it waits for a compile (E11 of `docs/physics_plan.md`).
+- **The stars and the flows.** `stepOrbiters` takes the share (`mass`): the pull, the clock, the light a star keeps, the spin's field as its square, and a star is made at the speed its orbit has round that mass, slower by the share's root. A flow under Gravity Pace turns by it.
+- **The lens.** The Ray Traced lens follows the rays of that mass through the same camera: `u_trace_camera` is the camera's distance in the body's own Schwarzschild radii (`lensU`) and the scale stays the hole's. The Einstein radius, which the stylized lens, the absorption and the front's reach go by, is the ring those rays draw (`massEinstein`), narrower by the share's root from far away; at 0 there is no lens. The hole's own ring goes on giving the lens its length, so a second hole keeps its lens.
+- **The image and the grid.** Ray Image moves matter by the share of what the hole's would (the weak field's law, exact at 0 and at 1), and the Lensed Grid's own pull goes by the share.
+- **The well.** The sheet is laid with Well Width times the share (`wellWidth`, held above `LEAST_WELL`): the well of a hole that many times smaller, which is the well of that mass in slowed time and in curved space alike, its depth at its own throat kept; the planet's surface and its body are told in that throat's radii.
 - Its surface takes what reaches it, as a horizon does (`captureReach`: the field's capture and the orbiting stars'), and the sheet takes it as a star's surface (`wellStar`), cuts what lies inside it (`u_body` in the grid vertex shader, `outsideThroats`) and clears round its rim (`drawnAtHole` in the renderer); in the flat mode the sheet nearer its camera than the planet's middle passes in front of it (`sheetFront`).
 
 Changes with it:
 
 - A new thing that clears round the main shadow clears round `drawnAtHole`.
+- A new law of the main body that goes by its mass takes `bodyMass` in `advance`; `horizon` is the unit of length, as `s_holeRadius` is in the step.
+- Still the hole's under a lighter planet: the photon ring (hidden under it), the traced disc (drawn only at the whole mass, since its radii and its map are the hole's), the planet's own face, drawn unbent, and the light on the sheet and Sheet Marks, which were not looked at.
+- Ray Image's share is one number for both holes: beside a second hole it stays whole, and a lighter planet's matter is then moved as a hole's would be. The list of bodies (G2 of `docs/physics_plan.md`) gives each its own.
+
+Checked:
+
+- `pnpm test` (`scripts/laws/bodies.mjs`, the scene run in Node by `stand_in.mjs`): at Planet Mass 0 `advance` hands the composite an Einstein radius of 0, which gates its lens, no camera for the rays, no pull of the Lensed Grid and no Ray Image; at 1 the same numbers as for a hole.
+- At Planet Mass 0.5, 0.25 and 0.04 the camera handed is that share of the hole's, and the ray aimed at the ring handed comes out straight behind the planet to 6e-8 radians; from 1000 r_s the ring is the hole's by the share's root to 1.3%. A ray 50 r_s from a quarter of the mass is bent 0.244 as far as by the hole.
+- The well's depth is the slowing of time by that mass to 2e-9 at five places, and under no mass 5e-5 of a hole's depth at its edge. Round a quarter of the mass a star keeps its orbit and takes 2.016 times as long over it; at no mass it flies straight to 1e-11 r_s.
+- Not checked, needs a browser: the picture itself, the Lensed Grid straight behind the planet at Planet Mass 0 (E11 of `docs/physics_plan.md`).
 
 ### It stands in the scene
 
@@ -268,6 +284,47 @@ The scene reads no network: `public/maps/earth.jpg` is read by the page the firs
 Reads:
 
 - Unit 13, mipmapped, wrapping in longitude.
+
+## A neutron star in the hole's stead
+
+A body with the hole's mass and a surface. With Neutron Star (`neutronStar`) above 0 the composite pass draws it at the hole where a planet is drawn (`neutronStar`, gated by `u_neutron_light`), and Star Surface (`neutronSurface`) is where its rim is seen, in shadow radii, with or without the ball. The lens round it is its own: a ray that passes its rim is bent as round a hole.
+
+### Its surface lies inside the rim seen, and takes what reaches it
+
+The rim is the ray that grazes the surface, seen R / sqrt(1 - r_s / R) from the centre, so the surface lies nearer: `surfaceDepth` (`ray_image.ts`) gives r_s / R from the rim's place, the root of a cubic. Star Surface 1 is a surface on the photon sphere, sqrt(2) one 3 Schwarzschild radii out.
+
+- `advance` takes the field at the sphere of that radius in 3D (`starAt`) and at the circle the rim is seen at in the flat mode (`starSeen`, in `captureReach`), and the orbiting stars at the sphere. A surface counts from 1, the sheet's rule, and a star that is drawn is as wide as the shadow at least.
+
+Changes with it:
+
+- The cubic stands a second time in the sheet's well (`sheetSlow` in `space_grid.ts` and its GLSL); no check holds the two together yet (G8 of `docs/physics_plan.md`).
+
+### Its face is bent by its own gravity
+
+A pixel b from the star's middle shows the place psi round the star where a point of a sphere of its radius is seen b from the centre, b(R, psi): the law Ray Image draws matter by, read from its table (`neutronSeen` in `composite_bodies.ts`), so matter that lands on the star is drawn on its surface.
+
+- From the middle to the rim b only grows, so the place is found by halving: `NEUTRON_HALVINGS` reads of the table for a pixel of the star. The rim's ray leaves the surface `surfaceEdge` round the star (`u_neutronBend.y`), past the quarter turn a flat ball ends at.
+- The veins are read at that place. The shading and the lit limb go by the way the light leaves the surface, whose cosine is sqrt(1 - (b / b_rim)^2) exactly: the flat ball's own `n.z`, unchanged.
+- Surface Bend (`neutronBend`) is the share of the depth drawn (`composite.neutronDepth`); the rim stays where Star Surface puts it, and 0 is the flat ball.
+- Nearer the photon sphere than 1.76 Schwarzschild radii the rays wind round the star and show it again: that is held at the half turn the table ends at, the far point seen as a ring at the rim.
+
+Reads:
+
+- Unit 20, Ray Image's table, sent the first time the step or the star needs it (`sendRayImage`).
+
+Changes with it:
+
+- `u_neutronBend` (the depth, the edge) is a plain vec2 read by its letters, and the line that turns the place reads `u_neutronVeins.x`: both as a driver compiled them. They become a row of `BODIES_ROWS` and its names with the next compile of the pass (E11 of `docs/physics_plan.md`).
+
+Checked:
+
+- `pnpm test` (`scripts/laws/rays.mjs`): at Star Surface sqrt(2) the surface is 3 r_s out and is seen 119.07 degrees round (the grazing ray followed directly: 119.06), 74.3% of it, its poles at 0.9433 of the rim, both inside the picture; the place found by the shader's own arithmetic, the table read as the card reads it, is within 0.07 degrees of the ray followed directly, the worst of 39 places at three surfaces.
+- `scripts/laws/bodies.mjs`: at Star Surface 1.4 `advance` hands the step a sphere 1.1392 shadow radii out to take matter at in 3D (2.96 r_s, against the horizon's 1.05 before) and the rim's 1.4 in the flat mode, with or without the ball, and the composite the depth 0.3379 and an edge 119.7 degrees round.
+- Not checked, needs a browser: the star's face as drawn, a particle seen to end at its surface, and what the halving costs a frame (E11 of `docs/physics_plan.md`).
+
+Gated:
+
+- With no star, or at Surface Bend 0, nothing of it runs: one comparison in the star's own branch.
 
 ## The zoom
 

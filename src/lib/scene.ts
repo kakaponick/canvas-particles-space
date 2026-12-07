@@ -6,7 +6,8 @@
 // draws the same frames.
 import { createParticleField, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings } from './particle_simulation'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
-import { rayImageTable } from './ray_image'
+import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
+import { bodyMass, captureCircle, captureSphere, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, sampleBlast } from './blast'
@@ -509,6 +510,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       ringGlowSkirtShare: 0.12,
       neutron: 0,
       neutronSurface: 0,
+      neutronDepth: 0,
+      neutronEdge: 0,
       neutronGlow: 0,
       neutronTurn: 0,
       neutronVeins: 1,
@@ -1041,8 +1044,17 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const holeGrowth = state.blackHoleFormed
     const horizon = shadowRadius * holeGrowth
     // A planet in the hole's stead (its surface in shadow radii, 0 = none) takes what reaches its surface
-    const planetAt = state.planet > 0 ? Math.max(state.planetSurface, 1) : 0
-    const captureReach = Math.max(state.horizonScale, planetAt)
+    const planetAt = planetRadius(state.planet, state.planetSurface)
+    // So does a neutron star's: Star Surface is where its rim is seen, in shadow radii, a star from 1 up (the
+    // sheet's rule), and a star that is drawn is as wide as the shadow at least. Its surface itself lies
+    // nearer, at the radius whose grazing light is seen there (hole_stead.ts)
+    const starSeen = starRim(state.neutronSurface, state.neutronStar)
+    const starAt = starRadius(starSeen)
+    // The mass of what stands in the hole's stead, as a share of the hole's: a planet has its own, Planet
+    // Mass, and a neutron star the hole's. Black Hole Size stays the unit of every length; the mass alone
+    // scales the pull, the lens and the well
+    const massShare = bodyMass(planetAt, state.planetMass)
+    const captureReach = captureCircle(state.horizonScale, planetAt, starSeen)
     const captureRadius = horizon * captureReach
     stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
     // The pair's lengths are in radii of the main hole before it grew; alone, the hole is its centre. The
@@ -1219,6 +1231,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       cameraU = fromCamera === 1 ? seenU : Math.exp((1 - fromCamera) * Math.log(cameraU) + fromCamera * Math.log(seenU))
       einsteinRatio = einsteinRatioAt(cameraU)
     }
+    // A planet lighter than the hole bends light as its own mass does: the camera stands as many times farther
+    // from it in its own Schwarzschild radii, and its Einstein ring is the one those rays draw, narrower by
+    // the root of the share from far away, as a point mass's is. With no mass there is no lens. The hole's
+    // own ring (einsteinRatio) goes on giving the lens its length, which a second hole's ring comes of
+    const lensU = massCamera(cameraU, massShare)
+    const bodyRatio = massEinstein(einsteinRatio, massShare, cameraU)
     updateShadowShape(shadowShape, spin, spinTilt, cameraU)
     // The second hole is seen from the same place, a lighter hole by its share of the mass
     updateShadowShape(companionShape, companionSpin, companionSpinTilt, Math.min(cameraU * pair.companion / pair.growth, 1 / CLOSEST_CAMERA))
@@ -1259,11 +1277,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // cross the circle that fits the shadow's outline, as large as it draws it. In 3D the surface of no
     // return is the horizon's sphere, the shadow's radius over SHADOW_RADII, times Horizon, never smaller
     // than LEAST_CAPTURE while there is one: what stands in front of the hole is seen against the shadow
-    // down to there, fading. A planet's surface takes what reaches it
+    // down to there, fading. A planet's surface takes what reaches it, and a neutron star's: in 3D the sphere
+    // of its own radius, in the flat mode the circle its rim is seen at
     const sphere = state.horizonScale > 0 ? Math.max(state.horizonScale, LEAST_CAPTURE) / SHADOW_RADII : 0
     settings.companionCapture = threeD ? companionRadius * sphere : companionRadius * state.horizonScale * companionShape.radius * flatCompanionScale
     settings.holeRadius = horizon
-    settings.captureRadius = threeD ? horizon * Math.max(sphere, planetAt) : captureRadius * shadowShape.radius * flatHoleScale
+    settings.captureRadius = threeD ? horizon * captureSphere(sphere, planetAt, starAt) : captureRadius * shadowShape.radius * flatHoleScale
     settings.captureX = captureX
     settings.captureY = captureY
     // The particles are dragged round by the spin the shadow is drawn for: the same vector, held to the
@@ -1308,6 +1327,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const lightStep = LIGHT_SPEED * shortSide / REFERENCE_FPS
     const gravity = state.gravityStrength
     settings.gravityStrength = horizon > 0 ? gravity * lightStep * lightStep / (2 * SHADOW_RADII * Math.max(horizon, 1)) : 0
+    // The mass of what stands at the main hole (a planet's own), for the step's text to pull by: it reads
+    // none yet, and pulls as the hole does (E11 of docs/physics_plan.md)
+    settings.holeMass = stepMass(massShare)
     settings.farClock = state.gravityFarClock
     settings.orbitalStrength = state.orbitalStrength
     settings.gravityFalloff = state.gravityFalloff
@@ -1629,7 +1651,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const lensOn = state.lensingEnabled && einsteinRatio > 0
     const bareReach = Math.max(state.threeDFrontReachBare, 0.01)
     const nearerSeen = secondBefore && companionAway < holeAway ? companionRadius * companionScale : 0
-    const nearerRing = nearerSeen > 0 ? einsteinRing(nearerSeen, lensLength) / nearerSeen : einsteinRatio
+    const nearerRing = nearerSeen > 0 ? einsteinRing(nearerSeen, lensLength) / nearerSeen : bodyRatio
     settings.frontReach = lensOn ? Math.max(state.threeDFrontReach * nearerRing, bareReach) : bareReach
     settings.frontLetGo = Math.max(state.threeDFrontLetGo, 1.01)
     // Front Curve bends the thin lens's share across Front Depth; a spinning hole's outline is what hides
@@ -1637,7 +1659,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.frontPower = Math.max(state.threeDFrontCurve, 0.01)
     // Ray Image: matter within Image Reach of a hole is drawn where the hole's rays show it. It is light bent
     // by the hole, so it comes and goes with the lens, and grows in with it (Lens Formed)
-    settings.rayImage = frontAway > 0 && lensOn && state.threeDImageReach > 0 ? Math.min(Math.max(state.threeDImage, 0), 1) * Math.min(Math.max(state.lensingFormed, 0), 1) : 0
+    // A planet lighter than the hole moves the image by its share of the mass, which is the weak field's law
+    // beside it, where a planet's matter is seen. The share is one number for both holes, so beside a second
+    // hole, whose image is its own mass's, it stays whole
+    const imageShare = companionRadius > 0 ? 1 : massShare
+    settings.rayImage = frontAway > 0 && lensOn && state.threeDImageReach > 0 ? Math.min(Math.max(state.threeDImage, 0), 1) * Math.min(Math.max(state.lensingFormed, 0), 1) * imageShare : 0
     settings.rayReach = state.threeDImageReach
     settings.spinShape = frontAway > 0 && spin > 0 ? 1 : 0
     settings.spinTurn = spinAxis
@@ -1663,7 +1689,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // the other with it, the bottom kept on the hole
     const grid = frame.grid
     const onSheet = state.gridRide > 0 && horizon > 0
-    const wellWidth = Math.max(state.gridWellWidth, 0.01)
+    // A planet lighter than the hole dents the sheet as a hole that many times smaller would, which is the well
+    // of its mass, in slowed time and in curved space alike: Well Width times its share, the well's depth at
+    // its own throat kept. Held above nothing, where the sheet lies flat
+    const wellWidth = massWell(state.gridWellWidth, massShare)
     // The main well's bottom: a star's surface, or a planet's, which has no throat under it, in the throat's radii
     const wellStar = planetAt > 0 ? Math.max(state.neutronSurface, planetAt / wellWidth, 1) : state.neutronSurface
     // The flash's photons ride the sheet too, drawn or not
@@ -1800,14 +1829,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.tidal = state.orbitTidal
       // They feel the spin about its axis as it stands in the scene (x right, y down, z away) and are born
       // near the equator. They are taken at the horizon's sphere, Event Horizon of the main hole's
-      // Schwarzschild radii, or at a planet's surface, and move by Far Clock of a far camera's clock. The
+      // Schwarzschild radii, or at a planet's surface or a neutron star's, pulled by the mass of what stands
+      // there (a planet's own), and move by Far Clock of a far camera's clock. The
       // second hole pulls them from where it stands off the main one, in their unit, the Schwarzschild
       // radius of the main hole as it has grown, at its full size as they are; its mass is what the main
       // one has not taken of it yet, so the two weigh the same together all the way into one
       const starUnit = SHADOW_RADII / pair.growth
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
-        shadowRadius, Math.max(state.horizonScale, planetAt * SHADOW_RADII), sceneRight, -sceneUp, -sceneToward, equator, shortSide,
+        shadowRadius, Math.max(state.horizonScale, planetAt * SHADOW_RADII, starAt * SHADOW_RADII), massShare, sceneRight, -sceneUp, -sceneToward, equator, shortSide,
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
         state.gravityFarClock, state.gravityRedshift, pair.companion * (1 - pair.merged) / pair.growth,
         (companionSceneX - mainSceneX) * starUnit, (companionSceneY - mainSceneY) * starUnit, (companionSceneZ - mainSceneZ) * starUnit,
@@ -1864,8 +1894,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const paceUnit = paceAround > 0 ? ownUnit + (companionRadius - ownUnit) * paceAround : ownUnit
       // A flow measured in metres keeps its own Swirl and Life: the hole's pull is in CSS pixels, and its radius in
       // them follows Frame Size, so a Kepler pace would change with the zoom
-      if (pace > 0 && !inMetres && settings.gravityStrength > 0 && paceUnit > 0) {
-        const pull = settings.gravityStrength * horizon / (paceUnit * paceUnit) * REFERENCE_FPS * REFERENCE_FPS
+      if (pace > 0 && !inMetres && settings.gravityStrength > 0 && paceUnit > 0 && (massShare > 0 || paceAround > 0)) {
+        // Round the main body it is that body's mass, a planet's own
+        const paceMass = paceAround > 0 ? massShare + (1 - massShare) * Math.min(paceAround, 1) : massShare
+        const pull = settings.gravityStrength * paceMass * horizon / (paceUnit * paceUnit) * REFERENCE_FPS * REFERENCE_FPS
         swirl += (Math.sign(swirl) * Math.sqrt(pull) / (2 * Math.PI) - swirl) * pace
         fall += (1.5 - fall) * pace
         falloff += (1.5 - falloff) * pace
@@ -2066,12 +2098,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.horizon = horizon * holeScale
     // Both holes' rings by the lens's one length (lensLength above), grown in by Lens Formed
     const lensShare = state.lensingEnabled ? state.lensingFormed : 0
-    composite.einstein = lensShare * einsteinRing(horizon * holeScale, lensLength)
+    // and the main one's by its own mass where a planet lighter than the hole stands there
+    composite.einstein = lensShare * einsteinRing(horizon * holeScale, lensLength) * (einsteinRatio > 0 ? bodyRatio / einsteinRatio : 1)
     // Ray Traced: the Einstein Radius places the camera (cameraU above); the scale keeps the shadow a hole
     // of this mass would cast without spin the size the shadow is drawn, in 3D as it is seen from where the
     // 3D camera stands
     if (state.lensingTraced && composite.einstein > 0) {
-      composite.traceU = cameraU
+      // The rays are a planet's own mass's (lensU), through the same camera, whose scale the hole gives
+      composite.traceU = lensU
       composite.traceScale = horizon * holeScale / Math.tan(0.5 * shadowAngle(cameraU))
       composite.traceShare = state.lensingFormed
     } else {
@@ -2081,7 +2115,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // of their own, not turned to face the camera and not laid on the sheet. It is seen along the Ray Traced lens's paths of light, so it
     // needs that lens and a hole in front of the camera; without them every flow is drawn as strokes. Its
     // map reaches the farthest edge of the flows it takes, and it turns the way the brightest of them does
-    const traceShare = composite.traceU > 0 && composite.horizon > 0 ? Math.min(Math.max(state.flowTrace, 0), 1) : 0
+    // Its radii and its map are the hole's, so round a planet lighter than the hole the flows stay strokes
+    const traceShare = composite.traceU > 0 && composite.horizon > 0 && massShare >= 1 ? Math.min(Math.max(state.flowTrace, 0), 1) : 0
     let discReach = 0
     let discBrightest = 0
     let discSense = 1
@@ -2246,6 +2281,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.neutron = state.neutronStar
     if (state.neutronStar > 0) {
       composite.neutronSurface = state.neutronSurface
+      // Its face as its own gravity bends it (Surface Bend of nature's): how deep in its well the surface
+      // lies, and how far round the star the rim's ray reaches it, which is all of it seen
+      const bend = Math.min(Math.max(state.neutronBend, 0), 1) * surfaceDepth(starSeen)
+      if (bend !== composite.neutronDepth) {
+        composite.neutronDepth = bend
+        composite.neutronEdge = bend > 0 ? surfaceEdge(bend) : 0
+      }
       composite.neutronGlow = state.neutronGlow
       composite.neutronTurn = neutronTurned
       composite.neutronVeins = state.neutronVeins
@@ -2508,7 +2550,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // which they draw seamlessly, so the cell never grows back on a track's way between two keys
     const gridZoom = state.gridSkyDecades > 0 ? state.gridSkyZoom - Math.floor(state.gridSkyZoom) : state.gridSkyZoom
     composite.skyGrid = state.gridSky
-    composite.gridPull = state.gridSkyPull
+    composite.gridPull = state.gridSkyPull * massShare
     composite.gridHaze = state.gridSkyHaze
     composite.gridHazeSpan = state.gridSkyHazeSpan
     readSceneColor(composite.gridColor, state.gridColor)

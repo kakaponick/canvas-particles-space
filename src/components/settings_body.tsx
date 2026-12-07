@@ -410,7 +410,7 @@ function SettingsBody () {
 
         <SettingsSection id="neutron-star">
           {/* A star in the hole's stead: its light, its surface, its turn and its colour; then its veins, the
-            plasma between them, and its rim and glow */}
+            plasma between them, and its face's bend, its rim and glow */}
           <SettingSlider field="neutronStar" />
           <SettingSlider field="neutronSurface" />
           <SettingSlider field="neutronTurn" />
@@ -433,6 +433,7 @@ function SettingsBody () {
               <SettingSlider field="neutronCross" />
             </SettingsGroup>
             <SettingsGroup label="Rim &amp; Glow">
+              <SettingSlider field="neutronBend" />
               <SettingSlider field="neutronLimb" />
               <SettingSlider field="neutronShade" />
               <SettingSlider field="neutronGlow" />
@@ -442,10 +443,11 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="planet">
-          {/* A planet in the hole's stead: its light, its surface and its turn, the place of its map that faces
+          {/* A planet in the hole's stead: its light, its surface, its mass and its turn, the place of its map that faces
             the camera, its sun; then its roll and swing, and its night and air */}
           <SettingSlider field="planet" />
           <SettingSlider field="planetSurface" />
+          <SettingSlider field="planetMass" />
           <SettingSlider field="planetSpin" />
           <SettingsGroup label="Facing">
             <SettingSlider field="planetLatitude" />

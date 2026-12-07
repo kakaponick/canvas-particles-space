@@ -431,11 +431,13 @@ export const SIMULATION_SETTING_SPECS = {
     neutronCross: spoken(spec('Flow Cross', 0, 1, 0.01, share(0), 'Layers flow against each other', { gate: ['neutronStar'] }), 'Neutron Star Flow Cross'),
     neutronLimb: spoken(spec('Limb Light', 0, 3, 0.05, times(2), 'Light at the star\'s rim', { gate: ['neutronStar'] }), 'Neutron Star Limb Light'),
     neutronShade: spoken(spec('Face Shade', 0, 1, 0.01, share(0), 'Plasma darker toward the rim', { gate: ['neutronStar'] }), 'Neutron Star Face Shade'),
+    neutronBend: spoken(spec('Surface Bend', 0, 1, 0.01, share(0), 'Its gravity bends its face; 0 = flat ball', { real: 1, gate: ['neutronStar'] }), 'Neutron Star Surface Bend'),
     neutronSurface: spoken(spec('Star Surface', 0, 6, 0.05, radii(2), 'Star in place of the hole, radii; 0 = hole'), 'Star Surface')
   }),
   ...within('planet', {
     planet: spec('Planet', 0, 2, 0.01, share(0), 'Mapped world in the hole\'s stead; 0 = none'),
     planetSurface: curved(spoken(spec('Planet Surface', 1, 200, 0.01, radii(2), 'Radius in hole radii; larger = weaker lens'), 'Planet Surface'), 3),
+    planetMass: spec('Planet Mass', 0, 1, 0.01, share(0), 'Share of the hole\'s mass; 0 bends nothing', { real: 0, gate: ['planet'] }),
     planetLatitude: spoken(spec('Facing Latitude', -90, 90, 0.1, deg(1), 'Latitude at its middle; + = north to you', { gate: ['planet'] }), 'Planet Facing Latitude'),
     planetLongitude: spoken(spec('Facing Longitude', -180, 180, 0.1, deg(1), 'Longitude at its middle; + = east', { gate: ['planet'] }), 'Planet Facing Longitude'),
     planetRoll: spoken(spec('Roll', -180, 180, 0.5, deg(1), 'North turned on screen; + = to the left', { gate: ['planet'] }), 'Planet Roll'),

@@ -8,7 +8,7 @@ const DEGREE = Math.PI / 180
 export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
   const { traceSweep, einsteinRing, cameraFor } = m.lens_trace
-  const { rayImpact, weakDelta, rayImageTable, RAY_IMAGE_SIDE } = m.ray_image
+  const { rayImpact, weakDelta, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
   const { createRandom, nextRandom } = m.random
 
@@ -66,6 +66,79 @@ export default function rays ({ law, waiting }, m) {
     t.is('the lens\'s share of the weak field\'s infinitely far away', table[side - 1], 1)
     t.near('the most the lens adds, as a multiple of the weak field\'s', most, 1.58, 0.005)
     t.is('the entry that holds it, of the table\'s 4096', table.indexOf(most), side * side - 1)
+  })
+
+  law('A neutron star whose rim is seen sqrt(2) shadow radii out lies 3 r_s deep, and its face is seen 119 degrees round, 74% of it', t => {
+    // The rim is the ray that grazes the surface: b = R / sqrt(1 - r_s / R), in the shadow's own b
+    for (const seen of [1, 1.2, Math.SQRT2, 2, 6]) {
+      const u = surfaceDepth(seen)
+      t.within(`the grazing ray of the surface Star Surface ${seen.toFixed(2)} gives, in shadow radii`, 1 / (u * Math.sqrt(1 - u)) / CRITICAL_IMPACT, seen, 1e-12)
+    }
+    const u = surfaceDepth(Math.SQRT2)
+    t.within('r_s / R at Star Surface sqrt(2)', u, 1 / 3, 1e-12)
+    // How far round the star the rim's ray leaves its surface: where the ray followed directly from the
+    // camera with the rim's impact parameter comes nearest the star, which is where it stands at R
+    const rim = 1 / (u * Math.sqrt(1 - u))
+    let phi = 0
+    let was = 0
+    for (let now = rayAt(0, 1 / rim, 1e-3); now > was; now = rayAt(0, 1 / rim, phi + 1e-3)) {
+      was = now
+      phi += 1e-3
+    }
+    const edge = surfaceEdge(u)
+    t.near('degrees round the star its rim shows, against the grazing ray followed directly', edge / DEGREE, phi / DEGREE, 0.1)
+    t.near('degrees round the star its rim shows', edge / DEGREE, 119.1, 0.05)
+    t.near('the share of its surface that is seen', 0.5 * (1 - Math.cos(edge)), 0.743, 0.001)
+    // Its poles, a quarter turn round from the middle of its face, are inside the rim
+    t.near('where its poles are seen, as a share of the rim', rayImpact(u, 0.5 * Math.PI) / rim, 0.9433, 0.0005)
+    t.near('the same from the ray followed directly', impactThrough(u, 0.5 * Math.PI) / rim, 0.9433, 0.0005)
+    // A ball that bends no light ends at a quarter turn, and a star within 1.76 r_s shows all of itself
+    t.is('degrees a flat ball shows', surfaceEdge(0) / DEGREE, 90)
+    t.is('degrees a star 1.7 r_s deep shows', surfaceEdge(1 / 1.7) / DEGREE, 180)
+    t.below('degrees a star 1.8 r_s deep shows', surfaceEdge(1 / 1.8) / DEGREE, 180)
+  })
+
+  law('The place a pixel of a neutron star shows, found as the card finds it, is where the ray followed directly leaves the surface', t => {
+    // neutronSeen in composite_bodies.ts: ten halvings of the angle, each a read of the table between its
+    // points, for a pixel a share of the way from the middle to the rim
+    const table = rayImageTable()
+    const side = RAY_IMAGE_SIDE
+    const read = (root, psi) => {
+      const y = root * (side - 1)
+      const x = psi / Math.PI * (side - 1)
+      const row = Math.min(Math.floor(y), side - 2)
+      const column = Math.min(Math.floor(x), side - 2)
+      const fy = y - row
+      const fx = x - column
+      return (table[row * side + column] * (1 - fx) + table[row * side + column + 1] * fx) * (1 - fy) +
+        (table[(row + 1) * side + column] * (1 - fx) + table[(row + 1) * side + column + 1] * fx) * fy
+    }
+    const found = (share, u, edge) => {
+      const seen = share / (u * Math.sqrt(1 - u))
+      let low = 0
+      let high = edge
+      for (let i = 0; i < 10; i++) {
+        const psi = 0.5 * (low + high)
+        const straight = Math.sin(psi) / u
+        const turn = 2 * Math.sin(0.5 * psi) ** 2
+        const lens = 2 * turn * turn / u
+        const adds = read(Math.sqrt(u), psi) * lens / Math.max(2 * (straight + Math.sqrt(straight * straight + lens)), 1e-6)
+        if (straight + adds < seen) low = psi
+        else high = psi
+      }
+      return 0.5 * (low + high)
+    }
+    for (const seen of [1.1, Math.SQRT2, 3]) {
+      const u = surfaceDepth(seen)
+      const edge = surfaceEdge(u)
+      const rim = 1 / (u * Math.sqrt(1 - u))
+      let worst = 0
+      for (let k = 1; k < 40; k++) {
+        const psi = edge * k / 40
+        worst = Math.max(worst, Math.abs(found(impactThrough(u, psi) / rim, u, edge) - psi))
+      }
+      t.below(`degrees the place found is off at Star Surface ${seen.toFixed(2)}, the worst of 39 places`, worst / DEGREE, 0.5)
+    }
   })
 
   // Ten rays from a camera 30 r_s from the hole, by their impact parameter in the shadow's: three that fall

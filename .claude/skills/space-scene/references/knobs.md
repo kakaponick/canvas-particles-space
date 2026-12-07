@@ -86,7 +86,8 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The path of light on the sheet | `lightPath`'s ray at `lightPathStrength` 1, its delay against `lightPathStraight` | the scale it bends in (`gridWellWidth` widens the well and its field with it), a stronger field (`lightPathStrength` above 1) |
 | The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
-| A planet's lens and well | a bend of a millionth of a degree, a well too shallow to draw | `planetSurface` at most 200 radii, far more compact than any planet: `lensingEnabled` false and `gridDepth` for the Earth's look |
+| A planet's mass | `planetMass` 0: beside a hole its own size a planet weighs nothing (the Earth a billionth), so it bends no light, pulls nothing and dents no sheet | `planetMass` above 0, 1 by default: the hole's own mass under the map, a body as compact as a neutron star, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
+| A neutron star's face | `neutronBend` 1: its own gravity bends the light of its face, and more than half of it is seen | `neutronBend` 0, a flat ball |
 
 The field on nature's values alone, `threeD`, `gravityInertia` 1, `gravityFalloff` 2, `orbitalStrength` 0,
 `gravityReach` 200 and a flight, shows what gravity does to a stream of matter flying past a hole: the
@@ -798,16 +799,31 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 
 | What you want | Knobs |
 |---|---|
-| A neutron star drawn where the hole stands, and the radius of its surface (which the sheet's well follows too) | `neutronStar`, `neutronSurface` |
+| A neutron star drawn where the hole stands, and the radius its surface is seen at (which the sheet's well and the capture of matter follow too) | `neutronStar`, `neutronSurface` |
+| How far its own gravity bends the light of its face: 1 nature's, 0 a flat ball | `neutronBend` |
 | Its plasma: its veins, how many, how thin, how bright and how far they wander; its lit limb and how its face darkens toward it | `neutronVeins`, `neutronVeinSharp`, `neutronVeinLight`, `neutronWarp`, `neutronLimb`, `neutronShade` |
 | How its veins run and burn: the layers of finer veins, how much each grows beside the last, their white-hot middles, the turbulence between them | `neutronLayers`, `neutronBranch`, `neutronCore`, `neutronStir`, `neutronCoreColor` |
 | How its plasma flows: how fast, and how much its layers flow against one another, so their veins interfere | `neutronFlow`, `neutronCross` |
 | Its glow, how far and how bright; how fast it turns; its colours | `neutronGlow`, `neutronGlowLight`, `neutronTurn`, `neutronColor`, `neutronVeinColor` |
 
-- `neutronStar` above 0 draws the star in the composite pass at the hole: a ball `neutronSurface` shadow
-  radii wide (the shadow's own size below 1) whose veins are read on the ball, so they crowd toward the
-  limb and turn with it about the picture's up at `neutronTurn` turns a second. It covers the shadow; the
-  photon ring and the lens are a hole's, so switch them off (`ringEnabled`, `lensingEnabled`) for a star.
+- `neutronStar` above 0 draws the star in the composite pass at the hole: a ball whose rim is seen
+  `neutronSurface` shadow radii out (the shadow's own size below 1), whose veins are read on the ball, so they
+  crowd toward the limb and turn with it about the picture's up at `neutronTurn` turns a second. It covers the
+  shadow. It has the hole's mass, so the lens round it is its own: leave `lensingEnabled` on, and switch off
+  the photon ring (`ringEnabled`), which a star has not.
+- Its surface lies inside the rim seen, since light grazing it is bent: at `neutronSurface` 1.41 the surface
+  is 3 Schwarzschild radii out (1.15 shadow radii), at 1 on the photon sphere (0.58), at 2 4.6 out (1.77).
+  What reaches it is taken, as at a horizon: in 3D the particles at that sphere, in the flat mode at the rim
+  seen, the orbiting stars at the sphere; a surface counts from `neutronSurface` 1, and a drawn star is as
+  wide as the shadow at least. Matter no longer flies on through the star to the horizon.
+- `neutronBend` 1 draws the face as the star's gravity bends its light: a pixel shows the place whose ray
+  reaches a far camera there, the law `threeDImage` draws matter near a hole by, so what lands on the star is
+  drawn on its surface. At `neutronSurface` 1.41 the star shows 74% of its surface, 119 degrees round from
+  the middle of its face, its poles 0.94 of the way to the rim (it turns about the picture's up, so the
+  camera is always over its equator); at 2 it shows 64% (106 degrees), at 1.2 84% (134 degrees), and below
+  1.03 all of it. The rim stays where `neutronSurface` puts it; the veins crowd toward it more than on a
+  flat ball. 0 draws the flat ball: half the star, the poles on the rim. It needs no lens: it is the star's
+  own, whatever `lensingEnabled` says.
 - `neutronSurface` is the star's, not only its body's: above 0 the sheet's well (section 9) closes in a
   round bottom inside that radius, so a star on the sheet sits in a bowl instead of over a throat.
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and
@@ -852,6 +868,7 @@ grows the planet with it). A said look: no warm-up.
 | What you want | Keys |
 |---|---|
 | The planet, its light, and its radius in shadow radii | `planet`, `planetSurface` |
+| Its mass, as a share of the hole's: what its lens, its well and its pull on the stars go by | `planetMass` |
 | The place of its map that faces the camera, and how its north is turned on the picture | `planetLatitude`, `planetLongitude`, `planetRoll` |
 | How fast it turns about its axis | `planetSpin` |
 | Where its sun stands, its night, its air | `planetSunX`, `planetSunY`, `planetNight`, `planetHaze`, `planetHazeColor` |
@@ -862,13 +879,27 @@ grows the planet with it). A said look: no warm-up.
   It covers all that lies behind it, the shadow and the photon ring included; below 1 `planet` dims it and never
   lets the hole through, and a film's fade fades it with the picture. Nothing is laid over the frame for it, so a
   reel's clips that set the same keys show the same Earth.
-- Its mass is the hole's, so `blackHoleSize` stays the unit: every place at the hole, a circle's radius in
-  radii and every length of section 1 keeps its meaning with the planet there; a circle of radius `planetSurface`
-  at the hole lies on its rim. Outside its surface the pull, the lens and the sheet's well are that mass's, so
-  `planetSurface` alone says how strongly they show: at 2.5 the Lensed Grid bends hard round it (light grazing
-  it turns by 15 degrees), at 40 it barely bends. A real planet is a billion times less compact than any surface
-  the knob reaches; for the Earth's look, `lensingEnabled` false, and the well's depth from `gridDepth`: both are
-  stand-ins, as section 1's table says.
+- `blackHoleSize` stays the unit under it: every place at the hole, a circle's radius in radii and every
+  length of section 1 keeps its meaning with the planet there; a circle of radius `planetSurface` at the hole
+  lies on its rim.
+- Its mass is `planetMass` of the mass of a hole that size, and outside its surface the lens, the sheet's
+  well and the pull on the orbiting stars are that mass's. At 1, the default, it is the hole's own: at
+  `planetSurface` 2.5 the Lensed Grid bends hard round it (light grazing it turns by 15 degrees), at 40 it
+  barely bends, and the field falls to it as to a hole. At 0 it is a planet, which weighs nothing beside a
+  hole its size: the Lensed Grid stands straight behind it, the orbiting stars drift off, the sheet lies
+  flat. Between them: the Einstein ring is the one the rays of that mass draw (the hole's narrowed by the
+  root of the mass from far away; 0.43 of it at a quarter of the mass from the default camera), the stars'
+  pull and their clocks' slowing go by the mass, and the well is the one a hole that many times smaller
+  dents, so under a light planet a dish that reads takes `gridDepth` raised (a stand-in, as section 1's
+  table says). `lensingEnabled` false is no longer the way to the Earth's look: `planetMass` 0 is.
+- The particles of the field do not go by `planetMass` yet: at any value they fall to the planet as to a
+  hole, and are taken at its surface. For a field that flies straight past a planet of no mass, set
+  `gravityStrength` 0 beside `planetMass` 0.
+- Still the hole's, whatever `planetMass` says: the photon ring (under the planet; switch `ringEnabled` off),
+  the spin's drag as far as `blackHoleSpin` is set, and a second hole, which keeps its own mass and lens
+  (beside one, `threeDImage` moves a lighter planet's matter as a hole's would). The traced disc
+  (`flowTrace`) is drawn only at `planetMass` 1; below it the flows are strokes. The light on the sheet (the
+  flash, Sheet Marks) was not looked at under a lighter planet.
 - What reaches its surface is taken, as at a horizon: the field's particles, the orbiting stars (`horizonScale`
   counts only above `planetSurface`). The ring they feed is hidden under it.
 - The sheet (section 9) takes its surface as a star's: the main well closes in a round bottom under it, a dish with

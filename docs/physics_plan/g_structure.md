@@ -156,7 +156,8 @@ Sources: light 1.7; registry 10.
   (`set(u.run, ...)`). Their shaders read the sheet's uniforms by letter eleven times (`u_sheetWell.x`), as
   the field's step does (G4 names the step's). Four lines of `grid_shaders.ts` read a row by letter as well
   (`u_flash.yz` twice, `u_flashField.x` and `.y`, `u_sheetWell.x`): A1 and B5 landed them while the rows
-  were on a branch, and they stand as their agents compiled them.
+  were on a branch, and they stand as their agents compiled them. So does one of `composite_bodies.ts`
+  (`u_neutronVeins.x`), beside a plain vec2 read by its letters (`u_neutronBend`): E11's section holds both.
 - **Target.** Each program's packed uniforms are rows of a table in its module, declared by
   `declareRows` and sent by name. `rowUniforms` and `put2` to `put4` stand in
   `particle_renderer.ts` today: they and the setters under them move to a module both programs import.
