@@ -1,0 +1,162 @@
+# The physics plan
+
+The audit of 07.12.2026, at commit `9043e5a`, read the engine for three things: what breaks the simplicity
+of the simulation's code, where its physics leaves nature, and where it fails the agents that drive it.
+This is what it found, cut into packages: each is one task for one agent in one worktree.
+
+## Taking a package
+
+1. Choose one from **Order** whose "Waits for" is done or empty.
+2. Read its section in its file, then the findings it names in the sources.
+3. Confirm the finding at HEAD, by the symbol: the sources' line numbers are those of `9043e5a`. A finding
+   marked inferred is confirmed in numbers or on a still before anything is changed.
+4. Do it. `Done when` is the bar, beside the checks CLAUDE.md gives the change's kind.
+5. Land it: the same commit deletes the package's section and its row of **Order**, and writes the law it
+   settled where laws live (`docs/scene.md`, a setting's description, CLAUDE.md). A file left with no
+   package is deleted. A package that turns out done already, or untrue, is deleted the same way, with
+   the reason in the commit.
+
+## What every package keeps
+
+CLAUDE.md holds the rules; these are the ones the packages meet most.
+
+- "Working here": a worktree of its own; the friction log; the operator sees a simulation first, for a
+  package that changes a look.
+- "Checking a change": build and lint; the audit when a setting, a preset or a film's key changes;
+  `bench.mjs passes` before and after, with a row in `docs/frame_cost.md`, for the per-frame path.
+- "Render performance": the per-frame path allocates nothing, an effect is gated, and each loop of the
+  step is called in one place.
+- "Driving the scene as an agent": a number that shapes the picture is a knob; where physics gives its
+  value the knob is a multiple of it and 1 is the real thing.
+- "Earlier films": a package changes a law or a default outright, and names no film as its cost.
+- `docs/scene.md`: the section of the subsystem, read before the change and corrected by it.
+
+Where a `Done when` gets its numbers: `pnpm test` (A2), `node scripts/lab.mjs` (A3),
+`window.space.measure()` (A4), or a tracer still (the `space-scene` skill). Until A2 and A3 land, a
+main-thread module is run from Node by the recipe of the friction log ("Numbers of a scene module from a
+Node script") and the step by `step_lab.js` through chrome-devtools.
+
+## The sources
+
+Four files of `docs/physics_plan/`. A package cites a finding as `light 2.6`: the file, the goal's number
+(1 simplicity, 2 realism, 3 systematization), the item. The registry's findings have one list: `registry 3`.
+
+| Cited as | File | Who read what |
+|---|---|---|
+| `step` | `audit_step.md` | the auditor: the particles' step, `field_step.ts` |
+| `light` | `audit_light.md` | a subagent: the lens, the disc, the ring, the sheet, the waves |
+| `bodies` | `audit_bodies.md` | a subagent: `scene.ts`, the stars, the pair, the flows, the blast |
+| `registry` | `audit_registry.md` | a subagent: the settings, the agent API, the checks, the friction log |
+
+The three subagents' reports are as they were delivered, in Russian. The auditor read again the lines
+behind B1 to B4, D1, D4, D5, E1 to E4, E6 to E8, G2 to G4 and G10, and part of those behind B6 and D3;
+what else the subagents report was not read a second time. Nothing was run: no build, no bench, no film,
+no still.
+
+### Corrections to the sources
+
+- `bodies 2.2` gives a lone ringdown's real pitch and length as 0.309 and 2.163. Those are
+  `RINGDOWN_PHYSICAL_FREQUENCY` and `RINGDOWN_PHYSICAL_DECAY`, in c / R and R / c. The knobs multiply
+  them: nature is Wobble Pitch 1 and Wobble Length 1, against the defaults 0.28 and 5.1 (E1, E8).
+- The registry's closing list counts `particleBeam` 3 among the defaults that are real. A surface's
+  brightness goes as g^4, as the disc's knob has it (F1).
+- `light 2.6`: the second hole's Einstein radius should go as the square root of its size at equal
+  depth; B1 has the reasoning.
+- The costs the sources guess ("+0.1 to 0.3 ms", "hundreds of steps a pixel") were not measured.
+
+## The operator's decisions
+
+Four packages change what the scene is, which is the operator's to say. An answer is written here, with
+its date, by whoever receives it.
+
+| | The question | Recommended | Opens |
+|---|---|---|---|
+| Q1 | Which defaults move to nature's values (the table of E1): all, or which? | See the Nature preset first (C2). Move the field's three (Inertia, Orbital Force, Gravity Reach) together, after E3 | E1, the defaults of E4 and E8 |
+| Q2 | Does light add, in place of the brighter-of-two stamp CLAUDE.md lays down? | Decide on a lab film of both | F2 |
+| Q3 | Does the flat mode become the 3D camera looking straight on, its own laws gone (the bell over depth, capture at any depth)? | Yes: it halves the step's laws | G1 |
+| Q4 | Which shows leave the engine: the stylized lens (eight knobs that do nothing under the default lens), and any other? | Take out the stylized lens alone | the removals of G5 |
+
+## Order
+
+A and C1 first: they change no picture, need no decision, and give every later package its numbers. The
+cuts that change nothing (the first step of G4 and of G7) next, before E and F edit the same files. Then
+B, in any order. Packages that edit one file take turns; the rest run side by side.
+
+| Package | In a line | Waits for | Edits mainly |
+|---|---|---|---|
+| **`a_checks.md`** | | | |
+| A1 | One home for nature's constants | | `units.ts`, its importers |
+| A2 | `pnpm test`: the main thread's laws in Node | | `scripts/`, `package.json`, CLAUDE.md |
+| A3 | Shaders compile, mirrors agree, from the shell | | `scripts/` |
+| A4 | `space.measure()`: the scene's state in numbers | | `scene.ts`, `scene_api.ts` |
+| **`b_errors.md`** | | | |
+| B1 | The second hole's lens is as strong as its mass | | `scene.ts`, `webgl_shaders.ts` |
+| B2 | A planet's surface is the main body's alone | A2 | `scene.ts`, `orbiters.ts` |
+| B3 | Event Horizon is one unit in every loop | A1 | `scene.ts`, `flows.ts` |
+| B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
+| B5 | Light and matter at one radius on the sheet | | `photon_program.ts`, `marks_program.ts` |
+| B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
+| B7 | The guides say what the code does | | `film.ts`, `SKILL.md`, `audit.mjs` |
+| **`c_registry.md`** | | | |
+| C1 | A spec says its unit, real value, gate and mode | | `simulation_specs.ts`, `scene_api.ts`, `audit.mjs` |
+| C2 | The Nature preset, made from the specs | C1 | `preset_store.ts` |
+| C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/` |
+| C4 | One declaration for a setting | C1 | `particle_store.ts`, `scene.ts`, `field_step.ts` |
+| C5 | Each fact has one home, held by the audit | C1 | `knobs.md`, `SKILL.md`, `film.ts` |
+| C6 | `docs/scene.md` in pieces an agent can address | | `docs/scene.md` |
+| **`d_one_world.md`** | | | |
+| D1 | One speed of light, handed over by name | A4 | `scene.ts`, `field_step.ts`, `orbiters.ts`, `companion.ts` |
+| D2 | One camera for the lens and the matter | D1, B1 | `lens_trace.ts`, `webgl_shaders.ts` |
+| D3 | One time; motion that does not know the frame rate | A2 | `scene.ts`, `black_hole_motion.ts` |
+| D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
+| D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
+| **`e_matter.md`** | | | |
+| E1 | The defaults at nature's values | Q1, C2 | the store, `knobs.md` |
+| E2 | The flight is part of a particle's velocity | A3, D1 | `field_step.ts` |
+| E3 | The integrator: nothing steps over a horizon | A3, A4 | `field_step.ts` |
+| E4 | Viscosity carries angular momentum | A3, Q1 | `field_step.ts` |
+| E5 | The spin, for matter | A2, B3 | `orbiters.ts`, `field_step.ts` |
+| E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |
+| E7 | A star is torn where its size and mass say | A2, A4 | `orbiters.ts`, `field_step.ts` |
+| E8 | The pair loses what it radiates | A2, Q1 | `companion.ts` |
+| E9 | Expansion's redshift follows from Expansion | A3, D1 | `field_step.ts` |
+| E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
+| E11 | A planet and a neutron star have a mass of their own | | `scene.ts`, `webgl_shaders.ts` |
+| **`f_light.md`** | | | |
+| F1 | One shift of light, one function | A3 | `webgl_shaders.ts`, `field_step.ts` |
+| F2 | Light that adds | Q2 | `particle_renderer.ts`, the stroke shaders |
+| F3 | Matter behind a hole: its second image | A3 | `webgl_shaders.ts` (`BEHIND_GLSL`), `ray_image.ts` |
+| F4 | Light takes time, where it is free | D1 | `flows.ts`, `disc_glsl.ts` |
+| F5 | The photon ring is the light of what shines | F1 | `webgl_shaders.ts`, `ring_energy.ts` |
+| F6 | A wave moves the picture across its path | A3, D1 | `webgl_shaders.ts`, `space_grid.ts` |
+| F7 | A disc's heat is Novikov and Thorne's | A2, B6, E5 | `disc_glsl.ts`, `disc_trace.ts` |
+| F8 | The sheet is a true embedding at one setting | A3, B5 | `webgl_shaders.ts` (`SHEET_GLSL`) |
+| **`g_structure.md`** | | | |
+| G1 | One engine: flat is the 3D camera straight on | Q3 | `field_step.ts`, `scene.ts`, `webgl_shaders.ts` |
+| G2 | The bodies are a list | G4's cut | `field_step.ts`, `webgl_shaders.ts` |
+| G3 | A particle's kind has a name | G4's cut | `field_step.ts` |
+| G4 | The step in parts: motion, light, picture | | `field_step.ts` |
+| G5 | What is a show leaves the laws | Q4 for a removal | `scene.ts`, `title_sprite.ts` |
+| G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
+| G7 | The composite in parts; uniforms and units by name | | `webgl_shaders.ts`, `particle_renderer.ts` |
+| G8 | One text for a law | A3 | many |
+| G9 | Numbers that shape the picture have a name | A1, C1 | many |
+| G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |
+
+## Left as it is, with the reason
+
+The audit names these as leaving nature. None is a package: whoever wants one writes its package first.
+
+- **The particles are tracers.** They do not pull one another or the holes; what a horizon takes is made
+  anew far away; the hole's mass is Black Hole Size. A disc weighs nothing beside its hole and feeds it
+  nothing a film's length could show: to the scene's precision this is nature.
+- **Two holes' gravity is the sum of two.** The true field of a pair has no closed form.
+- **The magnetic field is a bead on a given wire** (`magnetise`). Gas that moves its own field is
+  magnetohydrodynamics, a solver the frame has no time for. Its laws stand in `docs/scene.md`.
+- **The gas has no height, no heat of its own and no map round the second hole.** Each is one more census
+  pass and one more law.
+- **The field's light arrives at once.** A delay needs the records of earlier frames (F4 takes what is
+  free).
+- **A merger gives no kick**: 175 km/s at most, under a pixel a second.
+- **The page's time slows when a frame takes longer than a tenth of a second** (`frameScale`'s cap of 6).
+  A film is rendered in a plain loop and never meets it.

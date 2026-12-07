@@ -349,6 +349,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Reading the step's shader to audit its laws (2026-12-07)
+- Wanted / got: `field_step.ts` read in two calls of 1 100 lines, sent beside three subagents; both reads
+  were refused as over 25 000 tokens, and the refusal came back only with the subagents, twelve minutes on.
+- Cause: the file is 2 455 lines of long lines, about 54 000 tokens. `scene.ts`, `webgl_shaders.ts`,
+  `particle_renderer.ts` and `film.ts` are as long or longer.
+- Now: take an outline first (`grep -n "^export \|^  void \|^  float \|^  vec"`), then read by function in
+  pieces of 350 to 560 lines, and never send a first read of such a file beside a long call. Still missing:
+  the files cut into parts (`docs/physics_plan/g_structure.md`, G4, G6 and G7).
+- Where: `src/lib/field_step.ts`, `scene.ts`, `webgl_shaders.ts`, `particle_renderer.ts`, `film.ts`.
+
 ### The page bench told nothing on a busy card, and built no commit (2026-12-06)
 - Wanted / got: the main thread a frame of master against the commit two changes back, to see whether they
   made the per-frame path dearer. `bench.mjs page --against db01539` ended in "pnpm build exited with status

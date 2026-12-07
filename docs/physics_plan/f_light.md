@@ -1,0 +1,143 @@
+# F. Light: where the picture leaves nature
+
+What is real already: the traced lens, a closed form for Schwarzschild and for Kerr, with its higher
+images; the medium light runs through on the sheet (the isotropic index, so the Shapiro delay); a
+particle's Doppler factor; the well's reddening. What is not: matter is drawn on the screen and bent
+afterwards as if it were sky, and every place that colours light does it its own way.
+
+### F1. One shift of light, one function
+
+Sources: light 3.2, 2.16, 2.10; step 2.12.
+
+- **Now.** A shift g becomes a colour and a brightness in five places:
+  - `shiftedLight` (the Horizon Grid alone), a power of 4 written in, held within an octave;
+  - a mix toward the ring's two side colours: the stroke shader, the traced disc, the ring;
+  - the stars: dimmed, never coloured, and no Doppler at all;
+  - a mix toward the ember colour, twice in the composite;
+  - `blackBody` (`grade.ts`), which only the grade's white reads.
+  The powers: the ring a cube written in, the particles a knob at 3, the disc a knob at 4, the well's
+  climb (1 - r_s / r)^2, which is g^4. A particle's g is taken along the straight line to the eye.
+- **Law.** I / nu^3 is the same for every observer: a surface seen g times bluer is g^4 times brighter,
+  and a black body at T is seen as one at g T.
+- **Target.** One GLSL text, `SHIFT_GLSL`, read by every caller: the brightness g to the power of one
+  knob, 4 by default; the colour, for what has a heat (Orbit Heat, Disc Heat), the black body's at g T;
+  for a particle of the palette, which has no heat, the tint toward two colours stays, as a look with
+  `real: 'none'`. The stars and the flows drawn as strokes take the same shift.
+- **Later, its own package.** The direction light leaves along, from the table Ray Image reads, in place
+  of the straight line.
+- **Done when.** `lab.mjs mirrors` (A3): at the defaults every caller's brightness is g^4 at g = 0.5, 1
+  and 2; `grep` finds one place that turns a shift into a colour.
+
+### F2. Light that adds
+
+Sources: light 2.10, step 2.12. Waits for the operator's decision Q2.
+
+- **Now.** A stroke's brightness is its speed on the screen (`glow`), what does not move draws nothing,
+  and strokes are stamped as the brighter of two (CLAUDE.md, "Motion is frame-rate independent"). So a
+  hundred particles in one place are as bright as one, and a disc's brightness says nothing of how much
+  matter is there. The fourth powers of F1 are applied to the numbers the screen shows, after the gamma.
+- **Law.** Thin matter's light adds, in linear light, and does not depend on how fast it crosses the
+  screen.
+- **If the operator says yes.** A half-float layer, strokes added, each with an energy for a unit of its
+  length and of time so that the frame rate changes nothing, the knee in the composite (`softKnee`). The
+  trails' fade and the two-target stamp (`sceneBoth`) are rewritten with it, and CLAUDE.md's invariant
+  with them. A lab film puts the two laws side by side on the operator's screen before anything lands.
+- **Done when.** The mean brightness of a patch goes as the number of particles in it, within 5% from
+  1 000 to 100 000, at 60 and at 240 frames a second.
+
+### F3. Matter behind a hole: its second image, at any distance
+
+Sources: light 2.3; `docs/scene.md`, "The image".
+
+- **Now.** The layer behind the holes is read along the bent ray as sky infinitely far away. Ray Image
+  draws matter within Image Reach (6 radii) at its primary image, from a table of the Schwarzschild ray; a
+  spinning hole borrows that table; the flat mode has none. There is no second image: the far side of a
+  disc of particles does not show under the shadow. A stroke the rays tear is dropped by two numbers
+  written in (`rayTorn`).
+- **Target, in two steps.**
+  1. The second image: within reach, a second stroke of the same particle on the far side, from the
+     table's branch for the angle 2 pi - psi. The stamp's pass is measured, at 24 000 and at 200 000.
+  2. Image Reach as far as the field: the table goes over into the thin lens by itself. Matter is then
+     never read as sky, and the band behind the holes (`behindShare`, `frontDepth`, `ownShare`) has
+     nothing left to decide. This step removes code; take it with G4.
+- **Done when.** A still of matter in orbit at 4 radii, seen from 20 degrees above its plane, Traced Disc
+  off: the far side arches over the shadow and a thin second arc lies under it.
+
+### F4. Light takes time, where it is free
+
+Sources: light 2.9.
+
+- **Now.** Every image reads the scene as it stands this frame. A ray that goes half round the photon
+  sphere arrives about 16 GM / c^3 later than the direct one; only the Horizon Grid and the light on the
+  sheet count a delay.
+- **Target.** The flows have no state: `placeAt` gives a particle's place at any time. The traced disc
+  draws its map of the equator at the time each crossing's light left, one map a crossing. For the field
+  a delay needs the records of earlier frames, which is memory and a pass: not taken here.
+- **Done when.** A film of a single bright clump in a traced flow: its second image lags its first by 16
+  GM / c^3 within 10%, in the scene's own light (D1).
+
+### F5. The photon ring is the light of what shines
+
+Sources: light 2.11.
+
+- **Now.** The ring is a line drawn at the shadow's edge. Its light is `u_ringBase` plus what 256 bins
+  hold of the captures round the hole (`ring_energy.ts`), fading over Afterglow and turned at Flow Speed;
+  its Doppler is `((1 + 0.5 D side) / (1 + 0.5 D))^3` at a free angle, Ring Side. Under the traced lens
+  the sky's own higher images are already drawn by the sweep.
+- **Law.** The ring is the second and later images of whatever shines round the hole, each half a turn
+  farther round, brighter on the side the gas comes toward the camera.
+- **Target.** With Traced Disc on, the ring is the disc's later crossings, which `discRadii` already
+  finds; the drawn ring's base light is then 0 and what remains of it (the captures' glow) is a look with
+  `real: 'none'`. Its side follows the spin (`ringSpinFollow`, E1) and its shift goes through F1.
+- **Done when.** Traced Disc on and Ring off: a still shows a ring at the shadow's edge from the disc's
+  light alone, brighter on the approaching side.
+
+### F6. A gravitational wave moves the picture across its path
+
+Sources: light 2.12 (the motion along the path is inferred: confirm first).
+
+- **Now.** `docs/scene.md`: a wave "moves the picture across its path, never along it". The composite's
+  block shifts the picture by `strength * across`, which the audit read as having a part along the path.
+  Its near zone is `share * share`, a shape with no law. The ringing travels at the blast's light, the
+  merger's wave at `LIGHT_SPEED`. The strain is 4.3 times the quadrupole's (`WAVE_SHARE` is right at 1),
+  a lone hole's gain is 5.5, and the front layers are not moved (`threeDFrontWaves` 0).
+- **Do.** Read the wave block of the composite and of `SHEET_GLSL` (they are one law written twice: G8)
+  and settle whether the shift has a part along the path. One speed (D1), the defaults (E1). The near
+  zone becomes a knob or the quadrupole's own near field.
+- **Done when.** `lab.mjs mirrors`: at twenty pixels the shift's part along the line from the source is
+  under 1e-4 of the shift; the composite's wave and the sheet's agree at those pixels.
+
+### F7. A disc's heat is Novikov and Thorne's, with the spin's inner edge
+
+Sources: light 2.7, 2.8; step 2.8.
+
+- **Now.** `discHeat`: T goes as r^(-3/4) (1 - sqrt(r_in / r))^(1/4), Newton's thin disc, with r_in = 3
+  r_s at any spin and the heat held at its most inside 49/36 of r_in, where a real disc goes dark. The
+  traced disc follows Schwarzschild's ray (`discRadii`) even when the sky is traced through Kerr, shifts
+  its light as a circular orbit's seen from far away, and keeps the orbit a circle inside the last
+  stable one (`DISC_CLOSEST_ORBIT`).
+- **Law.** Page and Thorne 1974: the flux of a thin disc round a Kerr hole in closed form, zero at the
+  last stable orbit, at its most near 9.5 GM / c^2 for no spin (check the number in the paper). Inside
+  that orbit the gas falls with the energy and angular momentum it had there.
+- **Target.** `discHeat(r, a)` read from a row of numbers the main thread works out when the spin changes,
+  as `updateShadowShape` does its outline; one GLSL text for both callers (B6). Inside the last orbit the
+  plunge's velocity for the shift. The disc's crossings by the Kerr ray in the composite's `TRACED_DISC`
+  program, its pass measured. Takes E5's last orbit.
+- **Done when.** A law of A2: the table's flux is 0 at the last stable orbit and at its most where the
+  paper has it, within 1%, at spins 0, 0.5 and 0.9; on a still at spin 0.9 the disc's inner edge is at
+  1.16 r_s.
+
+### F8. The sheet is a true embedding at one setting
+
+Sources: light 2.14; with B5.
+
+- **Now.** The sheet's depth is `dent`, the slowing of time at the nearest approach of light that passes
+  at b, mixed by Well Shape toward `sheetSpace`, Flamm's height taken against b and cut at the photon
+  sphere and at the sheet's edge. Two holes' wells add. Depth, Well Width, Well Shape and Wave Lift are
+  free. No setting gives the surface a textbook draws.
+- **Law.** Flamm's paraboloid over the areal radius r: z = 2 sqrt(r_s (r - r_s)).
+- **Target.** At Well Shape 1, Well Width 1 and Depth 1 the sheet is that surface, over the measure B5
+  settles; the description of each of the three says so, and each has `real: 1`. Everything else of the
+  sheet is a diagram's look.
+- **Done when.** `lab.mjs mirrors`: at those values the height at 2, 5 and 10 r_s is 2 sqrt(r_s (r -
+  r_s)) within 1%, less the height at the edge.
