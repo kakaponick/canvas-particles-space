@@ -1,0 +1,118 @@
+// Motion: the laws the step's loops push a particle by (field_step.ts joins them; stepFlat, stepSpace and
+// stepSheet call them). Newton's pull of a hole and how it falls with distance, the speed of light that
+// follows from it, relativity's term, a circular orbit's speed, the rate of a body's own clock, the turn
+// of space round a spinning hole and Inertia; then Expansion, space growing between the flight's matter.
+// Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing
+
+export const LAWS_GLSL = `  // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
+  // Falloff 2, Newton's law, and the power the knob names otherwise
+  float pullFall (float ratioSq) {
+    return s_gravityFalloff == 2.0 ? ratioSq : pow(ratioSq, 0.5 * s_gravityFalloff);
+  }
+
+  // Newton's pull at "dist" from a hole whose shadow is "shadow" across, per 60 Hz frame squared, in the
+  // unit "unitScale" turns CSS pixels at the hole's distance into (1 in the flat step): the law the step
+  // pushes by. GM / R^2 at the edge of the main hole's shadow is s_gravityStrength, in CSS pixels, and a
+  // hole's mass is its size, so a second hole half as wide pulls twice as hard at its own edge
+  float pullAt (float dist, float shadow, float unitScale) {
+    return s_gravityStrength * unitScale * (s_holeRadius * unitScale / shadow) * pullFall(shadow * shadow / max(dist * dist, 0.000001));
+  }
+
+  // The speed of light per 60 Hz frame, in the unit "unitScale" turns CSS pixels into. It follows from the
+  // field's own gravity: the shadow is SHADOW_RADII Schwarzschild radii across and c^2 = 2 GM / r_s. The
+  // scene hands the pull over as Gravity times the one the orbiting stars' speed of light gives a hole
+  // of this size (advance in scene.ts), so at Gravity 1 the field's light and clock are theirs, at any
+  // size of the frame. 0 while gravity is off or pushes
+  float lightIn (float unitScale) {
+    return sqrt(max(2.0 * SHADOW_RADII * s_gravityStrength * s_holeRadius, 0.0)) * unitScale;
+  }
+
+  // What Newton's pull is multiplied by for Relativity. By its own clock a body round a Schwarzschild hole
+  // moves by -GM / r^2 (1 + 3 L^2 / (c^2 r^2)), L its angular momentum per mass round the hole, and that
+  // term is the whole of relativity for it: the last stable orbit at three Schwarzschild radii, the plunge
+  // inside it, the turn of an ellipse's long axis by 6 pi GM / (c^2 a (1 - e^2)) a pass, as the orbiting
+  // stars move (orbiters.ts). "momentumSq" is L^2, in one unit with "dist" and the speed of light "light";
+  // what keeps no speed falls as Newton has it. Relativity takes that share of the term
+  float wellPull (float momentumSq, float dist, float light) {
+    if (s_relativity <= 0.0 || light <= 0.0) return 1.0;
+    return 1.0 + 3.0 * s_relativity * momentumSq / max(light * light * dist * dist, 0.000001);
+  }
+
+  // The speed of a circular orbit at "dist" from a hole whose Newton's pull there is "pull", which matter
+  // born in orbit starts at: v^2 = r g (1 + 3 v^2 / c^2), so v^2 = r g / (1 - 3 r g / c^2), a third of
+  // the speed of light squared on the last stable orbit. Held near the photon sphere, inside which no
+  // orbit is a circle
+  float circularSpeed (float dist, float pull, float light) {
+    float newton = dist * pull;
+    float share = light > 0.0 ? 3.0 * s_relativity * newton / (light * light) : 0.0;
+    return sqrt(newton / max(1.0 - share, 0.1));
+  }
+
+  // The rate of a far camera's clock at which a body's own clock runs (Far Clock): d tau / dt =
+  // (1 - r_s / r) / E, with E = sqrt((1 - r_s / r) (1 + u_t^2) + u_r^2) its energy per mass, u_t its speed
+  // round the hole and u_r along the radius, in the speed of light. "from" runs from the hole to the body
+  // and is "dist" long, round a hole whose shadow is "shadow" across. At rest it is sqrt(1 - r_s / r); at
+  // the horizon it is 0, which is why a far camera never sees anything cross it
+  float ownClock (vec3 from, float dist, float shadow, vec3 velocity, float light) {
+    float lapse = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
+    float along = 0.0;
+    float aroundSq = 0.0;
+    if (light > 0.0) {
+      vec3 u = velocity / light;
+      along = dot(u, from) / max(dist, 0.000001);
+      aroundSq = max(dot(u, u) - along * along, 0.0);
+    }
+    return lapse / sqrt(max(lapse * (1.0 + aroundSq) + along * along, 0.000001));
+  }
+
+  // The turn of space round a spinning hole (Lense-Thirring) at "dist" from one whose shadow is "shadow"
+  // across, in radians per 60 Hz frame for a spin of 1: 2 G J / (c^2 r^3) with J = spin G M^2 / c, which
+  // is c r_s^2 / (2 r^3), and Drag Falloff powers of the distance faster than that (0 is nature's). Held at
+  // the Schwarzschild radius, the most space turns
+  float spaceTurn (float dist, float shadow, float light) {
+    float schwarzschild = shadow / SHADOW_RADII;
+    float held = max(dist, schwarzschild);
+    float turn = light * schwarzschild * schwarzschild / (2.0 * held * held * held);
+    return s_dragFalloff == 0.0 ? turn : turn * pow(shadow / held, s_dragFalloff);
+  }
+
+  // "v" turned by "angle" about the unit vector "axis"
+  vec3 turnAbout (vec3 v, vec3 axis, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0 - c));
+  }
+
+  // Inertia over a step of "span" frames (the frame's own, or fewer by Far Clock): the share of its speed
+  // a particle keeps, how many times the push moves it and how many times it adds to its speed. Per 60 Hz
+  // frame the speed keeps the share Inertia and gains the push. Matter in orbit ("whole") and the field at
+  // Inertia 1 keep all of it, which is free fall; at Inertia 0 the push is a step taken once and nothing
+  // of it is kept, the motion the scene had before particles kept any speed
+  vec3 inertiaOver (float span, bool whole) {
+    if (whole || s_inertia >= 1.0) return vec3(1.0, span, 1.0);
+    if (s_inertia <= 0.0) return vec3(0.0, 1.0, 0.0);
+    float keep = pow(s_inertia, span);
+    float gain = (1.0 - keep) / (1.0 - s_inertia);
+    return vec3(keep, gain, gain / max(span, 0.000001));
+  }
+`
+
+export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same share of every distance a second, so the flight's matter
+  // moves apart and from any place the rest recedes at a speed that goes as its distance, Hubble's law.
+  // It is drawn from the point the camera circles, the middle of the field at the hole's depth: "p" is
+  // carried away from there by the share space grew this step (toward it while space shrinks). Matter in
+  // orbit, on the sheet or in a shape is bound and keeps its size, as a galaxy does
+  vec3 expanded (vec3 p) {
+    vec3 middle = vec3(0.0, 0.0, s_holeDepth);
+    return middle + (p - middle) * exp(s_expansion * s_frameScale);
+  }
+
+  // Whether Expansion has carried a particle out of the field: past its far end or its side while space
+  // grows, into the middle while it shrinks. It is then made anew anywhere in the field (rebirth): matter
+  // made evenly everywhere in a space that grows evenly keeps the field as full at every place
+  bool expandedOut (vec3 p) {
+    if (s_expansion > 0.0) return p.z > s_farZ || dot(p.xy, p.xy) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
+    vec3 from = p - vec3(0.0, 0.0, s_holeDepth);
+    return dot(from, from) < EXPANSE_MIDDLE * EXPANSE_MIDDLE * s_farZ * s_farZ;
+  }
+`
