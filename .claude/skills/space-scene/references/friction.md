@@ -437,6 +437,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   `scripts/measure.mjs` waits by steps and prints both.
 - Where: `scripts/measure.mjs`, `window.space.frames`.
 
+### A check that gave its verdict and then failed on its browser's folder (2026-12-08)
+- Wanted / got: the first run of `lab.mjs mirrors`; it printed every row and its VERDICT, then "EPERM,
+  Permission denied" on the browser's temporary profile and exit 1, so a run that had answered read as one
+  that had not.
+- Cause: the browser was killed and its profile removed at once, as `bench.mjs` does it; with twelve
+  agents' browsers on the machine a process of the killed one still held a file past ten tries.
+- Now: `scripts/chrome.mjs` asks the browser to close (`Browser.close`), which ends its own processes,
+  kills it only if it stays, and leaves a profile it cannot remove in the temporary folder without a
+  word. Still missing: `bench.mjs` and the film server opening their browsers through it; `bench.mjs`
+  removes the profile in a `finally` that can throw the same way after its VERDICT.
+- Where: `scripts/chrome.mjs` (`openBrowser`), `openBrowser` in `scripts/bench.mjs`.
+
 ### What a spec says a knob needs was read off its description (2026-12-08)
 - Wanted / got: for each of 676 sliders, the settings and the mode it needs to act and nature's value, as
   fields of its spec; the only source was prose, 366 000 characters of descriptions that `describe` gave
@@ -617,8 +629,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   the particles, and the shear draws each step into a spiral. The eighths of the turn the Node copy of the
   step printed hid it; by 64ths the copy has the same jumps (0.25 to 0.44 radii at 5 s).
 - Now: before blaming the card, run the step itself on made-up records and read them back
-  (`.claude/skills/space-scene/scripts/step_lab.js`, on the worktree's dev page through chrome-devtools),
-  and compare the edge by 64ths with the Node copy's. Turning the map by a whole number of cells is no test
+  (`node scripts/lab.mjs step`), and compare the edge by 64ths with the Node copy's. Turning the map by a whole number of cells is no test
   of its seam alone: the picture comes out the same to the pixel, which only says the seam is sound.
 - Where: `takeGas` in `src/lib/field_feedback.ts`, `gasMeet` in `src/lib/field_step.ts`.
 
@@ -979,16 +990,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: reload the page after any edit of the film mode's files before judging the picture; a brief for an
   agent that checks the player on the dev server says so.
 - Where: `src/components/film_mode.tsx`, `film_player.tsx`, `attachStage` in `src/lib/film_session.ts`.
-
-### A shader that did not build, with no word of why (2026-11-28)
-- Wanted / got: a preview of a change to the field's step; got "The scene could not start: its shaders did
-  not build", and the dev page's console was empty too.
-- Cause: neither the film server nor the page passes on the compiler's log.
-- Now: open the worktree's dev server in chrome-devtools and compile the source there:
-  `evaluate_script` with an async function that imports `/src/lib/field_step.ts` and
-  `/src/lib/webgl_shaders.ts`, builds `fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL)` and reads
-  `getShaderInfoLog` from a WebGL2 context of its own. Still missing: the log in the failure message.
-- Where: `createProgram` in `src/lib/gl_program.ts`, the film server's start.
 
 ### `space.mjs guide` in a fresh worktree (2026-11-28)
 - Wanted / got: the film format from `space.mjs guide` in a new worktree; it stopped with "has no index.html".

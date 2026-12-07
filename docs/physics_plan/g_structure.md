@@ -100,8 +100,9 @@ and the names of its own packed uniforms are in, and so are the names it waited 
     `step_pair.mjs compile` of the two texts on a quiet machine tell;
   - the step's pass on the card's clock, `node scripts/bench.mjs passes <the cut's build> <this build>`
     twice each on a disc in orbit, on the discrete card;
-  - `step_lab.js` run once since it sends `u_gas`, `u_ride` and `u_paletteSize` through the parts' own
-    `fillGas`, `fillRide` and `fillPaletteSize` (in Node they pack the floats it sent before).
+  - `node scripts/lab.mjs step` run once since it sends `u_gas`, `u_ride` and `u_paletteSize` through
+    the parts' own `fillGas`, `fillRide` and `fillPaletteSize` (in Node they pack the floats it sent
+    before).
 
 ### G5. What is a show leaves the laws
 

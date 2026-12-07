@@ -1,0 +1,270 @@
+// The field's own step on the graphics card, run on made-up records and read back: the check in numbers
+// of a law of the step, which nothing in the scene reads back. The page side of `node scripts/lab.mjs
+// step`, whose header lists the options.
+//
+// It builds the step's programs from the source, steps a ring of matter in orbit four radii round a flat
+// hole, with the gas's census and means before each step as field_feedback.ts takes them, and returns
+// lines: the ring's inner and outer edge by eighths of the turn (the 2nd and 98th hundredths of its
+// distances from the hole, in the hole's radii), its mean radius there, its angular momentum, and before
+// each such line its inner edge by 64ths with its largest jump between neighbours, which tells a ragged
+// edge from a lopsided ring. With `records` it steps those particles instead and returns each one's
+// record as the step wrote it.
+// A new law of the step gets its option here and its numbers from here.
+import * as step from '../../src/lib/field_step'
+import { createStepSettings } from '../../src/lib/particle_simulation'
+import { BEHIND_GLSL, RIDE_GLSL } from '../../src/lib/webgl_shaders'
+
+const COVER = `#version 300 es
+  void main () { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`
+const ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2 }
+// A record's parts as the step writes them (FIELD_VARYINGS), by how many floats each takes
+const PARTS = [['place', 4], ['drift', 4], ['look', 3], ['segment', 4], ['style', 4], ['deposit', 3]]
+
+function build (gl, vertex, fragment, attributes, varyings) {
+  const program = gl.createProgram()
+  const said = []
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const shader = gl.createShader(type)
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) said.push(gl.getShaderInfoLog(shader))
+    gl.attachShader(program, shader)
+  }
+  for (const [name, at] of Object.entries(attributes)) gl.bindAttribLocation(program, at, name)
+  if (varyings) gl.transformFeedbackVaryings(program, varyings, gl.INTERLEAVED_ATTRIBS)
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    throw new Error(`the step's programs do not build (node scripts/lab.mjs shaders says where):\n${[...said, gl.getProgramInfoLog(program)].join('\n').trim()}`)
+  }
+  return program
+}
+
+// Where a record stands from the hole on the flat camera's screen, in CSS pixels
+function seenFromHole (back, o, settings) {
+  const seen = settings.focal / back[o + 2]
+  return [back[o] * seen + settings.vanishX - settings.holeX, back[o + 1] * seen + settings.vanishY - settings.holeY]
+}
+
+const turnOf = (x, y) => {
+  const turn = Math.atan2(y, x) / (2 * Math.PI)
+  return turn - Math.floor(turn)
+}
+
+// The two lines told of the ring as the step left it: its inner edge by 64ths, then its edges, mean radius
+// and angular momentum by eighths
+function ringLines (back, count, settings, R, steps) {
+  const FLOATS = step.FIELD_FLOATS
+  const sectors = Array.from({ length: 8 }, () => [])
+  const fine = Array.from({ length: 64 }, () => [])
+  let momentum = 0
+  for (let i = 0; i < count; i++) {
+    const o = i * FLOATS
+    const [x, y] = seenFromHole(back, o, settings)
+    const turn = turnOf(x, y)
+    const radius = Math.hypot(x, y) / R
+    sectors[Math.min(7, Math.floor(turn * 8))].push(radius)
+    fine[Math.min(63, Math.floor(turn * 64))].push(radius)
+    momentum += (x * back[o + 5] - y * back[o + 4]) / (R * R)
+  }
+  for (const sector of [...sectors, ...fine]) sector.sort((a, b) => a - b)
+  const edge = fine.map(sector => sector[Math.floor(sector.length * 0.03)])
+  const outer = fine.map(sector => sector[Math.floor(sector.length * 0.97)])
+  let jump = 0
+  let where = 0
+  for (let k = 0; k < 64; k++) {
+    const gap = Math.abs(edge[k] - edge[(k + 1) % 64])
+    if (gap > jump) {
+      jump = gap
+      where = k
+    }
+  }
+  return [
+    `   inner edge ${Math.min(...edge).toFixed(2)}..${Math.max(...edge).toFixed(2)}, outer ${Math.min(...outer).toFixed(2)}..${Math.max(...outer).toFixed(2)}, ` +
+      `largest jump ${jump.toFixed(2)} at ${(where / 64 * 360).toFixed(0)} deg; inner by 8ths of 64: ${edge.filter((_, k) => k % 4 === 0).map(value => value.toFixed(2)).join(' ')}`,
+    `${steps} steps: ${sectors.map(sector => `${sector[Math.floor(sector.length * 0.02)].toFixed(2)}..${sector[Math.floor(sector.length * 0.98)].toFixed(2)}`).join('  ')}` +
+      `  mean ${sectors.map(sector => (sector.reduce((sum, value) => sum + value, 0) / sector.length).toFixed(3)).join(' ')}  L ${(momentum * 60).toFixed(1)}`
+  ]
+}
+
+// Each record as the step left it, a line a particle, its parts by name
+function recordLines (back, count, steps) {
+  const lines = [`${steps} steps:`]
+  for (let i = 0; i < count; i++) {
+    let at = i * step.FIELD_FLOATS
+    const parts = PARTS.map(([name, floats]) => {
+      const numbers = Array.from(back.subarray(at, at + floats), value => Number(value.toPrecision(7)))
+      at += floats
+      return `${name} ${numbers.join(' ')}`
+    })
+    lines.push(`   ${i}: ${parts.join('  ')}`)
+  }
+  return lines
+}
+
+export function stepField (gl, opts = {}) {
+  gl.getExtension('EXT_color_buffer_float')
+  gl.getExtension('EXT_float_blend')
+  const stepProgram = build(gl, step.fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL), step.fieldStepFragmentShaderSource, ATTRIBUTES, step.FIELD_VARYINGS)
+  const census = build(gl, step.gasCensusVertexShaderSource, step.gasCensusFragmentShaderSource, ATTRIBUTES)
+  const means = build(gl, COVER, step.gasMeansFragmentShaderSource, {})
+  const SIDE = step.GAS_SIDE
+  const FLOATS = step.FIELD_FLOATS
+  const STRIDE = FLOATS * 4
+
+  // The scene's numbers: flat, the hole 36 px across its shadow at the middle of a 1280 x 720 frame
+  const R = opts.engine ? 72 : 36
+  const G0 = opts.engine ? 0.86605 : (2 * Math.PI / 660) ** 2 * 125 * R
+  const settings = createStepSettings()
+  Object.assign(settings, {
+    frameScale: 1, time: 0, speed: 0, width: 1280, height: 720, focal: 1000, vanishX: 640, vanishY: 360, holeX: 640, holeY: 360,
+    holeRadius: R, captureRadius: R, captureX: 640, captureY: 360, gravityReach: 5 * R, holeDepth: 1000, inertia: 0, farClock: opts.farClock ?? 0,
+    gravityDepth: 180, gravityStrength: G0, gravityFalloff: 2, gravityBell: 3, farZ: 2000, threeD: 0, relativity: opts.relativity ?? 1,
+    orbitShare: 1, orbitRadius: 4, orbitSpread: 0.3, orbitEscape: 12.9, orbitSense: 1, viscosity: 0, lineWidth: 2, minLineWidth: 1,
+    baseBrightness: 1, maxOpacity: 1, opacityScale: 1, revealRadius: Infinity, swirlZ: -1
+  }, opts.engine
+    ? {
+        width: 1600, height: 900, focal: 800, vanishX: 800, vanishY: 450, holeX: 800, holeY: 450, captureX: 800, captureY: 450, holeDepth: 1500,
+        gravityDepth: 900, farZ: 5000, orbitalStrength: 40, redshift: 1, doppler: 1, beam: 3, shiftTint: 1, companionX: 800, companionY: 450
+      }
+    : {}, opts.settings ?? {})
+  const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
+  step.fillStepNumbers(numbers, settings, 400, 0)
+
+  // The particles: those handed over, or a ring four radii out, each on its circular orbit
+  const given = opts.records ?? null
+  const count = given ? given.length : opts.count ?? 24000
+  const half = opts.half ?? 0.15
+  const records = new Float32Array(count * FLOATS)
+  let seed = opts.seed ?? 7
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const light = Math.sqrt(2 * (Math.sqrt(27) / 2) * G0 * R)
+  for (let i = 0; i < count; i++) {
+    if (given) {
+      // x, y, z, its share of the flight; the speed it keeps, its alpha; pulse, claim, colour
+      const [x = 0, y = 0, z = settings.holeDepth, share = 0, dx = 0, dy = 0, dz = 0, alpha = 1, pulse = 0, claim = 0, colour = 0] = given[i]
+      records.set([x, y, z, share, dx, dy, dz, alpha, pulse, claim, colour], i * FLOATS)
+      continue
+    }
+    const d = Math.sqrt((4 - half) ** 2 + ((4 + half) ** 2 - (4 - half) ** 2) * random()) * R
+    const angle = random() * 2 * Math.PI
+    const newton = d * G0 * (R / d) ** 2
+    const speed = Math.sqrt(newton / Math.max(1 - 3 * settings.relativity * newton / (light * light), 0.1))
+    if (opts.shaderBirth) {
+      records.set([0, 0, settings.holeDepth, 1, 0, 0, 0, 1, 0, 0, 0], i * FLOATS)
+      continue
+    }
+    records.set([Math.cos(angle) * d, Math.sin(angle) * d, 1000, 0, -Math.sin(angle) * speed + (opts.push ?? 0) * Math.sqrt(G0 * R / 4), Math.cos(angle) * speed, 0, 1, 0, 0, 0], i * FLOATS)
+  }
+  const buffers = [gl.createBuffer(), gl.createBuffer()]
+  const arrays = [gl.createVertexArray(), gl.createVertexArray()]
+  for (let side = 0; side < 2; side++) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[side])
+    gl.bufferData(gl.ARRAY_BUFFER, records, gl.DYNAMIC_COPY)
+    gl.bindVertexArray(arrays[side])
+    for (const [at, size, offset] of [[0, 4, 0], [1, 4, 16], [2, 3, 32]]) {
+      gl.enableVertexAttribArray(at)
+      gl.vertexAttribPointer(at, size, gl.FLOAT, false, STRIDE, offset)
+    }
+  }
+  gl.bindVertexArray(null)
+  gl.bindBuffer(gl.ARRAY_BUFFER, null)
+  const coverArray = gl.createVertexArray()
+  const target = (unit, width, height) => {
+    const texture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, null)
+    const framebuffer = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    return framebuffer
+  }
+  const sumsTarget = target(22, SIDE + 2, SIDE)
+  const meansTarget = target(21, SIDE * 2, SIDE)
+  // Stand-ins for the textures the step's other samplers read
+  for (const unit of [4, 15, 19]) target(unit, 1, 1)
+  const collisions = opts.collisions ?? 4
+  const pressure = opts.pressure ?? 0
+  gl.useProgram(census)
+  const censusStep = gl.getUniformLocation(census, 'u_step')
+  // The packed uniforms go up as the step's own parts pack them (fillGas, fillRide, fillPaletteSize)
+  const packedNumbers = (floats, fill, ...values) => {
+    const out = new Float32Array(floats)
+    fill(out, ...values)
+    return out
+  }
+  const gasNumbers = on => packedNumbers(step.GAS_FLOATS, step.fillGas, on ? collisions : 0, on ? pressure : 0, on)
+  gl.uniform4fv(gl.getUniformLocation(census, 'u_gas'), gasNumbers(true))
+  // The means read Pressure: with none they leave the mass and its change unmade
+  gl.useProgram(means)
+  gl.uniform1i(gl.getUniformLocation(means, 'u_gasSums'), 22)
+  gl.uniform4fv(gl.getUniformLocation(means, 'u_gas'), gasNumbers(true))
+  gl.useProgram(stepProgram)
+  const at = name => gl.getUniformLocation(stepProgram, name)
+  gl.uniform1i(at('u_behindShape'), 4)
+  gl.uniform1i(at('u_shapePoints'), 15)
+  gl.uniform1i(at('u_shapeTally'), 19)
+  gl.uniform1i(at('u_gasMeans'), 21)
+  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, 0, 1, 1, 0))
+  gl.uniform4fv(at('u_gas'), gasNumbers(collisions > 0 || pressure > 0))
+  gl.uniform4fv(at('u_palette'), new Float32Array(step.FIELD_PALETTE * 4).fill(255))
+  gl.uniform4fv(at('u_paletteSize'), packedNumbers(step.PALETTE_SIZE_FLOATS, step.fillPaletteSize, 1, 255))
+  gl.uniform4fv(at('u_step'), numbers)
+  gl.enable(gl.BLEND)
+
+  const lines = []
+  let current = 0
+  const frames = opts.frames ?? 300
+  const back = new Float32Array(count * FLOATS)
+  for (let f = 1; f <= frames; f++) {
+    const gas = f > (opts.delay ?? 0) && (collisions > 0 || pressure > 0)
+    if (gas) {
+      gl.useProgram(census)
+      gl.uniform4fv(censusStep, numbers)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sumsTarget)
+      gl.viewport(0, 0, SIDE + 2, SIDE)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.blendFunc(gl.ONE, gl.ONE)
+      gl.bindVertexArray(arrays[current])
+      gl.drawArrays(gl.POINTS, 0, count)
+      gl.disable(gl.BLEND)
+      gl.bindVertexArray(coverArray)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, meansTarget)
+      gl.viewport(0, 0, SIDE * 2, SIDE)
+      gl.useProgram(means)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gl.enable(gl.BLEND)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    }
+    gl.useProgram(stepProgram)
+    gl.uniform1ui(at('u_tick'), f + (opts.tick ?? 0))
+    gl.uniform4fv(at('u_gas'), gasNumbers(gas))
+    gl.bindVertexArray(arrays[current])
+    gl.bindBuffer(gl.ARRAY_BUFFER, null)
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffers[1 - current])
+    gl.enable(gl.RASTERIZER_DISCARD)
+    gl.beginTransformFeedback(gl.POINTS)
+    gl.drawArrays(gl.POINTS, 0, count)
+    gl.endTransformFeedback()
+    gl.disable(gl.RASTERIZER_DISCARD)
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+    gl.bindVertexArray(null)
+    current = 1 - current
+    if (f % (opts.every ?? 100) === 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
+      gl.getBufferSubData(gl.ARRAY_BUFFER, 0, back)
+      gl.bindBuffer(gl.ARRAY_BUFFER, null)
+      lines.push(...(given ? recordLines(back, count, f) : ringLines(back, count, settings, R, f)))
+    }
+  }
+  const error = gl.getError()
+  if (error !== gl.NO_ERROR) throw new Error(`WebGL said error ${error} while the field was stepped`)
+  return lines
+}

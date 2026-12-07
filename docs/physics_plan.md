@@ -33,10 +33,9 @@ CLAUDE.md holds the rules; these are the ones the packages meet most.
 
 Where a `Done when` gets its numbers: `pnpm test`, `window.space.measure()` (`node scripts/measure.mjs`
 reads it from a shell), a tracer still (the `space-scene` skill), or, for the field's step on the card,
-`node scripts/lab.mjs step` (A3). Until A3 lands, the step is run by `step_lab.js` through
-chrome-devtools. A package that moves the step's text and is to move no number proves it from the shell:
-`node scripts/step_hash.mjs` (the same text) or `node scripts/step_pair.mjs same` (the same bytes
-written, and each text's time a step; `compile` for the cold compile).
+`node scripts/lab.mjs step` (A3). A package that moves the step's text and is to move no number
+proves it from the shell: `node scripts/step_hash.mjs` (the same text) or `node scripts/step_pair.mjs
+same` (the same bytes written, and each text's time a step; `compile` for the cold compile).
 
 "A law of A2" in a package is a law of `pnpm test`: a file of `scripts/laws/` holds its subject's, and
 the header of `scripts/laws.mjs` says how one is written. A law the engine does not keep yet may stand

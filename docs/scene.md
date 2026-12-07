@@ -72,7 +72,7 @@ With Collisions or Pressure above 0, matter born in orbit and a torn star's debr
 
 Checked:
 
-- `step_lab.js` of the space-scene skill runs the step with the gas on made-up records and reads them back.
+- `node scripts/lab.mjs step` runs the step with the gas on made-up records and reads them back.
 
 Gated:
 

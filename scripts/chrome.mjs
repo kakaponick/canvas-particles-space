@@ -1,0 +1,107 @@
+// A headless Chrome a script drives over its DevTools socket, on the graphics card (ANGLE on Direct3D 11,
+// as the page runs on Windows) and in a profile of its own, which goes with the browser: every program it
+// compiles, it compiles cold. Needs Node 22+ (its WebSocket) and Chrome, Chromium or Edge.
+//
+//   const browser = await openBrowser()
+//   try { await browser.evaluate('1 + 1') } finally { await browser.close() }
+//
+// A script that draws with it takes the machine's turn first (turn.mjs). bench.mjs and the film server
+// (mcp/space_mcp.mjs) still open their browsers themselves, with the flags their measurements and films need.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+import { spawn } from 'node:child_process'
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+export function findBrowser () {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
+  const home = os.homedir()
+  const candidates = process.platform === 'win32'
+    ? ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+      path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData/Local'), 'Google/Chrome/Application/chrome.exe'),
+      'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe']
+    : process.platform === 'darwin'
+      ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium']
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
+  const found = candidates.find(candidate => fs.existsSync(candidate))
+  if (!found) throw new Error('No Chrome, Chromium or Edge found. Set CHROME_PATH to the browser to use.')
+  return found
+}
+
+// Opens the browser on a blank page. `send` is a DevTools command; `evaluate` runs an expression in the
+// page, waits for a promise it gives and returns its value, and throws what the page threw; `close` ends
+// the browser and takes its profile away once it has let go of its files
+export async function openBrowser ({ flags = [], width = 1280, height = 720 } = {}) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'space-browser-'))
+  const browser = spawn(findBrowser(), [
+    '--headless=new', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--ignore-gpu-blocklist', ...flags,
+    `--window-size=${width},${height}`, '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'
+  ], { stdio: 'ignore' })
+  const exited = new Promise(resolve => browser.once('exit', resolve))
+  // Asked to leave (`ask`, once its socket is open), the browser ends its own processes, which hold the
+  // profile's files; one that does not leave in time is killed. A profile whose files are still held
+  // after that stays in the temporary folder: what the browser was opened for is done by then
+  const close = async ask => {
+    if (ask) await Promise.race([ask().then(() => exited, () => {}), sleep(3000)])
+    browser.kill()
+    await Promise.race([exited, sleep(5000)])
+    try {
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 150 })
+    } catch {
+      // Held by a process of the browser that has not gone yet
+    }
+  }
+  try {
+    let port
+    for (let i = 0; i < 100 && !port; i++) {
+      await sleep(100)
+      try {
+        port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]
+      } catch {
+        // The browser has not written its port yet
+      }
+    }
+    if (!port) throw new Error('the browser did not open its DevTools port')
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+    const socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve, { once: true })
+      socket.addEventListener('error', () => reject(new Error('could not reach the browser')), { once: true })
+    })
+    let id = 0
+    const pending = new Map()
+    socket.addEventListener('message', event => {
+      const message = JSON.parse(event.data)
+      pending.get(message.id)?.(message)
+      pending.delete(message.id)
+    })
+    // A browser that goes while a command waits answers it with nothing, and the caller reads that as its end
+    socket.addEventListener('close', () => {
+      for (const answer of pending.values()) answer({ error: { message: 'the browser closed' } })
+      pending.clear()
+    })
+    const send = (method, params = {}) => new Promise(resolve => {
+      // A browser that went while its script waited (for the machine's turn, say) takes no command: a
+      // socket that is not open drops what it is sent without a word, and the command would wait for ever
+      if (socket.readyState !== WebSocket.OPEN) {
+        resolve({ error: { message: 'the browser closed' } })
+        return
+      }
+      pending.set(++id, resolve)
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+    const evaluate = async expression => {
+      const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+      if (reply.error) throw new Error(reply.error.message)
+      const thrown = reply.result.exceptionDetails
+      if (thrown) throw new Error(thrown.exception?.description ?? thrown.text ?? 'the page threw')
+      return reply.result.result.value
+    }
+    return { send, evaluate, close: () => close(() => send('Browser.close')) }
+  } catch (error) {
+    await close()
+    throw error
+  }
+}

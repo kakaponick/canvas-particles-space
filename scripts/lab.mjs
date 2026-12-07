@@ -1,0 +1,225 @@
+#!/usr/bin/env node
+// The shaders from the shell: whether every program builds, whether a law written twice says one thing,
+// and what the field's step does to a particle. Each runs the source as it stands, in a headless Chrome on
+// the graphics card: no build, no dev server, no page of the scene. Needs Node 22+ and Chrome, Chromium or
+// Edge.
+//
+//   node scripts/lab.mjs shaders
+//   node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]
+//   node scripts/lab.mjs step [--frames 300] [--every 100] [--set '<json>'] [--records '<json>'] ...
+//
+// Each command first names the card its browser draws on and ends in a line that begins VERDICT, which is
+// its answer; it exits 1 when the answer is no. The browser takes the machine's turn (turn.mjs), as the
+// bench and the film server's previews do, so a slow start is a place in the queue.
+//
+// shaders builds every program the scene hands the driver: those startRendererPrograms starts and those
+// the renderer's prepare starts for an effect's first use, the composite with TRACED_DISC among them. It
+// calls the two as the page does and watches what they link (lab/shaders.js), so a new program is built
+// here once it joins either. It prints a line a program with the seconds its cold compile took, and all
+// the driver said: for a shader that did not compile, its log and the lines of the source the log names
+// (a shader's text is joined from parts, so the line is found by its words, not its number). pnpm build
+// passes with a shader that does not compile; this does not, and every change owes it (CLAUDE.md,
+// "Checking a change"). The programs outside the scene's renderer are not built here: the Mandelbrot
+// zoom's and a film's globe say their own driver's log when they fail, and a render's frame packer falls
+// back to the browser's encoder without a word.
+//
+// mirrors runs each row of scripts/mirrors/rows.mjs (whose header gives a row's shape) on the card: a law
+// written in GLSL and again in TypeScript, or in two shaders, which `pnpm test` holds in Node by a model of
+// the card. Here the GLSL function is cut out of the program's text by its name with all it reads
+// (mirrors/cut.mjs), run on the card itself on the row's inputs (lab/glsl.js), and compared with the other
+// side. A line a row: how many inputs, the widest gap between the sides against the row's tolerance, and
+// the input and the two numbers it was found at; a row that does not hold lists its five widest gaps. A
+// row that `waits` for a package of docs/physics_plan.md is known not to hold until that package lands:
+// it is printed with both numbers and does not fail the run, and fails it once it holds, so the package
+// that repairs it takes the wait away. --text prints each GLSL side's program as it was built. A card's
+// number that leaves the model's of `pnpm test` by more than a float's last digits is a finding about the
+// model (mirrors/glsl_run.mjs).
+//
+// step runs the field's own step on made-up records and reads them back (lab/step.js): a ring of matter
+// in orbit four radii round a flat hole, told by its edges, its mean radius and its angular momentum.
+//   --frames, --every       how many steps, and after how many a line is read back (300, 100)
+//   --count, --half, --seed the particles, the ring's half width in radii, the seed of their places (24000, 0.15, 7)
+//   --shader-birth          the ring is born by the step's own orbitBirth instead
+//   --collisions, --pressure, --delay   the gas's two numbers, and the steps it is held off for first (4, 0, 0)
+//   --relativity, --far-clock           the step's (1, 0)
+//   --push                  a speed given every particle alike at birth, as a share of a circular orbit's
+//   --engine                the numbers of the page's own scene at 1600 x 900 (needs --shader-birth)
+//   --tick                  the number the steps are counted from, which their random numbers are drawn by (0)
+//   --set '<json>'          any other step settings by their names: {"frameScale":6,"viscosity":0}
+//   --records '<json>'      steps these particles instead of the ring, each [x, y, z, its share of the
+//                           flight, the speed it keeps (x, y, z), alpha, pulse, claim, colour], and prints
+//                           each one's record as the step wrote it: place, drift, look, segment, style, deposit
+//
+// The card. A mirror compares numbers a card worked out, so each command names its card first. The rows'
+// tolerances stand several times above the widest gap of the Node model of a card under Direct3D, where
+// asin, acos and atan are short polynomials the compiler writes out, the same on every card, and set the
+// widest gaps. The two runs this lab has had, on an earlier form of the rows, gave the model's numbers on
+// "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001681) Direct3D11 vs_5_0 ps_5_0, D3D11)", the machine's
+// integrated card and the only one Windows listed on 08.12.2026 (the RTX 3070 was not among its display
+// adapters, so no flag of Chrome's could reach it).
+//
+// Unrun. Since those two runs the rows moved to scripts/mirrors/, lab/step.js took the packed uniforms of
+// the step's parts, and `shaders` and `step` have never run to their end: on 08.12.2026 the operator took
+// the browser from every subagent. What the first run has to show is in docs/physics_plan/a_checks.md, A3;
+// until it has, this script and its row of CLAUDE.md, "Checking a change", stay on its branch.
+import path from 'node:path'
+import process from 'node:process'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { openBrowser } from './chrome.mjs'
+import { getReady, takeTurn } from './turn.mjs'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const USAGE = 'node scripts/lab.mjs shaders\n' +
+  'node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]\n' +
+  'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)'
+
+// step's options: those that take a number, those that are said or not, those that take JSON
+const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick']
+const STEP_SWITCHES = ['shaderBirth', 'engine']
+const STEP_JSON = { set: 'settings', records: 'records' }
+
+function stepOptions (args) {
+  const opts = {}
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i]
+    const name = flag.replace(/^--/, '').replace(/-(\w)/g, (_, letter) => letter.toUpperCase())
+    if (!flag.startsWith('--')) throw new Error(`step takes options only, got "${flag}"`)
+    if (STEP_SWITCHES.includes(name)) {
+      opts[name] = true
+    } else if (STEP_NUMBERS.includes(name)) {
+      opts[name] = Number(args[++i])
+      if (!Number.isFinite(opts[name])) throw new Error(`${flag} takes a number`)
+    } else if (name in STEP_JSON) {
+      try {
+        opts[STEP_JSON[name]] = JSON.parse(args[++i])
+      } catch {
+        throw new Error(`${flag} takes JSON`)
+      }
+    } else {
+      throw new Error(`step has no option ${flag}`)
+    }
+  }
+  if (opts.records && !(Array.isArray(opts.records) && opts.records.every(Array.isArray))) throw new Error('--records takes a list of particles, each a list of numbers')
+  return opts
+}
+
+// The page's side with the scene's modules it imports, as one script that leaves `lab` on the page. The
+// esbuild vite carries bundles it, as the audit bundles the registries, so the source is run as it stands
+async function bundle () {
+  const fromRoot = createRequire(path.join(root, 'package.json'))
+  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const built = await esbuild.build({
+    entryPoints: [path.join(root, 'scripts', 'lab', 'page.js')],
+    bundle: true, format: 'iife', globalName: 'lab', platform: 'browser', write: false, logLevel: 'silent'
+  })
+  return built.outputFiles[0].text
+}
+
+const seconds = value => `${value.toFixed(1).padStart(6)} s`
+const indented = (text, by) => text.split('\n').map(line => by + line).join('\n')
+// A number as short as it can be said and still be told from its neighbour
+const short = value => (Number.isFinite(value) ? String(Number(value.toPrecision(7))) : String(value))
+
+function tellShaders ({ programs, note }) {
+  for (const program of programs) {
+    console.log(`${program.linked ? '  built ' : '  FAILED'} ${seconds(program.seconds)}  ${program.name}`)
+    for (const { stage, compiled, log, lines } of program.said) {
+      console.log(`    its ${stage} shader ${compiled ? 'compiled, and the driver said' : 'did not compile'}:`)
+      console.log(indented(log, '      '))
+      for (const { line, text } of lines) console.log(`      line ${line} is: ${text}`)
+    }
+    if (program.link && (!program.linked || program.said.length === 0)) console.log(`    the driver said of its link:\n${indented(program.link, '      ')}`)
+  }
+  const failed = programs.filter(program => !program.linked)
+  if (failed.length > 0) {
+    console.log(`VERDICT ${failed.length} of ${programs.length} programs did not build: ${failed.map(program => program.name).join(', ')}; ${note}`)
+    return false
+  }
+  if (note) {
+    console.log(`VERDICT not every program was built: ${note}`)
+    return false
+  }
+  console.log(`VERDICT every program builds: ${programs.length} of them`)
+  return true
+}
+
+const gapLine = ({ gap, gives, input, values }) =>
+  `${short(gap)} in ${gives}: ${short(values[0])} against ${short(values[1])} at ${Object.entries(input).map(([name, value]) => `${name} ${short(value)}`).join(', ')}`
+
+function tellMirrors (rows, { texts, widest }) {
+  const broken = []
+  const waiting = []
+  for (const row of rows) {
+    const holds = !row.failed && row.over === 0
+    const state = row.failed ? 'FAILED' : holds ? (row.waits ? `HOLDS, yet waits for ${row.waits}` : 'holds') : row.waits ? `waits for ${row.waits}` : 'DOES NOT HOLD'
+    console.log(`${row.name}  ${state}  (${row.sides.join(' | ')}): ${row.law}`)
+    if (row.failed) {
+      console.log(indented(row.failed, '    '))
+    } else {
+      console.log(`    ${row.inputs} inputs, ${row.numbers} numbers; the widest gap ${short(row.widest[0].gap)} of the ${short(row.tolerance)} it may be${row.over > 0 ? `, and ${row.over} numbers are over it` : ''}`)
+      // A row that holds tells its widest gap alone, unless more were asked for
+      for (const one of row.widest.slice(0, row.over > 0 || widest !== undefined ? undefined : 1)) console.log(`      ${gapLine(one)}`)
+    }
+    for (const text of (texts && row.texts) || []) console.log(indented(text, '    | '))
+    if (row.failed || (!holds && !row.waits)) broken.push(row.name)
+    else if (holds && row.waits) broken.push(`${row.name} (it holds: take its wait for ${row.waits} away)`)
+    else if (row.waits) waiting.push(`${row.name} for ${row.waits}`)
+  }
+  const waits = waiting.length > 0 ? `; ${waiting.length} wait${waiting.length === 1 ? 's' : ''}: ${waiting.join(', ')}` : ''
+  if (broken.length > 0) {
+    console.log(`VERDICT ${broken.length} of ${rows.length} mirrors ${broken.length === 1 ? 'does' : 'do'} not stand: ${broken.join(', ')}${waits}`)
+    return false
+  }
+  console.log(`VERDICT the mirrors hold: ${rows.length - waiting.length} of ${rows.length}${waits}`)
+  return true
+}
+
+function tellStep (lines) {
+  for (const line of lines) console.log(line)
+  console.log(`VERDICT stepped: ${lines.length} lines read back`)
+  return true
+}
+
+const [command, ...rest] = process.argv.slice(2)
+if (!['shaders', 'mirrors', 'step'].includes(command)) {
+  console.log(USAGE)
+  process.exit(command ? 1 : 0)
+}
+
+let ok = false
+try {
+  if (command === 'shaders' && rest.length > 0) throw new Error('shaders takes no options')
+  // mirrors: the rows named, how many of each row's widest gaps are told, whether its programs are printed
+  const names = command === 'mirrors' ? [...rest] : []
+  const texts = names.includes('--text') ? (names.splice(names.indexOf('--text'), 1), true) : false
+  const widest = names.includes('--widest') ? Number(names.splice(names.indexOf('--widest'), 2)[1]) : undefined
+  if (widest !== undefined && !(widest >= 1)) throw new Error('--widest takes how many gaps to tell, 1 or more')
+  if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
+  const opts = command === 'step' ? stepOptions(rest) : null
+  const script = await bundle()
+  const browser = await getReady(() => openBrowser())
+  let release = null
+  try {
+    release = await takeTurn(`lab.mjs ${command}`)
+    await browser.evaluate(script)
+    console.log(`on ${await browser.evaluate('lab.card()')}`)
+    if (command === 'shaders') {
+      console.log('building every program cold: the composite pass takes the longest, half a minute and more on a slow or a busy card')
+      ok = tellShaders(JSON.parse(await browser.evaluate('lab.run.shaders()')))
+    } else if (command === 'mirrors') {
+      ok = tellMirrors(JSON.parse(await browser.evaluate(`lab.run.mirrors(${JSON.stringify(names)}, ${JSON.stringify({ texts, widest })})`)), { texts, widest })
+    } else {
+      ok = tellStep(JSON.parse(await browser.evaluate(`lab.run.step(${JSON.stringify(opts)})`)))
+    }
+  } finally {
+    release?.()
+    await browser.close()
+  }
+} catch (error) {
+  // esbuild's own errors say which file and line would not bundle
+  for (const one of error.errors ?? []) console.error(`${one.location ? `${one.location.file}:${one.location.line}: ` : ''}${one.text}`)
+  console.error(error.errors ? 'the page\'s side did not bundle' : String(error.message ?? error))
+  console.log(`VERDICT lab.mjs ${command} did not run`)
+}
+process.exit(ok ? 0 : 1)
