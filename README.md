@@ -305,7 +305,8 @@ src/
 │   ├── space_grid.ts            # The space sheet: its lines and where its well goes
 │   ├── space_lattice.ts         # The space lattice: its lines in three dimensions
 │   ├── ring_energy.ts           # Light that infalling matter leaves on the photon ring
-│   ├── title_sprite.ts          # The opening's title rasterised for the lens
+│   ├── title_sprite.ts          # What the title's sprite is: its faces, its style, its measure
+│   ├── title_draw.ts            # Draws the title's sprite, for the page and a film to hand the scene
 │   ├── black_hole_motion.ts     # Spring follow of the black hole
 │   ├── base_speed.ts            # Base Speed range and the scroll dial
 │   ├── frame_pacing.ts          # Keeps a one-off stall from making the scene jump

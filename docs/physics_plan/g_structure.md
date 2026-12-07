@@ -77,19 +77,26 @@ Sources: step 1.3, 1.5, 1.6; registry 10.
 
 ### G5. What is a show leaves the laws
 
-Sources: step 1.5, bodies 1.8, light 1.1, 1.4. Taking a feature out waits for the operator's decision Q4.
+Sources: step 1.5, bodies 1.8, light 1.1, 1.4. What is left waits for the cuts of G4 and G7 to land, the
+title's layout for G6, and taking a feature out for the operator's decision Q4.
 
-- **Now.** Among the laws live: the shape the field gathers into (`stepShape`, its census), the title (its
-  layout in `advance`; `title_sprite.ts` calls `document.fonts` and `createElement` from inside the scene,
-  against CLAUDE.md's "The scene reads no store, no window and no clock", so the sprite changes when a
-  font loads and not at a frame), the cosmic web, the primordial plasma, the planet's map, the white hole,
-  the film look, and the stylized lens: eight knobs that do nothing under the traced lens.
-- **Target.** Two kinds of module, by folder or by name: the laws (gravity, spin, gas, the magnetic field,
-  light) and the show (shape, title, sky, film look). The title's sprite is handed to the scene, as the
-  planet's map and a shape's places are (`setPlanetMap`, `setShape`): the page and a film's render make
-  it. Nothing is taken out without Q4.
-- **Done when.** No module `createScene` reaches reads `document` or `window` (`grep`); a law's module
-  imports no show's.
+- **Now.** The modules the scene reaches are entered as laws, show or joints in `scripts/scene_kinds.mjs`,
+  which `pnpm lint` runs: no law imports the show, and none of them reads `document` or `window`, the
+  title's sprite being handed to the scene (CLAUDE.md, "The modules the scene reaches are laws or show").
+  What is left of the show among the laws stands inside the joints. In the step (`field_step.ts`,
+  `field_feedback.ts`): the shape the field gathers into and its census, with its numbers among the step's
+  own (`ShapeStep` in `StepSettings`, `particle_simulation.ts`: the third import of `WAITING` in the
+  script). In the composite (`webgl_shaders.ts`): the title's dust, the cosmic web, the primordial plasma,
+  the white hole, the film look, and the stylized lens, eight knobs that do nothing under the traced lens.
+  In `advance`: the title's layout. The sheet's two programs (`photon_program.ts`, `marks_program.ts`), laws,
+  import the composite's module for the program builders and the sheet's GLSL: the other two of `WAITING`.
+- **Target.** Each part G4 and G7 cut out has its line in the script as a law or as show, and `WAITING` is
+  empty: the sheet's programs import parts that are laws; the shape's numbers travel beside the step's, from
+  a module of the shape, and a joint hands them to the step. The title's layout is a function of the title's
+  module that a stage of `advance` calls (with G6). Nothing is taken out without Q4.
+- **Done when.** `WAITING` in `scripts/scene_kinds.mjs` is empty, and its joints are `scene.ts`, the renderer
+  and the modules that hold the step's and the composite's `main`, each holding no law and no show of its
+  own.
 
 ### G6. `advance` in stages whose order is the code's
 

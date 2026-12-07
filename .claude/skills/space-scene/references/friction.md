@@ -349,6 +349,27 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A title track's first key showed from the film's first frame (2026-12-07)
+- Wanted / got: a scratch film that opens on its `settings.titleText` and changes its words at second 1
+  (`"tracks": { "titleText": [[1, "ВТОРОЙ"]] }`), to check the opening words on the first frame; the still at
+  0 s showed the key's words, and the film's own never showed.
+- Cause: a track holds its first key's value from the film's start (`trackValue`), words as numbers do, so
+  the track owns the setting from second 0. `FILM_GUIDE` says of `titleText` only "switch at their seconds".
+- Now: words a film opens on are a key at second 0 of `titleText`, as `films/language` writes them; the
+  timeline a check prints has no "0 s titleText" line when they are missing (`docs/films.md`, "A title's
+  words are drawn before the first frame"). Still missing: the sentence in `FILM_GUIDE` (package B7 of
+  `docs/physics_plan.md`), or a note of the plan for a setting a track overrides before its first key.
+- Where: `src/lib/film_track.ts` (`trackValue`), `FILM_GUIDE` in `src/lib/film.ts`.
+
+### The page's opening stood at 0 s in a new chrome-devtools context (2026-12-07)
+- Wanted / got: the built page's opening replayed and caught at 2.5 s (`window.space.opening.replay()`, then a
+  wait on `opening.time()`) in an isolated context of chrome-devtools; the wait ran out after ten seconds with
+  `time()` at 0 while `requestAnimationFrame` ran 178 times a second, which read as a broken opening.
+- Cause: a context of its own has no compiled shaders, the scene's programs compile there for ten seconds
+  and more, and the page's loop starts only once they are done (`awaitPrograms`), so nothing steps the opening.
+- Now: before driving a page just opened, wait until `window.space.readout().fps` is above 0, then replay.
+- Where: `src/components/particle_canvas.tsx` (`awaitPrograms`), `src/lib/scene_api.ts`.
+
 ### Reading the step's shader to audit its laws (2026-12-07)
 - Wanted / got: `field_step.ts` read in two calls of 1 100 lines, sent beside three subagents; both reads
   were refused as over 25 000 tokens, and the refusal came back only with the subagents, twelve minutes on.
