@@ -53,6 +53,13 @@
 // compiled cold (seconds on a fast card, half a minute on a slow one): passes waits for the build's first
 // frame before it counts and says so when none comes, and names the card its browser draws on, so a browser
 // that started on a software renderer, which has no clock to read, is told from a page that drew nothing.
+// A card's clock may answer no query: the integrated AMD Radeon under ANGLE on D3D11 does not, and passes
+// then stops at "every pass read 0.0". Chrome's --force_high_performance_gpu finds no other card where
+// Windows lists that one alone, and gl.finish does not wait for the card in Chrome, so a timer built on it
+// reads ten microseconds for a pass over every pixel. What times a pass there is a readback: readPixels
+// of one pixel, the pass drawn several times over, readPixels again, by performance.now(), which holds for
+// a pass that draws the same picture each time (the composite) and for no other. It is no mode of this
+// script yet (the friction log, "The composite's pass timed on a card whose clock answers nothing").
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

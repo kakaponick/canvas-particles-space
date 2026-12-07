@@ -1,0 +1,363 @@
+#!/usr/bin/env node
+// Every call a scene makes on WebGL, recorded in Node by a stand-in for the context: what proves that a
+// change to the renderer's code (a send written another way, a texture unit by its name, a function moved)
+// hands the graphics card the same commands, with no browser. Run it before and after such a change; equal
+// lines are the proof, and both go into the commit message. scripts/shader_hash.mjs is its other half: the
+// text of the shaders those commands run.
+//
+//   node scripts/gl_calls.mjs                    a line for each scene, then one for all of them
+//   node scripts/gl_calls.mjs --dump <file>      also writes every call, to compare two builds
+//   node scripts/gl_calls.mjs --against <file>   compares with a dump: each scene, and where the first
+//                                                call that differs stands
+//   node scripts/gl_calls.mjs --tree <dir>       records another tree's src/ with this checkout's packages:
+//                                                git archive <commit> src | tar -x -C <dir>
+//   node scripts/gl_calls.mjs --rows             which rows of the uniforms' tables (uniform_rows.ts) the
+//                                                scenes sent, and which they never did
+//   node scripts/gl_calls.mjs --sources <dir>    writes every shader source the scenes hand over, a file
+//                                                to a text, named by its hash: the photons', Sheet Marks'
+//                                                and the step's programs among them, which are joined
+//                                                inside their modules
+//   node scripts/gl_calls.mjs --seen <dir> [--seen <dir> ...]
+//                                                counts the lines of those sources that stand in the
+//                                                folders' files, folder by folder, and prints the lines
+//                                                that stand in none: for a text merged from two that
+//                                                were each compiled (--sources of each, or --dump of
+//                                                shader_hash.mjs), the lines no driver has seen
+//
+// The scene (src/lib/scene.ts) is bundled with the esbuild vite carries and run as a film's render runs it:
+// made for a seed, sized, handed a title and a planet's map, stepped FRAMES times. It reads no store, no
+// window and no clock, so the stand-in is all it needs. SCENES below are settings laid over the defaults:
+// the defaults in both modes and under each lens, every slider at a share of its range, every effect that
+// is off raised, a traced disc; between them they send every row of every table.
+//
+// What is recorded: each call in order, by its name and its arguments. An object of the card is its kind
+// and its number in the order made; an array is its length and the hash of its bytes; a uniform's location
+// is its program and its name. Left out of the order, since it is the code's and not the card's:
+// getUniformLocation, and the text of a shader, which shader_hash.mjs holds (a scene's line gives the count
+// of its sources apart). A name looked up that no shader of its program declares gets no location, as on a
+// card, and is listed.
+//
+// What it does not tell: whether a shader compiles, what a pass costs, what the picture is. Constants are
+// numbers of the stand-in's own but for the two the code adds to (TEXTURE0, COLOR_ATTACHMENT0).
+// scripts/laws/stand_in.mjs is the stand-in a law reads through: it answers and keeps nothing, for what
+// `advance` hands the renderer. This one keeps what the renderer hands the card.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import process from 'node:process'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+const args = process.argv.slice(2)
+function taken (name, valued = true) {
+  const at = args.indexOf(name)
+  if (at < 0) return null
+  return valued ? args.splice(at, 2)[1] : args.splice(at, 1).length > 0
+}
+const dumpTo = taken('--dump')
+const against = taken('--against')
+const tree = path.resolve(taken('--tree') ?? root)
+const rows = taken('--rows', false)
+const sourcesTo = taken('--sources')
+const seenIn = []
+for (let dir = taken('--seen'); dir; dir = taken('--seen')) seenIn.push(dir)
+if (args.length > 0) {
+  console.error('node scripts/gl_calls.mjs [--dump <file>] [--against <file>] [--tree <dir>] [--rows] [--sources <dir>] [--seen <dir> ...]')
+  process.exit(1)
+}
+
+// The steps a scene is taken through, and the particles of every scene but the defaults': enough for
+// every pass to draw, few enough for a second's run
+const FRAMES = 5
+const FEW = 3000
+const SEED = 20261208
+
+const ENTRY = `
+export { createScene } from './src/lib/scene.ts'
+export { useParticleStore } from './src/store/particle_store.ts'
+export { SIMULATION_SETTING_SPECS } from './src/lib/simulation_specs.ts'
+export * as door from './src/lib/webgl_shaders.ts'
+`
+
+async function load () {
+  const fromRoot = createRequire(path.join(root, 'package.json'))
+  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-calls-')), 'scene.mjs')
+  try {
+    await esbuild.build({
+      stdin: { contents: ENTRY, resolveDir: tree, loader: 'ts' },
+      bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
+      nodePaths: [path.join(root, 'node_modules')]
+    })
+    return await import(pathToFileURL(out).href)
+  } finally {
+    fs.rmSync(path.dirname(out), { recursive: true, force: true })
+  }
+}
+
+const hashOf = (bytes, length = 12) => crypto.createHash('sha256').update(bytes).digest('hex').slice(0, length)
+
+// WebGL's constants: a number of its own to each name, the same in every run. The two the code adds to (a
+// unit to TEXTURE0, a target to COLOR_ATTACHMENT0) and the one it tests against are WebGL's own
+const KNOWN = { TEXTURE0: 0x84C0, COLOR_ATTACHMENT0: 0x8CE0, FRAMEBUFFER_COMPLETE: 0x8CD5 }
+const constantOf = name => KNOWN[name] ?? 1000000 + parseInt(hashOf(name, 6), 16)
+const isConstant = key => /^[A-Z][A-Z0-9_]*$/.test(key)
+
+// A WebGL2 context that draws nothing and writes down what it is asked
+function standIn () {
+  const calls = []
+  const sources = []
+  const texts = new Map()
+  const unknown = new Set()
+  const counts = {}
+  const names = new WeakMap()
+  const textOf = new WeakMap()
+  const textsOf = new WeakMap()
+  const made = kind => {
+    counts[kind] = (counts[kind] ?? 0) + 1
+    const object = {}
+    names.set(object, `${kind}#${counts[kind]}`)
+    return object
+  }
+  const written = value => {
+    if (value === null) return 'null'
+    if (value === undefined) return 'undefined'
+    if (typeof value === 'number') return Object.is(value, -0) ? '-0' : String(value)
+    if (typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value)
+    if (ArrayBuffer.isView(value)) {
+      return `${value.constructor.name}[${value.length}]:${hashOf(new Uint8Array(value.buffer, value.byteOffset, value.byteLength))}`
+    }
+    if (value instanceof ArrayBuffer) return `ArrayBuffer[${value.byteLength}]:${hashOf(new Uint8Array(value))}`
+    if (Array.isArray(value)) return `[${value.map(written).join(', ')}]`
+    if (names.has(value)) return names.get(value)
+    if (value.uniform) return `${names.get(value.program)}:${value.uniform}`
+    // A picture handed over (a title's canvas, a planet's map): by its size
+    return `{${Object.keys(value).sort().map(key => `${key}: ${written(value[key])}`).join(', ')}}`
+  }
+  const record = (name, list) => calls.push(`${name}(${list.map(written).join(', ')})`)
+  const extension = name => new Proxy({}, {
+    get (_, key) {
+      if (typeof key !== 'string') return undefined
+      if (isConstant(key)) return constantOf(key)
+      return (...list) => { record(`${name}.${key}`, list); return null }
+    }
+  })
+  const answers = {
+    // A context that cannot be lost by asking, as a film's has none to lose
+    getExtension: ([name]) => name === 'WEBGL_lose_context' ? null : extension(name),
+    getParameter: ([what]) => what === constantOf('MAX_TEXTURE_SIZE') ? 16384 : what === constantOf('MAX_TEXTURE_MAX_ANISOTROPY_EXT') ? 16 : 0,
+    getProgramParameter: () => true,
+    getShaderParameter: () => true,
+    getShaderInfoLog: () => '',
+    getProgramInfoLog: () => '',
+    getAttribLocation: () => 0,
+    getBufferSubData: () => undefined,
+    getError: () => 0,
+    isContextLost: () => false,
+    checkFramebufferStatus: () => KNOWN.FRAMEBUFFER_COMPLETE,
+    fenceSync: () => made('Sync'),
+    clientWaitSync: () => constantOf('CONDITION_SATISFIED')
+  }
+  const canvas = { width: 300, height: 150 }
+  const own = {
+    canvas,
+    get drawingBufferWidth () { return canvas.width },
+    get drawingBufferHeight () { return canvas.height }
+  }
+  const gl = new Proxy(own, {
+    get (object, key) {
+      if (key in object) return object[key]
+      if (typeof key !== 'string') return undefined
+      if (isConstant(key)) return constantOf(key)
+      return (...list) => {
+        if (key === 'shaderSource') {
+          textOf.set(list[0], list[1])
+          calls.push(`shaderSource(${written(list[0])})`)
+          return undefined
+        }
+        if (key === 'getUniformLocation') {
+          const [program, name] = list
+          const base = name.replace(/\[\d+\]$/, '')
+          const declared = new RegExp(`uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+${base}\\b`)
+          if ((textsOf.get(program) ?? []).some(text => declared.test(text))) return { uniform: name, program }
+          unknown.add(`${names.get(program)}:${name}`)
+          return null
+        }
+        if (key === 'attachShader') {
+          const text = textOf.get(list[1]) ?? ''
+          textsOf.set(list[0], [...(textsOf.get(list[0]) ?? []), text])
+          sources.push(hashOf(text))
+          texts.set(hashOf(text), text)
+        }
+        record(key, list)
+        if (key.startsWith('create')) return made(key.slice(6))
+        if (key in answers) return answers[key](list)
+        if (/^(get|is|check)/.test(key)) throw new Error(`the stand-in has no answer for gl.${key}: give it one in answers`)
+        return undefined
+      }
+    }
+  })
+  return { gl, calls, sources, texts, unknown }
+}
+
+// The scenes: settings laid over the defaults
+function scenesOf (defaults, specs) {
+  // Every slider a share of the way along its range, on its step; `only` picks the sliders
+  const along = (share, only = () => true) => {
+    const over = {}
+    for (const [key, spec] of Object.entries(specs)) {
+      if (typeof defaults[key] !== 'number' || !only(key, spec)) continue
+      const stepped = spec.min + Math.round((spec.max - spec.min) * share / spec.step) * spec.step
+      over[key] = Math.min(spec.max, Math.max(spec.min, Number(stepped.toFixed(6))))
+    }
+    return over
+  }
+  // What stands at the foot of its range by default is mostly an effect that is off
+  const off = (key, spec) => defaults[key] === spec.min
+  const few = { numParticles: FEW }
+  // What a traced disc asks of the flows: none tilted, turned to face or round a second hole, none on the sheet
+  const flatDisc = { gridRide: 0, companionSize: 0 }
+  for (const flow of ['flowA', 'flowB', 'flowC']) Object.assign(flatDisc, { [`${flow}Tilt`]: 0, [`${flow}Face`]: 0, [`${flow}Pair`]: -1 })
+  return {
+    'the defaults': {},
+    'the defaults, flat': { threeD: false },
+    'the defaults, the stylized lens': { lensingTraced: false },
+    'the defaults, no lens': { lensingEnabled: false },
+    'every effect that is off raised a third': { ...along(0.34, off), ...few },
+    'the same, flat': { ...along(0.34, off), ...few, threeD: false },
+    'the same, the stylized lens': { ...along(0.34, off), ...few, lensingTraced: false },
+    'every effect that is off raised to its top': { ...along(1, off), ...few },
+    'every slider at a fifth': { ...along(0.2), ...few },
+    'every slider at a half': { ...along(0.5), ...few },
+    'every slider at a half, flat': { ...along(0.5), ...few, threeD: false },
+    'every slider at four fifths': { ...along(0.8), ...few },
+    'every slider at its top': { ...along(1), ...few },
+    'every slider at its foot': { ...along(0), ...few },
+    'a flow round the hole, its disc traced': { flowA: 0.8, ...few },
+    'the traced disc beside every effect it stands with': { ...along(0.34, off), ...few, ...flatDisc }
+  }
+}
+
+// The settings that are clocks: a film moves them, and so does a scene here after its first step
+const CLOCKS = ['blast', 'ringing', 'title', 'titleLeave']
+
+const allTexts = new Map()
+
+function run (m) {
+  const state = m.useParticleStore.getState()
+  const defaults = {}
+  for (const [key, value] of Object.entries(state)) if (typeof value !== 'function') defaults[key] = value
+  const specs = m.SIMULATION_SETTING_SPECS
+  const sprite = { canvas: { width: 640, height: 160 }, width: 640, height: 160, textWidth: 520, textHeight: 90 }
+  const scenes = {}
+  for (const [name, over] of Object.entries(scenesOf(defaults, specs))) {
+    const { gl, calls, sources, texts, unknown } = standIn()
+    const settings = { ...defaults, ...over }
+    const input = { settings, reducedMotion: false, tilt: { x: 0, y: 0 } }
+    const scene = m.createScene(gl, SEED, input)
+    scene.resize(1280, 720, 1, true)
+    if (!scene.ready(true)) throw new Error(`${name}: the scene did not come up`)
+    scene.prepare()
+    scene.placeHole(input)
+    scene.useTitle(sprite)
+    scene.setPlanetMap({ width: 256, height: 128 })
+    for (let frame = 0; frame < FRAMES; frame++) {
+      calls.push(`--- step ${frame}`)
+      if (frame > 0 && name !== 'the defaults') {
+        for (const key of CLOCKS) if (key in specs) settings[key] = Math.min(specs[key].max, settings[key] + specs[key].step * 3)
+      }
+      scene.advance(1, 1 / 60, input)
+    }
+    scene.dispose()
+    scenes[name] = { calls, sources, unknown: [...unknown].sort() }
+    for (const [hash, text] of texts) allTexts.set(hash, text)
+  }
+  return scenes
+}
+
+const count = (calls, word) => calls.filter(call => call.startsWith(word)).length
+const lineOf = (name, scene) => {
+  const { calls } = scene
+  return `${hashOf(calls.join('\n') + '\n' + scene.unknown.join('\n'), 16)}  ${String(calls.length).padStart(5)} calls  ${String(count(calls, 'uniform')).padStart(4)} uniforms  ` +
+    `${String(count(calls, 'draw')).padStart(3)} draws  ${String(scene.sources.length).padStart(2)} sources  ${name}`
+}
+
+const m = await load()
+const scenes = run(m)
+const lines = Object.entries(scenes).map(([name, scene]) => lineOf(name, scene))
+for (const line of lines) console.log(line)
+const all = Object.values(scenes)
+const sum = word => all.reduce((total, scene) => total + (word ? count(scene.calls, word) : scene.calls.length), 0)
+console.log(`${crypto.createHash('sha256').update(lines.join('\n')).digest('hex')}  all ${all.length} scenes: ${sum()} calls, ${sum('uniform')} uniforms sent, ${sum('draw')} draws`)
+const unknown = [...new Set(all.flatMap(scene => scene.unknown))]
+if (unknown.length > 0) console.log(`looked up, and declared by no shader of its program: ${unknown.join(', ')}`)
+
+if (dumpTo) fs.writeFileSync(dumpTo, JSON.stringify(scenes))
+
+if (sourcesTo) {
+  fs.mkdirSync(sourcesTo, { recursive: true })
+  for (const [hash, text] of allTexts) fs.writeFileSync(path.join(sourcesTo, `${hash}.glsl`), text)
+  console.log(`${allTexts.size} shader sources written to ${sourcesTo}`)
+}
+
+if (seenIn.length > 0) {
+  const linesOf = text => text.replace(/\r/g, '').split('\n')
+  const folders = seenIn.map(dir => new Set(fs.readdirSync(dir).flatMap(name => linesOf(fs.readFileSync(path.join(dir, name), 'utf8')))))
+  const found = seenIn.map(() => 0)
+  const unseen = new Set()
+  let total = 0
+  for (const text of allTexts.values()) {
+    for (const line of linesOf(text)) {
+      total++
+      const at = folders.findIndex(lines => lines.has(line))
+      if (at < 0) unseen.add(line)
+      else found[at]++
+    }
+  }
+  console.log(`${allTexts.size} sources, ${total} lines: ${seenIn.map((dir, i) => `${found[i]} in ${dir}`).join(', then ')}; ${unseen.size} in none`)
+  for (const line of unseen) console.log(`  ${line}`)
+  if (unseen.size > 0) process.exitCode = 1
+}
+
+if (rows) {
+  const sent = new Set()
+  for (const scene of all) {
+    for (const call of scene.calls) {
+      const found = /^uniform\w+\(\w+#\d+:(u_\w+)/.exec(call)
+      if (found) sent.add(found[1])
+    }
+  }
+  let total = 0
+  const never = []
+  for (const [table, value] of Object.entries(m.door)) {
+    // The composite's table is its parts' joined, counted once
+    if (!table.endsWith('_ROWS')) continue
+    for (const row of Object.keys(value)) {
+      total++
+      if (!sent.has(`u_${row}`)) never.push(`${table}.${row}`)
+    }
+  }
+  console.log(`${sent.size} uniforms sent by name; of the tables' ${total} rows ${total - never.length} sent${never.length > 0 ? `, never: ${never.join(', ')}` : ''}`)
+}
+
+if (against) {
+  const before = JSON.parse(fs.readFileSync(against, 'utf8'))
+  let differ = 0
+  for (const name of new Set([...Object.keys(before), ...Object.keys(scenes)])) {
+    const one = before[name]?.calls ?? []
+    const two = scenes[name]?.calls ?? []
+    let at = 0
+    while (at < one.length && at < two.length && one[at] === two[at]) at++
+    if (at === one.length && at === two.length) continue
+    differ++
+    console.log(`DIFFERS  ${name}: at call ${at} of ${one.length} in ${against} and ${two.length} here`)
+    for (let i = Math.max(0, at - 1); i < at + 2; i++) {
+      console.log(`  ${i === at ? '>' : ' '} there: ${(one[i] ?? '(no call)').slice(0, 160)}`)
+      console.log(`  ${i === at ? '>' : ' '}  here: ${(two[i] ?? '(no call)').slice(0, 160)}`)
+    }
+  }
+  console.log(differ === 0 ? `the same calls in the same order as ${against}` : `${differ} scenes differ from ${against}`)
+  if (differ > 0) process.exit(1)
+}

@@ -8,8 +8,11 @@
 // stands; a frame hands over a few uniforms and one instanced draw. Off (Photons 0), nothing of it is
 // traced, bound or drawn
 
-import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, STROKE_REACH, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
+import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
+import { MODERN_VERTEX, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
+import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
+import { TEXTURE_UNITS } from './texture_units'
 import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_SAMPLES, PHOTON_TICK, tracePhotons } from './photons'
 import { MEASURE_GLSL, mediumRadius } from './light_front'
 import { createSceneColor, type SceneColor } from './scene_color'
@@ -19,8 +22,6 @@ import { createSceneColor, type SceneColor } from './scene_color'
 // rim by its angle squared over 8 of the rim's radius: 16 keep the default trail of 2 radii within a
 // fifth of a percent of it, and a trail a whole turn long, 6.3 radii, within 2%, where its corners show
 const PHOTON_PIECES = 16
-// The texture unit the table stands on, beside the renderer's fixed ones (0 to 11)
-export const PHOTON_TEXTURE_UNIT = 12
 
 const photonVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
@@ -245,7 +246,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   }
 
   const texture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + PHOTON_TEXTURE_UNIT)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
@@ -253,7 +254,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   gl.activeTexture(gl.TEXTURE0)
   gl.useProgram(program)
-  gl.uniform1i(u.table.location, PHOTON_TEXTURE_UNIT)
+  gl.uniform1i(u.table.location, TEXTURE_UNITS.photons)
 
   // The table on the main thread, grown to the most photons asked for so far; the rows the texture holds; what
   // it was traced for (NaN: nothing yet)
@@ -272,13 +273,13 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     const x = photons.traceX
     const y = photons.traceY
     // The photons, the beams and the field's circle each have a table on this one unit: each binds its own
-    gl.activeTexture(gl.TEXTURE0 + PHOTON_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.activeTexture(gl.TEXTURE0)
     if (x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion) {
       if (table.length < count * PHOTON_COLUMNS * 2) table = new Float32Array(count * PHOTON_COLUMNS * 2)
       fill(table, count, photons)
-      gl.activeTexture(gl.TEXTURE0 + PHOTON_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
       if (count !== rows) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, PHOTON_COLUMNS, count, 0, gl.RG, gl.FLOAT, table, 0)
         rows = count

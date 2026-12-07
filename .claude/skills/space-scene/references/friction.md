@@ -418,17 +418,60 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: before driving a page just opened, wait until `window.space.readout().fps` is above 0, then replay.
 - Where: `src/components/particle_canvas.tsx` (`awaitPrograms`), `src/lib/scene_api.ts`.
 
+### The composite's pass timed on a card whose clock answers nothing (2026-12-07)
+- Wanted / got: the composite's microseconds for two builds whose shader differs only in names, as
+  `bench.mjs passes` gives them; the bench's browser drew on the integrated card again and stopped at
+  "every pass read 0.0". Chrome's `--force_high_performance_gpu`, the fix the entry below names as untried,
+  left it on the same card. A mode that waited for each draw with `gl.finish` read 10 us for the composite
+  of a 1920x1080 frame: in Chrome `finish` does not wait for the card.
+- Cause: the integrated card is the one Windows lists on this machine now ("The pass bench read 0.0 for
+  every pass", below), and a WebGL call returns when its command is queued, not when it is drawn; only a
+  read of the pixels waits.
+- Now: the one pass that writes every pixel can be timed by reading back. A copy of `pass_timer.js` in
+  which the composite's draw is `readPixels` of one pixel, the draw eight times over (it changes nothing
+  the second time), `readPixels` again, by `performance.now()`; a copy of `bench.mjs` loads it in place of
+  the timer and prints as before. It tells nothing of a pass that moves state (the step) or adds light (the
+  stamp). Two things made its rounds worth little (`docs/frame_cost.md`, "Names for the packed uniforms"):
+  the "after" build was frozen two commits before the change was finished, so its four rounds were of
+  another build; and each run took a turn of its own, with another agent's job on the card between a
+  control and its changed build, where the two rounds of the finished change read 1.8 times the control's
+  with the same calls and the same shaders once the names are put back. So freeze the build after the last
+  edit, check its commit, and name the builds several times in one turn (`passes a b a b a b`). Still
+  missing: the readback as a mode of the bench, and a card with a clock.
+- Where: `scripts/bench.mjs passes` (`openBrowser`), `scripts/pass_timer.js` (`timed`).
+
+### A text with a backslash written through a heredoc, again (2026-12-08)
+- Wanted / got: a splice script written with `cat > file <<'EOF'`, holding `replace(/\\r/g, '')` inside a
+  template literal; the script it wrote had a carriage return and a line break in the middle of a line, and
+  `node` refused it.
+- Cause: the Bash tool halves `\\` before the shell runs, quoted heredoc included (the global
+  instructions say so); a script that writes another script wants its backslashes doubled, which is where
+  the rule is forgotten.
+- Now: any text with a backslash goes to disk with the Write tool, a script that writes a script included;
+  a heredoc is for text with none.
+- Where: the Bash tool of this machine; `scripts/gl_calls.mjs` was the file.
+
+### A piped grep refused in a worktree under the home folder (2026-12-07)
+- Wanted / got: `grep -n ... src/lib/a.ts src/lib/b.ts | grep -v ...` from a T3 worktree; "Blocked by
+  secret-guard: a content search rooted at your home directory can print the secret store", twice in one
+  task, for searches that named their files.
+- Cause: the worktree stands under the home folder (`~/.t3/worktrees/...`), and the guard reads the
+  second `grep` of a pipe, which names no file, as a search of the folder the shell is in.
+- Now: one search a call with the Grep tool, or a filter that is no `grep` (`awk '/a/ && !/b/'`).
+- Where: the `secret-guard` hook of the machine; any worktree under the home folder.
+
 ### Reading the step's shader to audit its laws (2026-12-07)
 - Wanted / got: `field_step.ts` read in two calls of 1 100 lines, sent beside three subagents; both reads
   were refused as over 25 000 tokens, and the refusal came back only with the subagents, twelve minutes on.
-- Cause: the file was 2 455 lines of long lines, about 54 000 tokens. `scene.ts`, `webgl_shaders.ts`,
-  `particle_renderer.ts` and `film.ts` are as long or longer.
+- Cause: the file was 2 455 lines of long lines, about 54 000 tokens. `scene.ts`, `particle_renderer.ts`
+  and `film.ts` are as long or longer, and `webgl_shaders.ts` was.
 - Now: the step is cut (`field_step.ts` joins `src/lib/step_*.ts`, none over 400 lines, and its header maps
-  each function to its part): read the part. For the other four take an outline first (`grep -n "^export
+  each function to its part), and so are the renderer's shaders (`webgl_shaders.ts` says where each is):
+  read the part. For the other three take an outline first (`grep -n "^export
   \|^  void \|^  float \|^  vec"`), then read by function in pieces of 350 to 560 lines, and never send a
   first read of such a file beside a long call. Still missing: those files cut into parts
-  (`docs/physics_plan/g_structure.md`, G6 and G7).
-- Where: `src/lib/scene.ts`, `webgl_shaders.ts`, `particle_renderer.ts`, `film.ts`.
+  (`docs/physics_plan/g_structure.md`, G6).
+- Where: `src/lib/scene.ts`, `particle_renderer.ts`, `film.ts`.
 
 ### The page bench told nothing on a busy card, and built no commit (2026-12-06)
 - Wanted / got: the main thread a frame of master against the commit two changes back, to see whether they
@@ -466,8 +509,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   bench's browser on the integrated card, and Windows listed that card alone (`Get-CimInstance
   Win32_VideoController`), so no flag could have found the RTX 3070. Still missing: the discrete card back
   in the machine, then Windows' graphics preference for the Chrome the bench starts (not tried: it is the
-  operator's setting); and the composite's and the stamp's time on a card with no clock, which nothing
-  gives yet.
+  operator's setting); and the stamp's time on a card with no clock, which nothing gives yet (the
+  composite's: by reading back, the entry "The composite's pass timed on a card whose clock answers
+  nothing").
 - Where: `scripts/bench.mjs passes` (`openBrowser`, `firstFrame`), `scripts/pass_timer.js`,
   `scripts/step_pair.mjs`.
 
@@ -534,7 +578,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   its knob is kept: build master's code in the same worktree (`git stash`, `pnpm build`, copy `dist`), then
   `bench.mjs passes <one dist>` for each build in turn, five times, and compare the medians. Two builds named
   in one run gave 0.0 for the second half the time, and a single pair differs by more than the effect.
-- Where: `neutronStar`, `planetBody`, `starShade` and the ring's block in `src/lib/webgl_shaders.ts`;
+- Where: `neutronStar`, `planetBody` and the ring's block in `src/lib/composite_bodies.ts`, `starShade` in
+  `composite_sky.ts`;
   `docs/frame_cost.md`, "Constants that stay constants".
 
 ### The pass bench timed beside the operator's screen (2026-12-05)
@@ -869,7 +914,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   `evaluate_script` with an async function that imports `/src/lib/field_step.ts` and
   `/src/lib/webgl_shaders.ts`, builds `fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL)` and reads
   `getShaderInfoLog` from a WebGL2 context of its own. Still missing: the log in the failure message.
-- Where: `createProgram` in `src/lib/webgl_shaders.ts`, the film server's start.
+- Where: `createProgram` in `src/lib/gl_program.ts`, the film server's start.
 
 ### `space.mjs guide` in a fresh worktree (2026-11-28)
 - Wanted / got: the film format from `space.mjs guide` in a new worktree; it stopped with "has no index.html".

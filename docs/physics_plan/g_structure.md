@@ -1,17 +1,20 @@
 # G. Structure: one thought in one place
 
 Two faults run through the code. One thought is held in several places (two engines, two holes, a law in
-GLSL and again in TypeScript), or several thoughts lie in one place (`advance`, the composite). The files
-that hold them are 2 400 to 3 350 lines: none is read in one call.
+GLSL and again in TypeScript), or several thoughts lie in one place (`advance`). The files that hold
+them (`scene.ts`, `particle_renderer.ts`, `film.ts`) are 2 400 to 2 950 lines: none is read in one call.
 
-The step was the third such place and is cut: `field_step.ts` joins the shader from its parts
+The step was such a place and is cut: `field_step.ts` joins the shader from its parts
 (`src/lib/step_*.ts`, none over 400 lines), and its header maps each function to its part. Where a package
-below or a source names `field_step.ts`, it means the step: find the symbol in its part.
+below or a source names `field_step.ts`, it means the step: find the symbol in its part. The renderer's
+shaders were another, and are cut by subject: `webgl_shaders.ts` says where each is, and a source that
+names it means the part.
 
-Two of these packages (G6, G7) begin with a cut that changes no behaviour, proven by the shader's
-text or the frame's numbers being the same before and after, as the step's was (`node
+One of these packages (G6) begins with a cut that changes no behaviour, proven by the shader's
+text or the frame's numbers being the same before and after, as the step's and the composite's were (`node
 scripts/shader_hash.mjs` prints the hash of every shader source the renderer is given, `node
-scripts/step_hash.mjs` those of the step's module). Take those cuts before the packages of E and
+scripts/step_hash.mjs` those of the step's module, `node scripts/gl_calls.mjs` that of every call a scene
+makes on the card, taken in Node). Take that cut before the packages of E and
 F that edit the same files, and when no other worktree has the file changed (`git worktree list`, then
 `git diff master...<branch> --stat`).
 
@@ -58,8 +61,8 @@ Sources: step 1.4, light 1.5.
 
 - **Now.** `place.w` is the share of the flight speed and also the particle's kind (above 0, 0, -1, -2, -3
   and below); `look.y` is a rank plus `CLAIMED`; the signs of `style.y` and `deposit.z` are a layer and a
-  hole. The tests are bare comparisons all over the step. The composite has the same habit: `u_trace.x ==
-  0.0` is the stylized lens, `u_sheetWell.w < 1.0` a hole and not a star, `u_turnX.w > 0.0` is 3D.
+  hole. The tests are bare comparisons all over the step. The composite has the same habit: `u_trace_camera ==
+  0.0` is the stylized lens, `u_sheetWell_star < 1.0` a hole and not a star, `u_turnX_focal > 0.0` is 3D.
 - **Target.** One block of the step names the kinds and holds every test and every write: `isFlight()`,
   `isOrbit()`, `isDebris()`, `onSheet()`, `onLine()`, `setKind()`. It grows out of `KINDS_GLSL` in
   `step_record.ts`, which holds the four marks (`SHEET_PLACE`, `LINE_PLACE`, `GAS_LEAST`, `CLAIMED`) as
@@ -71,18 +74,19 @@ Sources: step 1.4, light 1.5.
 
 ### G4. The step reads the sheet's uniforms by name
 
-Sources: step 1.6; registry 10. Waits for G7. What is left of "The step in parts": its cut, its structs
-and the names of its own packed uniforms are in.
+Sources: step 1.6; registry 10. What is left of "The step in parts": its cut, its structs
+and the names of its own packed uniforms are in, and so are the names it waited for, the sheet's rows.
 
 - **Now.** A packed uniform the step declares is named once, by a list of the part that reads it (`packed`
-  in `step_numbers.ts`: `u_shape`, `u_gas`, `u_paletteSize`). The sheet's uniforms are declared in
-  `SHEET_GLSL` and `RIDE_GLSL` of `sheet_glsl.ts`, their components told by a comment, and
-  `step_sheet.ts` reads four of them by letter: `u_sheetWell.x` and `.w`, `u_sheetWell2.xy` and `.w`.
-  `u_ride` has two lists: `RIDE` in `step_sheet.ts`, which the step reads by (`ride_share`, `ride_unit`,
-  `ride_seen`) and `fillRide` packs by, and the comment at its declaration, which `RIDE_GLSL`, the flows'
-  shader (`line_shaders.ts`) and `particle_renderer.ts` go by.
-- **Target.** G7's table names those uniforms where they are declared and sent (`sendSheet`). The step
-  then reads the wells by its names, and `RIDE` gives way to its row for `u_ride`.
+  in `step_numbers.ts`: `u_shape`, `u_gas`, `u_paletteSize`). The sheet's uniforms are rows of
+  `SHEET_ROWS` and `RIDE_ROWS` (`sheet_glsl.ts`), which name each component where it is declared
+  (`u_sheetWell_throat`, `u_ride_share`) and where it is sent (`sendSheet`); `step_sheet.ts` still reads
+  four of them by letter: `u_sheetWell.x` and `.w`, `u_sheetWell2.xy` and `.w`. `u_ride` has two lists:
+  `RIDE` in `step_sheet.ts`, which the step reads by (`ride_share`, `ride_unit`, `ride_seen`) and
+  `fillRide` packs by, and its row of `RIDE_ROWS`, which `RIDE_GLSL`, the flows' shader
+  (`line_shaders.ts`) and `particle_renderer.ts` go by.
+- **Target.** The step reads the wells by the rows' names, and `RIDE` gives way to its row for `u_ride`.
+  A line given a name is a line no driver has compiled: it lands once a browser has compiled the step.
 - **Done when.** `grep -nE "u_sheetWell2?\.[xyzw]" src/lib/step_*.ts` finds nothing, and `u_ride`'s numbers
   are named in one module.
 - **Not checked: needs a browser.** What the step's structs were landed without, each open until taken
@@ -109,13 +113,13 @@ title's layout for G6, and taking a feature out for the operator's decision Q4.
   title's sprite being handed to the scene (CLAUDE.md, "The modules the scene reaches are laws or show").
   What is left of the show among the laws stands inside the joints. In the step (`field_step.ts`,
   `field_feedback.ts`): the shape the field gathers into and its census, with its numbers among the step's
-  own (`ShapeStep` in `StepSettings`, `particle_simulation.ts`: the third import of `WAITING` in the
+  own (`ShapeStep` in `StepSettings`, `particle_simulation.ts`: the one import of `WAITING` in the
   script). In the composite (`webgl_shaders.ts`): the title's dust, the cosmic web, the primordial plasma,
   the white hole, the film look, and the stylized lens, eight knobs that do nothing under the traced lens.
   In `advance`: the title's layout. The sheet's two programs (`photon_program.ts`, `marks_program.ts`), laws,
-  import the composite's module for the program builders and the sheet's GLSL: the other two of `WAITING`.
+  import parts that are laws: the program builders (`gl_program.ts`), the stroke's and the sheet's GLSL.
 - **Target.** Each part G4 and G7 cut out has its line in the script as a law or as show, and `WAITING` is
-  empty: the sheet's programs import parts that are laws; the shape's numbers travel beside the step's, from
+  empty: the shape's numbers travel beside the step's, from
   a module of the shape, and a joint hands them to the step. The title's layout is a function of the title's
   module that a stage of `advance` calls (with G6). Nothing is taken out without Q4.
 - **Done when.** `WAITING` in `scripts/scene_kinds.mjs` is empty, and its joints are `scene.ts`, the renderer
@@ -140,25 +144,44 @@ Sources: bodies 1.1, 1.7, 3.4, 3.5; registry 10.
   thread, a mean over 600 frames of the default scene in a lab page, is no higher than before (both
   numbers in the commit).
 
-### G7. The composite in parts, its uniforms and units by name
+### G7. The photons' and Sheet Marks' uniforms by name
 
-Sources: light 1.1, 1.7; registry 4, 10.
+Sources: light 1.7; registry 10.
 
-- **Now.** The composite's fragment shader is 1 720 lines with 226 uniforms, its `main` 600. The lens,
-  the shadows and the rings are interleaved with the title's dust, the nebula, the web and the film. 106
-  `vec4` uniforms name their components in a comment; the Horizon Grid's numbers lie in four of them and
-  are put together at the call; `SHEET_GLSL` has 13, some marked unused, and nothing checks `sendSheet`'s
-  order against them. The 23 texture units are numbers written in five files, with the list in CLAUDE.md
-  as their only index.
-- **First, the cut that changes nothing.** The text in modules, as `KERR_GLSL` already is: the sky, the
-  lens, the bodies, the waves, the show, the finish. The joined string is the same, byte for byte.
-- **Then.** A packed uniform is a row of a table (its name, its components' names) that writes both the
-  shader's names and the call that sends it. The units are one object in one module, checked for a number
-  used twice; CLAUDE.md points at it.
-- **Read first.** The friction log, "Constants of the composite turned into uniforms cost a scene that
-  draws none of them".
-- **Done when.** The hash of each joined source is equal before and after the cut; `grep -nE
-  "_TEXTURE_UNIT = [0-9]+" src/lib` finds one module; the composite's pass is no slower.
+- **Now.** The renderer's programs take their packed uniforms from rows (`src/lib/uniform_rows.ts`): a row
+  declares the vector, gives the GLSL a name for each component and types its send, and tsc refuses a
+  value sent in another's place. Two programs built in modules of their own do not: the photons'
+  (`photon_program.ts`) and Sheet Marks' (`marks_program.ts`) declare twenty `vec4` uniforms whose
+  components a comment names, most with a component nothing reads, and send them through a setter of their own
+  (`set(u.run, ...)`). Their shaders read the sheet's uniforms by letter eleven times (`u_sheetWell.x`), as
+  the field's step does (G4 names the step's). Four lines of `grid_shaders.ts` read a row by letter as well
+  (`u_flash.yz` twice, `u_flashField.x` and `.y`, `u_sheetWell.x`): A1 and B5 landed them while the rows
+  were on a branch, and they stand as their agents compiled them.
+- **Target.** Each program's packed uniforms are rows of a table in its module, declared by
+  `declareRows` and sent by name. `rowUniforms` and `put2` to `put4` stand in
+  `particle_renderer.ts` today: they and the setters under them move to a module both programs import.
+  The sheet's uniforms are read by their names (`u_sheetWell_throat`), in `grid_shaders.ts` too. A
+  component nothing reads is `''`.
+- **Keep.** A line given a name is a line no driver has compiled, though the preprocessor makes it the
+  line it was: it lands once a browser has compiled its program. Prove the change as the composite's was
+  (the commit of 08.12.2026 that named the composite's says how): the names put back to letters and the
+  code line for line the same, from `node scripts/shader_hash.mjs --dump` and, for these two programs,
+  whose sources are joined inside their modules, `node scripts/gl_calls.mjs --sources`; and
+  `node scripts/gl_calls.mjs` printing the same lines before and after, which says the card is sent the
+  same calls.
+- **Done when.**
+  - `grep -nE "uniform vec[234] u_" src/lib/photon_program.ts src/lib/marks_program.ts` finds only
+    vectors that are one thing throughout.
+  - `grep -rnE "u_(sheet|flash)[A-Za-z0-9]*\.[xyzw]" src/lib` finds `field_step.ts` and the step's parts
+    alone, or nothing once G4 has named the step's.
+  - The composite's pass is no slower with its uniforms named than it was with their letters. Not checked:
+    needs a browser. The rounds taken before browsers were closed to agents do not settle it
+    (`docs/frame_cost.md`, "Names for the packed uniforms"): four of an earlier build of the names read
+    it level with the control, two of the build that landed read it 1.8 times the control's, on a card
+    other agents' jobs shared, and no round was taken after. What says the card's work is the same: its
+    calls (`gl_calls.mjs`, the same lines as master's) and its shaders once the preprocessor has put the
+    letters back. Take master's build and the build before the names in one turn of the bench, each
+    named three times.
 
 ### G8. One text for a law
 
@@ -193,7 +216,8 @@ Sources: step 1.7, light 3.6, bodies 3.3.
   category's Fine Tuning, the audit); a constant that frame time, memory or precision holds, with the
   comment that says which; a consequence of a law, taken from `units.ts` (A1) or worked out. A number of
   the step joins `STEP_KEYS`; an effect's own goes in the effect's packed uniform, sent while it is on.
-- **Read first.** The same friction entry as G7: a constant turned into a uniform is not free.
+- **Read first.** The friction log, "Constants of the composite turned into uniforms cost a scene that
+  draws none of them": a constant turned into a uniform is not free.
 - **Done when.** Each number the three sources list is one of the three, and the passes the new uniforms
   join are no slower.
 

@@ -3,8 +3,61 @@
 // surface (grid_shaders.ts); the field's step, the flows, the photons and Sheet Marks lay things on it;
 // the lattice and the Lensed Grid follow the same well. space_grid.ts sends the numbers (sendSheet)
 
+import { declareRows, type UniformRows } from './uniform_rows'
+
 // How deep the sheet lies, how far a node of the lattice is pulled in and how far the Lensed Grid is drawn in,
 // at a distance from a black hole; one text, so the three follow the same law
+// The sheet's packed uniforms (uniform_rows.ts), which sendSheet in space_grid.ts sends: a row's components
+// in the order they are packed
+export const SHEET_ROWS = {
+  // The sheet's pose: where its camera sends the plane's first direction, its focal length
+  sheetU: ['to.x', 'to.y', 'to.z', 'focal'],
+  // Where the sheet's camera sends the plane's second direction, the nearest it draws
+  sheetV: ['to.x', 'to.y', 'to.z', 'near'],
+  // Where the sheet's camera sends the way the wells go down, the x of its picture's centre
+  sheetN: ['to.x', 'to.y', 'to.z', 'centreX'],
+  // Where the plane's place over the main hole stands, the y of its picture's centre; the hole is at its
+  // well's bottom
+  sheetO: ['at.x', 'at.y', 'at.z', 'centreY'],
+  // The main hole's well: its throat's radius, its depth there, the depth the hole stands at, a star's
+  // surface in throat radii (0 = a hole)
+  sheetWell: ['throat', 'depth', 'stands', 'star'],
+  // A second hole's well: where it falls on the plane from the main hole, its radius and depth (0 = none)
+  sheetWell2: ['at.x', 'at.y', 'radius', 'depth'],
+  // A ringing hole's wave on the sheet: height (0 = none), seconds since it left the hole, angular frequency,
+  // 1 / decay time
+  sheetWave: ['height', 'since', 'omega', 'decay'],
+  // The ringing hole's wave: the radius beyond which it weakens, how far it travels a second
+  sheetWaveSpread: ['edge', 'speed', '', ''],
+  // The ringing hole's oval: cosine and sine of twice the angle on the sheet the oval's long axis had as the ringing began, the way it
+  // turns there (1, -1; 0 = it wobbles in place)
+  sheetWaveTurn: ['cos', 'sin', 'spin', ''],
+  // The pair's spiral wave: height (0 = none), the pair's angle on the sheet, turn of its arms per unit of
+  // distance, radius beyond which it weakens
+  sheetPairWave: ['height', 'angle', 'pitch', 'edge'],
+  // The centre the pair turns around, from the main hole
+  sheetPairAt: ['at.x', 'at.y', '', ''],
+  // Once the two are one: seconds since then (negative = not yet), how far the wave travels a second, seconds
+  // the old wave takes to give way to the new
+  sheetPairFront: ['since', 'speed', 'soft', ''],
+  // The share of the way the wells are drawn from slowed time to curved space (Well Shape), the sheet's edge,
+  // where the well of space stands at no depth, from the main hole
+  sheetShape: ['space', 'rim', '', '']
+} as const satisfies UniformRows
+
+// The packed uniforms of what rides on the sheet (uniform_rows.ts): a row's components in the order they
+// are packed
+export const RIDE_ROWS = {
+  // The share of the way a particle is laid on the sheet (0 = none), the half thickness of the slab whose
+  // particles ride, the plane's units in a CSS pixel, how far the sheet is seen by the scene's own camera
+  // (0-1)
+  ride: ['share', 'slab', 'unit', 'shared'],
+  // The share of the slab the ride fades over, the slab's half thickness on the side the well goes down as a
+  // multiple of the other's, the share of the sheet's waves the riders go with, the most of a stroke nearer
+  // than the near plane that is cut there rather than dropped
+  rideShape: ['soft', 'far', 'wave', 'cut']
+} as const satisfies UniformRows
+
 export const DENT_GLSL = `  // How deep the sheet lies at a distance from a black hole whose shadow has the radius "edge", as a
   // share of its depth at the shadow's edge. The sheet is drawn in the picture's own measure: a point of
   // it stands where light passing the hole at that distance is seen, and lies as deep as time is slowed at
@@ -28,19 +81,7 @@ export const DENT_GLSL = `  // How deep the sheet lies at a distance from a blac
 // in the plane's units, along its two directions; the surface lies that deep in the wells along the way the
 // plane faces; the pose takes it into the space of the camera that sees the sheet (right, down, ahead) and
 // draws it there. Lengths are in the plane's units (space_grid.ts), screen places in CSS pixels
-export const SHEET_GLSL = `  uniform vec4 u_sheetU;      // the sheet's pose: where its camera sends the plane's first direction, its focal length
-  uniform vec4 u_sheetV;      // where it sends the second, the nearest it draws
-  uniform vec4 u_sheetN;      // where it sends the way the wells go down, the x of its picture's centre
-  uniform vec4 u_sheetO;      // where the plane's place over the main hole stands, the y of its picture's centre; the hole is at its well's bottom
-  uniform vec4 u_sheetWell;   // the main hole's well: its throat's radius, its depth there, the depth the hole stands at, a star's surface in throat radii (0 = a hole)
-  uniform vec4 u_sheetWell2;  // a second hole's well: where it falls on the plane from the main hole, its radius and depth (0 = none)
-  uniform vec4 u_sheetWave;   // a ringing hole's wave on the sheet: height (0 = none), seconds since it left the hole, angular frequency, 1 / decay time
-  uniform vec4 u_sheetWaveSpread; // radius beyond which it weakens, how far it travels a second; unused
-  uniform vec4 u_sheetWaveTurn;   // cosine and sine of twice the angle on the sheet the oval's long axis had as the ringing began, the way it turns there (1, -1; 0 = it wobbles in place), unused
-  uniform vec4 u_sheetPairWave;   // the pair's spiral wave: height (0 = none), the pair's angle on the sheet, turn of its arms per unit of distance, radius beyond which it weakens
-  uniform vec4 u_sheetPairAt;     // the centre the two turn around, from the main hole; unused
-  uniform vec4 u_sheetPairFront;  // once the two are one: seconds since then (negative = not yet), how far the wave travels a second, seconds the old wave takes to give way to the new; unused
-  uniform vec4 u_sheetShape;  // the share of the way the wells are drawn from slowed time to curved space (Well Shape), the sheet's edge, where the well of space stands at no depth, from the main hole; unused
+export const SHEET_GLSL = `${declareRows(SHEET_ROWS)}
 
 ${DENT_GLSL}
   // dent() for the well of a star instead of a hole, its surface seen "star" throat radii from its middle
@@ -99,15 +140,15 @@ ${DENT_GLSL}
   // way from the well of slowed time to the well of curved space
   float sheetDent (float away, float edge, float star) {
     float slow = sheetSlow(away, edge, star);
-    return u_sheetShape.x > 0.0 ? mix(slow, sheetSpace(away, edge, star, u_sheetShape.y), u_sheetShape.x) : slow;
+    return u_sheetShape_space > 0.0 ? mix(slow, sheetSpace(away, edge, star, u_sheetShape_rim), u_sheetShape_space) : slow;
   }
 
   // How deep the wells lie at a place of the plane
   float sheetDepth (vec2 at) {
     float depth = 0.0;
-    if (u_sheetWell.y > 0.0) depth = u_sheetWell.y * sheetDent(length(at), u_sheetWell.x, u_sheetWell.w);
+    if (u_sheetWell_depth > 0.0) depth = u_sheetWell_depth * sheetDent(length(at), u_sheetWell_throat, u_sheetWell_star);
     // A second black hole dents the sheet the same way, and the dents add up
-    if (u_sheetWell2.w > 0.0) depth += u_sheetWell2.w * sheetDent(length(at - u_sheetWell2.xy), u_sheetWell2.z, 0.0);
+    if (u_sheetWell2_depth > 0.0) depth += u_sheetWell2_depth * sheetDent(length(at - u_sheetWell2_at), u_sheetWell2_radius, 0.0);
     return depth;
   }
 
@@ -125,31 +166,31 @@ ${DENT_GLSL}
   // turns. The composite pass slides the sky by the same waves
   float sheetWave (vec2 fromHole) {
     float depth = 0.0;
-    if (u_sheetPairWave.x > 0.0) {
-      vec2 fromPair = fromHole - u_sheetPairAt.xy;
+    if (u_sheetPairWave_height > 0.0) {
+      vec2 fromPair = fromHole - u_sheetPairAt_at;
       float pairDist = length(fromPair);
-      float turn = 2.0 * (u_sheetPairWave.z * pairDist - u_sheetPairWave.y);
-      float height = u_sheetPairWave.x * sheetReach(pairDist, u_sheetPairWave.w);
-      if (u_sheetPairFront.x >= 0.0) height *= smoothstep(-u_sheetPairFront.z, u_sheetPairFront.z, pairDist / u_sheetPairFront.y - u_sheetPairFront.x);
+      float turn = 2.0 * (u_sheetPairWave_pitch * pairDist - u_sheetPairWave_angle);
+      float height = u_sheetPairWave_height * sheetReach(pairDist, u_sheetPairWave_edge);
+      if (u_sheetPairFront_since >= 0.0) height *= smoothstep(-u_sheetPairFront_soft, u_sheetPairFront_soft, pairDist / u_sheetPairFront_speed - u_sheetPairFront_since);
       depth += height *
         ((fromPair.x * fromPair.x - fromPair.y * fromPair.y) * cos(turn) - 2.0 * fromPair.x * fromPair.y * sin(turn)) / max(pairDist * pairDist, 0.0001);
     }
-    if (u_sheetWave.x > 0.0) {
+    if (u_sheetWave_height > 0.0) {
       float r = length(fromHole);
-      float emitted = u_sheetWave.y - r / u_sheetWaveSpread.y;
-      float quarter = 1.5707963 / u_sheetWave.z;
-      if (emitted > (u_sheetWaveTurn.z == 0.0 ? 0.0 : -quarter)) {
+      float emitted = u_sheetWave_since - r / u_sheetWaveSpread_speed;
+      float quarter = 1.5707963 / u_sheetWave_omega;
+      if (emitted > (u_sheetWaveTurn_spin == 0.0 ? 0.0 : -quarter)) {
         float cos2 = (fromHole.x * fromHole.x - fromHole.y * fromHole.y) / max(r * r, 0.0001);
         float sin2 = 2.0 * fromHole.x * fromHole.y / max(r * r, 0.0001);
-        float phase = u_sheetWave.z * emitted;
+        float phase = u_sheetWave_omega * emitted;
         float along;
-        if (u_sheetWaveTurn.z == 0.0) {
+        if (u_sheetWaveTurn_spin == 0.0) {
           along = sin(phase) * cos2;
         } else {
-          along = (cos2 * u_sheetWaveTurn.x + sin2 * u_sheetWaveTurn.y) * cos(phase) + u_sheetWaveTurn.z * (sin2 * u_sheetWaveTurn.x - cos2 * u_sheetWaveTurn.y) * sin(phase);
+          along = (cos2 * u_sheetWaveTurn_cos + sin2 * u_sheetWaveTurn_sin) * cos(phase) + u_sheetWaveTurn_spin * (sin2 * u_sheetWaveTurn_cos - cos2 * u_sheetWaveTurn_sin) * sin(phase);
           along *= smoothstep(-quarter, quarter, emitted);
         }
-        depth += u_sheetWave.x * exp(-max(emitted, 0.0) * u_sheetWave.w) * sheetReach(r, u_sheetWaveSpread.x) * along;
+        depth += u_sheetWave_height * exp(-max(emitted, 0.0) * u_sheetWave_decay) * sheetReach(r, u_sheetWaveSpread_edge) * along;
       }
     }
     return depth;
@@ -157,12 +198,12 @@ ${DENT_GLSL}
 
   // A point of the surface, at a place of the plane and a depth, in the space of the sheet's camera
   vec3 sheetSeen (vec2 at, float depth) {
-    return u_sheetU.xyz * at.x + u_sheetV.xyz * at.y + u_sheetN.xyz * depth + u_sheetO.xyz;
+    return u_sheetU_to * at.x + u_sheetV_to * at.y + u_sheetN_to * depth + u_sheetO_at;
   }
 
   // Where the sheet's camera draws a point of its space that lies beyond its near plane
   vec2 sheetScreen (vec3 seen) {
-    return vec2(u_sheetN.w, u_sheetO.w) + seen.xy * (u_sheetU.w / seen.z);
+    return vec2(u_sheetN_centreX, u_sheetO_centreY) + seen.xy * (u_sheetU_focal / seen.z);
   }
 `
 
@@ -171,23 +212,22 @@ ${DENT_GLSL}
 // main hole's equator is dropped along the way the plane faces onto the plane, and only within a slab round
 // the plane, the more the nearer it; its two coordinates there give the point of the surface it is drawn at,
 // seen through the sheet's pose. Places are in CSS pixels seen straight on at the black hole's distance
-export const RIDE_GLSL = `  uniform vec4 u_ride;        // the share of the way a particle is laid on the sheet (0 = none), the half thickness of the slab whose particles ride, the plane's units in a CSS pixel, how far the sheet is seen by the scene's own camera (0-1)
-  uniform vec4 u_rideShape;   // the share of the slab the ride fades over, the slab's half thickness on the side the well goes down as a multiple of the other's, the share of the sheet's waves the riders go with, the most of a stroke nearer than the near plane that is cut there rather than dropped
+export const RIDE_GLSL = `${declareRows(RIDE_ROWS)}
 ${SHEET_GLSL}
   // The share of the way a particle this high off the equator, along the way the well goes down, is laid
   // on the sheet: all of it in the plane and within the share of the slab that does not fade, none at the
   // slab's edge
   float rideShare (float height) {
-    float depth = max(height > 0.0 ? u_ride.y * u_rideShape.y : u_ride.y, 0.001);
-    return u_ride.x * (1.0 - smoothstep(depth * (1.0 - u_rideShape.x), depth, abs(height)));
+    float depth = max(height > 0.0 ? u_ride_slab * u_rideShape_far : u_ride_slab, 0.001);
+    return u_ride_share * (1.0 - smoothstep(depth * (1.0 - u_rideShape_soft), depth, abs(height)));
   }
 
   // The point of the surface over a place of the equator, given from the main hole, in the space of the
   // sheet's camera, risen and sunk with the sheet's waves as far as the riders go with them
   vec3 underneath (vec2 inPlane) {
-    vec2 at = inPlane * u_ride.z;
+    vec2 at = inPlane * u_ride_unit;
     float depth = sheetDepth(at);
-    if (u_rideShape.z > 0.0) depth += u_rideShape.z * sheetWave(at);
+    if (u_rideShape_wave > 0.0) depth += u_rideShape_wave * sheetWave(at);
     return sheetSeen(at, depth);
   }
 
@@ -195,11 +235,11 @@ ${SHEET_GLSL}
   // ends lie beyond it, the share of the way from "a" otherwise, or -1 when the stroke is dropped, wholly
   // nearer or with more of it nearer than may be cut
   float rideCut (vec3 a, vec3 b) {
-    float near = u_sheetV.w;
+    float near = u_sheetV_near;
     if (min(a.z, b.z) >= near) return 0.0;
     if (max(a.z, b.z) < near) return -1.0;
     float t = (near - a.z) / (b.z - a.z);
-    return (a.z < near ? t : 1.0 - t) > u_rideShape.w ? -1.0 : t;
+    return (a.z < near ? t : 1.0 - t) > u_rideShape_cut ? -1.0 : t;
   }
 
   // A particle drawn "share" of the way from where it is seen (on the screen, and "away" from the camera,
@@ -208,7 +248,7 @@ ${SHEET_GLSL}
   // surface's point stands at its own distance; seen by a camera of its own, at the particle's, which blends
   // the two on the screen
   vec2 laidOn (vec2 screen, float away, vec3 laid, float share) {
-    float laidAway = mix(away, laid.z, u_ride.w);
+    float laidAway = mix(away, laid.z, u_ride_shared);
     float weight = laidAway * share;
     float kept = away * (1.0 - share);
     return (screen * kept + sheetScreen(laid) * weight) / (kept + weight);

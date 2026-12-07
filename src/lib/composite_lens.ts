@@ -4,6 +4,24 @@
 // laws are in docs/scene.md, "The lens"
 
 import { KERR_GLSL } from './kerr_glsl'
+import type { UniformRows } from './uniform_rows'
+
+// The lens's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
+export const LENS_ROWS = {
+  // Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = the stylized lens), pixels of 2
+  // tan(angle / 2) from the hole, share of the bend shown
+  trace: ['camera', 'scale', 'share', ''],
+  // The hole's spin a/M (0 = none), cosine and sine of its axis's angle to the line to the camera, turn of
+  // the axis on screen from up toward the left
+  spin: ['a', 'cos', 'sin', 'turn'],
+  // The second hole's lens: the radius it pulls no harder inside, in its shadow's radii; 0 a point mass .. 1 the stylized
+  // lens
+  companionLens: ['core', 'style'],
+  // Two holes at different depths: the share of the second one's bend the first is seen through (the second
+  // the nearer), the share of the first one's bend the second is seen through (the second the farther), which
+  // stands in front (-1 the first .. 1 the second); zeros side by side
+  pairDepth: ['throughSecond', 'throughMain', 'nearer']
+} as const satisfies UniformRows
 
 export const LENS_GLSL = `  // The stylized lens round a hole whose Einstein ring is einstein pixels: where it takes the ray seen at
   // rel from the hole, dist away as the lens measures it, and its pull there (bend)
@@ -39,11 +57,11 @@ export const LENS_GLSL = `  // The stylized lens round a hole whose Einstein rin
   // as a point mass does, held in at Lens Core of its shadow's radius; Lens Style blends in the stylized
   // lens's shape at its own Einstein ring
   vec2 companionBend (vec2 fromCompanion) {
-    float closest = u_companionLens.x * u_companion.z;
-    vec2 shift = -fromCompanion * (u_companion.w * u_companion.w / max(dot(fromCompanion, fromCompanion), closest * closest));
-    if (u_companionLens.y > 0.0) {
+    float closest = u_companionLens_core * u_companion_radius;
+    vec2 shift = -fromCompanion * (u_companion_einstein * u_companion_einstein / max(dot(fromCompanion, fromCompanion), closest * closest));
+    if (u_companionLens_style > 0.0) {
       float pull;
-      shift = mix(shift, stylizedLens(fromCompanion, length(fromCompanion), u_companion.w, pull) - fromCompanion, u_companionLens.y);
+      shift = mix(shift, stylizedLens(fromCompanion, length(fromCompanion), u_companion_einstein, pull) - fromCompanion, u_companionLens_style);
     }
     return shift;
   }
@@ -103,7 +121,7 @@ export const LENS_GLSL = `  // The stylized lens round a hole whose Einstein rin
 
 // main: the ray bent by the main hole, then by the second
 export const LENS_MAIN = `    // The ray reaches the first black hole where the nearer second one has bent it to
-    samplePx += companionShift * u_pairDepth.x;
+    samplePx += companionShift * u_pairDepth_throughSecond;
     vec2 beforeLens = samplePx;
 
     // The lens maps the background behind the hole into a ring of radius E, where the pull (E / r)^2
@@ -111,7 +129,7 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
     // u_falloffPivot: closer than that a higher power pulls harder. With the pivot a screen away the
     // lens and its dark zone grow with falloff; with the pivot at the ring only their shape changes
     float bend = 0.0;
-    if (u_einstein > 0.0 && u_trace.x > 0.0) {
+    if (u_einstein > 0.0 && u_trace_camera > 0.0) {
       // Ray Traced: the ray through this pixel is followed round a black hole that does not spin, and the
       // scene is read from the direction it comes from, in the same stereographic projection. Inside the
       // shadow every ray falls in and the shadow covers it. The Einstein ring, the mirrored image inside it
@@ -119,33 +137,33 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
       float ratio = u_einstein / max(dist, 0.0001);
       bend = ratio * ratio;
       if (dist > shadowEdge) {
-        float theta = 2.0 * atan(dist / u_trace.y);
-        if (u_spin.x > 0.0) {
+        float theta = 2.0 * atan(dist / u_trace_scale);
+        if (u_spin_a > 0.0) {
           // A spinning hole: the ray no longer keeps to one plane, so it is followed in both of the
           // camera's angles, chi measured from the axis's right toward its up, and the scene is read from
           // the direction it escapes to (kerrRayFrom). The angles go in and come out as sines and cosines
           // worked out from lengths, never through the GPU's own atan, sin and cos, which cost the ray a
           // hundred times its precision
-          float slope = dist / u_trace.y;
+          float slope = dist / u_trace_scale;
           vec2 psi = vec2(2.0 * slope, 1.0 - slope * slope) / (1.0 + slope * slope);
           vec2 fromHole = samplePx - u_hole;
           vec2 across = vec2(fromHole.x, -fromHole.y) / max(length(fromHole), 0.0001);
-          vec2 axis = vec2(cos(u_spin.w), sin(u_spin.w));
+          vec2 axis = vec2(cos(u_spin_turn), sin(u_spin_turn));
           vec2 chi = vec2(across.y * axis.x - across.x * axis.y, across.x * axis.x + across.y * axis.y);
           vec3 escape;
           vec2 source = vec2(0.0);
-          if (kerrRayFrom(psi, chi, vec4(u_spin.xyz, u_trace.x), escape)) {
+          if (kerrRayFrom(psi, chi, vec4(u_spin_a, u_spin_cos, u_spin_sin, u_trace_camera), escape)) {
             // tan(angle / 2) = sideways / (1 + forward), and the sideways part's own direction, turned back
             // to the screen, whose y runs down
-            float reach = u_trace.y * min(1.0 / max(1.0 + escape.z, 0.000001), TRACE_FAR / max(length(escape.xy), 0.000001));
+            float reach = u_trace_scale * min(1.0 / max(1.0 + escape.z, 0.000001), TRACE_FAR / max(length(escape.xy), 0.000001));
             source = reach * vec2(escape.x * axis.x - escape.y * axis.y, -(escape.x * axis.y + escape.y * axis.x));
           } else {
             fallen = 1.0;
           }
-          samplePx += (u_hole + source - samplePx) * u_trace.z;
+          samplePx += (u_hole + source - samplePx) * u_trace_share;
         } else {
-          float source = clamp(tan(0.5 * (PI - traceSweep(theta, u_trace.x))), -TRACE_FAR, TRACE_FAR);
-          samplePx += (samplePx - u_hole) * (u_trace.y * source / dist - 1.0) * u_trace.z;
+          float source = clamp(tan(0.5 * (PI - traceSweep(theta, u_trace_camera))), -TRACE_FAR, TRACE_FAR);
+          samplePx += (samplePx - u_hole) * (u_trace_scale * source / dist - 1.0) * u_trace_share;
         }
       }
     } else if (u_einstein > 0.0) {
@@ -157,18 +175,18 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
     // nearer, its bend was worked out first and what the first was not seen through is added here
     float companionDist = 0.0;
     // Its shadow's edge in this direction: round, or the outline of its own spin, as the main hole's
-    float companionEdge = u_companion.z;
+    float companionEdge = u_companion_radius;
     vec2 fromCompanion = vec2(0.0);
-    if (u_companion.z > 0.0) {
-      fromCompanion = frag + (samplePx - beforeLens) * u_pairDepth.y - u_companion.xy;
+    if (u_companion_radius > 0.0) {
+      fromCompanion = frag + (samplePx - beforeLens) * u_pairDepth_throughMain - u_companion_centre;
       companionDist = length(fromCompanion);
-      if (u_companionSpin.x > 0.0) {
-        float around = (atan(-fromCompanion.y, fromCompanion.x) - u_companionSpin.y) / (2.0 * PI);
+      if (u_companionSpin_a > 0.0) {
+        float around = (atan(-fromCompanion.y, fromCompanion.x) - u_companionSpin_turn) / (2.0 * PI);
         companionEdge *= texture2D(u_shadowShape, vec2(around + 0.5 / SHADOW_SAMPLES, 0.75)).r;
       }
-      if (u_companion.w > 0.0) {
-        if (u_pairDepth.x <= 0.0) companionShift = companionBend(fromCompanion);
-        samplePx += companionShift * (1.0 - u_pairDepth.x);
+      if (u_companion_einstein > 0.0) {
+        if (u_pairDepth_throughSecond <= 0.0) companionShift = companionBend(fromCompanion);
+        samplePx += companionShift * (1.0 - u_pairDepth_throughSecond);
       }
     }`
 

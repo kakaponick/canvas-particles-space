@@ -6,13 +6,14 @@
 // stands in front, and the film. GLSL ES 1.00, which WebGL2 compiles as it is
 
 import { SHADOW_SAMPLES } from './kerr_shadow'
-import { DUST_GLSL, TITLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
-import { FRINGE_GLSL, KNEE_GLSL, FILM_MAIN } from './composite_film'
-import { GRID_GLSL, GRID_MAIN } from './composite_grid'
-import { WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
-import { NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
-import { LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
-import { WAVES_GLSL, WAVES_MAIN } from './composite_waves'
+import { declareRows, type UniformRows } from './uniform_rows'
+import { SHOW_ROWS, DUST_GLSL, TITLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
+import { FILM_ROWS, FRINGE_GLSL, KNEE_GLSL, FILM_MAIN } from './composite_film'
+import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
+import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
+import { BODIES_ROWS, DISC_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
+import { LENS_ROWS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
+import { WAVES_ROWS, WAVES_GLSL, WAVES_MAIN } from './composite_waves'
 import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE } from './units'
 
 // The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
@@ -23,6 +24,23 @@ export const NEBULA_LAYERS = 8
 export const NEUTRON_LAYERS = 6
 export const STARS_PER_CELL = 4
 export const STAR_RINGS = 2
+
+// The packed uniforms of the layers the pass reads (uniform_rows.ts): a row's components in the order they
+// are packed
+const LAYER_ROWS = {
+  // The zoom the particles and the orbits were drawn at: its fixed point, pixels, and the zoom
+  layerZoom: ['centre.x', 'centre.y', 'zoom', ''],
+  // 1 while something can stand in front of the holes (0 leaves both layers unread), 1 while the second holds
+  // lines; Front Add, the share of the light in front added to what is there instead of the brighter of the
+  // two; Front Waves, the share of the waves' and the matter front's slide the light in front takes
+  front: ['on', 'lines', 'add', 'waves']
+} as const satisfies UniformRows
+
+// Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
+// the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
+export const COMPOSITE_ROWS = {
+  ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...SHOW_ROWS, ...WAVES_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+}
 
 export const compositeVertexShaderSource = `
   attribute vec2 a_position;
@@ -57,43 +75,27 @@ export const compositeFragmentShaderSource = `
   uniform float u_lensBubble;    // the power of the pull whose cosine shapes the bubble; 1 the original canvas's
   uniform float u_twistLimit;    // cap on the pull the twist follows, so a wide lens does not wind up the scene
   uniform float u_absorption;    // light the lens's pull removes around the shadow
-  uniform vec4 u_trace;          // Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = the stylized lens), pixels of 2 tan(angle / 2) from the hole, share of the bend shown, unused
-  uniform vec4 u_spin;           // the hole's spin a/M (0 = none), cosine and sine of its axis's angle to the line to the camera, turn of the axis on screen from up toward the left
+${declareRows(LENS_ROWS)}
   uniform sampler2D u_shadowShape; // a spinning hole's shadow: its radius all the way round, in round-shadow radii, from the axis's right toward its up; the main hole's in the first row, the second hole's in the second
 #ifdef TRACED_DISC
-  uniform vec4 u_disc;           // the traced disc: its share (0 = off), how much of what is behind it a stroke hides, the Doppler shift as a multiple of nature's, 1 / twice its map's reach in Schwarzschild radii
-  uniform vec3 u_discLook;       // the power of the shift its brightness goes as, the share of its colour a doubling of the shift turns, the power of a thin disc's heat its light takes (0: none)
+${declareRows(DISC_ROWS)}
   uniform vec3 u_discX;          // the equator's two directions and the axis the disc turns about (anticlockwise seen from its tip), in the camera's right, down and ahead
   uniform vec3 u_discY;
   uniform vec3 u_discAxis;
   uniform sampler2D u_discMap;   // the flows of the equator seen from straight above it, out to the map's reach each way
 #endif
-  uniform vec4 u_horizonGrid;    // the grid on the horizon: its brightness (0 turns it off), 1 / the camera's distance in Schwarzschild radii, pixels of tan(angle / 2) from the hole, half the width of a line in pixels of the screen
-  uniform vec4 u_horizonAxis;    // the axis it is drawn about: cosine and sine of its angle to the line to the camera, its turn on screen from up toward the left; and the most light lines too dense to draw give
-  uniform vec4 u_horizonTurn;    // the longitude of the camera's meridian less the turn the horizon has made, the horizon's rate of turn per M, cells per radian of latitude, cells round the equator
-  uniform vec4 u_horizonLook;    // the cell size in pixels of the screen below which its lines start to turn to haze and that at which the haze is whole, the share of the shift the horizon's turn gives its light, the share of its brightness the second hole's grid has
-  uniform vec4 u_companionGrid;  // the second hole's grid, as horizonCells's look: pixels of tan(angle / 2) from it, its axis's turn on screen, the camera's meridian less its horizon's turn, its rate of turn per M
-  uniform vec4 u_companionHole;  // and as its hole: its spin, the cosine and sine of its axis's angle to the line to the camera, 1 / the camera's distance in its Schwarzschild radii
+${declareRows(BODIES_ROWS)}
   uniform float u_whiteHole;     // the share of the shadow the light of a white hole's surface fills (0 = a black hole's black shadow)
   uniform vec3 u_whiteColor;     // that light's colour
   uniform float u_ring;          // photon ring brightness
   uniform float u_ringWidth;     // thickness of the line beyond its floor, in black hole radii
-  uniform vec4 u_ringLine;       // the line: its floor in screen pixels, how far outside the shadow's edge it stands in its own widths, how far from the hole the ring is drawn in shadow radii, the width of its bell of light as a share of its own
-  uniform vec4 u_ringGlowShape;  // the glow: how far its tight core and its wide skirt reach, in black hole radii, and the share of the glow each holds at the line
   uniform vec3 u_ringColor;      // the ring's colour, and what its approaching and receding sides turn toward
-  uniform vec4 u_neutron;        // a neutron star in the hole's stead: brightness (0 = none), its radius, how far its glow reaches in radii, how far it has turned
-  uniform vec4 u_neutronVeins;   // its veins: how many across, how thin, how bright; how bright its limb
-  uniform vec3 u_neutronShade;   // how much darker its face is toward the limb, how bright its glow, how far a slower noise bends its veins
   uniform vec3 u_neutronColor;   // its plasma's colour, and its veins' and glow's
   uniform vec3 u_neutronVein;
-  uniform vec4 u_neutronPlasma;  // its veins' layers, how much each grows out of the last (branching), how far their brightest runs to the hot core, how much the underlayer stirs the plasma
   uniform vec3 u_neutronCore;    // the colour its veins run to where they are brightest
-  uniform vec2 u_neutronFlow;    // how far its plasma has flowed, in cells of the coarsest veins; how much its layers flow against one another
-  uniform vec4 u_planet;         // a planet in the hole's stead: its light (0 = none), its radius, the light its night keeps, its air at the rim
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
   uniform vec3 u_planetY;
   uniform vec3 u_planetZ;
-  uniform vec4 u_planetSun;      // its sun seen from the camera; the map's u at the place of it facing the camera
   uniform vec3 u_planetHaze;     // the colour of its air
   uniform sampler2D u_planetMap; // its map: longitude -180..180 from left to right, latitude 90..-90 from top to bottom
   uniform vec3 u_ringApproaching;
@@ -121,48 +123,32 @@ export const compositeFragmentShaderSource = `
   uniform float u_lightSpeed;    // pixels per second
   uniform float u_echoPower;     // dust lit up behind the light front
   uniform float u_echoDecay;     // seconds
-  uniform vec4 u_echoShape;      // afterglows thin haze and the thickest cloud hold their light, the longer of the two, the share of the frame's width at which the glow is half as bright
-  uniform vec2 u_echoSwell;      // the glow's swell: a share of the afterglow, and seconds added to it
+${declareRows(SHOW_ROWS)}
   uniform float u_waveRadius;    // matter front
   uniform float u_waveStrength;  // refraction at the matter front, pixels
   uniform float u_waveWidth;
   uniform float u_remnantGlow;   // the collapsing core
   uniform float u_remnantRedshift;
   uniform float u_remnantRadius;
-  uniform vec4 u_remnantShape;   // the share of the redshift at which the core is the ember, the flash colour left in the ember, the brightness of the deep colour it ends at, how much it has dimmed by then
   uniform float u_gravityWaveAmplitude; // pixels of stretch at the shadow's edge; 0 turns the wave off
   uniform float u_gravityWaveTime;      // seconds since the wave left the hole, with the ringdown
   uniform float u_gravityWaveOmega;     // the wobble's angular frequency
   uniform float u_gravityWaveInvDecay;  // 1 / the wobble's decay time
   uniform float u_gravityWaveRadius;    // shadow radius; the wave weakens with distance beyond it
   uniform vec2 u_gravityWaveCenter;     // where the wave left from
-  uniform vec4 u_gravityWaveTurn;       // cosine and sine of twice the angle the oval's long axis had as the ringing began, the way it turns (1, -1; 0 = it wobbles in place), pixels the wave travels a second
-  uniform vec4 u_companion;      // a second black hole: centre, shadow radius (0 = none), Einstein radius
-  uniform vec2 u_companionLens;  // its lens: the radius it pulls no harder inside, in its shadow's radii; 0 a point mass .. 1 the stylized lens
-  uniform vec2 u_companionSpin;  // its own spin a/M (0 = none) and the turn of its axis on screen from up toward the left
-  uniform vec3 u_companionRing;  // its ring: Doppler contrast (0 = none), the angle of the bright side, the light of what falls in (0 = none)
-  uniform vec2 u_waveLens;       // the share of the nearer hole's bend the waves are read through: the second hole's, then the main one's
+${declareRows(WAVES_ROWS)}
   uniform vec2 u_pair;           // the centre the two black holes turn around
-  uniform vec4 u_pairWave;       // their spiral gravitational wave: pixels of stretch (0 = off), the pair's angle, turn of its arms per pixel, radius beyond which it weakens
-  uniform vec4 u_pairFront;      // once the two are one: seconds since then (negative = not yet), pixels the wave travels a second, seconds the old wave takes to give way to the new
-  uniform vec3 u_pairDepth;      // two holes at different depths: the share of the second one's bend the first is seen through (the second the nearer), the share of the first one's bend the second is seen through (the second the farther), which stands in front (-1 the first .. 1 the second); zeros side by side
-  uniform vec4 u_pairPlane;      // the plane the waves and the ringing oval lie in, its two directions as the camera sees them: the first's right and down on the picture, then the second's
   uniform vec3 u_turnRight;      // the 3D camera's turn, row by row: where its right,
   uniform vec3 u_turnDown;       // its down
   uniform vec3 u_turnAhead;      // and its line of sight point in the scene; the scene's own axes in the flat view
   uniform float u_skySphere;     // how far the sky has turned from the flat mode's backdrop (0) to the sphere round the 3D camera (1)
-  uniform vec4 u_skyLens;        // the sky's centre on the picture and the focal length the camera sees it through, then the radius of its sphere, CSS pixels
+${declareRows(SKY_ROWS)}
   uniform float u_skyBend;       // while 3D eases in, the share by which the flat backdrop is read where the camera's ray meets the plane ahead rather than on the screen
   uniform vec2 u_skyShift;       // CSS pixels the flat backdrop is read away from its place, as the viewer's tilt slides it (Tilt Parallax)
   uniform float u_backgroundStars;
   uniform float u_starCell;        // CSS pixels per background-star cell
   uniform float u_starDensity;     // share of cells holding a star
-  uniform vec3 u_starGrid;         // the share of its cell a star may stand in, the stars a cell may hold, the rings of neighbouring cells whose stars are drawn here
-  uniform vec3 u_starSphere;       // the 3D sky's cells: half a face's angle times their warp (pi / 4 for equal angles), its tangent, and how far a cell's chance follows the share of sky it covers
   uniform float u_starFlare;
-  uniform vec4 u_starWarm;         // a background star: the warmest tint, and the brightness of the faintest star
-  uniform vec4 u_starCool;         // the coolest tint, and what the brightest star adds to the faintest
-  uniform vec4 u_starLook;         // the square of the star's radius in CSS pixels, then its twinkle: the light it keeps, the light that swings, the rate as a multiple of its own
   uniform float u_starFlareRate;   // how fast a star's flare falls once the light front has passed it: a rate for exp2 (see softKnee)
   uniform float u_dustScale;       // CSS pixels
   uniform float u_dustThreshold;
@@ -172,47 +158,31 @@ export const compositeFragmentShaderSource = `
   uniform float u_dustShock;       // brightness of the dust where the matter front strikes it
   uniform float u_dustBlow;        // CSS pixels the blast pushes the dust outward
   uniform float u_dustDrift;       // CSS pixels per second the dust drifts on its own
-  uniform vec3 u_dustMotion;       // the way the dust is read from as it drifts, how fast the blast's push eases off (a rate for exp2)
-  uniform vec3 u_dustNoise;        // the clouds' layers of noise (a share brings the last in partly), how much finer and how much fainter each is than the last
-  uniform vec2 u_dustWarp;         // how far the slower noise curls the clouds, and how fine it is as a multiple of their size
-  uniform vec4 u_dustCloud;        // the width of a cloud's edge in the noise's own range, how much a thick cloud outshines a thin one, the grain's share of the light and its fineness against the last layer
   uniform float u_echoTintEase;    // the light's share of struck dust's colour is the freshness of its glow to this power
-  uniform vec3 u_dustFlare;        // the flare at the matter front: widths of the front outside its middle, its thinness (a rate for exp2), the share of the light's colour in it
   uniform sampler2D u_orbitTrails; // the orbiting stars and the traces they leave
   uniform float u_orbits;          // 1 while there are orbiting stars; 0 leaves their layer unread
   uniform sampler2D u_frontImage;  // 3D: the particles nearer the camera than the black holes, a scene texture of their own
   uniform sampler2D u_frontLines;  // and the traces, the lattice and the flows nearer than them
-  uniform vec4 u_front;            // 1 while something can stand in front of the holes (0 leaves both layers unread), 1 while the second holds lines; Front Add, the share of the light in front added to what is there instead of the brighter of the two; Front Waves, the share of the waves' and the matter front's slide the light in front takes
   uniform float u_web;             // the cosmic web's brightness; 0 turns it off
   uniform float u_webHole;         // the radius round the sky's centre the web fades inside, CSS pixels (0: none)
-  uniform vec4 u_webMix;           // the share of galaxy places that hold a galaxy at a density of 1, the light of the clusters where three walls meet, the density of the voids, how far the superclusters set rich filaments apart from bare ones
   uniform float u_webSuper;        // how many voids across a supercluster's cell is
-  uniform vec4 u_webShape;         // a void's width in CSS pixels, the filaments' half width as a share of it, galaxy places across a void, a galaxy's width as a share of the gap between places
   uniform vec3 u_webColor;
   uniform float u_plasma;          // brightness of the primordial plasma beyond the last scattering surface (0: none)
-  uniform vec4 u_plasmaShape;      // the wall's radius round the sky's centre and how far past it the plasma is hottest, CSS pixels; its mottles' size in CSS pixels and their share of its light
   uniform float u_plasmaBoil;      // how fast the mottles change, in their own sizes a second
   uniform float u_plasmaWall;      // the plasma's light at its wall, as a share of its light where it is hottest
   uniform vec3 u_plasmaColor;      // the plasma at the wall, as it is seen there
   uniform vec3 u_plasmaHot;        // the plasma where it is hottest
   uniform float u_skyGrid;        // brightness of the flat grid on the sky behind the hole; 0 turns it off
   uniform float u_gridCell;        // CSS pixels per cell of that grid
-  uniform vec2 u_gridDecades;      // how far it is drawn at every power of ten of its cell (0 the one grid), and the frame's short side in CSS pixels
+${declareRows(GRID_ROWS)}
   uniform float u_skyGridLine;     // half the width of a line of that grid, CSS pixels
   uniform float u_nebula;          // the nebula's brightness; 0 turns it off
   uniform vec3 u_nebulaColor;
   uniform vec3 u_nebulaColorDeep;
   uniform vec3 u_nebulaColorCore;
-  uniform vec4 u_nebulaShape;      // its clouds: CSS pixels across, the level they start at and the width of their edge, how hard the slower noise bends them
-  uniform vec4 u_nebulaLook;       // how much denser the middle of a cloud is, its grain, how far the thickest cloud turns to the core colour, and the thickness that starts at
-  uniform vec3 u_nebulaPatch;      // patches of the second colour: CSS pixels across, the two levels of a noise they turn over between
   uniform vec2 u_nebulaDrift;      // CSS pixels a second the clouds are read further along, so they drift the other way
   uniform vec3 u_nebulaSpace;      // the 3D sky's clouds: CSS pixels of space they have been read further along so far
-  uniform vec4 u_nebulaNoise;      // its layers of noise: how many (the last by its fraction), each this many times finer, with this share of the light of the one before, and the size of the curling noise as a share of the clouds'
-  uniform vec2 u_nebulaNorm;       // the grain's size as a multiple of the finest layer's fineness, and what brings the layers' sum to the span three halving layers have
   uniform float u_gridPull;        // how far the Lensed Grid is drawn in towards the hole, the Pull; 0 leaves it flat
-  uniform vec2 u_gridHaze;         // device pixels a cell of it pulled in shrinks to before its lines start to merge into a haze, and those at which the haze is whole
-  uniform vec4 u_gridShape;        // its shape: the share by which it lies on the sky's sphere in latitudes and longitudes rather than on its box, the power of the slant its lines keep their width by, and on the sphere the radians between two latitudes and between two longitudes
   uniform vec3 u_gridColor;        // colour of its lines
 
   uniform vec2 u_titleCenter;
@@ -242,17 +212,9 @@ export const compositeFragmentShaderSource = `
   uniform float u_titleStream;   // share of its speed a speck takes from the current around it
   uniform float u_titleOrder;    // 0 specks wink out at random, 1 the ones nearest the hole first
   uniform float u_titleTrail;    // brightness of the streak behind the moving letters
-  uniform vec3 u_titleTrailShape; // its copies, how far each lags the one before as a share of the fall, the first copy's share of the streak's brightness over the count's
   uniform float u_titleHeat;     // how much the falling title brightens midway
-  uniform vec4 u_titleSpeck;     // specks and currents the specks share per CSS pixel, the speed of dust beyond gravity's reach, the share of the fall a speck takes to wink out
   uniform float u_titleWinkRest; // the rest of the fall, 1 - that share
-  uniform vec3 u_titleWind;      // the winding at u_titleSpiral 1: the share of the frame's height at which the turn is as set, the least and the most any part winds
-  uniform vec4 u_titleBurnShape; // CSS pixels across the two grains of the fire's ragged edge, how much it eats in from the ends, its rim in ember colours
   uniform float u_titleBurnRimWidth; // how far ahead of the fire the letters glow
-  uniform vec4 u_titleFallShape; // the falling dust: how much its currents differ in speed, the share of the frame's height the order of vanishing spans, the horizon's outer edge and the end of gravity's fade as multiples of their radii
-  uniform vec3 u_titleDustShape; // the letters' grain: CSS pixels across its clumps, the share of it that follows them, and the rest
-  uniform vec2 u_titleDustCut;   // the grain below which a letter is empty and above which it is solid
-  uniform vec3 u_titleBurnEdge;  // the fire's edge: the share of its large grain, the rest, and how soft it is
 
   // Colours of the blast and of the title
   uniform vec3 u_colorFlash;     // the star, the glare and the white-hot core
@@ -264,15 +226,14 @@ export const compositeFragmentShaderSource = `
   // Camera and film
   uniform float u_cameraZoom;    // zoom of the whole frame around u_zoomCenter; 1 is none
   uniform vec2 u_zoomCenter;     // the point of the frame the zoom leaves where it is, pixels
-  uniform vec4 u_layerZoom;      // the zoom the particles and the orbits were drawn at: its fixed point, pixels, and the zoom
+${declareRows(LAYER_ROWS)}
   uniform vec2 u_shake;          // jolt of the camera, pixels
   uniform float u_lensFringe;    // colour fringing of the scene at the frame's corners, pixels
   uniform float u_lensFringeEase; // the power of the distance from the middle the fringe grows by, 1 evenly
   uniform float u_vignette;      // darkening of the corners
   uniform float u_filmGrain;
   uniform float u_letterbox;     // height of each black bar, pixels
-  uniform vec2 u_vignetteSpan;   // where the corners start to darken and where they are darkest, in half sizes of the frame
-  uniform vec3 u_knee;           // brightness above which highlights roll off, the room above it, how fast they fill it (a rate for exp2)
+${declareRows(FILM_ROWS)}
 
   const float PI = 3.14159265359;
   // A blur spreads the letters' light thin; this brings the glow back to a visible level
@@ -344,7 +305,7 @@ ${KNEE_GLSL}
   // Where a point of the scene lies in the layers the particles and the orbits are drawn into, which
   // hold the scene already magnified
   vec2 layerPoint (vec2 px) {
-    return u_layerZoom.xy + (px - u_layerZoom.xy) * u_layerZoom.z;
+    return u_layerZoom_centre + (px - u_layerZoom_centre) * u_layerZoom_zoom;
   }
 
   // The particle scene at a point of its layer; rays that leave the screen reflect off its edge instead
@@ -366,7 +327,7 @@ ${KNEE_GLSL}
   vec3 drawnInFront (vec2 layerPx) {
     vec2 at = 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0));
     vec3 color = texture2D(u_frontImage, at).rgb;
-    if (u_front.y > 0.0) color = max(color, texture2D(u_frontLines, at).rgb);
+    if (u_front_lines > 0.0) color = max(color, texture2D(u_frontLines, at).rgb);
     return color;
   }
 
@@ -388,8 +349,8 @@ ${WAVES_GLSL}
     // A second black hole nearer the camera bends the ray before it reaches the first: the first, its
     // shadow, its lens and its ring are seen where that share of the bend takes the ray
     vec2 companionShift = vec2(0.0);
-    if (u_companion.z > 0.0 && u_companion.w > 0.0 && u_pairDepth.x > 0.0) companionShift = companionBend(frag - u_companion.xy);
-    vec2 offset = frag + companionShift * u_pairDepth.x - u_hole;
+    if (u_companion_radius > 0.0 && u_companion_einstein > 0.0 && u_pairDepth_throughSecond > 0.0) companionShift = companionBend(frag - u_companion_centre);
+    vec2 offset = frag + companionShift * u_pairDepth_throughSecond - u_hole;
     float dist = length(offset);
     // A ringing horizon is an oval: longer along one axis by the share it is shorter along the other, so
     // it keeps its area, as a quadrupole does. The shadow, the lens and the photon ring all measure their
@@ -404,8 +365,8 @@ ${WAVES_GLSL}
     // worked out (kerr_shadow.ts), turned with the axis. The shadow, the photon ring and the traced lens's
     // capture all follow it
     float shadowEdge = u_horizon;
-    if (u_spin.x > 0.0) {
-      float around = (atan(-offset.y, offset.x) - u_spin.w) / (2.0 * PI);
+    if (u_spin_a > 0.0) {
+      float around = (atan(-offset.y, offset.x) - u_spin_turn) / (2.0 * PI);
       shadowEdge *= texture2D(u_shadowShape, vec2(around + 0.5 / SHADOW_SAMPLES, 0.25)).r;
     }
     // 1 where a traced ray fell into a spinning hole outside the outline drawn, which is only ever a hair
@@ -457,10 +418,10 @@ ${DISC_MAIN}
     // which pass between the holes and the camera too, slide it by Front Waves of what they slide the rest.
     // The camera's own lens splits its colours and its exposure scales it as they do the rest, and the film
     // below acts on it
-    if (u_neutron.x > 0.0) color = neutronStar(color, frag - u_hole, px);
-    if (u_planet.x > 0.0) color = planetBody(color, frag - u_hole, px);
-    if (u_front.x > 0.0) {
-      vec2 frontPx = layerPoint(u_front.w > 0.0 ? frag + waveMoved * u_front.w : frag);
+    if (u_neutron_light > 0.0) color = neutronStar(color, frag - u_hole, px);
+    if (u_planet_light > 0.0) color = planetBody(color, frag - u_hole, px);
+    if (u_front_on > 0.0) {
+      vec2 frontPx = layerPoint(u_front_waves > 0.0 ? frag + waveMoved * u_front_waves : frag);
       vec3 front = drawnInFront(frontPx);
       if (u_lensFringe > 0.0) {
         vec2 split = fringeSplit(screen);
@@ -468,7 +429,7 @@ ${DISC_MAIN}
         front.b = drawnInFront(frontPx + split).b;
       }
       front *= u_exposure;
-      color = u_front.z > 0.0 ? mix(max(color, front), color + front, u_front.z) : max(color, front);
+      color = u_front_add > 0.0 ? mix(max(color, front), color + front, u_front_add) : max(color, front);
     }
 
 ${BLAST_GLARE_MAIN}

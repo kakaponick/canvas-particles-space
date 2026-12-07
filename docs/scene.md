@@ -203,16 +203,16 @@ Changes with it:
 
 The pass reads the front layers where the pixel is (`layerPoint(frag)`), not along the bent ray, after the shadows, the lenses and the rings, behind `u_front`.
 
-- The camera's zoom, jolt, lens fringe, exposure and the film act on them, the holes' absorption and bends do not, and the waves and the matter front slide them by Front Waves (`u_front.w`, what they slid the bent ray by, `waveMoved`); they are laid over the rest as the brighter of two, or added by Front Add (`u_front.z`).
+- The camera's zoom, jolt, lens fringe, exposure and the film act on them, the holes' absorption and bends do not, and the waves and the matter front slide them by Front Waves (`u_front_waves`, what they slid the bent ray by, `waveMoved`); they are laid over the rest as the brighter of two, or added by Front Add (`u_front_add`).
 - When the front ends the front scene texture stays bound and fades with the scene's until it is dark (`frontLeft`), and is read until then.
 - The sheet keeps a piece nearer than the holes uncleared (`v_front`).
 
 ## The lens
 
-The Ray Traced lens (`u_trace.x`) is the one effect that works every pixel (`traceSweep`); the main thread only places its camera (`cameraFor` in `src/lib/lens_trace.ts`, redone only when Einstein Radius changes).
+The Ray Traced lens (`u_trace_camera`) is the one effect that works every pixel (`traceSweep`); the main thread only places its camera (`cameraFor` in `src/lib/lens_trace.ts`, redone only when Einstein Radius changes).
 
-- A spinning hole (`u_spin.x` above 0) takes the Kerr ray (`kerrRay`, or `kerrRayFrom` where the sines and cosines are at hand, in `src/lib/kerr_glsl.ts`; its reference is `src/lib/kerr_trace.ts`), and its shadow and ring follow the outline `updateShadowShape` works out when spin, tilt or the camera change.
-- The Horizon Grid (`u_horizonGrid.x`) follows the rays of the shadow back to the horizon (`kerrHorizonFrom`, three rays a pixel there, for the width of its lines).
+- A spinning hole (`u_spin_a` above 0) takes the Kerr ray (`kerrRay`, or `kerrRayFrom` where the sines and cosines are at hand, in `src/lib/kerr_glsl.ts`; its reference is `src/lib/kerr_trace.ts`), and its shadow and ring follow the outline `updateShadowShape` works out when spin, tilt or the camera change.
+- The Horizon Grid (`u_horizonGrid_light`) follows the rays of the shadow back to the horizon (`kerrHorizonFrom`, three rays a pixel there, for the width of its lines).
 - The GPU's `asin` and `sin` lose near-equal differences, so take such a quantity (the ray's remaining fall) from an identity, never by subtracting.
 
 Checked:
@@ -230,7 +230,7 @@ The White Hole (`u_whiteHole`, its colour `u_whiteColor`) lights the shadow inst
 
 ## A planet in the hole's stead
 
-A body of the scene, not a shape over the frame. With Planet (`planet`) above 0 the composite pass draws a ball at the hole (`planetBody`, gated by `u_planet.x`), after the lens, the shadows and the rings and before the front layers, so it hides what is behind it and what stands in front in 3D is laid over it.
+A body of the scene, not a shape over the frame. With Planet (`planet`) above 0 the composite pass draws a ball at the hole (`planetBody`, gated by `u_planet_light`), after the lens, the shadows and the rings and before the front layers, so it hides what is behind it and what stands in front in 3D is laid over it.
 
 Checked:
 
@@ -407,13 +407,13 @@ Changes with it:
 A block of the composite shader gated by `u_web`, before the Lensed Grid, drawn flat round the sky's centre (`cosmicWeb`).
 
 - Its voids are the cells of a Voronoi foam (`webFoam`, F1 to F3 of a 3×3 search) with a foam Supercluster Size times larger over it for the superclusters (`webDensity`, `u_webSuper`), whose shares are `u_webMix` (how many places are filled, the clusters' and the voids' density, the superclusters' contrast).
-- Its galaxies are points at fixed places on two levels, each a share of the gap between places (`u_webShape.w`) drawn at least 0.7 px with its light kept, so a void set ten times smaller draws the same light per area: keep that, or a pull back through it brightens or dims.
+- Its galaxies are points at fixed places on two levels, each a share of the gap between places (`u_webShape_size`) drawn at least 0.7 px with its light kept, so a void set ten times smaller draws the same light per area: keep that, or a pull back through it brightens or dims.
 - Places a few pixels apart give way to the light they share and voids a few pixels across to one even glow, which is what bounds its cost at large scales.
 - `u_webHole` clears the middle for a map a film lays over it, gated inside the block.
 
 ## The primordial plasma
 
-A block of the composite shader gated by `u_plasma`, after the cosmic web and round the same centre (`primordialPlasma`): nothing inside its wall, the surface of last scattering, and past it plasma that heats from `u_plasmaColor` to `u_plasmaHot` and brightens over `u_plasmaShape.y`, out to the Big Bang's horizon, mottled by three octaves of `valueNoise3` that stir at `u_plasmaBoil` on the scene's clock.
+A block of the composite shader gated by `u_plasma`, after the cosmic web and round the same centre (`primordialPlasma`): nothing inside its wall, the surface of last scattering, and past it plasma that heats from `u_plasmaColor` to `u_plasmaHot` and brightens over `u_plasmaShape_depth`, out to the Big Bang's horizon, mottled by three octaves of `valueNoise3` that stir at `u_plasmaBoil` on the scene's clock.
 
 - At a radius of 0 it fills the frame, hottest everywhere.
 - It is what lies past the observable universe's galaxies, looking further being looking back, so a film that reaches that scale draws it and never a black beyond.
@@ -551,7 +551,7 @@ A particle keeps its speed share while held and goes back to its loop with it, a
 Read along the lens's rays, never drawn on the screen.
 
 - With Traced Disc (`flowTrace`) above 0, the Ray Traced lens on and a hole in front of the camera, the flows round the main hole with no tilt and not on the sheet are drawn by the flow program into a map of the equator seen from straight above it (`drawDiscMap`, the equator's own two directions, out to the farthest of their edges, `DISC_MAP_SIZE` texels a side, mipmapped after each draw) and not into the layers of lines, by the share `flowTrace` takes.
-- The composite pass's `discLight`, gated by `u_disc.x`, follows the pixel's ray to where it crosses the equator (`discRadii` in `src/lib/disc_glsl.ts`, closed form in Jacobi's functions; its double-precision reference is `src/lib/disc_trace.ts`), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor and, with Disc Heat, by the heat a thin disc has at that crossing's radius (`discHeat`).
+- The composite pass's `discLight`, gated by `u_disc_share`, follows the pixel's ray to where it crosses the equator (`discRadii` in `src/lib/disc_glsl.ts`, closed form in Jacobi's functions; its double-precision reference is `src/lib/disc_trace.ts`), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor and, with Disc Heat, by the heat a thin disc has at that crossing's radius (`discHeat`).
 - It reads the map in uniform control flow, every pixel and every crossing alike, so the GPU's level of detail holds; a crossing that is not there is masked after the read.
 - The composite pass with the disc is a program of its own (`compositeDiscFragmentShaderSource`, the same text with `TRACED_DISC` defined), built the first time the disc is traced and used only while it is, so the pass of every other scene carries none of its code: in one program, gated or not, it cost the default scene a third of its frame rate.
 
@@ -583,7 +583,7 @@ Checked:
 
 Gated:
 
-- The field's step takes the companion's capture and pull in one block behind `s_companionRadius`; its lens, shadow, ring and spiral wave sit behind `u_companion.z` and `u_pairWave.x`, and the sheet takes its second well and wave from uniforms.
+- The field's step takes the companion's capture and pull in one block behind `s_companionRadius`; its lens, shadow, ring and spiral wave sit behind `u_companion_radius` and `u_pairWave_stretch`, and the sheet takes its second well and wave from uniforms.
 
 ### Its lens is as strong as its mass
 

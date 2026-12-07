@@ -6,6 +6,24 @@
 // compositeVertexShaderSource and place their texel by gl_FragCoord, so a level of any size reads its source
 // at the same place on the frame
 
+import { declareRows, type UniformRows } from './uniform_rows'
+
+// The bright pass's packed uniform (uniform_rows.ts)
+export const BLOOM_ROWS = {
+  // The threshold, the knee, 1 / (4 knee), and 1 for the bright pass (the first level), 0 after it
+  bright: ['threshold', 'knee', 'quarter', 'first']
+} as const satisfies UniformRows
+
+// The finish's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
+export const FINISH_ROWS = {
+  // Bloom times Bloom Color, over the summed weights of the levels; 1 while there is a halo, 0 with none
+  tint: ['halo.r', 'halo.g', 'halo.b', 'on'],
+  // 1 while the frame is graded (0 = as it is), the contrast, the level it turns about, the saturation
+  grade: ['on', 'contrast', 'pivot', 'saturation'],
+  // The film's knee as the composite pass has it: the level, the room above it, the rate for exp2
+  knee: ['level', 'room', 'rate']
+} as const satisfies UniformRows
+
 // Halves a level: the frame into the first level, through the bright pass, then each level into the next.
 // The bright pass is the soft knee: light below Threshold - Knee is dropped, light above Threshold + Knee
 // kept less the threshold, and a square joins the two, so no edge shows where the glow begins
@@ -15,14 +33,14 @@ export const bloomDownFragmentShaderSource = `
   uniform sampler2D u_source;
   uniform vec2 u_texel;    // one texel of the source, in its coordinates: the taps lie a texel off diagonally, each at the corner of four
   uniform vec2 u_target;   // the size of the level drawn, in its pixels
-  uniform vec4 u_bright;   // the threshold, the knee, 1 / (4 knee), and 1 for the bright pass (the first level), 0 after it
+${declareRows(BLOOM_ROWS)}
 
   vec3 tap (vec2 at) {
     vec3 color = texture2D(u_source, at).rgb;
-    if (u_bright.w > 0.0) {
+    if (u_bright_first > 0.0) {
       float peak = max(color.r, max(color.g, color.b));
-      float soft = clamp(peak - u_bright.x + u_bright.y, 0.0, 2.0 * u_bright.y);
-      color *= max(soft * soft * u_bright.z, peak - u_bright.x) / max(peak, 0.0001);
+      float soft = clamp(peak - u_bright_threshold + u_bright_knee, 0.0, 2.0 * u_bright_knee);
+      color *= max(soft * soft * u_bright_quarter, peak - u_bright_threshold) / max(peak, 0.0001);
     }
     return color;
   }
@@ -80,12 +98,10 @@ export const finishFragmentShaderSource = `
   uniform sampler2D u_bloom;
   uniform vec2 u_resolution;  // the frame's size in device pixels
   uniform vec2 u_texel;       // half a texel of the bloom's first level, in its coordinates
-  uniform vec4 u_tint;        // Bloom times Bloom Color, over the summed weights of the levels; 1 while there is a halo, 0 with none
+${declareRows(FINISH_ROWS)}
   uniform float u_letterbox;  // the bars' height in device pixels, 0 = none
-  uniform vec4 u_grade;       // 1 while the frame is graded (0 = as it is), the contrast, the level it turns about, the saturation
   uniform vec3 u_gain;        // what the light is multiplied by: the exposure, the temperature's white and Tint together
   uniform vec3 u_lift;        // the colour black is lifted to (Shadows)
-  uniform vec3 u_knee;        // the film's knee as the composite pass has it: the level, the room above it, the rate for exp2
 
   void main () {
     vec2 at = gl_FragCoord.xy / u_resolution;
@@ -94,24 +110,24 @@ export const finishFragmentShaderSource = `
     if (u_letterbox > 0.0) {
       clear = smoothstep(u_letterbox - 1.0, u_letterbox + 1.0, min(gl_FragCoord.y, u_resolution.y - gl_FragCoord.y));
     }
-    if (u_tint.w > 0.0) {
+    if (u_tint_on > 0.0) {
       vec2 h = u_texel;
       vec3 halo = texture2D(u_bloom, at + vec2(-2.0 * h.x, 0.0)).rgb + texture2D(u_bloom, at + vec2(2.0 * h.x, 0.0)).rgb
         + texture2D(u_bloom, at + vec2(0.0, -2.0 * h.y)).rgb + texture2D(u_bloom, at + vec2(0.0, 2.0 * h.y)).rgb
         + 2.0 * (texture2D(u_bloom, at + h).rgb + texture2D(u_bloom, at - h).rgb
         + texture2D(u_bloom, at + vec2(h.x, -h.y)).rgb + texture2D(u_bloom, at + vec2(-h.x, h.y)).rgb);
-      color += halo * u_tint.rgb * (clear / 12.0);
+      color += halo * u_tint_halo * (clear / 12.0);
     }
-    if (u_grade.x > 0.0) {
+    if (u_grade_on > 0.0) {
       // The knee undone: softKnee's own curve read backward. Full white stands for light 5.5 rooms above the
       // knee and no more (0.996 of the room: the last 8-bit step), where the logarithm has no end
-      vec3 filled = clamp((color - u_knee.x) / u_knee.y, 0.0, 0.996);
-      vec3 light = min(color, u_knee.x) + log2(1.0 - filled) / u_knee.z;
+      vec3 filled = clamp((color - u_knee_level) / u_knee_room, 0.0, 0.996);
+      vec3 light = min(color, u_knee_level) + log2(1.0 - filled) / u_knee_rate;
       light *= u_gain;
-      light = u_grade.z * pow(max(light, 0.0) / u_grade.z, vec3(u_grade.y));
-      light = max(mix(vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), light, u_grade.w), 0.0);
-      vec3 over = max(light - u_knee.x, 0.0);
-      color = min(light, u_knee.x) + u_knee.y * (1.0 - exp2(over * u_knee.z));
+      light = u_grade_pivot * pow(max(light, 0.0) / u_grade_pivot, vec3(u_grade_contrast));
+      light = max(mix(vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), light, u_grade_saturation), 0.0);
+      vec3 over = max(light - u_knee_level, 0.0);
+      color = min(light, u_knee_level) + u_knee_room * (1.0 - exp2(over * u_knee_rate));
       color += u_lift * (1.0 - color);
       color *= clear;
     }

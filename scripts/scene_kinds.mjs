@@ -27,8 +27,9 @@ const ENTRY = 'scene.ts'
 
 // The laws: what moves matter and light, and the ground it all stands on. A law knows nothing of the show
 const LAWS = {
-  'the ground: numbers, colours, the camera, a copy of a scene': [
-    'units.ts', 'random.ts', 'scene_color.ts', 'camera_pose.ts', 'state_copy.ts', 'base_speed.ts'
+  'the ground: numbers, colours, the camera, a copy of a scene, a program with its uniforms and its texture units': [
+    'units.ts', 'random.ts', 'scene_color.ts', 'camera_pose.ts', 'state_copy.ts', 'base_speed.ts', 'gl_program.ts',
+    'uniform_rows.ts', 'texture_units.ts'
   ],
   'the bodies: a hole on the screen, the pair, the stars, the ringing': [
     'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts'
@@ -66,17 +67,15 @@ const SHOW = {
 // field and the sky have no module of their own yet: they are parts of these
 const JOINTS = {
   'scene.ts': 'a frame\'s numbers for both; the title\'s layout stands in advance (G6 cuts it into stages)',
-  'particle_renderer.ts': 'draws both (G7 cuts it into parts)',
+  'particle_renderer.ts': 'draws both',
   'composite_shader.ts': 'the composite pass: its parts, laws and show, round main',
-  'webgl_shaders.ts': 'the lens and the bodies beside the sky, the title\'s dust and the film look (G7 cuts it into parts)',
+  'webgl_shaders.ts': 'the door to the renderer\'s shaders, laws and show, which the renderer and the step\'s runner read',
   'field_step.ts': 'the step\'s main and the join of its parts: the laws beside the shape and the stroke',
   'field_feedback.ts': 'runs the step, and counts the field for the gas and for a shape'
 }
 
 // A law's import the rules refuse, let through until the cut that ends it, which deletes its line here
 const WAITING = [
-  ['photon_program.ts', 'webgl_shaders.ts', 'G7: the program builders and the sheet\'s GLSL in parts of their own'],
-  ['marks_program.ts', 'webgl_shaders.ts', 'G7: the same'],
   ['particle_simulation.ts', 'shape_spec.ts', 'G5, after G4: the shape\'s numbers leave the step\'s (ShapeStep in StepSettings)']
 ]
 

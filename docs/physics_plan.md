@@ -90,7 +90,7 @@ its date, by whoever receives it.
 ## Order
 
 A first: it changes no picture, needs no decision, and gives every later package its numbers. The
-cuts that change nothing (the first step of G6 and of G7) next, before E and F edit the same files. Then
+cut that changes nothing (the first step of G6) next, before E and F edit the same file. Then
 B, in any order. Packages that edit one file take turns; the rest run side by side.
 
 The step's cut is in: `field_step.ts` joins the shader from its parts (`src/lib/step_*.ts`), and its header
@@ -117,7 +117,7 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | C6 | `docs/scene.md` names the check behind each law written twice | A3, G8 | `docs/scene.md` |
 | **`d_one_world.md`** | | | |
 | D1 | One speed of light, handed over by name | A4 | `scene.ts`, `field_step.ts`, `orbiters.ts`, `companion.ts` |
-| D2 | One camera for the lens and the matter | D1 | `lens_trace.ts`, `webgl_shaders.ts` |
+| D2 | One camera for the lens and the matter | D1 | `lens_trace.ts`, `composite_lens.ts` |
 | D3 | One time; motion that does not know the frame rate | A2 | `scene.ts`, `black_hole_motion.ts` |
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
@@ -132,24 +132,24 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | E8 | The pair loses what it radiates | A2, Q1 | `companion.ts` |
 | E9 | Expansion's redshift follows from Expansion | A3, D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
-| E11 | A planet and a neutron star have a mass of their own | | `scene.ts`, `webgl_shaders.ts` |
+| E11 | A planet and a neutron star have a mass of their own | | `scene.ts`, `composite_bodies.ts` |
 | **`f_light.md`** | | | |
-| F1 | One shift of light, one function | A3 | `webgl_shaders.ts`, `field_step.ts` |
+| F1 | One shift of light, one function | A3 | `composite_bodies.ts`, `field_step.ts` |
 | F2 | Light that adds | Q2 | `particle_renderer.ts`, the stroke shaders |
-| F3 | Matter behind a hole: its second image | A3 | `webgl_shaders.ts` (`BEHIND_GLSL`), `ray_image.ts` |
+| F3 | Matter behind a hole: its second image | A3 | `behind_glsl.ts`, `ray_image.ts` |
 | F4 | Light takes time, where it is free | D1 | `flows.ts`, `disc_glsl.ts` |
-| F5 | The photon ring is the light of what shines | F1 | `webgl_shaders.ts`, `ring_energy.ts` |
-| F6 | A wave moves the picture across its path | A3, D1 | `webgl_shaders.ts`, `space_grid.ts` |
+| F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
+| F6 | A wave moves the picture across its path | A3, D1 | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6, E5 | `disc_glsl.ts`, `disc_trace.ts` |
-| F8 | The sheet is a true embedding at one setting | A3 | `webgl_shaders.ts` (`SHEET_GLSL`) |
+| F8 | The sheet is a true embedding at one setting | A3 | `sheet_glsl.ts` |
 | **`g_structure.md`** | | | |
-| G1 | One engine: flat is the 3D camera straight on | Q3 | `field_step.ts`, `scene.ts`, `webgl_shaders.ts` |
-| G2 | The bodies are a list | | `step_laws.ts`, `step_flat.ts`, `step_space.ts`, `webgl_shaders.ts` |
+| G1 | One engine: flat is the 3D camera straight on | Q3 | `field_step.ts`, `scene.ts`, `composite_sky.ts` |
+| G2 | The bodies are a list | | `step_laws.ts`, `step_flat.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
-| G4 | The step reads the sheet's uniforms by name | G7 | `step_sheet.ts` |
+| G4 | The step reads the sheet's uniforms by name | | `step_sheet.ts` |
 | G5 | What is a show leaves the laws | G4, G7, G6; Q4 for a removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
-| G7 | The composite in parts; uniforms and units by name | | `webgl_shaders.ts`, `particle_renderer.ts` |
+| G7 | The photons' and Sheet Marks' uniforms by name | | `photon_program.ts`, `marks_program.ts` |
 | G8 | One text for a law | A3 | many |
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |

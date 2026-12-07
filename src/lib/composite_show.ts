@@ -3,30 +3,78 @@
 // where its name stands there; a slice is the text as it is handed to the driver, so it begins and ends
 // with no line of its own
 
+import type { UniformRows } from './uniform_rows'
+
+// The show's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
+export const SHOW_ROWS = {
+  // The light echo: the afterglows thin haze and the thickest cloud hold their light, the longer of the two, the share of the
+  // frame's width at which the glow is half as bright
+  echoShape: ['thin', 'thick', 'longest', 'reach'],
+  // The echo's swell: a share of the afterglow, and seconds added to it
+  echoSwell: ['share', 'least'],
+  // The collapsing core: the share of the redshift at which it is the ember, the flash colour left in the ember, the
+  // brightness of the deep colour it ends at, how much it has dimmed by then
+  remnantShape: ['emberAt', 'white', 'deep', 'dim'],
+  // The way the dust is read from as it drifts, how fast the blast's push eases off (a rate for exp2)
+  dustMotion: ['way.x', 'way.y', 'ease'],
+  // The dust's layers of noise (a share brings the last in partly), how much finer and how much fainter each
+  // is than the last
+  dustNoise: ['layers', 'finer', 'fainter'],
+  // How far the slower noise curls the dust's clouds, and how fine it is as a multiple of their size
+  dustWarp: ['curl', 'scale'],
+  // The dust's clouds: the width of a cloud's edge in the noise's own range, how much a thick cloud outshines a thin one, the
+  // grain's share of the light and its fineness against the last layer
+  dustCloud: ['edge', 'contrast', 'grain', 'grainSize'],
+  // The flare at the matter front: widths of the front outside its middle, its thinness (a rate for exp2),
+  // the share of the light's colour in it
+  dustFlare: ['offset', 'thin', 'tint'],
+  // The title's streak: its copies, how far each lags the one before as a share of the fall, the first copy's share of the
+  // streak's brightness over the count's
+  titleTrailShape: ['copies', 'lag', 'share'],
+  // The title's dust: specks and currents the specks share per CSS pixel, the speed of dust beyond gravity's reach, the share
+  // of the fall a speck takes to wink out
+  titleSpeck: ['specks', 'currents', 'beyond', 'wink'],
+  // The title's winding at u_titleSpiral 1: the share of the frame's height at which the turn is as set, the least
+  // and the most any part winds
+  titleWind: ['radius', 'least', 'most'],
+  // The title's fire: CSS pixels across the two grains of its ragged edge, how much it eats in from the ends, its rim in
+  // ember colours
+  titleBurnShape: ['grain', 'fine', 'ends', 'rim'],
+  // The title's falling dust: how much its currents differ in speed, the share of the frame's height the order of
+  // vanishing spans, the horizon's outer edge and the end of gravity's fade as multiples of their radii
+  titleFallShape: ['contrast', 'order', 'captureEdge', 'reachFade'],
+  // The letters' grain: CSS pixels across its clumps, the share of it that follows them, and the rest
+  titleDustShape: ['size', 'clumps', 'rest'],
+  // The grain below which a letter is empty and above which it is solid
+  titleDustCut: ['low', 'high'],
+  // The edge of the title's fire: the share of its large grain, the rest, and how soft it is
+  titleBurnEdge: ['large', 'rest', 'soft']
+} as const satisfies UniformRows
+
 export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read through a second, slower noise that bends its
   // coordinates, which hides the grid it is built on and pulls the clouds into wisps; a fine layer
   // on top gives them grain. Layers, fineness, roughness and the curl are u_dustNoise and u_dustWarp
   float dust (vec2 cssPx) {
     vec2 p = cssPx / u_dustScale;
-    p += u_dustWarp.x * (vec2(valueNoise(p * u_dustWarp.y + 3.1), valueNoise(p * u_dustWarp.y + 17.4)) - 0.5);
+    p += u_dustWarp_curl * (vec2(valueNoise(p * u_dustWarp_scale + 3.1), valueNoise(p * u_dustWarp_scale + 17.4)) - 0.5);
     mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
     float n = 0.0;
     float amplitude = 0.5;
     float total = 0.0;
     for (int i = 0; i < 6; i++) {
-      float share = clamp(u_dustNoise.x - float(i), 0.0, 1.0);
+      float share = clamp(u_dustNoise_layers - float(i), 0.0, 1.0);
       if (share <= 0.0) break;
       n += share * amplitude * valueNoise(p);
       total += share * amplitude;
-      p = turn * p * u_dustNoise.y + 11.7;
-      amplitude *= u_dustNoise.z;
+      p = turn * p * u_dustNoise_finer + 11.7;
+      amplitude *= u_dustNoise_fainter;
     }
     // Spread as three layers halving spread it, 0..0.875 around 0.44, whatever the layers. The threshold
     // slides the level the clouds start at, from haze everywhere to a few thin wisps
     n *= 0.875 / total;
     float edge = mix(0.2, 0.62, u_dustThreshold);
-    float cloud = smoothstep(edge, edge + u_dustCloud.x, n);
-    return cloud * (1.0 - u_dustCloud.y + u_dustCloud.y * cloud) * (1.0 - u_dustCloud.z + u_dustCloud.z * valueNoise(p * u_dustCloud.w));
+    float cloud = smoothstep(edge, edge + u_dustCloud_edge, n);
+    return cloud * (1.0 - u_dustCloud_contrast + u_dustCloud_contrast * cloud) * (1.0 - u_dustCloud_grain + u_dustCloud_grain * valueNoise(p * u_dustCloud_grainSize));
   }`
 
 export const TITLE_GLSL = `  // The title mask at a point of the title's own box, -1..1 on both axes; empty outside it
@@ -52,7 +100,7 @@ export const TITLE_GLSL = `  // The title mask at a point of the title's own box
     // higher values leave the far end standing while the near end is already drawn out
     float pulled = pow(holeDist, u_titleTidal) + sign(reach) * pow(abs(reach), u_titleTidal);
     float stretch = pow(max(pulled, 0.0), 1.0 / u_titleTidal) / holeDist;
-    float turn = u_titleSwirl * fall * mix(1.0, clamp(u_titleWind.x * u_resolution.y / holeDist, u_titleWind.y, u_titleWind.z), u_titleSpiral);
+    float turn = u_titleSwirl * fall * mix(1.0, clamp(u_titleWind_radius * u_resolution.y / holeDist, u_titleWind_least, u_titleWind_most), u_titleSpiral);
     float c = cos(turn);
     float s = sin(turn);
     return u_hole + vec2(c * fromHole.x - s * fromHole.y, s * fromHole.x + c * fromHole.y) * stretch;
@@ -87,7 +135,7 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
       // The streak the moving letters leave behind them
       float trail = 0.0;
       // Each grain of dust is a cell of a few CSS pixels with its own speed and lifetime
-      vec2 grainCell = floor(cssPx * u_titleSpeck.x);
+      vec2 grainCell = floor(cssPx * u_titleSpeck_specks);
       if (u_titleDissolve > 0.0) {
         // The title obeys the black hole it falls into. Its gravity sets how far the letters are
         // drawn (and pushes them away when negative), the orbital force winds them around the hole,
@@ -95,27 +143,27 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
         // radius of no return is gone
         vec2 fromHole = samplePx - u_hole;
         float holeDist = max(length(fromHole), 1.0);
-        float beyondReach = u_titleReach > 0.0 ? smoothstep(u_titleReach, u_titleFallShape.w * u_titleReach, holeDist) : 1.0;
+        float beyondReach = u_titleReach > 0.0 ? smoothstep(u_titleReach, u_titleFallShape_reachFade * u_titleReach, holeDist) : 1.0;
         // Every speck has its own speed, and neighbours share a current, so the specks travel in
         // streams rather than each on its own
-        float current = clamp((valueNoise(cssPx * u_titleSpeck.y + 41.0) - 0.5) * u_titleFallShape.x + 0.5, 0.0, 1.0);
+        float current = clamp((valueNoise(cssPx * u_titleSpeck_currents + 41.0) - 0.5) * u_titleFallShape_contrast + 0.5, 0.0, 1.0);
         float speed = mix(0.5, mix(hash12(grainCell + 41.0), current, u_titleStream), u_titleGrain);
-        float fall = u_titleFall * max(1.0 + 2.0 * u_titleSpread * (speed - 0.5), 0.0) * mix(1.0, u_titleSpeck.z, beyondReach);
+        float fall = u_titleFall * max(1.0 + 2.0 * u_titleSpread * (speed - 0.5), 0.0) * mix(1.0, u_titleSpeck_beyond, beyondReach);
         local = (titleSource(fromHole, holeDist, fall) - u_titleCenter) / titleSpan;
         // Where the letters were a moment ago still shows, fainter, so their motion reads as a streak
         // Each copy lags the one before by a share of the fall and is fainter, down to none past the last
         for (int i = 1; i <= 8; i++) {
-          if (float(i) > u_titleTrailShape.x) break;
-          float lag = max(1.0 - u_titleTrailShape.y * float(i), 0.0);
-          trail += u_titleTrailShape.z * (u_titleTrailShape.x + 1.0 - float(i)) * titleMask((titleSource(fromHole, holeDist, fall * lag) - u_titleCenter) / titleSpan);
+          if (float(i) > u_titleTrailShape_copies) break;
+          float lag = max(1.0 - u_titleTrailShape_lag * float(i), 0.0);
+          trail += u_titleTrailShape_share * (u_titleTrailShape_copies + 1.0 - float(i)) * titleMask((titleSource(fromHole, holeDist, fall * lag) - u_titleCenter) / titleSpan);
         }
         trail *= u_titleTrail * min(4.0 * u_titleFall, 1.0);
         // Each speck winks out at its own moment, the ones nearest the hole first; without grain the
         // letters stay whole until the hole has them
-        float nearness = clamp(holeDist / (u_titleFallShape.y * u_resolution.y), 0.0, 1.0);
+        float nearness = clamp(holeDist / (u_titleFallShape_order * u_resolution.y), 0.0, 1.0);
         float lifetime = mix(1.0, mix(hash12(grainCell + 73.0), nearness, u_titleOrder), u_titleGrain);
-        keep = smoothstep(u_titleDissolve - u_titleSpeck.w, u_titleDissolve, lifetime * u_titleWinkRest);
-        if (u_titleCapture > 0.0) keep *= smoothstep(u_titleCapture, u_titleCapture * u_titleFallShape.z + 1.0, holeDist);
+        keep = smoothstep(u_titleDissolve - u_titleSpeck_wink, u_titleDissolve, lifetime * u_titleWinkRest);
+        if (u_titleCapture > 0.0) keep *= smoothstep(u_titleCapture, u_titleCapture * u_titleFallShape_captureEdge + 1.0, holeDist);
         infall = min(fall, 1.0);
       }
       if ((abs(local.x) <= 1.0 && abs(local.y) <= 1.0) || trail > 0.0) {
@@ -123,16 +171,16 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
         // title's centre and blue a little further out
         float fringe = u_titleFringe / max(u_titleHalfSize.x, 1.0);
         vec3 mask = max(vec3(titleMask(local * (1.0 - fringe)), titleMask(local), titleMask(local * (1.0 + fringe))), vec3(trail));
-        float grain = u_titleDustShape.y * valueNoise(cssPx / u_titleDustShape.x) + u_titleDustShape.z * hash12(grainCell + 7.0);
+        float grain = u_titleDustShape_clumps * valueNoise(cssPx / u_titleDustShape_size) + u_titleDustShape_rest * hash12(grainCell + 7.0);
         // Fire eats the letters from the ends of the title inwards along a ragged edge, which glows
         float burnRim = 0.0;
         if (u_titleBurn > 0.0) {
-          float fuel = mix(u_titleBurnEdge.x * valueNoise(cssPx / u_titleBurnShape.x) + u_titleBurnEdge.y * valueNoise(cssPx / u_titleBurnShape.y), 1.0 - abs(local.x), u_titleBurnShape.z);
+          float fuel = mix(u_titleBurnEdge_large * valueNoise(cssPx / u_titleBurnShape_grain) + u_titleBurnEdge_rest * valueNoise(cssPx / u_titleBurnShape_fine), 1.0 - abs(local.x), u_titleBurnShape_ends);
           float burnt = u_titleBurn * 1.15;
-          keep *= smoothstep(burnt - u_titleBurnEdge.z, burnt, fuel);
+          keep *= smoothstep(burnt - u_titleBurnEdge_soft, burnt, fuel);
           burnRim = 1.0 - smoothstep(burnt, burnt + u_titleBurnRimWidth, fuel);
         }
-        vec3 density = mask * keep * mix(1.0, smoothstep(u_titleDustCut.x, u_titleDustCut.y, grain), u_titleDust);
+        vec3 density = mask * keep * mix(1.0, smoothstep(u_titleDustCut_low, u_titleDustCut_high, grain), u_titleDust);
         // Glow around the letters, drawn out sideways like the flare of an anamorphic lens
         float halo = u_titleHalo > 0.0 ? TITLE_HALO_GAIN * titleGlow(local) * u_titleHalo * (1.0 - u_titleDissolve) : 0.0;
         // The front arrives over its own width rather than as a hard edge
@@ -144,7 +192,7 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
         vec3 warm = mix(u_colorTitle, u_colorEmber, u_titleRedshift * infall) * (1.0 - 0.5 * u_titleRedshift * infall) *
           (1.0 + u_titleHeat * infall * (1.0 - infall));
         vec3 light = warm * u_titleGlow * shown + u_colorLight * u_titleFlash * flash;
-        light = mix(light, u_colorEmber * u_titleBurnShape.w, burnRim);
+        light = mix(light, u_colorEmber * u_titleBurnShape_rim, burnRim);
         emitted += u_titleAlpha * (density + halo * (1.0 - u_titleBurn)) * light;
       }
     }`
@@ -158,16 +206,16 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
     // dust does not fade out where it stands: part of its glow stays until the matter front reaches
     // it, and that front, the same one the particles are born behind, lights the dust it strikes
     float swept = mix(1.0, smoothstep(u_waveRadius - u_waveWidth, u_waveRadius + u_waveWidth, sourceDist), u_dustSweep);
-    float rim = (sourceDist - u_waveRadius) / u_waveWidth - u_dustFlare.x;
-    float shock = u_dustShock > 0.0 ? u_dustShock * exp2(u_dustFlare.y * rim * rim) : 0.0;
+    float rim = (sourceDist - u_waveRadius) / u_waveWidth - u_dustFlare_offset;
+    float shock = u_dustShock > 0.0 ? u_dustShock * exp2(u_dustFlare_thin * rim * rim) : 0.0;
     // The echo is over once the dust that holds its light longest has let go of it
     bool echoing = u_echoPower > 0.0 && lit >= 0.0 && swept > 0.001 &&
-      (u_echoFloor > 0.0 || exp(-lit / (u_echoShape.z * u_echoDecay)) > 0.001);
+      (u_echoFloor > 0.0 || exp(-lit / (u_echoShape_longest * u_echoDecay)) > 0.001);
     if (front > 0.001 || echoing || shock > 0.001) {
       // The dust is never still: it drifts slowly all the time, and the blast pushes it outward once
       // the front has passed, quickly at first and then easing off
-      vec2 dustAt = dustPx + u_dustDrift * u_time * u_dustMotion.xy;
-      if (lit > 0.0) dustAt -= sourceOffset / max(sourceDist, 0.0001) * u_dustBlow * (1.0 - exp2(lit * u_dustMotion.z));
+      vec2 dustAt = dustPx + u_dustDrift * u_time * u_dustMotion_way;
+      if (lit > 0.0) dustAt -= sourceOffset / max(sourceDist, 0.0001) * u_dustBlow * (1.0 - exp2(lit * u_dustMotion_ease));
       float cloud = dust(dustAt);
       float density = cloud * swept;
       emitted += u_colorLight * u_lightPower * front * (1.0 - u_lightDustContrast + u_lightDustContrast * density);
@@ -176,20 +224,20 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       float fresh = 0.0;
       float glow = 0.0;
       if (u_echoPower > 0.0 && lit >= 0.0) {
-        float swell = 1.0 - exp(-lit / (u_echoSwell.x * u_echoDecay + u_echoSwell.y));
-        fresh = swell * exp(-lit / (u_echoDecay * mix(u_echoShape.x, u_echoShape.y, density)));
+        float swell = 1.0 - exp(-lit / (u_echoSwell_share * u_echoDecay + u_echoSwell_least));
+        fresh = swell * exp(-lit / (u_echoDecay * mix(u_echoShape_thin, u_echoShape_thick, density)));
         glow = mix(fresh, swell, u_echoFloor);
       }
       // Dust the front has just struck still shines with the front's colour and cools to its own
       vec3 echoColor = mix(u_colorDust, u_colorLight, pow(fresh, u_echoTintEase));
-      emitted += echoColor * u_echoPower * glow * density / (1.0 + sourceDist / (u_echoShape.w * u_resolution.x));
-      emitted += mix(u_colorDust, u_colorLight, u_dustFlare.z) * shock * cloud;
+      emitted += echoColor * u_echoPower * glow * density / (1.0 + sourceDist / (u_echoShape_reach * u_resolution.x));
+      emitted += mix(u_colorDust, u_colorLight, u_dustFlare_tint) * shock * cloud;
     }
     if (u_remnantGlow > 0.0) {
       // White-hot, then the ember colour, then the same colour deep and dark
-      vec3 remnantColor = mix(mix(u_colorFlash, mix(u_colorEmber, u_colorFlash, u_remnantShape.y), smoothstep(0.0, u_remnantShape.x, u_remnantRedshift)),
-        u_remnantShape.z * u_colorEmber * u_colorEmber, smoothstep(u_remnantShape.x, 1.0, u_remnantRedshift));
-      emitted += remnantColor * u_remnantGlow * (1.0 - u_remnantShape.w * u_remnantRedshift) * exp(-(centerDist * centerDist) / (2.0 * u_remnantRadius * u_remnantRadius));
+      vec3 remnantColor = mix(mix(u_colorFlash, mix(u_colorEmber, u_colorFlash, u_remnantShape_white), smoothstep(0.0, u_remnantShape_emberAt, u_remnantRedshift)),
+        u_remnantShape_deep * u_colorEmber * u_colorEmber, smoothstep(u_remnantShape_emberAt, 1.0, u_remnantRedshift));
+      emitted += remnantColor * u_remnantGlow * (1.0 - u_remnantShape_dim * u_remnantRedshift) * exp(-(centerDist * centerDist) / (2.0 * u_remnantRadius * u_remnantRadius));
     }`
 
 // main: the progenitor and the blast's glare, straight to the camera

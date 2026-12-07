@@ -6,12 +6,12 @@
 // is that one draw too, each copy at a turn of its own: a draw a copy was up to 96 draws for the field's
 // lines. Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
 
-import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, STROKE_REACH, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
+import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
+import { MODERN_VERTEX, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
+import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { MARK_POINTS, MARK_ROWS, MAX_MARK_COPIES, type SheetMarks } from './sheet_marks'
-
-// The texture unit the table stands on, beside the renderer's fixed ones (0 to 12) and the Earth's (13)
-export const MARKS_TEXTURE_UNIT = 14
+import { TEXTURE_UNITS } from './texture_units'
 
 const marksVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
@@ -210,7 +210,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   const turns = gl.getUniformLocation(program, 'u_turns')
 
   const texture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + MARKS_TEXTURE_UNIT)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.marks)
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
@@ -219,7 +219,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MARK_POINTS, MARK_ROWS, 0, gl.RGBA, gl.FLOAT, null)
   gl.activeTexture(gl.TEXTURE0)
   gl.useProgram(program)
-  gl.uniform1i(u.points.location, MARKS_TEXTURE_UNIT)
+  gl.uniform1i(u.points.location, TEXTURE_UNITS.marks)
   // The table's version on the card (NaN: nothing yet)
   let uploaded = NaN
 
@@ -227,7 +227,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
     width: number, height: number, pixelRatio: number, body: readonly [number, number, number, number], front: number) {
     if (marks.count <= 0) return
     // The unit is the table's alone, but bound each time, so nothing else drawn on it can stand in its place
-    gl.activeTexture(gl.TEXTURE0 + MARKS_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.marks)
     gl.bindTexture(gl.TEXTURE_2D, texture)
     if (marks.version !== uploaded) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MARK_POINTS, MARK_ROWS, gl.RGBA, gl.FLOAT, marks.table)

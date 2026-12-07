@@ -19,6 +19,7 @@
 // thread a few numbers per frame and nothing while it is off.
 import { turnOnto } from './camera_pose'
 import { createSceneColor, type SceneColor } from './scene_color'
+import { SHEET_ROWS } from './sheet_glsl'
 
 // Lines on each side of the black hole, in both directions, and the pieces each line is drawn in
 export const GRID_LINES_PER_SIDE = 112
@@ -902,30 +903,41 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
   }
 }
 
-// The uniforms SHEET_GLSL reads, by their names without u_, as a program holds them
-type SheetUniforms<U> = Record<'sheetU' | 'sheetV' | 'sheetN' | 'sheetO' | 'sheetWell' | 'sheetWell2' | 'sheetWave' | 'sheetWaveSpread' |
-  'sheetWaveTurn' | 'sheetPairWave' | 'sheetPairAt' | 'sheetPairFront' | 'sheetShape', U>
+// The uniforms SHEET_GLSL reads, the rows of its table (SHEET_ROWS in sheet_glsl.ts), by their names without
+// u_, as a program holds them
+type SheetRows = typeof SHEET_ROWS
+type SheetRow = keyof SheetRows
+type SheetUniforms<U> = Record<SheetRow, U>
+type SheetSetter<U> = (uniform: U, x: number, y: number, z: number, w: number) => void
 
 // The names of those uniforms, for a program to look them up
-export const SHEET_UNIFORMS = [
-  'sheetU', 'sheetV', 'sheetN', 'sheetO', 'sheetWell', 'sheetWell2', 'sheetWave', 'sheetWaveSpread', 'sheetWaveTurn', 'sheetPairWave', 'sheetPairAt', 'sheetPairFront', 'sheetShape'
-] as const
+export const SHEET_UNIFORMS = Object.keys(SHEET_ROWS) as SheetRow[]
+
+// One row through a program's setter: each value after the name of its component. The names are for tsc and
+// the reader alone, held to the row's order, so a value in another component's place does not build; ''
+// is a component nothing reads
+function put<U, Row extends SheetRow> (
+  set: SheetSetter<U>, u: SheetUniforms<U>, row: Row,
+  _a: SheetRows[Row][0], x: number, _b: SheetRows[Row][1], y: number, _c: SheetRows[Row][2], z: number, _d: SheetRows[Row][3], w: number
+) {
+  set(u[row], x, y, z, w)
+}
 
 // Hands the surface, its pose and its waves to a program that reads SHEET_GLSL, through that program's setter
-export function sendSheet<U> (set: (uniform: U, x: number, y: number, z: number, w: number) => void, u: SheetUniforms<U>, grid: GridSettings) {
+export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: GridSettings) {
   const pose = grid.pose
-  set(u.sheetU, pose[0], pose[1], pose[2], pose[3])
-  set(u.sheetV, pose[4], pose[5], pose[6], pose[7])
-  set(u.sheetN, pose[8], pose[9], pose[10], pose[11])
-  set(u.sheetO, pose[12], pose[13], pose[14], pose[15])
-  set(u.sheetWell, grid.throat, grid.depth, grid.holeDepth, grid.star)
-  set(u.sheetWell2, grid.well2X, grid.well2Y, grid.throat2, grid.depth2)
+  put(set, u, 'sheetU', 'to.x', pose[0], 'to.y', pose[1], 'to.z', pose[2], 'focal', pose[3])
+  put(set, u, 'sheetV', 'to.x', pose[4], 'to.y', pose[5], 'to.z', pose[6], 'near', pose[7])
+  put(set, u, 'sheetN', 'to.x', pose[8], 'to.y', pose[9], 'to.z', pose[10], 'centreX', pose[11])
+  put(set, u, 'sheetO', 'at.x', pose[12], 'at.y', pose[13], 'at.z', pose[14], 'centreY', pose[15])
+  put(set, u, 'sheetWell', 'throat', grid.throat, 'depth', grid.depth, 'stands', grid.holeDepth, 'star', grid.star)
+  put(set, u, 'sheetWell2', 'at.x', grid.well2X, 'at.y', grid.well2Y, 'radius', grid.throat2, 'depth', grid.depth2)
   const wave = grid.wave
-  set(u.sheetWave, wave[0], wave[1], wave[2], wave[3])
-  set(u.sheetWaveSpread, wave[4], wave[5], wave[6], wave[7])
-  set(u.sheetWaveTurn, wave[8], wave[9], wave[10], wave[11])
-  set(u.sheetPairWave, wave[12], wave[13], wave[14], wave[15])
-  set(u.sheetPairAt, wave[16], wave[17], wave[18], wave[19])
-  set(u.sheetPairFront, wave[20], wave[21], wave[22], wave[23])
-  set(u.sheetShape, grid.shape, grid.span, 0, 0)
+  put(set, u, 'sheetWave', 'height', wave[0], 'since', wave[1], 'omega', wave[2], 'decay', wave[3])
+  put(set, u, 'sheetWaveSpread', 'edge', wave[4], 'speed', wave[5], '', wave[6], '', wave[7])
+  put(set, u, 'sheetWaveTurn', 'cos', wave[8], 'sin', wave[9], 'spin', wave[10], '', wave[11])
+  put(set, u, 'sheetPairWave', 'height', wave[12], 'angle', wave[13], 'pitch', wave[14], 'edge', wave[15])
+  put(set, u, 'sheetPairAt', 'at.x', wave[16], 'at.y', wave[17], '', wave[18], '', wave[19])
+  put(set, u, 'sheetPairFront', 'since', wave[20], 'speed', wave[21], 'soft', wave[22], '', wave[23])
+  put(set, u, 'sheetShape', 'space', grid.shape, 'rim', grid.span, '', 0, '', 0)
 }

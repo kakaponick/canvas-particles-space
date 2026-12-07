@@ -24,10 +24,23 @@ import {
   finishFragmentShaderSource,
   NEBULA_LAYERS,
   STARS_PER_CELL,
-  STAR_RINGS
+  STAR_RINGS,
+  COMPOSITE_ROWS,
+  RIDE_ROWS,
+  SIDE_ROWS,
+  FADE_ROWS,
+  PARTICLE_ROWS,
+  ORBIT_ROWS,
+  LATTICE_ROWS,
+  FLOW_ROWS,
+  GRID_LINE_ROWS,
+  GRID_LIGHT_ROWS,
+  GRID_GHOST_ROWS,
+  BLOOM_ROWS,
+  FINISH_ROWS
 } from './webgl_shaders'
 import {
-  RING_LIGHT_TEXTURE_UNIT, SHADOW_TEXTURE_UNIT, copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms,
+  copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms,
   type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput
 } from './field_feedback'
 import type { SceneColor } from './scene_color'
@@ -37,7 +50,9 @@ import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_SECONDS } from './
 import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
-import { RAY_IMAGE_SIDE, RAY_IMAGE_TEXTURE_UNIT, rayImageTable } from './ray_image'
+import { RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
+import { TEXTURE_UNITS } from './texture_units'
+import type { UniformParts, UniformRows } from './uniform_rows'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
@@ -53,25 +68,6 @@ import { traceFieldRing, type FieldRingSettings } from './field_ring'
 const STRETCH_STRIDE = STRETCH_FLOATS * 4
 const INSTANCED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.segment, ATTRIBUTE_LOCATIONS.style, ATTRIBUTE_LOCATIONS.color]
 
-const SCENE_TEXTURE_UNIT = 0
-const TITLE_TEXTURE_UNIT = 1
-const RING_TEXTURE_UNIT = 2
-const ORBIT_TEXTURE_UNIT = 3
-// 3D: what stands nearer the camera than the black holes, the particles' trails and the lines, each a
-// layer of its own that the composite pass lays over the holes unbent
-const FRONT_TEXTURE_UNIT = 6
-const FRONT_LINES_TEXTURE_UNIT = 7
-// The traced disc's map of the equator, which the flows that lie in it are drawn into
-const DISC_TEXTURE_UNIT = 8
-// The finished frame, which the bloom and the grade read (the finish pass), on a unit of its own, and the
-// bloom's levels on one more, which they take in turn, each the source of the next pass and the target of
-// the one before: eight textures on units of their own would pass the 16 a fragment shader is sure to have
-const FRAME_TEXTURE_UNIT = 9
-const BLOOM_TEXTURE_UNIT = 10
-// The light front's delay field on the sheet (light_front.ts), which the grid vertex shader reads
-const FLASH_TEXTURE_UNIT = 11
-// A planet's map (planet_map.ts), with its smaller levels; 12 is the flash's photons (photon_program.ts)
-const PLANET_TEXTURE_UNIT = 13
 // The most times the bloom halves the frame. Each level holds a quarter of the pixels of the one above it,
 // so the levels past the second cost the frame almost nothing; eight is where the smallest is a few pixels
 // high at the pixel budget (PIXEL_BUDGET), and Bloom Reach's top, half the frame's height, needs no more
@@ -772,12 +768,19 @@ function drawnAtHole (composite: CompositeSettings) {
   return composite.horizon * (composite.planet > 0 ? Math.max(composite.planetSurface, 1) : 1)
 }
 
-interface CachedUniform {
+// A uniform and the value it was last sent, which the setters compare
+interface SentUniform {
   location: WebGLUniformLocation | null
   x: number
   y: number
   z: number
   w: number
+}
+
+// A plain uniform: a number, or a vector that is one thing (a place, a colour). A packed one, which has
+// parts, is not one of these, so tsc refuses it to the plain setters: it is sent by put2, put3 or put4
+interface CachedUniform extends SentUniform {
+  parts?: undefined
 }
 
 export function getRenderingContext (canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
@@ -803,22 +806,23 @@ function sameBytes (a: Uint8Array, b: Uint8Array) {
   return true
 }
 
-// Uniform setters skip the GL call when the value has not changed since the last frame
+// A uniform goes to the card only when its value has changed since it was last sent. send2f to send4f do
+// it for any uniform; the page's code calls them through setUniform2f to setUniform4f for a plain uniform
+// and through put2 to put4 for a packed one, which ask for its components' names
 function setUniform1f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number) {
   if (uniform.x === x) return
   uniform.x = x
   gl.uniform1f(uniform.location, x)
 }
 
-function setUniform2f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number) {
+function send2f (gl: WebGL2RenderingContext, uniform: SentUniform, x: number, y: number) {
   if (uniform.x === x && uniform.y === y) return
   uniform.x = x
   uniform.y = y
   gl.uniform2f(uniform.location, x, y)
 }
 
-// A colour arrives as 0xRRGGBB
-function setUniform3f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number) {
+function send3f (gl: WebGL2RenderingContext, uniform: SentUniform, x: number, y: number, z: number) {
   if (uniform.x === x && uniform.y === y && uniform.z === z) return
   uniform.x = x
   uniform.y = y
@@ -826,7 +830,7 @@ function setUniform3f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: nu
   gl.uniform3f(uniform.location, x, y, z)
 }
 
-function setUniform4f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number, w: number) {
+function send4f (gl: WebGL2RenderingContext, uniform: SentUniform, x: number, y: number, z: number, w: number) {
   if (uniform.x === x && uniform.y === y && uniform.z === z && uniform.w === w) return
   uniform.x = x
   uniform.y = y
@@ -835,14 +839,54 @@ function setUniform4f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: nu
   gl.uniform4f(uniform.location, x, y, z, w)
 }
 
-// The uniforms every line program takes its side of the holes by (SIDE_GLSL)
-type SideUniforms = Record<'side' | 'sideMain' | 'sideSecond' | 'sideEye' | 'sideShape', CachedUniform>
+const setUniform2f: (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number) => void = send2f
+const setUniform3f: (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number) => void = send3f
+const setUniform4f: (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number, w: number) => void = send4f
 
 function getUniforms<T extends string> (gl: WebGL2RenderingContext, program: WebGLProgram, names: readonly T[]) {
   const uniforms = {} as Record<T, CachedUniform>
   for (const name of names) uniforms[name] = getUniform(gl, program, `u_${name}`)
   return uniforms
 }
+
+// A packed uniform, made from its row of a table (uniform_rows.ts): its type carries the names of its
+// components, which put2, put3 and put4 ask for in the row's order
+interface PackedUniform<Parts extends UniformParts> extends SentUniform {
+  readonly parts: Parts
+}
+type RowUniforms<Rows extends UniformRows> = { [Row in keyof Rows]: PackedUniform<Rows[Row]> }
+
+// The uniforms of a table's rows, as a program holds them
+function rowUniforms<Rows extends UniformRows> (gl: WebGL2RenderingContext, program: WebGLProgram, rows: Rows) {
+  const uniforms = {} as { -readonly [Row in keyof Rows]: PackedUniform<Rows[Row]> }
+  for (const row in rows) uniforms[row] = { ...getUniform(gl, program, `u_${row}`), parts: rows[row] }
+  return uniforms as RowUniforms<Rows>
+}
+
+// Sends a packed uniform: each value after the name of its component. The names are for tsc and the reader
+// alone, and the row's order is theirs, so a value in another component's place does not build; nothing is
+// done with them here. '' is a component nothing reads
+function put2<Parts extends readonly [string, string]> (
+  gl: WebGL2RenderingContext, uniform: PackedUniform<Parts>, _a: Parts[0], x: number, _b: Parts[1], y: number
+) {
+  send2f(gl, uniform, x, y)
+}
+
+function put3<Parts extends readonly [string, string, string]> (
+  gl: WebGL2RenderingContext, uniform: PackedUniform<Parts>, _a: Parts[0], x: number, _b: Parts[1], y: number, _c: Parts[2], z: number
+) {
+  send3f(gl, uniform, x, y, z)
+}
+
+function put4<Parts extends readonly [string, string, string, string]> (
+  gl: WebGL2RenderingContext, uniform: PackedUniform<Parts>,
+  _a: Parts[0], x: number, _b: Parts[1], y: number, _c: Parts[2], z: number, _d: Parts[3], w: number
+) {
+  send4f(gl, uniform, x, y, z, w)
+}
+
+// The uniforms every line program takes its side of the holes by (SIDE_GLSL)
+type SideUniforms = RowUniforms<typeof SIDE_ROWS>
 
 /**
  * Draws the particle field with WebGL:
@@ -987,64 +1031,88 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let fieldEven = 0
   let fieldSolved = false
 
-  const fadeUniforms = getUniforms(gl, fadeProgram, ['fade'] as const)
-  const particleUniforms = getUniforms(gl, particleProgram, ['floor', 'resolution', 'pixelRatio', 'center', 'flight', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'tint', 'shiftToward', 'shiftAway', 'zoom', 'zoomFrom'] as const)
-  const orbitUniforms = getUniforms(gl, orbitProgram, ['resolution', 'zoom', 'orbit', 'dimmed', 'turnX', 'turnY', 'turnZ', 'orbitFrom', 'side', 'sideMain', 'sideSecond', 'sideEye', 'sideShape'] as const)
+  const fadeUniforms = rowUniforms(gl, fadeProgram, FADE_ROWS)
+  const particleUniforms = {
+    ...getUniforms(gl, particleProgram, ['floor', 'resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway'] as const),
+    ...rowUniforms(gl, particleProgram, PARTICLE_ROWS)
+  }
+  const orbitUniforms = {
+    ...getUniforms(gl, orbitProgram, ['resolution', 'dimmed', 'turnZ', 'orbitFrom'] as const),
+    ...rowUniforms(gl, orbitProgram, ORBIT_ROWS),
+    ...rowUniforms(gl, orbitProgram, SIDE_ROWS)
+  }
   const COMPOSITE_UNIFORMS = [
-    'background', 'resolution', 'pixelRatio', 'time', 'hole', 'horizon', 'einstein', 'falloff', 'falloffPivot', 'lensCore', 'maxBend', 'lensReach', 'lensBubble', 'twistLimit', 'swirl', 'absorption', 'trace', 'spin', 'disc', 'discLook', 'discX', 'discY', 'discAxis', 'horizonGrid', 'horizonAxis', 'horizonTurn', 'horizonLook', 'companionGrid', 'companionHole', 'whiteHole', 'whiteColor', 'ring',
-    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringLine', 'ringGlowShape', 'ringColor', 'ringApproaching', 'ringReceding',
+    'background', 'resolution', 'pixelRatio', 'time', 'hole', 'horizon', 'einstein', 'falloff', 'falloffPivot', 'lensCore', 'maxBend', 'lensReach', 'lensBubble', 'twistLimit', 'swirl', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
-    'holeOval', 'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveOmega', 'gravityWaveInvDecay', 'gravityWaveRadius', 'gravityWaveCenter', 'gravityWaveTurn', 'companion', 'companionLens', 'companionSpin', 'companionRing', 'waveLens', 'pair', 'pairWave', 'pairFront', 'pairDepth', 'pairPlane', 'turnRight', 'turnDown', 'turnAhead', 'skySphere', 'skyLens', 'skyBend', 'skyShift', 'backgroundStars',
-    'starCell', 'starDensity', 'starGrid', 'starSphere', 'starFlare', 'starWarm', 'starCool', 'starLook', 'dustScale', 'dustThreshold', 'lightDustContrast',
+    'holeOval', 'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveOmega', 'gravityWaveInvDecay', 'gravityWaveRadius', 'gravityWaveCenter', 'pair', 'turnRight', 'turnDown', 'turnAhead', 'skySphere', 'skyBend', 'skyShift', 'backgroundStars',
+    'starCell', 'starDensity', 'starFlare', 'dustScale', 'dustThreshold', 'lightDustContrast',
     'titleCenter', 'titleHalfSize', 'titleAlpha', 'titleReveal', 'titleDissolve', 'titleDrift', 'titleGlow',
     'titleFlash', 'titleCooling', 'titleDust', 'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
-    'titleFringe', 'titleHalo', 'titleRedshift', 'titleGrain', 'titleBurn', 'titleFall', 'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleTrailShape', 'titleHeat', 'dustSweep', 'echoFloor', 'dustShock', 'dustBlow', 'dustDrift',
-    'titleSpeck', 'titleWinkRest', 'titleWind', 'titleBurnShape', 'titleBurnRimWidth', 'titleFallShape', 'titleDustShape', 'titleDustCut', 'titleBurnEdge',
-    'echoShape', 'echoSwell', 'dustMotion', 'dustFlare', 'dustNoise', 'dustWarp', 'dustCloud', 'echoTintEase', 'starFlareRate', 'remnantShape', 'vignetteSpan', 'knee',
-    'web', 'webShape', 'webHole', 'webMix', 'webSuper', 'webColor', 'plasma', 'plasmaShape', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'gridDecades', 'skyGridLine', 'orbits', 'front', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaShape', 'nebulaLook', 'nebulaPatch', 'nebulaDrift', 'nebulaSpace', 'nebulaNoise', 'nebulaNorm', 'gridPull', 'gridColor', 'gridHaze', 'gridShape',
-    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutron', 'neutronVeins', 'neutronShade', 'neutronColor', 'neutronVein', 'neutronPlasma', 'neutronCore', 'neutronFlow',
-    'planet', 'planetX', 'planetY', 'planetZ', 'planetSun', 'planetHaze',
-    'cameraZoom', 'zoomCenter', 'layerZoom', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
+    'titleFringe', 'titleHalo', 'titleRedshift', 'titleGrain', 'titleBurn', 'titleFall', 'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'dustSweep', 'echoFloor', 'dustShock', 'dustBlow', 'dustDrift',
+    'titleWinkRest', 'titleBurnRimWidth',
+    'echoTintEase', 'starFlareRate',
+    'web', 'webHole', 'webSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'skyGridLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaDrift', 'nebulaSpace', 'gridPull', 'gridColor',
+    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronColor', 'neutronVein', 'neutronCore',
+    'planetX', 'planetY', 'planetZ', 'planetHaze',
+    'cameraZoom', 'zoomCenter', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
   ] as const
-  const compositeUniforms = getUniforms(gl, compositeProgram, COMPOSITE_UNIFORMS)
-  const gridUniforms = getUniforms(gl, gridProgram, [
-    'resolution', 'pixelRatio', ...SHEET_UNIFORMS, 'lines', 'lens', 'jolt', 'color',
-    'shadow', 'frame', 'shadow2', 'sheet', 'clearing', 'rings', 'front', 'body', 'kept', 'glow', 'lightColor', 'flash', 'flashShape', 'flashField', 'flashColor', 'flashGhost'
-  ] as const)
+  // The composite's uniforms as one of its two programs holds them: the plain ones by these names, the
+  // packed ones by their rows
+  const compositeUniformsOf = (program: WebGLProgram) => ({
+    ...getUniforms(gl, program, COMPOSITE_UNIFORMS),
+    ...rowUniforms(gl, program, COMPOSITE_ROWS)
+  })
+  const compositeUniforms = compositeUniformsOf(compositeProgram)
+  const gridUniforms = {
+    ...getUniforms(gl, gridProgram, ['resolution', 'pixelRatio', ...SHEET_UNIFORMS, 'jolt', 'front', 'body', 'lightColor', 'flashColor'] as const),
+    ...rowUniforms(gl, gridProgram, GRID_LINE_ROWS),
+    ...rowUniforms(gl, gridProgram, GRID_LIGHT_ROWS),
+    ...rowUniforms(gl, gridProgram, GRID_GHOST_ROWS)
+  }
 
-  const latticeUniforms = getUniforms(gl, latticeProgram, [
-    'resolution', 'zoom', 'row0', 'row1', 'row2', 'shift', 'vanish', 'hole', 'companion', 'lattice', 'anchor', 'color', 'fade', 'side', 'sideMain', 'sideSecond', 'sideEye', 'sideShape'
-  ] as const)
+  const latticeUniforms = {
+    ...getUniforms(gl, latticeProgram, [
+      'resolution', 'shift', 'vanish'
+    ] as const),
+    ...rowUniforms(gl, latticeProgram, LATTICE_ROWS),
+    ...rowUniforms(gl, latticeProgram, SIDE_ROWS)
+  }
 
-  const flowUniforms = getUniforms(gl, flowProgram, [
-    'resolution', 'zoom', 'place', 'turnX', 'turnY', 'turnZ', 'law', 'shape', 'draw', 'style', 'path', 'arms', 'age', 'light', 'ride', 'rideShape', ...SHEET_UNIFORMS, 'inPlaneU', 'inPlaneV', 'inPlaneH', 'flowFrom', 'side', 'sideMain', 'sideSecond', 'sideEye', 'sideShape'
-  ] as const)
-  const bloomDownUniforms = getUniforms(gl, bloomDownProgram, ['source', 'texel', 'target', 'bright'] as const)
+  const flowUniforms = {
+    ...getUniforms(gl, flowProgram, [
+      'resolution', ...SHEET_UNIFORMS, 'flowFrom'
+    ] as const),
+    ...rowUniforms(gl, flowProgram, FLOW_ROWS),
+    ...rowUniforms(gl, flowProgram, RIDE_ROWS),
+    ...rowUniforms(gl, flowProgram, SIDE_ROWS)
+  }
+  const bloomDownUniforms = { ...getUniforms(gl, bloomDownProgram, ['source', 'texel', 'target'] as const), ...rowUniforms(gl, bloomDownProgram, BLOOM_ROWS) }
   const bloomUpUniforms = getUniforms(gl, bloomUpProgram, ['texel', 'target', 'weight'] as const)
-  const lastUniforms = getUniforms(gl, lastProgram, ['resolution', 'texel', 'tint', 'letterbox', 'grade', 'gain', 'lift', 'knee'] as const)
+  const lastUniforms = { ...getUniforms(gl, lastProgram, ['resolution', 'texel', 'letterbox', 'gain', 'lift'] as const), ...rowUniforms(gl, lastProgram, FINISH_ROWS) }
   gl.useProgram(bloomUpProgram)
-  gl.uniform1i(gl.getUniformLocation(bloomUpProgram, 'u_source'), BLOOM_TEXTURE_UNIT)
+  gl.uniform1i(gl.getUniformLocation(bloomUpProgram, 'u_source'), TEXTURE_UNITS.bloom)
   gl.useProgram(lastProgram)
-  gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_frame'), FRAME_TEXTURE_UNIT)
-  gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_bloom'), BLOOM_TEXTURE_UNIT)
+  gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_frame'), TEXTURE_UNITS.frame)
+  gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_bloom'), TEXTURE_UNITS.bloom)
   // The sheet's surface and pose go to the grid and flow programs through the same setter
   const setSheetUniform = (uniform: CachedUniform, x: number, y: number, z: number, w: number) => setUniform4f(gl, uniform, x, y, z, w)
 
   // Each texture of the composite pass on its fixed unit
   function bindCompositeTextures (program: WebGLProgram) {
     gl.useProgram(program)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_image'), SCENE_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_title'), TITLE_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_ringEnergy'), RING_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_orbitTrails'), ORBIT_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_shadowShape'), SHADOW_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_ringLight'), RING_LIGHT_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_frontImage'), FRONT_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_frontLines'), FRONT_LINES_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_discMap'), DISC_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), PLANET_TEXTURE_UNIT)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_image'), TEXTURE_UNITS.scene)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_title'), TEXTURE_UNITS.title)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_ringEnergy'), TEXTURE_UNITS.ringEnergy)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_orbitTrails'), TEXTURE_UNITS.lines)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_shadowShape'), TEXTURE_UNITS.shadowShape)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_ringLight'), TEXTURE_UNITS.ringLight)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_frontImage'), TEXTURE_UNITS.frontScene)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_frontLines'), TEXTURE_UNITS.frontLines)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_discMap'), TEXTURE_UNITS.discMap)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1072,7 +1140,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       discProgram = discBuild ? finishProgram(gl, discBuild) : createProgram(gl, compositeVertexShaderSource, compositeDiscFragmentShaderSource, position)
       discBuild = null
       if (discProgram) {
-        discUniforms = getUniforms(gl, discProgram, COMPOSITE_UNIFORMS)
+        discUniforms = compositeUniformsOf(discProgram)
         bindCompositeTextures(discProgram)
       } else {
         discFailed = true
@@ -1084,12 +1152,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // to matter near them (Ray Image)
   for (const program of [orbitProgram, latticeProgram, flowProgram]) {
     gl.useProgram(program)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), SHADOW_TEXTURE_UNIT)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), RAY_IMAGE_TEXTURE_UNIT)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
   }
   // The sheet reads the light front's delay field
   gl.useProgram(gridProgram)
-  gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_flashDelay'), FLASH_TEXTURE_UNIT)
+  gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_flashDelay'), TEXTURE_UNITS.flashDelay)
 
   // Shared quad at location 0, bound once for every program
   const quadBuffer = gl.createBuffer()
@@ -1145,7 +1213,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // Each texture keeps its own unit, so no draw ever rebinds one
   // One row around the ring; it repeats so the pattern has no seam
-  const ringTexture = createLinearTexture(RING_TEXTURE_UNIT)
+  const ringTexture = createLinearTexture(TEXTURE_UNITS.ringEnergy)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, RING_BINS, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, null)
   // What the ring's texture holds (zeros, as made), so a ring that did not change, as one nothing feeds
@@ -1154,28 +1222,28 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // The outline of a spinning hole's shadow, its radius all the way round, a row for the main hole and one
   // for the second; it repeats so the outline has no seam. Half floats are filterable in WebGL2, and a
   // radius needs more than 8 bits
-  const shadowTexture = createLinearTexture(SHADOW_TEXTURE_UNIT)
+  const shadowTexture = createLinearTexture(TEXTURE_UNITS.shadowShape)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, SHADOW_SAMPLES, 2, 0, gl.RED, gl.FLOAT, null)
   let shadowVersion = -1
   let companionShapeVersion = -1
   // The light front's delay field: a row of radii for each angle, half floats, read between the nodes
-  const flashTexture = createLinearTexture(FLASH_TEXTURE_UNIT)
+  const flashTexture = createLinearTexture(TEXTURE_UNITS.flashDelay)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, 0, gl.RED, gl.FLOAT, null)
   // Ray Image's table (ray_image.ts): a texel stands in until matter is first drawn where a hole's rays show
   // it, so the samplers always read a whole texture; then half floats, read between the table's points. Its
   // sums (some 20 ms, once a page) are done before the first frame, so the frame in which a hole first stands
   // in 3D does not wait for them: by the scene while the driver compiles (build in scene.ts), and here only
   // for a renderer made without that wait (a film's render, a restored context)
-  const rayTexture = createLinearTexture(RAY_IMAGE_TEXTURE_UNIT)
+  const rayTexture = createLinearTexture(TEXTURE_UNITS.rayImage)
   let raySent = false
   rayImageTable()
   // A planet's map: a texel of the ocean's deep blue until the page hands the map over (setPlanetMap). It
   // wraps round in longitude and is read through its smaller levels, so a small planet does not shimmer
-  const planetTexture = createLinearTexture(PLANET_TEXTURE_UNIT)
+  const planetTexture = createLinearTexture(TEXTURE_UNITS.planetMap)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([12, 30, 66, 255]))
-  const titleTexture = createLinearTexture(TITLE_TEXTURE_UNIT)
+  const titleTexture = createLinearTexture(TEXTURE_UNITS.title)
   let titleWidth = 0
   let titleHeight = 0
 
@@ -1205,7 +1273,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       layer.sized = true
       gl.activeTexture(gl.TEXTURE0 + layer.unit)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer)
     gl.clearColor(0, 0, 0, 1)
@@ -1225,7 +1293,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // The layer of lines: the orbiting stars' traces, the lattice and the flows, drawn anew every frame and
   // read by the composite pass through the lens; whether it reads it this frame
-  const lines = createLayer(ORBIT_TEXTURE_UNIT)
+  const lines = createLayer(TEXTURE_UNITS.lines)
   let orbitsShown = false
   // Whether that layer holds the sheet Sheet Through Lens draws into it
   let sheetLaid = false
@@ -1235,8 +1303,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // holes go into a layer of lines of their own, and whether that holds this frame's lines. Whether the last
   // stepped frame had a front, whose sides a frame that only lays the flows takes; and what is left of the
   // brightest trail in front since the front ended, which is kept and faded until it is dark
-  const frontScene = createLayer(FRONT_TEXTURE_UNIT)
-  const frontLines = createLayer(FRONT_LINES_TEXTURE_UNIT)
+  const frontScene = createLayer(TEXTURE_UNITS.frontScene)
+  const frontLines = createLayer(TEXTURE_UNITS.frontLines)
   let frontLinesShown = false
   let frontSides = false
   let frontLeft = 0
@@ -1268,7 +1336,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let fromZoom = 1
 
   // Persistent scene texture: the trail lives here between frames
-  const sceneTexture = createLinearTexture(SCENE_TEXTURE_UNIT)
+  const sceneTexture = createLinearTexture(TEXTURE_UNITS.scene)
   const sceneFramebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTexture, 0)
@@ -1292,12 +1360,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // The traced disc's map: the equator seen from straight above it, the flows that lie in it drawn anew
   // whenever the flows are, its light in colour and its coverage in alpha. It gets its size the first time
   // the disc is traced, and is read by the composite pass only while it is
-  const discMap = createLinearTexture(DISC_TEXTURE_UNIT)
+  const discMap = createLinearTexture(TEXTURE_UNITS.discMap)
   const discFramebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, discFramebuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, discMap, 0)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   let discSized = false
 
   // The finish pass's textures: the finished frame, which the composite pass and the sheet draw into while
@@ -1308,7 +1376,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // every desktop WebGL2 has (Devices). They get their sizes the first time a frame is finished, and again
   // after a resize; until then they hold a texel each
   gl.getExtension('EXT_color_buffer_float')
-  const finishFrame = createLinearTexture(FRAME_TEXTURE_UNIT)
+  const finishFrame = createLinearTexture(TEXTURE_UNITS.frame)
   const finishFrameBuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, finishFrame, 0)
@@ -1320,14 +1388,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   const bloomLevels: BloomLevel[] = []
   for (let level = 0; level < BLOOM_LEVELS; level++) {
-    const texture = createLinearTexture(BLOOM_TEXTURE_UNIT)
+    const texture = createLinearTexture(TEXTURE_UNITS.bloom)
     const framebuffer = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
     bloomLevels.push({ texture, framebuffer, width: 1, height: 1 })
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   let finishSized = false
 
   // Canvas 2D source-over: color blends by its alpha, the scene alpha stays opaque
@@ -1399,21 +1467,21 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function setTitle (sprite: TitleSprite) {
     titleWidth = sprite.width
     titleHeight = sprite.height
-    gl.activeTexture(gl.TEXTURE0 + TITLE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sprite.canvas)
-    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
   // The planet's map, an equirectangular picture (planet_map.ts), sent once with its smaller levels
   function setPlanetMap (map: TexImageSource) {
-    gl.activeTexture(gl.TEXTURE0 + PLANET_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.planetMap)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, map)
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
     const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic')
     if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
-    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
   // Stamps `count` segments into the bound target, keeping the brighter of a segment and what is already
@@ -1436,13 +1504,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, particleUniforms.tintAhead, frame.tintAhead.r, frame.tintAhead.g, frame.tintAhead.b)
     setUniform3f(gl, particleUniforms.tintEdge, frame.tintEdge.r, frame.tintEdge.g, frame.tintEdge.b)
     setUniform3f(gl, particleUniforms.tintBehind, frame.tintBehind.r, frame.tintBehind.g, frame.tintBehind.b)
-    setUniform2f(gl, particleUniforms.tint, frame.tintGradient, frame.tintLimit)
+    put2(gl, particleUniforms.tint, 'gradient', frame.tintGradient, 'limit', frame.tintLimit)
     setUniform3f(gl, particleUniforms.shiftToward, frame.shiftToward.r, frame.shiftToward.g, frame.shiftToward.b)
     setUniform3f(gl, particleUniforms.shiftAway, frame.shiftAway.r, frame.shiftAway.g, frame.shiftAway.b)
     setUniform2f(gl, particleUniforms.center, frame.vanishX, frame.vanishY)
-    setUniform4f(gl, particleUniforms.flight, frame.flightX, frame.flightY, frame.flightZ, frame.flightFocal)
-    setUniform4f(gl, particleUniforms.zoom, layerZoomX * ratio, layerZoomY * ratio, layerZoom, 0)
-    setUniform4f(gl, particleUniforms.zoomFrom, fromZoomX * ratio, fromZoomY * ratio, fromZoom, 0)
+    put4(gl, particleUniforms.flight, 'to.x', frame.flightX, 'to.y', frame.flightY, 'to.z', frame.flightZ, 'focal', frame.flightFocal)
+    put4(gl, particleUniforms.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
+    put4(gl, particleUniforms.zoomFrom, 'centre.x', fromZoomX * ratio, 'centre.y', fromZoomY * ratio, 'zoom', fromZoom, '', 0)
     field.bindStrokes()
     stampSegments(field.count())
   }
@@ -1537,21 +1605,30 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const scale = ratio * layerZoom
     const x = layerZoomX * ratio
     const y = layerZoomY * ratio
-    setUniform4f(gl, u.side, front, step.frontDepth * depth, step.frontReach, step.frontLetGo)
-    setUniform4f(gl, u.sideEye, x + (step.vanishX * ratio - x) * layerZoom, y + (step.vanishY * ratio - y) * layerZoom, step.focal * scale, step.rayImage * image)
-    setUniform4f(gl, u.sideShape, step.frontPower, step.spinShape, step.spinTurn, step.rayReach)
-    const main = u.sideMain
-    const second = u.sideSecond
+    put4(gl, u.side, 'on', front, 'depth', step.frontDepth * depth, 'reach', step.frontReach, 'letGo', step.frontLetGo)
+    put4(gl, u.sideEye,
+      'vanish.x', x + (step.vanishX * ratio - x) * layerZoom,
+      'vanish.y', y + (step.vanishY * ratio - y) * layerZoom,
+      'focal', step.focal * scale,
+      'rayImage', step.rayImage * image)
+    put4(gl, u.sideShape, 'curve', step.frontPower, 'spins', step.spinShape, 'spinTurn', step.spinTurn, 'imageReach', step.rayReach)
     if (step.holeSeen > 0) {
-      setUniform4f(gl, main, x + (step.holeX * ratio - x) * layerZoom, y + (step.holeY * ratio - y) * layerZoom, step.holeSeen * scale, step.holeFront * depth)
+      put4(gl, u.sideMain,
+        'centre.x', x + (step.holeX * ratio - x) * layerZoom,
+        'centre.y', y + (step.holeY * ratio - y) * layerZoom,
+        'radius', step.holeSeen * scale,
+        'away', step.holeFront * depth)
     } else {
-      setUniform4f(gl, main, 0, 0, 0, 0)
+      put4(gl, u.sideMain, 'centre.x', 0, 'centre.y', 0, 'radius', 0, 'away', 0)
     }
     if (step.companionSeen > 0) {
-      setUniform4f(gl, second, x + (step.companionX * ratio - x) * layerZoom, y + (step.companionY * ratio - y) * layerZoom, step.companionSeen * scale,
-        step.companionFront * depth)
+      put4(gl, u.sideSecond,
+        'centre.x', x + (step.companionX * ratio - x) * layerZoom,
+        'centre.y', y + (step.companionY * ratio - y) * layerZoom,
+        'radius', step.companionSeen * scale,
+        'away', step.companionFront * depth)
     } else {
-      setUniform4f(gl, second, 0, 0, 0, 0)
+      put4(gl, u.sideSecond, 'centre.x', 0, 'centre.y', 0, 'radius', 0, 'away', 0)
     }
   }
 
@@ -1563,12 +1640,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.useProgram(orbitProgram)
     // The nearer hole's distance in the device pixels the stars' depth is measured in
     sendSides(orbitUniforms, front, frame.step, ratio)
-    setUniform4f(gl, orbitUniforms.zoom, layerZoomX * ratio, layerZoomY * ratio, layerZoom, 0)
-    setUniform4f(gl, orbitUniforms.orbit, frame.orbitX * ratio, frame.orbitY * ratio, frame.orbitUnit * ratio, frame.orbitWidth * ratio)
+    put4(gl, orbitUniforms.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
+    put4(gl, orbitUniforms.orbit,
+      'hole.x', frame.orbitX * ratio,
+      'hole.y', frame.orbitY * ratio,
+      'unit', frame.orbitUnit * ratio,
+      'width', frame.orbitWidth * ratio)
     setUniform1f(gl, orbitUniforms.dimmed, frame.orbitDimmed)
     const turn = frame.orbitTurn
-    setUniform4f(gl, orbitUniforms.turnX, turn[0], turn[1], turn[2], frame.orbitFocal * ratio)
-    setUniform4f(gl, orbitUniforms.turnY, turn[3], turn[4], turn[5], frame.orbitDepth * ratio)
+    put4(gl, orbitUniforms.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
+    put4(gl, orbitUniforms.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', frame.orbitDepth * ratio)
     setUniform3f(gl, orbitUniforms.turnZ, turn[6], turn[7], turn[8])
     // Each point is seen in its own perspective, the hole off the line of sight by its place on the picture
     setUniform2f(gl, orbitUniforms.orbitFrom, (frame.orbitX - frame.vanishX) * ratio, (frame.orbitY - frame.vanishY) * ratio)
@@ -1605,22 +1686,26 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const u = latticeUniforms
     const turn = lattice.turn
     gl.useProgram(latticeProgram)
-    setUniform4f(gl, u.zoom, layerZoomX * ratio, layerZoomY * ratio, layerZoom, 0)
-    setUniform4f(gl, u.row0, turn[0], turn[1], turn[2], lattice.focal * ratio)
-    setUniform4f(gl, u.row1, turn[3], turn[4], turn[5], lattice.pivot)
-    setUniform4f(gl, u.row2, turn[6], turn[7], turn[8], lattice.near)
+    put4(gl, u.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
+    put4(gl, u.row0, 'turn.x', turn[0], 'turn.y', turn[1], 'turn.z', turn[2], 'focal', lattice.focal * ratio)
+    put4(gl, u.row1, 'turn.x', turn[3], 'turn.y', turn[4], 'turn.z', turn[5], 'pivot', lattice.pivot)
+    put4(gl, u.row2, 'turn.x', turn[6], 'turn.y', turn[7], 'turn.z', turn[8], 'near', lattice.near)
     setUniform3f(gl, u.shift, turn[9], turn[10], turn[11])
     setUniform2f(gl, u.vanish, lattice.vanishX * ratio, lattice.vanishY * ratio)
-    setUniform4f(gl, u.hole, lattice.holeX, lattice.holeY, lattice.holeZ, lattice.edge)
-    setUniform4f(gl, u.companion, lattice.companionX, lattice.companionY, lattice.companionZ, lattice.companionEdge)
-    setUniform4f(gl, u.lattice, lattice.cell, lattice.reach, lattice.warp, lattice.lineWidth * ratio)
-    setUniform4f(gl, u.anchor, lattice.anchorX, lattice.anchorY, lattice.anchorZ, 0)
-    setUniform3f(gl, u.fade, lattice.fadeFrom, lattice.farthest, lattice.gone)
+    put4(gl, u.hole, 'at.x', lattice.holeX, 'at.y', lattice.holeY, 'at.z', lattice.holeZ, 'edge', lattice.edge)
+    put4(gl, u.companion, 'at.x', lattice.companionX, 'at.y', lattice.companionY, 'at.z', lattice.companionZ, 'edge', lattice.companionEdge)
+    put4(gl, u.lattice, 'cell', lattice.cell, 'reach', lattice.reach, 'pull', lattice.warp, 'width', lattice.lineWidth * ratio)
+    put4(gl, u.anchor, 'past.x', lattice.anchorX, 'past.y', lattice.anchorY, 'past.z', lattice.anchorZ, '', 0)
+    put3(gl, u.fade, 'from', lattice.fadeFrom, 'farthest', lattice.farthest, 'gone', lattice.gone)
     // The lattice's depth is in scene units, pivot / focal of them in a CSS pixel
     const sceneUnits = lattice.pivot / Math.max(lattice.focal, 1)
     sendSides(u, front, step, sceneUnits, 0)
     const light = lattice.brightness * lattice.gain
-    setUniform4f(gl, u.color, Math.min(color.r * light, 1), Math.min(color.g * light, 1), Math.min(color.b * light, 1), 1)
+    put4(gl, u.color,
+      'light.r', Math.min(color.r * light, 1),
+      'light.g', Math.min(color.g * light, 1),
+      'light.b', Math.min(color.b * light, 1),
+      '', 1)
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.latticeLine)
     gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
     // Only the lines the reach lights, which the buffer holds first
@@ -1660,25 +1745,25 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const mapWidth = Math.min(mapUnit / Math.max(composite.horizon, 0.0001), DISC_STROKE_MOST)
     if (onMap) {
       setUniform2f(gl, u.resolution, DISC_MAP_SIZE, DISC_MAP_SIZE)
-      setUniform4f(gl, u.zoom, 0, 0, 1, 0)
-      setUniform4f(gl, u.turnX, 1, 0, 0, 0)
-      setUniform4f(gl, u.turnY, 0, 1, 0, 1)
-      setUniform4f(gl, u.turnZ, 0, 0, 1, 1)
-      setUniform4f(gl, u.side, 0, 0, 0, 0)
+      put4(gl, u.zoom, 'centre.x', 0, 'centre.y', 0, 'zoom', 1, '', 0)
+      put4(gl, u.turnX, 'to.x', 1, 'to.y', 0, 'to.z', 0, 'focal', 0)
+      put4(gl, u.turnY, 'to.x', 0, 'to.y', 1, 'to.z', 0, 'depth', 1)
+      put4(gl, u.turnZ, 'to.x', 0, 'to.y', 0, 'to.z', 1, 'ratio', 1)
+      put4(gl, u.side, 'on', 0, 'depth', 0, 'reach', 0, 'letGo', 0)
     } else {
       setUniform2f(gl, u.resolution, width, height)
-      setUniform4f(gl, u.zoom, layerZoomX * ratio, layerZoomY * ratio, layerZoom, 0)
+      put4(gl, u.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
     }
     // Particles on Sheet lays the flows on the sheet the particles were stepped with; the disc takes no flow
     // that lies on it
     const step = frame.step
     const riding = step.ride > 0 && !onMap
     if (riding) {
-      setUniform4f(gl, u.ride, step.ride, Math.max(step.rideDepth, 0.001), step.sheet.unit, step.sheet.shared)
-      setUniform4f(gl, u.rideShape, step.sheet.rideSoft, step.sheet.rideFar, step.sheet.rideWave, step.sheet.rideCut)
+      put4(gl, u.ride, 'share', step.ride, 'slab', Math.max(step.rideDepth, 0.001), 'unit', step.sheet.unit, 'shared', step.sheet.shared)
+      put4(gl, u.rideShape, 'soft', step.sheet.rideSoft, 'far', step.sheet.rideFar, 'wave', step.sheet.rideWave, 'cut', step.sheet.rideCut)
       sendSheet(setSheetUniform, u, step.sheet)
     } else {
-      setUniform4f(gl, u.ride, 0, 1, 1, 0)
+      put4(gl, u.ride, 'share', 0, 'slab', 1, 'unit', 1, 'shared', 0)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flowIndexBuffer)
@@ -1692,14 +1777,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       // Each flow reads its own stretch of the particles' numbers
       gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowSeed, FLOW_SEED_FLOATS, gl.FLOAT, false, 0, slot * FLOW_CAPACITY * FLOW_SEED_FLOATS * 4)
       if (onMap) {
-        setUniform4f(gl, u.place, DISC_MAP_SIZE / 2, DISC_MAP_SIZE / 2, mapUnit, flow.size * mapWidth)
+        put4(gl, u.place, 'hole.x', DISC_MAP_SIZE / 2, 'hole.y', DISC_MAP_SIZE / 2, 'unit', mapUnit, 'width', flow.size * mapWidth)
       } else {
-        setUniform4f(gl, u.place, flow.x * ratio, flow.y * ratio, flow.unit * ratio, flow.size * ratio)
+        put4(gl, u.place, 'hole.x', flow.x * ratio, 'hole.y', flow.y * ratio, 'unit', flow.unit * ratio, 'width', flow.size * ratio)
         // Its own plane as the camera sees it, and the disc's thickness
         const turn = flow.turn
-        setUniform4f(gl, u.turnX, turn[0], turn[1], turn[2], frame.orbitFocal * ratio)
-        setUniform4f(gl, u.turnY, turn[3], turn[4], turn[5], frame.orbitFocal > 0 ? flow.depth * ratio : 1)
-        setUniform4f(gl, u.turnZ, turn[6], turn[7], turn[8], ratio)
+        put4(gl, u.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
+        put4(gl, u.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', frame.orbitFocal > 0 ? flow.depth * ratio : 1)
+        put4(gl, u.turnZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8], 'ratio', ratio)
         // A flow's depth is a share of its centre's distance from the camera
         const share = flow.depth > 0 ? 1 / flow.depth : 0
         sendSides(u, front, step, share)
@@ -1710,22 +1795,26 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         // its height is measured the way the well goes down
         const plane = flow.plane
         const down = step.sheet.down
-        setUniform4f(gl, u.inPlaneU, plane[0] / ratio, plane[1] / ratio, plane[2] / ratio, plane[3])
-        setUniform4f(gl, u.inPlaneV, plane[4] / ratio, plane[5] / ratio, plane[6] / ratio, plane[7])
-        setUniform4f(gl, u.inPlaneH, plane[8] * down / ratio, plane[9] * down / ratio, plane[10] * down / ratio, plane[11] * down)
+        put4(gl, u.inPlaneU, 'step.x', plane[0] / ratio, 'step.y', plane[1] / ratio, 'step.z', plane[2] / ratio, 'centre', plane[3])
+        put4(gl, u.inPlaneV, 'step.x', plane[4] / ratio, 'step.y', plane[5] / ratio, 'step.z', plane[6] / ratio, 'centre', plane[7])
+        put4(gl, u.inPlaneH,
+          'step.x', plane[8] * down / ratio,
+          'step.y', plane[9] * down / ratio,
+          'step.z', plane[10] * down / ratio,
+          'centre', plane[11] * down)
       }
       const law = flow.law
-      setUniform4f(gl, u.law, law[0], law[1], law[2], law[3])
+      put4(gl, u.law, 'fall', law[0], 'turn', law[1], 'ratio', law[2], 'first', law[3])
       const shape = flow.shape
-      setUniform4f(gl, u.shape, shape[0], shape[1], shape[2], shape[3])
+      put4(gl, u.shape, 'height', shape[0], 'grow', shape[1], 'bell', shape[2], 'bend', shape[3])
       const draw = flow.draw
-      setUniform4f(gl, u.draw, draw[0], draw[1], draw[2], draw[3])
+      put4(gl, u.draw, 'phase', draw[0], 'anew', draw[1], 'appear', draw[2], 'leave', draw[3])
       const style = flow.style
-      setUniform4f(gl, u.style, style[0], style[1], style[2], style[3])
-      setUniform4f(gl, u.path, flow.from, flow.to, flow.spread, flow.wound)
-      setUniform4f(gl, u.arms, flow.arms, flow.armWidth, flow.armTurn, flow.armWind)
-      setUniform3f(gl, u.age, flow.phase, flow.lives, flow.piece)
-      setUniform4f(gl, u.light, flow.color.r, flow.color.g, flow.color.b, brightness)
+      put4(gl, u.style, 'dimmest', style[0], 'trail', style[1], 'fadeFrom', style[2], 'fadeTo', style[3])
+      put4(gl, u.path, 'from', flow.from, 'to', flow.to, 'spread', flow.spread, 'wound', flow.wound)
+      put4(gl, u.arms, 'count', flow.arms, 'width', flow.armWidth, 'turn', flow.armTurn, 'wind', flow.armWind)
+      put3(gl, u.age, 'phase', flow.phase, 'lives', flow.lives, 'piece', flow.piece)
+      put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
       gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_BYTE, 0, flow.count)
     }
     gl.blendEquation(gl.FUNC_ADD)
@@ -1738,7 +1827,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // disc takes are drawn into it, the brighter of a stroke and what is there and the coverage of both.
   // Leaves the screen bound
   function drawDiscMap (frame: FrameInput) {
-    gl.activeTexture(gl.TEXTURE0 + DISC_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
     if (!discSized) {
       discSized = true
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, DISC_MAP_SIZE, DISC_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
@@ -1759,7 +1848,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.viewport(0, 0, width, height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.generateMipmap(gl.TEXTURE_2D)
-    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
   // The holes' shadow outlines, sent when they changed: before the field's step, which reads them behind the
@@ -1768,15 +1857,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function sendShadows (settings: CompositeSettings) {
     if (settings.shadowShape.version !== shadowVersion) {
       shadowVersion = settings.shadowShape.version
-      gl.activeTexture(gl.TEXTURE0 + SHADOW_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.shadowShape)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SHADOW_SAMPLES, 1, gl.RED, gl.FLOAT, settings.shadowShape.table)
-      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     }
     if (settings.companionShape.version !== companionShapeVersion) {
       companionShapeVersion = settings.companionShape.version
-      gl.activeTexture(gl.TEXTURE0 + SHADOW_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.shadowShape)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 1, SHADOW_SAMPLES, 1, gl.RED, gl.FLOAT, settings.companionShape.table)
-      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     }
   }
 
@@ -1785,9 +1874,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function sendRayImage (step: StepSettings) {
     if (raySent || !(step.rayImage > 0)) return
     raySent = true
-    gl.activeTexture(gl.TEXTURE0 + RAY_IMAGE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.rayImage)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, 0, gl.RED, gl.FLOAT, rayImageTable())
-    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
@@ -1830,17 +1919,29 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform1f(gl, u.titleTrail, title.trail)
       // The copies' brightness falls evenly to none past the last, the whole as Trail sets it at any count
       const copies = Math.min(Math.max(Math.round(title.trailCopies), 0), 8)
-      setUniform3f(gl, u.titleTrailShape, copies, Math.max(title.trailLag, 0), copies > 0 ? 1.8 / (copies * (copies + 1)) : 0)
+      put3(gl, u.titleTrailShape, 'copies', copies, 'lag', Math.max(title.trailLag, 0), 'share', copies > 0 ? 1.8 / (copies * (copies + 1)) : 0)
       setUniform1f(gl, u.titleHeat, title.heat)
-      setUniform4f(gl, u.titleSpeck, 1 / Math.max(title.speckSize, 0.1), 1 / Math.max(title.currentSize, 0.1), title.beyondSpeed, Math.max(title.wink, 0.001))
+      put4(gl, u.titleSpeck,
+        'specks', 1 / Math.max(title.speckSize, 0.1),
+        'currents', 1 / Math.max(title.currentSize, 0.1),
+        'beyond', title.beyondSpeed,
+        'wink', Math.max(title.wink, 0.001))
       setUniform1f(gl, u.titleWinkRest, 1 - title.wink)
-      setUniform3f(gl, u.titleWind, title.spiralRadius, title.spiralMin, Math.max(title.spiralMax, title.spiralMin))
-      setUniform4f(gl, u.titleBurnShape, Math.max(title.burnGrain, 0.1), Math.max(title.burnFine, 0.1), title.burnEnds, title.burnRim)
+      put3(gl, u.titleWind, 'radius', title.spiralRadius, 'least', title.spiralMin, 'most', Math.max(title.spiralMax, title.spiralMin))
+      put4(gl, u.titleBurnShape,
+        'grain', Math.max(title.burnGrain, 0.1),
+        'fine', Math.max(title.burnFine, 0.1),
+        'ends', title.burnEnds,
+        'rim', title.burnRim)
       setUniform1f(gl, u.titleBurnRimWidth, Math.max(title.burnRimWidth, 0.001))
-      setUniform4f(gl, u.titleFallShape, title.currentContrast, Math.max(title.orderReach, 0.001), 1 + Math.max(title.captureEdge, 0), 1 + Math.max(title.reachFade, 0.001))
-      setUniform3f(gl, u.titleDustShape, Math.max(title.dustSize, 0.1), title.dustClumps, 1 - title.dustClumps)
-      setUniform2f(gl, u.titleDustCut, title.dustLow, Math.max(title.dustHigh, title.dustLow + 0.001))
-      setUniform3f(gl, u.titleBurnEdge, title.burnMix, 1 - title.burnMix, Math.max(title.burnEdge, 0.001))
+      put4(gl, u.titleFallShape,
+        'contrast', title.currentContrast,
+        'order', Math.max(title.orderReach, 0.001),
+        'captureEdge', 1 + Math.max(title.captureEdge, 0),
+        'reachFade', 1 + Math.max(title.reachFade, 0.001))
+      put3(gl, u.titleDustShape, 'size', Math.max(title.dustSize, 0.1), 'clumps', title.dustClumps, 'rest', 1 - title.dustClumps)
+      put2(gl, u.titleDustCut, 'low', title.dustLow, 'high', Math.max(title.dustHigh, title.dustLow + 0.001))
+      put3(gl, u.titleBurnEdge, 'large', title.burnMix, 'rest', 1 - title.burnMix, 'soft', Math.max(title.burnEdge, 0.001))
     }
     setUniform3f(gl, u.colorFlash, settings.colorFlash.r, settings.colorFlash.g, settings.colorFlash.b)
     setUniform3f(gl, u.colorLight, settings.colorLight.r, settings.colorLight.g, settings.colorLight.b)
@@ -1849,17 +1950,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, u.colorEmber, settings.colorEmber.r, settings.colorEmber.g, settings.colorEmber.b)
     setUniform1f(gl, u.cameraZoom, Math.max(settings.cameraZoom, 0.05))
     setUniform2f(gl, u.zoomCenter, settings.zoomX * ratio, settings.zoomY * ratio)
-    setUniform4f(gl, u.layerZoom, layerZoomX * ratio, layerZoomY * ratio, layerZoom, 0)
+    put4(gl, u.layerZoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
     setUniform2f(gl, u.shake, settings.shakeX * ratio, settings.shakeY * ratio)
     setUniform1f(gl, u.lensFringe, settings.lensFringe * ratio)
     setUniform1f(gl, u.lensFringeEase, Math.max(settings.lensFringeEase, 0.01))
     setUniform1f(gl, u.vignette, settings.vignette)
     setUniform1f(gl, u.filmGrain, settings.filmGrain)
     setUniform1f(gl, u.letterbox, settings.letterbox * ratio)
-    setUniform2f(gl, u.vignetteSpan, settings.vignetteStart, Math.max(settings.vignetteEnd, settings.vignetteStart + 0.001))
+    put2(gl, u.vignetteSpan, 'from', settings.vignetteStart, 'to', Math.max(settings.vignetteEnd, settings.vignetteStart + 0.001))
     // The knee and the room above it, which the roll-off fills
     const knee = Math.min(settings.filmKnee, 0.999)
-    setUniform3f(gl, u.knee, knee, 1 - knee, decayRate(1 - knee))
+    put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
     setUniform1f(gl, u.time, settings.time)
     setUniform2f(gl, u.hole, settings.holeX * ratio, settings.holeY * ratio)
     setUniform1f(gl, u.horizon, settings.horizon * ratio)
@@ -1874,28 +1975,51 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.twistLimit, settings.twistLimit)
     setUniform1f(gl, u.swirl, settings.swirl)
     setUniform1f(gl, u.absorption, settings.absorption)
-    setUniform4f(gl, u.trace, settings.traceU, settings.traceScale * ratio, settings.traceShare, 0)
-    setUniform4f(gl, u.disc, settings.discShare, settings.discHide, settings.discDoppler, 0.5 / (Math.max(settings.discReach, 0.01) * CRITICAL_IMPACT))
+    put4(gl, u.trace, 'camera', settings.traceU, 'scale', settings.traceScale * ratio, 'share', settings.traceShare, '', 0)
+    put4(gl, u.disc,
+      'share', settings.discShare,
+      'hide', settings.discHide,
+      'doppler', settings.discDoppler,
+      'mapScale', 0.5 / (Math.max(settings.discReach, 0.01) * CRITICAL_IMPACT))
     if (settings.discShare > 0) {
-      setUniform3f(gl, u.discLook, settings.discBeam, settings.discTint, settings.discHeat)
+      put3(gl, u.discLook, 'beam', settings.discBeam, 'tint', settings.discTint, 'heat', settings.discHeat)
       const turn = settings.discTurn
       setUniform3f(gl, u.discX, turn[0], turn[1], turn[2])
       setUniform3f(gl, u.discY, turn[3], turn[4], turn[5])
       setUniform3f(gl, u.discAxis, turn[6], turn[7], turn[8])
     }
-    setUniform4f(gl, u.spin, settings.spin, Math.cos(settings.spinTilt), Math.sin(settings.spinTilt), settings.spinAxis)
-    setUniform4f(gl, u.horizonGrid, settings.horizonGrid, settings.horizonGridU, settings.horizonGridScale * ratio, 0.5 * settings.horizonLine * ratio)
+    put4(gl, u.spin, 'a', settings.spin, 'cos', Math.cos(settings.spinTilt), 'sin', Math.sin(settings.spinTilt), 'turn', settings.spinAxis)
+    put4(gl, u.horizonGrid,
+      'light', settings.horizonGrid,
+      'camera', settings.horizonGridU,
+      'scale', settings.horizonGridScale * ratio,
+      'line', 0.5 * settings.horizonLine * ratio)
     if (settings.horizonGrid > 0) {
       const cellsPerRadian = settings.horizonCells / Math.PI
-      setUniform4f(gl, u.horizonAxis, Math.cos(settings.horizonTilt), Math.sin(settings.horizonTilt), settings.horizonAxis, settings.horizonHaze)
+      put4(gl, u.horizonAxis,
+        'cos', Math.cos(settings.horizonTilt),
+        'sin', Math.sin(settings.horizonTilt),
+        'turn', settings.horizonAxis,
+        'haze', settings.horizonHaze)
       // Cells round the equator: Horizon Cells Around, or twice those from pole to pole, which keeps them square there
       const around = settings.horizonCellsAround > 0 ? Math.max(Math.round(settings.horizonCellsAround), 1) : 2 * settings.horizonCells
-      setUniform4f(gl, u.horizonTurn, settings.horizonTurn, settings.horizonRate, cellsPerRadian, around)
+      put4(gl, u.horizonTurn, 'meridian', settings.horizonTurn, 'rate', settings.horizonRate, 'cells', cellsPerRadian, 'around', around)
       const hazeFrom = Math.max(settings.horizonHazeFrom, 0.02)
-      setUniform4f(gl, u.horizonLook, hazeFrom * ratio, Math.min(Math.max(settings.horizonHazeTo, 0), hazeFrom - 0.01) * ratio,
-        settings.horizonShift, settings.horizonCompanion)
-      setUniform4f(gl, u.companionGrid, Math.max(settings.companionGridScale * ratio, 0.0001), settings.companionGridAxis, settings.companionGridTurn, settings.companionGridRate)
-      setUniform4f(gl, u.companionHole, settings.companionGridSpin, Math.cos(settings.companionGridTilt), Math.sin(settings.companionGridTilt), settings.companionGridU)
+      put4(gl, u.horizonLook,
+        'hazeFrom', hazeFrom * ratio,
+        'hazeTo', Math.min(Math.max(settings.horizonHazeTo, 0), hazeFrom - 0.01) * ratio,
+        'shift', settings.horizonShift,
+        'companion', settings.horizonCompanion)
+      put4(gl, u.companionGrid,
+        'scale', Math.max(settings.companionGridScale * ratio, 0.0001),
+        'turn', settings.companionGridAxis,
+        'meridian', settings.companionGridTurn,
+        'rate', settings.companionGridRate)
+      put4(gl, u.companionHole,
+        'a', settings.companionGridSpin,
+        'cos', Math.cos(settings.companionGridTilt),
+        'sin', Math.sin(settings.companionGridTilt),
+        'camera', settings.companionGridU)
     }
     setUniform1f(gl, u.whiteHole, settings.whiteHole)
     if (settings.whiteHole > 0) setUniform3f(gl, u.whiteColor, settings.whiteColor.r, settings.whiteColor.g, settings.whiteColor.b)
@@ -1909,29 +2033,51 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.ringField, ringLit ? 1 : 0)
     setUniform1f(gl, u.ringBase, settings.ringBase)
     setUniform1f(gl, u.ringFeed, settings.ringFeed)
-    setUniform4f(gl, u.ringLine, settings.ringLineMin, settings.ringOffset, settings.ringReach, settings.ringSoftness)
-    setUniform4f(gl, u.ringGlowShape, settings.ringGlowCore, settings.ringGlowSkirt, settings.ringGlowCoreShare, settings.ringGlowSkirtShare)
+    put4(gl, u.ringLine, 'floor', settings.ringLineMin, 'offset', settings.ringOffset, 'reach', settings.ringReach, 'soft', settings.ringSoftness)
+    put4(gl, u.ringGlowShape,
+      'reach.x', settings.ringGlowCore,
+      'reach.y', settings.ringGlowSkirt,
+      'share.x', settings.ringGlowCoreShare,
+      'share.y', settings.ringGlowSkirtShare)
     setUniform3f(gl, u.ringColor, settings.ringColor.r, settings.ringColor.g, settings.ringColor.b)
-    setUniform4f(gl, u.neutron, settings.horizon > 0 ? settings.neutron : 0, Math.max(settings.neutronSurface, 1) * settings.horizon * ratio,
-      settings.neutronGlow, settings.neutronTurn)
+    put4(gl, u.neutron,
+      'light', settings.horizon > 0 ? settings.neutron : 0,
+      'radius', Math.max(settings.neutronSurface, 1) * settings.horizon * ratio,
+      'glow', settings.neutronGlow,
+      'turned', settings.neutronTurn)
     if (settings.neutron > 0) {
-      setUniform4f(gl, u.neutronVeins, settings.neutronVeins, settings.neutronVeinSharp, settings.neutronVeinLight, settings.neutronLimb)
-      setUniform3f(gl, u.neutronShade, settings.neutronShade, settings.neutronGlowLight, settings.neutronWarp)
+      put4(gl, u.neutronVeins,
+        'across', settings.neutronVeins,
+        'thin', settings.neutronVeinSharp,
+        'light', settings.neutronVeinLight,
+        'limb', settings.neutronLimb)
+      put3(gl, u.neutronShade, 'limb', settings.neutronShade, 'glow', settings.neutronGlowLight, 'warp', settings.neutronWarp)
       setUniform3f(gl, u.neutronColor, settings.neutronColor.r, settings.neutronColor.g, settings.neutronColor.b)
       setUniform3f(gl, u.neutronVein, settings.neutronVeinColor.r, settings.neutronVeinColor.g, settings.neutronVeinColor.b)
-      setUniform4f(gl, u.neutronPlasma, settings.neutronLayers, settings.neutronBranch, settings.neutronCore, settings.neutronStir)
+      put4(gl, u.neutronPlasma,
+        'layers', settings.neutronLayers,
+        'branch', settings.neutronBranch,
+        'core', settings.neutronCore,
+        'stir', settings.neutronStir)
       setUniform3f(gl, u.neutronCore, settings.neutronCoreColor.r, settings.neutronCoreColor.g, settings.neutronCoreColor.b)
-      setUniform2f(gl, u.neutronFlow, settings.neutronFlowed, settings.neutronCross)
+      put2(gl, u.neutronFlow, 'flowed', settings.neutronFlowed, 'cross', settings.neutronCross)
     }
     // The planet stands where the hole is drawn, as large as the hole is drawn: none while there is no hole
-    setUniform4f(gl, u.planet, settings.horizon > 0 ? settings.planet : 0, Math.max(settings.planetSurface, 1) * settings.horizon * ratio,
-      Math.min(Math.max(settings.planetNight, 0), 1), Math.min(Math.max(settings.planetHaze, 0), 1))
+    put4(gl, u.planet,
+      'light', settings.horizon > 0 ? settings.planet : 0,
+      'radius', Math.max(settings.planetSurface, 1) * settings.horizon * ratio,
+      'night', Math.min(Math.max(settings.planetNight, 0), 1),
+      'air', Math.min(Math.max(settings.planetHaze, 0), 1))
     if (settings.planet > 0) {
       const turn = settings.planetTurn
       setUniform3f(gl, u.planetX, turn[0], turn[1], turn[2])
       setUniform3f(gl, u.planetY, turn[3], turn[4], turn[5])
       setUniform3f(gl, u.planetZ, turn[6], turn[7], turn[8])
-      setUniform4f(gl, u.planetSun, settings.planetSun[0], settings.planetSun[1], settings.planetSun[2], settings.planetFacing)
+      put4(gl, u.planetSun,
+        'sun.x', settings.planetSun[0],
+        'sun.y', settings.planetSun[1],
+        'sun.z', settings.planetSun[2],
+        'facing', settings.planetFacing)
       setUniform3f(gl, u.planetHaze, settings.planetHazeColor.r, settings.planetHazeColor.g, settings.planetHazeColor.b)
     }
     setUniform3f(gl, u.ringApproaching, settings.ringApproaching.r, settings.ringApproaching.g, settings.ringApproaching.b)
@@ -1948,16 +2094,23 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.lightSpeed, settings.lightSpeed * ratio)
     setUniform1f(gl, u.echoPower, settings.echoPower)
     setUniform1f(gl, u.echoDecay, Math.max(settings.echoDecay, 0.01))
-    setUniform4f(gl, u.echoShape, Math.max(settings.echoHoldThin, 0.001), Math.max(settings.echoHoldThick, 0.001),
-      Math.max(settings.echoHoldThin, settings.echoHoldThick, 0.001), Math.max(settings.echoReach, 0.001))
-    setUniform2f(gl, u.echoSwell, settings.echoSwell, Math.max(settings.echoSwellMin, 0.001))
+    put4(gl, u.echoShape,
+      'thin', Math.max(settings.echoHoldThin, 0.001),
+      'thick', Math.max(settings.echoHoldThick, 0.001),
+      'longest', Math.max(settings.echoHoldThin, settings.echoHoldThick, 0.001),
+      'reach', Math.max(settings.echoReach, 0.001))
+    put2(gl, u.echoSwell, 'share', settings.echoSwell, 'least', Math.max(settings.echoSwellMin, 0.001))
     setUniform1f(gl, u.waveRadius, settings.waveRadius * ratio)
     setUniform1f(gl, u.waveStrength, settings.waveStrength * ratio)
     setUniform1f(gl, u.waveWidth, Math.max(settings.waveWidth * ratio, 1))
     setUniform1f(gl, u.remnantGlow, settings.remnantGlow)
     setUniform1f(gl, u.remnantRedshift, settings.remnantRedshift)
     setUniform1f(gl, u.remnantRadius, Math.max(settings.remnantRadius * ratio, 0.5))
-    setUniform4f(gl, u.remnantShape, Math.min(Math.max(settings.remnantEmberAt, 0.001), 0.999), settings.remnantWhiteness, settings.remnantDeep, settings.remnantDim)
+    put4(gl, u.remnantShape,
+      'emberAt', Math.min(Math.max(settings.remnantEmberAt, 0.001), 0.999),
+      'white', settings.remnantWhiteness,
+      'deep', settings.remnantDeep,
+      'dim', settings.remnantDim)
     // A wave's lengths are those of the place it left from, as large as the camera sees that place
     const waveRatio = ratio * settings.waveScale
     setUniform1f(gl, u.gravityWaveAmplitude, settings.gravityWaveAmplitude * waveRatio)
@@ -1967,16 +2120,30 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform1f(gl, u.gravityWaveInvDecay, 1 / Math.max(settings.gravityWaveDecay, 0.001))
       setUniform1f(gl, u.gravityWaveRadius, Math.max(settings.gravityWaveRadius * waveRatio, 1))
       setUniform2f(gl, u.gravityWaveCenter, settings.gravityWaveX * ratio, settings.gravityWaveY * ratio)
-      setUniform4f(gl, u.gravityWaveTurn, Math.cos(2 * settings.gravityWaveAngle), Math.sin(2 * settings.gravityWaveAngle),
-        settings.gravityWaveSpin, Math.max(settings.gravityWaveSpeed * waveRatio, 1))
+      put4(gl, u.gravityWaveTurn,
+        'cos', Math.cos(2 * settings.gravityWaveAngle),
+        'sin', Math.sin(2 * settings.gravityWaveAngle),
+        'spin', settings.gravityWaveSpin,
+        'speed', Math.max(settings.gravityWaveSpeed * waveRatio, 1))
     }
-    setUniform4f(gl, u.companion, settings.companionX * ratio, settings.companionY * ratio, settings.companionRadius * ratio, settings.companionEinstein * ratio)
-    setUniform2f(gl, u.companionLens, Math.max(settings.companionLensCore, 0.001), settings.companionLensStyle)
-    setUniform2f(gl, u.companionSpin, settings.companionSpin, settings.companionSpinAxis)
-    setUniform3f(gl, u.companionRing, settings.companionRingDoppler, settings.companionRingSide, ringLit ? settings.companionRingFeed : 0)
-    setUniform2f(gl, u.waveLens, settings.waveLensCompanion, settings.waveLensMain)
-    setUniform3f(gl, u.pairDepth, settings.pairLensMain, settings.pairLensCompanion, settings.pairNearer)
-    setUniform4f(gl, u.pairPlane, settings.pairPlane[0], settings.pairPlane[1], settings.pairPlane[2], settings.pairPlane[3])
+    put4(gl, u.companion,
+      'centre.x', settings.companionX * ratio,
+      'centre.y', settings.companionY * ratio,
+      'radius', settings.companionRadius * ratio,
+      'einstein', settings.companionEinstein * ratio)
+    put2(gl, u.companionLens, 'core', Math.max(settings.companionLensCore, 0.001), 'style', settings.companionLensStyle)
+    put2(gl, u.companionSpin, 'a', settings.companionSpin, 'turn', settings.companionSpinAxis)
+    put3(gl, u.companionRing,
+      'doppler', settings.companionRingDoppler,
+      'side', settings.companionRingSide,
+      'feed', ringLit ? settings.companionRingFeed : 0)
+    put2(gl, u.waveLens, 'companion', settings.waveLensCompanion, 'main', settings.waveLensMain)
+    put3(gl, u.pairDepth, 'throughSecond', settings.pairLensMain, 'throughMain', settings.pairLensCompanion, 'nearer', settings.pairNearer)
+    put4(gl, u.pairPlane,
+      'first.x', settings.pairPlane[0],
+      'first.y', settings.pairPlane[1],
+      'second.x', settings.pairPlane[2],
+      'second.y', settings.pairPlane[3])
     setUniform3f(gl, u.turnRight, settings.turn[0], settings.turn[1], settings.turn[2])
     setUniform3f(gl, u.turnDown, settings.turn[3], settings.turn[4], settings.turn[5])
     setUniform3f(gl, u.turnAhead, settings.turn[6], settings.turn[7], settings.turn[8])
@@ -1987,18 +2154,29 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const skyMiddleY = 0.5 * height / ratio
     const skyFocal = Math.max(skyMiddleX, skyMiddleY)
     const skyRadius = settings.skySize > 0 ? settings.skySize : skyFocal
-    setUniform4f(gl, u.skyLens, skyMiddleX + (settings.skyVanishX - skyMiddleX) * settings.skyCenter,
-      skyMiddleY + (settings.skyVanishY - skyMiddleY) * settings.skyCenter, skyFocal, skyRadius)
+    put4(gl, u.skyLens,
+      'centre.x', skyMiddleX + (settings.skyVanishX - skyMiddleX) * settings.skyCenter,
+      'centre.y', skyMiddleY + (settings.skyVanishY - skyMiddleY) * settings.skyCenter,
+      'focal', skyFocal,
+      'radius', skyRadius)
     // The flat backdrop is bent onto the plane ahead only while both skies are drawn
     setUniform1f(gl, u.skyBend, settings.skySphere > 0 && settings.skySphere < 1 ? settings.skyBend : 0)
     setUniform2f(gl, u.skyShift, settings.skyShiftX, settings.skyShiftY)
     if (settings.pairWave > 0) {
       const pairRatio = Math.max(ratio * settings.pairScale, 0.0001)
-      setUniform4f(gl, u.pairWave, settings.pairWave * pairRatio, settings.pairPhase, settings.pairPitch / pairRatio, Math.max(settings.gravityWaveRadius * pairRatio, 1))
+      put4(gl, u.pairWave,
+        'stretch', settings.pairWave * pairRatio,
+        'angle', settings.pairPhase,
+        'pitch', settings.pairPitch / pairRatio,
+        'edge', Math.max(settings.gravityWaveRadius * pairRatio, 1))
       setUniform2f(gl, u.pair, settings.pairX * ratio, settings.pairY * ratio)
-      setUniform4f(gl, u.pairFront, settings.pairFront, Math.max(settings.gravityWaveSpeed * pairRatio, 1), Math.max(settings.pairFrontSoft, 0.001), 0)
+      put4(gl, u.pairFront,
+        'since', settings.pairFront,
+        'speed', Math.max(settings.gravityWaveSpeed * pairRatio, 1),
+        'soft', Math.max(settings.pairFrontSoft, 0.001),
+        '', 0)
     } else {
-      setUniform4f(gl, u.pairWave, 0, 0, 0, 1)
+      put4(gl, u.pairWave, 'stretch', 0, 'angle', 0, 'pitch', 0, 'edge', 1)
     }
     setUniform1f(gl, u.backgroundStars, settings.backgroundStars)
     setUniform1f(gl, u.starCell, Math.max(settings.starCell, 1))
@@ -2010,14 +2188,21 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform3f(gl, u.nebulaColorDeep, settings.nebulaColorDeep.r, settings.nebulaColorDeep.g, settings.nebulaColorDeep.b)
       setUniform3f(gl, u.nebulaColorCore, settings.nebulaColorCore.r, settings.nebulaColorCore.g, settings.nebulaColorCore.b)
       // Sparseness slides the level the clouds start at across the noise, which spans 0..0.875 around 0.44
-      setUniform4f(gl, u.nebulaShape, Math.max(settings.nebulaScale, 1), NEBULA_LEVEL_LOW + (NEBULA_LEVEL_HIGH - NEBULA_LEVEL_LOW) * settings.nebulaSparseness,
-        Math.max(settings.nebulaEdge, 0.001), settings.nebulaWarp)
-      setUniform4f(gl, u.nebulaLook, settings.nebulaContrast, settings.nebulaGrain, settings.nebulaCore, Math.min(settings.nebulaCoreFrom, 0.999))
+      put4(gl, u.nebulaShape,
+        'scale', Math.max(settings.nebulaScale, 1),
+        'level', NEBULA_LEVEL_LOW + (NEBULA_LEVEL_HIGH - NEBULA_LEVEL_LOW) * settings.nebulaSparseness,
+        'edge', Math.max(settings.nebulaEdge, 0.001),
+        'warp', settings.nebulaWarp)
+      put4(gl, u.nebulaLook,
+        'contrast', settings.nebulaContrast,
+        'grain', settings.nebulaGrain,
+        'core', settings.nebulaCore,
+        'coreFrom', Math.min(settings.nebulaCoreFrom, 0.999))
       // The share of the sky the second colour takes moves the level its patches turn at from above the noise
       // to below it
       const soft = Math.max(settings.nebulaPatchSoftness, 0.001)
       const middle = 1 + soft / 2 - settings.nebulaPatchShare * (1 + soft)
-      setUniform3f(gl, u.nebulaPatch, Math.max(settings.nebulaPatch * settings.nebulaScale, 1), middle - soft / 2, middle + soft / 2)
+      put3(gl, u.nebulaPatch, 'scale', Math.max(settings.nebulaPatch * settings.nebulaScale, 1), 'low', middle - soft / 2, 'high', middle + soft / 2)
       setUniform2f(gl, u.nebulaDrift, settings.nebulaDriftX, settings.nebulaDriftY)
       setUniform3f(gl, u.nebulaSpace, settings.nebulaSpaceX, settings.nebulaSpaceY, settings.nebulaSpaceZ)
       // Its layers, and what brings their sum to the 0.875 of three halving ones, the span Sparseness is cut in
@@ -2029,20 +2214,30 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         sum += amplitude * Math.min(layers - layer, 1)
         amplitude *= roughness
       }
-      setUniform4f(gl, u.nebulaNoise, layers, Math.max(settings.nebulaLacunarity, 1.01), roughness, Math.max(settings.nebulaCurlSize, 0.01))
-      setUniform2f(gl, u.nebulaNorm, Math.max(settings.nebulaGrainSize, 0.01), 0.875 / sum)
+      put4(gl, u.nebulaNoise,
+        'layers', layers,
+        'finer', Math.max(settings.nebulaLacunarity, 1.01),
+        'fainter', roughness,
+        'curl', Math.max(settings.nebulaCurlSize, 0.01))
+      put2(gl, u.nebulaNorm, 'grain', Math.max(settings.nebulaGrainSize, 0.01), 'sum', 0.875 / sum)
     }
     if (settings.backgroundStars > 0) {
       const warm = settings.starWarm
       const cool = settings.starCool
-      setUniform4f(gl, u.starWarm, warm.r, warm.g, warm.b, settings.starFaintest)
-      setUniform4f(gl, u.starCool, cool.r, cool.g, cool.b, 1 - settings.starFaintest)
-      setUniform4f(gl, u.starLook, settings.starSpread, 1 - settings.starTwinkle, settings.starTwinkle, settings.starTwinkleSpeed)
-      setUniform3f(gl, u.starGrid, Math.min(Math.max(settings.starPlacement, 0), 1), Math.min(Math.max(Math.round(settings.starsPerCell), 1), STARS_PER_CELL),
-        Math.min(Math.max(Math.round(settings.starNeighbors), 0), STAR_RINGS))
+      put4(gl, u.starWarm, 'tint.r', warm.r, 'tint.g', warm.g, 'tint.b', warm.b, 'faintest', settings.starFaintest)
+      put4(gl, u.starCool, 'tint.r', cool.r, 'tint.g', cool.g, 'tint.b', cool.b, 'span', 1 - settings.starFaintest)
+      put4(gl, u.starLook,
+        'radiusSq', settings.starSpread,
+        'steady', 1 - settings.starTwinkle,
+        'swing', settings.starTwinkle,
+        'rate', settings.starTwinkleSpeed)
+      put3(gl, u.starGrid,
+        'spread', Math.min(Math.max(settings.starPlacement, 0), 1),
+        'perCell', Math.min(Math.max(Math.round(settings.starsPerCell), 1), STARS_PER_CELL),
+        'rings', Math.min(Math.max(Math.round(settings.starNeighbors), 0), STAR_RINGS))
       // Half a face's angle, scaled by the warp, and its tangent
       const warp = Math.min(Math.max(settings.starCellWarp, 0.01), 1) * Math.PI / 4
-      setUniform3f(gl, u.starSphere, warp, Math.tan(warp), Math.min(Math.max(settings.starSkyEven, 0), 1))
+      put3(gl, u.starSphere, 'angle', warp, 'tangent', Math.tan(warp), 'even', Math.min(Math.max(settings.starSkyEven, 0), 1))
     }
     setUniform1f(gl, u.starFlareRate, decayRate(Math.max(settings.starFlareDecay, 0.001)))
     setUniform1f(gl, u.dustScale, Math.max(settings.dustScale, 1))
@@ -2053,30 +2248,53 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.dustShock, settings.dustShock)
     setUniform1f(gl, u.dustBlow, settings.dustBlow)
     setUniform1f(gl, u.dustDrift, settings.dustDrift)
-    setUniform3f(gl, u.dustMotion, settings.dustDriftX, settings.dustDriftY, decayRate(Math.max(settings.dustBlowTime, 0.001)))
-    setUniform3f(gl, u.dustFlare, settings.dustShockOffset, expRate(-settings.dustShockSharpness), settings.dustShockTint)
-    setUniform3f(gl, u.dustNoise, Math.min(Math.max(settings.dustLayers, 1), 6), Math.max(settings.dustFineness, 1), Math.max(settings.dustRoughness, 0.01))
-    setUniform2f(gl, u.dustWarp, settings.dustWarp, Math.max(settings.dustWarpScale, 0.01))
-    setUniform4f(gl, u.dustCloud, Math.max(settings.dustEdge, 0.001), Math.min(Math.max(settings.dustContrast, 0), 1), Math.min(Math.max(settings.dustGrain, 0), 1), settings.dustGrainSize)
+    put3(gl, u.dustMotion, 'way.x', settings.dustDriftX, 'way.y', settings.dustDriftY, 'ease', decayRate(Math.max(settings.dustBlowTime, 0.001)))
+    put3(gl, u.dustFlare, 'offset', settings.dustShockOffset, 'thin', expRate(-settings.dustShockSharpness), 'tint', settings.dustShockTint)
+    put3(gl, u.dustNoise,
+      'layers', Math.min(Math.max(settings.dustLayers, 1), 6),
+      'finer', Math.max(settings.dustFineness, 1),
+      'fainter', Math.max(settings.dustRoughness, 0.01))
+    put2(gl, u.dustWarp, 'curl', settings.dustWarp, 'scale', Math.max(settings.dustWarpScale, 0.01))
+    put4(gl, u.dustCloud,
+      'edge', Math.max(settings.dustEdge, 0.001),
+      'contrast', Math.min(Math.max(settings.dustContrast, 0), 1),
+      'grain', Math.min(Math.max(settings.dustGrain, 0), 1),
+      'grainSize', settings.dustGrainSize)
     setUniform1f(gl, u.echoTintEase, Math.max(settings.echoTintEase, 0.01))
     setUniform1f(gl, u.orbits, orbitsShown ? 1 : 0)
     // The front layers are read while they hold light: the trails in front until they are dark, the lines
     // while the last stepped frame drew them; Front Add and Front Waves say how they are laid over the rest
-    setUniform4f(gl, u.front, frontScene.lit ? 1 : 0, frontScene.lit && frontLinesShown ? 1 : 0, settings.frontAdd, settings.frontWaves)
+    put4(gl, u.front,
+      'on', frontScene.lit ? 1 : 0,
+      'lines', frontScene.lit && frontLinesShown ? 1 : 0,
+      'add', settings.frontAdd,
+      'waves', settings.frontWaves)
     setUniform1f(gl, u.web, settings.web)
     setUniform1f(gl, u.plasma, settings.plasma)
     if (settings.plasma > 0) {
-      setUniform4f(gl, u.plasmaShape, Math.max(settings.plasmaRadius, 0), Math.max(settings.plasmaDepth, 0), Math.max(settings.plasmaGrain, 1), Math.min(Math.max(settings.plasmaMottle, 0), 1))
+      put4(gl, u.plasmaShape,
+        'radius', Math.max(settings.plasmaRadius, 0),
+        'depth', Math.max(settings.plasmaDepth, 0),
+        'grain', Math.max(settings.plasmaGrain, 1),
+        'mottle', Math.min(Math.max(settings.plasmaMottle, 0), 1))
       setUniform1f(gl, u.plasmaBoil, settings.plasmaBoil)
       setUniform1f(gl, u.plasmaWall, Math.min(Math.max(settings.plasmaWall, 0), 1))
       setUniform3f(gl, u.plasmaColor, settings.plasmaColor.r, settings.plasmaColor.g, settings.plasmaColor.b)
       setUniform3f(gl, u.plasmaHot, settings.plasmaHot.r, settings.plasmaHot.g, settings.plasmaHot.b)
     }
     if (settings.web > 0) {
-      setUniform4f(gl, u.webShape, Math.max(settings.webCell, 0.01), Math.max(settings.webWidth, 0.001), Math.max(settings.webGalaxies, 1), Math.max(settings.webSize, 0.001))
+      put4(gl, u.webShape,
+        'cell', Math.max(settings.webCell, 0.01),
+        'width', Math.max(settings.webWidth, 0.001),
+        'galaxies', Math.max(settings.webGalaxies, 1),
+        'size', Math.max(settings.webSize, 0.001))
       setUniform3f(gl, u.webColor, settings.webColor.r, settings.webColor.g, settings.webColor.b)
       setUniform1f(gl, u.webHole, settings.webHole)
-      setUniform4f(gl, u.webMix, Math.max(settings.webFill, 0), Math.max(settings.webClusters, 0), Math.max(settings.webVoids, 0), Math.min(Math.max(settings.webSuperContrast, 0), 1))
+      put4(gl, u.webMix,
+        'fill', Math.max(settings.webFill, 0),
+        'clusters', Math.max(settings.webClusters, 0),
+        'voids', Math.max(settings.webVoids, 0),
+        'contrast', Math.min(Math.max(settings.webSuperContrast, 0), 1))
       // No smaller than a void's own cell: the foam over the web is the larger one
       setUniform1f(gl, u.webSuper, Math.max(settings.webSuper, 1))
     }
@@ -2087,15 +2305,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform1f(gl, u.gridPull, settings.gridPull)
       if (settings.gridPull > 0) {
         const haze = Math.max(settings.gridHaze, 0.1) * ratio
-        setUniform2f(gl, u.gridHaze, haze, haze * (1 - Math.min(Math.max(settings.gridHazeSpan, 0.05), 0.95)))
+        put2(gl, u.gridHaze, 'from', haze, 'to', haze * (1 - Math.min(Math.max(settings.gridHazeSpan, 0.05), 0.95)))
       }
       setUniform1f(gl, u.skyGridLine, settings.skyGridLine * 0.5)
-      setUniform2f(gl, u.gridDecades, Math.min(Math.max(settings.gridDecades, 0), 1), Math.max(settings.gridSide, 1))
+      put2(gl, u.gridDecades, 'share', Math.min(Math.max(settings.gridDecades, 0), 1), 'side', Math.max(settings.gridSide, 1))
       // On the sphere a latitude is a cell of the sky's sphere apart, a longitude as near that as a whole
       // number of them round the equator allows
       const gridCell = Math.max(settings.gridCell, 1)
       const around = Math.max(Math.round(2 * Math.PI * skyRadius / gridCell), 1)
-      setUniform4f(gl, u.gridShape, Math.min(Math.max(settings.gridSphere, 0), 1), Math.max(settings.gridSlant, 0), gridCell / skyRadius, 2 * Math.PI / around)
+      put4(gl, u.gridShape,
+        'sphere', Math.min(Math.max(settings.gridSphere, 0), 1),
+        'slant', Math.max(settings.gridSlant, 0),
+        'latitude', gridCell / skyRadius,
+        'longitude', 2 * Math.PI / around)
     }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
   }
@@ -2122,9 +2344,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // These are radii of the sheet; the field stands on the medium's nodes, as the grid's shader reads it
     fieldSolved = frontField.solveSheet(flash, reach, floor, grid.frontStrength, grid.frontField, grid.frontFieldEven)
     if (fieldSolved) {
-      gl.activeTexture(gl.TEXTURE0 + FLASH_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.flashDelay)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, frontField.delay)
-      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     }
     return fieldSolved
   }
@@ -2143,53 +2365,72 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     sendSheet(setSheetUniform, u, grid)
     setUniform1f(gl, u.front, front)
     setUniform1f(gl, u.body, grid.body * grid.throat)
-    setUniform4f(gl, u.lines, Math.max(grid.cell, 1), Math.max(grid.span, 1), grid.anchorX, grid.anchorY)
-    setUniform4f(gl, u.sheet, grid.lineWidth, grid.lineScale, grid.fadeFrom, grid.shared)
+    put4(gl, u.lines, 'cell', Math.max(grid.cell, 1), 'span', Math.max(grid.span, 1), 'anchor.x', grid.anchorX, 'anchor.y', grid.anchorY)
+    put4(gl, u.sheet, 'width', grid.lineWidth, 'widen', grid.lineScale, 'fadeFrom', grid.fadeFrom, 'shared', grid.shared)
     // A spoke is half of a line through the hole
-    setUniform4f(gl, u.rings, Math.min(Math.floor(grid.rings), GRID_LINES_PER_SIDE), Math.min(Math.floor(grid.spokes / 2), GRID_LINES_PER_SIDE),
-      Math.min(Math.max(grid.ringSpacing, 0), 1), 0)
+    put4(gl, u.rings,
+      'count', Math.min(Math.floor(grid.rings), GRID_LINES_PER_SIDE),
+      'spokes', Math.min(Math.floor(grid.spokes / 2), GRID_LINES_PER_SIDE),
+      'even', Math.min(Math.max(grid.ringSpacing, 0), 1),
+      '', 0)
     // Whole no nearer than gone
-    setUniform2f(gl, u.clearing, grid.clearFrom, Math.max(grid.clearTo, grid.clearFrom))
-    setUniform4f(gl, u.color, settings.gridColor.r * grid.brightness, settings.gridColor.g * grid.brightness, settings.gridColor.b * grid.brightness, 1)
+    put2(gl, u.clearing, 'from', grid.clearFrom, 'to', Math.max(grid.clearTo, grid.clearFrom))
+    put4(gl, u.color,
+      'light.r', settings.gridColor.r * grid.brightness,
+      'light.g', settings.gridColor.g * grid.brightness,
+      'light.b', settings.gridColor.b * grid.brightness,
+      '', 1)
     // A light that reaches no farther than nothing sheds none, which keeps the shader off a division by zero
     const light = grid.lightReach > 0 ? Math.max(grid.light, 0) : 0
-    setUniform4f(gl, u.glow, Math.max(grid.throatGlow, 0), Math.max(grid.throatCurve, 0.01), light, grid.lightReach)
+    put4(gl, u.glow, 'throat', Math.max(grid.throatGlow, 0), 'curve', Math.max(grid.throatCurve, 0.01), 'light', light, 'reach', grid.lightReach)
     setUniform3f(gl, u.lightColor, grid.lightColor.r * grid.brightness, grid.lightColor.g * grid.brightness, grid.lightColor.b * grid.brightness)
     // The flash running over the lines, its lengths from the main well's radii into the plane's units. Off,
     // the shader works none of it out and no field is solved
     let flash = grid.front > 0 && grid.throat > 0 ? grid.front : 0
     if (flash > 0 && !layFlash(grid, Math.hypot(grid.frontX, grid.frontY) / grid.throat)) flash = 0
-    setUniform4f(gl, u.flash, flash, grid.frontX, grid.frontY, grid.frontRun * grid.throat)
+    put4(gl, u.flash, 'light', flash, 'at.x', grid.frontX, 'at.y', grid.frontY, 'run', grid.frontRun * grid.throat)
     if (flash > 0) {
-      setUniform4f(gl, u.flashShape, grid.frontLead * grid.throat, grid.frontTail * grid.throat, grid.frontPulses, grid.frontPulseGap * grid.throat)
-      setUniform3f(gl, u.flashField, frontField ? frontField.inner : 0, (FRONT_FIELD_RADII - 1) / Math.max(frontField ? frontField.outer - frontField.inner : 1, 0.001),
-        (FRONT_FIELD_ANGLES - 1) / Math.PI)
+      put4(gl, u.flashShape,
+        'lead', grid.frontLead * grid.throat,
+        'tail', grid.frontTail * grid.throat,
+        'pulses', grid.frontPulses,
+        'gap', grid.frontPulseGap * grid.throat)
+      put3(gl, u.flashField,
+        'inner', frontField ? frontField.inner : 0,
+        'perLog', (FRONT_FIELD_RADII - 1) / Math.max(frontField ? frontField.outer - frontField.inner : 1, 0.001),
+        'perRadian', (FRONT_FIELD_ANGLES - 1) / Math.PI)
       setUniform3f(gl, u.flashColor, grid.frontColor.r * flash, grid.frontColor.g * flash, grid.frontColor.b * flash)
       // The ghost in its own colour (Ghost Color), a cool white unless set, so it never reads as the warm light itself
       const ghost = grid.frontGhost * flash
-      setUniform4f(gl, u.flashGhost, grid.frontGhostColor.r * ghost, grid.frontGhostColor.g * ghost, grid.frontGhostColor.b * ghost, ghost > 0 ? 1 : 0)
+      put4(gl, u.flashGhost,
+        'colour.r', grid.frontGhostColor.r * ghost,
+        'colour.g', grid.frontGhostColor.g * ghost,
+        'colour.b', grid.frontGhostColor.b * ghost,
+        'on', ghost > 0 ? 1 : 0)
     }
     if (intoLayer) {
-      setUniform2f(gl, u.kept, lensed, 0)
-      setUniform4f(gl, u.lens, layerZoomX, layerZoomY, layerZoom, 0)
+      put2(gl, u.kept, 'behind', lensed, 'front', 0)
+      put4(gl, u.lens, 'centre.x', layerZoomX, 'centre.y', layerZoomY, 'zoom', layerZoom, '', 0)
       setUniform2f(gl, u.jolt, 0, 0)
-      setUniform4f(gl, u.shadow, 0, 0, 0, 0)
-      setUniform4f(gl, u.shadow2, 0, 0, 0, 0)
-      setUniform2f(gl, u.frame, height, 0)
+      put4(gl, u.shadow, 'centre.x', 0, 'centre.y', 0, 'radius', 0, '', 0)
+      put4(gl, u.shadow2, 'centre.x', 0, 'centre.y', 0, 'radius', 0, '', 0)
+      put2(gl, u.frame, 'height', height, 'letterbox', 0)
     } else {
-      setUniform2f(gl, u.kept, 1 - lensed, 1)
-      setUniform4f(gl, u.lens, settings.zoomX, settings.zoomY, zoom, 0)
+      put2(gl, u.kept, 'behind', 1 - lensed, 'front', 1)
+      put4(gl, u.lens, 'centre.x', settings.zoomX, 'centre.y', settings.zoomY, 'zoom', zoom, '', 0)
       setUniform2f(gl, u.jolt, settings.shakeX, settings.shakeY)
       // Where the composite pass put the black hole on the frame
-      setUniform4f(gl, u.shadow,
-        (settings.zoomX + (settings.holeX - settings.shakeX - settings.zoomX) * zoom) * ratio,
-        (settings.zoomY + (settings.holeY - settings.shakeY - settings.zoomY) * zoom) * ratio,
-        drawnAtHole(settings) * zoom * ratio, 0)
-      setUniform4f(gl, u.shadow2,
-        (settings.zoomX + (settings.companionX - settings.shakeX - settings.zoomX) * zoom) * ratio,
-        (settings.zoomY + (settings.companionY - settings.shakeY - settings.zoomY) * zoom) * ratio,
-        settings.companionRadius * zoom * ratio, 0)
-      setUniform2f(gl, u.frame, height, settings.letterbox * ratio)
+      put4(gl, u.shadow,
+        'centre.x', (settings.zoomX + (settings.holeX - settings.shakeX - settings.zoomX) * zoom) * ratio,
+        'centre.y', (settings.zoomY + (settings.holeY - settings.shakeY - settings.zoomY) * zoom) * ratio,
+        'radius', drawnAtHole(settings) * zoom * ratio,
+        '', 0)
+      put4(gl, u.shadow2,
+        'centre.x', (settings.zoomX + (settings.companionX - settings.shakeX - settings.zoomX) * zoom) * ratio,
+        'centre.y', (settings.zoomY + (settings.companionY - settings.shakeY - settings.zoomY) * zoom) * ratio,
+        'radius', settings.companionRadius * zoom * ratio,
+        '', 0)
+      put2(gl, u.frame, 'height', height, 'letterbox', settings.letterbox * ratio)
     }
 
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.gridLine)
@@ -2243,7 +2484,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (frame.fadeAlpha > 0) {
         // dst * (1 - share) - step, the step clamped at the background (fadeFragmentShaderSource)
         gl.useProgram(fadeProgram)
-        setUniform2f(gl, fadeUniforms.fade, frame.fadeAlpha, FADE_STEP)
+        put2(gl, fadeUniforms.fade, 'share', frame.fadeAlpha, 'step', FADE_STEP)
         gl.blendEquationSeparate(gl.FUNC_REVERSE_SUBTRACT, gl.FUNC_ADD)
         gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
@@ -2295,9 +2536,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
       if (frame.ringFed && !sameBytes(ringSent, frame.ringTexels)) {
         ringSent.set(frame.ringTexels)
-        gl.activeTexture(gl.TEXTURE0 + RING_TEXTURE_UNIT)
+        gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.ringEnergy)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, RING_BINS, 1, gl.LUMINANCE, gl.UNSIGNED_BYTE, frame.ringTexels)
-        gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+        gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
       }
     }
     // A flow is whole in the frame it is first asked for, a still one too: a frame that moves nothing and
@@ -2397,9 +2638,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // one above it
   function sizeFinish () {
     finishSized = true
-    gl.activeTexture(gl.TEXTURE0 + FRAME_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.frame)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
-    gl.activeTexture(gl.TEXTURE0 + BLOOM_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.bloom)
     let levelWidth = width
     let levelHeight = height
     for (const level of bloomLevels) {
@@ -2410,7 +2651,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.bindTexture(gl.TEXTURE_2D, level.texture)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, levelWidth, levelHeight, 0, gl.RGBA, gl.HALF_FLOAT, null)
     }
-    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
   // The halo of the frame the composite pass and the sheet drew into the finished frame's texture: its light
@@ -2437,16 +2678,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.useProgram(bloomDownProgram)
     const down = bloomDownUniforms
     const knee = Math.max(settings.knee, 0)
-    setUniform4f(gl, down.bright, settings.threshold, knee, 1 / (4 * knee + 0.00001), 1)
-    setSamplerUnit(down.source, FRAME_TEXTURE_UNIT)
-    gl.activeTexture(gl.TEXTURE0 + BLOOM_TEXTURE_UNIT)
+    put4(gl, down.bright, 'threshold', settings.threshold, 'knee', knee, 'quarter', 1 / (4 * knee + 0.00001), 'first', 1)
+    setSamplerUnit(down.source, TEXTURE_UNITS.frame)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.bloom)
     let sourceWidth = width
     let sourceHeight = height
     for (let level = 0; level < count; level++) {
       const target = bloomLevels[level]
       if (level > 0) {
-        setSamplerUnit(down.source, BLOOM_TEXTURE_UNIT)
-        setUniform4f(gl, down.bright, settings.threshold, knee, 1 / (4 * knee + 0.00001), 0)
+        setSamplerUnit(down.source, TEXTURE_UNITS.bloom)
+        put4(gl, down.bright, 'threshold', settings.threshold, 'knee', knee, 'quarter', 1 / (4 * knee + 0.00001), 'first', 0)
         gl.bindTexture(gl.TEXTURE_2D, bloomLevels[level - 1].texture)
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer)
@@ -2473,7 +2714,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
     gl.bindTexture(gl.TEXTURE_2D, bloomLevels[0].texture)
-    gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     return settings.strength / total
   }
@@ -2491,16 +2732,20 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const u = lastUniforms
     setUniform2f(gl, u.resolution, width, height)
     setUniform2f(gl, u.texel, 0.5 / first.width, 0.5 / first.height)
-    setUniform4f(gl, u.tint, halo.color.r * haloScale, halo.color.g * haloScale, halo.color.b * haloScale, haloScale > 0 ? 1 : 0)
+    put4(gl, u.tint,
+      'halo.r', halo.color.r * haloScale,
+      'halo.g', halo.color.g * haloScale,
+      'halo.b', halo.color.b * haloScale,
+      'on', haloScale > 0 ? 1 : 0)
     setUniform1f(gl, u.letterbox, film.letterbox * ratio)
     if (grade.on) {
-      setUniform4f(gl, u.grade, 1, grade.contrast, Math.max(grade.pivot, 0.001), grade.saturation)
+      put4(gl, u.grade, 'on', 1, 'contrast', grade.contrast, 'pivot', Math.max(grade.pivot, 0.001), 'saturation', grade.saturation)
       setUniform3f(gl, u.gain, grade.gain.r, grade.gain.g, grade.gain.b)
       setUniform3f(gl, u.lift, grade.lift.r, grade.lift.g, grade.lift.b)
       const knee = Math.min(film.filmKnee, 0.999)
-      setUniform3f(gl, u.knee, knee, 1 - knee, decayRate(1 - knee))
+      put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
     } else {
-      setUniform4f(gl, u.grade, 0, 1, 1, 1)
+      put4(gl, u.grade, 'on', 0, 'contrast', 1, 'pivot', 1, 'saturation', 1)
     }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     gl.enable(gl.BLEND)
@@ -2596,9 +2841,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     frontLines.lit = copy.frontLinesLit
     if (copy.discKept && copy.disc) {
       copyPixels(gl, copy.disc.framebuffer, discFramebuffer, DISC_MAP_SIZE, DISC_MAP_SIZE)
-      gl.activeTexture(gl.TEXTURE0 + DISC_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
       gl.generateMipmap(gl.TEXTURE_2D)
-      gl.activeTexture(gl.TEXTURE0 + SCENE_TEXTURE_UNIT)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     }
     field.load(copy.field)
     const n = copy.numbers

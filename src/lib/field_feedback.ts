@@ -7,7 +7,7 @@
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
 // those newborns go up once (`fieldBorn`). After that a particle is the card's: no frame reads anything of
 // it back, and only scene.measure, asked on demand, does (`read`).
-import { RAY_IMAGE_TEXTURE_UNIT } from './ray_image'
+import { TEXTURE_UNITS } from './texture_units'
 import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
@@ -23,17 +23,7 @@ import {
   GAS_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, fillGas, fillPaletteSize, fillRide, fillShape
 } from './field_step'
 
-// The texture unit the ring's light from the field keeps
-export const RING_LIGHT_TEXTURE_UNIT = 5
-// The one a spinning hole's shadow outline is on (kerr_shadow.ts), which the step reads in the band behind it
-export const SHADOW_TEXTURE_UNIT = 4
-// The one the places of the field's shapes are on (shape_table.ts), which the step reads for what a shape holds
-export const SHAPE_TEXTURE_UNIT = 15
-// The one a copy the scene keeps of itself (save in scene.ts) is bound on while its textures are made; no
-// shader reads it, and WebGL2 has at least 32
-export const COPY_TEXTURE_UNIT = 16
-
-// A texture of the scene's copy and the frame buffer it is copied through, made on COPY_TEXTURE_UNIT, and its size
+// A texture of the scene's copy and the frame buffer it is copied through, made on the unit `copy`, and its size
 export interface CopyTarget {
   texture: WebGLTexture | null
   framebuffer: WebGLFramebuffer | null
@@ -47,7 +37,7 @@ export function copyTarget (gl: WebGL2RenderingContext, held: CopyTarget | null,
   if (held && held.width === width && held.height === height && held.format === format) return held
   dropTarget(gl, held)
   const texture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + COPY_TEXTURE_UNIT)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.copy)
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height)
   gl.bindTexture(gl.TEXTURE_2D, null)
@@ -104,15 +94,6 @@ export interface FieldCopy {
   shapeHeld: number
   shapeMorph: number
 }
-// The census of what a shape is to claim and of the ranks it holds, its rows' sums, and the tally of it the
-// step's claims read
-export const SHAPE_CENSUS_TEXTURE_UNIT = 17
-export const SHAPE_ROWS_TEXTURE_UNIT = 18
-export const SHAPE_TALLY_TEXTURE_UNIT = 19
-// The means of the gas of matter in orbit, which the step's collisions and pressure read, and the census they
-// are worked out from. (20 is left to the change that took it beside this one)
-export const GAS_MEANS_TEXTURE_UNIT = 21
-export const GAS_SUMS_TEXTURE_UNIT = 22
 
 // What a frame says about the field
 export interface FieldInput {
@@ -247,28 +228,28 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gas: uniform('u_gas')
   }
   gl.useProgram(stepProgram)
-  gl.uniform1i(uniform('u_behindShape'), SHADOW_TEXTURE_UNIT)
-  gl.uniform1i(uniform('u_rayImage'), RAY_IMAGE_TEXTURE_UNIT)
-  gl.uniform1i(uniform('u_shapePoints'), SHAPE_TEXTURE_UNIT)
-  gl.uniform1i(uniform('u_shapeTally'), SHAPE_TALLY_TEXTURE_UNIT)
-  gl.uniform1i(uniform('u_gasMeans'), GAS_MEANS_TEXTURE_UNIT)
+  gl.uniform1i(uniform('u_behindShape'), TEXTURE_UNITS.shadowShape)
+  gl.uniform1i(uniform('u_rayImage'), TEXTURE_UNITS.rayImage)
+  gl.uniform1i(uniform('u_shapePoints'), TEXTURE_UNITS.shapePlaces)
+  gl.uniform1i(uniform('u_shapeTally'), TEXTURE_UNITS.shapeTally)
+  gl.uniform1i(uniform('u_gasMeans'), TEXTURE_UNITS.gasMeans)
   const gasUniforms = {
     step: gl.getUniformLocation(gasCensusProgram, 'u_step'),
     gas: gl.getUniformLocation(gasCensusProgram, 'u_gas'),
     means: gl.getUniformLocation(gasMeansProgram, 'u_gas')
   }
   gl.useProgram(gasMeansProgram)
-  gl.uniform1i(gl.getUniformLocation(gasMeansProgram, 'u_gasSums'), GAS_SUMS_TEXTURE_UNIT)
+  gl.uniform1i(gl.getUniformLocation(gasMeansProgram, 'u_gasSums'), TEXTURE_UNITS.gasSums)
   const censusUniforms = {
     step: gl.getUniformLocation(censusProgram, 'u_step'),
     pose: gl.getUniformLocation(censusProgram, 'u_pose'),
     shape: gl.getUniformLocation(censusProgram, 'u_shape')
   }
   gl.useProgram(rowsProgram)
-  gl.uniform1i(gl.getUniformLocation(rowsProgram, 'u_census'), SHAPE_CENSUS_TEXTURE_UNIT)
+  gl.uniform1i(gl.getUniformLocation(rowsProgram, 'u_census'), TEXTURE_UNITS.shapeCensus)
   gl.useProgram(tallyProgram)
-  gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_census'), SHAPE_CENSUS_TEXTURE_UNIT)
-  gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_rows'), SHAPE_ROWS_TEXTURE_UNIT)
+  gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_census'), TEXTURE_UNITS.shapeCensus)
+  gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_rows'), TEXTURE_UNITS.shapeRows)
   const setUniform4 = gl.uniform4f.bind(gl)
   const depositPhase = gl.getUniformLocation(depositProgram, 'u_phase')
 
@@ -296,7 +277,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
 
   // The rings' light from the field: a row of half floats for each hole, which a card may blend into
   const ringTexture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + RING_LIGHT_TEXTURE_UNIT)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.ringLight)
   gl.bindTexture(gl.TEXTURE_2D, ringTexture)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
@@ -318,7 +299,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // The places of the field's two shapes, A in the first SHAPE_SIDE rows and B in the next, as two floats a
   // place. A texel stands in until a shape is first shown, so the step's sampler always reads a whole texture
   const shapeTexture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + SHAPE_TEXTURE_UNIT)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.shapePlaces)
   gl.bindTexture(gl.TEXTURE_2D, shapeTexture)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
@@ -349,9 +330,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return { texture, framebuffer }
   }
-  const census = censusTarget(SHAPE_CENSUS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RG32F)
-  const censusRows = censusTarget(SHAPE_ROWS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, 1, gl.RG32F)
-  const tally = censusTarget(SHAPE_TALLY_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RGBA32F)
+  const census = censusTarget(TEXTURE_UNITS.shapeCensus, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RG32F)
+  const censusRows = censusTarget(TEXTURE_UNITS.shapeRows, SHAPE_CENSUS_SIDE, 1, gl.RG32F)
+  const tally = censusTarget(TEXTURE_UNITS.shapeTally, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RGBA32F)
   gl.activeTexture(gl.TEXTURE0)
   // The packed uniforms' numbers as they go up, each filled by the part of the step that names them
   const shapeNumbers = new Float32Array(SHAPE_FLOATS)
@@ -369,7 +350,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // step reads. A texel stands in for the means until a gas is first asked for, so the step's sampler always
   // reads a whole texture and a scene with no gas keeps no map
   const gasMeansTexture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + GAS_MEANS_TEXTURE_UNIT)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.gasMeans)
   gl.bindTexture(gl.TEXTURE_2D, gasMeansTexture)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
@@ -478,7 +459,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       heldBefore = 0
       return false
     }
-    gl.activeTexture(gl.TEXTURE0 + SHAPE_TEXTURE_UNIT)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.shapePlaces)
     gl.bindTexture(gl.TEXTURE_2D, shapeTexture)
     sendPlaces(0, shape.a)
     sendPlaces(1, shape.b)
@@ -593,8 +574,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // caller to set
   function takeGas (count: number, collisions: number, pressure: number) {
     if (!gasSums) {
-      gasSums = censusTarget(GAS_SUMS_TEXTURE_UNIT, GAS_SIDE + 2, GAS_SIDE, gl.RGBA32F)
-      gl.activeTexture(gl.TEXTURE0 + GAS_MEANS_TEXTURE_UNIT)
+      gasSums = censusTarget(TEXTURE_UNITS.gasSums, GAS_SIDE + 2, GAS_SIDE, gl.RGBA32F)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.gasMeans)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, GAS_SIDE * 2, GAS_SIDE, 0, gl.RGBA, gl.FLOAT, null)
       gasMeansFramebuffer = gl.createFramebuffer()
       gl.bindFramebuffer(gl.FRAMEBUFFER, gasMeansFramebuffer)

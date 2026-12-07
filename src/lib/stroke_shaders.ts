@@ -3,6 +3,26 @@
 // line programs (line_shaders.ts), the sheet's (grid_shaders.ts), the photons' and Sheet Marks' draw their
 // strokes by the same quad and the same fragment shader
 
+import { declareRows, type UniformRows } from './uniform_rows'
+
+// The fade's packed uniform (uniform_rows.ts): the share of the light a fade step takes, and the 8-bit step it
+// takes besides
+export const FADE_ROWS = {
+  fade: ['share', 'step']
+} as const satisfies UniformRows
+
+// The stamp's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
+export const PARTICLE_ROWS = {
+  // Where the field's far end lies for the camera (the scene's +z turned), its focal length in CSS pixels
+  flight: ['to.x', 'to.y', 'to.z', 'focal'],
+  // How fast it turns from one to the other per half screen diagonal, the most of a colour it replaces
+  tint: ['gradient', 'limit'],
+  // The camera: the point its zoom leaves in place (device pixels), the zoom
+  zoom: ['centre.x', 'centre.y', 'zoom', ''],
+  // The camera of the frame before, the same way
+  zoomFrom: ['centre.x', 'centre.y', 'zoom', '']
+} as const satisfies UniformRows
+
 // The programs that fade and stamp strokes are GLSL ES 3.00, where a fragment can write two targets at
 // once. Their vertex shaders are written as the others are and read as 3.00 through these two words
 export const MODERN_VERTEX = '#version 300 es\n#define attribute in\n#define varying out\n'
@@ -43,12 +63,12 @@ export const fadeFragmentShaderSource = `#version 300 es
   // beside it), and the renderer blends this as dst * (1 - share) - step, clamped at 0. Without the step,
   // light under half a step divided by the share (16 levels at a Trail Fade of 0.03) rounds back to itself
   // and stays for ever; with it every trail fades all the way
-  uniform vec2 u_fade;
+${declareRows(FADE_ROWS)}
   layout(location = 0) out vec4 behind;
   layout(location = 1) out vec4 before;
 
   void main () {
-    behind = vec4(vec3(u_fade.y), u_fade.x);
+    behind = vec4(vec3(u_fade_step), u_fade_share);
     before = behind;
   }
 `
@@ -62,16 +82,13 @@ export const particleVertexShaderSource = MODERN_VERTEX + `
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
   uniform vec2 u_center;      // vanishing point in CSS pixels
-  uniform vec4 u_flight;      // where the field's far end lies for the camera (the scene's +z turned), its focal length in CSS pixels
+${declareRows(PARTICLE_ROWS)}
   uniform float u_doppler;    // 0 at rest, 1 near the speed of light
   uniform vec3 u_tintAhead;   // the tint of a fast flight: its colour along the line of flight,
   uniform vec3 u_tintEdge;    // its colour away from it, up to a quarter turn,
   uniform vec3 u_tintBehind;  // its colour straight behind, which the edge colour turns to past a quarter turn,
-  uniform vec2 u_tint;        // how fast it turns from one to the other per half screen diagonal, the most of a colour it replaces
   uniform vec3 u_shiftToward; // the colour a particle's light turns toward as its own motion brings it nearer,
   uniform vec3 u_shiftAway;   // and as it carries it away (the photon ring's two sides)
-  uniform vec4 u_zoom;       // the camera: the point its zoom leaves in place (device pixels), the zoom
-  uniform vec4 u_zoomFrom;    // the camera of the frame before, the same way
 
   varying vec2 v_ends;        // distance along the segment from its start and from its end
   varying float v_across;     // signed distance from the segment axis
@@ -100,14 +117,14 @@ export const particleVertexShaderSource = MODERN_VERTEX + `
     // particle is drawn anew at its larger size and keeps a sharp edge. The stroke starts where the
     // particle stood in the last frame's picture, through that frame's camera, so its trail stays one
     // unbroken line while the camera zooms or follows the black hole
-    vec2 start = u_zoomFrom.xy + (a_segment.xy * u_pixelRatio - u_zoomFrom.xy) * u_zoomFrom.z;
-    vec2 delta = u_zoom.xy + (a_segment.zw * u_pixelRatio - u_zoom.xy) * u_zoom.z - start;
+    vec2 start = u_zoomFrom_centre + (a_segment.xy * u_pixelRatio - u_zoomFrom_centre) * u_zoomFrom_zoom;
+    vec2 delta = u_zoom_centre + (a_segment.zw * u_pixelRatio - u_zoom_centre) * u_zoom_zoom - start;
     float len = length(delta);
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
     vec2 normal = vec2(-direction.y, direction.x);
 
     // Lines thinner than a pixel are drawn one pixel wide and dimmed by the area they would cover
-    float width = a_style.x * u_pixelRatio * u_zoom.z;
+    float width = a_style.x * u_pixelRatio * u_zoom_zoom;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
     float extent = halfWidth + ${STROKE_REACH};
@@ -128,15 +145,15 @@ export const particleVertexShaderSource = MODERN_VERTEX + `
     // Its own motion's shift (Particle Doppler), a whole turn of the colour at Doppler Tint doublings
     if (a_style.w != 0.0) tinted = mix(tinted, a_style.w > 0.0 ? u_shiftToward : u_shiftAway, min(abs(a_style.w), 1.0));
     if (u_doppler > 0.0) {
-      vec3 toward = vec3((a_segment.zw - u_center) / u_flight.w, 1.0);
-      float ahead = dot(toward, u_flight.xyz);
+      vec3 toward = vec3((a_segment.zw - u_center) / u_flight_focal, 1.0);
+      float ahead = dot(toward, u_flight_to);
       float aside = sqrt(max(dot(toward, toward) - ahead * ahead, 0.0));
-      float radial = (ahead > 0.0001 ? aside / ahead : 1000.0) * u_flight.w * 2.0 * u_pixelRatio / max(length(u_resolution), 1.0);
-      float shift = u_doppler * (1.0 - u_tint.x * radial);
+      float radial = (ahead > 0.0001 ? aside / ahead : 1000.0) * u_flight_focal * 2.0 * u_pixelRatio / max(length(u_resolution), 1.0);
+      float shift = u_doppler * (1.0 - u_tint_gradient * radial);
       // Past a quarter turn off the line of flight (3D, a camera that looks back) the edge colour turns to
       // the colour behind, by the cosine of the angle beyond it
       vec3 edge = ahead < 0.0 ? mix(u_tintEdge, u_tintBehind, min(-ahead * inversesqrt(dot(toward, toward)), 1.0)) : u_tintEdge;
-      tinted = mix(tinted, shift > 0.0 ? u_tintAhead : edge, min(abs(shift), u_tint.y));
+      tinted = mix(tinted, shift > 0.0 ? u_tintAhead : edge, min(abs(shift), u_tint_limit));
     }
 
     // A stroke that crosses the boundary of the holes passes to the other layer where it does

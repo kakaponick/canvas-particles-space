@@ -3,6 +3,21 @@
 // pass's fragment shader; the laws are in docs/scene.md, "The space grid"
 
 import { DENT_GLSL } from './sheet_glsl'
+import type { UniformRows } from './uniform_rows'
+
+// The Lensed Grid's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
+export const GRID_ROWS = {
+  // How far the grid is drawn at every power of ten of its cell (0 the one grid), and the frame's short side in CSS
+  // pixels
+  gridDecades: ['share', 'side'],
+  // Device pixels a cell of the grid pulled in shrinks to before its lines start to merge into a haze, and those at
+  // which the haze is whole
+  gridHaze: ['from', 'to'],
+  // The grid's shape: the share by which it lies on the sky's sphere in latitudes and longitudes rather than on its
+  // box, the power of the slant its lines keep their width by, and on the sphere the radians between two
+  // latitudes and between two longitudes
+  gridShape: ['sphere', 'slant', 'latitude', 'longitude']
+} as const satisfies UniformRows
 
 export const GRID_GLSL = `${DENT_GLSL}
   // Where the Lensed Grid's pull draws a node this many pixels from the black hole: the lattice's law, the
@@ -19,7 +34,7 @@ export const GRID_GLSL = `${DENT_GLSL}
     float line = clamp((u_skyGridLine - miss * u_cameraZoom / squeeze) * u_pixelRatio + 0.5, 0.0, 1.0);
     if (squeeze > 1.0) {
       float cellPx = cellSeen * u_cameraZoom * u_pixelRatio / squeeze;
-      line = mix(line, min(4.0 * u_skyGridLine * u_pixelRatio / cellPx, 1.0), smoothstep(u_gridHaze.x, u_gridHaze.y, cellPx));
+      line = mix(line, min(4.0 * u_skyGridLine * u_pixelRatio / cellPx, 1.0), smoothstep(u_gridHaze_from, u_gridHaze_to, cellPx));
     }
     return line;
   }`
@@ -56,18 +71,18 @@ export const GRID_MAIN = `    if (u_skyGrid > 0.0) {
       vec3 ray = skyRay(gridAt);
       // The screen's stretch at this point over the middle's (gnomonic): its radial way 1 + m^2, the way
       // across its root. Raised to Grid Slant, 0.75 the geometric mean of the two, it keeps the lines' width
-      vec2 fromMiddle = (gridAt - u_skyLens.xy) / u_skyLens.z;
+      vec2 fromMiddle = (gridAt - u_skyLens_centre) / u_skyLens_focal;
       float stretch = 1.0 + dot(fromMiddle, fromMiddle);
       float line = 0.0;
-      if (u_gridShape.x < 1.0) {
+      if (u_gridShape_sphere < 1.0) {
         // On the faces of the sky's box, with a line through the middle of each: a face seen at a slant is
         // drawn smaller, by the screen's stretch over the face's
-        vec3 onFace = skyFace(ray, u_skyLens.w);
+        vec3 onFace = skyFace(ray, u_skyLens_radius);
         vec2 fromLine = abs(fract(onFace.xy / u_gridCell - 0.5) - 0.5) * u_gridCell;
-        vec2 faceShare = onFace.xy / u_skyLens.w;
-        float slant = pow(stretch / (1.0 + dot(faceShare, faceShare)), u_gridShape.y) * u_skyLens.z / u_skyLens.w;
+        vec2 faceShare = onFace.xy / u_skyLens_radius;
+        float slant = pow(stretch / (1.0 + dot(faceShare, faceShare)), u_gridShape_slant) * u_skyLens_focal / u_skyLens_radius;
         float boxLine = gridLineLight(min(fromLine.x, fromLine.y) * slant, u_gridCell * slant, squeeze);
-        if (u_gridDecades.x > 0.0) {
+        if (u_gridDecades_share > 0.0) {
           // Every power of ten of the cell at once, each level lit and widened by its own cells' size on the
           // screen alone, so a cell that shrinks tenfold and is set ten times larger again draws the same
           // picture: a line shared by several levels takes the brightest. Four levels cover a cell of 2% to
@@ -77,27 +92,27 @@ export const GRID_MAIN = `    if (u_skyGrid > 0.0) {
           for (int i = 0; i < 4; i++) {
             float cell = u_gridCell * level;
             vec2 miss = abs(fract(onFace.xy / cell - 0.5) - 0.5) * cell;
-            float size = cell * u_cameraZoom / u_gridDecades.y;
+            float size = cell * u_cameraZoom / u_gridDecades_side;
             float widen = 1.0 + smoothstep(0.06, 0.6, size);
             decades = max(decades, smoothstep(0.006, 0.06, size) * gridLineLight(min(miss.x, miss.y) * slant / widen, cell * slant, squeeze));
             level *= 10.0;
           }
-          boxLine = mix(boxLine, decades, u_gridDecades.x);
+          boxLine = mix(boxLine, decades, u_gridDecades_share);
         }
-        line = (1.0 - u_gridShape.x) * boxLine;
+        line = (1.0 - u_gridShape_sphere) * boxLine;
       }
-      if (u_gridShape.x > 0.0) {
+      if (u_gridShape_sphere > 0.0) {
         // On the sphere, in latitudes about the scene's up and longitudes from straight ahead, a cell's
         // angle apart; toward a pole every other longitude gives way each time the cells halve
         vec3 dir = normalize(ray);
         float latitude = asin(clamp(-dir.y, -1.0, 1.0));
         float longitude = atan(dir.x, dir.z);
         float across = cos(latitude);
-        float apart = u_gridShape.w * exp2(floor(log2(1.0 / max(across, 0.001))));
-        float latMiss = abs(fract(latitude / u_gridShape.z - 0.5) - 0.5) * u_gridShape.z;
+        float apart = u_gridShape_longitude * exp2(floor(log2(1.0 / max(across, 0.001))));
+        float latMiss = abs(fract(latitude / u_gridShape_latitude - 0.5) - 0.5) * u_gridShape_latitude;
         float lonMiss = abs(fract(longitude / apart - 0.5) - 0.5) * apart * across;
-        float slant = pow(stretch, u_gridShape.y) * u_skyLens.z;
-        line += u_gridShape.x * gridLineLight(min(latMiss, lonMiss) * slant, u_gridShape.z * slant, squeeze);
+        float slant = pow(stretch, u_gridShape_slant) * u_skyLens_focal;
+        line += u_gridShape_sphere * gridLineLight(min(latMiss, lonMiss) * slant, u_gridShape_latitude * slant, squeeze);
       }
       emitted += u_gridColor * u_skyGrid * line;
     }`

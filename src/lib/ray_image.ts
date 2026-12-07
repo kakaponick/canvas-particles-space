@@ -31,8 +31,6 @@
 import { carlsonRF } from './lens_trace'
 import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
 
-// The texture unit the table is bound to, for the field's step and the line programs
-export const RAY_IMAGE_TEXTURE_UNIT = 20
 // The table's points a side: what the page's start holds (some 15 ms of sums); between them the multiple is
 // smooth enough to be read to a thousandth
 export const RAY_IMAGE_SIDE = 64

@@ -1,0 +1,69 @@
+// The texture units of the renderer, each fixed for the life of the context: a texture is bound to its unit
+// once, when it is made, and a program's sampler is pointed at the unit once, when the program is built, so
+// a frame binds nothing. Every unit any module takes is a row here, and tsc refuses a number used twice
+// (TextureUnitsUsedOnce below). WebGL2 gives at least 32 units to a context and 16 samplers to a shader:
+// the numbers go to 31, and no one program reads more than 16 of them.
+//
+// A texture the field's step or a line program reads is sent before the step, not in the composite pass
+// alone, which a frame that is not shown skips. Whoever binds another unit to fill a texture hands the
+// active unit back to `scene`, which the passes of a frame expect. A context of another canvas has units
+// of its own (a film's packer, frame_pack.ts).
+export const TEXTURE_UNITS = {
+  // The scene: the field's trails behind the holes, light above the background (particle_renderer.ts)
+  scene: 0,
+  // The title's sprite, a white alpha mask (title_sprite.ts)
+  title: 1,
+  // The light the orbiting stars and the flows leave round the photon ring (ring_energy.ts)
+  ringEnergy: 2,
+  // The layer of lines behind the holes: the orbiting stars' traces, the lattice and the flows, drawn anew
+  lines: 3,
+  // A spinning hole's shadow outline (kerr_shadow.ts), the main hole's row and the second's, which the
+  // composite reads, and the step and the line programs in the band behind a hole
+  shadowShape: 4,
+  // The light the field leaves in the photon ring, a bin a direction (field_feedback.ts)
+  ringLight: 5,
+  // 3D: what stands nearer the camera than the black holes, the field's trails and the lines, each a layer
+  // of its own that the composite pass lays over the holes unbent
+  frontScene: 6,
+  frontLines: 7,
+  // The traced disc's map of the equator, which the flows that lie in it are drawn into
+  discMap: 8,
+  // The finished frame, which the bloom and the grade read (the finish pass), on a unit of its own, and the
+  // bloom's levels on one more, which they take in turn, each the source of the next pass and the target of
+  // the one before: eight textures on units of their own would pass the 16 a fragment shader is sure to have
+  frame: 9,
+  bloom: 10,
+  // The light front's delay field on the sheet (light_front.ts), which the grid vertex shader reads
+  flashDelay: 11,
+  // The table of the flash's photons, and of the beams' and the field ring's (photon_program.ts)
+  photons: 12,
+  // A planet's map (planet_map.ts), with its smaller levels
+  planetMap: 13,
+  // The table of Sheet Marks' lines (marks_program.ts)
+  marks: 14,
+  // The places of the field's shapes (shape_table.ts), which the step reads for what a shape holds
+  shapePlaces: 15,
+  // A copy the scene keeps of itself to seek to (save in scene.ts), bound here only while its textures are
+  // made; no shader reads it
+  copy: 16,
+  // The census of what a shape is to claim and of the ranks it holds, its rows' sums, and the tally of it the
+  // step's claims read (field_feedback.ts)
+  shapeCensus: 17,
+  shapeRows: 18,
+  shapeTally: 19,
+  // What a hole's rays add to the straight projection of matter near it (ray_image.ts), which the step and
+  // the line programs read
+  rayImage: 20,
+  // The means of the gas of matter in orbit, which the step's collisions and pressure read, and the census
+  // they are worked out from (field_feedback.ts)
+  gasMeans: 21,
+  gasSums: 22
+} as const
+
+export type TextureUnit = keyof typeof TEXTURE_UNITS
+
+// The units that hold a number another holds too: none, or tsc stops here and names them
+type Units = typeof TEXTURE_UNITS
+type Twice = { [A in TextureUnit]: { [B in TextureUnit]: A extends B ? never : Units[A] extends Units[B] ? A : never }[TextureUnit] }[TextureUnit]
+type Holds<Check extends true> = Check
+export type TextureUnitsUsedOnce = Holds<[Twice] extends [never] ? true : `a texture unit is used twice: ${Twice}`>

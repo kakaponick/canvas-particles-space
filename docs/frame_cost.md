@@ -241,3 +241,32 @@ least and the most of a session's rounds and their median:
 Not checked, needs a browser: ten rounds of `step_pair.mjs compile` of the cut's text (commit `c62055e`)
 and the landed one on a quiet machine, which would tell the lean from the noise; and `bench.mjs passes
 <the cut's build> <this build>` twice each on a disc in orbit, on the discrete card.
+
+## Names for the packed uniforms (2026-12-08)
+
+The renderer's packed uniforms became rows of a table (`src/lib/uniform_rows.ts`): a row gives each
+component a name, a `#define` the driver's preprocessor puts back before it compiles. Two checks that need
+no browser say the card is handed what it was. With the names put back to letters every shader source reads
+line for line as master's, but for ten lines of five sources where a vector put together from several
+uniforms is written out part by part (`node scripts/shader_hash.mjs --dump` of both). And a scene makes the
+same calls in the same order on both: `node scripts/gl_calls.mjs`, 16 scenes, 44 442 calls, 15 600 uniforms
+sent, 2 237 draws.
+
+Whether the composite's pass costs the same was not settled. The bench's browser draws on the integrated
+card (AMD Radeon(TM) Graphics, ANGLE on D3D11), whose clock answers no query: `bench.mjs passes` read 0.0
+for every pass. The pass was timed by reading back instead (the friction log, "The composite's pass timed
+on a card whose clock answers nothing"): the default scene at 1920×1080, microseconds a draw of the
+composite, a run of one build to a turn of the machine, the builds in turn, other agents' jobs on the card
+between the turns.
+
+| The day and the builds | The control, each run | The names, each run |
+|---|---|---|
+| 07.12: the cut on `a0d9314` against it with the rows of the composite, the sheet and the sides, two commits short of the change | 2761.1, 3649.5, 3506.9, 3002.9, 3483.9 | 2868.6, 2950.8, 2852.0, 2970.2 |
+| 08.12: master `910dc62` against the finished change on it | 2906.5, 2538.8 | 5291.3, 4634.2 |
+
+The first day's four rounds read the names inside the control's spread (2852 to 2970 against 2761 to 3650).
+The second day's two read them 1.82 times the control's, both times. The composite's text was the same on
+both days, and what the second build added is the other programs' rows, which send what they sent. So the
+two days disagree about one shader, and these rounds cannot tell a cost of the names from a job that shared
+the card in two turns. No round was taken after: browsers were closed to agents that day. The line stays
+open in `docs/physics_plan/g_structure.md`, G7, which says what to run.
