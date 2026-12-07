@@ -104,7 +104,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/` |
 | C4 | One declaration for a setting | C1 | `particle_store.ts`, `scene.ts`, `field_step.ts` |
 | C5 | Each fact has one home, held by the audit | C1 | `knobs.md`, `SKILL.md`, `film.ts` |
-| C6 | `docs/scene.md` in pieces an agent can address | | `docs/scene.md` |
+| C6 | `docs/scene.md` names the check behind each law written twice | A3, G8 | `docs/scene.md` |
 | **`d_one_world.md`** | | | |
 | D1 | One speed of light, handed over by name | A4 | `scene.ts`, `field_step.ts`, `orbiters.ts`, `companion.ts` |
 | D2 | One camera for the lens and the matter | D1, B1 | `lens_trace.ts`, `webgl_shaders.ts` |

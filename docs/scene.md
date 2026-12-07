@@ -2,20 +2,138 @@
 
 The laws each part of the scene keeps, beyond the invariants of `CLAUDE.md` ("Render performance"), which every change keeps. Read the section of the part a change touches; a new thing drawn round the holes, on the sheet or in 3D follows the section it joins.
 
+A section is one part of the scene, and a heading under it one law, laid out the same way each time:
+
+- The law in a sentence, then what it holds, an item to a subject.
+- `Reads:` what the law is handed, and by whom.
+- `Changes with it:` what a change to the law changes elsewhere, and where a new thing of its kind goes. A law written in two places names the check that holds the two together, or says that none does yet, with the package of `docs/physics_plan.md` that brings one.
+- `Checked:` what it was measured against, with the numbers.
+- `Gated:` what it costs while it is off.
+
+A law written here takes that shape, a list only where it has something to hold, in paragraphs of 600 characters at most: `node scripts/sentences.mjs --longest docs/scene.md` prints the longest.
+
 ## The particles' laws
 
-- **A step is a kick, then a move.** The holes' pull is worked out where a particle stands, changes its speed, and the new speed moves it (`stepFlat`, `stepSpace`); a pull taken where the old speed would carry it points behind the hole for anything going round it and drains an orbit as a friction does. So an orbit holds, and speed is lost only where a law takes it: Inertia below 1 for the flight (`inertiaOver`: per 60 Hz frame the kept speed, `drift`, keeps that share and gains the push; at 0 the push is a step taken once and nothing is kept), Viscosity for matter in orbit. A new force on the particles is a term of the kick (`force`), worked out where the particle stands. What moves a particle without being a force is a transport after the move: space round a spinning hole turns about the spin's axis at the Lense-Thirring rate, c r_s^2 / (2 r^3) times the spin and Frame Drag (`spaceTurn`, Drag Falloff powers of the distance faster), and carries the place and the kept speed round together, so nothing of it is kept as speed; the kick holds only the push that turn gives what moves through it, out for what goes round with it and in for what goes against. The step's span is the particle's own time: Far Clock shortens it by the rate of a far camera's clock (`ownClock`). A frame of what keeps its speed is taken in pieces, each a kick and a move, no longer than `FIELD_PIECE` of its distance from the nearer hole and `FIELD_STEPS` at most, so a close pass is a curve; what keeps none takes the frame whole.
-- **One law of gravity for the field and the stars.** `advance` hands the step the pull at the edge of the main hole's shadow, Gravity times c^2 / (2 `SHADOW_RADII` R) with c the stars' and the pair's speed of light (`LIGHT_SPEED` short sides a second) and R the shadow's radius: GM = c^2 r_s / 2, so Gravity 1 is the stars' gravity and clock at any size of the frame, a hole's mass is its size (`pullAt`), and the field's speed of light, c^2 = 2 GM / r_s, is the square root of Gravity times theirs (`lightIn`). Relativity is the term of the Schwarzschild geodesic the stars follow: by its own clock a body moves by Newton's pull times 1 + 3 L^2 / (c^2 r^2), L its angular momentum per mass (`wellPull`), which puts the last stable orbit at three Schwarzschild radii and turns an ellipse by 6 pi GM / (c^2 a (1 - e^2)) a pass; what keeps no speed falls by Newton's pull. Speeds are the ones a body's own clock counts, without limit; the Doppler shift sees them as u / sqrt(1 + u^2). So a place in Schwarzschild radii and a speed in the speed of light mean the same to the stars and to the field. In 3D a hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface; the flat step takes what is seen to cross the shadow's edge. A particle's speed share says what it is: above 0 it flies with the field; 0 is matter born in orbit (`orbitBirth`, at `circularSpeed`), below 0 the debris of a torn star (`burstBirth`). Either keeps all its speed, feels no Orbital Force and no Gravity Reach, loses angular momentum to Viscosity round the nearer hole, and is made anew past Orbit Escape; which particle is matter in orbit is its own number against Orbit Birth (`ownOrbit`), so a change of the share moves particles between the two at once. A torn star is one frame's numbers (`burst`..`burstSeed`), which the step reads to set a share of the field, chosen by the tearing's own number, where the star came apart. The holes' own speeds (`holeVelX`..`companionVelZ`) come from where they stood at the last step.
-- **Matter in orbit is a gas when asked.** With Collisions or Pressure above 0, matter born in orbit and a torn star's debris round the main hole (speed shares 0 and -1: not what the magnetic field holds on a line, what lives on the sheet, what a shape holds or what is nearer a second hole, which a map laid round the main hole knows nothing of) meets the matter round it. That matter is read from a map made before the step from the records as they stand (`takeGas` in `field_feedback.ts`, as a shape's census is taken): the main hole's equator (`gasPlane`: in 3D the plane across the swirl's axis, where matter is born in orbit; flat, the screen) by the angle round the hole and the logarithm of the distance, `GAS_SIDE` cells each way, so a cell is a twentieth of its distance from the hole wide and deep, a thin disc's height, from 0.3 to 160 radii. The census draws each particle as a point two cells across over the four cells round its place, each by how near its middle the particle stands, and adds its mass and, weighed by the share of the way to the mean its collisions take it this frame (`gasShare`: 1 - e^(-Collisions Omega t), Omega the orbit's angular speed there, by the frame's time) times its distance squared, its speed along the radius, its speed round the hole over its distance, and one; a spare column at each end of the angle takes the points at the seam. A second pass writes the means: for each cell the sums' ratios, the mean speed along the radius and the turn the cell's matter would make as one body with its angular momentum, then the change of its mass per e-fold and per radian, and in the map's second half the mass itself. The step reads them once a frame where the frame finds the particle (`gasMeet`, called in `main` before the loops) with the same four weights. **Collisions**: its speed in the equator goes that share of the way to the mean. Since the census weighed it by that very share, the changes of the angular momentum add up to nothing, at any Collisions and any frame rate: so collisions belong before the loop's pieces, with the share the census used, and a law that changed the share inside the pieces would lose the sum. In a disc that turns faster inside this is viscosity, Collisions / 6 times a cell squared times the orbit's turn, and carries the angular momentum outward. **Pressure**: -c_s^2 grad(Sigma) / Sigma with c_s Pressure times a circular orbit's speed, which is Pressure squared times the hole's pull times the change of the logarithm of the density per e-fold; the frame's reading of that change is kept (`gasGrade`) and the loops add the push to `force` in every piece (`gasPush`), in the particle's own time. The change is taken of the mass and divided by the mass, both read with the census's weights, and not of the mass's logarithm cell by cell: so a particle's own share of the cells cancels, where the logarithm pushed a ring thinner than a cell by where it stood on the map and drew its teeth round it. The map is made anew each frame from the records, so a film's seek needs no copy of it; with both knobs at 0 the step does one comparison a particle, no pass is drawn and no map is kept (a texel stands in for the sampler). Nor is a map made while the field has had no matter in orbit since it was emptied (`gasMatter`, which the scene sets the first frame a share is born in orbit or a star is torn, and a copy of the scene keeps): the census reads every record, and with nothing in orbit nothing would read it. With Pressure 0 the means pass makes only the map's first half and reads no cell's neighbours, and the equator the map lies in is laid out once a frame (`gasRight`, `gasUp`), not in each of a loop's pieces. `step_lab.js` of the space-scene skill runs the step with the gas on made-up records and reads them back.
-- **Matter in orbit is lit as a disc's gas.** With Orbit Heat above 0 the light of matter born in orbit, a torn star's debris and what lives on the sheet takes the heat a thin disc has at its distance from the nearer hole (`discHeat`, in doublings of the disc's hottest, the same law the traced disc reads in `disc_glsl.ts`): its fourth power in brightness and the heat itself in the doublings of the stroke's shift (`heated`), beside the well's own reddening (`climbed`, which gives the light kept and adds the shift from one climb) and Doppler's. A stroke that lies off the picture past one of its edges (`offPicture`) is dropped before any of this is worked out. A new thing that changes a particle's colour adds its doublings to `strokeShift`.
-- **A particle's light is shifted by its own motion.** With Doppler above 0 the step works out the Doppler factor of the speed a particle kept, seen through this frame's pose (`dopplerShift`), lights it by its power Beaming and writes the doublings times Doppler Tint into the stroke (the fourth number of `v_style`), which the stroke shader turns toward the ring's two side colours. A particle that keeps no speed (Inertia 0, the flight) is not shifted, and costs nothing beyond the gate.
-- **The flight runs either way.** The step's speed is Base Speed times Flight Direction less Scale Flight times the frame's pace through the powers of ten (Frame Size's change since the last step, a second), held within Base Speed's range, all worked out in `advance`. A step with no time in it, or one in which Frame Size moves by `METRES_CUT` powers or more (a film starting on the page, looping, seeking), is a cut and flies nothing, and the next is measured from where it left, so a jump never flings the field. Below 0 a particle flies away from the camera: it is reborn once it passes the far end of the field (`s_farZ`), just in front of the camera, at a depth drawn within one step of its flight (`NEAREST_BIRTH` the least), so the field is the flight toward the camera run backward. A flight toward the camera draws no number for that depth, so its field is the one it always was. Gravity, the flows and matter in orbit do not feel the flight.
-- **Space grows between the flight's matter.** With Expansion away from 0 every particle of the flight is carried from the middle of the field, the point the camera circles, by the share space grew in the step (`expanded`), so its speed goes as its distance and from any particle the rest recede alike; what leaves the field (`expandedOut`) is made anew at every depth alike (`rebirth`), which keeps a space that grows evenly as full everywhere, and its light is stretched by its share of Far Redshift (`stretched`). Matter in orbit, on the sheet, in a shape or in a jet is bound and is not carried. Gated: at 0 the step does one comparison and draws no number.
-- **The magnetic field throws jets out of a disc's gas.** Nothing is made anew for a jet: with Magnetic Field above 0 the step in space moves matter in orbit round the main hole by one more law (`magnetise`). The field's lines stand about the swirl's axis, the disc's own, as the level lines of the flux r^ν − |z| r^(ν−1) (`fluxOn`; ν is Field Shape), ordered out to Field Reach. The field takes hold of gas that stands above the disc's body (Field Height) on one of them and marks it by lowering its speed share by 3 (`LINE_PLACE`), so matter in orbit and a torn star's gas each stay what they were when it lets go. What it holds it turns with the line and holds to it: the speed round the axis goes to the line's and the speed across the line dies, both at Magnetic Field times the rate of an orbit at the line's foot, and the place is put back on the flux it left. A line whose foot lies inside the last stable orbit threads the hole and turns at half the rate of the horizon (`magnetTurn`, which `advance` works out from the spin and its share along the swirl's axis); one rooted in the disc turns at the rate of an orbit at its foot. Past Field Lever times the foot the field turns matter no more and only guides it. The laws this keeps: a line that turns faster than an orbit flings its gas out along itself and one that turns slower brakes it into the hole, so the jets of a field held within the last stable orbit need a spin above about 0.55; what the field holds loses nothing to Viscosity (a disc's tangled field, which the ordered one replaces), shines by its own motion and not by Orbit Heat, and is made anew past Jet Length; it is let go only where it comes back down into the body turning no faster than an orbit, since gas spun up past an orbit and let go flew out across the disc. The disc's axis is the field's, so a disc tilted against the hole's equator (Swirl Follows Spin below the whole way), which Frame Drag thickens near the hole, stands above its own body there and all of it goes to the jets. The flat step has no height for a jet and no such law. Gated: at Magnetic Field 0 the step does none of it and lets go of what it held.
-- **3D is a second step, not a branch in the first.** `stepSpace` (`src/lib/field_step.ts`) steps the same field with the laws of `stepFlat` in space: the holes are points (`holeWorldX`..`companionWorldZ`), gravity follows the true distance and ends at the sphere of Gravity Reach, the horizon is a sphere (`respawnBeyondSphere`), the spin's drag turns space about the axis as it stands in the scene, Orbital Force swirls about an axis `advance` hands over (`swirlX`..`swirlZ`: the line of flight, turned to the spin's axis by Swirl Follows Spin), a blast that bears the field (`blastBirth`) reveals a sphere round its place, the hole (`fromBlast`), and Inertia keeps speed along all three axes (`vz` as well). The shader picks one by `threeD`, so a new law of the particles goes into both. Straight on it draws what the flat step draws.
-- **The camera in 3D.** Each particle is seen through two poses of the camera (`cameraPose` in `src/lib/camera_pose.ts`: its circle round the hole, then its move, its head and its roll): the frame before's where its stroke starts, this frame's where it ends, and a turn of more than `cameraCutTurn` in a frame, or a move past `cameraCutShift`, starts the trails afresh. Its brightness is judged by its own move, both ends seen through this frame's pose (`own`), so a camera that turns streaks the trails and lights nothing. The circle places things in the scene; only the pose sees them.
+### A step is a kick, then a move
 
-## 3D: the rest of the scene
+The holes' pull is worked out where a particle stands, changes its speed, and the new speed moves it (`stepFlat`, `stepSpace`); a pull taken where the old speed would carry it points behind the hole for anything going round it and drains an orbit as a friction does.
+
+- So an orbit holds, and speed is lost only where a law takes it: Inertia below 1 for the flight (`inertiaOver`: per 60 Hz frame the kept speed, `drift`, keeps that share and gains the push; at 0 the push is a step taken once and nothing is kept), Viscosity for matter in orbit.
+- What moves a particle without being a force is a transport after the move: space round a spinning hole turns about the spin's axis at the Lense-Thirring rate, c r_s^2 / (2 r^3) times the spin and Frame Drag (`spaceTurn`, Drag Falloff powers of the distance faster), and carries the place and the kept speed round together, so nothing of it is kept as speed; the kick holds only the push that turn gives what moves through it, out for what goes round with it and in for what goes against.
+- The step's span is the particle's own time: Far Clock shortens it by the rate of a far camera's clock (`ownClock`).
+- A frame of what keeps its speed is taken in pieces, each a kick and a move, no longer than `FIELD_PIECE` of its distance from the nearer hole and `FIELD_STEPS` at most, so a close pass is a curve; what keeps none takes the frame whole.
+
+Changes with it:
+
+- A new force on the particles is a term of the kick (`force`), worked out where the particle stands.
+
+### One law of gravity for the field and the stars
+
+`advance` hands the step the pull at the edge of the main hole's shadow, Gravity times c^2 / (2 `SHADOW_RADII` R) with c the stars' and the pair's speed of light (`LIGHT_SPEED` short sides a second) and R the shadow's radius: GM = c^2 r_s / 2, so Gravity 1 is the stars' gravity and clock at any size of the frame, a hole's mass is its size (`pullAt`), and the field's speed of light, c^2 = 2 GM / r_s, is the square root of Gravity times theirs (`lightIn`).
+
+- Relativity is the term of the Schwarzschild geodesic the stars follow: by its own clock a body moves by Newton's pull times 1 + 3 L^2 / (c^2 r^2), L its angular momentum per mass (`wellPull`), which puts the last stable orbit at three Schwarzschild radii and turns an ellipse by 6 pi GM / (c^2 a (1 - e^2)) a pass; what keeps no speed falls by Newton's pull.
+- Speeds are the ones a body's own clock counts, without limit; the Doppler shift sees them as u / sqrt(1 + u^2). So a place in Schwarzschild radii and a speed in the speed of light mean the same to the stars and to the field.
+- In 3D a hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface; the flat step takes what is seen to cross the shadow's edge.
+- A particle's speed share says what it is: above 0 it flies with the field; 0 is matter born in orbit (`orbitBirth`, at `circularSpeed`), below 0 the debris of a torn star (`burstBirth`). Either keeps all its speed, feels no Orbital Force and no Gravity Reach, loses angular momentum to Viscosity round the nearer hole, and is made anew past Orbit Escape; which particle is matter in orbit is its own number against Orbit Birth (`ownOrbit`), so a change of the share moves particles between the two at once.
+
+Reads:
+
+- A torn star is one frame's numbers (`burst`..`burstSeed`), which the step reads to set a share of the field, chosen by the tearing's own number, where the star came apart.
+- The holes' own speeds (`holeVelX`..`companionVelZ`) come from where they stood at the last step.
+
+### Matter in orbit is a gas when asked
+
+With Collisions or Pressure above 0, matter born in orbit and a torn star's debris round the main hole (speed shares 0 and -1: not what the magnetic field holds on a line, what lives on the sheet, what a shape holds or what is nearer a second hole, which a map laid round the main hole knows nothing of) meets the matter round it.
+
+- That matter is read from a map made before the step from the records as they stand (`takeGas` in `field_feedback.ts`, as a shape's census is taken): the main hole's equator (`gasPlane`: in 3D the plane across the swirl's axis, where matter is born in orbit; flat, the screen) by the angle round the hole and the logarithm of the distance, `GAS_SIDE` cells each way, so a cell is a twentieth of its distance from the hole wide and deep, a thin disc's height, from 0.3 to 160 radii.
+- The census draws each particle as a point two cells across over the four cells round its place, each by how near its middle the particle stands, and adds its mass and, weighed by the share of the way to the mean its collisions take it this frame (`gasShare`: 1 - e^(-Collisions Omega t), Omega the orbit's angular speed there, by the frame's time) times its distance squared, its speed along the radius, its speed round the hole over its distance, and one; a spare column at each end of the angle takes the points at the seam.
+- A second pass writes the means: for each cell the sums' ratios, the mean speed along the radius and the turn the cell's matter would make as one body with its angular momentum, then the change of its mass per e-fold and per radian, and in the map's second half the mass itself.
+- The step reads them once a frame where the frame finds the particle (`gasMeet`, called in `main` before the loops) with the same four weights.
+- The map is made anew each frame from the records, so a film's seek needs no copy of it.
+- **Collisions**: its speed in the equator goes that share of the way to the mean. Since the census weighed it by that very share, the changes of the angular momentum add up to nothing, at any Collisions and any frame rate: so collisions belong before the loop's pieces, with the share the census used, and a law that changed the share inside the pieces would lose the sum. In a disc that turns faster inside this is viscosity, Collisions / 6 times a cell squared times the orbit's turn, and carries the angular momentum outward.
+- **Pressure**: -c_s^2 grad(Sigma) / Sigma with c_s Pressure times a circular orbit's speed, which is Pressure squared times the hole's pull times the change of the logarithm of the density per e-fold; the frame's reading of that change is kept (`gasGrade`) and the loops add the push to `force` in every piece (`gasPush`), in the particle's own time.
+  - The change is taken of the mass and divided by the mass, both read with the census's weights, and not of the mass's logarithm cell by cell: so a particle's own share of the cells cancels, where the logarithm pushed a ring thinner than a cell by where it stood on the map and drew its teeth round it.
+
+Checked:
+
+- `step_lab.js` of the space-scene skill runs the step with the gas on made-up records and reads them back.
+
+Gated:
+
+- With both knobs at 0 the step does one comparison a particle, no pass is drawn and no map is kept (a texel stands in for the sampler). Nor is a map made while the field has had no matter in orbit since it was emptied (`gasMatter`, which the scene sets the first frame a share is born in orbit or a star is torn, and a copy of the scene keeps): the census reads every record, and with nothing in orbit nothing would read it.
+- With Pressure 0 the means pass makes only the map's first half and reads no cell's neighbours, and the equator the map lies in is laid out once a frame (`gasRight`, `gasUp`), not in each of a loop's pieces.
+
+### Matter in orbit is lit as a disc's gas
+
+With Orbit Heat above 0 the light of matter born in orbit, a torn star's debris and what lives on the sheet takes the heat a thin disc has at its distance from the nearer hole (`discHeat`, in doublings of the disc's hottest, the same law the traced disc reads in `disc_glsl.ts`): its fourth power in brightness and the heat itself in the doublings of the stroke's shift (`heated`), beside the well's own reddening (`climbed`, which gives the light kept and adds the shift from one climb) and Doppler's.
+
+- A stroke that lies off the picture past one of its edges (`offPicture`) is dropped before any of this is worked out.
+
+Changes with it:
+
+- A new thing that changes a particle's colour adds its doublings to `strokeShift`.
+
+### A particle's light is shifted by its own motion
+
+With Doppler above 0 the step works out the Doppler factor of the speed a particle kept, seen through this frame's pose (`dopplerShift`), lights it by its power Beaming and writes the doublings times Doppler Tint into the stroke (the fourth number of `v_style`), which the stroke shader turns toward the ring's two side colours.
+
+- A particle that keeps no speed (Inertia 0, the flight) is not shifted, and costs nothing beyond the gate.
+
+### The flight runs either way
+
+The step's speed is Base Speed times Flight Direction less Scale Flight times the frame's pace through the powers of ten (Frame Size's change since the last step, a second), held within Base Speed's range, all worked out in `advance`.
+
+- A step with no time in it, or one in which Frame Size moves by `METRES_CUT` powers or more (a film starting on the page, looping, seeking), is a cut and flies nothing, and the next is measured from where it left, so a jump never flings the field.
+- Below 0 a particle flies away from the camera: it is reborn once it passes the far end of the field (`s_farZ`), just in front of the camera, at a depth drawn within one step of its flight (`NEAREST_BIRTH` the least), so the field is the flight toward the camera run backward. A flight toward the camera draws no number for that depth, so its field is the one it always was.
+- Gravity, the flows and matter in orbit do not feel the flight.
+
+### Space grows between the flight's matter
+
+With Expansion away from 0 every particle of the flight is carried from the middle of the field, the point the camera circles, by the share space grew in the step (`expanded`), so its speed goes as its distance and from any particle the rest recede alike; what leaves the field (`expandedOut`) is made anew at every depth alike (`rebirth`), which keeps a space that grows evenly as full everywhere, and its light is stretched by its share of Far Redshift (`stretched`).
+
+- Matter in orbit, on the sheet, in a shape or in a jet is bound and is not carried.
+- Gated: at 0 the step does one comparison and draws no number.
+
+### The magnetic field throws jets out of a disc's gas
+
+Nothing is made anew for a jet: with Magnetic Field above 0 the step in space moves matter in orbit round the main hole by one more law (`magnetise`).
+
+- The field's lines stand about the swirl's axis, the disc's own, as the level lines of the flux r^ν − |z| r^(ν−1) (`fluxOn`; ν is Field Shape), ordered out to Field Reach.
+- The field takes hold of gas that stands above the disc's body (Field Height) on one of them and marks it by lowering its speed share by 3 (`LINE_PLACE`), so matter in orbit and a torn star's gas each stay what they were when it lets go.
+- What it holds it turns with the line and holds to it: the speed round the axis goes to the line's and the speed across the line dies, both at Magnetic Field times the rate of an orbit at the line's foot, and the place is put back on the flux it left.
+- A line whose foot lies inside the last stable orbit threads the hole and turns at half the rate of the horizon (`magnetTurn`, which `advance` works out from the spin and its share along the swirl's axis); one rooted in the disc turns at the rate of an orbit at its foot. Past Field Lever times the foot the field turns matter no more and only guides it.
+- The laws this keeps:
+  - a line that turns faster than an orbit flings its gas out along itself and one that turns slower brakes it into the hole, so the jets of a field held within the last stable orbit need a spin above about 0.55;
+  - what the field holds loses nothing to Viscosity (a disc's tangled field, which the ordered one replaces), shines by its own motion and not by Orbit Heat, and is made anew past Jet Length;
+  - it is let go only where it comes back down into the body turning no faster than an orbit, since gas spun up past an orbit and let go flew out across the disc.
+- The disc's axis is the field's, so a disc tilted against the hole's equator (Swirl Follows Spin below the whole way), which Frame Drag thickens near the hole, stands above its own body there and all of it goes to the jets.
+- The flat step has no height for a jet and no such law.
+- Gated: at Magnetic Field 0 the step does none of it and lets go of what it held.
+
+### 3D is a second step, not a branch in the first
+
+- `stepSpace` (`src/lib/field_step.ts`) steps the same field with the laws of `stepFlat` in space:
+  - the holes are points (`holeWorldX`..`companionWorldZ`),
+  - gravity follows the true distance and ends at the sphere of Gravity Reach,
+  - the horizon is a sphere (`respawnBeyondSphere`),
+  - the spin's drag turns space about the axis as it stands in the scene,
+  - Orbital Force swirls about an axis `advance` hands over (`swirlX`..`swirlZ`: the line of flight, turned to the spin's axis by Swirl Follows Spin),
+  - a blast that bears the field (`blastBirth`) reveals a sphere round its place, the hole (`fromBlast`),
+  - and Inertia keeps speed along all three axes (`vz` as well).
+- Straight on it draws what the flat step draws.
+
+Changes with it:
+
+- The shader picks one by `threeD`, so a new law of the particles goes into both. No check holds it yet (G1).
+
+### The camera in 3D
+
+Each particle is seen through two poses of the camera (`cameraPose` in `src/lib/camera_pose.ts`: its circle round the hole, then its move, its head and its roll): the frame before's where its stroke starts, this frame's where it ends, and a turn of more than `cameraCutTurn` in a frame, or a move past `cameraCutShift`, starts the trails afresh.
+
+- Its brightness is judged by its own move, both ends seen through this frame's pose (`own`), so a camera that turns streaks the trails and lights nothing.
+- The circle places things in the scene; only the pose sees them.
+
+## 3D's places and sky
 
 The holes, the pair's centre, the blast and a swallowed star's flare are places of the scene: `advance` projects each (`look`), draws the holes at their apparent size (`holeScale`), and whatever is laid on the screen reads where they are seen.
 
@@ -27,144 +145,466 @@ The holes, the pair's centre, the blast and a swallowed star's flare are places 
 
 ## What stands in front of the holes
 
-- **Sides.** In 3D `advance` hands the step the nearer hole's distance from the camera (`frontAway`, 0 in the flat mode, whose law takes whatever covers the hole at any depth, with no hole and with a hole behind the camera), and each end of a stroke takes its side by its own depth: a stroke whose start is nearer than that writes its opacity below 0, and one whose ends are on two sides names where along it it crosses, which the stroke fragment shader cuts it at (`stroke` in `field_step.ts`, `v_cut`). Something between two holes is behind the nearer alone, and is the lens's only where that hole's lens reaches it on the picture (`frontReach`, `frontLetGo`, each hole's own distance in `holeFront`, `companionFront`), since the layer behind is read through both lenses and would bend the farther hole's own matter by its own lens.
-- **The band.** The boundary is a band, not a plane: over Front Depth (`frontDepth`) behind the hole the share seen through the lens grows as a thin lens's bend does, raised to Front Curve, and what is seen within a shadow there, a spinning hole's outline read from its texture, is the lens's (`BEHIND_GLSL`, one text for the step and the line shaders). A particle of the field or a flow goes wholly to one side past a share of its own (`ownShare`), a trace or a lattice line into both layers at their shares, each end at its own.
-- **The image.** The layer behind is read as sky infinitely far away, which is nowhere near where light from matter near a hole arrives from. With Ray Image (`rayImage`, 1 the real thing) what stands within Image Reach of a hole by the true distance (`rayReach`, let go over Front Let Go times it) is drawn in front whole, whatever its depth, at its primary image. A point r from a Schwarzschild hole, at the angle psi from the direction hole to camera, is seen by the null geodesic through it, u'' + u = 1.5 u^2 with u = r_s / r, which reaches a far camera with an impact parameter b(r, psi): the point stands b from the hole's centre on the picture, on its own side, and the shadow's edge is b = sqrt(27) / 2 r_s. `src/lib/ray_image.ts` finds b in closed form (Carlson's R_F above the photon sphere's impact parameter, a sum for the rays that fall) and tabulates what the lens adds to the straight projection r sin(psi) as a multiple of the weak field's closed form, K / (2 (b0 + sqrt(b0^2 + K))) with K = 2 r r_s (1 - cos psi)^2, over sqrt(r_s / r) and psi: 1 far away, 1.58 at most, so the table has no far edge and goes over into the thin lens by itself; it is checked against rays integrated directly to 0.03%. `rayShift` in `BEHIND_GLSL` reads it (unit 20, half floats, sent before the step the first time it is needed) and moves an end outward along the line on the picture from the hole's centre through its straight projection, the place and the angle taken from the end's place on the picture and its depth (`fromHole`), so the step and every line shader read one text. The camera is the 3D camera's own: the bent ray leaves a camera D away having already turned by what the lens adds over D, so the sum is read a second time that much farther round, from a first guess by the weak lens of a camera at D, and a secant's step gives the place (within 0.01 of a shadow's radius of the ray found directly for a ring 4 radii out seen from 23 radii, 0.08 from 9). A spinning hole takes the same table in the measure of its own outline (`shadowToward`); an end within reach of either of two holes is moved by both. What passes straight behind a hole sweeps round its ring, and a stroke whose two ends the rays move more than a sixth of a turn apart is not drawn (`rayTorn`), since a straight stroke between them would cross the shadow. The rays do not move what a shape holds (its places are laid on the screen), what lives on the sheet or the lattice (diagrams, the lattice bent by its own law). It is light bent by the hole: `advance` gates it by the lens and scales it by Lens Formed (`lensingFormed`).
-- **One draw for both layers.** The renderer binds the scene texture and the front scene texture side by side (`sceneBoth`) and fades and stamps both in one draw each: the stroke fragment shader writes two targets, a stroke into the one its vertex shader names (`v_front`) and nothing into the other, which the brighter-of-two blend leaves as it was. The orbit, lattice and flow vertex shaders take their side from their own depth (`SIDE_GLSL`, `u_side`) and are drawn once into the two layers of lines (`linesBoth`). A new thing drawn in strokes goes through the same fragment shader, names its side and, when it is matter of the scene, takes its ends' places from `sideOf`; drawing a buffer once for each side costs the vertex work twice, which was 13% to 28% of the frame rate with the orbiting stars, 200 000 particles or the flows on.
-- **The composite.** The pass reads the front layers where the pixel is (`layerPoint(frag)`), not along the bent ray, after the shadows, the lenses and the rings, behind `u_front`. The camera's zoom, jolt, lens fringe, exposure and the film act on them, the holes' absorption and bends do not, and the waves and the matter front slide them by Front Waves (`u_front.w`, what they slid the bent ray by, `waveMoved`); they are laid over the rest as the brighter of two, or added by Front Add (`u_front.z`). When the front ends the front scene texture stays bound and fades with the scene's until it is dark (`frontLeft`), and is read until then. The sheet keeps a piece nearer than the holes uncleared (`v_front`).
+### Sides
+
+In 3D `advance` hands the step the nearer hole's distance from the camera (`frontAway`, 0 in the flat mode, whose law takes whatever covers the hole at any depth, with no hole and with a hole behind the camera), and each end of a stroke takes its side by its own depth: a stroke whose start is nearer than that writes its opacity below 0, and one whose ends are on two sides names where along it it crosses, which the stroke fragment shader cuts it at (`stroke` in `field_step.ts`, `v_cut`).
+
+- Something between two holes is behind the nearer alone, and is the lens's only where that hole's lens reaches it on the picture (`frontReach`, `frontLetGo`, each hole's own distance in `holeFront`, `companionFront`), since the layer behind is read through both lenses and would bend the farther hole's own matter by its own lens.
+
+### The band
+
+The boundary is a band, not a plane: over Front Depth (`frontDepth`) behind the hole the share seen through the lens grows as a thin lens's bend does, raised to Front Curve, and what is seen within a shadow there, a spinning hole's outline read from its texture, is the lens's (`BEHIND_GLSL`, one text for the step and the line shaders).
+
+- A particle of the field or a flow goes wholly to one side past a share of its own (`ownShare`), a trace or a lattice line into both layers at their shares, each end at its own.
+
+### The image
+
+The layer behind is read as sky infinitely far away, which is nowhere near where light from matter near a hole arrives from. With Ray Image (`rayImage`, 1 the real thing) what stands within Image Reach of a hole by the true distance (`rayReach`, let go over Front Let Go times it) is drawn in front whole, whatever its depth, at its primary image.
+
+- A point r from a Schwarzschild hole, at the angle psi from the direction hole to camera, is seen by the null geodesic through it, u'' + u = 1.5 u^2 with u = r_s / r, which reaches a far camera with an impact parameter b(r, psi): the point stands b from the hole's centre on the picture, on its own side, and the shadow's edge is b = sqrt(27) / 2 r_s.
+- `src/lib/ray_image.ts` finds b in closed form (Carlson's R_F above the photon sphere's impact parameter, a sum for the rays that fall) and tabulates what the lens adds to the straight projection r sin(psi) as a multiple of the weak field's closed form, K / (2 (b0 + sqrt(b0^2 + K))) with K = 2 r r_s (1 - cos psi)^2, over sqrt(r_s / r) and psi: 1 far away, 1.58 at most, so the table has no far edge and goes over into the thin lens by itself; it is checked against rays integrated directly to 0.03%.
+- `rayShift` in `BEHIND_GLSL` reads it (unit 20, half floats, sent before the step the first time it is needed) and moves an end outward along the line on the picture from the hole's centre through its straight projection, the place and the angle taken from the end's place on the picture and its depth (`fromHole`), so the step and every line shader read one text.
+- The camera is the 3D camera's own: the bent ray leaves a camera D away having already turned by what the lens adds over D, so the sum is read a second time that much farther round, from a first guess by the weak lens of a camera at D, and a secant's step gives the place (within 0.01 of a shadow's radius of the ray found directly for a ring 4 radii out seen from 23 radii, 0.08 from 9).
+- A spinning hole takes the same table in the measure of its own outline (`shadowToward`); an end within reach of either of two holes is moved by both.
+- What passes straight behind a hole sweeps round its ring, and a stroke whose two ends the rays move more than a sixth of a turn apart is not drawn (`rayTorn`), since a straight stroke between them would cross the shadow.
+- The rays do not move what a shape holds (its places are laid on the screen), what lives on the sheet or the lattice (diagrams, the lattice bent by its own law).
+- It is light bent by the hole: `advance` gates it by the lens and scales it by Lens Formed (`lensingFormed`).
+
+### One draw for both layers
+
+The renderer binds the scene texture and the front scene texture side by side (`sceneBoth`) and fades and stamps both in one draw each: the stroke fragment shader writes two targets, a stroke into the one its vertex shader names (`v_front`) and nothing into the other, which the brighter-of-two blend leaves as it was.
+
+- The orbit, lattice and flow vertex shaders take their side from their own depth (`SIDE_GLSL`, `u_side`) and are drawn once into the two layers of lines (`linesBoth`).
+
+Changes with it:
+
+- A new thing drawn in strokes goes through the same fragment shader, names its side and, when it is matter of the scene, takes its ends' places from `sideOf`; drawing a buffer once for each side costs the vertex work twice, which was 13% to 28% of the frame rate with the orbiting stars, 200 000 particles or the flows on.
+
+### The composite
+
+The pass reads the front layers where the pixel is (`layerPoint(frag)`), not along the bent ray, after the shadows, the lenses and the rings, behind `u_front`.
+
+- The camera's zoom, jolt, lens fringe, exposure and the film act on them, the holes' absorption and bends do not, and the waves and the matter front slide them by Front Waves (`u_front.w`, what they slid the bent ray by, `waveMoved`); they are laid over the rest as the brighter of two, or added by Front Add (`u_front.z`).
+- When the front ends the front scene texture stays bound and fades with the scene's until it is dark (`frontLeft`), and is read until then.
+- The sheet keeps a piece nearer than the holes uncleared (`v_front`).
 
 ## The lens
 
-The Ray Traced lens (`u_trace.x`) is the one effect that works every pixel (`traceSweep`); the main thread only places its camera (`cameraFor` in `src/lib/lens_trace.ts`, redone only when Einstein Radius changes). A spinning hole (`u_spin.x` above 0) takes the Kerr ray (`kerrRay`, or `kerrRayFrom` where the sines and cosines are at hand, in `src/lib/kerr_glsl.ts`; its reference is `src/lib/kerr_trace.ts`), and its shadow and ring follow the outline `updateShadowShape` works out when spin, tilt or the camera change. The Horizon Grid (`u_horizonGrid.x`) follows the rays of the shadow back to the horizon (`kerrHorizonFrom`, three rays a pixel there, for the width of its lines). The GPU's `asin` and `sin` lose near-equal differences, so take such a quantity (the ray's remaining fall) from an identity, never by subtracting.
+The Ray Traced lens (`u_trace.x`) is the one effect that works every pixel (`traceSweep`); the main thread only places its camera (`cameraFor` in `src/lib/lens_trace.ts`, redone only when Einstein Radius changes).
 
-The White Hole (`u_whiteHole`, its colour `u_whiteColor`) lights the shadow instead of blacking it. The composite's
-shadow block multiplies the colour by `besideHole` (0 inside the shadow), and adds the surface's light where
-`besideHole` is 0, weighted by the second hole's shadow (`besideCompanion`) and darkened by the horizon grid's
-lines (`gridShade`, the same `horizonLines` that paint a black hole's grid, so the lines are lensed the same way).
-At 0 the shadow stays black and the grid light is added as it was; the shadow's edge, the lens and the photon ring
-do not change. The surface is the shadow itself, so it needs one (`horizon` above 0), and the field's laws are
-untouched: a white hole's matter is a flow told to leave (knobs.md, section 4).
+- A spinning hole (`u_spin.x` above 0) takes the Kerr ray (`kerrRay`, or `kerrRayFrom` where the sines and cosines are at hand, in `src/lib/kerr_glsl.ts`; its reference is `src/lib/kerr_trace.ts`), and its shadow and ring follow the outline `updateShadowShape` works out when spin, tilt or the camera change.
+- The Horizon Grid (`u_horizonGrid.x`) follows the rays of the shadow back to the horizon (`kerrHorizonFrom`, three rays a pixel there, for the width of its lines).
+- The GPU's `asin` and `sin` lose near-equal differences, so take such a quantity (the ray's remaining fall) from an identity, never by subtracting.
+
+### The White Hole
+
+The White Hole (`u_whiteHole`, its colour `u_whiteColor`) lights the shadow instead of blacking it.
+
+- The composite's shadow block multiplies the colour by `besideHole` (0 inside the shadow), and adds the surface's light where `besideHole` is 0, weighted by the second hole's shadow (`besideCompanion`) and darkened by the horizon grid's lines (`gridShade`, the same `horizonLines` that paint a black hole's grid, so the lines are lensed the same way).
+- At 0 the shadow stays black and the grid light is added as it was; the shadow's edge, the lens and the photon ring do not change.
+- The surface is the shadow itself, so it needs one (`horizon` above 0), and the field's laws are untouched: a white hole's matter is a flow told to leave (knobs.md, section 4).
 
 ## A planet in the hole's stead
 
-A body of the scene, not a shape over the frame. With Planet (`planet`) above 0 the composite pass draws a ball
-at the hole (`planetBody`, gated by `u_planet.x`), after the lens, the shadows and the rings and before the front
-layers, so it hides what is behind it and what stands in front in 3D is laid over it. Its laws:
+A body of the scene, not a shape over the frame. With Planet (`planet`) above 0 the composite pass draws a ball at the hole (`planetBody`, gated by `u_planet.x`), after the lens, the shadows and the rings and before the front layers, so it hides what is behind it and what stands in front in 3D is laid over it.
 
-- **The hole's mass, the hole's unit.** The shadow is still there under it, so Black Hole Size stays the unit of
-  every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`), and outside it
-  the pull, the lens and the sheet are the hole's own, unchanged. Its surface takes what reaches it, as a horizon
-  does (`captureReach`: the field's capture and the orbiting stars'), and the sheet takes it as a star's surface
-  (`wellStar`), cuts what lies inside it (`u_body` in the grid vertex shader, `outsideThroats`) and clears round
-  its rim (`drawnAtHole` in the renderer); in the flat mode the sheet nearer its camera than the planet's middle
-  passes in front of it (`sheetFront`). A new thing that clears round the main shadow clears round
-  `drawnAtHole`.
-- **It stands in the scene.** `turnPlanet` (`src/lib/planet_turn.ts`) is a few numbers a frame: the planet's own
-  turn (its map's place at the middle for the rest camera, its roll, Spin run up on the scene's clock), taken
-  through the pose's turn (`composite.turn`) and the viewer's tilt into one turn from the camera to the map, the
-  sun the other way, and the map's u at the place facing the camera.
-- **Its map is handed over.** The scene reads no network: `public/maps/earth.jpg` is read by the page the first
-  time a planet shows (`readPlanetMap` in `particle_canvas.tsx`) and by a film's render before its first frame,
-  and given to `scene.setPlanetMap`, which keeps it for a rebuilt renderer; unit 13, mipmapped, wrapping in
-  longitude. The pass reads it in uniform control flow, twice, the longitude cut once on the far meridian and
-  once on the near and each read blended out at its cut, since GLSL ES 1.00 under WebGL2 has neither derivatives
-  nor `textureGrad` and a read across a cut takes the smallest level (a dark line from a pole to the rim).
+Checked:
+
 - It costs the default scene nothing measurable: one gated call in the pass (bench: within noise of master).
+
+Its laws:
+
+### The hole's mass, the hole's unit
+
+The shadow is still there under it, so Black Hole Size stays the unit of every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`), and outside it the pull, the lens and the sheet are the hole's own, unchanged.
+
+- Its surface takes what reaches it, as a horizon does (`captureReach`: the field's capture and the orbiting stars'), and the sheet takes it as a star's surface (`wellStar`), cuts what lies inside it (`u_body` in the grid vertex shader, `outsideThroats`) and clears round its rim (`drawnAtHole` in the renderer); in the flat mode the sheet nearer its camera than the planet's middle passes in front of it (`sheetFront`).
+
+Changes with it:
+
+- A new thing that clears round the main shadow clears round `drawnAtHole`.
+
+### It stands in the scene
+
+`turnPlanet` (`src/lib/planet_turn.ts`) is a few numbers a frame: the planet's own turn (its map's place at the middle for the rest camera, its roll, Spin run up on the scene's clock), taken through the pose's turn (`composite.turn`) and the viewer's tilt into one turn from the camera to the map, the sun the other way, and the map's u at the place facing the camera.
+
+### Its map is handed over
+
+The scene reads no network: `public/maps/earth.jpg` is read by the page the first time a planet shows (`readPlanetMap` in `particle_canvas.tsx`) and by a film's render before its first frame, and given to `scene.setPlanetMap`, which keeps it for a rebuilt renderer.
+
+- The pass reads it in uniform control flow, twice, the longitude cut once on the far meridian and once on the near and each read blended out at its cut, since GLSL ES 1.00 under WebGL2 has neither derivatives nor `textureGrad` and a read across a cut takes the smallest level (a dark line from a pole to the rim).
+
+Reads:
+
+- Unit 13, mipmapped, wrapping in longitude.
 
 ## The zoom
 
-The camera's zoom redraws, it does not magnify. A zoom above 1 (the Zoom setting, times a blast's punch, `cameraKick`) is applied to the geometry: the particle and orbit vertex shaders draw at `u_zoom`, and the composite pass reads the layers through `u_layerZoom`, the zoom they were drawn at. Every edge and hairline in that pass is measured in `px`, the scene pixels under one screen pixel, so nothing softens or thickens with the zoom; a new shape there follows the same rule. A zoom below 1 is left to the composite pass. The camera pans by moving the point its zoom leaves in place (`zoomX`, `zoomY` in `advance`), kept inside the frame, with nothing new in any shader; whatever places things on the screen (captions, the sheet, `scene.holeShiftX`) reads that point. A stroke starts where the particle stood in the last frame's picture (`u_zoomFrom`), so a moving camera streaks the trails and a camera cut (a jump past `cameraCutZoom` or `cameraCutShift` in one frame) starts them afresh. The title sprite and a blast's dust still soften when magnified.
+The camera's zoom redraws, it does not magnify.
+
+- A zoom above 1 (the Zoom setting, times a blast's punch, `cameraKick`) is applied to the geometry: the particle and orbit vertex shaders draw at `u_zoom`, and the composite pass reads the layers through `u_layerZoom`, the zoom they were drawn at.
+- Every edge and hairline in that pass is measured in `px`, the scene pixels under one screen pixel, so nothing softens or thickens with the zoom; a new shape there follows the same rule.
+- A zoom below 1 is left to the composite pass.
+- The camera pans by moving the point its zoom leaves in place (`zoomX`, `zoomY` in `advance`), kept inside the frame, with nothing new in any shader; whatever places things on the screen (captions, the sheet, `scene.holeShiftX`) reads that point.
+- A stroke starts where the particle stood in the last frame's picture (`u_zoomFrom`), so a moving camera streaks the trails and a camera cut (a jump past `cameraCutZoom` or `cameraCutShift` in one frame) starts them afresh.
+- The title sprite and a blast's dust still soften when magnified.
 
 ## The space grid: Lensed Grid, Sheet, Lattice
 
-- The Lensed Grid is a block of the composite shader gated by `u_skyGrid`, read at the bent ray like the stars. Its decades (`u_gridDecades`, gated inside it) draw four powers of ten of the cell, each level's light and width a function of its own size on the screen alone, so a cell set ten times larger draws the same frame: keep that, or a pull back over orders of magnitude jumps at every decade.
-- The Sheet (`src/lib/space_grid.ts`) is a static buffer of line pieces that the grid vertex shader places, dents (`sheetDent`: the slowing of time of `dent`, whose physics its comment gives, Well Shape of the way toward the curving of space of `sheetSpace`, Flamm's paraboloid cut at the sheet's edge) and ripples, in one instanced draw over the finished frame while Sheet is above 0, clearing its lines round each shadow except a piece nearer the camera than the holes; with Sheet Rings above 0 the same buffer is drawn as rings at equal steps of the well's depth and spokes across them (`u_rings`). `placeSheet` lays out the surface and the pose it is seen through, a few numbers a frame: the flat mode's own camera (`layFlatSheet`), the 3D camera's pose (`laySpaceSheet`), blended while 3D eases in; nothing about the sheet is computed per line in JavaScript.
-- The exceptions are two. The first is Light Front's arrival-time field (`src/lib/light_front.ts`): a fast march of the eikonal round the hole on the main thread, about 5 ms, run by `layFlash` in the renderer only when the flash's distance from the hole, the sheet's reach or a star's surface changes, and uploaded as a half-float texture the grid vertex shader reads; with Light Front at 0 it never runs. State that must follow every frame of a film, such as where that flash went off, is kept in `advance`, never in the renderer, whose drawing a still or a contact sheet skips on the frames it does not show.
-- The flash's photons (Photons, `src/lib/photons.ts`, `src/lib/photon_program.ts`) are the second: every photon's ray through the same medium, traced on the main thread into a table of places by coordinate time (about 0.05 ms a photon), which goes up as a float texture once; each frame the photon program reads every photon at the run's time and draws its trail on the sheet's surface in one instanced draw over the frame, after the sheet. `advance` decides where they are traced from (`followFlash`): never while the light has not run, again only once the flash's place from the hole stands still after it moved, and in between the last trace is drawn moved with the flash, so a hole dragged or 3D easing in does not trace every frame. The renderer only follows what `advance` says. With Photons at 0 the program is not even built.
-- The Lattice (`src/lib/space_lattice.ts`) is the same law in three dimensions: a static buffer of line pieces, made when it is first shown, that its vertex shader draws in towards the holes (the same `dent`, one GLSL text for both) and sets before the camera, in one instanced draw into the orbits' layer, which the composite pass reads while `u_orbits` is 1, and a second into the front layer of lines while something can stand in front of the holes; only while Lattice is above 0.
+### The Lensed Grid
+
+The Lensed Grid is a block of the composite shader gated by `u_skyGrid`, read at the bent ray like the stars.
+
+- Its decades (`u_gridDecades`, gated inside it) draw four powers of ten of the cell, each level's light and width a function of its own size on the screen alone, so a cell set ten times larger draws the same frame: keep that, or a pull back over orders of magnitude jumps at every decade.
+
+### The Sheet
+
+The Sheet (`src/lib/space_grid.ts`) is a static buffer of line pieces that the grid vertex shader places, dents (`sheetDent`: the slowing of time of `dent`, whose physics its comment gives, Well Shape of the way toward the curving of space of `sheetSpace`, Flamm's paraboloid cut at the sheet's edge) and ripples, in one instanced draw over the finished frame while Sheet is above 0, clearing its lines round each shadow except a piece nearer the camera than the holes.
+
+- With Sheet Rings above 0 the same buffer is drawn as rings at equal steps of the well's depth and spokes across them (`u_rings`).
+- `placeSheet` lays out the surface and the pose it is seen through, a few numbers a frame: the flat mode's own camera (`layFlatSheet`), the 3D camera's pose (`laySpaceSheet`), blended while 3D eases in; nothing about the sheet is computed per line in JavaScript.
+- The exceptions are two.
+
+### Light Front
+
+The first is Light Front's arrival-time field (`src/lib/light_front.ts`): a fast march of the eikonal round the hole on the main thread, about 5 ms, run by `layFlash` in the renderer only when the flash's distance from the hole, the sheet's reach or a star's surface changes, and uploaded as a half-float texture the grid vertex shader reads.
+
+Changes with it:
+
+- State that must follow every frame of a film, such as where that flash went off, is kept in `advance`, never in the renderer, whose drawing a still or a contact sheet skips on the frames it does not show.
+
+Gated:
+
+- With Light Front at 0 it never runs.
+
+### The flash's photons
+
+The flash's photons (Photons, `src/lib/photons.ts`, `src/lib/photon_program.ts`) are the second: every photon's ray through the same medium, traced on the main thread into a table of places by coordinate time (about 0.05 ms a photon), which goes up as a float texture once.
+
+- Each frame the photon program reads every photon at the run's time and draws its trail on the sheet's surface in one instanced draw over the frame, after the sheet.
+- `advance` decides where they are traced from (`followFlash`): never while the light has not run, again only once the flash's place from the hole stands still after it moved, and in between the last trace is drawn moved with the flash, so a hole dragged or 3D easing in does not trace every frame. The renderer only follows what `advance` says.
+
+Gated:
+
+- With Photons at 0 the program is not even built.
+
+### The Lattice
+
+The Lattice (`src/lib/space_lattice.ts`) is the same law in three dimensions: a static buffer of line pieces, made when it is first shown, that its vertex shader draws in towards the holes (the same `dent`, one GLSL text for both) and sets before the camera, in one instanced draw into the orbits' layer, which the composite pass reads while `u_orbits` is 1, and a second into the front layer of lines while something can stand in front of the holes; only while Lattice is above 0.
 
 ## Sheet Marks: the path of light, the spin's axis, the drag's rings, the field's lines
 
 What a diagram draws round a body and physics places is the scene's, never a film's shape (`src/lib/sheet_marks.ts`, drawn by `src/lib/marks_program.ts`): a film sets where and how, the scene works out the rest from its laws and draws it in the sheet's frame, so it rides the camera, the well and the body, and a film's words stand at it by name (`{ light }`, `{ straight }`, `{ axis }` in `film_captions.ts`).
 
-- **One medium for light.** The path of light from a source to an observer is a ray of the medium the flash's photons and Light Front run through (`frontIndex`, the sheet's plane the isotropic plane in throat radii), shot from the source by halving its aim between straight at the hole (taken) and straight away (flies off) until it sweeps round to the observer's angle at the observer's distance (`traceLightPath`); a star's surface takes a ray that meets it. Its straight twin is the way with no body. Both are drawn in on light's coordinate time, so the delay is the law's, not a pace of the film's. A new kind of light drawn on the sheet is traced through the same medium.
-- **Traced when its inputs change, never per frame.** The path is traced again only when the source, the observer, the side, the field or the star change (about 3 ms, `keyChanged` on what it was made from); the axis, its turn and the rings' circles are laid again only when the spin, the sheet's frame or their knobs change. A frame moves the rings' turn on by the scene's clock and hands the renderer one draw per line, and one for all the copies of a line turned round the hole (a ring's arcs, the lines of one foot of the field: `copies` and `turns` of a `MarkDraw`, the instances the copies' pieces): the table (`MARK_ROWS` rows of `MARK_POINTS` points) goes up to unit 14 only when its version moves.
-- **In the sheet's frame.** A point is the plane's two directions and a depth: on the surface (`sheetDepth` and its waves, as the photons ride it) or in the sheet's own space below the hole's depth (`sheetSpacePoint`), which is how the axis stands through the body. The axis is the spin's own vector, or Spin Tilt and Spin Axis while there is none, carried into that frame by `grid.equator`, so in 3D it stands where the scene's axis does and in the flat mode on the diagram as on the hole's equator; the turn arrow's sense is the right-handed turn about it, which is the way the field is dragged.
-- **The drag's rate is the field's law.** `dragRate` is the field step's push of frame dragging (`pullAt` times `dragFall`) over the distance, at the distance in the equator the sheet draws a ring for (`sheetDistance`, the inverse of `sheetSpot`); a change to that law in `field_step.ts` goes into `dragRate`.
-- **The field's lines are the step's law.** Field Lines draws the magnetic field the step moves gas by (`magnetise` in `field_step.ts`), never a shape of its own: a line is laid where the step's flux is one number (`layFieldLine`: r^ν − |z| r^(ν−1) = foot^ν, ν Field Shape), its feet reach to Field Reach, and it turns at the rate the step turns that line at (`lineRate`: half the horizon's rate inside the last stable orbit, an orbit's rate beyond it). Past Field Lever times the foot from the axis it is wound round the axis by its rate times the time the gas has flown at the speed the field gave it at the lever, light's at most, and by that less for a line that turns slower than an orbit and flings nothing. A change to that law in the shader goes into `lineRate` and `layFieldLine`. The lines stand about the sheet's up, which is the disc's axis, so every line of one foot is one row of the table drawn at another turn (`u_turns`, a turn a copy, which a line in the sheet's space takes as one on its surface does), and all of a foot's lines are one draw, without the piece that would join the row's two halves through the body (`skip`); a row is laid again only when its shape or its winding changes, and the winding is worked out in the hole's own units (its shadow's radius and the time light takes to cross it), so a hole that grows on the screen lays nothing again.
-- **Gated.** With Light Path, Straight Path, Spin Axis Line, Drag Rings and Field Lines at 0 nothing of it is traced, laid, uploaded or drawn, and its program is only started for the driver by `prepare`; the sheet is laid out for them as for the photons, drawn or not. A line behind the main hole is hidden inside the body's outline (the shadow, or a neutron star's surface), one nearer the camera than the holes in 3D passes in front (`sheetFront`).
+- A line behind the main hole is hidden inside the body's outline (the shadow, or a neutron star's surface), one nearer the camera than the holes in 3D passes in front (`sheetFront`).
+
+Gated:
+
+- With Light Path, Straight Path, Spin Axis Line, Drag Rings and Field Lines at 0 nothing of it is traced, laid, uploaded or drawn, and its program is only started for the driver by `prepare`; the sheet is laid out for them as for the photons, drawn or not.
+
+### One medium for light
+
+The path of light from a source to an observer is a ray of the medium the flash's photons and Light Front run through (`frontIndex`, the sheet's plane the isotropic plane in throat radii), shot from the source by halving its aim between straight at the hole (taken) and straight away (flies off) until it sweeps round to the observer's angle at the observer's distance (`traceLightPath`).
+
+- A star's surface takes a ray that meets it.
+- Its straight twin is the way with no body. Both are drawn in on light's coordinate time, so the delay is the law's, not a pace of the film's.
+
+Changes with it:
+
+- A new kind of light drawn on the sheet is traced through the same medium.
+
+### Traced when its inputs change, never per frame
+
+The path is traced again only when the source, the observer, the side, the field or the star change (about 3 ms, `keyChanged` on what it was made from); the axis, its turn and the rings' circles are laid again only when the spin, the sheet's frame or their knobs change.
+
+- A frame moves the rings' turn on by the scene's clock and hands the renderer one draw per line, and one for all the copies of a line turned round the hole (a ring's arcs, the lines of one foot of the field: `copies` and `turns` of a `MarkDraw`, the instances the copies' pieces): the table (`MARK_ROWS` rows of `MARK_POINTS` points) goes up to unit 14 only when its version moves.
+
+### In the sheet's frame
+
+A point is the plane's two directions and a depth: on the surface (`sheetDepth` and its waves, as the photons ride it) or in the sheet's own space below the hole's depth (`sheetSpacePoint`), which is how the axis stands through the body.
+
+- The axis is the spin's own vector, or Spin Tilt and Spin Axis while there is none, carried into that frame by `grid.equator`, so in 3D it stands where the scene's axis does and in the flat mode on the diagram as on the hole's equator; the turn arrow's sense is the right-handed turn about it, which is the way the field is dragged.
+
+### The drag's rate is the field's law
+
+`dragRate` is the field step's push of frame dragging (`pullAt` times `dragFall`) over the distance, at the distance in the equator the sheet draws a ring for (`sheetDistance`, the inverse of `sheetSpot`).
+
+Changes with it:
+
+- A change to that law in `field_step.ts` goes into `dragRate`. No check holds it yet (G8).
+
+### The field's lines are the step's law
+
+Field Lines draws the magnetic field the step moves gas by (`magnetise` in `field_step.ts`), never a shape of its own: a line is laid where the step's flux is one number (`layFieldLine`: r^ν − |z| r^(ν−1) = foot^ν, ν Field Shape), its feet reach to Field Reach, and it turns at the rate the step turns that line at (`lineRate`: half the horizon's rate inside the last stable orbit, an orbit's rate beyond it).
+
+- Past Field Lever times the foot from the axis it is wound round the axis by its rate times the time the gas has flown at the speed the field gave it at the lever, light's at most, and by that less for a line that turns slower than an orbit and flings nothing.
+- The lines stand about the sheet's up, which is the disc's axis, so every line of one foot is one row of the table drawn at another turn (`u_turns`, a turn a copy, which a line in the sheet's space takes as one on its surface does), and all of a foot's lines are one draw, without the piece that would join the row's two halves through the body (`skip`).
+- A row is laid again only when its shape or its winding changes, and the winding is worked out in the hole's own units (its shadow's radius and the time light takes to cross it), so a hole that grows on the screen lays nothing again.
+
+Changes with it:
+
+- A change to that law in the shader goes into `lineRate` and `layFieldLine`. No check holds it yet (G8).
 
 ## The cosmic web
 
-A block of the composite shader gated by `u_web`, before the Lensed Grid, drawn flat round the sky's centre (`cosmicWeb`). Its voids are the cells of a Voronoi foam (`webFoam`, F1 to F3 of a 3×3 search) with a foam Supercluster Size times larger over it for the superclusters (`webDensity`, `u_webSuper`), whose shares are `u_webMix` (how many places are filled, the clusters' and the voids' density, the superclusters' contrast); its galaxies are points at fixed places on two levels, each a share of the gap between places (`u_webShape.w`) drawn at least 0.7 px with its light kept, so a void set ten times smaller draws the same light per area: keep that, or a pull back through it brightens or dims. Places a few pixels apart give way to the light they share and voids a few pixels across to one even glow, which is what bounds its cost at large scales. `u_webHole` clears the middle for a map a film lays over it, gated inside the block.
+A block of the composite shader gated by `u_web`, before the Lensed Grid, drawn flat round the sky's centre (`cosmicWeb`).
+
+- Its voids are the cells of a Voronoi foam (`webFoam`, F1 to F3 of a 3×3 search) with a foam Supercluster Size times larger over it for the superclusters (`webDensity`, `u_webSuper`), whose shares are `u_webMix` (how many places are filled, the clusters' and the voids' density, the superclusters' contrast).
+- Its galaxies are points at fixed places on two levels, each a share of the gap between places (`u_webShape.w`) drawn at least 0.7 px with its light kept, so a void set ten times smaller draws the same light per area: keep that, or a pull back through it brightens or dims.
+- Places a few pixels apart give way to the light they share and voids a few pixels across to one even glow, which is what bounds its cost at large scales.
+- `u_webHole` clears the middle for a map a film lays over it, gated inside the block.
 
 ## The primordial plasma
 
-A block of the composite shader gated by `u_plasma`, after the cosmic web and round the same centre (`primordialPlasma`): nothing inside its wall, the surface of last scattering, and past it plasma that heats from `u_plasmaColor` to `u_plasmaHot` and brightens over `u_plasmaShape.y`, out to the Big Bang's horizon, mottled by three octaves of `valueNoise3` that stir at `u_plasmaBoil` on the scene's clock. At a radius of 0 it fills the frame, hottest everywhere. It is what lies past the observable universe's galaxies, looking further being looking back, so a film that reaches that scale draws it and never a black beyond.
+A block of the composite shader gated by `u_plasma`, after the cosmic web and round the same centre (`primordialPlasma`): nothing inside its wall, the surface of last scattering, and past it plasma that heats from `u_plasmaColor` to `u_plasmaHot` and brightens over `u_plasmaShape.y`, out to the Big Bang's horizon, mottled by three octaves of `valueNoise3` that stir at `u_plasmaBoil` on the scene's clock.
+
+- At a radius of 0 it fills the frame, hottest everywhere.
+- It is what lies past the observable universe's galaxies, looking further being looking back, so a film that reaches that scale draws it and never a black beyond.
 
 ## Particles on the sheet
 
-Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above 0 that share of the field, chosen by each particle's own number (`ownSheet`), lives in the main hole's equator: `stepSheet` in `src/lib/field_step.ts`, a third loop beside `stepFlat` and `stepSpace`, picked in `main` behind `u_ride.x`. Its record keeps its place in the equator and its speed there, in the hole's radii, with the speed share `SHEET_PLACE` marking it; a particle that changes sides is made anew where it now belongs, as Orbit Birth does.
+Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above 0 that share of the field, chosen by each particle's own number (`ownSheet`), lives in the main hole's equator: `stepSheet` in `src/lib/field_step.ts`, a third loop beside `stepFlat` and `stepSpace`, picked in `main` behind `u_ride.x`.
 
-- **One law with matter in orbit.** The pull is Newton's with relativity's term, as in the other loops (`sheetPull`, `wellPull`), a second hole's added from its well's place on the sheet; Viscosity takes angular momentum as in the other loops; a frame is stepped in pieces no longer than `SHEET_PIECE` of the distance to the nearer hole, each in the particle's own time (Far Clock), its speed held under light's, so a close pass is not flung out of the field. Base Speed, Inertia and Orbital Force do not move it.
-- **Drawn in the sheet's own measure.** The sheet stands where light passing the hole is seen and lies as deep as time is slowed at that light's nearest approach (`dent`), so a body at r is drawn where light whose nearest approach is r is seen, b = r / sqrt(1 - r_s / r) (`sheetSpot`), as deep as its own clock is slowed; Well Width scales that measure as it scales the well. The well's bottom, the photon sphere of the hole the well is drawn for or a star's surface (`sheetWell`), takes it.
-- **Its stroke lies on the surface whole**: `stroke` lays both ends where the surface is over them (`underneath`, `laidOn`), cut at the sheet camera's near plane, and its light is its move across the screen, its climb out of the well and its Doppler shift seen from the sheet's camera.
+- Its record keeps its place in the equator and its speed there, in the hole's radii, with the speed share `SHEET_PLACE` marking it; a particle that changes sides is made anew where it now belongs, as Orbit Birth does.
+
+### One law with matter in orbit
+
+The pull is Newton's with relativity's term, as in the other loops (`sheetPull`, `wellPull`), a second hole's added from its well's place on the sheet; Viscosity takes angular momentum as in the other loops; a frame is stepped in pieces no longer than `SHEET_PIECE` of the distance to the nearer hole, each in the particle's own time (Far Clock), its speed held under light's, so a close pass is not flung out of the field.
+
+- Base Speed, Inertia and Orbital Force do not move it.
+
+### Drawn in the sheet's own measure
+
+The sheet stands where light passing the hole is seen and lies as deep as time is slowed at that light's nearest approach (`dent`), so a body at r is drawn where light whose nearest approach is r is seen, b = r / sqrt(1 - r_s / r) (`sheetSpot`), as deep as its own clock is slowed; Well Width scales that measure as it scales the well.
+
+- The well's bottom, the photon sphere of the hole the well is drawn for or a star's surface (`sheetWell`), takes it.
+
+### Its stroke lies on the surface whole
+
+Its stroke lies on the surface whole: `stroke` lays both ends where the surface is over them (`underneath`, `laidOn`), cut at the sheet camera's near plane, and its light is its move across the screen, its climb out of the well and its Doppler shift seen from the sheet's camera.
+
+### The flows on the sheet
 
 The flows are laid on the sheet from their places in the scene: one within Ride Depth (`gridRideDepth`) of the equator is dropped onto that plane along the way it faces, the ride share, falling to 0 at the slab's edge, blending the two places in the scene before they are seen (`laidOn` in the flow vertex shader); their paths know nothing of it.
 
-The sheet's surface and its projection are one GLSL text, `SHEET_GLSL` in `src/lib/sheet_glsl.ts` (`sheetDepth`, `sheetSeen`, `sheetScreen`), which the grid program, the step (`RIDE_GLSL`) and the flows all read, with the numbers `sendSheet` hands each; a change to how the sheet is placed, dented or seen goes there once. The step reads the sheet through `StepSettings.sheet`, so `advance` lays it out (`placeSheet`) before the particles are stepped, drawn or not. Both ends of a stroke are seen through the sheet as it lies now: seen through the sheet of the frame before, a camera that moves would draw every slow particle as a long line.
+### One GLSL text for the sheet
+
+The sheet's surface and its projection are one GLSL text, `SHEET_GLSL` in `src/lib/sheet_glsl.ts` (`sheetDepth`, `sheetSeen`, `sheetScreen`), which the grid program, the step (`RIDE_GLSL`) and the flows all read, with the numbers `sendSheet` hands each.
+
+- Both ends of a stroke are seen through the sheet as it lies now: seen through the sheet of the frame before, a camera that moves would draw every slow particle as a long line.
+
+Reads:
+
+- The step reads the sheet through `StepSettings.sheet`, so `advance` lays it out (`placeSheet`) before the particles are stepped, drawn or not.
+
+Changes with it:
+
+- A change to how the sheet is placed, dented or seen goes there once. No check holds its twins in `space_grid.ts` yet (G8).
 
 ## The flows
 
-A flow has no state. The flows (`src/lib/flows.ts`) are particles told where to go, three bands round the main hole, each in the hole's equator (`equator` in `advance`), leaned toward the pair's orbit or the camera's plane (`leanPlane`), tipped by its own tilt. Where a particle stands, in its flow's plane and the height above it, is worked out in the flow vertex shader (`placeAt`) from its own four numbers in a static buffer (made anew only when Flow Seed changes) and the flow's clock, and its trail is the stretch of the same path behind it, in pieces (a quad of four corners each, drawn by six indices, so the shader places a corner once), drawn anew into the orbits' layer in one instanced draw for each flow whose brightness is above 0 (and a second into the front layer of lines while something can stand in front of the holes), and only on a frame that is shown. `stepFlow` and `turnFlow`, which hands the shader where the camera sends the flow's three directions (`u_turnX`, `u_turnY`, `u_turnZ`), are the few numbers a frame a flow costs the main thread. A flow's radius is the main hole's (Lattice Unit with no hole), or with its Metres above the lowest (`FLOW_METRES_OFF`) 10^Metres metres at the frame's size in metres (Frame Size), so it keeps its true size whatever the hole does; such a flow keeps its unit round a second hole and is measured in it against the horizon it falls into, its unit is held between `MIN_METRE_UNIT` and `MAX_METRE_UNIT` of the short side, where the shader's floats still hold it, and Gravity Pace leaves it its own Swirl and Life, since the hole's pull is in CSS pixels and a Kepler pace in them would change with the zoom. Nothing of a flow's particle is kept from one frame to the next or computed in JavaScript, so a new motion of a flow is a line of `placeAt` and a uniform, never a per-particle array. With Particles on Sheet a flow is laid on the sheet in that shader (`RIDE_GLSL`). A flow that ends inside the horizon feeds the ring by `feedRing`, a loop over the ring's bins, gated like the rest. With Particles off (`fieldEnabled`) the field is neither stepped nor drawn.
+A flow has no state.
+
+- The flows (`src/lib/flows.ts`) are particles told where to go, three bands round the main hole, each in the hole's equator (`equator` in `advance`), leaned toward the pair's orbit or the camera's plane (`leanPlane`), tipped by its own tilt.
+- Where a particle stands, in its flow's plane and the height above it, is worked out in the flow vertex shader (`placeAt`) from its own four numbers in a static buffer (made anew only when Flow Seed changes) and the flow's clock,
+  - and its trail is the stretch of the same path behind it, in pieces (a quad of four corners each, drawn by six indices, so the shader places a corner once),
+  - drawn anew into the orbits' layer in one instanced draw for each flow whose brightness is above 0 (and a second into the front layer of lines while something can stand in front of the holes),
+  - and only on a frame that is shown.
+- `stepFlow` and `turnFlow`, which hands the shader where the camera sends the flow's three directions (`u_turnX`, `u_turnY`, `u_turnZ`), are the few numbers a frame a flow costs the main thread.
+- With Particles on Sheet a flow is laid on the sheet in that shader (`RIDE_GLSL`).
+- A flow's radius is the main hole's (Lattice Unit with no hole), or with its Metres above the lowest (`FLOW_METRES_OFF`) 10^Metres metres at the frame's size in metres (Frame Size), so it keeps its true size whatever the hole does;
+  - such a flow keeps its unit round a second hole and is measured in it against the horizon it falls into, its unit is held between `MIN_METRE_UNIT` and `MAX_METRE_UNIT` of the short side, where the shader's floats still hold it, and Gravity Pace leaves it its own Swirl and Life, since the hole's pull is in CSS pixels and a Kepler pace in them would change with the zoom.
+- A flow that ends inside the horizon feeds the ring by `feedRing`, a loop over the ring's bins, gated like the rest.
+- With Particles off (`fieldEnabled`) the field is neither stepped nor drawn.
+
+Changes with it:
+
+- Nothing of a flow's particle is kept from one frame to the next or computed in JavaScript, so a new motion of a flow is a line of `placeAt` and a uniform, never a per-particle array.
 
 ## A shape the field gathers into
 
 Matter told where to go, in the field itself, taken from round the shape as a hole takes what is near it. With Shape (`shape`) above 0 and a shape in Shape A or Shape B, a particle whose own number (`ownShape`) is below Shape times Shape Share, seen within Reach of the shape, leaves the flight for a fourth loop, `stepShape` in `src/lib/field_step.ts`, picked in `main` behind `u_shape[0].x`; the rest of the step does not run for it, so what a shape holds costs no more than the flight would.
 
-- **Its places are handed over.** A shape is text (`src/lib/shape_spec.ts`). `src/lib/shape_table.ts` draws it on a 2D canvas: words as the title is drawn (`renderTitleSprite` in `title_draw.ts`, in the title's look as it stands: its face, capitals, weight, tracking and line spacing), a path filled, a picture read as a film's pictures are (`readPicture` in `src/lib/picture.ts`). A worker (`shape_worker.ts`) spreads 65 536 places over the drawing (`shape_spread.ts`), one to a square of a grid, at a place of its own in it, as densely as the drawing is light, then lays them along a Hilbert curve (`SHAPE_CURVE` cells a side) over the square its box stands in; the grid takes at most 2 million tries, so a shape whose ink is a small share of its box holds fewer places. The scene reads no window: the page makes a table the first time a shape is written, and its words again when the title's look changes, and a film's render makes every shape the film writes before its first frame, in the film's title look, each handing it to `scene.setShape`; the scene keeps them by their text, a film's for its life, and sends the two a frame shows to unit 15 (`field_feedback.ts`) only when they change. A shape it has no places for yet keeps the last its slot showed.
-- **It claims what the viewer sees near it, as it comes to hold it.** How far the shape reaches a particle (`shapeSpot`) is reckoned where the particle is seen on the shape: its camera's ray carried to the shape's plane (`seenAt`, `ontoShape`), so a particle at any depth seen by the shape is near it, the field behind a shape and before it as well as beside it. The shape reaches it by all of it over its box, thinning with the distance from the box there to none at Reach, in the shape's height. A particle is claimed in the step in which Shape times Shape Share passes its own number over that reach, or a morph passes its share of the way (`u_shape[7]` holds the share held and the morph of the step before). One the shape held by those at the step before with no claim was not reached then and stays the field's while the shape holds, so a flight runs on through a shape that holds and the shape is not a sink. The claim lives in the record's second float of `look` (`CLAIMED` plus the rank; 0 is the field's, which rebirth and a newborn write, and which a particle the shape lets go takes back), so a particle keeps its place however it moves; its pulse pace is its own number instead (`ownPulse`).
-- **Its rank is its spot's, counted.** A claimed particle's spot along the shape's curve is where it stands, laid onto the box's rim when it stands outside the box. A census taken in the same frame before the step (`takeCensus` in `field_feedback.ts`, only for a step that may claim) counts two things into 64 × 64 texels (`shapeCensusVertexShaderSource`, floats added up, which takes `EXT_float_blend`): each particle the shape is still to claim, in the bin of 16 × 16 curve cells its spot falls in (one it does not hold, did not pass over at the step before, and claims by the time it holds Shape Share, which its own number and the reach there tell exactly), and each particle it holds and goes on holding, in the 4096th of the ranks its rank falls in. The rows are summed, then each texel's counts before it (`shapeTallyFragmentShaderSource`), and a claim (`claimRank`, unit 19) takes the share of what is to come that stands before its spot along the curve, its place within the bin its own number, and lays it over the ranks the held particles leave free, in their order. So what a shape claims takes its places evenly however the field round it lies (a narrow field, one a hole has thinned, one the shape let go of a moment ago), and each takes the free place nearest along the curve to its spot: the matter nearest the shape gathers into it a short way. The ranks come from the records alone, so a film's seek finds them as its play did. The census counts particles, not their chances: one that weighed each particle by the share the shape reaches it by held only while a particle's own number had nothing to do with where it stood, and a shape that gathered again what it had let go (whose numbers, low, stand together) crowded some places and left others empty, the "Т" of "ТЫ" gone. The curve's quadrants still show as a faint cross while a wide Reach gathers a hollow shape. Shuffle moves its rank in B along the curve, Stagger spreads the moment it starts a morph (`shapeMine`). An empty slot is the field: what has gone less than half way from an empty A, or more than half way to an empty B, is let go (`shapeHolds`).
-- **It falls in as toward a hole, and the spring settles it.** A particle is drawn to its place as by a damped spring, its motion worked out in closed form over the step, so it is the same at any frame rate; its rate is 6 over Gather and its damping 1 less Bounce. Beyond Core of its place, the distance taken where the particle is seen on the shape's plane, the spring's rate falls so the pull, the rate squared times the distance, falls as a hole's does by Pull Falloff, and the step takes the rate as it stands at the step's start: the nearest particles fall in first and fastest, the farthest drift in slowly and dim, and one far behind its place but seen on it comes up out of the depth at the spring's pace. A small circle round its place (Stir) is added after the spring, which does not see it, since a particle that stands still draws nothing: the circle is a settled shape's light, by the law of every stroke. Its size, pace and way are each particle's own, spread by Stir Spread, Rate Spread and Clockwise.
-- **Laid on the screen at its depth.** The shape's frame (`shapeFrame`) is its middle and size on the screen carried into the scene at Depth of the black hole's, which the flat mode sees as written and the 3D camera at rest too; Face Camera carries it through the transpose of the camera's pose, so it faces the camera as it stands. A frame that faces a moving camera carries its particles along: where a particle stood in the frame the camera before faced, and its speed, are carried into the frame this one faces before the spring runs, so the spring sees only its motion in the shape, and its light is its move from where it was carried to. Strokes are seen as `stepSpace` sees them, through one function (`seenStroke`: both poses, the near cut, its own move through this frame's camera).
-- **Let go where it stands.** A particle keeps its speed share while held and goes back to its loop with it, and with the spring's speed under Inertia. A blast's reveal, the front layers and the lens act on it as on the rest of the field.
-- **Gated.** At Shape 0, or with no shape's places, `u_shape[0].x` is 0 and the step does one comparison a particle; nothing is uploaded, and no census is taken. A shape that holds as it held at the step before takes no census either, since it claims nothing.
+Gated:
+
+- At Shape 0, or with no shape's places, `u_shape[0].x` is 0 and the step does one comparison a particle; nothing is uploaded, and no census is taken.
+- A shape that holds as it held at the step before takes no census either, since it claims nothing.
+
+### Its places are handed over
+
+A shape is text (`src/lib/shape_spec.ts`).
+
+- `src/lib/shape_table.ts` draws it on a 2D canvas: words as the title is drawn (`renderTitleSprite` in `title_draw.ts`, in the title's look as it stands: its face, capitals, weight, tracking and line spacing), a path filled, a picture read as a film's pictures are (`readPicture` in `src/lib/picture.ts`).
+- A worker (`shape_worker.ts`) spreads 65 536 places over the drawing (`shape_spread.ts`), one to a square of a grid, at a place of its own in it, as densely as the drawing is light, then lays them along a Hilbert curve (`SHAPE_CURVE` cells a side) over the square its box stands in; the grid takes at most 2 million tries, so a shape whose ink is a small share of its box holds fewer places.
+- A shape it has no places for yet keeps the last its slot showed.
+
+Reads:
+
+- The scene reads no window: the page makes a table the first time a shape is written, and its words again when the title's look changes, and a film's render makes every shape the film writes before its first frame, in the film's title look, each handing it to `scene.setShape`; the scene keeps them by their text, a film's for its life, and sends the two a frame shows to unit 15 (`field_feedback.ts`) only when they change.
+
+### It claims what the viewer sees near it, as it comes to hold it
+
+How far the shape reaches a particle (`shapeSpot`) is reckoned where the particle is seen on the shape: its camera's ray carried to the shape's plane (`seenAt`, `ontoShape`), so a particle at any depth seen by the shape is near it, the field behind a shape and before it as well as beside it.
+
+- The shape reaches it by all of it over its box, thinning with the distance from the box there to none at Reach, in the shape's height.
+- A particle is claimed in the step in which Shape times Shape Share passes its own number over that reach, or a morph passes its share of the way (`u_shape[7]` holds the share held and the morph of the step before). One the shape held by those at the step before with no claim was not reached then and stays the field's while the shape holds, so a flight runs on through a shape that holds and the shape is not a sink.
+- The claim lives in the record's second float of `look` (`CLAIMED` plus the rank; 0 is the field's, which rebirth and a newborn write, and which a particle the shape lets go takes back), so a particle keeps its place however it moves; its pulse pace is its own number instead (`ownPulse`).
+
+### Its rank is its spot's, counted
+
+A claimed particle's spot along the shape's curve is where it stands, laid onto the box's rim when it stands outside the box.
+
+- A census taken in the same frame before the step (`takeCensus` in `field_feedback.ts`, only for a step that may claim) counts two things into 64 × 64 texels (`shapeCensusVertexShaderSource`, floats added up, which takes `EXT_float_blend`):
+  - each particle the shape is still to claim, in the bin of 16 × 16 curve cells its spot falls in (one it does not hold, did not pass over at the step before, and claims by the time it holds Shape Share, which its own number and the reach there tell exactly),
+  - and each particle it holds and goes on holding, in the 4096th of the ranks its rank falls in.
+- The rows are summed, then each texel's counts before it (`shapeTallyFragmentShaderSource`), and a claim (`claimRank`, unit 19) takes the share of what is to come that stands before its spot along the curve, its place within the bin its own number, and lays it over the ranks the held particles leave free, in their order.
+- So what a shape claims takes its places evenly however the field round it lies (a narrow field, one a hole has thinned, one the shape let go of a moment ago), and each takes the free place nearest along the curve to its spot: the matter nearest the shape gathers into it a short way.
+- The ranks come from the records alone, so a film's seek finds them as its play did.
+- The census counts particles, not their chances: one that weighed each particle by the share the shape reaches it by held only while a particle's own number had nothing to do with where it stood, and a shape that gathered again what it had let go (whose numbers, low, stand together) crowded some places and left others empty, the "Т" of "ТЫ" gone.
+- The curve's quadrants still show as a faint cross while a wide Reach gathers a hollow shape.
+- Shuffle moves its rank in B along the curve, Stagger spreads the moment it starts a morph (`shapeMine`).
+- An empty slot is the field: what has gone less than half way from an empty A, or more than half way to an empty B, is let go (`shapeHolds`).
+
+### It falls in as toward a hole, and the spring settles it
+
+A particle is drawn to its place as by a damped spring, its motion worked out in closed form over the step, so it is the same at any frame rate; its rate is 6 over Gather and its damping 1 less Bounce.
+
+- Beyond Core of its place, the distance taken where the particle is seen on the shape's plane, the spring's rate falls so the pull, the rate squared times the distance, falls as a hole's does by Pull Falloff, and the step takes the rate as it stands at the step's start: the nearest particles fall in first and fastest, the farthest drift in slowly and dim, and one far behind its place but seen on it comes up out of the depth at the spring's pace.
+- A small circle round its place (Stir) is added after the spring, which does not see it, since a particle that stands still draws nothing: the circle is a settled shape's light, by the law of every stroke. Its size, pace and way are each particle's own, spread by Stir Spread, Rate Spread and Clockwise.
+
+### Laid on the screen at its depth
+
+The shape's frame (`shapeFrame`) is its middle and size on the screen carried into the scene at Depth of the black hole's, which the flat mode sees as written and the 3D camera at rest too; Face Camera carries it through the transpose of the camera's pose, so it faces the camera as it stands.
+
+- A frame that faces a moving camera carries its particles along: where a particle stood in the frame the camera before faced, and its speed, are carried into the frame this one faces before the spring runs, so the spring sees only its motion in the shape, and its light is its move from where it was carried to.
+- Strokes are seen as `stepSpace` sees them, through one function (`seenStroke`: both poses, the near cut, its own move through this frame's camera).
+
+### Let go where it stands
+
+A particle keeps its speed share while held and goes back to its loop with it, and with the spring's speed under Inertia.
+
+- A blast's reveal, the front layers and the lens act on it as on the rest of the field.
 
 ## The traced disc
 
-Read along the lens's rays, never drawn on the screen. With Traced Disc (`flowTrace`) above 0, the Ray Traced lens on and a hole in front of the camera, the flows round the main hole with no tilt and not on the sheet are drawn by the flow program into a map of the equator seen from straight above it (`drawDiscMap`, the equator's own two directions, out to the farthest of their edges, `DISC_MAP_SIZE` texels a side, mipmapped after each draw) and not into the layers of lines, by the share `flowTrace` takes. The composite pass's `discLight`, gated by `u_disc.x`, follows the pixel's ray to where it crosses the equator (`discRadii` in `src/lib/disc_glsl.ts`, closed form in Jacobi's functions; its double-precision reference is `src/lib/disc_trace.ts`), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor and, with Disc Heat, by the heat a thin disc has at that crossing's radius (`discHeat`).
+Read along the lens's rays, never drawn on the screen.
 
+- With Traced Disc (`flowTrace`) above 0, the Ray Traced lens on and a hole in front of the camera, the flows round the main hole with no tilt and not on the sheet are drawn by the flow program into a map of the equator seen from straight above it (`drawDiscMap`, the equator's own two directions, out to the farthest of their edges, `DISC_MAP_SIZE` texels a side, mipmapped after each draw) and not into the layers of lines, by the share `flowTrace` takes.
+- The composite pass's `discLight`, gated by `u_disc.x`, follows the pixel's ray to where it crosses the equator (`discRadii` in `src/lib/disc_glsl.ts`, closed form in Jacobi's functions; its double-precision reference is `src/lib/disc_trace.ts`), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor and, with Disc Heat, by the heat a thin disc has at that crossing's radius (`discHeat`).
 - It reads the map in uniform control flow, every pixel and every crossing alike, so the GPU's level of detail holds; a crossing that is not there is masked after the read.
-- The disc uses the lens's camera and pixel-to-ray rule (`u_trace`), so a change to how the Ray Traced lens places its camera or maps a pixel to a ray goes into `discLight` too, and a change to the arithmetic of `discRadii` into `disc_trace.ts`, checked against it in numbers.
-- The composite pass with the disc is a program of its own (`compositeDiscFragmentShaderSource`, the same text with `TRACED_DISC` defined), built the first time the disc is traced and used only while it is, so the pass of every other scene carries none of its code: in one program, gated or not, it cost the default scene a third of its frame rate. Off, the flows are drawn as strokes and the pass does none of this.
+- The composite pass with the disc is a program of its own (`compositeDiscFragmentShaderSource`, the same text with `TRACED_DISC` defined), built the first time the disc is traced and used only while it is, so the pass of every other scene carries none of its code: in one program, gated or not, it cost the default scene a third of its frame rate.
+
+Changes with it:
+
+- The disc uses the lens's camera and pixel-to-ray rule (`u_trace`), so a change to how the Ray Traced lens places its camera or maps a pixel to a ray goes into `discLight` too, and a change to the arithmetic of `discRadii` into `disc_trace.ts`, checked against it in numbers. No check holds either yet (G8).
+
+Gated:
+
+- Off, the flows are drawn as strokes and the pass does none of this.
 
 ## A second black hole
 
-Gated. `stepPair` (`src/lib/companion.ts`) is a few numbers per frame, the pair's motion in its own plane, and the gap between the two is its state (`pair.gap`): Distance itself at Inspiral 0, else the pair's own, which follows every change of the knob by that change and, while the knob stands still, closes by Peters' law on the pair's clock (the fourth power of the gap falls evenly, so a step of any length closes it alike). Whatever places or measures the pair reads `pair.gap`, never the knob; it is copied with the pair for a film's seek. `advance` sets the two in the scene with that plane's directions (`pairPlane` in `scene.ts`, from Orbit Tilt and Tilt Toward), in both modes, and the flat mode draws them as they lie across the screen; the field's step takes the companion's capture and pull in one block behind `s_companionRadius`; its lens, shadow, ring and spiral wave sit behind `u_companion.z` and `u_pairWave.x`, and the sheet takes its second well and wave from uniforms.
+`stepPair` (`src/lib/companion.ts`) is a few numbers per frame, the pair's motion in its own plane, and the gap between the two is its state (`pair.gap`): Distance itself at Inspiral 0, else the pair's own, which follows every change of the knob by that change and, while the knob stands still, closes by Peters' law on the pair's clock (the fourth power of the gap falls evenly, so a step of any length closes it alike).
 
-The merger is the pair's own motion: `stepPair` gives the merged hole's tone and the pair's last angle, and `advance` turns them into `u_holeOval` and a wave that the composite's wave block draws through `u_gravityWaveCenter`, `u_gravityWaveTurn` and `u_pairFront`; a lone hole's ringdown (the Ringdown Clock, `ringing`) stands still. The hole a merger leaves spins about the orbit's axis.
+- `advance` sets the two in the scene with that plane's directions (`pairPlane` in `scene.ts`, from Orbit Tilt and Tilt Toward), in both modes, and the flat mode draws them as they lie across the screen.
+
+Changes with it:
+
+- Whatever places or measures the pair reads `pair.gap`, never the knob; it is copied with the pair for a film's seek.
+
+Gated:
+
+- The field's step takes the companion's capture and pull in one block behind `s_companionRadius`; its lens, shadow, ring and spiral wave sit behind `u_companion.z` and `u_pairWave.x`, and the sheet takes its second well and wave from uniforms.
+
+### The merger
+
+The merger is the pair's own motion: `stepPair` gives the merged hole's tone and the pair's last angle, and `advance` turns them into `u_holeOval` and a wave that the composite's wave block draws through `u_gravityWaveCenter`, `u_gravityWaveTurn` and `u_pairFront`; a lone hole's ringdown (the Ringdown Clock, `ringing`) stands still.
+
+- The hole a merger leaves spins about the orbit's axis.
+
+### The spiral wave
 
 The spiral wave's size is the quadrupole formula's at Waves 1: a pair a apart moves a point at the distance D by h D / 2, (2 / 27) Size over the gap in main hole radii (`WAVE_SHARE`), 1 / 27 of a radius as two equal holes touch.
 
-Every gravitational wave moves the picture across its path, never along it, weakens as 1 over the distance (`waveReach`), and is seen as the slice through its source that faces the camera (`planeQuad`, which the ringing horizon's oval goes through too, in the plane `u_pairPlane` gives: the pair's orbit while there is one, else the plane across the line of flight); a new wave does all three.
+### Every gravitational wave
+
+Every gravitational wave moves the picture across its path, never along it, weakens as 1 over the distance (`waveReach`), and is seen as the slice through its source that faces the camera (`planeQuad`, which the ringing horizon's oval goes through too, in the plane `u_pairPlane` gives: the pair's orbit while there is one, else the plane across the line of flight).
+
+Changes with it:
+
+- A new wave does all three.
 
 ## Orbiting stars
 
-They leave lines, not a picture. `stepOrbiters` (`src/lib/orbiters.ts`) integrates at most `MAX_ORBITERS` stars in the scene's three coordinates, each born in the hole's `equator` tipped about a node of its own and then moved by its motion alone, so a spin axis that turns later precesses its orbit. A star's place is in Schwarzschild radii of the main hole as it is now and its velocity the proper one, in the speed of light (GM = 0.5). Its laws, the same the field's step keeps:
+They leave lines, not a picture.
 
-- **Gravity is the Schwarzschild geodesic's**, exact in the star's proper time: -(GM / r^3) (1 + 3 L^2 / r^2) times its place, L = |x cross v| (the pulls of `stepOrbiters`' loop, which holds a star's place and velocity in its own names and works its distances out once for both halves of a kick). The pull is along the radius, so it leaves L as it was and the leapfrog runs backwards exactly, which is how a negative Orbit Speed reverses the orbits. A new orbit's energy and angular momentum come from its two turning points in the effective potential -GM / r + L^2 / (2 r^2) - GM L^2 / r^3 (`spawnOrbiter`); a pass asked for inside (3 + e) / (1 + e) Schwarzschild radii, where no orbit turns back, is given Newton's angular momentum and falls in.
-- **The spin** acts as the gravitomagnetic field of a spinning mass about the axis as it stands in the scene, in the sense the field's particles are dragged (a turn of the velocity between the two halves of the pulls).
-- **The second hole** pulls by Newton's law from where `advance` places it off the main one, less the pull it gives the main hole, whose frame the stars ride, reckoned from no nearer than the gap inside which the pair turns no faster (Orbit Floor), as the main hole moves in the scene; its mass is what the main hole has not taken of it yet (`pair.merged`), in the main hole's mass as it has grown (`pair.growth`), so the two weigh the same together all the way into one. It takes a star at its own horizon's sphere.
-- **Far Clock** (`gravityFarClock`) lengthens each substep by 1 + Far Clock (d tau / dt - 1), d tau / dt = (1 - 1 / r) / sqrt((1 - 1 / r) (1 + u_t^2) + u_r^2) where the substep begins and 0 at the horizon and inside it.
-- **Capture is at the horizon's sphere**: Event Horizon (`horizonScale`) of Schwarzschild radii from the centre by the true distance, never nearer than `LEAST_CAPTURE` while it is above 0, or a planet's surface where that is larger. A star's light is dimmed by its climb out of the well, (1 - 1 / r)^(2 Redshift), and by the second hole's the same way.
+- `stepOrbiters` (`src/lib/orbiters.ts`) integrates at most `MAX_ORBITERS` stars in the scene's three coordinates, each born in the hole's `equator` tipped about a node of its own and then moved by its motion alone, so a spin axis that turns later precesses its orbit.
+- It hands the renderer one row a frame (a new one every `STRETCH_SECONDS`, three numbers a point), which goes up in one `bufferSubData` into a ring of rows on the GPU; the orbit program draws the whole layer anew each frame around the hole at the camera's zoom, turned by the camera's three columns (`u_turnX`, `u_turnY`, `u_turnZ`) in 3D and straight on in the flat mode, and the composite pass reads it only while `u_orbits` is 1.
+- How a trace ages (`dimmed`) is told in `orbiters.ts`.
+- A star's place is in Schwarzschild radii of the main hole as it is now and its velocity the proper one, in the speed of light (GM = 0.5).
 
-It hands the renderer one row a frame (a new one every `STRETCH_SECONDS`, three numbers a point), which goes up in one `bufferSubData` into a ring of rows on the GPU; the orbit program draws the whole layer anew each frame around the hole at the camera's zoom, turned by the camera's three columns (`u_turnX`, `u_turnY`, `u_turnZ`) in 3D and straight on in the flat mode, and the composite pass reads it only while `u_orbits` is 1. How a trace ages (`dimmed`) is told in `orbiters.ts`.
+Its laws, the same the field's step keeps:
+
+### Gravity is the Schwarzschild geodesic's
+
+Gravity is the Schwarzschild geodesic's, exact in the star's proper time: -(GM / r^3) (1 + 3 L^2 / r^2) times its place, L = |x cross v| (the pulls of `stepOrbiters`' loop, which holds a star's place and velocity in its own names and works its distances out once for both halves of a kick).
+
+- The pull is along the radius, so it leaves L as it was and the leapfrog runs backwards exactly, which is how a negative Orbit Speed reverses the orbits.
+- A new orbit's energy and angular momentum come from its two turning points in the effective potential -GM / r + L^2 / (2 r^2) - GM L^2 / r^3 (`spawnOrbiter`); a pass asked for inside (3 + e) / (1 + e) Schwarzschild radii, where no orbit turns back, is given Newton's angular momentum and falls in.
+
+### The spin
+
+The spin acts as the gravitomagnetic field of a spinning mass about the axis as it stands in the scene, in the sense the field's particles are dragged (a turn of the velocity between the two halves of the pulls).
+
+### The second hole
+
+The second hole pulls by Newton's law from where `advance` places it off the main one, less the pull it gives the main hole, whose frame the stars ride, reckoned from no nearer than the gap inside which the pair turns no faster (Orbit Floor), as the main hole moves in the scene; its mass is what the main hole has not taken of it yet (`pair.merged`), in the main hole's mass as it has grown (`pair.growth`), so the two weigh the same together all the way into one.
+
+- It takes a star at its own horizon's sphere.
+
+### Far Clock
+
+Far Clock (`gravityFarClock`) lengthens each substep by 1 + Far Clock (d tau / dt - 1), d tau / dt = (1 - 1 / r) / sqrt((1 - 1 / r) (1 + u_t^2) + u_r^2) where the substep begins and 0 at the horizon and inside it.
+
+### Capture is at the horizon's sphere
+
+Capture is at the horizon's sphere: Event Horizon (`horizonScale`) of Schwarzschild radii from the centre by the true distance, never nearer than `LEAST_CAPTURE` while it is above 0, or a planet's surface where that is larger.
+
+- A star's light is dimmed by its climb out of the well, (1 - 1 / r)^(2 Redshift), and by the second hole's the same way.
 
 ## The finish: the bloom and the grade
 
-The frame's last pass, and gated. While a frame blooms (Bloom, `bloom`, above 0) or is graded (`frame.grade.on`: a setting of the grade off its neutral value), the composite pass and the sheet draw into a half-float texture instead of the screen (unit 9), and `finish` in the renderer lays it on the screen through one program (`finishFragmentShaderSource`): the bloom's halo, the grade, a dither. With neither, the frame goes straight to the screen, with no pass, no texture bound and no change to the composite program. Whatever is drawn over the finished frame goes in before the finish, so it blooms and is graded too; a film's fade, shapes and captions are a 2D canvas over the scene's and take neither.
+The frame's last pass, and gated.
 
-- **The bloom.** `bloom` in the renderer halves the frame's light above the threshold into half-float levels (as many as Bloom Reach asks, at most `BLOOM_LEVELS`), adds them back up and leaves the first for the finish pass to lay over the frame.
-- **The grade works on the light before the knee.** `readGrade` (`src/lib/grade.ts`) turns the settings into a few numbers a frame: one colour the light is multiplied by (2 to the power Exposure, the temperature's white, Tint), the contrast and its pivot, the saturation, the colour black is lifted to. The white is a black body's colour at Temperature over daylight's (`kelvinWhite`), worked out again only when Temperature moves. The pass undoes the composite pass's knee (`softKnee`, Highlight Knee), multiplies, bends about the pivot by a power, mixes with the luma, does the knee again and then lifts black, so nothing a grade raises is cut to a flat white and black stays black under everything but Shadows. A change to `softKnee` goes into the finish pass too. A new control of the grade is a number of `GradeSettings` and a term of that block, with its neutral value named in `readGrade` and `isGraded`, so a neutral grade takes no pass.
-- **The frame is cut to 8 bits once.** It reaches the finish in half floats, so the grade works on more than the screen takes, and the pass adds half an 8-bit step of noise fixed to the pixel as it cuts it. That dither is the page's: a video's encoder smooths it away. Measured on the development machine (RTX 3070, 1080p, the browser's encoder on the card at quality high, a nebula without grain under a vignette), the same dither in the composite pass left the decoded frame as banded as without it (0.74 of the gradient's pixels in runs of 12 px and more of one value, with and without) for a quarter more bytes, so the composite pass has none; the film look's grain breaks the bands from Film Grain 0.04 (0.02 of the pixels, against 0.73 at 0.01 and 0.66 at 0.02).
+- While a frame blooms (Bloom, `bloom`, above 0) or is graded (`frame.grade.on`: a setting of the grade off its neutral value), the composite pass and the sheet draw into a half-float texture instead of the screen (unit 9), and `finish` in the renderer lays it on the screen through one program (`finishFragmentShaderSource`): the bloom's halo, the grade, a dither.
+- With neither, the frame goes straight to the screen, with no pass, no texture bound and no change to the composite program.
 
+Changes with it:
+
+- Whatever is drawn over the finished frame goes in before the finish, so it blooms and is graded too; a film's fade, shapes and captions are a 2D canvas over the scene's and take neither.
+
+### The bloom
+
+`bloom` in the renderer halves the frame's light above the threshold into half-float levels (as many as Bloom Reach asks, at most `BLOOM_LEVELS`), adds them back up and leaves the first for the finish pass to lay over the frame.
+
+### The grade works on the light before the knee
+
+`readGrade` (`src/lib/grade.ts`) turns the settings into a few numbers a frame: one colour the light is multiplied by (2 to the power Exposure, the temperature's white, Tint), the contrast and its pivot, the saturation, the colour black is lifted to.
+
+- The white is a black body's colour at Temperature over daylight's (`kelvinWhite`), worked out again only when Temperature moves.
+- The pass undoes the composite pass's knee (`softKnee`, Highlight Knee), multiplies, bends about the pivot by a power, mixes with the luma, does the knee again and then lifts black, so nothing a grade raises is cut to a flat white and black stays black under everything but Shadows.
+
+Changes with it:
+
+- A change to `softKnee` goes into the finish pass too. No check holds it yet (G8).
+- A new control of the grade is a number of `GradeSettings` and a term of that block, with its neutral value named in `readGrade` and `isGraded`, so a neutral grade takes no pass.
+
+### The frame is cut to 8 bits once
+
+It reaches the finish in half floats, so the grade works on more than the screen takes, and the pass adds half an 8-bit step of noise fixed to the pixel as it cuts it.
+
+- That dither is the page's: a video's encoder smooths it away.
+
+Checked:
+
+- Measured on the development machine (RTX 3070, 1080p, the browser's encoder on the card at quality high, a nebula without grain under a vignette), the same dither in the composite pass left the decoded frame as banded as without it (0.74 of the gradient's pixels in runs of 12 px and more of one value, with and without) for a quarter more bytes, so the composite pass has none; the film look's grain breaks the bands from Film Grain 0.04 (0.02 of the pixels, against 0.73 at 0.01 and 0.66 at 0.02).

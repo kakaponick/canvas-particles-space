@@ -94,13 +94,18 @@ Sources: registry 8.
 - **Done when.** The audit fails on a default in `knobs.md` that differs from its spec, and `grep -c
   "Gate:" knobs.md` is 0.
 
-### C6. `docs/scene.md` in pieces an agent can address
+### C6. `docs/scene.md` names the check behind each law written twice
 
-Sources: registry 10.
+Sources: registry 10. What is left waits for A3 and G8.
 
-- **Now.** Twelve paragraphs of `docs/scene.md` run past 1 000 characters, the longest 3 805: one bullet
-  holds a law, its reasons, its history and its sync rules.
-- **Do.** One heading a law; under it the law in a sentence, then lists: what it reads, what must change
-  with it, how it is checked. No law is reworded: the text is cut and ordered.
-- **Done when.** No paragraph is over 600 characters, and every "a change to X goes into Y" names the row
-  of `MIRRORS` (A3, G8) or the audit's check that holds it.
+- **Now.** `docs/scene.md` is cut, a heading to a law, and its head says how a law is laid out and how
+  long a paragraph may be. Six sentences of its `Changes with it:` lists send a change of one text into
+  another, and each ends "No check holds ... yet" with the package that brings the check:
+  - a new law of the particles into both `stepFlat` and `stepSpace` (G1, which leaves one step);
+  - the step's frame dragging into `dragRate`, and its magnetic field into `lineRate` and `layFieldLine`;
+  - the sheet's GLSL into its twins in `space_grid.ts` (`dent` and `sheetSpace` are rows of A3);
+  - the Ray Traced lens's camera into `discLight`, and `discRadii` into `disc_trace.ts` (a row of A3);
+  - `softKnee` into the finish pass.
+- **Do.** Whoever brings a row of `MIRRORS` that holds one of them, or makes its two texts one, names the
+  row in the sentence or takes the sentence out.
+- **Done when.** `grep -c "No check holds" docs/scene.md` prints 0.
