@@ -2104,7 +2104,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // a few milliseconds) only when the flash's distance, the sheet's reach or a star's surface has changed:
   // a hole dragged after the flash moves the flash against it, and each frame of the drag solves once. The
   // reach, out to the sheet's farthest corner, goes up in steps of a fifth, so a sheet that grows a little
-  // solves nothing; false while the flash stands inside the field's floor, where none of its light comes out
+  // solves nothing; false while the flash stands at the throat or inside the field's floor, where none of its
+  // light comes out
   function layFlash (grid: GridSettings, flash: number): boolean {
     const corner = Math.SQRT2 * Math.max(grid.span, 1) / grid.throat
     const reach = Math.pow(2, Math.ceil(Math.log2(Math.max(corner, 2)) * 4) / 4)
@@ -2118,7 +2119,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     fieldStrength = grid.frontStrength
     fieldZone = grid.frontField
     fieldEven = grid.frontFieldEven
-    fieldSolved = frontField.solve(flash, reach, floor, grid.frontStrength, grid.frontField, grid.frontFieldEven)
+    // These are radii of the sheet; the field stands on the medium's nodes, as the grid's shader reads it
+    fieldSolved = frontField.solveSheet(flash, reach, floor, grid.frontStrength, grid.frontField, grid.frontFieldEven)
     if (fieldSolved) {
       gl.activeTexture(gl.TEXTURE0 + FLASH_TEXTURE_UNIT)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, frontField.delay)

@@ -3,8 +3,9 @@
 //
 // - Light Path (lightPath): the path light takes from a source on the sheet to an observer on it, the ray of
 //   the same medium the flash's photons and Light Front run through (light_front.ts: for light a static hole
-//   is, in isotropic coordinates, the index n(ρ) = (1 + rs/4ρ)³ / (1 - rs/4ρ), the sheet's plane that plane
-//   scaled by the throat), and Straight Path, its twin: the straight way the light would take with no body.
+//   is, in isotropic coordinates, the index n(ρ) = (1 + rs/4ρ)³ / (1 - rs/4ρ)), laid on the sheet by the
+//   sheet's own measure, where matter that far from the hole stands (sheetRadius there), and Straight Path,
+//   its twin: the straight way the light would take across the sheet with no body.
 //   Both are drawn in on one clock, the coordinate time of light, so the twin arrives first and what is left
 //   of the lensed path when it does is the delay the body adds (geometry and Shapiro's slowing together).
 // - Spin Axis Line (spinAxisLine): the spin's axis through the body and an arrow round it in the sense of the
@@ -25,7 +26,7 @@
 // draw per line, or one for all the copies of a line turned round the hole: a ring's arcs, the lines of one
 // foot of the field (marks_program.ts). With all of them at 0 nothing here runs.
 
-import { FRONT_RS, frontIndex } from './light_front'
+import { FRONT_RS, SPHERE_RHO, frontIndex, mediumRadius, sheetRadius } from './light_front'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 import type { GridSettings } from './space_grid'
@@ -180,9 +181,8 @@ export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e
 // ---------------------------------------------------------------------------------------------------------
 // The light's path
 
-// The horizon's isotropic radius, and the height above it at which a ray is taken (photons.ts says why)
+// The horizon's isotropic radius
 const HORIZON = FRONT_RS / 4
-const TAKEN_AT = HORIZON * 1.02
 // A step's length as a share of the ray's height above the horizon, and its longest, in coordinate time: what
 // the arithmetic's precision asks for near the hole, and chords short enough that the path drawn through them
 // shows no corner
@@ -293,18 +293,28 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
 }
 
 /**
- * The lensed path from a source at (sx, sy) to an observer at (ox, oy), throat radii on the plane from the
- * hole, passing the hole on the light's left (`side` 1) or right (-1), through the hole's medium made
- * `strength` times stronger (1: the real one), a star's surface `star` throat radii out taking what meets it:
- * its points into `table` at `row`, evenly in coordinate time, and that time; -1, with nothing written, when no
- * ray from that side reaches the observer. Shoots the aim from straight at the hole (taken) to straight away
+ * The lensed path from a source at (sheetSX, sheetSY) to an observer at (sheetOX, sheetOY), throat radii on
+ * the sheet from the hole, passing the hole on the light's left (`side` 1) or right (-1), through the hole's
+ * medium made `strength` times stronger (1: the real one), a star's surface `star` throat radii out on the
+ * sheet (0: a hole) taking what meets it: its points into `table` at `row`, on the sheet, evenly in coordinate
+ * time, and that time; -1, with nothing written, when no ray from that side reaches the observer. The ray
+ * runs in the medium, from the place of it the sheet shows at the source to the one it shows at the
+ * observer (mediumRadius), and each of its points is laid back on the sheet (sheetRadius); the well's
+ * bottom, the photon sphere or the star's surface, takes a ray that meets it, and a source or an observer
+ * at the throat or within it has no path. Shoots the aim from straight at the hole (taken) to straight away
  * (flies off) by halves, so it costs some forty rays: a few milliseconds, run only when one of these changes
  */
-export function traceLightPath (table: Float32Array, row: number, sx: number, sy: number, ox: number, oy: number, side: number, strength: number, star: number): number {
-  const rhoS = Math.hypot(sx, sy)
-  const rhoO = Math.hypot(ox, oy)
-  const floor = Math.max(TAKEN_AT, star)
+export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, strength: number, star: number): number {
+  const seenS = Math.hypot(sheetSX, sheetSY)
+  const seenO = Math.hypot(sheetOX, sheetOY)
+  const rhoS = mediumRadius(seenS)
+  const rhoO = mediumRadius(seenO)
+  const floor = star >= 1 ? mediumRadius(star) : SPHERE_RHO
   if (!(rhoS > floor) || !(rhoO > floor)) return -1
+  const sx = sheetSX * rhoS / seenS
+  const sy = sheetSY * rhoS / seenS
+  const ox = sheetOX * rhoO / seenO
+  const oy = sheetOY * rhoO / seenO
   const sense = side < 0 ? -1 : 1
   // The angle the light must sweep round the hole, the way it goes round
   const from = Math.atan2(sy, sx)
@@ -331,20 +341,26 @@ export function traceLightPath (table: Float32Array, row: number, sx: number, sy
   raw[3 * (rawCount - 1)] = ox
   raw[3 * (rawCount - 1) + 1] = oy
   const total = raw[3 * (rawCount - 1) + 2]
-  // Evenly in coordinate time: the light's own pace, slow near the hole
+  // Evenly in coordinate time: the light's own pace, slow near the hole. Each point is laid on the sheet
+  // where the sheet shows its place of the medium, and the line's length is counted there
   const base = row * MARK_POINTS * 4
   let at = 0
   let along = 0
-  let lastX = sx
-  let lastY = sy
+  let lastX = sheetSX
+  let lastY = sheetSY
   for (let point = 0; point < MARK_POINTS; point++) {
     const time = total * point / (MARK_POINTS - 1)
     while (at < rawCount - 2 && raw[3 * (at + 1) + 2] < time) at++
     const t0 = raw[3 * at + 2]
     const t1 = raw[3 * (at + 1) + 2]
     const share = t1 > t0 ? Math.min(Math.max((time - t0) / (t1 - t0), 0), 1) : 0
-    const x = raw[3 * at] + (raw[3 * (at + 1)] - raw[3 * at]) * share
-    const y = raw[3 * at + 1] + (raw[3 * (at + 1) + 1] - raw[3 * at + 1]) * share
+    const inX = raw[3 * at] + (raw[3 * (at + 1)] - raw[3 * at]) * share
+    const inY = raw[3 * at + 1] + (raw[3 * (at + 1) + 1] - raw[3 * at + 1]) * share
+    const rho = Math.hypot(inX, inY)
+    const laid = sheetRadius(rho) / rho
+    // The ends stand where they were given, to the last digit
+    const x = point === 0 ? sheetSX : point === MARK_POINTS - 1 ? sheetOX : inX * laid
+    const y = point === 0 ? sheetSY : point === MARK_POINTS - 1 ? sheetOY : inY * laid
     along += Math.hypot(x - lastX, y - lastY)
     lastX = x
     lastY = y

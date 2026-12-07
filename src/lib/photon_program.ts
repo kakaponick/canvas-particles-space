@@ -1,17 +1,23 @@
 // The photon program: draws the photons of the space sheet's flash (photons.ts) as strokes on the sheet, over
 // the finished frame after the sheet's lines, riding its surface as the lit lines do. Each photon is
 // PHOTON_PIECES pieces of its own path, from where it is at the run's time back along its trail, read from
-// the table `tracePhotons` filled, which stands on the graphics card as a texture. The main thread traces the
-// table again when the place the scene traces from (followFlash in photons.ts) or the count changes, and
-// draws it moved to where the flash stands; a frame hands over a few uniforms and one instanced draw. Off (Photons 0), nothing of it is traced, bound or drawn
+// the table `tracePhotons` filled, which stands on the graphics card as a texture: places of the medium light
+// runs in, which the program lays on the sheet by the sheet's own measure (MEASURE_GLSL in light_front.ts),
+// where matter that far from the hole stands. The main thread traces the table again when the place the
+// scene traces from (followFlash in photons.ts) or the count changes, and draws it moved to where the flash
+// stands; a frame hands over a few uniforms and one instanced draw. Off (Photons 0), nothing of it is
+// traced, bound or drawn
 
 import { ATTRIBUTE_LOCATIONS, MODERN_VERTEX, QUAD_VERTEX_COUNT, SHEET_GLSL, STROKE_REACH, createProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_SAMPLES, PHOTON_TICK, tracePhotons } from './photons'
+import { MEASURE_GLSL, mediumRadius } from './light_front'
 import { createSceneColor, type SceneColor } from './scene_color'
 
-// The pieces a photon's trail is drawn in: what the vertex work holds it to. 16 follow a trail bent round the
-// photon sphere closely enough that no corner shows at a trail of a few radii
+// The pieces a photon's trail is drawn in: what the vertex work holds it to. A photon held at the photon
+// sphere runs round the throat's rim a radian for each radius of run, and a straight piece cuts inside the
+// rim by its angle squared over 8 of the rim's radius: 16 keep the default trail of 2 radii within a
+// fifth of a percent of it, and a trail a whole turn long, 6.3 radii, within 2%, where its corners show
 const PHOTON_PIECES = 16
 // The texture unit the table stands on, beside the renderer's fixed ones (0 to 11)
 export const PHOTON_TEXTURE_UNIT = 12
@@ -19,14 +25,15 @@ export const PHOTON_TEXTURE_UNIT = 12
 const photonVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
-  uniform highp sampler2D u_table; // each photon's places every tick (x, y on the plane, throat radii), its velocity past the table, the time it was taken (-1 = never)
+  uniform highp sampler2D u_table; // each photon's places every tick (x, y, throat radii), its velocity past the table, the time it was taken (-1 = never) and whether its places are the medium's (1) or the sheet's plane's (0)
   uniform vec4 u_frame;       // drawing buffer size in device pixels, device pixels per CSS pixel; unused
   uniform vec4 u_lens;        // the scene camera's zoom: the point it leaves in place, the zoom; unused
   uniform vec4 u_jolt;        // the scene camera's shake; unused
   uniform vec4 u_run;         // how far the light has run, the trail's length, both in throat radii of coordinate time, the run a taken photon fades out over, the stroke's width in CSS pixels
   uniform vec4 u_hole;        // the nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front), as the sheet takes it; 1 to draw a trail even, not fading toward its tail (a dash)
-  uniform vec4 u_place;       // the throat's radius in the plane's units, how far the flash stands from where it was traced, in throat radii; unused
+  uniform vec4 u_place;       // the throat's radius in the plane's units, how far the flash stands on the sheet from where it was traced, in throat radii; unused
 ${SHEET_GLSL}
+${MEASURE_GLSL}
   out vec2 v_ends;            // distance along the piece from its start and from its end
   out float v_across;         // signed distance from its axis
   out float v_halfWidth;
@@ -38,7 +45,7 @@ ${SHEET_GLSL}
   const int SAMPLES = ${PHOTON_SAMPLES};
   const float TICK = ${PHOTON_TICK};
 
-  // Where photon "row" is at coordinate time t, on the plane in throat radii: between the table's two samples
+  // Where photon "row" is at coordinate time t, in throat radii from the hole: between the table's two samples
   // round it, or past the table flying on straight at its last velocity
   vec2 photonAt (int row, float t) {
     float tick = t / TICK;
@@ -52,8 +59,14 @@ ${SHEET_GLSL}
     return mix(a, b, tick - float(i));
   }
 
-  // A place of the plane, given in throat radii from the hole, in the sheet camera's space
-  vec3 onSheet (vec2 traced) {
+  // A traced place, in throat radii from the hole, in the sheet camera's space. A place of the medium
+  // ("medium" above a half: the flash's photons) is laid on the sheet by its measure, where matter that far
+  // from the hole stands; one of the sheet's own plane as it is
+  vec3 onSheet (vec2 traced, float medium) {
+    if (medium > 0.5) {
+      float rho = length(traced);
+      traced *= sheetRadius(rho) / max(rho, 0.000001);
+    }
     vec2 at = (traced + u_place.yz) * u_place.x;
     return sheetSeen(at, sheetDepth(at) + sheetWave(at));
   }
@@ -70,10 +83,11 @@ ${SHEET_GLSL}
     float head = run - u_run.y * float(piece) / PIECES_F;
     float tail = max(run - u_run.y * float(piece + 1) / PIECES_F, 0.0);
     // A taken photon stays where it was taken and fades out over the fade's run from then
-    float taken = texelFetch(u_table, ivec2(SAMPLES + 1, row), 0).x;
+    vec2 fate = texelFetch(u_table, ivec2(SAMPLES + 1, row), 0).xy;
+    float taken = fate.x;
     float left = taken < 0.0 ? 1.0 : 1.0 - clamp((run - taken) / max(u_run.z, 0.0001), 0.0, 1.0);
-    vec3 first = onSheet(photonAt(row, max(head, 0.0)));
-    vec3 last = onSheet(photonAt(row, tail));
+    vec3 first = onSheet(photonAt(row, max(head, 0.0)), fate.y);
+    vec3 last = onSheet(photonAt(row, tail), fate.y);
     float near = u_sheetV.w;
     if (head <= 0.0 || left <= 0.0 || (first.z < near && last.z < near)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -147,10 +161,10 @@ export interface PhotonSettings {
   brightness: number
   // How many photons the flash sends
   count: number
-  // Where the flash went off, in throat radii from the main hole (x along the plane's first direction, y
-  // along its second, as sheetPoint takes them; the scene holds it on the sheet), where the photons are traced
-  // from (photons.ts, followFlash; NaN: nowhere yet), and how far its light has run, in throat radii of
-  // coordinate time
+  // Where the flash went off on the sheet, in throat radii from the main hole (x along the plane's first
+  // direction, y along its second, as sheetPoint takes them; the scene holds it on the sheet), where on the
+  // sheet the photons are traced from (photons.ts, followFlash; NaN: nowhere yet), and how far its light has
+  // run, in throat radii of coordinate time
   x: number
   y: number
   traceX: number
@@ -193,9 +207,12 @@ export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
   dispose: () => void
 }
 
-// The flash's photons fill the table by tracing them from the flash's place
+// The flash's photons fill the table by tracing them from the flash's place: the place of the medium the
+// sheet shows there. A flash at the throat or within it stands at the well's bottom, which takes its light
 function traceFlash (table: Float32Array, count: number, photons: PhotonSettings) {
-  tracePhotons(table, count, photons.traceX, photons.traceY)
+  const seen = Math.hypot(photons.traceX, photons.traceY)
+  const share = seen > 0 ? mediumRadius(seen) / seen : 0
+  tracePhotons(table, count, photons.traceX * share, photons.traceY * share)
 }
 
 // Hands the photons' program to the driver ahead of the first drawer, which takes it (createPhotonDrawer)

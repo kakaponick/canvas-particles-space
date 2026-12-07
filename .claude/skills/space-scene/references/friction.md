@@ -177,6 +177,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### A photon held at the photon sphere, to read its circle off a still (2026-12-08)
+- Wanted / got: one photon circling the hole, to measure where the sheet draws the photon sphere; Front
+  Place lands on tenths of a radius and Photon Count on multiples of 64, so no setting puts a photon on the
+  circle, and the photons a flash sends evenly miss the critical impact parameter by a thousandth of it,
+  which winds them a third of a turn before they leave or fall.
+- Now: search the flash's place and the count in Node for the photon nearest the critical impact parameter
+  (sin of its angle off the hole is 1 / (rho n(rho)) at the flash's place of the medium, `mediumRadius` of
+  the sheet's; then `tracePhoton` for the best few): the flash 5 radii out with `gridPhotonCount` 3136
+  holds photon 1668 on the rim from 9 to 15 radii of run, which knobs.md now gives with Photons. Read the
+  circle off the still's pixels by sector (the red over the other channels, its mean radius every 5
+  degrees), with `gridClearing` 0, or the shadow's clearing hides the rim at Well Width 1. Still missing:
+  a knob that sends one photon at a chosen impact parameter.
+- Where: `gridFrontX`, `gridPhotonCount`, `gridClearing`; `tracePhoton` in `src/lib/photons.ts`.
+
 ### Where growth and a pull are even, in the whole field (2026-12-06)
 - Wanted / got: the ring r = (GM / H^2)^(1/3) from a mass, where Expansion and the pull are even, dark
   between matter falling in and matter receding (`gravityInertia` 1); the whole field, straight on, drew
@@ -296,6 +310,33 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A shader's line changed after the still that compiled its text (2026-12-08)
+- Wanted / got: a photon's trail in 32 pieces, once a still showed 16 of them cutting inside the rim; the
+  stills that would have compiled the new line stood in the queue when the operator took the browser from
+  the agents' checks, and a shader's text lands only when every line of it was seen to compile. The 32
+  stayed out, with its line of the package.
+- Cause: the build compiles no shader, so a still is the only compile an agent sees, and a still drawn
+  before the last edit of a text says nothing of that edit.
+- Now: draw the still that tests a shader's text after its last edit, and when the still asks for one more
+  change to that text, draw again before any other work; `node scripts/shader_hash.mjs --dump <dir>` before
+  and after shows which texts moved (the photons' and Sheet Marks' are built inside their modules and are
+  not in the dump: read their diff). Still missing: a compile of every program from the shell (A3).
+- Where: `PHOTON_PIECES` in `src/lib/photon_program.ts`; `scripts/shader_hash.mjs`.
+
+### A check that draws nothing waited ten minutes for the turn (2026-12-08)
+- Wanted / got: `space.mjs check` of a lab film before `screen.mjs live`, as "A lab film with a key its
+  script does not take" below asks, and `space.mjs describe` for seven ranges; with twelve agents at work
+  each stood behind a measurement that holds the turn alone (`step_pair.mjs same` for 330 s, then
+  `bench.mjs passes`): ten minutes and more for a check that draws nothing, and a still of the build before
+  a change stood in the same queue while the change waited to be built.
+- Cause: `check` and `describe` open the page in Chrome as a preview does, and nothing is started beside a
+  measurement (`getReady` in `scripts/turn.mjs`).
+- Now: `node .claude/skills/space-scene/scripts/plan.mjs <film>` plans the film in Node with no browser and
+  prints what a check prints but the frames; a range is read from `src/lib/simulation_specs.ts`. Copy
+  `dist/` aside before building a change and draw the stills of the build before it with
+  `SPACE_DIST=<the copy>`, so the queue does not hold the build. Still missing: `check` and `describe`
+  answered from Node, without the turn.
+- Where: `.claude/skills/space-scene/scripts/space.mjs` and `plan.mjs`, `scripts/turn.mjs`.
 ### A headless page's frame taken for a 60 Hz one (2026-12-08)
 - Wanted / got: 600 frames of the built page as ten seconds of the scene, to see whether a sum of the field
   holds, from a headless Chrome started without the flags `bench.mjs` takes the frame-rate limit off with;

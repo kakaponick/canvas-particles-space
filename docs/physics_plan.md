@@ -100,7 +100,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | B2 | A planet's surface is the main body's alone | A2 | `scene.ts`, `orbiters.ts` |
 | B3 | Event Horizon is one unit in every loop | A1 | `scene.ts`, `flows.ts` |
 | B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
-| B5 | Light and matter at one radius on the sheet | | `photon_program.ts`, `marks_program.ts` |
+| B5 | Light and matter at one radius on the sheet: what a browser has to show | | `grid_shaders.ts`, `photon_program.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | B8 | Light Front's field holds the delay far from the flash | | `light_front.ts` |
 | **`c_registry.md`** | | | |
@@ -135,7 +135,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | F5 | The photon ring is the light of what shines | F1 | `webgl_shaders.ts`, `ring_energy.ts` |
 | F6 | A wave moves the picture across its path | A3, D1 | `webgl_shaders.ts`, `space_grid.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6, E5 | `disc_glsl.ts`, `disc_trace.ts` |
-| F8 | The sheet is a true embedding at one setting | A3, B5 | `webgl_shaders.ts` (`SHEET_GLSL`) |
+| F8 | The sheet is a true embedding at one setting | A3 | `webgl_shaders.ts` (`SHEET_GLSL`) |
 | **`g_structure.md`** | | | |
 | G1 | One engine: flat is the 3D camera straight on | Q3 | `field_step.ts`, `scene.ts`, `webgl_shaders.ts` |
 | G2 | The bodies are a list | G4's cut | `field_step.ts`, `webgl_shaders.ts` |

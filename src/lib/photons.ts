@@ -5,11 +5,13 @@
 //
 // The physics is Light Front's (light_front.ts), its medium and its scale taken from there: a static
 // Schwarzschild hole is, for light, a medium, in isotropic coordinates the index n(ρ) = (1 + rs/4ρ)³ /
-// (1 − rs/4ρ) (frontIndex), and the coordinate time light takes is the optical path, dt = n ds; the sheet's
-// plane is the isotropic plane, the throat the critical impact parameter, so lengths here are in throat
-// radii and rs is FRONT_RS. The eikonal there gives the time light's first arrival takes; here a ray is
-// d/ds(n dr/ds) = ∇n, the null geodesic itself, written with p = n dr/ds, whose length is n, and coordinate
-// time as the clock: dr/dt = p / n², dp/dt = ∇n / n. So the photons' front and the lit band are one front.
+// (1 − rs/4ρ) (frontIndex), and the coordinate time light takes is the optical path, dt = n ds; lengths here
+// are the medium's, in throat radii (the throat the critical impact parameter), and rs is FRONT_RS. The
+// sheet shows a place of the medium by its own measure, where it shows matter that far from the hole
+// (sheetRadius in light_front.ts): the photon program lays the traced places by it. The eikonal there gives
+// the time light's first arrival takes; here a ray is d/ds(n dr/ds) = ∇n, the null geodesic itself, written
+// with p = n dr/ds, whose length is n, and coordinate time as the clock: dr/dt = p / n², dp/dt = ∇n / n. So
+// the photons' front and the lit band are one front.
 //
 // The cost. A photon's path depends only on where the flash is from the hole, so the paths are traced once
 // when that place or the count changes, on the main thread, into a table of places by coordinate time
@@ -18,32 +20,38 @@
 // frame integrates anything, and the same run draws the same picture. A second hole is not traced: its well
 // neither bends nor takes the photons.
 
-import { FRONT_RS, frontIndex } from './light_front'
+import { FRONT_RS, SPHERE_RHO, frontIndex } from './light_front'
 
 // The horizon's radius in isotropic coordinates, rs / 4
 const HORIZON = FRONT_RS / 4
-// Coordinate time never takes light to the horizon: near it the index grows without end and the photon slows
-// to a stop. A photon this share of the horizon's radius above it is taken; from there it would need ever
-// more time and steps for a move no picture shows (an arithmetic floor, not a look)
-const TAKEN_AT = HORIZON * 1.02
+// A photon is taken where the well's bottom takes matter (sheetWell in step_sheet.ts): at the photon sphere,
+// which light that crosses it inward never leaves and within which the sheet has no place. Coordinate time
+// would never take it on to the horizon: the index there grows without end
+const TAKEN_AT = SPHERE_RHO
 
 // The table: samples of each photon's place every PHOTON_TICK of coordinate time (throat radii of light
 // travel), PHOTON_SAMPLES of them, so it spans PHOTON_SAMPLES * PHOTON_TICK = 64 radii of run. Two columns
 // follow: the photon's velocity at the last sample, along which it flies on straight beyond the table (64
-// radii out the index is 1 to a hundredth), and the time it was taken (or -1). What memory and the trace's
-// time hold it to: the table is (PHOTON_SAMPLES + 2) × count × two floats, 4 MB at the most photons, and far
-// from the hole a photon takes a step a tick. A tick of a quarter radius follows even the photon sphere's
-// orbit (0.36 radii round, crossed at a third of light's far speed) in chords whose bow is 0.003 radii
+// radii out the index is 1 to a hundredth), and the time it was taken (or -1) with PHOTON_MEDIUM, which says
+// the row's places are the medium's and the photon program lays them by the sheet's measure. What memory
+// and the trace's time hold it to: the table is (PHOTON_SAMPLES + 2) × count × two floats, 4 MB at the most
+// photons, and far from the hole a photon takes a step a tick. A tick of a quarter radius follows even the
+// photon sphere's orbit (0.36 radii round, crossed at a third of light's far speed) in chords whose bow is
+// 0.003 radii, all of it within the sphere, which the sheet draws at the throat
 export const PHOTON_SAMPLES = 256
 export const PHOTON_TICK = 0.25
 export const PHOTON_COLUMNS = PHOTON_SAMPLES + 2
 // The most photons a flash sends, the top of Photon Count
 export const MAX_PHOTONS = 4096
+// What a row's last float holds when its places are the medium's (the flash's photons), to be laid on the
+// sheet by its measure; 0 for places of the sheet's own plane (Sheet Beams, the field's circle)
+export const PHOTON_MEDIUM = 1
 
 // The longest step of the integration, as a share of the photon's height above the horizon: what the arithmetic's
 // precision asks for near the hole (an orbit of the photon sphere takes some 300 steps), far away the tick
 const STEP_SHARE = 0.02
-// The most steps a photon takes in one tick, so a photon that grazes the horizon cannot stall the trace
+// The most steps a photon takes in one tick, so that no photon can stall the trace: outside the photon
+// sphere, where every photon is, a tick takes 18 at most
 const MAX_STEPS_PER_TICK = 4000
 
 // n(ρ) and n'(ρ) / n(ρ) at ρ, into a two-slot array
@@ -71,9 +79,9 @@ function slope (x: number, y: number, px: number, py: number, slot: number) {
 }
 
 /**
- * One photon from (x, y), throat radii from the hole, heading at `angle`: its places every tick into `table`
- * at row `row` (x, y pairs), then its velocity at the last sample and the time it was taken (-1 if never).
- * Returns the time it was taken, or -1
+ * One photon from (x, y), throat radii from the hole in the medium, heading at `angle`: its places every tick
+ * into `table` at row `row` (x, y pairs), then its velocity at the last sample, the time it was taken (-1 if
+ * never) and PHOTON_MEDIUM. Returns the time it was taken, or -1
  */
 export function tracePhoton (table: Float32Array, row: number, x: number, y: number, angle: number): number {
   const base = row * PHOTON_COLUMNS * 2
@@ -86,7 +94,7 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
     table[base + 2 * PHOTON_SAMPLES] = 0
     table[base + 2 * PHOTON_SAMPLES + 1] = 0
     table[base + 2 * PHOTON_SAMPLES + 2] = 0
-    table[base + 2 * PHOTON_SAMPLES + 3] = 0
+    table[base + 2 * PHOTON_SAMPLES + 3] = PHOTON_MEDIUM
     return 0
   }
   index(rho, at)
@@ -144,13 +152,13 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
   table[base + 2 * PHOTON_SAMPLES] = vx
   table[base + 2 * PHOTON_SAMPLES + 1] = vy
   table[base + 2 * PHOTON_SAMPLES + 2] = taken
-  table[base + 2 * PHOTON_SAMPLES + 3] = 0
+  table[base + 2 * PHOTON_SAMPLES + 3] = PHOTON_MEDIUM
   return taken
 }
 
 /**
- * Every photon of a flash at (x, y), throat radii from the hole on the isotropic plane, `count` of them sent
- * evenly in angle: the table `tracePhoton` fills row by row
+ * Every photon of a flash at (x, y), throat radii from the hole in the medium (the isotropic plane), `count`
+ * of them sent evenly in angle: the table `tracePhoton` fills row by row
  */
 export function tracePhotons (table: Float32Array, count: number, x: number, y: number) {
   for (let row = 0; row < count; row++) tracePhoton(table, row, x, y, (row + 0.5) / count * 2 * Math.PI)

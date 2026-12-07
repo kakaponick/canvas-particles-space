@@ -129,15 +129,17 @@ Sources: light 2.7, 2.8; step 2.8.
 
 ### F8. The sheet is a true embedding at one setting
 
-Sources: light 2.14; with B5.
+Sources: light 2.14.
 
 - **Now.** The sheet's depth is `dent`, the slowing of time at the nearest approach of light that passes
   at b, mixed by Well Shape toward `sheetSpace`, Flamm's height taken against b and cut at the photon
   sphere and at the sheet's edge. Two holes' wells add. Depth, Well Width, Well Shape and Wave Lift are
   free. No setting gives the surface a textbook draws.
 - **Law.** Flamm's paraboloid over the areal radius r: z = 2 sqrt(r_s (r - r_s)).
-- **Target.** At Well Shape 1, Well Width 1 and Depth 1 the sheet is that surface, over the measure B5
-  settles; the description of each of the three says so, and each has `real: 1`. Everything else of the
-  sheet is a diagram's look.
+- **Target.** At Well Shape 1, Well Width 1 and Depth 1 the sheet is that surface, over the sheet's own
+  measure, which light and matter share: what lies r from the hole stands at b = r / sqrt(1 - r_s / r),
+  the impact parameter of light whose nearest approach is r (`sheetRadius` in `light_front.ts`, `sheetSpot`
+  in the step; `docs/scene.md`, "Light stands on the sheet where matter does"). The description of each
+  of the three says so, and each has `real: 1`. Everything else of the sheet is a diagram's look.
 - **Done when.** `lab.mjs mirrors`: at those values the height at 2, 5 and 10 r_s is 2 sqrt(r_s (r -
   r_s)) within 1%, less the height at the edge.

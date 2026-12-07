@@ -1,4 +1,4 @@
-import { FRONT_FIELD_ANGLES, FRONT_FIELD_RADII } from './light_front'
+import { FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, MEASURE_GLSL } from './light_front'
 import { SHEET_GLSL } from './sheet_glsl'
 import { STROKE_REACH } from './stroke_shaders'
 import { SHADOW_RADII } from './units'
@@ -22,8 +22,9 @@ export const gridVertexShaderSource = `
   uniform vec4 u_flash;       // a flash running over the lines: its band's brightness (0 = none), where it flashed on the plane from the main hole, how long its light has run
   uniform vec4 u_flashShape;  // the band's rise ahead of the run and its tail behind it, how many flashes go off one after another and the run between them
   uniform vec3 u_flashField;  // its delay field (light_front.ts): ln of the innermost radius solved, in throat radii; nodes per unit of that logarithm; nodes per radian
-  uniform sampler2D u_flashDelay; // the delay over the straight way from the flash, in throat radii: a row of radii for each angle from the flash's side
+  uniform sampler2D u_flashDelay; // the delay over the straight way from the flash in the medium, in throat radii: a row of the medium's radii for each angle from the flash's side
 ${SHEET_GLSL}
+${MEASURE_GLSL}
   varying vec2 v_ends;        // distance along the piece from its start and from its end
   varying float v_across;     // signed distance from its axis
   varying float v_halfWidth;
@@ -34,12 +35,15 @@ ${SHEET_GLSL}
   varying vec2 v_flash;       // how lit by the flash, 0 to 1, and by its ghost, where its light would be with no hole
 
   // How lit by the flash a place of the plane is, 0 to 1. Its light reaches the place at the time the
-  // eikonal field of the hole's medium gives (light_front.ts): the straight way from the flash, worked out
-  // here, and the delay over it, read from the field solved round the main hole with the flash on its first
-  // axis, so the place is turned into that frame by its angle from the flash's side, mirrored across it. The
+  // eikonal field of the hole's medium gives (light_front.ts). The light runs in the medium, and the sheet
+  // shows a place of it by its own measure, where matter that far from the hole stands: so the place and
+  // the flash are found in the medium (mediumRadius), the straight way between them is worked out there,
+  // and the delay over it is read from the field solved round the main hole with the flash on its first
+  // axis, the place turned into that frame by its angle from the flash's side, mirrored across it. The
   // light runs as fast as on a flat sheet far from the hole, bends round it, lags over it and closes behind
-  // it; a place inside the field's innermost radius is never reached. The band rises smoothly over its lead
-  // ahead of the run and fades behind it as the square of what is left of its tail
+  // it; the well's bottom, the throat and what the sheet draws within it, is no place of the medium and is
+  // never lit. The band rises smoothly over its lead ahead of the run and fades behind it as the square of
+  // what is left of its tail
   // The band's light at a place a distance behind the run (negative ahead of it)
   float flashBand (float behind, float lead, float tail) {
     // The floors keep a band with no lead or no tail off a division by zero
@@ -62,18 +66,27 @@ ${SHEET_GLSL}
     float run = u_flash.w;
     float lead = u_flashShape.x;
     float tail = u_flashShape.y;
-    // The delay is never below 0, so a place the straight way leaves ahead of the band is dark unread
+    // Light takes no less time between two places than the straight way across the sheet is long (it crosses
+    // the sheet's plane no faster than light far away), so a place that way leaves ahead of the band is dark
+    // unread
     if (straight > run + lead) return vec2(0.0);
-    // The ghost: the first flash's band where its light would stand with no hole, the straight way and no
-    // delay (one ring, not the train: a train of ghosts would weave through the train of fronts)
+    // The ghost: the first flash's band where its light would stand with no hole, the straight way across
+    // the sheet and no delay (one ring, not the train: a train of ghosts would weave through the train of fronts)
     float ghost = u_flashGhost.a > 0.0 ? flashBand(run - straight, lead, tail) : 0.0;
     float throat = u_sheetWell.x;
-    float rho = length(at);
-    float node = (log(rho / throat) - u_flashField.x) * u_flashField.y;
+    float seen = length(at) / throat;
+    if (seen <= 1.0) return vec2(0.0, ghost);
+    // The place and the flash in the medium, in the plane's units: each as far from the hole as the measure
+    // says, the same way from it
+    float rho = mediumRadius(seen);
+    float flashSeen = length(u_flash.yz) / throat;
+    vec2 from = u_flash.yz * (mediumRadius(flashSeen) / max(flashSeen, 0.000001));
+    float way = length(at * (rho / seen) - from);
+    float node = (log(rho) - u_flashField.x) * u_flashField.y;
     if (node < 0.0) return vec2(0.0, ghost);
     float angle = atan(abs(at.x * u_flash.z - at.y * u_flash.y), dot(at, u_flash.yz)) * u_flashField.z;
     float delay = texture2D(u_flashDelay, vec2((node + 0.5) / ${FRONT_FIELD_RADII}.0, (angle + 0.5) / ${FRONT_FIELD_ANGLES}.0)).r;
-    return vec2(flashTrain(run - straight - delay * throat, lead, tail), ghost);
+    return vec2(flashTrain(run - way - delay * throat, lead, tail), ghost);
   }
 
   // Halvings of the search for a ring of a well drawn toward curved space: 2^-18 of four sheets' edges

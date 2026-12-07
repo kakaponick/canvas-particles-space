@@ -303,6 +303,32 @@ Gated:
 
 - With Photons at 0 the program is not even built.
 
+### Light stands on the sheet where matter does
+
+The sheet shows a place of the medium light runs in where it shows matter as far from the hole: ρ n(ρ) from it (`sheetRadius` in `src/lib/light_front.ts`), the impact parameter of light whose nearest approach is that place, which is `sheetSpot`'s b = r / sqrt(1 - r_s / r) written in the medium's radius.
+
+- The photon program lays each traced place by it (`MEASURE_GLSL`, on a row marked `PHOTON_MEDIUM`), `traceLightPath` lays each point of the path, and the grid's `flashAt` finds a place of the sheet in the medium (`mediumRadius`) before it reads the front's field.
+- What a film places on the sheet is a place of the sheet: the flash, the path's source and observer and a star's surface are found in the medium by `mediumRadius` before anything is traced or solved (`traceFlash`, `traceLightPath`, `solveSheet`).
+- The photon sphere is the throat's rim. A photon that crosses it is taken there, as the well's bottom takes matter (`TAKEN_AT` in `photons.ts`), the band stops at it, and a flash, a source or an observer at the rim or within it sends and receives nothing.
+- A path's straight twin and the front's ghost are straight across the sheet. Light crosses the sheet's plane as fast as light far away round the hole and more slowly toward it, so it takes no less time between two places than that way is long, and the band never leads the ghost.
+- A field that ends at a zone (Front Field above 0) is the textbook's, with flat space beyond the zone, and flat space is the sheet's own plane. `solveSheet` solves it on that plane as it is and hands it over on the medium's nodes, each holding the arrival at its place of the sheet, so the grid's shader reads every field one way.
+
+Changes with it:
+
+- A new light drawn on the sheet is traced in the medium and laid by `sheetRadius`. A change to `sheetSpot` goes into `sheetRadius` and `mediumRadius`, in TypeScript and in `MEASURE_GLSL`: `pnpm test` holds the TypeScript to the law and to `sheetDistance`, and no check holds the GLSL texts yet (G8).
+- The photons know neither a star's surface nor Light Front's Strength and Field, and the measure of a medium that ends at a zone is not settled: the front draws it on the sheet's plane, the photons and the path in the hole's own (B4).
+
+Checked:
+
+- `pnpm test` (`scripts/laws/sheet_measure.mjs`): `sheetRadius` is r / sqrt(1 - r_s / r) to 1e-12 and `mediumRadius` its inverse to 1e-9; a photon sent at the critical impact parameter stays within 0.03% of the rim over 6 radii of run; the path's time is the directly followed ray's to 0.0001%, and its nearest to the hole on the sheet is its impact parameter to 0.013%.
+- The same laws read the front's field as the shader reads it: over 3355 places from the rim to 40 radii its light is never sooner than the straight way across the sheet (0.003 radii later at the least), and a field in a zone is the plane's own within 0.009 radii.
+- On a still of the flat sheet from above (Well Width 4, the throat 172.8 px at 720p) matter falling to 1.5 r_s ends at 172.0 px. The circle of a photon held at the photon sphere stood at 61.0 px, 0.35 of the throat, before the measure, and stands at 170.1 px with it: its trail's 16 straight pieces end on the rim, at 171.7 px, and at a trail of 6.5 radii cut 3.8 px inside it at their middles.
+- Not seen: the lit band through `flashAt`, whose text compiled with the sheet of that still; a trail of 32 pieces; the cost of both passes. Each needs a browser (B5).
+
+Gated:
+
+- The measure is a few multiplications a vertex of a program that is drawn: with Light Front, Photons and Light Path at 0 nothing of it runs.
+
 ### The Lattice
 
 The Lattice (`src/lib/space_lattice.ts`) is the same law in three dimensions: a static buffer of line pieces, made when it is first shown, that its vertex shader draws in towards the holes (the same `dent`, one GLSL text for both) and sets before the camera, in one instanced draw into the orbits' layer, which the composite pass reads while `u_orbits` is 1, and a second into the front layer of lines while something can stand in front of the holes; only while Lattice is above 0.
@@ -319,10 +345,11 @@ Gated:
 
 ### One medium for light
 
-The path of light from a source to an observer is a ray of the medium the flash's photons and Light Front run through (`frontIndex`, the sheet's plane the isotropic plane in throat radii), shot from the source by halving its aim between straight at the hole (taken) and straight away (flies off) until it sweeps round to the observer's angle at the observer's distance (`traceLightPath`).
+The path of light from a source to an observer is a ray of the medium the flash's photons and Light Front run through (`frontIndex`, in isotropic coordinates, lengths in throat radii), shot from the source by halving its aim between straight at the hole (taken) and straight away (flies off) until it sweeps round to the observer's angle at the observer's distance (`traceLightPath`).
 
-- A star's surface takes a ray that meets it.
-- Its straight twin is the way with no body. Both are drawn in on light's coordinate time, so the delay is the law's, not a pace of the film's.
+- It runs between the places of the medium the sheet shows at the source and at the observer, and each of its points is laid back on the sheet by `sheetRadius` (The space grid, "Light stands on the sheet where matter does").
+- The well's bottom, the throat's rim or a star's surface, takes a ray that meets it.
+- Its straight twin is the way across the sheet with no body. Both are drawn in on light's coordinate time, so the delay is the law's, not a pace of the film's.
 
 Changes with it:
 
@@ -393,6 +420,10 @@ The pull is Newton's with relativity's term, as in the other loops (`sheetPull`,
 The sheet stands where light passing the hole is seen and lies as deep as time is slowed at that light's nearest approach (`dent`), so a body at r is drawn where light whose nearest approach is r is seen, b = r / sqrt(1 - r_s / r) (`sheetSpot`), as deep as its own clock is slowed; Well Width scales that measure as it scales the well.
 
 - The well's bottom, the photon sphere of the hole the well is drawn for or a star's surface (`sheetWell`), takes it.
+
+Changes with it:
+
+- Light on the sheet is laid by the same measure (`sheetRadius` in `src/lib/light_front.ts`; The space grid, "Light stands on the sheet where matter does"): a change to `sheetSpot` goes there too.
 
 ### Its stroke lies on the surface whole
 

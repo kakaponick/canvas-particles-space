@@ -1298,8 +1298,11 @@ straight-on (section 11).
   coordinates, its rs fixed by the shadow (the throat, `gridWellWidth` times the shadow, is the critical
   impact parameter, 3√3/2 rs), and the arrival time is the eikonal |∇T| = n, solved on the main thread by
   fast marching round the main hole (`src/lib/light_front.ts`, about 5 ms) whenever the flash's distance
-  from the hole changes. Far out the band is a circle of radius `gridFrontRun`; near the hole it bends
-  round, lags by the Shapiro delay of the rays that pass close (about 2 radii behind the hole for a flash
+  from the hole changes. The sheet shows a place of that medium where it shows matter as far from the
+  hole (n times farther out, where light whose nearest approach is that place is seen), so the photon
+  sphere is the throat's rim for light and for matter, the band stops at the rim, and it never leads
+  `gridFrontGhost`'s ring. Far out the band is a circle of radius `gridFrontRun`; near the hole it bends
+  round, lags by the Shapiro delay of the rays that pass close (about 1.5 radii behind the hole for a flash
   10 radii away, under the default band's width of 3), and its two halves close behind the hole a little
   late with a notch, the cusp on the line from the flash through the hole, which narrows as the front runs
   on. `gridDepth` draws the well and does not change the light. The front runs one way, so its delay is
@@ -1314,16 +1317,16 @@ straight-on (section 11).
   throat). The flash's place is read from the hole while `gridFrontRun` is 0 and then stays on the sheet: a
   hole that moves across the sheet after the flash (in the flat mode dragged, following the cursor or on a
   track) leaves the flash where it went off, and the field is solved again for the new distance; in 3D
-  `blackHoleX` moves the whole picture, sheet and flash with it. A flash within 0.32 radii of the middle,
-  or inside a star's surface, lights nothing; a star (`neutronSurface` 1 or more) takes the light that
-  meets it. On rings and spokes the band lights short pieces of the few rings and spokes it crosses far
+  `blackHoleX` moves the whole picture, sheet and flash with it. A flash at the throat or within it (1
+  radius of the middle), at the well's bottom, or inside a star's surface, lights nothing; a star
+  (`neutronSurface` 1 or more) takes the light that meets it. On rings and spokes the band lights short pieces of the few rings and spokes it crosses far
   out: square cells (`gridRings` 0) draw its whole shape. Added to the sheet's blue the default warm white
   turns white at any strength; a stronger warm colour reads warm: `gridFrontColor` #ffa040 at `gridFront`
   1.2 over `gridSheet` 0.35.
   `gridFrontGhost` (0 to 1) adds a thin ring, cool white unless `gridFrontGhostColor` sets it, where the light would stand with no hole: a circle of
   radius `gridFrontRun` round the flash, the band's own shape. The delay is then the gap between it and the
   warm band, which the eye reads at once, where the band alone shows only a slight dent: a little everywhere
-  (the index is above 1 at any distance), about 2 radii behind the hole for a flash 4 to 10 radii away.
+  (the index is above 1 at any distance), about 1.5 radii behind the hole for a flash 6 to 10 radii away.
   0.5 to 0.7 under a warm band at 2 to 3 reads as a reference, not a second flash. With a train it rings the
   first flash alone.
   `gridFrontStrength` (1 to 20) makes the hole's pull on light that many times the real one (the index's
@@ -1331,7 +1334,9 @@ straight-on (section 11).
   its outer tenth; `gridFrontFieldLine` draws the zone's edge as a dashed circle on the sheet (white and 2 px wide unless
   `gridFrontFieldColor` and `gridFrontFieldWidth` set it). Together
   they are the textbook's drawing of a strong field: the front runs free outside the circle and lags inside
-  it, bowing back toward the flash. Strength 4 in a field of 3 radii lags the front by about the zone's radius
+  it, bowing back toward the flash. A field that ends is drawn on the sheet's plane as it is, flat beyond
+  the zone, so its front lies on `gridFrontGhost`'s ring there; the photons and `lightPath` keep the
+  hole's own field and its measure, and part from that front. Strength 4 in a field of 3 radii lags the front by about the zone's radius
   on the line through the hole. Above 1 it is larger than life, not physics: a film says so on screen.
   The hole's slowing gathers near its middle, so more strength moves the front inside the zone back only
   a little; `gridFrontFieldEven` 1 spreads it evenly over the zone, light slowing as soon as it enters,
@@ -1352,10 +1357,15 @@ straight-on (section 11).
   s: the rays bend round the hole, the front lags over it, its two halves cross behind it (past the band's
   cusp the photons fly on through each other: the caustic where the Einstein ring begins, which the band,
   a first arrival, does not draw), a sparse ring of photons that wound round the photon sphere streams out
-  from the hole in every direction behind the front, and the photons aimed inside fall to the middle and
-  fade over `gridPhotonFade`. The photon sphere lies at 0.36 throat radii and the horizon at 0.1, so the
-  winding and the falling are drawn inside the shadow: a close look needs `cameraZoom` 8 on the hole and
-  `gridPhotonTrail` about 1. The paths are traced on the main thread when the flash's place from the hole
+  from the hole in every direction behind the front, and the photons aimed inside are taken at the
+  throat's rim, where the well's bottom takes matter, and fade there over `gridPhotonFade`. The photon
+  sphere is the throat's rim, so the winding runs along it, where matter on the sheet (`gridRide`) ends.
+  At `gridWellWidth` 1 the rim is the shadow's edge, where `gridClearing` clears what lies behind the hole
+  out to 1.04 of the shadow's radius: a close look at the winding takes `gridClearing` 0 or a well wider
+  than the shadow. A trail is 16 straight pieces, so one of 2 to 3 radii follows the rim and one a whole
+  turn long, 6.3 radii, shows its corners. No setting sends a single photon at a chosen impact
+  parameter: a flash 5 radii out with `gridPhotonCount` 3136 holds one on the rim from 9 to 15 radii of
+  run. The paths are traced on the main thread when the flash's place from the hole
   or `gridPhotonCount` changes, about 0.05 ms a photon (0.1 s at the default 2048), and only while the light
   has run; while the place keeps moving (a hole moved after the flash, 3D easing in) they are drawn moved
   with the flash as last traced and traced again on the first frame it stands still, so a moving place
@@ -1421,8 +1431,10 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
 - The path is the scene's ray through the medium the flash's photons and Light Front run through (docs/
   scene.md, "Sheet Marks"), shot from the source until it lands on the observer: at `lightPathStrength` 1
   it bends as light bends past that mass, in the sheet's drawn scale, which Well Width widens with the well.
-  A source and an observer a few radii out give a bend of tens of degrees; it grows as the square root of
-  their distance from the body (the Einstein radius).
+  It lies on the sheet where the sheet shows matter as far from the hole, so it passes the hole at its
+  impact parameter and never inside the throat's rim; a source or an observer at the rim or within it has
+  no path. A source and an observer a few radii out give a bend of tens of degrees; it grows as the square
+  root of their distance from the body (the Einstein radius).
 - Two ways round, two images: the side the straight way already passes is the brighter, less bent one; the
   other side bends further, and a star's surface (`neutronSurface`, in the well's radii as the sheet's bowl
   is) takes it when the source, the body and the observer stand nearly in a line. A side no ray reaches

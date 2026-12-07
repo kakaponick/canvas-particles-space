@@ -57,25 +57,42 @@ Sources: light 2.15, light 3.5.
 - **Now.** `docs/scene.md` promises "One medium for light". `tracePhotons(table, count, x, y)`
   (`photons.ts`) reads `frontIndex` bare; Light Front solves in `zoneIndex(rho, strength, zone, even)`
   (`light_front.ts`); Light Path has `lightPathStrength` of its own. At Light Front's Strength above 1 the
-  photons and the front part ways.
-- **Do.** One `Medium` (strength, zone, even) made in `advance` and handed to the three; `followFlash`
-  traces again when it changes. One knob for the strength, or the reason for two said in their
-  descriptions.
+  photons and the front part ways. A star's surface takes the front's light and the path's
+  (`mediumRadius` of `grid.star`) and not the photons', which pass through it to the photon sphere of a
+  hole that is not there. A field that ends at a zone the front draws on the sheet's own plane, flat
+  beyond the zone (`solveSheet`), while the photons and the path keep the hole's own medium and its
+  measure (`sheetRadius`).
+- **Do.** One `Medium` (strength, zone, even, the floor that takes light) made in `advance` and handed to
+  the three, its radii the medium's (`mediumRadius` of what is set on the sheet); `followFlash` traces
+  again when it changes. One knob for the strength, or the reason for two said in their
+  descriptions. Where the sheet shows a place of a medium that ends at a zone is settled with it: rho n(rho)
+  of the hole's own index is not flat beyond the zone, and of the zone's own index it folds at the zone's
+  edge (at Strength 1, for a zone under about 4 radii).
 - **Done when.** A law of A2: a photon reaches a place of the sheet at Light Front's time there, within 2%,
   at Strength 1 and at 3.
 
-### B5. Light and matter stand at one radius on the sheet
+### B5. Light and matter at one radius on the sheet: what a browser has to show
 
-Sources: light 2.13 (inferred: confirm first), light 2.14.
+Sources: light 2.13, light 2.14. The measure is in, and its law stands in `docs/scene.md`, "Light stands on
+the sheet where matter does" (F8 says what surface lies over it). On a still a photon held at the photon
+sphere stood at 0.35 of the throat's radius before it and stands on the rim with it, where matter at 1.5
+r_s ends; `pnpm test` holds the measure, the photons, the path and the front's field. This is what was left
+when the operator took the browser from the agents' checks (08.12.2026).
 
-- **Now.** The photon program lays a traced place on the plane as it is, in the isotropic radius the
-  medium is solved in. The step lays matter at `sheetSpot`, b = r / sqrt(1 - r_s / r), "where light whose
-  nearest approach is r is seen". The same sphere is two circles on one diagram.
-- **Do.** Confirm on a tracer still: a photon held at the photon sphere and matter at 1.5 r_s. Then lay
-  every light of the sheet (the photons, the front, the paths of Sheet Marks) through the measure matter
-  is laid by: isotropic rho, to r = rho (1 + r_s / (4 rho))^2, to `sheetSpot`. F9 says what that measure
-  is.
-- **Done when.** On the still the photon's circle and the well's bottom are one circle, to a line's width.
+- **The lit band was never drawn.** `flashAt` (`grid_shaders.ts`) finds a place of the sheet in the medium
+  and reads the field there. Its text compiled, with the sheet of the still, and the field it reads is
+  held by `pnpm test`; no still shows Light Front's band through it. Not checked: needs a browser.
+- **A long trail shows its corners.** A photon's trail is 16 straight pieces (`PHOTON_PIECES`), and the rim
+  is 2.8 times wider than the circle the photon sphere was drawn at: a trail of 6.5 radii cuts 3.8 px
+  inside a rim of 172.8 px at the pieces' middles, under a stroke 2 px wide. 32 pieces hold a whole turn
+  within half a percent of the rim's radius, by arithmetic; the shader's line with 32 was never compiled.
+- **The cost was not timed.** The measure adds a few multiplications to a vertex of the sheet while Light
+  Front is on, and to a vertex of the photons. Not checked: needs a browser.
+- **Done when.** On a still of the sheet from above the band's leading edge lies on the photons' front all
+  round the hole and stops at the rim, and with Front Field above 0 lies on Front Ghost's ring beyond the
+  zone. On the still the photon's circle and the well's bottom are one circle, to a line's width, along a
+  trail a whole turn long. `bench.mjs passes` gives the sheet's and the photons' passes before and after,
+  with its row in `docs/frame_cost.md`.
 
 ### B6. Small disagreements
 

@@ -44,8 +44,9 @@ import rays from './laws/rays.mjs'
 import kerr from './laws/kerr.mjs'
 import lightFront from './laws/light_front.mjs'
 import measure from './laws/measure.mjs'
+import sheetMeasure from './laws/sheet_measure.mjs'
 
-const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure]
+const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
