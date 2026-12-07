@@ -1,6 +1,6 @@
 import { SHADOW_SAMPLES } from './kerr_shadow'
-import { SHADOW_RADII } from './orbiters'
 import { RAY_IMAGE_SIDE } from './ray_image'
+import { SHADOW_RADII } from './units'
 
 // In 3D what lies nearer the camera than the nearer black hole is drawn where it is, over the holes, and
 // what lies far behind it is seen through the lens. Between the two the share seen through the lens grows

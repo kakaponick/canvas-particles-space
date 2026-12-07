@@ -22,7 +22,8 @@
 // sncndn with a fixed count), which takes the complement of the parameter, a quantity that is never written
 // as 1 less something near 1 here: it is gap / (u3 - u1) for a ray that turns, and n^2 / (2 A (A + m - u1))
 // for one that does not, both small by themselves as the ray nears the photon sphere.
-import { CRITICAL_IMPACT, carlsonRF } from './lens_trace'
+import { carlsonRF } from './lens_trace'
+import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
 
 // How many crossings a ray is followed through: the disc's direct picture, the one of light that went
 // round under the hole, and the first of the thin rings
@@ -201,5 +202,5 @@ export function discCrossings (slope: number, u: number, across: number, ahead: 
  */
 export function discShift (r: number, angularMomentum: number) {
   const radius = Math.max(r, DISC_CLOSEST_ORBIT)
-  return Math.sqrt(1 - 1.5 / radius) / (1 - Math.sqrt(0.5 / (radius * radius * radius)) * angularMomentum)
+  return Math.sqrt(1 - PHOTON_SPHERE / radius) / (1 - Math.sqrt(0.5 / (radius * radius * radius)) * angularMomentum)
 }

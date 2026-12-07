@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useParticleStore } from '../store/particle_store'
-import { toFrameScale, REFERENCE_FPS } from '../lib/particle_simulation'
+import { toFrameScale } from '../lib/particle_simulation'
+import { REFERENCE_FPS } from '../lib/units'
 import { getRenderingContext } from '../lib/particle_renderer'
 import { createScene, type Scene, type SceneInput } from '../lib/scene'
 import { watchDeviceTilt } from '../lib/device_tilt'

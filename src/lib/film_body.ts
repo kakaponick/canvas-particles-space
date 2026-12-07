@@ -18,9 +18,10 @@
 //   (redshift).
 //
 // Lengths in the space round the hole are in the hole's radii, which on the frame is the shadow's: b_c =
-// sqrt(27) / 2 r_s. The physics runs in r_s.
+// CRITICAL_IMPACT r_s. The physics runs in r_s.
 import type { CompositeSettings } from './particle_renderer'
-import { carlsonRF, CRITICAL_IMPACT } from './lens_trace'
+import { carlsonRF } from './lens_trace'
+import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
 import { sheetAroundSeen, type GridSettings } from './space_grid'
 
 export const BODY_SHAPES = ['tetrahedron', 'cube', 'octahedron', 'dodecahedron', 'icosahedron'] as const
@@ -365,7 +366,7 @@ function bisect (way: number, low: number, high: number, from: number, u: number
 // round more often than a picture can be told apart)
 function rayTo (from: number, u: number, sweep: number) {
   if (!(u > from * 1.0001)) return -1
-  if (u <= 2 / 3) {
+  if (u <= 1 / PHOTON_SPHERE) {
     // Outside the photon sphere: rays up to `reach` come at u on their way in, sweeping more the wider they
     // aim; past their nearest approach, rays between the critical one and `reach` come at it on their way out
     const reach = 1 / (u * Math.sqrt(1 - u)) * (1 - 1e-12)

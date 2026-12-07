@@ -39,7 +39,7 @@
 // third loop, stepSheet, moves what lives on the sheet, and a fourth, stepShape, what a shape holds.
 // A random number is drawn from the particle's own number and the step's, so the same seed and the same
 // steps give the same field on the same machine.
-import { SHADOW_RADII } from './orbiters'
+import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
 import { SHAPE_SIDE } from './shape_spec'
 import { FIELD_PALETTE, ORBIT_BIRTH_GLSL, REBIRTH_GLSL } from './step_birth'
 import { CHANCE_GLSL, DRAWN_GLSL, OWN_GLSL } from './step_chance'
@@ -135,8 +135,11 @@ ${STEP_DEFINES}
   // The nearest the camera a particle flying away from it is made anew, in scene units: a place at depth 0
   // has no picture
   const float NEAREST_BIRTH = 1.0;
-  // Schwarzschild radii in the radius of the shadow, sqrt(27) / 2, as the orbiting stars count them
+  // Nature's constants (units.ts): Schwarzschild radii in the radius of the shadow, as the orbiting stars
+  // count them, and the last stable orbit and the photon sphere in Schwarzschild radii
   const float SHADOW_RADII = ${SHADOW_RADII};
+  const float LAST_ORBIT = ${LAST_ORBIT.toFixed(1)};
+  const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
   // The fastest a particle is taken to move for its light, as a share of the speed of light: past it the
   // Doppler factor has no end
   const float MOST_BETA = 0.98;

@@ -13,6 +13,7 @@ import { WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_G
 import { NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { WAVES_GLSL, WAVES_MAIN } from './composite_waves'
+import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE } from './units'
 
 // The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
 // holds and the most rings of neighbouring cells a star is drawn from (the tops of Stars per Cell and Star
@@ -286,8 +287,11 @@ export const compositeFragmentShaderSource = `
   const int NEUTRON_LAYERS = ${NEUTRON_LAYERS};
   const int STARS_PER_CELL = ${STARS_PER_CELL};
   const int STAR_RINGS = ${STAR_RINGS};
-  // Impact parameter of the photon sphere, Schwarzschild radii: a ray aimed closer falls in
-  const float CRITICAL_IMPACT = 2.5980762;
+  // Nature's constants (units.ts), in Schwarzschild radii: the impact parameter of the photon sphere, under
+  // which a ray falls in, the photon sphere and the last stable orbit
+  const float CRITICAL_IMPACT = ${CRITICAL_IMPACT};
+  const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
+  const float LAST_ORBIT = ${LAST_ORBIT.toFixed(1)};
   // Farthest a traced ray reads the scene, in units of the projection: near the direction straight behind
   // the camera the stereographic plane runs off to infinity
   const float TRACE_FAR = 64.0;

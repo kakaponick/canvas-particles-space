@@ -28,7 +28,7 @@ const ENTRY = 'scene.ts'
 // The laws: what moves matter and light, and the ground it all stands on. A law knows nothing of the show
 const LAWS = {
   'the ground: numbers, colours, the camera, a copy of a scene': [
-    'random.ts', 'scene_color.ts', 'camera_pose.ts', 'state_copy.ts', 'base_speed.ts'
+    'units.ts', 'random.ts', 'scene_color.ts', 'camera_pose.ts', 'state_copy.ts', 'base_speed.ts'
   ],
   'the bodies: a hole on the screen, the pair, the stars, the ringing': [
     'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts'

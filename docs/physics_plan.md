@@ -88,7 +88,6 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`a_checks.md`** | | | |
-| A1 | One home for nature's constants | | `units.ts`, its importers |
 | A2 | `pnpm test`: the main thread's laws in Node | | `scripts/`, `package.json`, CLAUDE.md |
 | A3 | Shaders compile, mirrors agree, from the shell | | `scripts/` |
 | A4 | `space.measure()`: the scene's state in numbers | | `scene.ts`, `scene_api.ts` |

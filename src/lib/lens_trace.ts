@@ -7,9 +7,8 @@
 // Lengths are in Schwarzschild radii and u is 1 / the camera's distance. The picture is a stereographic
 // projection around the hole: a direction theta from the hole lies 2F tan(theta / 2) from it on the screen,
 // which keeps stars round and puts every direction but the one straight behind the camera on the plane.
+import { CRITICAL_IMPACT } from './units'
 
-// Impact parameter of the photon sphere: a ray aimed closer falls in, and that is the shadow's edge
-export const CRITICAL_IMPACT = Math.sqrt(27) / 2
 // The nearest the camera may stand, outside the photon sphere at 1.5
 export const CLOSEST_CAMERA = 2
 const FARTHEST_CAMERA = 1e5

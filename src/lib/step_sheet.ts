@@ -18,7 +18,7 @@ export const SHEET_STEP_GLSL = `  // ---- Particles on Sheet: matter that lives 
   // photon sphere of the hole the well is drawn for, or the surface of a star in its stead
   vec2 sheetWell () {
     float width = u_sheetWell.x / max(u_ride.z * s_holeRadius, 0.000001);
-    float bottom = 1.5 / SHADOW_RADII;
+    float bottom = PHOTON_SPHERE / SHADOW_RADII;
     if (u_sheetWell.w >= 1.0) {
       // The star's radius is the nearest approach of light seen grazing its surface (sheetDent)
       float x = 1.0 / u_sheetWell.w;
@@ -32,7 +32,7 @@ export const SHEET_STEP_GLSL = `  // ---- Particles on Sheet: matter that lives 
   vec2 sheetSpot (vec2 at, float width) {
     float r = length(at);
     if (r <= 0.000001) return vec2(0.0);
-    float own = max(r / width, 1.5 / SHADOW_RADII);
+    float own = max(r / width, PHOTON_SPHERE / SHADOW_RADII);
     float seen = own / sqrt(max(1.0 - 1.0 / (SHADOW_RADII * own), 0.000001));
     return at * (seen * width * s_holeRadius / r);
   }
@@ -61,7 +61,7 @@ export const SHEET_STEP_GLSL = `  // ---- Particles on Sheet: matter that lives 
   // Viscosity winds it in; below 1 it falls in on an ellipse, at 0 straight down the well
   void sheetBirth (float alpha) {
     vec2 well = sheetWell();
-    float inner = max(3.0 / SHADOW_RADII, well.y * 1.2);
+    float inner = max(LAST_ORBIT / SHADOW_RADII, well.y * 1.2);
     float outer = max(s_gravityReach / max(s_holeRadius, 0.000001), inner * 1.5);
     float r = mix(inner, outer, chance());
     float angle = chance() * TWO_PI;

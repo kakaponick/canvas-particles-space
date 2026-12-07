@@ -4,7 +4,7 @@
 // film server's browser brings) or onto one contact sheet an agent can look at before it renders.
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { useParticleStore } from '../store/particle_store'
-import { REFERENCE_FPS } from './particle_simulation'
+import { REFERENCE_FPS } from './units'
 import { getRenderingContext } from './particle_renderer'
 import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
 import { copyState, putState, type StateCopy } from './state_copy'

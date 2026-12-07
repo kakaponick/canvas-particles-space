@@ -77,7 +77,6 @@ Sources: light 2.13 (inferred: confirm first), light 2.14.
 
 Sources: step 2.12, step 2.13, bodies 1.4, light 1.2, light 1.8.
 
-- `climbed` counts r_s with `2.6`: `SHADOW_RADII`, after A1.
 - `stepSheet` holds the speed under `MOST_BETA * light` while the other loops let the speed a body's own
   clock counts grow without limit. Find what the hold hides (a piece too long near the hole), fix that,
   and drop the hold.

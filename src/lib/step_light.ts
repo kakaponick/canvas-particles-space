@@ -22,10 +22,10 @@ export const LIGHT_WELL_GLSL = `  // What the climb out of a hole's well does to
   // is "shadow" across (the same unit). It keeps (1 - r_s / r)^2 of its light, for a body at rest there, to
   // the power of Redshift, which this gives; and it arrives sqrt(1 - r_s / r) times redder, to the power of
   // Redshift, so what nears a horizon reddens as it fades: those doublings of its frequency, held at four,
-  // are added to the stroke's shift. The shadow's radius is 2.6 Schwarzschild radii, nature's. Both come of
-  // one climb, and at Redshift 1 the light is its square, with no power taken
+  // are added to the stroke's shift. The shadow's radius is SHADOW_RADII Schwarzschild radii, nature's. Both
+  // come of one climb, and at Redshift 1 the light is its square, with no power taken
   float climbed (float dist, float shadow) {
-    float climb = max(1.0 - shadow / (2.6 * max(dist, 0.000001)), 0.0);
+    float climb = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
     strokeShift += s_redshift * 0.5 * log2(max(climb, 0.004)) * s_shiftTint;
     float kept = climb * climb;
     if (s_redshift != 1.0) kept = pow(climb, 2.0 * s_redshift);
@@ -39,7 +39,7 @@ export const LIGHT_WELL_GLSL = `  // What the climb out of a hole's well does to
   // Inside that ring the gas plunges faster than it cools and is taken to keep its heat. The law's powers
   // are sums of logarithms here, since what reads it wants the logarithm (heated)
   float discHeat (float dist, float shadow) {
-    float x = max(dist * SHADOW_RADII / (3.0 * shadow), 49.0 / 36.0);
+    float x = max(dist * SHADOW_RADII / (LAST_ORBIT * shadow), 49.0 / 36.0);
     return -0.75 * log2(x) + 0.25 * log2(1.0 - inversesqrt(x)) - log2(0.48787);
   }
 

@@ -12,7 +12,7 @@
 // strongest as the two become one, and from then on it is the ringing of the hole they leave: a spinning
 // one, which rings higher and longer than a hole that formed alone, as an oval that keeps turning the way
 // the two circled.
-import { LIGHT_SPEED, SHADOW_RADII } from './orbiters'
+import { LIGHT_SPEED, SHADOW_RADII } from './units'
 
 // How far the pair's wave moves the sky, in main hole radii times the gap in them, for a second hole of
 // the main one's mass: the quadrupole formula's strain h = 4 G^2 m1 m2 / (c^4 a D) of a pair a apart moves

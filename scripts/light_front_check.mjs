@@ -6,7 +6,31 @@
 // out. The field's arrival time along the ray is compared with the ray's own, and its delay over the straight
 // distance with the weak-field Shapiro delay of one way, rs ln(4 rF rP / b²) (n = 1 + rs / r along the
 // straight line), which is half the radar echo's 2 rs ln(4 rF rP / b²), the round trip.
-import { createFrontField, frontIndex, FRONT_RS, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII } from '../src/lib/light_front.ts'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+// The module imports nature's constants (units.ts) without an extension, which Node does not resolve: it is
+// bundled with the esbuild Vite carries, as the audit does (audit.mjs of the space-scene skill)
+async function load () {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+  const fromRoot = createRequire(path.join(root, 'package.json'))
+  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'light-front-')), 'light_front.mjs')
+  try {
+    await esbuild.build({
+      entryPoints: [path.join(root, 'src', 'lib', 'light_front.ts')],
+      bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
+    })
+    return await import(pathToFileURL(out).href)
+  } finally {
+    fs.rmSync(path.dirname(out), { recursive: true, force: true })
+  }
+}
+
+const { createFrontField, frontIndex, FRONT_RS, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII } = await load()
 
 const flash = Number(process.argv[2] ?? 10)
 const impact = Number(process.argv[3] ?? 1.5)

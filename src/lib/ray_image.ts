@@ -7,7 +7,7 @@
 // that plane. With u = r_s / r along the ray and phi the angle swept from the camera's direction the ray
 // obeys u'' + u = 1.5 u^2, (u')^2 = 1 / b^2 - u^2 + u^3, from u = 0; the primary image is the ray that passes
 // through u = r_s / r at phi = psi, with no turn round the hole. A ray with b below the photon sphere's
-// (sqrt(27) / 2, the shadow's edge) ends in the horizon and shows what stands in front of and beside the
+// (CRITICAL_IMPACT, the shadow's edge) ends in the horizon and shows what stands in front of and beside the
 // hole inside the shadow's disc; one above it has a nearest point and shows what lies behind.
 //
 // Straight light would show the point at b0 = r sin(psi), and the lens adds delta = b - b0 >= 0. Far from the
@@ -28,7 +28,8 @@
 // 0.499, 0.500 r_s at 10, 100, 1000 r_s; in front (psi 5 degrees) 0.00008 r_s.
 //
 // Lengths here are in Schwarzschild radii.
-import { CRITICAL_IMPACT, carlsonRF } from './lens_trace'
+import { carlsonRF } from './lens_trace'
+import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
 
 // The texture unit the table is bound to, for the field's step and the line programs
 export const RAY_IMAGE_TEXTURE_UNIT = 20
@@ -92,7 +93,7 @@ export function rayImpact (u: number, psi: number) {
   const most = 1 / (u * Math.sqrt(Math.max(1 - u, 1e-12)))
   const edge = Math.asin(Math.min(CRITICAL_IMPACT / most, 1))
   let low = 0
-  let high = u < 2 / 3 ? Math.PI - edge : edge
+  let high = u < 1 / PHOTON_SPHERE ? Math.PI - edge : edge
   let missLow = -psi
   // The winding ray's sweep has no end: any miss above a half turn stands in for it
   let missHigh = 4

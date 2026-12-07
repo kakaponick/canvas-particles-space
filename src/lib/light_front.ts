@@ -20,6 +20,7 @@
 // What it hands the renderer is the delay, T less the straight distance, in throat radii: small and smooth,
 // so a half float holds it and linear filtering reads it between the nodes; the grid vertex shader adds the
 // straight distance back, worked out exactly.
+import { SHADOW_RADII } from './units'
 
 // The field's nodes: angles from the flash's side over 0..π, and radii out from the innermost one. What the
 // time of a solve holds them to (light_front_check.mjs prints both)
@@ -27,7 +28,7 @@ export const FRONT_FIELD_ANGLES = 112
 export const FRONT_FIELD_RADII = 192
 
 // The Schwarzschild radius in throat radii, and the horizon's isotropic radius
-export const FRONT_RS = 2 / (3 * Math.sqrt(3))
+export const FRONT_RS = 1 / SHADOW_RADII
 const HORIZON = FRONT_RS / 4
 
 // The innermost radius solved, in throat radii: inside the photon sphere (rs (2 + √3) / 4, 0.359), where no

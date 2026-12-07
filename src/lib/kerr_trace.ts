@@ -21,6 +21,7 @@
 // the shadow) is a short smooth path with no closed form worth its cases (the roots are complex there, and
 // rays that never cross the equator live only there), so it is stepped: 24 Runge-Kutta steps of a point on
 // the unit sphere, which has no trouble at the poles.
+import { SHADOW_RADII } from './units'
 
 const PI = Math.PI
 const HALF_PI = 0.5 * Math.PI
@@ -621,7 +622,7 @@ function photonOrbit (r: number, a: number) {
 export function shadowCurve (spin: number, incl: number, u: number, chiSamples: number, out: Float32Array) {
   const rr = 2 / u
   if (spin < 1e-6) {
-    const edge = Math.asin(Math.min(1, Math.sqrt(27 * (1 - 2 / rr)) / rr))
+    const edge = Math.asin(Math.min(1, SHADOW_RADII * u * Math.sqrt(1 - u)))
     for (let k = 0; k < chiSamples; k++) out[k] = edge
     return
   }

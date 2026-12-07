@@ -21,6 +21,7 @@
 import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
+import { LEAST_CAPTURE, LIGHT_SPEED, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // The most stars (the top of the Orbiting Stars' Count): the main thread integrates each every frame
 export const MAX_ORBITERS = 128
@@ -38,17 +39,9 @@ const SHORTEST_TRACE = 0.05
 // still closes its stretch
 export const STRETCH_SECONDS = 0.016
 
-// Schwarzschild radii in the radius of the shadow, sqrt(27) / 2
-export const SHADOW_RADII = 2.598
-// The speed of light on screen, in short screen sides per second
-export const LIGHT_SPEED = 1.2
 // Longest step of the integrator, in rs / c; a frame is split into as many as it takes, up to the cap
 const MAX_STEP = 0.12
 const MAX_STEPS = 24
-// The nearest the horizon a star is taken, in Schwarzschild radii, while there is a horizon at all: there
-// (1 - 1 / r)^2 of its light is left, under one step of the 8 bits it is drawn in, and by a far clock it
-// would take for ever to come closer
-const LEAST_CAPTURE = 1.05
 const DEGREE = Math.PI / 180
 // How the orbits are made and held, beyond their number, size and pace: the Fine Tuning of the Orbiting
 // Stars and the stars' part of the Photon Ring's. Made once with the scene, which fills it in every frame
@@ -206,7 +199,7 @@ function spawnOrbiter (
     momentumSq = apocentre * pericentre / (apocentre + pericentre)
   } else if (circle) {
     // The pull is the centripetal force: L^2 = GM r^2 / (r - 1.5 rs)
-    momentumSq = 0.5 * apocentre * apocentre / (apocentre - 1.5)
+    momentumSq = 0.5 * apocentre * apocentre / (apocentre - PHOTON_SPHERE)
   } else {
     // The potential is the same at both ends: GM (1 / rp - 1 / ra) over the difference of what L^2 multiplies
     momentumSq = (0.5 / pericentre - 0.5 / apocentre) /

@@ -4,8 +4,8 @@
 //
 // It is pasted into the composite fragment shader after KERR_GLSL, whose kerrSin and kerrCos (series, good
 // to float precision within a quarter turn) it takes in place of the GPU's own sin and cos, and which already
-// has PI, CRITICAL_IMPACT and carlsonRF. Every loop has a fixed count: DISC_MEANS steps of the chain of means,
-// DISC_CROSSINGS crossings.
+// has PI, nature's constants (CRITICAL_IMPACT, PHOTON_SPHERE, LAST_ORBIT) and carlsonRF. Every loop has a
+// fixed count: DISC_MEANS steps of the chain of means, DISC_CROSSINGS crossings.
 import { DISC_CLOSEST_ORBIT, DISC_CROSSINGS, DISC_MEANS } from './disc_trace'
 
 export const DISC_GLSL = `
@@ -128,7 +128,7 @@ export const DISC_GLSL = `
   // angular momentum "l" about the orbit's axis (discShift)
   float discShift (float r, float l) {
     float radius = max(r, DISC_CLOSEST_ORBIT);
-    return sqrt(1.0 - 1.5 / radius) / (1.0 - sqrt(0.5 / (radius * radius * radius)) * l);
+    return sqrt(1.0 - PHOTON_SPHERE / radius) / (1.0 - sqrt(0.5 / (radius * radius * radius)) * l);
   }
 
   // The heat of a thin disc's gas "r" Schwarzschild radii from the hole, in doublings of the disc's hottest
@@ -137,7 +137,7 @@ export const DISC_GLSL = `
   // faster than it cools. Its powers are sums of logarithms here, which a pixel of the disc takes one power
   // of two of. The field's step holds the same law for matter in orbit (discHeat in field_step.ts)
   float discHeat (float r) {
-    float x = max(r / 3.0, 49.0 / 36.0);
+    float x = max(r / LAST_ORBIT, 49.0 / 36.0);
     return -0.75 * log2(x) + 0.25 * log2(1.0 - inversesqrt(x)) - log2(0.48787);
   }
 `

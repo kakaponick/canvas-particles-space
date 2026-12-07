@@ -6,6 +6,7 @@ import type { RingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
 import type { ShapeTable } from './shape_spec'
+import { REFERENCE_FPS } from './units'
 
 // A shape the field gathers into (Shape, stepShape in field_step.ts), as a step reads it. The step takes it
 // in vec4s of its own (u_shape) rather than in its numbers, which a card keeps a whole vec4 apiece
@@ -82,9 +83,6 @@ export function createShapeStep (): ShapeStep {
     core: 1
   }
 }
-
-// Simulation runs in 60 Hz frame units: speeds and forces are tuned per 1/60 s
-export const REFERENCE_FPS = 60
 
 // Longest step one frame may advance, so a stall does not teleport the field
 const MAX_FRAME_SCALE = 6

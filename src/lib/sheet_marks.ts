@@ -29,6 +29,7 @@ import { FRONT_RS, frontIndex } from './light_front'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 import type { GridSettings } from './space_grid'
+import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // Points a line is drawn through, and the rows of the table the renderer uploads: a texel a point, its place
 // on the plane in throat radii (x along the plane's first direction, y along its second), its depth below the
@@ -424,9 +425,6 @@ export function markPoint (table: Float32Array, row: number, share: number, out:
 // ---------------------------------------------------------------------------------------------------------
 // The drag's rate
 
-// The shadow in Schwarzschild radii (orbiters.ts and the field step hold the same)
-const SHADOW_RADII = 2.598
-
 /**
  * The angle a second the scene's frame dragging carries matter round at `distance` from a hole whose shadow
  * is `shadow` across (the same unit, CSS pixels), for a spin and Frame Drag of 1, with the field's speed of
@@ -447,7 +445,7 @@ export function dragRate (distance: number, shadow: number, light: number, dragF
  * that distance is seen (sheetSpot in field_step.ts), b = r / sqrt(1 - r_s / r), solved for r
  */
 export function sheetDistance (seen: number, width: number): number {
-  const lowest = 1.5 / SHADOW_RADII
+  const lowest = PHOTON_SPHERE / SHADOW_RADII
   if (!(seen > 1)) return lowest * width
   let low = lowest
   let high = Math.max(seen, lowest)
@@ -484,7 +482,7 @@ function orbitRate (distance: number, schwarzschild: number, light: number, rela
 export function lineRate (foot: number, shadow: number, light: number, holeTurn: number, sense: number, relativity: number, orbit: Float64Array | null = null): number {
   if (!(shadow > 0)) return 0
   const schwarzschild = shadow / SHADOW_RADII
-  const last = 3 * schwarzschild
+  const last = LAST_ORBIT * schwarzschild
   const held = Math.max(foot, 0.9 * last)
   const round = orbitRate(held, schwarzschild, light, relativity)
   if (orbit) orbit[0] = round

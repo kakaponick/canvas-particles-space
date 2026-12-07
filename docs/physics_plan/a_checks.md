@@ -1,24 +1,8 @@
 # A. Checks: a law is a number a script tests
 
 Nothing in the repository tests a law today: `package.json` has no `test`, the build does not compile a
-shader, and an agent reads the physics off pixels. These four packages change no picture. They come first
+shader, and an agent reads the physics off pixels. These packages change no picture. They come first
 because every later package names its `Done when` in the numbers they give.
-
-### A1. One home for nature's constants
-
-Sources: bodies 3.1, light 3.4, step 2.12.
-
-- **Now.** `SHADOW_RADII = 2.598` in `orbiters.ts`, a private copy in `sheet_marks.ts`,
-  `CRITICAL_IMPACT = 2.5980762` in `webgl_shaders.ts`, `Math.sqrt(27) / 2` in `lens_trace.ts`, a bare `2.6`
-  in `climbed` (`field_step.ts`). `LIGHT_SPEED` lives in `orbiters.ts`, `REFERENCE_FPS` in
-  `particle_simulation.ts`. `HORIZON_GONE` (`scene.ts`) and `LEAST_CAPTURE` (`orbiters.ts`) are one number,
-  1.05, with one meaning. The last stable orbit is a bare `3.0` and the photon sphere a bare `1.5`.
-- **Target.** One module, `src/lib/units.ts`: `SHADOW_RADII = Math.sqrt(27) / 2`, `LIGHT_SPEED`,
-  `REFERENCE_FPS`, `LEAST_CAPTURE`, `LAST_ORBIT = 3` and `PHOTON_SPHERE = 1.5` (Schwarzschild radii, no
-  spin), each with the law it comes from. Every other file imports it; a GLSL text takes the number by
-  interpolation, as `field_step.ts` already takes `SHADOW_RADII`.
-- **Done when.** `grep -nE "2\.598|2\.5980|2\.6 \*|sqrt\(27\)" src/lib` finds `units.ts` alone, and
-  `HORIZON_GONE` is gone.
 
 ### A2. `pnpm test`: the laws of the main thread, in Node
 

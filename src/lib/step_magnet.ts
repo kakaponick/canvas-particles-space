@@ -72,7 +72,7 @@ export const MAGNET_GLSL = `  // The magnetic field round the main hole (Magneti
     vec3 line = outward * lean.x + rise * lean.y;
 
     float schwarzschild = shadow / SHADOW_RADII;
-    float last = 3.0 * schwarzschild;
+    float last = LAST_ORBIT * schwarzschild;
     float held = max(foot, 0.9 * last);
     float orbit = circularSpeed(held, pullAt(held, shadow, unitScale), light) / held * s_orbitSense;
     float rate = mix(s_magnetTurn * light / schwarzschild, orbit, smoothstep(0.9 * last, 1.1 * last, foot));

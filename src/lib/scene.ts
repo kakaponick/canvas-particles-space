@@ -4,7 +4,7 @@
 // a film (film_render.ts) calls it in a plain loop with a fixed step. Everything a frame depends on arrives
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
 // draws the same frames.
-import { REFERENCE_FPS, createParticleField, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings } from './particle_simulation'
+import { createParticleField, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings } from './particle_simulation'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable } from './ray_image'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
@@ -26,9 +26,10 @@ import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './f
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { BASE_SPEED_MAX } from './base_speed'
-import { LIGHT_SPEED, SHADOW_RADII, clearOrbiters, createOrbitTuning, createOrbiters, stepOrbiters } from './orbiters'
+import { clearOrbiters, createOrbitTuning, createOrbiters, stepOrbiters } from './orbiters'
 import { createPair, precessPair, precessed, stepPair } from './companion'
-import { CLOSEST_CAMERA, CRITICAL_IMPACT, cameraFor, einsteinRatioAt, shadowAngle } from './lens_trace'
+import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, shadowAngle } from './lens_trace'
+import { CRITICAL_IMPACT, LEAST_CAPTURE, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } from './units'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
@@ -39,10 +40,6 @@ import type { ShapeTable } from './shape_spec'
 // The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
 // turns by this many radians at Dust Swirl 1
 const TITLE_REFERENCE_GRAVITY = 1
-// In 3D the horizon's sphere takes what comes this near, in Schwarzschild radii, however small Horizon
-// makes it: there (1 - 1 / 1.05)^2, a fifth of a percent, of a particle's light is left (Gravity Redshift),
-// under one step of the picture's 8 bits, and a far camera's clock (Far Clock) would hold it there for ever
-const HORIZON_GONE = 1.05
 // Where a neutron star's flowed plasma wraps, in cells of its coarsest veins (see neutronFlowed)
 const FLOW_WRAP = 4096
 const TITLE_REFERENCE_ORBIT = 40
@@ -1253,9 +1250,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // What a hole takes. The flat mode sees the field as if in the hole's plane, and takes what is seen to
     // cross the circle that fits the shadow's outline, as large as it draws it. In 3D the surface of no
     // return is the horizon's sphere, the shadow's radius over SHADOW_RADII, times Horizon, never smaller
-    // than HORIZON_GONE while there is one: what stands in front of the hole is seen against the shadow
+    // than LEAST_CAPTURE while there is one: what stands in front of the hole is seen against the shadow
     // down to there, fading. A planet's surface takes what reaches it
-    const sphere = state.horizonScale > 0 ? Math.max(state.horizonScale, HORIZON_GONE) / SHADOW_RADII : 0
+    const sphere = state.horizonScale > 0 ? Math.max(state.horizonScale, LEAST_CAPTURE) / SHADOW_RADII : 0
     settings.companionCapture = threeD ? companionRadius * sphere : companionRadius * state.horizonScale * companionShape.radius * flatCompanionScale
     settings.holeRadius = horizon
     settings.captureRadius = threeD ? horizon * Math.max(sphere, planetAt) : captureRadius * shadowShape.radius * flatHoleScale

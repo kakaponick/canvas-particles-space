@@ -2247,7 +2247,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                distance from its middle (0.4); "spin": [across, along, up] degrees it is turned
                                about its own directions (along points out of the hole); "pace" the r_s / c of
                                the camera's clock its fall runs through in a second of the film (1; 0 holds it
-                               still; the hole's radius is sqrt(27)/2 = 2.6 r_s); "pieces" each face
+                               still; the hole's radius is 2.6 r_s); "pieces" each face
                                triangle's sides are cut into (${BODY_PIECES}, up to ${MAX_PIECES}), so it bends.
                                From when it appears, every point falls from rest on its own radial line (the
                                radial geodesic of a Schwarzschild hole): it lengthens toward the hole and

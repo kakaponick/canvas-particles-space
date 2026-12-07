@@ -349,6 +349,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Finding every copy of a constant before it got one home (2026-12-08)
+- Wanted / got: every copy of the shadow's radius in Schwarzschild radii, by the grep its package gave (the
+  digits `2.598`, `2.6 *`, the root of 27); it finds five, and three more stood in other forms: the inverse as
+  `0.3849002` (the sheet's rings, `grid_shaders.ts`) and as `2 / (3 * Math.sqrt(3))` (`FRONT_RS`,
+  `light_front.ts`), and four times the square inside a root, `Math.sqrt(27 * (1 - 2 / rr))`
+  (`kerr_trace.ts`). The photon sphere stood as `2 / 3`, one over it, in `ray_image.ts` and `film_body.ts`.
+- Cause: a number is copied in the form the formula at hand wants, and a grep for its digits finds one form.
+- Now: before a number gets a name, grep its inverse, its square and its small multiples to four digits, and
+  read the modules whose header states the law. Still missing: a check of `pnpm lint` that refuses the
+  numbers of `units.ts`, in those forms, anywhere else in `src/lib`.
+- Where: `src/lib/units.ts`; `docs/physics_plan/g_structure.md`, G9.
+
 ### A title track's first key showed from the film's first frame (2026-12-07)
 - Wanted / got: a scratch film that opens on its `settings.titleText` and changes its words at second 1
   (`"tracks": { "titleText": [[1, "ВТОРОЙ"]] }`), to check the opening words on the first frame; the still at

@@ -1,6 +1,7 @@
 import { FRONT_FIELD_ANGLES, FRONT_FIELD_RADII } from './light_front'
 import { SHEET_GLSL } from './sheet_glsl'
 import { STROKE_REACH } from './stroke_shaders'
+import { SHADOW_RADII } from './units'
 
 // The space sheet (space_grid.ts), drawn over the finished frame: the surface of SHEET_GLSL seen through its
 // pose. Lengths on the sheet are in the plane's units, places on the screen in CSS pixels
@@ -81,7 +82,7 @@ ${SHEET_GLSL}
   // The radius of ring k of the n the sheet is drawn with, at k / (n + 1) of the way down the well, so the
   // rings are its contour lines. dent() turned inside out gives it: a share of the depth is a slowing of
   // time, 1 - sqrt(1 - rs / nearest), and light that comes that near is seen at
-  // b = nearest / sqrt(1 - rs / nearest), with the shadow's edge at sqrt(27) / 2 rs
+  // b = nearest / sqrt(1 - rs / nearest), with the shadow's edge at SHADOW_RADII rs (units.ts)
   // For a well drawn toward curved space (Well Shape) the contour is found by halving, out to four times the
   // sheet's edge
   float contour (float k) {
@@ -98,7 +99,7 @@ ${SHEET_GLSL}
     }
     float kept = 1.0 - k / (u_rings.x + 1.0) / 2.3660254;
     float sunk = 1.0 - kept * kept;
-    return u_sheetWell.x * 0.3849002 / (sunk * kept);
+    return u_sheetWell.x / (${SHADOW_RADII} * sunk * kept);
   }
 
   // A hole's light on the sheet a distance from it, for a light that falls to half at "reach": 1 at the
