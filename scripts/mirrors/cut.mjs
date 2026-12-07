@@ -1,5 +1,5 @@
 // A GLSL function cut out of a shader's text by its name, with all it reads: what a mirror runs by itself
-// (rows.mjs), in Node (glsl_run.mjs, `pnpm test`) or on the graphics card (scripts/lab.mjs mirrors).
+// (rows.mjs), in Node (glsl_run.mjs, `pnpm test`); a page can hand the same text to the graphics card.
 //
 // cutFunction finds the function in the text the driver is given (a whole program's source, so a law is
 // found wherever its part lives), and takes with it what it names, and what those name: the functions it
@@ -34,7 +34,7 @@ function settle (text) {
       const asked = /^(!?)\s*defined\s*\(?\s*(\w+)\s*\)?$/.exec(rest)
       if (asked) return defined.has(asked[2]) !== (asked[1] === '!')
       if (/^[01]$/.test(rest)) return rest === '1'
-      throw new Error(`the lab cannot settle "#${word} ${rest}": it reads #ifdef, #ifndef and #if defined(NAME)`)
+      throw new Error(`the cut cannot settle "#${word} ${rest}": it reads #ifdef, #ifndef and #if defined(NAME)`)
     }
     if (word === 'ifdef' || word === 'ifndef' || word === 'if') {
       const on = kept() && test()

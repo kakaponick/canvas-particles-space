@@ -5,8 +5,8 @@
 // - in doubles, where the two say one thing to a millionth (SAID): a constant or a step changed on one
 //   side shows here first;
 // - as a card under Direct3D works it out, in 32-bit floats and with that compiler's polynomials for asin,
-//   acos and atan, within the row's own tolerance. This is a model of the card. `node scripts/lab.mjs
-//   mirrors` runs the same rows on the card itself.
+//   acos and atan, within the row's own tolerance. This is a model of the card: nothing runs the rows on
+//   a card yet (docs/physics_plan/a_checks.md, A3).
 import { cutFunction, words } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { SAID, gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'

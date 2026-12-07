@@ -12,8 +12,8 @@
 //                                  out in their stead (Abramowitz and Stegun 4.4.45 and 4.4.47), good to
 //                                  0.00007 and 0.00001, so that asin(0) is 0.0000675
 // The second is a model of the card, not the card: its sine, logarithm and power are JavaScript's rounded
-// to a float, where a card's own differ in the last digit. `node scripts/lab.mjs mirrors` runs the same
-// rows on the card itself.
+// to a float, where a card's own differ in the last digit. No check on master runs the rows on a card: the
+// lab that would is written and unrun (docs/physics_plan/a_checks.md, A3).
 
 export const CARD = { single: true, direct3d: true }
 
