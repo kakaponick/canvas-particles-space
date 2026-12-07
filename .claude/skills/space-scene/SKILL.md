@@ -30,9 +30,10 @@ These words carry the rest of this skill, of `references/` and of the guides.
   still draws nothing, and a camera that moves streaks the trails without lighting them.
 - **radii**: black hole radii, the unit of every length round the hole (CLAUDE.md); knobs.md, "The unit
   everything is measured in", converts them to Schwarzschild radii.
-- **the real thing** (**1×**): a knob whose 1 is nature's value. No field of `describe` marks one: some
-  hints and descriptions say it in words ("1 = real"), and knobs.md, "Nature and its stand-ins", lists
-  every law at nature's values beside the ones a stand-in draws.
+- **the real thing** (**1×**): a knob whose 1 is nature's value. `describe` marks one by its `real`
+  field: nature's value where a law gives one, `none` for a stand-in that has none, absent for the
+  picture's own measures and for what is not settled. knobs.md, "Nature and its stand-ins", lists every
+  law at nature's values beside the ones a stand-in draws.
 
 ## The loop
 
@@ -171,7 +172,7 @@ old scene and reject keys the code already has. Films, scripts and docs are read
 | The task | Where |
 |---|---|
 | A key's range, step, default and options, its hint and what it means at length | `describe` with a filter word |
-| A key's unit and nature's value | no field of `describe`: its hint and description, in words, where they say them; [references/knobs.md](references/knobs.md), "The unit everything is measured in" and "Nature and its stand-ins" |
+| A key's unit, nature's value, the settings and the mode it needs to act | the `unit`, `real`, `gate` and `mode` fields of `describe`, printed by `space_describe` beside each key; one pane of the panel at a time by its `category` (`space.mjs describe --category black-hole`, `window.space.describe({ category, fields })` on the page); [references/knobs.md](references/knobs.md), "The unit everything is measured in" and "Nature and its stand-ins", for how they go together |
 | Which knobs belong to a law, how they act on each other, its gate and traps | [references/knobs.md](references/knobs.md), the section of the law |
 | The craft of a film that reads: shots, the camera's moves, captions, timing, the particles on the sheet | [references/films.md](references/films.md) |
 | A YouTube film: its poster, planned before the timeline | [references/poster.md](references/poster.md) |

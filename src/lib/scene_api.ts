@@ -8,13 +8,10 @@
 // screenshots with that tool.
 import { useParticleStore, type ParticleColor, type ParticleState } from '../store/particle_store'
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
-import {
-  ALL_SETTING_KEYS, COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, fail, findPreset,
-  parseSettings, pickKeys, sliderName, type Patch
-} from './agent_values'
+import { ALL_SETTING_KEYS, SETTING_KEYS, fail, findPreset, parseSettings, pickKeys, type Patch } from './agent_values'
+import { describeSettings, type DescribeQuery } from './describe_settings'
 import { openingControl } from './opening'
 import { FILM_GUIDE, filmPictures, planFilm } from './film'
-import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
 import { FRACTAL_SCRIPT_GUIDE, SCRIPT_GUIDE, writeFilm, writeFractal } from './film_script'
 import { playFromAddress, playInScene, sceneFilmTime, stopInScene, type SceneFilmOptions } from './film_in_scene'
 import { cancelFilm, filmProgress, previewFilm, renderFilm, type PreviewOptions, type RenderOptions } from './film_render'
@@ -22,14 +19,16 @@ import { FRACTAL_GUIDE } from './fractal'
 import { checkFractal, previewFractal, renderFractal } from './fractal_render'
 import { REEL_GUIDE, isReel } from './reel'
 import { checkReel, previewReel, renderReel, type ReelOptions } from './reel_render'
-import { SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from './setting_descriptions'
-
-// Defaults of the switches that are kept per device and so are not in the Default preset
-const DEVICE_TOGGLE_DEFAULTS: Record<string, boolean> = { fpsCounter: false }
 
 const HELP = `window.space: the scene for agents. Every call returns plain JSON-safe data; errors are thrown with a reason.
-  describe(filter?)        simulation settings: key, label, value, default, range, description; sliders (a choice
-                           lists its options), switches, colours, shapes, texts
+  describe(query?)         simulation settings: sliders (a choice lists its options), switches, colours, shapes,
+                           texts. A slider has key, label, value, default, min, max, step, unit (the answer's "units"
+                           says what each counts), category (its pane of the Settings panel), hint, description, and
+                           where they are known: real (nature's value; "none" for a stand-in that has none), gate
+                           (the settings that must be on for it to act: "a|b" either, "!a" off) and mode ("3d" or
+                           "flat", the one mode it acts in). With no query it is every setting, over 100 000 tokens:
+                           ask for a part with { category: 'black-hole', keys: ['frameDrag'], text: 'ring',
+                           fields: ['key', 'unit', 'real', 'default'] }, any of them; a word alone is { text }
   get(keys?) / set(patch) / reset(keys?)    read, change (one batch, values clamped to range), back to defaults
   pause() / play()         freeze or run the whole scene
   preset.list() / preset.apply(name)        simulation presets, each with the settings it sets apart from Default
@@ -74,41 +73,15 @@ function presetChanges (settings: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(settings).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(base[key])))
 }
 
-const matches = (filter: string | undefined, ...texts: string[]) =>
-  filter === undefined || texts.some(text => text.toLowerCase().includes(filter.toLowerCase()))
-
 // Simulation settings
 
-// What each setting means at length (setting_descriptions.ts), by its key
-const settingText = SIMULATION_SETTING_DESCRIPTIONS as Record<string, string>
-const colorText = SIMULATION_COLOR_DESCRIPTIONS as Record<string, string>
-const shapeText = SIMULATION_SHAPE_DESCRIPTIONS as Record<string, string>
-const wordsText = SIMULATION_TEXT_DESCRIPTIONS as Record<string, string>
-
-function describeSettings (filter?: string) {
-  const state = useParticleStore.getState() as unknown as Record<string, unknown>
-  const defaults = DEFAULT_PRESET.settings as unknown as Record<string, unknown>
-  const sliders = Object.entries(SLIDERS)
-    .filter(([key, spec]) => matches(filter, key, sliderName(spec), settingText[key]))
-    .map(([key, spec]) => ({ key, label: sliderName(spec), value: state[key], default: defaults[key], min: spec.min, max: spec.max, step: spec.step, ...(spec.options ? { options: spec.options } : {}), hint: spec.hint, description: settingText[key] }))
-  const toggles = Object.entries(TOGGLES)
-    .filter(([key, description]) => matches(filter, key, description))
-    .map(([key, description]) => ({ key, value: state[key], default: defaults[key] ?? DEVICE_TOGGLE_DEFAULTS[key], description }))
-  const colors = Object.entries(COLORS)
-    .filter(([key, spec]) => matches(filter, key, sliderName(spec), colorText[key]))
-    .map(([key, spec]) => ({ key, label: sliderName(spec), value: state[key], default: defaults[key], type: 'colour', hint: spec.hint, description: colorText[key] }))
-  const shapes = Object.entries(SHAPES)
-    .filter(([key, spec]) => matches(filter, key, spec.label, shapeText[key]))
-    .map(([key, spec]) => ({ key, label: spec.label, value: state[key], default: defaults[key], type: 'shape', hint: spec.hint, description: shapeText[key] }))
-  const texts = Object.entries(TEXTS)
-    .filter(([key, spec]) => matches(filter, key, spec.label, wordsText[key]))
-    .map(([key, spec]) => ({ key, label: spec.label, value: state[key], default: defaults[key], type: 'text', hint: spec.hint, description: wordsText[key] }))
-  const other = [
-    { key: 'colorPalette', value: state.colorPalette, description: 'Star colours: array of { r, g, b (0-255), enabled, percent }.' },
-    { key: 'backgroundR', value: state.backgroundR, description: 'Background red, 0-255 (also backgroundG, backgroundB).' },
-    { key: 'frameRateCap', value: state.frameRateCap, description: `Frame rate limit in FPS, ${FRAME_RATE_CAP_MIN}-${FRAME_RATE_CAP_MAX}; 0 is no limit (per device, not in presets).` }
-  ].filter(entry => matches(filter, entry.key, entry.description))
-  return { sliders, toggles, colors, shapes, texts, other }
+// Every setting as it stands, or the part asked for (describe_settings.ts)
+function describe (query?: string | DescribeQuery) {
+  return describeSettings(
+    query,
+    useParticleStore.getState() as unknown as Record<string, unknown>,
+    DEFAULT_PRESET.settings as unknown as Record<string, unknown>
+  )
 }
 
 function getSettings (keys?: string | string[]) {
@@ -153,7 +126,7 @@ function waitFrames (count = 1, timeoutMs = 3000) {
 export const sceneApi = {
   version: 1,
   help: () => HELP,
-  describe: describeSettings,
+  describe,
   get: getSettings,
   set: setSettings,
   reset: resetSettings,

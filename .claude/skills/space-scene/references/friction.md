@@ -310,6 +310,25 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### What a spec says a knob needs was read off its description (2026-12-08)
+- Wanted / got: for each of 676 sliders, the settings and the mode it needs to act and nature's value, as
+  fields of its spec; the only source was prose, 366 000 characters of descriptions that `describe` gave
+  whole or by a substring, so the reading took a script of its own, which printed each key's first
+  sentence and those that say "does nothing", "In 3D", "needs" or "real", a category at a time.
+- Cause: `describe` had no way to give one pane or one field, and nothing in the code names what gates a
+  knob: a gate is an `if` somewhere in `advance`, the step or a shader.
+- Now: `describe({ category, fields: ['key', 'hint', 'description'] })` gives one pane's prose, and a
+  spec's `gate`, `mode` and `real` hold what was read. They are as true as the sentences they came from:
+  ten gates the words gave were wrong in the code, found by listing every gated key the scene reads as
+  `state.<key>` in two places (Swirl Follows Spin also turns the magnetic field's axis, the orbit band sets
+  the field's escape radius with no matter in orbit, a hole with no spin turns once a pair has merged, Front
+  Reach times the ringdown's wave). The audit checks that a gate names settings and that a real value is on
+  its slider's grid, not that the knob is inert while its gate is off. Still missing: that check (the knob
+  at both its ends with its gate off, two stills compared), before `set()` tells an agent a knob does
+  nothing (C3 of the physics plan).
+- Where: `src/lib/simulation_specs.ts` (`gate`, `mode`, `real`), `src/lib/describe_settings.ts`, section
+  1b of `.claude/skills/space-scene/scripts/audit.mjs`.
+
 ### Finding every copy of a constant before it got one home (2026-12-08)
 - Wanted / got: every copy of the shadow's radius in Schwarzschild radii, by the grep its package gave (the
   digits `2.598`, `2.6 *`, the root of 27); it finds five, and three more stood in other forms: the inverse as

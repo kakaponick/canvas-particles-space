@@ -82,12 +82,21 @@ const TOOLS = [
   },
   {
     name: 'space_describe',
-    description: 'What a film can set and animate: settings and presets, with ranges. ' +
-      'Without a filter it lists every key in one line each; a filter word ("lens", "ring", "title", "orbit") gives the full meaning of the matches. ' +
+    description: 'What a film can set and animate: settings and presets, each with its range, its unit and, where a law gives one, nature\'s value ("real"). ' +
+      'Without a filter it lists every key in one line each; a filter word ("lens", "ring", "title", "orbit") gives the full meaning of the matches; ' +
+      'a category gives one pane of the Settings panel, a line a key, with what each needs to act. ' +
       'Take the word from the law\'s section of .claude/skills/space-scene/references/knobs.md.',
     inputSchema: {
       type: 'object',
-      properties: { filter: { type: 'string', description: 'A word to search keys, names and descriptions for' } }
+      properties: {
+        filter: { type: 'string', description: 'A word to search keys, names and descriptions for' },
+        category: {
+          type: 'string',
+          description: 'Only the settings of this category of the Settings panel, by its id: playback, camera, three-d, particles, shape, lighting, black-hole, ' +
+            'neutron-star, planet, companion, photon-ring, lensing, orbiting-stars, flows, supernova, ringdown, title, space-grid, sheet-light, sheet-marks, ' +
+            'stars, nebula, web, plasma, bloom, grade, film'
+        }
+      }
     }
   },
   {
@@ -627,11 +636,14 @@ async function runTool (name, args, report) {
 
   if (name === 'space_describe') {
     const filter = typeof args.filter === 'string' && args.filter.trim() !== '' ? args.filter.trim() : undefined
+    const category = typeof args.category === 'string' && args.category.trim() !== '' ? args.category.trim() : undefined
+    // The page takes the two as one query, and a call with neither as a call for every setting
+    const query = { ...(filter ? { text: filter } : {}), ...(category ? { category } : {}) }
     const [settings, presets] = await Promise.all([
-      page.evaluate(filter ? inPage('describe', filter) : 'window.space.describe()'),
+      page.evaluate(inPage('describe', query)),
       page.evaluate('window.space.preset.list().presets')
     ])
-    return text(describeText(settings, presets, filter))
+    return text(describeText(settings, presets, filter, category))
   }
 
   if (name === 'space_check') {

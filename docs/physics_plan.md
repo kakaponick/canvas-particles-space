@@ -85,7 +85,7 @@ its date, by whoever receives it.
 
 ## Order
 
-A and C1 first: they change no picture, need no decision, and give every later package its numbers. The
+A first: it changes no picture, needs no decision, and gives every later package its numbers. The
 cuts that change nothing (the first step of G4 and of G7) next, before E and F edit the same files. Then
 B, in any order. Packages that edit one file take turns; the rest run side by side.
 
@@ -103,7 +103,6 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | B8 | Light Front's field holds the delay far from the flash | | `light_front.ts` |
 | **`c_registry.md`** | | | |
-| C1 | A spec says its unit, real value, gate and mode | | `simulation_specs.ts`, `scene_api.ts`, `audit.mjs` |
 | C2 | The Nature preset, made from the specs | C1 | `preset_store.ts` |
 | C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/` |
 | C4 | One declaration for a setting | C1 | `particle_store.ts`, `scene.ts`, `field_step.ts` |

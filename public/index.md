@@ -11,7 +11,7 @@ Open the page in a browser you control, with `?agent` in the address:
 The page then has `window.space`, and everything is done by running JavaScript in it:
 
 - `space.help()` lists every command.
-- `space.describe()` lists every setting with its range, default and meaning.
+- `space.describe()` lists every setting with its range, unit, default and meaning, and nature's value where a law gives one; `space.describe({ category: 'black-hole', fields: ['key', 'unit', 'real', 'default'] })` gives one part of the list, a few hundred tokens of it.
 - `space.set({ gravityStrength: 5 })`, `space.reset()` and `space.preset.apply('Schwarzschild')` change the scene.
 - `space.film.guide()` is the format of a film: the scene as an mp4 on a timeline. Every setting moves along keyframes, a supernova, a ringing horizon and a title play on clocks the film moves, time slows or stops, and captions lie over the picture. `space.film.check(film)` answers with the timeline it understood. A film is one JSON object, or a script: JavaScript text that plays the film forward (`wait`, `to`, `shot`, `caption`), given as a string wherever a film is taken; `space.film.script(text)` returns the JSON it writes.
 - `space.fractal.guide()` is the format of a fractal film: a zoom into the Mandelbrot set as an mp4, to any depth (10^100, 10^1000), on a timeline of its own (the pace, the turn and the colours along keyframes, captions, a fade), as JSON or as a script. `space.fractal.check`, `preview` and `render` take it as the film calls do.

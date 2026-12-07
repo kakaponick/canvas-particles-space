@@ -1,0 +1,115 @@
+// What window.space.describe gives: every simulation setting with what the registry knows of it, the whole
+// list or the part of it asked for. It reads the settings it is handed and nothing of the page, so the audit
+// (.claude/skills/space-scene/scripts/audit.mjs) runs it in Node and holds its answers to their size.
+import { ALL_SETTING_KEYS, COLORS, SHAPES, SLIDERS, TEXTS, TOGGLES, fail, pickKeys, sliderName } from './agent_values'
+import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
+import {
+  SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS
+} from './setting_descriptions'
+import { PLAIN_SETTING_CATEGORIES, SETTINGS_CATEGORY_IDS, SETTING_UNITS, type SettingUnit } from './simulation_specs'
+
+// What to describe. Each part narrows the answer and they add up; a string is the text alone
+export interface DescribeQuery {
+  // Only these keys
+  keys?: string | readonly string[]
+  // Only the settings of one category of the Settings panel, by its id ('black-hole', 'photon-ring')
+  category?: string
+  // Only what holds this text in its key, its name or its description, in any case
+  text?: string
+  // Only these fields of each setting, in this order (DESCRIBE_FIELDS); absent, every field it has
+  fields?: readonly string[]
+}
+
+// The fields a setting is described by. A slider has all but `type`; `real`, `gate`, `mode` and `options`
+// only where its spec has them (simulation_specs.ts says what each means)
+export const DESCRIBE_FIELDS = [
+  'key', 'label', 'value', 'default', 'min', 'max', 'step', 'unit', 'options', 'real', 'gate', 'mode', 'category', 'type', 'hint', 'description'
+] as const
+
+type Values = Record<string, unknown>
+type Entry = Record<string, unknown>
+
+// Defaults of the switches that are kept per device and so are not in the Default preset
+const DEVICE_TOGGLE_DEFAULTS: Values = { fpsCounter: false }
+
+// What each setting means at length (setting_descriptions.ts), by its key
+const settingText = SIMULATION_SETTING_DESCRIPTIONS as Record<string, string>
+const colorText = SIMULATION_COLOR_DESCRIPTIONS as Record<string, string>
+const shapeText = SIMULATION_SHAPE_DESCRIPTIONS as Record<string, string>
+const wordsText = SIMULATION_TEXT_DESCRIPTIONS as Record<string, string>
+
+// `state` is the settings as they stand, `defaults` the Default preset's
+export function describeSettings (query: string | DescribeQuery | undefined, state: Values, defaults: Values) {
+  const asked: DescribeQuery = typeof query === 'string' ? { text: query } : query ?? {}
+  if (typeof asked !== 'object' || Array.isArray(asked)) fail('describe takes a word, or { keys, category, text, fields }')
+  for (const part of Object.keys(asked)) {
+    if (!['keys', 'category', 'text', 'fields'].includes(part)) fail(`describe takes { keys, category, text, fields }, not "${part}"`)
+  }
+  const { category, fields } = asked
+  if (category !== undefined && !(SETTINGS_CATEGORY_IDS as readonly string[]).includes(category)) {
+    fail(`No category "${category}". Categories: ${SETTINGS_CATEGORY_IDS.join(', ')}`)
+  }
+  if (fields !== undefined) {
+    if (!Array.isArray(fields)) fail(`fields takes a list of ${DESCRIBE_FIELDS.join(', ')}`)
+    for (const field of fields) {
+      if (!(DESCRIBE_FIELDS as readonly string[]).includes(field)) fail(`No field "${field}". Fields: ${DESCRIBE_FIELDS.join(', ')}`)
+    }
+  }
+  const keys = asked.keys === undefined ? undefined : pickKeys(typeof asked.keys === 'string' ? asked.keys : [...asked.keys], ALL_SETTING_KEYS)
+  const text = asked.text?.toLowerCase()
+  const wanted = (key: string, home: string, ...texts: (string | undefined)[]) =>
+    (keys === undefined || keys.includes(key)) &&
+    (category === undefined || home === category) &&
+    (text === undefined || [key, ...texts].some(part => part?.toLowerCase().includes(text)))
+  // The fields asked for, in their order, and none a setting does not have
+  const only = (entry: Entry): Entry =>
+    Object.fromEntries((fields ?? Object.keys(entry)).filter(field => entry[field] !== undefined).map(field => [field, entry[field]]))
+
+  const sliders = Object.entries(SLIDERS)
+    .filter(([key, spec]) => wanted(key, spec.category, sliderName(spec), settingText[key]))
+    .map(([key, spec]) => only({
+      key,
+      label: sliderName(spec),
+      value: state[key],
+      default: defaults[key],
+      min: spec.min,
+      max: spec.max,
+      step: spec.step,
+      unit: spec.unit,
+      options: spec.options,
+      real: spec.real,
+      gate: spec.gate,
+      mode: spec.mode,
+      category: spec.category,
+      hint: spec.hint,
+      description: settingText[key]
+    }))
+  const toggles = Object.entries(TOGGLES)
+    .filter(([key, description]) => wanted(key, PLAIN_SETTING_CATEGORIES[key], description))
+    .map(([key, description]) => only({ key, value: state[key], default: defaults[key] ?? DEVICE_TOGGLE_DEFAULTS[key], category: PLAIN_SETTING_CATEGORIES[key], description }))
+  const colors = Object.entries(COLORS)
+    .filter(([key, spec]) => wanted(key, spec.category, sliderName(spec), colorText[key]))
+    .map(([key, spec]) => only({ key, label: sliderName(spec), value: state[key], default: defaults[key], category: spec.category, type: 'colour', hint: spec.hint, description: colorText[key] }))
+  const shapes = Object.entries(SHAPES)
+    .filter(([key, spec]) => wanted(key, spec.category, spec.label, shapeText[key]))
+    .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], category: spec.category, type: 'shape', hint: spec.hint, description: shapeText[key] }))
+  const texts = Object.entries(TEXTS)
+    .filter(([key, spec]) => wanted(key, spec.category, spec.label, wordsText[key]))
+    .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], category: spec.category, type: 'text', hint: spec.hint, description: wordsText[key] }))
+  const other = [
+    { key: 'colorPalette', value: state.colorPalette, description: 'Star colours: array of { r, g, b (0-255), enabled, percent }.' },
+    { key: 'backgroundR', value: state.backgroundR, description: 'Background red, 0-255 (also backgroundG, backgroundB).' },
+    { key: 'frameRateCap', value: state.frameRateCap, description: `Frame rate limit in FPS, ${FRAME_RATE_CAP_MIN}-${FRAME_RATE_CAP_MAX}; 0 is no limit (per device, not in presets).` }
+  ]
+    .filter(entry => wanted(entry.key, PLAIN_SETTING_CATEGORIES[entry.key], entry.description))
+    .map(entry => only({ key: entry.key, value: entry.value, category: PLAIN_SETTING_CATEGORIES[entry.key], description: entry.description }))
+
+  const described = { sliders, toggles, colors, shapes, texts, other }
+  if (fields !== undefined && !fields.includes('unit')) return described
+  // What each unit among the answer's sliders counts
+  const units: Partial<Record<SettingUnit, string>> = {}
+  for (const [key, spec] of Object.entries(SLIDERS)) {
+    if (wanted(key, spec.category, sliderName(spec), settingText[key])) units[spec.unit] = SETTING_UNITS[spec.unit]
+  }
+  return { ...described, units }
+}

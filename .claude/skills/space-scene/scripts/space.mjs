@@ -4,7 +4,7 @@
 // anywhere inside the repository; it needs the built page (pnpm build), Node 22+ and Chrome, Chromium or Edge.
 //
 //   node space.mjs guide
-//   node space.mjs describe [word]
+//   node space.mjs describe [word] [--category <id>]
 //   node space.mjs check <film> [out.json]  |  check <film> <film> ...
 //   node space.mjs preview <film> <out.jpg> [seconds,seconds,...]
 //   node space.mjs still <film> <out.jpg> <second> [width]   one frame as the render makes it, with no label,
@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url'
 
 const USAGE = [
   'node space.mjs guide',
-  'node space.mjs describe [word]',
+  'node space.mjs describe [word] [--category <id>]',
   'node space.mjs check <film.json|film.js> [out.json]  |  check <film> <film> ...',
   'node space.mjs preview <film.json|film.js> <out.jpg> [seconds,seconds,...]',
   'node space.mjs still <film.json|film.js> <out.jpg> <second> [width]',
@@ -95,7 +95,13 @@ function readJobs (command, given) {
     }
   }
   if (command === 'guide') return [{ tool: 'space_guide', args: {} }]
-  if (command === 'describe') return [{ tool: 'space_describe', args: words[0] ? { filter: words[0] } : {} }]
+  if (command === 'describe') {
+    // One pane of the Settings panel by its id, with or without a word to search it for
+    const at = words.indexOf('--category')
+    const category = at >= 0 ? words.splice(at, 2)[1] : undefined
+    if (at >= 0 && !category) throw new Error('--category takes the id of a category, e.g. black-hole')
+    return [{ tool: 'space_describe', args: { ...(words[0] ? { filter: words[0] } : {}), ...(category ? { category } : {}) } }]
+  }
   const jobs = []
   if (command === 'check') {
     if (words.length === 0) throw new Error('check takes <film.json|film.js> [out.json], or several films')

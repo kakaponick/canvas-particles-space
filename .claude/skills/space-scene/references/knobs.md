@@ -8,10 +8,12 @@ A map of the laws. Each section is one law and is built the same way:
 - What goes with what: how the keys act on each other and on other laws, and the traps, each told as
   cause -> what the frame shows.
 
-A key's range, step and default are fields of describe, and its meaning at length is its description:
-read them with describe and a filter word when you set the key. No field holds a key's unit or nature's
-value: its hint and description say them in words where they do, and section 1 gives both ("The unit
-everything is measured in", "Nature and its stand-ins").
+A key's range, step and default are fields of describe, and so are its unit, nature's value where a law
+gives one ("real"; "none" marks a stand-in that has none), the settings that must be on for it to act
+("gate") and the one mode it acts in ("mode"); its meaning at length is its description. Read them with
+describe and a filter word, or a category of the panel, when you set the key. Section 1 tells how the
+units and nature's values go together ("The unit everything is measured in", "Nature and its
+stand-ins").
 
 A name in backticks in this file is always a key, an option of a choice, a word of a film's script, a preset,
 a font, a film size, a caption place or a file. The audit script reads the file by that rule and fails when a name is missing or no longer
@@ -64,8 +66,8 @@ put words and shapes on them (films.md, "A pull back over orders of magnitude").
 
 ### Nature and its stand-ins
 
-Most laws have a value nature gives, which some knobs' hints say ("1 = real", "2 = Newton") and the table
-below lists whole; a few laws the scene
+Most laws have a value nature gives, which describe holds for each knob as "real" (and its hint says where
+it has the room: "1 = real", "2 = Newton") and the table below lists whole; a few laws the scene
 does not simulate are drawn by a stand-in. A caption may claim what a knob at nature's value shows; what a
 stand-in shows is a picture of the idea. Know which of the two a shot is made of.
 

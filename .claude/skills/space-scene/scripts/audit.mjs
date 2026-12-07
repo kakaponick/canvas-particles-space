@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Proves that an agent can reach every knob of the scene, and that the map in references/knobs.md names
-// each of them, that a fractal film reaches every target, palette and value it has, and that every film of
+// Proves that an agent can reach every knob of the scene, that each spec says what its number is (its
+// unit, nature's value where its hint speaks of one, a gate of settings that exist, the category of its
+// row) and describe gives it in parts of a size an agent can read, that the map in references/knobs.md names
+// each knob, that a fractal film reaches every target, palette and value it has, and that every film of
 // films/ still plans. Run it from anywhere inside the repository after a setting, a preset, a key of the film
 // format, a word of a script, or anything of a fractal film is added, renamed or removed:
 //
@@ -35,7 +37,9 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 const ENTRY = `
 export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
 export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
-export { STYLIZED_LENS_KEYS } from ${source('lib/simulation_specs.ts')}
+export { STYLIZED_LENS_KEYS, SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate } from ${source('lib/simulation_specs.ts')}
+export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_settings.ts')}
+export { FLOW_KEYS } from ${source('lib/flows.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
 export { TITLE_DRAWN_KEYS } from ${source('lib/title_life.ts')}
 export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED } from ${source('lib/film.ts')}
@@ -86,7 +90,7 @@ const {
   FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
   STYLIZED_LENS_KEYS, trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
-  freeMiddle
+  freeMiddle, SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate, describeSettings, DESCRIBE_FIELDS, FLOW_KEYS
 } = registries
 
 const state = useParticleStore.getState()
@@ -240,14 +244,8 @@ if (pictured) {
 }
 // space_describe tells every key of every group describe() gives (mcp/describe_text.mjs)
 const { describeText } = await import(pathToFileURL(path.join(root, 'mcp', 'describe_text.mjs')).href)
-const describedText = describeText({
-  sliders: Object.entries(SLIDERS).map(([key, spec]) => ({ key, label: key, min: spec.min, max: spec.max, default: state[key], hint: spec.hint, ...(spec.options ? { options: spec.options } : {}) })),
-  toggles: Object.keys(TOGGLES).map(key => ({ key, default: state[key], description: key })),
-  colors: settingColorKeys.map(key => ({ key, label: key, default: state[key], hint: COLORS[key].hint })),
-  shapes: shapeKeys.map(key => ({ key, label: key, default: state[key], hint: SHAPES[key].hint })),
-  texts: textKeys.map(key => ({ key, label: key, default: state[key], hint: TEXTS[key].hint })),
-  other: []
-}, [])
+const described = describeSettings(undefined, state, defaults)
+const describedText = describeText(described, [])
 const filmless = ['blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'scrollSpeedStep']
 for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...textKeys]) {
   if (!filmless.includes(key) && !describedText.includes(`  ${key}  `)) problem(`space_describe (mcp/describe_text.mjs) does not tell "${key}"`)
@@ -255,9 +253,125 @@ for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKe
 for (const key of choiceKeys) {
   for (const name of SLIDERS[key].options) if (!describedText.includes(`"${name}"`)) problem(`space_describe (mcp/describe_text.mjs) does not tell the option "${name}" of "${key}"`)
 }
+// and with each slider's key the unit its number counts in and nature's value, where its spec has them
+const toldUnit = unit => unit !== 'none' && unit !== 'choice'
+for (const line of describedText.split('\n')) {
+  const key = line.match(/^ {2}(\w+) {2}/)?.[1]
+  const spec = key && !filmless.includes(key) ? SLIDERS[key] : undefined
+  if (!spec) continue
+  if (toldUnit(spec.unit) && !line.includes(`, unit ${spec.unit}`)) problem(`space_describe (mcp/describe_text.mjs) does not tell the unit of "${key}" (${spec.unit})`)
+  if (spec.real !== undefined && !line.includes(`, real ${spec.real}`)) problem(`space_describe (mcp/describe_text.mjs) does not tell the real value of "${key}" (${spec.real})`)
+}
+for (const unit of new Set(Object.values(SLIDERS).map(spec => spec.unit).filter(toldUnit))) {
+  if (!describedText.includes(`  ${unit}  ${SETTING_UNITS[unit]}`)) problem(`space_describe (mcp/describe_text.mjs) does not tell what the unit "${unit}" counts`)
+}
 // A hint is one line of the panel's context menu
 for (const [key, { hint }] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES), ...Object.entries(TEXTS)]) {
   if (hint.length > 42) problem(`"${key}": its hint is ${hint.length} characters, more than the 42 a line holds: ${hint}`)
+}
+
+// 1b. A spec says what its number counts, what nature gives it, what it needs to act and where its row stands
+// (simulation_specs.ts): a slider without a unit of the closed list fails, and so does a hint that speaks of
+// the real value over a spec without `real`. Nature's value is one the slider can show; a gate names
+// settings that exist; a category is the pane the row stands in
+const REAL_WORDS = /\b(real|realistic|nature|nature's|natural|Newton)\b/i
+const gateable = [...sliderKeys, ...switchKeys, ...shapeKeys, ...textKeys]
+for (const [key, spec] of Object.entries(SLIDERS)) {
+  if (!Object.hasOwn(SETTING_UNITS, spec.unit)) problem(`slider "${key}" has no unit: its spec's unit ${JSON.stringify(spec.unit)} is none of SETTING_UNITS (simulation_specs.ts)`)
+  if (!Number.isInteger(spec.digits) || spec.digits < 0) problem(`slider "${key}": its digits ${JSON.stringify(spec.digits)} are no count of digits`)
+  if (REAL_WORDS.test(spec.hint) && spec.real === undefined) problem(`slider "${key}": its hint speaks of the real value ("${spec.hint}") and its spec has no \`real\``)
+  if (typeof spec.real === 'number') {
+    const parsed = attempt(`the real value of ${key}`, () => parseSettings({ [key]: spec.real }, ALL_SETTING_KEYS))
+    if (parsed && parsed.next[key] !== spec.real) problem(`slider "${key}": its real value ${spec.real} is not one the slider can show (${spec.min}..${spec.max}, step ${spec.step})`)
+  } else if (spec.real !== undefined && spec.real !== 'none') problem(`slider "${key}": its real value ${JSON.stringify(spec.real)} is neither a number nor 'none'`)
+  if (spec.mode !== undefined && spec.mode !== '3d' && spec.mode !== 'flat') problem(`slider "${key}": its mode ${JSON.stringify(spec.mode)} is neither '3d' nor 'flat'`)
+  for (const entry of spec.gate ?? []) {
+    for (const needed of readGate(entry)) {
+      if (!gateable.includes(needed.key)) problem(`slider "${key}": its gate names "${needed.key}", which is no slider, switch, shape or text`)
+      if (needed.key === key) problem(`slider "${key}": its gate names itself`)
+    }
+  }
+}
+// What a film's plan tells of a knob set in the other mode (FLAT_ONLY_KEYS, SPACE_ONLY_KEYS in film.ts) the
+// spec says too, so the specs' mode can take the two lists' place
+for (const [keys, mode] of [[registries.FLAT_ONLY_KEYS, 'flat'], [registries.SPACE_ONLY_KEYS, '3d']]) {
+  for (const key of keys) {
+    if (SLIDERS[key]?.mode !== mode) problem(`"${key}" is one of film.ts's ${mode === 'flat' ? 'FLAT_ONLY_KEYS' : 'SPACE_ONLY_KEYS'} and its spec's mode is ${JSON.stringify(SLIDERS[key]?.mode)}, not '${mode}'`)
+  }
+}
+// The categories of the specs are the rail's, in its order
+if (categoryIds.join(' ') !== SETTINGS_CATEGORY_IDS.join(' ')) problem(`SETTINGS_CATEGORY_IDS (simulation_specs.ts) is not the rail's categories in their order (settings_categories.ts): ${SETTINGS_CATEGORY_IDS.join(' ')} against ${categoryIds.join(' ')}`)
+// and a spec's category is the pane its row stands in: a row is read from the panel's markup, a tag to a line,
+// a flow's by its letter
+{
+  const wrappers = Object.fromEntries([...settingsBody.matchAll(/^function (\w+Section) [^]*?<SettingsSection\s+id="([\w-]+)"/gm)].map(match => [match[1], match[2]]))
+  const rowIn = {}
+  const open = []
+  for (const line of settingsBody.slice(settingsBody.indexOf('<SettingsPane>')).split(/\r?\n/)) {
+    const opened = line.match(/^\s*<(\w+Section)\b(?:\s+id="([\w-]+)")?/)
+    if (opened) open.push(opened[2] ?? wrappers[opened[1]])
+    else if (/^\s*<\/\w+Section>/.test(line)) open.pop()
+    for (const [, key] of line.matchAll(/field="(\w+)"/g)) rowIn[key] = open[open.length - 1]
+    for (const [, part] of line.matchAll(/field=\{keys\.(\w+)\}/g)) for (const keys of FLOW_KEYS) rowIn[keys[part]] = open[open.length - 1]
+  }
+  for (const [key, spec] of [...Object.entries(SLIDERS), ...Object.entries(COLORS), ...Object.entries(SHAPES), ...Object.entries(TEXTS)]) {
+    if (!SETTINGS_CATEGORY_IDS.includes(spec.category)) problem(`"${key}": its category ${JSON.stringify(spec.category)} is none of SETTINGS_CATEGORY_IDS`)
+    else if (rowIn[key] !== undefined && rowIn[key] !== spec.category) problem(`"${key}": its spec stands in the category "${spec.category}" and its row in the pane "${rowIn[key]}" (settings_body.tsx)`)
+    else if (rowIn[key] === undefined && SETTING_KEYS.includes(key)) problem(`"${key}": no row of settings_body.tsx names it by field="${key}", so its category "${spec.category}" cannot be held to its pane`)
+  }
+}
+for (const key of [...switchKeys, ...otherKeys]) {
+  if (!SETTINGS_CATEGORY_IDS.includes(PLAIN_SETTING_CATEGORIES[key])) problem(`"${key}" has no category in PLAIN_SETTING_CATEGORIES (simulation_specs.ts), so describe cannot give it by category`)
+}
+// describe answers by keys, category, text and fields, with only what was asked: a category's keys with their
+// unit, real value and default stay under 2 000 tokens (a token taken as 3.8 characters), and every setting
+// is in the answer for its category and in no other
+const tokens = value => Math.ceil(JSON.stringify(value).length / 3.8)
+const MOST_TOKENS = 2000
+let widestCategory = { id: '', tokens: 0 }
+{
+  const groups = ['sliders', 'toggles', 'colors', 'shapes', 'texts', 'other']
+  const keysOf = answer => groups.flatMap(group => answer[group].map(entry => entry.key))
+  const everyKey = keysOf(described)
+  for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...textKeys]) {
+    if (!everyKey.includes(key)) problem(`describe() leaves out "${key}"`)
+  }
+  const byCategory = []
+  for (const id of SETTINGS_CATEGORY_IDS) {
+    const answer = attempt(`describe({ category: '${id}' })`, () => describeSettings({ category: id, fields: ['key', 'unit', 'real', 'default'] }, state, defaults))
+    if (!answer) continue
+    byCategory.push(...keysOf(answer))
+    const size = tokens(answer)
+    if (size > widestCategory.tokens) widestCategory = { id, tokens: size }
+    if (size >= MOST_TOKENS) problem(`describe({ category: '${id}', fields: ['key', 'unit', 'real', 'default'] }) is ${size} tokens, not under ${MOST_TOKENS}`)
+    for (const entry of answer.sliders) {
+      const extra = Object.keys(entry).filter(field => !['key', 'unit', 'real', 'default'].includes(field))
+      if (extra.length > 0) problem(`describe with fields gives "${entry.key}" the fields ${extra.join(', ')}, which were not asked for`)
+    }
+  }
+  // The three channels of the background are told as one entry, by its first
+  const told = everyKey.filter(key => !byCategory.includes(key))
+  const twice = byCategory.filter((key, index) => byCategory.indexOf(key) !== index)
+  if (told.length > 0) problem(`describe by category leaves out: ${told.join(', ')}`)
+  if (twice.length > 0) problem(`describe by category gives twice: ${twice.join(', ')}`)
+  const one = attempt('describe({ keys })', () => describeSettings({ keys: ['frameDrag', 'ringColor'], fields: ['key', 'real', 'category'] }, state, defaults))
+  if (one && JSON.stringify([one.sliders, one.colors]) !== JSON.stringify([[{ key: 'frameDrag', real: SLIDERS.frameDrag.real, category: SLIDERS.frameDrag.category }], [{ key: 'ringColor', category: COLORS.ringColor.category }]])) {
+    problem(`describe({ keys: ['frameDrag', 'ringColor'], fields: ['key', 'real', 'category'] }) gives ${JSON.stringify(one)}`)
+  }
+  // A word alone is the text to search for, as the call was before it took a query
+  const word = attempt('describe(word)', () => [describeSettings('horizon', state, defaults), describeSettings({ text: 'horizon' }, state, defaults)])
+  if (word && (JSON.stringify(word[0]) !== JSON.stringify(word[1]) || word[0].sliders.length === 0 || word[0].sliders.length === sliderKeys.length)) problem('describe("horizon") is not describe({ text: "horizon" }), or finds nothing, or everything')
+  for (const [what, query] of [['a category that is none', { category: 'no-such-pane' }], ['a field that is none', { fields: ['key', 'colour'] }], ['a key that is none', { keys: ['noSuchKey'] }], ['a part that is none', { kind: 'slider' }]]) {
+    try {
+      describeSettings(query, state, defaults)
+      problem(`describe with ${what} is taken, and should be refused with the ones there are`)
+    } catch {
+      // Refused, as it should be
+    }
+  }
+  for (const field of ['key', 'label', 'value', 'default', 'min', 'max', 'step', 'unit', 'category', 'hint', 'description']) {
+    if (!DESCRIBE_FIELDS.includes(field) || described.sliders[0][field] === undefined) problem(`describe() gives a slider no "${field}"`)
+  }
 }
 
 // 2. window.space.set takes every key, and every slider's default sits on its own range
@@ -1135,6 +1249,7 @@ if (problems.length > 0) {
 }
 console.log(`Every knob is within reach: ${sliderKeys.length} sliders (${choiceKeys.length} of them choices), ${switchKeys.length} switches, ${settingColorKeys.length} colours, ${shapeKeys.length} shapes, ${textKeys.length} text, ${otherKeys.length} other settings, ` +
   `${presetNames.length} presets. ` +
+  `Every slider says its unit (${new Set(Object.values(SLIDERS).map(spec => spec.unit)).size} units), ${Object.values(SLIDERS).filter(spec => spec.real !== undefined).length} say nature's value, ${Object.values(SLIDERS).filter(spec => spec.gate).length} what they need to act and ${Object.values(SLIDERS).filter(spec => spec.mode).length} the one mode they act in; a category's keys with unit, real and default are at most ${widestCategory.tokens} tokens (${widestCategory.id}). ` +
   `The scene reads ${sceneReads.length} settings, all of them settable; knobs.md names every one. ` +
   `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${filmsPlanned}). ` +
   `A fractal film falls into ${Object.keys(FRACTAL_TARGETS).length} targets in ${Object.keys(FRACTAL_PALETTES).length} palettes, ` +

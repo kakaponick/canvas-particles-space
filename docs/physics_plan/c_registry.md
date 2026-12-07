@@ -1,36 +1,18 @@
 # C. The registry: what an agent can ask a knob
 
-An agent makes films from the knobs alone, and learns a knob from `describe`. Today `describe` gives a
-range and prose: the unit, what the knob needs to be on, the mode it works in and nature's value are
-sentences to parse, 95 000 tokens of them. C1 is the root; the rest read what it adds.
+An agent makes films from the knobs alone, and learns a knob from `describe`. A spec
+(`simulation_specs.ts`) says its unit, nature's value, the settings and the mode it needs to act and its
+category, and `describe` gives them by keys, category, text and fields: CLAUDE.md, "A spec says what its
+number is", holds the law. The packages below read those fields, and inherit two things:
 
-### C1. A spec says its unit, its real value, its gate and its mode
-
-Sources: registry 1, 2, 6, 9; light 3.3.
-
-- **Now.** `SimulationSettingSpec` (`simulation_specs.ts`) holds label, range, step, `format`, hint. The
-  unit lives inside `format` (`fixed(2, '×')`), in several spellings: a length in the hole's radii is "×"
-  36 times, " r" 26 times, "%" twice; "×" is also a multiple of a law; 148 sliders show no unit;
-  `orbitClosest`, `orbitEscape` and `orbitTidal` are in r_s under a rule that says radii of the hole.
-  "1 = real" is words in 19 hints. What a knob needs is prose: 91 descriptions say "does nothing", 62 "In
-  3D", 51 "flat mode". A category's `on` (`settings_categories.ts`) is a function only the rail calls.
-  `describeSettings` (`scene_api.ts`) filters by a substring: `describe('ring')` returns 172 sliders.
-- **Target.** Fields of the spec, each read by the panel, `describe` and the audit:
-  - `unit`: one of a closed list (the hole's radii, r_s, CSS pixels, seconds, per 60 Hz frame, degrees, a
-    share of one, a multiple of a law, a count, stops, a power of ten of metres, none). `format` comes
-    from the unit and the digits, so one unit has one spelling.
-  - `real`: nature's value, or `'none'` for a look that has none (Orbital Force, the sheet's Depth).
-  - `gate`: the keys that must be on for this one to act, and `mode`: `'3d'` or `'flat'` where one mode
-    ignores it.
-  - `category`: the id of its `SettingsCategory`.
-  `describe` takes `{ keys, category, text, fields }` and returns only what was asked. The text of
-  CLAUDE.md, "A new setting", names the new fields.
-- **Do.** Write the unit from each `format` by a script, then read the result; take `real` from the 19
-  hints and from the table in the plan's index; take `gate` and `mode` from the sentences that say "does
-  nothing". The 676 sliders are the bulk: one pass by script, one by eye over each category.
-- **Done when.** The audit fails a slider without a unit and a hint that says "real" on a spec without
-  `real`. `describe({ category: 'black-hole', fields: ['key', 'unit', 'real', 'default'] })` is under 2 000
-  tokens. `mcp/describe_text.mjs` prints the unit and the real value.
+- A gate and a mode were written from the descriptions' sentences ("does nothing", "In 3D", "needs") and
+  the categories' own switches, and `real` from the hints, the plan's tables and the descriptions. They were
+  held to the code only where the scene reads a gated key in two places, which corrected ten of them (the
+  swirl's axis also stands the magnetic field; a merger leaves a spin). The audit holds that a gate names
+  settings, not that it is true (the friction log, "What a spec says a knob needs was read off its
+  description").
+- The panel prints a value by its unit and shows nothing of `real`, `gate` or `mode`: no row tells
+  nature's value or what it waits for. No package asks it to yet.
 
 ### C2. The Nature preset, made from the specs
 

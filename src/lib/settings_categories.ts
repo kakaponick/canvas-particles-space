@@ -5,11 +5,13 @@ import {
 import { isGraded } from './grade'
 import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
+import type { SettingsCategoryId } from './simulation_specs'
 
 // One category of the Settings panel: a tab of the rail (settings_rail.tsx) and the SettingsSection of the
-// same id that it shows
+// same id that it shows. The ids are SETTINGS_CATEGORY_IDS (simulation_specs.ts), which every spec names its
+// category by: a new category is an id there and its line here
 export interface SettingsCategory {
-  id: string
+  id: SettingsCategoryId
   title: string
   icon: LucideIcon
   // What the whole category is for: in its tab's context menu (hint_menu.tsx), and read with the tab
