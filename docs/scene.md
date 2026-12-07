@@ -50,7 +50,7 @@ Changes with it:
 - Relativity is the term of the Schwarzschild geodesic the stars follow: by its own clock a body moves by Newton's pull times 1 + 3 L^2 / (c^2 r^2), L its angular momentum per mass (`wellPull`), which puts the last stable orbit at three Schwarzschild radii and turns an ellipse by 6 pi GM / (c^2 a (1 - e^2)) a pass; what keeps no speed falls by Newton's pull.
 - Speeds are the ones a body's own clock counts, without limit; the Doppler shift sees them as u / sqrt(1 + u^2). So a place in Schwarzschild radii and a speed in the speed of light mean the same to the stars and to the field.
 - In 3D a hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface or a neutron star's; the flat step takes what is seen to cross the shadow's edge.
-- What stands at the main hole has a mass of its own, a share of the hole's (a planet's Planet Mass; 1 otherwise), which `advance` hands the step's settings (`holeMass`). The step's text does not read it yet: its laws go by `s_holeRadius`, the hole's, at any share. "A planet in the hole's stead" says what goes by the mass.
+- What stands at the main hole has a mass of its own, `s_holeMass` of the hole's (a planet's Planet Mass; 1 otherwise): the loops hand its laws that mass as the radius of the shadow a hole that heavy casts (`heavy`), and keep `s_holeRadius` for lengths. "A planet in the hole's stead" says what goes by it.
 - A particle's speed share says what it is: above 0 it flies with the field; 0 is matter born in orbit (`orbitBirth`, at `circularSpeed`), below 0 the debris of a torn star (`burstBirth`). Either keeps all its speed, feels no Orbital Force and no Gravity Reach, loses angular momentum to Viscosity round the nearer hole, and is made anew past Orbit Escape; which particle is matter in orbit is its own number against Orbit Birth (`ownOrbit`), so a change of the share moves particles between the two at once.
 
 Reads:
@@ -249,9 +249,10 @@ Its laws:
 
 ### Its own mass, the hole's unit
 
-The shadow is still there under it, so Black Hole Size stays the unit of every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`) and Planet Mass of the hole's mass (`bodyMass` in `src/lib/hole_stead.ts`, which holds this arithmetic: 1 for a hole and for a neutron star), which its lens, its well and its pull on the stars go by. At 0 it bends nothing and holds no star, which is what a planet beside a hole its size does.
+The shadow is still there under it, so Black Hole Size stays the unit of every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`) and Planet Mass of the hole's mass (`bodyMass` in `src/lib/hole_stead.ts`, which holds this arithmetic: 1 for a hole and for a neutron star), which its pull, its lens and its well go by. At 0 it bends nothing and pulls nothing, which is what a planet beside a hole its size does.
 
-- **The field's pull is still the hole's**, at any share: `advance` hands the step's settings the share (`holeMass`, by `stepMass`, held above `LEAST_MASS`), and the step's text does not read it. Under a planet of no mass the field still falls as to a hole, with the far camera's clock and the climb's reddening a hole gives. The text that takes it waits for a compile (E11 of `docs/physics_plan.md`).
+- **The pull.** The step is handed the share (`s_holeMass`, held above `LEAST_MASS`, a floor against a division), and the main body's laws take the radius of the shadow a hole that heavy casts (`heavy` in `stepFlat`, `stepSpace` and `orbitBirth`; the sheet's pull, the gas's turn and the magnetic field's the same way): Newton's pull with relativity's term, the far camera's clock, the turn of space. The speed of light stays the hole's (`lightIn`) and a second hole keeps its own pull.
+- The climb's reddening and a disc's heat (`climbed`, `discHeat`: five calls in `stepFlat`, `stepSpace` and `stepSheet`) still go by the hole's radius, so the field near a lighter planet is dimmed as near a hole: E11 of `docs/physics_plan.md`.
 - **The stars and the flows.** `stepOrbiters` takes the share (`mass`): the pull, the clock, the light a star keeps, the spin's field as its square, and a star is made at the speed its orbit has round that mass, slower by the share's root. A flow under Gravity Pace turns by it.
 - **The lens.** The Ray Traced lens follows the rays of that mass through the same camera: `u_trace_camera` is the camera's distance in the body's own Schwarzschild radii (`lensU`) and the scale stays the hole's. The Einstein radius, which the stylized lens, the absorption and the front's reach go by, is the ring those rays draw (`massEinstein`), narrower by the share's root from far away; at 0 there is no lens. The hole's own ring goes on giving the lens its length, so a second hole keeps its lens.
 - **The image and the grid.** Ray Image moves matter by the share of what the hole's would (the weak field's law, exact at 0 and at 1), and the Lensed Grid's own pull goes by the share.
@@ -261,7 +262,7 @@ The shadow is still there under it, so Black Hole Size stays the unit of every p
 Changes with it:
 
 - A new thing that clears round the main shadow clears round `drawnAtHole`.
-- A new law of the main body that goes by its mass takes `bodyMass` in `advance`; `horizon` is the unit of length, as `s_holeRadius` is in the step.
+- A new law of the main body that goes by its mass takes `heavy` in the step and `bodyMass` in `advance`; `s_holeRadius` and `horizon` are the unit of length.
 - Still the hole's under a lighter planet: the photon ring (hidden under it), the traced disc (drawn only at the whole mass, since its radii and its map are the hole's), the planet's own face, drawn unbent, and the light on the sheet and Sheet Marks, which were not looked at.
 - Ray Image's share is one number for both holes: beside a second hole it stays whole, and a lighter planet's matter is then moved as a hole's would be. The list of bodies (G2 of `docs/physics_plan.md`) gives each its own.
 
@@ -270,7 +271,7 @@ Checked:
 - `pnpm test` (`scripts/laws/bodies.mjs`, the scene run in Node by `stand_in.mjs`): at Planet Mass 0 `advance` hands the composite an Einstein radius of 0, which gates its lens, no camera for the rays, no pull of the Lensed Grid and no Ray Image; at 1 the same numbers as for a hole.
 - At Planet Mass 0.5, 0.25 and 0.04 the camera handed is that share of the hole's, and the ray aimed at the ring handed comes out straight behind the planet to 6e-8 radians; from 1000 r_s the ring is the hole's by the share's root to 1.3%. A ray 50 r_s from a quarter of the mass is bent 0.244 as far as by the hole.
 - The well's depth is the slowing of time by that mass to 2e-9 at five places, and under no mass 5e-5 of a hole's depth at its edge. Round a quarter of the mass a star keeps its orbit and takes 2.016 times as long over it; at no mass it flies straight to 1e-11 r_s.
-- Not checked, needs a browser: the picture itself, the Lensed Grid straight behind the planet at Planet Mass 0 (E11 of `docs/physics_plan.md`).
+- Not checked, needs a browser: the picture itself (the Lensed Grid straight behind the planet at Planet Mass 0) and the step's pull by the mass it is handed, which are shader text (E11 of `docs/physics_plan.md`).
 
 ### It stands in the scene
 

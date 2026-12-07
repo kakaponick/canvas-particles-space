@@ -146,8 +146,7 @@ export interface StepSettings {
   holeX: number
   holeY: number
   holeRadius: number
-  // The mass of what stands at the main hole as a share of a hole's that size: 1, or a planet's own. No
-  // number of the step yet (STEP_KEYS): its text pulls by the hole's (E11 of docs/physics_plan.md)
+  // The mass of what stands at the main hole as a share of a hole's that size: 1, or a planet's own
   holeMass: number
   captureRadius: number
   // Centre of the capture circle: the hole's, except that a spinning hole's shadow, which the particles

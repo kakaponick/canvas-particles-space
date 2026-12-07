@@ -68,7 +68,7 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     float r = max(length(at), 0.000001);
     float momentum = at.x * speed.y - at.y * speed.x;
-    vec2 pull = -at / r * (pullAt(r, 1.0, toRadii) * wellPull(momentum * momentum, r, light));
+    vec2 pull = -at / r * (pullAt(r, s_holeMass, toRadii) * wellPull(momentum * momentum, r, light));
     if (secondRadius > 0.0) {
       vec2 from = at - second;
       float d = max(length(from), 0.000001);
@@ -128,7 +128,7 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
         // The piece in the particle's own time, by Far Clock
         float span = piece;
         if (s_farClock > 0.0) {
-          float pace = ownClock(vec3(at, 0.0), length(at), 1.0, vec3(speed, 0.0), light);
+          float pace = ownClock(vec3(at, 0.0), length(at), s_holeMass, vec3(speed, 0.0), light);
           if (secondRadius > 0.0) pace *= ownClock(vec3(at - second, 0.0), length(at - second), secondRadius, vec3(speed, 0.0), light);
           span *= mix(1.0, pace, s_farClock);
         }

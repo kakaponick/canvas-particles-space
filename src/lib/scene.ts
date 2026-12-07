@@ -1327,8 +1327,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const lightStep = LIGHT_SPEED * shortSide / REFERENCE_FPS
     const gravity = state.gravityStrength
     settings.gravityStrength = horizon > 0 ? gravity * lightStep * lightStep / (2 * SHADOW_RADII * Math.max(horizon, 1)) : 0
-    // The mass of what stands at the main hole (a planet's own), for the step's text to pull by: it reads
-    // none yet, and pulls as the hole does (E11 of docs/physics_plan.md)
+    // What stands at the main hole pulls and slows clocks by its own mass (a planet's)
     settings.holeMass = stepMass(massShare)
     settings.farClock = state.gravityFarClock
     settings.orbitalStrength = state.orbitalStrength

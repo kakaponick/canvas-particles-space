@@ -60,7 +60,7 @@ export const MAGNET_GLSL = `  // The magnetic field round the main hole (Magneti
     if (!tied) {
       if (up <= s_magnetHeight * across || foot >= s_magnetReach * shadow) return;
       tied = true;
-    } else if (up < 0.5 * s_magnetHeight * across && abs(dot(velocity, around)) <= circularSpeed(dist, pullAt(dist, shadow, unitScale), light)) {
+    } else if (up < 0.5 * s_magnetHeight * across && abs(dot(velocity, around)) <= circularSpeed(dist, pullAt(dist, shadow * s_holeMass, unitScale), light)) {
       tied = false;
       return;
     }
@@ -71,13 +71,13 @@ export const MAGNET_GLSL = `  // The magnetic field round the main hole (Magneti
     lean = leanLength > 0.0 ? lean / leanLength : vec2(0.0, 1.0);
     vec3 line = outward * lean.x + rise * lean.y;
 
-    float schwarzschild = shadow / SHADOW_RADII;
+    float schwarzschild = shadow * s_holeMass / SHADOW_RADII;
     float last = LAST_ORBIT * schwarzschild;
     float held = max(foot, 0.9 * last);
-    float orbit = circularSpeed(held, pullAt(held, shadow, unitScale), light) / held * s_orbitSense;
+    float orbit = circularSpeed(held, pullAt(held, shadow * s_holeMass, unitScale), light) / held * s_orbitSense;
     float rate = mix(s_magnetTurn * light / schwarzschild, orbit, smoothstep(0.9 * last, 1.1 * last, foot));
     float root = max(foot, schwarzschild);
-    float tie = s_magnet * sqrt(pullAt(root, shadow, unitScale) / root);
+    float tie = s_magnet * sqrt(pullAt(root, shadow * s_holeMass, unitScale) / root);
     float edge = s_magnetLever * root;
     float turned = 1.0 - smoothstep(0.8 * edge, 1.2 * edge, across);
     // and just above the disc's body the gas still rubs on the disc: the field turns it the less the nearer

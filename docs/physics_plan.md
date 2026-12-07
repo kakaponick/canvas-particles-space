@@ -135,7 +135,7 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | E8 | The pair loses what it radiates | A2, Q1 | `companion.ts` |
 | E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
-| E11 | A planet's and a neutron star's mass, seen and timed: the field's pull by the mass, stills and the bench, with a browser | | `step_numbers.ts`, the step's parts, `docs/frame_cost.md` |
+| E11 | A planet's and a neutron star's mass, seen and timed: the step compiled, stills and the bench, with a browser | | `docs/frame_cost.md` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F2 | Light that adds | Q2 | `particle_renderer.ts`, the stroke shaders |

@@ -50,6 +50,9 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
     float secondShare = s_companionRadius / max(s_holeRadius, 0.000001);
     float secondReachSq = orbiting ? 3.0e38 : reachSq * secondShare * secondShare;
     float light = lightIn(1.0);
+    // What stands at the main hole pulls, slows clocks and shifts light as a hole of its own mass, whose
+    // shadow would be this wide (a planet's: s_holeMass of the hole's)
+    float heavy = s_holeRadius * s_holeMass;
 
     // The frame is stepped in pieces, each a kick and then a move, as in space (stepSpace says how they are
     // cut). "carried" is how far the turn of space took the particle, on the screen and in depth, for its
@@ -82,10 +85,10 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
             float away = sqrt(max(distSq, 1.0));
             nearest = min(nearest, away);
             float momentum = from.x * seenKept.y - from.y * seenKept.x;
-            float pull = pullAt(away, s_holeRadius, 1.0) * wellPull(momentum * momentum, away, light) * depthWeight / away;
+            float pull = pullAt(away, heavy, 1.0) * wellPull(momentum * momentum, away, light) * depthWeight / away;
             force += vec2(from.y, -from.x) * (pull * orbitScale) - from * pull;
-            if (inertial && s_spinToward != 0.0) force -= from * ((3.0 + s_dragFalloff) * s_spinToward * spaceTurn(away, s_holeRadius, light) * depthWeight * momentum / (away * away));
-            if (s_farClock > 0.0) pace *= mix(1.0, ownClock(vec3(from, 0.0), away, s_holeRadius, vec3(seenKept, 0.0), light), s_farClock * depthWeight);
+            if (inertial && s_spinToward != 0.0) force -= from * ((3.0 + s_dragFalloff) * s_spinToward * spaceTurn(away, heavy, light) * depthWeight * momentum / (away * away));
+            if (s_farClock > 0.0) pace *= mix(1.0, ownClock(vec3(from, 0.0), away, heavy, vec3(seenKept, 0.0), light), s_farClock * depthWeight);
           }
         }
       }
@@ -131,7 +134,7 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
       if (byMain && banded && (s_spinToward != 0.0 || s_spinRight != 0.0 || s_spinUp != 0.0)) {
         vec2 from = at * seenScale + vanish - hole;
         float away = max(length(from), 1.0);
-        float angle = spaceTurn(away, s_holeRadius, light) * span * depthWeight;
+        float angle = spaceTurn(away, heavy, light) * span * depthWeight;
         float c = cos(angle * s_spinToward);
         float s = sin(angle * s_spinToward);
         vec2 swept = vec2(from.x * c + from.y * s, from.y * c - from.x * s) - vec2(s_spinUp, s_spinRight) * (angle * depthOffset * away);

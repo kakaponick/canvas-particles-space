@@ -868,7 +868,7 @@ grows the planet with it). A said look: no warm-up.
 | What you want | Keys |
 |---|---|
 | The planet, its light, and its radius in shadow radii | `planet`, `planetSurface` |
-| Its mass, as a share of the hole's: what its lens, its well and its pull on the stars go by | `planetMass` |
+| Its mass, as a share of the hole's: what its pull, its lens and its well go by | `planetMass` |
 | The place of its map that faces the camera, and how its north is turned on the picture | `planetLatitude`, `planetLongitude`, `planetRoll` |
 | How fast it turns about its axis | `planetSpin` |
 | Where its sun stands, its night, its air | `planetSunX`, `planetSunY`, `planetNight`, `planetHaze`, `planetHazeColor` |
@@ -882,19 +882,19 @@ grows the planet with it). A said look: no warm-up.
 - `blackHoleSize` stays the unit under it: every place at the hole, a circle's radius in radii and every
   length of section 1 keeps its meaning with the planet there; a circle of radius `planetSurface` at the hole
   lies on its rim.
-- Its mass is `planetMass` of the mass of a hole that size, and outside its surface the lens, the sheet's
-  well and the pull on the orbiting stars are that mass's. At 1, the default, it is the hole's own: at
-  `planetSurface` 2.5 the Lensed Grid bends hard round it (light grazing it turns by 15 degrees), at 40 it
-  barely bends, and the field falls to it as to a hole. At 0 it is a planet, which weighs nothing beside a
-  hole its size: the Lensed Grid stands straight behind it, the orbiting stars drift off, the sheet lies
-  flat. Between them: the Einstein ring is the one the rays of that mass draw (the hole's narrowed by the
-  root of the mass from far away; 0.43 of it at a quarter of the mass from the default camera), the stars'
-  pull and their clocks' slowing go by the mass, and the well is the one a hole that many times smaller
-  dents, so under a light planet a dish that reads takes `gridDepth` raised (a stand-in, as section 1's
-  table says). `lensingEnabled` false is no longer the way to the Earth's look: `planetMass` 0 is.
-- The particles of the field do not go by `planetMass` yet: at any value they fall to the planet as to a
-  hole, and are taken at its surface. For a field that flies straight past a planet of no mass, set
-  `gravityStrength` 0 beside `planetMass` 0.
+- Its mass is `planetMass` of the mass of a hole that size, and outside its surface the pull, the lens and
+  the sheet's well are that mass's. At 1, the default, it is the hole's own: at `planetSurface` 2.5 the
+  Lensed Grid bends hard round it (light grazing it turns by 15 degrees), at 40 it barely bends, and the
+  field falls to it as to a hole. At 0 it is a planet, which weighs nothing beside a hole its size: the
+  Lensed Grid stands straight behind it, the field flies straight past and ends only where it meets the
+  surface, the orbiting stars drift off, the sheet lies flat. Between them: the Einstein ring is the one
+  the rays of that mass draw (the hole's narrowed by the root of the mass from far away; 0.43 of it at a
+  quarter of the mass from the default camera), the pull and the clocks' slowing go by the mass, and the
+  well is the one a hole that many times smaller dents, so under a light planet a dish that reads takes
+  `gridDepth` raised (a stand-in, as section 1's table says). `lensingEnabled` false is no longer the
+  way to the Earth's look: `planetMass` 0 is.
+- The reddening of the field's light does not go by `planetMass` yet: near a lighter planet
+  `gravityRedshift` dims the particles as near a hole. Set it 0 beside a `planetMass` under 1.
 - Still the hole's, whatever `planetMass` says: the photon ring (under the planet; switch `ringEnabled` off),
   the spin's drag as far as `blackHoleSpin` is set, and a second hole, which keeps its own mass and lens
   (beside one, `threeDImage` moves a lighter planet's matter as a hole's would). The traced disc

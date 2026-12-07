@@ -43,6 +43,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     vec3 second = vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ);
     // Lengths round the black hole arrive in CSS pixels at its depth; there they are this many scene units
     float radius = s_holeRadius * worldPerPixel;
+    // What stands at the main hole pulls, slows clocks and shifts light as a hole of its own mass, whose
+    // shadow would be this wide (a planet's: s_holeMass of the hole's)
+    float heavy = radius * s_holeMass;
     float secondRadius = s_companionRadius * worldPerPixel;
     // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
@@ -89,10 +92,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           float away = sqrt(max(distSq, 1.0));
           nearest = min(nearest, away);
           vec3 momentum = cross(from, kept);
-          float pull = pullAt(away, radius, worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
+          float pull = pullAt(away, heavy, worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
           force += cross(swirl, from) * (pull * orbitScale) - from * pull;
-          if (inertial && dot(spin, spin) > 0.0) force += from * ((3.0 + s_dragFalloff) * spaceTurn(away, radius, light) * dot(spin, momentum) / (away * away));
-          if (s_farClock > 0.0) pace *= mix(1.0, ownClock(from, away, radius, kept, light), s_farClock);
+          if (inertial && dot(spin, spin) > 0.0) force += from * ((3.0 + s_dragFalloff) * spaceTurn(away, heavy, light) * dot(spin, momentum) / (away * away));
+          if (s_farClock > 0.0) pace *= mix(1.0, ownClock(from, away, heavy, kept, light), s_farClock);
         }
       }
       if (hasSecond) {
@@ -146,7 +149,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       if (byMain && dot(spin, spin) > 0.0) {
         vec3 from = at - hole;
         float size = length(spin);
-        float angle = size * spaceTurn(length(from), radius, light) * span;
+        float angle = size * spaceTurn(length(from), heavy, light) * span;
         vec3 swept = turnAbout(from, spin / size, angle);
         carried += swept - from;
         at = hole + swept;

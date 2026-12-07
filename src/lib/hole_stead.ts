@@ -13,9 +13,10 @@
 //   the mass from a camera far away;
 // - the well: the sheet round a lighter body is the sheet round a hole that many times smaller, its depth
 //   at its own throat kept, which is Well Width times the share (massWell);
-// - the pull and the clocks: the orbiting stars take the share itself (stepOrbiters). The field's step is
-//   handed it too (stepMass), and its text does not read it yet: the field is still pulled as by the hole
-//   (E11 of docs/physics_plan.md).
+// - the pull and the clocks: the field's step is handed the share (stepMass) and gives the main body's
+//   laws the radius of the shadow a hole that heavy casts; the orbiting stars take the share itself
+//   (stepOrbiters). The reddening of the field's light still goes by the hole's (E11 of
+//   docs/physics_plan.md).
 //
 // Lengths are in shadow radii unless a name says otherwise.
 import { ringRatio, shadowAngle } from './lens_trace'

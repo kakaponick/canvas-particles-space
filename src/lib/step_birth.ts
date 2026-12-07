@@ -57,6 +57,8 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
     bool inSpace = s_threeD > 0.5;
     bool second = s_companionRadius > 0.0 && ownSecond() < s_orbitSecond;
     float shadow = second ? s_companionRadius : s_holeRadius;
+    // The mass it orbits, as the radius of the shadow a hole that heavy casts: the main body's own
+    float heavy = second ? shadow : shadow * s_holeMass;
     float capture = second ? s_companionCapture : s_captureRadius;
     float inner = max(s_orbitRadius - 0.5 * s_orbitSpread, 0.0);
     float outer = max(s_orbitRadius + 0.5 * s_orbitSpread, inner);
@@ -75,14 +77,14 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
       vec3 across = cross(swirl, first);
       vec3 offset = ((first * cos(angle) + across * sin(angle)) * dist - swirl * lift) * worldPerPixel;
       float away = dist * worldPerPixel;
-      float speed = circularSpeed(away, pullAt(away, shadow * worldPerPixel, worldPerPixel), lightIn(worldPerPixel)) * scatter;
+      float speed = circularSpeed(away, pullAt(away, heavy * worldPerPixel, worldPerPixel), lightIn(worldPerPixel)) * scatter;
       place = vec4(centre + offset, 0.0);
       drift = vec4(normalize(cross(-offset, swirl)) * (speed * s_orbitSense) + carried, alpha);
     } else {
       vec2 centre = second ? vec2(s_companionX, s_companionY) : vec2(s_holeX, s_holeY);
       vec2 carried = second ? vec2(s_companionVelX, s_companionVelY) : vec2(s_holeVelX, s_holeVelY);
       vec2 outward = vec2(cos(angle), sin(angle));
-      float speed = circularSpeed(dist, pullAt(dist, shadow, 1.0), lightIn(1.0)) * scatter;
+      float speed = circularSpeed(dist, pullAt(dist, heavy, 1.0), lightIn(1.0)) * scatter;
       // The flat orbital force turns a particle toward (-toHole.y, toHole.x), and toHole is -outward
       vec2 along = vec2(outward.y, -outward.x) * s_orbitSense;
       float toScene = s_holeDepth / s_focal;
