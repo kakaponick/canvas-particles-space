@@ -936,7 +936,7 @@ function's own second on too, so what is written after it starts when the move e
 beside the rest in meanwhile. The seconds of a caption's or a shape's own numbers (values, a function of its
 seconds) count from its own start, not from the film's.
 
-  meanwhile(() => { to({ gridTilt: 70 }, 30) })   starts now and does not hold what follows: a slow move
+  meanwhile(() => { to({ cameraYaw: 70 }, 30) })   starts now and does not hold what follows: a slow move
                              under the whole film
   together(() => { to({ cameraZoom: 4 }, 6) }, () => { wait(2); to({ lensingRadius: 6 }, 3) })
                              several lines of play from the same second; time moves to the end of the longest
@@ -950,7 +950,7 @@ seconds) count from its own start, not from the film's.
 One value cannot be moved by two calls at once; the error names both lines. Every error names its line.
 
 Example
-  film({ seed: 4, settings: { gridSheet: 0.5 } })
+  film({ seed: 4, settings: { threeD: false, gridSheet: 0.5 } })
   set({ fade: 1 })
   breathe({ gridSheet: [0.5, 0.65] }, { in: 4, hold: 2, out: 6 })
   meanwhile(() => { to({ gridTilt: 68 }, 20) })

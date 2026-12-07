@@ -957,7 +957,7 @@ is the one to start from: a ring of matter whose camera moves in a little on the
 - **Words only to start.** Name the parts for two rounds (вдох, задержка, выдох), low on the frame, with a
   fade of a second and a light `plate`: a ring's streaks run through a bare caption. Then leave the words
   out; the longest stretch is the one without any.
-- **Slow moves.** A move under a breath lasts minutes (`meanwhile(() => { to({ gridTilt: 70 }, 300) })`), on
+- **Slow moves.** A move under a breath lasts minutes (`meanwhile(() => { to({ cameraYaw: 70 }, 300) })`), on
   another value than the breath's: a value that breathes takes no other move after its breath.
 - **What calm forbids.** `"calm": true` in `film()` makes the plan note each startle with its second: a
   clock above 0 (`blast`, `star`, `ringing`: a star exploding, a shadow that wobbles; a title is calm), a

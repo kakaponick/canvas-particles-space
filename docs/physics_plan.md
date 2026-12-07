@@ -98,7 +98,6 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
 | B5 | Light and matter at one radius on the sheet | | `photon_program.ts`, `marks_program.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
-| B7 | The guides say what the code does | | `film.ts`, `SKILL.md`, `audit.mjs` |
 | **`c_registry.md`** | | | |
 | C1 | A spec says its unit, real value, gate and mode | | `simulation_specs.ts`, `scene_api.ts`, `audit.mjs` |
 | C2 | The Nature preset, made from the specs | C1 | `preset_store.ts` |

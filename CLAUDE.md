@@ -23,7 +23,7 @@ A change owes the checks of its kind, each run once on the finished change; what
 | The change | Owes |
 |---|---|
 | Any | `pnpm build` and `pnpm lint`, both clean |
-| Adds, renames or removes a setting, a preset, a key of the film format or a word of a script | the audit, `node .claude/skills/space-scene/scripts/audit.mjs`, printing no problem |
+| Adds, renames or removes a setting, a preset, a key of the film format or a word of a script; changes a setting's label or description, or a recipe of a guide (`FILM_GUIDE`, `SCRIPT_GUIDE`, a fenced film of the `space-scene` skill) | the audit, `node .claude/skills/space-scene/scripts/audit.mjs`, printing no problem |
 | Touches only `films/` or docs | nothing beyond build and lint |
 
 - **After a rebase on a master that moved**: build, lint and the audit again, then fast-forward at once.

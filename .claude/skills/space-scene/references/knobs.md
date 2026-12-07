@@ -8,8 +8,10 @@ A map of the laws. Each section is one law and is built the same way:
 - What goes with what: how the keys act on each other and on other laws, and the traps, each told as
   cause -> what the frame shows.
 
-A key's range, default, unit, figures and real-physics anchor live in its description: read them with
-describe and a filter word when you set the key.
+A key's range, step and default are fields of describe, and its meaning at length is its description:
+read them with describe and a filter word when you set the key. No field holds a key's unit or nature's
+value: its hint and description say them in words where they do, and section 1 gives both ("The unit
+everything is measured in", "Nature and its stand-ins").
 
 A name in backticks in this file is always a key, an option of a choice, a word of a film's script, a preset,
 a font, a film size, a caption place or a file. The audit script reads the file by that rule and fails when a name is missing or no longer
@@ -62,7 +64,8 @@ put words and shapes on them (films.md, "A pull back over orders of magnitude").
 
 ### Nature and its stand-ins
 
-Most laws have a value nature gives, and their knob says so ("1 = real", "2 = Newton"); a few laws the scene
+Most laws have a value nature gives, which some knobs' hints say ("1 = real", "2 = Newton") and the table
+below lists whole; a few laws the scene
 does not simulate are drawn by a stand-in. A caption may claim what a knob at nature's value shows; what a
 stand-in shows is a picture of the idea. Know which of the two a shot is made of.
 
@@ -1773,13 +1776,24 @@ camera"):
 - A blast punches `cameraZoom` in for an instant (`cameraKick`, section 13); the two multiply.
 - The zoom redraws the scene: particles, traces, the ring and the grids stay sharp at any zoom, and while
   the zoom changes the trails streak as a moving camera's would. The title and a blast's dust are the
-  two things that soften when magnified.
+  two things that soften when magnified. It magnifies a stroke's width with the rest, a longer lens and
+  not a nearer camera: at `cameraZoom` 4.5 every stroke is 4.5 times as wide and a disc close up is one
+  pale mass. A close 3D shot whose strokes stay as thin as they are from there is `cameraMoveIn`.
 - Below 1 the picture is shown smaller and repeats, mirrored, beyond its own edges: a tunnel of the scene.
   For a wider sky, use the 3D camera's moves.
 - A pan works inside a zoom: the camera is a window into the picture the scene draws, the zoom its size,
   the pan where it looks, and it stops at the picture's edge. Its reach each way is (1 - 1 / zoom) / 2 of
   the frame: a quarter at 2, nothing at 1. To move the picture at a zoom of 1, move the hole (`blackHoleX`,
-  `blackHoleY`).
+  `blackHoleY`). The pan is the same in 3D as in the flat mode: `cameraX` and `cameraY` move nothing there
+  either while the zoom is 1.
+- In 3D a position is a place in the scene: where the camera on its circle, with no roll and no move, sees
+  the hole at that share of the frame. The camera's own keys then see that place as they see everything:
+  `cameraMoveIn` magnifies its offset from the middle, so a hole set low leaves the frame as the camera
+  closes in, and `cameraRoll` turns it with the picture (in a 16:9 frame under a roll of 90 the hole stands
+  at x = 0.5 + (`blackHoleY` - 0.5) × 9 / 16 and y = 0.5 - (`blackHoleX` - 0.5) × 16 / 9; under -90 both
+  signs turn). For a hole off the middle in a close shot turn the camera's head, which holds at any
+  distance: the tangent of its angle is the offset in pixels over half the frame's long side, so in a 16:9
+  frame `cameraLookPitch` 18 stands the hole at 0.79 of the height and 21 at 0.84.
 - The point the camera looks at stands where the hole would: `cameraX` 3 puts the place 3 radii right of
   the hole there. In a pair the zoom holds the common centre still; `cameraPair` 1 holds the second hole
   still and follows it round its orbit, -1 the main one, and a track from -1 to 1 pans from one to the

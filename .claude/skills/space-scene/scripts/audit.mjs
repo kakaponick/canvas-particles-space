@@ -46,6 +46,8 @@ export { FRACTAL_TARGETS, FRACTAL_PALETTES } from ${source('lib/fractal_catalog.
 export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
 export { useParticleStore } from ${source('store/particle_store.ts')}
 export { BUILT_IN_PRESETS, DEFAULT_PRESET } from ${source('store/preset_store.ts')}
+export { FLAT_ONLY_KEYS, SPACE_ONLY_KEYS } from ${source('lib/film.ts')}
+export { SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 `
 
 async function loadRegistries () {
@@ -307,9 +309,10 @@ const settingTracks = {
   backgroundG: [[0, 0], [1, 255]],
   backgroundB: [[0, 0], [1, 255]]
 }
-// The stylized lens's keys are moved on the stylized lens, since under the traced one they do nothing
+// The stylized lens's keys are moved on the stylized lens, since under the traced one they do nothing, and
+// what the flat mode alone reads in the flat mode
 for (const [key, keyframes] of Object.entries(settingTracks)) {
-  const settings = STYLIZED_LENS_KEYS.includes(key) ? { cameraZoom: 2, lensingTraced: false } : { cameraZoom: 2 }
+  const settings = { cameraZoom: 2, ...(STYLIZED_LENS_KEYS.includes(key) ? { lensingTraced: false } : {}), ...(registries.FLAT_ONLY_KEYS.includes(key) ? { threeD: false } : {}) }
   const plan = attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, settings, tracks: { [key]: keyframes } }))
   // What the title's words are drawn from is read where the words are set, and a track on it is told so
   const drawn = TITLE_DRAWN_KEYS.includes(key)
@@ -1006,6 +1009,111 @@ let filmsPlanned = 0
   filmsPlanned = planned
 }
 
+// 11. The guides say what the code does. A recipe a guide gives (the film guide's, the script guide's
+// example, a fenced film of the skill) plans without a note, so one that sets a knob its mode ignores, a
+// value off its slider or a setting its own track never shows fails here; the plan tells each of those; and
+// a name a description gives a setting by is a label the panel shows
+let recipesPlanned = 0
+{
+  const recipe = (what, text) => {
+    const film = attempt(what, () => JSON.parse(/^\s*\{/.test(text) ? text : `{${text}}`))
+    if (!film) return
+    recipesPlanned++
+    const plan = attempt(what, () => Array.isArray(film.clips) ? planReel(film) : planFilm({ duration: 60, ...film }))
+    if (plan && plan.notes.length > 0) problem(`${what}: ${plan.notes.join('; ')}`)
+  }
+  // The film guide's recipes: a name at two spaces, a colon, then the film's keys, with what is said of
+  // them in parentheses
+  const uncommented = text => {
+    let kept = ''
+    let depth = 0
+    let quoted = false
+    for (let index = 0; index < text.length; index++) {
+      const char = text[index]
+      if (depth === 0 && char === '"' && text[index - 1] !== '\\') quoted = !quoted
+      if (!quoted && char === '(') depth++
+      else if (!quoted && char === ')' && depth > 0) depth--
+      else if (depth === 0) kept += char
+    }
+    return kept
+  }
+  const guideRecipes = []
+  const recipesFrom = FILM_GUIDE.indexOf('\nRecipes\n')
+  const recipesTo = FILM_GUIDE.lastIndexOf('\n\nCheck with preview')
+  for (const line of recipesFrom < 0 || recipesTo < recipesFrom ? [] : FILM_GUIDE.slice(recipesFrom + 9, recipesTo).split('\n')) {
+    const opened = line.match(/^ {2}(\S[^:]*):(.*)$/)
+    if (opened) guideRecipes.push({ name: opened[1], text: opened[2] })
+    else if (guideRecipes.length > 0) guideRecipes[guideRecipes.length - 1].text += `\n${line}`
+  }
+  if (guideRecipes.length < 40) problem(`only ${guideRecipes.length} recipes of the film guide were read (between "Recipes" and "Check with preview"); update this check`)
+  for (const { name, text } of guideRecipes) recipe(`the film guide's recipe "${name}"`, uncommented(text))
+  if (SCRIPT_GUIDE.includes('\nExample\n')) {
+    const example = attempt('the script guide\'s example', () => planFilm(writeFilm(guideExample).film))
+    if (example && example.notes.length > 0) problem(`the script guide's example: ${example.notes.join('; ')}`)
+  }
+  // The skill's own films: a fenced json block, whole or the keys of a film, and in SKILL.md a film's keys
+  // given in a line of code
+  const skillDir = path.join(here, '..')
+  const skillFiles = ['SKILL.md', ...fs.readdirSync(path.join(skillDir, 'references')).filter(file => file.endsWith('.md')).map(file => `references/${file}`)]
+  for (const file of skillFiles) {
+    const text = fs.readFileSync(path.join(skillDir, file), 'utf8')
+    const films = [...text.matchAll(/```json\r?\n([\s\S]*?)```/g), ...(file === 'SKILL.md' ? text.matchAll(/`("[^`]*"settings"[^`]*)`/g) : [])]
+    films.forEach((match, index) => recipe(`the skill's ${file}, film ${index + 1}`, match[1]))
+    if (file === 'SKILL.md' && films.length < 3) problem(`only ${films.length} films of the skill's SKILL.md were read; update this check`)
+  }
+
+  // What the plan tells: a knob one mode alone reads, set or moved in a film that never enters that mode, and
+  // a setting whose own track holds another value from the first frame
+  const { FLAT_ONLY_KEYS, SPACE_ONLY_KEYS } = registries
+  for (const key of [...FLAT_ONLY_KEYS, ...SPACE_ONLY_KEYS]) {
+    if (!(key in SLIDERS)) problem(`FLAT_ONLY_KEYS or SPACE_ONLY_KEYS names "${key}", which is no slider`)
+  }
+  const untold = (what, film) => {
+    const plan = attempt(what, () => planFilm(film))
+    if (plan && plan.notes.length > 0) problem(`${what} is told: ${plan.notes.join('; ')}`)
+  }
+  told('a film in 3D that tips the flat mode\'s camera on the sheet', { duration: 4, settings: { gridSheet: 0.6, gridTilt: 65 } }, 'read only in the flat mode')
+  told('a film in 3D that moves the flat mode\'s camera on the sheet', { duration: 4, tracks: { gridTilt: [[0, 30], [4, 70]] } }, 'read only in the flat mode')
+  told('a flat film that turns the 3D camera', { duration: 4, settings: { threeD: false }, tracks: { cameraYaw: [[0, 0], [4, 90]] } }, 'to the 3D camera')
+  untold('a flat film that tips its sheet', { duration: 4, settings: { threeD: false, gridSheet: 0.6, gridTilt: 65 } })
+  untold('a film that turns flat on a track and tips its sheet there', { duration: 4, tracks: { threeD: [[0, true], [2, false]], gridTilt: [[2, 30], [4, 70]] } })
+  untold('a film that turns to 3D on a track and turns its camera there', { duration: 4, settings: { threeD: false }, tracks: { threeD: [[0, false], [2, true]], cameraYaw: [[2, 0], [4, 90]] } })
+  told('a film whose settings give words its track never shows', { duration: 4, settings: { titleText: 'ONE', title: 1 }, tracks: { titleText: [[1, 'TWO']] } }, 'is never shown')
+  told('a film whose settings give a number its track never shows', { duration: 4, settings: { cameraZoom: 3 }, tracks: { cameraZoom: [[1, 2], [3, 4]] } }, 'is never shown')
+  untold('a film that opens on its track\'s key at second 0', { duration: 4, settings: { titleText: 'ONE', title: 1 }, tracks: { titleText: [[0, 'ONE'], [1, 'TWO']] } })
+  untold('a film whose track starts later from the value its settings give', { duration: 4, settings: { cameraZoom: 2 }, tracks: { cameraZoom: [[1, 2], [3, 4]] } })
+  if (!FILM_GUIDE.includes('first key\'s value')) problem('the film guide does not tell that a track holds its first key\'s value from the film\'s first frame')
+
+  // A description names another setting by the label the panel shows it under: a run of two or more
+  // capitalised words in it (the numbers after them left off, and the word a sentence opens on, which is
+  // the sentence's own) is a label of a setting, an option, a group, a category or a preset, or one of the
+  // few names of the world below. A label of one word cannot be told from a word, and is not held
+  const WORLD = ['Milky Way', 'Big Bang', 'Blue Marble']
+  const labels = new Set([
+    ...[...Object.values(SLIDERS), ...Object.values(COLORS), ...Object.values(SHAPES), ...Object.values(TEXTS)].flatMap(spec => [spec.label, spec.spokenName, ...(spec.options ?? [])]),
+    ...presetNames,
+    ...[...categoriesText.matchAll(/\btitle: '([^']+)'/g)].map(match => match[1]),
+    ...[...settingsBody.matchAll(/\blabel=(?:"([^"]+)"|\{`([^`]+)`\})/g)].map(match => match[1] ?? match[2]),
+    ...WORLD
+  ].filter(Boolean))
+  if (labels.size < 500) problem(`only ${labels.size} labels of the registry were read; update this check`)
+  const described = {
+    ...registries.SIMULATION_SETTING_DESCRIPTIONS, ...registries.SIMULATION_COLOR_DESCRIPTIONS, ...SIMULATION_SHAPE_DESCRIPTIONS, ...SIMULATION_TEXT_DESCRIPTIONS, ...TOGGLES
+  }
+  for (const [key, text] of Object.entries(described)) {
+    for (const match of text.matchAll(/\b[A-Z][A-Za-z0-9]*(?: [A-Z0-9][A-Za-z0-9]*)+\b/g)) {
+      const words = match[0].split(' ')
+      while (/^[0-9]/.test(words[words.length - 1])) words.pop()
+      // Letters and digits in capitals alone are a title's words or a path's data, given as an example
+      if (!/[a-z]/.test(words.join(''))) continue
+      const opens = match.index === 0 || /(?:[.:;?!] |\()$/.test(text.slice(0, match.index))
+      const names = [words.join(' '), ...(opens ? [words.slice(1).join(' ')] : [])]
+      if (names.some(name => !name.includes(' ') || labels.has(name))) continue
+      problem(`the description of "${key}" names "${names[0]}", which is no label of a setting, an option, a group, a category or a preset: name the setting by the label the panel shows`)
+    }
+  }
+}
+
 
 if (process.argv.includes('--keys')) {
   const list = (title, names) => console.log(`${title} (${names.length}): ${names.join(' ')}\n`)
@@ -1031,3 +1139,4 @@ console.log(`Every knob is within reach: ${sliderKeys.length} sliders (${choiceK
   `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${filmsPlanned}). ` +
   `A fractal film falls into ${Object.keys(FRACTAL_TARGETS).length} targets in ${Object.keys(FRACTAL_PALETTES).length} palettes, ` +
   `moves ${FRACTAL_TRACK_KEYS.length} values along keyframes, and its script has ${FRACTAL_SCRIPT_WORDS.length} words.`)
+console.log(`The guides say what the code does: their ${recipesPlanned} recipes plan without a note, and every name a description gives a setting by is a label.`)

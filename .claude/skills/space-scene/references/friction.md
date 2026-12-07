@@ -31,7 +31,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   nothing in 3D: the hole stayed where Position Y anchors it, which is what moves it there.
 - Now: frame the last of a fall from the hole's far side (the camera round past the hole, the line about 8
   degrees off its line of sight) and lower the body's `redshift` to keep it in sight; move the hole on the
-  frame in 3D with `blackHoleY`, not Pan Y. Still missing: a sentence in `knobs.md` on what Pan does in 3D.
+  frame in 3D with `blackHoleY`, not Pan Y (knobs.md, section 11: a pan moves the point the zoom holds
+  still, in either mode, and nothing at a zoom of 1).
 - Where: `films/fourth_dimension_pop/clips/10_more.js` (CAMERA, SHIFT), `src/lib/film_body.ts`.
 
 ### Solids drawn as outlines read as 2D (2026-12-02)
@@ -191,27 +192,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   knobs.md, "Expansion", and a field that can be a sheet across the sight.
 - Where: `films/standoff/standoff.js`.
 
-### The hole's place under a camera that moves in or rolls (2026-12-06)
-- Wanted / got: the hole low in the frame for a close 3D shot, `blackHoleY` 0.84 with `cameraMoveIn` 34
-  of the 44 radii to a hole of size 2: an empty frame, the disc under its edge. And under `cameraRoll` 90
-  a hole sent right with `blackHoleX` went up the screen.
-- Cause: Position moves the picture by a share of the frame as the camera at rest sees it: a move in
-  magnifies that offset with all the rest, and a roll turns it with the picture.
-- Now: in 3D stand the hole off the middle with the camera's head, which holds at any distance:
-  `cameraLookPitch` atan(2 × offset × tan 29.4°) degrees for an offset in shares of a 16:9 frame's height
-  (18 puts the hole at 0.79 of the height, 21 at 0.84). Under a roll of 90 the hole stands at
-  x = 0.5 + (`blackHoleY` - 0.5) × 9 / 16 and y = 0.5 - (`blackHoleX` - 0.5) × 16 / 9; under -90 both
-  signs turn. Still missing: that in knobs.md, section 11.
-- Where: `films/spin_cycle/spin_cycle.js`; shots nick and rays of `films/late_echo/late_echo.js`.
-
-### A close 3D shot by Zoom drew a disc as one pale mass (2026-12-06)
-- Wanted / got: a disc and the foot of its jet close up, round a hole of size 2, by `cameraZoom` 4.5; every
-  stroke came out 4.5 times as wide and the disc a flat blob.
-- Cause: Zoom magnifies the picture, the strokes' widths with it.
-- Now: `cameraMoveIn` (34 of the 44 radii) frames the same and draws the strokes as thin as they are from
-  there. Still missing: a word on widths where knobs.md, section 11, calls a zoom a longer lens.
-- Where: `films/spin_cycle/spin_cycle.js`.
-
 ### Whether an orbit holds in the field's step could not be read in numbers (2026-12-05)
 - Wanted / got: to know whether the field's step keeps a circular orbit; the step runs on the card and
   nothing reads a particle back, so its arithmetic was copied into a Node script, which showed the step
@@ -268,16 +248,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   `gridRideOrbit` below 1, and the flat setup names `threeD` false. Still missing: a Viscosity above 0.2
   for a disc that must drain within a few seconds at `gravityStrength` 1.
 - Where: `fieldViscosity`, `gridRideOrbit`, `gridRide`; FILM_GUIDE in `src/lib/film.ts`.
-
-### The sheet's camera did nothing once 3D became the default (2026-11-30)
-- Wanted / got: The Fourth Dimension's well tipping over at 2:00 to 2:30; the operator found it seen straight
-  from above in the film mode, and the arrows and axes laid on the sheet lying where no well was.
-- Cause: `threeD` defaults to true since 9a04521, and gridTilt, the flat mode's camera on the sheet, does
-  nothing in 3D. Seventeen films and clips drove gridTilt without setting `threeD`, and a check said nothing.
-- Now: a film drawn on the flat sheet sets `threeD: false` in its settings, and switches to 3D with
-  `set({ threeD: true })` where it wants the 3D camera. Still missing: a note from the check when gridTilt
-  moves while threeD is on.
-- Where: `gridTilt` in `describe`; the films' settings; `notes` in `src/lib/film.ts`.
 
 ### A hole opened over a title took the whole free field (2026-11-29)
 - Wanted / got: a hole that takes a title's words as they crumble; got every particle of the field pulled at
@@ -360,18 +330,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   read the modules whose header states the law. Still missing: a check of `pnpm lint` that refuses the
   numbers of `units.ts`, in those forms, anywhere else in `src/lib`.
 - Where: `src/lib/units.ts`; `docs/physics_plan/g_structure.md`, G9.
-
-### A title track's first key showed from the film's first frame (2026-12-07)
-- Wanted / got: a scratch film that opens on its `settings.titleText` and changes its words at second 1
-  (`"tracks": { "titleText": [[1, "ВТОРОЙ"]] }`), to check the opening words on the first frame; the still at
-  0 s showed the key's words, and the film's own never showed.
-- Cause: a track holds its first key's value from the film's start (`trackValue`), words as numbers do, so
-  the track owns the setting from second 0. `FILM_GUIDE` says of `titleText` only "switch at their seconds".
-- Now: words a film opens on are a key at second 0 of `titleText`, as `films/language` writes them; the
-  timeline a check prints has no "0 s titleText" line when they are missing (`docs/films.md`, "A title's
-  words are drawn before the first frame"). Still missing: the sentence in `FILM_GUIDE` (package B7 of
-  `docs/physics_plan.md`), or a note of the plan for a setting a track overrides before its first key.
-- Where: `src/lib/film_track.ts` (`trackValue`), `FILM_GUIDE` in `src/lib/film.ts`.
 
 ### The page's opening stood at 0 s in a new chrome-devtools context (2026-12-07)
 - Wanted / got: the built page's opening replayed and caught at 2.5 s (`window.space.opening.replay()`, then a

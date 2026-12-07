@@ -87,16 +87,3 @@ Sources: step 2.12, step 2.13, bodies 1.4, light 1.2, light 1.8.
 - The comment over `cosmicWeb`'s call says nothing bends it; it is read along the bent ray. Make one true.
 - **Done when.** Each line above is gone from the code, and `node scripts/lab.mjs mirrors` (A3) or a still
   shows the sheet's matter passing 2 r_s without a jump once the hold is dropped.
-
-### B7. The guides say what the code does
-
-Sources: registry 2, registry 5, registry 8.
-
-- **Now.** `FILM_GUIDE`'s recipe "Curved space sheet" sets `gridTilt`, which does nothing in 3D, the
-  default. `SKILL.md` and `knobs.md` promise a unit and a real value from `describe`, which gives neither.
-  Descriptions name labels no setting has ("Gravity Redshift", "Lattice Unit", "Ring Receding").
-  `SKILL.md` points at "step 6 above" for what is step 7.
-- **Do.** Fix each. Then make the drift a failure of `audit.mjs`: every recipe of `FILM_GUIDE` and
-  `SKILL.md` plans without a note, and every label a description names is a label of the registry.
-- **Done when.** The audit fails on a recipe that sets a knob its mode ignores, and on a description that
-  names "Gravity Redshift".

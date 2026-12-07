@@ -1376,6 +1376,16 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
 // The settings that turn a zoomed-in camera, which do nothing at a zoom of 1
 const CAMERA_PAN = ['cameraX', 'cameraY', 'cameraPair'] as const
 
+// What one mode alone reads, by where `advance` (scene.ts) reads each: the flat mode's camera on the sheet
+// (the arguments of layFlatSheet, called while the 3D camera has not eased in) with Flat Depth and Sight
+// Sweep, which 3D replaces by the true depth and the true line of sight; and the 3D camera's pose, read
+// inside `if (threeD)`. A film that stays in one mode and sets or moves a knob of the other is told
+export const FLAT_ONLY_KEYS = ['gridTilt', 'gridDistance', 'gridNear', 'companionFlatDepth', 'frameDragSweep'] as const
+export const SPACE_ONLY_KEYS = [
+  'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraSpin', 'cameraLookYaw', 'cameraLookPitch', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn',
+  'cameraBank', 'cameraFloat'
+] as const
+
 // A track that leaps between two keys a moment apart while the keys round them barely move: a value that
 // falls back carried on the track (a sawtooth from drive, which bakes 60 keys a second). Every frame drawn
 // between those two keys, which the live page draws at any time, shows the value on its way back, a pulse the
@@ -1672,6 +1682,37 @@ export function planFilm (source: unknown): FilmPlan {
     const many = stylized.length > 1
     notes.push(`${stylized.join(', ')} ${many ? 'shape' : 'shapes'} only the stylized lens, and this film's lens is ray traced throughout, ` +
       `so ${many ? 'they change' : 'it changes'} nothing; set lensingTraced false (in settings or on a track) to use ${many ? 'them' : 'it'}`)
+  }
+  // The scene is in 3D unless the film says otherwise, and a few knobs are read by one mode alone: a film
+  // that sets or moves one of them and never enters its mode is told, as nothing in the frame would
+  const written = (keys: readonly string[]) => keys.filter(key => key in ownSettings || tracks.some(track => track.key === key))
+  const modeAt = (on: number) => tracks.some(track => track.key === 'threeD' && track.values.includes(on))
+  const flatOnly = settings.threeD && !modeAt(0) ? written(FLAT_ONLY_KEYS) : []
+  if (flatOnly.length > 0) {
+    const many = flatOnly.length > 1
+    notes.push(`${flatOnly.join(', ')} ${many ? 'are' : 'is'} read only in the flat mode, and this film is in 3D throughout (threeD is on unless a film turns it off), ` +
+      `so ${many ? 'they change' : 'it changes'} nothing; set threeD false (in settings or on a track) to use ${many ? 'them' : 'it'}` +
+      (flatOnly.some(key => key.startsWith('grid')) ? ', or leave the sheet to the 3D camera, which sees it from where cameraYaw and cameraPitch stand it' : ''))
+  }
+  const spaceOnly = !settings.threeD && !modeAt(1) ? written(SPACE_ONLY_KEYS) : []
+  if (spaceOnly.length > 0) {
+    const many = spaceOnly.length > 1
+    notes.push(`${spaceOnly.join(', ')} ${many ? 'belong' : 'belongs'} to the 3D camera, and this film is in the flat mode throughout (threeD is false), ` +
+      `so ${many ? 'they change' : 'it changes'} nothing; set threeD true (in settings or on a track) to use ${many ? 'them' : 'it'}`)
+  }
+  // A track holds its first key's value from the film's first frame (trackValue), so what "settings" gives
+  // the same key is never shown: a film that writes another value there, meaning to open on it, is told
+  for (const track of tracks) {
+    if (track.target !== 'settings' || !(track.key in ownSettings) || !(track.times[0] > 0)) continue
+    const start = (settings as unknown as Record<string, unknown>)[track.key]
+    const first = track.words ? track.words[track.values[0]] : track.toggle && !track.choice ? track.values[0] === 1 : track.color ? colorToCss(track.values[0]) : track.values[0]
+    const same = typeof start === 'number' && typeof first === 'number'
+      ? Math.abs(start - first) <= (SLIDERS[track.key]?.step ?? 1) / 2
+      : start === first
+    if (!same) {
+      notes.push(`settings.${track.key} is never shown: tracks.${track.key} holds its first key's value from the film's first frame, ` +
+        `and that key, at ${track.times[0]} s, is another value; give the track a key at second 0 with the value the film opens on`)
+    }
   }
 
   // The camera pans inside the picture a zoom leaves out of the frame, so a film that pans and never zooms
@@ -2086,6 +2127,10 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
   "tracks": { "blackHoleSize": [[0, 6], [4, 14], [9, 14, "linear"]] },
                              keyframes [seconds, value, ease?] for any numeric setting;
                              ease is how the value arrives: ease (default) | linear | in | out | hold.
+                             A track holds its first key's value from the film's first frame, whatever
+                             "settings" gives that key, and its last key's value to the end: what a film
+                             opens on is a key at second 0 ("titleText": [[0, "ONE"], [6, "TWO"]]), and
+                             the plan tells a film whose "settings" give a value its track never shows.
                              A camera key's ease glides: no jolt at either end, and moves that follow
                              each other the same way flow through the key between them.
                              A switch takes true or false and flips at its second; a colour (describe lists
@@ -2306,7 +2351,11 @@ Recipes
                            "tracks": { "cameraPair": [[2, -1], [6, 1]] }   (-1 main, 0 their centre, 1 second)
   Move the hole:           "tracks": { "blackHoleX": [[0, 0.3], [10, 0.7]], "blackHoleY": [[0, 0.5]] }
   Real black hole:         "preset": "Schwarzschild"
-  Curved space sheet:      "settings": { "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 3 }
+  Curved space sheet:      "settings": { "threeD": false, "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 3 }
+                           (the flat mode's sheet, seen by its own camera, which gridTilt tips. In 3D, the
+                           default, the sheet lies in the hole's equator and the 3D camera sees it from where
+                           it stands: gridTilt does nothing there, which the plan tells;
+                           .claude/skills/space-scene/references/knobs.md, "The sheet seen by the 3D camera")
   A ring of matter:        "warmup": 8, "settings": { "gravityInertia": 0.92, "orbitalStrength": 90,
                              "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 1, "trailIntensity": 0.08 }
                            (a grown look: inertia keeps the speed gravity gives, the swirl turns it, and near passes
@@ -2416,7 +2465,7 @@ Recipes
                              "lensingFromCamera": 0, "lensingRadius": 6, "flowA": 1, "flowACount": 30000,
                              "flowAFrom": 4.5, "flowATo": 1.2, "flowASpread": 2, "flowASwirl": 0.6, "flowALife": 40,
                              "flowATrail": 3, "flowASize": 1, "flowAThick": 0, "flowTrace": 1 }
-                           the accretion disc of NASA's picture, 10 degrees above its plane: the far side arched over
-                           the shadow, the near side across it, the underside's arc below, the approaching side bright
+                           (the accretion disc of NASA's picture, 10 degrees above its plane: the far side arched over
+                           the shadow, the near side across it, the underside's arc below, the approaching side bright)
 
 Check with preview (a contact sheet of frames) before render; both take the same film.`
