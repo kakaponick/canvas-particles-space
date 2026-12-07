@@ -7,6 +7,8 @@ import { watchDeviceTilt } from '../lib/device_tilt'
 import { sceneHooks } from '../lib/scene_hooks'
 import { createOpening, openingControl } from '../lib/opening'
 import { TITLE_DRAWN_KEYS, titleStyleOf } from '../lib/title_life'
+import { renderTitleSprite, waitForTitleFont } from '../lib/title_draw'
+import type { TitleSprite } from '../lib/title_sprite'
 import { createSpeedDial, turnSpeedDial, wheelPixels, SWIPE_GAIN } from '../lib/base_speed'
 import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
 import { randomSeed } from '../lib/random'
@@ -155,6 +157,10 @@ function ParticleCanvas () {
     let fpsWindowStart = 0
     // The settings the title's words were last drawn from
     const titleDrawn: unknown[] = []
+    // The title's words drawn since the last frame, which the next frame hands to the scene, and the count of
+    // the drawings asked for, so only the latest is kept
+    let titleMade: TitleSprite | null = null
+    let titleAsked = 0
 
     // The frame's input, the opening moved on by `dt` seconds
     function readInput (dt = 0) {
@@ -210,8 +216,17 @@ function ParticleCanvas () {
 
     const readTitleStyle = () => titleStyleOf(input.settings)
 
-    function rebuildTitle (force = false) {
-      void scene.setTitle(readTitleStyle(), TITLE_FONT_TIMEOUT_MS, force)
+    // Draws the title's words anew (title_draw.ts) for the view as it is, once their face has the glyphs. The
+    // scene reads no document and waits for no face: it takes the words at the next frame (renderFrame), so
+    // they change at a frame and never at the moment a face happens to load. Only the latest request draws,
+    // so fast typing never shows an older text
+    function rebuildTitle () {
+      const style = readTitleStyle()
+      const asked = ++titleAsked
+      void waitForTitleFont(style, TITLE_FONT_TIMEOUT_MS).then(() => {
+        if (disposed || asked !== titleAsked) return
+        titleMade = renderTitleSprite(style, scene.width, scene.pixelRatio)
+      })
     }
 
     // Whether a setting the title's words are drawn from has changed since they were drawn
@@ -246,6 +261,8 @@ function ParticleCanvas () {
       const width = window.innerWidth
       const height = window.innerHeight
       if (!scene.resize(width, height, getRenderScale(width, height), force)) return
+      // The title's words are drawn for the view's width and its pixels
+      rebuildTitle()
       // Resizing clears the canvas; while the loop is idle, show the background right away
       if (!frameId) scene.drawIdle()
     }
@@ -319,6 +336,10 @@ function ParticleCanvas () {
       if (titleChanged()) {
         rebuildTitle()
         shapeLook = shapeLookKey(readTitleStyle())
+      }
+      if (titleMade) {
+        scene.useTitle(titleMade)
+        titleMade = null
       }
       scene.advance(frameScale, dt, from)
       sceneHooks.after?.(scene)
@@ -603,7 +624,7 @@ function ParticleCanvas () {
     // A face that missed the timeout is swapped in once every pending font has loaded
     document.fonts?.ready.then(() => {
       if (disposed) return
-      rebuildTitle(true)
+      rebuildTitle()
       // and a shape's words drawn before it, drawn again as they are next shown
       for (const [written, madeIn] of shapesMade) if (madeIn !== ANY_LOOK) shapesMade.delete(written)
     })

@@ -14,7 +14,7 @@ import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming
 import { createTitleLife, sampleTitle } from './title_life'
 import type { SimulationSettings } from './simulation_presets'
 import { stepSpring, type Spring2D } from './black_hole_motion'
-import { renderTitleSprite, waitForTitleFont, type TitleSprite, type TitleStyle } from './title_sprite'
+import type { TitleSprite } from './title_sprite'
 export type { TitleSprite } from './title_sprite'
 import { clearRingEnergy, createRingEnergy, feedRing, stepRingEnergy } from './ring_energy'
 import { layFlatSheet, laySpaceSheet, orbitOnSheet, placeSheet, shapeWell, waveSheet } from './space_grid'
@@ -33,7 +33,7 @@ import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
 import { createGrade, readGrade } from './grade'
-import { turnPlanet } from './planet_map'
+import { turnPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
 
 // The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
@@ -226,11 +226,10 @@ export interface Scene {
   prepare: () => void
   // Returns whether the size changed
   resize: (width: number, height: number, pixelRatio: number, force?: boolean) => boolean
-  // Draws the title's words for the lens; resolves once they are in place or the wait for the face is over
-  setTitle: (style: TitleStyle, fontTimeoutMs: number, force?: boolean) => Promise<void>
-  // Draws a title's words ahead of time, and puts words drawn so in place of the current ones at once: a
-  // film changes its title at a key of its track, where there is no waiting for a face
-  makeTitle: (style: TitleStyle, fontTimeoutMs: number) => Promise<TitleSprite>
+  // Takes the title's words as a sprite (title_sprite.ts), drawn by the page or a film (title_draw.ts) for this
+  // view's width and pixel ratio: the scene reads no document and waits for no face. They are the title from
+  // the next frame on, and until some come there is none. The page hands them over at a frame; a film draws
+  // them before its first frame and changes them at a key of its track
   useTitle: (sprite: TitleSprite) => void
   // Takes a planet's map (planet_map.ts), read by the page or a film before a planet is shown: the scene reads
   // no network. Until one comes the planet is the ocean's blue
@@ -272,13 +271,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let renderer: ParticleRenderer | null = null
   let failed = false
 
-  let disposed = false
+  // What the scene is handed, and keeps for a renderer made later (a restored context's too): the title's
+  // words, a planet's map
   let titleSprite: TitleSprite | null = null
-  let titleStyle: TitleStyle | null = null
-  let titleFontTimeoutMs = 0
-  let titleKey = ''
-  let titleBuild = 0
-  let titleReady: Promise<void> = Promise.resolve()
   let planetMap: TexImageSource | null = null
   // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
   const shapeLibrary = new Map<string, ShapeTable | null>()
@@ -778,11 +773,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     spawn.radius = state.spawnRadius
   }
 
-  async function makeTitle (style: TitleStyle, fontTimeoutMs: number) {
-    await waitForTitleFont(style, fontTimeoutMs)
-    return renderTitleSprite(style, scene.width, scene.pixelRatio)
-  }
-
   function useTitle (sprite: TitleSprite) {
     titleSprite = sprite
     renderer?.setTitle(sprite)
@@ -846,30 +836,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     renderer?.clearScene()
   }
 
-  // Rebuilds the title mask when its text, face, layout or the view changes, once the face has the
-  // glyphs. Only the latest request draws, so fast typing never shows an older text
-  function rebuildTitle (force = false) {
-    if (!titleStyle) return titleReady
-    const style = titleStyle
-    const key = `${JSON.stringify(style)}|${scene.width}|${scene.pixelRatio}`
-    if (!force && key === titleKey) return titleReady
-    titleKey = key
-    const build = ++titleBuild
-    titleReady = waitForTitleFont(style, titleFontTimeoutMs).then(() => {
-      if (disposed || build !== titleBuild) return
-      titleSprite = renderTitleSprite(style, scene.width, scene.pixelRatio)
-      renderer?.setTitle(titleSprite)
-    })
-    return titleReady
-  }
-
-  function setTitle (style: TitleStyle, fontTimeoutMs: number, force = false) {
-    titleStyle = style
-    titleFontTimeoutMs = fontTimeoutMs
-    return rebuildTitle(force)
-  }
-
-  // World coordinates do not depend on the view, so a resize only reallocates GPU buffers
+  // World coordinates do not depend on the view, so a resize only reallocates GPU buffers. The title's words
+  // were drawn for the view as it was: whoever resizes the scene hands it words drawn for the new one (useTitle)
   function resize (width: number, height: number, pixelRatio: number, force = false) {
     if (!force && width === scene.width && height === scene.height && pixelRatio === scene.pixelRatio) return false
 
@@ -887,7 +855,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     scene.height = height
     scene.pixelRatio = pixelRatio
     renderer?.resize(width, height, pixelRatio)
-    void rebuildTitle()
     return true
   }
 
@@ -2867,8 +2834,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     failed: () => failed,
     prepare: () => renderer?.prepare(),
     resize,
-    setTitle,
-    makeTitle,
     useTitle,
     setPlanetMap,
     setShape,
@@ -2901,7 +2866,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       resize(scene.width, scene.height, scene.pixelRatio, true)
     },
     dispose: () => {
-      disposed = true
       renderer?.dispose()
       renderer = null
       if (programs) dropRendererPrograms(gl, programs)

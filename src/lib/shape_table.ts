@@ -1,7 +1,7 @@
 // A shape of the field (Shape A, Shape B; shape_spec.ts says how one is written) turned into the places its
 // particles gather at: the shape is drawn on a 2D canvas and its places are spread over the drawing
 // (shape_spread.ts) by a worker of its own (shape_worker.ts), so the scene's frames do not wait for them.
-// Words are drawn as the title is (title_sprite.ts), in the title's look as it stands; a picture is
+// Words are drawn as the title is (title_draw.ts), in the title's look as it stands; a picture is
 // read as a film's pictures are (picture.ts).
 //
 // The scene reads no network and no window: the page makes a table when a shape first shows and a film's
@@ -11,7 +11,7 @@
 import { readPicture } from './picture'
 import { readShapeSpec, type ShapeLook, type ShapeSpec, type ShapeTable } from './shape_spec'
 import type { ShapeReading } from './shape_spread'
-import { renderTitleSprite, waitForTitleFont } from './title_sprite'
+import { renderTitleSprite, waitForTitleFont } from './title_draw'
 
 // The longest side a path or a picture is drawn at, and the width of a word's widest line, pixels: fine
 // enough for a word's serifs at the height of a 4K frame, small enough to spread in a few tens of milliseconds

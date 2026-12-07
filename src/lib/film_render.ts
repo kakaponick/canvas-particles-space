@@ -9,6 +9,7 @@ import { getRenderingContext } from './particle_renderer'
 import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { TitleSprite } from './title_sprite'
+import { makeTitleSprite } from './title_draw'
 import { TITLE_DRAWN_KEYS, titleStyleOf } from './title_life'
 import { tracksPart, type FilmTrack } from './film_track'
 import type { StreamTargetChunk } from 'mediabunny'
@@ -185,11 +186,13 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     fail('A 2D canvas is not available')
   }
 
-  // The title's words are drawn now, since at their second there is no waiting for a face: those the film
-  // starts with, and those each key of titleText brings, in the look the film has at that key's second
+  // The title's words are drawn now (title_draw.ts), since the scene only takes them and at their second there
+  // is no waiting for a face: those the film starts with, and those each key of titleText brings, in the look
+  // the film has at that key's second, each for the film's frame
   const titleTrack = plan.tracks.find(track => track.key === 'titleText' && track.words) ?? null
   let startTitle: TitleSprite | null = null
   let keyTitles: TitleSprite[] = []
+  const drawTitle = () => makeTitleSprite(titleStyleOf(plan.settings), scene.width, scene.pixelRatio, FONT_WAIT_MS)
   // The key of titleText whose words each scene shows; -1 the film's first words
   const titleShown = new WeakMap<Scene, number>()
   // A film's pictures are read now too, so no frame waits for one
@@ -203,7 +206,12 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     for (const [written, table] of shapeTables) target.setShape(written, table, true)
   }
   try {
-    await Promise.all([scene.setTitle(titleStyleOf(plan.settings), FONT_WAIT_MS), second?.scene.setTitle(titleStyleOf(plan.settings), FONT_WAIT_MS), loadCaptionFonts(plan)])
+    // The film's first words, for its first frame, a looping film's later rounds and a seek back before the
+    // first key
+    const [first] = await Promise.all([drawTitle(), loadCaptionFonts(plan)])
+    startTitle = first
+    scene.useTitle(first)
+    second?.scene.useTitle(first)
     if (plan.graphics.length > 0) images = await loadGraphicImages(plan, imageUrls)
     // A planet's map too, for a film that ever shows one (planet_map.ts)
     const showsPlanet = plan.settings.planet > 0 ||
@@ -220,13 +228,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     }
     handOver(scene)
     if (second) handOver(second.scene)
-    // The film's first words, for a looping film's later rounds and a seek back before the first key
-    startTitle = await scene.makeTitle(titleStyleOf(plan.settings), FONT_WAIT_MS)
     if (titleTrack) {
       const made: TitleSprite[] = []
       for (let key = 0; key < titleTrack.times.length; key++) {
         applyTracks(plan, titleTrack.times[key])
-        made.push(await scene.makeTitle(titleStyleOf(plan.settings), FONT_WAIT_MS))
+        made.push(await drawTitle())
       }
       keyTitles = made
       applyTracks(plan, 0)
