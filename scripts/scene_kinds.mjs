@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+// The modules the scene reaches, each of one kind, and the rules CLAUDE.md gives them ("The scene reads no
+// store, no window and no clock", "The modules the scene reaches are laws or show"). What createScene reaches
+// is src/lib/scene.ts and every module it imports, and those import, by an import that is there when the page
+// runs (one of types alone is not).
+//
+//   node scripts/scene_kinds.mjs          the check, a line per problem; part of pnpm lint
+//   node scripts/scene_kinds.mjs list     every module the scene reaches, its kind and the way the scene reaches it
+//
+// It holds that
+// - every module the scene reaches has its kind in the lists below, and the lists name no other;
+// - a law imports no module of the show and no joint, by value or by type, but for the imports of WAITING;
+// - the show imports no joint;
+// - none of them imports a package, a store or a component, or reads the page, its clock or the network
+//   (PAGE_NAMES): what the scene needs of those it is handed (setPlanetMap, setShape, useTitle, SceneInput).
+//
+// A new module the scene imports gets a line here in the commit that adds it.
+import fs from 'node:fs'
+import path from 'node:path'
+import process from 'node:process'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const lib = path.join(root, 'src', 'lib')
+const ENTRY = 'scene.ts'
+
+// The laws: what moves matter and light, and the ground it all stands on. A law knows nothing of the show
+const LAWS = {
+  'the ground: numbers, colours, the camera, a copy of a scene': [
+    'random.ts', 'scene_color.ts', 'camera_pose.ts', 'state_copy.ts', 'base_speed.ts'
+  ],
+  'the bodies: a hole on the screen, the pair, the stars, the ringing': [
+    'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts'
+  ],
+  'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts'],
+  'matter: the field as it is born and the step\'s numbers, the flows, the blast': [
+    'particle_simulation.ts', 'flows.ts', 'blast.ts'
+  ],
+  'light: the lens, the disc, the ring': [
+    'lens_trace.ts', 'ray_image.ts', 'disc_trace.ts', 'disc_glsl.ts', 'ring_energy.ts'
+  ],
+  'space and light on the sheet': [
+    'space_grid.ts', 'space_lattice.ts', 'light_front.ts', 'photons.ts', 'photon_program.ts', 'beams.ts', 'field_ring.ts',
+    'sheet_marks.ts', 'marks_program.ts'
+  ]
+}
+
+// The show: what a film puts on the frame beside the physics. It may read the laws
+const SHOW = {
+  'the shape the field gathers into': ['shape_spec.ts'],
+  'the title': ['title_sprite.ts', 'title_life.ts'],
+  'a planet\'s map': ['planet_turn.ts'],
+  'the film look': ['grade.ts']
+}
+
+// The joints: the modules that put laws and show together, each with what it joins. The gas, the magnetic
+// field and the sky have no module of their own yet: they are parts of these
+const JOINTS = {
+  'scene.ts': 'a frame\'s numbers for both; the title\'s layout stands in advance (G6 cuts it into stages)',
+  'particle_renderer.ts': 'draws both (G7 cuts it into parts)',
+  'webgl_shaders.ts': 'the lens and the bodies beside the sky, the title\'s dust and the film look (G7 cuts it into parts)',
+  'field_step.ts': 'the step\'s laws beside the shape and the stroke (G4 cuts it into parts)',
+  'field_feedback.ts': 'runs the step, and counts the field for the gas and for a shape'
+}
+
+// A law's import the rules refuse, let through until the cut that ends it, which deletes its line here
+const WAITING = [
+  ['photon_program.ts', 'webgl_shaders.ts', 'G7: the program builders and the sheet\'s GLSL in parts of their own'],
+  ['marks_program.ts', 'webgl_shaders.ts', 'G7: the same'],
+  ['particle_simulation.ts', 'shape_spec.ts', 'G5, after G4: the shape\'s numbers leave the step\'s (ShapeStep in StepSettings)']
+]
+
+// What a frame is handed, read by its type alone: the settings
+const INPUT_TYPES = ['simulation_presets.ts', '../store/particle_store.ts']
+
+// The names a module the scene reaches does not read: the page, its clock, the network
+const PAGE_NAMES = new Set([
+  'document', 'window', 'globalThis', 'self', 'navigator', 'localStorage', 'sessionStorage',
+  'Date', 'performance', 'requestAnimationFrame', 'setTimeout', 'setInterval', 'fetch'
+])
+
+const slash = file => file.replaceAll(path.sep, '/')
+const nameOf = file => slash(path.relative(lib, file))
+const shown = name => slash(path.relative(root, path.join(lib, name)))
+
+function resolve (from, spec) {
+  const base = spec.startsWith('@/') ? path.join(root, 'src', spec.slice(2)) : path.resolve(path.dirname(from), spec)
+  for (const tail of ['', '.ts', '.tsx', '/index.ts', '/index.tsx']) {
+    const file = base + tail
+    if (fs.existsSync(file) && fs.statSync(file).isFile()) return file
+  }
+  return null
+}
+
+const allTypes = elements => elements.length > 0 && elements.every(element => element.isTypeOnly)
+
+// Whether an identifier is read as a value of its own: not a property's or a declaration's name, not a type
+function standsAlone (node) {
+  const parent = node.parent
+  if (ts.isPropertyAccessExpression(parent)) return parent.expression === node
+  if (ts.isQualifiedName(parent) || ts.isTypeReferenceNode(parent) || ts.isExpressionWithTypeArguments(parent) || ts.isTypeQueryNode(parent)) return false
+  if (ts.isImportSpecifier(parent) || ts.isExportSpecifier(parent) || ts.isImportClause(parent) || ts.isNamespaceImport(parent)) return false
+  if (ts.isBindingElement(parent)) return parent.initializer === node
+  if (ts.isPropertyAssignment(parent)) return parent.initializer === node
+  if ('name' in parent && parent.name === node) return ts.isShorthandPropertyAssignment(parent)
+  return true
+}
+
+// A module's imports (where each leads, whether it is of types alone, its line) and the page's names it reads
+function readModule (file) {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+  const lineOf = node => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
+  const imports = []
+  const reads = []
+  const visit = node => {
+    let spec = null
+    let typeOnly = false
+    if (ts.isImportDeclaration(node)) {
+      spec = node.moduleSpecifier.text
+      const clause = node.importClause
+      typeOnly = clause !== undefined && (clause.isTypeOnly ||
+        (clause.name === undefined && clause.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings) && allTypes(clause.namedBindings.elements)))
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+      spec = node.moduleSpecifier.text
+      typeOnly = node.isTypeOnly || (node.exportClause !== undefined && ts.isNamedExports(node.exportClause) && allTypes(node.exportClause.elements))
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length === 1 && ts.isStringLiteralLike(node.arguments[0])) {
+      spec = node.arguments[0].text
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      spec = node.argument.literal.text
+      typeOnly = true
+    }
+    if (spec !== null) {
+      const local = spec.startsWith('.') || spec.startsWith('@/')
+      const to = local ? resolve(file, spec) : null
+      imports.push({ spec, typeOnly, line: lineOf(node), to: to ? nameOf(to) : null, file: to, local })
+    }
+    if (ts.isIdentifier(node) && PAGE_NAMES.has(node.text) && standsAlone(node)) reads.push({ name: node.text, line: lineOf(node) })
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return { imports, reads }
+}
+
+// Every module the scene reaches, with the module that led to it
+function reach () {
+  const modules = new Map()
+  const walk = (file, via) => {
+    const name = nameOf(file)
+    if (modules.has(name)) return
+    const module = { name, via, ...readModule(file) }
+    modules.set(name, module)
+    for (const one of module.imports) if (one.file && !one.typeOnly) walk(one.file, name)
+  }
+  walk(path.join(lib, ENTRY), null)
+  return modules
+}
+
+function wayTo (modules, name) {
+  const way = []
+  for (let at = name; at !== null && at !== undefined; at = modules.get(at)?.via) way.unshift(at)
+  return way.join(' > ')
+}
+
+function check () {
+  const problems = []
+  const kinds = new Map()
+  const enter = (name, kind) => {
+    if (kinds.has(name)) problems.push(`${shown(name)} is listed twice, as ${kinds.get(name)} and as ${kind}: a module has one kind`)
+    kinds.set(name, kind)
+  }
+  for (const names of Object.values(LAWS)) for (const name of names) enter(name, 'a law')
+  for (const names of Object.values(SHOW)) for (const name of names) enter(name, 'show')
+  for (const name of Object.keys(JOINTS)) enter(name, 'a joint')
+
+  const modules = reach()
+  for (const module of modules.values()) {
+    if (!kinds.has(module.name)) {
+      problems.push(`${shown(module.name)} has no kind and the scene reaches it (${wayTo(modules, module.name)}): enter it in scripts/scene_kinds.mjs as a law or as show`)
+    }
+    for (const read of module.reads) {
+      problems.push(`${shown(module.name)}:${read.line} reads \`${read.name}\`, and the scene reaches it (${wayTo(modules, module.name)}): the scene reads no page, clock or network; whoever makes the scene hands it what it needs`)
+    }
+    for (const one of module.imports) {
+      const where = `${shown(module.name)}:${one.line}`
+      if (!one.local) {
+        if (!one.typeOnly) problems.push(`${where} imports the package "${one.spec}", and the scene reaches it: the scene stands on its own modules`)
+      } else if (one.to === null) {
+        problems.push(`${where} imports "${one.spec}", which is no file`)
+      } else if (one.to.startsWith('../') && !one.typeOnly) {
+        problems.push(`${where} imports ${shown(one.to)}, and the scene reaches it: the scene reads no store and no component`)
+      } else if (!kinds.has(one.to) && one.typeOnly && !INPUT_TYPES.includes(one.to)) {
+        problems.push(`${where} reads a type of ${shown(one.to)}, which has no kind: enter it in scripts/scene_kinds.mjs, or among INPUT_TYPES if it is what a frame is handed`)
+      }
+    }
+  }
+  for (const name of kinds.keys()) {
+    if (!modules.has(name)) problems.push(`${shown(name)} is listed as ${kinds.get(name)} and the scene does not reach it: delete its line in scripts/scene_kinds.mjs`)
+  }
+
+  // A law imports no show and no joint; the show imports no joint
+  const waited = new Set()
+  for (const module of modules.values()) {
+    const kind = kinds.get(module.name)
+    if (kind !== 'a law' && kind !== 'show') continue
+    const refused = new Set()
+    for (const one of module.imports) {
+      const other = one.to === null ? undefined : kinds.get(one.to)
+      if (other !== 'a joint' && !(kind === 'a law' && other === 'show')) continue
+      const waiting = WAITING.find(([from, to]) => from === module.name && to === one.to)
+      if (waiting) {
+        waited.add(waiting)
+        continue
+      }
+      if (refused.has(one.to)) continue
+      refused.add(one.to)
+      problems.push(kind === 'a law'
+        ? `${shown(module.name)}:${one.line}, a law, imports ${shown(one.to)}, ${other === 'show' ? 'of the show' : 'a joint of laws and show'}: a law's module imports no show's`
+        : `${shown(module.name)}:${one.line}, of the show, imports ${shown(one.to)}, a joint of laws and show: the show imports the laws it reads, not what joins them`)
+    }
+  }
+  for (const waiting of WAITING) {
+    if (!waited.has(waiting)) problems.push(`${shown(waiting[0])} no longer imports ${shown(waiting[1])} against the rules: delete its line of WAITING in scripts/scene_kinds.mjs`)
+  }
+  return { problems, modules, kinds }
+}
+
+const { problems, modules, kinds } = check()
+if (process.argv[2] === 'list') {
+  const width = Math.max(...[...modules.keys()].map(name => name.length))
+  for (const kind of ['a law', 'show', 'a joint']) {
+    for (const module of modules.values()) {
+      if ((kinds.get(module.name) ?? 'no kind') === kind) console.log(`${kind.padEnd(8)}${module.name.padEnd(width + 2)}${wayTo(modules, module.name)}`)
+    }
+  }
+  for (const module of modules.values()) if (!kinds.has(module.name)) console.log(`${'no kind'.padEnd(8)}${module.name.padEnd(width + 2)}${wayTo(modules, module.name)}`)
+}
+for (const problem of problems) console.log(problem)
+const count = kind => [...modules.keys()].filter(name => kinds.get(name) === kind).length
+console.log(`scene kinds: the scene reaches ${modules.size} modules (${count('a law')} laws, ${count('show')} of the show, ${count('a joint')} joints), ` +
+  (problems.length === 0
+    ? `no law imports the show and none reads the page; ${WAITING.length} import${WAITING.length === 1 ? '' : 's'} wait${WAITING.length === 1 ? 's' : ''} for a cut`
+    : `${problems.length} problem${problems.length === 1 ? '' : 's'}`))
+if (problems.length > 0) process.exitCode = 1
