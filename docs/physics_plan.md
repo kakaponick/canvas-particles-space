@@ -32,8 +32,8 @@ CLAUDE.md holds the rules; these are the ones the packages meet most.
 - `docs/scene.md`: the section of the subsystem, read before the change and corrected by it.
 
 Where a `Done when` gets its numbers: `pnpm test`, `node scripts/lab.mjs` (A3),
-`window.space.measure()` (A4), or a tracer still (the `space-scene` skill). Until A3 lands, the step is
-run by `step_lab.js` through chrome-devtools.
+`window.space.measure()` (`node scripts/measure.mjs` reads it from a shell), or a tracer still (the
+`space-scene` skill). Until A3 lands, the step is run by `step_lab.js` through chrome-devtools.
 
 "A law of A2" in a package is a law of `pnpm test`: a file of `scripts/laws/` holds its subject's, and
 the header of `scripts/laws.mjs` says how one is written. A law the engine does not keep yet may stand
@@ -93,7 +93,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 |---|---|---|---|
 | **`a_checks.md`** | | | |
 | A3 | Shaders compile, mirrors agree, from the shell | | `scripts/` |
-| A4 | `space.measure()`: the scene's state in numbers | | `scene.ts`, `scene_api.ts` |
+| A4 | The angular momentum's sum on the running page; `space.measure()` has landed and nothing waits for this | a browser | none: `scripts/measure.mjs` reads it |
 | **`b_errors.md`** | | | |
 | B1 | The second hole's lens is as strong as its mass | | `scene.ts`, `webgl_shaders.ts` |
 | B2 | A planet's surface is the main body's alone | A2 | `scene.ts`, `orbiters.ts` |

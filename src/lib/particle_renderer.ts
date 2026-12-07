@@ -734,6 +734,9 @@ export interface ParticleRenderer {
   save: (into: RendererCopy | null) => RendererCopy
   load: (copy: RendererCopy) => boolean
   drop: (copy: RendererCopy) => void
+  // The field's records as the last step left them, read back from the card (`read` in field_feedback.ts):
+  // for scene.measure, on demand, and never for a frame
+  readField: () => Float32Array
   dispose: () => void
 }
 
@@ -2697,5 +2700,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropProgram(gl, marksBuild)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, prepare, save, load, drop, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, prepare, save, load, drop, readField: field.read, dispose }
 }

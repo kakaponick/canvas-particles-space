@@ -4,11 +4,14 @@
 // and captions over the frame in the other. Empty, they cost the loop two checks of a null. `makeShapes` is
 // the page's own: it makes the shapes of the field given (shape_table.ts) as the page makes those its
 // settings write, a picture at the address `urls` gives for it (a film of the library's), and resolves once the
-// scene has them, so such a film makes its shapes before its first frame
-import type { Scene } from './scene'
+// scene has them, so such a film makes its shapes before its first frame. `measure` is the page's own too:
+// its scene's state in numbers (scene.measure), which the agent API asks for between frames and the loop never
+// calls
+import type { Scene, SceneMeasure } from './scene'
 
 export const sceneHooks: {
   before: (() => void) | null
   after: ((scene: Scene) => void) | null
   makeShapes: ((written: readonly string[], urls: Record<string, string>) => Promise<void>) | null
-} = { before: null, after: null, makeShapes: null }
+  measure: ((from?: number, to?: number) => SceneMeasure) | null
+} = { before: null, after: null, makeShapes: null, measure: null }

@@ -192,20 +192,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   knobs.md, "Expansion", and a field that can be a sheet across the sight.
 - Where: `films/standoff/standoff.js`.
 
-### Whether an orbit holds in the field's step could not be read in numbers (2026-12-05)
-- Wanted / got: to know whether the field's step keeps a circular orbit; the step runs on the card and
-  nothing reads a particle back, so its arithmetic was copied into a Node script, which showed the step
-  then in use drawing a circle three radii out into the hole within one turn, a fault no still had told
-  apart from Viscosity. The shader's own text was then checked by stills alone.
-- Cause: the pull was taken where the particle's old speed would have carried it; and a disc that drains
-  is refilled by Orbit Birth, so it looks steady.
-- Now: the still that tells is a ring with no way to refill or thicken: `fieldOrbit` 1, `fieldOrbitSpread`
-  0, `fieldOrbitScatter` 0, `fieldOrbitThick` 0, `fieldViscosity` 0, `baseSpeed` 0; it stays a thin circle
-  while orbits hold. For numbers, copy the kick and the move of `stepSpace` into a throwaway script, and
-  run the step's own shader on made-up records with `.claude/skills/space-scene/scripts/step_lab.js`, which
-  reads them back.
-- Where: `stepFlat`, `stepSpace` in `src/lib/field_step.ts`.
-
 ### A pair that spiralled in stays one hole when a live film loops (2026-12-05)
 - Wanted / got: a tracer of Inspiral on the operator's screen, looping; the second round would have opened
   on the merged hole, since Distance stood still through the wrap and the gap is the pair's state.
@@ -309,6 +295,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `PAIR`, `WAVES` in `films/fourth_dimension_pop/clips/08_ripple.js`.
 
 ## The tools and the machine
+
+### A headless page's frame taken for a 60 Hz one (2026-12-08)
+- Wanted / got: 600 frames of the built page as ten seconds of the scene, to see whether a sum of the field
+  holds, from a headless Chrome started without the flags `bench.mjs` takes the frame-rate limit off with;
+  its first measure read 246 steps of the field in 1.48 s of the scene, 166 a second, so 600 frames would
+  have been under four seconds.
+- Cause: not traced. A headless Chrome has no display to keep pace with; the pace it took may be this
+  machine's display's.
+- Now: count the field's own steps (`measure().field.steps`) and read the scene's seconds beside them,
+  never the page's frames, and give `"frameRateCap":60` in `--set` where a step is to be a 60 Hz frame.
+  `scripts/measure.mjs` waits by steps and prints both.
+- Where: `scripts/measure.mjs`, `window.space.frames`.
 
 ### What a spec says a knob needs was read off its description (2026-12-08)
 - Wanted / got: for each of 676 sliders, the settings and the mode it needs to act and nature's value, as

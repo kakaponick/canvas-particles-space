@@ -36,6 +36,8 @@ import { createSceneColor, readSceneColor } from './scene_color'
 import { createGrade, readGrade } from './grade'
 import { turnPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
+import { measureScene, type SceneMeasure } from './scene_measure'
+export type { SceneMeasure } from './scene_measure'
 
 // The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
 // turns by this many radians at Dust Swirl 1
@@ -257,6 +259,12 @@ export interface Scene {
   save: (into?: SceneCopy | null) => SceneCopy | null
   load: (copy: SceneCopy) => boolean
   drop: (copy: SceneCopy) => void
+  // The scene's state in numbers, as its last step left it (scene_measure.ts): the world's lengths and its
+  // speed of light, the pair, each orbiting star, and the field, whose distances from the main hole are
+  // counted in bins from `from` to `to` Schwarzschild radii (1 to 10 000 unless given). Asked for on demand
+  // and never by a frame: it makes its answer anew and reads the field's records back from the card, which
+  // waits for the card
+  measure: (from?: number, to?: number) => SceneMeasure
   loseContext: () => void
   restoreContext: (input: SceneInput) => void
   dispose: () => void
@@ -2814,6 +2822,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     copy.bytes = 0
   }
 
+  function measure (from?: number, to?: number) {
+    return measureScene(
+      scene.time, scene.width, scene.height, settings, pair, orbiters, frame.fieldTick, renderer ? renderer.readField() : new Float32Array(0), from, to
+    )
+  }
+
   const scene: Scene = {
     frame,
     hole,
@@ -2846,6 +2860,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     save,
     load,
     drop,
+    measure,
     loseContext: () => {
       renderer = null
       // Programs still compiling went with the context: the restored one builds its own

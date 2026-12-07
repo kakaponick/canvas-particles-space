@@ -41,13 +41,14 @@ import pair from './laws/pair.mjs'
 import rays from './laws/rays.mjs'
 import kerr from './laws/kerr.mjs'
 import lightFront from './laws/light_front.mjs'
+import measure from './laws/measure.mjs'
 
-const SUBJECTS = [stars, pair, rays, kerr, lightFront]
+const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
   'units', 'orbiters', 'companion', 'ringdown', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'light_front', 'photons',
-  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation'
+  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure'
 ]
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')

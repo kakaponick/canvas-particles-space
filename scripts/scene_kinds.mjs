@@ -49,7 +49,8 @@ const LAWS = {
   'space and light on the sheet': [
     'space_grid.ts', 'space_lattice.ts', 'light_front.ts', 'photons.ts', 'photon_program.ts', 'beams.ts', 'field_ring.ts',
     'sheet_marks.ts', 'marks_program.ts', 'sheet_glsl.ts', 'grid_shaders.ts', 'composite_grid.ts'
-  ]
+  ],
+  'the state in numbers: the world, the pair, the stars and the field, measured': ['scene_measure.ts']
 }
 
 // The show: what a film puts on the frame beside the physics. It may read the laws

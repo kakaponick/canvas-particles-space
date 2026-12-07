@@ -1,0 +1,236 @@
+// The scene's state in numbers (src/lib/scene_measure.ts) and the reading of a particle's kind off its
+// record (src/lib/step_record.ts): what scene.measure makes of the pair, the stars and the field's records.
+//
+// The records are written here by hand, as the step's shader writes them on the card: a place and a share of
+// the flight speed, a kept speed, the claim of a shape. So these laws hold the measure's arithmetic and no
+// more: whether the step keeps what the measure reads (the angular momentum of matter in orbit over many
+// frames) needs the card, and is not held here.
+
+export default function measure ({ law }, m) {
+  const { measureScene, DISTANCE_BINS } = m.scene_measure
+  const { FIELD_FLOATS, FIELD_PLACE_FLOAT, FIELD_SHARE_FLOAT, FIELD_DRIFT_FLOAT, FIELD_CLAIM_FLOAT, FIELD_KINDS, fieldKind } = m.step_record
+  const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
+  const { createStepSettings } = m.particle_simulation
+  const { createOrbiters } = m.orbiters
+  const { createPair, stepPair } = m.companion
+  const { createRandom } = m.random
+
+  // A frame of 1920 by 1080 CSS pixels, a main hole whose shadow is 8% of its short side, and the 3D camera
+  // straight on a hole 1500 scene units away: the scene's defaults
+  const WIDTH = 1920
+  const HEIGHT = 1080
+  const SHADOW = 0.08 * HEIGHT
+  const RS = SHADOW / SHADOW_RADII
+  // The speed of light in CSS pixels per 60 Hz frame, which a record's kept speed is counted in
+  const LIGHT = LIGHT_SPEED * HEIGHT / REFERENCE_FPS
+  const DEPTH = 1500
+  const FOCAL = WIDTH / 2
+  const PER_PIXEL = DEPTH / FOCAL
+
+  // The step's numbers a measure reads: the hole in space at `at`, moving by `moving` scene units a frame,
+  // the swirl about `swirl`; or flat, the hole on the screen at `at` and moving in CSS pixels a frame
+  function stepOf ({ inSpace = true, at = [100, -50, DEPTH], moving = [0, 0, 0], swirl = [0, 0, -1], shadow = SHADOW } = {}) {
+    const step = createStepSettings()
+    step.threeD = inSpace ? 1 : 0
+    step.holeRadius = shadow
+    step.holeDepth = DEPTH
+    step.focal = FOCAL
+    step.vanishX = WIDTH / 2
+    step.vanishY = HEIGHT / 2
+    if (inSpace) [step.holeWorldX, step.holeWorldY, step.holeWorldZ] = at
+    else [step.holeX, step.holeY] = at
+    ;[step.holeVelX, step.holeVelY, step.holeVelZ] = moving
+    ;[step.swirlX, step.swirlY, step.swirlZ] = swirl
+    return step
+  }
+
+  // Records as the card holds them, from a list of particles: { place, share, speed, claim }
+  function recordsOf (particles) {
+    const records = new Float32Array(particles.length * FIELD_FLOATS)
+    particles.forEach(({ place = [0, 0, DEPTH], share = 1, speed = [0, 0, 0], claim = 0 }, i) => {
+      const o = i * FIELD_FLOATS
+      records.set(place, o + FIELD_PLACE_FLOAT)
+      records[o + FIELD_SHARE_FLOAT] = share
+      records.set(speed, o + FIELD_DRIFT_FLOAT)
+      records[o + FIELD_CLAIM_FLOAT] = claim
+    })
+    return records
+  }
+
+  const measured = (step, records, from, to) => measureScene(0, WIDTH, HEIGHT, step, createPair(), createOrbiters(createRandom(1)), 0, records, from, to)
+  const sum = values => values.reduce((total, value) => total + value, 0)
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const unit = v => v.map(x => x / Math.hypot(...v))
+
+  law('A particle\'s kind is read off its record, and the kinds add up to the particles', t => {
+    // What the step writes for each: a share of the flight speed above 0; 0 born in orbit; -1 torn from a
+    // star; -2 on the sheet; lowered by 3 while the magnetic field holds it, from orbit and from debris; a
+    // shape's claim of 1 and over, whatever the share it keeps
+    const written = [
+      ['flight', 1, 0], ['flight', 1.7, 0], ['flight', 99, 0], ['flight', 0.001, 0.5],
+      ['orbit', 0, 0], ['orbit', 0, 0.9999],
+      ['debris', -1, 0],
+      ['sheet', -2, 0],
+      ['line', -3, 0], ['line', -4, 0],
+      ['shape', 1.3, 1], ['shape', 0, 1.5], ['shape', -1, 1.9999]
+    ]
+    for (const [kind, share, claim] of written) t.is(`a share of ${share} with a claim of ${claim} is ${kind}`, fieldKind(share, claim), kind)
+    const { field } = measured(stepOf(), recordsOf(written.map(([, share, claim]) => ({ share, claim }))))
+    for (const kind of FIELD_KINDS) t.is(`particles counted as ${kind}`, field.kinds[kind], written.filter(([name]) => name === kind).length)
+    t.is('the kinds\' sum', sum(Object.values(field.kinds)), written.length)
+    t.is('the particles', field.particles, written.length)
+  })
+
+  law('The field\'s distances from the main hole are counted in 32 bins by the logarithm, each kind\'s adding up to its number', t => {
+    const hole = [100, -50, DEPTH]
+    const step = stepOf({ at: hole })
+    const radius = RS * PER_PIXEL
+    // Matter in orbit at these Schwarzschild radii from the hole, along three directions of the scene. None
+    // stands on a bin's edge: a record is single floats, and 100 r_s read back is a hair under 100
+    const far = [0.5, 1.5, 3, 7.8, 10.4, 33, 120, 2000, 20000]
+    const along = [[1, 0, 0], [0, -0.6, 0.8], unit([1, 2, -2])]
+    const particles = far.map((r, i) => ({ share: 0, place: hole.map((x, axis) => x + along[i % 3][axis] * r * radius) }))
+    // What lives on the sheet has its place in the equator in the hole's shadow radii: 2 of them is 5.196 r_s
+    particles.push({ share: -2, place: [2, 0, 0] })
+    const { field } = measured(step, recordsOf(particles))
+    const { distances } = field
+    t.is('the bins of a kind', distances.counts.orbit.length, DISTANCE_BINS)
+    t.is('the bins\' first end, r_s', distances.from, 1)
+    t.is('their last end, r_s', distances.to, 10000)
+    // 8 bins to a power of ten: bin k runs from 10^(k / 8) r_s
+    const binOf = r => Math.floor(Math.log10(r) * 8)
+    for (const r of far.filter(r => r >= 1 && r < 10000)) t.is(`matter at ${r} r_s in bin ${binOf(r)}`, distances.counts.orbit[binOf(r)] > 0, true)
+    t.is('matter nearer than the first end', distances.nearer.orbit, 1)
+    t.is('matter past the last end', distances.farther.orbit, 1)
+    t.is('matter in orbit in the bins and beside them', sum(distances.counts.orbit) + distances.nearer.orbit + distances.farther.orbit, field.kinds.orbit)
+    t.is(`the sheet's particle, 2 shadow radii out, in bin ${binOf(2 * SHADOW_RADII)}`, distances.counts.sheet[binOf(2 * SHADOW_RADII)], 1)
+    // Bins asked for between two other ends: 32 from 5 to 20 r_s
+    const close = measured(step, recordsOf(particles), 5, 20).field.distances
+    t.is('matter at 7.8 r_s in bin 10 of 5 to 20 r_s', close.counts.orbit[Math.floor(Math.log(7.8 / 5) / Math.log(4) * DISTANCE_BINS)], 1)
+    t.is('matter nearer than 5 r_s', close.nearer.orbit, 3)
+    t.is('matter at 20 r_s and past it', close.farther.orbit, 4)
+    // Flat, a particle is where it lands on the screen: one at any depth seen 3 r_s right of the hole and 4 below
+    const flat = stepOf({ inSpace: false, at: [800, 500] })
+    const depth = 3200
+    const seen = [800 + 3 * RS, 500 + 4 * RS]
+    const landed = [(seen[0] - WIDTH / 2) * depth / FOCAL, (seen[1] - HEIGHT / 2) * depth / FOCAL, depth]
+    const onScreen = measured(flat, recordsOf([{ share: 1.2, place: landed }]), 4.99, 5.01).field.distances
+    t.is('flat, the flight seen 5 r_s from the hole within 4.99 to 5.01 r_s', sum(onScreen.counts.flight), 1)
+    // No hole, no distances
+    t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(particles)).field.distances, null)
+  })
+
+  law('The angular momentum of matter in orbit is summed about the swirl\'s axis, in the hole\'s own frame', t => {
+    const COUNT = 360
+    const R = 10
+    const SPEED = 0.2
+    // A ring as orbitBirth makes it in space: round the hole across the swirl's axis, each particle moving
+    // the way Orbital Force turns (`sense`) at SPEED of light, plus the hole's own speed
+    const ring = (hole, moving, swirl, sense) => {
+      const first = unit(cross(swirl, Math.abs(swirl[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]))
+      const across = cross(swirl, first)
+      return Array.from({ length: COUNT }, (_, i) => {
+        const angle = i / COUNT * 2 * Math.PI
+        const offset = first.map((x, axis) => (x * Math.cos(angle) + across[axis] * Math.sin(angle)) * R * RS * PER_PIXEL)
+        const turning = unit(cross(offset.map(x => -x), swirl))
+        return { share: 0, place: hole.map((x, axis) => x + offset[axis]), speed: turning.map((x, axis) => x * SPEED * LIGHT * PER_PIXEL * sense + moving[axis]) }
+      })
+    }
+    const hole = [100, -50, DEPTH]
+    const whole = COUNT * R * SPEED
+    // A record is single floats round a hole 1500 units away: the sum is good to a few parts in a million
+    const share = 1e-5
+    const still = measured(stepOf({ at: hole }), recordsOf(ring(hole, [0, 0, 0], [0, 0, -1], 1))).field
+    t.within('a ring of 360 at 10 r_s and 0.2 c about the line of flight, r_s c', still.momentum, whole, share)
+    t.within('the same ring turning the other way', measured(stepOf({ at: hole }), recordsOf(ring(hole, [0, 0, 0], [0, 0, -1], -1))).field.momentum, -whole, share)
+    const moving = [0.4, -0.3, 0.2]
+    const swirl = unit([0.3, -0.2, -0.93])
+    const carried = measured(stepOf({ at: hole, moving, swirl }), recordsOf(ring(hole, moving, swirl, 1))).field
+    t.within('a ring about a tilted axis, round a hole that moves', carried.momentum, whole, share)
+    // Only matter born in orbit is summed: debris, the flight and what a shape holds are not
+    const others = [-1, 1.5, -3].map(kind => ({ share: kind, place: [hole[0] + 300, hole[1], hole[2]], speed: [0, 5, 0] }))
+    others.push({ share: 0, claim: 1.2, place: [hole[0] + 300, hole[1], hole[2]], speed: [0, 5, 0] })
+    t.within('with debris, a flight, a line\'s and a shape\'s particle beside it', measured(stepOf({ at: hole }), recordsOf([...ring(hole, [0, 0, 0], [0, 0, -1], 1), ...others])).field.momentum, whole, share)
+    // Flat, as orbitBirth makes it on the screen: round the hole where it is seen, the axis the line of sight
+    const seenHole = [800, 500]
+    const drift = [0.5, -0.25]
+    const toScene = DEPTH / FOCAL
+    const flatRing = Array.from({ length: COUNT }, (_, i) => {
+      const angle = i / COUNT * 2 * Math.PI
+      const outward = [Math.cos(angle), Math.sin(angle)]
+      return {
+        share: 0,
+        place: [(seenHole[0] + outward[0] * R * RS - WIDTH / 2) * toScene, (seenHole[1] + outward[1] * R * RS - HEIGHT / 2) * toScene, DEPTH],
+        speed: [(outward[1] * SPEED * LIGHT + drift[0]) * toScene, (-outward[0] * SPEED * LIGHT + drift[1]) * toScene, 0]
+      }
+    })
+    t.within('flat, the same ring on the screen', measured(stepOf({ inSpace: false, at: seenHole, moving: [...drift, 0] }), recordsOf(flatRing)).field.momentum, whole, share)
+    t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(flatRing)).field.momentum, null)
+  })
+
+  law('A star\'s measure is its orbit\'s: energy, angular momentum and the two turning points', t => {
+    // The geodesic's potential, with GM a half: energy = u_r^2 / 2 + potential
+    const potential = (r, momentumSq) => -0.5 / r + momentumSq * (r - 1) / (2 * r * r * r)
+    // The orbit of a = 500 r_s and e = 0.5, between 250 and 750: its L^2 from the potential being equal at both
+    const NEAR = 250
+    const FAR = 750
+    const momentumSq = (0.5 / NEAR - 0.5 / FAR) / ((NEAR - 1) / (2 * NEAR ** 3) - (FAR - 1) / (2 * FAR ** 3))
+    const energy = potential(FAR, momentumSq)
+    const orbiters = createOrbiters(createRandom(1))
+    const put = (i, place, velocity) => {
+      ;[orbiters.x[i], orbiters.y[i], orbiters.z[i]] = place
+      ;[orbiters.vx[i], orbiters.vy[i], orbiters.vz[i]] = velocity
+    }
+    // At its pericentre, then part of the way out, in a plane tipped out of the scene's
+    put(0, [NEAR, 0, 0], [0, Math.sqrt(momentumSq) / NEAR, 0])
+    const middle = 400
+    const outward = Math.sqrt(2 * (energy - potential(middle, momentumSq)))
+    const around = Math.sqrt(momentumSq) / middle
+    put(1, [0, 0.6 * middle, 0.8 * middle], [around, 0.6 * outward, 0.8 * outward])
+    // A circle at 10 r_s, L^2 = GM r^2 / (r - 1.5); a fall from rest at 20; a pass at 50 r_s at half the speed of light
+    put(2, [10, 0, 0], [0, Math.sqrt(0.5 * 100 / 8.5) / 10, 0])
+    put(3, [0, 20, 0], [0, 0, 0])
+    put(4, [0, 0, 50], [0.5, 0, 0])
+    orbiters.count = 5
+    const { stars } = measureScene(0, WIDTH, HEIGHT, stepOf(), createPair(), orbiters, 0, new Float32Array(0))
+    t.is('the stars measured', stars.length, 5)
+    stars.slice(0, 2).forEach((star, i) => {
+      const where = i === 0 ? 'at its pericentre' : 'on its way out'
+      t.within(`${where}, its energy per mass, c^2`, star.energy, energy, 1e-12)
+      t.within(`${where}, its angular momentum per mass, r_s c`, star.momentum, Math.sqrt(momentumSq), 1e-12)
+      t.within(`${where}, its nearest turning point, r_s`, star.nearest, NEAR, 1e-9)
+      t.within(`${where}, its farthest, r_s`, star.farthest, FAR, 1e-9)
+    })
+    t.within('on its way out, its distance, r_s', stars[1].distance, middle, 1e-12)
+    t.within('on its way out, its speed, c', stars[1].speed, Math.hypot(outward, around), 1e-12)
+    t.within('a circle at 10 r_s: its nearest turning point', stars[2].nearest, 10, 1e-6)
+    t.within('a circle at 10 r_s: its farthest', stars[2].farthest, 10, 1e-6)
+    t.is('a fall from rest: its nearest turning point', stars[3].nearest, null)
+    t.within('a fall from rest at 20 r_s: its farthest', stars[3].farthest, 20, 1e-9)
+    t.within('a pass at 50 r_s: its nearest turning point', stars[4].nearest, 50, 1e-9)
+    t.is('a pass that leaves: its farthest', stars[4].farthest, null)
+    t.above('a pass that leaves: its energy', stars[4].energy, 0)
+  })
+
+  law('The world is the shadow\'s radius, r_s and the one speed of light, and the pair is the pair\'s own numbers', t => {
+    const pair = createPair()
+    const alone = measureScene(12.5, WIDTH, HEIGHT, stepOf(), pair, createOrbiters(createRandom(1)), 77, new Float32Array(0))
+    t.is('the scene\'s seconds', alone.time, 12.5)
+    t.is('the field\'s steps', alone.field.steps, 77)
+    t.is('the shadow\'s radius, CSS pixels', alone.world.shadow, SHADOW)
+    t.within('r_s, CSS pixels', alone.world.rs, SHADOW / (Math.sqrt(27) / 2), 1e-12)
+    t.within('light, CSS pixels a second', alone.world.light, 1.2 * HEIGHT, 1e-12)
+    t.is('a hole alone: the second hole\'s size', alone.pair.size, 0)
+    t.is('a hole alone: the spin a merger would leave', alone.pair.spin, 0)
+    // A second hole of half the mass, 6 radii away, stepped once
+    stepPair(pair, 0.5, 6, 1, 1, 0.08, 1 / 60, 0, 0.6, 1, 0)
+    const two = measureScene(0, WIDTH, HEIGHT, stepOf(), pair, createOrbiters(createRandom(1)), 0, new Float32Array(0)).pair
+    t.is('a pair: the second hole\'s size', two.size, 0.5)
+    t.is('its gap', two.gap, 6)
+    t.is('its angle', two.phase, pair.phase)
+    t.is('its rate', two.omega, pair.omega)
+    t.is('how far it has merged', two.merged, 0)
+    t.is('the main hole\'s growth', two.growth, 1)
+    t.is('the spin it would leave', two.spin, pair.spin)
+  })
+}

@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+// The scene's state in numbers, from a shell: window.space.measure() of the built page, read as the scene
+// runs. For a law whose check is a number of the running scene (a count of the field's kinds, a sum that is
+// to hold, the pair's gap) and for a session with no browser tool. Needs Node 22+, Chrome, Chromium or Edge,
+// and the page built (pnpm build).
+//
+//   node scripts/measure.mjs [<dist>] [--set '<json>'] [--frames 600] [--every 100] [--settle 120]
+//                            [--from 1] [--to 10000] [--json <file>]
+//
+// It serves the build (this checkout's dist/ unless one is named) in headless Chrome at 1920x1080 with
+// ?agent, waits for the page's first frames, ends its opening, hands it the settings of --set through
+// window.space.set, lets --settle frames pass and then measures: once, and again every --every steps of the
+// field until it has made --frames steps more (0: the one measure). A line a measure: the field's steps, the
+// scene's seconds, how many particles are of each kind, and the angular momentum of matter in orbit. It ends
+// with what the kinds add up to beside Particles (exit 1 when they differ) and how far the momentum left its
+// first value. --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes
+// every measure whole.
+//
+// A frame is as long as the browser makes it, and a headless one with no display draws at its own pace (166
+// frames a second on the machine this was written on): "frameRateCap":60 in --set makes a step a 60 Hz frame,
+// so 600 of them are ten seconds of the scene; each line says the scene's seconds. The script takes its turn
+// on the machine (turn.mjs), as every script that draws in Chrome does: beside a bench it would move the
+// bench's numbers.
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { getReady, takeTurn } from './turn.mjs'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const args = process.argv.slice(2)
+const flag = name => {
+  const at = args.indexOf(name)
+  if (at < 0) return undefined
+  const [, value] = args.splice(at, 2)
+  return value
+}
+const scene = flag('--set')
+if (scene !== undefined) JSON.parse(scene)
+const frames = Number(flag('--frames') ?? 600)
+const every = Math.max(Number(flag('--every') ?? 100), 1)
+const settle = Number(flag('--settle') ?? 120)
+const from = flag('--from')
+const to = flag('--to')
+const written = flag('--json')
+const dist = path.resolve(args[0] ?? path.join(root, 'dist'))
+const span = JSON.stringify({ ...(from === undefined ? {} : { from: Number(from) }), ...(to === undefined ? {} : { to: Number(to) }) })
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+// A fresh profile compiles every program cold, seconds on a fast card and half a minute on a slow one: the
+// page's first frames are waited for this long at most
+const FIRST_FRAME_MS = 180000
+
+function findBrowser () {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
+  const home = os.homedir()
+  const candidates = process.platform === 'win32'
+    ? ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+      path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData/Local'), 'Google/Chrome/Application/chrome.exe'),
+      'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe']
+    : process.platform === 'darwin'
+      ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium']
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
+  const found = candidates.find(candidate => fs.existsSync(candidate))
+  if (!found) throw new Error('No Chrome, Chromium or Edge found. Set CHROME_PATH to the browser to use.')
+  return found
+}
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/markdown', '.png': 'image/png' }
+
+function serve (folder) {
+  const missing = file => !fs.existsSync(file) || fs.statSync(file).isDirectory()
+  const server = createServer((request, response) => {
+    const name = decodeURIComponent(new URL(request.url, 'http://x').pathname)
+    let file = path.join(folder, name)
+    if (name === '/' || missing(file)) file = path.join(folder, 'index.html')
+    response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
+    fs.createReadStream(file).pipe(response)
+  })
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)))
+}
+
+// Headless Chrome with a profile of its own and its DevTools socket: `evaluate` runs an expression in the page
+// and gives its value, or throws what the page threw
+async function openBrowser () {
+  const profile = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'space-measure-'))
+  const browser = spawn(findBrowser(), [
+    '--headless=new', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--window-size=1920,1080', '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'
+  ], { stdio: 'ignore' })
+  let port
+  for (let i = 0; i < 100 && !port; i++) {
+    await sleep(100)
+    try {
+      port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]
+    } catch {
+      // The browser has not written its port yet
+    }
+  }
+  if (!port) throw new Error('the browser did not open its DevTools port')
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+  const socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)
+  await new Promise(resolve => socket.addEventListener('open', resolve))
+  let id = 0
+  const pending = new Map()
+  socket.addEventListener('message', event => {
+    const message = JSON.parse(event.data)
+    pending.get(message.id)?.(message)
+    pending.delete(message.id)
+  })
+  const send = (method, params = {}) => new Promise(resolve => {
+    pending.set(++id, resolve)
+    socket.send(JSON.stringify({ id, method, params }))
+  })
+  const evaluate = async expression => {
+    const reply = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+    if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description ?? 'the page threw')
+    return reply.result?.result?.value
+  }
+  // The profile goes once the browser has let go of its files
+  const close = async () => {
+    socket.close()
+    const exited = new Promise(resolve => browser.once('exit', resolve))
+    browser.kill()
+    await Promise.race([exited, sleep(5000)])
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  }
+  return { send, evaluate, close }
+}
+
+const KINDS = ['flight', 'orbit', 'debris', 'sheet', 'line', 'shape']
+const line = measure => [
+  String(measure.field.steps).padStart(7), measure.time.toFixed(2).padStart(8),
+  ...KINDS.map(kind => String(measure.field.kinds[kind]).padStart(7)),
+  (measure.field.momentum === null ? 'no hole' : measure.field.momentum.toFixed(3)).padStart(16)
+].join(' ')
+
+async function run () {
+  if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${dist} has no index.html; run pnpm build`)
+  const server = await serve(dist)
+  const { send, evaluate, close } = await getReady(openBrowser)
+  const release = await takeTurn('measure.mjs')
+  try {
+    await send('Page.enable')
+    await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?agent` })
+    // The agent API is a chunk of its own, and the page's loop starts once its programs are compiled
+    let drawing = false
+    for (let waited = 0; waited < FIRST_FRAME_MS && !drawing; waited += 250) {
+      await sleep(250)
+      drawing = await evaluate('typeof window.space === "object" && window.space.readout().fps > 0').catch(() => false)
+    }
+    if (!drawing) throw new Error(`the page drew no frame in ${FIRST_FRAME_MS / 1000} s: its programs did not compile, or it did not start`)
+    await evaluate('window.space.opening.skip()')
+    if (scene !== undefined) {
+      const clamped = await evaluate(`JSON.stringify(window.space.set(${scene}).clamped)`)
+      if (clamped !== '[]' && clamped !== '{}') console.log(`set: ${clamped}`)
+    }
+    if (settle > 0) await evaluate(`window.space.frames(${settle})`)
+    const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
+    const particles = await evaluate('window.space.readout().particles')
+    const read = async () => JSON.parse(await evaluate(`JSON.stringify(window.space.measure(${span}))`))
+    const measures = [await read()]
+    const first = measures[0]
+    console.log(`${path.relative(root, dist) || dist} at 1920x1080 on ${card}${scene === undefined ? '' : `, set ${scene}`}`)
+    console.log(`world: the shadow's radius ${first.world.shadow.toFixed(2)} px, r_s ${first.world.rs.toFixed(2)} px, light ${first.world.light.toFixed(1)} px a second`)
+    console.log(`pair: ${JSON.stringify(first.pair)}; stars: ${first.stars.length}`)
+    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)}`)
+    console.log(line(first))
+    // The page's frames are waited for, and under a frame-rate cap not every one steps the field: `pace` is
+    // the frames a step took over the last wait
+    let pace = 1
+    let stood = 0
+    while (measures.at(-1).field.steps - first.field.steps < frames) {
+      const before = measures.at(-1).field.steps
+      const waited = Math.max(Math.round(Math.min(every, frames - (before - first.field.steps)) * pace), 1)
+      await evaluate(`window.space.frames(${waited})`)
+      const next = await read()
+      if (next.field.steps > before) pace = waited / (next.field.steps - before)
+      else if (++stood > 2) throw new Error('the field does not step: the scene is paused, or it has no particles')
+      measures.push(next)
+      console.log(line(next))
+    }
+    const last = measures.at(-1)
+    const sum = KINDS.reduce((total, kind) => total + last.field.kinds[kind], 0)
+    console.log(`kinds: ${sum} particles in all, Particles is ${particles}${sum === particles ? '' : ': they differ'}`)
+    if (measures.length > 1 && first.field.momentum !== null && first.field.momentum !== 0) {
+      const most = Math.max(...measures.map(measure => Math.abs(measure.field.momentum / first.field.momentum - 1)))
+      console.log(`momentum: ${first.field.momentum.toFixed(3)} at first, within ${(most * 100).toFixed(4)}% of it over ${last.field.steps - first.field.steps} steps (${(last.time - first.time).toFixed(2)} s of the scene)`)
+    }
+    if (written) fs.writeFileSync(written, JSON.stringify(measures, null, 2))
+    if (sum !== particles) process.exitCode = 1
+  } finally {
+    release()
+    await close()
+    server.close()
+  }
+}
+
+await run()

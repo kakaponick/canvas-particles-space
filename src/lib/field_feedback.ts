@@ -5,7 +5,8 @@
 // Its GL objects are made by createFieldFeedback, which the renderer calls, so a restored context builds
 // them again with the rest.
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
-// those newborns go up once (`fieldBorn`). After that a particle is the card's: nothing of it is read back.
+// those newborns go up once (`fieldBorn`). After that a particle is the card's: no frame reads anything of
+// it back, and only scene.measure, asked on demand, does (`read`).
 import { RAY_IMAGE_TEXTURE_UNIT } from './ray_image'
 import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { RING_BINS } from './ring_energy'
@@ -152,6 +153,8 @@ export interface FieldFeedback {
   save: (into: FieldCopy | null) => FieldCopy
   load: (copy: FieldCopy) => void
   drop: (copy: FieldCopy) => void
+  // The records of the particles the last step moved, read back from the card: on demand, never by a frame
+  read: () => Float32Array
   dispose: () => void
 }
 
@@ -750,6 +753,18 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     copy.ring = null
   }
 
+  // The records of the particles the last step moved, read back from the card into a new array,
+  // FIELD_FLOATS floats each (step_record.ts). The read waits until the card has done all it was handed,
+  // so it is for scene.measure, asked on demand: no frame calls it
+  function read () {
+    const records = new Float32Array(held * FIELD_FLOATS)
+    if (held === 0) return records
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
+    gl.getBufferSubData(gl.ARRAY_BUFFER, 0, records)
+    gl.bindBuffer(gl.ARRAY_BUFFER, null)
+    return records
+  }
+
   function dispose () {
     for (let side = 0; side < 2; side++) {
       gl.deleteBuffer(buffers[side])
@@ -773,5 +788,5 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     for (const program of made) gl.deleteProgram(program)
   }
 
-  return { step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, dispose }
+  return { step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
 }

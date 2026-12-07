@@ -14,6 +14,7 @@ import { openingControl } from './opening'
 import { FILM_GUIDE, filmPictures, planFilm } from './film'
 import { FRACTAL_SCRIPT_GUIDE, SCRIPT_GUIDE, writeFilm, writeFractal } from './film_script'
 import { playFromAddress, playInScene, sceneFilmTime, stopInScene, type SceneFilmOptions } from './film_in_scene'
+import { sceneHooks } from './scene_hooks'
 import { cancelFilm, filmProgress, previewFilm, renderFilm, type PreviewOptions, type RenderOptions } from './film_render'
 import { FRACTAL_GUIDE } from './fractal'
 import { checkFractal, previewFractal, renderFractal } from './fractal_render'
@@ -37,6 +38,18 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            play it again from its first second, hand the scene back to the settings at once,
                            or read its second (null once it is over)
   readout()                fps, particles, pause state, whether the opening is over
+  measure({ from?, to? })  the scene's state in numbers, as its last frame left it. Lengths round the hole are in
+                           Schwarzschild radii (r_s) of the main hole and speeds in the speed of light, so GM is 1/2:
+                           world   shadow and rs, the shadow's radius and r_s in CSS pixels; light, pixels a second
+                           pair    size (0: no second hole), gap, phase, omega, merged, growth, spin
+                           stars   each star's distance, speed, energy and momentum per mass, and the turning
+                                   points of its orbit, nearest and farthest (null where it has none)
+                           field   particles and steps; kinds, how many are the flight, in orbit, debris, on the
+                                   sheet, on a line of the magnetic field, in a shape; distances, for each kind
+                                   its counts in 32 bins by the logarithm from "from" to "to" r_s (1 to 10 000)
+                                   with those nearer and farther; momentum, the angular momentum of matter in
+                                   orbit about the swirl's axis, summed
+                           It reads the field back from the graphics card, so ask between frames, not every frame
   frames(n)                wait for n drawn frames, e.g. after a change and before a screenshot
   film.guide()             how to write a film: the scene as a 1-3600 s video on a timeline: keyframes for every
                            setting, a supernova, a ringdown and a title on clocks a track moves, slow motion,
@@ -176,6 +189,16 @@ export const sceneApi = {
       openingOver: state.openingOver,
       hidden: document.hidden
     }
+  },
+  // The scene's state in numbers (scene_measure.ts), asked for between frames: the field's records are read
+  // back from the graphics card for it
+  measure: (span?: { from?: number, to?: number }) => {
+    if (!sceneHooks.measure) fail('The scene is not up yet')
+    const from = span?.from
+    const to = span?.to
+    if (from !== undefined && !(from > 0)) fail('measure: "from" is a distance in Schwarzschild radii, above 0')
+    if (to !== undefined && !(to > (from ?? 1))) fail(`measure: "to" is a distance in Schwarzschild radii, above "from" (${from ?? 1})`)
+    return sceneHooks.measure(from, to)
   },
   frames: waitFrames,
   film: {

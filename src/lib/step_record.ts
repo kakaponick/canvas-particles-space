@@ -21,3 +21,40 @@ export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_s
 // A colour's bytes are kept in a float; this byte on top keeps that float an ordinary number, which a card
 // passes on bit for bit
 export const COLOR_KEPT = 0x40000000
+
+// Where in the record a particle's state lies, in floats: its place (x, y, z), its share of the flight
+// speed, the speed it keeps (x, y, z) and the claim a shape has on it. For what reads records on the main
+// thread (scene_measure.ts): the step's shader takes them as a_place, a_drift and a_look
+export const FIELD_PLACE_FLOAT = 0
+export const FIELD_SHARE_FLOAT = 3
+export const FIELD_DRIFT_FLOAT = 4
+export const FIELD_CLAIM_FLOAT = 9
+
+// What a particle is, which is the loop of the step that moves it: the flight, matter in orbit, a torn
+// star's debris, what lives on the sheet, what the magnetic field holds on one of its lines, what a shape
+// holds. fieldKind tells which from a record
+export const FIELD_KINDS = ['flight', 'orbit', 'debris', 'sheet', 'line', 'shape'] as const
+export type FieldKind = typeof FIELD_KINDS[number]
+
+// The marks the step's shader tells a kind by, as it writes them into the record: the speed share of what
+// lives on the sheet and the most of what the magnetic field holds (SHEET_PLACE and LINE_PLACE of
+// field_step.ts), and the least claim of a shape (CLAIMED of step_claim.ts)
+const SHEET_SHARE = -2
+const LINE_SHARE = -3
+const CLAIMED = 1
+
+/**
+ * The kind of the particle whose record holds the speed share `share` and the claim `claim`: the one
+ * reading of a kind off a record outside the shader. A shape's claim comes first (it holds flight and orbit
+ * alike, their speed share kept); above 0 the share is the flight's, 0 is matter born in orbit, at
+ * SHEET_SHARE it lives on the sheet, at LINE_SHARE and below the magnetic field holds it (matter in orbit or
+ * debris, lowered by that much), and what is left below 0 is debris.
+ */
+export function fieldKind (share: number, claim: number): FieldKind {
+  if (claim >= CLAIMED) return 'shape'
+  if (share > 0) return 'flight'
+  if (share === 0) return 'orbit'
+  if (share === SHEET_SHARE) return 'sheet'
+  if (share <= LINE_SHARE) return 'line'
+  return 'debris'
+}

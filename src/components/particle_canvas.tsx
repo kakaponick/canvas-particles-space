@@ -621,6 +621,8 @@ function ParticleCanvas () {
     openingControl.replay = replayOpening
     openingControl.skip = skipOpening
     openingControl.time = () => opening.over ? null : +opening.time.toFixed(2)
+    // The scene's state in numbers for the agent API, asked between frames: renderFrame never calls it
+    sceneHooks.measure = scene.measure
 
     // A face that missed the timeout is swapped in once every pending font has loaded
     document.fonts?.ready.then(() => {
@@ -670,6 +672,7 @@ function ParticleCanvas () {
     return () => {
       disposed = true
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
+      if (sceneHooks.measure === scene.measure) sceneHooks.measure = null
       stopTilt()
       unsubscribeStore()
       if (openingControl.replay === replayOpening) {
