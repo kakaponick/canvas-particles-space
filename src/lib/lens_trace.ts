@@ -1,7 +1,7 @@
 // The Ray Traced lens: the exact path of light past a black hole that does not spin (Schwarzschild). A ray
 // keeps to the plane of the camera, the hole and its own direction, so all that bends it is its impact
 // parameter b, and how far round the hole it travels is an elliptic integral, written here in Carlson's
-// form R_F. The composite shader carries the same sweep in GLSL (traceSweep in webgl_shaders.ts) and runs it
+// form R_F. The composite shader carries the same sweep in GLSL (traceSweep in composite_lens.ts) and runs it
 // for every pixel; this copy runs on the main thread only to place the camera for an Einstein Radius.
 //
 // Lengths are in Schwarzschild radii and u is 1 / the camera's distance. The picture is a stereographic

@@ -6,7 +6,8 @@ The files that hold them are 2 400 to 3 350 lines: none is read in one call, and
 audit two refused reads.
 
 Three of these packages (G4, G6, G7) begin with a cut that changes no behaviour, proven by the shader's
-text or the frame's numbers being the same before and after. Take those cuts before the packages of E and
+text or the frame's numbers being the same before and after (`node scripts/shader_hash.mjs` prints the
+hash of every shader source the renderer is given). Take those cuts before the packages of E and
 F that edit the same files, and when no other worktree has the file changed (`git worktree list`, then
 `git diff master...<branch> --stat`).
 

@@ -1,0 +1,216 @@
+// The space sheet's GLSL, shared text: how deep a well lies (DENT_GLSL), the sheet as a surface and its pose
+// (SHEET_GLSL), and how what is laid on the sheet stands on it (RIDE_GLSL). The grid program draws the
+// surface (grid_shaders.ts); the field's step, the flows, the photons and Sheet Marks lay things on it;
+// the lattice and the Lensed Grid follow the same well. space_grid.ts sends the numbers (sendSheet)
+
+// How deep the sheet lies, how far a node of the lattice is pulled in and how far the Lensed Grid is drawn in,
+// at a distance from a black hole; one text, so the three follow the same law
+export const DENT_GLSL = `  // How deep the sheet lies at a distance from a black hole whose shadow has the radius "edge", as a
+  // share of its depth at the shadow's edge. The sheet is drawn in the picture's own measure: a point of
+  // it stands where light passing the hole at that distance is seen, and lies as deep as time is slowed at
+  // the nearest that light comes to the hole, 1 - sqrt(1 - rs / nearest). Far away that is the Newtonian
+  // well, rs / 2r. At the shadow's edge the light skims the photon sphere, 1.5 rs, where a clock runs at
+  // 1 / sqrt(3) of its rate, and the sheet stands vertical: light any closer does not come back. The
+  // nearest approach of light seen at b is the largest root of r^3 = b^2 (r - rs), and the edge is at
+  // b = sqrt(27) / 2 rs, which leaves rs / nearest = x / (3 cos(acos(-x) / 3)) with x = edge / b.
+  // Inside the shadow x is edge / edge, which a GPU may round a hair above 1: acos has no answer there, the
+  // root is taken of nothing, and the bottom of the well is drawn 2.366 times too deep for that frame. So x
+  // stops at 1
+  float dent (float away, float edge) {
+    float x = min(edge / max(away, edge), 1.0);
+    float slowed = 1.0 - sqrt(max(1.0 - x / (3.0 * cos(acos(-x) / 3.0)), 0.0));
+    return slowed * 2.3660254;
+  }
+`
+
+// The space sheet (space_grid.ts) as a surface and its pose: one text for the grid program that draws it,
+// the field's step and the flows that lay particles on it. A place of the plane is given from the main hole
+// in the plane's units, along its two directions; the surface lies that deep in the wells along the way the
+// plane faces; the pose takes it into the space of the camera that sees the sheet (right, down, ahead) and
+// draws it there. Lengths are in the plane's units (space_grid.ts), screen places in CSS pixels
+export const SHEET_GLSL = `  uniform vec4 u_sheetU;      // the sheet's pose: where its camera sends the plane's first direction, its focal length
+  uniform vec4 u_sheetV;      // where it sends the second, the nearest it draws
+  uniform vec4 u_sheetN;      // where it sends the way the wells go down, the x of its picture's centre
+  uniform vec4 u_sheetO;      // where the plane's place over the main hole stands, the y of its picture's centre; the hole is at its well's bottom
+  uniform vec4 u_sheetWell;   // the main hole's well: its throat's radius, its depth there, the depth the hole stands at, a star's surface in throat radii (0 = a hole)
+  uniform vec4 u_sheetWell2;  // a second hole's well: where it falls on the plane from the main hole, its radius and depth (0 = none)
+  uniform vec4 u_sheetWave;   // a ringing hole's wave on the sheet: height (0 = none), seconds since it left the hole, angular frequency, 1 / decay time
+  uniform vec4 u_sheetWaveSpread; // radius beyond which it weakens, how far it travels a second; unused
+  uniform vec4 u_sheetWaveTurn;   // cosine and sine of twice the angle on the sheet the oval's long axis had as the ringing began, the way it turns there (1, -1; 0 = it wobbles in place), unused
+  uniform vec4 u_sheetPairWave;   // the pair's spiral wave: height (0 = none), the pair's angle on the sheet, turn of its arms per unit of distance, radius beyond which it weakens
+  uniform vec4 u_sheetPairAt;     // the centre the two turn around, from the main hole; unused
+  uniform vec4 u_sheetPairFront;  // once the two are one: seconds since then (negative = not yet), how far the wave travels a second, seconds the old wave takes to give way to the new; unused
+  uniform vec4 u_sheetShape;  // the share of the way the wells are drawn from slowed time to curved space (Well Shape), the sheet's edge, where the well of space stands at no depth, from the main hole; unused
+
+${DENT_GLSL}
+  // dent() for the well of a star instead of a hole, its surface seen "star" throat radii from its middle
+  // (0 = a hole, whose well ends at the horizon). Outside the surface the well is the same; within it time
+  // is slowed as within a ball of even density, the inner Schwarzschild solution,
+  // sqrt(1 - rs / R) * 1.5 - sqrt(1 - rs r^2 / R^3) * 0.5, which meets the outer well at the surface and lies
+  // flat at the centre, so the sheet closes in a round bottom. The star's radius R is the nearest approach of
+  // light seen grazing its surface. Within it no light is seen, and a point a share u of the way out to the
+  // surface on the sheet stands u (a + (1 - a) u) of the way out in the star: that meets the outside, where
+  // dr / db = (R - 1.5) / (R - 1) * R / b in rs, with the same slope, so the sheet has no crease at the
+  // surface; a stays at 0 or more, the most a star at the photon sphere can match. A surface at the throat's
+  // edge or beyond keeps R at 1.5 rs or more, well clear of 9/8 rs, below which no star stands
+  float sheetSlow (float away, float edge, float star) {
+    if (star < 1.0 || away >= star * edge) return dent(away, edge);
+    float x = 1.0 / star;
+    float shallow = x / (3.0 * cos(acos(-x) / 3.0));
+    float share = away / (star * edge);
+    float a = max(2.0 - (1.0 - shallow) / max(1.0 - 1.5 * shallow, 0.001), 0.0);
+    float within = share * (a + (1.0 - a) * share);
+    float rate = 1.5 * sqrt(1.0 - shallow) - 0.5 * sqrt(max(1.0 - shallow * within * within, 0.0));
+    return (1.0 - rate) * 2.3660254;
+  }
+
+  // The well of curved space, in the same measure as the well of time and as a share of its depth at the
+  // shadow's edge: Flamm's paraboloid, the hole's space in its equator laid out along one more direction,
+  // w = 2 sqrt(rs (r - rs)) for the nearest approach r of light seen at "away", or within a star of even
+  // density, whose space is a cap of a sphere, w = w(R) - sqrt(a - r^2) + sqrt(a - R^2) with a = R^3 / rs
+  // (r a share of the way out in the star as sheetSlow puts it). The paraboloid has no bottom far away: it
+  // rises as sqrt(r) for ever, so it is cut at the sheet's edge ("rim"), where it stands at no depth, and
+  // the shadow's edge stands at the whole depth
+  float sheetSpace (float away, float edge, float star, float rim) {
+    float xRim = min(edge / max(rim, edge * 1.01), 1.0);
+    float top = sqrt(max(3.0 * cos(acos(-xRim) / 3.0) / xRim - 1.0, 0.0));
+    float span = max(top - 0.70710678, 0.0001);
+    float x = min(edge / max(away, edge), 1.0);
+    float rise;
+    if (star < 1.0 || away >= star * edge) {
+      rise = sqrt(max(3.0 * cos(acos(-x) / 3.0) / x - 1.0, 0.0));
+    } else {
+      float xs = 1.0 / star;
+      float shallow = xs / (3.0 * cos(acos(-xs) / 3.0));
+      float share = away / (star * edge);
+      float a = max(2.0 - (1.0 - shallow) / max(1.0 - 1.5 * shallow, 0.001), 0.0);
+      float within = share * (a + (1.0 - a) * share);
+      float surface = 1.0 / shallow;
+      float cap = surface * surface * surface;
+      float inside = within * surface;
+      rise = sqrt(max(surface - 1.0, 0.0)) - 0.5 * (sqrt(max(cap - inside * inside, 0.0)) - sqrt(max(cap - surface * surface, 0.0)));
+    }
+    // Past the edge the plane lies at no depth: the paraboloid would rise on above it, and what lies on the
+    // sheet there (Particles on Sheet, a flow laid on it) would hang over the cut sheet like a ceiling
+    return max(top - rise, 0.0) / span;
+  }
+
+  // How deep a well lies at "away" from it as a share of its depth at the shadow's edge: Well Shape of the
+  // way from the well of slowed time to the well of curved space
+  float sheetDent (float away, float edge, float star) {
+    float slow = sheetSlow(away, edge, star);
+    return u_sheetShape.x > 0.0 ? mix(slow, sheetSpace(away, edge, star, u_sheetShape.y), u_sheetShape.x) : slow;
+  }
+
+  // How deep the wells lie at a place of the plane
+  float sheetDepth (vec2 at) {
+    float depth = 0.0;
+    if (u_sheetWell.y > 0.0) depth = u_sheetWell.y * sheetDent(length(at), u_sheetWell.x, u_sheetWell.w);
+    // A second black hole dents the sheet the same way, and the dents add up
+    if (u_sheetWell2.w > 0.0) depth += u_sheetWell2.w * sheetDent(length(at - u_sheetWell2.xy), u_sheetWell2.z, 0.0);
+    return depth;
+  }
+
+  // How strong a gravitational wave is at a distance from where it left: it falls as 1 / r. Closer than
+  // the edge there is no wave yet, only the field of the source itself, which fades to nothing at the centre
+  float sheetReach (float dist, float edge) {
+    float share = dist / edge;
+    return share < 1.0 ? share * share : 1.0 / share;
+  }
+
+  // How far the sheet's waves lift it at a place of the plane, given from the main hole, along the way
+  // the wells go down. The pair's spiral wave is drawn as height: the sheet rises where the wave stretches
+  // space along the line the two stood on as it left, and sinks where it squeezes; the wave of a ringing
+  // hole the same way, a hole that formed alone wobbling in place, two that became one leaving an oval that
+  // turns. The composite pass slides the sky by the same waves
+  float sheetWave (vec2 fromHole) {
+    float depth = 0.0;
+    if (u_sheetPairWave.x > 0.0) {
+      vec2 fromPair = fromHole - u_sheetPairAt.xy;
+      float pairDist = length(fromPair);
+      float turn = 2.0 * (u_sheetPairWave.z * pairDist - u_sheetPairWave.y);
+      float height = u_sheetPairWave.x * sheetReach(pairDist, u_sheetPairWave.w);
+      if (u_sheetPairFront.x >= 0.0) height *= smoothstep(-u_sheetPairFront.z, u_sheetPairFront.z, pairDist / u_sheetPairFront.y - u_sheetPairFront.x);
+      depth += height *
+        ((fromPair.x * fromPair.x - fromPair.y * fromPair.y) * cos(turn) - 2.0 * fromPair.x * fromPair.y * sin(turn)) / max(pairDist * pairDist, 0.0001);
+    }
+    if (u_sheetWave.x > 0.0) {
+      float r = length(fromHole);
+      float emitted = u_sheetWave.y - r / u_sheetWaveSpread.y;
+      float quarter = 1.5707963 / u_sheetWave.z;
+      if (emitted > (u_sheetWaveTurn.z == 0.0 ? 0.0 : -quarter)) {
+        float cos2 = (fromHole.x * fromHole.x - fromHole.y * fromHole.y) / max(r * r, 0.0001);
+        float sin2 = 2.0 * fromHole.x * fromHole.y / max(r * r, 0.0001);
+        float phase = u_sheetWave.z * emitted;
+        float along;
+        if (u_sheetWaveTurn.z == 0.0) {
+          along = sin(phase) * cos2;
+        } else {
+          along = (cos2 * u_sheetWaveTurn.x + sin2 * u_sheetWaveTurn.y) * cos(phase) + u_sheetWaveTurn.z * (sin2 * u_sheetWaveTurn.x - cos2 * u_sheetWaveTurn.y) * sin(phase);
+          along *= smoothstep(-quarter, quarter, emitted);
+        }
+        depth += u_sheetWave.x * exp(-max(emitted, 0.0) * u_sheetWave.w) * sheetReach(r, u_sheetWaveSpread.x) * along;
+      }
+    }
+    return depth;
+  }
+
+  // A point of the surface, at a place of the plane and a depth, in the space of the sheet's camera
+  vec3 sheetSeen (vec2 at, float depth) {
+    return u_sheetU.xyz * at.x + u_sheetV.xyz * at.y + u_sheetN.xyz * depth + u_sheetO.xyz;
+  }
+
+  // Where the sheet's camera draws a point of its space that lies beyond its near plane
+  vec2 sheetScreen (vec3 seen) {
+    return vec2(u_sheetN.w, u_sheetO.w) + seen.xy * (u_sheetU.w / seen.z);
+  }
+`
+
+// Particles on Sheet: the sheet's surface and pose (SHEET_GLSL), and how what is laid on it stands there:
+// the particle field's matter in the equator (stepSheet in field_step.ts), and the flows. A flow near the
+// main hole's equator is dropped along the way the plane faces onto the plane, and only within a slab round
+// the plane, the more the nearer it; its two coordinates there give the point of the surface it is drawn at,
+// seen through the sheet's pose. Places are in CSS pixels seen straight on at the black hole's distance
+export const RIDE_GLSL = `  uniform vec4 u_ride;        // the share of the way a particle is laid on the sheet (0 = none), the half thickness of the slab whose particles ride, the plane's units in a CSS pixel, how far the sheet is seen by the scene's own camera (0-1)
+  uniform vec4 u_rideShape;   // the share of the slab the ride fades over, the slab's half thickness on the side the well goes down as a multiple of the other's, the share of the sheet's waves the riders go with, the most of a stroke nearer than the near plane that is cut there rather than dropped
+${SHEET_GLSL}
+  // The share of the way a particle this high off the equator, along the way the well goes down, is laid
+  // on the sheet: all of it in the plane and within the share of the slab that does not fade, none at the
+  // slab's edge
+  float rideShare (float height) {
+    float depth = max(height > 0.0 ? u_ride.y * u_rideShape.y : u_ride.y, 0.001);
+    return u_ride.x * (1.0 - smoothstep(depth * (1.0 - u_rideShape.x), depth, abs(height)));
+  }
+
+  // The point of the surface over a place of the equator, given from the main hole, in the space of the
+  // sheet's camera, risen and sunk with the sheet's waves as far as the riders go with them
+  vec3 underneath (vec2 inPlane) {
+    vec2 at = inPlane * u_ride.z;
+    float depth = sheetDepth(at);
+    if (u_rideShape.z > 0.0) depth += u_rideShape.z * sheetWave(at);
+    return sheetSeen(at, depth);
+  }
+
+  // Where a ridden stroke from "a" to "b" (the sheet camera's space) crosses the near plane: 0 while both
+  // ends lie beyond it, the share of the way from "a" otherwise, or -1 when the stroke is dropped, wholly
+  // nearer or with more of it nearer than may be cut
+  float rideCut (vec3 a, vec3 b) {
+    float near = u_sheetV.w;
+    if (min(a.z, b.z) >= near) return 0.0;
+    if (max(a.z, b.z) < near) return -1.0;
+    float t = (near - a.z) / (b.z - a.z);
+    return (a.z < near ? t : 1.0 - t) > u_rideShape.w ? -1.0 : t;
+  }
+
+  // A particle drawn "share" of the way from where it is seen (on the screen, and "away" from the camera,
+  // CSS pixels straight on) to the point of the surface "laid" (the sheet camera's space): the places are
+  // blended in the scene before they are seen. As far as the sheet is seen by the scene's own camera, the
+  // surface's point stands at its own distance; seen by a camera of its own, at the particle's, which blends
+  // the two on the screen
+  vec2 laidOn (vec2 screen, float away, vec3 laid, float share) {
+    float laidAway = mix(away, laid.z, u_ride.w);
+    float weight = laidAway * share;
+    float kept = away * (1.0 - share);
+    return (screen * kept + sheetScreen(laid) * weight) / (kept + weight);
+  }
+`

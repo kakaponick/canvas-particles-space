@@ -5,7 +5,7 @@
 // Marble with its clouds, in public/maps, so the page, a film and the film server (which serves the built
 // page) all read it at the same address. The scene reads no network: the page reads the map the first time
 // a planet is shown, and a film's render before its first frame, and each hands it over (scene.setPlanetMap),
-// as the title's sprite is handed over. The composite pass draws the ball (planetBody in webgl_shaders.ts).
+// as the title's sprite is handed over. The composite pass draws the ball (planetBody in composite_bodies.ts).
 
 import { readPicture } from './picture'
 

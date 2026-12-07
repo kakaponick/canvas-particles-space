@@ -324,7 +324,7 @@ export interface StepSettings {
   spinTurn: number
   // Particles on Sheet: the share of the field that lives on the sheet, in the main hole's equator (stepSheet
   // in field_step.ts), 0 leaving it alone and the rest unread; the half thickness of the slab whose flows
-  // are laid on the sheet (RIDE_GLSL in webgl_shaders.ts), CSS pixels at the hole's distance; the sheet as
+  // are laid on the sheet (RIDE_GLSL in sheet_glsl.ts), CSS pixels at the hole's distance; the sheet as
   // it is laid out this frame (space_grid.ts)
   ride: number
   rideDepth: number

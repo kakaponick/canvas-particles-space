@@ -7,13 +7,13 @@
 // passing the hole at that distance is seen, and lies as deep as time is slowed at the nearest that light
 // comes to the hole. Far away that is the Newtonian well. At the
 // shadow's edge the light skims the photon sphere, where a clock runs at 58% of its rate, and the sheet
-// stands vertical, because light seen any closer never came back (dent() in webgl_shaders.ts). Well Shape
+// stands vertical, because light seen any closer never came back (dent() in sheet_glsl.ts). Well Shape
 // draws it a share of the way toward the curving of space instead, Flamm's paraboloid in the same measure,
 // which has no bottom far away and is cut at the sheet's edge (sheetSpace()).
 // The sheet is seen through a pose, as a particle is: in 3D the scene's own camera, so it moves, turns and
 // comes near with everything else; in the flat mode, which has no camera to move, a camera of its own
 // tipped by Sheet Tilt and set so that the well's bottom lands on the hole. While 3D eases in, the one pose
-// turns into the other. SHEET_GLSL in webgl_shaders.ts places and sees the surface; the grid program, the
+// turns into the other. SHEET_GLSL in sheet_glsl.ts places and sees the surface; the grid program, the
 // field's step and the flows all read it from the numbers laid out here.
 // The lines are a static buffer of segments the grid vertex shader places, so the sheet costs the main
 // thread a few numbers per frame and nothing while it is off.
@@ -527,7 +527,7 @@ function onPlane (equator: ArrayLike<number>, row: number, x: number, y: number,
   return x * equator[row] + y * equator[row + 1] + z * equator[row + 2]
 }
 
-// dent() of DENT_GLSL (webgl_shaders.ts): how deep the sheet lies this far from a hole whose shadow has the
+// dent() of DENT_GLSL (sheet_glsl.ts): how deep the sheet lies this far from a hole whose shadow has the
 // radius `edge`, as a share of its depth at the shadow's edge
 function dent (away: number, edge: number) {
   if (!(edge > 0)) return 0

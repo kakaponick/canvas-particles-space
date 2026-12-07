@@ -112,7 +112,7 @@ Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above
 
 The flows are laid on the sheet from their places in the scene: one within Ride Depth (`gridRideDepth`) of the equator is dropped onto that plane along the way it faces, the ride share, falling to 0 at the slab's edge, blending the two places in the scene before they are seen (`laidOn` in the flow vertex shader); their paths know nothing of it.
 
-The sheet's surface and its projection are one GLSL text, `SHEET_GLSL` in `src/lib/webgl_shaders.ts` (`sheetDepth`, `sheetSeen`, `sheetScreen`), which the grid program, the step (`RIDE_GLSL`) and the flows all read, with the numbers `sendSheet` hands each; a change to how the sheet is placed, dented or seen goes there once. The step reads the sheet through `StepSettings.sheet`, so `advance` lays it out (`placeSheet`) before the particles are stepped, drawn or not. Both ends of a stroke are seen through the sheet as it lies now: seen through the sheet of the frame before, a camera that moves would draw every slow particle as a long line.
+The sheet's surface and its projection are one GLSL text, `SHEET_GLSL` in `src/lib/sheet_glsl.ts` (`sheetDepth`, `sheetSeen`, `sheetScreen`), which the grid program, the step (`RIDE_GLSL`) and the flows all read, with the numbers `sendSheet` hands each; a change to how the sheet is placed, dented or seen goes there once. The step reads the sheet through `StepSettings.sheet`, so `advance` lays it out (`placeSheet`) before the particles are stepped, drawn or not. Both ends of a stroke are seen through the sheet as it lies now: seen through the sheet of the frame before, a camera that moves would draw every slow particle as a long line.
 
 ## The flows
 

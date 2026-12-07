@@ -18,7 +18,7 @@
 // the exact delta as a multiple of that form: 1 far away and in front, 1.58 at most, at the horizon behind
 // the hole, over sqrt(r_s / r) from 0 (infinitely far) to 1 (the horizon) and psi from 0 to pi. It has
 // no far edge, and no unit: one table for every hole, each in its own Schwarzschild radius. The step and the
-// line shaders read it (rayShift in BEHIND_GLSL of webgl_shaders.ts) and move a stroke's end outward by
+// line shaders read it (rayShift in BEHIND_GLSL of behind_glsl.ts) and move a stroke's end outward by
 // delta along the line on the picture from the hole's centre through its straight projection; a camera at
 // a distance of its own is allowed for there, by reading the table a second time.
 //

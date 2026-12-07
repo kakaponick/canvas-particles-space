@@ -293,7 +293,11 @@ src/
 │   ├── field_feedback.ts        # The field's buffers on the graphics card, the step's pass, the ring's light
 │   ├── camera_pose.ts           # The 3D camera: where it stands and looks
 │   ├── particle_renderer.ts     # WebGL passes: trails, particles, orbits, composite, space sheet
-│   ├── webgl_shaders.ts         # GLSL sources and program helpers
+│   ├── webgl_shaders.ts         # The door to the GLSL sources, and the program helpers
+│   ├── composite_shader.ts      # The composite pass, joined from composite_sky, _grid, _lens, _bodies, _waves, _show, _film
+│   ├── stroke_shaders.ts        # The trails' fade and a particle's stroke; line_shaders.ts the traces, the lattice, the flows
+│   ├── sheet_glsl.ts            # The space sheet's shared GLSL; grid_shaders.ts its lines; behind_glsl.ts the sides of the holes
+│   ├── finish_shaders.ts        # The bloom and the finish
 │   ├── simulation_specs.ts      # Name, range, unit and meaning of every setting
 │   ├── simulation_presets.ts    # Named snapshots of the settings
 │   ├── intro_params.ts          # Every tunable number of the opening

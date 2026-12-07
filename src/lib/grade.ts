@@ -1,5 +1,5 @@
 // The grade: the look a colourist gives a film, laid on the finished frame by the renderer's finish pass
-// (finishFragmentShaderSource in webgl_shaders.ts, which says what each number does to the light). Here the
+// (finishFragmentShaderSource in finish_shaders.ts, which says what each number does to the light). Here the
 // settings become the few numbers that pass takes, once a frame and without a loop: the exposure, the
 // temperature's white and Tint are one colour the light is multiplied by, and a frame none of them moves
 // is told so and takes no pass (GradeSettings.on).

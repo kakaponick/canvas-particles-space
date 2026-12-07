@@ -567,7 +567,7 @@ export function turnFilm (yaw: number, pitch: number) {
 
 // Zooms the film's camera (and a globe on the frame) by this factor: in to ZOOM_MOST times the film's own, out
 // no wider than the frame at Zoom 1, or than the film's own frame where the film is wider itself. The
-// composite reads the scene beyond the frame's edge mirrored (`scene` in webgl_shaders.ts), so a wider frame
+// composite reads the scene beyond the frame's edge mirrored (`scene` in composite_shader.ts), so a wider frame
 // shows the picture folded at its sides. The floor is the film's Zoom as it stands now, so the wheel never
 // turns where nothing moves; film_render.ts holds the camera at it as the film's Zoom moves on
 export function zoomFilm (factor: number) {

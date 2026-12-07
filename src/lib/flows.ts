@@ -20,7 +20,7 @@
 // own share of that thickness times its radius times the sine of its turn round the hole plus a phase of its
 // own; Bell and Flare reshape it, and the shared Height Power, Phase Spread and Redraw Each Life say how those
 // shares are drawn.
-// With Particles on Sheet a flow lies on the sheet (RIDE_GLSL in webgl_shaders.ts), a flow
+// With Particles on Sheet a flow lies on the sheet (RIDE_GLSL in sheet_glsl.ts), a flow
 // that ends inside the horizon lights the photon ring, and Around sets a flow round the second black hole
 // or the centre the two turn about.
 import { createRandom, nextRandom } from './random'

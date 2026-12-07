@@ -52,8 +52,8 @@ in the same worktree.
 | The nineteen kept, as committed | 2220.7, 2104.7, 2213.7, 2072.1 (one run read 0.0) | 2159 |
 | The control beside that run | 2222.3, 2180.2, 2155.3, 2021.8, 2136.4 | 2155 |
 
-What stays a constant in `src/lib/webgl_shaders.ts`, each with a comment that says so: how much finer (2.03)
-and fainter (0.6) each layer of the neutron star's veins is and the power of its lit limb (3), the power of
+What stays a constant in `src/lib/composite_bodies.ts` and `composite_sky.ts`, each with a comment that says
+so: how much finer (2.03) and fainter (0.6) each layer of the neutron star's veins is and the power of its lit limb (3), the power of
 the planet's air toward its rim (2.5), the power of the ring's Doppler factor (3), and the square of a
 star's brightness, the hottest loop of the pass. The star's power did not account for the cost by itself in
 any of three forms (a pow, a pow behind a test of the uniform, a blend of multiplies); the cause below the
