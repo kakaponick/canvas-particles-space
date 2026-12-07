@@ -76,6 +76,9 @@ its date, by whoever receives it.
 | Q3 | Does the flat mode become the 3D camera looking straight on, its own laws gone (the bell over depth, capture at any depth)? | Yes: it halves the step's laws | G1 |
 | Q4 | Which shows leave the engine: the stylized lens (eight knobs that do nothing under the default lens), and any other? | Take out the stylized lens alone | the removals of G5 |
 
+- 07.12.2026: the operator skips E5 (the spin, for matter) for now. It is taken at the operator's word
+  alone, and F7, which waits for it, with it.
+
 ## Order
 
 A and C1 first: they change no picture, need no decision, and give every later package its numbers. The
@@ -115,7 +118,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | E2 | The flight is part of a particle's velocity | A3, D1 | `field_step.ts` |
 | E3 | The integrator: nothing steps over a horizon | A3, A4 | `field_step.ts` |
 | E4 | Viscosity carries angular momentum | A3, Q1 | `field_step.ts` |
-| E5 | The spin, for matter | A2, B3 | `orbiters.ts`, `field_step.ts` |
+| E5 | The spin, for matter | the operator's word (below), A2, B3 | `orbiters.ts`, `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |
 | E7 | A star is torn where its size and mass say | A2, A4 | `orbiters.ts`, `field_step.ts` |
 | E8 | The pair loses what it radiates | A2, Q1 | `companion.ts` |
@@ -136,7 +139,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | G2 | The bodies are a list | G4's cut | `field_step.ts`, `webgl_shaders.ts` |
 | G3 | A particle's kind has a name | G4's cut | `field_step.ts` |
 | G4 | The step in parts: motion, light, picture | | `field_step.ts` |
-| G5 | What is a show leaves the laws | Q4 for a removal | `scene.ts`, `title_sprite.ts` |
+| G5 | What is a show leaves the laws | G4, G7, G6; Q4 for a removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
 | G7 | The composite in parts; uniforms and units by name | | `webgl_shaders.ts`, `particle_renderer.ts` |
 | G8 | One text for a law | A3 | many |

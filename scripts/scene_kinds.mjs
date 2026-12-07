@@ -37,21 +37,28 @@ const LAWS = {
   'matter: the field as it is born and the step\'s numbers, the flows, the blast': [
     'particle_simulation.ts', 'flows.ts', 'blast.ts'
   ],
+  'the step: its numbers, a particle\'s record and chance, its laws, its loops, the gas, the magnetic field, its light': [
+    'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_flat.ts', 'step_space.ts', 'step_sheet.ts',
+    'step_gas.ts', 'step_magnet.ts', 'step_birth.ts', 'step_light.ts', 'step_ring.ts'
+  ],
+  'the picture of matter: a particle\'s stroke, the lines': ['step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: the lens, the disc, the ring': [
-    'lens_trace.ts', 'ray_image.ts', 'disc_trace.ts', 'disc_glsl.ts', 'ring_energy.ts'
+    'lens_trace.ts', 'ray_image.ts', 'disc_trace.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
+    'composite_bodies.ts', 'composite_waves.ts'
   ],
   'space and light on the sheet': [
     'space_grid.ts', 'space_lattice.ts', 'light_front.ts', 'photons.ts', 'photon_program.ts', 'beams.ts', 'field_ring.ts',
-    'sheet_marks.ts', 'marks_program.ts'
+    'sheet_marks.ts', 'marks_program.ts', 'sheet_glsl.ts', 'grid_shaders.ts', 'composite_grid.ts'
   ]
 }
 
 // The show: what a film puts on the frame beside the physics. It may read the laws
 const SHOW = {
-  'the shape the field gathers into': ['shape_spec.ts'],
-  'the title': ['title_sprite.ts', 'title_life.ts'],
+  'the shape the field gathers into': ['shape_spec.ts', 'step_shape.ts', 'step_claim.ts'],
+  'the title, and the blast\'s light on it': ['title_sprite.ts', 'title_life.ts', 'composite_show.ts'],
+  'the sky': ['composite_sky.ts'],
   'a planet\'s map': ['planet_turn.ts'],
-  'the film look': ['grade.ts']
+  'the film look': ['grade.ts', 'composite_film.ts', 'finish_shaders.ts']
 }
 
 // The joints: the modules that put laws and show together, each with what it joins. The gas, the magnetic
@@ -59,6 +66,7 @@ const SHOW = {
 const JOINTS = {
   'scene.ts': 'a frame\'s numbers for both; the title\'s layout stands in advance (G6 cuts it into stages)',
   'particle_renderer.ts': 'draws both (G7 cuts it into parts)',
+  'composite_shader.ts': 'the composite pass: its parts, laws and show, round main',
   'webgl_shaders.ts': 'the lens and the bodies beside the sky, the title\'s dust and the film look (G7 cuts it into parts)',
   'field_step.ts': 'the step\'s laws beside the shape and the stroke (G4 cuts it into parts)',
   'field_feedback.ts': 'runs the step, and counts the field for the gas and for a shape'
