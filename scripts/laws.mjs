@@ -10,7 +10,9 @@
 // runs on the card (the field's step, a shader) needs a browser and is not held here.
 //
 // The laws stand in scripts/laws/, a file to a subject (SUBJECTS below); direct.mjs there holds the paths of
-// light followed directly, which the engine's closed forms are held against. A subject is a function of the
+// light followed directly, which the engine's closed forms are held against, and stand_in.mjs runs the scene
+// itself on a stand-in for the graphics context, for a law of a number `advance` hands the renderer (the
+// bundle holds the scene and the page's store for it). A subject is a function of the
 // two words below and the bundle, `m.<module>.<its export>`:
 //
 //   law('what holds, as a sentence', t => { ... })       fails the run when a number is out
@@ -48,14 +50,16 @@ const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure]
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
   'units', 'orbiters', 'companion', 'ringdown', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'light_front', 'photons',
-  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure'
+  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene'
 ]
+// The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
+const STORE = 'particle_store'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 async function loadModules () {
-  const source = name => JSON.stringify(path.join(root, 'src', 'lib', `${name}.ts`).replaceAll(path.sep, '/'))
-  const entry = MODULES.map(name => `export * as ${name} from ${source(name)}`).join('\n')
+  const source = (name, folder = 'lib') => JSON.stringify(path.join(root, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
+  const entry = [...MODULES.map(name => `export * as ${name} from ${source(name)}`), `export * as ${STORE} from ${source(STORE, 'store')}`].join('\n')
   const fromRoot = createRequire(path.join(root, 'package.json'))
   const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-laws-')), 'modules.mjs')

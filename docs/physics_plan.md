@@ -64,8 +64,9 @@ no still.
   them: nature is Wobble Pitch 1 and Wobble Length 1, against the defaults 0.28 and 5.1 (E1, E8).
 - The registry's closing list counts `particleBeam` 3 among the defaults that are real. A surface's
   brightness goes as g^4, as the disc's knob has it (F1).
-- `light 2.6`: the second hole's Einstein radius should go as the square root of its size at equal
-  depth; B1 has the reasoning.
+- `light 2.6` is settled in the number: the second hole's ring comes of its mass (`einsteinRing`;
+  `docs/scene.md`, "Its lens is as strong as its mass"). B1 holds what is left, the picture under the
+  default lens.
 - The costs the sources guess ("+0.1 to 0.3 ms", "hundreds of steps a pixel") were not measured.
 
 ## The operator's decisions
@@ -95,7 +96,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | A3 | Shaders compile, mirrors agree, from the shell | | `scripts/` |
 | A4 | The angular momentum's sum on the running page; `space.measure()` has landed and nothing waits for this | a browser | none: `scripts/measure.mjs` reads it |
 | **`b_errors.md`** | | | |
-| B1 | The second hole's lens is as strong as its mass | | `scene.ts`, `webgl_shaders.ts` |
+| B1 | The second hole's ring on the picture, under the default lens | D2 | `scene.ts`, `lens_trace.ts` |
 | B2 | A planet's surface is the main body's alone | A2 | `scene.ts`, `orbiters.ts` |
 | B3 | Event Horizon is one unit in every loop | A1 | `scene.ts`, `flows.ts` |
 | B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
@@ -110,7 +111,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | C6 | `docs/scene.md` names the check behind each law written twice | A3, G8 | `docs/scene.md` |
 | **`d_one_world.md`** | | | |
 | D1 | One speed of light, handed over by name | A4 | `scene.ts`, `field_step.ts`, `orbiters.ts`, `companion.ts` |
-| D2 | One camera for the lens and the matter | D1, B1 | `lens_trace.ts`, `webgl_shaders.ts` |
+| D2 | One camera for the lens and the matter | D1 | `lens_trace.ts`, `webgl_shaders.ts` |
 | D3 | One time; motion that does not know the frame rate | A2 | `scene.ts`, `black_hole_motion.ts` |
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |

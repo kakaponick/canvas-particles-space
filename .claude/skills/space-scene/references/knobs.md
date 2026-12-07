@@ -1185,6 +1185,10 @@ particles alone barely show them. The plane's precession needs a spin on either 
   times over. The plane carries the waves, the oval and the merged hole's spin with it, and the main
   hole's turned spin turns its equator, so the sheet and the flows that follow the spin turn too. 0 stops
   the turn where it stands.
+- The second hole's lens is as strong as its mass, a point mass's: at the main hole's depth its Einstein
+  ring is the main one's times the square root of `companionSize` (half at 0.25, 1.41 times at 2), so in
+  its own shadow's radii it is `lensingRadius` over that root: a small second hole has a wide ring for its
+  shadow (3.4 of its radii at Size 0.25 and the default 1.7), a heavy one a ring near its shadow's edge.
 - `companionLensCore` lower folds the sky tighter round the second shadow. `companionLensStyle` blends its
   lens toward the main lens's stylized shape (`lensingReach`, `lensingBubble`, `lensingFalloff`,
   `lensingRotation`, `lensingMaxBend`, `lensingCore`), traced main lens or not: at 1 with `lensingReach` 0
@@ -1527,6 +1531,19 @@ Gate: `gridSky` above 0, with the lens on to see it bent; `gridSkyPull` above 0 
 
 - The lensed grid is a measuring tool: it shows the Einstein ring, the mirrored image, the twist and the
   waves. Lower `baseBrightness` when it should be read clearly.
+- To read an Einstein ring's radius off a still, stand the hole on a line of the grid: the lens images the
+  point of the line straight behind it as the whole ring, one lit circle. The grid has a line through the
+  sky's middle, so a hole at `blackHoleY` 0.5 seen straight on (`cameraYaw` 0, `cameraPitch` 0) has one
+  behind it, and a pair with `companionTilt` 0 and `companionSpeed` 0 has it behind both; `gridCell` 40,
+  `gridSkyLine` 3, `cameraFloat` 0, `fieldEnabled` false, `starsBrightness` 0, `ringEnabled` false and
+  `lensingAbsorption` 0 leave nothing else lit. A circle fitted to the lit pixels away from the line gives
+  the radius to a fifth of a pixel. Stand each hole in the middle of a cell (the lines across are 40% of
+  the short side apart, one through the frame's middle): a line across that passes beside a hole draws a
+  second loop on its ring.
+- The Ray Traced lens at the default `lensingRadius` 1.7 sees its hole from 5.2 Schwarzschild radii, and
+  from there it magnifies the whole sky round the hole, 1.12 times even a frame's width away: the grid's
+  cells, and a second hole's ring with them (1.06 times). `lensingRadius` 6 stands the lens's camera 109
+  away, where each hole's ring is its own.
 - `gridSkyPull` draws the grid in towards the hole, the classic picture of space pulled in by a mass:
   lines above the hole sag to it, lines beside it bow in, cells crowd into a haze round the shadow. The lens
   bends the grid outward on top of it, so with `lensingEnabled` false the pull shows alone, the picture of

@@ -327,6 +327,21 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `src/lib/simulation_specs.ts` (`gate`, `mode`, `real`), `src/lib/describe_settings.ts`, section
   1b of `.claude/skills/space-scene/scripts/audit.mjs`.
 
+### A number `advance` hands over, waited for in Chrome's queue (2026-12-08)
+- Wanted / got: the second hole's Einstein ring against the first, off a tracer still, with twelve agents
+  on the machine. `space.mjs describe` printed nothing for twenty-five minutes, piped into `head`, which
+  held even its `waiting for` line; the stills then waited an hour behind others' measurements, and two of
+  six were drawn.
+- Cause: describe reads the built page, so it opens Chrome, and a job that gets ready waits for every
+  measurement that holds the turn alone (`getReady` in `scripts/turn.mjs`). And the number wanted was the
+  main thread's: what `advance` hands the composite pass needs no picture.
+- Now: a number of `advance` is read in Node, in a second: `frameOf` in `scripts/laws/stand_in.mjs` runs
+  the scene on a stand-in for the graphics context, and `pnpm test` holds the pair's rings that way. A
+  still is for what a shader does with the number. Never pipe a `space.mjs` call; a knob's range stands in
+  `src/lib/simulation_specs.ts`. Still missing: a describe that reads the specs in Node, as the audit
+  bundles them.
+- Where: `scripts/laws/stand_in.mjs`, `mcp/space_mcp.mjs` (`getStudio`), `scripts/turn.mjs`.
+
 ### Finding every copy of a constant before it got one home (2026-12-08)
 - Wanted / got: every copy of the shadow's radius in Schwarzschild radii, by the grep its package gave (the
   digits `2.598`, `2.6 *`, the root of 27); it finds five, and three more stood in other forms: the inverse as

@@ -39,8 +39,12 @@ Sources: light 2.2. The camera's distance for a given Einstein Radius is the aud
   the shadow's is `SHADOW_RADII` r_s / D_l: one distance gives both.
 - **Target.** In 3D the lens's camera is the 3D camera: its distance from the hole in r_s, its
   perspective. Einstein Radius is then worked out and shown, not set. The traced disc (`discLight`) and
-  Ray Image read the same camera, as their sections of `docs/scene.md` already ask. B1's function of a
-  hole's r_s and distance is this one.
+  Ray Image read the same camera, as their sections of `docs/scene.md` already ask. `einsteinRing`
+  (`lens_trace.ts`) already gives both holes' rings by this law from one length, which Einstein Radius
+  sets through the main hole (`lensLength` in `advance`): here that length becomes the camera's own,
+  2 F / `CRITICAL_IMPACT` at a focal length of F pixels.
+- **Keep.** `einsteinRing` is a point mass's law, true far from a hole. What the default lens's camera
+  makes of the second hole's ring from 5.2 r_s is what is left of B1, which waits for this package.
 - **Done when.** On tracer stills at three distances of the camera the traced shadow's radius is the
   projection of `SHADOW_RADII` r_s at the hole's distance, within a pixel, and a ring of matter drawn by
   Ray Image lies on the traced disc's image of the same ring.

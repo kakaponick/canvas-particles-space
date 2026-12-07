@@ -102,6 +102,16 @@ export function einsteinRatioAt (u: number) {
   return ratioAtU
 }
 
+// A point mass's Einstein ring on the screen, in pixels, from its shadow's radius there. A ray passing b from
+// a mass is bent by 2 r_s / b, so from D away its ring's angle is sqrt(2 r_s / D) and its shadow's
+// CRITICAL_IMPACT r_s / D: both come of the mass over the distance, and on one screen the ring's radius
+// squared is the shadow's radius times a length that is the same for every hole that camera sees
+// (2 F / CRITICAL_IMPACT at a focal length of F pixels). `lens` is that length. A hole a quarter as heavy
+// at the same depth has a ring half as wide
+export function einsteinRing (shadow: number, lens: number) {
+  return Math.sqrt(shadow * lens)
+}
+
 // 1 / the distance the camera stands at for an Einstein ring of this many shadow radii. The ring grows as the
 // camera backs away, so the distance is found by halving; below what the nearest camera sees it stays there.
 // Worked out again only when the Einstein Radius changes

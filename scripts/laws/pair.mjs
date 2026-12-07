@@ -1,7 +1,9 @@
-// The pair of black holes (src/lib/companion.ts) and a horizon's ringing (src/lib/ringdown.ts).
+// The pair of black holes (src/lib/companion.ts), a horizon's ringing (src/lib/ringdown.ts) and the second
+// hole's lens as `advance` hands it to the composite pass (src/lib/scene.ts, read through stand_in.mjs).
 //
 // The pair's unit is the main hole's Schwarzschild radius and the speed of light, G m1 = 1/2: its gap in
 // them is `pair.gap` times SHADOW_RADII, and a second of the scene is `clock` of r_s / c.
+import { frameOf } from './stand_in.mjs'
 
 export default function pair ({ law }, m) {
   const { createPair, stepPair } = m.companion
@@ -63,5 +65,47 @@ export default function pair ({ law }, m) {
     const timing = getRingdownTiming(1, 1, 80, 600, { frequency: 0, decay: 0 })
     t.within('radians it rings while it fades by e, at Wobble Pitch 1 and Wobble Length 1', 2 * Math.PI * timing.frequency * timing.decay, pitch / fade, 1e-4)
     t.within('seconds it fades by e in, for a shadow of 80 px and light at 600 px / s', timing.decay, 80 / 600 / (fade * shadow), 1e-4)
+  })
+
+  // A pair that stands still, a second hole 24 radii from a main one 5% of the short side, with nothing else
+  // on; seen straight on the two stand at one depth, the pivot's
+  const STILL = { cameraFloat: 0, companionSpeed: 0, companionWaves: 0, fieldEnabled: false, companionDistance: 24, blackHoleSize: 5 }
+  const STRAIGHT = { ...STILL, cameraYaw: 0, cameraPitch: 0 }
+
+  law('The second hole\'s lens is as strong as its mass: at one depth its Einstein ring is the main one\'s times the root of its Size, as advance hands the two to the composite pass', t => {
+    const rings = settings => frameOf(m, settings).composite
+    for (const [size, root] of [[0.25, 0.5], [0.5, Math.SQRT1_2], [1, 1], [2, Math.SQRT2]]) {
+      const seen = rings({ ...STRAIGHT, companionSize: size })
+      t.near(`the second ring over the first at Size ${size}`, seen.companionEinstein / seen.einstein, root, 1e-9)
+    }
+    const quarter = rings({ ...STRAIGHT, companionSize: 0.25 })
+    t.near('the first ring at Size 0.25, in its shadow\'s radii: Einstein Radius, 1.7', quarter.einstein / quarter.horizon, 1.7, 1e-9)
+    t.near('the second ring there, in its own shadow\'s radii: 1.7 over the root of 0.25', quarter.companionEinstein / quarter.companionRadius, 3.4, 1e-9)
+    const ways = [
+      ['in the flat mode', { threeD: false }], ['with the camera 10 radii nearer', { cameraMoveIn: 10 }], ['under the stylized lens', { lensingTraced: false }],
+      ['with the lens half formed', { lensingFormed: 0.5 }], ['at Einstein Radius 6', { lensingRadius: 6 }]
+    ]
+    for (const [way, over] of ways) {
+      const seen = rings({ ...STRAIGHT, companionSize: 0.25, ...over })
+      t.near(`the second ring over the first at Size 0.25 ${way}`, seen.companionEinstein / seen.einstein, 0.5, 1e-9)
+    }
+    // At two depths each ring squared goes as its own shadow's radius on the screen, the mass over the
+    // distance: from either side of an orbit 8 radii wide one hole stands well before the other
+    for (const yaw of [90, -90]) {
+      const seen = rings({ ...STILL, cameraYaw: yaw, cameraPitch: 0, companionSize: 0.25, companionDistance: 8 })
+      t.near(`the square of the second ring over the first, against the second shadow over the first (${(seen.companionRadius / seen.horizon).toFixed(3)}), from ${yaw} degrees round`, (seen.companionEinstein / seen.einstein) ** 2, seen.companionRadius / seen.horizon, 1e-9)
+    }
+  })
+
+  law('Front Reach counts the nearer hole\'s own Einstein rings, in its shadow\'s radii', t => {
+    // Front Reach 2: twice the ring. The main hole's is Einstein Radius of its shadow's radii; the second
+    // hole's, the wider for its shadow by the law above
+    for (const [yaw, secondNearer] of [[90, false], [-90, true]]) {
+      const frame = frameOf(m, { ...STILL, cameraYaw: yaw, cameraPitch: 0, companionSize: 0.25, companionDistance: 8, threeDFrontReach: 2 })
+      const seen = frame.composite
+      t.is(`the second hole is the nearer from ${yaw} degrees round`, frame.step.companionFront < frame.step.holeFront, secondNearer)
+      const ring = secondNearer ? seen.companionEinstein / seen.companionRadius : seen.einstein / seen.horizon
+      t.near(`the reach the step is handed there, against twice the nearer ring in its shadow's radii`, frame.step.frontReach, 2 * ring, 1e-9)
+    }
   })
 }

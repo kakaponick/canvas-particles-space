@@ -4,20 +4,24 @@ Each of these is the code disagreeing with itself, not a choice of look. They ar
 from one another; none waits for a decision. A fix names its law in `docs/scene.md` where the section
 says otherwise.
 
-### B1. The second hole's lens is as strong as its mass
+### B1. The second hole's ring on the picture, under the default lens
 
-Sources: light 2.6. The code was read; the factor is arithmetic, to be confirmed on a still first.
+Sources: light 2.6. What is left of "The second hole's lens is as strong as its mass": the number is
+settled (`einsteinRing`; `docs/scene.md`, "Its lens is as strong as its mass"), the picture under the
+default lens is not.
 
-- **Now.** `advance` sets `composite.companionEinstein = einstein * companionScale * pair.companion /
-  pair.growth` (`scene.ts`), so the second hole's Einstein radius goes as its size q. `companionBend`
-  (`webgl_shaders.ts`) moves a ray by E^2 / r, so the bend goes as q^2.
-- **Law.** A point mass bends light by 2 r_s / b: E^2 goes as the mass, and a hole's mass is its size. At
-  one distance from the camera E2 = E1 sqrt(q). The code's bend is q times too weak: 0.5 of nature's at
-  Size 0.5.
-- **Do.** Confirm on a tracer still of the Lensed Grid: Size 0.25 at the main hole's depth, the second
-  ring's radius against the first. Then take both radii from one function of a hole's r_s and its distance
-  from the camera; D2 gives that function its final form.
-- **Done when.** At Size 0.25 and equal depth the second ring measures 0.50 of the first, within 3%.
+- **Now.** `advance` hands the composite a second ring 0.50 of the first at Size 0.25 and equal depth,
+  which `pnpm test` holds. On two tracer stills of 08.12.2026 the ring on the picture measured 0.502 of the
+  first with the lens's camera 109 r_s away (Einstein Radius 6), and 0.528 at the default Einstein Radius
+  1.7: from 5.2 r_s the Ray Traced lens draws the whole sky 1.12 times as far from the main hole, and the
+  second hole's ring 1.06 times as wide. By the ray followed directly a hole a quarter as heavy has a ring
+  0.43 of the first from there (`pnpm test` prints it, waiting for D2).
+- **Do.** After D2, with the lens's camera the scene's: say which ring the second hole's lens takes near a
+  hole, the point mass's or the ray's, enter the law that now waits, and read the still again.
+- **Done when.** At Size 0.25 and equal depth, under the default lens, the second ring on a tracer still
+  measures 0.50 of the first, or what the law then says, within 3%. Not checked since those two stills:
+  needs a browser, as do the stills at Size 0.5 and 1 and what `companionBend` does at Lens Core and Lens
+  Style.
 
 ### B2. A planet's surface is the main body's alone
 

@@ -539,6 +539,29 @@ Gated:
 
 - The field's step takes the companion's capture and pull in one block behind `s_companionRadius`; its lens, shadow, ring and spiral wave sit behind `u_companion.z` and `u_pairWave.x`, and the sheet takes its second well and wave from uniforms.
 
+### Its lens is as strong as its mass
+
+The second hole's lens is a point mass's (`companionBend`): a ray seen r from it is moved in by E^2 / r, E its Einstein ring on the screen, which comes of its mass and its distance by the law the main hole's comes of (`einsteinRing` in `src/lib/lens_trace.ts`).
+
+- A ray passing b from a mass is bent by 2 r_s / b, so from D away a hole's ring has the angle sqrt(2 r_s / D) and its shadow `CRITICAL_IMPACT` r_s / D. Both come of the mass over the distance: on one screen every hole's ring squared is its shadow's radius there times one length, 2 F / `CRITICAL_IMPACT` for a camera of focal length F pixels.
+- Where the two stand at one depth the second ring is the main one's times the square root of its Size, 0.50 at Size 0.25. In its own shadow's radii a lighter hole's ring is the wider, Einstein Radius over that root, and nearer the camera a hole's ring grows as the root of its shadow's.
+- The law is the far field's. The Ray Traced lens sees the main hole from 5.2 r_s at Einstein Radius 1.7: from there the ring of a hole a quarter as heavy is 0.43 of the first by the ray followed directly, and the main lens magnifies the whole sky round its hole, the second hole's ring with it.
+
+Reads:
+
+- `advance` hands both rings by one length (`lensLength`), which Einstein Radius sets through the main hole where it is drawn, and at the pivot's distance once the camera has flown past it.
+
+Changes with it:
+
+- Front Reach counts the nearer hole's own rings: `advance` hands the step the reach in that hole's shadow's radii (`frontReach`), by the same function.
+- When the lens's camera becomes the scene's (D2 of `docs/physics_plan.md`), the length is the camera's own and no knob's.
+
+Checked:
+
+- `pnpm test` holds the rings `advance` hands the composite pass (`scripts/laws/pair.mjs`, the scene run on a stand-in for the graphics context): the second over the first is 0.5, 0.707, 1 and 1.414 at Size 0.25, 0.5, 1 and 2 at one depth, 0.5 in the flat mode, with the camera nearer and under the stylized lens, and at two depths the rings' squares go as the shadows' radii. Front Reach is twice the nearer hole's ring there.
+- It holds `einsteinRing` against the ring of the ray followed directly (`scripts/laws/rays.mjs`): within 0.16% from 100 000 r_s, 0.52% from 10 000 and 1.65% from 1000, the bend's next term. What the default lens's camera sees from 5.2 r_s it prints as waiting for D2.
+- No check of `pnpm test` holds what the composite does with the ring it is handed (`companionBend`): that is a picture. On two tracer stills at 1080p (knobs.md, "The lensed grid") the second ring measured 0.502 of the first at Size 0.25 with the lens's camera 109 r_s away (Einstein Radius 6), and 0.528 at Einstein Radius 1.7, where the main lens draws the sky 1.12 times as far from its hole and the ring 1.06 times as wide.
+
 ### The merger
 
 The merger is the pair's own motion: `stepPair` gives the merged hole's tone and the pair's last angle, and `advance` turns them into `u_holeOval` and a wave that the composite's wave block draws through `u_gravityWaveCenter`, `u_gravityWaveTurn` and `u_pairFront`; a lone hole's ringdown (the Ringdown Clock, `ringing`) stands still.

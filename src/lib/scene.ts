@@ -28,7 +28,7 @@ import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, s
 import { BASE_SPEED_MAX } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, stepOrbiters } from './orbiters'
 import { createPair, precessPair, precessed, stepPair } from './companion'
-import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, shadowAngle } from './lens_trace'
+import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, einsteinRing, shadowAngle } from './lens_trace'
 import { CRITICAL_IMPACT, LEAST_CAPTURE, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } from './units'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
@@ -1616,12 +1616,21 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.companionSeen = secondBefore ? companionRadius * companionScale : 0
     settings.holeFront = frontAway > 0 ? holeAway * settings.focal / pivot : 0
     settings.companionFront = secondBefore ? companionAway * settings.focal / pivot : 0
+    // Each hole's Einstein ring comes of its shadow's radius on the screen by one length (einsteinRing): a
+    // point mass's ring squared goes as its mass over its distance from the camera, as its shadow does.
+    // Einstein Radius sets that length through the main hole where it is drawn, and at the pivot's distance
+    // once the camera has flown past it. So the second hole's lens is as strong as its mass: where the two
+    // stand at one depth its ring is the main one's times the square root of its size
+    const lensLength = horizon * (holeScale > 0 ? holeScale : 1) * einsteinRatio * einsteinRatio
     // What stands between the two is the nearer hole's alone to bend, as far over the picture as its lens
     // moves things: Front Reach of its Einstein rings, or Bare Reach of its shadow's radii while there is no
-    // lens, whichever is wider, and it lets go by Front Let Go times that
+    // lens, whichever is wider, and it lets go by Front Let Go times that. The step takes the reach in the
+    // nearer hole's shadow's radii, so it is counted by that hole's own ring
     const lensOn = state.lensingEnabled && einsteinRatio > 0
     const bareReach = Math.max(state.threeDFrontReachBare, 0.01)
-    settings.frontReach = lensOn ? Math.max(state.threeDFrontReach * einsteinRatio, bareReach) : bareReach
+    const nearerSeen = secondBefore && companionAway < holeAway ? companionRadius * companionScale : 0
+    const nearerRing = nearerSeen > 0 ? einsteinRing(nearerSeen, lensLength) / nearerSeen : einsteinRatio
+    settings.frontReach = lensOn ? Math.max(state.threeDFrontReach * nearerRing, bareReach) : bareReach
     settings.frontLetGo = Math.max(state.threeDFrontLetGo, 1.01)
     // Front Curve bends the thin lens's share across Front Depth; a spinning hole's outline is what hides
     // the band behind it
@@ -2055,8 +2064,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.holeX = holeX
     composite.holeY = holeY
     composite.horizon = horizon * holeScale
-    const einstein = state.lensingEnabled ? horizon * einsteinRatio * state.lensingFormed : 0
-    composite.einstein = einstein * holeScale
+    // Both holes' rings by the lens's one length (lensLength above), grown in by Lens Formed
+    const lensShare = state.lensingEnabled ? state.lensingFormed : 0
+    composite.einstein = lensShare * einsteinRing(horizon * holeScale, lensLength)
     // Ray Traced: the Einstein Radius places the camera (cameraU above); the scale keeps the shadow a hole
     // of this mass would cast without spin the size the shadow is drawn, in 3D as it is seen from where the
     // 3D camera stands
@@ -2166,7 +2176,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.companionGridTurn = cameraLongitude
       }
     }
-    composite.companionEinstein = companionRadius > 0 ? einstein * companionScale * pair.companion / pair.growth : 0
+    composite.companionEinstein = companionRadius > 0 ? lensShare * einsteinRing(companionRadius * companionScale, lensLength) : 0
     // How the light in front of the holes is laid over the rest, and how far the waves slide it
     composite.frontAdd = state.threeDFrontAdd
     composite.frontWaves = state.threeDFrontWaves

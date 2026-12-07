@@ -5,9 +5,9 @@ import { impactThrough, rayAt, slopeFrom, sweepFrom } from './direct.mjs'
 
 const DEGREE = Math.PI / 180
 
-export default function rays ({ law }, m) {
+export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
-  const { traceSweep } = m.lens_trace
+  const { traceSweep, einsteinRing, cameraFor } = m.lens_trace
   const { rayImpact, weakDelta, rayImageTable, RAY_IMAGE_SIDE } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
   const { createRandom, nextRandom } = m.random
@@ -93,6 +93,47 @@ export default function rays ({ law }, m) {
       if (direct === Infinity) continue
       t.within(`radians swept by the ray at ${name}`, traceSweep(theta, CAMERA), direct, 1e-6)
     }
+  })
+
+  // A hole's shadow and its Einstein ring by the ray followed directly, from a camera at 1 / u: the angle
+  // from the hole inside which a ray falls in, and the one whose ray comes from straight behind the hole,
+  // half a turn round it. Each is found by halving, and stands 2 F tan(angle / 2) from the hole on the
+  // lens's screen, F its focal length (1 here)
+  const halved = (u, within) => {
+    let lo = 0
+    let hi = 0.5 * Math.PI
+    for (let i = 0; i < 50; i++) {
+      const mid = 0.5 * (lo + hi)
+      if (within(sweepFrom(u, mid))) lo = mid
+      else hi = mid
+    }
+    return 2 * Math.tan(0.25 * (lo + hi))
+  }
+  const shadowDirect = u => halved(u, sweep => sweep === Infinity)
+  const ringDirect = u => halved(u, sweep => sweep > Math.PI)
+
+  law('An Einstein ring comes of its hole\'s shadow on the screen by one length, 2 F over the shadow\'s radius in r_s: far from a hole the ray followed directly draws the point mass\'s ring', t => {
+    // The bend's next term, 15 pi / 32 of r_s / b more, is what is left: half of it on the ring, 0.5% from
+    // 10 000 r_s and 1.6% from 1000
+    const lens = 2 / CRITICAL_IMPACT
+    for (const [far, share] of [[1e5, 0.003], [1e4, 0.01], [1e3, 0.02]]) {
+      const shadow = shadowDirect(1 / far)
+      t.within(`the ring of a hole seen from ${far} r_s, in its shadow's radii`, einsteinRing(shadow, lens) / shadow, ringDirect(1 / far) / shadow, share)
+    }
+    // So the second hole's lens is as strong as its mass: its shadow at one depth is its size times the main
+    // one's, and its ring the root of that
+    const shadow = shadowDirect(1e-4)
+    t.near('the ring of a hole a quarter as heavy at the same depth, over the first', einsteinRing(0.25 * shadow, lens) / einsteinRing(shadow, lens), 0.5, 1e-12)
+    t.near('the ring of a hole twice as heavy, over the first', einsteinRing(2 * shadow, lens) / einsteinRing(shadow, lens), Math.SQRT2, 1e-12)
+    t.within('the ring of a hole a quarter as heavy 10 000 r_s of the first away, over the first, against the two followed directly', einsteinRing(0.25 * shadow, lens) / einsteinRing(shadow, lens), ringDirect(0.25e-4) / ringDirect(1e-4), 0.01)
+  })
+
+  waiting('D2', 'The second hole\'s ring is the one a hole of its mass has from where the lens\'s camera stands, near the hole too', t => {
+    // The default Einstein Radius stands the lens's camera 5.2 r_s from the main hole, 21 of the lighter
+    // hole's own, where a ring no longer goes as the root of the mass
+    const u = cameraFor(1.7)
+    t.near('the lens\'s camera at Einstein Radius 1.7, r_s from the main hole', 1 / u, 5.24, 0.01)
+    t.within('the ring of a hole a quarter as heavy at the same depth, over the first', Math.sqrt(0.25), ringDirect(0.25 * u) / ringDirect(u), 0.03)
   })
 
   law('The traced disc\'s ray stands where the ray followed directly does, at every angle round the hole', t => {
