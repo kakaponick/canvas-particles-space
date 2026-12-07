@@ -1,5 +1,5 @@
 // Nature's constants and the scene's units: the one home of each. A module that needs one imports it, and a
-// GLSL text takes it by interpolation (the step's in field_step.ts, the composite's in composite_shader.ts),
+// GLSL text takes it by interpolation (the step's in step_laws.ts, the composite's in composite_shader.ts),
 // so no number here is written a second time, as a literal or under another name.
 //
 // Lengths round a hole that does not spin (Schwarzschild) are in its Schwarzschild radii, r_s = 2 GM / c^2,

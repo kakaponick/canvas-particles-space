@@ -14,6 +14,21 @@ A law written here takes that shape, a list only where it has something to hold,
 
 ## The particles' laws
 
+### The step's text lies in parts
+
+`src/lib/field_step.ts` is the step's door: it joins the shader from a module to each thought (`src/lib/step_*.ts`) and its header maps every function named in this file to its part.
+
+- What a body's pull, clock and turn of space follow is in `step_laws.ts`; the loops in `step_flat.ts`, `step_space.ts`, `step_sheet.ts` and `step_shape.ts`; the gas in `step_gas.ts`, the magnetic field in `step_magnet.ts`, a birth in `step_birth.ts`; light in `step_light.ts`; the stroke in `step_stroke.ts`.
+- A loop changes the particle's record and writes the rest into the `Stepped` `main` hands it (`step_record.ts`: what became of the particle and the stroke it is to draw), which `main` hands on to `rebirth` or to `stroke`.
+
+Reads:
+
+- What a frame found of the gas is handed to the loop (`Gas`), and a law of light is handed the stroke's shift it adds to.
+
+Changes with it:
+
+- `CLAUDE.md`, "The step is its parts", holds the rule.
+
 ### A step is a kick, then a move
 
 The holes' pull is worked out where a particle stands, changes its speed, and the new speed moves it (`stepFlat`, `stepSpace`); a pull taken where the old speed would carry it points behind the hole for anything going round it and drains an orbit as a friction does.
@@ -112,7 +127,7 @@ Nothing is made anew for a jet: with Magnetic Field above 0 the step in space mo
 
 ### 3D is a second step, not a branch in the first
 
-- `stepSpace` (`src/lib/field_step.ts`) steps the same field with the laws of `stepFlat` in space:
+- `stepSpace` (`src/lib/step_space.ts`) steps the same field with the laws of `stepFlat` (`step_flat.ts`) in space:
   - the holes are points (`holeWorldX`..`companionWorldZ`),
   - gravity follows the true distance and ends at the sphere of Gravity Reach,
   - the horizon is a sphere (`respawnBeyondSphere`),
@@ -147,7 +162,7 @@ The holes, the pair's centre, the blast and a swallowed star's flare are places 
 
 ### Sides
 
-In 3D `advance` hands the step the nearer hole's distance from the camera (`frontAway`, 0 in the flat mode, whose law takes whatever covers the hole at any depth, with no hole and with a hole behind the camera), and each end of a stroke takes its side by its own depth: a stroke whose start is nearer than that writes its opacity below 0, and one whose ends are on two sides names where along it it crosses, which the stroke fragment shader cuts it at (`stroke` in `field_step.ts`, `v_cut`).
+In 3D `advance` hands the step the nearer hole's distance from the camera (`frontAway`, 0 in the flat mode, whose law takes whatever covers the hole at any depth, with no hole and with a hole behind the camera), and each end of a stroke takes its side by its own depth: a stroke whose start is nearer than that writes its opacity below 0, and one whose ends are on two sides names where along it it crosses, which the stroke fragment shader cuts it at (`stroke` in `step_stroke.ts`, `v_cut`).
 
 - Something between two holes is behind the nearer alone, and is the lens's only where that hole's lens reaches it on the picture (`frontReach`, `frontLetGo`, each hole's own distance in `holeFront`, `companionFront`), since the layer behind is read through both lenses and would bend the farther hole's own matter by its own lens.
 
@@ -373,11 +388,11 @@ A point is the plane's two directions and a depth: on the surface (`sheetDepth` 
 
 Changes with it:
 
-- A change to that law in `field_step.ts` goes into `dragRate`. No check holds it yet (G8).
+- A change to that law in the step (`step_laws.ts`) goes into `dragRate`. No check holds it yet (G8).
 
 ### The field's lines are the step's law
 
-Field Lines draws the magnetic field the step moves gas by (`magnetise` in `field_step.ts`), never a shape of its own: a line is laid where the step's flux is one number (`layFieldLine`: r^ν − |z| r^(ν−1) = foot^ν, ν Field Shape), its feet reach to Field Reach, and it turns at the rate the step turns that line at (`lineRate`: half the horizon's rate inside the last stable orbit, an orbit's rate beyond it).
+Field Lines draws the magnetic field the step moves gas by (`magnetise` in `step_magnet.ts`), never a shape of its own: a line is laid where the step's flux is one number (`layFieldLine`: r^ν − |z| r^(ν−1) = foot^ν, ν Field Shape), its feet reach to Field Reach, and it turns at the rate the step turns that line at (`lineRate`: half the horizon's rate inside the last stable orbit, an orbit's rate beyond it).
 
 - Past Field Lever times the foot from the axis it is wound round the axis by its rate times the time the gas has flown at the speed the field gave it at the lever, light's at most, and by that less for a line that turns slower than an orbit and flings nothing.
 - The lines stand about the sheet's up, which is the disc's axis, so every line of one foot is one row of the table drawn at another turn (`u_turns`, a turn a copy, which a line in the sheet's space takes as one on its surface does), and all of a foot's lines are one draw, without the piece that would join the row's two halves through the body (`skip`).
@@ -405,7 +420,7 @@ A block of the composite shader gated by `u_plasma`, after the cosmic web and ro
 
 ## Particles on the sheet
 
-Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above 0 that share of the field, chosen by each particle's own number (`ownSheet`), lives in the main hole's equator: `stepSheet` in `src/lib/field_step.ts`, a third loop beside `stepFlat` and `stepSpace`, picked in `main` behind `u_ride.x`.
+Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above 0 that share of the field, chosen by each particle's own number (`ownSheet`), lives in the main hole's equator: `stepSheet` in `src/lib/step_sheet.ts`, a third loop beside `stepFlat` and `stepSpace`, picked in `main` (`field_step.ts`) behind `ride_share`, the first number of `u_ride`.
 
 - Its record keeps its place in the equator and its speed there, in the hole's radii, with the speed share `SHEET_PLACE` marking it; a particle that changes sides is made anew where it now belongs, as Orbit Birth does.
 
@@ -469,11 +484,11 @@ Changes with it:
 
 ## A shape the field gathers into
 
-Matter told where to go, in the field itself, taken from round the shape as a hole takes what is near it. With Shape (`shape`) above 0 and a shape in Shape A or Shape B, a particle whose own number (`ownShape`) is below Shape times Shape Share, seen within Reach of the shape, leaves the flight for a fourth loop, `stepShape` in `src/lib/field_step.ts`, picked in `main` behind `u_shape[0].x`; the rest of the step does not run for it, so what a shape holds costs no more than the flight would.
+Matter told where to go, in the field itself, taken from round the shape as a hole takes what is near it. With Shape (`shape`) above 0 and a shape in Shape A or Shape B, a particle whose own number (`ownShape`) is below Shape times Shape Share, seen within Reach of the shape, leaves the flight for a fourth loop, `stepShape` in `src/lib/step_shape.ts`, picked in `main` (`field_step.ts`) behind `shape_held`, the first number of `u_shape`; the rest of the step does not run for it, so what a shape holds costs no more than the flight would.
 
 Gated:
 
-- At Shape 0, or with no shape's places, `u_shape[0].x` is 0 and the step does one comparison a particle; nothing is uploaded, and no census is taken.
+- At Shape 0, or with no shape's places, `shape_held` is 0 and the step does one comparison a particle; nothing is uploaded, and no census is taken.
 - A shape that holds as it held at the step before takes no census either, since it claims nothing.
 
 ### Its places are handed over
@@ -493,7 +508,7 @@ Reads:
 How far the shape reaches a particle (`shapeSpot`) is reckoned where the particle is seen on the shape: its camera's ray carried to the shape's plane (`seenAt`, `ontoShape`), so a particle at any depth seen by the shape is near it, the field behind a shape and before it as well as beside it.
 
 - The shape reaches it by all of it over its box, thinning with the distance from the box there to none at Reach, in the shape's height.
-- A particle is claimed in the step in which Shape times Shape Share passes its own number over that reach, or a morph passes its share of the way (`u_shape[7]` holds the share held and the morph of the step before). One the shape held by those at the step before with no claim was not reached then and stays the field's while the shape holds, so a flight runs on through a shape that holds and the shape is not a sink.
+- A particle is claimed in the step in which Shape times Shape Share passes its own number over that reach, or a morph passes its share of the way (`shape_heldBefore` and `shape_morphBefore` of `u_shape` hold the share held and the morph of the step before). One the shape held by those at the step before with no claim was not reached then and stays the field's while the shape holds, so a flight runs on through a shape that holds and the shape is not a sink.
 - The claim lives in the record's second float of `look` (`CLAIMED` plus the rank; 0 is the field's, which rebirth and a newborn write, and which a particle the shape lets go takes back), so a particle keeps its place however it moves; its pulse pace is its own number instead (`ownPulse`).
 
 ### Its rank is its spot's, counted

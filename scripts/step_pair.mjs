@@ -1,0 +1,539 @@
+#!/usr/bin/env node
+// Two texts of the field's step shader side by side on one graphics card: whether they write the same
+// bytes, what a step of each takes, and what each takes to compile cold. It is the check of a change to the
+// step's text that is to change no number (a cut, a function moved, a global made a value handed on), and
+// the measure of the step on a card whose clock answers no query, where `bench.mjs passes` reads 0.0.
+// Needs Node 22+ and Chrome, Chromium or Edge.
+//
+//   node scripts/step_pair.mjs same <other.glsl> [--dist <dist>] [--set '<json>' ...] [--steps 120]
+//   node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3]
+//
+// A text is the step's vertex shader as field_feedback.ts builds it, in a file: `node scripts/step_hash.mjs
+// --text` writes this checkout's into step_hash/ of the temporary folder; for a commit's, check it out
+// beside (git worktree add) and run it there.
+//
+// same loads a build (--dist, or this checkout's dist/ as it was last built) in headless Chrome with ?agent,
+// as bench.mjs does, in each scene of --set (the settings go through window.space.set; with none, the page's
+// defaults; a key "then" holds settings that are set a third of the way through the steps, so they see a
+// shape come to hold or matter pass from one loop to another), and after every step the page makes it runs
+// the step twice more on the same records, the same
+// uniforms and the same textures, into buffers of its own: once with the page's own program and once with a
+// program made of the other text. It compares what the three wrote, float for float by their bits, and times
+// the two runs by the page's clock, each waited for (gl.finish before, a read of the buffer after), in turn.
+// So a busy card weighs on both alike, and their ratio reads where no microsecond does. A uniform one text
+// declares wider than the other (a vec2 that became a vec4) is handed its first numbers. The page's own run
+// against the page's step tells a card that does not repeat itself, on which nothing can be said.
+//
+// compile makes a program of each text in a context of its own on a blank page, the two in turn for --rounds
+// rounds, each text with a line added that no cache has seen, and times it from linkProgram to the driver's
+// word that it is done. The compile is one thread of the browser's GPU process: other agents' builds and
+// browsers move it by a half, so read a difference only when every round shows it.
+//
+// Each command ends in a line that begins VERDICT. It takes the machine's turn alone, as bench.mjs does
+// (turn.mjs).
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { spawn } from 'node:child_process'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { takeTurn } from './turn.mjs'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const temp = fs.realpathSync.native(os.tmpdir())
+const args = process.argv.slice(2)
+const flags = name => {
+  const values = []
+  for (let at = args.indexOf(name); at >= 0; at = args.indexOf(name)) values.push(args.splice(at, 2)[1])
+  return values
+}
+const scenes = flags('--set')
+for (const scene of scenes) JSON.parse(scene)
+const steps = Number(flags('--steps')[0] ?? 120)
+const rounds = Number(flags('--rounds')[0] ?? 3)
+const dist = flags('--dist')[0] ?? path.join(root, 'dist')
+const [command, ...files] = args
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+const USAGE = 'node scripts/step_pair.mjs same <other.glsl> [--dist <dist>] [--set \'<json>\' ...] [--steps 120]\n' +
+  'node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3]'
+
+// The browser and the server are bench.mjs's (findBrowser, serve, openBrowser there), which runs its command
+// when it is imported and so lends nothing
+function findBrowser () {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
+  const home = os.homedir()
+  const candidates = process.platform === 'win32'
+    ? ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+      path.join(process.env.LOCALAPPDATA ?? path.join(home, 'AppData/Local'), 'Google/Chrome/Application/chrome.exe'),
+      'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe']
+    : process.platform === 'darwin'
+      ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium']
+      : ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
+  const found = candidates.find(candidate => fs.existsSync(candidate))
+  if (!found) throw new Error('No Chrome, Chromium or Edge found. Set CHROME_PATH to the browser to use.')
+  return found
+}
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/markdown', '.png': 'image/png' }
+
+function serve (folder) {
+  const missing = file => !fs.existsSync(file) || fs.statSync(file).isDirectory()
+  const server = createServer((request, response) => {
+    const name = decodeURIComponent(new URL(request.url, 'http://x').pathname)
+    let file = path.join(folder, name)
+    if (name === '/' || missing(file)) file = path.join(folder, 'index.html')
+    response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
+    fs.createReadStream(file).pipe(response)
+  })
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)))
+}
+
+async function openBrowser () {
+  const profile = fs.mkdtempSync(path.join(temp, 'space-browser-'))
+  const browser = spawn(findBrowser(), [
+    '--headless=new', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+    '--window-size=1920,1080', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'
+  ], { stdio: 'ignore' })
+  let port
+  for (let i = 0; i < 100 && !port; i++) {
+    await sleep(100)
+    try {
+      port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]
+    } catch {
+      // The browser has not written its port yet
+    }
+  }
+  if (!port) throw new Error('the browser did not open its DevTools port')
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+  const socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl)
+  await new Promise(resolve => socket.addEventListener('open', resolve))
+  let id = 0
+  const pending = new Map()
+  socket.addEventListener('message', event => {
+    const message = JSON.parse(event.data)
+    pending.get(message.id)?.(message)
+    pending.delete(message.id)
+  })
+  const send = (method, params = {}) => new Promise(resolve => {
+    pending.set(++id, resolve)
+    socket.send(JSON.stringify({ id, method, params }))
+  })
+  const evaluate = async expression => {
+    const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
+    return result.result.value
+  }
+  // The profile goes once the browser has let go of its files
+  const close = async () => {
+    socket.close()
+    const exited = new Promise(resolve => browser.once('exit', resolve))
+    browser.kill()
+    await Promise.race([exited, sleep(5000)])
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  }
+  return { send, evaluate, close }
+}
+
+const CARD = '(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()'
+
+// What is put into the page before its own scripts: every step the page makes (the one draw between
+// beginTransformFeedback and endTransformFeedback) is made twice more once window.stepPair.on is set
+function pairInPage () {
+  const proto = WebGL2RenderingContext.prototype
+  const real = { begin: proto.beginTransformFeedback, end: proto.endTransformFeedback, draw: proto.drawArrays }
+  const pair = window.stepPair = {
+    // The other text of the step's vertex shader, the fragment shader it is linked with, and whether the
+    // page's steps are made again
+    other: null,
+    fragment: null,
+    on: false,
+    error: null,
+    // Steps the page has made, and those made again; how many particles the last one moved
+    seen: 0,
+    steps: 0,
+    particles: 0,
+    // Steps whose bytes the other text wrote otherwise, and those the page's own program did when run again
+    differing: 0,
+    unsteady: 0,
+    floats: 0,
+    floatsDiffering: 0,
+    largest: 0,
+    first: null,
+    // The kinds of particle and the strokes of the last step made again
+    held: null,
+    ownMs: [],
+    otherMs: [],
+    compileMs: 0,
+    // Uniforms one text keeps and the other does not
+    unmatched: []
+  }
+  let stepping = null
+  let count = 0
+  let busy = false
+  let made = null
+
+  const SIZES = { 0x1406: 1, 0x8B50: 2, 0x8B51: 3, 0x8B52: 4 }
+
+  function names (gl, program) {
+    const list = []
+    for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+      const info = gl.getActiveUniform(program, i)
+      const array = info.name.endsWith('[0]')
+      const base = array ? info.name.slice(0, -3) : info.name
+      for (let element = 0; element < info.size; element++) list.push({ name: array ? `${base}[${element}]` : base, type: info.type })
+    }
+    return list
+  }
+
+  function make (gl, own) {
+    const other = gl.createProgram()
+    const start = performance.now()
+    const built = [[gl.VERTEX_SHADER, pair.other], [gl.FRAGMENT_SHADER, pair.fragment]].map(([type, source]) => {
+      const shader = gl.createShader(type)
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
+      gl.attachShader(other, shader)
+      return shader
+    })
+    for (let i = 0; i < gl.getProgramParameter(own, gl.ACTIVE_ATTRIBUTES); i++) {
+      const { name } = gl.getActiveAttrib(own, i)
+      if (!name.startsWith('gl_')) gl.bindAttribLocation(other, gl.getAttribLocation(own, name), name)
+    }
+    // What the feedback writes, in the record's order, and where each part lies in it, in floats
+    const varyings = []
+    const offsets = {}
+    let stride = 0
+    for (let i = 0; i < gl.getProgramParameter(own, gl.TRANSFORM_FEEDBACK_VARYINGS); i++) {
+      const info = gl.getTransformFeedbackVarying(own, i)
+      varyings.push(info.name)
+      offsets[info.name] = stride / 4
+      stride += 4 * SIZES[info.type] * info.size
+    }
+    gl.transformFeedbackVaryings(other, varyings, gl.getProgramParameter(own, gl.TRANSFORM_FEEDBACK_BUFFER_MODE))
+    gl.linkProgram(other)
+    if (!gl.getProgramParameter(other, gl.LINK_STATUS)) {
+      throw new Error('the other text did not build: ' + built.map(shader => gl.getShaderInfoLog(shader)).join(' ') + ' ' + gl.getProgramInfoLog(other))
+    }
+    pair.compileMs = performance.now() - start
+    const uniforms = []
+    const ownNames = names(gl, own)
+    for (const { name, type } of names(gl, other)) {
+      const from = gl.getUniformLocation(own, name)
+      if (from) uniforms.push({ type, from, to: gl.getUniformLocation(other, name) })
+      else pair.unmatched.push(name + ' (the other text alone)')
+    }
+    // The page's own uniforms are handed to itself before its run, so both runs start with every uniform
+    // newly sent and neither is timed with the other's upload
+    const ownUniforms = []
+    for (const { name, type } of ownNames) {
+      const at = gl.getUniformLocation(own, name)
+      ownUniforms.push({ type, from: at, to: at })
+      if (!gl.getUniformLocation(other, name)) pair.unmatched.push(name + ' (the page alone)')
+    }
+    return { gl, own, other, uniforms, ownUniforms, stride, offsets, bytes: 0, buffers: [gl.createBuffer(), gl.createBuffer()], read: [] }
+  }
+
+  // The uniforms of the program in use as the page's stand, by name
+  function hand (gl, uniforms, own) {
+    for (const { type, from, to } of uniforms) {
+      const value = gl.getUniform(own, from)
+      if (type === gl.FLOAT) gl.uniform1f(to, typeof value === 'number' ? value : value[0])
+      else if (type === gl.FLOAT_VEC2 || type === gl.FLOAT_VEC3 || type === gl.FLOAT_VEC4) {
+        const size = SIZES[type]
+        const numbers = new Float32Array(size)
+        if (typeof value === 'number') numbers[0] = value
+        else numbers.set(value.subarray(0, Math.min(size, value.length)))
+        if (size === 2) gl.uniform2fv(to, numbers)
+        else if (size === 3) gl.uniform3fv(to, numbers)
+        else gl.uniform4fv(to, numbers)
+      } else if (type === gl.UNSIGNED_INT) gl.uniform1ui(to, value)
+      else if (type === gl.INT || type === gl.BOOL || type === gl.SAMPLER_2D) gl.uniform1i(to, Number(value))
+      else throw new Error('a uniform of a type the pair does not hand over: 0x' + type.toString(16))
+    }
+  }
+
+  function again (gl) {
+    const own = gl.getParameter(gl.CURRENT_PROGRAM)
+    if (!made || made.gl !== gl || made.own !== own) made = make(gl, own)
+    const out = gl.getIndexedParameter(gl.TRANSFORM_FEEDBACK_BUFFER_BINDING, 0)
+    const bytes = count * made.stride
+    const words = bytes / 4
+    if (made.bytes < bytes) {
+      for (const buffer of made.buffers) {
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer)
+        gl.bufferData(gl.COPY_WRITE_BUFFER, bytes, gl.DYNAMIC_COPY)
+      }
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
+      made.bytes = bytes
+      made.read = [new Uint32Array(words), new Uint32Array(words), new Uint32Array(words)]
+    }
+    const [page, rerun, other] = made.read
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+    gl.bindBuffer(gl.COPY_READ_BUFFER, out)
+    gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, page, 0, words)
+    // The two take turns at going first
+    const order = pair.steps % 2 === 0 ? [0, 1] : [1, 0]
+    for (const which of order) {
+      const program = which === 0 ? own : made.other
+      gl.useProgram(program)
+      hand(gl, which === 0 ? made.ownUniforms : made.uniforms, own)
+      gl.finish()
+      const start = performance.now()
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, made.buffers[which])
+      real.begin.call(gl, gl.POINTS)
+      real.draw.call(gl, gl.POINTS, 0, count)
+      real.end.call(gl)
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+      gl.bindBuffer(gl.COPY_READ_BUFFER, made.buffers[which])
+      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, which === 0 ? rerun : other, 0, words)
+      ;(which === 0 ? pair.ownMs : pair.otherMs).push(performance.now() - start)
+    }
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null)
+    gl.useProgram(own)
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, out)
+
+    const floats = { page: new Float32Array(page.buffer), other: new Float32Array(other.buffer) }
+    let differing = 0
+    let unsteady = false
+    for (let i = 0; i < words; i++) {
+      if (page[i] !== rerun[i]) unsteady = true
+      if (page[i] === other[i]) continue
+      differing++
+      const apart = Math.abs(floats.page[i] - floats.other[i])
+      // Two that are no numbers, or one, are as far apart as can be
+      const far = Number.isNaN(apart) ? Infinity : apart
+      if (far > pair.largest) pair.largest = far
+      if (!pair.first) {
+        const perParticle = made.stride / 4
+        pair.first = { step: pair.steps, particle: Math.floor(i / perParticle), float: i % perParticle, page: floats.page[i], other: floats.other[i] }
+      }
+    }
+    pair.floats += words
+    pair.floatsDiffering += differing
+    if (differing > 0) pair.differing++
+    if (unsteady) pair.unsteady++
+    pair.particles = count
+    pair.steps++
+    // What the step compared held, by the marks of a particle's kind (KINDS_GLSL in step_record.ts), so a
+    // scene meant to try a loop shows that it did
+    const held = pair.held = { flight: 0, orbit: 0, debris: 0, sheet: 0, line: 0, shape: 0, strokes: 0, front: 0, crossing: 0, shifted: 0, deposits: 0 }
+    const perParticle = made.stride / 4
+    const { v_place: place, v_look: look, v_style: style, v_deposit: deposit } = made.offsets
+    for (let at = 0; at < words; at += perParticle) {
+      const share = floats.page[at + place + 3]
+      if (floats.page[at + look + 1] >= 1) held.shape++
+      else if (share > 0) held.flight++
+      else if (share === 0) held.orbit++
+      else if (share === -1) held.debris++
+      else if (share === -2) held.sheet++
+      else held.line++
+      const opacity = floats.page[at + style + 1]
+      if (opacity !== 0) held.strokes++
+      if (opacity < 0) held.front++
+      if (floats.page[at + style + 2] !== 0) held.crossing++
+      if (floats.page[at + style + 3] !== 0) held.shifted++
+      if (floats.page[at + deposit + 2] !== 0) held.deposits++
+    }
+  }
+
+  proto.beginTransformFeedback = function (mode) {
+    stepping = this
+    return real.begin.call(this, mode)
+  }
+  proto.drawArrays = function (mode, first, n) {
+    if (stepping === this) count = n
+    return real.draw.call(this, mode, first, n)
+  }
+  proto.endTransformFeedback = function () {
+    real.end.call(this)
+    const stepped = stepping === this
+    stepping = null
+    if (!stepped) return
+    pair.seen++
+    if (!pair.on || busy || count === 0) return
+    busy = true
+    try {
+      again(this)
+    } catch (error) {
+      pair.error = String(error && error.stack ? error.stack : error)
+      pair.on = false
+    } finally {
+      busy = false
+    }
+  }
+}
+
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted.length === 0 ? 0 : (sorted[sorted.length >> 1] + sorted[(sorted.length - 1) >> 1]) / 2
+}
+const least = values => Math.min(...values)
+const most = values => Math.max(...values)
+
+// The page draws nothing until the driver has compiled its programs, each run in a fresh profile: half a
+// minute on a slow card. The other text is compiled when the first step is made again, as long again
+const FIRST_STEP_MS = 240000
+const PAIR_MS = 600000
+
+async function same (otherFile) {
+  if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${dist} has no index.html; run pnpm build`)
+  const other = fs.readFileSync(otherFile, 'utf8').replace(/\r\n/g, '\n')
+  // The page's programs keep no shader to read a source from: the fragment shader is this checkout's
+  const { fieldStepFragmentShaderSource } = await stepNames()
+  const server = await serve(dist)
+  const { send, evaluate, close } = await openBrowser()
+  const told = []
+  try {
+    await send('Page.enable')
+    await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${pairInPage})()` })
+    const origin = `http://127.0.0.1:${server.address().port}`
+    for (const scene of scenes.length > 0 ? scenes : [null]) {
+      const label = scene ?? 'the default scene'
+      await send('Storage.clearDataForOrigin', { origin, storageTypes: 'local_storage' })
+      await send('Page.navigate', { url: `${origin}/?agent` })
+      await sleep(2500)
+      for (let waited = 0; !(await evaluate('window.stepPair.seen > 0')); waited += 500) {
+        if (waited > FIRST_STEP_MS) throw new Error(`${label}: the page made no step in ${FIRST_STEP_MS / 1000} s: its programs did not compile, or it did not start`)
+        await sleep(500)
+      }
+      for (let i = 0; i < 100 && !(await evaluate('typeof window.space === "object"')); i++) await sleep(100)
+      await evaluate('window.space.opening?.skip()')
+      await sleep(1500)
+      // A scene's "then" is set a third of the way through its steps, so the steps compared see a change: a
+      // shape that comes to hold, matter that passes from one loop to another
+      const { then, ...first } = scene ? JSON.parse(scene) : {}
+      const set = async settings => {
+        const took = await evaluate(`(() => { try { return JSON.stringify(window.space.set(${JSON.stringify(settings)}).clamped) } catch (error) { return 'refused: ' + error.message } })()`)
+        if (String(took).startsWith('refused')) throw new Error(`${label} was not taken (${took})`)
+        if (took !== '[]' && took !== '{}') console.log(`${label}  set: ${took}`)
+      }
+      if (Object.keys(first).length > 0) await set(first)
+      await sleep(3000)
+      await evaluate(`window.stepPair.other = ${JSON.stringify(other)}; window.stepPair.fragment = ${JSON.stringify(fieldStepFragmentShaderSource)}; window.stepPair.on = true`)
+      let read
+      let later = then
+      for (let waited = 0; ; waited += 500) {
+        read = JSON.parse(await evaluate('JSON.stringify({ ...window.stepPair, other: null, fragment: null })'))
+        if (later && read.steps >= steps / 3) {
+          await set(later)
+          later = null
+        }
+        if (read.error || read.steps >= steps) break
+        if (waited > PAIR_MS) throw new Error(`${label}: ${read.steps} steps made again in ${PAIR_MS / 1000} s, of ${steps}`)
+        await sleep(500)
+      }
+      await evaluate('window.stepPair.on = false')
+      if (read.error) throw new Error(`${label}: ${read.error}`)
+      const card = await evaluate(CARD)
+      const own = median(read.ownMs)
+      const others = median(read.otherMs)
+      console.log(`${label}  ${read.particles} particles, ${read.steps} steps on ${card}`)
+      const { flight, orbit, debris, sheet, line, shape, strokes, front, crossing, shifted, deposits } = read.held
+      console.log(`  the last step held: the flight ${flight}, in orbit ${orbit}, debris ${debris}, on the sheet ${sheet}, on a line of the magnetic field ${line}, in a shape ${shape}; strokes ${strokes}, in front of the holes ${front}, crossing ${crossing}, their light shifted ${shifted}; light left in a ring ${deposits}`)
+      if (read.unmatched.length > 0) console.log(`  uniforms one text keeps and the other does not, left at 0: ${read.unmatched.join(', ')}`)
+      if (read.unsteady > 0) console.log(`  the page's own program, run again, wrote other bytes in ${read.unsteady} steps: this card does not repeat itself`)
+      if (read.differing === 0) console.log(`  the same bytes: ${read.floats} floats in ${read.steps} steps`)
+      else {
+        const { step, particle, float, page, other: theirs } = read.first
+        console.log(`  DIFFERS in ${read.differing} of ${read.steps} steps: ${read.floatsDiffering} of ${read.floats} floats, the farthest apart by ${read.largest}; the first in step ${step}, particle ${particle}, float ${float} of its record: ${page} here, ${theirs} by the other text`)
+      }
+      console.log(`  a step, ms by the page's clock: this build ${own.toFixed(3)} (${least(read.ownMs).toFixed(3)}-${most(read.ownMs).toFixed(3)}), the other text ${others.toFixed(3)} (${least(read.otherMs).toFixed(3)}-${most(read.otherMs).toFixed(3)}); this build takes ${(own / others).toFixed(3)} of the other`)
+      console.log(`  the other text compiled in ${(read.compileMs / 1000).toFixed(1)} s, beside the page`)
+      told.push({ label, same: read.differing === 0, steady: read.unsteady === 0, ratio: own / others })
+    }
+  } finally {
+    await close()
+    server.close()
+  }
+  const moved = told.filter(scene => !scene.same)
+  const ratios = told.map(scene => scene.ratio.toFixed(3)).join(', ')
+  if (moved.length > 0) process.exitCode = 1
+  console.log(`VERDICT ${moved.length > 0 ? `the two texts write other bytes in ${moved.length} of ${told.length} scenes: ${moved.map(scene => scene.label).join('; ')}` : `the same bytes in ${told.length} scene${told.length === 1 ? '' : 's'}`}${told.some(scene => !scene.steady) ? '; the card did not repeat itself' : ''}; a step of this build takes ${ratios} of the other text's`)
+}
+
+// The names the step's program is linked with, from this checkout's module
+async function stepNames () {
+  const esbuild = createRequire(createRequire(path.join(root, 'package.json')).resolve('vite'))('esbuild')
+  const out = path.join(fs.mkdtempSync(path.join(temp, 'step-pair-')), 'step.mjs')
+  try {
+    await esbuild.build({
+      stdin: { contents: 'export { FIELD_VARYINGS, fieldStepFragmentShaderSource } from \'./src/lib/field_step\'', resolveDir: root, loader: 'ts' },
+      bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
+    })
+    return await import(pathToFileURL(out).href)
+  } finally {
+    fs.rmSync(path.dirname(out), { recursive: true, force: true })
+  }
+}
+
+// In the page: a program of the text, in a context of its own, from linkProgram to the driver's word
+async function compileInPage (vertex, fragment, varyings) {
+  const gl = document.createElement('canvas').getContext('webgl2')
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const program = gl.createProgram()
+  const shaders = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].map(([type, source]) => {
+    const shader = gl.createShader(type)
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    gl.attachShader(program, shader)
+    return shader
+  })
+  let at = 0
+  for (const [, name] of vertex.matchAll(/^\s*in\s+\w+\s+(a_\w+)\s*;/gm)) gl.bindAttribLocation(program, at++, name)
+  gl.transformFeedbackVaryings(program, varyings, gl.INTERLEAVED_ATTRIBS)
+  const start = performance.now()
+  gl.linkProgram(program)
+  if (parallel) {
+    while (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  const linked = gl.getProgramParameter(program, gl.LINK_STATUS)
+  const ms = performance.now() - start
+  const log = linked ? '' : shaders.map(shader => gl.getShaderInfoLog(shader)).join(' ') + ' ' + gl.getProgramInfoLog(program)
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  return JSON.stringify({ ms, log })
+}
+
+async function compile (named) {
+  const texts = named.map(file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'))
+  const { FIELD_VARYINGS, fieldStepFragmentShaderSource } = await stepNames()
+  const { evaluate, close } = await openBrowser()
+  const seconds = named.map(() => [])
+  try {
+    console.log(`on ${await evaluate(CARD)}`)
+    for (let round = 0; round < rounds; round++) {
+      // Each round starts with another text, so none is always the one compiled first
+      for (let turn = 0; turn < named.length; turn++) {
+        const which = (turn + round) % named.length
+        // A line no cache has seen, so the driver compiles the text anew
+        const text = `${texts[which]}\n// round ${round} of ${Date.now()}, ${which}\n`
+        const { ms, log } = JSON.parse(await evaluate(`(${compileInPage})(${JSON.stringify(text)}, ${JSON.stringify(fieldStepFragmentShaderSource)}, ${JSON.stringify(FIELD_VARYINGS)})`))
+        if (log) throw new Error(`${named[which]} did not build: ${log}`)
+        seconds[which].push(ms / 1000)
+        console.log(`round ${round + 1}  ${named[which]}  ${(ms / 1000).toFixed(1)} s`)
+      }
+    }
+  } finally {
+    await close()
+  }
+  const told = named.map((file, which) => `${file} ${least(seconds[which]).toFixed(1)}-${most(seconds[which]).toFixed(1)} s (median ${median(seconds[which]).toFixed(1)})`)
+  // Two texts are apart when no compile of one took as long as any of the other; more are only listed
+  const apart = named.length === 2 && (least(seconds[0]) > most(seconds[1]) || least(seconds[1]) > most(seconds[0]))
+  const word = named.length > 2 ? 'timed' : apart ? 'apart' : 'within each other\'s ranges'
+  console.log(`VERDICT ${word} over ${rounds} cold compiles of each: ${told.join(', ')}`)
+}
+
+if ((command === 'same' && files.length === 1) || (command === 'compile' && files.length >= 2)) {
+  const release = await takeTurn(`step_pair.mjs ${command}`, undefined, { alone: true })
+  try {
+    if (command === 'same') await same(files[0])
+    else await compile(files)
+  } finally {
+    release()
+  }
+} else {
+  console.log(USAGE)
+  process.exitCode = command ? 1 : 0
+}

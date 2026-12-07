@@ -1,13 +1,17 @@
 # G. Structure: one thought in one place
 
 Two faults run through the code. One thought is held in several places (two engines, two holes, a law in
-GLSL and again in TypeScript), or several thoughts lie in one place (the step, `advance`, the composite).
-The files that hold them are 2 400 to 3 350 lines: none is read in one call, and `field_step.ts` cost the
-audit two refused reads.
+GLSL and again in TypeScript), or several thoughts lie in one place (`advance`, the composite). The files
+that hold them are 2 400 to 3 350 lines: none is read in one call.
 
-Three of these packages (G4, G6, G7) begin with a cut that changes no behaviour, proven by the shader's
-text or the frame's numbers being the same before and after (`node scripts/shader_hash.mjs` prints the
-hash of every shader source the renderer is given). Take those cuts before the packages of E and
+The step was the third such place and is cut: `field_step.ts` joins the shader from its parts
+(`src/lib/step_*.ts`, none over 400 lines), and its header maps each function to its part. Where a package
+below or a source names `field_step.ts`, it means the step: find the symbol in its part.
+
+Two of these packages (G6, G7) begin with a cut that changes no behaviour, proven by the shader's
+text or the frame's numbers being the same before and after, as the step's was (`node
+scripts/shader_hash.mjs` prints the hash of every shader source the renderer is given, `node
+scripts/step_hash.mjs` those of the step's module). Take those cuts before the packages of E and
 F that edit the same files, and when no other worktree has the file changed (`git worktree list`, then
 `git diff master...<branch> --stat`).
 
@@ -39,11 +43,14 @@ Sources: step 1.2, light 1.3, bodies 2.7.
   written a third time in `orbiters.ts`.
 - **Target.** In the step, `uniform vec4 u_body[BODIES * rows]` and a loop of `BODIES` (2, a constant)
   over three functions: a body's pull, its turn of space, what it takes. In the composite, one function
-  for a ring and one for a shadow. A third hole is then a number, though no package asks for one.
+  for a ring and one for a shadow. A third hole is then a number, though no package asks for one. In the
+  step the three functions join `step_laws.ts`, the table is a list of `step_numbers.ts` (`packed`), and
+  the loops that call them are `step_flat.ts`, `step_space.ts` and `step_sheet.ts`.
 - **Keep.** A loop is called in one place (`main` in `field_step.ts` says why). Measure the step's pass
-  and the cold compile (`scene.ready()`), before and after.
-- **Done when.** In `field_step.ts` the word `companion` is left only where the bodies' table is packed;
-  the two numbers are no worse.
+  and the cold compile, before and after (`node scripts/step_pair.mjs`, which also tells whether the two
+  texts write the same bytes).
+- **Done when.** In the step's parts (`src/lib/step_*.ts`) the word `companion` is left only where the
+  bodies' table is packed; the two numbers are no worse.
 
 ### G3. A particle's kind has a name
 
@@ -54,27 +61,43 @@ Sources: step 1.4, light 1.5.
   hole. The tests are bare comparisons all over the step. The composite has the same habit: `u_trace.x ==
   0.0` is the stylized lens, `u_sheetWell.w < 1.0` a hole and not a star, `u_turnX.w > 0.0` is 3D.
 - **Target.** One block of the step names the kinds and holds every test and every write: `isFlight()`,
-  `isOrbit()`, `isDebris()`, `onSheet()`, `onLine()`, `setKind()`. The record keeps its 22 floats: a
+  `isOrbit()`, `isDebris()`, `onSheet()`, `onLine()`, `setKind()`. It grows out of `KINDS_GLSL` in
+  `step_record.ts`, which holds the four marks (`SHEET_PLACE`, `LINE_PLACE`, `GAS_LEAST`, `CLAIMED`) as
+  one text for the step and both censuses. The record keeps its 22 floats: a
   float more is a read and a write for every particle, taken only if `bench.mjs passes` shows it free.
   The composite's switches become uniforms or `#define`d names of their own.
-- **Done when.** `grep -n "place\.w" src/lib/field_step.ts` finds that block alone, and the same holds for
-  `CLAIMED` and for the two signs.
+- **Done when.** `grep -n "place\.w" src/lib/field_step.ts src/lib/step_*.ts` finds that block alone, and
+  the same holds for `CLAIMED` and for the two signs.
 
-### G4. The step in parts: motion, light, picture
+### G4. The step reads the sheet's uniforms by name
 
-Sources: step 1.3, 1.5, 1.6; registry 10.
+Sources: step 1.6; registry 10. Waits for G7. What is left of "The step in parts": its cut, its structs
+and the names of its own packed uniforms are in.
 
-- **Now.** `fieldStepVertexShaderSource` is one template of 1 800 lines. The loops leave their results in
-  fifteen globals for `stroke` and `rebirth`.
-- **First, the cut that changes nothing.** The text in modules of its own, joined as `ride` and `behind`
-  are joined today: the laws (`pullAt`, `wellPull`, `circularSpeed`, `ownClock`, `spaceTurn`,
-  `inertiaOver`), the gas, the magnetic field, the sheet, the shape, the light (`climbed`, `heated`,
-  `dopplerShift`, `stretched`), the stroke. The joined string is the same, byte for byte.
-- **Then.** What a loop hands on is a `struct` it returns, where the compile time allows; the packed
-  uniforms (`u_shape[8]`, `u_ride`, `u_gas`) get their names from one list, as `STEP_DEFINES` names
-  `u_step`.
-- **Done when.** The hash of the joined source is equal before and after the cut (both in the commit); no
-  part is over 400 lines; no component of a packed uniform is named by a comment alone.
+- **Now.** A packed uniform the step declares is named once, by a list of the part that reads it (`packed`
+  in `step_numbers.ts`: `u_shape`, `u_gas`, `u_paletteSize`). The sheet's uniforms are declared in
+  `SHEET_GLSL` and `RIDE_GLSL` of `sheet_glsl.ts`, their components told by a comment, and
+  `step_sheet.ts` reads four of them by letter: `u_sheetWell.x` and `.w`, `u_sheetWell2.xy` and `.w`.
+  `u_ride` has two lists: `RIDE` in `step_sheet.ts`, which the step reads by (`ride_share`, `ride_unit`,
+  `ride_seen`) and `fillRide` packs by, and the comment at its declaration, which `RIDE_GLSL`, the flows'
+  shader (`line_shaders.ts`) and `particle_renderer.ts` go by.
+- **Target.** G7's table names those uniforms where they are declared and sent (`sendSheet`). The step
+  then reads the wells by its names, and `RIDE` gives way to its row for `u_ride`.
+- **Done when.** `grep -nE "u_sheetWell2?\.[xyzw]" src/lib/step_*.ts` finds nothing, and `u_ride`'s numbers
+  are named in one module.
+- **Not checked: needs a browser.** What the step's structs were landed without, each open until taken
+  (`docs/frame_cost.md`, "The step in parts", holds what was measured):
+  - the same bytes as the text of `7b8d564` in the two scenes of twelve that were not run once nature's
+    constants stood in the step: `node scripts/step_pair.mjs same <that text> --set
+    '{"threeD":false,"blast":1.5,"expansion":-0.05,"expansionRedshift":2}' --set
+    '{"orbitCount":64,"orbitSize":6,"orbitEccentricity":0.8,"orbitSpeed":5,"orbitTidal":20,"orbitTidalShare":0.3,"orbitClosest":1.5,"then":{"fieldOrbit":0.4}}'`;
+  - whether a `Stepped` handed to the loops costs the step's cold compile anything: it took longer than the
+    cut's text (`c62055e`) in 17 of 24 rounds, inside its spread in every session; ten rounds of
+    `step_pair.mjs compile` of the two texts on a quiet machine tell;
+  - the step's pass on the card's clock, `node scripts/bench.mjs passes <the cut's build> <this build>`
+    twice each on a disc in orbit, on the discrete card;
+  - `step_lab.js` run once since it sends `u_gas`, `u_ride` and `u_paletteSize` through the parts' own
+    `fillGas`, `fillRide` and `fillPaletteSize` (in Node they pack the floats it sent before).
 
 ### G5. What is a show leaves the laws
 

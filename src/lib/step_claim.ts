@@ -2,10 +2,12 @@
 // reach, one text for the step and the census (SHAPE_SPOT_GLSL); the rank a claimed particle takes along
 // the shape's curve (claimRank), which field_step.ts joins; and the passes that count the field before a
 // step that may claim (takeCensus in field_feedback.ts): the census, its rows and the tally. What a shape
-// holds is moved by stepShape (step_shape.ts)
+// holds is moved by stepShape (step_shape.ts), which also names the shape's numbers (u_shape)
 import { SHAPE_CURVE } from './shape_spec'
 import { DRAWN_GLSL } from './step_chance'
-import { STEP_DEFINES, STEP_VECTOR_COUNT } from './step_numbers'
+import { STEP_NUMBERS_GLSL } from './step_numbers'
+import { KINDS_GLSL } from './step_record'
+import { SHAPE_NUMBERS_GLSL } from './step_shape'
 
 // The bins a side of the census of the field round a shape (field_feedback.ts), and how many of the
 // curve's cells each holds, as the bits of a key below its bin's: a bin is a square of 16 cells a side
@@ -14,8 +16,10 @@ const CENSUS_SHIFT = Math.round(Math.log2(SHAPE_CURVE * SHAPE_CURVE / (SHAPE_CEN
 
 // What a shape claims, one text for the field's step and the census of the field round the shape
 // (field_feedback.ts): where the shape stands, and which particles stand within its reach and where along its
-// curve. It reads the step's numbers (s_<name>), u_pose and u_shape
+// curve. It declares u_shape, its numbers by their names (shape_<name>), and reads the step's numbers
+// (s_<name>) and u_pose
 export const SHAPE_SPOT_GLSL = `
+${SHAPE_NUMBERS_GLSL}
   // A particle's own number in [0, 1), the same in every step: the share of the field below which the shape
   // holds it, the multiple of its number by a power of the plastic number, so any share of the field's
   // numbers is spread as evenly as numbers come
@@ -26,7 +30,7 @@ export const SHAPE_SPOT_GLSL = `
   // The share of the way from A to B this particle has gone at Morph "morph": each starts at a moment of its
   // own, spread over Stagger of the morph, and covers its way in the rest
   float shapeMine (float morph) {
-    float stagger = u_shape[0].z;
+    float stagger = shape_stagger;
     if (stagger <= 0.0) return morph;
     float moment = drawn(uint(gl_VertexID) * 2146121005u + 2221713035u);
     return clamp((morph - moment * stagger) / max(1.0 - stagger, 0.0001), 0.0, 1.0);
@@ -35,7 +39,7 @@ export const SHAPE_SPOT_GLSL = `
   // Whether the shape holds a particle that has gone this share of the way: an empty slot is the field,
   // which keeps what has gone less than half way from an empty A, or more than half way to an empty B
   bool shapeHolds (float mine) {
-    return mine < 0.5 ? u_shape[4].x > 0.0 : u_shape[4].y > 0.0;
+    return mine < 0.5 ? shape_countA > 0.0 : shape_countB > 0.0;
   }
 
   // The cells a side of the Hilbert curve the shapes' places are laid along (shape_spread.ts), and the bins
@@ -44,23 +48,20 @@ export const SHAPE_SPOT_GLSL = `
   const int SHAPE_CURVE = ${SHAPE_CURVE};
   const int CENSUS_SIDE = ${SHAPE_CENSUS_SIDE};
   const int CENSUS_SHIFT = ${CENSUS_SHIFT};
-  // A claim a shape has on a particle is this plus its rank along the shape's curve, which lies in [0, 1):
-  // the field's particles hold 0 there
-  const float CLAIMED = 1.0;
 
   // The shape in the scene as the camera of the pose given row by row faces it: where its middle stands, and
   // a unit of its height across it, down it and toward its far side, the columns of "frame". It is laid on
   // the screen at Depth of the black hole's, which is where it stands in the flat mode and for the 3D camera
   // at rest, and in 3D Face Camera turns it to face the camera as it stands
   void shapeFrame (vec4 pose0, vec4 pose1, vec4 pose2, out vec3 middle, out mat3 frame) {
-    float depth = s_holeDepth * u_shape[5].x;
+    float depth = s_holeDepth * shape_depth;
     float toScene = depth / s_focal;
-    float unit = u_shape[1].z * toScene;
-    middle = vec3((u_shape[1].xy - vec2(s_vanishX, s_vanishY)) * toScene, depth);
-    vec3 across = vec3(u_shape[2].x, u_shape[2].y, 0.0) * unit;
-    vec3 down = vec3(-u_shape[2].y, u_shape[2].x, 0.0) * unit;
+    float unit = shape_scale * toScene;
+    middle = vec3((vec2(shape_centerX, shape_centerY) - vec2(s_vanishX, s_vanishY)) * toScene, depth);
+    vec3 across = vec3(shape_turnCos, shape_turnSin, 0.0) * unit;
+    vec3 down = vec3(-shape_turnSin, shape_turnCos, 0.0) * unit;
     vec3 away = vec3(0.0, 0.0, unit);
-    float face = s_threeD > 0.5 ? u_shape[1].w : 0.0;
+    float face = s_threeD > 0.5 ? shape_face : 0.0;
     if (face > 0.0) {
       // The camera sees a point p at q = A (p - c) + b, c the pivot at the hole's depth, so what it sees
       // where the camera at rest would (q = p) stands at c + A^T (p - b)
@@ -135,7 +136,7 @@ export const SHAPE_SPOT_GLSL = `
     mat3 frame;
     shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
     // A frame turned only part of the way to a camera behind it can fold flat: it claims nothing
-    float unit = u_shape[1].z * s_holeDepth * u_shape[5].x / s_focal;
+    float unit = shape_scale * s_holeDepth * shape_depth / s_focal;
     if (abs(determinant(frame)) <= 0.001 * unit * unit * unit) return 0.0;
     vec3 seenMiddle;
     mat3 seenFrame;
@@ -143,8 +144,8 @@ export const SHAPE_SPOT_GLSL = `
     vec4 onShape = ontoShape(seenAt(p), seenMiddle, seenFrame);
     if (onShape.w <= 0.0) return 0.0;
     vec3 spot = inverse(seenFrame) * (onShape.xyz - seenMiddle);
-    float reach = u_shape[6].x;
-    float wide = u_shape[4].x > 0.0 ? u_shape[6].y : u_shape[6].z;
+    float reach = shape_reach;
+    float wide = shape_countA > 0.0 ? shape_wideA : shape_wideB;
     vec2 box = vec2(0.5 * wide, 0.5);
     float apart = length(max(abs(spot.xy) - box, 0.0));
     if (apart >= reach) return 0.0;
@@ -155,7 +156,9 @@ export const SHAPE_SPOT_GLSL = `
 `
 
 // The rank of a claim, read from the census's tally
-export const CLAIM_GLSL = `  // The tally of the census (field_feedback.ts) at its index "index": in x and y how many of what the shape
+export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the census of what the shape is to claim and of the ranks it holds, summed (field_feedback.ts)
+
+  // The tally of the census (field_feedback.ts) at its index "index": in x and y how many of what the shape
   // is still to claim stand before that bin along the curve and in it, in z and w how many of the particles
   // it holds have their ranks before that share of the ranks and in it
   vec4 tallyAt (int index) {
@@ -214,13 +217,9 @@ export const shapeCensusVertexShaderSource = `#version 300 es
 
   in vec4 a_place;
   in vec3 a_look;
-  uniform vec4 u_step[${STEP_VECTOR_COUNT}];
+${STEP_NUMBERS_GLSL}
   uniform vec4 u_pose[3];
-  uniform vec4 u_shape[8];
-
-${STEP_DEFINES}
-  // The speed share that marks a particle living on the sheet, whose place is in the hole's equator
-  const float SHEET_PLACE = -2.0;
+${KINDS_GLSL}
   out vec2 v_counts;  // one in the count it adds to: what is to come, or what is held
 ${DRAWN_GLSL}
 ${SHAPE_SPOT_GLSL}
@@ -234,16 +233,16 @@ ${SHAPE_SPOT_GLSL}
     int index;
     if (a_look.y >= CLAIMED) {
       // Held, unless the step lets it go
-      if (own >= u_shape[0].x || !shapeHolds(shapeMine(u_shape[0].y))) return;
+      if (own >= shape_held || !shapeHolds(shapeMine(shape_morph))) return;
       index = min(int(fract(a_look.y) * float(CENSUS_SIDE * CENSUS_SIDE)), CENSUS_SIDE * CENSUS_SIDE - 1);
       v_counts = vec2(0.0, 1.0);
     } else {
       int key;
       float reached = own / max(shapeSpot(a_place.xyz, key), 0.000001);
-      bool before = reached < u_shape[7].x && shapeHolds(shapeMine(u_shape[7].y));
+      bool before = reached < shape_heldBefore && shapeHolds(shapeMine(shape_morphBefore));
       // A morph that gathers from an empty A comes to hold everything; otherwise what holds now
-      bool holds = u_shape[4].y > 0.0 || shapeHolds(shapeMine(u_shape[0].y));
-      if (before || !holds || reached >= u_shape[7].z) return;
+      bool holds = shape_countB > 0.0 || shapeHolds(shapeMine(shape_morph));
+      if (before || !holds || reached >= shape_share) return;
       index = key >> CENSUS_SHIFT;
       v_counts = vec2(1.0, 0.0);
     }

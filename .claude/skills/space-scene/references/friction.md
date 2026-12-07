@@ -310,6 +310,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A rename in the censuses' shaders that no check ran (2026-12-08)
+- Wanted / got: proof that the field is stepped the same once the packed uniforms' numbers took names;
+  `step_pair.mjs same` gave it for the step's shader, and said nothing of the three passes renamed with it
+  (the gas's census and its means, the shape's census), whose text changed too.
+- Cause: `same` runs the two texts of the step's shader on one page, so both read the census that page's
+  build draws: a census gone wrong would feed both alike, and their records would still agree.
+- Now: compare those passes' texts as text: comments out, each `#define`d name put back as the component it
+  stands for, then the lines only one of the two holds (here none but two unused constants of `KINDS_GLSL`
+  in each census). Still missing: that comparison as a mode of `scripts/step_hash.mjs` over two folders of
+  `--text`, or `same` drawing the other build's census too and comparing the textures.
+- Where: `scripts/step_pair.mjs` (`same`), `scripts/step_hash.mjs --text`; `src/lib/step_gas.ts`,
+  `step_claim.ts`.
+
+
 ### A shader's line changed after the still that compiled its text (2026-12-08)
 - Wanted / got: a photon's trail in 32 pieces, once a still showed 16 of them cutting inside the rim; the
   stills that would have compiled the new line stood in the queue when the operator took the browser from
@@ -407,12 +421,14 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 ### Reading the step's shader to audit its laws (2026-12-07)
 - Wanted / got: `field_step.ts` read in two calls of 1 100 lines, sent beside three subagents; both reads
   were refused as over 25 000 tokens, and the refusal came back only with the subagents, twelve minutes on.
-- Cause: the file is 2 455 lines of long lines, about 54 000 tokens. `scene.ts`, `webgl_shaders.ts`,
+- Cause: the file was 2 455 lines of long lines, about 54 000 tokens. `scene.ts`, `webgl_shaders.ts`,
   `particle_renderer.ts` and `film.ts` are as long or longer.
-- Now: take an outline first (`grep -n "^export \|^  void \|^  float \|^  vec"`), then read by function in
-  pieces of 350 to 560 lines, and never send a first read of such a file beside a long call. Still missing:
-  the files cut into parts (`docs/physics_plan/g_structure.md`, G4, G6 and G7).
-- Where: `src/lib/field_step.ts`, `scene.ts`, `webgl_shaders.ts`, `particle_renderer.ts`, `film.ts`.
+- Now: the step is cut (`field_step.ts` joins `src/lib/step_*.ts`, none over 400 lines, and its header maps
+  each function to its part): read the part. For the other four take an outline first (`grep -n "^export
+  \|^  void \|^  float \|^  vec"`), then read by function in pieces of 350 to 560 lines, and never send a
+  first read of such a file beside a long call. Still missing: those files cut into parts
+  (`docs/physics_plan/g_structure.md`, G6 and G7).
+- Where: `src/lib/scene.ts`, `webgl_shaders.ts`, `particle_renderer.ts`, `film.ts`.
 
 ### The page bench told nothing on a busy card, and built no commit (2026-12-06)
 - Wanted / got: the main thread a frame of master against the commit two changes back, to see whether they
@@ -430,22 +446,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   as a mode of `bench.mjs`, and the build's own words when `--against` fails.
 - Where: `scripts/bench.mjs` (`checkout`, `build`, `page`).
 
-### Timing a shader's cold compile beside other agents (2026-12-06)
-- Wanted / got: which part of the step's shader its cold compile goes on (it had grown from 8 s to 20 s), by
-  compiling the text with one part cut out at a time; got one text taking 22 to 49 s from one run to the
-  next, and the processor's time of the browser's own processes no steadier (36 to 59 s for one text), so
-  three rounds told no variant from the whole.
-- Cause: the compile is one thread of the browser's GPU process (ANGLE hands HLSL to D3DCompile), and fifty
-  Chrome processes of other worktrees shared the processor; a turn taken alone (`turn.mjs`) keeps other
-  drawings out, not other compiles and builds.
-- Now: read a difference only when it is a multiple (the loops cut to one piece, and `stroke` cut out, each
-  gave a half or less every time), and take rounds of every variant in turn, never one variant three times
-  running. What the rounds settled is in `docs/frame_cost.md`, "The step's cold compile". Still missing: a
-  mode of the bench that compiles a program's text cold with parts cut out.
-- Where: a throwaway that caught the step's text from the page (`shaderSource`, `transformFeedbackVaryings`)
-  and compiled each variant in a context of its own on `about:blank`, from `linkProgram` to
-  `COMPLETION_STATUS_KHR`.
-
 ### The pass bench read 0.0 for every pass (2026-12-06)
 - Wanted / got: `bench.mjs passes` on master's build and a change's, each twice in turn; every pass of every
   run read 0.0 us, at 100 to 450 frames a second where the bench's header promises two thousand. Earlier
@@ -459,10 +459,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: the bench waits for the first frame, names the card and stops when every pass reads 0.0. Read the
   card's name before any number; on the integrated card check a change by what needs no clock: a law's
   arithmetic in Node against its old text bit for bit, the draws and vertices of a pass (its "a frame" and
-  "each"), previews byte for byte. Still missing: the bench's browser put on the discrete card (Chrome's
-  `--force_high_performance_gpu`, or Windows' graphics preference for the Chrome the bench starts; neither
-  was tried).
-- Where: `scripts/bench.mjs passes` (`openBrowser`, `firstFrame`), `scripts/pass_timer.js`.
+  "each"), previews byte for byte; and for the step, `node scripts/step_pair.mjs same <the text before>`,
+  which runs the two texts on the page's own records and gives each one's time a step by the page's clock
+  (CLAUDE.md, "Checking a change"). On 2026-12-07 a change to the step owed its pass before and after and
+  got 0.0 again: Chrome's `--force_high_performance_gpu` (and `--force-high-performance-gpu`) left the
+  bench's browser on the integrated card, and Windows listed that card alone (`Get-CimInstance
+  Win32_VideoController`), so no flag could have found the RTX 3070. Still missing: the discrete card back
+  in the machine, then Windows' graphics preference for the Chrome the bench starts (not tried: it is the
+  operator's setting); and the composite's and the stamp's time on a card with no clock, which nothing
+  gives yet.
+- Where: `scripts/bench.mjs passes` (`openBrowser`, `firstFrame`), `scripts/pass_timer.js`,
+  `scripts/step_pair.mjs`.
 
 ### A script's helper named as one of the script's words (2026-12-06)
 - Wanted / got: a helper `const mark = ...` in a film's script; "Identifier 'mark' has already been
@@ -472,19 +479,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: `plan.mjs <film>` reads a script in Node in four seconds and stands in no queue: run it after
   every edit, before the first call that takes the machine's turn.
 - Where: `.claude/skills/space-scene/scripts/plan.mjs`, `SCRIPT_WORDS` in `src/lib/film_script.ts`.
-
-### The step of two builds timed without the card's clock (2026-12-06)
-- Wanted / got: `bench.mjs passes` on master's build and the gas's, three times in turn; one run read (the
-  step 397.8 us at 666 frames a second, a busy card), the rest said "no EXT_disjoint_timer_query_webgl2",
-  and with the bench's wait before its count raised from 7 s to 40 s (a copy of the script) the page drew
-  110 to 277 frames a second and every pass read 0.0.
-- Cause: the bench's browser was on the integrated card ("The pass bench read 0.0 for every pass").
-- Now: for the step alone, write each build's step shader out with esbuild (an entry that imports
-  `fieldStepVertexShaderSource` from each tree), make both programs in one context of a worktree's dev page
-  and take batches of steps in turn, each waited for with `gl.finish` and a read of the buffer, by the
-  page's clock: a busy card weighs on both alike and their ratio reads (`docs/frame_cost.md`, "The gas of
-  matter in orbit"). Still missing: that as a mode of the bench.
-- Where: `scripts/bench.mjs passes`; `.claude/skills/space-scene/scripts/step_lab.js` has the page's side.
 
 ### Judging bands and fine noise from a still (2026-12-05)
 - Wanted / got: whether half an 8-bit step of dither takes the contours out of a dark gradient; the still

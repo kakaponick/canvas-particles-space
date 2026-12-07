@@ -181,3 +181,63 @@ So the time goes on the loops' eight pieces and on `stroke`, each with what the 
 Loops the compiler cannot unroll (a bound that reads a uniform) did not shorten it: 36.6 to 40.0 s of the
 processor against 38.1 to 46.5 s whole, inside one text's spread, so the text was left as it is. What would
 shorten it was not found.
+
+## The step in parts (2026-12-08)
+
+The step's text cut into parts (`src/lib/step_*.ts`), then what a loop found taken out of the shader's
+globals: `main` hands a loop a `Stepped` to fill and hands it on to `rebirth` or to `stroke`, the gas a
+frame found goes to the loop as a `Gas`, and a law of light is handed the shift it adds to. The step is to
+write what it wrote, and does (`node scripts/step_pair.mjs same <master's text>`, a scene to every loop
+and both modes): the same bytes as master's text in twelve scenes, 615 648 000 floats over 1 166 steps,
+before nature's constants took their names in the step (`48b927d`), and with them in ten of the twelve,
+507 936 000 floats over 962 steps. Not checked with the constants in, needs a browser: the two scenes left,
+a flat blast in shrinking space and a torn star's debris.
+
+Every number here was taken on 2026-12-07 and 2026-12-08, before the operator's word that no subagent
+drives a browser; no round was taken after it. The card was the machine's integrated one (AMD Radeon,
+Chrome on ANGLE's D3D11), beside up to ten other agents' builds. `node scripts/bench.mjs passes` read 0.0
+for every pass there (friction.md, "The pass bench read 0.0 for every pass"), so the step's microseconds
+on the card are not here: not checked, needs a browser on the discrete card.
+
+The step by the page's clock instead, both texts run in turn on the page's own records and each step
+waited for; milliseconds a step, the median of 200 steps and their least and most:
+
+| 200 000 particles | The cut's text | The loops handed a `Stepped` | The second of the first |
+|---|---|---|---|
+| The flight in 3D (the defaults) | 21.3 (15.6–70.9) | 21.5 (16.2–93.8) | 1.009 |
+| All of it in orbit, Orbit Heat 1 | 24.3 (17.5–86.8) | 25.4 (16.7–98.3) | 1.045 |
+| The flight, flat | 16.0 (12.3–79.5) | 16.25 (12.3–74.0) | 1.016 |
+| The same three with the cut's build as the page | 21.8, 17.05, 16.9 | 22.4, 16.75, 17.5 | 1.028, 0.982, 1.036 |
+
+At 24 000 particles the twelve scenes gave 0.918 to 1.080 of the cut's text, their median 0.984, at 2.2 to
+4.3 ms a step. One text's steps spread far wider than the two texts stand apart (16 to 94 ms round a
+median of 21), so the step's pass is told no dearer and no cheaper. These runs were of the texts before
+`48b927d`, which changed no struct.
+
+The step's cold compile, seconds, each text compiled in a context of its own with a line no cache had
+seen, the texts in turn and each round starting with another (`node scripts/step_pair.mjs compile`); the
+least and the most of a session's rounds and their median:
+
+| The session | The cut's text | The loops return a `Stepped` | The loops are handed one | Handed took longer in |
+|---|---|---|---|---|
+| 4 rounds | 9.2–10.7 (9.9) | 21.8–24.1 (23.0) | | |
+| 2 rounds, six texts in turn | 11.5–11.6 (11.5) | 22.6–29.7 (26.1) | 11.6–16.3 (13.9) | 2 of 2 |
+| 4 rounds, five texts | 7.6–14.5 (8.2) | | 9.7–25.8 (16.0) | 4 of 4 |
+| 6 rounds, four texts | 7.2–10.9 (8.5) | 16.4–22.8 (20.6) | 8.3–11.0 (9.0) | 4 of 6 |
+| 6 rounds, two texts | 7.2–19.4 (14.3) | | 14.5–17.8 (16.4) | 4 of 6 |
+| 6 rounds, three texts, the busiest machine | 9.7–27.5 (15.3) | 18.7–32.7 (23.1) | 12.0–19.7 (15.6) | 3 of 6 |
+
+- **A struct a loop returns doubles the compile.** That text took longer than the cut's in 17 of the 18
+  rounds they shared and longer than the handed one in all 14. Why was not looked for. It was dropped.
+- **A struct a loop is handed stays inside the control's spread, and leans to its slow side.** Its range
+  overlaps the cut's in every session and its median is the larger in each, by 0.3 to 7.8 s; it took longer
+  in 17 of 24 rounds. On the quietest session the two stood 8.5 and 9.0 s. A cost of half a second to two
+  seconds would read like this and so would none; the rounds do not tell which. It was kept: the composite,
+  20 to 27 s cold on this card, still decides when the first frame comes.
+- **What moved nothing**: the stroke's shift as a global again beside the handed struct (8.0–11.9 s, median
+  10.3, where the handed text read 9.0), and `stroke` taking plain values instead of the struct (12.0–17.2
+  s, median 14.0, where it read 16.0).
+
+Not checked, needs a browser: ten rounds of `step_pair.mjs compile` of the cut's text (commit `c62055e`)
+and the landed one on a quiet machine, which would tell the lean from the noise; and `bench.mjs passes
+<the cut's build> <this build>` twice each on a disc in orbit, on the discrete card.

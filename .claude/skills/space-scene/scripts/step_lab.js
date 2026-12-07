@@ -117,20 +117,27 @@ async () => {
   const censusStep = gl.getUniformLocation(census, 'u_step')
   const collisions = opts.collisions ?? 4
   const pressure = opts.pressure ?? 0
-  gl.uniform4f(gl.getUniformLocation(census, 'u_gas'), collisions, pressure, 1, 0)
+  // The packed uniforms go up as the step's own parts pack them (fillGas, fillRide, fillPaletteSize)
+  const packedNumbers = (floats, fill, ...values) => {
+    const out = new Float32Array(floats)
+    fill(out, ...values)
+    return out
+  }
+  const gasNumbers = on => packedNumbers(step.GAS_FLOATS, step.fillGas, on ? collisions : 0, on ? pressure : 0, on)
+  gl.uniform4fv(gl.getUniformLocation(census, 'u_gas'), gasNumbers(true))
   // The means read Pressure: with none they leave the mass and its change unmade
   gl.useProgram(means)
-  gl.uniform4f(gl.getUniformLocation(means, 'u_gas'), collisions, pressure, 1, 0)
+  gl.uniform4fv(gl.getUniformLocation(means, 'u_gas'), gasNumbers(true))
   gl.useProgram(stepProgram)
   const at = name => gl.getUniformLocation(stepProgram, name)
   gl.uniform1i(at('u_behindShape'), 4)
   gl.uniform1i(at('u_shapePoints'), 15)
   gl.uniform1i(at('u_shapeTally'), 19)
   gl.uniform1i(at('u_gasMeans'), 21)
-  gl.uniform4f(at('u_ride'), 0, 1, 1, 0)
-  gl.uniform4f(at('u_gas'), collisions, pressure, collisions > 0 || pressure > 0 ? 1 : 0, 0)
+  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, 0, 1, 1, 0))
+  gl.uniform4fv(at('u_gas'), gasNumbers(collisions > 0 || pressure > 0))
   gl.uniform4fv(at('u_palette'), new Float32Array(step.FIELD_PALETTE * 4).fill(255))
-  gl.uniform2f(at('u_paletteSize'), 1, 255)
+  gl.uniform4fv(at('u_paletteSize'), packedNumbers(step.PALETTE_SIZE_FLOATS, step.fillPaletteSize, 1, 255))
   gl.uniform4fv(at('u_step'), numbers)
   gl.enable(gl.BLEND)
 
@@ -160,7 +167,7 @@ async () => {
     }
     gl.useProgram(stepProgram)
     gl.uniform1ui(at('u_tick'), f + (opts.tick ?? 0))
-    gl.uniform4f(at('u_gas'), on ? collisions : 0, on ? pressure : 0, on ? 1 : 0, 0)
+    gl.uniform4fv(at('u_gas'), gasNumbers(on))
     gl.bindVertexArray(arrays[current])
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffers[1 - current])

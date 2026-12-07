@@ -1,14 +1,41 @@
 // Particles on Sheet: the matter that lives in the main hole's equator and is drawn on the sheet's
 // surface. Its well, its place on the sheet, its pull, its birth and its loop, stepSheet, which
-// field_step.ts joins. The sheet itself is RIDE_GLSL of webgl_shaders.ts
+// field_step.ts joins. The sheet itself is RIDE_GLSL of sheet_glsl.ts, which declares the sheet's
+// uniforms; the numbers of u_ride are named here once (RIDE) for the step, which reads three of them
+import { packed } from './step_numbers'
 
-export const SHEET_STEP_GLSL = `  // ---- Particles on Sheet: matter that lives in the main hole's equator ----
+// Particles on Sheet's own numbers, u_ride, in the order they go up: the share of the field that lives on
+// the sheet, and of the way a flow is laid on it (0: none); the half thickness of the slab whose particles
+// ride; the plane's units in a CSS pixel; how far the sheet is seen by the scene's own camera (0 to 1)
+const RIDE = packed('u_ride', 'ride', ['share', 'depth', 'unit', 'seen'])
+// The floats u_ride takes
+export const RIDE_FLOATS = RIDE.floats
+// Each of them by its name in the step (ride_<name>), for after the text that declares u_ride
+export const RIDE_NAMES_GLSL = `${RIDE.defines}\n`
+
+/** Writes Particles on Sheet's numbers into `out`, RIDE_FLOATS floats, for u_ride. */
+export function fillRide (out: Float32Array, share: number, depth: number, unit: number, seen: number) {
+  out[RIDE.slot.share] = share
+  out[RIDE.slot.depth] = depth
+  out[RIDE.slot.unit] = unit
+  out[RIDE.slot.seen] = seen
+}
+
+export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on the sheet is stepped in (a bound the shader's time holds), and
+  // the share of its distance from the nearer hole a piece may carry it: near the hole an orbit takes a few
+  // frames, and longer pieces cut its curve into a polygon and fling what passes close out of the field
+  const int SHEET_STEPS = 24;
+  const float SHEET_PIECE = 0.04;
+  // A particle on the sheet that flies this many times Gravity Reach from the hole is made anew
+  const float SHEET_ESCAPE = 1.6;
+
+  // ---- Particles on Sheet: matter that lives in the main hole's equator ----
   // A particle on the sheet has a place in the equator and a speed there, in the main hole's radii, and moves
   // by the law the flight's matter in orbit moves by: Newton's pull with relativity's term (wellPull), whose last stable
   // orbit stands at three Schwarzschild radii and inside which matter plunges, a second hole's pull, and
   // Viscosity, which takes its angular momentum so that it spirals in. It is drawn on the sheet where the
   // sheet's own measure puts it: the sheet stands where light passing the hole at a distance is seen and lies
-  // as deep as time is slowed at the nearest that light comes (dent() in webgl_shaders.ts), so a body at r
+  // as deep as time is slowed at the nearest that light comes (dent() in sheet_glsl.ts), so a body at r
   // stands where light whose nearest approach is r is seen, b = r / sqrt(1 - r_s / r), and lies as deep as
   // its own clock is slowed. Its last stable orbit is then a ring on the wall of the throat, and inside it
   // the plunge runs down the wall to the throat's bottom at the photon sphere, where the shadow takes it.
@@ -17,7 +44,7 @@ export const SHEET_STEP_GLSL = `  // ---- Particles on Sheet: matter that lives 
   // at (Well Width), and the distance from the hole inside which the well's bottom takes a particle: the
   // photon sphere of the hole the well is drawn for, or the surface of a star in its stead
   vec2 sheetWell () {
-    float width = u_sheetWell.x / max(u_ride.z * s_holeRadius, 0.000001);
+    float width = u_sheetWell.x / max(ride_unit * s_holeRadius, 0.000001);
     float bottom = PHOTON_SPHERE / SHADOW_RADII;
     if (u_sheetWell.w >= 1.0) {
       // The star's radius is the nearest approach of light seen grazing its surface (sheetDent)
@@ -79,14 +106,15 @@ export const SHEET_STEP_GLSL = `  // ---- Particles on Sheet: matter that lives 
   // The loop on the sheet: the particle moves in the equator by the pull of the holes in pieces each short
   // beside its distance from the nearer hole, in its own time (Far Clock), its speed held under light's,
   // loses angular momentum to Viscosity, is taken at the well's bottom (or a second hole's throat) and made
-  // anew, and its stroke is laid on the surface from where the sheet drew it to where it draws it now
-  void stepSheet () {
+  // anew, and its stroke is laid on the surface from where the sheet drew it to where it draws it now. What
+  // became of it and that stroke it writes into "did"
+  void stepSheet (inout Stepped did) {
     vec2 well = sheetWell();
     bool hasHole = s_hasHole > 0.5;
     vec2 at = place.xy;
     vec2 was = at;
     vec2 speed = drift.xy;
-    float toRadii = 1.0 / max(u_ride.z * s_holeRadius, 0.000001);
+    float toRadii = 1.0 / max(ride_unit * s_holeRadius, 0.000001);
     vec2 second = u_sheetWell2.xy * toRadii;
     float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2.w > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;
     bool taken = false;
@@ -129,11 +157,11 @@ export const SHEET_STEP_GLSL = `  // ---- Particles on Sheet: matter that lives 
         deposit = vec3(seen, byMain ? s_ringCaptureEnergy : -s_ringCaptureEnergy);
         if (!byMain && s_companionFed < 0.5) deposit = vec3(0.0);
       }
-      reborn = 2;
+      did.reborn = 2;
       return;
     }
     if (r > SHEET_ESCAPE * max(s_gravityReach / max(s_holeRadius, 0.000001), 3.0)) {
-      reborn = 1;
+      did.reborn = 1;
       return;
     }
     // Viscosity round the nearer hole, as matter in orbit loses it in the other two loops
@@ -154,34 +182,36 @@ export const SHEET_STEP_GLSL = `  // ---- Particles on Sheet: matter that lives 
 
     vec2 from = sheetSpot(was, well.x);
     vec2 to = sheetSpot(at, well.x);
-    moved = to != from;
-    if (!moved) return;
-    sheetLaid = true;
+    did.moved = to != from;
+    if (!did.moved) return;
+    did.sheetLaid = true;
     // Seen straight on at the hole's distance, which stroke() lays on the surface
-    strokeEnds = vec4(hole + from, hole + to);
-    rideFrom = vec3(from, 0.0);
-    rideTo = vec3(to, 0.0);
+    did.start = hole + from;
+    did.end = hole + to;
+    did.rideFrom = vec3(from, 0.0);
+    did.rideTo = vec3(to, 0.0);
     // Light from near the hole climbs out of its well, by the particle's own distance
     float light = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      light = climbed(r, 1.0);
-      if (secondRadius > 0.0) light *= climbed(length(at - second), secondRadius);
+      light = climbed(r, 1.0, did.shift);
+      if (secondRadius > 0.0) light *= climbed(length(at - second), secondRadius, did.shift);
     }
     // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole
     if (hasHole && s_heat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
-      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : 1.0));
+      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : 1.0), did.shift);
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
     // camera bluer and brighter, the side going away redder and dimmer
     if (s_doppler > 0.0 && hasHole && s_gravityStrength > 0.0) {
       vec3 velocity = u_sheetU.xyz * speed.x + u_sheetV.xyz * speed.y;
-      vec3 place3 = u_sheetU.xyz * (to.x * u_ride.z) + u_sheetV.xyz * (to.y * u_ride.z) + u_sheetO.xyz;
+      vec3 place3 = u_sheetU.xyz * (to.x * ride_unit) + u_sheetV.xyz * (to.y * ride_unit) + u_sheetO.xyz;
       float shift = dopplerShift(velocity, -normalize(place3), lightIn(1.0 / max(s_holeRadius, 0.000001)));
       light *= exp2(s_beam * shift);
-      strokeShift += shift * s_shiftTint;
+      did.shift += shift * s_shiftTint;
     }
-    strokeLook = vec2(0.0, light);
-    strokeMeasure = vec2(length(to - from), length(hole + to - vec2(s_revealX, s_revealY)));
+    did.shown = light;
+    did.own = length(to - from);
+    did.fromBlast = length(hole + to - vec2(s_revealX, s_revealY));
   }
 `

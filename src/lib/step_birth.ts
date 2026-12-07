@@ -1,7 +1,9 @@
 // How a particle is made anew on the card (field_step.ts joins it): born in orbit (orbitBirth), torn from
 // a star (burstBirth), or at the far end of the field with a colour of the palette (rebirth), which hands
-// what belongs on the sheet or in orbit to that birth
+// what belongs on the sheet or in orbit to that birth. The palette goes up as a table of colours (u_palette)
+// and its size (u_paletteSize), whose two numbers are named here once (PALETTE)
 import type { PaletteSampler } from './particle_simulation'
+import { packed } from './step_numbers'
 import { COLOR_KEPT } from './step_record'
 
 // The most colours of the palette the card samples from
@@ -23,7 +25,26 @@ export function fillPalette (out: Float32Array, palette: PaletteSampler) {
   return count
 }
 
-export const ORBIT_BIRTH_GLSL = `  // A particle born in orbit (Orbit Birth): in the band Orbit Radius and Orbit Spread lay round the main
+// The palette's size, u_paletteSize: how many colours the table holds, and their whole weight
+const PALETTE = packed('u_paletteSize', 'palette', ['count', 'weight'])
+// The floats u_paletteSize takes
+export const PALETTE_SIZE_FLOATS = PALETTE.floats
+
+/** Writes the palette's size into `out`, PALETTE_SIZE_FLOATS floats, for u_paletteSize. */
+export function fillPaletteSize (out: Float32Array, count: number, weight: number) {
+  out[PALETTE.slot.count] = count
+  out[PALETTE.slot.weight] = weight
+}
+
+export const BIRTH_GLSL = `  uniform vec4 u_palette[${FIELD_PALETTE}];  // a colour's bytes (rgb) and the weight summed up to it (w), as fillPalette writes them
+${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle before it comes back across what is seen
+  // instead (a loop bound the shader's time holds)
+  const int RESPAWN_TRIES = 4;
+  // The nearest the camera a particle flying away from it is made anew, in scene units: a place at depth 0
+  // has no picture
+  const float NEAREST_BIRTH = 1.0;
+
+  // A particle born in orbit (Orbit Birth): in the band Orbit Radius and Orbit Spread lay round the main
   // hole, or round the second by Around Second, evenly by area, in the main hole's equator (the plane
   // across the swirl's axis; the screen in the flat step) lifted off it by up to Orbit Thickness of its
   // radius, moving round the hole the way Orbital Force turns at the speed of a circular orbit in the pull
@@ -98,12 +119,12 @@ export const ORBIT_BIRTH_GLSL = `  // A particle born in orbit (Orbit Birth): in
       drift = vec4((speed.xy + vec2(s_holeVelX, s_holeVelY)) * toScene, 0.0, drift.w);
     }
   }
-`
 
-export const REBIRTH_GLSL = `  // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette
+  // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette
   // by its weight. One a horizon took comes back outside it, so a horizon wider than the birth disc cannot
-  // swallow the whole field: a few places are tried, then it is put on the horizon's rim
-  void rebirth (bool onSheet) {
+  // swallow the whole field: a few places are tried, then it is put on the horizon's rim. "did" is what its
+  // loop handed on: what became of it, and the horizon that took it
+  void rebirth (bool onSheet, Stepped did) {
     bool inSpace = s_threeD > 0.5;
     // A field that flies away from the camera (s_speed below 0) is made anew just in front of it instead, where
     // a field flying in leaves, somewhere within one step of its flight: the same field run backward
@@ -115,15 +136,15 @@ export const REBIRTH_GLSL = `  // A new particle at the far end of the field: so
     // What a place where it is born is multiplied by to stand beside the horizon, and how far behind the
     // horizon's centre that lies
     float spawnScale = inSpace ? 1.0 : s_focal / bornZ;
-    float deep = inSpace ? bornZ - horizonAt.z : 0.0;
+    float deep = inSpace ? bornZ - did.horizonAt.z : 0.0;
     vec2 at = vec2(0.0);
     bool placed = false;
     for (int attempt = 0; attempt < RESPAWN_TRIES; attempt++) {
       float angle = chance() * TWO_PI;
       float radius = s_spawnRadius * sqrt(chance());
       at = vec2(cos(angle), sin(angle)) * radius;
-      vec2 away = at * spawnScale - horizonAt.xy;
-      if (reborn < 2 || dot(away, away) + deep * deep >= horizonRadius * horizonRadius) {
+      vec2 away = at * spawnScale - did.horizonAt.xy;
+      if (did.reborn < 2 || dot(away, away) + deep * deep >= did.horizonRadius * did.horizonRadius) {
         placed = true;
         break;
       }
@@ -134,14 +155,14 @@ export const REBIRTH_GLSL = `  // A new particle at the far end of the field: so
     // brightness round the shadow with a hard outer edge
     if (!placed) {
       float angle = chance() * TWO_PI;
-      float outer = max(inSpace ? s_spawnRadius : 0.5 * length(vec2(s_width, s_height)), horizonRadius * 2.0);
-      float radius = sqrt(mix(horizonRadius * horizonRadius, outer * outer, chance()));
-      at = (horizonAt.xy + vec2(cos(angle), sin(angle)) * radius) / spawnScale;
+      float outer = max(inSpace ? s_spawnRadius : 0.5 * length(vec2(s_width, s_height)), did.horizonRadius * 2.0);
+      float radius = sqrt(mix(did.horizonRadius * did.horizonRadius, outer * outer, chance()));
+      at = (did.horizonAt.xy + vec2(cos(angle), sin(angle)) * radius) / spawnScale;
     }
 
-    float target = chance() * u_paletteSize.y;
+    float target = chance() * palette_weight;
     vec3 rgb = vec3(255.0);
-    int colors = int(u_paletteSize.x);
+    int colors = int(palette_count);
     for (int i = 0; i < ${FIELD_PALETTE}; i++) {
       if (i >= colors) break;
       rgb = u_palette[i].rgb;

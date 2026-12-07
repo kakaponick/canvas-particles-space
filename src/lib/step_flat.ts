@@ -1,10 +1,11 @@
 // The flat loop of the field's step, stepFlat, which field_step.ts joins: the field as the flat camera
-// sees it, the holes in the screen's plane. A law of the particles stands here and in step_space.ts
+// sees it, the holes in the screen's plane. A law of the particles stands here and in step_space.ts. It is
+// handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to fill (step_record.ts)
 
 export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it lands on the screen, inside a layer of depth round
   // the black hole, and the event horizon takes whatever covers the hole at any depth. A step is a kick,
   // then a move, as in space (stepSpace says why)
-  void stepFlat () {
+  void stepFlat (Gas gas, inout Stepped did) {
     vec2 vanish = vec2(s_vanishX, s_vanishY);
     vec2 at = place.xy;
     float startZ = place.z;
@@ -19,13 +20,13 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
       at = grown.xy;
       pz = grown.z;
       if (expandedOut(grown)) {
-        reborn = 1;
+        did.reborn = 1;
         return;
       }
     }
     // Flying in, it is made anew once it passes the camera; flying away, once it passes the far end
     if (pz <= 0.0 || (s_speed < 0.0 && pz > s_farZ)) {
-      reborn = 1;
+      did.reborn = 1;
       return;
     }
     // A particle the holes set moving drifts on with what it kept of that speed
@@ -106,7 +107,7 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
       }
 
       // Gas pushes from where it is dense to where it is thin (Pressure)
-      if (byMain && gasGrade != vec2(0.0)) force += gasPush(vec3(on - hole, 0.0), s_holeRadius).xy;
+      if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, vec3(on - hole, 0.0), s_holeRadius).xy;
 
       // The piece it takes, in its own time: the kick, then the move at the speed the kick left. The push is
       // screen pixels a frame, turned back into scene units at this depth
@@ -154,7 +155,7 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
         pz += deep;
       }
       if (pz <= 0.0) {
-        reborn = 1;
+        did.reborn = 1;
         return;
       }
       lived += span;
@@ -183,9 +184,9 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
       vec2 toHole = hole - end;
       if (taken == 1) {
         if (s_ringFed > 0.5) deposit = vec3(-toHole, s_ringCaptureEnergy);
-        reborn = 2;
-        horizonAt = vec3(vec2(s_captureX, s_captureY) - vanish, 0.0);
-        horizonRadius = s_captureRadius;
+        did.reborn = 2;
+        did.horizonAt = vec3(vec2(s_captureX, s_captureY) - vanish, 0.0);
+        did.horizonRadius = s_captureRadius;
         return;
       }
       float skim = s_holeRadius * s_ringSkimReach;
@@ -196,9 +197,9 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
       bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
       if (taken == 2) {
         if (companionFed) deposit = vec3(-toHole, -s_ringCaptureEnergy);
-        reborn = 2;
-        horizonAt = vec3(second - vanish, 0.0);
-        horizonRadius = s_companionCapture;
+        did.reborn = 2;
+        did.horizonAt = vec3(second - vanish, 0.0);
+        did.horizonRadius = s_companionCapture;
         return;
       }
       float skim = s_companionRadius * s_ringSkimReach;
@@ -223,7 +224,7 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
         }
       }
       if (length(end - hole) > s_orbitEscape * s_holeRadius) {
-        reborn = 1;
+        did.reborn = 1;
         return;
       }
     }
@@ -232,20 +233,21 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
     if (inertial) drift.xy = dot(kept, kept) > SPEED_FLOOR_SQ ? kept : vec2(0.0);
 
     // A particle that did not move draws nothing, and neither does one off the picture
-    moved = end != start && !offPicture(start, end);
-    if (!moved) return;
-    strokeEnds = vec4(start, end);
+    did.moved = end != start && !offPicture(start, end);
+    if (!did.moved) return;
+    did.start = start;
+    did.end = end;
     // Light from near a hole is seen dimmed by its climb out of the well, by the distance on the screen: the
     // flat mode sees the field as if in the hole's plane
     float shown = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      shown = climbed(length(hole - end), s_holeRadius);
-      if (hasSecond) shown *= climbed(length(second - end), s_companionRadius);
+      shown = climbed(length(hole - end), s_holeRadius, did.shift);
+      if (hasSecond) shown *= climbed(length(second - end), s_companionRadius, did.shift);
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
     if (orbiting && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(second - end) < length(hole - end);
-      shown *= heated(discHeat(cooler ? length(second - end) : length(hole - end), cooler ? s_companionRadius : s_holeRadius));
+      shown *= heated(discHeat(cooler ? length(second - end) : length(hole - end), cooler ? s_companionRadius : s_holeRadius), did.shift);
     }
     // Its light shifted by its own motion, the speed it keeps and the turn of space that carries it, seen
     // from the camera, which the flat step puts at the origin of the scene looking down its depth: a disc
@@ -255,10 +257,12 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
       vec3 moving = vec3(kept, 0.0) * (s_focal / pz) + vec3(carried.xy, carried.z * s_focal / pz) / lived;
       float shift = dopplerShift(moving, -normalize(vec3(at, pz)), light);
       shown *= exp2(s_beam * shift);
-      strokeShift += shift * s_shiftTint;
+      did.shift += shift * s_shiftTint;
     }
-    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(pz);
-    strokeLook = vec2(pz / s_farZ, shown);
-    strokeMeasure = vec2(length(end - start), length(end - vec2(s_revealX, s_revealY)));
+    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(pz, did.shift);
+    did.farShare = pz / s_farZ;
+    did.shown = shown;
+    did.own = length(end - start);
+    did.fromBlast = length(end - vec2(s_revealX, s_revealY));
   }
 `

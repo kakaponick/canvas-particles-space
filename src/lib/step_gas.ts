@@ -1,8 +1,10 @@
 // The gas of matter in orbit (Collisions, Pressure): where a particle stands in the gas's map, one text
 // for the step and the census (GAS_GLSL); what the gas does to a particle in the step (gasMeet, gasPush),
 // which field_step.ts joins; and the passes that make the map before a step (takeGas in
-// field_feedback.ts): the census of the records and its means
-import { STEP_DEFINES, STEP_VECTOR_COUNT } from './step_numbers'
+// field_feedback.ts): the census of the records and its means. The gas's own numbers go up in u_gas, named
+// here once (GAS)
+import { STEP_NUMBERS_GLSL, packed } from './step_numbers'
+import { KINDS_GLSL } from './step_record'
 
 // The cells a side of the map of the gas of matter in orbit (field_feedback.ts), and the distance from the
 // main hole its innermost ring of cells starts at, in the hole's radii. The map is laid over the hole's
@@ -14,11 +16,28 @@ import { STEP_DEFINES, STEP_VECTOR_COUNT } from './step_numbers'
 export const GAS_SIDE = 128
 const GAS_INNER = 0.3
 
+// The gas's own numbers, u_gas, as the step, the census and the means read them: Collisions, the rate its
+// speed relaxes to the mean round it at, in the orbit's angular speed; Pressure, its sound speed as a share
+// of a circular orbit's speed; and 1 while the field holds a gas, which is while either is above 0
+const GAS = packed('u_gas', 'gas', ['collisions', 'pressure', 'on'])
+// The floats u_gas takes
+export const GAS_FLOATS = GAS.floats
+
+/**
+ * Writes the gas's numbers into `out`, GAS_FLOATS floats, for u_gas: Collisions, Pressure, and whether the
+ * field holds a gas this step.
+ */
+export function fillGas (out: Float32Array, collisions: number, pressure: number, on: boolean) {
+  out[GAS.slot.collisions] = collisions
+  out[GAS.slot.pressure] = pressure
+  out[GAS.slot.on] = on ? 1 : 0
+}
+
 // The gas of matter in orbit, one text for the field's step and the census of the gas: where a particle
-// stands in the map, and the share of the way to the mean its collisions take it in a frame. It reads the
-// step's numbers (s_<name>) and u_gas
+// stands in the map, and the share of the way to the mean its collisions take it in a frame. It declares
+// u_gas and reads the step's numbers (s_<name>) and a particle's kinds (KINDS_GLSL)
 const GAS_GLSL = `
-  const int GAS_SIDE = ${GAS_SIDE};
+${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   const float GAS_INNER = ${GAS_INNER};
   const float GAS_CELL = 6.2831853 / float(GAS_SIDE);
   // The least mass the pressure divides by, one particle: a floor against a division by zero in the empty cells
@@ -34,10 +53,6 @@ const GAS_GLSL = `
     right = normalize(cross(swirl, abs(swirl.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
     up = cross(swirl, right);
   }
-
-  // The speed shares of the gas lie above this and up to 0: 0 is matter born in orbit and -1 a torn star's
-  // debris; below it are what lives on the sheet and what the magnetic field holds on one of its lines
-  const float GAS_LEAST = -1.5;
 
   // Whether matter that stands "from" off the main hole is its gas: with a second hole "toSecond" off the
   // main one, only what is nearer the main hole. What circles the second hole stays a cloud of test
@@ -91,7 +106,7 @@ const GAS_GLSL = `
   // relaxes at Collisions times the orbit's angular speed there, so 1 - e^(-Collisions Omega t), the same at
   // any frame rate
   float gasShare (float radii) {
-    return 1.0 - exp(-u_gas.x * gasTurn(radii) * s_frameScale);
+    return 1.0 - exp(-gas_collisions * gasTurn(radii) * s_frameScale);
   }
 `
 
@@ -109,6 +124,24 @@ export const GAS_STEP_GLSL = `  // ---- The gas of matter in orbit (Collisions, 
   // themselves (takeGas in field_feedback.ts): the census adds each particle into the four cells round its
   // place, and the means are read back with the same four weights, which is what keeps the sum.
 ${GAS_GLSL}
+  uniform highp sampler2D u_gasMeans;   // the gas's means, a texel to a cell of its map (gasMeansFragmentShaderSource)
+
+  // What a frame found of the gas where a particle stands (gasMeet), which the loops' pieces push it by
+  // (gasPush)
+  struct Gas {
+    // The change of the logarithm of the gas's density there, per e-fold of the distance from the main hole
+    // and per radian round it, times Pressure squared; 0 for what is no gas
+    vec2 grade;
+    // The main hole's equator as the frame laid it out (gasPlane), which the pieces push along
+    vec3 right;
+    vec3 up;
+  };
+
+  // What is found for matter that is no gas
+  Gas noGas () {
+    return Gas(vec2(0.0), vec3(0.0), vec3(0.0));
+  }
+
   // The gas's means where a particle stands at "spot" of the equator (the hole's radii), from the four cells
   // round it by the weights the census added it with: the mean speed along the radius (radii per 60 Hz
   // frame), the mean turn round the hole (radians per frame), the change of the mass in a cell per e-fold
@@ -130,7 +163,7 @@ ${GAS_GLSL}
       int column = (corner.x + nudge.x + GAS_SIDE) % GAS_SIDE;
       means += weight * texelFetch(u_gasMeans, ivec2(column, row), 0);
       // The mass stands in the map's second half, and is read only for the pressure
-      if (u_gas.y > 0.0) mass += weight * texelFetch(u_gasMeans, ivec2(column + GAS_SIDE, row), 0).r;
+      if (gas_pressure > 0.0) mass += weight * texelFetch(u_gasMeans, ivec2(column + GAS_SIDE, row), 0).r;
     }
     return true;
   }
@@ -143,33 +176,36 @@ ${GAS_GLSL}
   // a cell over the cell's patch of the equator, which grows as the distance squared, so its logarithm
   // changes by the change of the mass over the mass, less 2 an e-fold. Both are read with the census's
   // weights, so a particle's own share of a cell pushes it nowhere, and the mass counts from one particle
-  // up (GAS_ONE): with less than a particle round it there is no gas to push
-  void gasMeet () {
+  // up (GAS_ONE): with less than a particle round it there is no gas to push. Gives what it found, for the
+  // loop that moves the particle
+  Gas gasMeet () {
+    Gas gas = noGas();
     vec3 from;
     vec3 velocity;
     vec3 toSecond;
     float shadow;
     float seenScale;
     gasStand(place, drift.xyz, from, velocity, toSecond, shadow, seenScale);
-    if (!gasOfMain(from, toSecond)) return;
+    if (!gasOfMain(from, toSecond)) return gas;
     vec3 right;
     vec3 up;
     gasPlane(right, up);
     // The loops' pieces push along the same plane (gasPush), which is laid out here once a frame
-    gasRight = right;
-    gasUp = up;
+    gas.right = right;
+    gas.up = up;
     vec2 spot = vec2(dot(from, right), dot(from, up)) / shadow;
     vec4 means;
     float mass;
-    if (!gasAt(spot, means, mass)) return;
-    gasGrade = vec2(means.z - 2.0 * mass, means.w) * (u_gas.y * u_gas.y / (mass + GAS_ONE));
-    if (u_gas.x <= 0.0) return;
+    if (!gasAt(spot, means, mass)) return gas;
+    gas.grade = vec2(means.z - 2.0 * mass, means.w) * (gas_pressure * gas_pressure / (mass + GAS_ONE));
+    if (gas_collisions <= 0.0) return gas;
     float radii = length(spot);
     vec2 away = spot / radii;
     vec3 outward = right * away.x + up * away.y;
     vec3 around = up * away.x - right * away.y;
     vec3 toMean = outward * (means.x * shadow - dot(velocity, outward)) + around * (means.y * radii * shadow - dot(velocity, around));
     drift.xyz += toMean * (gasShare(radii) / seenScale);
+    return gas;
   }
 
   // Pressure: the push on a particle of the gas that stands "from" off the main hole, per 60 Hz frame
@@ -177,14 +213,14 @@ ${GAS_GLSL}
   // sound speed Pressure times the speed of a circular orbit there, whose square over the distance is the
   // orbit's turn squared times the distance: the hole's pull there, times Pressure squared, times the
   // change of the logarithm of the density per e-fold of the distance and per radian round the hole, down
-  // the density. The change is the one the frame found (gasGrade) and the plane the one it laid out (gasRight,
-  // gasUp); the pull and the directions in the plane are the piece's own
-  vec3 gasPush (vec3 from, float shadow) {
-    vec2 spot = vec2(dot(from, gasRight), dot(from, gasUp)) / shadow;
+  // the density. The change is the one the frame found and the plane the one it laid out ("gas"); the pull
+  // and the directions in the plane are the piece's own
+  vec3 gasPush (Gas gas, vec3 from, float shadow) {
+    vec2 spot = vec2(dot(from, gas.right), dot(from, gas.up)) / shadow;
     float radii = max(length(spot), 0.000001);
     vec2 away = spot / radii;
-    vec2 push = (away * gasGrade.x + vec2(-away.y, away.x) * gasGrade.y) * (-gasTurnSq(radii) * radii * shadow);
-    return gasRight * push.x + gasUp * push.y;
+    vec2 push = (away * gas.grade.x + vec2(-away.y, away.x) * gas.grade.y) * (-gasTurnSq(radii) * radii * shadow);
+    return gas.right * push.x + gas.up * push.y;
   }
 `
 
@@ -203,12 +239,8 @@ export const gasCensusVertexShaderSource = `#version 300 es
   in vec4 a_place;
   in vec4 a_drift;
   in vec3 a_look;
-  uniform vec4 u_step[${STEP_VECTOR_COUNT}];
-  uniform vec4 u_gas;   // as the step reads it
-
-${STEP_DEFINES}
-  // The least claim a shape has on a particle
-  const float CLAIMED = 1.0;
+${STEP_NUMBERS_GLSL}
+${KINDS_GLSL}
   out vec4 v_sums;   // what it adds to a cell at whose middle it stands
   out vec2 v_at;     // where it stands in the map, in texels from the target's corner
 ${GAS_GLSL}
@@ -264,8 +296,7 @@ export const gasMeansFragmentShaderSource = `#version 300 es
   precision highp float;
   precision highp int;
   uniform highp sampler2D u_gasSums;
-  uniform vec4 u_gas;   // as the step reads it
-  out vec4 means;
+${GAS.glsl}  out vec4 means;
 
   const int GAS_SIDE = ${GAS_SIDE};
   const float GAS_CELL = 6.2831853 / float(GAS_SIDE);
@@ -287,7 +318,7 @@ export const gasMeansFragmentShaderSource = `#version 300 es
     if (second) at.x -= GAS_SIDE;
     vec4 here = sumsAt(at.x, at.y);
     // The cells round this one are read for the mass and its change, which only Pressure pushes by
-    if (u_gas.y <= 0.0) {
+    if (gas_pressure <= 0.0) {
       means = vec4(here.a > 0.0 ? here.g / here.a : 0.0, here.a > 0.0 ? here.b / here.a : 0.0, 0.0, 0.0);
       return;
     }

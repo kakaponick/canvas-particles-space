@@ -12,8 +12,12 @@ export const DRAWN_GLSL = `  // A number in [0, 1) drawn from a word
   }
 `
 
-// The sequence of this particle in this step; it reads "seed", which main sets
-export const CHANCE_GLSL = `  // The next number in [0, 1) of the sequence kept in "word"
+// The sequence of this particle in this step, and the numbers that are its own
+export const CHANCE_GLSL = `  uniform uint u_tick;   // the step's own number, mixed with the scene's seed
+  // Where this particle's sequence stands in this step: main starts it from the particle's number and u_tick
+  uint seed;
+
+  // The next number in [0, 1) of the sequence kept in "word"
   float nextOf (inout uint word) {
     word = word * 747796405u + 2891336453u;
     return drawn(word);
@@ -23,10 +27,8 @@ export const CHANCE_GLSL = `  // The next number in [0, 1) of the sequence kept 
   float chance () {
     return nextOf(seed);
   }
-`
 
-// A particle's own numbers
-export const OWN_GLSL = `  // Numbers in [0, 1) of this particle alone, the same in every step, each from a word of its own: its own
+  // Numbers in [0, 1) of this particle alone, the same in every step, each from a word of its own: its own
   // light (Light Spread), its own width (Size Spread) and its own pace of pulsing (Pulse)
   float ownLight () {
     return drawn(uint(gl_VertexID) * 2654435761u + 2654435769u);

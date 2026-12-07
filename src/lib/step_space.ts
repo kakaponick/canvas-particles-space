@@ -1,6 +1,7 @@
 // The loop of the field's step in space (3D), stepSpace, which field_step.ts joins: the holes are points
 // of the scene and the camera sees each particle through its pose. A law of the particles stands here and
-// in step_flat.ts
+// in step_flat.ts. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to fill
+// (step_record.ts)
 
 export const SPACE_GLSL = `  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
   // sphere of Gravity Reach, the orbital force turns particles round the swirl's axis (the line of flight,
@@ -10,7 +11,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
   // speed, and the new speed moves it. The other order, a pull taken where the old speed would have carried
   // it, points a little behind the hole for anything going round it and takes its angular momentum as a
   // friction would: a circular orbit three radii out fell in within one turn
-  void stepSpace () {
+  void stepSpace (Gas gas, inout Stepped did) {
     float pivot = s_holeDepth;
     float worldPerPixel = pivot / s_focal;
     vec2 vanish = vec2(s_vanishX, s_vanishY);
@@ -24,12 +25,12 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     if (s_expansion != 0.0 && !orbiting) {
       at = expanded(at);
       if (expandedOut(at)) {
-        reborn = 1;
+        did.reborn = 1;
         return;
       }
     }
     if (at.z <= 0.0 || (s_speed < 0.0 && at.z > s_farZ)) {
-      reborn = 1;
+      did.reborn = 1;
       return;
     }
 
@@ -110,7 +111,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       }
 
       // Gas pushes from where it is dense to where it is thin (Pressure)
-      if (byMain && gasGrade != vec2(0.0)) force += gasPush(at - hole, radius);
+      if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, at - hole, radius);
 
       // The piece it takes, in its own time: the kick, then the move at the speed the kick left
       float piece = left;
@@ -183,9 +184,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
       if (taken == 1) {
         if (s_ringFed > 0.5) deposit = vec3(ringAt.xy, s_ringCaptureEnergy);
-        reborn = 2;
-        horizonAt = hole;
-        horizonRadius = capture;
+        did.reborn = 2;
+        did.horizonAt = hole;
+        did.horizonRadius = capture;
         return;
       }
       float skim = radius * s_ringSkimReach;
@@ -197,9 +198,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
       if (taken == 2) {
         if (companionFed) deposit = vec3(ringAt.xy, -s_ringCaptureEnergy);
-        reborn = 2;
-        horizonAt = second;
-        horizonRadius = secondCapture;
+        did.reborn = 2;
+        did.horizonAt = second;
+        did.horizonRadius = secondCapture;
         return;
       }
       float skim = secondRadius * s_ringSkimReach;
@@ -223,7 +224,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         }
       }
       if (length(at - hole) > (tied ? s_jetLength : s_orbitEscape) * radius) {
-        reborn = 1;
+        did.reborn = 1;
         return;
       }
     }
@@ -236,8 +237,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // Its stroke, from where it stood through the camera of the frame before to where it stands through this
     // one, and its own move on the screen
     vec3 seenTo;
-    float own;
-    if (!seenStroke(was, was, at, seenTo, own)) return;
+    if (!seenStroke(was, was, at, did, seenTo)) return;
 
     // Straight on, the ends of the column are the far end and the camera itself, as in the flat loop; the
     // more the camera turns away from that, the more they fade, over a share of Field Depth
@@ -249,14 +249,14 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     }
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance
     if (hasHole && s_redshift > 0.0) {
-      shown *= climbed(length(at - hole), radius);
-      if (hasSecond) shown *= climbed(length(at - second), secondRadius);
+      shown *= climbed(length(at - hole), radius, did.shift);
+      if (hasSecond) shown *= climbed(length(at - second), secondRadius, did.shift);
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole; what the
     // magnetic field has lifted off the disc shines by its own motion alone
     if (orbiting && !tied && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
-      shown *= heated(discHeat(cooler ? length(at - second) : length(at - hole), cooler ? secondRadius : radius));
+      shown *= heated(discHeat(cooler ? length(at - second) : length(at - hole), cooler ? secondRadius : radius), did.shift);
     }
     // and shifted by its own motion as the camera sees it, the speed it keeps and the turn of space that
     // carries it: the side of an orbit coming toward the camera bluer and brighter, the side going away
@@ -266,13 +266,14 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       vec3 seenVelocity = vec3(dot(u_pose[0].xyz, moving), dot(u_pose[1].xyz, moving), dot(u_pose[2].xyz, moving));
       float shift = dopplerShift(seenVelocity, -normalize(seenTo), light);
       shown *= exp2(s_beam * shift);
-      strokeShift += shift * s_shiftTint;
+      did.shift += shift * s_shiftTint;
     }
-    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(seenTo.z);
-    strokeLook = vec2(min(seenTo.z / s_farZ, 1.0), shown);
+    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(seenTo.z, did.shift);
+    did.farShare = min(seenTo.z / s_farZ, 1.0);
+    did.shown = shown;
     // A blast reveals the field by the true distance from it, which happened at the hole's depth
     // where the flat view shows it, in CSS pixels at that depth
     vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, pivot);
-    strokeMeasure = vec2(own, length(at - blast) / worldPerPixel);
+    did.fromBlast = length(at - blast) / worldPerPixel;
   }
 `

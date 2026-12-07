@@ -69,7 +69,7 @@ const JOINTS = {
   'particle_renderer.ts': 'draws both (G7 cuts it into parts)',
   'composite_shader.ts': 'the composite pass: its parts, laws and show, round main',
   'webgl_shaders.ts': 'the lens and the bodies beside the sky, the title\'s dust and the film look (G7 cuts it into parts)',
-  'field_step.ts': 'the step\'s laws beside the shape and the stroke (G4 cuts it into parts)',
+  'field_step.ts': 'the step\'s main and the join of its parts: the laws beside the shape and the stroke',
   'field_feedback.ts': 'runs the step, and counts the field for the gas and for a shape'
 }
 

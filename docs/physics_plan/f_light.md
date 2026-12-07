@@ -59,7 +59,7 @@ Sources: light 2.3; `docs/scene.md`, "The image".
      table's branch for the angle 2 pi - psi. The stamp's pass is measured, at 24 000 and at 200 000.
   2. Image Reach as far as the field: the table goes over into the thin lens by itself. Matter is then
      never read as sky, and the band behind the holes (`behindShare`, `frontDepth`, `ownShare`) has
-     nothing left to decide. This step removes code; take it with G4.
+     nothing left to decide. This step removes code, from `stroke` (`step_stroke.ts`).
 - **Done when.** A still of matter in orbit at 4 radii, seen from 20 degrees above its plane, Traced Disc
   off: the far side arches over the shadow and a thin second arc lies under it.
 

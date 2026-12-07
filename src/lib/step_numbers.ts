@@ -1,8 +1,38 @@
-// The numbers the field's step is handed (field_step.ts): one list gives the order they go up in
-// (fillStepNumbers), how many vec4s they fill and the name each is read by in the shader (STEP_DEFINES),
-// and the compiler holds the list against StepSettings. A new numeric setting of the step is a name in
-// STEP_KEYS, read as s_<name>, with its resting value in createStepSettings (particle_simulation.ts)
+// The numbers the field's step is handed (field_step.ts), each read in the shader by a name.
+// The step's own numbers are one list, STEP_KEYS: it gives the order they go up in (fillStepNumbers), how
+// many vec4s they fill and the name each is read by, s_<name>, and the compiler holds it against
+// StepSettings. A new numeric setting of the step is a name there, with its resting value in
+// createStepSettings (particle_simulation.ts).
+// An effect's own numbers, sent only while it is on, go up packed into a uniform of their own, and that is
+// a list too (packed): the part that reads the uniform names its numbers once, and from that one list come
+// each number's place among the floats sent, its name in the shader and the uniform's declaration. So no
+// component is told by a comment alone, and the order sent cannot part from the order read.
 import type { StepSettings } from './particle_simulation'
+
+// A uniform of numbers packed four to a vec4, as its one list of names gives it
+export interface Packed<Key extends string> {
+  // Each number's place among the floats that go up
+  slot: Readonly<Record<Key, number>>
+  // How many floats go up: whole vec4s, the last padded with zeros
+  floats: number
+  // Each number by its name in the shader, <prefix>_<name>: a component of its vec4
+  defines: string
+  // The uniform's declaration and those names, for a shader that declares the uniform itself
+  glsl: string
+}
+
+/**
+ * The uniform `uniform`, a vec4 or an array of them, whose numbers are `keys` in the order they go up, each
+ * read in the shader as `prefix`_<key>.
+ */
+export function packed<Key extends string> (uniform: string, prefix: string, keys: readonly Key[]): Packed<Key> {
+  const slot = {} as Record<Key, number>
+  keys.forEach((key, at) => { slot[key] = at })
+  const vectors = Math.ceil(keys.length / 4)
+  const component = (at: number) => `${uniform}${vectors > 1 ? `[${at >> 2}]` : ''}.${'xyzw'[at & 3]}`
+  const defines = keys.map((key, at) => `#define ${prefix}_${key} ${component(at)}`).join('\n')
+  return { slot, floats: vectors * 4, defines, glsl: `  uniform vec4 ${uniform}${vectors > 1 ? `[${vectors}]` : ''};\n${defines}\n` }
+}
 
 // The step's numbers the shader reads, in the order they are handed over: the settings of the step by
 // their own names, then what is worked out from them once a step. They go up four to a vec4 (u_step): a
@@ -22,9 +52,11 @@ const STEP_KEYS = [
   'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstSpread', 'burstSeed'
 ] as const satisfies readonly (keyof StepSettings)[]
 const DERIVED_KEYS = ['hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance'] as const
-const STEP_NAMES: readonly string[] = [...STEP_KEYS, ...DERIVED_KEYS]
+const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS])
 // The vec4s they fill, the last one padded with zeros
-export const STEP_VECTOR_COUNT = Math.ceil(STEP_NAMES.length / 4)
+export const STEP_VECTOR_COUNT = STEP.floats / 4
+// u_step as a shader that reads the step's numbers declares it, and each number by its name
+export const STEP_NUMBERS_GLSL = STEP.glsl
 
 const finite = (value: number) => (Number.isFinite(value) ? value : 0)
 
@@ -37,15 +69,12 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   for (let i = 0; i < STEP_KEYS.length; i++) out[i] = finite(settings[STEP_KEYS[i]])
   const flat = settings.holeX === settings.holeX && settings.holeY === settings.holeY
   const inSpace = settings.holeWorldX === settings.holeWorldX && settings.holeWorldY === settings.holeWorldY && settings.holeWorldZ === settings.holeWorldZ
-  let slot = STEP_KEYS.length
-  out[slot++] = settings.holeRadius > 0 && (settings.threeD > 0 ? inSpace : flat) ? 1 : 0
-  out[slot++] = settings.ringEnergy ? 1 : 0
-  out[slot++] = settings.revealRadius < Infinity ? 1 : 0
+  const at = STEP.slot
+  out[at.hasHole] = settings.holeRadius > 0 && (settings.threeD > 0 ? inSpace : flat) ? 1 : 0
+  out[at.ringFed] = settings.ringEnergy ? 1 : 0
+  out[at.revealing] = settings.revealRadius < Infinity ? 1 : 0
   // Whether the field keeps any of the speed the holes give it (Inertia above 0)
-  out[slot++] = settings.inertia > 0 && settings.frameScale > 0 ? 1 : 0
-  out[slot++] = spawnRadius
-  out[slot++] = speedVariance
+  out[at.inertial] = settings.inertia > 0 && settings.frameScale > 0 ? 1 : 0
+  out[at.spawnRadius] = spawnRadius
+  out[at.speedVariance] = speedVariance
 }
-
-// Each number by its name in the shader: a component of its vec4
-export const STEP_DEFINES = STEP_NAMES.map((name, slot) => `#define s_${name} u_step[${slot >> 2}].${'xyzw'[slot & 3]}`).join('\n')

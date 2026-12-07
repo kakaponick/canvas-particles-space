@@ -33,7 +33,10 @@ CLAUDE.md holds the rules; these are the ones the packages meet most.
 
 Where a `Done when` gets its numbers: `pnpm test`, `node scripts/lab.mjs` (A3),
 `window.space.measure()` (`node scripts/measure.mjs` reads it from a shell), or a tracer still (the
-`space-scene` skill). Until A3 lands, the step is run by `step_lab.js` through chrome-devtools.
+`space-scene` skill). Until A3 lands, the step is run by `step_lab.js` through chrome-devtools. A package
+that moves the step's text and is to move no number proves it from the shell: `node scripts/step_hash.mjs`
+(the same text) or `node scripts/step_pair.mjs same` (the same bytes written, and each text's time a step;
+`compile` for the cold compile).
 
 "A law of A2" in a package is a law of `pnpm test`: a file of `scripts/laws/` holds its subject's, and
 the header of `scripts/laws.mjs` says how one is written. A law the engine does not keep yet may stand
@@ -87,8 +90,11 @@ its date, by whoever receives it.
 ## Order
 
 A first: it changes no picture, needs no decision, and gives every later package its numbers. The
-cuts that change nothing (the first step of G4 and of G7) next, before E and F edit the same files. Then
+cuts that change nothing (the first step of G6 and of G7) next, before E and F edit the same files. Then
 B, in any order. Packages that edit one file take turns; the rest run side by side.
+
+The step's cut is in: `field_step.ts` joins the shader from its parts (`src/lib/step_*.ts`), and its header
+maps each function to its part. A row below that names `field_step.ts` edits the part its symbol lies in.
 
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
@@ -138,9 +144,9 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | F8 | The sheet is a true embedding at one setting | A3 | `webgl_shaders.ts` (`SHEET_GLSL`) |
 | **`g_structure.md`** | | | |
 | G1 | One engine: flat is the 3D camera straight on | Q3 | `field_step.ts`, `scene.ts`, `webgl_shaders.ts` |
-| G2 | The bodies are a list | G4's cut | `field_step.ts`, `webgl_shaders.ts` |
-| G3 | A particle's kind has a name | G4's cut | `field_step.ts` |
-| G4 | The step in parts: motion, light, picture | | `field_step.ts` |
+| G2 | The bodies are a list | | `step_laws.ts`, `step_flat.ts`, `step_space.ts`, `webgl_shaders.ts` |
+| G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
+| G4 | The step reads the sheet's uniforms by name | G7 | `step_sheet.ts` |
 | G5 | What is a show leaves the laws | G4, G7, G6; Q4 for a removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
 | G7 | The composite in parts; uniforms and units by name | | `webgl_shaders.ts`, `particle_renderer.ts` |

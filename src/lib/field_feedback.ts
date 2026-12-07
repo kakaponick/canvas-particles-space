@@ -19,7 +19,8 @@ import {
   FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
   fillPalette, fillStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
   ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
-  shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource
+  shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource,
+  GAS_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, fillGas, fillPaletteSize, fillRide, fillShape
 } from './field_step'
 
 // The texture unit the ring's light from the field keeps
@@ -352,7 +353,11 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   const censusRows = censusTarget(SHAPE_ROWS_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, 1, gl.RG32F)
   const tally = censusTarget(SHAPE_TALLY_TEXTURE_UNIT, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RGBA32F)
   gl.activeTexture(gl.TEXTURE0)
-  const shapeNumbers = new Float32Array(32)
+  // The packed uniforms' numbers as they go up, each filled by the part of the step that names them
+  const shapeNumbers = new Float32Array(SHAPE_FLOATS)
+  const gasNumbers = new Float32Array(GAS_FLOATS)
+  const rideNumbers = new Float32Array(RIDE_FLOATS)
+  const paletteSize = new Float32Array(PALETTE_SIZE_FLOATS)
   let shapeHeldSent = -1
   // The share the shape held and how far from A to B it stood at the step before, which tell the step what it
   // comes to hold this step (main in field_step.ts)
@@ -478,39 +483,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     sendPlaces(0, shape.a)
     sendPlaces(1, shape.b)
     gl.activeTexture(gl.TEXTURE0)
-    const n = shapeNumbers
-    n[0] = shape.held
-    n[1] = shape.morph
-    n[2] = shape.stagger
-    n[3] = shape.shuffle
-    n[4] = shape.centerX
-    n[5] = shape.centerY
-    n[6] = shape.scale
-    n[7] = shape.face
-    n[8] = shape.turnCos
-    n[9] = shape.turnSin
-    n[10] = shape.rate
-    n[11] = shape.damping
-    n[12] = shape.spread
-    n[13] = shape.stir
-    n[14] = shape.stirRate
-    n[15] = shape.timeBefore
-    n[16] = shape.a ? shape.a.count : 0
-    n[17] = shape.b ? shape.b.count : 0
-    n[18] = shape.a ? shape.a.cell : 0
-    n[19] = shape.b ? shape.b.cell : 0
-    n[20] = shape.depth
-    n[21] = shape.stirSpread
-    n[22] = shape.stirRateSpread
-    n[23] = shape.clockwise
-    n[24] = shape.reach
-    n[25] = shape.a ? shape.a.aspect : 1
-    n[26] = shape.b ? shape.b.aspect : 1
-    n[27] = shape.core
-    n[28] = heldBefore
-    n[29] = morphBefore
-    n[30] = shape.share
-    gl.uniform4fv(stepUniforms.shape, n)
+    fillShape(shapeNumbers, shape, heldBefore, morphBefore)
+    gl.uniform4fv(stepUniforms.shape, shapeNumbers)
     shapeHeldSent = shape.held
     const claims = shape.held !== heldBefore || shape.morph !== morphBefore
     heldBefore = shape.held
@@ -558,19 +532,22 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       paletteSent = input.palette
       const colors = fillPalette(paletteNumbers.fill(0), input.palette)
       gl.uniform4fv(stepUniforms.palette, paletteNumbers)
-      gl.uniform2f(stepUniforms.paletteSize, colors, input.palette.totalWeight)
+      fillPaletteSize(paletteSize, colors, input.palette.totalWeight)
+      gl.uniform4fv(stepUniforms.paletteSize, paletteSize)
     }
     gl.uniform1ui(stepUniforms.tick, (Math.imul(input.fieldSeed | 0, 0x9e3779b1) + input.fieldTick) >>> 0)
     // Particles on Sheet: the surface and the pose it is seen through, which the matter on it is drawn on
     const sheet = settings.sheet
     if (settings.ride > 0) {
-      gl.uniform4f(stepUniforms.ride, settings.ride, Math.max(settings.rideDepth, 0.001), sheet.unit, sheet.shared)
+      fillRide(rideNumbers, settings.ride, Math.max(settings.rideDepth, 0.001), sheet.unit, sheet.shared)
+      gl.uniform4fv(stepUniforms.ride, rideNumbers)
       gl.uniform4f(stepUniforms.rideShape, sheet.rideSoft, sheet.rideFar, sheet.rideWave, sheet.rideCut)
       gl.uniform3fv(stepUniforms.equator, sheet.equator)
       sendSheet(setUniform4, stepUniforms, sheet)
       rideOff = false
     } else if (!rideOff) {
-      gl.uniform4f(stepUniforms.ride, 0, 1, 1, 0)
+      fillRide(rideNumbers, 0, 1, 1, 0)
+      gl.uniform4fv(stepUniforms.ride, rideNumbers)
       rideOff = true
     }
     // The field round the shape is counted only for a step that may claim some of it
@@ -584,12 +561,14 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     if (gassy) {
       takeGas(count, collisions, pressure)
       if (collisions !== gasCollisionsSent || pressure !== gasPressureSent) {
-        gl.uniform4f(stepUniforms.gas, collisions, pressure, 1, 0)
+        fillGas(gasNumbers, collisions, pressure, true)
+        gl.uniform4fv(stepUniforms.gas, gasNumbers)
         gasCollisionsSent = collisions
         gasPressureSent = pressure
       }
     } else if (gasCollisionsSent !== 0 || gasPressureSent !== 0) {
-      gl.uniform4f(stepUniforms.gas, 0, 0, 0, 0)
+      fillGas(gasNumbers, 0, 0, false)
+      gl.uniform4fv(stepUniforms.gas, gasNumbers)
       gasCollisionsSent = 0
       gasPressureSent = 0
     }
@@ -627,7 +606,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     mapPressureSent = pressure
     gl.useProgram(gasCensusProgram)
     gl.uniform4fv(gasUniforms.step, numbers)
-    if (told) gl.uniform4f(gasUniforms.gas, collisions, pressure, 1, 0)
+    if (told) {
+      fillGas(gasNumbers, collisions, pressure, true)
+      gl.uniform4fv(gasUniforms.gas, gasNumbers)
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, gasSums.framebuffer)
     gl.viewport(0, 0, GAS_SIDE + 2, GAS_SIDE)
     gl.clearColor(0, 0, 0, 0)
@@ -642,7 +624,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     // The map's second half and the change of the mass are Pressure's: with none, neither is made
     gl.viewport(0, 0, pressure > 0 ? GAS_SIDE * 2 : GAS_SIDE, GAS_SIDE)
     gl.useProgram(gasMeansProgram)
-    if (told) gl.uniform4f(gasUniforms.means, collisions, pressure, 1, 0)
+    if (told) gl.uniform4fv(gasUniforms.means, gasNumbers)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)

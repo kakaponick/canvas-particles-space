@@ -289,7 +289,9 @@ src/
 ├── lib/
 │   ├── scene.ts                 # The scene apart from the page: one frame from its inputs
 │   ├── particle_simulation.ts   # The particle field as it is born, and the numbers a step is given
-│   ├── field_step.ts            # The field's step, a vertex shader: flat and in 3D
+│   ├── field_step.ts            # The field's step, a vertex shader: its door, its main and the join of its parts
+│   ├── step_*.ts                # The step's parts: the laws, the loops (flat, 3D, the sheet, a shape), the gas,
+│   │                            # the magnetic field, births, light, the stroke, its numbers and the record
 │   ├── field_feedback.ts        # The field's buffers on the graphics card, the step's pass, the ring's light
 │   ├── camera_pose.ts           # The 3D camera: where it stands and looks
 │   ├── particle_renderer.ts     # WebGL passes: trails, particles, orbits, composite, space sheet

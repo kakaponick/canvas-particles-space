@@ -2,9 +2,27 @@
 // stepSheet call them). Newton's pull of a hole and how it falls with distance, the speed of light that
 // follows from it, relativity's term, a circular orbit's speed, the rate of a body's own clock, the turn
 // of space round a spinning hole and Inertia; then Expansion, space growing between the flight's matter.
-// Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing
+// Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
+// holds for any body is written here once, for a hole whose shadow's radius it is handed
+import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
-export const LAWS_GLSL = `  // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
+export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radii in the radius of the shadow, as the orbiting stars
+  // count them, and the last stable orbit and the photon sphere in Schwarzschild radii
+  const float SHADOW_RADII = ${SHADOW_RADII};
+  const float LAST_ORBIT = ${LAST_ORBIT.toFixed(1)};
+  const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
+  // The most pieces a frame of a particle that keeps its speed is stepped in off the sheet (a bound the
+  // shader's time holds), and the share of its distance from the nearer hole a piece may carry it
+  const int FIELD_STEPS = 8;
+  const float FIELD_PIECE = 0.1;
+  // A kept speed below a hundredth of a scene unit a second (squared, per 60 Hz frame) is let go
+  const float SPEED_FLOOR_SQ = ${((0.01 / 60) ** 2).toExponential(6)};
+  // Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side,
+  // and, while space shrinks, within this share of Field Depth of the middle it shrinks toward
+  const float EXPANSE_SIDE = 1.0;
+  const float EXPANSE_MIDDLE = 0.02;
+
+  // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
   // Falloff 2, Newton's law, and the power the knob names otherwise
   float pullFall (float ratioSq) {
     return s_gravityFalloff == 2.0 ? ratioSq : pow(ratioSq, 0.5 * s_gravityFalloff);
@@ -95,9 +113,8 @@ export const LAWS_GLSL = `  // How the pull falls with distance, from the square
     float gain = (1.0 - keep) / (1.0 - s_inertia);
     return vec3(keep, gain, gain / max(span, 0.000001));
   }
-`
 
-export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same share of every distance a second, so the flight's matter
+  // Expansion: space itself grows, by the same share of every distance a second, so the flight's matter
   // moves apart and from any place the rest recedes at a speed that goes as its distance, Hubble's law.
   // It is drawn from the point the camera circles, the middle of the field at the hole's depth: "p" is
   // carried away from there by the share space grew this step (toward it while space shrinks). Matter in

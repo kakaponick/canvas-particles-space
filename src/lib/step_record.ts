@@ -1,5 +1,8 @@
 // A particle's record in the field's two buffers (field_feedback.ts), which the step reads and writes
-// (field_step.ts) and the strokes and the ring's light are drawn from
+// (field_step.ts) and the strokes and the ring's light are drawn from: its size and where its parts lie;
+// its kind read off a record on the main thread (fieldKind); what tells a kind in the shader (KINDS_GLSL,
+// one text for the step and the censuses); and the record in the step's shader (RECORD_GLSL), with what a
+// loop hands on for the stroke and the rebirth (Stepped)
 
 // A particle's record in the buffer, in floats: its state (place and speed multiplier; kept speed and
 // alpha; pulse phase, the claim a shape has on it and colour), then what it draws this frame (the stroke's ends, its width,
@@ -37,8 +40,8 @@ export const FIELD_KINDS = ['flight', 'orbit', 'debris', 'sheet', 'line', 'shape
 export type FieldKind = typeof FIELD_KINDS[number]
 
 // The marks the step's shader tells a kind by, as it writes them into the record: the speed share of what
-// lives on the sheet and the most of what the magnetic field holds (SHEET_PLACE and LINE_PLACE of
-// field_step.ts), and the least claim of a shape (CLAIMED of step_claim.ts)
+// lives on the sheet and the most of what the magnetic field holds, and the least claim of a shape
+// (SHEET_PLACE, LINE_PLACE and CLAIMED of KINDS_GLSL below)
 const SHEET_SHARE = -2
 const LINE_SHARE = -3
 const CLAIMED = 1
@@ -58,3 +61,80 @@ export function fieldKind (share: number, claim: number): FieldKind {
   if (share <= LINE_SHARE) return 'line'
   return 'debris'
 }
+
+// What tells a particle's kind, one text for the step and the censuses that read the records before it. Its
+// speed share (place.w) is above 0 for the flight, 0 for matter born in orbit and -1 for a torn star's
+// debris, and the marks below stand under those; a shape's claim rides in its look (look.y)
+export const KINDS_GLSL = `  // The speed share that marks a particle living on the sheet (stepSheet): its place is then where it stands
+  // in the main hole's equator, in the hole's radii, and its speed is in those radii per 60 Hz frame
+  const float SHEET_PLACE = -2.0;
+  // What the speed share of matter in orbit or from a torn star is lowered by while the magnetic field
+  // holds it on one of its lines (magnetise), so each stays what it was when the field lets it go: at or
+  // below this, the field holds it. It is made anew past Jet Length
+  const float LINE_PLACE = -3.0;
+  // The speed shares of the gas lie above this and up to 0: 0 is matter born in orbit and -1 a torn star's
+  // debris; below it are what lives on the sheet and what the magnetic field holds on one of its lines
+  const float GAS_LEAST = -1.5;
+  // A claim a shape has on a particle is this plus its rank along the shape's curve, which lies in [0, 1):
+  // the field's particles hold 0 there
+  const float CLAIMED = 1.0;
+`
+
+// The record in the step's shader: what it reads, what the feedback writes, the particle as the step works
+// on it, and what a loop hands on
+export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the particle's own share of the flight speed
+  in vec4 a_drift;   // the sideways speed the holes gave it (x, y, z per 60 Hz frame), its alpha
+  in vec3 a_look;    // pulse phase, the shape's claim on it (CLAIMED plus its rank, 0 the field's), its colour's bytes
+  out vec4 v_place;
+  out vec4 v_drift;
+  out vec3 v_look;
+  out vec4 v_segment;   // the stroke: where it starts and ends, CSS pixels
+  out vec4 v_style;     // its width in CSS pixels, its opacity (0 draws nothing, below 0 its start is in front of the holes), the share of the way along it crosses to the other side (0: it does not), its light's shift (above 0 toward the approaching colour)
+  out vec3 v_deposit;   // light for the photon ring: where round the hole it lands, how much
+
+${KINDS_GLSL}
+  // The particle as the step works on it: main reads its record in, its loop moves it, stroke writes what it
+  // draws, and main writes the record out
+  vec4 place;
+  vec4 drift;
+  vec3 look;
+  vec4 segment;
+  vec4 style;
+  vec3 deposit;
+
+  // What a loop hands on: main hands the loop one to fill, then makes the particle anew by it (rebirth) or
+  // draws its stroke (stroke)
+  struct Stepped {
+    // What became of the particle this step: 0 it flies on, 1 it left the field and is made anew, 2 a horizon
+    // took it and it is made anew outside that horizon. The horizon: in the flat step a circle on the screen,
+    // its centre from the vanishing point and its radius in CSS pixels; in space a sphere, in scene units
+    int reborn;
+    vec3 horizonAt;
+    float horizonRadius;
+    // The stroke a particle that moved is to draw: its ends on the screen and how far each is from the camera
+    // (x its start's, y its end's), CSS pixels seen straight on
+    bool moved;
+    vec2 start;
+    vec2 end;
+    vec2 away;
+    // Its two places round the main hole in the hole's equator, along its two directions and the height off
+    // it, CSS pixels seen straight on, for the sheet
+    vec3 rideFrom;
+    vec3 rideTo;
+    // How far to the far end of the field it is, and the share of its opacity it is shown at
+    float farShare;
+    float shown;
+    // Its own move on the screen and its distance from the blast, both in CSS pixels
+    float own;
+    float fromBlast;
+    // The particle lives on the sheet (stepSheet): its stroke lies on the surface whole
+    bool sheetLaid;
+    // The doublings of the frequency the particle's light is seen shifted by this step, times Doppler Tint
+    float shift;
+  };
+
+  // What a loop is handed: a particle that flies on and has not moved
+  Stepped stood () {
+    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, 0.0, false, 0.0);
+  }
+`
