@@ -125,7 +125,8 @@ Sources: bodies 2.4, 2.5, 2.7; step 2.11.
   substep, or the comment and the doc stop saying "backwards exactly".
 - **Done when.** Laws of A2: a star round the second hole turns its orbit at Schwarzschild's rate for that
   hole's mass; a star aimed at the hole is taken at Black Hole Size 1%; there and back over 1 000 steps
-  at Far Clock 1 returns within 1e-6.
+  at Far Clock 1 returns within 1e-6 (it stands in `scripts/laws/stars.mjs`, waiting for E6: 0.0026 of
+  a radius today).
 
 ### E7. A star is torn where its size and mass say
 

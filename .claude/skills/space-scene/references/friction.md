@@ -215,15 +215,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   gap back at Distance (knobs.md, section 8). Still missing: a live film's wrap restarting the pair.
 - Where: `films/_lab_inspiral.js` of the task, `stepPair` in `src/lib/companion.ts`, `film_in_scene.ts`.
 
-### A circle inside the last stable orbit that would not fall (2026-12-05)
-- Wanted / got: a check in numbers that a star on a circle at 2.9 Schwarzschild radii plunges; started on
-  the exact circle with an inward nudge of a millionth of c, it swung out to 3.24 and back for 200 turns.
-- Cause: the leapfrog's own error at 0.12 rs/c a step acts as a ten-thousandth more angular momentum, and
-  the unstable circle left outward is a bound whirl, not a plunge.
-- Now: test the last stable orbit by taking a thousandth of the angular momentum away: 3.5 then holds
-  (3.447..3.5) and 3.1, 2.9 and 2.5 are taken within four turns, at steps of 0.12 and 0.02 alike.
-- Where: the pulls and the kick of `stepOrbiters` in `src/lib/orbiters.ts`.
-
 ### Reading where a ring stands off a tracer's still (2026-12-05)
 - Wanted / got: the radius of the ring Inertia closes, to test the law of knobs.md section 3 ("Where that
   ring stands") at three inertias; the flat tracers' rings stood a whole radius outside the law's (3.1, 4.1
@@ -462,15 +453,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: `space.mjs check <film>` before `screen.mjs live`; it reads the timeline and draws nothing, so the
   operator still sees the simulation first. Still missing: `live` refusing a film that does not check.
 - Where: `scripts/screen.mjs`, `film()` in `src/lib/film_script.ts`.
-
-### Numbers of a scene module from a Node script (2026-12-05)
-- Wanted / got: `stepOrbiters` and `stepPair` run from a throwaway script outside the repository, as the
-  brief said, with `node --experimental-strip-types`; the modules import each other without extensions,
-  which Node does not resolve, and `pnpm exec esbuild` says the command is not found.
-- Now: bundle the module with the esbuild Vite carries, then import the bundle:
-  `node node_modules/.pnpm/esbuild@*/node_modules/esbuild/bin/esbuild src/lib/orbiters.ts --bundle
-  --format=esm --outfile=<temp>/orbiters.mjs`. Still missing: a script of `scripts/` that does it.
-- Where: any `src/lib` module without the DOM (`orbiters.ts`, `companion.ts`, `random.ts`).
 
 ### Constants of the composite turned into uniforms cost a scene that draws none of them (2026-12-05)
 - Wanted / got: knobs for numbers the composite shader held as constants (how much finer and fainter each

@@ -1,0 +1,96 @@
+// Light past a hole that spins (src/lib/kerr_trace.ts): the Kerr ray against the same ray followed directly
+// (kerrSky in direct.mjs), and the shadow's outline.
+import { kerrSky } from './direct.mjs'
+
+const DEGREE = Math.PI / 180
+
+export default function kerr ({ law }, m) {
+  const { kerrRay, shadowCurve } = m.kerr_trace
+  const { SHADOW_RADII } = m.units
+
+  // The shadow's edge as a camera sees it, the angle from its forward at `samples` directions round it
+  const SAMPLES = 360
+  const edgeOf = (spin, incl, u) => {
+    const edge = new Float32Array(SAMPLES)
+    shadowCurve(spin, incl, u, SAMPLES, edge)
+    return degrees => edge[Math.round(degrees) % SAMPLES]
+  }
+  // The angle between two directions, by their cross product: an arccosine loses a small angle to rounding
+  const between = (a, b) => Math.atan2(
+    Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]),
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  )
+
+  law('A spinning hole\'s ray comes from the direction the ray followed directly does', t => {
+    // A hole of spin 0.9 seen from 30 r_s, 60 degrees off its axis. Ten rays by how far from the camera's
+    // forward they leave, in the shadow's edge that way, and the angle round forward from the way the hole
+    // turns: two within 1% of the edge, on the side that turns toward the camera and the side that turns
+    // away, six farther out, and two that leave facing away from the hole. None is aimed straight above or
+    // below the hole's centre (90 or 270 degrees round): a ray through the spin's axis has lambda 0, which
+    // the engine holds a millionth off it (ELL_FLOOR), and within 1% of the edge that moves the direction
+    // by up to 1e-4 radians
+    const SPIN = 0.9
+    const INCL = 60 * DEGREE
+    const CAMERA = 1 / 30
+    const edge = edgeOf(SPIN, INCL, CAMERA)
+    const RAYS = [
+      [1.01, 0], [1.01, 180], [1.1, 250], [1.3, 30], [1.5, 135], [2, 100], [4, 200], [8, 300]
+    ].map(([share, chi]) => [`${share} of the shadow's edge, ${chi} degrees round`, share * edge(chi), chi * DEGREE])
+    RAYS.push(['150 degrees from forward, 40 round', 150 * DEGREE, 40 * DEGREE], ['100 degrees from forward, 220 round', 100 * DEGREE, 220 * DEGREE])
+    const out = [0, 0, 0]
+    const held = (name, psi, chi, camera) => {
+      const direct = kerrSky(psi, chi, SPIN, INCL, camera)
+      const came = kerrRay(psi, chi, SPIN, INCL, camera, out)
+      t.is(`the ray ${name} comes from the sky for both`, came && direct !== null, true)
+      t.below(`radians between the two directions of the ray ${name}`, between(out, direct), 1e-6)
+    }
+    for (const [name, psi, chi] of RAYS) held(name, psi, chi, CAMERA)
+    // From 3 r_s the shadow is 25 to 58 degrees wide, and a ray that leaves inside its mirror image has no
+    // turning point: the engine steps it, where the ten above are closed forms
+    held('170 degrees from forward, 300 round, from 3 r_s', 170 * DEGREE, 300 * DEGREE, 1 / 3)
+    held('160 degrees from forward, 45 round, from 3 r_s', 160 * DEGREE, 45 * DEGREE, 1 / 3)
+    // Inside the edge a ray came out of the hole
+    for (const chi of [0, 90, 180, 270]) {
+      const psi = 0.99 * edge(chi)
+      t.is(`the ray 0.99 of the edge, ${chi} degrees round, came out of the hole for both`, !kerrRay(psi, chi * DEGREE, SPIN, INCL, CAMERA, out) && kerrSky(psi, chi * DEGREE, SPIN, INCL, CAMERA) === null, true)
+    }
+  })
+
+  law('A Kerr shadow at spin 0 is a circle of sqrt(27) / 2 Schwarzschild radii', t => {
+    // A far camera sees a length b at the angle b / distance, a near one at asin(b u sqrt(1 - u))
+    const CAMERA = 1 / 30
+    const radius = angle => Math.sin(angle) / (CAMERA * Math.sqrt(1 - CAMERA))
+    const still = edgeOf(0, 60 * DEGREE, CAMERA)
+    let least = Infinity
+    let most = 0
+    for (let chi = 0; chi < SAMPLES; chi++) {
+      least = Math.min(least, radius(still(chi)))
+      most = Math.max(most, radius(still(chi)))
+    }
+    t.within('the outline\'s least radius at spin 0, r_s', least, Math.sqrt(27) / 2, 1e-6)
+    t.within('its most', most, Math.sqrt(27) / 2, 1e-6)
+    t.within('SHADOW_RADII, the engine\'s name for it', SHADOW_RADII, Math.sqrt(27) / 2, 1e-12)
+    // The outline a spinning hole's orbits of light give, as the spin goes to nothing: the same circle, moved
+    // across by 2 a sin(incl) G M / c^2, which is a sin(incl) Schwarzschild radii
+    const spin = 1e-3
+    const slow = edgeOf(spin, 60 * DEGREE, CAMERA)
+    const shift = spin * Math.sin(60 * DEGREE)
+    let off = 0
+    for (let chi = 0; chi < SAMPLES; chi++) {
+      const b = radius(slow(chi))
+      const x = b * Math.cos(chi * DEGREE) - shift
+      const y = b * Math.sin(chi * DEGREE)
+      off = Math.max(off, Math.abs(Math.hypot(x, y) - Math.sqrt(27) / 2))
+    }
+    t.below('the farthest the outline at spin 0.001 stands from that circle moved by the spin, r_s', off, 1e-4)
+    // And the rays agree: just outside the circle a ray comes from the sky, just inside it out of the hole
+    const out = [0, 0, 0]
+    let wrong = 0
+    for (let chi = 0; chi < 360; chi += 45) {
+      const at = share => Math.asin(share * Math.sqrt(27) / 2 * CAMERA * Math.sqrt(1 - CAMERA))
+      if (!kerrRay(at(1.001), chi * DEGREE, 0, 60 * DEGREE, CAMERA, out)) wrong++
+      if (kerrRay(at(0.999), chi * DEGREE, 0, 60 * DEGREE, CAMERA, out)) wrong++
+    }
+    t.is('rays of spin 0 on the wrong side of the circle, of 16 a thousandth either side of it', wrong, 0)
+  })
+}

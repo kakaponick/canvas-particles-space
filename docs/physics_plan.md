@@ -31,10 +31,14 @@ CLAUDE.md holds the rules; these are the ones the packages meet most.
 - "Earlier films": a package changes a law or a default outright, and names no film as its cost.
 - `docs/scene.md`: the section of the subsystem, read before the change and corrected by it.
 
-Where a `Done when` gets its numbers: `pnpm test` (A2), `node scripts/lab.mjs` (A3),
-`window.space.measure()` (A4), or a tracer still (the `space-scene` skill). Until A2 and A3 land, a
-main-thread module is run from Node by the recipe of the friction log ("Numbers of a scene module from a
-Node script") and the step by `step_lab.js` through chrome-devtools.
+Where a `Done when` gets its numbers: `pnpm test`, `node scripts/lab.mjs` (A3),
+`window.space.measure()` (A4), or a tracer still (the `space-scene` skill). Until A3 lands, the step is
+run by `step_lab.js` through chrome-devtools.
+
+"A law of A2" in a package is a law of `pnpm test`: a file of `scripts/laws/` holds its subject's, and
+the header of `scripts/laws.mjs` says how one is written. A law the engine does not keep yet may stand
+there already, entered as `waiting` for its package and printed at every run with the engine's number:
+the package's change enters it as a law.
 
 ## The sources
 
@@ -88,7 +92,6 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`a_checks.md`** | | | |
-| A2 | `pnpm test`: the main thread's laws in Node | | `scripts/`, `package.json`, CLAUDE.md |
 | A3 | Shaders compile, mirrors agree, from the shell | | `scripts/` |
 | A4 | `space.measure()`: the scene's state in numbers | | `scene.ts`, `scene_api.ts` |
 | **`b_errors.md`** | | | |
@@ -98,6 +101,7 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 | B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
 | B5 | Light and matter at one radius on the sheet | | `photon_program.ts`, `marks_program.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
+| B8 | Light Front's field holds the delay far from the flash | | `light_front.ts` |
 | **`c_registry.md`** | | | |
 | C1 | A spec says its unit, real value, gate and mode | | `simulation_specs.ts`, `scene_api.ts`, `audit.mjs` |
 | C2 | The Nature preset, made from the specs | C1 | `preset_store.ts` |

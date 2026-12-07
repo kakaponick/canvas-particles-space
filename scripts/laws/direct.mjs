@@ -1,0 +1,223 @@
+// Light followed directly: the paths the engine's closed forms and tables are held against. Each is the
+// textbook's equation stepped by Runge-Kutta's fourth-order rule in short steps, with nothing of the
+// engine's own arithmetic in it, so an agreement is not one text read twice.
+
+// A ray past a hole without spin: u = r_s / r against the angle phi it has swept round the hole obeys
+// u'' + u = 1.5 u^2, with (u')^2 = 1 / b^2 - u^2 + u^3 for the impact parameter b in Schwarzschild radii.
+// One step of `h` radians of the state [u, u'], in place
+export function stepRay (ray, h) {
+  const u = ray[0]
+  const w = ray[1]
+  const k1 = 1.5 * u * u - u
+  const u2 = u + 0.5 * h * w
+  const k2 = 1.5 * u2 * u2 - u2
+  const u3 = u + 0.5 * h * w + 0.25 * h * h * k1
+  const k3 = 1.5 * u3 * u3 - u3
+  const u4 = u + h * w + 0.5 * h * h * k2
+  const k4 = 1.5 * u4 * u4 - u4
+  ray[0] = u + h * w + h * h * (k1 + k2 + k3) / 6
+  ray[1] = w + h * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+}
+
+// Steps of the angle the rays here are followed in: a thousandth of a radian holds u to 1e-12
+const RAY_STEP = 1e-3
+
+/**
+ * 1 / r of the ray that starts at 1 / `u` with the slope `w` = du / dphi, `phi` radians farther round the hole.
+ * Infinity once it is inside the horizon, 0 once it has gone off to infinity.
+ */
+export function rayAt (u, w, phi) {
+  const ray = [u, w]
+  const steps = Math.max(1, Math.ceil(phi / RAY_STEP))
+  const h = phi / steps
+  for (let i = 0; i < steps; i++) {
+    stepRay(ray, h)
+    if (ray[0] >= 1) return Infinity
+    if (ray[0] <= 0) return 0
+  }
+  return ray[0]
+}
+
+/**
+ * The impact parameter of the ray from a camera far away that passes the point at 1 / `u` Schwarzschild
+ * radii, `psi` radians round the hole from the camera's direction, without a turn round the hole: the ray
+ * with u = 0 and u' = 1 / b at the camera, found by halving b. A nearer ray stands nearer the hole at every
+ * angle of its first half turn, so the one that passes the point lies between one that passes inside it and
+ * one that passes outside.
+ */
+export function impactThrough (u, psi) {
+  let inside = 1e-3
+  let outside = 4 * (1 / u + 4)
+  for (let i = 0; i < 60; i++) {
+    const b = 0.5 * (inside + outside)
+    if (rayAt(0, 1 / b, psi) > u) inside = b
+    else outside = b
+  }
+  return 0.5 * (inside + outside)
+}
+
+/**
+ * The slope du / dphi of the ray that leaves a camera at 1 / `u` at the angle `theta` from the direction of
+ * the hole: toward the hole u grows. Its impact parameter is sin(theta) / (u sqrt(1 - u)).
+ */
+export function slopeFrom (u, theta) {
+  return u * Math.sqrt(1 - u) * Math.cos(theta) / Math.sin(theta)
+}
+
+/**
+ * Radians the ray from a camera at 1 / `u`, `theta` from the direction of the hole, sweeps round it before it
+ * is off to infinity; Infinity for one that falls in.
+ */
+export function sweepFrom (u, theta) {
+  const ray = [u, slopeFrom(u, theta)]
+  let phi = 0
+  for (let i = 0; i < 1e6; i++) {
+    const before = ray[0]
+    const slope = ray[1]
+    stepRay(ray, RAY_STEP)
+    if (ray[0] >= 1) return Infinity
+    if (ray[0] <= 0) {
+      // The last stretch, where u runs out: nearly a straight line in phi, so Newton's step lands on it
+      ray[0] = before
+      ray[1] = slope
+      for (let k = 0; k < 4; k++) {
+        const h = -ray[0] / ray[1]
+        stepRay(ray, h)
+        phi += h
+      }
+      return phi
+    }
+    phi += RAY_STEP
+  }
+  return NaN
+}
+
+// A ray past a hole that spins (Kerr), in Boyer-Lindquist's coordinates with M = 1 and the photon's energy
+// 1. It keeps lambda, its angular momentum about the spin's axis, and eta, Carter's constant. In Mino time
+// (d gamma = d affine / Sigma) the radius and the polar angle part: with u = 1 / r,
+//   (u')^2 = 1 + c2 u^2 + c3 u^3 + c4 u^4,  c2 = a^2 - lambda^2 - eta, c3 = 2 (eta + (lambda - a)^2), c4 = -a^2 eta
+//   (theta')^2 = eta + a^2 cos^2 - lambda^2 cot^2
+//   phi' = lambda / sin^2 + a u (2 - a lambda u) / (1 - 2 u + a^2 u^2)
+// and the first two are stepped as second-order equations, u'' and theta'' the halves of those right sides'
+// derivatives, which takes them through their turning points with no sign to choose. u reaches 0, infinity,
+// in a finite Mino time.
+function kerrRates (y, a, lambda, c2, c3, c4, out) {
+  const u = y[0]
+  const sin = Math.sin(y[2])
+  const cos = Math.cos(y[2])
+  out[0] = y[1]
+  out[1] = u * (c2 + u * (1.5 * c3 + 2 * c4 * u))
+  out[2] = y[3]
+  out[3] = cos * (lambda * lambda / (sin * sin * sin) - a * a * sin)
+  out[4] = lambda / (sin * sin) + a * u * (2 - a * lambda * u) / (1 - 2 * u + a * a * u * u)
+}
+
+const k1 = new Float64Array(5)
+const k2 = new Float64Array(5)
+const k3 = new Float64Array(5)
+const k4 = new Float64Array(5)
+const trial = new Float64Array(5)
+function stepKerr (y, h, a, lambda, c2, c3, c4) {
+  kerrRates(y, a, lambda, c2, c3, c4, k1)
+  for (let j = 0; j < 5; j++) trial[j] = y[j] + 0.5 * h * k1[j]
+  kerrRates(trial, a, lambda, c2, c3, c4, k2)
+  for (let j = 0; j < 5; j++) trial[j] = y[j] + 0.5 * h * k2[j]
+  kerrRates(trial, a, lambda, c2, c3, c4, k3)
+  for (let j = 0; j < 5; j++) trial[j] = y[j] + h * k3[j]
+  kerrRates(trial, a, lambda, c2, c3, c4, k4)
+  for (let j = 0; j < 5; j++) y[j] += h * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]) / 6
+}
+
+/**
+ * The direction on the sky the light of a pixel came from, for a camera that does not turn with the hole
+ * (a ZAMO) at 1 / `u` Schwarzschild radii, `incl` radians from the spin's axis, looking at the hole. The pixel
+ * is `psi` from the camera's forward, `chi` round it from the camera's right (the way the hole turns) toward
+ * its up (the north pole). Returns the direction's parts along right, up and forward, or null for a ray that
+ * came out of the hole.
+ *
+ * The photon reaches the camera flying against the pixel's direction. In the camera's frame its momentum is
+ * E (cos psi, sin psi sin chi, -sin psi cos chi) along e_r, e_theta and e_phi, with E = (1 - omega lambda) /
+ * alpha; the frame's legs are sqrt(Delta / Sigma) d_r, d_theta / sqrt(Sigma) and d_phi / w, w = sqrt(A / Sigma)
+ * sin(theta), its lapse alpha = sqrt(Sigma Delta / A) and its turn omega = 2 a r / A. The path is then followed
+ * back in Mino time until u runs out.
+ */
+export function kerrSky (psi, chi, spin, incl, u) {
+  const a = spin
+  const r = 2 / u
+  const si = Math.sin(incl)
+  const ci = Math.cos(incl)
+  const sigma = r * r + a * a * ci * ci
+  const delta = r * r - 2 * r + a * a
+  const big = (r * r + a * a) ** 2 - a * a * delta * si * si
+  const omega = 2 * a * r / big
+  const alpha = Math.sqrt(sigma * delta / big)
+  const width = Math.sqrt(big / sigma) * si
+  const side = -width * Math.sin(psi) * Math.cos(chi) / alpha
+  const lambda = side / (1 + omega * side)
+  const energy = (1 - omega * lambda) / alpha
+  const polar = Math.sqrt(sigma) * energy * Math.sin(psi) * Math.sin(chi)
+  const radial = Math.sqrt(sigma / delta) * energy * Math.cos(psi)
+  const eta = polar * polar + ci * ci * (lambda * lambda / (si * si) - a * a)
+  const c2 = a * a - lambda * lambda - eta
+  const c3 = 2 * (eta + (lambda - a) * (lambda - a))
+  const c4 = -a * a * eta
+  // u, u', theta, theta', phi; dr / d gamma = Delta p_r
+  const y = new Float64Array([1 / r, -delta * radial / (r * r), incl, polar, 0])
+  const rates = new Float64Array(5)
+  const horizon = 1 / (1 + Math.sqrt(1 - a * a))
+  for (let i = 0; i < 1e6; i++) {
+    kerrRates(y, a, lambda, c2, c3, c4, rates)
+    // Back in time, in steps short against whatever moves fastest
+    const h = -2e-3 / (1 + Math.abs(rates[0]) + Math.abs(rates[2]) + Math.abs(rates[4]))
+    if (y[0] + h * rates[0] <= 0) {
+      for (let k = 0; k < 4; k++) stepKerr(y, -y[0] / y[1], a, lambda, c2, c3, c4)
+      const x = Math.sin(y[2]) * Math.cos(y[4])
+      const across = Math.sin(y[2]) * Math.sin(y[4])
+      const z = Math.cos(y[2])
+      return [across, si * z - ci * x, -(si * x + ci * z)]
+    }
+    stepKerr(y, h, a, lambda, c2, c3, c4)
+    if (y[0] >= horizon) return null
+  }
+  return null
+}
+
+/**
+ * Light through a medium whose index depends on the distance from one point alone: a ray of impact parameter
+ * `impact` keeps rho n sin(angle to the radius) = impact, turns at `turn`, where rho n is the impact
+ * parameter, and from there out to the radius `out` sweeps d(angle) = b d(rho) / (rho sqrt(m^2 - b^2)) and
+ * takes dt = m^2 d(rho) / (rho sqrt(m^2 - b^2)), m = rho n. Summed by Simpson's rule over s, rho = turn + s^2,
+ * which takes the turn's square root out of both.
+ */
+export function mediumLeg (index, impact, turn, out, steps = 20000) {
+  const slowness = rho => rho * index(rho)
+  const top = Math.sqrt(out - turn)
+  const h = top / steps
+  let sweep = 0
+  let time = 0
+  for (let k = 0; k <= steps; k++) {
+    const s = k * h
+    const rho = turn + s * s
+    const m = slowness(rho)
+    // sqrt(m^2 - b^2) / s stays finite as s goes to 0: its limit there
+    const root = s < 1e-9
+      ? Math.sqrt((slowness(turn + 1e-7) ** 2 - impact * impact) / 1e-7)
+      : Math.sqrt(Math.max(m * m - impact * impact, 0)) / s
+    const weight = k === 0 || k === steps ? 1 : k % 2 ? 4 : 2
+    sweep += weight * 2 * impact / (rho * root)
+    time += weight * 2 * m * m / (rho * root)
+  }
+  return { sweep: sweep * h / 3, time: time * h / 3 }
+}
+
+/** Where a ray of that impact parameter turns: the radius outside `sphere` at which rho n is the impact parameter. */
+export function mediumTurn (index, impact, sphere) {
+  let lo = sphere
+  let hi = impact * 2 + sphere
+  for (let k = 0; k < 200; k++) {
+    const mid = 0.5 * (lo + hi)
+    if (mid * index(mid) < impact) lo = mid
+    else hi = mid
+  }
+  return 0.5 * (lo + hi)
+}

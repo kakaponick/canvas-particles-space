@@ -1299,7 +1299,8 @@ straight-on (section 11).
   on. `gridDepth` draws the well and does not change the light. The front runs one way, so its delay is
   rs ln(4 rF rP / b²), half of Shapiro's radar echo 2 rs ln(…), which is the round trip, and only while rF
   and rP are far beyond b and the ray bends little (a ray at 1.5 b_c bends past the line through the hole
-  within 2 radii of it): a caption or a check says "one way" and uses that. `node
+  within 2 radii of it): a caption or a check says "one way" and uses that. b is the nearest the straight
+  line between the two places comes to the hole, not the ray's own impact parameter, which is larger. `node
   scripts/light_front_check.mjs <rF> <b>` prints the field, the traced ray and both formulas.
   The lag shows best from straight above (3D `cameraPitch` 0, or the flat mode's `gridTilt` 0) with a
   narrow band: `gridFrontWidth` 1 and `gridCell` 2, its least, framed a few radii round the hole. A second hole is not

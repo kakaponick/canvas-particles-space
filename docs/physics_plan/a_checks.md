@@ -1,41 +1,9 @@
 # A. Checks: a law is a number a script tests
 
-Nothing in the repository tests a law today: `package.json` has no `test`, the build does not compile a
-shader, and an agent reads the physics off pixels. These packages change no picture. They come first
-because every later package names its `Done when` in the numbers they give.
-
-### A2. `pnpm test`: the laws of the main thread, in Node
-
-Sources: registry 3, bodies 3.7, the friction log's "Numbers of a scene module from a Node script".
-
-- **Now.** The modules without the DOM (`orbiters.ts`, `companion.ts`, `ringdown.ts`, `kerr_trace.ts`,
-  `disc_trace.ts`, `ray_image.ts`, `lens_trace.ts`, `light_front.ts`, `photons.ts`, `sheet_marks.ts`,
-  `black_hole_motion.ts`, `random.ts`) state their laws in comments. `scripts/light_front_check.mjs` prints
-  a table with no threshold and no exit code. `docs/scene.md` says the disc is "checked against it in
-  numbers"; no script does.
-- **Target.** `scripts/laws.mjs`, run by a `test` script of `package.json`: it bundles those modules with
-  the esbuild that Vite carries, as `audit.mjs` bundles the registries (its header says how), runs each
-  law against its number and exits 1 on the first that fails, naming the law and both numbers. The row
-  "Changes a law" joins the table of CLAUDE.md, "Checking a change", owing `pnpm test`. The friction entry
-  is deleted: its missing piece exists.
-- **The first laws to hold**, in Schwarzschild radii and the speed of light (GM = 1/2):
-  - A star's orbit of a = 500, e = 0.5 turns by 6 pi GM / (c^2 a (1 - e^2)) = 0.02513 rad a pass, within 1%.
-  - Along a star's orbit the energy u_r^2 / 2 - GM / r + L^2 / (2 r^2) - GM L^2 / r^3 stays within 0.1% of
-    itself over 1000 turns with no drift, and L to rounding. Far Clock 0.
-  - A circular orbit at 2.5, moved 1% inward, crosses r = 1 within 5 turns; one at 4, moved 1% inward,
-    stays outside 3.3 for 50 turns: the last stable orbit stands between them, at 3.
-  - A thousand steps forward and a thousand back return a star within 1e-9 of its place, at Far Clock 0.
-  - The pair closes from a gap a0 to a1 (`pair.gap` times `SHADOW_RADII`) in (a0^4 - a1^4) / (6.4 size
-    (1 + size)) units of r_s / c at Inspiral 1, within 0.1%, the same at `dt` 1/30 and 1/240; its rate
-    holds omega^2 a^3 = (1 + size) / 2.
-  - `RINGDOWN_PHYSICAL_FREQUENCY` and `RINGDOWN_PHYSICAL_DECAY` are the l = 2 mode's, omega M = 0.3737 -
-    0.0890i, with the shadow's radius sqrt(27) M.
-  - `ray_image.ts` against a ray integrated directly, to the 0.03% its section of `docs/scene.md` claims;
-    `disc_trace.ts` and `kerr_trace.ts` against direct integration at ten rays each, one of them within 1%
-    of the shadow's edge; a Kerr shadow at spin 0 is a circle of `SHADOW_RADII`.
-  - Light Front's arrival time against the closed form of the Shapiro delay.
-- **Done when.** `pnpm test` exits 0 in under 20 seconds, and exits 1 when the 3 of the geodesic's term in
-  `stepOrbiters` is made a 2 (tried once, the output quoted in the commit).
+`pnpm test` holds the laws of the main thread (`scripts/laws.mjs`). What runs on the graphics card has
+no check yet: the build does not compile a shader, and an agent reads the field's physics off pixels.
+These packages change no picture. They come first because every later package names its `Done when` in
+the numbers they give.
 
 ### A3. The shaders compile and their mirrors agree, from the shell
 

@@ -87,3 +87,23 @@ Sources: step 2.12, step 2.13, bodies 1.4, light 1.2, light 1.8.
 - The comment over `cosmicWeb`'s call says nothing bends it; it is read along the bent ray. Make one true.
 - **Done when.** Each line above is gone from the code, and `node scripts/lab.mjs mirrors` (A3) or a still
   shows the sheet's matter passing 2 r_s without a jump once the hold is dropped.
+
+### B8. Light Front's field holds the delay far from the flash
+
+Sources: light 2.15, which did not measure the march; `pnpm test` did, and prints the law that waits here.
+
+- **Now.** The fast march of `light_front.ts` converges at the first order, and what it gets wrong is the
+  cone round the flash, by a share of a node's spacing there, with or without the hole. For a flash 10
+  radii from the hole its first light is within 0.04 radii of the ray traced through the medium, and the
+  delay of a ray that passes within 3 radii of the hole is held to 0.7%. For a flash 30 radii away it is
+  up to 0.11 radii early: of the Shapiro delay along a ray 20 radii from the hole (0.46 to 1.08 radii) the
+  field shows 76% to 91%, where the traced ray keeps the closed form to 0.7%. The photons of the same flash
+  are traced rays, so their front and the band part by that much. Twice the nodes each way halve it
+  (0.11, 0.06, 0.03 radii) at two to four times the solve's time (13, 24 and 92 ms a solve, measured
+  beside eleven other agents' work).
+- **Do.** Solve for the delay itself: T is the straight way in the flash's own index plus tau, and the
+  upwind differences are tau's alone (the factored eikonal), so the cone is exact and the march's error is
+  the hole's part only. The nodes, the texture and `arrival` stay as they are.
+- **Done when.** The law of `scripts/laws/light_front.mjs` that waits for B8 holds, the field's delay within
+  2% of r_s ln((rF + rP + D) / (rF + rP - D)) along a ray 20 radii from the hole, and is entered as a law;
+  `light_front_check.mjs` prints a solve no longer than today's.

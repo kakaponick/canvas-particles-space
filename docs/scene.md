@@ -162,13 +162,17 @@ The boundary is a band, not a plane: over Front Depth (`frontDepth`) behind the 
 The layer behind is read as sky infinitely far away, which is nowhere near where light from matter near a hole arrives from. With Ray Image (`rayImage`, 1 the real thing) what stands within Image Reach of a hole by the true distance (`rayReach`, let go over Front Let Go times it) is drawn in front whole, whatever its depth, at its primary image.
 
 - A point r from a Schwarzschild hole, at the angle psi from the direction hole to camera, is seen by the null geodesic through it, u'' + u = 1.5 u^2 with u = r_s / r, which reaches a far camera with an impact parameter b(r, psi): the point stands b from the hole's centre on the picture, on its own side, and the shadow's edge is b = sqrt(27) / 2 r_s.
-- `src/lib/ray_image.ts` finds b in closed form (Carlson's R_F above the photon sphere's impact parameter, a sum for the rays that fall) and tabulates what the lens adds to the straight projection r sin(psi) as a multiple of the weak field's closed form, K / (2 (b0 + sqrt(b0^2 + K))) with K = 2 r r_s (1 - cos psi)^2, over sqrt(r_s / r) and psi: 1 far away, 1.58 at most, so the table has no far edge and goes over into the thin lens by itself; it is checked against rays integrated directly to 0.03%.
+- `src/lib/ray_image.ts` finds b in closed form (Carlson's R_F above the photon sphere's impact parameter, a sum for the rays that fall) and tabulates what the lens adds to the straight projection r sin(psi) as a multiple of the weak field's closed form, K / (2 (b0 + sqrt(b0^2 + K))) with K = 2 r r_s (1 - cos psi)^2, over sqrt(r_s / r) and psi: 1 far away, 1.58 at most, so the table has no far edge and goes over into the thin lens by itself.
 - `rayShift` in `BEHIND_GLSL` reads it (unit 20, half floats, sent before the step the first time it is needed) and moves an end outward along the line on the picture from the hole's centre through its straight projection, the place and the angle taken from the end's place on the picture and its depth (`fromHole`), so the step and every line shader read one text.
 - The camera is the 3D camera's own: the bent ray leaves a camera D away having already turned by what the lens adds over D, so the sum is read a second time that much farther round, from a first guess by the weak lens of a camera at D, and a secant's step gives the place (within 0.01 of a shadow's radius of the ray found directly for a ring 4 radii out seen from 23 radii, 0.08 from 9).
 - A spinning hole takes the same table in the measure of its own outline (`shadowToward`); an end within reach of either of two holes is moved by both.
 - What passes straight behind a hole sweeps round its ring, and a stroke whose two ends the rays move more than a sixth of a turn apart is not drawn (`rayTorn`), since a straight stroke between them would cross the shadow.
 - The rays do not move what a shape holds (its places are laid on the screen), what lives on the sheet or the lattice (diagrams, the lattice bent by its own law).
 - It is light bent by the hole: `advance` gates it by the lens and scales it by Lens Formed (`lensingFormed`).
+
+Checked:
+
+- `pnpm test` holds `rayImpact` against rays integrated directly, u'' + u = 1.5 u^2 stepped from the camera, to 0.03% of b at sixteen points from 1.05 to 50 Schwarzschild radii, and the table as the card reads it to 0.05% of b over 20 000 points.
 
 ### One draw for both layers
 
@@ -195,6 +199,11 @@ The Ray Traced lens (`u_trace.x`) is the one effect that works every pixel (`tra
 - A spinning hole (`u_spin.x` above 0) takes the Kerr ray (`kerrRay`, or `kerrRayFrom` where the sines and cosines are at hand, in `src/lib/kerr_glsl.ts`; its reference is `src/lib/kerr_trace.ts`), and its shadow and ring follow the outline `updateShadowShape` works out when spin, tilt or the camera change.
 - The Horizon Grid (`u_horizonGrid.x`) follows the rays of the shadow back to the horizon (`kerrHorizonFrom`, three rays a pixel there, for the width of its lines).
 - The GPU's `asin` and `sin` lose near-equal differences, so take such a quantity (the ray's remaining fall) from an identity, never by subtracting.
+
+Checked:
+
+- `pnpm test` holds the lens's sweep (`traceSweep`) against the ray followed directly to a millionth of it, and the Kerr ray of `kerr_trace.ts` against Kerr's own, stepped in Mino time, to a millionth of a radian: ten rays of a hole of spin 0.9, two of them within 1% of the shadow's edge, and two that the code steps. At spin 0 the outline is a circle of sqrt(27) / 2 Schwarzschild radii.
+- A ray aimed through the spin's axis has lambda 0, which the code holds a millionth off it (`ELL_FLOOR`): within 1% of the shadow's edge its direction then stands up to 1e-4 radians from the true one.
 
 ### The White Hole
 
@@ -272,6 +281,12 @@ The first is Light Front's arrival-time field (`src/lib/light_front.ts`): a fast
 Changes with it:
 
 - State that must follow every frame of a film, such as where that flash went off, is kept in `advance`, never in the renderer, whose drawing a still or a contact sheet skips on the frames it does not show.
+
+Checked:
+
+- `pnpm test` holds the medium to Shapiro's delay, one way: a ray traced through `frontIndex` 20 radii from the hole lags the straight way D between its ends by r_s ln((rF + rP + D) / (rF + rP - D)) within 2%, which is r_s ln(4 rF rP / b^2) far beyond b, the straight way's nearest to the hole.
+- The march converges at the first order, and what it gets wrong is the cone round the flash. For a flash 10 radii from the hole its first light is within 0.04 radii of the traced ray's, and the delay of a ray that passes within 3 radii of the hole is held to 0.7%, which `pnpm test` holds to 2%.
+- For a flash 30 radii away it is up to 0.11 radii early, a tenth to a quarter of the Shapiro delay of a ray that passes 20 radii out: `pnpm test` prints that as a law that waits (B8).
 
 Gated:
 
@@ -498,6 +513,10 @@ Changes with it:
 
 - The disc uses the lens's camera and pixel-to-ray rule (`u_trace`), so a change to how the Ray Traced lens places its camera or maps a pixel to a ray goes into `discLight` too, and a change to the arithmetic of `discRadii` into `disc_trace.ts`, checked against it in numbers. No check holds either yet (G8).
 
+Checked:
+
+- `pnpm test` holds `disc_trace.ts` itself against the ray followed directly: 1 / r within a millionth at every third of a radian round the hole, for ten rays from 30 Schwarzschild radii, one each side of the shadow's edge within 1% of it.
+
 Gated:
 
 - Off, the flows are drawn as strokes and the pass does none of this.
@@ -512,6 +531,10 @@ Changes with it:
 
 - Whatever places or measures the pair reads `pair.gap`, never the knob; it is copied with the pair for a film's seek.
 
+Checked:
+
+- `pnpm test` holds the pair's clock (`scripts/laws/pair.mjs`): at Inspiral 1 the gap closes from a0 to a1 in (a0^4 - a1^4) / (6.4 Size (1 + Size)) Schwarzschild radii of light's run, the same in frames of 1/30 and of 1/240 s, and the pair turns at omega^2 a^3 = (1 + Size) / 2.
+
 Gated:
 
 - The field's step takes the companion's capture and pull in one block behind `s_companionRadius`; its lens, shadow, ring and spiral wave sit behind `u_companion.z` and `u_pairWave.x`, and the sheet takes its second well and wave from uniforms.
@@ -521,6 +544,10 @@ Gated:
 The merger is the pair's own motion: `stepPair` gives the merged hole's tone and the pair's last angle, and `advance` turns them into `u_holeOval` and a wave that the composite's wave block draws through `u_gravityWaveCenter`, `u_gravityWaveTurn` and `u_pairFront`; a lone hole's ringdown (the Ringdown Clock, `ringing`) stands still.
 
 - The hole a merger leaves spins about the orbit's axis.
+
+Checked:
+
+- `pnpm test` holds a lone horizon's ringing at Wobble Pitch 1 and Wobble Length 1 to the l = 2 mode of a hole without spin, omega M = 0.37367 - 0.08896i, its shadow sqrt(27) M wide.
 
 ### The spiral wave
 
@@ -552,6 +579,11 @@ Gravity is the Schwarzschild geodesic's, exact in the star's proper time: -(GM /
 - The pull is along the radius, so it leaves L as it was and the leapfrog runs backwards exactly, which is how a negative Orbit Speed reverses the orbits.
 - A new orbit's energy and angular momentum come from its two turning points in the effective potential -GM / r + L^2 / (2 r^2) - GM L^2 / r^3 (`spawnOrbiter`); a pass asked for inside (3 + e) / (1 + e) Schwarzschild radii, where no orbit turns back, is given Newton's angular momentum and falls in.
 
+Checked:
+
+- `pnpm test` holds it by the star's own clock (`scripts/laws/stars.mjs`): an orbit of a = 500 Schwarzschild radii and e = 0.5 turns its pericentre by 6 pi GM / (c^2 a (1 - e^2)) a pass within 1%; the energy stays within 0.1% of itself over 1000 turns with no drift, and L to rounding; a circle of 2.5 radii moved 1% inward falls in within 5 turns while one of 4 holds outside 3.3; a thousand frames forward and back return a star to its place.
+- A change to a pull or to the kick is run against them.
+
 ### The spin
 
 The spin acts as the gravitomagnetic field of a spinning mass about the axis as it stands in the scene, in the sense the field's particles are dragged (a turn of the velocity between the two halves of the pulls).
@@ -565,6 +597,10 @@ The second hole pulls by Newton's law from where `advance` places it off the mai
 ### Far Clock
 
 Far Clock (`gravityFarClock`) lengthens each substep by 1 + Far Clock (d tau / dt - 1), d tau / dt = (1 - 1 / r) / sqrt((1 - 1 / r) (1 + u_t^2) + u_r^2) where the substep begins and 0 at the horizon and inside it.
+
+Checked:
+
+- The geodesic's laws are those of the star's own clock. At Far Clock 1 a substep's length follows where it begins, and the leapfrog is no longer its own mirror: the same way back misses its place by 0.003 of a radius, and the energy drifts by 8e-6 of itself in 1000 turns. `pnpm test` prints the way back as a law that waits (E6).
 
 ### Capture is at the horizon's sphere
 
