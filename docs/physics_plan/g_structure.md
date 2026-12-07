@@ -198,8 +198,8 @@ Sources: light 1.2, 1.3; bodies 1.4; registry 4.
   - TypeScript twice: the ray's integrator in `photons.ts` and in `sheet_marks.ts`; `carlsonRF` in three
     places; Gauss's nodes in five; the horizon's rate three times in `advance`.
 - **Target.** What is twice in one language becomes one function or one exported text. What must be in
-  two languages is a row of `MIRRORS` (A3), and the sentence of `docs/scene.md` that says "a change to X
-  goes into Y" names the row.
+  two languages is a mirror, a row of `scripts/mirrors/rows.mjs`, and the sentence of `docs/scene.md`
+  that says "a change to X goes into Y" names the row.
 - **Done when.** Every pair above is one text or one row, and each row fails when one side's constant is
   changed (tried once for each, noted in the commit).
 

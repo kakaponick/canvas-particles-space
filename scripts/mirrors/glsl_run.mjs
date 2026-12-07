@@ -1,0 +1,553 @@
+// A GLSL function run in Node: a reader of the part of GLSL the scene's laws are written in, so a law's
+// text in a shader is worked out with no graphics card and held against its twin (rows.mjs, the mirrors
+// of `pnpm test`). It reads the text cut.mjs cuts out: functions, constants, uniforms (0 unless handed
+// over), floats, ints, bools, vectors of two to four, arrays of floats, `out` parameters, if, for, while,
+// the arithmetic and the built-in functions. What it does not read (a struct, a matrix, a sampler, a
+// macro with arguments) it says by name and stops: a law that needs one is read once the reader has it.
+//
+// It works a number out two ways:
+//   readGlsl(text)                 in doubles with JavaScript's own functions: what the text says
+//   readGlsl(text, CARD)           as a card under Direct3D does: every result rounded to a 32-bit float,
+//                                  and asin, acos and atan the short polynomials the shader compiler writes
+//                                  out in their stead (Abramowitz and Stegun 4.4.45 and 4.4.47), good to
+//                                  0.00007 and 0.00001, so that asin(0) is 0.0000675
+// The second is a model of the card, not the card: its sine, logarithm and power are JavaScript's rounded
+// to a float, where a card's own differ in the last digit. `node scripts/lab.mjs mirrors` runs the same
+// rows on the card itself.
+
+export const CARD = { single: true, direct3d: true }
+
+class Int {
+  constructor (value) {
+    this.value = value
+  }
+}
+
+const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4'])
+const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
+const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'sampler2D', 'samplerCube', 'ivec2', 'ivec3', 'ivec4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
+const SIZES = { vec2: 2, vec3: 3, vec4: 4 }
+const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 }
+const BINARY = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
+const ASSIGNS = new Set(['=', '+=', '-=', '*=', '/='])
+const TOKEN = /\s*(?:(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)|(\d+)u?|([A-Za-z_]\w*)|(\+\+|--|<=|>=|==|!=|&&|\|\||\+=|-=|\*=|\/=|[-+*/%<>=!?:;,.(){}[\]]))/y
+
+// The text as tokens, its object-like #defines put in where their names stand
+function tokens (text) {
+  const macros = new Map()
+  const lines = []
+  for (const line of text.split('\n')) {
+    const define = /^\s*#\s*define\s+(\w+)(\(?)(.*)$/.exec(line)
+    if (define && define[2]) throw new Error(`the reader takes no macro with arguments (#define ${define[1]})`)
+    if (define) macros.set(define[1], define[3])
+    else if (!/^\s*#/.test(line)) lines.push(line)
+  }
+  const read = (source, within) => {
+    const found = []
+    TOKEN.lastIndex = 0
+    while (TOKEN.lastIndex < source.length) {
+      const at = TOKEN.lastIndex
+      const match = TOKEN.exec(source)
+      if (!match) {
+        if (source.slice(at).trim() === '') break
+        throw new Error(`the reader does not read "${source.slice(at).trim().slice(0, 24)}"`)
+      }
+      const [, float, int, word, mark] = match
+      if (float !== undefined) found.push({ kind: 'float', value: Number(float) })
+      else if (int !== undefined) found.push({ kind: 'int', value: Number(int) })
+      else if (mark !== undefined) found.push({ kind: 'mark', text: mark })
+      else if (macros.has(word) && !within.includes(word)) {
+        const last = TOKEN.lastIndex
+        found.push(...read(macros.get(word), [...within, word]))
+        TOKEN.lastIndex = last
+      } else found.push({ kind: 'word', text: word })
+    }
+    return found
+  }
+  return read(lines.join('\n'), [])
+}
+
+// Tokens into trees: the top level's functions and globals, a function's statements, an expression
+function parser (list) {
+  let at = 0
+  const peek = (ahead = 0) => list[at + ahead]
+  const is = (text, ahead = 0) => peek(ahead) !== undefined && peek(ahead).kind !== 'float' && peek(ahead).kind !== 'int' && peek(ahead).text === text
+  const accept = text => (is(text) ? (at++, true) : false)
+  const said = token => (token === undefined ? 'the end of the text' : token.text ?? String(token.value))
+  const expect = text => {
+    if (!accept(text)) throw new Error(`the reader wanted "${text}" and found "${said(peek())}"`)
+  }
+  const word = () => {
+    const token = peek()
+    if (token === undefined || token.kind !== 'word') throw new Error(`the reader wanted a name and found "${said(token)}"`)
+    if (UNREAD.has(token.text)) throw new Error(`the reader does not read "${token.text}"`)
+    at++
+    return token.text
+  }
+
+  function primary () {
+    const token = peek()
+    if (token === undefined) throw new Error('the text ends in the middle of an expression')
+    if (token.kind === 'float') return (at++, { kind: 'number', value: token.value })
+    if (token.kind === 'int') return (at++, { kind: 'number', value: new Int(token.value) })
+    if (accept('(')) {
+      const inside = expression()
+      expect(')')
+      return inside
+    }
+    const name = word()
+    if (name === 'true' || name === 'false') return { kind: 'number', value: name === 'true' }
+    if (!accept('(')) return { kind: 'name', name }
+    const args = []
+    while (!accept(')')) {
+      args.push(assignment())
+      if (!is(')')) expect(',')
+    }
+    return { kind: 'call', name, args }
+  }
+
+  function postfix () {
+    let tree = primary()
+    for (;;) {
+      if (accept('[')) {
+        tree = { kind: 'index', of: tree, index: expression() }
+        expect(']')
+      } else if (accept('.')) tree = { kind: 'part', of: tree, name: word() }
+      else if (is('++') || is('--')) tree = { kind: 'step', of: tree, by: peek().text === '++' ? 1 : -1, after: (at++, true) }
+      else return tree
+    }
+  }
+
+  function unary () {
+    if (accept('-')) return { kind: 'negative', of: unary() }
+    if (accept('+')) return unary()
+    if (accept('!')) return { kind: 'not', of: unary() }
+    if (is('++') || is('--')) return { kind: 'step', by: list[at++].text === '++' ? 1 : -1, of: unary(), after: false }
+    return postfix()
+  }
+
+  function binary (least) {
+    let left = unary()
+    for (;;) {
+      const token = peek()
+      const rank = token !== undefined && token.kind === 'mark' ? BINARY[token.text] : undefined
+      if (rank === undefined || rank < least) return left
+      at++
+      left = { kind: 'binary', mark: token.text, left, right: binary(rank + 1) }
+    }
+  }
+
+  function assignment () {
+    const left = binary(1)
+    if (accept('?')) {
+      const yes = assignment()
+      expect(':')
+      return { kind: 'choice', test: left, yes, no: assignment() }
+    }
+    const token = peek()
+    if (token !== undefined && token.kind === 'mark' && ASSIGNS.has(token.text)) {
+      at++
+      return { kind: 'assign', mark: token.text, to: left, value: assignment() }
+    }
+    return left
+  }
+
+  function expression () {
+    return assignment()
+  }
+
+  // The words before a declared name: its qualifiers and its type
+  function typed () {
+    const qualifiers = []
+    while (peek() !== undefined && peek().kind === 'word' && QUALIFIERS.has(peek().text)) qualifiers.push(list[at++].text)
+    const type = word()
+    if (!TYPES.has(type)) throw new Error(`the reader does not read the type "${type}"`)
+    return { qualifiers, type }
+  }
+
+  const declares = () => {
+    let ahead = 0
+    while (peek(ahead) !== undefined && peek(ahead).kind === 'word' && QUALIFIERS.has(peek(ahead).text)) ahead++
+    return peek(ahead) !== undefined && peek(ahead).kind === 'word' && TYPES.has(peek(ahead).text) && peek(ahead + 1) !== undefined && peek(ahead + 1).kind === 'word'
+  }
+
+  // `float a = 1.0, b[3];` after its type: each name with its size as an array and its first value
+  function declared (type) {
+    const names = []
+    do {
+      const name = word()
+      const size = accept('[') ? (is(']') ? null : expression()) : undefined
+      if (size !== undefined) expect(']')
+      names.push({ name, size, value: accept('=') ? assignment() : null })
+    } while (accept(','))
+    expect(';')
+    return { kind: 'declare', type, names }
+  }
+
+  function statement () {
+    if (accept('{')) {
+      const body = []
+      while (!accept('}')) body.push(statement())
+      return { kind: 'block', body }
+    }
+    if (accept(';')) return { kind: 'block', body: [] }
+    if (is('if')) {
+      at++
+      expect('(')
+      const test = expression()
+      expect(')')
+      const yes = statement()
+      return { kind: 'if', test, yes, no: accept('else') ? statement() : null }
+    }
+    if (is('for')) {
+      at++
+      expect('(')
+      const first = statement()
+      const test = is(';') ? null : expression()
+      expect(';')
+      const each = is(')') ? null : expression()
+      expect(')')
+      return { kind: 'for', first, test, each, body: statement() }
+    }
+    if (is('while')) {
+      at++
+      expect('(')
+      const test = expression()
+      expect(')')
+      return { kind: 'for', first: null, test, each: null, body: statement() }
+    }
+    if (is('return')) {
+      at++
+      const value = is(';') ? null : expression()
+      expect(';')
+      return { kind: 'return', value }
+    }
+    if (is('break') || is('continue') || is('discard')) {
+      const kind = list[at++].text
+      expect(';')
+      return { kind }
+    }
+    if (declares()) return declared(typed().type)
+    const tree = expression()
+    expect(';')
+    return { kind: 'do', tree }
+  }
+
+  function program () {
+    const functions = new Map()
+    const globals = []
+    while (at < list.length) {
+      if (accept(';')) continue
+      if (is('precision')) {
+        while (!accept(';')) at++
+        continue
+      }
+      const { qualifiers, type } = typed()
+      if (peek(1) !== undefined && is('(', 1)) {
+        const name = word()
+        expect('(')
+        const params = []
+        while (!accept(')')) {
+          if (is('void') && is(')', 1)) {
+            at++
+            continue
+          }
+          const param = typed()
+          const paramName = word()
+          const size = accept('[') ? expression() : undefined
+          if (size !== undefined) expect(']')
+          params.push({ name: paramName, type: param.type, size, out: param.qualifiers.includes('out') || param.qualifiers.includes('inout') })
+          if (!is(')')) expect(',')
+        }
+        if (accept(';')) continue
+        expect('{')
+        const body = []
+        while (!accept('}')) body.push(statement())
+        functions.set(`${name}/${params.length}`, { name, type, params, body })
+      } else {
+        globals.push({ ...declared(type), uniform: qualifiers.includes('uniform') })
+      }
+    }
+    return { functions, globals }
+  }
+
+  return { program, statement, expression, done: () => at >= list.length }
+}
+
+// Direct3D's arcsine, arccosine and arctangent, as its shader compiler writes them out
+const direct3d = round => {
+  const sweep = x => {
+    const size = Math.abs(x)
+    const series = round(round(round(round(round(round(-0.0187293 * size) + 0.0742610) * size) - 0.2121144) * size) + 1.5707288)
+    return round(round(Math.sqrt(round(1 - size))) * series)
+  }
+  const HALF = round(Math.PI / 2)
+  const within = x => {
+    const square = round(x * x)
+    const series = round(round(round(round(round(round(round(round(0.0208351 * square) - 0.0851330) * square) + 0.1801410) * square) - 0.3302995) * square) + 0.9998660)
+    return round(x * series)
+  }
+  const atan = x => (Math.abs(x) <= 1 ? within(x) : round((x < 0 ? -HALF : HALF) - within(round(1 / x))))
+  return {
+    asin: x => (x < 0 ? -round(HALF - sweep(x)) : round(HALF - sweep(x))),
+    acos: x => (x < 0 ? round(round(Math.PI) - sweep(x)) : sweep(x)),
+    atan
+  }
+}
+
+/**
+ * Reads a shader's text (as cut.mjs cuts it) and returns `run(inputs, lines, gives)`: the numbers of the
+ * float expressions `gives` once the GLSL `lines` have run, with each of `inputs` a float of that name.
+ * `uniforms` gives a uniform its numbers by name; `single` rounds every result to a 32-bit float and
+ * `direct3d` takes that compiler's asin, acos and atan (CARD is both).
+ */
+export function readGlsl (text, { single = false, direct3d: polynomials = false, uniforms = {} } = {}) {
+  const round = single ? Math.fround : value => value
+  const { functions, globals } = parser(tokens(text)).program()
+  const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan }
+
+  const isVector = value => value instanceof Float64Array
+  const kept = value => (isVector(value) ? Float64Array.from(value) : Array.isArray(value) ? value.map(kept) : value)
+  const empty = type => (type === 'float' ? 0 : type === 'int' || type === 'uint' ? new Int(0) : type === 'bool' ? false : new Float64Array(SIZES[type]))
+  const float = (value, what) => {
+    if (typeof value !== 'number') throw new Error(`${what} takes a float`)
+    return value
+  }
+  // One function over a float or over each part of a vector, and two over a pair of which either may be a float
+  const each = fn => value => (isVector(value) ? value.map(part => round(fn(part))) : round(fn(float(value, 'a built-in function'))))
+  const both = fn => (a, b) => {
+    if (!isVector(a) && !isVector(b)) return round(fn(float(a, 'a built-in function'), float(b, 'a built-in function')))
+    const size = isVector(a) ? a.length : b.length
+    return Float64Array.from({ length: size }, (_, i) => round(fn(isVector(a) ? a[i] : a, isVector(b) ? b[i] : b)))
+  }
+  const sum = (a, b) => {
+    let total = 0
+    for (let i = 0; i < a.length; i++) total = round(total + round(a[i] * b[i]))
+    return total
+  }
+  const add = both((a, b) => a + b)
+  const times = both((a, b) => a * b)
+  const less = both((a, b) => a - b)
+  const least = both(Math.min)
+  const most = both(Math.max)
+  const BUILT = {
+    sin: each(Math.sin), cos: each(Math.cos), tan: each(Math.tan), asin: each(inverse.asin), acos: each(inverse.acos),
+    sqrt: each(Math.sqrt), inversesqrt: each(x => round(1 / round(Math.sqrt(x)))), exp: each(Math.exp), exp2: each(x => 2 ** x),
+    log: each(Math.log), log2: each(Math.log2), abs: each(Math.abs), sign: each(Math.sign), floor: each(Math.floor), ceil: each(Math.ceil),
+    fract: each(x => x - Math.floor(x)), radians: each(x => x * Math.PI / 180), degrees: each(x => x * 180 / Math.PI),
+    atan: (y, x) => (x === undefined ? each(inverse.atan)(y) : round(Math.atan2(float(y, 'atan'), float(x, 'atan')))),
+    pow: both(Math.pow), min: least, max: most, mod: both((a, b) => a - b * Math.floor(a / b)), step: both((edge, x) => (x < edge ? 0 : 1)),
+    clamp: (x, low, high) => least(most(x, low), high),
+    mix: (a, b, share) => add(times(a, less(1, share)), times(b, share)),
+    smoothstep: (low, high, x) => each(t => t * t * (3 - 2 * t))(BUILT.clamp(both((a, b) => a / b)(less(x, low), less(high, low)), 0, 1)),
+    dot: (a, b) => (isVector(a) ? sum(a, b) : round(a * b)),
+    length: a => (isVector(a) ? round(Math.sqrt(sum(a, a))) : Math.abs(a)),
+    distance: (a, b) => BUILT.length(less(a, b)),
+    normalize: a => both((part, size) => part / size)(a, BUILT.length(a)),
+    cross: (a, b) => Float64Array.from([round(round(a[1] * b[2]) - round(a[2] * b[1])), round(round(a[2] * b[0]) - round(a[0] * b[2])), round(round(a[0] * b[1]) - round(a[1] * b[0]))]),
+    float: value => (value instanceof Int ? value.value : value === true ? 1 : value === false ? 0 : float(value, 'float()')),
+    int: value => (value instanceof Int ? value : new Int(Math.trunc(value))),
+    bool: value => (value instanceof Int ? value.value !== 0 : Boolean(value))
+  }
+  for (const [type, size] of Object.entries(SIZES)) {
+    BUILT[type] = (...parts) => {
+      const flat = parts.flatMap(part => (isVector(part) ? [...part] : [BUILT.float(part)]))
+      if (flat.length === 1) return new Float64Array(size).fill(flat[0])
+      if (flat.length < size) throw new Error(`${type}() is given ${flat.length} numbers`)
+      return Float64Array.from(flat.slice(0, size))
+    }
+  }
+
+  // The four signs between two values: ints stay ints, a float beside a vector goes to each part
+  function arithmetic (mark, a, b) {
+    if (a instanceof Int && b instanceof Int) {
+      const value = mark === '+' ? a.value + b.value : mark === '-' ? a.value - b.value : mark === '*' ? a.value * b.value : mark === '/' ? Math.trunc(a.value / b.value) : a.value % b.value
+      return new Int(value)
+    }
+    if (a instanceof Int || b instanceof Int || typeof a === 'boolean' || typeof b === 'boolean') throw new Error(`"${mark}" between an int or a bool and a float: GLSL has no such sum`)
+    return (mark === '+' ? add : mark === '-' ? less : mark === '*' ? times : both((x, y) => x / y))(a, b)
+  }
+  const plain = value => (value instanceof Int ? value.value : value)
+  const compared = (mark, a, b) => {
+    const [x, y] = [plain(a), plain(b)]
+    return mark === '<' ? x < y : mark === '>' ? x > y : mark === '<=' ? x <= y : mark === '>=' ? x >= y : mark === '==' ? x === y : x !== y
+  }
+
+  // A name's box in the innermost scope that has it
+  const box = (scopes, name) => {
+    for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(name)) return scopes[i].get(name)
+    throw new Error(`the text names "${name}", which nothing it holds declares`)
+  }
+  const places = name => {
+    const at = [...name].map(letter => PLACES[letter])
+    if (at.some(place => place === undefined) || at.length > 4) throw new Error(`the reader does not read ".${name}"`)
+    return at
+  }
+
+  // Where a value is kept, as what reads it and what writes it: a name, a part of a vector, a place of an array
+  function place (tree, scopes) {
+    if (tree.kind === 'name') {
+      const held = box(scopes, tree.name)
+      return { get: () => held.value, set: value => { held.value = kept(value) } }
+    }
+    if (tree.kind === 'part') {
+      const of = place(tree.of, scopes)
+      const at = places(tree.name)
+      return {
+        get: () => (at.length === 1 ? of.get()[at[0]] : Float64Array.from(at, i => of.get()[i])),
+        set: value => at.forEach((i, n) => { of.get()[i] = at.length === 1 ? value : value[n] })
+      }
+    }
+    if (tree.kind === 'index') {
+      const of = place(tree.of, scopes)
+      const at = plain(value(tree.index, scopes))
+      return { get: () => of.get()[at], set: given => { of.get()[at] = kept(given) } }
+    }
+    throw new Error('the text writes to what is no variable')
+  }
+
+  function call (tree, scopes) {
+    const made = functions.get(`${tree.name}/${tree.args.length}`)
+    if (!made) {
+      const built = BUILT[tree.name]
+      if (!built) throw new Error(`the text calls "${tree.name}", which it does not hold and the reader does not have`)
+      return built(...tree.args.map(arg => value(arg, scopes)))
+    }
+    const own = new Map()
+    made.params.forEach((param, i) => {
+      // An `out` parameter starts from what the caller's variable holds, which costs nothing and breaks nothing
+      own.set(param.name, { value: kept(value(tree.args[i], scopes)) })
+    })
+    const inner = [scopes[0], own]
+    const ended = run(made.body, inner)
+    made.params.forEach((param, i) => {
+      if (param.out) place(tree.args[i], scopes).set(own.get(param.name).value)
+    })
+    return ended && ended.returned !== undefined ? ended.returned : undefined
+  }
+
+  function value (tree, scopes) {
+    switch (tree.kind) {
+      case 'number': return typeof tree.value === 'number' ? round(tree.value) : tree.value
+      case 'name': return box(scopes, tree.name).value
+      case 'part': {
+        const of = value(tree.of, scopes)
+        const at = places(tree.name)
+        return at.length === 1 ? of[at[0]] : Float64Array.from(at, i => of[i])
+      }
+      case 'index': return value(tree.of, scopes)[plain(value(tree.index, scopes))]
+      case 'call': return call(tree, scopes)
+      case 'negative': {
+        const of = value(tree.of, scopes)
+        return of instanceof Int ? new Int(-of.value) : isVector(of) ? of.map(part => -part) : -of
+      }
+      case 'not': return !value(tree.of, scopes)
+      case 'choice': return value(tree.test, scopes) ? value(tree.yes, scopes) : value(tree.no, scopes)
+      case 'binary': {
+        if (tree.mark === '&&') return value(tree.left, scopes) && value(tree.right, scopes)
+        if (tree.mark === '||') return value(tree.left, scopes) || value(tree.right, scopes)
+        const [a, b] = [value(tree.left, scopes), value(tree.right, scopes)]
+        return BINARY[tree.mark] <= 4 ? compared(tree.mark, a, b) : arithmetic(tree.mark, a, b)
+      }
+      case 'assign': {
+        const to = place(tree.to, scopes)
+        const given = value(tree.value, scopes)
+        const next = tree.mark === '=' ? given : arithmetic(tree.mark[0], to.get(), given)
+        to.set(next)
+        return next
+      }
+      case 'step': {
+        const to = place(tree.of, scopes)
+        const was = to.get()
+        const next = was instanceof Int ? new Int(was.value + tree.by) : round(was + tree.by)
+        to.set(next)
+        return tree.after ? was : next
+      }
+      default: throw new Error(`the reader does not work out "${tree.kind}"`)
+    }
+  }
+
+  const declare = (tree, scopes) => {
+    for (const { name, size, value: first } of tree.names) {
+      let held
+      if (size !== undefined && size !== null) held = Array.from({ length: plain(value(size, scopes)) }, () => empty(tree.type))
+      else held = first ? kept(value(first, scopes)) : empty(tree.type)
+      scopes[scopes.length - 1].set(name, { value: held })
+    }
+  }
+
+  // Runs statements in a scope of their own; returns { returned }, 'break' or 'continue' when one ends them
+  function run (body, scopes) {
+    const inner = [...scopes, new Map()]
+    for (const tree of body) {
+      const ended = step(tree, inner)
+      if (ended) return ended
+    }
+    return null
+  }
+
+  function step (tree, scopes) {
+    switch (tree.kind) {
+      case 'block': return run(tree.body, scopes)
+      case 'declare': return declare(tree, scopes)
+      case 'do': return void value(tree.tree, scopes)
+      case 'if': {
+        const taken = value(tree.test, scopes) ? tree.yes : tree.no
+        return taken ? step(taken, [...scopes, new Map()]) : null
+      }
+      case 'for': {
+        const inner = [...scopes, new Map()]
+        if (tree.first) step(tree.first, inner)
+        // A loop that does not end is a text misread: the scene's loops are short and bounded
+        for (let turns = 0; tree.test === null || value(tree.test, inner); turns++) {
+          if (turns > 100000) throw new Error('a loop of the text ran a hundred thousand times')
+          const ended = step(tree.body, [...inner, new Map()])
+          if (ended === 'break') break
+          if (ended && ended !== 'continue') return ended
+          if (tree.each) value(tree.each, inner)
+        }
+        return null
+      }
+      case 'return': return { returned: tree.value ? kept(value(tree.value, scopes)) : null }
+      case 'break': return 'break'
+      case 'continue': return 'continue'
+      case 'discard': return { returned: null }
+      default: throw new Error(`the reader does not run "${tree.kind}"`)
+    }
+  }
+
+  // The globals in the text's order: a constant by its value, a uniform by what was handed over, or zeros
+  const top = new Map()
+  for (const tree of globals) {
+    if (!tree.uniform) {
+      declare(tree, [top])
+      continue
+    }
+    for (const { name, size } of tree.names) {
+      const given = uniforms[name]
+      const count = size === undefined || size === null ? 0 : plain(value(size, [top]))
+      const one = at => (given === undefined ? empty(tree.type) : SIZES[tree.type] ? Float64Array.from(given.slice(at, at + SIZES[tree.type]), round) : round(given[at] ?? given))
+      top.set(name, { value: count > 0 ? Array.from({ length: count }, (_, i) => one(i * (SIZES[tree.type] ?? 1))) : one(0) })
+    }
+  }
+
+  const read = new Map()
+  return function evaluate (inputs, lines, gives) {
+    const key = `${lines}\n${gives.join('\n')}`
+    if (!read.has(key)) {
+      const body = []
+      const statements = parser(tokens(lines))
+      while (!statements.done()) body.push(statements.statement())
+      read.set(key, { body, gives: gives.map(one => parser(tokens(one)).expression()) })
+    }
+    const { body, gives: trees } = read.get(key)
+    const scope = new Map(Object.entries(inputs).map(([name, number]) => [name, { value: round(number) }]))
+    const scopes = [top, scope]
+    for (const tree of body) step(tree, scopes)
+    return trees.map(tree => {
+      const given = value(tree, scopes)
+      if (typeof given !== 'number') throw new Error('a mirror reads floats back, and one of its expressions is none')
+      return given
+    })
+  }
+}

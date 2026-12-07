@@ -530,7 +530,7 @@ function onPlane (equator: ArrayLike<number>, row: number, x: number, y: number,
 
 // dent() of DENT_GLSL (sheet_glsl.ts): how deep the sheet lies this far from a hole whose shadow has the
 // radius `edge`, as a share of its depth at the shadow's edge
-function dent (away: number, edge: number) {
+export function dent (away: number, edge: number) {
   if (!(edge > 0)) return 0
   const x = Math.min(edge / Math.max(away, edge), 1)
   return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
@@ -538,7 +538,7 @@ function dent (away: number, edge: number) {
 
 // sheetSlow() of SHEET_GLSL: dent() for the well of a star whose surface is seen `star` throat radii from
 // its middle (0: a hole), which closes in a round bottom within the surface
-function sheetSlow (away: number, edge: number, star: number) {
+export function sheetSlow (away: number, edge: number, star: number) {
   if (!(star >= 1) || away >= star * edge) return dent(away, edge)
   const x = 1 / star
   const shallow = x / (3 * Math.cos(Math.acos(-x) / 3))
@@ -550,7 +550,7 @@ function sheetSlow (away: number, edge: number, star: number) {
 
 // sheetSpace() of SHEET_GLSL: the well of curved space, Flamm's paraboloid cut at the sheet's edge `rim`
 // (the unit of `away` and `edge`), as a share of its depth at the shadow's edge
-function sheetSpace (away: number, edge: number, star: number, rim: number) {
+export function sheetSpace (away: number, edge: number, star: number, rim: number) {
   if (!(edge > 0)) return 0
   const xRim = Math.min(edge / Math.max(rim, edge * 1.01), 1)
   const top = Math.sqrt(Math.max(3 * Math.cos(Math.acos(-xRim) / 3) / xRim - 1, 0))

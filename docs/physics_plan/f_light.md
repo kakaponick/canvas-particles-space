@@ -25,7 +25,7 @@ Sources: light 3.2, 2.16, 2.10; step 2.12.
   `real: 'none'`. The stars and the flows drawn as strokes take the same shift.
 - **Later, its own package.** The direction light leaves along, from the table Ray Image reads, in place
   of the straight line.
-- **Done when.** `lab.mjs mirrors` (A3): at the defaults every caller's brightness is g^4 at g = 0.5, 1
+- **Done when.** A mirror of `pnpm test`: at the defaults every caller's brightness is g^4 at g = 0.5, 1
   and 2; `grep` finds one place that turns a shift into a colour.
 
 ### F2. Light that adds
@@ -104,8 +104,8 @@ Sources: light 2.12 (the motion along the path is inferred: confirm first).
 - **Do.** Read the wave block of the composite and of `SHEET_GLSL` (they are one law written twice: G8)
   and settle whether the shift has a part along the path. One speed (D1), the defaults (E1). The near
   zone becomes a knob or the quadrupole's own near field.
-- **Done when.** `lab.mjs mirrors`: at twenty pixels the shift's part along the line from the source is
-  under 1e-4 of the shift; the composite's wave and the sheet's agree at those pixels.
+- **Done when.** A mirror of `pnpm test`: at twenty pixels the shift's part along the line from the source
+  is under 1e-4 of the shift; the composite's wave and the sheet's agree at those pixels.
 
 ### F7. A disc's heat is Novikov and Thorne's, with the spin's inner edge
 
@@ -141,5 +141,5 @@ Sources: light 2.14.
   the impact parameter of light whose nearest approach is r (`sheetRadius` in `light_front.ts`, `sheetSpot`
   in the step; `docs/scene.md`, "Light stands on the sheet where matter does"). The description of each
   of the three says so, and each has `real: 1`. Everything else of the sheet is a diagram's look.
-- **Done when.** `lab.mjs mirrors`: at those values the height at 2, 5 and 10 r_s is 2 sqrt(r_s (r -
-  r_s)) within 1%, less the height at the edge.
+- **Done when.** A mirror of `pnpm test`: at those values the height at 2, 5 and 10 r_s is 2 sqrt(r_s
+  (r - r_s)) within 1%, less the height at the edge.

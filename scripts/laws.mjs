@@ -45,13 +45,15 @@ import kerr from './laws/kerr.mjs'
 import lightFront from './laws/light_front.mjs'
 import measure from './laws/measure.mjs'
 import sheetMeasure from './laws/sheet_measure.mjs'
+import mirrors from './laws/mirrors.mjs'
 
-const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure]
+const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure, mirrors]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
   'units', 'orbiters', 'companion', 'ringdown', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'light_front', 'photons',
-  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene'
+  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'space_grid',
+  'webgl_shaders', 'field_step'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'

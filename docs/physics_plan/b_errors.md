@@ -106,7 +106,7 @@ Sources: step 2.12, step 2.13, bodies 1.4, light 1.2, light 1.8.
 - `discHeat` is written in `disc_glsl.ts` and again in `field_step.ts`: one exported GLSL text, as
   `BEHIND_GLSL` is.
 - The comment over `cosmicWeb`'s call says nothing bends it; it is read along the bent ray. Make one true.
-- **Done when.** Each line above is gone from the code, and `node scripts/lab.mjs mirrors` (A3) or a still
+- **Done when.** Each line above is gone from the code, and a mirror of `pnpm test` or a still
   shows the sheet's matter passing 2 r_s without a jump once the hold is dropped.
 
 ### B8. Light Front's field holds the delay far from the flash
@@ -128,3 +128,32 @@ Sources: light 2.15, which did not measure the march; `pnpm test` did, and print
 - **Done when.** The law of `scripts/laws/light_front.mjs` that waits for B8 holds, the field's delay within
   2% of r_s ln((rF + rP + D) / (rF + rP - D)) along a ray 20 radii from the hole, and is entered as a law;
   `light_front_check.mjs` prints a solve no longer than today's.
+
+### B9. The lens's sweep takes no arcsine from the card
+
+Sources: none of the audit's. The mirror `traceSweepFar` of `pnpm test` found it, and prints it at every run.
+
+- **Now.** `traceSweep` (`composite_lens.ts`) builds a ray's three roots on the angle `2.0 *
+  asin(CRITICAL_IMPACT / b)`, and `discRadii` (`disc_glsl.ts`) on the same. Under Direct3D `asin` is a
+  short polynomial the shader compiler writes out, good to 0.00007 wherever it is asked: `asin(0)` comes
+  back 0.0000675. For a ray that passes far from the hole the angle is small and that is a share of it: ten
+  shadow radii from the hole the sweep comes out 0.0009 rad off, whatever the camera's distance. The lens
+  turns the ray's source by as much, which on the frame is that angle over the shadow's own, and a far
+  camera's shadow is a small angle. So the sky ten shadow radii from the hole is moved by 0.0001 shadow
+  radii at the default Einstein Radius 1.7 (the camera 5 r_s away), by 0.02 at 5.8 (100 r_s), 0.1 at 10,
+  0.4 at 20 and a whole shadow radius at 30; three radii out by a tenth as much, thirty out by nothing,
+  so the sky is not moved as one but warped in rings. Across the whole sky the sweep is off by 0.00001 / u
+  rad: 0.009 at `FAR_CAMERA`, 0.5 at `FARTHEST_CAMERA`. The Kerr ray takes no inverse trigonometric
+  function of the card and stays within 0.0000013 of its reference; `discRadii`'s crossings are within
+  0.00004 / r_s of theirs, a hundredth of a radius at the disc's edge.
+- **How it is known.** In Node, by the reader of `scripts/mirrors/glsl_run.mjs`: the shader's own text in
+  32-bit floats with Direct3D's two polynomials (Abramowitz and Stegun 4.4.45 and 4.4.47). That is a model
+  of the card. The card itself gave the model's sweep, to between three and seven digits, on the rays it
+  was run on before the browser was taken from subagents (A3).
+- **Do.** Take the angle with no arcsine of the card, as the Kerr ray does (`kerrAtan`: asin x is 2 atan(x
+  / (1 + sqrt(1 - x^2)))), or write the three roots from b_c / b with no angle between them; the same in
+  `discRadii`. The sweep runs for every pixel, so the composite pass is timed before and after (`bench.mjs
+  passes`), and the driver builds the changed shader before it lands (A3): both need a browser.
+- **Done when.** The mirror `traceSweepFar` holds within its 0.0001 rad as a card works it out and loses
+  its `waits`; its cameras join `traceSweep`'s, whose tolerance comes down to the same, and `discRadii`'s
+  comes down to what it then measures; `docs/scene.md`, "The lens", says the new numbers.

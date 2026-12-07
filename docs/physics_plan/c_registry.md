@@ -78,16 +78,17 @@ Sources: registry 8.
 
 ### C6. `docs/scene.md` names the check behind each law written twice
 
-Sources: registry 10. What is left waits for A3 and G8.
+Sources: registry 10. What is left waits for G8 and G1.
 
 - **Now.** `docs/scene.md` is cut, a heading to a law, and its head says how a law is laid out and how
   long a paragraph may be. Six sentences of its `Changes with it:` lists send a change of one text into
   another, and each ends "No check holds ... yet" with the package that brings the check:
   - a new law of the particles into both `stepFlat` and `stepSpace` (G1, which leaves one step);
   - the step's frame dragging into `dragRate`, and its magnetic field into `lineRate` and `layFieldLine`;
-  - the sheet's GLSL into its twins in `space_grid.ts` (`dent` and `sheetSpace` are rows of A3);
-  - the Ray Traced lens's camera into `discLight`, and `discRadii` into `disc_trace.ts` (a row of A3);
+  - the sheet's pose and Well Shape's blend into their twins in `space_grid.ts` (its wells are held: the
+    mirrors `dent`, `sheetSlow` and `sheetSpace` of `pnpm test`);
+  - the Ray Traced lens's camera into `discLight` (`discRadii` is held to `disc_trace.ts` by its mirror);
   - `softKnee` into the finish pass.
-- **Do.** Whoever brings a row of `MIRRORS` that holds one of them, or makes its two texts one, names the
-  row in the sentence or takes the sentence out.
+- **Do.** Whoever brings a mirror that holds one of them (a row of `scripts/mirrors/rows.mjs`), or makes
+  its two texts one, names the mirror in the sentence or takes the sentence out.
 - **Done when.** `grep -c "No check holds" docs/scene.md` prints 0.

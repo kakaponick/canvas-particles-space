@@ -31,17 +31,23 @@ CLAUDE.md holds the rules; these are the ones the packages meet most.
 - "Earlier films": a package changes a law or a default outright, and names no film as its cost.
 - `docs/scene.md`: the section of the subsystem, read before the change and corrected by it.
 
-Where a `Done when` gets its numbers: `pnpm test`, `node scripts/lab.mjs` (A3),
-`window.space.measure()` (`node scripts/measure.mjs` reads it from a shell), or a tracer still (the
-`space-scene` skill). Until A3 lands, the step is run by `step_lab.js` through chrome-devtools. A package
-that moves the step's text and is to move no number proves it from the shell: `node scripts/step_hash.mjs`
-(the same text) or `node scripts/step_pair.mjs same` (the same bytes written, and each text's time a step;
-`compile` for the cold compile).
+Where a `Done when` gets its numbers: `pnpm test`, `window.space.measure()` (`node scripts/measure.mjs`
+reads it from a shell), a tracer still (the `space-scene` skill), or, for the field's step on the card,
+`node scripts/lab.mjs step` (A3). Until A3 lands, the step is run by `step_lab.js` through
+chrome-devtools. A package that moves the step's text and is to move no number proves it from the shell:
+`node scripts/step_hash.mjs` (the same text) or `node scripts/step_pair.mjs same` (the same bytes
+written, and each text's time a step; `compile` for the cold compile).
 
 "A law of A2" in a package is a law of `pnpm test`: a file of `scripts/laws/` holds its subject's, and
 the header of `scripts/laws.mjs` says how one is written. A law the engine does not keep yet may stand
 there already, entered as `waiting` for its package and printed at every run with the engine's number:
 the package's change enters it as a law.
+
+"A mirror" in a package is a law written twice and held by `pnpm test`: a row of
+`scripts/mirrors/rows.mjs`, whose header gives a row's shape, with the shader's function read in Node and
+no graphics card. A row may stand there before a card holds it, too: it `waits` for its package and is
+printed at every run with both numbers. What a package needs of the card itself, the step run on records
+(`lab.mjs step`) or a shader built by the driver, still waits for A3.
 
 ## The sources
 
@@ -99,7 +105,7 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`a_checks.md`** | | | |
-| A3 | Shaders compile, mirrors agree, from the shell | | `scripts/` |
+| A3 | The shaders build and the step is read back, on the card | a browser | `scripts/lab.mjs`, on its branch |
 | A4 | The angular momentum's sum on the running page; `space.measure()` has landed and nothing waits for this | a browser | none: `scripts/measure.mjs` reads it |
 | **`b_errors.md`** | | | |
 | B1 | The second hole's ring on the picture, under the default lens | D2 | `scene.ts`, `lens_trace.ts` |
@@ -109,12 +115,13 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | B5 | Light and matter at one radius on the sheet: what a browser has to show | | `grid_shaders.ts`, `photon_program.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | B8 | Light Front's field holds the delay far from the flash | | `light_front.ts` |
+| B9 | The lens's sweep takes no arcsine from the card | A3 | `composite_lens.ts`, `disc_glsl.ts` |
 | **`c_registry.md`** | | | |
 | C2 | The Nature preset, made from the specs | C1 | `preset_store.ts` |
 | C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/` |
 | C4 | One declaration for a setting | C1 | `particle_store.ts`, `scene.ts`, `field_step.ts` |
 | C5 | Each fact has one home, held by the audit | C1 | `knobs.md`, `SKILL.md`, `film.ts` |
-| C6 | `docs/scene.md` names the check behind each law written twice | A3, G8 | `docs/scene.md` |
+| C6 | `docs/scene.md` names the check behind each law written twice | G8, G1 | `docs/scene.md` |
 | **`d_one_world.md`** | | | |
 | D1 | One speed of light, handed over by name | A4 | `scene.ts`, `field_step.ts`, `orbiters.ts`, `companion.ts` |
 | D2 | One camera for the lens and the matter | D1 | `lens_trace.ts`, `composite_lens.ts` |
@@ -134,14 +141,14 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E11 | A planet and a neutron star have a mass of their own | | `scene.ts`, `composite_bodies.ts` |
 | **`f_light.md`** | | | |
-| F1 | One shift of light, one function | A3 | `composite_bodies.ts`, `field_step.ts` |
+| F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F2 | Light that adds | Q2 | `particle_renderer.ts`, the stroke shaders |
 | F3 | Matter behind a hole: its second image | A3 | `behind_glsl.ts`, `ray_image.ts` |
 | F4 | Light takes time, where it is free | D1 | `flows.ts`, `disc_glsl.ts` |
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
-| F6 | A wave moves the picture across its path | A3, D1 | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
+| F6 | A wave moves the picture across its path | D1 | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6, E5 | `disc_glsl.ts`, `disc_trace.ts` |
-| F8 | The sheet is a true embedding at one setting | A3 | `sheet_glsl.ts` |
+| F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
 | **`g_structure.md`** | | | |
 | G1 | One engine: flat is the 3D camera straight on | Q3 | `field_step.ts`, `scene.ts`, `composite_sky.ts` |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_flat.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
@@ -150,7 +157,7 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | G5 | What is a show leaves the laws | G4, G7, G6; Q4 for a removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
 | G7 | The photons' and Sheet Marks' uniforms by name | | `photon_program.ts`, `marks_program.ts` |
-| G8 | One text for a law | A3 | many |
+| G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |
 

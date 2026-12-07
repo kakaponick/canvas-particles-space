@@ -310,6 +310,26 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A law's two texts held together through the browsers' queue (2026-12-08)
+- Wanted / got: each law written in GLSL and again in TypeScript run on the same inputs, the shader's side
+  on the card through a headless Chrome that takes the machine's turn; a run of a second stood three to
+  twelve minutes in the queue behind other agents' benches, one ended with exit 1 and no line after 720 s
+  of waiting, and then the operator took the browser from every subagent, with the tool written, its last
+  form unrun and no mirror held by anything.
+- Cause: the check was built on the card because the card is where the shader runs, and every check on the
+  card stands in one queue with every bench on the machine. What a mirror asks is arithmetic, and the card
+  adds to it only its rounding: 32-bit floats and, under Direct3D, short polynomials in place of `asin`,
+  `acos` and `atan` (`asin(0)` is 0.0000675 there), both of which a page of JavaScript writes down.
+- Now: `pnpm test` cuts the shader's function out of its program's text by name and reads it in Node
+  (`scripts/mirrors/glsl_run.mjs`), in doubles and as such a card rounds, in four seconds and with no
+  queue; on the rays the card had been run on, the model gave the card's numbers to between three and seven
+  digits. Ask a shader's arithmetic there first: a new function is a row of `scripts/mirrors/rows.mjs`, and
+  a throwaway calls `readGlsl(cutFunction(text, name).text, CARD)` on any function of any shader. A browser
+  is for what the driver says of a shader and what a draw does. Still missing: the first run of `node
+  scripts/lab.mjs`, which is written and waits on its branch (A3 of the physics plan), and until it a tool
+  that tells a shader which does not compile from one which does.
+- Where: `scripts/mirrors/`, `scripts/laws/mirrors.mjs`; `docs/physics_plan/a_checks.md`, A3.
+
 ### A rename in the censuses' shaders that no check ran (2026-12-08)
 - Wanted / got: proof that the field is stepped the same once the packed uniforms' numbers took names;
   `step_pair.mjs same` gave it for the step's shader, and said nothing of the three passes renamed with it

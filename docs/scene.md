@@ -87,6 +87,7 @@ With Orbit Heat above 0 the light of matter born in orbit, a torn star's debris 
 Changes with it:
 
 - A new thing that changes a particle's colour adds its doublings to `strokeShift`.
+- A change to `discHeat` in the step goes into `discHeat` of `disc_glsl.ts`: the mirror `discHeat` holds the two texts together (`pnpm test`).
 
 ### A particle's light is shifted by its own motion
 
@@ -215,10 +216,16 @@ The Ray Traced lens (`u_trace_camera`) is the one effect that works every pixel 
 - The Horizon Grid (`u_horizonGrid_light`) follows the rays of the shadow back to the horizon (`kerrHorizonFrom`, three rays a pixel there, for the width of its lines).
 - The GPU's `asin` and `sin` lose near-equal differences, so take such a quantity (the ray's remaining fall) from an identity, never by subtracting.
 
+Changes with it:
+
+- A change to `traceSweep` in the shader goes into `traceSweep` of `lens_trace.ts`, and one to `kerrRayFrom` into `kerr_trace.ts`: the mirrors `traceSweep` and `kerrRay` hold each pair together (`pnpm test`).
+
 Checked:
 
 - `pnpm test` holds the lens's sweep (`traceSweep`) against the ray followed directly to a millionth of it, and the Kerr ray of `kerr_trace.ts` against Kerr's own, stepped in Mino time, to a millionth of a radian: ten rays of a hole of spin 0.9, two of them within 1% of the shadow's edge, and two that the code steps. At spin 0 the outline is a circle of sqrt(27) / 2 Schwarzschild radii.
 - A ray aimed through the spin's axis has lambda 0, which the code holds a millionth off it (`ELL_FLOOR`): within 1% of the shadow's edge its direction then stands up to 1e-4 radians from the true one.
+- The shader's own texts, read in Node (`scripts/mirrors/glsl_run.mjs`), say what their twins say to a millionth. Worked out as a card under Direct3D does, in 32-bit floats, the Kerr ray stays within 0.0000013 of its reference's direction: it takes none of the card's arcsines.
+- The sweep takes one, `2 asin(b_c / b)`, and Direct3D's `asin` is a short polynomial good to 0.00007 (`asin(0)` comes back 0.0000675). Ten shadow radii from the hole that leaves the sweep 0.0009 rad off whatever the camera's distance, which moves the sky seen there by 0.02 shadow radii for a camera 100 Schwarzschild radii away (Einstein Radius 5.8), by 0.1 at Einstein Radius 10 and by a whole shadow radius at 30; at the default 1.7 it is a ten-thousandth of one. The mirror `traceSweepFar` holds the numbers and waits for B9.
 
 ### The White Hole
 
@@ -460,7 +467,7 @@ Reads:
 
 Changes with it:
 
-- A change to how the sheet is placed, dented or seen goes there once. No check holds its twins in `space_grid.ts` yet (G8).
+- A change to how the sheet is placed, dented or seen goes there once. Its wells have twins in `space_grid.ts` (`dent`, `sheetSlow`, `sheetSpace`), and the mirrors of those names hold each to its twin (`pnpm test`). No check holds the twins of its pose and of Well Shape's blend yet (G8).
 
 ## The flows
 
@@ -557,7 +564,7 @@ Read along the lens's rays, never drawn on the screen.
 
 Changes with it:
 
-- The disc uses the lens's camera and pixel-to-ray rule (`u_trace`), so a change to how the Ray Traced lens places its camera or maps a pixel to a ray goes into `discLight` too, and a change to the arithmetic of `discRadii` into `disc_trace.ts`, checked against it in numbers. No check holds either yet (G8).
+- The disc uses the lens's camera and pixel-to-ray rule (`u_trace`), so a change to how the Ray Traced lens places its camera or maps a pixel to a ray goes into `discLight` too, and a change to the arithmetic of `discRadii` into `disc_trace.ts`, which the mirror `discRadii` holds it to in numbers (`pnpm test`). No check holds the first yet (G8).
 
 Checked:
 
