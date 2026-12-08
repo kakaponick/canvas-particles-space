@@ -13,7 +13,7 @@
 // A new law of the step gets its option here and its numbers from here.
 import * as step from '../../src/lib/field_step'
 import { createStepSettings } from '../../src/lib/particle_simulation'
-import { SHADOW_RADII } from '../../src/lib/units'
+import { PHOTON_SPHERE, SHADOW_RADII } from '../../src/lib/units'
 import { BEHIND_GLSL, RIDE_GLSL } from '../../src/lib/webgl_shaders'
 
 const COVER = `#version 300 es
@@ -112,6 +112,8 @@ function ringLines (back, count, settings, R, steps) {
 // The pulse phase an aimed particle is marked by: a particle made anew draws its own, below two pi, so one
 // that still holds the mark was never taken
 const AIMED = 100
+// The speed share that marks a particle living on the sheet (SHEET_PLACE of step_record.ts)
+const SHEET_PLACE = -2
 
 // What became of the particles aimed through the hole: taken by its horizon (made anew), out on its far side
 // with the mark still on, or not yet past it
@@ -185,16 +187,22 @@ export function stepField (gl, opts = {}) {
     : {}, opts.settings ?? {})
   // --aim: the flight's particles shot through the hole at that many of its horizon's widths a 60 Hz frame,
   // by the speed they keep (Inertia 1) across the view, or with --slide by the flight's own slide toward the
-  // camera; none is born in orbit when it is made anew
-  const capture = settings.captureRadius * settings.holeDepth / settings.focal
+  // camera; none is born in orbit when it is made anew. With --sheet, particles on the sheet shot across the
+  // well's bottom in the hole's equator, in the hole's radii (the well's throat one radius out, Well Width 1);
+  // the sheet holds its matter under the field's speed of light, so Gravity is raised until the speed they
+  // are shot at is 0.9 of light's
+  const bottom = PHOTON_SPHERE / SHADOW_RADII
+  const capture = opts.sheet ? bottom : settings.captureRadius * settings.holeDepth / settings.focal
   const aim = opts.aim > 0
     ? {
-        widths: opts.aim, speed: opts.aim * 2 * capture, capture, by: opts.slide ? 'by the flight\'s slide' : 'by the speed they keep',
-        hole: [settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ], way: opts.slide ? [0, 0, -1] : [1, 0, 0],
-        across: opts.slide ? [[1, 0, 0], [0, 1, 0]] : [[0, 1, 0], [0, 0, 1]], offsets: []
+        widths: opts.aim, speed: opts.aim * 2 * capture, capture,
+        by: opts.sheet ? 'on the sheet' : opts.slide ? 'by the flight\'s slide' : 'by the speed they keep',
+        hole: opts.sheet ? [0, 0, 0] : [settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ], way: opts.slide ? [0, 0, -1] : [1, 0, 0],
+        across: opts.sheet ? [[0, 1, 0]] : opts.slide ? [[1, 0, 0], [0, 1, 0]] : [[0, 1, 0], [0, 0, 1]], offsets: []
       }
     : null
   if (aim) Object.assign(settings, { inertia: 1, orbitShare: 0, speed: opts.slide ? aim.speed : 0 }, opts.settings ?? {})
+  if (aim && opts.sheet) settings.gravityStrength = (aim.speed * R / 0.9) ** 2 / (2 * SHADOW_RADII * R)
   const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
   step.fillStepNumbers(numbers, settings, 400, 0)
 
@@ -215,6 +223,15 @@ export function stepField (gl, opts = {}) {
       // x, y, z, its share of the flight; the speed it keeps, its alpha; pulse, claim, colour
       const [x = 0, y = 0, z = settings.holeDepth, share = 0, dx = 0, dy = 0, dz = 0, alpha = 1, pulse = 0, claim = 0, colour = 0] = given[i]
       records.set([x, y, z, share, dx, dy, dz, alpha, pulse, claim, colour], i * FLOATS)
+      continue
+    }
+    if (aim && opts.sheet) {
+      // Evenly across the well's bottom, starting as the flight's do; its place and speed in the hole's radii,
+      // its speed share the sheet's mark
+      const off = capture * (2 * random() - 1) * 0.999
+      const before = 4 * capture + aim.speed * (1 + random())
+      aim.offsets.push(Math.abs(off))
+      records.set([-before, off, 0, SHEET_PLACE, aim.speed, 0, 0, 1, AIMED, 0, 0], i * FLOATS)
       continue
     }
     if (aim) {
@@ -293,7 +310,9 @@ export function stepField (gl, opts = {}) {
   gl.uniform1i(at('u_shapePoints'), 15)
   gl.uniform1i(at('u_shapeTally'), 19)
   gl.uniform1i(at('u_gasMeans'), 21)
-  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, 0, 0))
+  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0))
+  // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius
+  if (opts.sheet) gl.uniform4fv(at('u_sheetWell'), new Float32Array([R, 1, 0, 0]))
   // The camera at rest, this step and the one before: no turn, the pivot at the hole's depth where it stands
   const atRest = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, settings.holeDepth])
   gl.uniform4fv(at('u_pose'), atRest)

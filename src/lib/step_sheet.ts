@@ -102,9 +102,9 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
 
   // The loop on the sheet: the particle moves in the equator by the pull of the holes in pieces each short
   // beside its distance from the nearer hole, in its own time (Far Clock), its speed held under light's,
-  // loses angular momentum to Viscosity, is taken at the well's bottom (or a second hole's throat) and made
-  // anew, and its stroke is laid on the surface from where the sheet drew it to where it draws it now. What
-  // became of it and that stroke it writes into "did"
+  // loses angular momentum to Viscosity, is taken wherever a move reaches the well's bottom (or a second
+  // hole's throat) and made anew, and its stroke is laid on the surface from where the sheet drew it to where
+  // it draws it now. What became of it and that stroke it writes into "did"
   void stepSheet (inout Stepped did) {
     vec2 well = sheetWell();
     bool hasHole = s_hasHole > 0.5;
@@ -114,7 +114,8 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     vec2 second = u_sheetWell2_at * toRadii;
     float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2_depth > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;
-    bool taken = false;
+    // Which took it: 1 the main hole's well, 2 the second hole's throat
+    int taken = 0;
     if (hasHole && s_gravityStrength > 0.0) {
       float light = lightIn(1.0 / max(s_holeRadius, 0.000001));
       float left = s_frameScale;
@@ -135,10 +136,17 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
         speed += pull * span;
         float fastest = length(speed);
         if (fastest > MOST_BETA * light) speed *= MOST_BETA * light / fastest;
+        vec2 moveFrom = at;
         at += speed * span;
         left -= piece;
-        if (length(at) < well.y || (secondRadius > 0.0 && length(at - second) < secondRadius)) {
-          taken = true;
+        // The well's bottom and the second hole's throat take what the move carried within them, as a horizon
+        // takes it in space (horizonMet), and the particle is put where the move met the circle
+        float metMain = horizonMet(vec3(moveFrom, 0.0), vec3(at, 0.0), vec3(0.0), well.y);
+        float metSecond = secondRadius > 0.0 ? horizonMet(vec3(moveFrom, 0.0), vec3(at, 0.0), vec3(second, 0.0), secondRadius) : -1.0;
+        if (metMain >= 0.0 || metSecond >= 0.0) {
+          bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
+          taken = byFirst ? 1 : 2;
+          at = mix(moveFrom, at, byFirst ? metMain : metSecond);
           break;
         }
       }
@@ -147,10 +155,10 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     }
     float r = length(at);
     vec2 hole = vec2(s_holeX, s_holeY);
-    if (hasHole && taken) {
+    if (hasHole && taken > 0) {
       if (s_ringFed > 0.5) {
         vec2 seen = u_sheetU_to.xy * at.x + u_sheetV_to.xy * at.y;
-        bool byMain = r < well.y;
+        bool byMain = taken == 1;
         deposit = vec3(seen, byMain ? s_ringCaptureEnergy : -s_ringCaptureEnergy);
         if (!byMain && s_companionFed < 0.5) deposit = vec3(0.0);
       }

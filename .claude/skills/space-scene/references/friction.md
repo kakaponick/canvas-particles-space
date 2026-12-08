@@ -313,6 +313,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Which particles a share of measure() counts (2026-12-08)
+- Wanted / got: why 9% of Nature's field ran out of the step's pieces (`measure().field.rushed`), which E3 had
+  read as particles flung by a long last piece; `measure()` gives the share and the distances of each kind
+  in bins, not which particles, and nothing else reads a record back.
+- Cause: the field's records are read back only by `scene.measure()`, which sums them.
+- Now: a few throwaway lines in `measureField` (`scene_measure.ts`) that push each record's distance, speed,
+  radial speed, angular momentum and energy, in r_s and c, into the returned object, a build, and
+  `node scripts/measure.mjs --json <file>`: the ones that ran out stood 1.07 to 1.5 r_s in front of the hole
+  at 20 to 290 c, held by the flight's slide while Far Clock all but stopped their fall, which a step written
+  out in Node (one hole, a few dozen lines) then showed in seconds, with no card. Still missing:
+  `measure({ list: '<what>' })` handing the records it counts, by kind or by a test.
+- Where: `src/lib/scene_measure.ts` (`measureField`), `scripts/measure.mjs`.
+
 ### A flight at frameScale 6 on the operator's screen (2026-12-08)
 - Wanted / got: E3's lab film, a dense flight at Inertia 100%, shown with each step six 60 Hz frames long;
   a film cannot say so. `frameRateCap` is the device's (`DEVICE_KEYS` in `agent_values.ts`), which a film's

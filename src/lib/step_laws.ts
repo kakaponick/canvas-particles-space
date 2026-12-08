@@ -1,7 +1,8 @@
 // Motion: the laws the step's loops push a particle by (field_step.ts joins them; stepSpace and stepSheet
 // call them). Newton's pull of a hole and how it falls with distance, the speed of light that
 // follows from it, relativity's term, a circular orbit's speed, the rate of a body's own clock, the turn
-// of space round a spinning hole and Inertia; then Expansion, space growing between the flight's matter.
+// of space round a spinning hole, where a move meets a horizon and Inertia; then Expansion, space growing
+// between the flight's matter.
 // Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
@@ -11,8 +12,9 @@ export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radi
   const float SHADOW_RADII = ${SHADOW_RADII};
   const float LAST_ORBIT = ${LAST_ORBIT.toFixed(1)};
   const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
-  // The most pieces a frame of a particle that keeps its speed is stepped in off the sheet (a bound the
-  // shader's time holds), and the share of its distance from the nearer hole a piece may carry it
+  // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
+  // is long (a bound the shader's time holds: a frame of frameScale 6 takes 48), and the share of its
+  // distance from the nearer hole a piece may carry it in its own time
   const int FIELD_STEPS = 8;
   const float FIELD_PIECE = 0.1;
   // A kept speed below a hundredth of a scene unit a second (squared, per 60 Hz frame) is let go
@@ -99,6 +101,22 @@ export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radi
     float c = cos(angle);
     float s = sin(angle);
     return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0 - c));
+  }
+
+  // How far along the straight move from "from" to "to" it first comes within "reach" of "centre", as a share
+  // of the move, or -1 when it does not: a horizon takes what a move carries within it, wherever along the
+  // move, so nothing steps over one. The nearest the move comes to the centre is one dot product and a clamp,
+  // and only a move that comes that near takes a root, to go back to where it met the sphere. Every loop
+  // that a horizon takes from tests its moves by it (stepSpace, stepSheet)
+  float horizonMet (vec3 from, vec3 to, vec3 centre, float reach) {
+    vec3 move = to - from;
+    vec3 off = centre - from;
+    float moveSq = dot(move, move);
+    float along = moveSq > 0.0 ? clamp(dot(off, move) / moveSq, 0.0, 1.0) : 0.0;
+    vec3 miss = off - move * along;
+    float inside = reach * reach - dot(miss, miss);
+    if (inside <= 0.0) return -1.0;
+    return moveSq > 0.0 ? max(along - sqrt(inside / moveSq), 0.0) : 0.0;
   }
 
   // Inertia over a kick of "span" frames (half a piece, which Far Clock may shorten): the share of its speed

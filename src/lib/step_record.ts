@@ -27,7 +27,7 @@ export const COLOR_KEPT = 0x40000000
 
 // Where in the record a particle's state lies, in floats: its place (x, y, z), its share of the flight
 // speed, the speed it keeps (x, y, z) and the claim a shape has on it; and what its last step left past
-// FIELD_STEPS pieces (rushed). For what reads records on the main thread (scene_measure.ts): the step's
+// the pieces it may take (rushed). For what reads records on the main thread (scene_measure.ts): the step's
 // shader takes the state as a_place, a_drift and a_look
 export const FIELD_PLACE_FLOAT = 0
 export const FIELD_SHARE_FLOAT = 3
@@ -93,7 +93,7 @@ export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the 
   out vec4 v_segment;   // the stroke: where it starts and ends, CSS pixels
   out vec4 v_style;     // its width in CSS pixels, its opacity (0 draws nothing, below 0 its start is in front of the holes), the share of the way along it crosses to the other side (0: it does not), its light's shift (above 0 toward the approaching colour)
   out vec3 v_deposit;   // light for the photon ring: where round the hole it lands, how much
-  out float v_rushed;   // the 60 Hz frames the last of FIELD_STEPS pieces took past its bound (stepSpace), 0 when the pieces were enough
+  out float v_rushed;   // the 60 Hz frames the last of its pieces took past its bound (stepSpace), 0 when the pieces were enough
 
 ${KINDS_GLSL}
   // The particle as the step works on it: main reads its record in, its loop moves it, stroke writes what it

@@ -10,9 +10,9 @@
 // function that packs them. What the page reads of the step it imports from here.
 //
 // Motion
-//   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, inertiaOver; expanded
-//   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere;
-//                    horizonMet, whether a move crosses one
+//   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, horizonMet (whether a move
+//                    crosses a horizon), inertiaOver; expanded
+//   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, u_ride
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
 //   step_magnet.ts   magnetise, the magnetic field round the main hole

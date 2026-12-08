@@ -50,6 +50,8 @@
 //                           its horizon's widths a 60 Hz frame by the speed they keep (Inertia 1), evenly over
 //                           the horizon's disc; told by how many the horizon took and how many came out
 //   --slide                 aimed by the flight's own slide toward the camera (Base Speed) instead
+//   --sheet                 particles on the sheet aimed across the well's bottom in the hole's equator instead
+//                           (Particles on Sheet 1, Well Width 1), Gravity raised till they move at 0.9 of light
 //   --set '<json>'          any other step settings by their names: {"frameScale":6,"viscosity":0}
 //   --records '<json>'      steps these particles instead of the ring, each [x, y, z, its share of the
 //                           flight, the speed it keeps (x, y, z), alpha, pulse, claim, colour], and prints
@@ -84,7 +86,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
 
 // step's options: those that take a number, those that are said or not, those that take JSON
 const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim']
-const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide']
+const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide', 'sheet']
 const STEP_JSON = { set: 'settings', records: 'records' }
 
 function stepOptions (args) {

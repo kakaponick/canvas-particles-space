@@ -87,9 +87,9 @@ export interface FieldMeasure {
   steps: number
   // How many of them are of each kind (fieldKind in step_record.ts); together they are `particles`
   kinds: Record<FieldKind, number>
-  // The share of them whose last step took FIELD_STEPS pieces with time left, which the last piece took
-  // whole, longer than its distance from the nearer hole allows (stepSpace): 0 while every piece was short
-  // enough. Inertia 1 and a fast pass close to a hole raise it
+  // The share of them whose last step took all the pieces it may (FIELD_STEPS for each 60 Hz frame it was
+  // long) with time left, which the last piece took whole, longer in the particle's own time than its
+  // distance from the nearer hole allows (stepSpace): 0 while every piece was short enough
   rushed: number
   // Their distances from the main hole, as the loop that moves each counts them: the true distance, on the
   // sheet the distance in the equator. Null while there is no hole

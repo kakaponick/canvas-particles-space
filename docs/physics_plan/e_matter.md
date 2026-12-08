@@ -31,15 +31,15 @@ answer.
 | `planetMass` | 1, the hole's mass | 0, a planet's (E11 made the knob) |
 
 - **Why it is more than a table.** At Inertia 0 the flight's matter takes a frame whole; at 1 it keeps its
-  speed and takes up to `FIELD_STEPS` pieces, so the step's pass is measured. Inertia 1 with Orbital Force
+  speed and takes up to `FIELD_STEPS` pieces for each 60 Hz frame, so the step's pass is measured. Inertia 1 with Orbital Force
   40 and Gravity Reach 5 is no scene: the three move together. Light Absorption subtracts light the lens
   only moves (`color - 0.5 * bend * u_absorption` in the composite).
-- **What E3 measured there.** At the three's nature, matter born at rest is bound to the hole and falls
-  through it on near-radial orbits: `measure().field.rushed` climbs to 9.1% of the field a step and stays
-  there from 25 s on (24 000 particles, 60 Hz, `node scripts/measure.mjs --set '{"gravityInertia":1,
-  "orbitalStrength":0,"gravityReach":200,"frameRateCap":60}' --frames 1800 --every 600`). Each of those
-  takes the rest of its frame in one piece past its bound, which flings it; a horizon still takes all that
-  crosses it. Whether the last piece keeps its bound and the rest of the frame is dropped is E1's to weigh.
+- **What E3 and E3b measured there.** At the three's nature, matter born at rest is bound to the hole and
+  falls through it on near-radial orbits, and the step's pieces now reach the end of every frame: a piece
+  is bounded in the particle's own time and a frame takes 8 for each 60 Hz frame it is long, so
+  `measure().field.rushed` reads 0 at 60 Hz and at frameScale 6 where it read 9.1% (docs/scene.md, "A step
+  is a half kick, the move and a half kick"). Some 6% of the field stands dark 1.07 to 1.5 r_s in front of
+  the hole, held there by the flight's slide: E2's.
 - **Do.** The operator sees the scene at the new values first (`screen.mjs live`). Then the defaults, the
   hints that name them, `knobs.md`, the audit.
 - **Done when.** `gravityInertia`, `orbitalStrength` and `gravityReach` stand at their `real` (C1), and
@@ -54,6 +54,12 @@ Sources: step 2.4, bodies 2.14.
   The slide is no part of `momentum` (so of relativity's term), of `ownClock` or of the Doppler's `moving`.
   Base Speed reaches 300, about nine times the speed of light at 1080p (the audit's arithmetic), and one
   particle in a hundred flies up to a hundred times faster.
+- **What it does at Nature (E3b, 08.12.2026).** With Far Clock 1 a particle near a horizon moves at the pace
+  its clock allows, a tenth of light's speed at 1.1 r_s, and the slide moves it at the far camera's pace.
+  On the camera's side of the hole the slide carries it out as fast as it falls, so it stands 1.07 to 1.5
+  r_s from the hole while the pull adds to the speed it keeps: 1 529 of 24 000 particles within 2 r_s after
+  30 s of Nature's field at 60 Hz, a fiftieth of the field at 100 c and more, dark by their shift. Gone
+  once the slide is the speed a particle is born with.
 - **Law.** Matter that passes a hole at v has that v in its angular momentum, its clock and its shift.
 - **Target.** With Inertia 1 (E1) the flight is the speed a particle is born with, `drift.z`, and the
   slide is gone. While Inertia stays below 1 the slide stays and its velocity is added where the loop

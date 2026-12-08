@@ -38,19 +38,22 @@ The holes' pull is worked out where a particle stands and half of it changes its
 - With Viscosity 0 and Collisions 0 the pull is along the radius alone, and matter in orbit keeps its angular momentum about the swirl's axis: the field's sum of it (`measure().field.momentum`) stays within 0.1% of its first value over 600 steps, read off the built page by `node scripts/measure.mjs --set '{"fieldOrbit":1,"fieldViscosity":0,"fieldCollisions":0,"frameRateCap":60}' --frames 600` (on 08.12.2026 it moved by a hundred-millionth of itself, 24 000 particles, the integrated card).
 - What moves a particle without being a force is a transport after the move, before the half kick that closes it: space round a spinning hole turns about the spin's axis at the Lense-Thirring rate, c r_s^2 / (2 r^3) times the spin and Frame Drag (`spaceTurn`, Drag Falloff powers of the distance faster), and carries the place and the kept speed round together, so nothing of it is kept as speed; the kick holds only the push that turn gives what moves through it, out for what goes round with it and in for what goes against.
 - The step's span is the particle's own time: Far Clock shortens it by the rate of a far camera's clock (`ownClock`).
-- A frame of what keeps its speed is taken in pieces no longer than `FIELD_PIECE` of its distance from the nearer hole over its speed, and `FIELD_STEPS` at most, so a close pass is a curve; what keeps none takes the frame whole.
-- The last piece takes what is left of the frame: the 60 Hz frames it takes past its bound go into the record (`rushed`), and `measure().field.rushed` is the share of the field whose step ran out so: 9.1% once the field has settled at Inertia 1, Orbital Force 0 and Gravity Reach 200, where matter falls through the hole on near-radial orbits (08.12.2026, 24 000 particles at 60 Hz).
+- A frame of what keeps its speed is taken in pieces whose own time carries it no farther than `FIELD_PIECE` of its distance from the nearer hole at its speed, so a close pass is a curve; what keeps none takes the frame whole. A piece of the far camera's time is its own time slowed by the pace of its clock (Far Clock), and its own time is the one it moves in: a bound laid on the far camera's time cut a frame near a horizon, where Far Clock slows that clock a thousandfold, into pieces each a thousandth of what it could take.
+- A frame takes `FIELD_STEPS` pieces at most for each 60 Hz frame it is long (`pieces`, 48 at frameScale 6), so a long frame, of which the card draws that many times fewer a second, is stepped as finely as a short one. The last takes what is left of the frame: the 60 Hz frames it takes past its bound go into the record (`rushed`), and `measure().field.rushed` is the share of the field whose step ran out so.
+- At Inertia 1, Orbital Force 0 and Gravity Reach 200 none runs out, at 60 Hz or at frameScale 6. The 9.1% that ran out there under the far camera's bound stood 1.07 to 1.5 r_s in front of the hole, held by the flight's slide, which their clock does not slow (E2 of `docs/physics_plan.md`), against a fall Far Clock has all but stopped. They stand there still, some 6% of the field, dark, the speed they keep growing by the pull: E2 takes the slide away.
 - A horizon takes what a move carries within it: the nearest the straight move from where a piece began to where it ended comes to the hole's centre (`horizonMet`, one dot product and a clamp a hole), and the same for the flight's slide and Expansion's carry before the loop, so nothing steps over a horizon however fast it goes. The particle is put where the move met the sphere, which is where the ring sees it taken, and what the slide carries out of the field is made anew only if it crossed no horizon on the way.
 
 Checked:
 
 - `node scripts/lab.mjs step --collisions 0 --frames 3000 --every 1000`, and with `--set '{"frameScale":6}'`: a ring 4 radii out with Viscosity 0 keeps its mean radius within 0.006% at frameScale 1 and 0.27% at 6, and its angular momentum to the float's last digits, over 3 000 steps (08.12.2026, the integrated card). A kick then a whole move kept the momentum as well and moved the mean radius by 0.43% and 0.23%.
 - `node scripts/lab.mjs step --aim 3`, with `--slide`, and each at frameScale 6: of 1 000 particles shot through the hole at three of its horizon's widths a frame, by the speed they keep or by the flight's slide, the horizon takes all 1 000. A capture tested where a piece ended let 570, 715, 1 000 and 1 000 through.
+- `node scripts/measure.mjs --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":60}' --frames 1800 --every 600`, and with `"frameRateCap":10` (frameScale 6) over 450 steps: `rushed` reads 0.000% at every measure, where the bound in the far camera's time read 8.97% at 60 Hz and 0.93% at frameScale 6, and the bound in its own time with 8 pieces a step 0.25% at frameScale 6 (08.12.2026, 24 000 particles, the integrated card).
+- `node scripts/lab.mjs step --far-clock 1 --records '<three particles>' --every 1 --set '{"inertia":1,"orbitShare":0,"speed":0,"captureRadius":14.5492}'`, three falling straight in, from 10 r_s at 9.5 c and 0.3 c and from 4 r_s at 1 c: the sphere at 1.05 r_s takes them in frames 22, 45 and 12, where the geodesic by the far camera's clock reaches it at 22.5, 46.1 and 13.0, and at frameScale 6 in the steps ending at 24, 48 and 12. So the clock's pace, taken where a piece starts, keeps the far camera's time though pieces near a horizon are longer.
 
 Changes with it:
 
 - A new force on the particles is a term of the kick (`force`), worked out where the particle stands.
-- A new move of the particle outside the loop's pieces is tested against the horizons as the slide is, before the loop.
+- A new move of the particle outside the loop's pieces is tested against the horizons as the slide is, before the loop; a new loop that a horizon takes from tests each of its moves by `horizonMet` (`step_laws.ts`), as `stepSpace` and `stepSheet` do.
 
 ### One law of gravity for the field and the stars
 
@@ -514,7 +517,7 @@ The pull is Newton's with relativity's term, as in the other loops (`sheetPull`,
 
 The sheet stands where light passing the hole is seen and lies as deep as time is slowed at that light's nearest approach (`dent`), so a body at r is drawn where light whose nearest approach is r is seen, b = r / sqrt(1 - r_s / r) (`sheetSpot`), as deep as its own clock is slowed; Well Width scales that measure as it scales the well.
 
-- The well's bottom, the photon sphere of the hole the well is drawn for or a star's surface (`sheetWell`), takes it.
+- The well's bottom, the photon sphere of the hole the well is drawn for or a star's surface (`sheetWell`), takes it wherever a move reaches it, and the second hole's throat the same (`horizonMet`, as a horizon in space), and it is put where the move met the circle. `node scripts/lab.mjs step --aim 3 --sheet`, and at frameScale 6: of 1 000 particles on the sheet shot across the bottom at three of its widths a frame, 0.9 of light's speed, it takes all 1 000; tested where a piece ended, 29 came out on its far side at frameScale 1 (08.12.2026).
 
 Changes with it:
 
@@ -625,6 +628,7 @@ The shape's frame (`shapeFrame`) is its middle and size on the screen carried in
 A particle keeps its speed share while held and goes back to its loop with it, and with the spring's speed under Inertia.
 
 - A blast's reveal, the front layers and the lens act on it as on the rest of the field.
+- No horizon takes what a shape holds: the holes leave it alone while it is held (a film keeps the field out of a hole's pull by holding it in a shape), and one let go inside a horizon is taken by the first round of `stepSpace`, whose first move starts there.
 
 ## The traced disc
 

@@ -440,3 +440,37 @@ node scripts/step_pair.mjs same <master's text with v_rushed> --dist <this build
 node scripts/step_pair.mjs same <the same> --dist <this build> --set '{"numParticles":200000}' --set '{"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --set '{"numParticles":200000,"fieldOrbit":1}'
 node scripts/step_pair.mjs compile <master's text with v_rushed> <this text> --rounds 4
 ```
+
+## The step's pieces in its own time (2026-12-08)
+
+E3b bounds a piece of `stepSpace` in the particle's own time (the far camera's piece times the pace of its
+clock, Far Clock) and lets a frame take `FIELD_STEPS` pieces for each 60 Hz frame it is long, 48 at
+frameScale 6, by a loop whose bound the shader works out from `s_frameScale` where it was the constant 8;
+`stepSheet` tests each move against the well's bottom (`horizonMet`). The card was the machine's integrated
+one (AMD Radeon, Chrome on ANGLE's D3D11), where `bench.mjs passes` reads 0.0 for the step, with the
+operator's screen drawing four scenes of the lab film on it throughout. Master's text (`d9c474b`) has the
+same record and numbers and ran as it is.
+
+| The step, ms a step by the page's clock, median (least–most) | Master's text | E3b | E3b of master |
+|---|---|---|---|
+| The defaults, 24 000 particles, 134 steps | 2.3 (1.9–10.9) | 2.3 (1.9–15.1), the same bytes | 1.000 |
+| Nature's three, 24 000, at the page's pace, 126 steps | 2.3 (1.9–4.5) | 2.3 (1.9–4.5) | 1.000 |
+| Nature's three, 24 000, frameScale 6 (a cap of 10), 404 steps | 2.4 (1.8–11.6) | 2.4 (1.6–30.5) | 1.000 |
+| The defaults, 200 000 particles, 120 steps | 13.2 (12.4–21.7) | 13.2 (12.2–25.7), the same bytes | 1.000 |
+| Nature's three, 200 000, at the page's pace, 121 steps | 15.3 (12.5–35.9) | 15.0 (12.8–38.6) | 0.980 |
+| Nature's three, 200 000, frameScale 6, 403 steps | 17.9 (12.6–44.1) | 17.8 (13.0–45.3) | 0.994 |
+| The step's cold compile, five rounds of each in turn | 5.5–9.9 s, median 7.7 | 8.8–9.6 s, median 9.0 | within each other's ranges; E3b slower in 4 rounds of 5 |
+
+So a frame of up to 48 pieces, which every wavefront that holds one particle near the hole runs to its
+end, costs the pass nothing the page's clock tells, at 24 000 particles or 200 000: the record read and
+written is still its work. The compile's rounds spread by 4.4 s for master's text and 0.8 s for this one,
+whose median stands 1.3 s higher; a loop bound the compiler cannot read did not shorten the compile
+before either ("The step's cold compile" above).
+
+```
+node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{}' --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --steps 120
+node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":10}' --steps 400
+node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"numParticles":200000}' --set '{"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --steps 120
+node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":10}' --steps 400
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 5
+```

@@ -3,21 +3,7 @@
 // particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
 // fill (step_record.ts)
 
-export const SPACE_GLSL = `  // How far along the straight move from "from" to "to" it first comes within "reach" of "centre", as a share
-  // of the move, or -1 when it does not: the nearest the move comes to the centre is one dot product and a
-  // clamp, and only a move that comes that near takes a root, to go back to where it met the sphere
-  float horizonMet (vec3 from, vec3 to, vec3 centre, float reach) {
-    vec3 move = to - from;
-    vec3 off = centre - from;
-    float moveSq = dot(move, move);
-    float along = moveSq > 0.0 ? clamp(dot(off, move) / moveSq, 0.0, 1.0) : 0.0;
-    vec3 miss = off - move * along;
-    float inside = reach * reach - dot(miss, miss);
-    if (inside <= 0.0) return -1.0;
-    return moveSq > 0.0 ? max(along - sqrt(inside / moveSq), 0.0) : 0.0;
-  }
-
-  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
+export const SPACE_GLSL = `  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
   // sphere of Gravity Reach, the orbital force turns particles round the swirl's axis (the line of flight,
   // turned toward the spin's axis by Swirl Follows Spin), the horizon is a sphere, and the camera sees each
   // particle through its pose now and its pose in the frame before.
@@ -75,10 +61,14 @@ export const SPACE_GLSL = `  // How far along the straight move from "from" to "
     // the pull where the move ended, which is the pull the next piece starts from: so each round of the loop
     // works the pull out once, closes the piece before and opens the next, and a round after the last piece
     // only closes it. The pull is along the radius and leaves the angular momentum as it was, so relativity's
-    // factor, worked out with the pull, serves both kicks. What keeps its speed takes pieces short beside its
-    // distance from the nearer hole (FIELD_PIECE of it), as the stars' steps and the sheet's are split, so a
-    // close pass is a curve and not a polygon that flings it out, and the last piece takes what is left of
-    // the frame (rushed tells how much past its bound); what keeps no speed takes the frame whole.
+    // factor, worked out with the pull, serves both kicks. What keeps its speed takes pieces whose own time
+    // carries it no farther than FIELD_PIECE of its distance from the nearer hole, as the stars' steps and the
+    // sheet's are split, so a close pass is a curve and not a polygon that flings it out. The bound is on its
+    // own time, in which it moves: near a horizon Far Clock slows that clock to a share of the far camera's,
+    // and a piece of the far camera's time bounded as if it were its own cut a frame into pieces a thousand
+    // times too short. A frame takes FIELD_STEPS pieces at most for each 60 Hz frame it is long (pieces), so a
+    // longer frame, of which the card draws fewer a second, is stepped as finely, and the last piece takes
+    // what is left of it (rushed tells how much past its bound); what keeps no speed takes the frame whole.
     // "carried" is how far the turn of space took the particle, for its light, and "lived" the time its own
     // clock counted
     float capture = s_captureRadius * worldPerPixel;
@@ -92,7 +82,8 @@ export const SPACE_GLSL = `  // How far along the straight move from "from" to "
     // Where the last move started, the flight's slide in the first round, and the half kick that closes it
     vec3 moveFrom = was;
     vec2 closing = vec2(1.0, 0.0);
-    for (int i = 0; i <= FIELD_STEPS; i++) {
+    int pieces = int(ceil(float(FIELD_STEPS) * max(s_frameScale, 1.0)));
+    for (int i = 0; i <= pieces; i++) {
       // A horizon takes what the last move carried within it: the nearest the straight move came to the
       // hole's centre, so nothing steps over one, and the particle is put where the move met its sphere
       float metMain = hasHole ? horizonMet(moveFrom, at, hole, capture) : -1.0;
@@ -151,12 +142,13 @@ export const SPACE_GLSL = `  // How far along the straight move from "from" to "
       kept = kept * closing.x + force * closing.y;
       if (left <= 0.0) break;
 
-      // The piece it takes, in its own time
+      // The piece it takes, of the far camera's time: its own clock counts pace of it, and that is the time
+      // the bound holds
       float piece = left;
       if (inertial && nearest < 1.0e17) {
         float fast = max(length(kept), sqrt(length(force) * nearest));
-        float bound = FIELD_PIECE * nearest / max(fast, 0.000001);
-        if (i < FIELD_STEPS - 1) piece = min(left, bound);
+        float bound = FIELD_PIECE * nearest / max(fast * pace, 0.000001);
+        if (i < pieces - 1) piece = min(left, bound);
         else rushed = max(left - bound, 0.0);
       }
       float span = piece * pace;
