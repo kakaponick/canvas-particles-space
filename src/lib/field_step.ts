@@ -11,7 +11,8 @@
 //
 // Motion
 //   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, inertiaOver; expanded
-//   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
+//   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere;
+//                    horizonMet, whether a move crosses one
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, u_ride
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
 //   step_magnet.ts   magnetise, the magnetic field round the main hole
@@ -33,12 +34,12 @@
 // The laws are those of the field's loop, stepSpace: the field is a volume of the scene, seen by the camera
 // through its pose (3D off is that pose with no turn), with the flight towards the camera, the pull of the
 // holes within Gravity Reach with relativity's term (wellPull), the orbital force, the turn of space round a
-// spinning hole (spaceTurn), the speed Inertia keeps, the clock of a far camera (ownClock), capture at the
-// horizon's sphere and rebirth beyond it, the light a capture leaves in the photon ring, the stroke's width
-// and opacity and the reveal behind a blast's matter front. A step is a kick, then a move: the pull is taken
-// where the particle stands and the speed it leaves moves it (stepSpace says why). A new law of the
-// particles is a function of its part and a few lines of stepSpace. A second loop, stepSheet, moves what
-// lives on the sheet, and a third, stepShape, what a shape holds.
+// spinning hole (spaceTurn), the speed Inertia keeps, the clock of a far camera (ownClock), capture wherever
+// a move reaches the horizon's sphere (horizonMet) and rebirth beyond it, the light a capture leaves in the
+// photon ring, the stroke's width and opacity and the reveal behind a blast's matter front. A piece of the
+// step is a half kick, the move and a half kick with the pull where it ended (stepSpace says why). A new
+// law of the particles is a function of its part and a few lines of stepSpace. A second loop, stepSheet,
+// moves what lives on the sheet, and a third, stepShape, what a shape holds.
 // A loop keeps nothing in the shader's globals but the particle's own record: what it found it writes into
 // the Stepped main hands it, and main hands that on to rebirth or to stroke.
 // A random number is drawn from the particle's own number and the step's, so the same seed and the same
@@ -117,6 +118,7 @@ ${SPACE_GLSL}
     segment = vec4(0.0);
     style = vec4(0.0);
     deposit = vec3(0.0);
+    rushed = 0.0;
     seed = (uint(gl_VertexID) * 2654435761u) ^ (u_tick * 2246822519u + 3266489917u);
     chance();
 
@@ -183,6 +185,7 @@ ${SPACE_GLSL}
     v_segment = segment;
     v_style = style;
     v_deposit = deposit;
+    v_rushed = rushed;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
   }
 `

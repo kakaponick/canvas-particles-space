@@ -11,10 +11,11 @@
 // ?agent, waits for the page's first frames, ends its opening, hands it the settings of --set through
 // window.space.set, lets --settle frames pass and then measures: once, and again every --every steps of the
 // field until it has made --frames steps more (0: the one measure). A line a measure: the field's steps, the
-// scene's seconds, how many particles are of each kind, and the angular momentum of matter in orbit. It ends
-// with what the kinds add up to beside Particles (exit 1 when they differ) and how far the momentum left its
-// first value. --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes
-// every measure whole.
+// scene's seconds, how many particles are of each kind, the angular momentum of matter in orbit, and the share
+// of the field whose step ran out of pieces with time left (rushed, docs/scene.md). It ends with what the
+// kinds add up to beside Particles (exit 1 when they differ) and how far the momentum left its first value.
+// --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes every measure
+// whole.
 //
 // A frame is as long as the browser makes it, and a headless one with no display draws at its own pace (166
 // frames a second on the machine this was written on): "frameRateCap":60 in --set makes a step a 60 Hz frame,
@@ -135,7 +136,8 @@ const KINDS = ['flight', 'orbit', 'debris', 'sheet', 'line', 'shape']
 const line = measure => [
   String(measure.field.steps).padStart(7), measure.time.toFixed(2).padStart(8),
   ...KINDS.map(kind => String(measure.field.kinds[kind]).padStart(7)),
-  (measure.field.momentum === null ? 'no hole' : measure.field.momentum.toFixed(3)).padStart(16)
+  (measure.field.momentum === null ? 'no hole' : measure.field.momentum.toFixed(3)).padStart(16),
+  `${(measure.field.rushed * 100).toFixed(3)}%`.padStart(9)
 ].join(' ')
 
 async function run () {
@@ -168,7 +170,7 @@ async function run () {
     console.log(`${path.relative(root, dist) || dist} at 1920x1080 on ${card}${scene === undefined ? '' : `, set ${scene}`}`)
     console.log(`world: the shadow's radius ${first.world.shadow.toFixed(2)} px, r_s ${first.world.rs.toFixed(2)} px, light ${first.world.light.toFixed(1)} px a second`)
     console.log(`pair: ${JSON.stringify(first.pair)}; stars: ${first.stars.length}`)
-    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)}`)
+    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)} ${'rushed'.padStart(9)}`)
     console.log(line(first))
     // The page's frames are waited for, and under a frame-rate cap not every one steps the field: `pace` is
     // the frames a step took over the last wait

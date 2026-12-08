@@ -11,7 +11,9 @@ import { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } from './units'
 import type { StepSettings } from './particle_simulation'
 import type { Orbiters } from './orbiters'
 import type { Pair } from './companion'
-import { FIELD_CLAIM_FLOAT, FIELD_DRIFT_FLOAT, FIELD_FLOATS, FIELD_KINDS, FIELD_PLACE_FLOAT, FIELD_SHARE_FLOAT, fieldKind, type FieldKind } from './step_record'
+import {
+  FIELD_CLAIM_FLOAT, FIELD_DRIFT_FLOAT, FIELD_FLOATS, FIELD_KINDS, FIELD_PLACE_FLOAT, FIELD_RUSHED_FLOAT, FIELD_SHARE_FLOAT, fieldKind, type FieldKind
+} from './step_record'
 
 // The bins of the field's distances, even steps of the logarithm between the two ends asked for
 export const DISTANCE_BINS = 32
@@ -85,6 +87,10 @@ export interface FieldMeasure {
   steps: number
   // How many of them are of each kind (fieldKind in step_record.ts); together they are `particles`
   kinds: Record<FieldKind, number>
+  // The share of them whose last step took FIELD_STEPS pieces with time left, which the last piece took
+  // whole, longer than its distance from the nearer hole allows (stepSpace): 0 while every piece was short
+  // enough. Inertia 1 and a fast pass close to a hole raise it
+  rushed: number
   // Their distances from the main hole, as the loop that moves each counts them: the true distance, on the
   // sheet the distance in the equator. Null while there is no hole
   distances: DistanceMeasure | null
@@ -206,10 +212,12 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
   const radius = world.rs * worldPerPixel
   const lightStep = world.light / REFERENCE_FPS
   let momentum = 0
+  let rushed = 0
   for (let i = 0; i < particles; i++) {
     const o = i * FIELD_FLOATS
     const kind = fieldKind(records[o + FIELD_SHARE_FLOAT], records[o + FIELD_CLAIM_FLOAT])
     kinds[kind]++
+    if (records[o + FIELD_RUSHED_FLOAT] > 0) rushed++
     if (!distances) continue
     const x = records[o + FIELD_PLACE_FLOAT]
     const y = records[o + FIELD_PLACE_FLOAT + 1]
@@ -237,7 +245,7 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
     else if (!(distance < far)) distances.farther[kind]++
     else distances.counts[kind][Math.min(Math.floor(Math.log(distance / near) * binsPerLog), DISTANCE_BINS - 1)]++
   }
-  return { particles, steps, kinds, distances, momentum: distances ? momentum : null }
+  return { particles, steps, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null }
 }
 
 /**

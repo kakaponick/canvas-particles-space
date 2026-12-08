@@ -29,19 +29,28 @@ Changes with it:
 
 - `CLAUDE.md`, "The step is its parts", holds the rule.
 
-### A step is a kick, then a move
+### A step is a half kick, the move and a half kick
 
-The holes' pull is worked out where a particle stands, changes its speed, and the new speed moves it (`stepSpace`); a pull taken where the old speed would carry it points behind the hole for anything going round it and drains an orbit as a friction does.
+The holes' pull is worked out where a particle stands and half of it changes its speed, that speed moves it, and the other half is taken with the pull where the move ended (`stepSpace`, a leapfrog); a pull taken where the old speed would carry it points behind the hole for anything going round it and drains an orbit as a friction does.
 
-- So an orbit holds, and speed is lost only where a law takes it: Inertia below 1 for the flight (`inertiaOver`: per 60 Hz frame the kept speed, `drift`, keeps that share and gains the push; at 0 the push is a step taken once and nothing is kept), Viscosity for matter in orbit.
+- So an orbit holds, and speed is lost only where a law takes it: Inertia below 1 for the flight (`inertiaOver`: per 60 Hz frame the kept speed, `drift`, keeps that share and gains the push, so two half kicks give what a whole one would; at 0 the speed is the push alone, a step taken once and nothing kept), Viscosity for matter in orbit.
+- The pull where a piece ends is the one the next begins with: each round of the loop works it out once, closes one piece and opens the next, and a round after the last piece only closes it. The pull is along the radius and leaves the angular momentum as it was, so relativity's factor, worked out with the pull, serves both kicks.
 - With Viscosity 0 and Collisions 0 the pull is along the radius alone, and matter in orbit keeps its angular momentum about the swirl's axis: the field's sum of it (`measure().field.momentum`) stays within 0.1% of its first value over 600 steps, read off the built page by `node scripts/measure.mjs --set '{"fieldOrbit":1,"fieldViscosity":0,"fieldCollisions":0,"frameRateCap":60}' --frames 600` (on 08.12.2026 it moved by a hundred-millionth of itself, 24 000 particles, the integrated card).
-- What moves a particle without being a force is a transport after the move: space round a spinning hole turns about the spin's axis at the Lense-Thirring rate, c r_s^2 / (2 r^3) times the spin and Frame Drag (`spaceTurn`, Drag Falloff powers of the distance faster), and carries the place and the kept speed round together, so nothing of it is kept as speed; the kick holds only the push that turn gives what moves through it, out for what goes round with it and in for what goes against.
+- What moves a particle without being a force is a transport after the move, before the half kick that closes it: space round a spinning hole turns about the spin's axis at the Lense-Thirring rate, c r_s^2 / (2 r^3) times the spin and Frame Drag (`spaceTurn`, Drag Falloff powers of the distance faster), and carries the place and the kept speed round together, so nothing of it is kept as speed; the kick holds only the push that turn gives what moves through it, out for what goes round with it and in for what goes against.
 - The step's span is the particle's own time: Far Clock shortens it by the rate of a far camera's clock (`ownClock`).
-- A frame of what keeps its speed is taken in pieces, each a kick and a move, no longer than `FIELD_PIECE` of its distance from the nearer hole and `FIELD_STEPS` at most, so a close pass is a curve; what keeps none takes the frame whole.
+- A frame of what keeps its speed is taken in pieces no longer than `FIELD_PIECE` of its distance from the nearer hole over its speed, and `FIELD_STEPS` at most, so a close pass is a curve; what keeps none takes the frame whole.
+- The last piece takes what is left of the frame: the 60 Hz frames it takes past its bound go into the record (`rushed`), and `measure().field.rushed` is the share of the field whose step ran out so: 9.1% once the field has settled at Inertia 1, Orbital Force 0 and Gravity Reach 200, where matter falls through the hole on near-radial orbits (08.12.2026, 24 000 particles at 60 Hz).
+- A horizon takes what a move carries within it: the nearest the straight move from where a piece began to where it ended comes to the hole's centre (`horizonMet`, one dot product and a clamp a hole), and the same for the flight's slide and Expansion's carry before the loop, so nothing steps over a horizon however fast it goes. The particle is put where the move met the sphere, which is where the ring sees it taken, and what the slide carries out of the field is made anew only if it crossed no horizon on the way.
+
+Checked:
+
+- `node scripts/lab.mjs step --collisions 0 --frames 3000 --every 1000`, and with `--set '{"frameScale":6}'`: a ring 4 radii out with Viscosity 0 keeps its mean radius within 0.006% at frameScale 1 and 0.27% at 6, and its angular momentum to the float's last digits, over 3 000 steps (08.12.2026, the integrated card). A kick then a whole move kept the momentum as well and moved the mean radius by 0.43% and 0.23%.
+- `node scripts/lab.mjs step --aim 3`, with `--slide`, and each at frameScale 6: of 1 000 particles shot through the hole at three of its horizon's widths a frame, by the speed they keep or by the flight's slide, the horizon takes all 1 000. A capture tested where a piece ended let 570, 715, 1 000 and 1 000 through.
 
 Changes with it:
 
 - A new force on the particles is a term of the kick (`force`), worked out where the particle stands.
+- A new move of the particle outside the loop's pieces is tested against the horizons as the slide is, before the loop.
 
 ### One law of gravity for the field and the stars
 
@@ -49,7 +58,7 @@ Changes with it:
 
 - Relativity is the term of the Schwarzschild geodesic the stars follow: by its own clock a body moves by Newton's pull times 1 + 3 L^2 / (c^2 r^2), L its angular momentum per mass (`wellPull`), which puts the last stable orbit at three Schwarzschild radii and turns an ellipse by 6 pi GM / (c^2 a (1 - e^2)) a pass; what keeps no speed falls by Newton's pull.
 - Speeds are the ones a body's own clock counts, without limit; the Doppler shift sees them as u / sqrt(1 + u^2). So a place in Schwarzschild radii and a speed in the speed of light mean the same to the stars and to the field.
-- A hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface or a neutron star's.
+- A hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface or a neutron star's, wherever along its move it reaches it ("A step is a half kick, the move and a half kick").
 - What stands at the main hole has a mass of its own, `s_holeMass` of the hole's (a planet's Planet Mass; 1 otherwise): the loops hand its laws that mass as the radius of the shadow a hole that heavy casts (`heavy`), and keep `s_holeRadius` for lengths. "A planet in the hole's stead" says what goes by it.
 - A particle's speed share says what it is: above 0 it flies with the field; 0 is matter born in orbit (`orbitBirth`, at `circularSpeed`), below 0 the debris of a torn star (`burstBirth`). Either keeps all its speed, feels no Orbital Force and no Gravity Reach, loses angular momentum to Viscosity round the nearer hole, and is made anew past Orbit Escape; which particle is matter in orbit is its own number against Orbit Birth (`ownOrbit`), so a change of the share moves particles between the two at once.
 

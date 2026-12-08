@@ -411,3 +411,32 @@ node scripts/step_pair.mjs same <the same, for 3D off> --dist <this build> --ste
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 5
 node scripts/bench.mjs passes <master> <this> <master> <this> --readback 8 --set '{}' --set '{"threeD":false,"fieldOrbit":0.5}'
 ```
+
+## The step's integrator (2026-12-08)
+
+E3 made a piece of the step a half kick, the move and a half kick, with the pull where a move ended serving
+the next piece too (each round of the loop works it out once, and a round after the last piece only closes
+it: a frame of one piece now works the pull out twice), tests every move and the flight's slide against the
+horizons along its length, and writes one float more a particle, the time a step's last piece took past its
+bound (`rushed`, 23 floats a record where there were 22). The card was the machine's integrated one (AMD
+Radeon, Chrome on ANGLE's D3D11), where `bench.mjs passes` reads 0.0 for the step. Master's text was run on
+the new record: `v_rushed` declared and written 0 (friction.md, "A step whose record grew a float").
+
+| The step, ms a step by the page's clock, median of about 125 (least–most) | Master's text | E3 | E3 of master |
+|---|---|---|---|
+| The defaults, 24 000 particles | 2.6 (2.0–556) | 2.6 (2.0–207) | 1.000 |
+| Nature's three (Inertia 1, Orbital Force 0, Gravity Reach 200), 24 000 | 2.4 (1.8–10.3) | 2.2 (1.8–5.5) | 0.917 |
+| All of it in orbit, 24 000 | 2.55 (1.9–4.6) | 2.6 (1.9–4.6) | 1.020 |
+| The defaults, 200 000 particles | 16.6 (13.5–23.2) | 16.3 (12.9–22.2) | 0.982 |
+| Nature's three, 200 000 | 17.0 (13.0–29.0) | 16.4 (12.7–112) | 0.965 |
+| All of it in orbit, 200 000 | 14.2 (12.7–22.7) | 14.0 (12.5–110) | 0.986 |
+| The step's cold compile, four rounds of each in turn | 5.0–5.4 s, median 5.1 | 4.8–5.7 s, median 5.3 | within each other's ranges |
+
+So the second pull a piece, the horizons' test and the float more cost the pass nothing the page's clock
+can tell, as the step's arithmetic has not before: the record read and written is its work.
+
+```
+node scripts/step_pair.mjs same <master's text with v_rushed> --dist <this build> --set '{}' --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --set '{"fieldOrbit":1}'
+node scripts/step_pair.mjs same <the same> --dist <this build> --set '{"numParticles":200000}' --set '{"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --set '{"numParticles":200000,"fieldOrbit":1}'
+node scripts/step_pair.mjs compile <master's text with v_rushed> <this text> --rounds 4
+```

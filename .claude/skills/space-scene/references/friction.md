@@ -327,6 +327,33 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A flight at frameScale 6 on the operator's screen (2026-12-08)
+- Wanted / got: E3's lab film, a dense flight at Inertia 100%, shown with each step six 60 Hz frames long;
+  a film cannot say so. `frameRateCap` is the device's (`DEVICE_KEYS` in `agent_values.ts`), which a film's
+  settings refuse, and the film mode (`?film=`) and a render step the scene at about 60 Hz whatever the
+  film's `fps` (`film_render.ts`), whose least is 12 anyway.
+- Now: a page of `films/_lab_<name>.htm` on the dev server's own origin frames `/?live=<film>`, calls
+  `space.set({ frameRateCap: 10 })` in the frame once `space.readout().fps` is above 0, and puts back what
+  the origin had stored under `simulation-settings-v1` a few seconds later, since the page stores the cap
+  and a later worktree on that port would open at 10 frames a second (`films/_lab_e3_cap.htm` of E3's
+  worktree; two of them, one a worktree's, side by side in a third, "Two scenes side by side" below).
+  Still missing: a key of the film that holds the scene's frame scale, live and in a render.
+- Where: `scripts/screen.mjs`, `frameRateCap`, `src/lib/film_render.ts` (`steps`).
+
+### A step whose record grew a float, timed against master's (2026-12-08)
+- Wanted / got: E3's step beside master's text by `step_pair.mjs same` and `compile`; both link the other
+  text with this checkout's record (`FIELD_VARYINGS`), which had grown `v_rushed`, so master's text would
+  not link: it writes no such varying.
+- Cause: `same` hands the other text the page's varyings and stride, and `compile` this checkout's, as it
+  hands it the page's uniforms ("A step's text whose numbers moved a place", below).
+- Now: the control is master's text with the new varying declared beside the one before it and written 0 at
+  the end of `main` (`out float v_rushed;`, `v_rushed = 0.0;`): master's arithmetic on the new record,
+  which writes the same float to every particle. Its bytes differ from the new text's wherever the change
+  moves a number, so `same` ends in exit 1 with the times still read. Take master's lab lines (`lab.mjs
+  step`, which bundles the source as it stands at each run) before the step's text is touched, or from a
+  worktree of master.
+- Where: `scripts/step_pair.mjs` (`make`, `compile`), `FIELD_VARYINGS` in `src/lib/step_record.ts`.
+
 ### Two scenes side by side on the operator's screen (2026-12-08)
 - Wanted / got: the Nature preset beside Default on the operator's screen, both running at once; `screen.mjs
   live` shows one film, so a page of two frames, each `?live=` of a lab film, went into `films/` as

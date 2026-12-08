@@ -101,17 +101,17 @@ export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radi
     return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0 - c));
   }
 
-  // Inertia over a step of "span" frames (the frame's own, or fewer by Far Clock): the share of its speed
-  // a particle keeps, how many times the push moves it and how many times it adds to its speed. Per 60 Hz
-  // frame the speed keeps the share Inertia and gains the push. Matter in orbit ("whole") and the field at
-  // Inertia 1 keep all of it, which is free fall; at Inertia 0 the push is a step taken once and nothing
-  // of it is kept, the motion the scene had before particles kept any speed
-  vec3 inertiaOver (float span, bool whole) {
-    if (whole || s_inertia >= 1.0) return vec3(1.0, span, 1.0);
-    if (s_inertia <= 0.0) return vec3(0.0, 1.0, 0.0);
+  // Inertia over a kick of "span" frames (half a piece, which Far Clock may shorten): the share of its speed
+  // a particle keeps, and how many times the push per 60 Hz frame adds to it. Per 60 Hz frame the speed
+  // keeps the share Inertia and gains the push, so two half kicks give what one whole kick would. Matter in
+  // orbit ("whole") and the field at Inertia 1 keep all of it, which is free fall; at Inertia 0 the speed is
+  // the push alone, a step taken once and nothing of it kept, the motion the scene had before particles
+  // kept any speed
+  vec2 inertiaOver (float span, bool whole) {
+    if (whole || s_inertia >= 1.0) return vec2(1.0, span);
+    if (s_inertia <= 0.0) return vec2(0.0, 1.0);
     float keep = pow(s_inertia, span);
-    float gain = (1.0 - keep) / (1.0 - s_inertia);
-    return vec3(keep, gain, gain / max(span, 0.000001));
+    return vec2(keep, (1.0 - keep) / (1.0 - s_inertia));
   }
 
   // Expansion: space itself grows, by the same share of every distance a second, so the flight's matter

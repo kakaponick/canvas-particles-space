@@ -463,9 +463,11 @@ sideways by the swirl, `orbitalStrength`, a fixed share of the pull at every dis
 direction). The ratio of the two is the angle of its path: a high ratio circles the hole, a low one falls
 straight in. Without inertia the push is a displacement for that frame only, so the field is dented, bent
 toward and round the hole, and runs straight again where it leaves the reach. With inertia the push
-becomes speed, and the particle falls, swings and flies on as a body does. A step is a kick, then a move:
-the pull is taken where the particle stands and the speed it leaves moves it, so an orbit holds, and speed
-is lost only to `gravityInertia` below 1 or, for matter in orbit, to `fieldViscosity`.
+becomes speed, and the particle falls, swings and flies on as a body does. A step is a half kick, the move
+and a half kick: half the pull where the particle stands changes its speed, that speed moves it, and half
+the pull where it lands changes it again, so an orbit holds, and speed is lost only to `gravityInertia`
+below 1 or, for matter in orbit, to `fieldViscosity`. A horizon takes whatever its move or the flight's
+slide carries across it, however fast; measure() gives the share of the field whose frame ran out of pieces.
 
 | What | Keys |
 |---|---|

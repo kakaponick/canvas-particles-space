@@ -20,7 +20,7 @@ const COVER = `#version 300 es
   void main () { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`
 const ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2 }
 // A record's parts as the step writes them (FIELD_VARYINGS), by how many floats each takes
-const PARTS = [['place', 4], ['drift', 4], ['look', 3], ['segment', 4], ['style', 4], ['deposit', 3]]
+const PARTS = [['place', 4], ['drift', 4], ['look', 3], ['segment', 4], ['style', 4], ['deposit', 3], ['rushed', 1]]
 
 function build (gl, vertex, fragment, attributes, varyings) {
   const program = gl.createProgram()
@@ -50,6 +50,27 @@ function seenFromHole (back, o, settings) {
 const turnOf = (x, y) => {
   const turn = Math.atan2(y, x) / (2 * Math.PI)
   return turn - Math.floor(turn)
+}
+
+// The whole ring's mean distance from the hole, in its radii, and its angular momentum summed, as the
+// lines by eighths count it
+function ringSums (back, count, settings, R) {
+  let distance = 0
+  let momentum = 0
+  for (let i = 0; i < count; i++) {
+    const o = i * step.FIELD_FLOATS
+    const [x, y] = seenFromHole(back, o, settings)
+    distance += Math.hypot(x, y) / R
+    momentum += (x * back[o + 5] - y * back[o + 4]) / (R * R)
+  }
+  return { mean: distance / count, momentum: momentum * 60 }
+}
+
+const moved = (now, start) => `${now >= start ? '+' : ''}${((now / start - 1) * 100).toFixed(4)}%`
+
+// The line told of the whole ring: its mean radius and angular momentum, each beside what it was at the start
+function wholeLine ({ mean, momentum }, start, steps) {
+  return `${steps} steps, the whole ring: mean radius ${mean.toFixed(5)} (${moved(mean, start.mean)} of the start), L ${momentum.toFixed(2)} (${moved(momentum, start.momentum)})`
 }
 
 // The two lines told of the ring as the step left it: its inner edge by 64ths, then its edges, mean radius
@@ -85,6 +106,38 @@ function ringLines (back, count, settings, R, steps) {
       `largest jump ${jump.toFixed(2)} at ${(where / 64 * 360).toFixed(0)} deg; inner by 8ths of 64: ${edge.filter((_, k) => k % 4 === 0).map(value => value.toFixed(2)).join(' ')}`,
     `${steps} steps: ${sectors.map(sector => `${sector[Math.floor(sector.length * 0.02)].toFixed(2)}..${sector[Math.floor(sector.length * 0.98)].toFixed(2)}`).join('  ')}` +
       `  mean ${sectors.map(sector => (sector.reduce((sum, value) => sum + value, 0) / sector.length).toFixed(3)).join(' ')}  L ${(momentum * 60).toFixed(1)}`
+  ]
+}
+
+// The pulse phase an aimed particle is marked by: a particle made anew draws its own, below two pi, so one
+// that still holds the mark was never taken
+const AIMED = 100
+
+// What became of the particles aimed through the hole: taken by its horizon (made anew), out on its far side
+// with the mark still on, or not yet past it
+function aimLines (back, count, aim, steps) {
+  let taken = 0
+  let out = 0
+  let notYet = 0
+  const missed = []
+  for (let i = 0; i < count; i++) {
+    const o = i * step.FIELD_FLOATS
+    if (back[o + 8] !== AIMED) {
+      taken++
+      continue
+    }
+    const past = (back[o] - aim.hole[0]) * aim.way[0] + (back[o + 1] - aim.hole[1]) * aim.way[1] + (back[o + 2] - aim.hole[2]) * aim.way[2]
+    if (past > 0) {
+      out++
+      if (missed.length < 5) missed.push(`${i} (${(aim.offsets[i] / aim.capture).toFixed(3)} of the horizon off its centre)`)
+    } else {
+      notYet++
+    }
+  }
+  return [
+    `${steps} steps: ${count} particles aimed through the hole ${aim.by} at ${aim.widths} of its horizon's widths a frame ` +
+      `(${aim.speed.toFixed(2)} units a frame, the horizon ${aim.capture.toFixed(2)} across its radius): the horizon took ${taken}, ` +
+      `${out} came out on its far side${notYet > 0 ? `, ${notYet} not yet past it` : ''}${missed.length > 0 ? `; the first that came out: ${missed.join(', ')}` : ''}`
   ]
 }
 
@@ -130,12 +183,25 @@ export function stepField (gl, opts = {}) {
         farZ: 5000, orbitalStrength: 40, redshift: 1, doppler: 1, beam: 3, shiftTint: 1, companionX: 800, companionY: 450
       }
     : {}, opts.settings ?? {})
+  // --aim: the flight's particles shot through the hole at that many of its horizon's widths a 60 Hz frame,
+  // by the speed they keep (Inertia 1) across the view, or with --slide by the flight's own slide toward the
+  // camera; none is born in orbit when it is made anew
+  const capture = settings.captureRadius * settings.holeDepth / settings.focal
+  const aim = opts.aim > 0
+    ? {
+        widths: opts.aim, speed: opts.aim * 2 * capture, capture, by: opts.slide ? 'by the flight\'s slide' : 'by the speed they keep',
+        hole: [settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ], way: opts.slide ? [0, 0, -1] : [1, 0, 0],
+        across: opts.slide ? [[1, 0, 0], [0, 1, 0]] : [[0, 1, 0], [0, 0, 1]], offsets: []
+      }
+    : null
+  if (aim) Object.assign(settings, { inertia: 1, orbitShare: 0, speed: opts.slide ? aim.speed : 0 }, opts.settings ?? {})
   const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
   step.fillStepNumbers(numbers, settings, 400, 0)
 
-  // The particles: those handed over, or a ring four radii out, each on its circular orbit
+  // The particles: those handed over, those aimed through the hole, or a ring four radii out, each on its
+  // circular orbit
   const given = opts.records ?? null
-  const count = given ? given.length : opts.count ?? 24000
+  const count = given ? given.length : opts.count ?? (aim ? 1000 : 24000)
   const half = opts.half ?? 0.15
   const records = new Float32Array(count * FLOATS)
   let seed = opts.seed ?? 7
@@ -149,6 +215,19 @@ export function stepField (gl, opts = {}) {
       // x, y, z, its share of the flight; the speed it keeps, its alpha; pulse, claim, colour
       const [x = 0, y = 0, z = settings.holeDepth, share = 0, dx = 0, dy = 0, dz = 0, alpha = 1, pulse = 0, claim = 0, colour = 0] = given[i]
       records.set([x, y, z, share, dx, dy, dz, alpha, pulse, claim, colour], i * FLOATS)
+      continue
+    }
+    if (aim) {
+      // Evenly by area over the horizon's disc across the way, starting between one and two frames' flight
+      // and four of its radii before the hole's centre, so a frame ends at every place along the crossing
+      const off = capture * Math.sqrt(random()) * 0.999
+      const turn = random() * 2 * Math.PI
+      const before = 4 * capture + aim.speed * (1 + random())
+      const [a, b] = aim.across
+      const at = [0, 1, 2].map(k => aim.hole[k] - aim.way[k] * before + (a[k] * Math.cos(turn) + b[k] * Math.sin(turn)) * off)
+      const kept = opts.slide ? [0, 0, 0] : aim.way.map(k => k * aim.speed)
+      aim.offsets.push(off)
+      records.set([...at, 1, ...kept, 1, AIMED, 0, 0], i * FLOATS)
       continue
     }
     const d = Math.sqrt((4 - half) ** 2 + ((4 + half) ** 2 - (4 - half) ** 2) * random()) * R
@@ -192,7 +271,7 @@ export function stepField (gl, opts = {}) {
   const meansTarget = target(21, SIDE * 2, SIDE)
   // Stand-ins for the textures the step's other samplers read
   for (const unit of [4, 15, 19]) target(unit, 1, 1)
-  const collisions = opts.collisions ?? 4
+  const collisions = opts.collisions ?? (aim ? 0 : 4)
   const pressure = opts.pressure ?? 0
   gl.useProgram(census)
   const censusStep = gl.getUniformLocation(census, 'u_step')
@@ -227,8 +306,13 @@ export function stepField (gl, opts = {}) {
 
   const lines = []
   let current = 0
-  const frames = opts.frames ?? 300
+  // Aimed particles are read once, when the last has gone four of the horizon's radii past the hole's centre
+  const frames = opts.frames ?? (aim ? Math.ceil((8 * capture + 3 * aim.speed) / (aim.speed * settings.frameScale)) + 1 : 300)
+  const every = opts.every ?? (aim ? frames : 100)
   const back = new Float32Array(count * FLOATS)
+  // The ring as it was born, which its whole is told against
+  const start = given || aim ? null : ringSums(records, count, settings, R)
+  if (start) lines.push(wholeLine(start, start, 0))
   for (let f = 1; f <= frames; f++) {
     const gas = f > (opts.delay ?? 0) && (collisions > 0 || pressure > 0)
     if (gas) {
@@ -264,11 +348,13 @@ export function stepField (gl, opts = {}) {
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindVertexArray(null)
     current = 1 - current
-    if (f % (opts.every ?? 100) === 0) {
+    if (f % every === 0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
       gl.getBufferSubData(gl.ARRAY_BUFFER, 0, back)
       gl.bindBuffer(gl.ARRAY_BUFFER, null)
-      lines.push(...(given ? recordLines(back, count, f) : ringLines(back, count, settings, R, f)))
+      if (given) lines.push(...recordLines(back, count, f))
+      else if (aim) lines.push(...aimLines(back, count, aim, f))
+      else lines.push(...ringLines(back, count, settings, R, f), wholeLine(ringSums(back, count, settings, R), start, f))
     }
   }
   const error = gl.getError()

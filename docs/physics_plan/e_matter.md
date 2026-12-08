@@ -8,8 +8,9 @@ after and its row in `docs/frame_cost.md`.
 ### E1. The defaults at nature's values
 
 Sources: step 2.1 to 2.3, registry's table, light 3.3. The operator's answer to Q1 (08.12.2026): the
-field's three, Inertia, Orbital Force and Gravity Reach, move together, after E3 and once the operator has
-seen the Nature preset (`preset.apply('Nature')`). The rest of the table keeps its defaults: it is here for a later answer.
+field's three, Inertia, Orbital Force and Gravity Reach, move together once the operator has seen the
+Nature preset (`preset.apply('Nature')`). The rest of the table keeps its defaults: it is here for a later
+answer.
 
 | Key | Default | Nature |
 |---|---|---|
@@ -33,6 +34,12 @@ seen the Nature preset (`preset.apply('Nature')`). The rest of the table keeps i
   speed and takes up to `FIELD_STEPS` pieces, so the step's pass is measured. Inertia 1 with Orbital Force
   40 and Gravity Reach 5 is no scene: the three move together. Light Absorption subtracts light the lens
   only moves (`color - 0.5 * bend * u_absorption` in the composite).
+- **What E3 measured there.** At the three's nature, matter born at rest is bound to the hole and falls
+  through it on near-radial orbits: `measure().field.rushed` climbs to 9.1% of the field a step and stays
+  there from 25 s on (24 000 particles, 60 Hz, `node scripts/measure.mjs --set '{"gravityInertia":1,
+  "orbitalStrength":0,"gravityReach":200,"frameRateCap":60}' --frames 1800 --every 600`). Each of those
+  takes the rest of its frame in one piece past its bound, which flings it; a horizon still takes all that
+  crosses it. Whether the last piece keeps its bound and the rest of the frame is dropped is E1's to weigh.
 - **Do.** The operator sees the scene at the new values first (`screen.mjs live`). Then the defaults, the
   hints that name them, `knobs.md`, the audit.
 - **Done when.** `gravityInertia`, `orbitalStrength` and `gravityReach` stand at their `real` (C1), and
@@ -53,25 +60,6 @@ Sources: step 2.4, bodies 2.14.
   reads one. Base Speed's spec shows the speed as a share of `world.light` (D1).
 - **Done when.** In `lab.mjs step` a particle flying straight at the camera at half the speed of
   light writes a shift of log2(sqrt(3)) = 0.79 doublings at Doppler 1 and Doppler Tint 1, within 2%.
-
-### E3. The step's integrator: nothing steps over a horizon
-
-Sources: step 2.5, 2.6.
-
-- **Now.** A kick, then a move, first order; a piece is `FIELD_PIECE` of the distance over the speed,
-  `FIELD_STEPS` at most, the last taking the rest of the frame. A capture tests where a piece ends. The
-  distance is floored at one unit.
-- **Target.**
-  - A capture tests the move: the nearest the straight piece from `was` to `at` comes to the hole's
-    centre, one dot product and a clamp a hole, and the same for the flight's slide.
-  - A half kick, the move, a half kick. The pull is along the radius and leaves L as it was, so
-    relativity's factor is worked out once a piece.
-  - The share of particles that reach `FIELD_STEPS` with time left is a number of `measure()` (A4).
-- **Keep.** Each loop is called in one place (`main` says why); the pass's cost is measured, since the
-  step's arithmetic is not what it costs (CLAUDE.md, "Checking a change").
-- **Done when.** In `lab.mjs step`: a ring at 4 radii with Viscosity 0 keeps its mean radius within 0.5%
-  and its angular momentum within 0.1% over 3 000 steps, at `frameScale` 1 and at 6; of 1 000 particles
-  aimed through the hole at three of its widths a frame, none comes out.
 
 ### E4. Viscosity carries angular momentum
 

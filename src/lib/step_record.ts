@@ -8,10 +8,10 @@
 // alpha; pulse phase, the claim a shape has on it and colour), then what it draws this frame (the stroke's ends, its width,
 // its opacity, whose sign is the side of the black holes its start is on: below 0 in front of them, the
 // share of the way along it crosses to the other side, 0 when it does not, and how far its light is shifted,
-// the doublings of its frequency times Doppler Tint) and the light it leaves in the ring (where round the
-// hole, how much). The speed share of a particle born in orbit is 0 (it does not fly), and of one torn from
-// a star below 0
-export const FIELD_FLOATS = 22
+// the doublings of its frequency times Doppler Tint), the light it leaves in the ring (where round the
+// hole, how much) and how much of the frame its pieces ran out before (rushed). The speed share of a
+// particle born in orbit is 0 (it does not fly), and of one torn from a star below 0
+export const FIELD_FLOATS = 23
 export const FIELD_STRIDE = FIELD_FLOATS * 4
 
 // Where in the record the colour's four bytes, the stroke, its style and the ring's light lie, in bytes
@@ -20,18 +20,20 @@ export const FIELD_SEGMENT_OFFSET = 44
 export const FIELD_STYLE_OFFSET = 60
 export const FIELD_DEPOSIT_OFFSET = 76
 // What the feedback writes, in the record's order
-export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_style', 'v_deposit']
+export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_style', 'v_deposit', 'v_rushed']
 // A colour's bytes are kept in a float; this byte on top keeps that float an ordinary number, which a card
 // passes on bit for bit
 export const COLOR_KEPT = 0x40000000
 
 // Where in the record a particle's state lies, in floats: its place (x, y, z), its share of the flight
-// speed, the speed it keeps (x, y, z) and the claim a shape has on it. For what reads records on the main
-// thread (scene_measure.ts): the step's shader takes them as a_place, a_drift and a_look
+// speed, the speed it keeps (x, y, z) and the claim a shape has on it; and what its last step left past
+// FIELD_STEPS pieces (rushed). For what reads records on the main thread (scene_measure.ts): the step's
+// shader takes the state as a_place, a_drift and a_look
 export const FIELD_PLACE_FLOAT = 0
 export const FIELD_SHARE_FLOAT = 3
 export const FIELD_DRIFT_FLOAT = 4
 export const FIELD_CLAIM_FLOAT = 9
+export const FIELD_RUSHED_FLOAT = 22
 
 // What a particle is, which is the loop of the step that moves it: the flight, matter in orbit, a torn
 // star's debris, what lives on the sheet, what the magnetic field holds on one of its lines, what a shape
@@ -91,6 +93,7 @@ export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the 
   out vec4 v_segment;   // the stroke: where it starts and ends, CSS pixels
   out vec4 v_style;     // its width in CSS pixels, its opacity (0 draws nothing, below 0 its start is in front of the holes), the share of the way along it crosses to the other side (0: it does not), its light's shift (above 0 toward the approaching colour)
   out vec3 v_deposit;   // light for the photon ring: where round the hole it lands, how much
+  out float v_rushed;   // the 60 Hz frames the last of FIELD_STEPS pieces took past its bound (stepSpace), 0 when the pieces were enough
 
 ${KINDS_GLSL}
   // The particle as the step works on it: main reads its record in, its loop moves it, stroke writes what it
@@ -101,6 +104,7 @@ ${KINDS_GLSL}
   vec4 segment;
   vec4 style;
   vec3 deposit;
+  float rushed;
 
   // What a loop hands on: main hands the loop one to fill, then makes the particle anew by it (rebirth) or
   // draws its stroke (stroke)

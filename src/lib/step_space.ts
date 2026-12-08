@@ -3,14 +3,30 @@
 // particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
 // fill (step_record.ts)
 
-export const SPACE_GLSL = `  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
+export const SPACE_GLSL = `  // How far along the straight move from "from" to "to" it first comes within "reach" of "centre", as a share
+  // of the move, or -1 when it does not: the nearest the move comes to the centre is one dot product and a
+  // clamp, and only a move that comes that near takes a root, to go back to where it met the sphere
+  float horizonMet (vec3 from, vec3 to, vec3 centre, float reach) {
+    vec3 move = to - from;
+    vec3 off = centre - from;
+    float moveSq = dot(move, move);
+    float along = moveSq > 0.0 ? clamp(dot(off, move) / moveSq, 0.0, 1.0) : 0.0;
+    vec3 miss = off - move * along;
+    float inside = reach * reach - dot(miss, miss);
+    if (inside <= 0.0) return -1.0;
+    return moveSq > 0.0 ? max(along - sqrt(inside / moveSq), 0.0) : 0.0;
+  }
+
+  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
   // sphere of Gravity Reach, the orbital force turns particles round the swirl's axis (the line of flight,
   // turned toward the spin's axis by Swirl Follows Spin), the horizon is a sphere, and the camera sees each
   // particle through its pose now and its pose in the frame before.
-  // A step is a kick, then a move: the holes' pull is worked out where the particle stands, changes its
-  // speed, and the new speed moves it. The other order, a pull taken where the old speed would have carried
-  // it, points a little behind the hole for anything going round it and takes its angular momentum as a
-  // friction would: a circular orbit three radii out fell in within one turn
+  // A piece of the step is a half kick, the move, and a half kick (leapfrog): the holes' pull is worked out
+  // where the particle stands, half of it changes its speed, the speed that leaves moves it, and the other
+  // half is taken with the pull where the move ended. A pull taken where the old speed would have carried
+  // it, the other way round, points a little behind the hole for anything going round it and takes its
+  // angular momentum as a friction would: a circular orbit three radii out fell in within one turn. A kick
+  // then a whole move kept the momentum too, and left a ring's mean radius 0.4% out over 3 000 steps
   void stepSpace (Gas gas, inout Stepped did) {
     float pivot = s_holeDepth;
     float worldPerPixel = pivot / s_focal;
@@ -22,17 +38,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     bool orbiting = place.w <= 0.0;
     at.z -= s_speed * s_frameScale * max(place.w, 0.0);
     // Space grows between the flight's matter (Expansion)
-    if (s_expansion != 0.0 && !orbiting) {
-      at = expanded(at);
-      if (expandedOut(at)) {
-        did.reborn = 1;
-        return;
-      }
-    }
-    if (at.z <= 0.0 || (s_speed < 0.0 && at.z > s_farZ)) {
-      did.reborn = 1;
-      return;
-    }
+    if (s_expansion != 0.0 && !orbiting) at = expanded(at);
+    // What the slide or Expansion carried out of the field is made anew, unless it crossed a horizon on the
+    // way, which the loop's first round asks
+    bool outside = (s_expansion != 0.0 && !orbiting && expandedOut(at)) || at.z <= 0.0 || (s_speed < 0.0 && at.z > s_farZ);
 
     bool inertial = s_inertial > 0.5 || orbiting;
     vec3 kept = inertial ? drift.xyz : vec3(0.0);
@@ -62,11 +71,16 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     bool tied = magnetic && place.w <= LINE_PLACE;
     vec3 holeSpeed = vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
 
-    // The frame is stepped in pieces, each a kick and then a move. What keeps its speed takes pieces short
-    // beside its distance from the nearer hole (FIELD_PIECE of it), as the stars' steps and the sheet's are
-    // split, so a close pass is a curve and not a polygon that flings it out, and the last piece takes what
-    // is left of the frame; what keeps no speed takes the frame whole. "carried" is how far the turn of
-    // space took the particle, for its light, and "lived" the time its own clock counted
+    // The frame is stepped in pieces, each a half kick, the move at the speed it leaves, and a half kick with
+    // the pull where the move ended, which is the pull the next piece starts from: so each round of the loop
+    // works the pull out once, closes the piece before and opens the next, and a round after the last piece
+    // only closes it. The pull is along the radius and leaves the angular momentum as it was, so relativity's
+    // factor, worked out with the pull, serves both kicks. What keeps its speed takes pieces short beside its
+    // distance from the nearer hole (FIELD_PIECE of it), as the stars' steps and the sheet's are split, so a
+    // close pass is a curve and not a polygon that flings it out, and the last piece takes what is left of
+    // the frame (rushed tells how much past its bound); what keeps no speed takes the frame whole.
+    // "carried" is how far the turn of space took the particle, for its light, and "lived" the time its own
+    // clock counted
     float capture = s_captureRadius * worldPerPixel;
     float secondCapture = s_companionCapture * worldPerPixel;
     vec3 carried = vec3(0.0);
@@ -75,7 +89,22 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     bool nearSecond = false;
     int taken = 0;
     float left = s_frameScale;
-    for (int i = 0; i < FIELD_STEPS; i++) {
+    // Where the last move started, the flight's slide in the first round, and the half kick that closes it
+    vec3 moveFrom = was;
+    vec2 closing = vec2(1.0, 0.0);
+    for (int i = 0; i <= FIELD_STEPS; i++) {
+      // A horizon takes what the last move carried within it: the nearest the straight move came to the
+      // hole's centre, so nothing steps over one, and the particle is put where the move met its sphere
+      float metMain = hasHole ? horizonMet(moveFrom, at, hole, capture) : -1.0;
+      float metSecond = hasSecond ? horizonMet(moveFrom, at, second, secondCapture) : -1.0;
+      if (metMain >= 0.0 || metSecond >= 0.0) {
+        bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
+        taken = byFirst ? 1 : 2;
+        at = mix(moveFrom, at, byFirst ? metMain : metSecond);
+        break;
+      }
+      if (outside || (left <= 0.0 && !inertial)) break;
+
       // What the holes do to it where it stands: the pull along the distance, the orbital force round the
       // swirl's axis, and the push a spinning hole's turning space gives what moves through it, out for what
       // goes round with the turn and in for what goes against it. And how fast its own clock runs there
@@ -115,12 +144,20 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
 
       // Gas pushes from where it is dense to where it is thin (Pressure)
       if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, at - hole, radius);
+      nearMain = nearMain || byMain;
+      nearSecond = nearSecond || bySecond;
 
-      // The piece it takes, in its own time: the kick, then the move at the speed the kick left
+      // The half kick that closes the piece before, with the pull where it ended
+      kept = kept * closing.x + force * closing.y;
+      if (left <= 0.0) break;
+
+      // The piece it takes, in its own time
       float piece = left;
-      if (inertial && i < FIELD_STEPS - 1 && nearest < 1.0e17) {
+      if (inertial && nearest < 1.0e17) {
         float fast = max(length(kept), sqrt(length(force) * nearest));
-        piece = min(left, FIELD_PIECE * nearest / max(fast, 0.000001));
+        float bound = FIELD_PIECE * nearest / max(fast, 0.000001);
+        if (i < FIELD_STEPS - 1) piece = min(left, bound);
+        else rushed = max(left - bound, 0.0);
       }
       float span = piece * pace;
       // The line of the magnetic field it stands on before the move, for the field to put it back on
@@ -129,10 +166,14 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         float power;
         fluxBefore = fluxOn(length(at - hole), abs(dot(at - hole, swirl)), power);
       }
-      vec3 inertia = inertiaOver(span, orbiting);
-      vec3 push = force * span;
-      at += kept * (inertia.x * span) + push * inertia.y;
-      kept = kept * inertia.x + push * inertia.z;
+      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
+      // by the push alone (Inertia 0)
+      vec2 kick = inertiaOver(0.5 * span, orbiting);
+      vec3 moving = kept * kick.x + force * kick.y;
+      moveFrom = at;
+      at += moving * span;
+      if (inertial) kept = moving;
+      closing = kick;
 
       // The magnetic field takes hold of gas above the disc, turns it with its lines and holds it to them
       if (magnetic && byMain) {
@@ -166,23 +207,15 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       }
       lived += span;
       left -= piece;
-      nearMain = nearMain || byMain;
-      nearSecond = nearSecond || bySecond;
-      // A horizon takes what has reached it
-      if (byMain && dot(at - hole, at - hole) < capture * capture) {
-        taken = 1;
-        break;
-      }
-      if (bySecond && dot(at - second, at - second) < secondCapture * secondCapture) {
-        taken = 2;
-        break;
-      }
-      if (left <= 0.0) break;
+    }
+    if (outside && taken == 0) {
+      did.reborn = 1;
+      return;
     }
 
     // What a horizon took leaves light in its ring, where the particle is seen round the hole, and so
     // does what skims one
-    if (nearMain) {
+    if (nearMain || taken == 1) {
       vec3 toHole = hole - at;
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
       if (taken == 1) {
@@ -195,7 +228,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       float skim = radius * s_ringSkimReach;
       if (taken == 0 && s_ringFed > 0.5 && dot(toHole, toHole) < skim * skim) deposit = vec3(ringAt.xy, s_ringSkimEnergy * s_frameScale);
     }
-    if (nearSecond) {
+    if (nearSecond || taken == 2) {
       vec3 toHole = second - at;
       bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);

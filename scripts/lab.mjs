@@ -37,7 +37,7 @@
 //
 // step runs the field's own step on made-up records and reads them back (lab/step.js): a ring of matter
 // in orbit four radii round a hole the camera at rest sees straight on, told by its edges, its mean radius
-// and its angular momentum.
+// and its angular momentum, and the whole ring's two beside what they were at its birth.
 //   --frames, --every       how many steps, and after how many a line is read back (300, 100)
 //   --count, --half, --seed the particles, the ring's half width in radii, the seed of their places (24000, 0.15, 7)
 //   --shader-birth          the ring is born by the step's own orbitBirth instead
@@ -46,6 +46,10 @@
 //   --push                  a speed given every particle alike at birth, as a share of a circular orbit's
 //   --engine                the numbers of the page's own scene at 1600 x 900 (needs --shader-birth)
 //   --tick                  the number the steps are counted from, which their random numbers are drawn by (0)
+//   --aim <widths>          the flight instead, 1000 particles (--count) shot through the hole at that many of
+//                           its horizon's widths a 60 Hz frame by the speed they keep (Inertia 1), evenly over
+//                           the horizon's disc; told by how many the horizon took and how many came out
+//   --slide                 aimed by the flight's own slide toward the camera (Base Speed) instead
 //   --set '<json>'          any other step settings by their names: {"frameScale":6,"viscosity":0}
 //   --records '<json>'      steps these particles instead of the ring, each [x, y, z, its share of the
 //                           flight, the speed it keeps (x, y, z), alpha, pulse, claim, colour], and prints
@@ -79,8 +83,8 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
-const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick']
-const STEP_SWITCHES = ['shaderBirth', 'engine']
+const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim']
+const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide']
 const STEP_JSON = { set: 'settings', records: 'records' }
 
 function stepOptions (args) {

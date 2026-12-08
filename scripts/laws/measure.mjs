@@ -8,7 +8,7 @@
 
 export default function measure ({ law }, m) {
   const { measureScene, DISTANCE_BINS } = m.scene_measure
-  const { FIELD_FLOATS, FIELD_PLACE_FLOAT, FIELD_SHARE_FLOAT, FIELD_DRIFT_FLOAT, FIELD_CLAIM_FLOAT, FIELD_KINDS, fieldKind } = m.step_record
+  const { FIELD_FLOATS, FIELD_PLACE_FLOAT, FIELD_SHARE_FLOAT, FIELD_DRIFT_FLOAT, FIELD_CLAIM_FLOAT, FIELD_RUSHED_FLOAT, FIELD_KINDS, fieldKind } = m.step_record
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
   const { createStepSettings } = m.particle_simulation
   const { createOrbiters } = m.orbiters
@@ -42,15 +42,16 @@ export default function measure ({ law }, m) {
     return step
   }
 
-  // Records as the card holds them, from a list of particles: { place, share, speed, claim }
+  // Records as the card holds them, from a list of particles: { place, share, speed, claim, rushed }
   function recordsOf (particles) {
     const records = new Float32Array(particles.length * FIELD_FLOATS)
-    particles.forEach(({ place = [0, 0, DEPTH], share = 1, speed = [0, 0, 0], claim = 0 }, i) => {
+    particles.forEach(({ place = [0, 0, DEPTH], share = 1, speed = [0, 0, 0], claim = 0, rushed = 0 }, i) => {
       const o = i * FIELD_FLOATS
       records.set(place, o + FIELD_PLACE_FLOAT)
       records[o + FIELD_SHARE_FLOAT] = share
       records.set(speed, o + FIELD_DRIFT_FLOAT)
       records[o + FIELD_CLAIM_FLOAT] = claim
+      records[o + FIELD_RUSHED_FLOAT] = rushed
     })
     return records
   }
@@ -77,6 +78,16 @@ export default function measure ({ law }, m) {
     for (const kind of FIELD_KINDS) t.is(`particles counted as ${kind}`, field.kinds[kind], written.filter(([name]) => name === kind).length)
     t.is('the kinds\' sum', sum(Object.values(field.kinds)), written.length)
     t.is('the particles', field.particles, written.length)
+  })
+
+  law('The share of the field whose step ran out of pieces is the share of records that took time past them', t => {
+    // What the step writes past its last piece's bound, in 60 Hz frames: nothing for most, a hair or whole
+    // frames for a fast pass, whatever its kind
+    const left = [0, 0, 0.25, 0, 0.000001, 5, 0, 0]
+    const { field } = measured(stepOf(), recordsOf(left.map((rushed, i) => ({ share: i % 2, rushed }))))
+    t.is('the share that ran out', field.rushed, 3 / 8)
+    t.is('of a field none of whose steps ran out', measured(stepOf(), recordsOf([{}, { share: 0 }])).field.rushed, 0)
+    t.is('of a field with no particle', measured(stepOf(), recordsOf([])).field.rushed, 0)
   })
 
   law('The field\'s distances from the main hole are counted in 32 bins by the logarithm, each kind\'s adding up to its number', t => {
