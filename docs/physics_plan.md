@@ -149,10 +149,9 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | G1 | One engine: flat is the 3D camera straight on | Q3 | `field_step.ts`, `scene.ts`, `composite_sky.ts` |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_flat.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
-| G4 | The step reads the sheet's uniforms by name | | `step_sheet.ts` |
-| G5 | What is a show leaves the laws | G4, G7, G6; Q4 for a removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
+| G4 | The step's structs on the card's clock | the discrete card | none: `bench.mjs passes` reads it |
+| G5 | What is a show leaves the laws | G6; Q4 for a removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
-| G7 | The photons' and Sheet Marks' uniforms by name | | `photon_program.ts`, `marks_program.ts` |
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |

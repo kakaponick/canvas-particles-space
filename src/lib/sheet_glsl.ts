@@ -46,7 +46,8 @@ export const SHEET_ROWS = {
 } as const satisfies UniformRows
 
 // The packed uniforms of what rides on the sheet (uniform_rows.ts): a row's components in the order they
-// are packed
+// are packed, by which the field's step (fillRide in step_sheet.ts) and the flows (particle_renderer.ts)
+// are sent them
 export const RIDE_ROWS = {
   // The share of the way a particle is laid on the sheet (0 = none), the half thickness of the slab whose
   // particles ride, the plane's units in a CSS pixel, how far the sheet is seen by the scene's own camera

@@ -72,23 +72,12 @@ Sources: step 1.4, light 1.5.
 - **Done when.** `grep -n "place\.w" src/lib/field_step.ts src/lib/step_*.ts` finds that block alone, and
   the same holds for `CLAIMED` and for the two signs.
 
-### G4. The step reads the sheet's uniforms by name
+### G4. The step's structs on the card's clock
 
-Sources: step 1.6; registry 10. What is left of "The step in parts": its cut, its structs
-and the names of its own packed uniforms are in, and so are the names it waited for, the sheet's rows.
+Sources: step 1.6; registry 10. What is left of "The step in parts": its cut, its structs and the names
+of its packed uniforms are in, the sheet's and `u_ride`'s read by their rows (`SHEET_ROWS`, `RIDE_ROWS`
+in `sheet_glsl.ts`).
 
-- **Now.** A packed uniform the step declares is named once, by a list of the part that reads it (`packed`
-  in `step_numbers.ts`: `u_shape`, `u_gas`, `u_paletteSize`). The sheet's uniforms are rows of
-  `SHEET_ROWS` and `RIDE_ROWS` (`sheet_glsl.ts`), which name each component where it is declared
-  (`u_sheetWell_throat`, `u_ride_share`) and where it is sent (`sendSheet`); `step_sheet.ts` still reads
-  four of them by letter: `u_sheetWell.x` and `.w`, `u_sheetWell2.xy` and `.w`. `u_ride` has two lists:
-  `RIDE` in `step_sheet.ts`, which the step reads by (`ride_share`, `ride_unit`, `ride_seen`) and
-  `fillRide` packs by, and its row of `RIDE_ROWS`, which `RIDE_GLSL`, the flows' shader
-  (`line_shaders.ts`) and `particle_renderer.ts` go by.
-- **Target.** The step reads the wells by the rows' names, and `RIDE` gives way to its row for `u_ride`.
-  A line given a name is a line no driver has compiled: it lands once a browser has compiled the step.
-- **Done when.** `grep -nE "u_sheetWell2?\.[xyzw]" src/lib/step_*.ts` finds nothing, and `u_ride`'s numbers
-  are named in one module.
 - **Not measured on this machine.** What the step's structs cost its pass by the card's clock, `node
   scripts/bench.mjs passes <the cut's build> <this build>` twice each on a disc in orbit: it needs the
   discrete card, and on 08.12.2026 Windows listed the integrated one alone, whose clock answers no query
@@ -98,8 +87,8 @@ and the names of its own packed uniforms are in, and so are the names it waited 
 
 ### G5. What is a show leaves the laws
 
-Sources: step 1.5, bodies 1.8, light 1.1, 1.4. What is left waits for the cuts of G4 and G7 to land, the
-title's layout for G6, and taking a feature out for the operator's decision Q4.
+Sources: step 1.5, bodies 1.8, light 1.1, 1.4. What is left waits for the title's layout for G6, and taking
+a feature out for the operator's decision Q4.
 
 - **Now.** The modules the scene reaches are entered as laws, show or joints in `scripts/scene_kinds.mjs`,
   which `pnpm lint` runs: no law imports the show, and none of them reads `document` or `window`, the
@@ -110,11 +99,11 @@ title's layout for G6, and taking a feature out for the operator's decision Q4.
   script). In the composite (`webgl_shaders.ts`): the title's dust, the cosmic web, the primordial plasma,
   the white hole, the film look, and the stylized lens, eight knobs that do nothing under the traced lens.
   In `advance`: the title's layout. The sheet's two programs (`photon_program.ts`, `marks_program.ts`), laws,
-  import parts that are laws: the program builders (`gl_program.ts`), the stroke's and the sheet's GLSL.
-- **Target.** Each part G4 and G7 cut out has its line in the script as a law or as show, and `WAITING` is
-  empty: the shape's numbers travel beside the step's, from
-  a module of the shape, and a joint hands them to the step. The title's layout is a function of the title's
-  module that a stage of `advance` calls (with G6). Nothing is taken out without Q4.
+  import parts that are laws: the program builders (`gl_program.ts`), the uniforms' senders
+  (`gl_uniforms.ts`), the stroke's and the sheet's GLSL.
+- **Target.** `WAITING` is empty: the shape's numbers travel beside the step's, from a module of the shape,
+  and a joint hands them to the step. The title's layout is a function of the title's module that a stage
+  of `advance` calls (with G6). Nothing is taken out without Q4.
 - **Done when.** `WAITING` in `scripts/scene_kinds.mjs` is empty, and its joints are `scene.ts`, the renderer
   and the modules that hold the step's and the composite's `main`, each holding no law and no show of its
   own.
@@ -136,38 +125,6 @@ Sources: bodies 1.1, 1.7, 3.4, 3.5; registry 10.
 - **Done when.** `advance` is under 150 lines of calls and no stage over 250; `advance`'s time on the main
   thread, a mean over 600 frames of the default scene in a lab page, is no higher than before (both
   numbers in the commit).
-
-### G7. The photons' and Sheet Marks' uniforms by name
-
-Sources: light 1.7; registry 10.
-
-- **Now.** The renderer's programs take their packed uniforms from rows (`src/lib/uniform_rows.ts`): a row
-  declares the vector, gives the GLSL a name for each component and types its send, and tsc refuses a
-  value sent in another's place. Two programs built in modules of their own do not: the photons'
-  (`photon_program.ts`) and Sheet Marks' (`marks_program.ts`) declare twenty `vec4` uniforms whose
-  components a comment names, most with a component nothing reads, and send them through a setter of their own
-  (`set(u.run, ...)`). Their shaders read the sheet's uniforms by letter eleven times (`u_sheetWell.x`), as
-  the field's step does (G4 names the step's). Four lines of `grid_shaders.ts` read a row by letter as well
-  (`u_flash.yz` twice, `u_flashField.x` and `.y`, `u_sheetWell.x`): A1 and B5 landed them while the rows
-  were on a branch, and they stand as their agents compiled them. So does one of `composite_bodies.ts`
-  (`u_neutronVeins.x`), beside a plain vec2 read by its letters (`u_neutronBend`): E11's section holds both.
-- **Target.** Each program's packed uniforms are rows of a table in its module, declared by
-  `declareRows` and sent by name. `rowUniforms` and `put2` to `put4` stand in
-  `particle_renderer.ts` today: they and the setters under them move to a module both programs import.
-  The sheet's uniforms are read by their names (`u_sheetWell_throat`), in `grid_shaders.ts` too. A
-  component nothing reads is `''`.
-- **Keep.** A line given a name is a line no driver has compiled, though the preprocessor makes it the
-  line it was: it lands once a browser has compiled its program. Prove the change as the composite's was
-  (the commit of 08.12.2026 that named the composite's says how): the names put back to letters and the
-  code line for line the same, from `node scripts/shader_hash.mjs --dump` and, for these two programs,
-  whose sources are joined inside their modules, `node scripts/gl_calls.mjs --sources`; and
-  `node scripts/gl_calls.mjs` printing the same lines before and after, which says the card is sent the
-  same calls.
-- **Done when.**
-  - `grep -nE "uniform vec[234] u_" src/lib/photon_program.ts src/lib/marks_program.ts` finds only
-    vectors that are one thing throughout.
-  - `grep -rnE "u_(sheet|flash)[A-Za-z0-9]*\.[xyzw]" src/lib` finds `field_step.ts` and the step's parts
-    alone, or nothing once G4 has named the step's.
 
 ### G8. One text for a law
 

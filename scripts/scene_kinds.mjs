@@ -29,7 +29,7 @@ const ENTRY = 'scene.ts'
 const LAWS = {
   'the ground: numbers, colours, the camera, a copy of a scene, a program with its uniforms and its texture units': [
     'units.ts', 'random.ts', 'scene_color.ts', 'camera_pose.ts', 'state_copy.ts', 'base_speed.ts', 'gl_program.ts',
-    'uniform_rows.ts', 'texture_units.ts'
+    'uniform_rows.ts', 'gl_uniforms.ts', 'texture_units.ts'
   ],
   'the bodies: a hole on the screen, the pair, the stars, the ringing, what stands in the hole\'s stead': [
     'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts', 'hole_stead.ts'

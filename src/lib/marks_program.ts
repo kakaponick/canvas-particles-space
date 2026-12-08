@@ -7,23 +7,45 @@
 // lines. Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
 
 import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
-import { MODERN_VERTEX, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
+import { getUniforms, put4, rowUniforms, setUniform4f, type CachedUniform } from './gl_uniforms'
+import { declareRows, type UniformRows } from './uniform_rows'
+import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
 import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { MARK_POINTS, MARK_ROWS, MAX_MARK_COPIES, type SheetMarks } from './sheet_marks'
 import { TEXTURE_UNITS } from './texture_units'
 
+// The packed uniforms Sheet Marks' vertex shader reads (uniform_rows.ts), a row's components in the order
+// they are packed: the frame, the scene camera's zoom and shake as the photons read them, then a line's own
+export const MARKS_ROWS = {
+  frame: OVER_FRAME_ROWS.frame,
+  lens: OVER_FRAME_ROWS.lens,
+  jolt: OVER_FRAME_ROWS.jolt,
+  // The line's row of the table, its last point, the stretch drawn from and to (point indices)
+  line: ['row', 'last', 'from', 'to'],
+  // The point whose piece is left out (-1 = none)
+  copy: ['skip', '', '', ''],
+  // The stroke's width and the arrowhead's barbs in CSS pixels, 1 when the points carry their depth, the
+  // nearer hole's distance as a share of the main one's (0 = nothing in front)
+  style: ['width', 'barb', 'free', 'front']
+} as const satisfies UniformRows
+
+// Those its fragment shader reads: the line's colour, the frame's height, the main hole with the radii of
+// the body's outline, and the dashes
+export const MARKS_LIGHT_ROWS = {
+  color: OVER_FRAME_ROWS.color,
+  frame: OVER_FRAME_ROWS.frame,
+  shadow: OVER_FRAME_ROWS.shadow,
+  // A dash and its gap together, throat radii along the line (0 = solid), the dash's share of them
+  dash: ['period', 'share', '', '']
+} as const satisfies UniformRows
+
 const marksVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
   uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it
-  uniform vec4 u_frame;       // drawing buffer size in device pixels, device pixels per CSS pixel; unused
-  uniform vec4 u_lens;        // the scene camera's zoom: the point it leaves in place, the zoom; unused
-  uniform vec4 u_jolt;        // the scene camera's shake; unused
-  uniform vec4 u_line;        // the line's row, its last point, the stretch drawn from and to (point indices)
-  uniform vec4 u_copy;        // the point whose piece is left out (-1 = none); unused
-  uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: cosine and sine of the turn about the hole, round the sheet's up, it is drawn at; unused
-  uniform vec4 u_style;       // the stroke's width and the arrowhead's barbs in CSS pixels, 1 when the points carry their depth, the nearer hole's distance as a share of the main one's (0 = nothing in front)
+${declareRows(MARKS_ROWS)}
+  uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: the turn about the hole, round the sheet's up, it is drawn at, as one direction (its cosine and sine); zw nothing
 ${SHEET_GLSL}
   out vec2 v_ends;            // distance along the piece from its start and from its end
   out float v_across;         // signed distance from its axis
@@ -37,21 +59,21 @@ ${SHEET_GLSL}
   float alongAt;
   vec2 turn;
   vec3 pointAt (float index) {
-    int row = int(u_line.x);
-    float i = clamp(index, 0.0, u_line.y);
+    int row = int(u_line_row);
+    float i = clamp(index, 0.0, u_line_last);
     int a = int(floor(i));
-    int b = min(a + 1, int(u_line.y));
+    int b = min(a + 1, int(u_line_last));
     vec4 p = mix(texelFetch(u_points, ivec2(a, row), 0), texelFetch(u_points, ivec2(b, row), 0), i - float(a));
     alongAt = p.w;
-    vec2 at = vec2(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x) * u_sheetWell.x;
+    vec2 at = vec2(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x) * u_sheetWell_throat;
     float depth;
-    if (u_style.z > 0.5) depth = u_sheetWell.z + p.z * u_sheetWell.x;
+    if (u_style_free > 0.5) depth = u_sheetWell_stands + p.z * u_sheetWell_throat;
     else depth = sheetDepth(at) + sheetWave(at);
     return sheetSeen(at, depth);
   }
 
   vec2 onScreen (vec3 seen) {
-    return (u_lens.xy + (sheetScreen(seen) - u_jolt.xy - u_lens.xy) * u_lens.z) * u_frame.z;
+    return (u_lens_centre + (sheetScreen(seen) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
   }
 
   void main () {
@@ -61,43 +83,43 @@ ${SHEET_GLSL}
     v_along = 0.0;
     v_front = 0.0;
     v_light = 0.0;
-    float last = u_line.y;
+    float last = u_line_last;
     // The instances are the copies' pieces and barbs, a copy after a copy
     int each = int(last) + 2;
     int copy = gl_InstanceID / each;
     float piece = float(gl_InstanceID - copy * each);
     turn = u_turns[copy].xy;
-    float near = u_sheetV.w;
+    float near = u_sheetV_near;
     vec3 first;
     vec3 second;
     float barb = 0.0;
     float alongFirst = 0.0;
     float alongSecond = 0.0;
     if (piece < last) {
-      if (piece + 1.0 <= u_line.z || piece >= u_line.w || piece == u_copy.x) {
+      if (piece + 1.0 <= u_line_from || piece >= u_line_to || piece == u_copy_skip) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
       }
-      first = pointAt(max(piece, u_line.z));
+      first = pointAt(max(piece, u_line_from));
       alongFirst = alongAt;
-      second = pointAt(min(piece + 1.0, u_line.w));
+      second = pointAt(min(piece + 1.0, u_line_to));
       alongSecond = alongAt;
     } else {
       // The arrowhead's two barbs, back from the head along the way the line comes in
-      if (u_style.y <= 0.0 || u_line.w <= u_line.z) {
+      if (u_style_barb <= 0.0 || u_line_to <= u_line_from) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
       }
       barb = piece - last < 0.5 ? 1.0 : -1.0;
-      first = pointAt(u_line.w);
-      second = pointAt(max(u_line.w - 0.5, u_line.z));
+      first = pointAt(u_line_to);
+      second = pointAt(max(u_line_to - 0.5, u_line_from));
     }
     if (first.z < near && second.z < near) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
     // A piece nearer the camera than the holes passes in front of their shadow; one behind it is hidden by it
-    if (u_style.w > 0.0 && first.z + second.z < 2.0 * u_style.w * (u_sheetO.z + u_sheetN.z * u_sheetWell.z)) v_front = 1.0;
+    if (u_style_front > 0.0 && first.z + second.z < 2.0 * u_style_front * (u_sheetO_at.z + u_sheetN_to.z * u_sheetWell_stands)) v_front = 1.0;
     if (first.z < near || second.z < near) {
       vec3 cut = mix(first, second, (near - first.z) / (second.z - first.z));
       if (first.z < near) first = cut;
@@ -112,7 +134,7 @@ ${SHEET_GLSL}
       vec2 way = backLength > 0.0001 ? back / backLength : vec2(-1.0, 0.0);
       float c = cos(0.5);
       float s = sin(0.5) * barb;
-      to = from + vec2(way.x * c - way.y * s, way.x * s + way.y * c) * u_style.y * u_frame.z;
+      to = from + vec2(way.x * c - way.y * s, way.x * s + way.y * c) * u_style_barb * u_frame_ratio;
     }
     vec2 delta = to - from;
     float len = length(delta);
@@ -120,7 +142,7 @@ ${SHEET_GLSL}
     vec2 normal = vec2(-direction.y, direction.x);
 
     float end = a_position.x * 0.5 + 0.5;
-    float width = u_style.x * u_frame.z;
+    float width = u_style_width * u_frame_ratio;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
     float extent = halfWidth + ${STROKE_REACH};
@@ -133,17 +155,14 @@ ${SHEET_GLSL}
     v_halfWidth = halfWidth;
     v_along = barb != 0.0 ? -1.0 : mix(alongFirst, alongSecond, clamp(alongPiece / max(len, 0.0001), 0.0, 1.0));
     v_light = width / drawWidth;
-    gl_Position = vec4(pixel.x / u_frame.x * 2.0 - 1.0, 1.0 - pixel.y / u_frame.y * 2.0, 0.0, 1.0);
+    gl_Position = vec4(pixel.x / u_frame_size.x * 2.0 - 1.0, 1.0 - pixel.y / u_frame_size.y * 2.0, 0.0, 1.0);
   }
 `
 
 const marksFragmentShaderSource = `#version 300 es
   precision highp float;
 
-  uniform vec4 u_color;  // the line's colour at its brightness; unused
-  uniform vec4 u_frame;  // drawing buffer size in device pixels; the rest unused here
-  uniform vec4 u_shadow; // where the composite pass put the main hole, in device pixels from the top left, and the radii inside which a line behind it is gone and beyond which it is whole: the body's outline
-  uniform vec4 u_dash;   // a dash and its gap, throat radii along the line (0 = solid), the dash's share; unused
+${declareRows(MARKS_LIGHT_ROWS)}
 
   in vec2 v_ends;
   in float v_across;
@@ -157,20 +176,12 @@ const marksFragmentShaderSource = `#version 300 es
     // Round caps, so the pieces of a line join without a notch
     float beyondEnds = max(0.0, -min(v_ends.x, v_ends.y));
     float alpha = v_light * clamp(v_halfWidth + 0.5 - length(vec2(beyondEnds, v_across)), 0.0, 1.0);
-    if (u_dash.x > 0.0 && v_along >= 0.0 && fract(v_along / u_dash.x) > u_dash.y) alpha = 0.0;
+    if (u_dash_period > 0.0 && v_along >= 0.0 && fract(v_along / u_dash_period) > u_dash_share) alpha = 0.0;
     // A line behind the body does not cross it
-    if (v_front < 0.5 && u_shadow.z > 0.0) alpha *= smoothstep(u_shadow.z, u_shadow.w + 1.0, length(vec2(gl_FragCoord.x, u_frame.y - gl_FragCoord.y) - u_shadow.xy));
-    color = vec4(u_color.rgb * alpha, 1.0);
+    if (v_front < 0.5 && u_shadow_gone > 0.0) alpha *= smoothstep(u_shadow_gone, u_shadow_whole + 1.0, length(vec2(gl_FragCoord.x, u_frame_size.y - gl_FragCoord.y) - u_shadow_centre));
+    color = vec4(u_color_light * alpha, 1.0);
   }
 `
-
-interface Uniform {
-  location: WebGLUniformLocation | null
-  x: number
-  y: number
-  z: number
-  w: number
-}
 
 export interface MarksDrawer {
   // Draws the frame's lines over what is bound, through the sheet as `grid` lays it, at the scene camera's
@@ -194,18 +205,14 @@ export function startMarksProgram (gl: WebGL2RenderingContext) {
 export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramBuild | null = null): MarksDrawer | null {
   const program = started ? finishProgram(gl, started) : createProgram(gl, marksVertexShaderSource, marksFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
   if (!program) return null
-  const names = ['points', 'frame', 'lens', 'jolt', 'line', 'style', 'copy', 'color', 'shadow', 'dash', ...SHEET_UNIFORMS] as const
-  const u = {} as Record<(typeof names)[number], Uniform>
-  for (const name of names) u[name] = { location: gl.getUniformLocation(program, `u_${name}`), x: NaN, y: NaN, z: NaN, w: NaN }
-  // A uniform, every one a vec4, is sent only when its value changed
-  const set = (uniform: Uniform, x: number, y: number, z: number, w: number) => {
-    if (uniform.x === x && uniform.y === y && uniform.z === z && uniform.w === w) return
-    uniform.x = x
-    uniform.y = y
-    uniform.z = z
-    uniform.w = w
-    gl.uniform4f(uniform.location, x, y, z, w)
+  // Each uniform is sent only when its value changed (gl_uniforms.ts): the sheet's through sendSheet, the
+  // lines' own by their rows
+  const u = {
+    ...getUniforms(gl, program, SHEET_UNIFORMS),
+    ...rowUniforms(gl, program, MARKS_ROWS),
+    ...rowUniforms(gl, program, MARKS_LIGHT_ROWS)
   }
+  const setSheet = (uniform: CachedUniform, x: number, y: number, z: number, w: number) => setUniform4f(gl, uniform, x, y, z, w)
 
   const turns = gl.getUniformLocation(program, 'u_turns')
 
@@ -219,7 +226,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MARK_POINTS, MARK_ROWS, 0, gl.RGBA, gl.FLOAT, null)
   gl.activeTexture(gl.TEXTURE0)
   gl.useProgram(program)
-  gl.uniform1i(u.points.location, TEXTURE_UNITS.marks)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_points'), TEXTURE_UNITS.marks)
   // The table's version on the card (NaN: nothing yet)
   let uploaded = NaN
 
@@ -235,21 +242,21 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
     }
     gl.activeTexture(gl.TEXTURE0)
     gl.useProgram(program)
-    sendSheet(set, u, grid)
-    set(u.frame, width, height, pixelRatio, 0)
-    set(u.lens, zoomX, zoomY, zoom, 0)
-    set(u.jolt, shakeX, shakeY, 0, 0)
-    set(u.shadow, body[0], body[1], body[2], body[3])
+    sendSheet(setSheet, u, grid)
+    put4(gl, u.frame, 'size.x', width, 'size.y', height, 'ratio', pixelRatio, '', 0)
+    put4(gl, u.lens, 'centre.x', zoomX, 'centre.y', zoomY, 'zoom', zoom, '', 0)
+    put4(gl, u.jolt, 'shake.x', shakeX, 'shake.y', shakeY, '', 0, '', 0)
+    put4(gl, u.shadow, 'centre.x', body[0], 'centre.y', body[1], 'gone', body[2], 'whole', body[3])
     // Brighter of the stroke and the frame, so the pieces of a line and crossing lines do not add up
     gl.blendEquation(gl.MAX)
     for (let slot = 0; slot < marks.count; slot++) {
       const line = marks.draws[slot]
-      set(u.line, line.row, line.last, line.from, line.to)
-      set(u.style, Math.max(line.width, 0), line.arrow, line.free, front)
-      set(u.copy, line.skip, 0, 0, 0)
+      put4(gl, u.line, 'row', line.row, 'last', line.last, 'from', line.from, 'to', line.to)
+      put4(gl, u.style, 'width', Math.max(line.width, 0), 'barb', line.arrow, 'free', line.free, 'front', front)
+      put4(gl, u.copy, 'skip', line.skip, '', 0, '', 0, '', 0)
       gl.uniform4fv(turns, line.turns, 0, 4 * line.copies)
-      set(u.dash, line.dash, line.dashShare, 0, 0)
-      set(u.color, line.r, line.g, line.b, 0)
+      put4(gl, u.dash, 'period', line.dash, 'share', line.dashShare, '', 0, '', 0)
+      put4(gl, u.color, 'light.r', line.r, 'light.g', line.g, 'light.b', line.b, '', 0)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, (line.last + 2) * line.copies)
     }
     gl.blendEquation(gl.FUNC_ADD)

@@ -52,7 +52,10 @@ import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
 import { RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
 import { TEXTURE_UNITS } from './texture_units'
-import type { UniformParts, UniformRows } from './uniform_rows'
+import {
+  getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
+  type CachedUniform, type RowUniforms
+} from './gl_uniforms'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
@@ -772,27 +775,8 @@ function drawnAtHole (composite: CompositeSettings) {
   return composite.horizon * (composite.planet > 0 ? Math.max(composite.planetSurface, 1) : 1)
 }
 
-// A uniform and the value it was last sent, which the setters compare
-interface SentUniform {
-  location: WebGLUniformLocation | null
-  x: number
-  y: number
-  z: number
-  w: number
-}
-
-// A plain uniform: a number, or a vector that is one thing (a place, a colour). A packed one, which has
-// parts, is not one of these, so tsc refuses it to the plain setters: it is sent by put2, put3 or put4
-interface CachedUniform extends SentUniform {
-  parts?: undefined
-}
-
 export function getRenderingContext (canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
   return canvas.getContext('webgl2', CONTEXT_ATTRIBUTES)
-}
-
-function getUniform (gl: WebGL2RenderingContext, program: WebGLProgram, name: string): CachedUniform {
-  return { location: gl.getUniformLocation(program, name), x: NaN, y: NaN, z: NaN, w: NaN }
 }
 
 // e^(x * factor) for the composite shader, which takes it as 2^(x * rate). The shader's compiler turns
@@ -808,85 +792,6 @@ const decayRate = (seconds: number) => -Math.fround(Math.fround(1 / Math.fround(
 function sameBytes (a: Uint8Array, b: Uint8Array) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
-}
-
-// A uniform goes to the card only when its value has changed since it was last sent. send2f to send4f do
-// it for any uniform; the page's code calls them through setUniform2f to setUniform4f for a plain uniform
-// and through put2 to put4 for a packed one, which ask for its components' names
-function setUniform1f (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number) {
-  if (uniform.x === x) return
-  uniform.x = x
-  gl.uniform1f(uniform.location, x)
-}
-
-function send2f (gl: WebGL2RenderingContext, uniform: SentUniform, x: number, y: number) {
-  if (uniform.x === x && uniform.y === y) return
-  uniform.x = x
-  uniform.y = y
-  gl.uniform2f(uniform.location, x, y)
-}
-
-function send3f (gl: WebGL2RenderingContext, uniform: SentUniform, x: number, y: number, z: number) {
-  if (uniform.x === x && uniform.y === y && uniform.z === z) return
-  uniform.x = x
-  uniform.y = y
-  uniform.z = z
-  gl.uniform3f(uniform.location, x, y, z)
-}
-
-function send4f (gl: WebGL2RenderingContext, uniform: SentUniform, x: number, y: number, z: number, w: number) {
-  if (uniform.x === x && uniform.y === y && uniform.z === z && uniform.w === w) return
-  uniform.x = x
-  uniform.y = y
-  uniform.z = z
-  uniform.w = w
-  gl.uniform4f(uniform.location, x, y, z, w)
-}
-
-const setUniform2f: (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number) => void = send2f
-const setUniform3f: (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number) => void = send3f
-const setUniform4f: (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number, w: number) => void = send4f
-
-function getUniforms<T extends string> (gl: WebGL2RenderingContext, program: WebGLProgram, names: readonly T[]) {
-  const uniforms = {} as Record<T, CachedUniform>
-  for (const name of names) uniforms[name] = getUniform(gl, program, `u_${name}`)
-  return uniforms
-}
-
-// A packed uniform, made from its row of a table (uniform_rows.ts): its type carries the names of its
-// components, which put2, put3 and put4 ask for in the row's order
-interface PackedUniform<Parts extends UniformParts> extends SentUniform {
-  readonly parts: Parts
-}
-type RowUniforms<Rows extends UniformRows> = { [Row in keyof Rows]: PackedUniform<Rows[Row]> }
-
-// The uniforms of a table's rows, as a program holds them
-function rowUniforms<Rows extends UniformRows> (gl: WebGL2RenderingContext, program: WebGLProgram, rows: Rows) {
-  const uniforms = {} as { -readonly [Row in keyof Rows]: PackedUniform<Rows[Row]> }
-  for (const row in rows) uniforms[row] = { ...getUniform(gl, program, `u_${row}`), parts: rows[row] }
-  return uniforms as RowUniforms<Rows>
-}
-
-// Sends a packed uniform: each value after the name of its component. The names are for tsc and the reader
-// alone, and the row's order is theirs, so a value in another component's place does not build; nothing is
-// done with them here. '' is a component nothing reads
-function put2<Parts extends readonly [string, string]> (
-  gl: WebGL2RenderingContext, uniform: PackedUniform<Parts>, _a: Parts[0], x: number, _b: Parts[1], y: number
-) {
-  send2f(gl, uniform, x, y)
-}
-
-function put3<Parts extends readonly [string, string, string]> (
-  gl: WebGL2RenderingContext, uniform: PackedUniform<Parts>, _a: Parts[0], x: number, _b: Parts[1], y: number, _c: Parts[2], z: number
-) {
-  send3f(gl, uniform, x, y, z)
-}
-
-function put4<Parts extends readonly [string, string, string, string]> (
-  gl: WebGL2RenderingContext, uniform: PackedUniform<Parts>,
-  _a: Parts[0], x: number, _b: Parts[1], y: number, _c: Parts[2], z: number, _d: Parts[3], w: number
-) {
-  send4f(gl, uniform, x, y, z, w)
 }
 
 // The uniforms every line program takes its side of the holes by (SIDE_GLSL)

@@ -126,10 +126,10 @@ ${declareRows(GRID_GHOST_ROWS)}
     // The place and the flash in the medium, in the plane's units: each as far from the hole as the measure
     // says, the same way from it
     float rho = mediumRadius(seen);
-    float flashSeen = length(u_flash.yz) / throat;
-    vec2 from = u_flash.yz * (mediumRadius(flashSeen) / max(flashSeen, 0.000001));
+    float flashSeen = length(u_flash_at) / throat;
+    vec2 from = u_flash_at * (mediumRadius(flashSeen) / max(flashSeen, 0.000001));
     float way = length(at * (rho / seen) - from);
-    float node = (log(rho) - u_flashField.x) * u_flashField.y;
+    float node = (log(rho) - u_flashField_inner) * u_flashField_perLog;
     if (node < 0.0) return vec2(0.0, ghost);
     float angle = atan(abs(at.x * u_flash_at.y - at.y * u_flash_at.x), dot(at, u_flash_at)) * u_flashField_perRadian;
     float delay = texture2D(u_flashDelay, vec2((node + 0.5) / ${FRONT_FIELD_RADII}.0, (angle + 0.5) / ${FRONT_FIELD_ANGLES}.0)).r;
@@ -159,7 +159,7 @@ ${declareRows(GRID_GHOST_ROWS)}
     }
     float kept = 1.0 - k / (u_rings_count + 1.0) / 2.3660254;
     float sunk = 1.0 - kept * kept;
-    return u_sheetWell.x / (${SHADOW_RADII} * sunk * kept);
+    return u_sheetWell_throat / (${SHADOW_RADII} * sunk * kept);
   }
 
   // A hole's light on the sheet a distance from it, for a light that falls to half at "reach": 1 at the

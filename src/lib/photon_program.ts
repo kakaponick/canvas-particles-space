@@ -9,7 +9,9 @@
 // traced, bound or drawn
 
 import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
-import { MODERN_VERTEX, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
+import { getUniforms, put4, rowUniforms, setUniform4f, type CachedUniform } from './gl_uniforms'
+import { declareRows, type UniformRows } from './uniform_rows'
+import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
 import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { TEXTURE_UNITS } from './texture_units'
@@ -23,16 +25,36 @@ import { createSceneColor, type SceneColor } from './scene_color'
 // fifth of a percent of it, and a trail a whole turn long, 6.3 radii, within 2%, where its corners show
 const PHOTON_PIECES = 16
 
+// The packed uniforms the photons' vertex shader reads (uniform_rows.ts), a row's components in the order
+// they are packed: the frame, the scene camera's zoom and shake as Sheet Marks read them, then its own
+export const PHOTON_ROWS = {
+  frame: OVER_FRAME_ROWS.frame,
+  lens: OVER_FRAME_ROWS.lens,
+  jolt: OVER_FRAME_ROWS.jolt,
+  // How far the light has run and the trail's length, both in throat radii of coordinate time, the run a
+  // taken photon fades out over, the stroke's width in CSS pixels
+  run: ['length', 'trail', 'fade', 'width'],
+  // The nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front),
+  // as the sheet takes it; 1 to draw a trail even, not fading toward its tail (a dash)
+  hole: ['front', 'even', '', ''],
+  // The throat's radius in the plane's units, how far the flash stands on the sheet from where it was
+  // traced, in throat radii
+  place: ['throat', 'shift.x', 'shift.y', '']
+} as const satisfies UniformRows
+
+// Those its fragment shader reads: the photons' colour, the frame's height, and the main hole's shadow with
+// the radii Hole Clearing takes
+export const PHOTON_LIGHT_ROWS = {
+  color: OVER_FRAME_ROWS.color,
+  frame: OVER_FRAME_ROWS.frame,
+  shadow: OVER_FRAME_ROWS.shadow
+} as const satisfies UniformRows
+
 const photonVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
   uniform highp sampler2D u_table; // each photon's places every tick (x, y, throat radii), its velocity past the table, the time it was taken (-1 = never) and whether its places are the medium's (1) or the sheet's plane's (0)
-  uniform vec4 u_frame;       // drawing buffer size in device pixels, device pixels per CSS pixel; unused
-  uniform vec4 u_lens;        // the scene camera's zoom: the point it leaves in place, the zoom; unused
-  uniform vec4 u_jolt;        // the scene camera's shake; unused
-  uniform vec4 u_run;         // how far the light has run, the trail's length, both in throat radii of coordinate time, the run a taken photon fades out over, the stroke's width in CSS pixels
-  uniform vec4 u_hole;        // the nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front), as the sheet takes it; 1 to draw a trail even, not fading toward its tail (a dash)
-  uniform vec4 u_place;       // the throat's radius in the plane's units, how far the flash stands on the sheet from where it was traced, in throat radii; unused
+${declareRows(PHOTON_ROWS)}
 ${SHEET_GLSL}
 ${MEASURE_GLSL}
   out vec2 v_ends;            // distance along the piece from its start and from its end
@@ -68,7 +90,7 @@ ${MEASURE_GLSL}
       float rho = length(traced);
       traced *= sheetRadius(rho) / max(rho, 0.000001);
     }
-    vec2 at = (traced + u_place.yz) * u_place.x;
+    vec2 at = (traced + u_place_shift) * u_place_throat;
     return sheetSeen(at, sheetDepth(at) + sheetWave(at));
   }
 
@@ -80,30 +102,30 @@ ${MEASURE_GLSL}
     v_halfWidth = 0.0;
     v_light = 0.0;
     v_front = 0.0;
-    float run = u_run.x;
-    float head = run - u_run.y * float(piece) / PIECES_F;
-    float tail = max(run - u_run.y * float(piece + 1) / PIECES_F, 0.0);
+    float run = u_run_length;
+    float head = run - u_run_trail * float(piece) / PIECES_F;
+    float tail = max(run - u_run_trail * float(piece + 1) / PIECES_F, 0.0);
     // A taken photon stays where it was taken and fades out over the fade's run from then
     vec2 fate = texelFetch(u_table, ivec2(SAMPLES + 1, row), 0).xy;
     float taken = fate.x;
-    float left = taken < 0.0 ? 1.0 : 1.0 - clamp((run - taken) / max(u_run.z, 0.0001), 0.0, 1.0);
+    float left = taken < 0.0 ? 1.0 : 1.0 - clamp((run - taken) / max(u_run_fade, 0.0001), 0.0, 1.0);
     vec3 first = onSheet(photonAt(row, max(head, 0.0)), fate.y);
     vec3 last = onSheet(photonAt(row, tail), fate.y);
-    float near = u_sheetV.w;
+    float near = u_sheetV_near;
     if (head <= 0.0 || left <= 0.0 || (first.z < near && last.z < near)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
     // A piece nearer the camera than the holes passes in front of their shadow; one behind it is hidden by it
-    if (u_hole.x > 0.0 && first.z + last.z < 2.0 * u_hole.x * (u_sheetO.z + u_sheetN.z * u_sheetWell.z)) v_front = 1.0;
+    if (u_hole_front > 0.0 && first.z + last.z < 2.0 * u_hole_front * (u_sheetO_at.z + u_sheetN_to.z * u_sheetWell_stands)) v_front = 1.0;
     // What lies nearer than the camera's near plane is cut off where the piece crosses it
     if (first.z < near || last.z < near) {
       vec3 cut = mix(first, last, (near - first.z) / (last.z - first.z));
       if (first.z < near) first = cut;
       else last = cut;
     }
-    vec2 from = (u_lens.xy + (sheetScreen(first) - u_jolt.xy - u_lens.xy) * u_lens.z) * u_frame.z;
-    vec2 to = (u_lens.xy + (sheetScreen(last) - u_jolt.xy - u_lens.xy) * u_lens.z) * u_frame.z;
+    vec2 from = (u_lens_centre + (sheetScreen(first) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
+    vec2 to = (u_lens_centre + (sheetScreen(last) - u_jolt_shake - u_lens_centre) * u_lens_zoom) * u_frame_ratio;
     vec2 delta = to - from;
     float len = length(delta);
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
@@ -111,7 +133,7 @@ ${MEASURE_GLSL}
 
     // A stroke thinner than a pixel is drawn one pixel wide and dimmed by the area it would cover
     float end = a_position.x * 0.5 + 0.5;
-    float width = u_run.w * u_frame.z;
+    float width = u_run_width * u_frame_ratio;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
     float extent = halfWidth + ${STROKE_REACH};
@@ -124,20 +146,18 @@ ${MEASURE_GLSL}
     v_halfWidth = halfWidth;
     // The trail fades from the photon toward its tail as the square of what is left of it
     float along = (float(piece) + end) / PIECES_F;
-    float faded = u_hole.y > 0.0 ? 0.0 : along;
+    float faded = u_hole_even > 0.0 ? 0.0 : along;
     v_light = (1.0 - faded) * (1.0 - faded) * left * width / drawWidth;
 
     // The screen has its first row at the top
-    gl_Position = vec4(pixel.x / u_frame.x * 2.0 - 1.0, 1.0 - pixel.y / u_frame.y * 2.0, 0.0, 1.0);
+    gl_Position = vec4(pixel.x / u_frame_size.x * 2.0 - 1.0, 1.0 - pixel.y / u_frame_size.y * 2.0, 0.0, 1.0);
   }
 `
 
 const photonFragmentShaderSource = `#version 300 es
   precision highp float;
 
-  uniform vec4 u_color;  // the photons' colour at their brightness; unused
-  uniform vec4 u_frame;  // drawing buffer size in device pixels; the rest unused here
-  uniform vec4 u_shadow; // where the composite pass put the main hole's shadow, in device pixels from the top left, and the radii inside which a trail is gone and beyond which it is whole (Hole Clearing)
+${declareRows(PHOTON_LIGHT_ROWS)}
 
   in vec2 v_ends;
   in float v_across;
@@ -151,8 +171,8 @@ const photonFragmentShaderSource = `#version 300 es
     float beyondEnds = max(0.0, -min(v_ends.x, v_ends.y));
     float alpha = v_light * clamp(v_halfWidth + 0.5 - length(vec2(beyondEnds, v_across)), 0.0, 1.0);
     // A photon behind the hole does not cross its shadow or its ring, as the sheet's lines do not
-    if (v_front < 0.5 && u_shadow.z > 0.0) alpha *= smoothstep(u_shadow.z + 1.0, u_shadow.w + 2.0, length(vec2(gl_FragCoord.x, u_frame.y - gl_FragCoord.y) - u_shadow.xy));
-    color = vec4(u_color.rgb * alpha, 1.0);
+    if (v_front < 0.5 && u_shadow_gone > 0.0) alpha *= smoothstep(u_shadow_gone + 1.0, u_shadow_whole + 2.0, length(vec2(gl_FragCoord.x, u_frame_size.y - gl_FragCoord.y) - u_shadow_centre));
+    color = vec4(u_color_light * alpha, 1.0);
   }
 `
 
@@ -185,14 +205,6 @@ export interface PhotonSettings {
 
 export function createPhotonSettings (): PhotonSettings {
   return { brightness: 0, count: 0, x: 0, y: 0, traceX: NaN, traceY: NaN, run: 0, trail: 0, width: 1, fade: 1, color: createSceneColor(), version: 0 }
-}
-
-interface Uniform {
-  location: WebGLUniformLocation | null
-  x: number
-  y: number
-  z: number
-  w: number
 }
 
 export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
@@ -232,18 +244,14 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   started: ProgramBuild | null = null): PhotonDrawer<S> | null {
   const program = started ? finishProgram(gl, started) : createProgram(gl, photonVertexShaderSource, photonFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
   if (!program) return null
-  const names = ['table', 'frame', 'lens', 'jolt', 'run', 'place', 'color', 'hole', 'shadow', ...SHEET_UNIFORMS] as const
-  const u = {} as Record<(typeof names)[number], Uniform>
-  for (const name of names) u[name] = { location: gl.getUniformLocation(program, `u_${name}`), x: NaN, y: NaN, z: NaN, w: NaN }
-  // A uniform, every one a vec4, is sent only when its value changed
-  const set = (uniform: Uniform, x: number, y: number, z: number, w: number) => {
-    if (uniform.x === x && uniform.y === y && uniform.z === z && uniform.w === w) return
-    uniform.x = x
-    uniform.y = y
-    uniform.z = z
-    uniform.w = w
-    gl.uniform4f(uniform.location, x, y, z, w)
+  // Each uniform is sent only when its value changed (gl_uniforms.ts): the sheet's through sendSheet, the
+  // photons' own by their rows
+  const u = {
+    ...getUniforms(gl, program, SHEET_UNIFORMS),
+    ...rowUniforms(gl, program, PHOTON_ROWS),
+    ...rowUniforms(gl, program, PHOTON_LIGHT_ROWS)
   }
+  const setSheet = (uniform: CachedUniform, x: number, y: number, z: number, w: number) => setUniform4f(gl, uniform, x, y, z, w)
 
   const texture = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
@@ -254,7 +262,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   gl.activeTexture(gl.TEXTURE0)
   gl.useProgram(program)
-  gl.uniform1i(u.table.location, TEXTURE_UNITS.photons)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_table'), TEXTURE_UNITS.photons)
 
   // The table on the main thread, grown to the most photons asked for so far; the rows the texture holds; what
   // it was traced for (NaN: nothing yet)
@@ -294,16 +302,16 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     }
 
     gl.useProgram(program)
-    sendSheet(set, u, grid)
-    set(u.frame, width, height, pixelRatio, 0)
-    set(u.lens, zoomX, zoomY, zoom, 0)
-    set(u.jolt, shakeX, shakeY, 0, 0)
-    set(u.shadow, shadow[0], shadow[1], shadow[2], shadow[3])
-    set(u.hole, front, even ? 1 : 0, 0, 0)
-    set(u.run, photons.run, Math.max(photons.trail, 0), photons.fade, Math.max(photons.width, 0))
-    set(u.place, grid.throat, photons.x - x, photons.y - y, 0)
+    sendSheet(setSheet, u, grid)
+    put4(gl, u.frame, 'size.x', width, 'size.y', height, 'ratio', pixelRatio, '', 0)
+    put4(gl, u.lens, 'centre.x', zoomX, 'centre.y', zoomY, 'zoom', zoom, '', 0)
+    put4(gl, u.jolt, 'shake.x', shakeX, 'shake.y', shakeY, '', 0, '', 0)
+    put4(gl, u.shadow, 'centre.x', shadow[0], 'centre.y', shadow[1], 'gone', shadow[2], 'whole', shadow[3])
+    put4(gl, u.hole, 'front', front, 'even', even ? 1 : 0, '', 0, '', 0)
+    put4(gl, u.run, 'length', photons.run, 'trail', Math.max(photons.trail, 0), 'fade', photons.fade, 'width', Math.max(photons.width, 0))
+    put4(gl, u.place, 'throat', grid.throat, 'shift.x', photons.x - x, 'shift.y', photons.y - y, '', 0)
     const light = photons.brightness
-    set(u.color, photons.color.r * light, photons.color.g * light, photons.color.b * light, 0)
+    put4(gl, u.color, 'light.r', photons.color.r * light, 'light.g', photons.color.g * light, 'light.b', photons.color.b * light, '', 0)
     // Brighter of the stroke and the frame, so the pieces of a trail and crossing trails do not add up
     gl.blendEquation(gl.MAX)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, count * PHOTON_PIECES)

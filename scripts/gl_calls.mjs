@@ -12,7 +12,8 @@
 //   node scripts/gl_calls.mjs --tree <dir>       records another tree's src/ with this checkout's packages:
 //                                                git archive <commit> src | tar -x -C <dir>
 //   node scripts/gl_calls.mjs --rows             which rows of the uniforms' tables (uniform_rows.ts) the
-//                                                scenes sent, and which they never did
+//                                                scenes sent, and which they never did: the renderer's,
+//                                                the photons' and Sheet Marks', by a uniform's name
 //   node scripts/gl_calls.mjs --sources <dir>    writes every shader source the scenes hand over, a file
 //                                                to a text, named by its hash: the photons', Sheet Marks'
 //                                                and the step's programs among them, which are joined
@@ -79,6 +80,8 @@ export { createScene } from './src/lib/scene.ts'
 export { useParticleStore } from './src/store/particle_store.ts'
 export { SIMULATION_SETTING_SPECS } from './src/lib/simulation_specs.ts'
 export * as door from './src/lib/webgl_shaders.ts'
+export * as photons from './src/lib/photon_program.ts'
+export * as marks from './src/lib/marks_program.ts'
 `
 
 async function load () {
@@ -331,7 +334,8 @@ if (rows) {
   }
   let total = 0
   const never = []
-  for (const [table, value] of Object.entries(m.door)) {
+  // The renderer's tables stand in its door; the photons' and Sheet Marks' in the modules that build them
+  for (const [table, value] of [...Object.entries(m.door), ...Object.entries(m.photons), ...Object.entries(m.marks)]) {
     // The composite's table is its parts' joined, counted once
     if (!table.endsWith('_ROWS')) continue
     for (const row of Object.keys(value)) {

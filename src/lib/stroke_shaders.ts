@@ -23,6 +23,22 @@ export const PARTICLE_ROWS = {
   zoomFrom: ['centre.x', 'centre.y', 'zoom', '']
 } as const satisfies UniformRows
 
+// The packed uniforms of a stroke drawn on the sheet over the finished frame, which the photons'
+// (photon_program.ts) and Sheet Marks' (marks_program.ts) programs read alike (uniform_rows.ts)
+export const OVER_FRAME_ROWS = {
+  // Drawing buffer size in device pixels, device pixels per CSS pixel
+  frame: ['size.x', 'size.y', 'ratio', ''],
+  // The scene camera's zoom: the point it leaves in place, in CSS pixels, the zoom
+  lens: ['centre.x', 'centre.y', 'zoom', ''],
+  // The scene camera's shake, CSS pixels
+  jolt: ['shake.x', 'shake.y', '', ''],
+  // The stroke's colour at its brightness
+  color: ['light.r', 'light.g', 'light.b', ''],
+  // Where the composite pass put the main hole, in device pixels from the top left, and the radii inside
+  // which a stroke behind it is gone and beyond which it is whole (a radius of 0: nothing hidden)
+  shadow: ['centre.x', 'centre.y', 'gone', 'whole']
+} as const satisfies UniformRows
+
 // The programs that fade and stamp strokes are GLSL ES 3.00, where a fragment can write two targets at
 // once. Their vertex shaders are written as the others are and read as 3.00 through these two words
 export const MODERN_VERTEX = '#version 300 es\n#define attribute in\n#define varying out\n'

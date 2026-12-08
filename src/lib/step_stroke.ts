@@ -148,7 +148,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         float laid = length(end - start);
         if (s_rideStretch > 0.0 && laid != flown) opacity *= pow(min(flown, laid) / max(max(flown, laid), 0.000001), s_rideStretch);
         // A ridden stroke stands as far away as laidOn sets it
-        away = vec2(mix(away.x, mix(away.x, laidFrom.z, ride_seen), shareFrom), mix(away.y, mix(away.y, laidTo.z, ride_seen), shareTo));
+        away = vec2(mix(away.x, mix(away.x, laidFrom.z, u_ride_shared), shareFrom), mix(away.y, mix(away.y, laidTo.z, u_ride_shared), shareTo));
         // Both ends of a ridden stroke are seen through the sheet as it lies now, so its length is the move
         own = mix(own, length(sheetScreen(laidTo) - sheetScreen(laidFrom)), 0.5 * (shareFrom + shareTo));
       }

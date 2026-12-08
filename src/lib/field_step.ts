@@ -54,7 +54,7 @@ import { MAGNET_GLSL } from './step_magnet'
 import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { RECORD_GLSL } from './step_record'
 import { SHAPE_GLSL } from './step_shape'
-import { RIDE_NAMES_GLSL, SHEET_STEP_GLSL } from './step_sheet'
+import { SHEET_STEP_GLSL } from './step_sheet'
 import { SPACE_GLSL } from './step_space'
 import { STROKE_GLSL } from './step_stroke'
 
@@ -96,7 +96,6 @@ ${STEP_NUMBERS_GLSL}
   uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
   uniform vec3 u_equator[3];    // Particles on Sheet in space: the main hole's equator, its two directions and the way it faces
 ${ride}${behind}
-${RIDE_NAMES_GLSL}
   const float TWO_PI = 6.2831853;
 
 ${LAWS_GLSL}
@@ -126,7 +125,7 @@ ${SPACE_GLSL}
     bool held = s_hasHole > 0.5;
     // Particles on Sheet: this share of the field lives on the sheet, chosen by each particle's own number,
     // and passes between the sheet and the flight as it changes, made anew where it now belongs
-    bool onSheet = ride_share > 0.0 && ownSheet() < ride_share;
+    bool onSheet = u_ride_share > 0.0 && ownSheet() < u_ride_share;
     // A shape holds the share of the rest it is given, chosen by each particle's own number, while the morph
     // has it in a shape and not in the field
     float mine = 0.0;

@@ -344,20 +344,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   that tells a shader which does not compile from one which does.
 - Where: `scripts/mirrors/`, `scripts/laws/mirrors.mjs`; `docs/physics_plan/a_checks.md`, A3.
 
-### A rename in the censuses' shaders that no check ran (2026-12-08)
-- Wanted / got: proof that the field is stepped the same once the packed uniforms' numbers took names;
-  `step_pair.mjs same` gave it for the step's shader, and said nothing of the three passes renamed with it
-  (the gas's census and its means, the shape's census), whose text changed too.
-- Cause: `same` runs the two texts of the step's shader on one page, so both read the census that page's
-  build draws: a census gone wrong would feed both alike, and their records would still agree.
-- Now: compare those passes' texts as text: comments out, each `#define`d name put back as the component it
-  stands for, then the lines only one of the two holds (here none but two unused constants of `KINDS_GLSL`
-  in each census). Still missing: that comparison as a mode of `scripts/step_hash.mjs` over two folders of
-  `--text`, or `same` drawing the other build's census too and comparing the textures.
-- Where: `scripts/step_pair.mjs` (`same`), `scripts/step_hash.mjs --text`; `src/lib/step_gas.ts`,
-  `step_claim.ts`.
-
-
 ### A shader's line changed after the still that compiled its text (2026-12-08)
 - Wanted / got: a photon's trail in 32 pieces, once a still showed 16 of them cutting inside the rim; the
   stills that would have compiled the new line stood in the queue when the operator took the browser from

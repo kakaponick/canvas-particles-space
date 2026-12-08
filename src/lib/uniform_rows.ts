@@ -4,8 +4,9 @@
 //
 // - the shader's: declareRows gives the declaration and a name for each component, u_<row>_<part>, so the
 //   GLSL reads u_ringLine_floor and never u_ringLine.x;
-// - the sender's: a uniform made from the row (rowUniforms in particle_renderer.ts) is sent by put2, put3 or
-//   put4, each value after the name of its component, which tsc checks against the row in order.
+// - the sender's: a uniform made from the row (rowUniforms in gl_uniforms.ts) is sent by put2, put3 or
+//   put4, each value after the name of its component, which tsc checks against the row in order; one sent
+//   as an array of floats (the step's u_ride) is filled the same way by fill4.
 //
 // So a component renamed, moved or taken out stops the build at every place that reads or sends it.
 //

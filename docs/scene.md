@@ -485,7 +485,7 @@ A block of the composite shader gated by `u_plasma`, after the cosmic web and ro
 
 ## Particles on the sheet
 
-Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above 0 that share of the field, chosen by each particle's own number (`ownSheet`), lives in the main hole's equator: `stepSheet` in `src/lib/step_sheet.ts`, a third loop beside `stepFlat` and `stepSpace`, picked in `main` (`field_step.ts`) behind `ride_share`, the first number of `u_ride`.
+Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above 0 that share of the field, chosen by each particle's own number (`ownSheet`), lives in the main hole's equator: `stepSheet` in `src/lib/step_sheet.ts`, a third loop beside `stepFlat` and `stepSpace`, picked in `main` (`field_step.ts`) behind `u_ride_share`, the first number of `u_ride`.
 
 - Its record keeps its place in the equator and its speed there, in the hole's radii, with the speed share `SHEET_PLACE` marking it; a particle that changes sides is made anew where it now belongs, as Orbit Birth does.
 
