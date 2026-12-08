@@ -26,7 +26,7 @@ Sources: registry 2, 11. Waits for C1.
 - **Target.** `set()` and `film.check()` return `inert: [{ key, because }]` from `gate` and `mode`, and
   `clamped: [{ key, asked, set, why }]` with `why` `'range'` or `'step'`. A note is `{ code, key,
   message }`; the string an agent reads is made from it. The `space` MCP server passes them whole.
-- **Done when.** `set({ gridTilt: 60 })` in 3D answers `inert` with `because: 'flat mode only'`, the
+- **Done when.** `set({ gridTilt: 60 })` in 3D answers `inert` with `because: '3D off only'`, the
   audit's check of the guides' recipes (its section 11) reads `inert` instead of notes, and the two lists
   of `film.ts` are gone, the specs' `mode` in their place.
 
@@ -65,12 +65,11 @@ Sources: registry 8.
 
 ### C6. `docs/scene.md` names the check behind each law written twice
 
-Sources: registry 10. What is left waits for G8 and G1.
+Sources: registry 10. What is left waits for G8.
 
 - **Now.** `docs/scene.md` is cut, a heading to a law, and its head says how a law is laid out and how
-  long a paragraph may be. Six sentences of its `Changes with it:` lists send a change of one text into
+  long a paragraph may be. Five sentences of its `Changes with it:` lists send a change of one text into
   another, and each ends "No check holds ... yet" with the package that brings the check:
-  - a new law of the particles into both `stepFlat` and `stepSpace` (G1, which leaves one step);
   - the step's frame dragging into `dragRate`, and its magnetic field into `lineRate` and `layFieldLine`;
   - the sheet's pose and Well Shape's blend into their twins in `space_grid.ts` (its wells are held: the
     mirrors `dent`, `sheetSlow` and `sheetSpace` of `pnpm test`);

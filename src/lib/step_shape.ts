@@ -79,9 +79,6 @@ export function fillShape (out: Float32Array, shape: ShapeStep, heldBefore: numb
 export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the places of A in its first half of rows, of B in its second
   // The shape's places a row of their texture (shape_table.ts)
   const int SHAPE_SIDE = ${SHAPE_SIDE};
-  // The nearest a particle the shape holds comes to the flat camera, as a share of the black hole's depth:
-  // a spring that runs past its place toward the camera would draw it ever larger and at 0 nowhere
-  const float SHAPE_NEAREST = 0.05;
 
   // ---- A shape the field gathers into (Shape) ----
   // A share of the field round a shape, chosen by each particle's own number, leaves the field's laws for a
@@ -133,14 +130,13 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     shapeFrame(u_pose[0], u_pose[1], u_pose[2], middle, frame);
     vec3 was = place.xyz;
     vec3 speed = drift.xyz;
-    bool inSpace = s_threeD > 0.5;
     // A shape that faces a camera that moves carries its particles along: where a particle stood in the
     // frame the camera before faced and its speed are carried into the frame this one faces, so the spring
     // sees only the particle's own motion in the shape and the shape keeps up with the camera
     vec3 carried = was;
     // A unit of the shape's height in the scene, at its depth
     float unit = shape_scale * s_holeDepth * shape_depth / s_focal;
-    if (inSpace && shape_face > 0.0) {
+    if (shape_face > 0.0) {
       vec3 middleWas;
       mat3 frameWas;
       shapeFrame(u_poseFrom[0], u_poseFrom[1], u_poseFrom[2], middleWas, frameWas);
@@ -178,27 +174,11 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     vec3 nextOff = decay * (off * swing + (speed + zeta * rate * off) * sinOver);
     speed = decay * (speed * swing - (zeta * rate * speed + rate * rate * off) * sinOver);
     vec3 at = home + nextOff + circleNow;
-    if (!inSpace && at.z < SHAPE_NEAREST * s_holeDepth) {
-      at.z = SHAPE_NEAREST * s_holeDepth;
-      speed.z = max(speed.z, 0.0);
-    }
     place.xyz = at;
     drift.xyz = speed;
 
     vec2 vanish = vec2(s_vanishX, s_vanishY);
-    if (!inSpace) {
-      vec2 start = was.xy * (s_focal / was.z) + vanish;
-      vec2 end = at.xy * (s_focal / at.z) + vanish;
-      did.moved = end != start;
-      did.start = start;
-      did.end = end;
-      did.farShare = at.z / s_farZ;
-      did.shown = 1.0;
-      did.own = length(end - start);
-      did.fromBlast = length(end - vec2(s_revealX, s_revealY));
-      return;
-    }
-    // In 3D as stepSpace sees a particle, its own move counted from where it was carried to
+    // As stepSpace sees a particle, its own move counted from where it was carried to
     vec3 seenTo;
     if (!seenStroke(was, carried, at, did, seenTo)) return;
     float worldPerPixel = s_holeDepth / s_focal;

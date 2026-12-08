@@ -79,7 +79,7 @@ shadow, with the streaks farther out swinging into it:
   "lensingRadius": 3 }`.
 - `settings`: the law's knobs and its gate, the rest at the page's defaults: the scene in 3D (`threeD`,
   the camera 40° round the hole and 20° above it; `cameraYaw` and `cameraPitch` 0 see it straight on, as
-  the flat mode, `threeD` false, does) with every other thing off, `fieldEnabled` on. A particle look
+  `threeD` false, the camera at rest, does) with every other thing off, `fieldEnabled` on. A particle look
   keeps the particles moving (a flight, or gravity that moves them), since what stands still draws nothing.
 - Draw it as one still at second 1: `space_preview` with `"at": [1], "still": true`, or
   `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape, and the orbits too: the

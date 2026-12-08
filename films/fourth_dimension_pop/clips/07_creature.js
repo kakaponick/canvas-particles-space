@@ -130,7 +130,6 @@ film({
     gridLatticeFar: 0.25,
     threeDFrontDepth: 2,
     // Short, so the lattice can come soon after the sheet goes ("us")
-    threeDEase: 1.8,
     cameraYaw: 0,
     cameraPitch: 0,
     ...SLIDE,

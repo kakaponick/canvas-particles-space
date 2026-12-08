@@ -8,7 +8,6 @@
     "baseSpeed": 0,
     "blackHoleSize": 2.5,
     "gravityReach": 8,
-    "gravityDepth": 100,
     "gravityStrength": 12,
     "orbitalStrength": 260,
     "horizonScale": 1,

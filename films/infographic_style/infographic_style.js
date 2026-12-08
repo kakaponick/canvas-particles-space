@@ -36,7 +36,7 @@ film({
     // surface the sheet closes) and the bowl opens wide and smooth round it. A deeper well lifted further
     // raises the sheet past its camera. The lines keep off the star's face. The well is lit by the slowing of
     // time and by the star's own light, and the frame's bloom spreads it
-    gridSheet: 0.4, gridColor: '#8fb0ff', gridRings: 0, gridCell: 6, gridTilt: 66, gridDistance: 4, gridNear: 0.02, gridSpan: 0.8, gridFade: 0.6,
+    gridSheet: 0.4, gridColor: '#8fb0ff', gridRings: 0, gridCell: 6, gridTilt: 66, gridSpan: 0.8, gridFade: 0.6,
     gridDepth: 4, gridLift: 0.62, gridWellWidth: 2.5, gridClearing: 1.4, gridClearingEdge: 1.45,
     gridThroatGlow: 2.5, gridThroatCurve: 1, gridLight: 3, gridLightReach: 3, gridLightColor: '#8fc6ff',
     bloom: 2, bloomThreshold: 0.55, bloomReach: 0.05,

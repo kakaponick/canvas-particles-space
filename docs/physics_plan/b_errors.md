@@ -40,13 +40,12 @@ Sources: bodies 2.8.
 
 Sources: bodies 1.3, step 2.7.
 
-- **Now.** In 3D the field is taken at Event Horizon times r_s; flat, at the shadow's edge on the screen
-  (2.6 times farther) at any depth; on the sheet at the photon sphere with no Event Horizon in it; the
-  stars at r_s; the flows in radii of the shadow, in both modes. The spec's hint says "1 = real".
+- **Now.** The field is taken at Event Horizon times r_s; on the sheet at the photon sphere with no Event
+  Horizon in it; the stars at r_s; the flows in radii of the shadow. The spec's hint says "1 = real".
 - **Do.** One function in `units.ts` (A1) gives the surface of no return from Event Horizon and a body's
-  surface, in r_s; the field in 3D, the stars and the flows read it. The sheet's bottom is the limit of
+  surface, in r_s; the field, the stars and the flows read it. The sheet's bottom is the limit of
   its drawing, `sheetSpot` having no place for what is inside the photon sphere: say so in its section of
-  `docs/scene.md` and in the knob's description. The flat step's circle goes with G1.
+  `docs/scene.md` and in the knob's description.
 - **Done when.** `grep` finds one definition of the surface; a flow that ends "inside the horizon" ends at
   the radius a particle of the field is taken at in 3D, to a pixel on a still.
 

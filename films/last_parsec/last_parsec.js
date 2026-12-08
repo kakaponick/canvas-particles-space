@@ -53,7 +53,6 @@ film({
     // Seen from far below: the 3D camera behind the sheet's far side, turned over, so the sheet is a ceiling
     // and each well hangs from it toward the camera with its hole at the tip
     threeD: true,
-    threeDEase: 0,
     cameraYaw: 180,
     cameraPitch: -65,
     cameraRoll: 180,

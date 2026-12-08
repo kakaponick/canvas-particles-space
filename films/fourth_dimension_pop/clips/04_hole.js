@@ -63,7 +63,6 @@ film({
     // with a black band and a copy of the field. The axis points at the camera (Spin Tilt 0), so the equator
     // faces the screen until the camera climbs to it
     threeD: true,
-    threeDEase: 0,
     cameraYaw: 0,
     spinTilt: 0,
     blackHoleSize: 1,

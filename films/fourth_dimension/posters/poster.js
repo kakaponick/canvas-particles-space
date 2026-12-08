@@ -40,7 +40,6 @@ film({
     orbitalStrength: 80,
     gravityStrength: 6,
     gravityReach: 16,
-    gravityDepth: 100,
     baseSpeed: 0,
     speedGlowKnee: 0.06,
     trailIntensity: 0.3,

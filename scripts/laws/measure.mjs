@@ -28,17 +28,15 @@ export default function measure ({ law }, m) {
   const PER_PIXEL = DEPTH / FOCAL
 
   // The step's numbers a measure reads: the hole in space at `at`, moving by `moving` scene units a frame,
-  // the swirl about `swirl`; or flat, the hole on the screen at `at` and moving in CSS pixels a frame
-  function stepOf ({ inSpace = true, at = [100, -50, DEPTH], moving = [0, 0, 0], swirl = [0, 0, -1], shadow = SHADOW } = {}) {
+  // the swirl about `swirl`
+  function stepOf ({ at = [100, -50, DEPTH], moving = [0, 0, 0], swirl = [0, 0, -1], shadow = SHADOW } = {}) {
     const step = createStepSettings()
-    step.threeD = inSpace ? 1 : 0
     step.holeRadius = shadow
     step.holeDepth = DEPTH
     step.focal = FOCAL
     step.vanishX = WIDTH / 2
     step.vanishY = HEIGHT / 2
-    if (inSpace) [step.holeWorldX, step.holeWorldY, step.holeWorldZ] = at
-    else [step.holeX, step.holeY] = at
+    ;[step.holeWorldX, step.holeWorldY, step.holeWorldZ] = at
     ;[step.holeVelX, step.holeVelY, step.holeVelZ] = moving
     ;[step.swirlX, step.swirlY, step.swirlZ] = swirl
     return step
@@ -109,13 +107,6 @@ export default function measure ({ law }, m) {
     t.is('matter at 7.8 r_s in bin 10 of 5 to 20 r_s', close.counts.orbit[Math.floor(Math.log(7.8 / 5) / Math.log(4) * DISTANCE_BINS)], 1)
     t.is('matter nearer than 5 r_s', close.nearer.orbit, 3)
     t.is('matter at 20 r_s and past it', close.farther.orbit, 4)
-    // Flat, a particle is where it lands on the screen: one at any depth seen 3 r_s right of the hole and 4 below
-    const flat = stepOf({ inSpace: false, at: [800, 500] })
-    const depth = 3200
-    const seen = [800 + 3 * RS, 500 + 4 * RS]
-    const landed = [(seen[0] - WIDTH / 2) * depth / FOCAL, (seen[1] - HEIGHT / 2) * depth / FOCAL, depth]
-    const onScreen = measured(flat, recordsOf([{ share: 1.2, place: landed }]), 4.99, 5.01).field.distances
-    t.is('flat, the flight seen 5 r_s from the hole within 4.99 to 5.01 r_s', sum(onScreen.counts.flight), 1)
     // No hole, no distances
     t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(particles)).field.distances, null)
   })
@@ -151,21 +142,7 @@ export default function measure ({ law }, m) {
     const others = [-1, 1.5, -3].map(kind => ({ share: kind, place: [hole[0] + 300, hole[1], hole[2]], speed: [0, 5, 0] }))
     others.push({ share: 0, claim: 1.2, place: [hole[0] + 300, hole[1], hole[2]], speed: [0, 5, 0] })
     t.within('with debris, a flight, a line\'s and a shape\'s particle beside it', measured(stepOf({ at: hole }), recordsOf([...ring(hole, [0, 0, 0], [0, 0, -1], 1), ...others])).field.momentum, whole, share)
-    // Flat, as orbitBirth makes it on the screen: round the hole where it is seen, the axis the line of sight
-    const seenHole = [800, 500]
-    const drift = [0.5, -0.25]
-    const toScene = DEPTH / FOCAL
-    const flatRing = Array.from({ length: COUNT }, (_, i) => {
-      const angle = i / COUNT * 2 * Math.PI
-      const outward = [Math.cos(angle), Math.sin(angle)]
-      return {
-        share: 0,
-        place: [(seenHole[0] + outward[0] * R * RS - WIDTH / 2) * toScene, (seenHole[1] + outward[1] * R * RS - HEIGHT / 2) * toScene, DEPTH],
-        speed: [(outward[1] * SPEED * LIGHT + drift[0]) * toScene, (-outward[0] * SPEED * LIGHT + drift[1]) * toScene, 0]
-      }
-    })
-    t.within('flat, the same ring on the screen', measured(stepOf({ inSpace: false, at: seenHole, moving: [...drift, 0] }), recordsOf(flatRing)).field.momentum, whole, share)
-    t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(flatRing)).field.momentum, null)
+    t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(ring(hole, [0, 0, 0], [0, 0, -1], 1))).field.momentum, null)
   })
 
   law('A star\'s measure is its orbit\'s: energy, angular momentum and the two turning points', t => {

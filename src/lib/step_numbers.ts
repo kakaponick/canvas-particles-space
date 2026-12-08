@@ -40,11 +40,11 @@ export function packed<Key extends string> (uniform: string, prefix: string, key
 // room, and four times the bytes sent every step
 const STEP_KEYS = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'holeMass', 'captureRadius',
-  'captureX', 'captureY', 'spinRight', 'spinUp', 'spinToward', 'companionX', 'companionY', 'companionRadius',
+  'spinRight', 'spinUp', 'spinToward', 'companionX', 'companionY', 'companionRadius',
   'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'magnet', 'magnetTurn', 'magnetShape', 'magnetReach', 'magnetLever', 'magnetHeight', 'jetLength',
-  'gravityDepth', 'lineWidth', 'minLineWidth', 'gravityStrength', 'orbitalStrength', 'gravityFalloff', 'gravityBell', 'dragFalloff', 'dragSight', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
+  'lineWidth', 'minLineWidth', 'gravityStrength', 'orbitalStrength', 'gravityFalloff', 'dragFalloff', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'speedGlow', 'speedKnee', 'revealRadius', 'revealX',
-  'revealY', 'revealFeather', 'opacityScale', 'threeD', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
+  'revealY', 'revealFeather', 'opacityScale', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
   'companionWorldY', 'companionWorldZ', 'endFade', 'frontAway', 'frontDepth', 'frontReach', 'holeSeen', 'companionSeen', 'holeFront', 'companionFront',
   'frontLetGo', 'frontPower', 'rayImage', 'rayReach', 'spinShape', 'spinTurn', 'redshift', 'lightSpread', 'sizeSpread', 'rideStretch', 'sheetOrbit',
   'relativity', 'orbitShare', 'orbitRadius', 'orbitSpread', 'orbitThick', 'orbitScatter', 'orbitSecond', 'orbitEscape', 'orbitSense', 'viscosity',
@@ -67,10 +67,9 @@ const finite = (value: number) => (Number.isFinite(value) ? value : 0)
  */
 export function fillStepNumbers (out: Float32Array, settings: StepSettings, spawnRadius: number, speedVariance: number) {
   for (let i = 0; i < STEP_KEYS.length; i++) out[i] = finite(settings[STEP_KEYS[i]])
-  const flat = settings.holeX === settings.holeX && settings.holeY === settings.holeY
-  const inSpace = settings.holeWorldX === settings.holeWorldX && settings.holeWorldY === settings.holeWorldY && settings.holeWorldZ === settings.holeWorldZ
+  const placed = settings.holeWorldX === settings.holeWorldX && settings.holeWorldY === settings.holeWorldY && settings.holeWorldZ === settings.holeWorldZ
   const at = STEP.slot
-  out[at.hasHole] = settings.holeRadius > 0 && (settings.threeD > 0 ? inSpace : flat) ? 1 : 0
+  out[at.hasHole] = settings.holeRadius > 0 && placed ? 1 : 0
   out[at.ringFed] = settings.ringEnergy ? 1 : 0
   out[at.revealing] = settings.revealRadius < Infinity ? 1 : 0
   // Whether the field keeps any of the speed the holes give it (Inertia above 0)

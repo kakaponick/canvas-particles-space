@@ -34,10 +34,8 @@ export interface ParticleState extends FlowState {
   orbitalSpinFollow: number
   // The power of the spin that share grows by: 1 a straight line, higher values only fast spins
   orbitalSpinFollowCurve: number
-  // The power of the distance the pull falls by, 2 Newton's inverse square, and the power of the bell of
-  // the flat mode's pulled layer, 3 a soft bell and 0 a slab with hard edges
+  // The power of the distance the pull falls by, 2 Newton's inverse square
   gravityFalloff: number
-  gravityDepthBell: number
   gravityInertia: number
   // The share of relativity's term in the pull: at 1 the particles move on a Schwarzschild hole's geodesics
   gravityRelativity: number
@@ -75,13 +73,8 @@ export interface ParticleState extends FlowState {
   spinTilt: number
   spinAxis: number
   frameDrag: number
-  // How hard spin that lies in the screen sweeps the particles nearer than the hole and those beyond it
-  // apart, as a multiple of how hard spin toward the camera swirls them; the flat mode only
-  frameDragSweep: number
-  // How many powers of the distance faster than the pull the drag falls, and, in the flat mode, how hard
-  // spin lying in the screen carries the particles along the line of sight, 1 the turn of space about it
+  // How many powers of the distance faster than the pull the drag falls
   frameDragFalloff: number
-  frameDragSight: number
   // The magnetic field that throws jets out of a disc's gas: how firmly it holds gas to its lines (0 is no
   // field), how far out in the disc it is ordered, in hole radii, how far from the axis it turns matter,
   // in the line's foot, the power of the lines' shape, the height above the disc where it takes hold, as a
@@ -212,8 +205,6 @@ export interface ParticleState extends FlowState {
   starsSkyEven: number
   skyCenter: number
   skySize: number
-  skyEaseBend: number
-  skyParallax: number
   pulseIntensity: number
   blackHoleFollowing: boolean
   // Where the black hole rests when it does not follow the cursor, as shares of the viewport's width
@@ -265,7 +256,6 @@ export interface ParticleState extends FlowState {
   fieldAtHole: number
   // Depth of the black hole's plane and the scale of the depth band its gravity acts in, % of the render depth
   blackHoleDepth: number
-  gravityDepth: number
   // Base Speed one wheel notch over the scene adds
   scrollSpeedStep: number
   speedVariance: number
@@ -305,12 +295,10 @@ export interface ParticleState extends FlowState {
   // How far the Lensed Grid is drawn in towards the hole (0 leaves it flat), and the colour of every grid
   gridSkyPull: number
   gridColor: string
-  // The sheet's look: the flat mode's camera's distance and how far the sheet reaches from the hole, in long
-  // screen sides, the share of that reach it fades out over, how many times the stretch a gravitational wave
-  // gives the sky lifts it, the width of its lines in CSS pixels and the most they widen near the camera,
-  // the share of the flat camera's distance nearer than which it is cut off, and the black hole radii its
-  // lines are gone inside and whole beyond
-  gridDistance: number
+  // The sheet's look: how far it reaches from the hole, in long screen sides, the share of that reach it
+  // fades out over, how many times the stretch a gravitational wave gives the sky lifts it, the width of its
+  // lines in CSS pixels and the most they widen near the camera, and the black hole radii its lines are gone
+  // inside and whole beyond
   gridSpan: number
   gridFade: number
   gridWaveLift: number
@@ -318,7 +306,6 @@ export interface ParticleState extends FlowState {
   gridWaveOrbit: number
   gridLine: number
   gridLineNear: number
-  gridNear: number
   gridClearing: number
   gridClearingEdge: number
   // The sheet's laws: the rings' spacing from equal steps of depth (0) to equal radii (1); the share of the
@@ -359,7 +346,6 @@ export interface ParticleState extends FlowState {
   neutronCoreColor: string
   neutronColor: string
   neutronVeinColor: string
-  gridEaseTurn: number
   // The sheet's light: how many times brighter a line is at a throat and the power of the slowing of time it
   // follows; the light the holes shed on it, the shadow radii it falls to half at, and its colour
   gridThroatGlow: number
@@ -636,11 +622,10 @@ export interface ParticleState extends FlowState {
   companionLensStyle: number
   // Two holes at different depths: the share of the nearer one's bend the farther, and the waves, are seen
   // through, each a multiple of a thin lens's; the depth at which a shadow hides the other's ring, a
-  // multiple of the sum of their radii; and the share of the depth the flat mode draws
+  // multiple of the sum of their radii
   companionLensDepth: number
   companionHideDepth: number
   companionWaveLens: number
-  companionFlatDepth: number
   // The plane a hole alone rings in, as the pair's tilt and the side it tips away
   loneTilt: number
   loneNode: number
@@ -700,9 +685,7 @@ export interface ParticleState extends FlowState {
   // and the share of the waves' and the matter front's slide it takes
   threeDFrontAdd: number
   threeDFrontWaves: number
-  // Seconds the 3D camera takes between the flat view and its place, and the nearest point it circles, as
-  // a share of Field Depth
-  threeDEase: number
+  // The nearest point the camera circles, as a share of Field Depth
   threeDNearest: number
   // What plays on a clock of its own, each a knob a film moves along a track: the supernova at the black
   // hole's place (blast.ts), the ringing of its horizon, the title (title_life.ts) and the film look. The
@@ -921,7 +904,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   orbitalSpinFollow: 1,
   orbitalSpinFollowCurve: 1,
   gravityFalloff: 2,
-  gravityDepthBell: 3,
   gravityInertia: 0,
   gravityRelativity: 1,
   gravityFarClock: 1,
@@ -944,9 +926,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   spinTilt: 80,
   spinAxis: 0,
   frameDrag: 1,
-  frameDragSweep: 1,
   frameDragFalloff: 0,
-  frameDragSight: 1,
   magnet: 0,
   magnetReach: 1.15,
   magnetLever: 3,
@@ -1044,8 +1024,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   starsSkyEven: 1,
   skyCenter: 0,
   skySize: 0,
-  skyEaseBend: 0,
-  skyParallax: 0,
   pulseIntensity: 1,
   blackHoleFollowing: true,
   blackHoleX: 0.5,
@@ -1081,7 +1059,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   spawnRadius: 700,
   fieldAtHole: 0,
   blackHoleDepth: 30,
-  gravityDepth: 18,
   scrollSpeedStep: 0.5,
   speedVariance: 0.15,
   isPaused: false,
@@ -1109,14 +1086,12 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridLattice: 0,
   gridLatticeCell: 1,
   gridLatticeWarp: 3,
-  gridDistance: 2.5,
   gridSpan: 2.2,
   gridFade: 0.5,
   gridWaveLift: 4,
   gridWaveOrbit: 0,
   gridLine: 1.25,
   gridLineNear: 3,
-  gridNear: 0.2,
   gridClearing: 1.04,
   gridClearingEdge: 1.2,
   gridRingSpacing: 0,
@@ -1151,7 +1126,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   neutronColor: '#0a46b0',
   neutronVeinColor: '#8fdcff',
   neutronCoreColor: '#ffffff',
-  gridEaseTurn: 1,
   gridThroatGlow: 1.5,
   gridThroatCurve: 2,
   gridLight: 1,
@@ -1339,7 +1313,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   threeDFrontLetGo: 2,
   threeDFrontAdd: 0,
   threeDFrontWaves: 0,
-  threeDEase: 1.2,
   threeDNearest: 0.05,
   cameraCutZoom: 0.08,
   cameraCutShift: 80,
@@ -1366,7 +1339,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   companionLensDepth: 1,
   companionHideDepth: 1,
   companionWaveLens: 1,
-  companionFlatDepth: 0,
   loneTilt: 0,
   loneNode: 0,
   orbitCount: 0,

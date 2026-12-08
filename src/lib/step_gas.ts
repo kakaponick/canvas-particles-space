@@ -43,12 +43,9 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   // The least mass the pressure divides by, one particle: a floor against a division by zero in the empty cells
   const float GAS_ONE = 1.0;
 
-  // The main hole's equator, which the map lies in: in space the plane across the axis the swirl turns
-  // about, where matter is born in orbit (orbitBirth), flat the screen
+  // The main hole's equator, which the map lies in: the plane across the axis the swirl turns about, where
+  // matter is born in orbit (orbitBirth)
   void gasPlane (out vec3 right, out vec3 up) {
-    right = vec3(1.0, 0.0, 0.0);
-    up = vec3(0.0, 1.0, 0.0);
-    if (s_threeD < 0.5) return;
     vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
     right = normalize(cross(swirl, abs(swirl.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
     up = cross(swirl, right);
@@ -62,25 +59,14 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   }
 
   // Where a particle of the record "at" stands off the main hole and how it moves beside it with the speed
-  // "speed" it keeps, as the loops see it: in space by its place in the scene, flat by where it is seen on
-  // the screen, in CSS pixels. "shadow" is the radius of the hole's shadow and "toSecond" the second hole
-  // off the main one, in that unit, and "seenScale" turns the record's own unit into it
-  void gasStand (vec4 at, vec3 speed, out vec3 from, out vec3 velocity, out vec3 toSecond, out float shadow, out float seenScale) {
-    if (s_threeD > 0.5) {
-      vec3 hole = vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
-      from = at.xyz - hole;
-      velocity = speed - vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
-      toSecond = vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) - hole;
-      shadow = s_holeRadius * s_holeDepth / s_focal;
-      seenScale = 1.0;
-    } else {
-      seenScale = s_focal / max(at.z, 0.000001);
-      vec2 hole = vec2(s_holeX, s_holeY);
-      from = vec3(at.xy * seenScale + vec2(s_vanishX, s_vanishY) - hole, 0.0);
-      velocity = vec3(speed.xy * seenScale - vec2(s_holeVelX, s_holeVelY), 0.0);
-      toSecond = vec3(vec2(s_companionX, s_companionY) - hole, 0.0);
-      shadow = s_holeRadius;
-    }
+  // "speed" it keeps, as the loop sees it: by its place in the scene. "shadow" is the radius of the hole's
+  // shadow and "toSecond" the second hole off the main one, in scene units
+  void gasStand (vec4 at, vec3 speed, out vec3 from, out vec3 velocity, out vec3 toSecond, out float shadow) {
+    vec3 hole = vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
+    from = at.xyz - hole;
+    velocity = speed - vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
+    toSecond = vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) - hole;
+    shadow = s_holeRadius * s_holeDepth / s_focal;
   }
 
   // Where in the map a place of the equator "spot" (the hole's radii) lies, in cells from the map's corner:
@@ -184,8 +170,7 @@ ${GAS_GLSL}
     vec3 velocity;
     vec3 toSecond;
     float shadow;
-    float seenScale;
-    gasStand(place, drift.xyz, from, velocity, toSecond, shadow, seenScale);
+    gasStand(place, drift.xyz, from, velocity, toSecond, shadow);
     if (!gasOfMain(from, toSecond)) return gas;
     vec3 right;
     vec3 up;
@@ -204,7 +189,7 @@ ${GAS_GLSL}
     vec3 outward = right * away.x + up * away.y;
     vec3 around = up * away.x - right * away.y;
     vec3 toMean = outward * (means.x * shadow - dot(velocity, outward)) + around * (means.y * radii * shadow - dot(velocity, around));
-    drift.xyz += toMean * (gasShare(radii) / seenScale);
+    drift.xyz += toMean * gasShare(radii);
     return gas;
   }
 
@@ -247,15 +232,14 @@ ${GAS_GLSL}
   void main () {
     gl_PointSize = 2.0;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    // Matter born in orbit and a torn star's debris, which stepFlat and stepSpace move: not the flight,
+    // Matter born in orbit and a torn star's debris, which stepSpace moves: not the flight,
     // what the magnetic field holds on a line, what lives on the sheet or what a shape holds
     if (a_place.w > 0.0 || a_place.w <= GAS_LEAST || a_look.y >= CLAIMED) return;
     vec3 from;
     vec3 velocity;
     vec3 toSecond;
     float shadow;
-    float seenScale;
-    gasStand(a_place, a_drift.xyz, from, velocity, toSecond, shadow, seenScale);
+    gasStand(a_place, a_drift.xyz, from, velocity, toSecond, shadow);
     if (!gasOfMain(from, toSecond)) return;
     vec3 right;
     vec3 up;

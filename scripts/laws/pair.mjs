@@ -82,7 +82,7 @@ export default function pair ({ law }, m) {
     t.near('the first ring at Size 0.25, in its shadow\'s radii: Einstein Radius, 1.7', quarter.einstein / quarter.horizon, 1.7, 1e-9)
     t.near('the second ring there, in its own shadow\'s radii: 1.7 over the root of 0.25', quarter.companionEinstein / quarter.companionRadius, 3.4, 1e-9)
     const ways = [
-      ['in the flat mode', { threeD: false }], ['with the camera 10 radii nearer', { cameraMoveIn: 10 }], ['under the stylized lens', { lensingTraced: false }],
+      ['with 3D off', { threeD: false }], ['with the camera 10 radii nearer', { cameraMoveIn: 10 }], ['under the stylized lens', { lensingTraced: false }],
       ['with the lens half formed', { lensingFormed: 0.5 }], ['at Einstein Radius 6', { lensingRadius: 6 }]
     ]
     for (const [way, over] of ways) {

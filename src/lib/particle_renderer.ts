@@ -348,7 +348,7 @@ export interface CompositeSettings {
   pairFront: number
   pairFrontSoft: number
   // How much larger than at the pivot's distance the camera sees the pair's centre, and the place the
-  // ringing's wave left from: a wave's lengths on the screen grow with it (1 in the flat mode)
+  // ringing's wave left from: a wave's lengths on the screen grow with it
   pairScale: number
   waveScale: number
   // Two holes at different depths: the share of the companion's bend the main hole is seen through (the
@@ -362,24 +362,15 @@ export interface CompositeSettings {
   // flight for a hole alone), as the camera sees its two directions: the first's right and down on the
   // picture, then the second's
   pairPlane: Float32Array
-  // The 3D camera's turn, row by row: where its right, its down and its line of sight point in the scene
-  // (the scene's own axes in the flat mode). The sky is seen through it
+  // The camera's turn, row by row: where its right, its down and its line of sight point in the scene (the
+  // scene's own axes with 3D off). The sky is seen through it
   turn: Float32Array
-  // How far the sky has turned from the flat mode's backdrop (0) to the sphere round the 3D camera (1): the
-  // share the 3D camera has eased in by
-  skySphere: number
   // The sky's centre, as a share of the way from the middle of the screen to the field's vanishing point
-  // (skyVanishX, skyVanishY, CSS pixels); its sphere's radius in CSS pixels, 0 the focal length; the share by
-  // which the flat backdrop is read on the plane ahead while 3D eases in
+  // (skyVanishX, skyVanishY, CSS pixels); its sphere's radius in CSS pixels, 0 the focal length
   skyCenter: number
   skyVanishX: number
   skyVanishY: number
   skySize: number
-  skyBend: number
-  // CSS pixels the flat backdrop is read away from where it stands, as the viewer's tilt slides it (Tilt
-  // Parallax)
-  skyShiftX: number
-  skyShiftY: number
   backgroundStars: number
   starCell: number
   starDensity: number
@@ -407,8 +398,6 @@ export interface CompositeSettings {
   nebulaWarp: number
   nebulaContrast: number
   nebulaGrain: number
-  nebulaDriftX: number
-  nebulaDriftY: number
   nebulaPatch: number
   nebulaPatchShare: number
   nebulaPatchSoftness: number
@@ -645,10 +634,9 @@ export interface FrameInput extends FieldInput {
   orbitY: number
   orbitUnit: number
   orbitWidth: number
-  // In 3D the camera sees the orbits at an angle: the columns of its turn (where it sends the scene's
-  // x, then y, then z, three numbers each), its focal length in CSS pixels (0 in the flat mode, which
-  // draws them and the flows flat) and the black hole's distance in the same pixels, which the flows are
-  // set at too
+  // The camera sees the orbits through its turn: the columns of it (where it sends the scene's x, then y,
+  // then z, three numbers each), its focal length in CSS pixels and the black hole's distance in the same
+  // pixels (below 0: behind the camera, not drawn), which the flows are set at too
   orbitTurn: Float32Array
   orbitFocal: number
   orbitDepth: number
@@ -956,14 +944,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
-    'holeOval', 'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveOmega', 'gravityWaveInvDecay', 'gravityWaveRadius', 'gravityWaveCenter', 'pair', 'turnRight', 'turnDown', 'turnAhead', 'skySphere', 'skyBend', 'skyShift', 'backgroundStars',
+    'holeOval', 'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveOmega', 'gravityWaveInvDecay', 'gravityWaveRadius', 'gravityWaveCenter', 'pair', 'turnRight', 'turnDown', 'turnAhead', 'backgroundStars',
     'starCell', 'starDensity', 'starFlare', 'dustScale', 'dustThreshold', 'lightDustContrast',
     'titleCenter', 'titleHalfSize', 'titleAlpha', 'titleReveal', 'titleDissolve', 'titleDrift', 'titleGlow',
     'titleFlash', 'titleCooling', 'titleDust', 'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
     'titleFringe', 'titleHalo', 'titleRedshift', 'titleGrain', 'titleBurn', 'titleFall', 'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'dustSweep', 'echoFloor', 'dustShock', 'dustBlow', 'dustDrift',
     'titleWinkRest', 'titleBurnRimWidth',
     'echoTintEase', 'starFlareRate',
-    'web', 'webHole', 'webSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'skyGridLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaDrift', 'nebulaSpace', 'gridPull', 'gridColor',
+    'web', 'webHole', 'webSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'skyGridLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaSpace', 'gridPull', 'gridColor',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronColor', 'neutronVein', 'neutronCore',
     'planetX', 'planetY', 'planetZ', 'planetHaze',
     'cameraZoom', 'zoomCenter', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
@@ -1669,11 +1657,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const step = frame.step
     const riding = step.ride > 0 && !onMap
     if (riding) {
-      put4(gl, u.ride, 'share', step.ride, 'slab', Math.max(step.rideDepth, 0.001), 'unit', step.sheet.unit, 'shared', step.sheet.shared)
+      put4(gl, u.ride, 'share', step.ride, 'slab', Math.max(step.rideDepth, 0.001), '', 0, '', 0)
       put4(gl, u.rideShape, 'soft', step.sheet.rideSoft, 'far', step.sheet.rideFar, 'wave', step.sheet.rideWave, 'cut', step.sheet.rideCut)
       sendSheet(setSheetUniform, u, step.sheet)
     } else {
-      put4(gl, u.ride, 'share', 0, 'slab', 1, 'unit', 1, 'shared', 0)
+      put4(gl, u.ride, 'share', 0, 'slab', 1, '', 0, '', 0)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flowIndexBuffer)
@@ -1693,7 +1681,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         // Its own plane as the camera sees it, and the disc's thickness
         const turn = flow.turn
         put4(gl, u.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
-        put4(gl, u.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', frame.orbitFocal > 0 ? flow.depth * ratio : 1)
+        put4(gl, u.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', flow.depth * ratio)
         put4(gl, u.turnZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8], 'ratio', ratio)
         // A flow's depth is a share of its centre's distance from the camera
         const share = flow.depth > 0 ? 1 / flow.depth : 0
@@ -2060,7 +2048,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, u.turnRight, settings.turn[0], settings.turn[1], settings.turn[2])
     setUniform3f(gl, u.turnDown, settings.turn[3], settings.turn[4], settings.turn[5])
     setUniform3f(gl, u.turnAhead, settings.turn[6], settings.turn[7], settings.turn[8])
-    setUniform1f(gl, u.skySphere, settings.skySphere)
     // The sky's centre, moved from the middle of the screen toward the field's vanishing point by Sky Centre, the
     // focal length it is seen through, half the long side, and its sphere's radius, all CSS pixels
     const skyMiddleX = 0.5 * width / ratio
@@ -2072,9 +2059,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'centre.y', skyMiddleY + (settings.skyVanishY - skyMiddleY) * settings.skyCenter,
       'focal', skyFocal,
       'radius', skyRadius)
-    // The flat backdrop is bent onto the plane ahead only while both skies are drawn
-    setUniform1f(gl, u.skyBend, settings.skySphere > 0 && settings.skySphere < 1 ? settings.skyBend : 0)
-    setUniform2f(gl, u.skyShift, settings.skyShiftX, settings.skyShiftY)
     if (settings.pairWave > 0) {
       const pairRatio = Math.max(ratio * settings.pairScale, 0.0001)
       put4(gl, u.pairWave,
@@ -2116,7 +2100,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       const soft = Math.max(settings.nebulaPatchSoftness, 0.001)
       const middle = 1 + soft / 2 - settings.nebulaPatchShare * (1 + soft)
       put3(gl, u.nebulaPatch, 'scale', Math.max(settings.nebulaPatch * settings.nebulaScale, 1), 'low', middle - soft / 2, 'high', middle + soft / 2)
-      setUniform2f(gl, u.nebulaDrift, settings.nebulaDriftX, settings.nebulaDriftY)
       setUniform3f(gl, u.nebulaSpace, settings.nebulaSpaceX, settings.nebulaSpaceY, settings.nebulaSpaceZ)
       // Its layers, and what brings their sum to the 0.875 of three halving ones, the span Sparseness is cut in
       const layers = Math.min(Math.max(settings.nebulaDetail, 1), NEBULA_LAYERS)
@@ -2279,7 +2262,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.front, front)
     setUniform1f(gl, u.body, grid.body * grid.throat)
     put4(gl, u.lines, 'cell', Math.max(grid.cell, 1), 'span', Math.max(grid.span, 1), 'anchor.x', grid.anchorX, 'anchor.y', grid.anchorY)
-    put4(gl, u.sheet, 'width', grid.lineWidth, 'widen', grid.lineScale, 'fadeFrom', grid.fadeFrom, 'shared', grid.shared)
+    put4(gl, u.sheet, 'width', grid.lineWidth, 'widen', grid.lineScale, 'fadeFrom', grid.fadeFrom, '', 0)
     // A spoke is half of a line through the hole
     put4(gl, u.rings,
       'count', Math.min(Math.floor(grid.rings), GRID_LINES_PER_SIDE),
@@ -2673,8 +2656,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // The share of the main hole's distance the nearer hole stands at, which the sheet's pieces in front of
   // the holes are told by; the orbits are set at the former (0 = nothing is in front)
-  // The flat mode has nothing in front of the holes, but a planet: the sheet nearer its camera than the planet's
-  // middle, outside it, passes in front of it
+  // With nothing in front of the holes (no hole, or one behind the camera) but a planet, the sheet nearer its
+  // camera than the planet's middle, outside it, still passes in front of it
   function sheetFront (frame: FrameInput) {
     const frontAway = frame.step.frontAway
     if (frontAway > 0 && frame.orbitDepth > 0) return frontAway / frame.orbitDepth

@@ -1,5 +1,5 @@
-// Motion: the laws the step's loops push a particle by (field_step.ts joins them; stepFlat, stepSpace and
-// stepSheet call them). Newton's pull of a hole and how it falls with distance, the speed of light that
+// Motion: the laws the step's loops push a particle by (field_step.ts joins them; stepSpace and stepSheet
+// call them). Newton's pull of a hole and how it falls with distance, the speed of light that
 // follows from it, relativity's term, a circular orbit's speed, the rate of a body's own clock, the turn
 // of space round a spinning hole and Inertia; then Expansion, space growing between the flight's matter.
 // Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
@@ -29,7 +29,7 @@ export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radi
   }
 
   // Newton's pull at "dist" from a hole whose shadow is "shadow" across, per 60 Hz frame squared, in the
-  // unit "unitScale" turns CSS pixels at the hole's distance into (1 in the flat step): the law the step
+  // unit "unitScale" turns CSS pixels at the hole's distance into: the law the step
   // pushes by. GM / R^2 at the edge of the main hole's shadow is s_gravityStrength, in CSS pixels, and a
   // hole's mass is its size, so a second hole half as wide pulls twice as hard at its own edge
   float pullAt (float dist, float shadow, float unitScale) {

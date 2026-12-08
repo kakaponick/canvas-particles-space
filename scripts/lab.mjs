@@ -36,7 +36,8 @@
 // model (mirrors/glsl_run.mjs).
 //
 // step runs the field's own step on made-up records and reads them back (lab/step.js): a ring of matter
-// in orbit four radii round a flat hole, told by its edges, its mean radius and its angular momentum.
+// in orbit four radii round a hole the camera at rest sees straight on, told by its edges, its mean radius
+// and its angular momentum.
 //   --frames, --every       how many steps, and after how many a line is read back (300, 100)
 //   --count, --half, --seed the particles, the ring's half width in radii, the seed of their places (24000, 0.15, 7)
 //   --shader-birth          the ring is born by the step's own orbitBirth instead

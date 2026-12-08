@@ -2,8 +2,9 @@
 // of a law of the step, which nothing in the scene reads back. The page side of `node scripts/lab.mjs
 // step`, whose header lists the options.
 //
-// It builds the step's programs from the source, steps a ring of matter in orbit four radii round a flat
-// hole, with the gas's census and means before each step as field_feedback.ts takes them, and returns
+// It builds the step's programs from the source, steps a ring of matter in orbit four radii round a hole
+// the camera at rest sees straight on, in the hole's plane, with the gas's census and means before each
+// step as field_feedback.ts takes them, and returns
 // lines: the ring's inner and outer edge by eighths of the turn (the 2nd and 98th hundredths of its
 // distances from the hole, in the hole's radii), its mean radius there, its angular momentum, and before
 // each such line its inner edge by 64ths with its largest jump between neighbours, which tells a ragged
@@ -12,6 +13,7 @@
 // A new law of the step gets its option here and its numbers from here.
 import * as step from '../../src/lib/field_step'
 import { createStepSettings } from '../../src/lib/particle_simulation'
+import { SHADOW_RADII } from '../../src/lib/units'
 import { BEHIND_GLSL, RIDE_GLSL } from '../../src/lib/webgl_shaders'
 
 const COVER = `#version 300 es
@@ -39,7 +41,7 @@ function build (gl, vertex, fragment, attributes, varyings) {
   return program
 }
 
-// Where a record stands from the hole on the flat camera's screen, in CSS pixels
+// Where a record stands from the hole on the screen of the camera at rest, in CSS pixels
 function seenFromHole (back, o, settings) {
   const seen = settings.focal / back[o + 2]
   return [back[o] * seen + settings.vanishX - settings.holeX, back[o + 1] * seen + settings.vanishY - settings.holeY]
@@ -111,20 +113,21 @@ export function stepField (gl, opts = {}) {
   const FLOATS = step.FIELD_FLOATS
   const STRIDE = FLOATS * 4
 
-  // The scene's numbers: flat, the hole 36 px across its shadow at the middle of a 1280 x 720 frame
+  // The scene's numbers: the hole 36 px across its shadow at the middle of a 1280 x 720 frame, at the depth
+  // where a unit of the scene is a CSS pixel, taking matter at its horizon's sphere (Event Horizon 1)
   const R = opts.engine ? 72 : 36
   const G0 = opts.engine ? 0.86605 : (2 * Math.PI / 660) ** 2 * 125 * R
   const settings = createStepSettings()
   Object.assign(settings, {
     frameScale: 1, time: 0, speed: 0, width: 1280, height: 720, focal: 1000, vanishX: 640, vanishY: 360, holeX: 640, holeY: 360,
-    holeRadius: R, captureRadius: R, captureX: 640, captureY: 360, gravityReach: 5 * R, holeDepth: 1000, inertia: 0, farClock: opts.farClock ?? 0,
-    gravityDepth: 180, gravityStrength: G0, gravityFalloff: 2, gravityBell: 3, farZ: 2000, threeD: 0, relativity: opts.relativity ?? 1,
+    holeRadius: R, captureRadius: R / SHADOW_RADII, gravityReach: 5 * R, holeDepth: 1000, holeWorldX: 0, holeWorldY: 0, holeWorldZ: 1000,
+    inertia: 0, farClock: opts.farClock ?? 0, gravityStrength: G0, gravityFalloff: 2, farZ: 2000, relativity: opts.relativity ?? 1,
     orbitShare: 1, orbitRadius: 4, orbitSpread: 0.3, orbitEscape: 12.9, orbitSense: 1, viscosity: 0, lineWidth: 2, minLineWidth: 1,
     baseBrightness: 1, maxOpacity: 1, opacityScale: 1, revealRadius: Infinity, swirlZ: -1
   }, opts.engine
     ? {
-        width: 1600, height: 900, focal: 800, vanishX: 800, vanishY: 450, holeX: 800, holeY: 450, captureX: 800, captureY: 450, holeDepth: 1500,
-        gravityDepth: 900, farZ: 5000, orbitalStrength: 40, redshift: 1, doppler: 1, beam: 3, shiftTint: 1, companionX: 800, companionY: 450
+        width: 1600, height: 900, focal: 800, vanishX: 800, vanishY: 450, holeX: 800, holeY: 450, holeDepth: 1500, holeWorldZ: 1500,
+        farZ: 5000, orbitalStrength: 40, redshift: 1, doppler: 1, beam: 3, shiftTint: 1, companionX: 800, companionY: 450
       }
     : {}, opts.settings ?? {})
   const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
@@ -211,7 +214,11 @@ export function stepField (gl, opts = {}) {
   gl.uniform1i(at('u_shapePoints'), 15)
   gl.uniform1i(at('u_shapeTally'), 19)
   gl.uniform1i(at('u_gasMeans'), 21)
-  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, 0, 1, 1, 0))
+  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, 0, 0))
+  // The camera at rest, this step and the one before: no turn, the pivot at the hole's depth where it stands
+  const atRest = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, settings.holeDepth])
+  gl.uniform4fv(at('u_pose'), atRest)
+  gl.uniform4fv(at('u_poseFrom'), atRest)
   gl.uniform4fv(at('u_gas'), gasNumbers(collisions > 0 || pressure > 0))
   gl.uniform4fv(at('u_palette'), new Float32Array(step.FIELD_PALETTE * 4).fill(255))
   gl.uniform4fv(at('u_paletteSize'), packedNumbers(step.PALETTE_SIZE_FLOATS, step.fillPaletteSize, 1, 255))

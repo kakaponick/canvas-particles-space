@@ -185,10 +185,8 @@ function SettingsBody () {
           {/* Matter near a hole drawn where the hole's rays show it */}
           <SettingSlider field="threeDImage" />
           <SettingsFine>
-            {/* How the camera gets into 3D, where it looks and stands beyond its circle and how it sways, the
-              column of the field, then how the lens takes over what lies behind the holes, how far from a hole
+            {/* Where the camera looks and stands beyond its circle and how it sways, the column of the field, then how the lens takes over what lies behind the holes, how far from a hole
               matter is drawn at its image and how what stands in front of the holes is laid over them */}
-            <SettingSlider field="threeDEase" />
             <SettingsGroup label="Look">
               <SettingSlider field="cameraLookYaw" />
               <SettingSlider field="cameraLookPitch" />
@@ -371,7 +369,6 @@ function SettingsBody () {
           <SettingsGroup label="Gravity" quiet>
             <SettingSlider field="gravityStrength" />
             <SettingSlider field="gravityReach" />
-            <SettingSlider field="gravityDepth" />
             <SettingSlider field="gravityInertia" />
             <SettingSlider field="orbitalStrength" />
           </SettingsGroup>
@@ -386,11 +383,9 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="blackHoleFormed" />
-            {/* The groups above, each continued: the spin's drag (its sweep, its push along the sight, its
-              fall, the axis it gives the swirl), how the pull falls, then how the hole follows the cursor */}
+            {/* The groups above, each continued: the spin's drag (its fall, the axis it gives the swirl), how
+              the pull falls, then how the hole follows the cursor */}
             <SettingsGroup label="Spin">
-              <SettingSlider field="frameDragSweep" />
-              <SettingSlider field="frameDragSight" />
               <SettingSlider field="frameDragFalloff" />
               <SettingSlider field="orbitalSpinFollow" />
               <SettingSlider field="orbitalSpinFollowCurve" />
@@ -399,7 +394,6 @@ function SettingsBody () {
               <SettingSlider field="gravityFalloff" />
               <SettingSlider field="gravityRelativity" />
               <SettingSlider field="gravityFarClock" />
-              <SettingSlider field="gravityDepthBell" />
             </SettingsGroup>
             <SettingsGroup label="Position">
               <SettingSlider field="followFrequency" />
@@ -505,7 +499,6 @@ function SettingsBody () {
               <SettingSlider field="companionLensDepth" />
               <SettingSlider field="companionHideDepth" />
               <SettingSlider field="companionWaveLens" />
-              <SettingSlider field="companionFlatDepth" />
             </SettingsGroup>
             <SettingsGroup label="Lone Hole">
               <SettingSlider field="loneTilt" />
@@ -970,12 +963,9 @@ function SettingsBody () {
               <SettingSlider field="gridThroatCurve" />
             </SettingsGroup>
             <SettingsGroup label="Sheet Extent">
-              <SettingSlider field="gridDistance" />
-              <SettingSlider field="gridNear" />
               <SettingSlider field="gridSpan" />
               <SettingSlider field="gridFade" />
               <SettingSlider field="gridLensed" />
-              <SettingSlider field="gridEaseTurn" />
             </SettingsGroup>
             <SettingsGroup label="Well">
               <SettingSlider field="gridWellWidth" />
@@ -1158,7 +1148,7 @@ function SettingsBody () {
           <SettingSlider field="starDensity" />
           <SettingSlider field="starCell" />
           <SettingsFine>
-            {/* A star's tints, its size and spread of brightness, then its twinkle; how stars fill their cells; the sky's centre, its sphere, how the flat backdrop turns into it and how it slides as a phone tilts */}
+            {/* A star's tints, its size and spread of brightness, then its twinkle; how stars fill their cells; the sky's centre, its sphere and its light */}
             <SettingsGroup label="Tints">
               <SettingColor field="starsColorWarm" />
               <SettingColor field="starsColorCool" />
@@ -1181,8 +1171,6 @@ function SettingsBody () {
             <SettingsGroup label="Sky">
               <SettingSlider field="skyCenter" />
               <SettingSlider field="skySize" />
-              <SettingSlider field="skyEaseBend" />
-              <SettingSlider field="skyParallax" />
               <SettingSlider field="skyLight" />
             </SettingsGroup>
           </SettingsFine>

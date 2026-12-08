@@ -18,7 +18,7 @@ A law written here takes that shape, a list only where it has something to hold,
 
 `src/lib/field_step.ts` is the step's door: it joins the shader from a module to each thought (`src/lib/step_*.ts`) and its header maps every function named in this file to its part.
 
-- What a body's pull, clock and turn of space follow is in `step_laws.ts`; the loops in `step_flat.ts`, `step_space.ts`, `step_sheet.ts` and `step_shape.ts`; the gas in `step_gas.ts`, the magnetic field in `step_magnet.ts`, a birth in `step_birth.ts`; light in `step_light.ts`; the stroke in `step_stroke.ts`.
+- What a body's pull, clock and turn of space follow is in `step_laws.ts`; the loops in `step_space.ts`, `step_sheet.ts` and `step_shape.ts`; the gas in `step_gas.ts`, the magnetic field in `step_magnet.ts`, a birth in `step_birth.ts`; light in `step_light.ts`; the stroke in `step_stroke.ts`.
 - A loop changes the particle's record and writes the rest into the `Stepped` `main` hands it (`step_record.ts`: what became of the particle and the stroke it is to draw), which `main` hands on to `rebirth` or to `stroke`.
 
 Reads:
@@ -31,7 +31,7 @@ Changes with it:
 
 ### A step is a kick, then a move
 
-The holes' pull is worked out where a particle stands, changes its speed, and the new speed moves it (`stepFlat`, `stepSpace`); a pull taken where the old speed would carry it points behind the hole for anything going round it and drains an orbit as a friction does.
+The holes' pull is worked out where a particle stands, changes its speed, and the new speed moves it (`stepSpace`); a pull taken where the old speed would carry it points behind the hole for anything going round it and drains an orbit as a friction does.
 
 - So an orbit holds, and speed is lost only where a law takes it: Inertia below 1 for the flight (`inertiaOver`: per 60 Hz frame the kept speed, `drift`, keeps that share and gains the push; at 0 the push is a step taken once and nothing is kept), Viscosity for matter in orbit.
 - With Viscosity 0 and Collisions 0 the pull is along the radius alone, and matter in orbit keeps its angular momentum about the swirl's axis: the field's sum of it (`measure().field.momentum`) stays within 0.1% of its first value over 600 steps, read off the built page by `node scripts/measure.mjs --set '{"fieldOrbit":1,"fieldViscosity":0,"fieldCollisions":0,"frameRateCap":60}' --frames 600` (on 08.12.2026 it moved by a hundred-millionth of itself, 24 000 particles, the integrated card).
@@ -49,7 +49,7 @@ Changes with it:
 
 - Relativity is the term of the Schwarzschild geodesic the stars follow: by its own clock a body moves by Newton's pull times 1 + 3 L^2 / (c^2 r^2), L its angular momentum per mass (`wellPull`), which puts the last stable orbit at three Schwarzschild radii and turns an ellipse by 6 pi GM / (c^2 a (1 - e^2)) a pass; what keeps no speed falls by Newton's pull.
 - Speeds are the ones a body's own clock counts, without limit; the Doppler shift sees them as u / sqrt(1 + u^2). So a place in Schwarzschild radii and a speed in the speed of light mean the same to the stars and to the field.
-- In 3D a hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface or a neutron star's; the flat step takes what is seen to cross the shadow's edge.
+- A hole takes a particle at the horizon's sphere, Event Horizon Schwarzschild radii by the true distance and never less than `LEAST_CAPTURE` (`units.ts`, the one home of nature's constants), or at a planet's surface or a neutron star's.
 - What stands at the main hole has a mass of its own, `s_holeMass` of the hole's (a planet's Planet Mass; 1 otherwise): the loops hand its laws that mass as the radius of the shadow a hole that heavy casts (`heavy`), and keep `s_holeRadius` for lengths. "A planet in the hole's stead" says what goes by it.
 - A particle's speed share says what it is: above 0 it flies with the field; 0 is matter born in orbit (`orbitBirth`, at `circularSpeed`), below 0 the debris of a torn star (`burstBirth`). Either keeps all its speed, feels no Orbital Force and no Gravity Reach, loses angular momentum to Viscosity round the nearer hole, and is made anew past Orbit Escape; which particle is matter in orbit is its own number against Orbit Birth (`ownOrbit`), so a change of the share moves particles between the two at once.
 
@@ -62,7 +62,7 @@ Reads:
 
 With Collisions or Pressure above 0, matter born in orbit and a torn star's debris round the main hole (speed shares 0 and -1: not what the magnetic field holds on a line, what lives on the sheet, what a shape holds or what is nearer a second hole, which a map laid round the main hole knows nothing of) meets the matter round it.
 
-- That matter is read from a map made before the step from the records as they stand (`takeGas` in `field_feedback.ts`, as a shape's census is taken): the main hole's equator (`gasPlane`: in 3D the plane across the swirl's axis, where matter is born in orbit; flat, the screen) by the angle round the hole and the logarithm of the distance, `GAS_SIDE` cells each way, so a cell is a twentieth of its distance from the hole wide and deep, a thin disc's height, from 0.3 to 160 radii.
+- That matter is read from a map made before the step from the records as they stand (`takeGas` in `field_feedback.ts`, as a shape's census is taken): the main hole's equator (`gasPlane`: the plane across the swirl's axis, where matter is born in orbit) by the angle round the hole and the logarithm of the distance, `GAS_SIDE` cells each way, so a cell is a twentieth of its distance from the hole wide and deep, a thin disc's height, from 0.3 to 160 radii.
 - The census draws each particle as a point two cells across over the four cells round its place, each by how near its middle the particle stands, and adds its mass and, weighed by the share of the way to the mean its collisions take it this frame (`gasShare`: 1 - e^(-Collisions Omega t), Omega the orbit's angular speed there, by the frame's time) times its distance squared, its speed along the radius, its speed round the hole over its distance, and one; a spare column at each end of the angle takes the points at the seam.
 - A second pass writes the means: for each cell the sums' ratios, the mean speed along the radius and the turn the cell's matter would make as one body with its angular momentum, then the change of its mass per e-fold and per radian, and in the map's second half the mass itself.
 - The step reads them once a frame where the frame finds the particle (`gasMeet`, called in `main` before the loops) with the same four weights.
@@ -125,12 +125,11 @@ Nothing is made anew for a jet: with Magnetic Field above 0 the step in space mo
   - what the field holds loses nothing to Viscosity (a disc's tangled field, which the ordered one replaces), shines by its own motion and not by Orbit Heat, and is made anew past Jet Length;
   - it is let go only where it comes back down into the body turning no faster than an orbit, since gas spun up past an orbit and let go flew out across the disc.
 - The disc's axis is the field's, so a disc tilted against the hole's equator (Swirl Follows Spin below the whole way), which Frame Drag thickens near the hole, stands above its own body there and all of it goes to the jets.
-- The flat step has no height for a jet and no such law.
 - Gated: at Magnetic Field 0 the step does none of it and lets go of what it held.
 
-### 3D is a second step, not a branch in the first
+### One step: 3D off is the camera at rest
 
-- `stepSpace` (`src/lib/step_space.ts`) steps the same field with the laws of `stepFlat` (`step_flat.ts`) in space:
+- `stepSpace` (`src/lib/step_space.ts`) steps the field in space, with 3D on or off:
   - the holes are points (`holeWorldX`..`companionWorldZ`),
   - gravity follows the true distance and ends at the sphere of Gravity Reach,
   - the horizon is a sphere (`respawnBeyondSphere`),
@@ -138,11 +137,12 @@ Nothing is made anew for a jet: with Magnetic Field above 0 the step in space mo
   - Orbital Force swirls about an axis `advance` hands over (`swirlX`..`swirlZ`: the line of flight, turned to the spin's axis by Swirl Follows Spin),
   - a blast that bears the field (`blastBirth`) reveals a sphere round its place, the hole (`fromBlast`),
   - and Inertia keeps speed along all three axes (`vz` as well).
-- Straight on it draws what the flat step draws.
+- With 3D off `advance` hands the step the camera's pose with no turn (`cameraPose` at rest, which sees a point where it stands), so 3D at rest and 3D off draw the same bytes, and `advance` branches on `threeD` only for the camera's pose and the sheet's: with 3D off the sheet is seen through the camera at rest turned about the hole by Sheet Tilt (`tiltedPose` in `space_grid.ts`).
+- A switch of 3D is a cut: the camera goes from its pose to rest, or back, in one frame. A film that switches with the camera away from rest and wants no cut turns the camera to rest first (Orbit Angle and Elevation 0, Sheet Tilt 0).
 
 Changes with it:
 
-- The shader picks one by `threeD`, so a new law of the particles goes into both. No check holds it yet (G1).
+- A new law of the particles is a function of its part and a few lines of `stepSpace`; `stepSheet` and `stepShape` take it where their matter feels it.
 
 ### The camera in 3D
 
@@ -158,14 +158,14 @@ The holes, the pair's centre, the blast and a swallowed star's flare are places 
 - Two holes at different depths are seen through each other (`u_pairDepth`, `companionBend`): the nearer bends the light of the farther, and its shadow hides the farther one's ring.
 - Spin Tilt and Spin Axis are seen straight on, so in 3D the axis stands in the scene: the shadow, the lens and the ring see it turned by the camera, the particles and the orbiting stars feel it as it stands.
 - The orbiting stars and the flows are places of the scene that their vertex shaders turn with the camera's three columns (`u_turnX`, `u_turnY`, `u_turnZ`).
-- The sky is read where the bent ray points, through the camera's turn (`u_turnRight`, `u_turnDown`, `u_turnAhead`, no turn in the flat mode): the stars and the nebula on a sphere round the camera (`sphereStar`, `nebulaSphere`), even in every direction, the Lensed Grid on the faces of a box (`skyFace`). The flat mode's backdrop turns into the sphere by the share the camera has eased in (`u_skySphere`), both worked out only between 0 and 1. The tint of the particles takes the line of flight from the same turn (`u_flight`).
-- The sheet is a surface of the scene, the main hole's equator (`equator` in `advance`) lifted along the way it faces by the depth of the well, so the well's bottom stands at the hole, seen through the camera's own pose as the particles are (`laySpaceSheet`): from the side, from below, near and moving, with nothing held back.
+- The sky is read where the bent ray points, through the camera's turn (`u_turnRight`, `u_turnDown`, `u_turnAhead`, no turn with 3D off): the stars and the nebula on a sphere round the camera (`sphereStar`, `nebulaSphere`), even in every direction, the Lensed Grid on the faces of a box (`skyFace`). The tint of the particles takes the line of flight from the same turn (`u_flight`).
+- The sheet is a surface of the scene, the main hole's equator (`equator` in `advance`) lifted along the way it faces by the depth of the well, so the well's bottom stands at the hole, seen through the camera's own pose as the particles are (`laySheet`): from the side, from below, near and moving, with nothing held back. With 3D off it is seen through the camera at rest turned about the hole by Sheet Tilt (`tiltedPose`), so the hole stays where the field sees it.
 
 ## What stands in front of the holes
 
 ### Sides
 
-In 3D `advance` hands the step the nearer hole's distance from the camera (`frontAway`, 0 in the flat mode, whose law takes whatever covers the hole at any depth, with no hole and with a hole behind the camera), and each end of a stroke takes its side by its own depth: a stroke whose start is nearer than that writes its opacity below 0, and one whose ends are on two sides names where along it it crosses, which the stroke fragment shader cuts it at (`stroke` in `step_stroke.ts`, `v_cut`).
+`advance` hands the step the nearer hole's distance from the camera (`frontAway`, 0 with no hole and with a hole behind the camera), and each end of a stroke takes its side by its own depth: a stroke whose start is nearer than that writes its opacity below 0, and one whose ends are on two sides names where along it it crosses, which the stroke fragment shader cuts it at (`stroke` in `step_stroke.ts`, `v_cut`).
 
 - Something between two holes is behind the nearer alone, and is the lens's only where that hole's lens reaches it on the picture (`frontReach`, `frontLetGo`, each hole's own distance in `holeFront`, `companionFront`), since the layer behind is read through both lenses and would bend the farther hole's own matter by its own lens.
 
@@ -251,13 +251,13 @@ Its laws:
 
 The shadow is still there under it, so Black Hole Size stays the unit of every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`) and Planet Mass of the hole's mass (`bodyMass` in `src/lib/hole_stead.ts`, which holds this arithmetic: 1 for a hole and for a neutron star), which its pull, its lens and its well go by. At 0 it bends nothing and pulls nothing, which is what a planet beside a hole its size does.
 
-- **The pull.** The step is handed the share (`s_holeMass`, held above `LEAST_MASS`, a floor against a division), and the main body's laws take the radius of the shadow a hole that heavy casts (`heavy` in `stepFlat`, `stepSpace` and `orbitBirth`; the sheet's pull, the gas's turn and the magnetic field's the same way): Newton's pull with relativity's term, the far camera's clock, the turn of space. The speed of light stays the hole's (`lightIn`) and a second hole keeps its own pull.
+- **The pull.** The step is handed the share (`s_holeMass`, held above `LEAST_MASS`, a floor against a division), and the main body's laws take the radius of the shadow a hole that heavy casts (`heavy` in `stepSpace` and `orbitBirth`; the sheet's pull, the gas's turn and the magnetic field's the same way): Newton's pull with relativity's term, the far camera's clock, the turn of space. The speed of light stays the hole's (`lightIn`) and a second hole keeps its own pull.
 - **The light.** The climb out of the well (`climbed`) and a disc's heat (`discHeat`) take `heavy` too (`s_holeMass` in `stepSheet`, whose unit is the hole's radius): near a lighter planet the field keeps more of its light and reddens less, nothing at 0, and matter in orbit has the heat of a disc round that mass, in doublings of that disc's own hottest ring, which lies at 49/36 of its last stable orbit, deep inside a planet. So round a light planet a disc is cool and dim at the surface, and with no mass it is black: gas that falls into no well turns nothing into heat.
 - **The stars and the flows.** `stepOrbiters` takes the share (`mass`): the pull, the clock, the light a star keeps, the spin's field as its square, and a star is made at the speed its orbit has round that mass, slower by the share's root. A flow under Gravity Pace turns by it.
 - **The lens.** The Ray Traced lens follows the rays of that mass through the same camera: `u_trace_camera` is the camera's distance in the body's own Schwarzschild radii (`lensU`) and the scale stays the hole's. The Einstein radius, which the stylized lens, the absorption and the front's reach go by, is the ring those rays draw (`massEinstein`), narrower by the share's root from far away; at 0 there is no lens. The hole's own ring goes on giving the lens its length, so a second hole keeps its lens.
 - **The image and the grid.** Ray Image moves matter by the share of what the hole's would (the weak field's law, exact at 0 and at 1), and the Lensed Grid's own pull goes by the share.
 - **The well.** The sheet is laid with Well Width times the share (`wellWidth`, held above `LEAST_WELL`): the well of a hole that many times smaller, which is the well of that mass in slowed time and in curved space alike, its depth at its own throat kept; the planet's surface and its body are told in that throat's radii.
-- Its surface takes what reaches it, as a horizon does (`captureReach`: the field's capture and the orbiting stars'), and the sheet takes it as a star's surface (`wellStar`), cuts what lies inside it (`u_body` in the grid vertex shader, `outsideThroats`) and clears round its rim (`drawnAtHole` in the renderer); in the flat mode the sheet nearer its camera than the planet's middle passes in front of it (`sheetFront`).
+- Its surface takes what reaches it, as a horizon does (`captureReach`: the field's capture and the orbiting stars'), and the sheet takes it as a star's surface (`wellStar`), cuts what lies inside it (`u_body` in the grid vertex shader, `outsideThroats`) and clears round its rim (`drawnAtHole` in the renderer); the sheet nearer its camera than the planet's middle passes in front of it (`sheetFront`).
 
 Changes with it:
 
@@ -296,7 +296,7 @@ A body with the hole's mass and a surface. With Neutron Star (`neutronStar`) abo
 
 The rim is the ray that grazes the surface, seen R / sqrt(1 - r_s / R) from the centre, so the surface lies nearer: `surfaceDepth` (`ray_image.ts`) gives r_s / R from the rim's place, the root of a cubic. Star Surface 1 is a surface on the photon sphere, sqrt(2) one 3 Schwarzschild radii out.
 
-- `advance` takes the field at the sphere of that radius in 3D (`starAt`) and at the circle the rim is seen at in the flat mode (`starSeen`, in `captureReach`), and the orbiting stars at the sphere. A surface counts from 1, the sheet's rule, and a star that is drawn is as wide as the shadow at least.
+- `advance` takes the field and the orbiting stars at the sphere of that radius (`starAt`), and the title's dust at the circle the rim is seen at (`starSeen`, in `captureReach`). A surface counts from 1, the sheet's rule, and a star that is drawn is as wide as the shadow at least.
 
 Changes with it:
 
@@ -323,8 +323,8 @@ Checked:
 
 - `pnpm test` (`scripts/laws/rays.mjs`): at Star Surface sqrt(2) the surface is 3 r_s out and is seen 119.07 degrees round (the grazing ray followed directly: 119.06), 74.3% of it, its poles at 0.9433 of the rim, both inside the picture.
 - The mirror `neutronSeen` (`scripts/mirrors/rows.mjs`): the pass's own function, reading the table, finds the place `rayImpact` shows at each of 117 places of three surfaces to 0.0013 in doubles (0.07 degrees), and to 0.0054 as a card rounds, near the rim, where the table's half floats move it: the model of `pnpm test` and the card itself (`lab.mjs mirrors`) gave that same number. `rayImpact` is held against the ray followed directly in `rays.mjs`.
-- `scripts/laws/bodies.mjs`: at Star Surface 1.4 `advance` hands the step a sphere 1.1392 shadow radii out to take matter at in 3D (2.96 r_s, against the horizon's 1.05 before) and the rim's 1.4 in the flat mode, with or without the ball, and the composite the depth 0.3379 and an edge 119.7 degrees round.
-- Seen, the 3D camera straight on: at Surface Bend 1 the face within a fifth of the rim is the flat ball's shrunk 0.815 times (the law: sqrt(1 - r_s / R), 0.8137 at Star Surface 1.4; the two pictures correlate 0.978 there), and its far side shows at the rim. Matter born in orbit, with no ball and no lens, ends 1.772 radii from the middle in 3D, the surface's 1.77, and 2.003 in the flat mode, the rim's 2: where the ring's light is half its own, the mean of 36 sectors.
+- `scripts/laws/bodies.mjs`: at Star Surface 1.4 `advance` hands the step a sphere 1.1392 shadow radii out to take matter at (2.96 r_s, against the horizon's 1.05 before), with 3D on and off, with or without the ball, and the composite the depth 0.3379 and an edge 119.7 degrees round.
+- Seen, the 3D camera straight on: at Surface Bend 1 the face within a fifth of the rim is the flat ball's shrunk 0.815 times (the law: sqrt(1 - r_s / R), 0.8137 at Star Surface 1.4; the two pictures correlate 0.978 there), and its far side shows at the rim. Matter born in orbit, with no ball and no lens, ends 1.772 radii from the middle, the surface's 1.77: where the ring's light is half its own, the mean of 36 sectors.
 - A frame's cost: the bent face adds 11 to 35 microseconds to the composite at 1920×1080 (`docs/frame_cost.md`, "A planet's and a neutron star's mass").
 
 Gated:
@@ -355,7 +355,7 @@ The Lensed Grid is a block of the composite shader gated by `u_skyGrid`, read at
 The Sheet (`src/lib/space_grid.ts`) is a static buffer of line pieces that the grid vertex shader places, dents (`sheetDent`: the slowing of time of `dent`, whose physics its comment gives, Well Shape of the way toward the curving of space of `sheetSpace`, Flamm's paraboloid cut at the sheet's edge) and ripples, in one instanced draw over the finished frame while Sheet is above 0, clearing its lines round each shadow except a piece nearer the camera than the holes.
 
 - With Sheet Rings above 0 the same buffer is drawn as rings at equal steps of the well's depth and spokes across them (`u_rings`).
-- `placeSheet` lays out the surface and the pose it is seen through, a few numbers a frame: the flat mode's own camera (`layFlatSheet`), the 3D camera's pose (`laySpaceSheet`), blended while 3D eases in; nothing about the sheet is computed per line in JavaScript.
+- `laySheet` and `placeSheet` lay out the surface and the pose it is seen through, a few numbers a frame: the 3D camera's pose, or with 3D off the camera at rest turned about the hole by Sheet Tilt (`tiltedPose`); nothing about the sheet is computed per line in JavaScript.
 - The exceptions are two.
 
 ### Light Front
@@ -451,7 +451,7 @@ The path is traced again only when the source, the observer, the side, the field
 
 A point is the plane's two directions and a depth: on the surface (`sheetDepth` and its waves, as the photons ride it) or in the sheet's own space below the hole's depth (`sheetSpacePoint`), which is how the axis stands through the body.
 
-- The axis is the spin's own vector, or Spin Tilt and Spin Axis while there is none, carried into that frame by `grid.equator`, so in 3D it stands where the scene's axis does and in the flat mode on the diagram as on the hole's equator; the turn arrow's sense is the right-handed turn about it, which is the way the field is dragged.
+- The axis is the spin's own vector, or Spin Tilt and Spin Axis while there is none, carried into that frame by `grid.equator`, so it stands where the scene's axis does, at Spin Tilt 0 square to the sheet as to the hole's equator; the turn arrow's sense is the right-handed turn about it, which is the way the field is dragged.
 
 ### The drag's rate is the field's law
 
@@ -491,7 +491,7 @@ A block of the composite shader gated by `u_plasma`, after the cosmic web and ro
 
 ## Particles on the sheet
 
-Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above 0 that share of the field, chosen by each particle's own number (`ownSheet`), lives in the main hole's equator: `stepSheet` in `src/lib/step_sheet.ts`, a third loop beside `stepFlat` and `stepSpace`, picked in `main` (`field_step.ts`) behind `u_ride_share`, the first number of `u_ride`.
+Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above 0 that share of the field, chosen by each particle's own number (`ownSheet`), lives in the main hole's equator: `stepSheet` in `src/lib/step_sheet.ts`, a loop beside `stepSpace` and `stepShape`, picked in `main` (`field_step.ts`) behind `u_ride_share`, the first number of `u_ride`.
 
 - Its record keeps its place in the equator and its speed there, in the hole's radii, with the speed share `SHEET_PLACE` marking it; a particle that changes sides is made anew where it now belongs, as Orbit Birth does.
 
@@ -606,7 +606,7 @@ A particle is drawn to its place as by a damped spring, its motion worked out in
 
 ### Laid on the screen at its depth
 
-The shape's frame (`shapeFrame`) is its middle and size on the screen carried into the scene at Depth of the black hole's, which the flat mode sees as written and the 3D camera at rest too; Face Camera carries it through the transpose of the camera's pose, so it faces the camera as it stands.
+The shape's frame (`shapeFrame`) is its middle and size on the screen carried into the scene at Depth of the black hole's, which the camera at rest sees as written; Face Camera carries it through the transpose of the camera's pose, so it faces the camera as it stands.
 
 - A frame that faces a moving camera carries its particles along: where a particle stood in the frame the camera before faced, and its speed, are carried into the frame this one faces before the spring runs, so the spring sees only its motion in the shape, and its light is its move from where it was carried to.
 - Strokes are seen as `stepSpace` sees them, through one function (`seenStroke`: both poses, the near cut, its own move through this frame's camera).
@@ -642,7 +642,7 @@ Gated:
 
 `stepPair` (`src/lib/companion.ts`) is a few numbers per frame, the pair's motion in its own plane, and the gap between the two is its state (`pair.gap`): Distance itself at Inspiral 0, else the pair's own, which follows every change of the knob by that change and, while the knob stands still, closes by Peters' law on the pair's clock (the fourth power of the gap falls evenly, so a step of any length closes it alike).
 
-- `advance` sets the two in the scene with that plane's directions (`pairPlane` in `scene.ts`, from Orbit Tilt and Tilt Toward), in both modes, and the flat mode draws them as they lie across the screen.
+- `advance` sets the two in the scene with that plane's directions (`pairPlane` in `scene.ts`, from Orbit Tilt and Tilt Toward), and the camera at rest sees them as they stand.
 
 Changes with it:
 
@@ -675,7 +675,7 @@ Changes with it:
 
 Checked:
 
-- `pnpm test` holds the rings `advance` hands the composite pass (`scripts/laws/pair.mjs`, the scene run on a stand-in for the graphics context): the second over the first is 0.5, 0.707, 1 and 1.414 at Size 0.25, 0.5, 1 and 2 at one depth, 0.5 in the flat mode, with the camera nearer and under the stylized lens, and at two depths the rings' squares go as the shadows' radii. Front Reach is twice the nearer hole's ring there.
+- `pnpm test` holds the rings `advance` hands the composite pass (`scripts/laws/pair.mjs`, the scene run on a stand-in for the graphics context): the second over the first is 0.5, 0.707, 1 and 1.414 at Size 0.25, 0.5, 1 and 2 at one depth, 0.5 with 3D off, with the camera nearer and under the stylized lens, and at two depths the rings' squares go as the shadows' radii. Front Reach is twice the nearer hole's ring there.
 - It holds `einsteinRing` against the ring of the ray followed directly (`scripts/laws/rays.mjs`): within 0.16% from 100 000 r_s, 0.52% from 10 000 and 1.65% from 1000, the bend's next term. What the default lens's camera sees from 5.2 r_s it prints as waiting for D2.
 - No check of `pnpm test` holds what the composite does with the ring it is handed (`companionBend`): that is a picture. On two tracer stills at 1080p (knobs.md, "The lensed grid") the second ring measured 0.502 of the first at Size 0.25 with the lens's camera 109 r_s away (Einstein Radius 6), and 0.528 at Einstein Radius 1.7, where the main lens draws the sky 1.12 times as far from its hole and the ring 1.06 times as wide.
 
@@ -706,7 +706,7 @@ Changes with it:
 They leave lines, not a picture.
 
 - `stepOrbiters` (`src/lib/orbiters.ts`) integrates at most `MAX_ORBITERS` stars in the scene's three coordinates, each born in the hole's `equator` tipped about a node of its own and then moved by its motion alone, so a spin axis that turns later precesses its orbit.
-- It hands the renderer one row a frame (a new one every `STRETCH_SECONDS`, three numbers a point), which goes up in one `bufferSubData` into a ring of rows on the GPU; the orbit program draws the whole layer anew each frame around the hole at the camera's zoom, turned by the camera's three columns (`u_turnX`, `u_turnY`, `u_turnZ`) in 3D and straight on in the flat mode, and the composite pass reads it only while `u_orbits` is 1.
+- It hands the renderer one row a frame (a new one every `STRETCH_SECONDS`, three numbers a point), which goes up in one `bufferSubData` into a ring of rows on the GPU; the orbit program draws the whole layer anew each frame around the hole at the camera's zoom, turned by the camera's three columns (`u_turnX`, `u_turnY`, `u_turnZ`), no turn with 3D off, and the composite pass reads it only while `u_orbits` is 1.
 - How a trace ages (`dimmed`) is told in `orbiters.ts`.
 - A star's place is in Schwarzschild radii of the main hole as it is now and its velocity the proper one, in the speed of light (GM = 0.5).
 

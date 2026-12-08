@@ -15,7 +15,7 @@ export const ORBIT_ROWS = {
   zoom: ['centre.x', 'centre.y', 'zoom', ''],
   // The black hole (device pixels), device pixels in a Schwarzschild radius, line width in device pixels
   orbit: ['hole.x', 'hole.y', 'unit', 'width'],
-  // 3D: where the camera turns the scene's x axis, and its focal length in device pixels (0 = flat)
+  // Where the camera turns the scene's x axis, and its focal length in device pixels
   turnX: ['to.x', 'to.y', 'to.z', 'focal'],
   // Where it turns the scene's y axis, and the black hole's distance in device pixels (below 0: behind the
   // camera, not drawn)
@@ -53,8 +53,7 @@ export const FLOW_ROWS = {
   zoom: ['centre.x', 'centre.y', 'zoom', ''],
   // The black hole (device pixels), device pixels in a black hole radius, stroke width in device pixels
   place: ['hole.x', 'hole.y', 'unit', 'width'],
-  // Where the camera turns the flow's own x axis, and in 3D its focal length in device pixels (0 = flat,
-  // straight on)
+  // Where the camera turns the flow's own x axis, and its focal length in device pixels
   turnX: ['to.x', 'to.y', 'to.z', 'focal'],
   // Where it turns the flow's y axis, and the black hole's distance in device pixels
   turnY: ['to.x', 'to.y', 'to.z', 'depth'],
@@ -189,27 +188,21 @@ ${SIDE_GLSL}
     }
     v_front = 0.0;
     v_cut = vec2(0.0);
-    if (u_turnX_focal > 0.0) {
-      // Each end takes its side of the holes, and the stretch runs from the one share to the other, each end
-      // where the holes' rays show it (Ray Image)
-      vec3 from = a_from.xyz * u_orbit_unit;
-      vec3 to = a_to.xyz * u_orbit_unit;
-      vec2 first = u_zoom_centre + (u_orbit_hole + seenOrbit(from) - u_zoom_centre) * u_zoom_zoom;
-      vec2 last = u_zoom_centre + (u_orbit_hole + seenOrbit(to) - u_zoom_centre) * u_zoom_zoom;
-      vec3 sideFirst = sideOf(awayOf(from), first, 1.0);
-      vec3 sideLast = sideOf(awayOf(to), last, 1.0);
-      if (tornBy(sideFirst, sideLast)) {
-        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-        return;
-      }
-      start = first + sideFirst.yz;
-      delta = last + sideLast.yz - start;
-      v_front = a_position.x < 0.0 ? sideFirst.x : sideLast.x;
-    } else {
-      // Flat, the orbits are seen straight on, down the scene's z
-      start = u_zoom_centre + (u_orbit_hole + a_from.xy * u_orbit_unit - u_zoom_centre) * u_zoom_zoom;
-      delta = (a_to.xy - a_from.xy) * u_orbit_unit * u_zoom_zoom;
+    // Each end takes its side of the holes, and the stretch runs from the one share to the other, each end
+    // where the holes' rays show it (Ray Image)
+    vec3 from = a_from.xyz * u_orbit_unit;
+    vec3 to = a_to.xyz * u_orbit_unit;
+    vec2 first = u_zoom_centre + (u_orbit_hole + seenOrbit(from) - u_zoom_centre) * u_zoom_zoom;
+    vec2 last = u_zoom_centre + (u_orbit_hole + seenOrbit(to) - u_zoom_centre) * u_zoom_zoom;
+    vec3 sideFirst = sideOf(awayOf(from), first, 1.0);
+    vec3 sideLast = sideOf(awayOf(to), last, 1.0);
+    if (tornBy(sideFirst, sideLast)) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
     }
+    start = first + sideFirst.yz;
+    delta = last + sideLast.yz - start;
+    v_front = a_position.x < 0.0 ? sideFirst.x : sideLast.x;
     float len = length(delta);
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
     vec2 normal = vec2(-direction.y, direction.x);
@@ -370,19 +363,14 @@ ${RIDE_GLSL}${SIDE_GLSL}
   const float PIECES = ${FLOW_SEGMENTS}.0;
 
   // A point of the flow, in device pixels from the black hole along its own three directions, where the
-  // camera draws it, and how far from the camera it lies as a share of the black hole's distance (1 in the
-  // flat mode, which sees it straight on). Each point is seen in its own perspective, the hole standing off
-  // the line of sight by its place from the vanishing point
+  // camera draws it, and how far from the camera it lies as a share of the black hole's distance. Each point
+  // is seen in its own perspective, the hole standing off the line of sight by its place from the vanishing
+  // point
   vec3 seen (vec3 point) {
     vec3 turned = u_turnX_to * point.x + u_turnY_to * point.y + u_turnZ_to * point.z;
-    float away = 1.0;
-    vec2 at = turned.xy;
-    if (u_turnX_focal > 0.0) {
-      float depth = u_turnY_depth + turned.z;
-      away = depth / u_turnY_depth;
-      at = (turned.xy * u_turnX_focal - u_flowFrom * turned.z) / max(depth, 1.0);
-    }
-    return vec3(u_place_hole + at, away);
+    float depth = u_turnY_depth + turned.z;
+    vec2 at = (turned.xy * u_turnX_focal - u_flowFrom * turned.z) / max(depth, 1.0);
+    return vec3(u_place_hole + at, depth / u_turnY_depth);
   }
 
   // Where a particle stands at an age of 0 to 1 of its life, in device pixels from the black hole: in its
@@ -502,14 +490,14 @@ ${RIDE_GLSL}${SIDE_GLSL}
             shareNewer = mix(shareOlder, shareNewer, cut);
           }
         }
-        // Distances from the camera in CSS pixels; the flat mode sees the flow straight on, at no depth
-        float holeAway = u_turnX_focal > 0.0 ? u_turnY_depth / u_turnZ_ratio : 1.0;
+        // Distances from the camera in CSS pixels
+        float holeAway = u_turnY_depth / u_turnZ_ratio;
         float fromAway = from.z * holeAway;
         float toAway = to.z * holeAway;
         from.xy = laidOn(from.xy / u_turnZ_ratio, fromAway, laidFrom, shareOlder) * u_turnZ_ratio;
         to.xy = laidOn(to.xy / u_turnZ_ratio, toAway, laidTo, shareNewer) * u_turnZ_ratio;
-        float laidOlder = mix(fromAway, mix(fromAway, laidFrom.z, u_ride_shared), shareOlder) / holeAway;
-        float laidNewer = mix(toAway, mix(toAway, laidTo.z, u_ride_shared), shareNewer) / holeAway;
+        float laidOlder = mix(fromAway, laidFrom.z, shareOlder) / holeAway;
+        float laidNewer = mix(toAway, laidTo.z, shareNewer) / holeAway;
         nearest = min(laidOlder, laidNewer);
         awayOlder = laidOlder;
         awayNewer = laidNewer;

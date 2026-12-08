@@ -14,7 +14,7 @@ film({
     orbitEccentricitySpread: 0, orbitTrail: 60, orbitStarSize: 3, orbitSpeed: 1.4, orbitClosest: 4,
     baseBrightness: 0.5, starsBrightness: 2.2, starDensity: 0.3, nebula: 0.6,
     nebulaColor: '#4a2c1e', nebulaColorDeep: '#2a1a14',
-    threeDEase: 3, cameraYaw: 0, cameraPitch: 0, cameraCutZoom: 0.3
+    cameraYaw: 0, cameraPitch: 0, cameraCutZoom: 0.3
   }
 })
 

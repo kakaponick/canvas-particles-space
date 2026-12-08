@@ -18,7 +18,7 @@ film({
   size: '1080p', fps: 60, seed: 2026, warmup: 3,
   settings: {
     // 3D from the first frame, looking straight along the flight
-    threeD: true, threeDEase: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0.4, cameraBank: 0.18,
+    threeD: true, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0.4, cameraBank: 0.18,
     // The jump: a dense, fast flight tinted by its Doppler shift
     numParticles: 60000, baseSpeed: 60, trailIntensity: 0.1, baseBrightness: 1.6,
     flightTintFrom: 4, flightTintFull: 50, flightTintLimit: 0.85, flightTintGradient: 1.6,

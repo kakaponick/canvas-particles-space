@@ -39,7 +39,7 @@ const LAWS = {
     'particle_simulation.ts', 'flows.ts', 'blast.ts'
   ],
   'the step: its numbers, a particle\'s record and chance, its laws, its loops, the gas, the magnetic field, its light': [
-    'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_flat.ts', 'step_space.ts', 'step_sheet.ts',
+    'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_space.ts', 'step_sheet.ts',
     'step_gas.ts', 'step_magnet.ts', 'step_birth.ts', 'step_light.ts', 'step_ring.ts'
   ],
   'the picture of matter: a particle\'s stroke, the lines': ['step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],

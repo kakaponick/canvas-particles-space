@@ -11,8 +11,7 @@
 //
 // Motion
 //   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, inertiaOver; expanded
-//   step_flat.ts     stepFlat, the flat loop: the holes pull a particle where it lands on the screen
-//   step_space.ts    stepSpace, the loop in space (3D): the holes are points, the horizon a sphere
+//   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, u_ride
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
 //   step_magnet.ts   magnetise, the magnetic field round the main hole
@@ -21,7 +20,7 @@
 // Light
 //   step_light.ts    dopplerShift, climbed, discHeat and heated, stretched
 // Picture
-//   step_stroke.ts   seenStroke, the 3D camera's view of a move, and stroke: width, opacity, the sheet, the layer
+//   step_stroke.ts   seenStroke, the camera's view of a move, and stroke: width, opacity, the sheet, the layer
 //   step_ring.ts     the pass that adds what a capture leaves to the photon rings' light
 // The show
 //   step_claim.ts    what a shape claims (shapeSpot, claimRank), and the passes of its census
@@ -31,14 +30,15 @@
 //                    packed uniform's numbers are named by
 //   step_record.ts   a particle's record in the buffer, its kinds, and Stepped, what a loop hands on
 //
-// The laws are those of the two loops, the flat one and the one in space (3D): the flight towards the
-// camera, the pull of the holes within Gravity Reach with relativity's term (wellPull), the orbital force,
-// the turn of space round a spinning hole (spaceTurn), the speed Inertia keeps, the clock of a far camera
-// (ownClock), capture at the horizon and rebirth beyond it, the light a capture leaves in the photon ring,
-// the stroke's width and opacity and the reveal behind a blast's matter front. A step is a kick, then a
-// move: the pull is taken where the particle stands and the speed it leaves moves it (stepSpace says why).
-// A new law of the particles is a function of its part and a few lines of stepFlat and of stepSpace. A
-// third loop, stepSheet, moves what lives on the sheet, and a fourth, stepShape, what a shape holds.
+// The laws are those of the field's loop, stepSpace: the field is a volume of the scene, seen by the camera
+// through its pose (3D off is that pose with no turn), with the flight towards the camera, the pull of the
+// holes within Gravity Reach with relativity's term (wellPull), the orbital force, the turn of space round a
+// spinning hole (spaceTurn), the speed Inertia keeps, the clock of a far camera (ownClock), capture at the
+// horizon's sphere and rebirth beyond it, the light a capture leaves in the photon ring, the stroke's width
+// and opacity and the reveal behind a blast's matter front. A step is a kick, then a move: the pull is taken
+// where the particle stands and the speed it leaves moves it (stepSpace says why). A new law of the
+// particles is a function of its part and a few lines of stepSpace. A second loop, stepSheet, moves what
+// lives on the sheet, and a third, stepShape, what a shape holds.
 // A loop keeps nothing in the shader's globals but the particle's own record: what it found it writes into
 // the Stepped main hands it, and main hands that on to rebirth or to stroke.
 // A random number is drawn from the particle's own number and the step's, so the same seed and the same
@@ -46,7 +46,6 @@
 import { BIRTH_GLSL } from './step_birth'
 import { CHANCE_GLSL, DRAWN_GLSL } from './step_chance'
 import { CLAIM_GLSL, SHAPE_SPOT_GLSL } from './step_claim'
-import { FLAT_GLSL } from './step_flat'
 import { GAS_STEP_GLSL } from './step_gas'
 import { LAWS_GLSL } from './step_laws'
 import { LIGHT_GLSL } from './step_light'
@@ -85,14 +84,14 @@ export const fieldStepFragmentShaderSource = `#version 300 es
 
 // "ride" is RIDE_GLSL of sheet_glsl.ts, the sheet for what the card places, and "behind" BEHIND_GLSL of
 // behind_glsl.ts, the share of a stroke behind the holes that is seen through the lens. The parts follow in the order of
-// what each reads of those before it: the record and the numbers first, the two loops last
+// what each reads of those before it: the record and the numbers first, the field's loop last
 export const fieldStepVertexShaderSource = (ride: string, behind: string) => `#version 300 es
   precision highp float;
   precision highp int;
 
 ${RECORD_GLSL}
 ${STEP_NUMBERS_GLSL}
-  uniform vec4 u_pose[3];       // 3D: the camera's pose row by row, a turn and an offset
+  uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset (3D off: no turn)
   uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
   uniform vec3 u_equator[3];    // Particles on Sheet in space: the main hole's equator, its two directions and the way it faces
 ${ride}${behind}
@@ -110,7 +109,6 @@ ${SHAPE_GLSL}
 ${SHEET_STEP_GLSL}
 ${MAGNET_GLSL}
 ${BIRTH_GLSL}
-${FLAT_GLSL}
 ${SPACE_GLSL}
   void main () {
     place = a_place;
@@ -172,8 +170,7 @@ ${SPACE_GLSL}
       else if (onSheet) stepSheet(did);
       else if (shaped) stepShape(mine, did);
       else if (place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit)) did.reborn = 1;
-      else if (s_threeD > 0.5) stepSpace(gas, did);
-      else stepFlat(gas, did);
+      else stepSpace(gas, did);
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
       // called, and the page waits for it
       if (did.reborn > 0) rebirth(onSheet, did);

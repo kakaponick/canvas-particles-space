@@ -248,7 +248,7 @@ const ZONE = 3.5
 const WARM = '#ffb070'
 const COOL = '#bcd4ff'
 const LIGHT = {
-  threeD: true, threeDEase: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: -9.5, cameraFloat: 0,
+  threeD: true, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: -9.5, cameraFloat: 0,
   blackHoleSize: 10, blackHoleY: 0.5, lensingEnabled: true, ringBrightness: 4, ringGlow: 2, bloom: 2, bloomThreshold: 0.5,
   flowA: 0, gridRide: 0, gridDepth: 2, gridSpan: 2, gridCell: 2.5, gridSheet: 0.3, gridLine: 1.2, gridFade: 0.3, gridThroatGlow: 1, gridLight: 0,
   starsBrightness: 0, starDensity: 0, cameraZoom: 1,

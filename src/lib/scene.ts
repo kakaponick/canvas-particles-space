@@ -18,7 +18,7 @@ import { stepSpring, type Spring2D } from './black_hole_motion'
 import type { TitleSprite } from './title_sprite'
 export type { TitleSprite } from './title_sprite'
 import { clearRingEnergy, createRingEnergy, feedRing, stepRingEnergy } from './ring_energy'
-import { layFlatSheet, laySpaceSheet, orbitOnSheet, placeSheet, shapeWell, waveSheet } from './space_grid'
+import { laySheet, orbitOnSheet, placeSheet, shapeWell, tiltedPose, waveSheet } from './space_grid'
 import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
 import { createBeamSettings } from './beams'
@@ -96,16 +96,16 @@ const sway = (seconds: number, rate: number, phase: number) => (Math.sin(rate * 
 // The longitude of the camera's meridian on a horizon whose axis the camera sees along (right, up, toward), a
 // unit vector, counted from a meridian that stands in the scene: the one toward the scene's right, or its up
 // while the axis lies along the right. axisTurn is the axis's turn on the screen, from up toward the left
-function meridianLongitude (pose: ArrayLike<number>, threeD: boolean, axisRight: number, axisUp: number, axisToward: number, axisTurn: number): number {
+function meridianLongitude (pose: ArrayLike<number>, axisRight: number, axisUp: number, axisToward: number, axisTurn: number): number {
   // The scene's right, and its up, as the camera sees them
-  let refRight = threeD ? pose[0] : 1
-  let refUp = threeD ? -pose[3] : 0
-  let refToward = threeD ? -pose[6] : 0
+  let refRight = pose[0]
+  let refUp = -pose[3]
+  let refToward = -pose[6]
   let along = refRight * axisRight + refUp * axisUp + refToward * axisToward
   if (Math.abs(along) > 0.999) {
-    refRight = threeD ? -pose[1] : 0
-    refUp = threeD ? pose[4] : 1
-    refToward = threeD ? pose[7] : 0
+    refRight = -pose[1]
+    refUp = pose[4]
+    refToward = pose[7]
     along = refRight * axisRight + refUp * axisUp + refToward * axisToward
   }
   // The camera's meridian runs toward it from the axis: the line to the camera, (0, 0, 1), less its part
@@ -169,7 +169,7 @@ export interface SceneInput {
 }
 
 // Where the viewer's eye has moved to beside the screen, as a phone's tilt says: x to the right, y up, -1..1
-// at the fullest tilt. The flat sky slides by Tilt Parallax against it, and a film's globe turns by its own
+// at the fullest tilt. A film's globe turns by its own
 export interface ViewerTilt {
   x: number
   y: number
@@ -351,26 +351,26 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   setParticleCount(field, input.settings.fieldEnabled ? input.settings.numParticles : 0, spawn)
 
   const settings = createStepSettings(ringEnergy)
-  // The 3D camera: how far it has eased from the flat view (0) to its place (1), the radians it has turned
-  // on its own, the pose the field was last stepped with, and whether that step was in 3D. A scene that starts
-  // in 3D starts at its place (and so does a restart, below): only the switch eases the camera between the two
+  // The camera: the radians it has turned on its own, the pose the field was last stepped with, and whether
+  // the field has been stepped since the scene started
   const view = {
-    blend: input.settings.threeD ? 1 : 0, spin: 0, yaw: 0, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0, moveRight: 0, moveUp: 0, moveIn: 0, stepped: false,
+    spin: 0, yaw: 0, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0, moveRight: 0, moveUp: 0, moveIn: 0, stepped: false,
     // Camera Bank: the circle's angle last frame (degrees, -1e9 before the first) and how fast it swings, smoothed
     circle: -1e9, swing: 0
   }
-  // The camera's pose, which sees the scene (cameraPose)
+  // The camera's pose, which sees the scene (cameraPose), and the one the sheet is seen through with 3D off,
+  // the camera at rest turned about the hole by Sheet Tilt (tiltedPose)
   const pose = new Float64Array(POSE_SLOTS)
+  const sheetPose = new Float64Array(POSE_SLOTS)
   // The equator: the plane through the main black hole that matter told where to go lies in. Three
   // directions of the scene, row by row: two that span the plane, then the one it faces
   const equator = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
   // The plane a pair of black holes circles in, the same way: the two directions their own motion is
   // counted along, then the one it faces, which their orbit turns about
   const pairPlane = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
-  // Where the two black holes stood when the field was last stepped (scene units in 3D, CSS pixels on the
-  // screen flat) and whether that step was in 3D, so matter born round a hole moves with it; a tearing's
-  // own number, so each torn star takes another share of the field
-  const holeMotion = { stepped: false, threeD: false, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0 }
+  // Where the two black holes stood when the field was last stepped, in scene units, so matter born round a
+  // hole moves with it; a tearing's own number, so each torn star takes another share of the field
+  const holeMotion = { stepped: false, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0 }
   let tearings = 0
   // Frame Size at the last step, which Scale Flight reads the frame's pace from (NaN before the first)
   let metresWas = NaN
@@ -599,14 +599,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       waveLensMain: 0,
       pairPlane: new Float32Array([1, 0, 0, 1]),
       turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
-      skySphere: 0,
       skyCenter: 0,
       skyVanishX: 0,
       skyVanishY: 0,
       skySize: 0,
-      skyBend: 0,
-      skyShiftX: 0,
-      skyShiftY: 0,
       gravityWaveX: 0,
       gravityWaveY: 0,
       companionX: 0,
@@ -660,8 +656,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       nebulaWarp: 0,
       nebulaContrast: 0,
       nebulaGrain: 0,
-      nebulaDriftX: 0,
-      nebulaDriftY: 0,
       nebulaPatch: 0,
       nebulaPatchShare: 0,
       nebulaPatchSoftness: 0,
@@ -822,7 +816,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     shakeLead = 0
     undertoneLead = 0
     view.spin = 0
-    view.blend = from.settings.threeD ? 1 : 0
     metresWas = NaN
     field.count = 0
     settings.gasMatter = 0
@@ -1057,26 +1050,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const captureReach = captureCircle(state.horizonScale, planetAt, starSeen)
     const captureRadius = horizon * captureReach
     stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
-    // The pair's lengths are in radii of the main hole before it grew; alone, the hole is its centre. The
-    // flat mode draws the holes at no depth: it shows their orbit as it lies across the screen, and only
-    // which of the two is nearer (below) takes the depth from it
+    // The pair's lengths are in radii of the main hole before it grew; alone, the hole is its centre
     const pairUnit = horizon / pair.growth
-    let holeX = hole.x + mainSceneX * pairUnit
-    let holeY = hole.y + mainSceneY * pairUnit
     const companionRadius = pair.companion * pairUnit
 
-    // 3D: the field is stepped in space and seen by a camera that circles the point at the black hole's
-    // depth on the line of flight. The camera eases between the flat view and its place, so the switch
-    // turns the view instead of cutting it; straight on, everything lands where the flat mode puts it
-    const blendTarget = state.threeD ? 1 : 0
-    if (view.blend !== blendTarget) {
-      const move = reducedMotion || !(state.threeDEase > 0) ? 1 : dt / state.threeDEase
-      view.blend = blendTarget > view.blend ? Math.min(view.blend + move, 1) : Math.max(view.blend - move, 0)
-    }
-    const threeD = state.threeD || view.blend > 0
-    // The camera's turn and elevation, in radians (0 in the flat view), then where it stands and looks
-    // beyond its circle: its roll and the turn of its head, in radians, and its move right, up and in, in
-    // scene units. Things have their places in the scene; the pose is how they are seen
+    // The field is stepped in space and seen by a camera that circles the point at the black hole's depth on
+    // the line of flight. With 3D off the camera stands at rest there: its pose has no turn and no move, so it
+    // looks down the line of flight, and every knob of the camera waits for 3D. That is the only thing 3D
+    // switches. The camera's turn and elevation, in radians, then where it stands and looks beyond its
+    // circle: its roll and the turn of its head, in radians, and its move right, up and in, in scene units.
+    // Things have their places in the scene; the pose is how they are seen
     let yaw = 0
     let pitch = 0
     let roll = 0
@@ -1088,13 +1071,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The point the camera circles, and how much nearer to it than that the camera's move has brought it
     const pivot = Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)
     let nearer = 1
-    // How far the 3D camera has eased in: the sheet's pose turns from the flat camera's to the scene's with it
-    let eased = 0
-    if (threeD) {
+    if (state.threeD) {
       view.spin = (view.spin + state.cameraSpin * DEGREE * dt) % FULL_TURN
-      eased = view.blend * view.blend * (3 - 2 * view.blend)
-      yaw = eased * (state.cameraYaw * DEGREE + view.spin)
-      pitch = eased * state.cameraPitch * DEGREE
+      yaw = state.cameraYaw * DEGREE + view.spin
+      pitch = state.cameraPitch * DEGREE
       // Camera Bank: the camera leans into a swing round the hole, by degrees for each degree a second it
       // swings, the swing smoothed over Bank Lag seconds and counted up to Bank Limit degrees a second, so a
       // whip leans no further than a fast turn; a turn of more than Cut at Turn in one frame is a cut and
@@ -1111,15 +1091,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // still under reduced motion
       const hand = reducedMotion ? 0 : state.cameraFloat
       const pace = state.cameraFloatRate
-      roll = eased * (state.cameraRoll + state.cameraBank * view.swing + hand * sway(scene.time, 0.6 * pace, 1)) * DEGREE
-      lookYaw = eased * (state.cameraLookYaw + 0.7 * hand * sway(scene.time, 0.45 * pace, 2)) * DEGREE
-      lookPitch = eased * (state.cameraLookPitch + 0.5 * hand * sway(scene.time, 0.7 * pace, 0.5)) * DEGREE
+      roll = (state.cameraRoll + state.cameraBank * view.swing + hand * sway(scene.time, 0.6 * pace, 1)) * DEGREE
+      lookYaw = (state.cameraLookYaw + 0.7 * hand * sway(scene.time, 0.45 * pace, 2)) * DEGREE
+      lookPitch = (state.cameraLookPitch + 0.5 * hand * sway(scene.time, 0.7 * pace, 0.5)) * DEGREE
       // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
-      const moveUnit = eased * (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
+      const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
       moveRight = state.cameraMoveRight * moveUnit
       moveUp = state.cameraMoveUp * moveUnit
       moveIn = state.cameraMoveIn * moveUnit
-      cameraPose(yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot, pose)
       if (moveRight !== 0 || moveUp !== 0 || moveIn !== 0) {
         nearer = pivot / Math.max(Math.hypot(moveRight, moveUp, pivot - moveIn), NEAR_DEPTH)
       }
@@ -1128,20 +1107,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       view.circle = -1e9
       view.swing = 0
     }
-
-    // Flat Depth: the flat mode draws that share of a tilted orbit's depth, in perspective round the pair's
-    // centre as 3D straight on does, the nearer hole larger and farther from the centre. Its distance is
-    // held to a tenth of the pivot's, where 3D would have flown past it
-    let flatHoleScale = 1
-    let flatCompanionScale = 1
-    if (!threeD && companionRadius > 0 && state.companionFlatDepth > 0) {
-      const unit = pairUnit * pivot / Math.max(centerX, centerY)
-      const nearest = 0.1 * pivot
-      flatHoleScale = 1 + state.companionFlatDepth * (pivot / Math.max(pivot + mainSceneZ * unit, nearest) - 1)
-      flatCompanionScale = 1 + state.companionFlatDepth * (pivot / Math.max(pivot + companionSceneZ * unit, nearest) - 1)
-      holeX = hole.x + mainSceneX * pairUnit * flatHoleScale
-      holeY = hole.y + mainSceneY * pairUnit * flatHoleScale
-    }
+    cameraPose(yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot, pose)
+    // The sheet is seen through the camera's pose in 3D, and with 3D off through the camera at rest turned
+    // about the hole by Sheet Tilt (tiltedPose, laid with the sheet below)
+    const sheetSeen = state.threeD ? pose : sheetPose
 
     // Spin: the hole's own and, as two black holes merge, that of the hole they leave, about the axis of
     // their orbit, the way their plane faces, which keeps the two holes' own spins by the squares of their
@@ -1156,17 +1125,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const sceneRight = spins[0] * mainKept + spins[3] * secondKept + mergedSpin * pairPlane[6]
     const sceneUp = -(spins[1] * mainKept + spins[4] * secondKept + mergedSpin * pairPlane[7])
     const sceneToward = -(spins[2] * mainKept + spins[5] * secondKept + mergedSpin * pairPlane[8])
-    // Spin Tilt and Spin Axis are seen straight on. In 3D the axis stands in the scene and the camera
+    // Spin Tilt and Spin Axis are seen by the camera at rest. The axis stands in the scene and the camera
     // circles it, so the shadow, the lens and the ring see it turned by the camera (the scene's y runs down
     // and its z away from the camera); the particles and the orbiting stars feel it as it stands
-    let spinRight = sceneRight
-    let spinUp = sceneUp
-    let spinToward = sceneToward
-    if (threeD) {
-      spinRight = pose[0] * sceneRight - pose[1] * sceneUp - pose[2] * sceneToward
-      spinUp = -(pose[3] * sceneRight - pose[4] * sceneUp - pose[5] * sceneToward)
-      spinToward = -(pose[6] * sceneRight - pose[7] * sceneUp - pose[8] * sceneToward)
-    }
+    const spinRight = pose[0] * sceneRight - pose[1] * sceneUp - pose[2] * sceneToward
+    const spinUp = -(pose[3] * sceneRight - pose[4] * sceneUp - pose[5] * sceneToward)
+    const spinToward = -(pose[6] * sceneRight - pose[7] * sceneUp - pose[8] * sceneToward)
     const across = Math.sqrt(spinRight * spinRight + spinUp * spinUp)
     const spin = horizon > 0 ? Math.min(Math.sqrt(across * across + spinToward * spinToward), SPIN_MAX) : 0
     const spinTilt = Math.atan2(across, spinToward)
@@ -1175,14 +1139,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const secondRight = spins[3] * keep
     const secondUp = -spins[4] * keep
     const secondToward = -spins[5] * keep
-    let seenRight = secondRight
-    let seenUp = secondUp
-    let seenToward = secondToward
-    if (threeD) {
-      seenRight = pose[0] * secondRight - pose[1] * secondUp - pose[2] * secondToward
-      seenUp = -(pose[3] * secondRight - pose[4] * secondUp - pose[5] * secondToward)
-      seenToward = -(pose[6] * secondRight - pose[7] * secondUp - pose[8] * secondToward)
-    }
+    const seenRight = pose[0] * secondRight - pose[1] * secondUp - pose[2] * secondToward
+    const seenUp = -(pose[3] * secondRight - pose[4] * secondUp - pose[5] * secondToward)
+    const seenToward = -(pose[6] * secondRight - pose[7] * secondUp - pose[8] * secondToward)
     const secondAcross = Math.sqrt(seenRight * seenRight + seenUp * seenUp)
     const companionSpin = companionRadius > 0 ? Math.min(Math.sqrt(secondAcross * secondAcross + seenToward * seenToward), SPIN_MAX) : 0
     const companionSpinTilt = Math.atan2(secondAcross, seenToward)
@@ -1198,14 +1157,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const ownRight = -Math.sin(ownTilt) * Math.sin(ownAxis)
       const ownUp = Math.sin(ownTilt) * Math.cos(ownAxis)
       const ownToward = Math.cos(ownTilt)
-      axisRight = ownRight
-      axisUp = ownUp
-      axisToward = ownToward
-      if (threeD) {
-        axisRight = pose[0] * ownRight - pose[1] * ownUp - pose[2] * ownToward
-        axisUp = -(pose[3] * ownRight - pose[4] * ownUp - pose[5] * ownToward)
-        axisToward = -(pose[6] * ownRight - pose[7] * ownUp - pose[8] * ownToward)
-      }
+      axisRight = pose[0] * ownRight - pose[1] * ownUp - pose[2] * ownToward
+      axisUp = -(pose[3] * ownRight - pose[4] * ownUp - pose[5] * ownToward)
+      axisToward = -(pose[6] * ownRight - pose[7] * ownUp - pose[8] * ownToward)
     }
     const axisLength = Math.sqrt(axisRight * axisRight + axisUp * axisUp + axisToward * axisToward)
     axisRight /= axisLength
@@ -1214,7 +1168,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The camera's meridian runs toward it from the axis; looking straight down the axis the ray tracer takes it
     // opposite the way the axis points on the screen
     const horizonAxis = axisRight !== 0 || axisUp !== 0 ? Math.atan2(-axisRight, axisUp) : ownAxis
-    const cameraLongitude = meridianLongitude(pose, threeD, axisRight, axisUp, axisToward, horizonAxis)
+    const cameraLongitude = meridianLongitude(pose, axisRight, axisUp, axisToward, horizonAxis)
     // Where the camera stands: the Ray Traced lens and the shadow's outline see the hole from there. A hole
     // still growing, or grown by a merger, is a lighter or heavier one seen from the same place, and a 3D
     // camera that moves nearer sees it from nearer
@@ -1240,11 +1194,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     updateShadowShape(shadowShape, spin, spinTilt, cameraU)
     // The second hole is seen from the same place, a lighter hole by its share of the mass
     updateShadowShape(companionShape, companionSpin, companionSpinTilt, Math.min(cameraU * pair.companion / pair.growth, 1 / CLOSEST_CAMERA))
-    // Particles are captured on the circle that fits the outline, which spin shifts off the hole's centre
-    const shapeCos = Math.cos(spinAxis)
-    const shapeSin = Math.sin(spinAxis)
-    const captureX = holeX + horizon * flatHoleScale * (shadowShape.centerRight * shapeCos - shadowShape.centerUp * shapeSin)
-    const captureY = holeY - horizon * flatHoleScale * (shadowShape.centerRight * shapeSin + shadowShape.centerUp * shapeCos)
 
     // The flight: Base Speed the way Direction says, and with Scale Flight the frame's own pace through the
     // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way. A step
@@ -1268,36 +1217,25 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.vanishY = centerY + (hole.y - centerY) * state.fieldAtHole
     frame.vanishX = settings.vanishX
     frame.vanishY = settings.vanishY
-    settings.holeX = holeX
-    settings.holeY = holeY
-    settings.companionX = hole.x + companionSceneX * pairUnit * flatCompanionScale
-    settings.companionY = hole.y + companionSceneY * pairUnit * flatCompanionScale
     settings.companionRadius = companionRadius
-    // What a hole takes. The flat mode sees the field as if in the hole's plane, and takes what is seen to
-    // cross the circle that fits the shadow's outline, as large as it draws it. In 3D the surface of no
-    // return is the horizon's sphere, the shadow's radius over SHADOW_RADII, times Horizon, never smaller
-    // than LEAST_CAPTURE while there is one: what stands in front of the hole is seen against the shadow
-    // down to there, fading. A planet's surface takes what reaches it, and a neutron star's: in 3D the sphere
-    // of its own radius, in the flat mode the circle its rim is seen at
+    // What a hole takes: the surface of no return is the horizon's sphere, the shadow's radius over
+    // SHADOW_RADII, times Horizon, never smaller than LEAST_CAPTURE while there is one: what stands in front of
+    // the hole is seen against the shadow down to there, fading. A planet's surface takes what reaches it,
+    // and a neutron star's: the sphere of its own radius
     const sphere = state.horizonScale > 0 ? Math.max(state.horizonScale, LEAST_CAPTURE) / SHADOW_RADII : 0
-    settings.companionCapture = threeD ? companionRadius * sphere : companionRadius * state.horizonScale * companionShape.radius * flatCompanionScale
+    settings.companionCapture = companionRadius * sphere
     settings.holeRadius = horizon
-    settings.captureRadius = threeD ? horizon * captureSphere(sphere, planetAt, starAt) : captureRadius * shadowShape.radius * flatHoleScale
-    settings.captureX = captureX
-    settings.captureY = captureY
+    settings.captureRadius = horizon * captureSphere(sphere, planetAt, starAt)
     // The particles are dragged round by the spin the shadow is drawn for: the same vector, held to the
-    // fastest spin there is, times Frame Drag
+    // fastest spin there is, times Frame Drag, about the axis as it stands in the scene
     const dragShare = spin > 0 ? spin / Math.sqrt(across * across + spinToward * spinToward) * state.frameDrag : 0
-    // The share of spin that lies in the screen sweeps the flat field's near and far particles apart Drag
-    // Sweep times as hard; in 3D the axis stands in space and the drag turns round it as it is
-    const sweep = threeD ? 1 : state.frameDragSweep
-    settings.spinRight = sceneRight * dragShare * sweep
-    settings.spinUp = sceneUp * dragShare * sweep
+    settings.spinRight = sceneRight * dragShare
+    settings.spinUp = sceneUp * dragShare
     settings.spinToward = sceneToward * dragShare
     // The second hole drags the particles round its own spin by the same law
     const secondDrag = companionRadius > 0 ? state.frameDrag : 0
-    settings.companionSpinRight = secondRight * secondDrag * sweep
-    settings.companionSpinUp = secondUp * secondDrag * sweep
+    settings.companionSpinRight = secondRight * secondDrag
+    settings.companionSpinUp = secondUp * secondDrag
     settings.companionSpinToward = secondToward * secondDrag
     // With the feed off the simulation stops collecting light, and old light does not return later
     const ringFed = state.ringEnabled && state.ringFeedEnabled
@@ -1313,8 +1251,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.companionFed = ringFed && state.companionRingFeed > 0 ? 1 : 0
     frame.ringFed = ringFed
     settings.gravityReach = horizon * state.gravityReach
-    settings.holeDepth = state.farZ * state.blackHoleDepth / 100
-    settings.gravityDepth = state.farZ * state.gravityDepth / 100
     settings.lineWidth = state.particleSize
     settings.minLineWidth = state.particleSizeMin
     settings.endFade = state.threeDEndFade
@@ -1332,9 +1268,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.farClock = state.gravityFarClock
     settings.orbitalStrength = state.orbitalStrength
     settings.gravityFalloff = state.gravityFalloff
-    settings.gravityBell = state.gravityDepthBell
     settings.dragFalloff = state.frameDragFalloff
-    settings.dragSight = state.frameDragSight
     // In space the orbital force turns about the line of flight, toward the camera, and the more the hole
     // spins the more about the spin's axis as it stands in the scene, by Swirl Follows Spin, along the
     // spin raised to Follow Curve
@@ -1365,12 +1299,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.magnetLever = state.magnetLever
     settings.magnetHeight = state.magnetHeight
     settings.jetLength = state.jetLength
-    // The equator faces the way the swirl turns about: down the line of flight while the hole stands still
-    // or the scene is flat, the spin's axis as far as the swirl follows it. Its two directions are the
-    // scene's x and y carried there by the shortest turn, so a plane that does not tilt keeps its places
-    const faceX = threeD ? -settings.swirlX : 0
-    const faceY = threeD ? -settings.swirlY : 0
-    const faceZ = threeD ? -settings.swirlZ : 1
+    // The equator faces the way the swirl turns about: down the line of flight while the hole stands still,
+    // the spin's axis as far as the swirl follows it. Its two directions are the scene's x and y carried
+    // there by the shortest turn, so a plane that does not tilt keeps its places
+    const faceX = -settings.swirlX
+    const faceY = -settings.swirlY
+    const faceZ = -settings.swirlZ
     if (faceZ > -0.999999) {
       const fold = 1 / (1 + faceZ)
       equator[0] = 1 - faceX * faceX * fold
@@ -1406,39 +1340,26 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.sizeSpread = state.particleSizeSpread
     settings.rideStretch = state.gridRideStretch
     settings.sheetOrbit = state.gridRideOrbit
-    // Flat, a blast that bears the field (Births Field) shows what lies within its matter front on the screen.
-    // In 3D it shows a sphere round the blast's place, which goes on growing after the front has left the
-    // screen, until it holds the whole field
-    if (threeD) {
+    // A blast that bears the field (Births Field) shows a sphere round the blast's place, which goes on
+    // growing after its matter front has left the screen, until it holds the whole field
+    {
       const front = state.blastBirth >= 0.5 ? blast.matterFront : Infinity
       const revealRadius = explosionReach * front
       const worldPerPixel = pivot / settings.focal
       const blastAside = Math.hypot(hole.x - settings.vanishX, hole.y - settings.vanishY) * worldPerPixel
       const farthest = Math.hypot(blastAside + spawn.radius, Math.max(pivot, state.farZ - pivot))
       settings.revealRadius = revealRadius * worldPerPixel >= farthest ? Infinity : revealRadius
-    } else {
-      settings.revealRadius = blast.reveal >= 1 ? Infinity : explosionReach * blast.reveal
     }
     settings.revealX = hole.x
     settings.revealY = hole.y
     settings.revealFeather = state.revealFeather
     settings.opacityScale = 1
 
-    // How much larger than at the pivot's distance each black hole looks; 0 hides one behind the camera
-    let holeScale = flatHoleScale
-    let companionScale = flatCompanionScale
-    // The centre a pair turns about, on the screen, and how much larger than at the pivot it looks
-    let centreX = hole.x
-    let centreY = hole.y
-    let centreScale = 1
     const composite = frame.composite
     // What the composite pass sees through the camera's turn (the sky, the waves, the ringing oval) and
-    // where a swallowed star's light lands: the pose's own turn in 3D, none straight on
+    // where a swallowed star's light lands: the pose's own turn, none with 3D off
     const seenTurn = composite.turn
-    for (let slot = 0; slot < 9; slot++) seenTurn[slot] = threeD ? pose[slot] : slot % 4 === 0 ? 1 : 0
-    // The flat mode's sky is a backdrop, the 3D camera's a sphere round it; one turns into the other as the
-    // camera eases in
-    composite.skySphere = threeD ? eased : 0
+    for (let slot = 0; slot < 9; slot++) seenTurn[slot] = pose[slot]
     // The particles' tint is measured from the line of flight: the scene's depth seen through that turn
     frame.flightX = seenTurn[2]
     frame.flightY = seenTurn[5]
@@ -1447,19 +1368,27 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.pairLensMain = 0
     composite.pairLensCompanion = 0
     composite.pairNearer = 0
-    // How far each black hole, and the centre they turn about, stand in front of the camera, in units of
-    // the scene
-    let holeAway = pivot
-    let companionAway = pivot
-    let centreAway = pivot
-    if (threeD) {
+    // Where each black hole, and the centre they turn about, stand: on the screen, how much larger than at
+    // the pivot's distance each looks (0 hides one behind the camera), and how far in front of the camera,
+    // in units of the scene
+    let holeX: number
+    let holeY: number
+    let holeScale: number
+    let companionScale: number
+    let centreX: number
+    let centreY: number
+    let centreScale: number
+    let holeAway: number
+    let companionAway: number
+    let centreAway: number
+    {
       // The camera never circles a point nearer than a share of Field Depth (pivot, above), so a black hole
       // at depth 0 still has room around it
       const focal = settings.focal
       const worldPerPixel = pivot / focal
-      // The pair's centre is a place of the scene: where the flat view shows the black hole, as far away
-      // as the pivot. A camera that turns sees it move across the screen as it sees everything else. The
-      // two turn around it in the plane of their orbit, which the camera sees at an angle
+      // The pair's centre is a place of the scene: where the camera at rest shows the black hole, as far
+      // away as the pivot. A camera that turns sees it move across the screen as it sees everything else.
+      // The two turn around it in the plane of their orbit, which the camera sees at an angle
       const pairX = (hole.x - settings.vanishX) * worldPerPixel
       const pairY = (hole.y - settings.vanishY) * worldPerPixel
       const pairZ = pivot
@@ -1490,7 +1419,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       settings.holeX = holeX
       settings.holeY = holeY
       settings.holeDepth = pivot
-      settings.threeD = 1
       settings.cameraYaw = yaw
       settings.cameraPitch = pitch
       settings.cameraRoll = roll
@@ -1531,13 +1459,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTurn[8] = pose[8]
       frame.orbitFocal = focal
       frame.orbitDepth = holeBehind ? -1 : focal / holeScale
-    } else {
-      settings.threeD = 0
-      frame.orbitFocal = 0
-      // Flat, the two stand as far away as the pivot, nearer and farther by their orbit's depth
-      const unit = pairUnit * pivot / settings.focal
-      holeAway = pivot + mainSceneZ * unit
-      companionAway = pivot + companionSceneZ * unit
     }
     // The pull near the horizon, matter born in orbit and the light of a particle's own motion
     // (field_step.ts). Matter in orbit is made anew past its band three times over, past the flight's reach
@@ -1565,14 +1486,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // How fast each hole moves, per 60 Hz frame, from where it stood at the last step; a jump of more than
     // half its radius in a frame (a cut, an anchor moved) is no motion
     {
-      const worldPerPixel = threeD ? pivot / settings.focal : 1
-      const nowX = threeD ? settings.holeWorldX : settings.holeX
-      const nowY = threeD ? settings.holeWorldY : settings.holeY
-      const nowZ = threeD ? settings.holeWorldZ : 0
-      const secondX = threeD ? settings.companionWorldX : settings.companionX
-      const secondY = threeD ? settings.companionWorldY : settings.companionY
-      const secondZ = threeD ? settings.companionWorldZ : 0
-      const moving = holeMotion.stepped && holeMotion.threeD === threeD && frameScale > 0
+      const worldPerPixel = pivot / settings.focal
+      const nowX = settings.holeWorldX
+      const nowY = settings.holeWorldY
+      const nowZ = settings.holeWorldZ
+      const secondX = settings.companionWorldX
+      const secondY = settings.companionWorldY
+      const secondZ = settings.companionWorldZ
+      const moving = holeMotion.stepped && frameScale > 0
       const most = 0.5 * horizon * worldPerPixel * frameScale
       let vx = moving ? nowX - holeMotion.x : 0
       let vy = moving ? nowY - holeMotion.y : 0
@@ -1590,7 +1511,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       settings.companionVelZ = vz / Math.max(frameScale, 1e-6)
       if (frameScale > 0) {
         holeMotion.stepped = true
-        holeMotion.threeD = threeD
         holeMotion.x = nowX
         holeMotion.y = nowY
         holeMotion.z = nowZ
@@ -1619,12 +1539,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       waveLensCompanion = behind < 0 ? waveShare : 0
       waveLensMain = behind > 0 ? waveShare : 0
     }
-    // In 3D what stands nearer the camera than the nearer black hole is in front of the holes: its light
-    // comes straight to the camera, neither bent by the lens nor covered by a shadow, and the renderer draws
-    // it into layers of its own. Something between two holes is behind the nearer alone. The flat law takes
-    // whatever covers the hole at any depth, so it has no front, nor has a hole not there or behind the camera
+    // What stands nearer the camera than the nearer black hole is in front of the holes: its light comes
+    // straight to the camera, neither bent by the lens nor covered by a shadow, and the renderer draws it
+    // into layers of its own. Something between two holes is behind the nearer alone. A hole not there or
+    // behind the camera has no front
     let frontAway = 0
-    if (threeD && horizon > 0 && holeAway > NEAR_DEPTH) {
+    if (horizon > 0 && holeAway > NEAR_DEPTH) {
       const nearest = companionRadius > 0 && companionAway > NEAR_DEPTH ? Math.min(holeAway, companionAway) : holeAway
       frontAway = nearest * settings.focal / pivot
     }
@@ -1682,10 +1602,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
 
     // The space sheet is a piece of the main hole's equator. It is laid out here, before the particles are
-    // stepped, because Particles on Sheet draws them on it. In 3D it is seen by the scene's own camera, as
-    // the particles are; the flat mode sees it through a camera of its own, tipped by Sheet Tilt. Either way
-    // its well's bottom is on the hole. While the 3D camera eases in, the sheet's pose turns from the one to
-    // the other with it, the bottom kept on the hole
+    // stepped, because Particles on Sheet draws them on it. It is seen through a pose of the scene's camera:
+    // in 3D the camera's own, as the particles are; with 3D off the camera at rest turned about the hole by
+    // Sheet Tilt, so the sheet is seen at a slant under a field seen straight on. Its well's bottom is on the
+    // hole
     const grid = frame.grid
     const onSheet = state.gridRide > 0 && horizon > 0
     // A planet lighter than the hole dents the sheet as a hole that many times smaller would, which is the well
@@ -1698,55 +1618,35 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // and so do Sheet Marks
     const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || (state.fieldLines > 0 && state.magnet > 0)
     if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
-      const shared = threeD ? eased : 0
+      const worldPerPixel = pivot / settings.focal
       // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
       grid.shape = state.gridWellShape
       grid.wellWidth = wellWidth
       shapeWell(state.gridWellShape, state.gridSpan * Math.max(viewportWidth, viewportHeight) / Math.max(horizon * holeScale * wellWidth, 0.000001))
-      // Wave Turn: the second hole along its orbit laid flat onto each layout's plane, the flat one the
-      // scene's x and y, the 3D one the equator
+      // Wave Turn: the second hole along its orbit laid flat onto the equator
       const orbitShare = companionRadius > 0 ? state.gridWaveOrbit : 0
-      if (shared < 1) {
-        let orbitX = 0
-        let orbitY = 0
-        if (orbitShare > 0) {
-          orbitOnSheet(pairPlane, pair.phase, 0, 0, 1, turned)
-          orbitX = turned[0]
-          orbitY = turned[1]
-        }
-        // Well Width draws the main well as a hole that many times larger would dent it, its depth still in the
-        // hole's own radii
-        layFlatSheet(
-          state.gridTilt, state.gridDepth / wellWidth, viewportWidth, viewportHeight, holeX, holeY, horizon * holeScale * wellWidth,
-          settings.companionX, settings.companionY, companionRadius * companionScale, centreX, centreY, pair.mergedPhase,
-          state.gridDistance, state.gridNear, orbitX, orbitY, state.gridLift, state.gridWell2Bottom, wellStar
-        )
+      let orbitX = 0
+      let orbitY = 0
+      if (orbitShare > 0) {
+        orbitOnSheet(pairPlane, pair.phase, equator[6], equator[7], equator[8], turned)
+        orbitX = turned[0] * equator[0] + turned[1] * equator[1] + turned[2] * equator[2]
+        orbitY = turned[0] * equator[3] + turned[1] * equator[4] + turned[2] * equator[5]
       }
-      if (shared > 0) {
-        const worldPerPixel = pivot / settings.focal
-        // The line the two stood on as they became one, in the scene
-        const ringCos = Math.cos(pair.mergedPhase)
-        const ringSin = Math.sin(pair.mergedPhase)
-        let orbitX = 0
-        let orbitY = 0
-        if (orbitShare > 0) {
-          orbitOnSheet(pairPlane, pair.phase, equator[6], equator[7], equator[8], turned)
-          orbitX = turned[0] * equator[0] + turned[1] * equator[1] + turned[2] * equator[2]
-          orbitY = turned[0] * equator[3] + turned[1] * equator[4] + turned[2] * equator[5]
-        }
-        laySpaceSheet(
-          pose, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, NEAR_DEPTH, equator,
-          settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth / wellWidth,
-          settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
-          (hole.x - settings.vanishX) * worldPerPixel, (hole.y - settings.vanishY) * worldPerPixel, pivot,
-          pairPlane[0] * ringCos + pairPlane[3] * ringSin, pairPlane[1] * ringCos + pairPlane[4] * ringSin,
-          pairPlane[2] * ringCos + pairPlane[5] * ringSin, orbitX, orbitY, state.gridLift, state.gridWell2Bottom, wellStar
-        )
-      }
-      placeSheet(
-        grid, shared, equator, state.gridCell / 100 * shortSide, viewportWidth, viewportHeight, state.gridSpan, state.gridFade,
-        holeX, holeY, orbitShare, state.gridEaseTurn
+      // The line the two stood on as they became one, in the scene
+      const ringCos = Math.cos(pair.mergedPhase)
+      const ringSin = Math.sin(pair.mergedPhase)
+      tiltedPose(state.gridTilt, pivot, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, sheetPose)
+      // Well Width draws the main well as a hole that many times larger would dent it, its depth still in the
+      // hole's own radii
+      laySheet(
+        grid, sheetSeen, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, NEAR_DEPTH, equator,
+        settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth / wellWidth,
+        settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
+        (hole.x - settings.vanishX) * worldPerPixel, (hole.y - settings.vanishY) * worldPerPixel, pivot,
+        pairPlane[0] * ringCos + pairPlane[3] * ringSin, pairPlane[1] * ringCos + pairPlane[4] * ringSin,
+        pairPlane[2] * ringCos + pairPlane[5] * ringSin, orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar
       )
+      placeSheet(grid, equator, state.gridCell / 100 * shortSide, viewportWidth, viewportHeight, state.gridSpan, state.gridFade)
       grid.waveLift = state.gridWaveLift
     }
     // Particles on Sheet: that share of the field lives on the sheet (stepSheet in field_step.ts), and the
@@ -1809,7 +1709,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       view.moveRight = settings.cameraMoveRight
       view.moveUp = settings.cameraMoveUp
       view.moveIn = settings.cameraMoveIn
-      view.stepped = threeD
+      view.stepped = true
       // The orbiting stars circle the hole at its full size and light up as it forms. The renderer keeps
       // the stretches they fly and draws the traces from them, around the hole as it is this frame
       orbitTuning.sizeSpread = state.orbitSizeSpread
@@ -1940,27 +1840,21 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
       flow.depth = seenScale > 0 ? settings.focal / seenScale : -1
       // Particles on Sheet lays the flow from its place in the scene: where its centre stands from the main
-      // hole in the equator, CSS pixels at the hole's distance. Flat, the scene is seen straight on and that
-      // place is the one on the screen
+      // hole in the equator, CSS pixels at the hole's distance
       if (settings.ride > 0) {
-        let offX = flow.x - holeX
-        let offY = flow.y - holeY
-        let offZ = 0
-        if (threeD) {
-          const worldPerPixel = pivot / settings.focal
-          const pairX = (hole.x - settings.vanishX) * worldPerPixel
-          const pairY = (hole.y - settings.vanishY) * worldPerPixel
-          const toward = around <= -1 ? 0 : around <= 0 ? around + 1 : around
-          const fromX = around <= 0 ? settings.holeWorldX : pairX
-          const fromY = around <= 0 ? settings.holeWorldY : pairY
-          const fromZ = around <= 0 ? settings.holeWorldZ : pivot
-          const toX = around <= 0 ? pairX : settings.companionWorldX
-          const toY = around <= 0 ? pairY : settings.companionWorldY
-          const toZ = around <= 0 ? pivot : settings.companionWorldZ
-          offX = (fromX + (toX - fromX) * toward - settings.holeWorldX) / worldPerPixel
-          offY = (fromY + (toY - fromY) * toward - settings.holeWorldY) / worldPerPixel
-          offZ = (fromZ + (toZ - fromZ) * toward - settings.holeWorldZ) / worldPerPixel
-        }
+        const worldPerPixel = pivot / settings.focal
+        const pairX = (hole.x - settings.vanishX) * worldPerPixel
+        const pairY = (hole.y - settings.vanishY) * worldPerPixel
+        const toward = around <= -1 ? 0 : around <= 0 ? around + 1 : around
+        const fromX = around <= 0 ? settings.holeWorldX : pairX
+        const fromY = around <= 0 ? settings.holeWorldY : pairY
+        const fromZ = around <= 0 ? settings.holeWorldZ : pivot
+        const toX = around <= 0 ? pairX : settings.companionWorldX
+        const toY = around <= 0 ? pairY : settings.companionWorldY
+        const toZ = around <= 0 ? pivot : settings.companionWorldZ
+        const offX = (fromX + (toX - fromX) * toward - settings.holeWorldX) / worldPerPixel
+        const offY = (fromY + (toY - fromY) * toward - settings.holeWorldY) / worldPerPixel
+        const offZ = (fromZ + (toZ - fromZ) * toward - settings.holeWorldZ) / worldPerPixel
         flow.plane[3] = equator[0] * offX + equator[1] * offY + equator[2] * offZ
         flow.plane[7] = equator[3] * offX + equator[4] * offY + equator[5] * offZ
         flow.plane[11] = equator[6] * offX + equator[7] * offY + equator[8] * offZ
@@ -2203,7 +2097,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         const length = Math.sqrt(seenRight * seenRight + seenUp * seenUp + seenToward * seenToward)
         composite.companionGridTilt = companionSpinTilt
         composite.companionGridAxis = companionSpinAxis
-        composite.companionGridTurn = meridianLongitude(pose, threeD, seenRight / length, seenUp / length, seenToward / length, companionSpinAxis) - companionTurned
+        composite.companionGridTurn = meridianLongitude(pose, seenRight / length, seenUp / length, seenToward / length, companionSpinAxis) - companionTurned
       } else {
         composite.companionGridTilt = composite.horizonTilt
         composite.companionGridAxis = horizonAxis
@@ -2421,17 +2315,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.starNeighbors = state.starsNeighbors
     composite.starCellWarp = state.starsCellWarp
     composite.starSkyEven = state.starsSkyEven
-    // The sky's centre, its sphere and how the flat backdrop turns into it
+    // The sky's centre and its sphere
     composite.skyCenter = state.skyCenter
     composite.skyVanishX = settings.vanishX
     composite.skyVanishY = settings.vanishY
     composite.skySize = state.skySize
-    composite.skyBend = state.skyEaseBend
-    // The eye moved beside the screen sees the far sky slide the other way to the near globe, which it sees
-    // from that side: the sky is read that far the way the eye went, so it moves the other way
-    const skySlide = reducedMotion ? 0 : state.skyParallax * shortSide
-    composite.skyShiftX = -from.tilt.x * skySlide
-    composite.skyShiftY = from.tilt.y * skySlide
     composite.starFlare = state.starFlare
     composite.nebula = state.skyLight * state.nebula
     // The cosmic web is part of the sky too
@@ -2467,8 +2355,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.nebulaContrast = state.nebulaContrast
     composite.nebulaGrain = state.nebulaGrain
     // The clouds are read further along the way opposite to their drift; the screen's y runs down
-    composite.nebulaDriftX = -state.nebulaDrift * Math.cos(state.nebulaDriftAngle * DEGREE)
-    composite.nebulaDriftY = state.nebulaDrift * Math.sin(state.nebulaDriftAngle * DEGREE)
     composite.nebulaPatch = state.nebulaPatch
     composite.nebulaPatchShare = state.nebulaPatchShare
     composite.nebulaPatchSoftness = state.nebulaPatchSoftness
@@ -2479,14 +2365,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.nebulaRoughness = state.nebulaRoughness
     composite.nebulaCurlSize = state.nebulaCurlSize
     composite.nebulaGrainSize = state.nebulaGrainSize
-    // The 3D sky's clouds are read further along through space by the drift, along the scene's own right and
-    // down or, by Drift Follows Camera, along the camera's, kept as the way they have come so the camera's
-    // turn moves them on from where they are
+    // The sky's clouds are read further along through space by the drift, CSS pixels a second, along the
+    // scene's own right and down or, by Drift Follows Camera, along the camera's, kept as the way they have
+    // come so the camera's turn moves them on from where they are
+    const driftX = -state.nebulaDrift * Math.cos(state.nebulaDriftAngle * DEGREE)
+    const driftY = state.nebulaDrift * Math.sin(state.nebulaDriftAngle * DEGREE)
     const driftFollow = state.nebulaDriftFollow
     const driftTurn = composite.turn
-    nebulaSpace[0] += (composite.nebulaDriftX * (1 - driftFollow + driftFollow * driftTurn[0]) + composite.nebulaDriftY * driftFollow * driftTurn[3]) * dt
-    nebulaSpace[1] += (composite.nebulaDriftX * driftFollow * driftTurn[1] + composite.nebulaDriftY * (1 - driftFollow + driftFollow * driftTurn[4])) * dt
-    nebulaSpace[2] += (composite.nebulaDriftX * driftFollow * driftTurn[2] + composite.nebulaDriftY * driftFollow * driftTurn[5]) * dt
+    nebulaSpace[0] += (driftX * (1 - driftFollow + driftFollow * driftTurn[0]) + driftY * driftFollow * driftTurn[3]) * dt
+    nebulaSpace[1] += (driftX * driftFollow * driftTurn[1] + driftY * (1 - driftFollow + driftFollow * driftTurn[4])) * dt
+    nebulaSpace[2] += (driftX * driftFollow * driftTurn[2] + driftY * driftFollow * driftTurn[5]) * dt
     composite.nebulaSpaceX = nebulaSpace[0]
     composite.nebulaSpaceY = nebulaSpace[1]
     composite.nebulaSpaceZ = nebulaSpace[2]
@@ -2720,35 +2608,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     layMarks(frame.marks, state, grid, marksView)
     if (state.gridSheet > 0 || (settings.ride > 0 && state.gridRideWave > 0) || state.gridFrontPhotons > 0 || state.gridBeams > 0 || ring.brightness > 0 || marked) waveSheet(grid, composite)
 
-    // The lattice stands in the scene around the black hole and is seen by the 3D camera, or straight on
-    // in the flat mode. Its cells are counted in the hole's full radius, so it is there before the hole
-    // forms; the pull grows with the hole
+    // The lattice stands in the scene around the black hole and is seen by the camera. Its cells are counted
+    // in the hole's full radius, so it is there before the hole forms; the pull grows with the hole
     const lattice = frame.lattice
     lattice.brightness = state.gridLattice
     if (state.gridLattice > 0) {
       const worldPerPixel = pivot / settings.focal
-      const latticeTurn = lattice.turn
-      if (threeD) {
-        latticeTurn.set(pose)
-        lattice.holeX = settings.holeWorldX
-        lattice.holeY = settings.holeWorldY
-        lattice.holeZ = settings.holeWorldZ
-        lattice.companionX = settings.companionWorldX
-        lattice.companionY = settings.companionWorldY
-        lattice.companionZ = settings.companionWorldZ
-      } else {
-        latticeTurn.fill(0)
-        latticeTurn[0] = 1
-        latticeTurn[4] = 1
-        latticeTurn[8] = 1
-        latticeTurn[11] = pivot
-        lattice.holeX = (holeX - settings.vanishX) * worldPerPixel
-        lattice.holeY = (holeY - settings.vanishY) * worldPerPixel
-        lattice.holeZ = pivot
-        lattice.companionX = (settings.companionX - settings.vanishX) * worldPerPixel
-        lattice.companionY = (settings.companionY - settings.vanishY) * worldPerPixel
-        lattice.companionZ = pivot
-      }
+      lattice.turn.set(pose)
+      lattice.holeX = settings.holeWorldX
+      lattice.holeY = settings.holeWorldY
+      lattice.holeZ = settings.holeWorldZ
+      lattice.companionX = settings.companionWorldX
+      lattice.companionY = settings.companionWorldY
+      lattice.companionZ = settings.companionWorldZ
       // With no black hole the cells are measured from a shadow that is a share of the short side
       const unit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * worldPerPixel
       lattice.cell = state.gridLatticeCell * unit

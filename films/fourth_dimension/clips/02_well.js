@@ -74,7 +74,6 @@ film({
     gridLatticeCell: 1.6,
     gridLatticeWarp: 0,
     gridLatticeLine: 2,
-    threeDEase: 2.6,
     cameraYaw: 0,
     cameraPitch: 0
   }
@@ -481,7 +480,7 @@ shot('we are that creature', () => {
   // It gets its third dimension back: the camera swings off the line of flight and the grid is a lattice
   at(Math.max(tWe + heard('we', 'three', 3) - 1.3, tWe + FLAT + 0.05), () => {
     // The swing of the camera is a cut for the trails: streaked, every particle near the hole would cross the frame
-    set({ threeD: true, cameraCutTurn: 0, speedGlowKnee: 0.15, gravityDepth: 18, depthFade: 1, minOpacity: 0.02, particleSize: 3, particleSizeMin: 0.3 })
+    set({ threeD: true, cameraCutTurn: 0, speedGlowKnee: 0.15, depthFade: 1, minOpacity: 0.02, particleSize: 3, particleSizeMin: 0.3 })
     // In space nothing swings the matter round: it falls toward the hole from every side, along the lines
     // the lattice is about to be drawn in by
     to({ cameraYaw: 30, cameraPitch: 16, gridLattice: 1, ...FALLING }, 2.8)

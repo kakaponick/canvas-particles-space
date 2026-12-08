@@ -52,7 +52,7 @@ Sources: light 2.3; `docs/scene.md`, "The image".
 
 - **Now.** The layer behind the holes is read along the bent ray as sky infinitely far away. Ray Image
   draws matter within Image Reach (6 radii) at its primary image, from a table of the Schwarzschild ray; a
-  spinning hole borrows that table; the flat mode has none. There is no second image: the far side of a
+  spinning hole borrows that table. There is no second image: the far side of a
   disc of particles does not show under the shadow. A stroke the rays tear is dropped by two numbers
   written in (`rayTorn`).
 - **Target, in two steps.**

@@ -1,5 +1,5 @@
 // The picture: the stroke a particle that moved draws this frame (field_step.ts joins it). seenStroke is
-// how the 3D camera sees a move, through its pose now and in the frame before; stroke gives the move its
+// how the camera sees a move, through its pose now and in the frame before; stroke gives the move its
 // width and its opacity by its own speed on the screen, lays what lives on the sheet on the surface
 // (RIDE_GLSL of sheet_glsl.ts), cuts it to the picture and sorts it into the layer in front of the
 // holes or behind them (BEHIND_GLSL). Both take what the particle's loop hands on, Stepped of step_record.ts
@@ -7,7 +7,7 @@
 export const STROKE_GLSL = `  // A stroke is cut to the picture and at least this margin round it, in CSS pixels, wide enough to hide
   // its ends
   const float MIN_CLIP_MARGIN = 4.0;
-  // Strokes are cut where they pass this close in front of the 3D camera, in scene units
+  // Strokes are cut where they pass this close in front of the camera, in scene units
   const float NEAR = 1.0;
 
   // Whether a stroke from "start" to "end" on the screen lies off the picture past one of its edges, by the
@@ -20,7 +20,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     return most.x < -margin || most.y < -margin || least.x > s_width + margin || least.y > s_height + margin;
   }
 
-  // How the 3D camera sees a particle that went from "from" to "at" in this step: its stroke from where it
+  // How the camera sees a particle that went from "from" to "at" in this step: its stroke from where it
   // stood, through the camera of the frame before, to where it stands, through this one, cut where it
   // crosses the near plane; and its own move on the screen, from "ownFrom" to where it stands, both through
   // the camera of this frame, so a camera that turns or moves lights nothing that stands still (where either
@@ -78,7 +78,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
   // hole's equator ("inFrom", "inTo"), as far as it rides there. "own" is how far the particle itself moved
   // on the screen, whatever the camera did, and "fromBlast" its distance from the blast, both in CSS pixels;
   // its light comes shifted by the doublings its loop found. An end of a stroke nearer
-  // the camera than the nearer black hole (s_frontAway, 0 in the flat mode) is in front of the holes, and
+  // the camera than the nearer black hole (s_frontAway, 0 with no hole or a hole behind the camera) is in front of the holes, and
   // within Front Depth behind that it stays in front while the share seen through the lens there is below
   // the particle's own (ownShare). The renderer draws what is in front into the layer the lens does not
   // bend: the opacity is written below 0 when the start is in front, and a stroke whose two ends are on two
@@ -148,7 +148,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         float laid = length(end - start);
         if (s_rideStretch > 0.0 && laid != flown) opacity *= pow(min(flown, laid) / max(max(flown, laid), 0.000001), s_rideStretch);
         // A ridden stroke stands as far away as laidOn sets it
-        away = vec2(mix(away.x, mix(away.x, laidFrom.z, u_ride_shared), shareFrom), mix(away.y, mix(away.y, laidTo.z, u_ride_shared), shareTo));
+        away = vec2(mix(away.x, laidFrom.z, shareFrom), mix(away.y, laidTo.z, shareTo));
         // Both ends of a ridden stroke are seen through the sheet as it lies now, so its length is the move
         own = mix(own, length(sheetScreen(laidTo) - sheetScreen(laidFrom)), 0.5 * (shareFrom + shareTo));
       }

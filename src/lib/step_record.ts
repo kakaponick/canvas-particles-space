@@ -106,8 +106,7 @@ ${KINDS_GLSL}
   // draws its stroke (stroke)
   struct Stepped {
     // What became of the particle this step: 0 it flies on, 1 it left the field and is made anew, 2 a horizon
-    // took it and it is made anew outside that horizon. The horizon: in the flat step a circle on the screen,
-    // its centre from the vanishing point and its radius in CSS pixels; in space a sphere, in scene units
+    // took it and it is made anew outside that horizon. The horizon is a sphere, in scene units
     int reborn;
     vec3 horizonAt;
     float horizonRadius;

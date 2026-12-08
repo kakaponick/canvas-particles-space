@@ -139,13 +139,10 @@ ${declareRows(SHOW_ROWS)}
   uniform vec2 u_gravityWaveCenter;     // where the wave left from
 ${declareRows(WAVES_ROWS)}
   uniform vec2 u_pair;           // the centre the two black holes turn around
-  uniform vec3 u_turnRight;      // the 3D camera's turn, row by row: where its right,
+  uniform vec3 u_turnRight;      // the camera's turn, row by row: where its right,
   uniform vec3 u_turnDown;       // its down
-  uniform vec3 u_turnAhead;      // and its line of sight point in the scene; the scene's own axes in the flat view
-  uniform float u_skySphere;     // how far the sky has turned from the flat mode's backdrop (0) to the sphere round the 3D camera (1)
+  uniform vec3 u_turnAhead;      // and its line of sight point in the scene; the scene's own axes with 3D off
 ${declareRows(SKY_ROWS)}
-  uniform float u_skyBend;       // while 3D eases in, the share by which the flat backdrop is read where the camera's ray meets the plane ahead rather than on the screen
-  uniform vec2 u_skyShift;       // CSS pixels the flat backdrop is read away from its place, as the viewer's tilt slides it (Tilt Parallax)
   uniform float u_backgroundStars;
   uniform float u_starCell;        // CSS pixels per background-star cell
   uniform float u_starDensity;     // share of cells holding a star
@@ -181,8 +178,7 @@ ${declareRows(GRID_ROWS)}
   uniform vec3 u_nebulaColor;
   uniform vec3 u_nebulaColorDeep;
   uniform vec3 u_nebulaColorCore;
-  uniform vec2 u_nebulaDrift;      // CSS pixels a second the clouds are read further along, so they drift the other way
-  uniform vec3 u_nebulaSpace;      // the 3D sky's clouds: CSS pixels of space they have been read further along so far
+  uniform vec3 u_nebulaSpace;      // the sky's clouds: CSS pixels of space they have been read further along so far
   uniform float u_gridPull;        // how far the Lensed Grid is drawn in towards the hole, the Pull; 0 leaves it flat
   uniform vec3 u_gridColor;        // colour of its lines
 

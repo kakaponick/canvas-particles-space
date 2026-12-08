@@ -58,7 +58,7 @@ film({
   size: '1080p', fps: 60, seed: 77, warmup: 8,
   settings: {
     // 3D from the first frame, looking along the flight with the camera well out from the pair
-    threeD: true, threeDEase: 0, cameraYaw: 0, cameraPitch: 10, cameraFloat: 0.5, cameraBank: 0.14,
+    threeD: true, cameraYaw: 0, cameraPitch: 10, cameraFloat: 0.5, cameraBank: 0.14,
     cameraZoom: 1, cameraPair: 0, cameraMoveIn: 0,
     // The pair: equal holes on a tilted orbit; the plane precesses with the spins
     blackHoleSize: SIZE, companionSize: 1, companionDistance: D0, companionSpeed: 1.2, companionTilt: 62,

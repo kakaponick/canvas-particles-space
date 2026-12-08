@@ -197,8 +197,8 @@ export interface FlowSettings {
   // by, and in 3D the shares of the hole's distance a stroke starts to fade at and is gone at
   style: Float32Array
   // Where the camera sends the flow's own three directions, three numbers each: the two that span its
-  // plane (its x and y, y down the screen as the scene's is) and the one the plane faces. Straight on, in
-  // the flat mode, they are the directions themselves
+  // plane (its x and y, y down the screen as the scene's is) and the one the plane faces. Straight on, with
+  // 3D off, they are the directions themselves
   turn: Float32Array
   // Particles on Sheet: where a place of the flow (its own three directions) falls in the main hole's
   // equator, row by row: along its first direction, its second and the height off it, each with where the

@@ -70,14 +70,14 @@ export default function bodies ({ law }, m) {
     }
   })
 
-  law('A neutron star takes matter at its surface: 3 r_s out where its rim is seen sqrt(2) shadow radii out, and at the rim in the flat mode', t => {
+  law('A neutron star takes matter at its surface: 3 r_s out where its rim is seen sqrt(2) shadow radii out, and the title\'s dust at the rim', t => {
     const rim = starRim(Math.SQRT2, 0)
     t.is('the rim of Star Surface sqrt(2) with no ball drawn, shadow radii', rim, Math.SQRT2)
     t.within('the radius of its surface, r_s', starRadius(rim) * SHADOW_RADII, 3, 1e-12)
     // The horizon's own sphere at Event Horizon 1, the least a horizon takes at
     const horizon = LEAST_CAPTURE / SHADOW_RADII
     t.within('the sphere the field is taken at in 3D, r_s', captureSphere(horizon, 0, starRadius(rim)) * SHADOW_RADII, 3, 1e-12)
-    t.is('the circle the flat mode takes it at, shadow radii', captureCircle(1, 0, rim), Math.SQRT2)
+    t.is('the circle on the picture the title\'s dust is taken at, shadow radii', captureCircle(1, 0, rim), Math.SQRT2)
     // A star that is drawn is as wide as the shadow at least: its surface on the photon sphere
     t.is('the rim of a drawn star with Star Surface 0', starRim(0, 1), 1)
     t.within('the radius of that surface, r_s', starRadius(starRim(0, 1)) * SHADOW_RADII, 1.5, 1e-12)
@@ -85,9 +85,9 @@ export default function bodies ({ law }, m) {
     t.is('the rim of Star Surface 0.5 with no ball', starRim(0.5, 0), 0)
     t.is('the radius of no star', starRadius(0), 0)
     t.within('the sphere with no star and no planet, r_s', captureSphere(horizon, 0, starRadius(0)) * SHADOW_RADII, LEAST_CAPTURE, 1e-12)
-    // A planet's surface is its own radius in both modes
+    // A planet's surface is its own radius, in space and on the picture
     t.is('the sphere a planet of Planet Surface 1.5 takes at, shadow radii', captureSphere(horizon, planetRadius(1, 1.5), 0), 1.5)
-    t.is('the circle it takes at in the flat mode', captureCircle(1, planetRadius(1, 1.5), 0), 1.5)
+    t.is('the circle the title\'s dust is taken at', captureCircle(1, planetRadius(1, 1.5), 0), 1.5)
   })
 
   law('The sheet under a planet is the well of its mass: as deep as that mass slows time there, and flat at none', t => {
@@ -182,8 +182,8 @@ export default function bodies ({ law }, m) {
     t.within('where the ray that grazes it is seen, shadow radii', deep / Math.sqrt(1 - 1 / deep) / SHADOW_RADII, 1.4, 1e-12)
     const space = frameOf(m, STAR)
     t.within('the sphere the step takes matter at in 3D, in the shadow\'s radii', space.step.captureRadius / space.step.holeRadius, radius, 1e-12)
-    const flat = frameOf(m, { ...STAR, threeD: false }, { frames: 120 })
-    t.within('the circle the flat step takes it at, in the shadow\'s radii', flat.step.captureRadius / flat.step.holeRadius, 1.4, 1e-9)
+    const atRest = frameOf(m, { ...STAR, threeD: false }, { frames: 120 })
+    t.within('the sphere it takes matter at with 3D off, the same', atRest.step.captureRadius / atRest.step.holeRadius, radius, 1e-12)
     // With no star the horizon's own sphere, which matter flew on to through the star before
     const hole = frameOf(m, STRAIGHT)
     t.within('the sphere with no star, r_s', hole.step.captureRadius / hole.step.holeRadius * SHADOW_RADII, LEAST_CAPTURE, 1e-12)

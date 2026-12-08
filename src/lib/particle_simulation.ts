@@ -40,7 +40,7 @@ export interface ShapeStep {
   stir: number
   stirRate: number
   timeBefore: number
-  // In 3D, how far it turns to face the camera
+  // How far it turns to face the camera as the camera stands (nothing with 3D off, where the camera does not turn)
   face: number
   // Its depth as a share of the black hole's; how far a particle's circle and its pace spread round Stir
   // and Stir Rate, as shares of them; the share of the particles that circle clockwise on the screen
@@ -107,7 +107,7 @@ export interface ParticleField {
   // Inertia is above 0
   vx: Float32Array
   vy: Float32Array
-  // The same along the depth, which only the 3D loop pulls
+  // The same along the depth
   vz: Float32Array
 }
 
@@ -141,26 +141,22 @@ export interface StepSettings {
   // share Field At Hole gives
   vanishX: number
   vanishY: number
-  // Black hole on screen; NaN coordinates or a zero radius mean there is none. The radius sets
-  // the strength of gravity; particles closer than the capture radius are recycled
+  // Black hole on screen, where the camera sees it, and its shadow's radius there: a zero radius means there
+  // is none. The radius sets the strength of gravity; particles closer than the capture radius are recycled
   holeX: number
   holeY: number
   holeRadius: number
   // The mass of what stands at the main hole as a share of a hole's that size: 1, or a planet's own
   holeMass: number
   captureRadius: number
-  // Centre of the capture circle: the hole's, except that a spinning hole's shadow, which the particles
-  // vanish into, stands off to one side of it
-  captureX: number
-  captureY: number
   // The hole's spin, a/M, as a vector: to the right on screen, up, and toward the camera, times the Frame
   // Drag setting. Space near the hole turns about it and carries the particles round (spaceTurn in
   // field_step.ts); all zero is a hole that does not spin, or one that does not drag
   spinRight: number
   spinUp: number
   spinToward: number
-  // A second black hole on screen: its radius sets the strength of its gravity, and particles closer
-  // than its capture radius are recycled. A zero radius means there is none
+  // A second black hole, where the camera sees it: its radius sets the strength of its gravity, and particles
+  // closer than its capture radius are recycled. A zero radius means there is none
   companionX: number
   companionY: number
   companionRadius: number
@@ -179,10 +175,8 @@ export interface StepSettings {
   ringSkimReach: number
   ringSkimEnergy: number
   gravityReach: number
-  // Depth of the plane where the black hole pulls hardest
+  // The depth of the point the camera circles, on the line of flight at the black hole's depth
   holeDepth: number
-  // Scale of the depth band the black hole pulls in; gravity ends two scales away from its plane
-  gravityDepth: number
   // Stroke width of the nearest particles, in CSS pixels, and of the farthest: the far end of the field is
   // drawn this wide
   lineWidth: number
@@ -191,18 +185,14 @@ export interface StepSettings {
   // the scene works out from Gravity and the hole's size; the orbital force as a share of it
   gravityStrength: number
   orbitalStrength: number
-  // The power of the distance the pull falls by (2 is Newton's inverse square), and the power of the bell
-  // of the flat step's depth band (3: (1 - u^2 / 4)^3; 0 a band with hard edges)
+  // The power of the distance the pull falls by (2 is Newton's inverse square)
   gravityFalloff: number
-  gravityBell: number
   // How many powers of the distance faster than nature's 1 / r^3 the turn of space round a spinning hole
-  // falls, and, in the flat step, the share of that turn along the line of sight that spin lying in the
-  // screen gives (1 is the turn of space about the axis; 0 none)
+  // falls
   dragFalloff: number
-  dragSight: number
   // The axis the orbital force turns a particle about in space, a unit vector in the scene's axes (x right,
-  // y down, z away from the flat camera): (0, 0, -1) is the line of flight, toward the camera, and the
-  // spin's axis takes over from it by Swirl Follows Spin. The flat step turns about the line of flight
+  // y down, z away from the camera at rest): (0, 0, -1) is the line of flight, toward the camera, and the
+  // spin's axis takes over from it by Swirl Follows Spin
   swirlX: number
   swirlY: number
   swirlZ: number
@@ -251,19 +241,17 @@ export interface StepSettings {
   // Particles on Sheet: a particle's speed round the hole at its birth on the sheet, as a share of a
   // circular orbit's there (Sheet Orbit)
   sheetOrbit: number
-  // Only particles within this distance of the explosion are drawn (the blast's matter front): on the screen in
-  // the flat step, in space from the blast's place at the hole's depth in the 3D one, in CSS pixels there
+  // Only particles within this distance of the explosion are drawn (the blast's matter front): in space from
+  // the blast's place at the hole's depth, in CSS pixels there
   revealRadius: number
   revealX: number
   revealY: number
   revealFeather: number
   opacityScale: number
-  // 1 steps the field in three dimensions (stepSpace in field_step.ts), 0 with the flat step. The
-  // rest is read by the step in space alone: the two black holes in scene units, and the camera turned around
-  // the point at holeDepth on the line of flight, in radians, now and in the frame before (where a stroke
-  // starts), then where it stands and looks beyond that circle (cameraPose): its roll and the turn of its
-  // head, in radians, and its move right, up and in, in scene units, now and in the frame before
-  threeD: number
+  // The two black holes in scene units, and the camera turned around the point at holeDepth on the line of
+  // flight, in radians, now and in the frame before (where a stroke starts), then where it stands and looks
+  // beyond that circle (cameraPose): its roll and the turn of its head, in radians, and its move right, up
+  // and in, in scene units, now and in the frame before. With 3D off all of the camera's are 0
   holeWorldX: number
   holeWorldY: number
   holeWorldZ: number
@@ -286,18 +274,18 @@ export interface StepSettings {
   cameraMoveRightFrom: number
   cameraMoveUpFrom: number
   cameraMoveInFrom: number
-  // Seen from the side, the 3D column fades over this share of Field Depth at both of its ends, so the
+  // Seen from the side, the column fades over this share of Field Depth at both of its ends, so the
   // place particles are born and the place they leave are not hard edges
   endFade: number
-  // In 3D, how far in front of the camera the nearer black hole stands, in CSS pixels seen straight on (scene
+  // How far in front of the camera the nearer black hole stands, in CSS pixels seen straight on (scene
   // units over the scene units in a CSS pixel at the pivot's distance): a stroke nearer than that is in
   // front of the holes and is drawn into the layer the lens does not bend. 0 while nothing can be in front
-  // (the flat mode, no hole, a hole behind the camera)
+  // (no hole, a hole behind the camera)
   frontAway: number
   // How deep behind that, in the same measure, a stroke passes from in front to behind (Front Depth): the
   // share of it seen through the lens grows over this depth. 0 is a hard plane
   frontDepth: number
-  // The radii of the two shadows on the screen in 3D, CSS pixels round holeX, holeY and companionX,
+  // The radii of the two shadows on the screen, CSS pixels round holeX, holeY and companionX,
   // companionY (0 for a hole not there): what lies behind the holes and is seen within one is the lens's
   holeSeen: number
   companionSeen: number
@@ -356,8 +344,7 @@ export interface StepSettings {
   // Whether the field has had matter in orbit since it was last emptied (1) or never (0): a share born in
   // orbit, a torn star's debris. With none there is no gas, and its map is not made
   gasMatter: number
-  // How fast the two holes move, which matter born round them moves with: in space scene units per 60 Hz
-  // frame, flat CSS pixels on the screen per 60 Hz frame
+  // How fast the two holes move, which matter born round them moves with, in scene units per 60 Hz frame
   holeVelX: number
   holeVelY: number
   holeVelZ: number
@@ -510,8 +497,6 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     holeRadius: 0,
     holeMass: 1,
     captureRadius: 0,
-    captureX: 0,
-    captureY: 0,
     spinRight: 0,
     spinUp: 0,
     spinToward: 0,
@@ -529,15 +514,12 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     ringSkimEnergy: 0.0005,
     gravityReach: 0,
     holeDepth: 0,
-    gravityDepth: 1,
     lineWidth: 3,
     minLineWidth: 0.3,
     gravityStrength: 0,
     orbitalStrength: 0,
     gravityFalloff: 2,
-    gravityBell: 3,
     dragFalloff: 0,
-    dragSight: 1,
     swirlX: 0,
     swirlY: 0,
     swirlZ: -1,
@@ -572,7 +554,6 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     revealY: 0,
     revealFeather: 80,
     opacityScale: 1,
-    threeD: 0,
     holeWorldX: 0,
     holeWorldY: 0,
     holeWorldZ: 0,

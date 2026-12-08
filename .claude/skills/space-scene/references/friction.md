@@ -146,7 +146,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   well of slowed time, so the line would have left the wall.
 - Cause: `fourth_dimension` clips 2 to 4 and `fourth_dimension_pop` clips 6, 8 and 10 each carry a copy of
   the sheet's layout and dent, written before `{ sheet: [x, y] }` places existed; a change to the scene's
-  law of the sheet does not reach them.
+  law of the sheet does not reach them. Since G1 (2026-12-08) the copies are of a camera that is gone: with
+  3D off the sheet is seen through the camera at rest turned about the hole by Sheet Tilt (`tiltedPose`),
+  at the scene camera's distance, where the copies still put the old flat sheet camera (`gridDistance`,
+  2.5 long sides away by default), so what they draw stands off the sheet those clips now show.
 - Now: lay a drawing on the sheet with `{ sheet: [x, y] }` places, which read the sheet as it is drawn
   (`sheetPoint`). Still missing: those copies moved onto `{ sheet }` places.
 - Where: `laySheet` in the clips named; clip 3's line of W now uses `{ sheet }`.
@@ -359,8 +362,11 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: make the control from the new text: the new number written as its resting value wherever a law
   reads it (`awk` putting `1.0` for `s_holeMass` on every line but its `#define`) is master's arithmetic
   on the new layout, writes the same bytes where the number rests, and is timed beside the new text on the
-  page's own records. Still missing: `same` handing the other text its numbers by their names (its own
-  `#define s_<name>`), so a commit's own text runs as it was.
+  page's own records. When numbers leave the layout (G1 took six), the control is the other way round:
+  master's text with its block of `u_step` and `#define s_<name>` lines given the new text's, and each
+  number that left defined from what the page still hands (`#define s_threeD (s_focal > 0.0 ? 1.0 : 0.0)`),
+  so no branch of it folds away. Still missing: `same` handing the other text its numbers by their names
+  (its own `#define s_<name>`), so a commit's own text runs as it was.
 - Where: `scripts/step_pair.mjs` (`same`), `STEP_KEYS` in `src/lib/step_numbers.ts`.
 
 ### A law's two texts held together through the browsers' queue (2026-12-08)
@@ -960,9 +966,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 ### The screen refused a worktree three times in one task (2026-11-29)
 - Wanted / got: each new tracer on the operator's screen; `screen.mjs live` stopped with "is behind master"
   three times in one afternoon as other agents landed, each time a stash, a rebase, a pop and a build.
-- Now: before each `live` call run `git stash -u -q && git rebase -q master && git stash pop -q` and
-  `pnpm build` in one chain; a stash keeps an ignored `_lab_` film where it is. Still missing: `live`
-  doing the rebase of a clean stash itself, or naming the commands it wants.
+- Now: before each `live` call commit the work as a WIP commit, `git rebase master` and `pnpm build`, and
+  fold the WIP into the task's commit when it lands; an ignored `_lab_` film stays where it is. A stash
+  is shared by every worktree of the machine, so another agent's pop can take it. Still missing: `live`
+  naming the commands it wants.
 - Where: `scripts/screen.mjs live`.
 
 ### The film mode in chrome-devtools never made its player (2026-11-29)

@@ -74,13 +74,13 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 
 | Law | Nature's value | Stand-in, and what it replaces |
 |---|---|---|
-| The pull | `gravityStrength` 1 (the gravity the orbiting stars move by, GM = c^2 r_s / 2), `gravityFalloff` 2 (Newton), `gravityRelativity` 1 (the Schwarzschild geodesic's term), `threeD` for the true distance | `gravityReach` ends gravity, which has no edge (200, its most, comes nearest: in 3D the wake behind the hole stops changing from about there); the flat mode's layer (`gravityDepth`) stands in for distance along the line of sight |
+| The pull | `gravityStrength` 1 (the gravity the orbiting stars move by, GM = c^2 r_s / 2), `gravityFalloff` 2 (Newton), `gravityRelativity` 1 (the Schwarzschild geodesic's term), the true distance, with 3D on or off | `gravityReach` ends gravity, which has no edge (200, its most, comes nearest: the wake behind the hole stops changing from about there) |
 | Keeping speed | `gravityInertia` 1 (Newton's first law) | below 1 a share of the speed is lost every 60th of a second; 0 moves a particle only while it is pushed |
 | The swirl | none: `orbitalStrength` 0 | Orbital Force, for the angular momentum infalling gas brings with it |
 | The clock near a hole | `gravityFarClock` 1, a far camera's: matter slows toward the horizon and never crosses it | 0, the falling matter's own clock: it crosses the horizon in its own short time, which no far camera sees |
-| Frame dragging | `frameDrag` 1, `frameDragFalloff` 0 (the turn of space as 1 / r^3), `frameDragSight` 1; orbits' planes `orbitDrag` 1 | `frameDragFalloff` above 0, a vortex held near the shadow |
-| Capture | `horizonScale` 1: in 3D the horizon's own sphere (held at 1.05 Schwarzschild radii, where matter has faded from sight), in the flat mode the shadow's edge, where every ray the camera sees ends in the hole | |
-| The lens | `lensingTraced` on, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1, in 3D) | the stylized lens and its keys; and in the flat mode the particles, seen through the lens as if they lay behind the hole (section 5) |
+| Frame dragging | `frameDrag` 1, `frameDragFalloff` 0 (the turn of space as 1 / r^3); orbits' planes `orbitDrag` 1 | `frameDragFalloff` above 0, a vortex held near the shadow |
+| Capture | `horizonScale` 1: the horizon's own sphere (held at 1.05 Schwarzschild radii, where matter has faded from sight) | |
+| The lens | `lensingTraced` on, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | the stylized lens and its keys |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
 | A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, 4.3 by default); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
 | Curved space | the shape of the sheet's well and the grid's pull: the slowing of time, or with `gridWellShape` 1 the curving of space itself (Flamm's paraboloid) | their size (`gridDepth`, `gridSkyPull`), a diagram's; the well of space cut at the sheet's edge |
@@ -197,7 +197,7 @@ the trails that stay (`trailIntensity`), its brightness the speed.
   turns, a column seen from the side takes the edge colour, and past a quarter turn off the flight the
   edge colour turns toward `flightTintBehind`, whole straight behind. Its default is a copy of
   `flightTintEdge`'s, so setting one means setting both: set it apart to mark what the flight leaves
-  behind, or set it to the new edge colour to keep the two alike. The flat mode always looks ahead. The
+  behind, or set it to the new edge colour to keep the two alike. With 3D off the camera looks ahead. The
   tint colours move along tracks.
 - `numParticles` is exact on the page and in a film: the graphics card steps and draws them all.
 - `fieldEnabled` false takes the field away, and the flows, the grids, the stars and the lens are the
@@ -287,16 +287,18 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
 - `flowALife` changes how fast the particles go and never where they are; a long life on a ring is a
   steady ring, a short one twinkles. `flowACount` adds and takes particles at once, wherever they are in
   their lives. Every number of a flow moves along a track.
-- The flows lie in the main hole's equator, the plane a real disc settles into: face on in the flat mode;
-  in 3D facing the spin's axis as far as `orbitalSpinFollow` turns the swirl there, turned by the camera
-  (`threeD` with `cameraPitch` 60 is a disc seen from above its rim). The 3D camera stands at the distance
+- The flows lie in the main hole's equator, the plane a real disc settles into, facing the spin's axis as
+  far as `orbitalSpinFollow` turns the swirl there (across the flight while the hole does not spin, which
+  3D off sees face on), turned by the camera (`threeD` with `cameraPitch` 60 is a disc seen from above its
+  rim). The camera stands at the distance
   section 11 gives, so a flow wider than that passes it: strokes nearer than `flowNearFade` of the hole's
   distance fade and are gone at `flowNearGone`. Lower both to let a flow sweep past the camera in long
   strokes; a near gone far below 0.1 lets one stroke cross the whole frame.
 - `flowATilt` tips a flow about a line through the hole, keeping its radii, and `flowANode` picks the
   side that comes up: 90 is a stream over the poles, and two flows at different tilts are two discs
   crossing at the hole. `flowAFace` turns the plane to face the camera before the tilt, so at 1 a ring
-  stays a circle on the screen whatever the 3D camera does; the flat mode already sees it face on.
+  stays a circle on the screen whatever the 3D camera does; with 3D off it does nothing to a flow whose
+  equator faces the flight.
 - `flowAThick` makes a disc of orbits each tipped a little, so a thick disc seen edge-on is a band and
   face on looks the same as a thin one. `flowAFlare` grows the height outward: far from 1 on a wide band
   the far edge grows tall fast, so lower `flowAThick` with it. `flowABell` softens the faces into a
@@ -421,10 +423,10 @@ stands, with its flight speed share and, under `gravityInertia`, the speed the s
   `shapeA` gathers out of the field, one to an empty `shapeB` lets go into it. For a third shape, write it
   into `shapeA` while `shapeMorph` stands at 1, then bring `shapeMorph` back to 0. Along a film a shape
   switches at a key's second, [[0, "ТЫ"], [6, "path:..."]]; `shapeMorph` is what moves.
-- The lens: in the flat mode everything behind the hole is seen through its lens, the shape too, so a shape
-  over the hole is bent round the Einstein ring and its middle hidden by the shadow. Stand it clear of the
-  hole (`shapeX`, `shapeY`, or `blackHoleX`), shrink the hole (`blackHoleSize` 0 is none), or switch the lens
-  off (`lensingEnabled` false).
+- The lens: everything behind the hole is seen through its lens, a shape at the hole's depth (`shapeDepth`
+  1) or beyond too, so a shape over the hole is bent round the Einstein ring and its middle hidden by the
+  shadow. Stand it clear of the hole (`shapeX`, `shapeY`, or `blackHoleX`), bring it in front (`shapeDepth`
+  below 1), shrink the hole (`blackHoleSize` 0 is none), or switch the lens off (`lensingEnabled` false).
 - In 3D the shape stands at `shapeDepth` of the hole's depth: below 1 in front of the hole, above it behind.
   `shapeFace` 1 turns it to face the camera wherever the camera stands, and its particles are carried with
   it, so it holds still on the screen while the camera turns; 0 leaves it where the camera at rest (no turn)
@@ -453,8 +455,7 @@ across the picture; an observer inside the expansion sees nothing cross the sky,
 ## 3. Gravity on the particles
 
 Gate: `gravityStrength` away from 0 (the swirl too: Orbital Force is a share of the pull, so at 0 nothing
-swirls), a particle within `gravityReach` radii of a hole, and in the flat mode inside the layer
-`gravityDepth` round `blackHoleDepth`. Speed that lasts (rings, slingshots,
+swirls), and a particle within `gravityReach` radii of a hole. Speed that lasts (rings, slingshots,
 bent paths) needs `gravityInertia` above 0 and is grown: give it 5 to 10 s of warm-up.
 
 What a particle does: in every frame it spends within reach it is pushed toward the hole by the pull and
@@ -473,7 +474,7 @@ is lost only to `gravityInertia` below 1 or, for matter in orbit, to `fieldVisco
 | How much of the speed gravity gives them they keep | `gravityInertia` |
 | The share of relativity's term in the pull; whose clock matter near a hole moves by, its own or a far camera's | `gravityRelativity`, `gravityFarClock` |
 | How far it reaches, in radii, and the power of the distance it falls by | `gravityReach`, `gravityFalloff` |
-| Where the hole sits in depth, how thick a layer it pulls, and how softly that layer fades | `blackHoleDepth`, `gravityDepth`, `gravityDepthBell` |
+| Where the hole sits in depth | `blackHoleDepth` |
 
 - `gravityStrength` is a multiple of the gravity the orbiting stars and a pair move by: GM = c^2 r_s / 2,
   with c the scene's speed of light, 1.2 short sides of the frame a second, and r_s the shadow's radius
@@ -486,13 +487,10 @@ is lost only to `gravityInertia` below 1 or, for matter in orbit, to `fieldVisco
   own edge, more at a given place on the screen, and turns its matter slower (an orbit n radii out takes
   as many times longer as the hole is larger). And a second hole's mass is `companionSize` of the main
   one's.
-- Flat and 3D are two laws. The flat mode works the pull out on the screen: the distance is where the
-  particle is seen from the hole, the reach a circle on the screen, and only the layer round
-  `blackHoleDepth` is pulled, `gravityDepth` thick and fading by `gravityDepthBell`, ending at twice
-  `gravityDepth`; the swirl turns about the line of sight. In 3D (`threeD`) the hole is a point in space:
-  the distance is true, the reach a sphere of `gravityReach`, the swirl turns about the line of flight or
-  the spin's axis. Flat only: `gravityDepth`, `gravityDepthBell`, `frameDragSweep`, `frameDragSight`. 3D
-  only: `orbitalSpinFollow`, `orbitalSpinFollowCurve`. Both: the rest.
+- The law is one, with 3D on or off: the hole is a point in space, the distance is true, the reach a
+  sphere of `gravityReach`, the swirl turns about the line of flight or the spin's axis
+  (`orbitalSpinFollow`, `orbitalSpinFollowCurve`). 3D off is the camera at rest, looking down the line of
+  flight.
 - `gravityInertia` is the share of the speed the holes gave a particle that it keeps every 60th of a
   second. Under a steady push its speed builds to 1 / (1 - inertia) times the classic displacement: ten
   times at 0.9. So a falling particle hurries as it nears the hole, and one passing close with the swirl's
@@ -501,7 +499,7 @@ is lost only to `gravityInertia` below 1 or, for matter in orbit, to `fieldVisco
   lost: free fall, slingshots, straight streaks after bent paths. Raising it strengthens the hole's hold,
   so a strong pull with high inertia drains the field into the horizon. Orbital Force and the second black
   hole add to that speed too; the turning space of a spinning hole carries it round and adds nothing
-  (section 4, "Spin"). In the flat mode the kept speed lies in the screen; in 3D along all three axes.
+  (section 4, "Spin"). The kept speed lies along all three axes.
   Orbits that last without it are matter in orbit (below) and the orbiting stars (section 7).
 - Where that ring stands follows from the step itself. A particle circles where the swirl's push, kept
   frame after frame, makes a speed whose turn the pull can hold: with the pull g at r, the swirl
@@ -519,19 +517,13 @@ is lost only to `gravityInertia` below 1 or, for matter in orbit, to `fieldVisco
   stands closer, in radii, round a larger hole (as share^(-2/3)). A ring inside the last stable orbit
   spirals in (the default `gravityStrength` and `orbitalStrength` put it there up to inertia 0.93), one
   inside `horizonScale` is taken, and one beyond `gravityReach` never forms.
-- In the flat mode a layer of half the field or more pulls everything, which makes long-exposure knots
-  dense; with a moving field and a strong pull the same layer drains the field and the frame goes nearly
-  empty.
 - `gravityFalloff` is the power of the distance the pull falls by, at the same strength at one radius: 2
   is Newton's inverse square. Lower reaches farther with the same pull at the shadow, so the whole field
   within `gravityReach` bends toward the hole and the reach shows as an edge, where a still strong pull
   stops; a long exposure draws wide, open knots. Higher leaves the field straight and digs a tight funnel
   at the shadow, which feeds the ring hard. The second hole falls by the same power; relativity's term
   multiplies it, and the turn of space round a spinning hole falls by its own law (`frameDragFalloff`).
-- `gravityDepthBell` (flat) is the shape of the pulled layer, (1 - u² / 4) to its power: soft by default;
-  0 a slab with hard faces, where a particle's stroke kinks as it enters; high values a thin sheet at
-  `blackHoleDepth`, which catches less of a moving field.
-- `orbitalSpinFollow` (3D) turns the swirl's axis from the line of flight to the spin's axis as it stands
+- `orbitalSpinFollow` turns the swirl's axis from the line of flight to the spin's axis as it stands
   in the scene, by its share times the spin (as a share of the fastest) raised to
   `orbitalSpinFollowCurve`: at 1 the share grows evenly with the spin, below 1 a slow spin already tips
   the disc most of the way, above 1 only a fast spin does. A tilted, fast-spinning hole then winds a
@@ -550,9 +542,8 @@ is lost only to `gravityInertia` below 1 or, for matter in orbit, to `fieldVisco
   hole by that camera's clock: each particle's step is shortened by d tau / dt = (1 - r_s / r) / E, E its
   energy per mass, so matter slows as it nears the horizon, never crosses it, and fades there as
   `gravityRedshift` takes its light: the frozen fall a far observer sees. 0 moves it by its own clock, and
-  it falls through the horizon in its own short time. The flight is the camera's travel and is not slowed;
-  the flat mode slows by the distance on the screen, inside the layer. Matter on the sheet follows it
-  too.
+  it falls through the horizon in its own short time. The flight is the camera's travel and is not slowed.
+  Matter on the sheet follows it too.
 
 ### Matter in orbit: the field moved by gravity alone
 
@@ -632,8 +623,8 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 - A particle flung past three times the band, `gravityReach` or twice a second hole's orbit is born again.
   Raising `fieldOrbit` moves particles into orbit at once; lowering it sends them back to the flight.
 - Its light is still its own speed on the screen, and `particleDoppler` turns the side of the disc coming
-  toward the camera bluer and brighter (section 2). Seen face on (the flat mode, `cameraPitch` 0) an orbit
-  crosses the sight and is only dimmed.
+  toward the camera bluer and brighter (section 2). Seen face on (the camera at rest, or `cameraPitch` 0) an
+  orbit crosses the sight and is only dimmed.
 - The step takes a frame of it in pieces a tenth of its distance from the nearer hole long, eight at most:
   the last stable orbit takes about 50 frames a turn at `gravityStrength` 1 and the default size, fewer as
   the square root of `gravityStrength` and more with the hole's size, and is stepped finely there. Round a
@@ -687,7 +678,8 @@ some seconds after the gas first reaches the field.
   hole's equator. `frameDrag` thickens such a disc near the hole, all of its gas then stands above
   `magnetHeight`, and all of it goes to the jets: the hole takes nothing. `orbitalSpinFollowCurve` 0 lays
   the disc in the hole's equator, and the share is then `magnetHeight`'s.
-- Trap: the flat mode has no height for a jet: the field does nothing there. A second hole has no field.
+- With 3D off the camera at rest looks down the axis of a disc round the flight, so its jets come at it
+  and leave it head on: turn the camera (`threeD`, `cameraPitch`) to see them rise. A second hole has no field.
   Matter the field holds is not wound in by `fieldViscosity`.
 
 ## 4. Capture: the event horizon
@@ -696,26 +688,21 @@ Gate: `horizonScale` above 0, and something reaching it: gravity pulling the fie
 `flowATo` lies inside, an orbiting star diving in.
 
 What a particle does: crossing the horizon, it is taken, its light goes to the photon ring (section 6),
-and it is reborn at the far end of the field. The two modes take it at two places. The flat mode sees the
-field as if in the hole's plane and takes a particle seen inside the capture circle, at any depth, since
-one that covers the hole has fallen in as far as the picture shows. In 3D the field is taken at the
-horizon's own sphere, by the true distance, so fewer fall in, and matter in front of a hole is seen
-against its shadow down to the horizon, fading by `gravityRedshift`.
+and it is reborn at the far end of the field. The field is taken at the horizon's own sphere, by the true
+distance, and matter in front of a hole is seen against its shadow down to the horizon, fading by
+`gravityRedshift`.
 
-`horizonScale` is the radius of no return: in black hole radii for the flat mode's field and for a flow's
-end, in Schwarzschild radii (a radius over 2.6) for the field in 3D and for the orbiting stars in both
-modes.
+`horizonScale` is the radius of no return: in Schwarzschild radii (a radius over 2.6) for the field and the
+orbiting stars, in black hole radii for a flow's end.
 
-- Flat: 1 is the edge of the shadow, inside which every ray the camera sees ends in the hole. Above 1
-  things vanish before they reach the shadow; below 1 inside it.
-- 3D: 1 is the horizon itself, the real thing; 2.6 is a sphere as wide as the shadow. The sphere is never
+- 1 is the horizon itself, the real thing; 2.6 is a sphere as wide as the shadow. The sphere is never
   smaller than 1.05 Schwarzschild radii while `horizonScale` is above 0: there a fifth of a percent of a
   particle's light is left, and `gravityFarClock` would hold it there for ever. A planet's surface
   (`planetSurface`) takes what reaches it.
 - Growing it over a film swallows the orbiting stars one by one, each with a flare on the ring.
-- What the hole takes comes back at the far end of the field, where the flat layer no longer pulls it and
-  the default size floor draws it as a hairline. So at `baseSpeed` 0 the hole uses its surroundings up
-  over the warm-up: the well and the ring dim as the field drains. `gravityDepth` 100 with
+- What the hole takes comes back at the far end of the field, where gravity may not reach it and the
+  default size floor draws it as a hairline. So at `baseSpeed` 0 the hole uses its surroundings up over the
+  warm-up: the well and the ring dim as the field drains. A `gravityReach` that holds the whole field with
   `particleSizeMin` raised to `particleSize` keeps the whole field pulled and visible.
 
 ### Spin: a hole that turns (Kerr)
@@ -730,13 +717,11 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 | Angle of its axis to the camera: 0° down the axis, 90° side-on | `spinTilt` |
 | Which way the axis points on screen, from up toward the left | `spinAxis` |
 | How hard the spin carries the particles round, × what the spin itself gives | `frameDrag` |
-| How hard spin lying in the screen sweeps near and far particles apart, × the swirl | `frameDragSweep` |
-| How hard it carries the two sides of its axis toward and away from the camera (flat mode) | `frameDragSight` |
+
 | How many powers of the distance faster than nature the turn of space fades (0 the real thing) | `frameDragFalloff` |
 
 - Spin reshapes the shadow under either lens: the side turning toward the camera flattens and the shadow
-  shifts the other way, the photon ring along the outline, and the flat mode captures particles on the
-  circle that fits it. `blackHoleSize` stays the mass, so a spinning hole's shadow is a little smaller. The ergosphere,
+  shifts the other way, the photon ring along the outline. `blackHoleSize` stays the mass, so a spinning hole's shadow is a little smaller. The ergosphere,
   where nothing can stand still against the spin, lies within the shadow as seen from outside, so no knob
   draws it; the horizon grid (section 9) paints the horizon itself there.
 - Under `lensingTraced` the light itself is followed round a Kerr hole: the sky is dragged round and the
@@ -761,20 +746,6 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   `frameDrag` 4 curls the strokes round the shadow and 12 turns the field within three radii into arcs
   circling the hole. `frameDrag` 0 keeps the shadow, the lens and the stars' swing and lets the particles
   fall straight.
-- The flat mode's drag is the 3D turn split into what the screen shows. The share of the axis along the
-  line of sight turns particles in the screen: a swirl, anticlockwise for a spin toward the camera,
-  clockwise away, beside the one `orbitalStrength` gives. The share lying in the screen turns space about
-  an axis in the screen, which does two things: it moves particles across the axis by their depth off the
-  hole, those nearer one way and those beyond the other, so their trails cross above and below a side-on
-  hole (the sweep, measured in the thickness of the gravity layer rather than in true distance, which is
-  why `frameDragSweep` scales it); and it carries one side of the axis toward the camera and the other
-  away (`frameDragSight`, which at 1 is exactly that turn's depth part), so on one side the particles fly
-  faster and streak brighter and on the other they slow and dim; with `frameDrag` raised the field splits
-  round the shadow into a bright and a dark half. The sight's carry rides on `frameDrag` ×
-  `frameDragSweep` and, as the whole of the turn, leaves no speed behind; a spinning second hole
-  (`companionOwnSpin`) carries its own two sides the same way. Under `threeD` the axis stands in space and
-  the drag is the real turn round it, so the sweep and the sight are the turn itself and their two knobs
-  give way.
 - `frameDragFalloff` is how many powers of the distance faster than nature's the turn fades. 0, the
   default, is the real thing, a rate that falls as 1 / r^3: a spiral as wide as `gravityReach`. 1 holds
   the vortex near the shadow and leaves the field farther out falling straight, a stand-in (a caption over
@@ -814,8 +785,7 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   the photon ring (`ringEnabled`), which a star has not.
 - Its surface lies inside the rim seen, since light grazing it is bent: at `neutronSurface` 1.41 the surface
   is 3 Schwarzschild radii out (1.15 shadow radii), at 1 on the photon sphere (0.58), at 2 4.6 out (1.77).
-  What reaches it is taken, as at a horizon: in 3D the particles at that sphere, in the flat mode at the rim
-  seen, the orbiting stars at the sphere; a surface counts from `neutronSurface` 1, and a drawn star is as
+  What reaches it is taken, as at a horizon: the particles and the orbiting stars at that sphere; a surface counts from `neutronSurface` 1, and a drawn star is as
   wide as the shadow at least. Matter no longer flies on through the star to the horizon.
 - `neutronBend` 1 draws the face as the star's gravity bends its light: a pixel shows the place whose ray
   reaches a far camera there, the law `threeDImage` draws matter near a hole by, so what lands on the star is
@@ -909,7 +879,7 @@ grows the planet with it). A said look: no warm-up.
 - The sheet (section 9) takes its surface as a star's: the main well closes in a round bottom under it, a dish with
   no throat (a hole's throat goes on down where the dish ends); the lines within its surface lie inside it and are
   not drawn, those behind it clear round its rim as `gridClearing` clears round a shadow, measured in its radius,
-  and the near rim of the dish passes in front of it, in the flat mode as in 3D. The dish is shallow beside a large
+  and the near rim of the dish passes in front of it. The dish is shallow beside a large
   planet: at `planetSurface` 2.5 it is 0.2 of the throat's depth at the surface, so a dish that reads takes
   `gridDepth` near 10 and a tipped sheet (`gridTilt` 70 or so).
 - In 3D it stands in the scene as the rest camera (`cameraYaw` 0, `cameraPitch` 0) sees it: Facing Latitude and
@@ -1013,7 +983,7 @@ second needs `ringFeedEnabled` and matter captured or skimming past (gravity, a 
   bare line whatever `ringGlow` says.
 - `ringFeed` scales all infall light; the ratio of `ringFeedCapture` to `ringFeedSkim` decides whether the
   ring flashes where things go in or glows where the stream runs past. Skimming counts within
-  `ringFeedReach`, never beyond `gravityReach`, and in the flat mode only inside `gravityDepth`. A
+  `ringFeedReach`, never beyond `gravityReach`. A
   swallowed star leaves `ringStarFlare`, spread by `ringStarSpread` with `ringStarSides` in each side:
   three points of light that the ring's flow then carries round.
 - `ringDoppler` turns the bright side toward `ringColorApproaching` and the dim side toward
@@ -1054,11 +1024,11 @@ and feel a second one's mass (section 8).
   `orbitInclination`, `orbitTiltSky`, `orbitNodeSpread`, `orbitRetrograde` and `orbitClosest` make every
   orbit anew when they change, and `orbitCount` arrives in whole stars. Set them at the start, or step
   them along a track with the hold ease on the key each value arrives at.
-- A star is born in the equator (across the line of flight while the hole does not spin; in 3D facing the
+- A star is born in the equator (across the line of flight while the hole does not spin; facing the
   swirl's axis, which `orbitalSpinFollow` turns toward the spin's) and tipped out of it by up to
   `orbitInclination` about a direction of its own: 0 is a flat disc of rosettes, seen edge-on from the side
-  (`cameraYaw` 90 with a still hole); 90 a ball of orbits. The flat mode sees them straight on, where a
-  tipped orbit is only a narrower ellipse.
+  (`cameraYaw` 90 with a still hole); 90 a ball of orbits. 3D off sees them straight on, where a tipped
+  orbit is only a narrower ellipse.
 - `orbitTiltSky` 1 draws the tilts as stars come from every direction, so steep orbits win; it matters
   above a small `orbitInclination`. `orbitNodeSpread` low tips every orbit about nearly one line: the
   planes fan out like a book's pages and the disc warps to one side, a fan rather than a ball.
@@ -1141,7 +1111,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
 | Its ring: lit by what falls in, × the main ring's feed; its Doppler sides, × the main ring's | `companionRingFeed`, `companionRingSides` |
 | Its lens: the core it softens inside, in its shadow's radii; 0 a point mass .. 1 the stylized lens | `companionLensCore`, `companionLensStyle` |
 | Two at different depths: the farther seen through the nearer's lens, and the waves, × a thin lens's share; the depth gap at which a shadow hides the other's ring, × their radii | `companionLensDepth`, `companionWaveLens`, `companionHideDepth` |
-| How much of a tilted orbit's depth the flat mode draws | `companionFlatDepth` |
+
 | The plane a hole alone rings in: its tilt, and the side it tips away | `loneTilt`, `loneNode` |
 
 - The two turn round their common centre by Kepler's law, so closing `companionDistance` speeds them up by
@@ -1197,7 +1167,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
   waves and the merged hole's oval lie in the pair's plane, and the camera sees the slice through the pair
   that faces it: from above the orbit a two-armed spiral, from its side rings, twice as strong along the
   orbit's axis, round a shadow that swells and shrinks along that plane.
-- The pair's plane: `companionTilt` 0 is the plane across the line of flight, which the flat view looks
+- The pair's plane: `companionTilt` 0 is the plane across the line of flight, which the camera at rest looks
   straight at; 90 stands it edge-on, so the two pass in front of each other at every half turn;
   `companionNode` picks the side that tips away (0 the top: at 90 the orbit is a horizontal line). With a
   spin on either hole the plane precesses; without one it stays where it is set.
@@ -1209,12 +1179,10 @@ particles alone barely show them. The plane's precession needs a spin on either 
   the farther ring behind it. `companionLensDepth` and `companionWaveLens` are small at 1 unless the orbit
   stands deep; 5 to 20 pushes the farther hole, its ring and the waves out round the nearer.
   `companionHideDepth` low covers the farther ring as soon as one hole is ahead, high lets both rings show.
-- The flat mode keeps that order but draws the orbit as it lies across the screen, both holes at their own
-  size; `companionFlatDepth` 1 draws it in perspective as 3D straight on does, the nearer hole larger and
-  farther from the centre.
+- With 3D off the camera at rest sees the orbit in perspective, as 3D straight on does: the nearer hole
+  larger and farther from the centre.
 - `companionOwnSpin` spins the second hole about the axis `companionSpinTilt` and `companionSpinAxis` set:
-  its shadow flattens, its ring follows the outline, `frameDrag` and `frameDragSweep` carry the particles
-  near it round. What the merged hole keeps of each spin: section 4, Spin.
+  its shadow flattens, its ring follows the outline, `frameDrag` carries the particles near it round. What the merged hole keeps of each spin: section 4, Spin.
 - `companionPrecession` turns the orbit's plane and both spins about their total angular momentum, widest
   at close range. The real rate turns the plane once in tens of orbits, so a short film raises it many
   times over. The plane carries the waves, the oval and the merged hole's spin with it, and the main
@@ -1248,20 +1216,20 @@ lensed grid share `gridCell`.
 
 ### The sheet
 
-Gate: `gridSheet` above 0. Its well shows with `gridDepth` above 0 and, in the flat mode, `gridTilt` 60 or
+Gate: `gridSheet` above 0. Its well shows with `gridDepth` above 0 and, with 3D off, `gridTilt` 60 or
 more, or `gridRings` above 0, which read the depth from straight above too; in 3D, from a camera off
 straight-on (section 11).
 
 | What | Keys |
 |---|---|
-| The sheet: brightness (0 is off), the angle the flat mode sees it at, depth of the well in radii | `gridSheet`, `gridTilt`, `gridDepth` |
+| The sheet: brightness (0 is off), the angle 3D off sees it at, depth of the well in radii | `gridSheet`, `gridTilt`, `gridDepth` |
 | The sheet as rings and spokes: how many rings stand at equal steps of the well's depth (0 keeps the square cells), and the spokes across them | `gridRings`, `gridSpokes` |
 | The sheet's lines: their width, the most they widen near its camera, and where they stop round a hole | `gridLine`, `gridLineNear`, `gridClearing`, `gridClearingEdge` |
-| The flat mode's sheet camera: its distance, and how near it the sheet is cut off; how far the sheet reaches and the share of that it fades over | `gridDistance`, `gridNear`, `gridSpan`, `gridFade` |
+| How far the sheet reaches and the share of that it fades over | `gridSpan`, `gridFade` |
 | How high a gravitational wave lifts the sheet | `gridWaveLift` |
 | What a pair's spiral wave turns with: 0 the line between the wells, 1 the orbit laid flat | `gridWaveOrbit` |
 | The sheet's shape: what its depth draws (slowed time to curved space), where its rings stand (equal steps of depth to equal radii), the share of the well's depth it is lifted by, how much wider than the real one the main well is drawn, a star's round-bottomed well in place of the hole's throat, how far a second well reaches toward its own hole | `gridWellShape`, `gridRingSpacing`, `gridLift`, `gridWellWidth`, `neutronSurface`, `gridWell2Bottom` |
-| The sheet in the picture: the share of it behind the holes drawn through the lens, and how its pose turns while 3D eases in | `gridLensed`, `gridEaseTurn` |
+| The sheet in the picture: the share of it behind the holes drawn through the lens | `gridLensed` |
 | The sheet's light: how many times brighter a line is at a throat and how close to it that glow keeps; the light the holes shed on it, where it falls to half, and its colour | `gridThroatGlow`, `gridThroatCurve`, `gridLight`, `gridLightReach`, `gridLightColor` |
 | A flash running over the sheet's lines: its band's brightness (0 is off), where it flashed (the main well's radii, x right, y away, as a film's sheet places), how long its light has run, the band's width and its rising share, a ghost ring where the light would be with no hole, a train of flashes and the run between them, the hole's pull on light, the zone it ends at and that zone's dashed edge, and its colour | `gridFront`, `gridFrontX`, `gridFrontY`, `gridFrontRun`, `gridFrontWidth`, `gridFrontLead`, `gridFrontGhost`, `gridFrontPulses`, `gridFrontPulseGap`, `gridFrontStrength`, `gridFrontField`, `gridFrontFieldEven`, `gridFrontFieldLine`, `gridFrontColor` |
 | The ghost ring's colour; the width and the colour of the dashed circle at the field's edge | `gridFrontGhostColor`, `gridFrontFieldWidth`, `gridFrontFieldColor` |
@@ -1274,8 +1242,8 @@ straight-on (section 11).
   hole sits and rippled by gravitational waves. The well's bottom is the hole, as a textbook draws it: the
   plane is lifted toward a camera looking down the flight by `gridDepth` radii (`gridLift` of it), and the
   funnel runs down to the shadow, its throat the shadow's edge, where the sheet ends from any side. Its
-  lines stay put while the hole moves across it. In the flat mode a camera of its own sees it, tipped by
-  `gridTilt`; in 3D the scene's camera sees it (section 11).
+  lines stay put while the hole moves across it. With 3D off the camera at rest sees it turned about the
+  hole by `gridTilt`; in 3D the scene's camera sees it (section 11).
 - The dent is gravitational time dilation, and a caption can say so: a place is lowered by how much time
   is slowed where the light seen at that distance passed closest to the hole. Far away the sheet is flat;
   at the shadow's edge it is `gridDepth` deep and ends.
@@ -1346,7 +1314,7 @@ straight-on (section 11).
   within 2 radii of it): a caption or a check says "one way" and uses that. b is the nearest the straight
   line between the two places comes to the hole, not the ray's own impact parameter, which is larger. `node
   scripts/light_front_check.mjs <rF> <b>` prints the field, the traced ray and both formulas.
-  The lag shows best from straight above (3D `cameraPitch` 0, or the flat mode's `gridTilt` 0) with a
+  The lag shows best from straight above (3D `cameraPitch` 0, or `gridTilt` 0 with 3D off) with a
   narrow band: `gridFrontWidth` 1 and `gridCell` 2, its least, framed a few radii round the hole. Its
   place, run, width and field are in the main well's radii, the shadow's times `gridWellWidth`. Read off a
   still, the band's edge lies on the photons' front at half its light, while a sixth of it runs up to a
@@ -1356,8 +1324,8 @@ straight-on (section 11).
   `gridFrontLead` 0) and reads each by its excess over the channel it does not use. A second hole is not
   in the field: the front runs over its well as if it were not there (its lines are still cut at its
   throat). The flash's place is read from the hole while `gridFrontRun` is 0 and then stays on the sheet: a
-  hole that moves across the sheet after the flash (in the flat mode dragged, following the cursor or on a
-  track) leaves the flash where it went off, and the field is solved again for the new distance; in 3D
+  hole that moves across the sheet after the flash (dragged, following the cursor or on a track) leaves the
+  flash where it went off, and the field is solved again for the new distance; with `fieldAtHole` 1
   `blackHoleX` moves the whole picture, sheet and flash with it. A flash at the throat or within it (1
   radius of the middle), at the well's bottom, or inside a star's surface, lights nothing; a star
   (`neutronSurface` 1 or more) takes the light that meets it. On rings and spokes the band lights short pieces of the few rings and spokes it crosses far
@@ -1422,13 +1390,6 @@ straight-on (section 11).
   the plane, unbent: a picture, not the delay of general relativity, which `gridFront` draws. Legible in
   3D tilted (`cameraPitch` about -35) with `gridLift` 0, so the hole sits on the sheet and its shadow stays
   whole: `gridBeamNear` 1.2 to 1.5, `gridBeamTrail` long enough to draw the dip (6 to 10).
-- `gridEaseTurn` 1 turns the sheet's pose as a camera turns while 3D eases in (`threeDEase`), the plane
-  flat and square; 0 squeezes it midway and slides its lines across the screen. The well's bottom stays on
-  the hole either way.
-- In the flat mode the sheet's own camera stands `gridDistance` from the middle of the screen: nearer
-  steepens the perspective and brings a tilted sheet's horizon into the frame; far runs the lines
-  parallel, as on a map. With a near camera lower `gridNear` too, or the foreground is cut off. In 3D both
-  give way to the scene's camera.
 - `gridSpan` is how far the sheet reaches, fading over `gridFade`; a small `gridCell` ends it sooner,
   since the sheet has 112 lines each side of the hole: below `gridCell` 3.5 the default span is cut short,
   and at the default `gridCell` 4 a span above about 2.5 adds nothing. A small span with a short fade is a
@@ -1484,12 +1445,11 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
 - `lightPathRun` is the share of the coordinate time light takes from the source: on a track from 0 to 1 the
   path draws itself in at light's own pace, slowing past the body, and the straight one on the same clock
   arrives first; what is left of the bent one then is the delay the body adds.
-- `lightPathSide` is seen from above the sheet, facing the way the light goes: 1 its left, -1 its right. In
-  the flat mode's diagram, light going right that passes the body on the side toward the camera, under it on
-  the screen, is -1.
-- The axis is Spin Tilt and Spin Axis (and a merger's spin) in the sheet's frame: in 3D where the scene's
-  axis stands, in the flat mode on the diagram, where `spinTilt` 0 stands it square to the sheet and the
-  default 80° lays it nearly along the sheet, short on the screen. It starts at the body's outline; the arrow
+- `lightPathSide` is seen from above the sheet, facing the way the light goes: 1 its left, -1 its right. With
+  3D off, light going right that passes the body on the side toward the camera, under it on the screen, is
+  -1.
+- The axis is Spin Tilt and Spin Axis (and a merger's spin) in the sheet's frame, where the scene's axis
+  stands: `spinTilt` 0 stands it square to the sheet and the default 80° lays it nearly along the sheet. It starts at the body's outline; the arrow
   turns the way the spin turns (anticlockwise seen from the axis's tip).
 - The rings turn at the scene's frame dragging (section 4, "Spin"): the field's own law at the distance the
   sheet draws that ring for, by the share of the spin about the sheet's up, so inner rings turn faster by the
@@ -1501,8 +1461,7 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
   the level lines of the flux its step holds gas to, so `magnetShape` shapes them, `magnetReach` is the
   foot of the outermost ring and the jets' gas runs along that ring's lines. Seen in a tracer over the
   jets at `blackHoleSpin` 0.9: the jets' funnel is the outer lines' envelope. A ring of feet inside the
-  hole's outline is drawn from where its lines leave it. In 3D they stand where the field does; in the
-  flat mode on the sheet's diagram, where no jet rises.
+  hole's outline is drawn from where its lines leave it. They stand where the field does.
 - A line turns at its line's rate in the step: the hole's lines (feet inside 1.15 radii) at half the
   horizon's rate, the disc's with the disc. That is tens of turns a second for a small hole, which frames
   show as spokes: `fieldLinePace` 0.02, the default, is a turn the eye follows; 1 is the law's.
@@ -1560,9 +1519,9 @@ setup of films.md, "On the sheet".
 - The count is the shot's: the disc covers the sheet out to `gravityReach`, and from the side the flat
   part's strokes crowd. Sweep `numParticles` and `baseBrightness` at the shot's framing until the sheet's
   lines show through the streaks.
-- In the flat mode `gridTilt` is the camera: tilting it streaks the trails as a camera move does
-  (`trailIntensity` 0.5 for the move). In 3D the matter stands on the sheet where it lies, and every move of
-  the camera sees the two together.
+- With 3D off `gridTilt` turns the camera that sees the sheet and the matter on it: tilting it streaks the
+  trails as a camera move does (`trailIntensity` 0.5 for the move). In 3D the matter stands on the sheet
+  where it lies, and every move of the camera sees the two together.
 - `gridRideWave` 1, the default, lifts the matter on the sheet and the flows with the sheet's waves by
   `gridWaveLift`, and their motion on the moving surface lights them, so a ringdown sweeps a bright ring
   across the matter; 0 holds them on a still sheet while it ripples beneath them.
@@ -1625,8 +1584,8 @@ Gate: `gridSky` above 0, with the lens on to see it bent; `gridSkyPull` above 0 
 
 ### The lattice
 
-Gate: `gridLattice` above 0; `threeD` to see it from any side (the flat mode sees it straight on, down the
-line of flight).
+Gate: `gridLattice` above 0; `threeD` to see it from any side (3D off sees it straight on, down the line of
+flight).
 
 | What | Keys |
 |---|---|
@@ -1649,11 +1608,9 @@ line of flight).
   at `gridLatticeNearEdge` of that; behind the hole a line dims down to `gridLatticeFar`.
   `gridLatticeNear` low with `gridLatticeFar` 1 is a cage drawn alike near and far; `gridLatticeNear`
   above 1 leaves only the far side.
-- While `threeDEase` eases the camera in, the lattice is seen down the line of flight and its rows pile up
-  into a thick blurred cross through the hole (the lens is not the cause): keep `gridLattice` at 0 until
-  the ease is past halfway, then bring it up. 1.9 s into a 2.6 s ease left 2 s of nothing on screen after
-  the sheet faded; a 1.8 s ease with the lattice from 0.95 s, over 0.8 s, shows no cross and no empty
-  stretch.
+- Seen straight on, down the line of flight, the lattice's rows pile up into a thick blurred cross through
+  the hole (the lens is not the cause): bring `gridLattice` up once the camera has turned off the line of
+  flight.
 - A cube of cells is its own mirror image across yaw 45, so a turn through 45 reads as no change. Turn on
   one side of 45 and carry the move in pitch and a small `cameraMoveIn` too, the near half drawn
   (`gridLatticeNear` below 1, `threeDFrontDepth` above 0) and the far half dimmed (`gridLatticeFar` 0.25):
@@ -1711,30 +1668,22 @@ Gate: `starsBrightness`, `starDensity` and `skyLight` above 0.
 | The two colours a star's tint lies between | `starsColorWarm`, `starsColorCool` |
 | The twinkle: the share of a star's light that swings, and how fast | `starsTwinkle`, `starsTwinkleSpeed` |
 | How stars fill their cells: the share of a cell a star stands in, the most stars a cell holds, the rings of neighbouring cells a star is drawn from | `starsPlacement`, `starsPerCell`, `starsNeighbors` |
-| The 3D sky's star cells: from equal lengths to equal angles on a face, and how far a cell's chance follows the sky it covers | `starsCellWarp`, `starsSkyEven` |
-| The sky itself: its centre from the middle of the screen to the field's vanishing point, its sphere's radius (0 the focal length), and whether the flat backdrop turns with the camera while 3D eases in | `skyCenter`, `skySize`, `skyEaseBend` |
-| How far the flat sky slides as the viewer tilts a phone, against a globe's own parallax | `skyParallax` |
+| The sky's star cells: from equal lengths to equal angles on a face, and how far a cell's chance follows the sky it covers | `starsCellWarp`, `starsSkyEven` |
+| The sky itself: its centre from the middle of the screen to the field's vanishing point, and its sphere's radius (0 the focal length) | `skyCenter`, `skySize` |
 
 - Fixed stars behind everything, bent by the lens and rippled by the waves, the same size at any zoom.
 - A star lives in a cell of the star grid. `starsPlacement` 0 sets them on a square lattice, 1 scatters
   them; `starsPerCell` above 1 stands them in pairs and clusters. A `starsSize` wider than a quarter of
   `starCell` is cut off square at its cell's edge unless `starsNeighbors` draws it from the cells round
   it. Raise those two only when the shot needs large stars or clusters: each multiplies the sky's work.
-- In 3D the sky is cut into the faces of a cube: `starsCellWarp` 1 with `starsSkyEven` 1 keeps the stars
+- The sky is cut into the faces of a cube: `starsCellWarp` 1 with `starsSkyEven` 1 keeps the stars
   even in every direction; lower either and stars crowd along the cube's edges.
 - `skyCenter` 1 centres the sky on the field's vanishing point, which `fieldAtHole` moves toward the hole,
-  so in 3D the sky and the scene turn about the same point. The flat stars and clouds are a backdrop and
-  stay where they are.
+  so the sky and the scene turn about the same point.
 - `skySize` set to half the long side of the size the film renders at keeps that size's sky at every
   frame size, a preview and a render alike; at 0 a frame of another size shows other clouds and cells.
-- In 3D the stars lie on a sphere round the camera, as many to a patch of sky everywhere, so at a wide
-  frame's sides they stand further apart on the screen. Switching `threeD` turns the flat backdrop into
-  the sphere over `threeDEase`; `skyEaseBend` 1 turns the backdrop with the camera meanwhile, so the whole
-  sky moves as one, and 0 cross-fades it on the screen.
-- `skyParallax` slides the flat stars and clouds against a phone's tilt, on the page and in the film mode;
-  a render has no tilt, so its frames are the same at any value, and a still cannot test it. Paired with a
-  globe shape's parallax, the near ball turns one way and the far sky slides the other: 0.07 with a
-  parallax of 25 reads as strong in the first clip of The Fourth Dimension, popular science.
+- The stars lie on a sphere round the camera, as many to a patch of sky everywhere, so at a wide frame's
+  sides they stand further apart on the screen.
 - `starsTwinkleSpeed` along a track shifts every swing at once, a flicker: change it at a cut, or with
   `starsTwinkle` at 0.
 - The same colour in `starsColorWarm` and `starsColorCool` gives a sky of one colour.
@@ -1760,7 +1709,7 @@ Gate: `nebula` and `skyLight` above 0.
 - At a low sparseness most of the sky is thick, so raise `nebulaCoreFrom` with it, or the core colour
   washes over everything.
 - It adds light, so a dark background (`backgroundR`..`backgroundB`) deepens the gaps between the clouds.
-- In 3D it lies on the sky's sphere and turns rigidly with the camera, other clouds than the flat mode's.
+- It lies on the sky's sphere and turns rigidly with the camera.
   Its drift runs through space: `nebulaDriftFollow` 1 keeps it the same way on the screen wherever the
   camera looks. A change of the drift or the follow along a track moves the clouds on from where they are.
 - `nebulaDetail` 1 gives soft blobs and high values fine filaments, each layer more of the sky's work; a
@@ -1838,9 +1787,9 @@ layers); `cameraZoom` above 1 for a pan (`cameraX`, `cameraY`, `cameraPair`), an
 | A hand on the 3D camera: the degrees it sways, and how far it leans into a swing round the hole | `cameraFloat`, `cameraBank` |
 | That hand's pace; how late the lean follows a swing (seconds) and the fastest swing it leans into (degrees a second) | `cameraFloatRate`, `cameraBankLag`, `cameraBankMax` |
 | How much of the 3D column fades at each of its ends, as a share of `farZ` | `threeDEndFade` |
-| The 3D camera: seconds it takes into and out of 3D, and the nearest point it circles, as a share of `farZ` | `threeDEase`, `threeDNearest` |
+| The nearest point the 3D camera circles, as a share of `farZ` | `threeDNearest` |
 | What counts as a cut of the camera, where the trails start afresh: a zoom, a move of the picture and, in 3D, a turn, each in one frame | `cameraCutZoom`, `cameraCutShift`, `cameraCutTurn` |
-| What stands in front of the holes in 3D, and matter near a hole drawn where its rays show it (the subsection below) | `threeDImage`, `threeDImageReach`, `threeDFrontDepth`, `threeDFrontCurve`, `threeDFrontReach`, `threeDFrontReachBare`, `threeDFrontLetGo`, `threeDFrontAdd`, `threeDFrontWaves` |
+| What stands in front of the holes, and matter near a hole drawn where its rays show it (the subsection below) | `threeDImage`, `threeDImageReach`, `threeDFrontDepth`, `threeDFrontCurve`, `threeDFrontReach`, `threeDFrontReachBare`, `threeDFrontLetGo`, `threeDFrontAdd`, `threeDFrontWaves` |
 
 The camera's rules (the craft of a slow push and of keeping the hole off the frame's edge: films.md, "The
 camera"):
@@ -1858,7 +1807,7 @@ camera"):
 - A pan works inside a zoom: the camera is a window into the picture the scene draws, the zoom its size,
   the pan where it looks, and it stops at the picture's edge. Its reach each way is (1 - 1 / zoom) / 2 of
   the frame: a quarter at 2, nothing at 1. To move the picture at a zoom of 1, move the hole (`blackHoleX`,
-  `blackHoleY`). The pan is the same in 3D as in the flat mode: `cameraX` and `cameraY` move nothing there
+  `blackHoleY`). The pan is the same with 3D on and off: `cameraX` and `cameraY` move nothing there
   either while the zoom is 1.
 - In 3D a position is a place in the scene: where the camera on its circle, with no roll and no move, sees
   the hole at that share of the frame. The camera's own keys then see that place as they see everything:
@@ -1885,10 +1834,10 @@ camera"):
   vertical frame, about 6 in a square one, nearer for a larger hole. `cameraMoveIn` near that distance is
   at the shadow; past it the hole is behind the camera and its shadow, lens, ring and orbits are not drawn
   while the particles fly on.
-- `cameraYaw` 0 looks along the flight and draws what the flat mode draws; 90 sees the column flow past the
-  hole from the side; 180 looks back up the stream. `cameraPitch` is degrees above (positive) or below. The
-  camera eases between the flat view and its place over `threeDEase`, so flipping `threeD` on a track is a
-  turn, not a cut (0 cuts). A full circle is `cameraYaw` keyed from -180 to 180, or `cameraSpin` in degrees
+- `cameraYaw` 0 looks along the flight and draws what 3D off draws; 90 sees the column flow past the
+  hole from the side; 180 looks back up the stream. `cameraPitch` is degrees above (positive) or below.
+  Flipping `threeD` cuts from the camera's place to rest or back; to swing instead, key the camera (and
+  `gridTilt` with a sheet) to 0 before the switch, or from 0 after it. A full circle is `cameraYaw` keyed from -180 to 180, or `cameraSpin` in degrees
   a second. The point it circles is never nearer than `threeDNearest` of `farZ`: raised above
   `blackHoleDepth` it carries the hole, and the lattice with it, deeper into the column.
 - From the side the field is a column with two ends, where particles are born and leave; `threeDEndFade`
@@ -1922,11 +1871,11 @@ camera"):
 
 The sheet seen by the 3D camera. In 3D the scene's camera sees the sheet where section 9 lays it; the
 circle, the head, the moves and the roll all act on it, with the parallax of its near and far parts, and
-switching `threeD` on turns it over `threeDEase` from the flat mode's tilted view to where it lies. What
+switching `threeD` on cuts from its view with 3D off, tilted by `gridTilt`, to where it lies. What
 each place of the camera shows:
 
 - Straight on (`cameraYaw` 0, `cameraPitch` 0): the sheet face on, rings round the shadow, the well going
-  straight away; the flat mode's `gridTilt` 0.
+  straight away; `gridTilt` 0 with 3D off.
 - The familiar view, the well hanging down the screen into the shadow, seen into its mouth: `cameraPitch`
   -20 to -50 at `cameraYaw` 0. A positive pitch sees the same well rising up the screen to the hole, which
   a viewer reads as a mound with the hole on top; a yaw turns the well sideways the same way.
@@ -1943,13 +1892,12 @@ each place of the camera shows:
 - A move through the sheet passes it: what lies behind the camera or nearer than its nearest is cut, as a
   stroke is.
 
-### 3D: what stands in front of the holes, and matter where the rays show it
+### What stands in front of the holes, and matter where the rays show it
 
-Gate: `threeD` on and something nearer the camera than a hole; for the image, `lensingEnabled` on and
-matter within `threeDImageReach` of a hole. The flat mode's horizon takes whatever covers the hole and has
-no depths, so there all of this is still.
+Gate: something nearer the camera than a hole, with 3D on or off; for the image, `lensingEnabled` on and
+matter within `threeDImageReach` of a hole.
 
-- In 3D whatever lies between the camera and a hole (a particle, a star's trace, a flow, a line of the
+- Whatever lies between the camera and a hole (a particle, a star's trace, a flow, a line of the
   lattice or the sheet) is drawn over the shadow, the lens and the ring; what lies far beyond is seen
   through the lens, as sky is. So a camera circled to the side sees the column pass in front of the
   hole on its near side and behind it on its far side, and a fly-by sees the particles it passes cross

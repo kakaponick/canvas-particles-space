@@ -1,7 +1,7 @@
-// The loop of the field's step in space (3D), stepSpace, which field_step.ts joins: the holes are points
-// of the scene and the camera sees each particle through its pose. A law of the particles stands here and
-// in step_flat.ts. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to fill
-// (step_record.ts)
+// The loop of the field's step, stepSpace, which field_step.ts joins: the holes are points of the scene and
+// the camera sees each particle through its pose, which with 3D off is the pose with no turn. A law of the
+// particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
+// fill (step_record.ts)
 
 export const SPACE_GLSL = `  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
   // sphere of Gravity Reach, the orbital force turns particles round the swirl's axis (the line of flight,
@@ -210,9 +210,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       if (companionFed && dot(toHole, toHole) < skim * skim) deposit = vec3(ringAt.xy, -s_ringSkimEnergy * s_frameScale);
     }
 
-    // Matter in orbit loses angular momentum to Viscosity round the nearer hole (the flat step says how),
-    // which is a disc's tangled field: what the ordered field holds on a line loses none. Matter that
-    // flies off past Orbit Escape is made anew, and a jet past Jet Length
+    // Matter in orbit loses angular momentum to Viscosity round the nearer hole: its speed round that hole
+    // falls by Viscosity of itself for each radian it turns, so it spirals in over 1 / (2 pi Viscosity)
+    // turns, as gas in a disc does, whose tangled field this is: what the ordered field holds on a line
+    // loses none. Matter that flies off past Orbit Escape is made anew, and a jet past Jet Length
     if (orbiting && hasHole) {
       bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);
       if (s_viscosity > 0.0 && !tied) {
@@ -242,8 +243,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     vec3 seenTo;
     if (!seenStroke(was, was, at, did, seenTo)) return;
 
-    // Straight on, the ends of the column are the far end and the camera itself, as in the flat loop; the
-    // more the camera turns away from that, the more they fade, over a share of Field Depth
+    // Straight on, the ends of the column are the far end and the camera itself; the more the camera turns
+    // away from that, the more they fade, over a share of Field Depth
     float shown = 1.0;
     float endWeight = min(1.0 - u_pose[2].z, 1.0);
     if (endWeight > 0.000001 && s_endFade > 0.0) {
@@ -274,8 +275,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(seenTo.z, did.shift);
     did.farShare = min(seenTo.z / s_farZ, 1.0);
     did.shown = shown;
-    // A blast reveals the field by the true distance from it, which happened at the hole's depth
-    // where the flat view shows it, in CSS pixels at that depth
+    // A blast reveals the field by the true distance from it, which happened at the hole's depth where the
+    // camera at rest shows it, in CSS pixels at that depth
     vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, pivot);
     did.fromBlast = length(at - blast) / worldPerPixel;
   }

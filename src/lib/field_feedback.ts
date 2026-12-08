@@ -496,19 +496,17 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.useProgram(stepProgram)
     fillStepNumbers(numbers, settings, input.spawnRadius, input.speedVariance)
     gl.uniform4fv(stepUniforms.step, numbers)
-    if (settings.threeD > 0) {
-      cameraPose(
-        settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
-        settings.cameraMoveRight, settings.cameraMoveUp, settings.cameraMoveIn, settings.holeDepth, pose
-      )
-      sendPose(stepUniforms.pose)
-      poseNow.set(rows)
-      cameraPose(
-        settings.cameraYawFrom, settings.cameraPitchFrom, settings.cameraRollFrom, settings.cameraLookYawFrom, settings.cameraLookPitchFrom,
-        settings.cameraMoveRightFrom, settings.cameraMoveUpFrom, settings.cameraMoveInFrom, settings.holeDepth, pose
-      )
-      sendPose(stepUniforms.poseFrom)
-    }
+    cameraPose(
+      settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
+      settings.cameraMoveRight, settings.cameraMoveUp, settings.cameraMoveIn, settings.holeDepth, pose
+    )
+    sendPose(stepUniforms.pose)
+    poseNow.set(rows)
+    cameraPose(
+      settings.cameraYawFrom, settings.cameraPitchFrom, settings.cameraRollFrom, settings.cameraLookYawFrom, settings.cameraLookPitchFrom,
+      settings.cameraMoveRightFrom, settings.cameraMoveUpFrom, settings.cameraMoveInFrom, settings.holeDepth, pose
+    )
+    sendPose(stepUniforms.poseFrom)
     if (input.palette !== paletteSent) {
       paletteSent = input.palette
       const colors = fillPalette(paletteNumbers.fill(0), input.palette)
@@ -520,19 +518,19 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     // Particles on Sheet: the surface and the pose it is seen through, which the matter on it is drawn on
     const sheet = settings.sheet
     if (settings.ride > 0) {
-      fillRide(rideNumbers, settings.ride, Math.max(settings.rideDepth, 0.001), sheet.unit, sheet.shared)
+      fillRide(rideNumbers, settings.ride, Math.max(settings.rideDepth, 0.001))
       gl.uniform4fv(stepUniforms.ride, rideNumbers)
       gl.uniform4f(stepUniforms.rideShape, sheet.rideSoft, sheet.rideFar, sheet.rideWave, sheet.rideCut)
       gl.uniform3fv(stepUniforms.equator, sheet.equator)
       sendSheet(setUniform4, stepUniforms, sheet)
       rideOff = false
     } else if (!rideOff) {
-      fillRide(rideNumbers, 0, 1, 1, 0)
+      fillRide(rideNumbers, 0, 1)
       gl.uniform4fv(stepUniforms.ride, rideNumbers)
       rideOff = true
     }
     // The field round the shape is counted only for a step that may claim some of it
-    if (sendShape(settings.shape)) takeCensus(count, settings.threeD > 0)
+    if (sendShape(settings.shape)) takeCensus(count)
     // Matter in orbit is a gas while Collisions or Pressure is above 0, a hole pulls and the field has had
     // matter in orbit: its map is made from the records as they stand, and the step told its two numbers;
     // otherwise the step is told once that there is none, and no record is read for a map nothing would read
@@ -617,10 +615,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // Counts what a shape is to claim and the ranks it holds as the step is about to find them, for the claims
   // it makes (claimRank in field_step.ts): the census, its rows summed, and the tally. Leaves the step's program in use, the frame
   // buffer unbound (the step reads the tally) and the viewport for the caller to set
-  function takeCensus (count: number, inSpace: boolean) {
+  function takeCensus (count: number) {
     gl.useProgram(censusProgram)
     gl.uniform4fv(censusUniforms.step, numbers)
-    if (inSpace) gl.uniform4fv(censusUniforms.pose, poseNow)
+    gl.uniform4fv(censusUniforms.pose, poseNow)
     gl.uniform4fv(censusUniforms.shape, shapeNumbers)
     gl.bindFramebuffer(gl.FRAMEBUFFER, census.framebuffer)
     gl.viewport(0, 0, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE)

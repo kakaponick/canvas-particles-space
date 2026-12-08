@@ -10,8 +10,8 @@
 //   of the lensed path when it does is the delay the body adds (geometry and Shapiro's slowing together).
 // - Spin Axis Line (spinAxisLine): the spin's axis through the body and an arrow round it in the sense of the
 //   turn, from the spin's own knobs (Black Hole Spin, Spin Tilt, Spin Axis), standing in the sheet's space as
-//   the equator the sheet is a piece of stands, so in 3D it is where the scene's axis is and in the flat mode
-//   it stands on the diagram's sheet as the hole's axis stands on its equator.
+//   the equator the sheet is a piece of stands: where the scene's axis is, which at Spin Tilt 0 stands square
+//   to the sheet as the hole's axis stands to its equator.
 // - Drag Rings (dragRings): rings on the sheet round the body whose arcs turn at the rate the scene's frame
 //   dragging carries matter round there (dragRate, the field step's law), the textbook's twisting of space.
 // - Field Lines (fieldLines): the lines of the magnetic field that throws jets out of a disc's gas (Magnetic
@@ -652,13 +652,13 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
   marks.body = view.body
 
   // The light's path and its twin, on the plane in throat radii, y along the plane's second direction (against
-  // a sheet place's y, which runs away from the flat camera)
+  // a sheet place's y, which runs away from the camera that sees the sheet at Sheet Tilt)
   if (lightShown) {
     const sx = state.lightPathSourceX
     const sy = -state.lightPathSourceY
     const ox = state.lightPathObserverX
     const oy = -state.lightPathObserverY
-    // Left of the light's way seen from above the sheet, whose places run their y away from the flat camera,
+    // Left of the light's way seen from above the sheet, whose places run their y away from that camera,
     // is the right of it on the plane, whose second direction runs toward that camera
     const side = state.lightPathSide < 0 ? 1 : -1
     const star = grid.star >= 1 ? grid.star : 0

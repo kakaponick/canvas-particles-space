@@ -18,24 +18,6 @@ makes on the card, taken in Node). Take that cut before the packages of E and
 F that edit the same files, and when no other worktree has the file changed (`git worktree list`, then
 `git diff master...<branch> --stat`).
 
-### G1. One engine: the flat mode is the 3D camera looking straight on
-
-Sources: step 1.1, bodies 1.2, light 1.6. The operator said yes to Q3 on 08.12.2026.
-
-- **Now.** `stepFlat` and `stepSpace` hold the laws twice, and not the same laws: the flat step pulls by
-  the distance on the screen through a bell over depth (`gravityDepth`, `gravityBell`), takes what crosses
-  a circle on the screen at any depth, and drags along the sight by a knob (`dragSight`). `advance`
-  branches on `threeD` 27 times and keeps `view.blend`, `flatHoleScale`, two sheet cameras
-  (`layFlatSheet`, `laySpaceSheet`) and their blend. The composite has `flatStar` and `sphereStar`,
-  `nebulaFlat` and `nebulaSphere`, a grid on a box and on a sphere. 51 descriptions say "flat mode".
-- **Target.** `stepFlat` is gone. 3D off is the camera's pose with no turn; the sheet's tilt is a pose of
-  that camera. The knobs only the flat step read are taken out through the audit, and the films of
-  `films/` that name one are edited until they plan. CLAUDE.md and `docs/scene.md` lose "a new law of the
-  particles goes into both".
-- **Done when.** `grep -c stepFlat src/lib` is 0; `advance` has no branch on `threeD` outside the camera's
-  pose; the step's pass and the cold compile of its program are no slower than before (both numbers in the
-  commit).
-
 ### G2. The bodies are a list
 
 Sources: step 1.2, light 1.3, bodies 2.7.
@@ -48,7 +30,7 @@ Sources: step 1.2, light 1.3, bodies 2.7.
   over three functions: a body's pull, its turn of space, what it takes. In the composite, one function
   for a ring and one for a shadow. A third hole is then a number, though no package asks for one. In the
   step the three functions join `step_laws.ts`, the table is a list of `step_numbers.ts` (`packed`), and
-  the loops that call them are `step_flat.ts`, `step_space.ts` and `step_sheet.ts`.
+  the loops that call them are `step_space.ts` and `step_sheet.ts`.
 - **Keep.** A loop is called in one place (`main` in `field_step.ts` says why). Measure the step's pass
   and the cold compile, before and after (`node scripts/step_pair.mjs`, which also tells whether the two
   texts write the same bytes).

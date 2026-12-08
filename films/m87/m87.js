@@ -15,7 +15,7 @@ film({
     orbitCount: 28, orbitSize: 2.8, orbitEccentricity: 0.2, orbitTrail: 5, orbitStarSize: 2,
     orbitSizeSpread: 0.15, orbitEccentricitySpread: 0.2,
     starDensity: 0.35, starsBrightness: 2.2, starsColorWarm: '#ffc890', baseBrightness: 0.6,
-    threeDEase: 3, cameraYaw: 0, cameraPitch: 0
+    cameraYaw: 0, cameraPitch: 0
   }
 })
 

@@ -1376,11 +1376,10 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
 // The settings that turn a zoomed-in camera, which do nothing at a zoom of 1
 const CAMERA_PAN = ['cameraX', 'cameraY', 'cameraPair'] as const
 
-// What one mode alone reads, by where `advance` (scene.ts) reads each: the flat mode's camera on the sheet
-// (the arguments of layFlatSheet, called while the 3D camera has not eased in) with Flat Depth and Sight
-// Sweep, which 3D replaces by the true depth and the true line of sight; and the 3D camera's pose, read
-// inside `if (threeD)`. A film that stays in one mode and sets or moves a knob of the other is told
-export const FLAT_ONLY_KEYS = ['gridTilt', 'gridDistance', 'gridNear', 'companionFlatDepth', 'frameDragSweep'] as const
+// What one side of the switch alone reads, by where `advance` (scene.ts) reads each: with 3D off, the tilt
+// of the camera at rest the sheet is seen through (tiltedPose); in 3D, the camera's pose, read inside
+// `if (state.threeD)`. A film that stays on one side and sets or moves a knob of the other is told
+export const FLAT_ONLY_KEYS = ['gridTilt'] as const
 export const SPACE_ONLY_KEYS = [
   'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraSpin', 'cameraLookYaw', 'cameraLookPitch', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn',
   'cameraBank', 'cameraFloat'
@@ -1683,21 +1682,22 @@ export function planFilm (source: unknown): FilmPlan {
     notes.push(`${stylized.join(', ')} ${many ? 'shape' : 'shapes'} only the stylized lens, and this film's lens is ray traced throughout, ` +
       `so ${many ? 'they change' : 'it changes'} nothing; set lensingTraced false (in settings or on a track) to use ${many ? 'them' : 'it'}`)
   }
-  // The scene is in 3D unless the film says otherwise, and a few knobs are read by one mode alone: a film
-  // that sets or moves one of them and never enters its mode is told, as nothing in the frame would
+  // The scene is in 3D unless the film says otherwise, and a few knobs are read on one side of the switch
+  // alone: a film that sets or moves one of them and never comes to that side is told, as nothing in the
+  // frame would
   const written = (keys: readonly string[]) => keys.filter(key => key in ownSettings || tracks.some(track => track.key === key))
   const modeAt = (on: number) => tracks.some(track => track.key === 'threeD' && track.values.includes(on))
   const flatOnly = settings.threeD && !modeAt(0) ? written(FLAT_ONLY_KEYS) : []
   if (flatOnly.length > 0) {
     const many = flatOnly.length > 1
-    notes.push(`${flatOnly.join(', ')} ${many ? 'are' : 'is'} read only in the flat mode, and this film is in 3D throughout (threeD is on unless a film turns it off), ` +
+    notes.push(`${flatOnly.join(', ')} ${many ? 'are' : 'is'} read only with 3D off, and this film is in 3D throughout (threeD is on unless a film turns it off), ` +
       `so ${many ? 'they change' : 'it changes'} nothing; set threeD false (in settings or on a track) to use ${many ? 'them' : 'it'}` +
       (flatOnly.some(key => key.startsWith('grid')) ? ', or leave the sheet to the 3D camera, which sees it from where cameraYaw and cameraPitch stand it' : ''))
   }
   const spaceOnly = !settings.threeD && !modeAt(1) ? written(SPACE_ONLY_KEYS) : []
   if (spaceOnly.length > 0) {
     const many = spaceOnly.length > 1
-    notes.push(`${spaceOnly.join(', ')} ${many ? 'belong' : 'belongs'} to the 3D camera, and this film is in the flat mode throughout (threeD is false), ` +
+    notes.push(`${spaceOnly.join(', ')} ${many ? 'belong' : 'belongs'} to the 3D camera, and this film has 3D off throughout (threeD is false), ` +
       `so ${many ? 'they change' : 'it changes'} nothing; set threeD true (in settings or on a track) to use ${many ? 'them' : 'it'}`)
   }
   // A track holds its first key's value from the film's first frame (trackValue), so what "settings" gives
@@ -2285,7 +2285,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                                ${MAX_PARALLAX}; a render has no tilt). "glow" is a halo of air round it; face and light
                                take names, so a values track spins it
                              body: a solid in the space round the main hole that falls into it, drawn lit and
-                               in depth, in the flat view or seen by the 3D camera (the sheet must be laid: Sheet above
+                               in depth, seen as the sheet is, at Sheet Tilt or by the 3D camera (the sheet must be laid: Sheet above
                                0, or Particles on Sheet on, for its camera). "shape" one of
                                ${BODY_SHAPES.join(', ')}; "middle": [x, y, z] where its middle starts, in the
                                hole's radii (x, y as a sheet place's, z up off its equator); "reach" its corners'
@@ -2353,9 +2353,9 @@ Recipes
   Real black hole:         "preset": "Schwarzschild"   (Nature, every knob at nature's value, with no spin;
                            "Kerr" spins fast, seen side-on)
   Curved space sheet:      "settings": { "threeD": false, "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 3 }
-                           (the flat mode's sheet, seen by its own camera, which gridTilt tips. In 3D, the
-                           default, the sheet lies in the hole's equator and the 3D camera sees it from where
-                           it stands: gridTilt does nothing there, which the plan tells;
+                           (with 3D off the field is seen straight on and the sheet under it at a slant: the
+                           camera at rest turned about the hole by gridTilt. In 3D, the default, the camera
+                           sees the sheet from where it stands: gridTilt does nothing there, which the plan tells;
                            .claude/skills/space-scene/references/knobs.md, "The sheet seen by the 3D camera")
   A ring of matter:        "warmup": 8, "settings": { "gravityInertia": 0.92, "orbitalStrength": 90,
                              "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 1, "trailIntensity": 0.08 }
@@ -2462,7 +2462,7 @@ Recipes
                            (a flow, a said look: a ring round the shadow and its mirrored copy inside the lens; flowB and flowC are two more at once, a fall or an outflow by their From and To:
                            describe "flow")
   A disc as light sees it: "warmup": 0, "settings": { "fieldEnabled": false, "starsBrightness": 0, "nebula": 0,
-                             "blackHoleSize": 10, "threeD": true, "threeDEase": 0, "cameraYaw": 0, "cameraPitch": -80,
+                             "blackHoleSize": 10, "threeD": true, "cameraYaw": 0, "cameraPitch": -80,
                              "lensingFromCamera": 0, "lensingRadius": 6, "flowA": 1, "flowACount": 30000,
                              "flowAFrom": 4.5, "flowATo": 1.2, "flowASpread": 2, "flowASwirl": 0.6, "flowALife": 40,
                              "flowATrail": 3, "flowASize": 1, "flowAThick": 0, "flowTrace": 1 }

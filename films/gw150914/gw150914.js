@@ -9,11 +9,11 @@
 film({
   size: '1080p', fps: 60, seed: 15, preset: 'Schwarzschild', warmup: 4,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
+    // 3D off: the camera at rest sees the field straight on and the sheet under it at gridTilt
     threeD: false,
     blackHoleSize: 7, companionSize: 0.8, companionDistance: 12, companionSpeed: 3, companionWaves: 3,
     gridSheet: 0.6, gridTilt: 66, gridDepth: 3, gridWaveLift: 12, baseBrightness: 1, starsBrightness: 1.6,
-    threeDEase: 3, cameraYaw: 0, cameraPitch: 0
+    cameraYaw: 0, cameraPitch: 0
   }
 })
 
@@ -38,7 +38,8 @@ shot('riding the smaller one', () => {
   caption('Каждый оборот пары даёт два гребня волны', 6, note)
   to({ cameraPair: 1 }, 2.5)
   wait(2.5)
-  to({ cameraPair: 0, cameraZoom: 1 }, 2)
+  // The sheet comes face on as the camera pulls back, so 3D comes on where the camera at rest stands
+  to({ cameraPair: 0, cameraZoom: 1, gridTilt: 0 }, 2)
 })
 
 shot('into space', () => {

@@ -51,8 +51,8 @@ ${SHAPE_NUMBERS_GLSL}
 
   // The shape in the scene as the camera of the pose given row by row faces it: where its middle stands, and
   // a unit of its height across it, down it and toward its far side, the columns of "frame". It is laid on
-  // the screen at Depth of the black hole's, which is where it stands in the flat mode and for the 3D camera
-  // at rest, and in 3D Face Camera turns it to face the camera as it stands
+  // the screen at Depth of the black hole's, which is where it stands for the camera at rest (3D off), and
+  // Face Camera turns it to face the camera as it stands
   void shapeFrame (vec4 pose0, vec4 pose1, vec4 pose2, out vec3 middle, out mat3 frame) {
     float depth = s_holeDepth * shape_depth;
     float toScene = depth / s_focal;
@@ -61,7 +61,7 @@ ${SHAPE_NUMBERS_GLSL}
     vec3 across = vec3(shape_turnCos, shape_turnSin, 0.0) * unit;
     vec3 down = vec3(-shape_turnSin, shape_turnCos, 0.0) * unit;
     vec3 away = vec3(0.0, 0.0, unit);
-    float face = s_threeD > 0.5 ? shape_face : 0.0;
+    float face = shape_face;
     if (face > 0.0) {
       // The camera sees a point p at q = A (p - c) + b, c the pivot at the hole's depth, so what it sees
       // where the camera at rest would (q = p) stands at c + A^T (p - b)
@@ -98,10 +98,9 @@ ${SHAPE_NUMBERS_GLSL}
     return key;
   }
 
-  // Where the camera sees a point of the scene, the camera at the origin looking along z: in 3D through the
-  // pose, q = A (p - c) + b with c the pivot at the hole's depth; the flat mode's scene is its camera's
+  // Where the camera sees a point of the scene, the camera at the origin looking along z: through the pose,
+  // q = A (p - c) + b with c the pivot at the hole's depth
   vec3 seenAt (vec3 p) {
-    if (s_threeD < 0.5) return p;
     vec3 d = p - vec3(0.0, 0.0, s_holeDepth);
     return vec3(dot(u_pose[0].xyz, d), dot(u_pose[1].xyz, d), dot(u_pose[2].xyz, d)) + vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
   }
@@ -109,8 +108,7 @@ ${SHAPE_NUMBERS_GLSL}
   // The shape's middle and frame as the camera sees them, in its own space
   void seenShape (vec3 middle, mat3 frame, out vec3 seenMiddle, out mat3 seenFrame) {
     seenMiddle = seenAt(middle);
-    seenFrame = frame;
-    if (s_threeD > 0.5) seenFrame = transpose(mat3(u_pose[0].xyz, u_pose[1].xyz, u_pose[2].xyz)) * frame;
+    seenFrame = transpose(mat3(u_pose[0].xyz, u_pose[1].xyz, u_pose[2].xyz)) * frame;
   }
 
   // Where the viewer sees a point, "seen" in the camera's space, on the plane of the shape seen at

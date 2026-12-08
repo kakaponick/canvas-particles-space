@@ -26,7 +26,6 @@ film({
   settings: {
     blackHoleSize: 0,
     threeD: true,
-    threeDEase: 0,
     cameraYaw: 10,
     cameraPitch: 8,
     numParticles: 30000,

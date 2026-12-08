@@ -8,7 +8,7 @@ type CameraKey = typeof CAMERA_KEYS[number]
 export type CameraSettings = Record<CameraKey, number> & { threeD: boolean }
 export type CameraChange = Partial<Record<CameraKey, number>>
 
-// An arrow turns the 3D camera by this many degrees and pans the flat one by this many black hole radii;
+// An arrow turns the 3D camera by this many degrees and pans the camera at rest by this many black hole radii;
 // with Shift, by the fine step
 const TURN_DEGREES = 5
 const FINE_TURN_DEGREES = 1
@@ -29,7 +29,7 @@ function fit (key: CameraKey, value: number): number {
   return Math.min(Math.max(Number(stepped.toFixed(6)), min), max)
 }
 
-// The flat camera has somewhere to look only while it is zoomed in (Pan X in simulation_specs.ts)
+// The camera at rest has somewhere to look only while it is zoomed in (Pan X in simulation_specs.ts)
 const canPan = (camera: CameraSettings) => camera.cameraZoom > 1
 
 // The angle around the black hole goes round: past 180 it comes back at -180

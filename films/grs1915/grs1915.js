@@ -16,8 +16,8 @@ film({
   settings: {
     blackHoleSize: 9, blackHoleSpin: 0.98, spinTilt: 66, spinAxis: 151, ringSide: 5.8,
     ringDoppler: 0.9, ringSpinFollow: 1, ringBrightness: 0.5, ringGlow: 0.2, ringBase: 0.3,
-    frameDrag: 6, gravityInertia: 0.85, gravityStrength: 2, gravityDepth: 40, starsBrightness: 1.6,
-    threeD: true, threeDEase: 0
+    frameDrag: 6, gravityInertia: 0.85, gravityStrength: 2, starsBrightness: 1.6,
+    threeD: true
   }
 })
 

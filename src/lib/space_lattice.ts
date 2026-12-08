@@ -4,7 +4,7 @@
 // uses, so the lattice is straight far away and tightest at the shadow's edge. The lines stay where they are
 // in the scene while the black hole moves through them.
 // The lines are a static buffer of pieces that the lattice vertex shader bends and sets in front of the
-// camera, the 3D camera's or, in the flat mode, the camera straight on. They are drawn into the layer the
+// camera, through its pose. They are drawn into the layer the
 // orbits' traces live in, which the composite pass reads through the lens, so the lattice behind the hole
 // is bent by it and the shadow covers it. The buffer is made the first time the lattice is shown, and the
 // lattice costs the main thread a few numbers a frame while it is on and nothing while it is off.

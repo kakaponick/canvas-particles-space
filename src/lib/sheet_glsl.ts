@@ -50,9 +50,8 @@ export const SHEET_ROWS = {
 // are sent them
 export const RIDE_ROWS = {
   // The share of the way a particle is laid on the sheet (0 = none), the half thickness of the slab whose
-  // particles ride, the plane's units in a CSS pixel, how far the sheet is seen by the scene's own camera
-  // (0-1)
-  ride: ['share', 'slab', 'unit', 'shared'],
+  // particles ride
+  ride: ['share', 'slab', '', ''],
   // The share of the slab the ride fades over, the slab's half thickness on the side the well goes down as a
   // multiple of the other's, the share of the sheet's waves the riders go with, the most of a stroke nearer
   // than the near plane that is cut there rather than dropped
@@ -226,7 +225,7 @@ ${SHEET_GLSL}
   // The point of the surface over a place of the equator, given from the main hole, in the space of the
   // sheet's camera, risen and sunk with the sheet's waves as far as the riders go with them
   vec3 underneath (vec2 inPlane) {
-    vec2 at = inPlane * u_ride_unit;
+    vec2 at = inPlane;
     float depth = sheetDepth(at);
     if (u_rideShape_wave > 0.0) depth += u_rideShape_wave * sheetWave(at);
     return sheetSeen(at, depth);
@@ -244,13 +243,10 @@ ${SHEET_GLSL}
   }
 
   // A particle drawn "share" of the way from where it is seen (on the screen, and "away" from the camera,
-  // CSS pixels straight on) to the point of the surface "laid" (the sheet camera's space): the places are
-  // blended in the scene before they are seen. As far as the sheet is seen by the scene's own camera, the
-  // surface's point stands at its own distance; seen by a camera of its own, at the particle's, which blends
-  // the two on the screen
+  // CSS pixels straight on) to the point of the surface "laid" (the sheet camera's space), which stands at
+  // its own distance: the places are blended in the scene before they are seen
   vec2 laidOn (vec2 screen, float away, vec3 laid, float share) {
-    float laidAway = mix(away, laid.z, u_ride_shared);
-    float weight = laidAway * share;
+    float weight = laid.z * share;
     float kept = away * (1.0 - share);
     return (screen * kept + sheetScreen(laid) * weight) / (kept + weight);
   }

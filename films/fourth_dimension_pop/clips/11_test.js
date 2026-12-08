@@ -148,7 +148,6 @@ film({
     gravityInertia: 0.3,
     gravityStrength: 3,
     gravityReach: 14,
-    gravityDepth: 100,
     baseSpeed: 0,
     speedGlowKnee: 0.02,
     trailIntensity: 0.2,
@@ -159,12 +158,10 @@ film({
     starsBrightness: 1.6,
     starDensity: 0.22,
     // The far sky slides the other way to the globe as a phone tilts, as in chapter 01
-    skyParallax: 0.07,
     gridColor: GRID,
     gridSheet: 0.8,
     // The sheet in the scene, seen by the 3D camera from above the well's mouth, so that it can fly down to it
     threeD: true,
-    threeDEase: 0,
     cameraYaw: 0,
     cameraPitch: -62,
     // In 3D the field's gravity ends at a sphere and the warm-up drains it, so the space falling into the

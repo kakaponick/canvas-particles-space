@@ -88,7 +88,6 @@ film({
     gravityInertia: 0.3,
     gravityStrength: 3,
     gravityReach: 14,
-    gravityDepth: 100,
     baseSpeed: 0,
     speedGlowKnee: 0.02,
     trailIntensity: 0.2,
@@ -100,7 +99,6 @@ film({
     starsBrightness: 1.6,
     starDensity: 0.22,
     // The far sky slides the other way to the globe as a phone tilts, as in chapter 01
-    skyParallax: 0.07,
     gridColor: '#4de3ff',
     // The sheet is not there until the Earth gives way to the picture of its well
     gridSheet: 0,
@@ -110,7 +108,6 @@ film({
     gridSpan: 2,
     gridFade: 0.3,
     threeD: true,
-    threeDEase: 0,
     cameraYaw: 0,
     cameraPitch: 0,
     cameraMoveIn: NEAR,

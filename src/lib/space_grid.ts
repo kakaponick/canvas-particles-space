@@ -10,14 +10,14 @@
 // stands vertical, because light seen any closer never came back (dent() in sheet_glsl.ts). Well Shape
 // draws it a share of the way toward the curving of space instead, Flamm's paraboloid in the same measure,
 // which has no bottom far away and is cut at the sheet's edge (sheetSpace()).
-// The sheet is seen through a pose, as a particle is: in 3D the scene's own camera, so it moves, turns and
-// comes near with everything else; in the flat mode, which has no camera to move, a camera of its own
-// tipped by Sheet Tilt and set so that the well's bottom lands on the hole. While 3D eases in, the one pose
-// turns into the other. SHEET_GLSL in sheet_glsl.ts places and sees the surface; the grid program, the
-// field's step and the flows all read it from the numbers laid out here.
+// The sheet is seen through a pose of the scene's camera, as a particle is: in 3D the camera's own, so it
+// moves, turns and comes near with everything else; with 3D off the camera at rest, turned about the hole by
+// Sheet Tilt (tiltedPose), so the hole stays where it is seen and the sheet is seen at a slant under it.
+// SHEET_GLSL in sheet_glsl.ts places and sees the surface; the grid program, the field's step and the flows
+// all read it from the numbers laid out here.
 // The lines are a static buffer of segments the grid vertex shader places, so the sheet costs the main
 // thread a few numbers per frame and nothing while it is off.
-import { turnOnto } from './camera_pose'
+import { cameraTurn, turnOnto } from './camera_pose'
 import { createSceneColor, type SceneColor } from './scene_color'
 import { SHEET_ROWS } from './sheet_glsl'
 
@@ -27,8 +27,6 @@ export const GRID_SEGMENTS = 192
 export const GRID_INSTANCE_FLOATS = 4
 export const GRID_INSTANCE_COUNT = 2 * (2 * GRID_LINES_PER_SIDE + 1) * GRID_SEGMENTS
 
-// The well's bottom is never closer to the flat camera than this share of the camera's distance
-const MIN_CAMERA_SHARE = 0.05
 // Slots of a pose: where its camera sends the plane's first direction, its focal length; the second
 // direction, its near plane; the way the well goes down, the x of the picture's centre; the plane's place
 // over the main hole, whose well's bottom is the hole, the y of the picture's centre. Directions and places
@@ -37,8 +35,7 @@ export const SHEET_POSE_SLOTS = 16
 // The sheet's waves: six slots of four numbers (GridSettings.wave)
 const SHEET_WAVE_FLOATS = 24
 
-// Lengths on the plane are its units: CSS pixels seen straight on at the black hole's distance in 3D, the
-// flat camera's own pixels in the flat mode (see `unit`)
+// Lengths on the plane are its units: CSS pixels seen straight on at the black hole's distance
 export interface GridSettings {
   // Brightness of the lines; 0 draws nothing
   brightness: number
@@ -135,11 +132,6 @@ export interface GridSettings {
   // A place the lines are counted from, which stays put in the scene while the hole moves across the sheet
   anchorX: number
   anchorY: number
-  // Units of the plane in a CSS pixel seen straight on at the hole's distance: 1 in 3D, in the flat mode
-  // the flat camera's pixels at the well over those of the screen
-  unit: number
-  // How far the sheet is seen by the scene's own camera: 0 by the flat one, 1 by the 3D camera's pose
-  shared: number
   // The equator in the scene, row by row: its two directions and the way the well goes down (the way it
   // faces, turned away from a camera looking down the flight), and that turn: 1, or -1 where it is turned
   equator: Float32Array
@@ -203,8 +195,6 @@ export function createGridSettings (): GridSettings {
     ringPhase: 0,
     anchorX: 0,
     anchorY: 0,
-    unit: 1,
-    shared: 0,
     equator: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
     down: 1
   }
@@ -229,51 +219,13 @@ export function createGridInstances (): Float32Array {
   return instances
 }
 
-// The sheet as one of its two cameras lays it out, before the two are blended
-interface SheetLayout {
-  pose: Float64Array
-  throat: number
-  depth: number
-  // The depth the main hole stands at, below the plane
-  holeDepth: number
-  well2X: number
-  well2Y: number
-  throat2: number
-  depth2: number
-  pairX: number
-  pairY: number
-  // The direction of the line the pair stood on as it became one, on the plane
-  ringX: number
-  ringY: number
-  // The direction the second hole stands in along its orbit laid flat onto the plane (orbitOnSheet)
-  orbitX: number
-  orbitY: number
-  anchorX: number
-  anchorY: number
-  unit: number
-}
-
-function createLayout (): SheetLayout {
-  return {
-    pose: new Float64Array(SHEET_POSE_SLOTS), throat: 0, depth: 0, holeDepth: 0, well2X: 0, well2Y: 0, throat2: 0, depth2: 0,
-    pairX: 0, pairY: 0, ringX: 1, ringY: 0, orbitX: 1, orbitY: 0, anchorX: 0, anchorY: 0, unit: 1
-  }
-}
-
-// Kept at module level so that laying the sheet out allocates nothing
-const flat = createLayout()
-const space = createLayout()
-let wellAcross = 0
-let wellAway = 0
-let wellThroat = 0
-let wellDepth = 0
-let wellScale = 1
-// Well Shape and the sheet's edge in the main well's throat radii, for the layouts' depths (shapeWell)
+// Kept at module level so that laying the sheet out allocates nothing: Well Shape and the sheet's edge in the
+// main well's throat radii, for the wells' depths (shapeWell)
 let shapeShare = 0
 let shapeRim = 1
 
 /**
- * Sets how the wells are drawn before the layouts are laid: `shape` of the way from slowed time to curved
+ * Sets how the wells are drawn before the sheet is laid: `shape` of the way from slowed time to curved
  * space, the well of space cut at the sheet's edge, `rim` throat radii from the main hole
  */
 export function shapeWell (shape: number, rim: number) {
@@ -281,146 +233,43 @@ export function shapeWell (shape: number, rim: number) {
   shapeRim = rim
 }
 
-// Puts a well where the point `lift` of the way down it lands, through the flat camera, on a black hole
-// standing at this place of the screen, measured from the screen's centre, with its mouth as wide as the
-// shadow there
-function settleWell (screenX: number, screenY: number, horizon: number, depthInRadii: number, lift: number, distance: number, sin: number, cos: number) {
-  const nearest = distance * MIN_CAMERA_SHARE
-  // The well's size on the sheet depends on how far the point put on the hole is from the camera, which
-  // depends on its size; two rounds settle it to well under a pixel
-  let scale = 1
-  let throat = horizon
-  let depth = 0
-  let away = 0
-  let behind = distance
-  for (let round = 0; round < 3; round++) {
-    depth = depthInRadii * throat
-    const down = depth * lift
-    away = (screenY * (distance + down * cos) - distance * down * sin) / Math.max(distance * cos + screenY * sin, nearest)
-    behind = Math.max(distance + down * cos - away * sin, nearest)
-    if (round < 2) {
-      scale = behind / distance
-      throat = horizon * scale
-    }
-  }
-  wellAcross = screenX * behind / distance
-  wellAway = away
-  wellThroat = throat
-  wellDepth = depth
-  wellScale = scale
+/**
+ * The pose the sheet is seen through with 3D off, into `out` (POSE_SLOTS of camera_pose.ts): the camera at
+ * rest, which circles the point at `pivot` on the line of flight with no turn, turned about the main hole at
+ * `holeX`..`holeZ` (scene units) by `tiltDegrees`. The hole stays where the camera at rest sees it, and the
+ * sheet is seen at that slant: 0 looks straight down the well, which is the camera at rest itself; higher
+ * sees it more from the side, its far side rising up the picture.
+ */
+export function tiltedPose (tiltDegrees: number, pivot: number, holeX: number, holeY: number, holeZ: number, out: Float64Array) {
+  // The camera's elevation the other way round: the plane's second direction comes down the picture and
+  // toward the camera, and the well goes down the picture and away
+  cameraTurn(0, -tiltDegrees * Math.PI / 180, out)
+  // A point p is seen at q = A (p - c) + b, c the pivot. The camera at rest sees the hole at q = h, and so
+  // does this one: b = h + A (c - h)
+  const toX = -holeX
+  const toY = -holeY
+  const toZ = pivot - holeZ
+  out[9] = holeX + out[0] * toX + out[1] * toY + out[2] * toZ
+  out[10] = holeY + out[3] * toX + out[4] * toY + out[5] * toZ
+  out[11] = holeZ + out[6] * toX + out[7] * toY + out[8] * toZ
 }
 
 /**
- * Lays the sheet out for the flat mode's camera: it looks at the screen's centre from `cameraSides` long
- * screen sides away, tipped by `tiltDegrees` (0 looks straight down the well), and cuts the sheet off nearer
- * than `nearShare` of that distance. The well is put where the point `lift` of the way down it lands on the
- * black hole (`holeX`, `holeY` on the screen, its shadow `horizon` pixels), so the sheet's lines stay put on
- * the screen while the hole moves across them. A second black hole (radius above 0) gets a well of its own,
- * put on it the same way, which drops its own depth below the sheet in all, the main dent there included,
- * `bottom` of the way from leaving that out (0); `pairX`, `pairY` is the place on screen the two turn
- * around, and `ringAngle` the angle on screen of the line they stood on as they became one; `orbitX`, `orbitY` is where the second hole
- * stands along its orbit laid flat onto the plane (orbitOnSheet).
+ * Lays the sheet out in the scene, into `grid`, seen through `pose` (camera_pose.ts, about the point at
+ * `pivot` on the line of flight; its focal length `focal` and the vanishing point, CSS pixels): the camera's
+ * own, or with 3D off the camera at rest tilted by Sheet Tilt (tiltedPose). Places are in scene units,
+ * `worldPerPixel` of them in a CSS pixel at the pivot's distance, and nothing nearer the camera than `nearest`
+ * of them is drawn; `equator` is the plane's two directions and the way it faces, row by row. The main hole
+ * stands at `holeX`..`holeZ` with its shadow `horizon` pixels at the pivot, its well `depthInRadii` of its
+ * radii deep; a second one (radius above 0) at `companionX`..`companionZ`, the two turning round
+ * `pairX`..`pairZ`, and `ringX`..`ringZ` the direction they stood in as they became one. The pair's spiral
+ * wave turns with the line between the two wells, or `orbitShare` of the way toward the orbit itself laid
+ * flat onto the plane (`orbitX`, `orbitY`, orbitOnSheet). The plane is lifted toward a camera looking down
+ * the flight by `lift` of the main well's depth, and the second well is deep enough to reach its hole
+ * `bottom` of the way from its own depth (0); `star` is a star's surface in the main well's stead.
  */
-export function layFlatSheet (
-  tiltDegrees: number,
-  depthInRadii: number,
-  width: number,
-  height: number,
-  holeX: number,
-  holeY: number,
-  horizon: number,
-  companionX: number,
-  companionY: number,
-  companionRadius: number,
-  pairX: number,
-  pairY: number,
-  ringAngle: number,
-  cameraSides: number,
-  nearShare: number,
-  orbitX: number,
-  orbitY: number,
-  lift: number,
-  bottom: number,
-  star: number
-) {
-  // Lifted by a share of the well's bottom, which a star holds at its own depth
-  lift *= sheetDent(0, 1, star, shapeShare, shapeRim)
-  const distance = cameraSides * Math.max(width, height)
-  const tilt = tiltDegrees * Math.PI / 180
-  const sin = Math.sin(tilt)
-  const cos = Math.cos(tilt)
-  const centerX = width / 2
-  const centerY = height / 2
-
-  settleWell(holeX - centerX, holeY - centerY, horizon, depthInRadii, lift, distance, sin, cos)
-  const wellX = wellAcross
-  const wellY = wellAway
-  flat.throat = wellThroat
-  flat.depth = wellDepth
-  flat.holeDepth = wellDepth * lift
-  flat.unit = wellScale
-  // The camera tipped about the screen's horizontal: the plane's first direction stays across the screen,
-  // the second rises away from the camera, the well goes down and away; the plane's place over the hole is
-  // where its well was put
-  const pose = flat.pose
-  pose[0] = 1
-  pose[1] = 0
-  pose[2] = 0
-  pose[3] = distance
-  pose[4] = 0
-  pose[5] = cos
-  pose[6] = -sin
-  pose[7] = nearShare * distance
-  pose[8] = 0
-  pose[9] = sin
-  pose[10] = cos
-  pose[11] = centerX
-  pose[12] = wellX
-  pose[13] = cos * wellY
-  pose[14] = distance - sin * wellY
-  pose[15] = centerY
-  // The lines are counted from the screen's centre
-  flat.anchorX = -wellX
-  flat.anchorY = -wellY
-
-  // A direction on screen lies further round on the tilted sheet, which is seen from the other side
-  flat.ringX = Math.cos(ringAngle)
-  flat.ringY = -Math.sin(ringAngle) / cos
-  flat.orbitX = orbitX
-  flat.orbitY = orbitY
-  flat.throat2 = 0
-  flat.depth2 = 0
-  flat.well2X = 0
-  flat.well2Y = 0
-  flat.pairX = 0
-  flat.pairY = 0
-  if (companionRadius > 0) {
-    settleWell(companionX - centerX, companionY - centerY, companionRadius, depthInRadii, lift, distance, sin, cos)
-    flat.well2X = wellAcross - wellX
-    flat.well2Y = wellAway - wellY
-    flat.throat2 = wellThroat
-    // Its own depth, from which reaching its hole takes away what the main well has already dented there
-    const reached = Math.max(wellDepth - flat.depth * sheetDent(Math.hypot(flat.well2X, flat.well2Y), flat.throat, star, shapeShare, shapeRim * flat.throat), 0)
-    flat.depth2 = mix(wellDepth, reached, bottom)
-    // The centre of the pair lies on the flat sheet
-    settleWell(pairX - centerX, pairY - centerY, 0, 0, 0, distance, sin, cos)
-    flat.pairX = wellAcross - wellX
-    flat.pairY = wellAway - wellY
-  }
-}
-
-/**
- * Lays the sheet out in the scene, seen by the 3D camera's pose (`pose`, camera_pose.ts, about the point
- * at `pivot` on the line of flight; its focal length `focal` and the vanishing point, CSS pixels). Places
- * are in scene units, `worldPerPixel` of them in a CSS pixel at the pivot's distance; `equator` is the
- * plane's two directions and the way it faces, row by row. The main hole stands at `holeX`..`holeZ` with
- * its shadow `horizon` pixels at the pivot; a second one (radius above 0) at `companionX`..`companionZ`,
- * the two turning round `pairX`..`pairZ`, and `ringX`..`ringZ` the direction they stood in as they became one;
- * `orbitX`, `orbitY` is where the second hole stands along its orbit laid flat onto the plane (orbitOnSheet).
- * The plane is lifted toward a camera looking down the flight by `lift` of the main well's depth, and the
- * second well is deep enough to reach its hole `bottom` of the way from its own depth (0).
- */
-export function laySpaceSheet (
+export function laySheet (
+  grid: GridSettings,
   pose: ArrayLike<number>,
   pivot: number,
   focal: number,
@@ -446,13 +295,14 @@ export function laySpaceSheet (
   ringZ: number,
   orbitX: number,
   orbitY: number,
+  orbitShare: number,
   lift: number,
   bottom: number,
   star: number
 ) {
   // The well goes down along the way the plane faces, on the side away from a camera that looks down the flight
   const down = equator[8] < 0 ? -1 : 1
-  const out = space.pose
+  const out = grid.pose
   for (let row = 0; row < 3; row++) {
     const a = pose[row * 3]
     const b = pose[row * 3 + 1]
@@ -467,42 +317,46 @@ export function laySpaceSheet (
   out[7] = nearest / worldPerPixel
   out[11] = vanishX
   out[15] = vanishY
-  space.unit = 1
-  space.throat = horizon
-  space.depth = depthInRadii * horizon
-  space.holeDepth = space.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim)
-  // The well's bottom stands at the hole, as the flat camera sets it: the plane is lifted along the way it
-  // faces by the depth there, so its flat part lies that much nearer a camera looking down the flight; by
-  // a share of it, the hole stands that share of the way down the well
-  for (let row = 0; row < 3; row++) out[12 + row] -= out[8 + row] * space.holeDepth
+  grid.throat = horizon
+  grid.depth = depthInRadii * horizon
+  grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim)
+  // The well's bottom stands at the hole: the plane is lifted along the way it faces by the depth there, so
+  // its flat part lies that much nearer a camera looking down the flight; by a share of it, the hole stands
+  // that share of the way down the well
+  for (let row = 0; row < 3; row++) out[12 + row] -= out[8 + row] * grid.holeDepth
   // The lines are counted from the point the camera circles
   const scale = 1 / worldPerPixel
-  space.anchorX = onPlane(equator, 0, -holeX, -holeY, pivot - holeZ) * scale
-  space.anchorY = onPlane(equator, 3, -holeX, -holeY, pivot - holeZ) * scale
-  space.throat2 = 0
-  space.depth2 = 0
-  space.well2X = 0
-  space.well2Y = 0
-  space.pairX = 0
-  space.pairY = 0
+  grid.anchorX = onPlane(equator, 0, -holeX, -holeY, pivot - holeZ) * scale
+  grid.anchorY = onPlane(equator, 3, -holeX, -holeY, pivot - holeZ) * scale
+  grid.throat2 = 0
+  grid.depth2 = 0
+  grid.well2X = 0
+  grid.well2Y = 0
+  grid.pairX = 0
+  grid.pairY = 0
   if (companionRadius > 0) {
-    space.well2X = onPlane(equator, 0, companionX - holeX, companionY - holeY, companionZ - holeZ) * scale
-    space.well2Y = onPlane(equator, 3, companionX - holeX, companionY - holeY, companionZ - holeZ) * scale
-    space.throat2 = companionRadius
+    grid.well2X = onPlane(equator, 0, companionX - holeX, companionY - holeY, companionZ - holeZ) * scale
+    grid.well2Y = onPlane(equator, 3, companionX - holeX, companionY - holeY, companionZ - holeZ) * scale
+    grid.throat2 = companionRadius
     // Its own depth, or as deep as its bottom must go to reach the hole: from the lifted plane, less what the
     // main well has dented there, down to the hole's height off the equator the way the well goes
     const height = onPlane(equator, 6, companionX - holeX, companionY - holeY, companionZ - holeZ) * down * scale
-    const reached = Math.max(height + space.holeDepth - space.depth * sheetDent(Math.hypot(space.well2X, space.well2Y), horizon, star, shapeShare, shapeRim * horizon), 0)
-    space.depth2 = mix(depthInRadii * companionRadius, reached, bottom)
-    space.pairX = onPlane(equator, 0, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
-    space.pairY = onPlane(equator, 3, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
+    const reached = Math.max(height + grid.holeDepth - grid.depth * sheetDent(Math.hypot(grid.well2X, grid.well2Y), horizon, star, shapeShare, shapeRim * horizon), 0)
+    grid.depth2 = mix(depthInRadii * companionRadius, reached, bottom)
+    grid.pairX = onPlane(equator, 0, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
+    grid.pairY = onPlane(equator, 3, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
+  }
+  grid.pairPhase = Math.atan2(grid.well2Y, grid.well2X)
+  if (orbitShare > 0) {
+    const wells = Math.hypot(grid.well2X, grid.well2Y)
+    const orbit = Math.hypot(orbitX, orbitY)
+    if (wells > 0 && orbit > 0) {
+      grid.pairPhase = Math.atan2(mix(grid.well2Y / wells, orbitY / orbit, orbitShare), mix(grid.well2X / wells, orbitX / orbit, orbitShare))
+    }
   }
   // The line the pair stood on, as it falls on the plane; the sheet's waves count their angles the other
-  // way round, as the flat camera sees them
-  space.ringX = onPlane(equator, 0, ringX, ringY, ringZ)
-  space.ringY = -onPlane(equator, 3, ringX, ringY, ringZ)
-  space.orbitX = orbitX
-  space.orbitY = orbitY
+  // way round, as a camera at rest looking down the well sees them
+  grid.ringPhase = Math.atan2(-onPlane(equator, 3, ringX, ringY, ringZ), onPlane(equator, 0, ringX, ringY, ringZ))
 }
 
 /**
@@ -585,7 +439,7 @@ export function sheetDent (away: number, edge: number, star: number, shape = 0, 
 /**
  * Where a point lying on the sheet as it was last placed is seen on the scene's frame, in CSS pixels before
  * the scene camera's zoom and shake: `x`, `y` in the main well's radii from its middle, along the plane's
- * first direction and against its second (to the right and away from the flat camera), sunk into the wells
+ * first direction and against its second (to the right and away from a camera at rest), sunk into the wells
  * as the surface is; their waves are left out. Null while no sheet is laid, and for a point nearer than its
  * near plane.
  */
@@ -601,7 +455,7 @@ export function sheetPoint (grid: GridSettings, x: number, y: number): { x: numb
 /**
  * Where a point of the space round the main hole is seen, through the camera the sheet is seen by: `x`, `y`,
  * `z` in the main hole's radii from its middle (Well Width divided out), x and y as sheetPoint's (to the right and away from
- * the flat camera, in the hole's equator) and z up off that plane, against the way the wells go down. It
+ * a camera at rest, in the hole's equator) and z up off that plane, against the way the wells go down. It
  * stands in the hole's own space whatever the sheet's dent, so a body falling into the hole falls in three
  * dimensions while the well is drawn flat, deep or not at all.
  */
@@ -653,199 +507,26 @@ function sheetSeenAt (grid: GridSettings, alongX: number, alongY: number, depth:
 }
 
 /**
- * Sets the sheet for this frame from the two layouts: `shared` of the way from the flat camera's (0) to the
- * 3D camera's (1), so switching 3D on turns the sheet from its diagram view to where it lies in the scene.
- * The pair's spiral wave turns with the line between the two wells, or `orbitShare` of the way toward the
- * orbit itself laid flat onto the sheet.
- * A layout not taken part in is not read. Between the two the pose is turned from the one to the other
- * `turn` of the way from mixing its numbers each on its own (0), and the lines slide that share of the way
- * from the whole way to the nearest line. The lines are `cell` apart and reach `spanSides` long screen
- * sides from the hole, fading out over the share `fade` of that. `holeX`, `holeY` is where the main hole is
- * drawn (CSS pixels), which the hole's point of the well stays on as the one pose turns into the other.
+ * Sets what of the sheet does not hang on its pose, once it is laid (laySheet): the equator as Particles on
+ * Sheet measures a height in it, and the lines, `cell` apart, reaching `spanSides` long screen sides from the
+ * hole, fading out over the share `fade` of that.
  */
 export function placeSheet (
   grid: GridSettings,
-  shared: number,
   equator: ArrayLike<number>,
   cell: number,
   width: number,
   height: number,
   spanSides: number,
-  fade: number,
-  holeX: number,
-  holeY: number,
-  orbitShare: number,
-  turn: number
+  fade: number
 ) {
-  const from = shared >= 1 ? space : flat
-  const to = shared <= 0 ? flat : space
-  const share = shared <= 0 ? 0 : Math.min(shared, 1)
-  const pose = grid.pose
-  for (let slot = 0; slot < SHEET_POSE_SLOTS; slot++) pose[slot] = mix(from.pose[slot], to.pose[slot], share)
-  grid.throat = mix(from.throat, to.throat, share)
-  grid.depth = mix(from.depth, to.depth, share)
-  grid.holeDepth = mix(from.holeDepth, to.holeDepth, share)
-  let anchorX = to.anchorX - from.anchorX
-  let anchorY = to.anchorY - from.anchorY
-  if (share > 0 && share < 1) {
-    if (turn > 0) {
-      turnPose(from.pose, to.pose, share)
-      for (let slot = 0; slot < 11; slot++) {
-        if (slot !== 3 && slot !== 7) pose[slot] = mix(pose[slot], turned[slot], turn)
-      }
-      // The lines move to the nearest line of the other count rather than the whole way
-      const cellSize = Math.max(cell, 1)
-      anchorX -= turn * cellSize * Math.round(anchorX / cellSize)
-      anchorY -= turn * cellSize * Math.round(anchorY / cellSize)
-    }
-    // Both layouts put the hole's point of the well on the hole, but a blend of their places is seen off it
-    // through the blended pose: that point takes the blended distance and the hole's place on the screen,
-    // and the plane hangs from it
-    const away = mix(from.pose[14] + from.pose[10] * from.holeDepth, to.pose[14] + to.pose[10] * to.holeDepth, share)
-    if (away > 0 && pose[3] > 0) {
-      const pointX = (holeX - pose[11]) * away / pose[3]
-      const pointY = (holeY - pose[15]) * away / pose[3]
-      pose[12] = pointX - pose[8] * grid.holeDepth
-      pose[13] = pointY - pose[9] * grid.holeDepth
-      pose[14] = away - pose[10] * grid.holeDepth
-    }
-  }
-  grid.well2X = mix(from.well2X, to.well2X, share)
-  grid.well2Y = mix(from.well2Y, to.well2Y, share)
-  // A well that is there in only one of the two grows in place
-  grid.throat2 = mix(from.throat2, to.throat2, share)
-  grid.depth2 = mix(from.depth2, to.depth2, share)
-  grid.pairX = mix(from.pairX, to.pairX, share)
-  grid.pairY = mix(from.pairY, to.pairY, share)
-  grid.pairPhase = Math.atan2(grid.well2Y, grid.well2X)
-  if (orbitShare > 0) {
-    const wells = Math.hypot(grid.well2X, grid.well2Y)
-    const orbitX = mix(from.orbitX, to.orbitX, share)
-    const orbitY = mix(from.orbitY, to.orbitY, share)
-    const orbit = Math.hypot(orbitX, orbitY)
-    if (wells > 0 && orbit > 0) {
-      grid.pairPhase = Math.atan2(mix(grid.well2Y / wells, orbitY / orbit, orbitShare), mix(grid.well2X / wells, orbitX / orbit, orbitShare))
-    }
-  }
-  grid.ringPhase = Math.atan2(mix(from.ringY, to.ringY, share), mix(from.ringX, to.ringX, share))
-  grid.anchorX = from.anchorX + anchorX * share
-  grid.anchorY = from.anchorY + anchorY * share
-  grid.unit = mix(from.unit, to.unit, share)
-  grid.shared = share
-  // Particles on Sheet measures a height the way the well goes down, as the flat mode's step does
+  // Particles on Sheet measures a height the way the well goes down
   const down = equator[8] < 0 ? -1 : 1
   grid.down = down
   for (let slot = 0; slot < 9; slot++) grid.equator[slot] = slot < 6 ? equator[slot] : equator[slot] * down
   grid.cell = cell
   grid.span = Math.min(spanSides * Math.max(width, height), GRID_LINES_PER_SIDE * cell)
   grid.fadeFrom = (1 - fade) * grid.span
-}
-
-// The pose's three directions turned `share` of the way from one layout's to the other's, kept at module
-// level so that turning allocates nothing: the plane's first direction in 0..2, its second in 4..6, the way
-// the wells go down in 8..10
-const turned = new Float64Array(SHEET_POSE_SLOTS)
-
-// Turns the plane's first direction and the way the wells go down from one pose to the other about the one
-// axis that takes both there, as a camera turns, and sets the plane's second direction square to the two,
-// on the side each pose has it: a pose seen from its other side (the 3D camera's, with the equator facing
-// the camera) passes through the line between, as a mix of the numbers does
-function turnPose (a: ArrayLike<number>, b: ArrayLike<number>, share: number) {
-  // Each pose's turn as three columns: the first direction, the way down, and the third square to them
-  frame(a, frameA)
-  frame(b, frameB)
-  // The turn from the one to the other, R = B Aᵀ, row by row
-  for (let row = 0; row < 3; row++) {
-    for (let column = 0; column < 3; column++) {
-      relative[row * 3 + column] = frameB[row] * frameA[column] + frameB[3 + row] * frameA[3 + column] + frameB[6 + row] * frameA[6 + column]
-    }
-  }
-  const trace = relative[0] + relative[4] + relative[8]
-  const angle = Math.acos(Math.min(Math.max((trace - 1) / 2, -1), 1))
-  let ax = relative[7] - relative[5]
-  let ay = relative[2] - relative[6]
-  let az = relative[3] - relative[1]
-  let length = Math.hypot(ax, ay, az)
-  if (length < 1e-6) {
-    // No turn, or half a turn, where the axis is read from the diagonal: the largest of its parts and the
-    // others from the row of it
-    if (angle < 1) {
-      ax = 0
-      ay = 0
-      az = 1
-    } else {
-      const xx = Math.max((relative[0] + 1) / 2, 0)
-      const yy = Math.max((relative[4] + 1) / 2, 0)
-      const zz = Math.max((relative[8] + 1) / 2, 0)
-      if (xx >= yy && xx >= zz) {
-        ax = Math.sqrt(xx)
-        ay = (relative[1] + relative[3]) / (4 * ax)
-        az = (relative[2] + relative[6]) / (4 * ax)
-      } else if (yy >= zz) {
-        ay = Math.sqrt(yy)
-        ax = (relative[1] + relative[3]) / (4 * ay)
-        az = (relative[5] + relative[7]) / (4 * ay)
-      } else {
-        az = Math.sqrt(zz)
-        ax = (relative[2] + relative[6]) / (4 * az)
-        ay = (relative[5] + relative[7]) / (4 * az)
-      }
-    }
-    length = Math.hypot(ax, ay, az) || 1
-  }
-  ax /= length
-  ay /= length
-  az /= length
-  const theta = angle * share
-  const cos = Math.cos(theta)
-  const sin = Math.sin(theta)
-  // Rodrigues: v cos + (k × v) sin + k (k · v)(1 - cos), for the first direction and the way down
-  for (let column = 0; column < 2; column++) {
-    const vx = frameA[column * 3]
-    const vy = frameA[column * 3 + 1]
-    const vz = frameA[column * 3 + 2]
-    const along = (ax * vx + ay * vy + az * vz) * (1 - cos)
-    const slot = column === 0 ? 0 : 8
-    turned[slot] = vx * cos + (ay * vz - az * vy) * sin + ax * along
-    turned[slot + 1] = vy * cos + (az * vx - ax * vz) * sin + ay * along
-    turned[slot + 2] = vz * cos + (ax * vy - ay * vx) * sin + az * along
-  }
-  // The second direction is the way down across the first, on the side of each pose's, blended
-  const side = mix(handed(a), handed(b), share)
-  turned[4] = (turned[9] * turned[2] - turned[10] * turned[1]) * side
-  turned[5] = (turned[10] * turned[0] - turned[8] * turned[2]) * side
-  turned[6] = (turned[8] * turned[1] - turned[9] * turned[0]) * side
-}
-
-const frameA = new Float64Array(9)
-const frameB = new Float64Array(9)
-const relative = new Float64Array(9)
-
-// A pose's first direction, its way down and the third direction square to both, as the columns of a turn
-function frame (pose: ArrayLike<number>, out: Float64Array) {
-  const ux = pose[0]
-  const uy = pose[1]
-  const uz = pose[2]
-  const nx = pose[8]
-  const ny = pose[9]
-  const nz = pose[10]
-  out[0] = ux
-  out[1] = uy
-  out[2] = uz
-  out[3] = nx
-  out[4] = ny
-  out[5] = nz
-  out[6] = uy * nz - uz * ny
-  out[7] = uz * nx - ux * nz
-  out[8] = ux * ny - uy * nx
-}
-
-// 1 where a pose's second direction is the way down across its first, -1 where it is the other way
-function handed (pose: ArrayLike<number>) {
-  const cx = pose[9] * pose[2] - pose[10] * pose[1]
-  const cy = pose[10] * pose[0] - pose[8] * pose[2]
-  const cz = pose[8] * pose[1] - pose[9] * pose[0]
-  return cx * pose[4] + cy * pose[5] + cz * pose[6] < 0 ? -1 : 1
 }
 
 // Between two numbers, by a share

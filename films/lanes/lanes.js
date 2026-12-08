@@ -142,7 +142,7 @@ film({
   size: '1080p', fps: 60, seed: 61, warmup: 0,
   settings: {
     // 3D from the first frame; the flight is off, the lanes are all the matter there is
-    threeD: true, threeDEase: 0, fieldEnabled: false, cameraYaw: -130, cameraPitch: 18, cameraSpin: 5,
+    threeD: true, fieldEnabled: false, cameraYaw: -130, cameraPitch: 18, cameraSpin: 5,
     cameraFloat: 0.5, cameraBank: 0.2,
     // A hole that spins about the screen's vertical, its disc level
     blackHoleSize: SIZE, spinTilt: 90, spinAxis: 0, orbitalSpinFollow: 1, orbitalSpinFollowCurve: 0,

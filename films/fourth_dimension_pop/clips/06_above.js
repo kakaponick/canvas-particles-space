@@ -498,7 +498,7 @@ shot('round', () => {
   // past the side and under, the shadow and its ring stay round
   const turns = lit + 1
   at(turns, () => {
-    set({ threeDEase: 0, threeD: true })
+    set({ threeD: true })
     const seconds = end - now()
     const yaw = s => +(170 * (1 - Math.cos(Math.PI * Math.min(s / seconds, 1))) / 2).toFixed(3)
     const pitch = s => +(55 * Math.sin(2 * Math.PI * Math.min(s / seconds, 1))).toFixed(3)

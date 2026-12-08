@@ -86,7 +86,6 @@ film({
     starsBrightness: 1.4,
     starDensity: 0.22,
     // The far sky slides the other way to the globe as a phone tilts: 7% of the short side at the fullest tilt
-    skyParallax: 0.07
   }
 })
 // The chapter's card takes CARD; the clip's shots follow it

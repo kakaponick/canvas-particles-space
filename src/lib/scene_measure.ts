@@ -85,8 +85,8 @@ export interface FieldMeasure {
   steps: number
   // How many of them are of each kind (fieldKind in step_record.ts); together they are `particles`
   kinds: Record<FieldKind, number>
-  // Their distances from the main hole, as the loop that moves each counts them: in space the true distance,
-  // flat the distance on the screen, on the sheet the distance in the equator. Null while there is no hole
+  // Their distances from the main hole, as the loop that moves each counts them: the true distance, on the
+  // sheet the distance in the equator. Null while there is no hole
   distances: DistanceMeasure | null
   // The angular momentum of matter in orbit round the main hole about the swirl's axis, summed, each particle
   // a unit of mass, in r_s c; above 0 the way Orbital Force turns. Null while there is no hole
@@ -193,11 +193,8 @@ const byKind = <T> (make: () => T) => Object.fromEntries(FIELD_KINDS.map(kind =>
 function measureField (step: StepSettings, world: WorldMeasure, steps: number, records: Float32Array, from: number, to: number): FieldMeasure {
   const particles = Math.floor(records.length / FIELD_FLOATS)
   const kinds = byKind(() => 0)
-  const inSpace = step.threeD > 0
   // The step's own test of a hole (hasHole in step_numbers.ts): a size, and a place that is a number
-  const held = world.rs > 0 && (inSpace
-    ? Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
-    : Number.isFinite(step.holeX) && Number.isFinite(step.holeY))
+  const held = world.rs > 0 && Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   const near = from > 0 ? from : NEAREST_BIN
   const far = to > near ? to : near * FARTHEST_BIN / NEAREST_BIN
   const distances: DistanceMeasure | null = held
@@ -205,7 +202,7 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
     : null
   const binsPerLog = DISTANCE_BINS / Math.log(far / near)
   // Scene units in a CSS pixel at the hole's distance, and the speed of light in CSS pixels per 60 Hz frame
-  const worldPerPixel = inSpace ? step.holeDepth / step.focal : 1
+  const worldPerPixel = step.holeDepth / step.focal
   const radius = world.rs * worldPerPixel
   const lightStep = world.light / REFERENCE_FPS
   let momentum = 0
@@ -223,7 +220,7 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
     let distance: number
     if (kind === 'sheet') {
       distance = Math.hypot(x, y) * SHADOW_RADII
-    } else if (inSpace) {
+    } else {
       // From the hole, in Schwarzschild radii, and in the hole's own frame in the speed of light
       const fromX = (x - step.holeWorldX) / radius
       const fromY = (y - step.holeWorldY) / radius
@@ -234,18 +231,6 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
         const ownY = (vy - step.holeVelY) / (lightStep * worldPerPixel)
         const ownZ = (vz - step.holeVelZ) / (lightStep * worldPerPixel)
         momentum += (fromY * ownZ - fromZ * ownY) * step.swirlX + (fromZ * ownX - fromX * ownZ) * step.swirlY + (fromX * ownY - fromY * ownX) * step.swirlZ
-      }
-    } else {
-      // Flat, a particle is where it lands on the screen, and so is its speed (stepFlat); the swirl's axis is
-      // the line of sight, toward the camera
-      const seen = step.focal / z
-      const fromX = (x * seen + step.vanishX - step.holeX) / world.rs
-      const fromY = (y * seen + step.vanishY - step.holeY) / world.rs
-      distance = Math.hypot(fromX, fromY)
-      if (kind === 'orbit') {
-        const ownX = (vx * seen - step.holeVelX) / lightStep
-        const ownY = (vy * seen - step.holeVelY) / lightStep
-        momentum -= fromX * ownY - fromY * ownX
       }
     }
     if (!(distance >= near)) distances.nearer[kind]++

@@ -26,7 +26,7 @@ film({
   settings: {
     fieldEnabled: false, starsBrightness: 0,
     // Straight above the sheet, the frame turned a quarter: the signal comes from under the frame and runs up it
-    threeD: true, threeDEase: 0, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, cameraBank: 0, cameraMoveIn: -6, cameraRoll: 90,
+    threeD: true, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0, cameraBank: 0, cameraMoveIn: -6, cameraRoll: 90,
     // The frame is turned a quarter, so the hole's place turns with it: these stand it right of the middle
     // and a little above it, clear of the words
     blackHoleSize: 3, blackHoleX: 0.55, blackHoleY: 0.71, ringBrightness: 1.4, ringBase: 1,

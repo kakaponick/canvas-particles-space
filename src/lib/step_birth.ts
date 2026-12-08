@@ -46,7 +46,7 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
 
   // A particle born in orbit (Orbit Birth): in the band Orbit Radius and Orbit Spread lay round the main
   // hole, or round the second by Around Second, evenly by area, in the main hole's equator (the plane
-  // across the swirl's axis; the screen in the flat step) lifted off it by up to Orbit Thickness of its
+  // across the swirl's axis) lifted off it by up to Orbit Thickness of its
   // radius, moving round the hole the way Orbital Force turns at the speed of a circular orbit in the pull
   // the step pushes by (circularSpeed), scattered by Orbit Scatter, plus the speed of the hole it
   // orbits. It does not fly (its speed share is 0), keeps all its speed whatever Inertia says and feels no
@@ -54,7 +54,6 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
   // orbit, and round a pair it is shared, torn and passed between the two. False without a pull to orbit in
   bool orbitBirth (float alpha) {
     if (s_gravityStrength <= 0.0) return false;
-    bool inSpace = s_threeD > 0.5;
     bool second = s_companionRadius > 0.0 && ownSecond() < s_orbitSecond;
     float shadow = second ? s_companionRadius : s_holeRadius;
     // The mass it orbits, as the radius of the shadow a hole that heavy casts: the main body's own
@@ -68,29 +67,17 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
     float angle = chance() * TWO_PI;
     float lift = s_orbitThick * dist * (chance() + chance() - 1.0);
     float scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
-    if (inSpace) {
-      float worldPerPixel = s_holeDepth / s_focal;
-      vec3 centre = second ? vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) : vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
-      vec3 carried = second ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
-      vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
-      vec3 first = normalize(cross(swirl, abs(swirl.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
-      vec3 across = cross(swirl, first);
-      vec3 offset = ((first * cos(angle) + across * sin(angle)) * dist - swirl * lift) * worldPerPixel;
-      float away = dist * worldPerPixel;
-      float speed = circularSpeed(away, pullAt(away, heavy * worldPerPixel, worldPerPixel), lightIn(worldPerPixel)) * scatter;
-      place = vec4(centre + offset, 0.0);
-      drift = vec4(normalize(cross(-offset, swirl)) * (speed * s_orbitSense) + carried, alpha);
-    } else {
-      vec2 centre = second ? vec2(s_companionX, s_companionY) : vec2(s_holeX, s_holeY);
-      vec2 carried = second ? vec2(s_companionVelX, s_companionVelY) : vec2(s_holeVelX, s_holeVelY);
-      vec2 outward = vec2(cos(angle), sin(angle));
-      float speed = circularSpeed(dist, pullAt(dist, heavy, 1.0), lightIn(1.0)) * scatter;
-      // The flat orbital force turns a particle toward (-toHole.y, toHole.x), and toHole is -outward
-      vec2 along = vec2(outward.y, -outward.x) * s_orbitSense;
-      float toScene = s_holeDepth / s_focal;
-      place = vec4((centre + outward * dist - vec2(s_vanishX, s_vanishY)) * toScene, s_holeDepth, 0.0);
-      drift = vec4((along * speed + carried) * toScene, 0.0, alpha);
-    }
+    float worldPerPixel = s_holeDepth / s_focal;
+    vec3 centre = second ? vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) : vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
+    vec3 carried = second ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
+    vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
+    vec3 first = normalize(cross(swirl, abs(swirl.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+    vec3 across = cross(swirl, first);
+    vec3 offset = ((first * cos(angle) + across * sin(angle)) * dist - swirl * lift) * worldPerPixel;
+    float away = dist * worldPerPixel;
+    float speed = circularSpeed(away, pullAt(away, heavy * worldPerPixel, worldPerPixel), lightIn(worldPerPixel)) * scatter;
+    place = vec4(centre + offset, 0.0);
+    drift = vec4(normalize(cross(-offset, swirl)) * (speed * s_orbitSense) + carried, alpha);
     return true;
   }
 
@@ -102,8 +89,7 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
   // gives more energy leaves the hole, what it gives less comes back round and falls in. Like matter in
   // orbit it does not fly and keeps all its speed (its speed share below 0) until a horizon takes it
   void burstBirth () {
-    bool inSpace = s_threeD > 0.5;
-    float worldPerPixel = inSpace ? s_holeDepth / s_focal : 1.0;
+    float worldPerPixel = s_holeDepth / s_focal;
     float shadow = s_holeRadius * worldPerPixel;
     float light = lightIn(worldPerPixel);
     vec3 star = vec3(s_burstX, s_burstY, s_burstZ) * (shadow / SHADOW_RADII);
@@ -112,14 +98,8 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
     vec3 kick = vec3(chance() + chance(), chance() + chance(), chance() + chance()) - 1.0;
     vec3 offset = star + shake * (0.05 * length(star));
     vec3 speed = velocity + kick * (s_burstSpread * length(velocity));
-    if (inSpace) {
-      place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + offset, -1.0);
-      drift = vec4(speed + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), drift.w);
-    } else {
-      float toScene = s_holeDepth / s_focal;
-      place = vec4((vec2(s_holeX, s_holeY) + offset.xy - vec2(s_vanishX, s_vanishY)) * toScene, s_holeDepth, -1.0);
-      drift = vec4((speed.xy + vec2(s_holeVelX, s_holeVelY)) * toScene, 0.0, drift.w);
-    }
+    place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + offset, -1.0);
+    drift = vec4(speed + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), drift.w);
   }
 
   // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette
@@ -127,7 +107,6 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
   // swallow the whole field: a few places are tried, then it is put on the horizon's rim. "did" is what its
   // loop handed on: what became of it, and the horizon that took it
   void rebirth (bool onSheet, Stepped did) {
-    bool inSpace = s_threeD > 0.5;
     // A field that flies away from the camera (s_speed below 0) is made anew just in front of it instead, where
     // a field flying in leaves, somewhere within one step of its flight: the same field run backward
     // (a flight toward the camera draws no number here, so its field is the one it always was)
@@ -135,31 +114,29 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
     if (s_speed < 0.0) bornZ = max(chance() * -s_speed * s_frameScale, NEAREST_BIRTH);
     // While space grows or shrinks (Expansion) matter is made anew at every depth of the field alike
     if (s_expansion != 0.0) bornZ = mix(NEAREST_BIRTH, s_farZ, chance());
-    // What a place where it is born is multiplied by to stand beside the horizon, and how far behind the
-    // horizon's centre that lies
-    float spawnScale = inSpace ? 1.0 : s_focal / bornZ;
-    float deep = inSpace ? bornZ - did.horizonAt.z : 0.0;
+    // How far behind the horizon's centre the place where it is born lies
+    float deep = bornZ - did.horizonAt.z;
     vec2 at = vec2(0.0);
     bool placed = false;
     for (int attempt = 0; attempt < RESPAWN_TRIES; attempt++) {
       float angle = chance() * TWO_PI;
       float radius = s_spawnRadius * sqrt(chance());
       at = vec2(cos(angle), sin(angle)) * radius;
-      vec2 away = at * spawnScale - did.horizonAt.xy;
+      vec2 away = at - did.horizonAt.xy;
       if (did.reborn < 2 || dot(away, away) + deep * deep >= did.horizonRadius * did.horizonRadius) {
         placed = true;
         break;
       }
     }
     // Matter does not appear at a horizon: one the far end cannot hold outside it comes back anywhere out
-    // to the edge of what is seen (the frame's corners flat, the birth disc in space), evenly by area, as
+    // to the edge of the birth disc, evenly by area, as
     // new matter arriving from afar, and falls in from there. Put on the rim, it heaped into a ring of even
     // brightness round the shadow with a hard outer edge
     if (!placed) {
       float angle = chance() * TWO_PI;
-      float outer = max(inSpace ? s_spawnRadius : 0.5 * length(vec2(s_width, s_height)), did.horizonRadius * 2.0);
+      float outer = max(s_spawnRadius, did.horizonRadius * 2.0);
       float radius = sqrt(mix(did.horizonRadius * did.horizonRadius, outer * outer, chance()));
-      at = (did.horizonAt.xy + vec2(cos(angle), sin(angle)) * radius) / spawnScale;
+      at = did.horizonAt.xy + vec2(cos(angle), sin(angle)) * radius;
     }
 
     float target = chance() * palette_weight;

@@ -519,7 +519,7 @@ function ParticleCanvas () {
     }
 
     // The camera from the keyboard, while the scene has the focus: the arrows circle the 3D camera or pan
-    // the flat one, plus and minus zoom, Home resets (camera_keys.ts). A screen reader is told where the camera now is
+    // the camera at rest, plus and minus zoom, Home resets (camera_keys.ts). A screen reader is told where the camera now is
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.altKey || event.metaKey) return
       const change = cameraKeyChange(event.key, event.shiftKey, useParticleStore.getState(), DEFAULT_PRESET.settings)

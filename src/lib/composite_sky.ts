@@ -1,5 +1,5 @@
-// The composite pass's sky: the background stars, the nebula, the cosmic web and the primordial plasma,
-// on the flat backdrop and on the sphere round the 3D camera. composite_shader.ts joins these into the
+// The composite pass's sky: the background stars and the nebula on the sphere round the camera, the cosmic
+// web and the primordial plasma round the sky's centre. composite_shader.ts joins these into the
 // pass's fragment shader; the laws are in docs/scene.md, "3D's places and sky"
 
 import type { UniformRows } from './uniform_rows'
@@ -12,7 +12,7 @@ export const SKY_ROWS = {
   // The share of its cell a star may stand in, the stars a cell may hold, the rings of neighbouring cells
   // whose stars are drawn here
   starGrid: ['spread', 'perCell', 'rings'],
-  // The 3D sky's cells: half a face's angle times their warp (pi / 4 for equal angles), its tangent, and how
+  // The sky's cells: half a face's angle times their warp (pi / 4 for equal angles), its tangent, and how
   // far a cell's chance follows the share of sky it covers
   starSphere: ['angle', 'tangent', 'even'],
   // A background star: the warmest tint, and the brightness of the faintest star
@@ -123,7 +123,7 @@ export const WEB_GLSL = `  // A Voronoi foam at a place of it, in its cells: how
     return u_webColor * light * WEB_GAIN;
   }`
 
-export const SPACE_NOISE_GLSL = `  // The value noise of a place in space, for the sky round the 3D camera
+export const SPACE_NOISE_GLSL = `  // The value noise of a place in space, for the sky round the camera
   float hash13 (vec3 p) {
     vec3 p3 = fract(p * 0.1031);
     p3 += dot(p3, p3.zyx + 31.32);
@@ -178,33 +178,11 @@ export const NEBULA_GLSL = `  // The nebula: clouds made as the blast's dust is,
     return tint * density;
   }
 
-  // The layers of noise the nebula's clouds are made of (Detail, u_nebulaNoise_layers), read at p, which they leave
-  // at the finest layer's place: each u_nebulaNoise_finer times finer and turned, each with u_nebulaNoise_fainter of the
-  // light of the one before, the last by the fraction of Detail it stands for, so Detail moves smoothly along
-  // a track. Three whole layers, the default, are read in a loop of a fixed length
-  float nebulaLayers (inout vec2 p) {
-    mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
-    float n = 0.0;
-    float amplitude = 0.5;
-    if (u_nebulaNoise_layers == 3.0) {
-      for (int i = 0; i < 3; i++) {
-        n += amplitude * valueNoise(p);
-        p = turn * p * u_nebulaNoise_finer + 11.7;
-        amplitude *= u_nebulaNoise_fainter;
-      }
-      return n;
-    }
-    for (int i = 0; i < NEBULA_LAYERS; i++) {
-      float share = clamp(u_nebulaNoise_layers - float(i), 0.0, 1.0);
-      if (share <= 0.0) break;
-      n += amplitude * share * valueNoise(p);
-      p = turn * p * u_nebulaNoise_finer + 11.7;
-      amplitude *= u_nebulaNoise_fainter;
-    }
-    return n;
-  }
-
-  // The same in space, each layer turned in space, so no axis of the noise's cells shows
+  // The layers of noise the nebula's clouds are made of (Detail, u_nebulaNoise_layers), read at p, a place in
+  // space, which they leave at the finest layer's place: each u_nebulaNoise_finer times finer and turned in
+  // space, so no axis of the noise's cells shows, each with u_nebulaNoise_fainter of the light of the one
+  // before, the last by the fraction of Detail it stands for, so Detail moves smoothly along a track. Three
+  // whole layers, the default, are read in a loop of a fixed length
   float nebulaLayers3 (inout vec3 p) {
     mat3 turn = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
     float n = 0.0;
@@ -227,19 +205,10 @@ export const NEBULA_GLSL = `  // The nebula: clouds made as the blast's dust is,
     return n;
   }
 
-  // The flat mode's nebula, a backdrop: its noise is read at the CSS pixel. The layers' sum is brought to the
-  // span three halving layers have (u_nebulaNorm_sum), so Sparseness cuts the clouds at the same level
-  vec3 nebulaFlat (vec2 cssPx) {
-    vec2 p = cssPx / u_nebulaShape_scale;
-    p += u_nebulaShape_warp * (vec2(valueNoise(p * u_nebulaNoise_curl + 3.1), valueNoise(p * u_nebulaNoise_curl + 17.4)) - 0.5);
-    float n = nebulaLayers(p);
-    return nebulaShade(n * u_nebulaNorm_sum, valueNoise(p * u_nebulaNorm_grain), valueNoise(cssPx / u_nebulaPatch_scale + 23.0));
-  }
-
-  // The 3D camera's nebula, on the sphere of the sky: the same clouds made of a noise of space, read where a
-  // direction meets the sky's sphere, as many CSS pixels round as the focal length unless Sky Size sets it,
-  // so straight ahead they are as large as the flat mode's and they are the same size and grain in every
-  // direction
+  // The nebula, on the sphere of the sky: clouds made of a noise of space, read where a direction meets the
+  // sky's sphere, as many CSS pixels round as the focal length unless Sky Size sets it, so they are the same
+  // size and grain in every direction. The layers' sum is brought to the span three halving layers have
+  // (u_nebulaNorm_sum), so Sparseness cuts the clouds at the same level
   vec3 nebulaSphere (vec3 onSphere) {
     vec3 p = onSphere / u_nebulaShape_scale;
     p += u_nebulaShape_warp * (valueNoise33(p * u_nebulaNoise_curl + 3.1) - 0.5);
@@ -248,10 +217,10 @@ export const NEBULA_GLSL = `  // The nebula: clouds made as the blast's dust is,
     return nebulaShade(n * u_nebulaNorm_sum, clamp(valueNoise3(p * u_nebulaNorm_grain), 0.0, 1.0), valueNoise3(turn * onSphere / u_nebulaPatch_scale + 23.0));
   }`
 
-export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the 3D camera turns inside it: the stars and the nebula lie
+export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the camera turns inside it: the stars and the nebula lie
   // on a sphere, the Lensed Grid on the faces of a box, where its lines are straight, or on the sphere in
-  // latitudes and longitudes. Straight on the camera looks at the middle of the box's face 0, which is the flat
-  // sky, CSS pixel for CSS pixel. The sky's centre and focal length come in u_skyLens_centre and u_skyLens_focal: the middle of the
+  // latitudes and longitudes. The camera at rest (3D off) looks at the middle of the box's face 0, CSS pixel
+  // for CSS pixel. The sky's centre and focal length come in u_skyLens_centre and u_skyLens_focal: the middle of the
   // screen and half its long side, the centre moved toward the field's vanishing point by Sky Centre. The
   // sphere is u_skyLens_radius CSS pixels round (the focal length unless Sky Size sets it).
   // The direction in the scene a point of the picture, CSS pixels, looks along
@@ -277,21 +246,7 @@ export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the
     if (face < 3.5) return vec3(side, onFace.y, onFace.x);
     return vec3(onFace.x, side, onFace.y);
   }
-
-  // Where the flat mode's backdrop is read at a point of the picture: on the screen, or while the camera eases
-  // into 3D, by Ease Bend (u_skyBend), where the camera's ray meets the plane of the box's face ahead, so the
-  // backdrop turns with the camera as the sphere comes in, as the Lensed Grid does. A point of that plane seen
-  // at a slant is farther, and its light falls as a star's does with the square of its distance; nothing of
-  // it is behind the plane. shown is the share of its light kept. The viewer's tilt slides it by u_skyShift
-  vec2 flatAt (vec2 cssPx, out float shown) {
-    shown = 1.0;
-    if (u_skyBend <= 0.0) return cssPx + u_skyShift;
-    vec3 ray = skyRay(cssPx);
-    float ahead = ray.z / length(ray);
-    shown = 1.0 - u_skyBend + u_skyBend * max(ahead, 0.0) * max(ahead, 0.0);
-    if (ray.z <= 0.0) return cssPx + u_skyShift;
-    return mix(cssPx, u_skyLens_centre + ray.xy * (u_skyLens_focal / ray.z), u_skyBend) + u_skyShift;
-  }`
+`
 
 export const STARS_GLSL = `  // The light of a star, by the key of its cell, the draw that put it there, and its distance from the
   // point, CSS pixels; it flares as the light front passes
@@ -304,46 +259,17 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     return tint * exp(-d * d / u_starLook_radiusSq) * (u_starWarm_faintest + u_starCool_span * brightness * brightness) * twinkle * (1.0 + flare);
   }
 
-  // The flat mode's stars, a backdrop: up to Stars per Cell (u_starGrid_perCell) per square cell of the screen, each
-  // somewhere in the middle Star Placement (x) of it, and drawn from its own cell and the rings of cells
-  // round it Star Neighbours (z) gives, so a star larger than its cell is whole. One cell holding one star,
-  // the default, is read straight; the loops stop at the counts the knobs give
-  vec3 flatCellStar (vec2 cssPx, vec2 cell, float k, float flare) {
-    vec2 key = cell + k * vec2(419.0, 631.0);
-    float presence = hash12(key);
-    if (presence > u_starDensity) return vec3(0.0);
-    vec2 position = (cell + 0.5 + u_starGrid_spread * (vec2(hash12(key + 7.3), hash12(key + 13.1)) - 0.5)) * u_starCell;
-    // A star is a point of light: the zoom moves the stars apart and leaves each the size it was
-    return starShade(key, presence, length(cssPx - position) * u_cameraZoom, flare);
-  }
-
-  vec3 flatStar (vec2 cssPx, float flare) {
-    vec2 home = floor(cssPx / u_starCell);
-    if (u_starGrid_perCell < 1.5 && u_starGrid_rings < 0.5) return flatCellStar(cssPx, home, 0.0, flare);
-    float rings = u_starGrid_rings;
-    vec3 light = vec3(0.0);
-    for (int y = 0; y <= 2 * STAR_RINGS; y++) {
-      if (float(y) > 2.0 * rings) break;
-      for (int x = 0; x <= 2 * STAR_RINGS; x++) {
-        if (float(x) > 2.0 * rings) break;
-        vec2 cell = home + vec2(float(x), float(y)) - rings;
-        for (int k = 0; k < STARS_PER_CELL; k++) {
-          if (float(k) >= u_starGrid_perCell) break;
-          light += flatCellStar(cssPx, cell, float(k), flare);
-        }
-      }
-    }
-    return light;
-  }
-
-  // The 3D camera's stars, on the sphere of the sky. Its directions are cut by the faces of a cube, and each
+  // The stars, on the sphere of the sky. Its directions are cut by the faces of a cube, and each
   // face into cells, a whole number of them across, so an edge of a face is an edge of cells on both sides.
   // A face's coordinate x, -1..1, lies at tan(w x pi / 4) / tan(w pi / 4) on it, w the Cell Warp
   // (u_starSphere_angle, u_starSphere_tangent): at 1 the cells are of equal angles both ways and cover much the same patch of sky
   // everywhere, from 1 in the middle of a face to 1 / sqrt(2) in the middle of an edge; toward 0 they are of
   // equal lengths on the face and shrink toward its edges. A cell holds its star by the share of sky it covers
-  // as far as Even Sky (z) says, so at 1 there are as many stars to a patch of sky in every direction, and as
-  // many straight ahead as in the flat mode. Neighbouring cells are those of the same face: a star larger
+  // as far as Even Sky (z) says, so at 1 there are as many stars to a patch of sky in every direction, and
+  // straight ahead about one to a cell of Star Cell CSS pixels. Up to Stars per Cell (u_starGrid_perCell) are
+  // put in a cell, each somewhere in the middle Star Placement of it, and a pixel reads its own cell and the
+  // rings of cells round it Star Neighbours gives, so a star larger than its cell is whole; one cell holding
+  // one star, the default, is read straight. Neighbouring cells are those of the same face: a star larger
   // than its cell is still cut where two faces meet. The star k of a cell of a face, of cells across it
   vec3 sphereCellStar (vec2 cssPx, vec2 cell, float face, float cells, float k, float flare) {
     float halfAngle = u_starSphere_angle;
@@ -357,7 +283,8 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     if (presence > u_starDensity * mix(1.0, area, u_starSphere_even)) return vec3(0.0);
     vec2 at = cell + 0.5 + u_starGrid_spread * (vec2(hash12(key + 7.3), hash12(key + 13.1)) - 0.5);
     vec2 place = tan((at / cells * 2.0 - 1.0) * halfAngle) / tangent;
-    // The star is set where the camera sees its direction, so it stays round wherever it is
+    // The star is set where the camera sees its direction, so it stays round wherever it is; a star is a
+    // point of light: the zoom moves the stars apart and leaves each the size it was
     vec3 star = faceRay(place, face, 1.0);
     vec3 seen = vec3(dot(u_turnRight, star), dot(u_turnDown, star), dot(u_turnAhead, star));
     if (seen.z <= 0.0) return vec3(0.0);
@@ -384,42 +311,19 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
       }
     }
     return light;
-  }
-
-  // Static distant stars: the flat mode's backdrop, the 3D camera's sphere, and while the camera eases from
-  // one to the other both, in its share
-  vec3 backgroundStar (vec2 cssPx, float flare) {
-    vec3 light = vec3(0.0);
-    if (u_skySphere < 1.0) {
-      float shown;
-      vec2 at = flatAt(cssPx, shown);
-      light = (1.0 - u_skySphere) * shown * flatStar(at, flare);
-    }
-    if (u_skySphere > 0.0) light += u_skySphere * sphereStar(cssPx, flare);
-    return light;
   }`
 
 // main: the sky's light where the bent ray comes from
 export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
       // The flare belongs to the light front, not to the dust echo, so hiding the echo keeps it
       float flare = u_lightPower > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;
-      emitted += backgroundStar(cssPx, flare) * u_backgroundStars;
+      emitted += sphereStar(cssPx, flare) * u_backgroundStars;
     }
     if (u_nebula > 0.0) {
-      // Behind the stars and read where the bent ray comes from, like them, and drifting on its own: the flat
-      // mode's backdrop, the 3D camera's sphere, both while it eases in. The sphere's clouds drift through
-      // space (u_nebulaSpace, which the main thread moves along the scene's right and down, or the camera's
-      // by Drift Follows Camera)
-      vec3 nebula = vec3(0.0);
-      if (u_skySphere < 1.0) {
-        float shown;
-        vec2 at = flatAt(cssPx, shown);
-        nebula = (1.0 - u_skySphere) * shown * nebulaFlat(at + u_nebulaDrift * u_time);
-      }
-      if (u_skySphere > 0.0) {
-        nebula += u_skySphere * nebulaSphere(normalize(skyRay(cssPx)) * u_skyLens_radius + u_nebulaSpace);
-      }
-      emitted += nebula * u_nebula;
+      // Behind the stars and read where the bent ray comes from, like them, on the sky's sphere, and drifting
+      // on its own through space (u_nebulaSpace, which the main thread moves along the scene's right and down,
+      // or the camera's by Drift Follows Camera)
+      emitted += nebulaSphere(normalize(skyRay(cssPx)) * u_skyLens_radius + u_nebulaSpace) * u_nebula;
     }
     if (u_web > 0.0) {
       // On the screen round the sky's centre, under the grid; nothing at these scales bends it

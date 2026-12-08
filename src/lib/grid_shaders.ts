@@ -10,9 +10,8 @@ export const GRID_LINE_ROWS = {
   // Cell size, how far from the black hole the lines reach, the place the lines are counted from
   lines: ['cell', 'span', 'anchor.x', 'anchor.y'],
   // Line width where the focal length is the distance, the most a line widens near the camera, the distance
-  // from the black hole the lines begin to fade out at, how far the scene's own camera sees the sheet (0 =
-  // the flat camera alone)
-  sheet: ['width', 'widen', 'fadeFrom', 'shared'],
+  // from the black hole the lines begin to fade out at
+  sheet: ['width', 'widen', 'fadeFrom', ''],
   // The camera the sheet is drawn for: centre of its zoom, the zoom, unused (the scene camera's over the
   // frame, the layer's into the layer the lens reads)
   lens: ['centre.x', 'centre.y', 'zoom', ''],

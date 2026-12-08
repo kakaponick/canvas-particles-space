@@ -41,7 +41,6 @@ film({
     starsBrightness: 1.4,
     starDensity: 0.22,
     // The far sky slides the other way to the Earth as a phone tilts: 8% of the short side at the fullest tilt
-    skyParallax: 0.08
   }
 })
 

@@ -383,3 +383,31 @@ node scripts/bench.mjs passes <e765635> <466b9de> <32 on 466b9de> <e765635> <466
 node scripts/bench.mjs passes <466b9de> <this> <466b9de> <this> --readback 8 --readback-passes sheet,photons --set <set>
 <set>: '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
 ```
+
+## One engine (2026-12-08)
+
+G1 took the flat step away: with 3D off the field is stepped by `stepSpace` and seen by the camera at rest,
+and the composite reads the sky on its sphere in both. The card was the machine's integrated one (AMD
+Radeon, Chrome on ANGLE's D3D11), where `bench.mjs passes` reads 0.0 for the step, beside other agents'
+builds. Master's text was run on the new layout of `u_step`: its block given the new text's, and the six
+numbers that left defined from what the page still hands (friction.md, "A step's text whose numbers moved a
+place").
+
+| What | Master's text | One engine |
+|---|---|---|
+| The step, the defaults (3D), ms a step by the page's clock, median of 120 (least–most) | 2.5 (1.9–766) | 2.5 (1.8–6.7), the same bytes |
+| The step, 3D off with matter in orbit | 2.5 (2.0–908) | 2.5 (1.8–5.5), other bytes, as the law is |
+| The step's cold compile, five rounds of each in turn | 7.5–8.9 s, median 8.0 | 4.2–5.2 s, median 4.4: faster in every round |
+| The composite, the defaults, µs a frame by reading back, five runs over two turns | 2383–2710, median 2552 | 2417–2698, median 2553 |
+| The composite, 3D off with matter in orbit | 2364–2510, median 2491 | 2441–2691, median 2533 |
+
+With 3D off the front layers now draw, as they do in 3D (the stamp and the fade write their second target),
+and the sky is the sphere's: the composite's median there is 42 µs (1.7%) dearer, inside one build's spread
+of 150 to 250 µs.
+
+```
+node scripts/step_pair.mjs same <master's text on the new layout> --dist <this build> --steps 120
+node scripts/step_pair.mjs same <the same, for 3D off> --dist <this build> --steps 120 --set '{"threeD":false,"fieldOrbit":0.5}'
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 5
+node scripts/bench.mjs passes <master> <this> <master> <this> --readback 8 --set '{}' --set '{"threeD":false,"fieldOrbit":0.5}'
+```

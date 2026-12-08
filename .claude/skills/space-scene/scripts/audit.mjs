@@ -428,7 +428,7 @@ const settingTracks = {
   backgroundB: [[0, 0], [1, 255]]
 }
 // The stylized lens's keys are moved on the stylized lens, since under the traced one they do nothing, and
-// what the flat mode alone reads in the flat mode
+// what is read only with 3D off with 3D off
 for (const [key, keyframes] of Object.entries(settingTracks)) {
   const settings = { cameraZoom: 2, ...(STYLIZED_LENS_KEYS.includes(key) ? { lensingTraced: false } : {}), ...(registries.FLAT_ONLY_KEYS.includes(key) ? { threeD: false } : {}) }
   const plan = attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, settings, tracks: { [key]: keyframes } }))
@@ -1219,8 +1219,8 @@ let recipesPlanned = 0
     const plan = attempt(what, () => planFilm(film))
     if (plan && plan.notes.length > 0) problem(`${what} is told: ${plan.notes.join('; ')}`)
   }
-  told('a film in 3D that tips the flat mode\'s camera on the sheet', { duration: 4, settings: { gridSheet: 0.6, gridTilt: 65 } }, 'read only in the flat mode')
-  told('a film in 3D that moves the flat mode\'s camera on the sheet', { duration: 4, tracks: { gridTilt: [[0, 30], [4, 70]] } }, 'read only in the flat mode')
+  told('a film in 3D that tips the sheet as 3D off sees it', { duration: 4, settings: { gridSheet: 0.6, gridTilt: 65 } }, 'read only with 3D off')
+  told('a film in 3D that moves the sheet as 3D off sees it', { duration: 4, tracks: { gridTilt: [[0, 30], [4, 70]] } }, 'read only with 3D off')
   told('a flat film that turns the 3D camera', { duration: 4, settings: { threeD: false }, tracks: { cameraYaw: [[0, 0], [4, 90]] } }, 'to the 3D camera')
   untold('a flat film that tips its sheet', { duration: 4, settings: { threeD: false, gridSheet: 0.6, gridTilt: 65 } })
   untold('a film that turns flat on a track and tips its sheet there', { duration: 4, tracks: { threeD: [[0, true], [2, false]], gridTilt: [[2, 30], [4, 70]] } })

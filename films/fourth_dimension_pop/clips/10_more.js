@@ -73,9 +73,15 @@ film({
   seed: 10,
   warmup: 0,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there. The fall swings into 3D, and the
-    // second picture's dip back
-    threeD: false,
+    // In 3D from the start, the camera turned round the hole by TILT, which is where the sheet's own pose
+    // stands with 3D off (Field at Hole puts the point the camera circles on the hole), so the fall swings
+    // on from there with nothing cut; the second picture's dip goes back to 3D off
+    threeD: true,
+    fieldAtHole: 1,
+    cameraYaw: 0,
+    cameraPitch: -TILT,
+    cameraMoveIn: 0,
+    cameraFloat: 0,
     fieldEnabled: false,
     lensingEnabled: false,
     // Stars on black, no nebula: its violet and pink read as stock space
@@ -299,9 +305,9 @@ shot('noodle', () => {
   const spoken = say('noodle')
   const end = start + spoken + 0.6 + HOLD
   status('known', spoken + 0.4 + HOLD)
-  // The diagram swings into 3D, its well kept deep, and the matter winding down it goes
-  set({ threeDEase: SWING, ...CAMERA[0][1] })
-  set({ threeD: true })
+  // The diagram swings round the hole, its well kept deep, and the matter winding down it goes: the camera
+  // that saw the sheet at its tilt turns to the first pose and takes up a hand's sway
+  meanwhile(() => { to({ ...CAMERA[0][1], cameraFloat: 0.3 }, SWING) })
   meanwhile(() => { to({ flowA: 0 }, SWING) })
   released = start + heard('noodle', 'Fall', 0.03) + 0.3
   // The line lives through this line and the next, and ends in the hole
@@ -456,8 +462,8 @@ const galaxyOf = index => {
 const grow = []
 dip(() => {
   // the camera back at the film's own framing after the fall's close shots
-  set({ threeDEase: 0, threeD: false })
-  set({ cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, lensingEnabled: false, lensingFromCamera: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4, ringFormed: 0 })
+  set({ threeD: false })
+  set({ fieldAtHole: 0, cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, lensingEnabled: false, lensingFromCamera: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4, ringFormed: 0 })
 })
 
 shot('grows', () => {

@@ -11,11 +11,10 @@ export const RIDE_FLOATS = RIDE_ROWS.ride.length
 
 /**
  * Writes Particles on Sheet's own numbers into `out`, RIDE_FLOATS floats, for u_ride: the share of the field
- * that lives on the sheet (0: none), the half thickness of the slab whose particles ride, the plane's units
- * in a CSS pixel, how far the sheet is seen by the scene's own camera (0 to 1).
+ * that lives on the sheet (0: none) and the half thickness of the slab whose particles ride.
  */
-export function fillRide (out: Float32Array, share: number, slab: number, unit: number, shared: number) {
-  fill4(out, RIDE_ROWS.ride, 'share', share, 'slab', slab, 'unit', unit, 'shared', shared)
+export function fillRide (out: Float32Array, share: number, slab: number) {
+  fill4(out, RIDE_ROWS.ride, 'share', share, 'slab', slab, '', 0, '', 0)
 }
 
 export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on the sheet is stepped in (a bound the shader's time holds), and
@@ -41,7 +40,7 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
   // at (Well Width), and the distance from the hole inside which the well's bottom takes a particle: the
   // photon sphere of the hole the well is drawn for, or the surface of a star in its stead
   vec2 sheetWell () {
-    float width = u_sheetWell_throat / max(u_ride_unit * s_holeRadius, 0.000001);
+    float width = u_sheetWell_throat / max(s_holeRadius, 0.000001);
     float bottom = PHOTON_SPHERE / SHADOW_RADII;
     if (u_sheetWell_star >= 1.0) {
       // The star's radius is the nearest approach of light seen grazing its surface (sheetDent)
@@ -94,7 +93,8 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     float light = lightIn(1.0 / max(s_holeRadius, 0.000001));
     float circular = circularSpeed(r, length(sheetPull(at, vec2(0.0), vec2(0.0), 0.0, light)), light);
     float scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
-    // The flat orbital force turns a particle toward (-toHole.y, toHole.x), as orbitBirth sets it going
+    // Orbital Force turns a particle about the swirl's axis, toward (from.y, -from.x) in the equator's two
+    // directions, as orbitBirth sets it going
     vec2 along = vec2(outward.y, -outward.x) * s_orbitSense;
     place = vec4(at, 0.0, SHEET_PLACE);
     drift = vec4(along * (circular * s_sheetOrbit * scatter), 0.0, alpha);
@@ -111,7 +111,7 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     vec2 at = place.xy;
     vec2 was = at;
     vec2 speed = drift.xy;
-    float toRadii = 1.0 / max(u_ride_unit * s_holeRadius, 0.000001);
+    float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     vec2 second = u_sheetWell2_at * toRadii;
     float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2_depth > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;
     bool taken = false;
@@ -202,7 +202,7 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     // camera bluer and brighter, the side going away redder and dimmer
     if (s_doppler > 0.0 && hasHole && s_gravityStrength > 0.0) {
       vec3 velocity = u_sheetU_to * speed.x + u_sheetV_to * speed.y;
-      vec3 place3 = u_sheetU_to * (to.x * u_ride_unit) + u_sheetV_to * (to.y * u_ride_unit) + u_sheetO_at;
+      vec3 place3 = u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at;
       float shift = dopplerShift(velocity, -normalize(place3), lightIn(1.0 / max(s_holeRadius, 0.000001)));
       light *= exp2(s_beam * shift);
       did.shift += shift * s_shiftTint;

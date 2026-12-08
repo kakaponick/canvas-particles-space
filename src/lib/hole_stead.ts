@@ -55,16 +55,16 @@ export function bodyMass (planetAt: number, planetMass: number) {
 }
 
 /**
- * The radius of the sphere the field is taken at in 3D: the horizon's own (`sphere`, 0 with none), or the
- * surface of what stands there where that lies farther out, a planet's or a neutron star's own radius.
+ * The radius of the sphere the field is taken at: the horizon's own (`sphere`, 0 with none), or the surface
+ * of what stands there where that lies farther out, a planet's or a neutron star's own radius.
  */
 export function captureSphere (sphere: number, planetAt: number, starAt: number) {
   return Math.max(sphere, planetAt, starAt)
 }
 
 /**
- * The circle the flat mode takes the field at, which sees it as if in the hole's plane: Event Horizon of the
- * shadow's radii, or the rim of what stands there as it is seen, a planet's surface or a neutron star's rim.
+ * The circle on the picture the title's dust is taken at: Event Horizon of the shadow's radii, or the rim of
+ * what stands there as it is seen, a planet's surface or a neutron star's rim.
  */
 export function captureCircle (horizonScale: number, planetAt: number, starRimAt: number) {
   return Math.max(horizonScale, planetAt, starRimAt)

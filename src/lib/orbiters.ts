@@ -10,7 +10,7 @@
 // Far Clock runs each star by the clock of a camera far away, d tau / dt of its place and speed.
 //
 // The state is kept in Schwarzschild radii and units of the speed of light (so GM is 0.5), relative to the
-// black hole, in the scene's three coordinates (x right, y down, z away from the flat camera), so the orbits
+// black hole, in the scene's three coordinates (x right, y down, z away from the camera at rest), so the orbits
 // scale with the hole and move with it; a star's velocity is its proper one, dx / d tau. A star is born in the hole's equator, tipped out of it about a node of its own;
 // after that it is the motion alone that moves it, so a spin axis that turns later precesses its orbit.
 //
