@@ -48,7 +48,7 @@ Sources: step 2.4, bodies 2.14.
 - **Target.** With Inertia 1 (E1) the flight is the speed a particle is born with, `drift.z`, and the
   slide is gone. While Inertia stays below 1 the slide stays and its velocity is added where the loop
   reads one. Base Speed's spec shows the speed as a share of `world.light` (D1).
-- **Done when.** In `lab.mjs step` (A3) a particle flying straight at the camera at half the speed of
+- **Done when.** In `lab.mjs step` a particle flying straight at the camera at half the speed of
   light writes a shift of log2(sqrt(3)) = 0.79 doublings at Doppler 1 and Doppler Tint 1, within 2%.
 
 ### E3. The step's integrator: nothing steps over a horizon

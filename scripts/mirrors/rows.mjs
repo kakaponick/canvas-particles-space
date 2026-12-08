@@ -1,7 +1,7 @@
 // The mirrors: each law the scene writes twice, in GLSL for the graphics card and again in TypeScript or
 // in a second shader, with the inputs both sides are run on and how far apart they may come out.
-// `pnpm test` runs them in Node (scripts/laws/mirrors.mjs, the GLSL read by glsl_run.mjs). Nothing runs
-// them on a card yet: docs/physics_plan/a_checks.md, A3.
+// `pnpm test` runs them in Node (scripts/laws/mirrors.mjs, the GLSL read by glsl_run.mjs), and
+// `node scripts/lab.mjs mirrors` on the card.
 //
 // A row:
 //   name       what the checks call it

@@ -2,45 +2,10 @@
 
 `pnpm test` holds the laws of the main thread (`scripts/laws.mjs`) and each law written twice, in a
 shader and again beside it (`scripts/laws/mirrors.mjs`), and `window.space.measure()` reads the running
-scene in numbers. What runs on the graphics card has no check yet: the build does not compile a shader,
-and nothing holds the field's physics to a number.
+scene in numbers. `node scripts/lab.mjs` builds every shader with the driver, runs the mirrors on the
+card and steps the field on made-up records (CLAUDE.md, "Checking a change").
 These packages change no picture. They come first because every later package names its `Done when` in
 the numbers they give.
-
-### A3. The shaders build and the field's step is read back, on the card
-
-Sources: registry 3 and 4, light 1.2, bodies 1.4. What is left of the package that brought the mirrors.
-
-- **Done, in Node.** A law written twice is a row of `scripts/mirrors/rows.mjs`, and `pnpm test` holds
-  each (`scripts/laws/mirrors.mjs`): the shader's function is cut out of its program's text by its name
-  and read in Node (`scripts/mirrors/glsl_run.mjs`), in doubles and as a card under Direct3D works it out.
-  `kerrRay`, `discRadii`, `traceSweep`, `dent`, `sheetSlow`, `sheetSpace` and `discHeat` hold, and each
-  fails when a constant of one side is changed. The far camera's sweep does not hold on a card, and waits
-  for B9. A package that owes a mirror adds its row there.
-- **Written and unrun.** `scripts/lab.mjs` with `scripts/lab/` and `scripts/chrome.mjs`, on the branch
-  `t3/a3-shaders-compile-mirrors` and not on master: a headless Chrome on the card, taking the machine's
-  turn, with three commands. `shaders` builds every program `startRendererPrograms` and the renderer's
-  `prepare` start and prints what the driver says, with the lines of the source its log names. `mirrors`
-  runs the rows on the card itself. `step` is `step_lab.js` with its options as flags, and steps made-up
-  records given as JSON. On 08.12.2026 the operator took the browser from every subagent. Before that
-  word `mirrors` ran twice, on an earlier form of the rows, and the card's numbers were those the Node
-  model gives now, to between three and seven digits; `shaders` was stopped while it built, and `step`
-  never started. Not checked: needs a browser.
-- **What its first run has still to show.**
-  - `shaders` builds every program at HEAD, names each one `prepare` starts (the names are read off the
-    call stack), exits 1 on a missing semicolon in `field_step.ts` and prints the driver's line.
-  - `mirrors` holds every row on the card within its tolerance, `traceSweepFar` waiting. A card's number
-    that leaves the model's by more than a float's last digits is a finding about the model.
-  - `step` prints what `step_lab.js` prints for the same options, and with `--records` each particle's
-    record as the step wrote it.
-  - Its last run of `mirrors` ended with exit 1 and no line, after twelve minutes in the machine's queue
-    and in the minute the browsers were stopped: whether the lab loses its browser while it waits for its
-    turn is not known.
-- **Then.** `lab.mjs shaders` joins the row "Any" of CLAUDE.md, "Checking a change"; `step_lab.js` goes,
-  and the friction log's "A shader that did not build, with no word of why" with it (the branch holds
-  those edits). Until then no tool a subagent may run checks a shader's text: `pnpm build` passes with
-  one that does not compile, and `pnpm test` reads only the functions a mirror names.
-- **Done when.** A run has shown the first three lines above, the branch is landed, and this section goes.
 
 ### A4. The angular momentum's sum, read off the running page
 

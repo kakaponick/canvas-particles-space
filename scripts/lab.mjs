@@ -53,15 +53,16 @@
 // The card. A mirror compares numbers a card worked out, so each command names its card first. The rows'
 // tolerances stand several times above the widest gap of the Node model of a card under Direct3D, where
 // asin, acos and atan are short polynomials the compiler writes out, the same on every card, and set the
-// widest gaps. The two runs this lab has had, on an earlier form of the rows, gave the model's numbers on
+// widest gaps. Every run so far gave the model's numbers on
 // "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001681) Direct3D11 vs_5_0 ps_5_0, D3D11)", the machine's
 // integrated card and the only one Windows listed on 08.12.2026 (the RTX 3070 was not among its display
 // adapters, so no flag of Chrome's could reach it).
 //
-// Unrun. Since those two runs the rows moved to scripts/mirrors/, lab/step.js took the packed uniforms of
-// the step's parts, and `shaders` and `step` have never run to their end: on 08.12.2026 the operator took
-// the browser from every subagent. What the first run has to show is in docs/physics_plan/a_checks.md, A3;
-// until it has, this script and its row of CLAUDE.md, "Checking a change", stay on its branch.
+// Its first whole run, 08.12.2026 at master 4c78236: `shaders` built all 21 programs (the composite in
+// 18.8 s, the step in 15.2 s, the composite with TRACED_DISC in 19.6 s), and with one semicolon taken out
+// of step_flat.ts exited 1, naming field.step and the line the driver stopped at; `mirrors` held 7 rows of
+// 8, traceSweepFar waiting for B9 at 1.064377 where the model gives 1.063924; `step` printed, to the last
+// digit, what step_lab.js, which it replaces, printed on the dev page for the same options.
 import path from 'node:path'
 import process from 'node:process'
 import { createRequire } from 'node:module'

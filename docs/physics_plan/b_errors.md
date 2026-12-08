@@ -148,12 +148,12 @@ Sources: none of the audit's. The mirror `traceSweepFar` of `pnpm test` found it
   0.00004 / r_s of theirs, a hundredth of a radius at the disc's edge.
 - **How it is known.** In Node, by the reader of `scripts/mirrors/glsl_run.mjs`: the shader's own text in
   32-bit floats with Direct3D's two polynomials (Abramowitz and Stegun 4.4.45 and 4.4.47). That is a model
-  of the card. The card itself gave the model's sweep, to between three and seven digits, on the rays it
-  was run on before the browser was taken from subagents (A3).
+  of the card. The card itself gives the model's sweep: `node scripts/lab.mjs mirrors traceSweepFar`
+  printed 1.064377 where the model gives 1.063924 and the law 0.5415955 (08.12.2026).
 - **Do.** Take the angle with no arcsine of the card, as the Kerr ray does (`kerrAtan`: asin x is 2 atan(x
   / (1 + sqrt(1 - x^2)))), or write the three roots from b_c / b with no angle between them; the same in
   `discRadii`. The sweep runs for every pixel, so the composite pass is timed before and after (`bench.mjs
-  passes`), and the driver builds the changed shader before it lands (A3): both need a browser.
+  passes`), and `lab.mjs shaders` and `lab.mjs mirrors` run on the changed text.
 - **Done when.** The mirror `traceSweepFar` holds within its 0.0001 rad as a card works it out and loses
   its `waits`; its cameras join `traceSweep`'s, whose tolerance comes down to the same, and `discRadii`'s
   comes down to what it then measures; `docs/scene.md`, "The lens", says the new numbers.

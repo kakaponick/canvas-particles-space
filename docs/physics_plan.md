@@ -33,7 +33,7 @@ CLAUDE.md holds the rules; these are the ones the packages meet most.
 
 Where a `Done when` gets its numbers: `pnpm test`, `window.space.measure()` (`node scripts/measure.mjs`
 reads it from a shell), a tracer still (the `space-scene` skill), or, for the field's step on the card,
-`node scripts/lab.mjs step` (A3). A package that moves the step's text and is to move no number
+`node scripts/lab.mjs step`. A package that moves the step's text and is to move no number
 proves it from the shell: `node scripts/step_hash.mjs` (the same text) or `node scripts/step_pair.mjs
 same` (the same bytes written, and each text's time a step; `compile` for the cold compile).
 
@@ -45,8 +45,8 @@ the package's change enters it as a law.
 "A mirror" in a package is a law written twice and held by `pnpm test`: a row of
 `scripts/mirrors/rows.mjs`, whose header gives a row's shape, with the shader's function read in Node and
 no graphics card. A row may stand there before a card holds it, too: it `waits` for its package and is
-printed at every run with both numbers. What a package needs of the card itself, the step run on records
-(`lab.mjs step`) or a shader built by the driver, still waits for A3.
+printed at every run with both numbers. `node scripts/lab.mjs mirrors` runs the rows on the card itself,
+`shaders` builds every program with the driver and `step` runs the field's step on records.
 
 ## The sources
 
@@ -104,7 +104,6 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`a_checks.md`** | | | |
-| A3 | The shaders build and the step is read back, on the card | a browser | `scripts/lab.mjs`, on its branch |
 | A4 | The angular momentum's sum on the running page; `space.measure()` has landed and nothing waits for this | a browser | none: `scripts/measure.mjs` reads it |
 | **`b_errors.md`** | | | |
 | B1 | The second hole's ring on the picture, under the default lens | D2 | `scene.ts`, `lens_trace.ts` |
@@ -114,7 +113,7 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | B5 | Light and matter at one radius on the sheet: what a browser has to show | | `grid_shaders.ts`, `photon_program.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | B8 | Light Front's field holds the delay far from the flash | | `light_front.ts` |
-| B9 | The lens's sweep takes no arcsine from the card | A3 | `composite_lens.ts`, `disc_glsl.ts` |
+| B9 | The lens's sweep takes no arcsine from the card | | `composite_lens.ts`, `disc_glsl.ts` |
 | **`c_registry.md`** | | | |
 | C2 | The Nature preset, made from the specs | C1 | `preset_store.ts` |
 | C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/` |
@@ -129,20 +128,20 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
 | E1 | The defaults at nature's values | Q1, C2 | the store, `knobs.md` |
-| E2 | The flight is part of a particle's velocity | A3, D1 | `field_step.ts` |
-| E3 | The integrator: nothing steps over a horizon | A3, A4 | `field_step.ts` |
-| E4 | Viscosity carries angular momentum | A3, Q1 | `field_step.ts` |
+| E2 | The flight is part of a particle's velocity | D1 | `field_step.ts` |
+| E3 | The integrator: nothing steps over a horizon | A4 | `field_step.ts` |
+| E4 | Viscosity carries angular momentum | Q1 | `field_step.ts` |
 | E5 | The spin, for matter | the operator's word (below), A2, B3 | `orbiters.ts`, `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |
 | E7 | A star is torn where its size and mass say | A2, A4 | `orbiters.ts`, `field_step.ts` |
 | E8 | The pair loses what it radiates | A2, Q1 | `companion.ts` |
-| E9 | Expansion's redshift follows from Expansion | A3, D1 | `field_step.ts` |
+| E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E11 | A planet's and a neutron star's mass, seen and timed: the field's pull by the mass, stills and the bench, with a browser | | `step_numbers.ts`, the step's parts, `docs/frame_cost.md` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F2 | Light that adds | Q2 | `particle_renderer.ts`, the stroke shaders |
-| F3 | Matter behind a hole: its second image | A3 | `behind_glsl.ts`, `ray_image.ts` |
+| F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |
 | F4 | Light takes time, where it is free | D1 | `flows.ts`, `disc_glsl.ts` |
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
 | F6 | A wave moves the picture across its path | D1 | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
