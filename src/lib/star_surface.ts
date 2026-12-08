@@ -1,0 +1,192 @@
+// A neutron star's surface (Neutron Star above 0), in numbers: the heat its crust has under its dipole, its
+// light's climb out of the star's well, how its face darkens toward the limb, and how fast its equator
+// moves. The composite pass draws it (neutronStar in composite_bodies.ts; neutronLight there is the GLSL twin
+// of surfaceLight here, and the mirror `neutronLight` holds the two together); advance works out the numbers
+// it is handed, and its laws are in scripts/laws/bodies.mjs.
+//
+// - The heat. Heat leaves the core through the crust along the magnetic field far more easily than across
+//   it, so where the field stands upright, at the magnetic poles, the surface is hottest (Greenstein and
+//   Hartke 1983): T^4 = T_pole^4 (cos^2 Θ + χ sin^2 Θ), Θ the field's angle to the surface's normal and χ
+//   the ratio of the conduction across the field to that along it. At the magnetic equator the field lies
+//   along the surface, so Cap Contrast, T_pole / T_equator, is χ^(-1/4).
+// - The field's angle. A dipole's field leans from the normal by tan Θ = tan θ / 2 in flat space, θ the
+//   magnetic colatitude. In the star's own gravity (Wasserman and Shapiro 1983) its radial part is F times
+//   flat space's and its part along the meridian G times, so tan Θ = (G / F) tan θ / 2 (dipoleLean).
+// - The climb. Light leaving the surface at R reaches a far camera with its frequency sqrt(1 - r_s / R) of
+//   its own, 1 / (1 + z): a black body at T is seen as one at T sqrt(1 - r_s / R) (black_body.ts).
+// - The limb. An atmosphere sends I(mu) = I(1) (1 - u (1 - mu)), mu the cosine of the angle the light
+//   leaves the surface at: a grey atmosphere in Eddington's approximation has u = 3/5.
+// - The turn. A star of spin a/M (Black Hole Spin) and moment of inertia I = k M R^2 turns at
+//   Omega = (a/M) M / (k R^2) (geometric units), k = 0.237 (1 + 2.844 beta + 18.91 beta^4) with beta =
+//   GM / (R c^2) the fit Lattimer and Schutz (2005) give for the stars nuclear matter makes. Its equator moves
+//   past a static observer at Omega R / sqrt(1 - r_s / R), and a place moving at beta, its light leaving at
+//   xi from that motion, is seen shifted by delta = sqrt(1 - beta^2) / (1 - beta cos xi): Schwarzschild's
+//   bending and Doppler's shift, the drag of space round the star left out (Poutanen and Gierlinski 2003).
+//
+// Lengths are in the star's own radius unless a name says otherwise; `depth` is r_s / R.
+
+import { blackBodyLight, lightLuma } from './black_body'
+import { createSceneColor, type SceneColor } from './scene_color'
+
+// Eddington's grey atmosphere: the share of its light the limb loses toward the rim, I(0) = 2/5 of I(1)
+export const GREY_LIMB = 0.6
+// The fastest an equator is drawn turning, a share of light's speed: a star spun past it would have torn
+// itself apart well before (a floor against 1 / sqrt(1 - beta^2) at light's speed)
+const FASTEST = 0.99
+
+/** The share of its own frequency light leaving the surface keeps at a far camera: sqrt(1 - r_s / R). */
+export function starClimb (depth: number) {
+  return Math.sqrt(Math.max(1 - depth, 0))
+}
+
+/** 1 + z of light leaving a surface `depth` deep (r_s / R): 1.2247 at R = 3 r_s. */
+export function starRedshift (depth: number) {
+  return 1 / starClimb(depth)
+}
+
+/**
+ * How far the star's own gravity leans a dipole's field at its surface from where flat space has it, G / F
+ * (Wasserman and Shapiro 1983): the field's part along the meridian over its radial part, each as a multiple
+ * of flat space's, at a surface `depth` deep (r_s / R, below 1). 1 with no depth; 1.10 at R = 3 r_s.
+ */
+export function dipoleLean (depth: number) {
+  const x = Math.min(Math.max(depth, 0), 0.999)
+  const n = Math.sqrt(1 - x)
+  // The radial part: -(3 / x^3) (ln(1 - x) + x + x^2 / 2), and the meridian's: (3 N / x^2) ((2 / x) ln(1 - x) +
+  // 1 / (1 - x) + 1). Each is a small difference of near numbers where the star is shallow, so their series
+  // are read there, the first three terms, whose next lies under 2e-9 of them
+  if (x < 0.001) return n * (1 + 1.5 * x + 1.8 * x * x) / (1 + 0.75 * x + 0.6 * x * x)
+  const log = Math.log(1 - x)
+  const radial = -3 / (x * x * x) * (log + x + 0.5 * x * x)
+  const meridian = 3 * n / (x * x) * (2 / x * log + 1 / (1 - x) + 1)
+  return meridian / radial
+}
+
+/**
+ * The share of its pole's fourth power of heat a place of the surface has, (T / T_pole)^4, for `c` the
+ * cosine of its angle from the magnetic north pole: Greenstein and Hartke's law with the conduction ratio
+ * `chi`, the field leaning at its square `lean2` of dipoleLean, and the hot spot round the north pole, whole
+ * out to the cosine `spotInside`, gone past `spotOutside`, at `spotHeat` of the pole's (0: none).
+ */
+export function surfaceHeat (c: number, chi: number, lean2: number, spotInside: number, spotOutside: number, spotHeat: number) {
+  const c2 = c * c
+  const along = 4 * c2 / (4 * c2 + lean2 * (1 - c2))
+  const heat = along + chi * (1 - along)
+  if (!(spotHeat > 0)) return heat
+  const t = Math.min(Math.max((c - spotOutside) / (spotInside - spotOutside), 0), 1)
+  return heat + (spotHeat - heat) * t * t * (3 - 2 * t)
+}
+
+/** The light the face sends at `mu`, the cosine of the angle it leaves the surface at, over its middle's. */
+export function limbLight (mu: number, darkening: number) {
+  return 1 - darkening * (1 - Math.min(Math.max(mu, 0), 1))
+}
+
+/** I / (M R^2) of a neutron star `depth` deep (Lattimer and Schutz 2005). */
+export function inertiaShare (depth: number) {
+  const beta = 0.5 * depth
+  return 0.237 * (1 + 2.844 * beta + 18.91 * beta ** 4)
+}
+
+/**
+ * How fast the equator of a star of spin `spin` (a/M) moves past a static observer at its surface, a share
+ * of light's speed, at a surface `depth` deep: (a/M) (GM / R c^2) / k over sqrt(1 - r_s / R).
+ */
+export function equatorSpeed (spin: number, depth: number) {
+  if (!(depth > 0) || !(spin > 0)) return 0
+  return Math.min(spin * 0.5 * depth / inertiaShare(depth) / starClimb(depth), FASTEST)
+}
+
+// What surfaceLight is handed: the numbers the composite pass is handed for the star (its uniforms)
+export interface SurfaceNumbers {
+  // The pole's heat as a far camera sees it, kelvin; the conduction ratio; dipoleLean squared; what the
+  // light is multiplied by (1 / the luminance of the pole's own black body)
+  kelvin: number
+  chi: number
+  lean2: number
+  scale: number
+  // The hot spot: the cosines out to which it is whole and past which it is gone, its share of the pole's
+  // fourth power of heat (0: none)
+  spotInside: number
+  spotOutside: number
+  spotHeat: number
+  // The equator's speed, the Doppler shift's multiple of nature's, the limb's darkening
+  speed: number
+  doppler: number
+  darkening: number
+  // The spin's axis and the magnetic north pole, unit vectors in the camera's right, up and toward it
+  spin: readonly number[]
+  magnet: readonly number[]
+}
+
+/**
+ * The light a place of the surface sends the camera, made linear, into `into`: `at` the place (a unit vector
+ * from the star's middle, right, up and toward the camera), `mu` the cosine of the angle its light leaves
+ * the surface at, `lean` the sine of that angle over the sine of the place's angle from the line to the
+ * camera (1 where the star bends no light). The GLSL twin is neutronLight (composite_bodies.ts).
+ */
+export function surfaceLight (at: readonly number[], mu: number, lean: number, s: SurfaceNumbers, into: SceneColor) {
+  const c = at[0] * s.magnet[0] + at[1] * s.magnet[1] + at[2] * s.magnet[2]
+  const kelvin = s.kelvin * Math.sqrt(Math.sqrt(surfaceHeat(c, s.chi, s.lean2, s.spotInside, s.spotOutside, s.spotHeat)))
+  let shift = 1
+  if (s.speed > 0) {
+    // The place's velocity over light's, spin x place, and its part along the light it sends
+    const vx = s.speed * (s.spin[1] * at[2] - s.spin[2] * at[1])
+    const vy = s.speed * (s.spin[2] * at[0] - s.spin[0] * at[2])
+    const vz = s.speed * (s.spin[0] * at[1] - s.spin[1] * at[0])
+    shift = Math.pow(Math.sqrt(Math.max(1 - vx * vx - vy * vy - vz * vz, 0)) / (1 - lean * vz), s.doppler)
+  }
+  // The limb's darkening goes by the angle in the surface's own frame, which its motion turns (aberration)
+  const limb = limbLight(shift * mu, s.darkening)
+  blackBodyLight(kelvin * shift, into)
+  into.r *= limb * s.scale
+  into.g *= limb * s.scale
+  into.b *= limb * s.scale
+  return into
+}
+
+const pole = createSceneColor()
+
+/** What the light of the star's face is multiplied by: 1 / the luminance of its pole's own black body. */
+export function poleScale (poleKelvin: number) {
+  return 1 / Math.max(lightLuma(blackBodyLight(poleKelvin, pole)), 1e-30)
+}
+
+/**
+ * The star's own frame this frame, written into `out`: its meridian that stood toward `ref` (a direction
+ * fixed in the scene, not along the axis), turned `turned` radians about the spin's `axis` the right-handed
+ * way, in out[0..2], and the magnetic north pole, `tilt` radians from the axis toward that meridian, in
+ * out[3..5]. Every vector is in one frame, whichever the caller's: the camera's for the composite, the
+ * scene's for the field's lines.
+ */
+export function starFrame (axisX: number, axisY: number, axisZ: number, refX: number, refY: number, refZ: number, turned: number, tilt: number, out: Float64Array) {
+  let along = refX * axisX + refY * axisY + refZ * axisZ
+  // A reference along the axis gives no meridian: the one square to both it and the axis's own first
+  // direction stands in
+  if (Math.abs(along) > 0.999) {
+    refX = Math.abs(axisX) < 0.9 ? 1 : 0
+    refY = Math.abs(axisX) < 0.9 ? 0 : 1
+    refZ = 0
+    along = refX * axisX + refY * axisY
+  }
+  let ex = refX - along * axisX
+  let ey = refY - along * axisY
+  let ez = refZ - along * axisZ
+  const length = Math.hypot(ex, ey, ez)
+  ex /= length
+  ey /= length
+  ez /= length
+  // The meridian a quarter turn on, axis x meridian
+  const nx = axisY * ez - axisZ * ey
+  const ny = axisZ * ex - axisX * ez
+  const nz = axisX * ey - axisY * ex
+  const c = Math.cos(turned)
+  const s = Math.sin(turned)
+  out[0] = c * ex + s * nx
+  out[1] = c * ey + s * ny
+  out[2] = c * ez + s * nz
+  out[3] = Math.cos(tilt) * axisX + Math.sin(tilt) * out[0]
+  out[4] = Math.cos(tilt) * axisY + Math.sin(tilt) * out[1]
+  out[5] = Math.cos(tilt) * axisZ + Math.sin(tilt) * out[2]
+  return out
+}

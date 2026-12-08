@@ -27,7 +27,8 @@ export { SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS, orbitVertexShaderSource
 export { GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS, gridVertexShaderSource, gridFragmentShaderSource } from './grid_shaders'
 export {
   NEBULA_LAYERS, NEUTRON_LAYERS, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS,
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeDiscFragmentShaderSource
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeDiscFragmentShaderSource, compositeStarFragmentShaderSource,
+  compositeDiscStarFragmentShaderSource
 } from './composite_shader'
 export { BLOOM_ROWS, FINISH_ROWS, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource } from './finish_shaders'
 export { ATTRIBUTE_LOCATIONS, startProgram, finishProgram, dropProgram, createProgram, type ProgramBuild } from './gl_program'

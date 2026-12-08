@@ -32,7 +32,7 @@ const LAWS = {
     'uniform_rows.ts', 'gl_uniforms.ts', 'texture_units.ts'
   ],
   'the bodies: a hole on the screen, the pair, the stars, the ringing, what stands in the hole\'s stead': [
-    'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts', 'hole_stead.ts'
+    'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts', 'hole_stead.ts', 'star_surface.ts'
   ],
   'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts'],
   'matter: the field as it is born and the step\'s numbers, the flows, the blast': [
@@ -43,8 +43,8 @@ const LAWS = {
     'step_gas.ts', 'step_magnet.ts', 'step_birth.ts', 'step_light.ts', 'step_ring.ts'
   ],
   'the picture of matter: a particle\'s stroke, the lines': ['step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
-  'light: the lens, the disc, the ring': [
-    'lens_trace.ts', 'ray_image.ts', 'disc_trace.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
+  'light: the lens, the disc, the ring, a black body': [
+    'black_body.ts', 'lens_trace.ts', 'ray_image.ts', 'disc_trace.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
     'composite_bodies.ts', 'composite_waves.ts'
   ],
   'space and light on the sheet': [

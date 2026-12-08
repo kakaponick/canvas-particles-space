@@ -397,17 +397,26 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="neutron-star">
-          {/* A star in the hole's stead: its light, its surface, its turn and its colour; then its veins, the
-            plasma between them, and its face's bend, its rim and glow */}
+          {/* A star in the hole's stead: its light, its surface, the heat of its crust under its dipole and its
+            turn; then how its light leaves it, and the shows nature does not draw: veins, a lit rim, a glow */}
           <SettingSlider field="neutronStar" />
           <SettingSlider field="neutronSurface" />
+          <SettingSlider field="neutronHeat" />
+          <SettingSlider field="neutronCaps" />
+          <SettingSlider field="neutronTilt" />
+          <SettingSlider field="neutronSpot" />
+          <SettingSlider field="neutronSpotSize" />
           <SettingSlider field="neutronTurn" />
-          <SettingColor field="neutronColor" />
           <SettingsFine>
+            <SettingsGroup label="Light">
+              <SettingSlider field="neutronBend" />
+              <SettingSlider field="neutronShade" />
+              <SettingSlider field="neutronDoppler" />
+            </SettingsGroup>
             <SettingsGroup label="Veins">
+              <SettingSlider field="neutronVeinLight" />
               <SettingSlider field="neutronVeins" />
               <SettingSlider field="neutronVeinSharp" />
-              <SettingSlider field="neutronVeinLight" />
               <SettingColor field="neutronVeinColor" />
               <SettingSlider field="neutronWarp" />
               <SettingSlider field="neutronLayers" />
@@ -421,11 +430,9 @@ function SettingsBody () {
               <SettingSlider field="neutronCross" />
             </SettingsGroup>
             <SettingsGroup label="Rim &amp; Glow">
-              <SettingSlider field="neutronBend" />
               <SettingSlider field="neutronLimb" />
-              <SettingSlider field="neutronShade" />
-              <SettingSlider field="neutronGlow" />
               <SettingSlider field="neutronGlowLight" />
+              <SettingSlider field="neutronGlow" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>

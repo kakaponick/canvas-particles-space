@@ -6,6 +6,7 @@
 import { RING_BINS } from './ring_energy'
 import { DISC_GLSL } from './disc_glsl'
 import { RAY_IMAGE_SIDE } from './ray_image'
+import { BLACK_BODY_GLSL } from './black_body'
 import type { UniformRows } from './uniform_rows'
 
 // The halvings that find the place of a neutron star's surface a pixel shows (neutronSeen): a bound the
@@ -50,22 +51,6 @@ export const BODIES_ROWS = {
   // The photon ring's glow: how far its tight core (x) and its wide skirt (y) reach, in black hole radii, and the share of the glow
   // each holds at the line
   ringGlowShape: ['reach.x', 'reach.y', 'share.x', 'share.y'],
-  // A neutron star in the hole's stead: brightness (0 = none), its radius, how far its glow reaches in radii,
-  // how far it has turned
-  neutron: ['light', 'radius', 'glow', 'turned'],
-  // The neutron star's veins: how many across, how thin, how bright; how bright its limb
-  neutronVeins: ['across', 'thin', 'light', 'limb'],
-  // The neutron star's shade: how much darker its face is toward the limb, how bright its glow, how far a slower noise bends its veins
-  neutronShade: ['limb', 'glow', 'warp'],
-  // The neutron star's plasma: its veins' layers, how much each grows out of the last (branching), how far their brightest runs to the
-  // hot core, how much the underlayer stirs the plasma
-  neutronPlasma: ['layers', 'branch', 'core', 'stir'],
-  // How far the neutron star's plasma has flowed, in cells of the coarsest veins; how much its layers flow against one
-  // another
-  neutronFlow: ['flowed', 'cross'],
-  // The neutron star's own gravity on the light of its face: Schwarzschild radii in its radius (0 = a flat
-  // ball), how far round it the rim's ray leaves its surface, in radians
-  neutronBend: ['depth', 'edge'],
   // A planet in the hole's stead: its light (0 = none), its radius, the light its night keeps, its air at the
   // rim
   planet: ['light', 'radius', 'night', 'air'],
@@ -80,6 +65,37 @@ export const BODIES_ROWS = {
   companionRing: ['doppler', 'side', 'feed']
 } as const satisfies UniformRows
 
+// A neutron star's packed uniforms, declared in the programs built for it alone (NEUTRON_STAR)
+export const NEUTRON_ROWS = {
+  // A neutron star in the hole's stead: brightness (0 = none), its radius, how far its glow reaches in radii,
+  // how bright its glow (0 = none)
+  neutron: ['light', 'radius', 'glow', 'glowLight'],
+  // The heat of its surface (star_surface.ts): its pole's as a far camera sees it in kelvin, the ratio of the
+  // crust's conduction across the field to along it, how far its gravity leans the dipole's field (squared),
+  // what its light is multiplied by (1 / the luminance of the pole's own black body)
+  neutronHeat: ['kelvin', 'chi', 'lean', 'scale'],
+  // Its hot spot round the magnetic north pole: the cosines of the angles out to which it is whole and past
+  // which it is gone, its share of the pole's fourth power of heat (0 = none)
+  neutronSpot: ['inside', 'outside', 'heat'],
+  // Its face: how fast its equator moves, a share of light's speed, the Doppler shift as a multiple of
+  // nature's, how much its limb darkens, how bright its lit limb (0 = none)
+  neutronFace: ['speed', 'doppler', 'darkening', 'lit'],
+  // The neutron star's veins: how many across, how thin, how bright (0 = none); how far a slower noise bends them
+  neutronVeins: ['across', 'thin', 'light', 'warp'],
+  // The neutron star's plasma: its veins' layers, how much each grows out of the last (branching), how far their brightest runs to the
+  // hot core, how much the underlayer stirs the plasma
+  neutronPlasma: ['layers', 'branch', 'core', 'stir'],
+  // How far the neutron star's plasma has flowed, in cells of the coarsest veins; how much its layers flow against one
+  // another
+  neutronFlow: ['flowed', 'cross'],
+  // The neutron star's own gravity on the light of its face: Schwarzschild radii in its radius (0 = a flat
+  // ball), how far round it the rim's ray leaves its surface, in radians
+  neutronBend: ['depth', 'edge'],
+} as const satisfies UniformRows
+
+// A neutron star in the hole's stead, in the programs built for it alone (NEUTRON_STAR): a scene with no star
+// runs a pass that carries none of its code, since a branch the scene never takes still cost the pass
+// (docs/frame_cost.md). The noise of three numbers before it is the nebula's too
 export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
     vec3 p3 = fract(p * vec3(0.1031, 0.1030, 0.0973));
     p3 += dot(p3, p3.yxz + 33.33);
@@ -100,6 +116,7 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
     ) - 0.5);
   }
 
+#ifdef NEUTRON_STAR
   // Where on a neutron star the ray through a pixel left its surface: the sine and cosine of the angle
   // round the star's middle from the line to the camera, for a pixel "share" of the way from the middle to
   // the rim. The star's own gravity bends the light of its face (u_neutronBend_depth: Schwarzschild radii in
@@ -129,46 +146,57 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
     return vec2(sin(psi), cos(psi));
   }
 
-  // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of
-  // the radius its rim is seen at turning about the picture's up, its plasma a deep colour crossed by bright
-  // veins read on the ball, so they turn with it and crowd toward the limb as a sphere's markings do, and
-  // where its gravity bends its light they are read farther round it, past its poles (neutronSeen).
-  // The veins are a ridged multifractal: each layer of noise is twice as fine as the last and grows only in
-  // the broad band round the ridge the layer before drew (Branching), so the fine veins run on beside the
-  // coarse ones as streaks and swirls of current rather than lie in their own cells. The plasma flows: each
-  // layer drifts through its noise along a direction of its own, faster the finer it is, and Flow Cross
-  // turns every other layer against the one before, so where their ridges cross the veins keep meeting,
-  // merging and parting, the interference of currents that pass through one another; the slow noise that
-  // bends the veins drifts too, so their paths change as they flow. A slower noise bends the place they are
-  // read at (Vein Wander), so they wander. Where a vein is brightest its colour runs to the hot core's
-  // (Hot Core), and between the veins a turbulent underlayer stirs the plasma (Turbulence). Its face
-  // darkens toward the limb, the limb itself is lit, and a glow falls off round it as the square of the
-  // share of Glow Reach left. NEUTRON_LAYERS holds the loop for the GPU's unrolling; Vein Layers stops it
-  // sooner, and each layer is another read of the noise for every pixel of the star
-  vec3 neutronStar (vec3 color, vec2 fromHole, float px) {
-    float d = length(fromHole) / u_neutron_radius;
-    float reach = max(u_neutron_glow, 0.001);
-    vec3 glow = color;
-    if (d > 1.0 - 2.0 * px / u_neutron_radius) {
-      float left = clamp(1.0 - (d - 1.0) / reach, 0.0, 1.0);
-      glow += u_neutronVein * u_neutron_light * u_neutronShade_glow * left * left;
-      if (d >= 1.0) return glow;
+${BLACK_BODY_GLSL}
+
+  // (T / T_pole)^4 at a place of a neutron star's surface whose cosine from the magnetic north pole is c
+  // (surfaceHeat in star_surface.ts): heat leaves the crust along the dipole's field, so the surface is as hot
+  // as the field stands upright there (Greenstein and Hartke), the field leaning from the normal by tan theta
+  // / 2 in flat space and by u_neutronHeat_lean times that in the star's own gravity; the hot spot, where it
+  // is on, sets the heat round the north pole
+  float neutronHeat (float c) {
+    float c2 = c * c;
+    float along = 4.0 * c2 / (4.0 * c2 + u_neutronHeat_lean * (1.0 - c2));
+    float heat = along + u_neutronHeat_chi * (1.0 - along);
+    if (u_neutronSpot_heat > 0.0) heat = mix(heat, u_neutronSpot_heat, smoothstep(u_neutronSpot_outside, u_neutronSpot_inside, c));
+    return heat;
+  }
+
+  // The light a place of a neutron star's surface sends the camera, made linear (surfaceLight in
+  // star_surface.ts): "at" the place, a unit vector from the star's middle (right, up, toward the camera),
+  // mu the cosine of the angle its light leaves the surface at, lean the sine of that angle over the sine of
+  // the place's angle from the line to the camera. The surface is a black body at its heat, seen redder by
+  // the climb out of the star's well (in u_neutronHeat_kelvin) and shifted by the turn's Doppler, the light's
+  // way along the turn's being lean times its way toward the camera; its limb darkens as an atmosphere's, by
+  // the angle in the surface's own frame
+  vec3 neutronLight (vec3 at, float mu, float lean) {
+    float kelvin = u_neutronHeat_kelvin * sqrt(sqrt(neutronHeat(dot(at, u_neutronMagnet))));
+    float shift = 1.0;
+    if (u_neutronFace_speed > 0.0) {
+      vec3 v = u_neutronFace_speed * cross(u_neutronSpin, at);
+      shift = pow(sqrt(max(1.0 - dot(v, v), 0.0)) / (1.0 - lean * v.z), u_neutronFace_doppler);
     }
-    vec2 p = fromHole / u_neutron_radius;
-    vec3 n = vec3(p.x, -p.y, sqrt(max(1.0 - dot(p, p), 0.0)));
-    // The place of the surface the pixel shows: on a ball that bends no light the one facing it, which is n;
-    // n stays the way the light leaves the surface, which its shading goes by
-    vec3 at = n;
-    if (u_neutronBend_depth > 0.0) {
-      vec2 place = neutronSeen(min(d, 1.0));
-      at = vec3(vec2(p.x, -p.y) * (place.x / max(d, 0.000001)), place.y);
-    }
-    float c = cos(u_neutron_turned);
-    float s = sin(u_neutron_turned);
-    vec3 q = vec3(c * at.x + s * at.z, at.y, c * at.z - s * at.x) * u_neutronVeins_across;
+    float limb = 1.0 - u_neutronFace_darkening * (1.0 - clamp(shift * mu, 0.0, 1.0));
+    return blackBodyLight(kelvin * shift) * (limb * u_neutronHeat_scale);
+  }
+
+  // The veins of a plasma laid over the surface: a show, which nature does not draw (Vein Light 0 draws
+  // none), read at the place in the star's own frame, so they turn with it about its axis and crowd toward
+  // the limb as a sphere's markings do. A ridged multifractal: each layer of noise is twice as fine as the
+  // last and grows only in the broad band round the ridge the layer before drew (Branching), so the fine
+  // veins run on beside the coarse ones as streaks and swirls of current rather than lie in their own cells.
+  // The plasma flows: each layer drifts through its noise along a direction of its own, faster the finer it
+  // is, and Flow Cross turns every other layer against the one before, so where their ridges cross the veins
+  // keep meeting, merging and parting; the slow noise that bends the veins drifts too. A slower noise bends
+  // the place they are read at (Vein Wander), so they wander. Where a vein is brightest its colour runs to
+  // the hot core's (Hot Core). Returns the veins' light, and in w how much a turbulent underlayer brightens
+  // or darkens the surface between them (Turbulence). NEUTRON_LAYERS holds the loop for the GPU's unrolling;
+  // Vein Layers stops it sooner, and each layer is another read of the noise for every pixel of the star
+  vec4 neutronVeins (vec3 at, float px) {
+    vec3 north = cross(u_neutronSpin, u_neutronMeridian);
+    vec3 q = vec3(dot(at, u_neutronMeridian), dot(at, north), dot(at, u_neutronSpin)) * u_neutronVeins_across;
     float flowed = u_neutronFlow_flowed;
     vec3 slow = valueNoise33(q * 0.5 + vec3(0.31, 0.83, -0.47) * flowed * 0.35);
-    if (u_neutronShade_warp > 0.0) q += u_neutronShade_warp * 2.0 * (slow - 0.5);
+    if (u_neutronVeins_warp > 0.0) q += u_neutronVeins_warp * 2.0 * (slow - 0.5);
     float veins = 0.0;
     float weight = 1.0;
     float share = 1.0;
@@ -187,8 +215,8 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
       // The next layer grows in the broad band round this one's ridge, not in its thin line alone, so its
       // veins run on beside the ridge as lines rather than show through it as dots
       weight = clamp(broad * broad * weight * u_neutronPlasma_branch, 0.0, 1.0);
-      // How much finer and fainter each layer is, and the limb's cube below, are constants for the frame's
-      // time: as uniforms they cost the composite pass of a scene with no star (docs/frame_cost.md)
+      // How much finer and fainter each layer is, and the lit limb's cube below, are constants for the
+      // frame's time: as uniforms they cost the composite pass of a scene with no star (docs/frame_cost.md)
       q = q * 2.03 + vec3(1.7, 9.2, 4.1);
       cell /= 2.03;
       share *= 0.6;
@@ -197,10 +225,46 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
     // The underlayer: the slow noise already read, its three numbers a coarse turbulence round the middle
     float stir = 1.0 + u_neutronPlasma_stir * (abs(slow.x - 0.5) + abs(slow.y - 0.5) - 0.5) * 2.0;
     vec3 vein = mix(u_neutronVein, u_neutronCore, u_neutronPlasma_core * veins * veins * veins);
-    vec3 body = u_neutronColor * (1.0 - u_neutronShade_limb * (1.0 - n.z)) * max(stir, 0.0) +
-      vein * veins * u_neutronVeins_light + u_neutronVein * pow(1.0 - n.z, 3.0) * u_neutronVeins_limb;
-    return mix(glow, body * u_neutron_light, smoothstep(1.0, 1.0 - 2.0 * px / u_neutron_radius, d));
-  }`.replace('NEUTRON_HALVINGS', String(NEUTRON_HALVINGS))
+    return vec4(vein * veins * u_neutronVeins_light, max(stir, 0.0));
+  }
+
+  // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
+  // radius its rim is seen at, each pixel the light of the place of the surface whose ray reaches the camera
+  // there (neutronSeen, as the star's own gravity bends it), as hot as its dipole makes it, turning about the
+  // star's spin's axis (neutronLight), made the screen's numbers. Over it, where they are on, the shows nature
+  // does not draw: the veins, a lit limb, and a glow round the ball that falls off as the square of the share
+  // of Glow Reach left
+  vec3 neutronStar (vec3 color, vec2 fromHole, float px) {
+    float d = length(fromHole) / u_neutron_radius;
+    float edge = 2.0 * px / u_neutron_radius;
+    vec3 glow = color;
+    if (d > 1.0 - edge) {
+      if (u_neutron_glowLight > 0.0) {
+        float left = clamp(1.0 - (d - 1.0) / max(u_neutron_glow, 0.001), 0.0, 1.0);
+        glow += u_neutronVein * u_neutron_light * u_neutron_glowLight * left * left;
+      }
+      if (d >= 1.0) return glow;
+    }
+    vec2 p = fromHole / u_neutron_radius;
+    // The way the light leaves the surface: on a ball that bends no light the place facing the pixel, and
+    // the cosine of its angle to the normal is sqrt(1 - (b / b_rim)^2) whether the light is bent or not
+    vec3 n = vec3(p.x, -p.y, sqrt(max(1.0 - dot(p, p), 0.0)));
+    vec3 at = n;
+    float lean = 1.0;
+    if (u_neutronBend_depth > 0.0) {
+      vec2 place = neutronSeen(min(d, 1.0));
+      at = vec3(vec2(p.x, -p.y) * (place.x / max(d, 0.000001)), place.y);
+      lean = d / max(place.x, 0.000001);
+    }
+    vec3 body = pow(neutronLight(at, n.z, lean), vec3(1.0 / 2.2));
+    if (u_neutronVeins_light > 0.0) {
+      vec4 veins = neutronVeins(at, px);
+      body = body * veins.w + veins.rgb;
+    }
+    if (u_neutronFace_lit > 0.0) body += u_neutronVein * pow(1.0 - n.z, 3.0) * u_neutronFace_lit;
+    return mix(glow, body * u_neutron_light, smoothstep(1.0, 1.0 - edge, d));
+  }
+#endif`.replace('NEUTRON_HALVINGS', String(NEUTRON_HALVINGS))
   .replace(/RAY_LAST/g, `${RAY_IMAGE_SIDE - 1}.0`)
   .replace(/RAY_SIDE/g, `${RAY_IMAGE_SIDE}.0`)
 

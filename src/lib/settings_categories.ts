@@ -47,7 +47,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   ],
   [
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
-    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'A star of plasma in the hole\'s stead', on: state => state.neutronStar > 0 || state.neutronSurface > 0, off: 'OFF · raise Neutron Star to draw it' },
+    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'A hot, magnetised star in the hole\'s stead', on: state => state.neutronStar > 0 || state.neutronSurface > 0, off: 'OFF · raise Neutron Star to draw it' },
     { id: 'planet', title: 'Planet', icon: Earth, help: 'A mapped world in the hole\'s stead', on: state => state.planet > 0, off: 'OFF · raise Planet to show it' },
     { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, off: 'OFF · raise Size to bring it in' },
     { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, off: SWITCHED },

@@ -8,6 +8,7 @@ import { createParticleField, createPaletteSampler, createStepSettings, setParti
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, captureSphere, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
+import { dipoleLean, equatorSpeed, poleScale, starClimb, starFrame } from './star_surface'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, sampleBlast } from './blast'
@@ -309,6 +310,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let shakeLead = 0
   // How far the neutron star has turned, in radians: its turns a second, run up on the scene's clock
   let neutronTurned = 0
+  // Its meridian and its magnetic north pole this frame (starFrame)
+  const starTurn = new Float64Array(6)
   // How far its plasma has flowed, in cells of its coarsest veins: Plasma Flow run up on the scene's clock,
   // wrapped at FLOW_WRAP, where the GPU's hash of a noise cell still keeps its precision (a wrap jumps
   // the pattern once in hours at the default flow)
@@ -513,21 +516,31 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       neutronDepth: 0,
       neutronEdge: 0,
       neutronGlow: 0,
-      neutronTurn: 0,
+      neutronGlowLight: 0,
+      neutronSpin: new Float64Array([0, 1, 0]),
+      neutronMeridian: new Float64Array([1, 0, 0]),
+      neutronMagnet: new Float64Array([0, 1, 0]),
+      neutronKelvin: 0,
+      neutronChi: 1,
+      neutronLean: 1,
+      neutronScale: 1,
+      neutronSpotInside: 1,
+      neutronSpotOutside: 0,
+      neutronSpotHeat: 0,
+      neutronSpeed: 0,
+      neutronDoppler: 0,
+      neutronDarkening: 0,
       neutronVeins: 1,
       neutronVeinSharp: 1,
       neutronVeinLight: 0,
-      neutronLimb: 0,
-      neutronShade: 0,
-      neutronGlowLight: 0,
       neutronWarp: 0,
+      neutronLimb: 0,
       neutronLayers: 1,
       neutronBranch: 0,
       neutronCore: 0,
       neutronStir: 0,
       neutronFlowed: 0,
       neutronCross: 0,
-      neutronColor: createSceneColor(),
       neutronVeinColor: createSceneColor(),
       neutronCoreColor: createSceneColor(),
       planet: 0,
@@ -2176,20 +2189,52 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.neutronSurface = state.neutronSurface
       // Its face as its own gravity bends it (Surface Bend of nature's): how deep in its well the surface
       // lies, and how far round the star the rim's ray reaches it, which is all of it seen
-      const bend = Math.min(Math.max(state.neutronBend, 0), 1) * surfaceDepth(starSeen)
+      const depth = surfaceDepth(starSeen)
+      const bend = Math.min(Math.max(state.neutronBend, 0), 1) * depth
       if (bend !== composite.neutronDepth) {
         composite.neutronDepth = bend
         composite.neutronEdge = bend > 0 ? surfaceEdge(bend) : 0
       }
       composite.neutronGlow = state.neutronGlow
-      composite.neutronTurn = neutronTurned
+      composite.neutronGlowLight = state.neutronGlowLight
+      // Its own frame as the camera sees it (star_surface.ts): the spin's axis, the one the Horizon Grid and
+      // Sheet Marks stand about, a meridian that stood toward the scene's right turned about it as far as the
+      // star has turned, and the magnetic north pole Magnetic Tilt from the axis toward that meridian
+      composite.neutronSpin[0] = axisRight
+      composite.neutronSpin[1] = axisUp
+      composite.neutronSpin[2] = axisToward
+      starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], neutronTurned, state.neutronTilt * DEGREE, starTurn)
+      composite.neutronMeridian[0] = starTurn[0]
+      composite.neutronMeridian[1] = starTurn[1]
+      composite.neutronMeridian[2] = starTurn[2]
+      composite.neutronMagnet[0] = starTurn[3]
+      composite.neutronMagnet[1] = starTurn[4]
+      composite.neutronMagnet[2] = starTurn[5]
+      // Its surface's heat: the pole's own, seen from afar redder by the climb out of the well as far as Surface
+      // Bend draws its gravity on its light; the crust's conduction across the field, which sets the poles'
+      // contrast; the dipole's field leaned by the star's gravity at its true depth; the hot spot round the
+      // magnetic north pole, whole to half its size
+      const poleKelvin = Math.max(state.neutronHeat, 0)
+      composite.neutronKelvin = poleKelvin * starClimb(bend)
+      composite.neutronScale = poleScale(poleKelvin)
+      composite.neutronChi = Math.max(state.neutronCaps, 1) ** -4
+      const lean = dipoleLean(depth)
+      composite.neutronLean = lean * lean
+      const spot = Math.max(state.neutronSpotSize, 0.1) * DEGREE
+      composite.neutronSpotInside = Math.cos(0.5 * spot)
+      composite.neutronSpotOutside = Math.cos(spot)
+      composite.neutronSpotHeat = state.neutronSpot > 0 && poleKelvin > 0 ? (state.neutronSpot / poleKelvin) ** 4 : 0
+      // Its face: the equator's speed the spin gives a star that deep, the turn's Doppler shift as a multiple of
+      // nature's, the limb's darkening
+      composite.neutronSpeed = state.neutronDoppler > 0 ? equatorSpeed(spin, depth) : 0
+      composite.neutronDoppler = Math.max(state.neutronDoppler, 0)
+      composite.neutronDarkening = Math.min(Math.max(state.neutronShade, 0), 1)
+      // The shows over it: the veins, the lit limb
       composite.neutronVeins = state.neutronVeins
       composite.neutronVeinSharp = state.neutronVeinSharp
       composite.neutronVeinLight = state.neutronVeinLight
-      composite.neutronLimb = state.neutronLimb
-      composite.neutronShade = state.neutronShade
-      composite.neutronGlowLight = state.neutronGlowLight
       composite.neutronWarp = state.neutronWarp
+      composite.neutronLimb = state.neutronLimb
       composite.neutronLayers = state.neutronLayers
       composite.neutronBranch = state.neutronBranch
       composite.neutronCore = state.neutronCore
@@ -2197,7 +2242,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       neutronFlowed = (neutronFlowed + dt * state.neutronFlow) % FLOW_WRAP
       composite.neutronFlowed = neutronFlowed
       composite.neutronCross = state.neutronCross
-      readSceneColor(composite.neutronColor, state.neutronColor)
       readSceneColor(composite.neutronVeinColor, state.neutronVeinColor)
       readSceneColor(composite.neutronCoreColor, state.neutronCoreColor)
     }

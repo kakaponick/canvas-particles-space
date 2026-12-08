@@ -15,6 +15,8 @@ import {
   compositeVertexShaderSource,
   compositeFragmentShaderSource,
   compositeDiscFragmentShaderSource,
+  compositeStarFragmentShaderSource,
+  compositeDiscStarFragmentShaderSource,
   gridVertexShaderSource,
   gridFragmentShaderSource,
   latticeVertexShaderSource,
@@ -216,9 +218,7 @@ export interface CompositeSettings {
   ringGlowCoreShare: number
   ringGlowSkirtShare: number
   // A neutron star in the hole's stead: its brightness (0: none), its radius in shadow radii, how far its glow
-  // reaches in radii, how far it has turned (radians); its veins: how many across, how thin, how bright; how
-  // bright its limb, how much darker its face toward the limb, how bright its glow, how far its veins wander;
-  // its two colours
+  // reaches in radii and how bright it is
   neutron: number
   neutronSurface: number
   // How deep in its well its surface lies as its face is drawn (Schwarzschild radii in its radius, 0: a flat
@@ -226,16 +226,37 @@ export interface CompositeSettings {
   neutronDepth: number
   neutronEdge: number
   neutronGlow: number
-  neutronTurn: number
+  neutronGlowLight: number
+  // Its frame as the camera sees it (right, up, toward it): its spin's axis, its meridian that has turned with
+  // it, its magnetic north pole (star_surface.ts, starFrame)
+  neutronSpin: Float64Array
+  neutronMeridian: Float64Array
+  neutronMagnet: Float64Array
+  // Its surface's heat: the pole's as a far camera sees it (kelvin), the crust's conduction across the field
+  // over along it, the square of how far its gravity leans the dipole's field, what its light is multiplied by
+  neutronKelvin: number
+  neutronChi: number
+  neutronLean: number
+  neutronScale: number
+  // Its hot spot: the cosines out to which it is whole and past which it is gone, its share of the pole's
+  // fourth power of heat (0: none)
+  neutronSpotInside: number
+  neutronSpotOutside: number
+  neutronSpotHeat: number
+  // How fast its equator moves (a share of light's speed), the Doppler shift's multiple of nature's, how much
+  // its limb darkens
+  neutronSpeed: number
+  neutronDoppler: number
+  neutronDarkening: number
+  // The shows over its surface: its veins (how many across, how thin, how bright, how far they wander), its
+  // lit limb
   neutronVeins: number
   neutronVeinSharp: number
   neutronVeinLight: number
-  neutronLimb: number
-  neutronShade: number
-  neutronGlowLight: number
   neutronWarp: number
+  neutronLimb: number
   // Its veins' layers, how much each grows out of the last, how far their brightest runs to the hot core's
-  // colour, how much the underlayer stirs the plasma
+  // colour, how much the underlayer stirs the surface
   neutronLayers: number
   neutronBranch: number
   neutronCore: number
@@ -243,7 +264,6 @@ export interface CompositeSettings {
   // How far its plasma has flowed, in cells of the coarsest veins, and how much its layers flow against one another
   neutronFlowed: number
   neutronCross: number
-  neutronColor: SceneColor
   neutronVeinColor: SceneColor
   neutronCoreColor: SceneColor
   // A planet in the hole's stead (planet_map.ts): its light (0: none) and its radius in shadow radii; the turn
@@ -715,7 +735,8 @@ export interface ParticleRenderer {
   setPlanetMap: (map: TexImageSource) => void
   clearScene: () => void
   render: (frame: FrameInput) => void
-  // Hands the programs built only when an effect first turns on (the traced disc's composite) to the driver,
+  // Hands the programs built only when an effect first turns on (the composite of the traced disc and of a
+  // neutron star) to the driver,
   // so they compile on its threads while the scene runs and that first frame does not wait for them
   prepare: () => void
   // Copies what the card keeps from one frame to the next into `into` (made when null): the trails, the layers a
@@ -952,7 +973,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'titleWinkRest', 'titleBurnRimWidth',
     'echoTintEase', 'starFlareRate',
     'web', 'webHole', 'webSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'skyGridLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaSpace', 'gridPull', 'gridColor',
-    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronColor', 'neutronVein', 'neutronCore',
+    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMeridian', 'neutronMagnet', 'neutronVein', 'neutronCore',
     'planetX', 'planetY', 'planetZ', 'planetHaze',
     'cameraZoom', 'zoomCenter', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
   ] as const
@@ -1014,13 +1035,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   bindCompositeTextures(compositeProgram)
 
-  // The composite pass with the traced disc, a program of its own so that every other frame runs the pass
-  // without it. It is built the first time the disc is traced, and its uniforms keep their own last values
-  let discProgram: WebGLProgram | null = null
-  let discUniforms: typeof compositeUniforms | null = null
-  let discFailed = false
-  // The disc's program while the driver compiles it (prepare); the first traced frame waits for what is left
-  let discBuild: ProgramBuild | null = null
+  // The composite pass with the traced disc, with a neutron star, and with both: each a program of its own so
+  // that every other frame runs the pass without them, each started by prepare and built the first time it is
+  // needed, its uniforms keeping their own last values. A variant is the sum of its parts: 1 the disc, 2 the
+  // star; 0 is compositeProgram
+  const VARIANT_SOURCES = ['', compositeDiscFragmentShaderSource, compositeStarFragmentShaderSource, compositeDiscStarFragmentShaderSource]
+  const variantPrograms: (WebGLProgram | null)[] = [compositeProgram, null, null, null]
+  const variantUniforms: (typeof compositeUniforms | null)[] = [compositeUniforms, null, null, null]
+  const variantFailed = [false, false, false, false]
+  // A variant's program while the driver compiles it (prepare); the first frame that needs it waits for what is left
+  const variantBuilds: (ProgramBuild | null)[] = [null, null, null, null]
   // The photons' program, started by prepare; the first drawer made takes it
   let photonBuild: ProgramBuild | null = null
   function takePhotonBuild () {
@@ -1029,22 +1053,29 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     return build
   }
   function prepare () {
-    if (!discProgram && !discBuild && !discFailed) discBuild = startProgram(gl, compositeVertexShaderSource, compositeDiscFragmentShaderSource, position)
+    for (let variant = 1; variant < VARIANT_SOURCES.length; variant++) {
+      if (!variantPrograms[variant] && !variantBuilds[variant] && !variantFailed[variant]) {
+        variantBuilds[variant] = startProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
+      }
+    }
     if (!photonBuild && photonDrawer === undefined && beamDrawer === undefined && ringDrawer === undefined) photonBuild = startPhotonProgram(gl)
     if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
   }
-  function discComposite () {
-    if (!discProgram && !discFailed) {
-      discProgram = discBuild ? finishProgram(gl, discBuild) : createProgram(gl, compositeVertexShaderSource, compositeDiscFragmentShaderSource, position)
-      discBuild = null
-      if (discProgram) {
-        discUniforms = compositeUniformsOf(discProgram)
-        bindCompositeTextures(discProgram)
+  // The variant's program, built now if it is not yet (null when it does not build)
+  function variantComposite (variant: number) {
+    if (!variantPrograms[variant] && !variantFailed[variant]) {
+      const build = variantBuilds[variant]
+      const program = build ? finishProgram(gl, build) : createProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
+      variantBuilds[variant] = null
+      if (program) {
+        variantPrograms[variant] = program
+        variantUniforms[variant] = compositeUniformsOf(program)
+        bindCompositeTextures(program)
       } else {
-        discFailed = true
+        variantFailed[variant] = true
       }
     }
-    return discProgram
+    return variantPrograms[variant]
   }
   // The line programs read a spinning hole's outline in the band behind it, and what the holes' rays add
   // to matter near them (Ray Image)
@@ -1778,11 +1809,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
-    // The traced disc's program while the disc is traced; the size of the frame is set here for it, and
-    // skipped for the other, which resize has told
-    const traced = settings.discShare > 0 && discComposite() !== null && discUniforms !== null
-    const u = traced && discUniforms ? discUniforms : compositeUniforms
-    gl.useProgram(traced && discProgram ? discProgram : compositeProgram)
+    // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
+    // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
+    // for the plain one, which resize has told
+    let variant = (settings.discShare > 0 ? 1 : 0) + (settings.neutron > 0 && settings.horizon > 0 ? 2 : 0)
+    if (variant === 3 && !variantComposite(3)) variant = variantComposite(1) ? 1 : 2
+    if (variant > 0 && !variantComposite(variant)) variant = 0
+    const program = variantPrograms[variant] ?? compositeProgram
+    const u = variantUniforms[variant] ?? compositeUniforms
+    gl.useProgram(program)
     setUniform2f(gl, u.resolution, width, height)
     setUniform1f(gl, u.pixelRatio, ratio)
     setUniform3f(gl, u.background, background[0] / 255, background[1] / 255, background[2] / 255)
@@ -1942,23 +1977,39 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'light', settings.horizon > 0 ? settings.neutron : 0,
       'radius', Math.max(settings.neutronSurface, 1) * settings.horizon * ratio,
       'glow', settings.neutronGlow,
-      'turned', settings.neutronTurn)
+      'glowLight', settings.neutronGlowLight)
     if (settings.neutron > 0) {
+      const spin = settings.neutronSpin
+      const meridian = settings.neutronMeridian
+      const magnet = settings.neutronMagnet
+      setUniform3f(gl, u.neutronSpin, spin[0], spin[1], spin[2])
+      setUniform3f(gl, u.neutronMagnet, magnet[0], magnet[1], magnet[2])
+      put4(gl, u.neutronHeat, 'kelvin', settings.neutronKelvin, 'chi', settings.neutronChi, 'lean', settings.neutronLean, 'scale', settings.neutronScale)
+      put3(gl, u.neutronSpot, 'inside', settings.neutronSpotInside, 'outside', settings.neutronSpotOutside, 'heat', settings.neutronSpotHeat)
+      put4(gl, u.neutronFace,
+        'speed', settings.neutronSpeed,
+        'doppler', settings.neutronDoppler,
+        'darkening', settings.neutronDarkening,
+        'lit', settings.neutronLimb)
       put4(gl, u.neutronVeins,
         'across', settings.neutronVeins,
         'thin', settings.neutronVeinSharp,
         'light', settings.neutronVeinLight,
-        'limb', settings.neutronLimb)
-      put3(gl, u.neutronShade, 'limb', settings.neutronShade, 'glow', settings.neutronGlowLight, 'warp', settings.neutronWarp)
-      setUniform3f(gl, u.neutronColor, settings.neutronColor.r, settings.neutronColor.g, settings.neutronColor.b)
-      setUniform3f(gl, u.neutronVein, settings.neutronVeinColor.r, settings.neutronVeinColor.g, settings.neutronVeinColor.b)
-      put4(gl, u.neutronPlasma,
-        'layers', settings.neutronLayers,
-        'branch', settings.neutronBranch,
-        'core', settings.neutronCore,
-        'stir', settings.neutronStir)
-      setUniform3f(gl, u.neutronCore, settings.neutronCoreColor.r, settings.neutronCoreColor.g, settings.neutronCoreColor.b)
-      put2(gl, u.neutronFlow, 'flowed', settings.neutronFlowed, 'cross', settings.neutronCross)
+        'warp', settings.neutronWarp)
+      // The shows' numbers go up only while one of them is drawn
+      if (settings.neutronVeinLight > 0 || settings.neutronLimb > 0 || settings.neutronGlowLight > 0) {
+        setUniform3f(gl, u.neutronVein, settings.neutronVeinColor.r, settings.neutronVeinColor.g, settings.neutronVeinColor.b)
+      }
+      if (settings.neutronVeinLight > 0) {
+        setUniform3f(gl, u.neutronMeridian, meridian[0], meridian[1], meridian[2])
+        put4(gl, u.neutronPlasma,
+          'layers', settings.neutronLayers,
+          'branch', settings.neutronBranch,
+          'core', settings.neutronCore,
+          'stir', settings.neutronStir)
+        setUniform3f(gl, u.neutronCore, settings.neutronCoreColor.r, settings.neutronCoreColor.g, settings.neutronCoreColor.b)
+        put2(gl, u.neutronFlow, 'flowed', settings.neutronFlowed, 'cross', settings.neutronCross)
+      }
       // Its face bent by its own gravity reads Ray Image's table, sent the first time either needs it
       put2(gl, u.neutronBend, 'depth', settings.neutronDepth, 'edge', settings.neutronEdge)
       sendRayImage(settings.neutronDepth > 0)
@@ -2836,8 +2887,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteBuffer(flowCornerBuffer)
     gl.deleteBuffer(flowIndexBuffer)
     for (const program of programs) gl.deleteProgram(program)
-    if (discProgram) gl.deleteProgram(discProgram)
-    dropProgram(gl, discBuild)
+    for (let variant = 1; variant < VARIANT_SOURCES.length; variant++) {
+      const program = variantPrograms[variant]
+      if (program) gl.deleteProgram(program)
+      dropProgram(gl, variantBuilds[variant])
+    }
     dropProgram(gl, photonBuild)
     marksDrawer?.dispose()
     dropProgram(gl, marksBuild)

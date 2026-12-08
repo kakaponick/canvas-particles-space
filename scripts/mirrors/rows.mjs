@@ -42,6 +42,7 @@ export const apart = (a, b) => (Number.isFinite(a) && Number.isFinite(b) ? Math.
 export const shaderTexts = m => ({
   composite: m.webgl_shaders.compositeFragmentShaderSource,
   'composite with the traced disc': m.webgl_shaders.compositeDiscFragmentShaderSource,
+  'composite with the neutron star': m.webgl_shaders.compositeStarFragmentShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource
 })
@@ -68,6 +69,8 @@ export function mirrorRows (m) {
   const { dent, sheetSlow, sheetSpace } = m.space_grid
   const { SHADOW_RADII } = m.units
   const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
+  const { blackBodyLight } = m.black_body
+  const { surfaceLight } = m.star_surface
   // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as half floats
   let rayTableMade = null
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { half: true }))
@@ -118,6 +121,45 @@ export function mirrorRows (m) {
     return true
   }
 
+
+  // Places of a neutron star's face: a flat ball's, its light leaving it facing the pixel, and a star 3 r_s
+  // deep whose gravity bends its light (rayImpact: the pixel at which each place is seen); its spin's axis up
+  // and leaning 10 degrees toward the camera, the magnetic pole 30 degrees from it at three turns; a million
+  // kelvin and four thousand, still and turning at 0.29 and 0.6 of light's speed, with and without a hot spot
+  const neutronPlaces = () => {
+    const { dipoleLean, poleScale, starFrame } = m.star_surface
+    const deep = 1 / 3
+    const edge = surfaceEdge(deep)
+    const rim = 1 / (deep * Math.sqrt(1 - deep))
+    const faces = []
+    for (const turn of [0.4, 2.1, 4]) {
+      for (const share of [0, 0.3, 0.6, 0.9, 0.99]) {
+        const mu = Math.sqrt(1 - share * share)
+        faces.push({ ax: share * Math.cos(turn), ay: share * Math.sin(turn), az: mu, mu, lean: 1 })
+      }
+      for (const part of [0.1, 0.4, 0.7, 0.95]) {
+        const psi = edge * part
+        const share = rayImpact(deep, psi) / rim
+        faces.push({ ax: Math.sin(psi) * Math.cos(turn), ay: Math.sin(psi) * Math.sin(turn), az: Math.cos(psi), mu: Math.sqrt(1 - share * share), lean: share / Math.sin(psi) })
+      }
+    }
+    const tilt = 80 * Math.PI / 180
+    const spin = { sx: 0, sy: Math.sin(tilt), sz: Math.cos(tilt) }
+    const frame = new Float64Array(6)
+    const poles = [0, 2, 4].map(turned => {
+      starFrame(spin.sx, spin.sy, spin.sz, 1, 0, 0, turned, 30 * Math.PI / 180, frame)
+      return { mx: frame[3], my: frame[4], mz: frame[5] }
+    })
+    const lean = dipoleLean(deep)
+    const heats = [1e6, 4000].flatMap(pole => [
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0, doppler: 1 },
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0.29, doppler: 1 },
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 81, speed: 0.6, doppler: 2 }
+    ])
+    return faces.flatMap(face => poles.flatMap(pole => heats.map(heat => ({
+      ...face, ...spin, ...pole, ...heat, chi: 1 / 16, lean2: lean * lean, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
+    }))))
+  }
   return [
     {
       name: 'kerrRay',
@@ -226,7 +268,7 @@ export function mirrorRows (m) {
       // share of the way round to where the rim's ray leaves the surface, and the pixel the share of the
       // way to the rim at which rayImpact shows that place
       sides: [
-        glsl('composite', 'neutronSeen', {
+        glsl('composite with the neutron star', 'neutronSeen', {
           run: 'vec2 place = neutronSeen(share);',
           gives: ['place.x', 'place.y'],
           uniforms: ({ u, edge }) => ({ u_neutronBend: [u, edge], u_rayImage: rayTable() })
@@ -251,6 +293,56 @@ export function mirrorRows (m) {
       // 0.0055 at 0.999 of the rim: a fiftieth of a pixel of a star 200 pixels across
       said: 0.002,
       tolerance: 0.01
+    },
+    {
+      name: 'blackBodyLight',
+      law: 'the light of a black body at a heat, in the screen\'s primaries made linear',
+      // Its colour as the green's share of the red and the blue, and its brightness as the logarithm of the
+      // green: the light spans 35 powers of ten from the coldest heat read to the hottest, so a difference of
+      // the numbers themselves would be no test below a thousand kelvin
+      sides: [
+        glsl('composite with the neutron star', 'blackBodyLight', {
+          run: 'vec3 light = blackBodyLight(kelvin);',
+          gives: ['light.r / light.g', 'light.b / light.g', 'log(light.g)']
+        }),
+        ts('black_body.ts', 'blackBodyLight', ({ kelvin }) => {
+          const light = blackBodyLight(kelvin, { source: '', r: 0, g: 0, b: 0 })
+          return [light.r / light.g, light.b / light.g, Math.log(light.g)]
+        })
+      ],
+      // From below the coldest heat read to past the hottest a slider sets, and either side of the hundredth
+      // where e^x - 1 turns to its series
+      inputs: [300, 420, 1000, 2000, 3000, 5000, 6500, 10000, 30000, 1e5, 1e6, 2.2e6, 2.6e6, 3.3e6, 1e7, 3e7].map(kelvin => ({ kelvin })),
+      // The card's exp is good to its single floats, some 1e-7 of e^x, so to some 1e-7 x of the logarithm: 1e-5
+      // where x is 80, the coldest heat read
+      tolerance: 0.00002
+    },
+    {
+      name: 'neutronLight',
+      law: 'the light a place of a neutron star\'s surface sends the camera: its heat under the dipole, the climb, the turn\'s shift and the limb',
+      // The place on the face and the way its light leaves, its frame and its numbers as advance hands them;
+      // the light read as blackBodyLight's is
+      sides: [
+        glsl('composite with the neutron star', 'neutronLight', {
+          run: 'vec3 light = neutronLight(vec3(ax, ay, az), mu, lean);',
+          gives: ['light.r / light.g', 'light.b / light.g', 'log(light.g)'],
+          uniforms: input => ({
+            u_neutronHeat: [input.kelvin, input.chi, input.lean2, input.scale],
+            u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
+            u_neutronFace: [input.speed, input.doppler, input.darkening, 0],
+            u_neutronSpin: [input.sx, input.sy, input.sz],
+            u_neutronMagnet: [input.mx, input.my, input.mz]
+          })
+        }),
+        ts('star_surface.ts', 'surfaceLight', input => {
+          const numbers = { ...input, spin: [input.sx, input.sy, input.sz], magnet: [input.mx, input.my, input.mz] }
+          const light = surfaceLight([input.ax, input.ay, input.az], input.mu, input.lean, numbers, { source: '', r: 0, g: 0, b: 0 })
+          return [light.r / light.g, light.b / light.g, Math.log(light.g)]
+        })
+      ],
+      inputs: neutronPlaces(),
+      // As blackBodyLight, through a fourth root, a power and the shift: a card keeps them within 1e-5
+      tolerance: 0.00002
     }
   ]
 }

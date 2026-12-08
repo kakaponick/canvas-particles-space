@@ -198,4 +198,134 @@ export default function bodies ({ law }, m) {
     t.within('the depth at Surface Bend 0.5', frameOf(m, { ...STAR, neutronBend: 0.5 }).composite.neutronDepth, 0.5 * surfaceDepth(1.4), 1e-12)
     t.is('the mass the step is handed under a star, the whole', space.step.holeMass, 1)
   })
+
+  // A neutron star's surface (star_surface.ts): its heat under its dipole, its light's climb, its limb and its
+  // turn, each against the law it stands for
+  const { GREY_LIMB, dipoleLean, equatorSpeed, inertiaShare, limbLight, poleScale, starFrame, starRedshift, surfaceHeat, surfaceLight } = m.star_surface
+  const { blackBodyLight, lightLuma } = m.black_body
+  // A star whose rim is seen sqrt(2) shadow radii out, its surface 3 r_s out
+  const DEEP = { ...STRAIGHT, neutronStar: 1, neutronSurface: Math.SQRT2 }
+
+  law('Light leaving a neutron star 3 r_s out reaches a far camera 1.2247 times redder, and its pole is handed that much cooler', t => {
+    t.within('1 + z at R = 3 r_s', starRedshift(1 / 3), 1.2247449, 1e-7)
+    t.within('the depth of the surface seen sqrt(2) shadow radii out, r_s / R', surfaceDepth(Math.SQRT2), 1 / 3, 1e-9)
+    const frame = frameOf(m, { ...DEEP, neutronHeat: 3000000 })
+    t.within('the pole\'s heat a far camera sees, kelvin (u_neutronHeat_kelvin)', frame.composite.neutronKelvin, 3000000 / 1.2247449, 1e-7)
+    t.within('what its light is multiplied by: 1 / the luminance of the pole\'s own black body (u_neutronHeat_scale)',
+      frame.composite.neutronScale * lightLuma(blackBodyLight(3000000, { source: '', r: 0, g: 0, b: 0 })), 1, 1e-12)
+    // Surface Bend draws that share of the star's gravity on its light: none at 0
+    t.is('the heat handed at Surface Bend 0, kelvin', frameOf(m, { ...DEEP, neutronHeat: 3000000, neutronBend: 0 }).composite.neutronKelvin, 3000000)
+  })
+
+  law('Greenstein and Hartke: the magnetic poles are Cap Contrast times as hot as the equator, and between them as the dipole\'s field stands in the star\'s gravity', t => {
+    // The field of a static dipole round a star of mass M, in a static observer's frame (Wasserman and Shapiro
+    // 1983, as Rezzolla, Ahmedov and Miller 2001 write it), its moment 1
+    const field = (r, theta, M) => {
+      const N2 = 1 - 2 * M / r
+      const radial = -3 * Math.cos(theta) / (4 * M ** 3) * (Math.log(N2) + 2 * M / r * (1 + M / r))
+      const meridian = 3 * Math.sqrt(N2) * Math.sin(theta) / (4 * M * M * r) * (r / M * Math.log(N2) + 1 / N2 + 1)
+      return [radial, meridian]
+    }
+    // Far from the star it is flat space's dipole, 2 cos(theta) / r^3 and sin(theta) / r^3
+    const [farRadial, farMeridian] = field(1000, 0.7, 0.5)
+    t.within('its radial part 1000 r_s out, in flat space\'s', farRadial / (2 * Math.cos(0.7) / 1e9), 1, 0.003)
+    t.within('its part along the meridian 1000 r_s out, in flat space\'s', farMeridian / (Math.sin(0.7) / 1e9), 1, 0.003)
+    const lean = dipoleLean(1 / 3)
+    t.near('how far a surface 3 r_s out leans the field from flat space\'s, G / F', lean, 1.1035, 0.0005)
+    t.within('the same with no depth', dipoleLean(1e-6), 1, 1e-6)
+    for (const contrast of [2, 3.5]) {
+      const chi = contrast ** -4
+      const heat = c => surfaceHeat(c, chi, lean * lean, 1, 0, 0) ** 0.25
+      t.within(`the pole's heat over the equator's at Cap Contrast ${contrast}`, heat(1) / heat(0), contrast, 1e-12)
+      t.within(`the south pole's over the north's at ${contrast}`, heat(-1) / heat(1), 1, 1e-12)
+      for (const degrees of [20, 45, 70]) {
+        const theta = degrees * Math.PI / 180
+        // The field's angle to the normal from its own two parts, with the star's mass, R = 3 r_s = 6 M
+        const [radial, meridian] = field(6, theta, 1)
+        const upright = radial * radial / (radial * radial + meridian * meridian)
+        t.within(`(T / T_pole)^4 ${degrees} degrees from the magnetic pole at Contrast ${contrast}, the law's for the field there`,
+          surfaceHeat(Math.cos(theta), chi, lean * lean, 1, 0, 0), upright + chi * (1 - upright), 1e-9)
+      }
+    }
+    const frame = frameOf(m, { ...DEEP, neutronCaps: 2.5 })
+    t.within('the conduction ratio handed for Cap Contrast 2.5 (u_neutronHeat_chi)', frame.composite.neutronChi, 2.5 ** -4, 1e-12)
+    t.within('the field\'s lean handed, squared (u_neutronHeat_lean)', frame.composite.neutronLean, lean * lean, 1e-9)
+    // The hot spot sets the heat round the north pole: whole to half its size, gone past it
+    const spot = surfaceHeat(1, 1 / 16, 1, Math.cos(0.1), Math.cos(0.2), 625)
+    t.within('the heat at the middle of a spot five times the pole\'s', spot ** 0.25, 5, 1e-12)
+    t.within('just past its edge, the cap\'s', surfaceHeat(Math.cos(0.21), 1 / 16, 1, Math.cos(0.1), Math.cos(0.2), 625), surfaceHeat(Math.cos(0.21), 1 / 16, 1, 1, 0, 0), 1e-12)
+  })
+
+  law('The limb: at Limb Darkening 60%, nature\'s, the face sends (2 + 3 mu) / 5 of its middle\'s light, Eddington\'s grey atmosphere', t => {
+    for (const mu of [0, 0.25, 0.5, 1]) t.within(`the light at mu = ${mu}`, limbLight(mu, GREY_LIMB), (2 + 3 * mu) / 5, 1e-12)
+    t.is('the darkening the composite is handed at the defaults (u_neutronFace_darkening)', frameOf(m, DEEP).composite.neutronDarkening, GREY_LIMB)
+    // The light a place sends goes by that law alone where its heat is the same: a flat ball, the magnetic
+    // axis toward the camera, the places on a ring round it, so the same angle from the pole
+    const numbers = {
+      kelvin: 1e6, chi: 1 / 16, lean2: 1, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed: 0, doppler: 1, darkening: GREY_LIMB,
+      spin: [0, 1, 0], magnet: [0, 0, 1]
+    }
+    const middle = surfaceLight([0, 0, 1], 1, 1, numbers, { source: '', r: 0, g: 0, b: 0 }).g
+    const ringLight = (mu, side) => surfaceLight([side * Math.sqrt(1 - mu * mu), 0, mu], mu, 1, { ...numbers, magnet: [0, 0, 1] }, { source: '', r: 0, g: 0, b: 0 }).g
+    // The magnetic pole faces the camera, so a place mu from the middle is mu from the pole: its heat's
+    // share of the pole's comes in as well, by Greenstein and Hartke
+    for (const mu of [0.3, 0.7]) {
+      const heat = surfaceHeat(mu, 1 / 16, 1, 1, 0, 0) ** 0.25
+      const own = blackBodyLight(1e6 * heat, { source: '', r: 0, g: 0, b: 0 }).g / blackBodyLight(1e6, { source: '', r: 0, g: 0, b: 0 }).g
+      t.within(`the light at mu = ${mu} over the middle's, over its heat's own`, ringLight(mu, 1) / middle / own, (2 + 3 * mu) / 5, 1e-12)
+      t.within(`the same on the other side at mu = ${mu}`, ringLight(mu, -1), ringLight(mu, 1), 1e-12)
+    }
+  })
+
+  law('A star of spin 0.5 three Schwarzschild radii out turns its equator at 0.289 c, and its approaching limb is seen 1.347 times as hot', t => {
+    t.within('its moment of inertia in M R^2 (Lattimer and Schutz)', inertiaShare(1 / 3), 0.237 * (1 + 2.844 / 6 + 18.91 / 6 ** 4), 1e-12)
+    const speed = equatorSpeed(0.5, 1 / 3)
+    t.near('its equator\'s speed past a static observer, c', speed, 0.2893, 0.0005)
+    t.is('a star with no spin does not move', equatorSpeed(0, 1 / 3), 0)
+    // The spin's axis up, the camera on its equator, a flat ball: the place on the left limb comes toward the
+    // camera, the right goes away, and the light of each leaves along the line of sight
+    const numbers = {
+      kelvin: 1e7, chi: 1, lean2: 1, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed, doppler: 1, darkening: 0,
+      spin: [0, 1, 0], magnet: [0, 1, 0]
+    }
+    const approaching = (1 + speed) / Math.sqrt(1 - speed * speed)
+    t.near('the shift of the approaching limb, the law\'s', approaching, 1.347, 0.001)
+    const left = surfaceLight([-1, 0, 0], 0, 1, numbers, { source: '', r: 0, g: 0, b: 0 })
+    const right = surfaceLight([1, 0, 0], 0, 1, numbers, { source: '', r: 0, g: 0, b: 0 })
+    const seen = (kelvin, into) => lightLuma(blackBodyLight(kelvin, into))
+    t.within('the left limb\'s light, a black body that many times as hot', lightLuma(left), seen(1e7 * approaching, { source: '', r: 0, g: 0, b: 0 }), 1e-12)
+    t.within('the right limb\'s, as many times cooler', lightLuma(right), seen(1e7 / approaching, { source: '', r: 0, g: 0, b: 0 }), 1e-12)
+    // Above 100 000 kelvin the light goes as the heat: the approaching limb is the shift's square brighter
+    // than the receding one
+    t.within('the two limbs\' light, over the square of the shift', lightLuma(left) / lightLuma(right) / approaching ** 2, 1, 0.002)
+    const frame = frameOf(m, { ...DEEP, blackHoleSpin: 0.5 })
+    t.within('the speed advance hands the composite at Black Hole Spin 0.5 (u_neutronFace_speed)', frame.composite.neutronSpeed, speed, 1e-9)
+    t.is('and with no spin', frameOf(m, DEEP).composite.neutronSpeed, 0)
+  })
+
+  law('A neutron star turns about its spin\'s axis, its magnetic pole Magnetic Tilt from it, and the shows nature does not draw are off', t => {
+    // 3D off: the camera at rest sees Spin Tilt 80 and Spin Axis 0 as an axis up, leaning 10 degrees toward it
+    const frame = frameOf(m, { ...DEEP, threeD: false, spinTilt: 80, spinAxis: 0, neutronTilt: 30 }, { frames: 120 })
+    const { neutronSpin: spin, neutronMagnet: magnet, neutronMeridian: meridian } = frame.composite
+    const tilt = 80 * Math.PI / 180
+    t.within('the spin\'s axis handed, its part up', spin[1], Math.sin(tilt), 1e-9)
+    t.within('its part toward the camera', spin[2], Math.cos(tilt), 1e-9)
+    t.within('the cosine of the magnetic pole\'s angle from it', magnet[0] * spin[0] + magnet[1] * spin[1] + magnet[2] * spin[2], Math.cos(30 * Math.PI / 180), 1e-9)
+    t.near('the meridian square to the axis', meridian[0] * spin[0] + meridian[1] * spin[1] + meridian[2] * spin[2], 0, 1e-9)
+    // A turn: the pole goes round the axis and comes back
+    const out = new Float64Array(6)
+    starFrame(0, 1, 0, 1, 0, 0, 0, 0.5, out)
+    const start = Array.from(out.slice(3))
+    starFrame(0, 1, 0, 1, 0, 0, Math.PI / 2, 0.5, out)
+    t.within('a quarter turn the right-handed way about the axis up takes the pole from the right toward the camera\'s far side', out[5], -Math.sin(0.5), 1e-12)
+    starFrame(0, 1, 0, 1, 0, 0, 2 * Math.PI, 0.5, out)
+    t.near('a whole turn brings it back', Math.hypot(out[3] - start[0], out[4] - start[1], out[5] - start[2]), 0, 1e-12)
+    // What nature does not draw is off at the defaults: the veins, the lit limb, the glow
+    const plain = frameOf(m, DEEP).composite
+    t.is('the veins\' light (u_neutronVeins_light)', plain.neutronVeinLight, 0)
+    t.is('the lit limb\'s (u_neutronFace_lit)', plain.neutronLimb, 0)
+    t.is('the glow\'s (u_neutron_glowLight)', plain.neutronGlowLight, 0)
+    t.is('the Doppler shift, nature\'s (u_neutronFace_doppler)', plain.neutronDoppler, 1)
+    t.within('the light the pole\'s own black body is multiplied by at the default heat', plain.neutronScale, poleScale(1e6), 1e-12)
+  })
 }

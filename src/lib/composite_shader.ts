@@ -11,7 +11,7 @@ import { SHOW_ROWS, DUST_GLSL, TITLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_E
 import { FILM_ROWS, FRINGE_GLSL, KNEE_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
-import { BODIES_ROWS, DISC_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
+import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { LENS_ROWS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { WAVES_ROWS, WAVES_GLSL, WAVES_MAIN } from './composite_waves'
 import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE } from './units'
@@ -39,7 +39,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...SHOW_ROWS, ...WAVES_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...SHOW_ROWS, ...WAVES_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 export const compositeVertexShaderSource = `
@@ -90,10 +90,15 @@ ${declareRows(BODIES_ROWS)}
   uniform float u_ring;          // photon ring brightness
   uniform float u_ringWidth;     // thickness of the line beyond its floor, in black hole radii
   uniform vec3 u_ringColor;      // the ring's colour, and what its approaching and receding sides turn toward
-  uniform vec3 u_neutronColor;   // its plasma's colour, and its veins' and glow's
-  uniform vec3 u_neutronVein;
+#ifdef NEUTRON_STAR
+${declareRows(NEUTRON_ROWS)}
+  uniform vec3 u_neutronSpin;    // a neutron star's spin's axis, its meridian that has turned with it and its magnetic north pole, in the camera's right, up and toward it
+  uniform vec3 u_neutronMeridian;
+  uniform vec3 u_neutronMagnet;
+  uniform vec3 u_neutronVein;    // the colour of its veins, its lit limb and its glow
   uniform vec3 u_neutronCore;    // the colour its veins run to where they are brightest
   uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's (ray_image.ts): rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
+#endif
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
   uniform vec3 u_planetY;
   uniform vec3 u_planetZ;
@@ -415,7 +420,9 @@ ${DISC_MAIN}
     // which pass between the holes and the camera too, slide it by Front Waves of what they slide the rest.
     // The camera's own lens splits its colours and its exposure scales it as they do the rest, and the film
     // below acts on it
+#ifdef NEUTRON_STAR
     if (u_neutron_light > 0.0) color = neutronStar(color, frag - u_hole, px);
+#endif
     if (u_planet_light > 0.0) color = planetBody(color, frag - u_hole, px);
     if (u_front_on > 0.0) {
       vec2 frontPx = layerPoint(u_front_waves > 0.0 ? frag + waveMoved * u_front_waves : frag);
@@ -440,3 +447,8 @@ ${FILM_MAIN}
 // The composite pass with the traced disc (disc_glsl.ts, discLight): a program of its own, used only while
 // the disc is traced, so the pass every other scene runs carries none of its code and none of its registers
 export const compositeDiscFragmentShaderSource = '#define TRACED_DISC\n' + compositeFragmentShaderSource
+// The same with a neutron star in the hole's stead (neutronStar in composite_bodies.ts), and with both: the
+// star's code stands only in these, since a branch a scene with no star never took still cost its pass (on
+// ANGLE's D3D11, some 70 microseconds of 2600 at 1920×1080: docs/frame_cost.md)
+export const compositeStarFragmentShaderSource = '#define NEUTRON_STAR\n' + compositeFragmentShaderSource
+export const compositeDiscStarFragmentShaderSource = '#define TRACED_DISC\n#define NEUTRON_STAR\n' + compositeFragmentShaderSource

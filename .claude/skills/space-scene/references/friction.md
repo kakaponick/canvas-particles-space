@@ -167,6 +167,23 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### A gated effect in the composite still cost the default scene (2026-12-08)
+- Wanted / got: the neutron star's new face (a black body, the heat under its dipole, the turn's shift)
+  behind `u_neutron > 0`, which CLAUDE.md's "The composite shader is gated effect by effect" reads as free
+  while the star is off. The default scene, which draws no star, read the composite 61 us a draw dearer
+  (median of seven pairs, 2.4%) and dearer in every pair against master's build in one turn.
+- Cause: under ANGLE's D3D11 the whole function is compiled into the one pixel shader, gate or none: the
+  code's registers and size cost every pixel, whatever the branch does. The star's face as it was before
+  (veins, plasma) had cost the same and was never measured against a control.
+- Now: an effect whose code is long goes into a variant of the composite of its own, as the traced disc
+  did: a `#define` its parts stand inside (`NEUTRON_STAR`, `TRACED_DISC`), a source in `VARIANT_SOURCES`
+  (`particle_renderer.ts`), started by `prepare` and picked by the frame's settings. The star's variant
+  gave the default scene back its cost (four pairs, two either way, medians 2519 against 2578 us). A change
+  that adds to the composite reads the default scene against a control in one turn. Still missing: a
+  sentence of CLAUDE.md's invariant saying a gate is not free and when a variant is due.
+- Where: `src/lib/composite_shader.ts`, `composite_bodies.ts`, `particle_renderer.ts`;
+  `docs/frame_cost.md`, "A neutron star's surface as physics gives it".
+
 ### A photon held at the photon sphere, to read its circle off a still (2026-12-08)
 - Wanted / got: one photon circling the hole, to measure where the sheet draws the photon sphere; Front
   Place lands on tenths of a radius and Photon Count on multiples of 64, so no setting puts a photon on the
@@ -563,13 +580,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 ### A text with a backslash written through a heredoc, again (2026-12-08)
 - Wanted / got: a splice script written with `cat > file <<'EOF'`, holding `replace(/\\r/g, '')` inside a
   template literal; the script it wrote had a carriage return and a line break in the middle of a line, and
-  `node` refused it.
+  `node` refused it. Again the same day: a `python - <<'EOF'` that spliced the neutron star's specs wrote
+  `\'` inside a quoted hint as `'`, which tsc refused, and a `'\\n'` it joined a shader with as a line break.
 - Cause: the Bash tool halves `\\` before the shell runs, quoted heredoc included (the global
   instructions say so); a script that writes another script wants its backslashes doubled, which is where
-  the rule is forgotten.
-- Now: any text with a backslash goes to disk with the Write tool, a script that writes a script included;
-  a heredoc is for text with none.
-- Where: the Bash tool of this machine; `scripts/gl_calls.mjs` was the file.
+  the rule is forgotten, and a Python or Node script fed through a heredoc is such a script.
+- Now: any text with a backslash goes to disk with the Write tool, a script that writes a script included,
+  and a splice in Python or Node is a file the Write tool made, run by its path; a heredoc is for text with
+  none.
+- Where: the Bash tool of this machine; `scripts/gl_calls.mjs`, `src/lib/simulation_specs.ts` and
+  `src/lib/composite_shader.ts` were the files.
 
 ### A piped grep refused in a worktree under the home folder (2026-12-07)
 - Wanted / got: `grep -n ... src/lib/a.ts src/lib/b.ts | grep -v ...` from a T3 worktree; "Blocked by

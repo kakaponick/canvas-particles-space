@@ -87,7 +87,7 @@ its date, by whoever receives it.
 | Q1 | Which defaults move to nature's values (the table of E1): all, or which? | See the Nature preset first (C2). Move the field's three (Inertia, Orbital Force, Gravity Reach) together, after E3 | E1, the defaults of E4 and E8 |
 | Q2 | Does light add, in place of the brighter-of-two stamp CLAUDE.md lays down? | Decide on a lab film of both | F2 |
 | Q3 | Does the flat mode become the 3D camera looking straight on, its own laws gone (the bell over depth, capture at any depth)? | Yes: it halves the step's laws | G1 |
-| Q4 | Which shows leave the engine: the stylized lens (eight knobs that do nothing under the default lens), and any other? | Take out the stylized lens alone | the removals of G5 |
+| Q4 | Which shows leave the engine: the stylized lens (eight knobs that do nothing under the default lens), and any other (the neutron star's veins, lit rim and glow, off at nature's 0 since 08.12.2026)? | Take out the stylized lens alone | the removals of G5 |
 
 - 07.12.2026: the operator skips E5 (the spin, for matter) for now. It is taken at the operator's word
   alone, and F7, which waits for it, with it.

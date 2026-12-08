@@ -14,7 +14,11 @@ Sources: light 3.2, 2.16, 2.10; step 2.12.
   - a mix toward the ring's two side colours: the stroke shader, the traced disc, the ring;
   - the stars: dimmed, never coloured, and no Doppler at all;
   - a mix toward the ember colour, twice in the composite;
-  - `blackBody` (`grade.ts`), which only the grade's white reads.
+  - `blackBody` (`grade.ts`), which only the grade's white reads;
+  - `blackBodyLight` (`black_body.ts`, the mirror `blackBodyLight`), Planck's law in the screen's
+    primaries from 420 K to past 10^7 K, which a neutron star's surface reads at g T: its heat, the climb
+    out of its well and its turn's Doppler factor (`neutronLight`). It is the colour this package's target
+    gives what has a heat; SHIFT_GLSL takes it, and the grade's Kim fit folds into it.
   The powers: the ring a cube written in, the particles a knob at 3, the disc a knob at 4, the well's
   climb (1 - r_s / r)^2, which is g^4. A particle's g is taken along the straight line to the eye.
 - **Law.** I / nu^3 is the same for every observer: a surface seen g times bluer is g^4 times brighter,

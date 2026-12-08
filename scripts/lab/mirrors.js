@@ -2,19 +2,21 @@
 // shape, with its GLSL side cut out of its program's text and run on the card (glsl.js), where `pnpm test`
 // reads it in Node. The page side of `node scripts/lab.mjs mirrors`, whose header says how to read what it
 // prints.
+import * as black_body from '../../src/lib/black_body'
 import * as disc_trace from '../../src/lib/disc_trace'
 import * as field_step from '../../src/lib/field_step'
 import * as kerr_trace from '../../src/lib/kerr_trace'
 import * as lens_trace from '../../src/lib/lens_trace'
 import * as ray_image from '../../src/lib/ray_image'
 import * as space_grid from '../../src/lib/space_grid'
+import * as star_surface from '../../src/lib/star_surface'
 import * as units from '../../src/lib/units'
 import * as webgl_shaders from '../../src/lib/webgl_shaders'
 import { gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
 import { floatProgram } from './glsl'
 
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
-const m = { disc_trace, field_step, kerr_trace, lens_trace, ray_image, space_grid, units, webgl_shaders }
+const m = { black_body, disc_trace, field_step, kerr_trace, lens_trace, ray_image, space_grid, star_surface, units, webgl_shaders }
 
 /**
  * Runs the rows named (all of them when none is) on the card of `gl` and returns for each what it found:

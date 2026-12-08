@@ -88,7 +88,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
 | A planet's mass | `planetMass` 0: beside a hole its own size a planet weighs nothing (the Earth a billionth), so it bends no light, pulls nothing and dents no sheet | `planetMass` above 0, 1 by default: the hole's own mass under the map, a body as compact as a neutron star, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
-| A neutron star's face | `neutronBend` 1: its own gravity bends the light of its face, and more than half of it is seen | `neutronBend` 0, a flat ball |
+| A neutron star's face | a black body at the heat its crust has under its dipole (`neutronHeat`, `neutronCaps`, `neutronTilt`); `neutronBend` 1: its own gravity bends and reddens the light of its face, and more than half of it is seen; `neutronShade` 0.6, an atmosphere's limb; `neutronDoppler` 1 | `neutronBend` 0, a flat ball; the shows `neutronVeinLight`, `neutronLimb`, `neutronGlowLight` above 0 |
 
 The field on nature's values alone, `threeD`, `gravityInertia` 1, `gravityFalloff` 2, `orbitalStrength` 0,
 `gravityReach` 200 and a flight (the `Nature` preset), shows what gravity does to a stream of matter flying past a hole: the
@@ -774,40 +774,75 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 | What you want | Knobs |
 |---|---|
 | A neutron star drawn where the hole stands, and the radius its surface is seen at (which the sheet's well and the capture of matter follow too) | `neutronStar`, `neutronSurface` |
-| How far its own gravity bends the light of its face: 1 nature's, 0 a flat ball | `neutronBend` |
-| Its plasma: its veins, how many, how thin, how bright and how far they wander; its lit limb and how its face darkens toward it | `neutronVeins`, `neutronVeinSharp`, `neutronVeinLight`, `neutronWarp`, `neutronLimb`, `neutronShade` |
-| How its veins run and burn: the layers of finer veins, how much each grows beside the last, their white-hot middles, the turbulence between them | `neutronLayers`, `neutronBranch`, `neutronCore`, `neutronStir`, `neutronCoreColor` |
-| How its plasma flows: how fast, and how much its layers flow against one another, so their veins interfere | `neutronFlow`, `neutronCross` |
-| Its glow, how far and how bright; how fast it turns; its colours | `neutronGlow`, `neutronGlowLight`, `neutronTurn`, `neutronColor`, `neutronVeinColor` |
+| The heat of its crust under its dipole: its magnetic poles' heat in kelvin, how much hotter they are than its magnetic equator, the magnetic axis's angle from the spin's | `neutronHeat`, `neutronCaps`, `neutronTilt` |
+| A magnetar's hot spot round its magnetic north pole: its heat in kelvin (0 none) and its size | `neutronSpot`, `neutronSpotSize` |
+| How fast it turns about its spin's axis (`spinTilt`, `spinAxis`), turns a second | `neutronTurn` |
+| How its light leaves it: its own gravity bending and reddening it (1 nature's), the limb's darkening (60% nature's), the turn's Doppler shift (1 nature's, its speed from `blackHoleSpin`) | `neutronBend`, `neutronShade`, `neutronDoppler` |
+| Shows nature does not draw, off at nature's 0: veins of plasma over its surface, how many, how thin, how they wander, branch, burn and flow | `neutronVeinLight`, `neutronVeins`, `neutronVeinSharp`, `neutronWarp`, `neutronLayers`, `neutronBranch`, `neutronCore`, `neutronStir`, `neutronFlow`, `neutronCross`, `neutronVeinColor`, `neutronCoreColor` |
+| A lit rim and a glow round it, shows too | `neutronLimb`, `neutronGlowLight`, `neutronGlow` |
 
 - `neutronStar` above 0 draws the star in the composite pass at the hole: a ball whose rim is seen
-  `neutronSurface` shadow radii out (the shadow's own size below 1), whose veins are read on the ball, so they
-  crowd toward the limb and turn with it about the picture's up at `neutronTurn` turns a second. It covers the
-  shadow. It has the hole's mass, so the lens round it is its own: leave `lensingEnabled` on, and switch off
-  the photon ring (`ringEnabled`), which a star has not.
+  `neutronSurface` shadow radii out (the shadow's own size below 1), its surface as physics gives it. It
+  covers the shadow. It has the hole's mass, so the lens round it is its own: leave `lensingEnabled` on, and
+  switch off the photon ring (`ringEnabled`), which a star has not. `neutronStar` is the light of the pole's
+  own black body at the middle of the face, not its opacity: at 1 the pole there is the screen's white; as it
+  falls the ball darkens toward black and still covers what is behind it; at 0 it is gone.
+- Each place of the face is a black body at its heat (src/lib/black_body.ts, Planck's law in the screen's
+  primaries). From some 100 000 K up the colour is one blue white and a hotter place is only brighter, as
+  its heat: so `neutronHeat` changes the colour only below that (4000 K orange, 6500 K white, 20 000 K
+  pale blue), and above it the heat's ratios across the face are what shows.
+- The heat (`docs/scene.md`, "Its surface is as hot as its dipole lets heat out"): heat leaves the crust
+  along the field, so the magnetic poles are hot caps and the magnetic equator `neutronCaps` times cooler
+  (Greenstein and Hartke; 2 by default, a field of 10^12 to 10^13 gauss; a magnetar's more). Above 100 000 K
+  the caps are that many times brighter: 2 is a soft cap, 4 a bright one on a dim star. The caps stand
+  `neutronTilt` degrees from the spin's axis, so they sweep round it as the star turns and the star brightens
+  and dims as a pulsar pulses: 0 keeps them on the axis, steady; 30 to 60 pulses; 90 lays them on the
+  equator.
+- `neutronSpot` (kelvin, 0 none) heats a spot round the magnetic north pole, whole to half `neutronSpotSize`
+  degrees, gone at it: the footprint of a magnetar's twisted currents (3 to 8 million K, a few kilometres:
+  12 degrees, the default size, is some 2.5 km on a star of 12). Five times the pole's heat is a white spot
+  that saturates; twice is a bright cap within the cap.
+- `neutronTurn` turns the star about the spin's axis, `spinTilt` and `spinAxis` (and `blackHoleSpin`'s
+  vector), the axis Sheet Marks draw: positive the spin's way. A magnetar turns once in 2 to 12 s (0.08 to
+  0.5), which the frame shows as it is: 0.2, the default, is once in 5 s. A pulsar's hundreds a second
+  would blur, so slow it to read it. The camera sees the turn about the axis it sees: `spinTilt` 80, the
+  default, stands the axis up with the camera 10 degrees above the equator; 0 looks down the axis, where the
+  caps circle the middle.
+- `neutronDoppler` shifts the light by the surface's motion: the side turning toward the camera is seen
+  hotter, so brighter. Its speed is the one `blackHoleSpin` gives a star that size through its moment of
+  inertia (`src/lib/star_surface.ts`), not `neutronTurn`'s: at `blackHoleSpin` 0.5 and
+  `neutronSurface` 1.41 the equator moves at 0.29 c, and its approaching limb is 1.35 times as hot and above
+  100 000 K 1.8 times as bright as the receding one; at 0.9 it is near the star's breakup. A
+  magnetar's spin is under 1e-4 and shows none: leave `blackHoleSpin` 0 for one.
 - Its surface lies inside the rim seen, since light grazing it is bent: at `neutronSurface` 1.41 the surface
   is 3 Schwarzschild radii out (1.15 shadow radii), at 1 on the photon sphere (0.58), at 2 4.6 out (1.77).
-  What reaches it is taken, as at a horizon: the particles and the orbiting stars at that sphere; a surface counts from `neutronSurface` 1, and a drawn star is as
-  wide as the shadow at least. Matter no longer flies on through the star to the horizon.
-- `neutronBend` 1 draws the face as the star's gravity bends its light: a pixel shows the place whose ray
+  What reaches it is taken, as at a horizon: the particles and the orbiting stars at that sphere; a surface
+  counts from `neutronSurface` 1, and a drawn star is as wide as the shadow at least. Matter no longer flies
+  on through the star to the horizon.
+- `neutronBend` 1 draws the face as the star's gravity acts on its light: a pixel shows the place whose ray
   reaches a far camera there, the law `threeDImage` draws matter near a hole by, so what lands on the star is
-  drawn on its surface. At `neutronSurface` 1.41 the star shows 74% of its surface, 119 degrees round from
-  the middle of its face, its poles 0.94 of the way to the rim (it turns about the picture's up, so the
-  camera is always over its equator); at 2 it shows 64% (106 degrees), at 1.2 84% (134 degrees), and below
-  1.03 all of it. The rim stays where `neutronSurface` puts it; the veins crowd toward it more than on a
-  flat ball. 0 draws the flat ball: half the star, the poles on the rim. It needs no lens: it is the star's
-  own, whatever `lensingEnabled` says.
+  drawn on its surface, and the light is seen as a black body sqrt(1 - r_s / R) as hot (1 + z = 1.22 at
+  `neutronSurface` 1.41: above 100 000 K its light 0.82 as bright, 0.91 in the screen's numbers). At 1.41 the star shows 74% of its surface, 119
+  degrees round from the middle of its face, its spin's poles 0.94 of the way to the rim when the camera is
+  over its equator; at 2 it shows 64% (106 degrees), at 1.2 84% (134 degrees), and below 1.03 all of it. The
+  rim stays where `neutronSurface` puts it. 0 draws the flat ball, half the star, unreddened. It needs no
+  lens: it is the star's own, whatever `lensingEnabled` says.
+- `neutronShade` darkens the face toward the rim by the angle its light leaves at: 60%, Eddington's grey
+  atmosphere, leaves the rim 2/5 of the middle's light (in the screen's numbers 0.66 of it).
+- The shows: `neutronVeinLight` above 0 lays veins of plasma over the surface in `neutronVeinColor`, read in
+  the star's own frame so they turn with it, crowd toward the limb and flow (`neutronFlow`); `neutronLimb`
+  lights the rim and `neutronGlowLight` puts a glow round the ball `neutronGlow` radii wide. Nature draws
+  none of them: a neutron star's crust lies under an atmosphere centimetres deep, smooth. For a halo, Bloom
+  (section 11) is the camera's own, round anything bright.
 - `neutronSurface` is the star's, not only its body's: above 0 the sheet's well (section 9) closes in a
   round bottom inside that radius, so a star on the sheet sits in a bowl instead of over a throat.
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and
   `gridClearingEdge` a little above it to keep the lines off its face.
-- `neutronStar` is its light, not its opacity: as it falls the ball darkens toward black and still covers what
-  is behind it; at 0 it is gone and the hole's black shadow under it shows. A star the camera passes into
-  fades its light before it fills the frame (a lit ball that grew to the frame's edges measured a gold flash,
-  mean brightness 30 to 108 and back in half a second), brings `neutronSurface` down to 1 as it darkens so the
-  dark disc lands on the shadow's edge, then shrinks Black Hole Size to 0 over a few tenths of a second, the
-  shadow closing like an iris (clip 1 of the first cut of the film meditation_4d, since removed, before commit 11fdd5f: its
-  YOU light, surface and size).
+- A star the camera passes into fades its light before it fills the frame (a lit ball that grew to the
+  frame's edges measured a gold flash, mean brightness 30 to 108 and back in half a second), brings
+  `neutronSurface` down to 1 as it darkens so the dark disc lands on the shadow's edge, then shrinks Black
+  Hole Size to 0 over a few tenths of a second, the shadow closing like an iris (clip 1 of the first cut of
+  the film meditation_4d, since removed, before commit 11fdd5f: its YOU light, surface and size).
 
 ### A white hole: the shadow lit as its surface
 

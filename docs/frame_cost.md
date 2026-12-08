@@ -474,3 +474,38 @@ node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"num
 node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":10}' --steps 400
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 5
 ```
+
+## A neutron star's surface as physics gives it (2026-12-08)
+
+The star's face is a black body at the heat its dipole lets out (Greenstein and Hartke), climbed out of its
+gravity, shifted by its turn and darkened toward its limb: one `blackBodyLight` (three `exp`) and the heat's
+fourth root a pixel, where it ran the veins' and the plasma's noise, which stay as knobs off by default.
+Behind its gate in the composite (`u_neutron > 0`) that code cost the default scene, which draws no star, so
+the star went into a variant of the composite of its own, as the traced disc had (`#define NEUTRON_STAR`,
+`VARIANT_SOURCES` in `particle_renderer.ts`), started by `prepare`. Taken on 08.12.2026 on the machine's
+integrated card (AMD Radeon(TM) Graphics, ANGLE on D3D11), whose clock answers no query, with other agents'
+jobs on the card between the turns: the composite by reading back, microseconds a draw at 1920×1080, the
+control (`e3c54a6`, master) and the build named in turn within one turn of the machine.
+
+| The scene | The control, each run | This build, each run |
+|---|---|---|
+| The defaults, the star in the composite behind its gate (`4a8ac13`), seven pairs | 2455.1, 2555.7, 2590.2, 2749.4, 2524.6, 2575.8, 2510.4 (median 2555.7) | 2461.7, 2576.3, 2742.3, 2844.5, 2812.6, 2617.1, 2580.8 (median 2617.1) |
+| The defaults, the star a variant of its own, four pairs | 2577.1, 2631.1, 2486.1, 2579.3 (median 2578.2) | 2580.7, 2316.8, 2536.4, 2501.3 (median 2518.9) |
+| A star as large as the frame, the star in the composite, three pairs | 3250.9, 3321.6, 3297.7 (median 3297.7) | 2776.2, 2705.2, 2767.0 (median 2767.0) |
+| A star as large as the frame, the star a variant, four pairs | 3338.7, 3244.3, 3262.1, 3407.5 (median 3300.4) | 2397.2, 2507.1, 2526.9, 2493.7 (median 2500.4) |
+
+- **Behind its gate the star's face cost the default scene 61 microseconds a draw** (the medians, 2.4%),
+  dearer in all seven pairs: under D3D11 the one pixel shader holds the whole function, gate or none.
+- **As a variant it costs the default scene nothing the card tells**: two pairs either way, the median 59
+  under the control's, within its spread (2486 to 2631).
+- **The star itself is 800 microseconds a draw cheaper** (the medians, 24%), with Black Hole Size 31 and
+  Star Surface 1.6, the ring off: the veins' and the plasma's noise is gone from every pixel of the
+  face, and the face's own law costs less than the noise did.
+- **The variant's cold compile**: 22.1 and 22.5 s for the composite with the star, 27.5 and 27.1 s with
+  the traced disc beside it, against 15.7 s for the composite and 25.9 s for the traced disc's
+  (`node scripts/lab.mjs shaders`, twice). `prepare` starts all three a few seconds after the page is up;
+  a film's render waits for the ones its frames need.
+
+```
+node scripts/bench.mjs passes <control> <this build> <control> <this build> <control> <this build> <control> <this build> --readback 8 --set '{"neutronStar":0}' --set '{"neutronStar":1,"neutronSurface":1.6,"blackHoleSize":31,"ringEnabled":false}'
+```

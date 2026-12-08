@@ -319,8 +319,8 @@ Changes with it:
 A pixel b from the star's middle shows the place psi round the star where a point of a sphere of its radius is seen b from the centre, b(R, psi): the law Ray Image draws matter by, read from its table (`neutronSeen` in `composite_bodies.ts`), so matter that lands on the star is drawn on its surface.
 
 - From the middle to the rim b only grows, so the place is found by halving: `NEUTRON_HALVINGS` reads of the table for a pixel of the star. The rim's ray leaves the surface `surfaceEdge` round the star (`u_neutronBend_edge`), past the quarter turn a flat ball ends at.
-- The veins are read at that place. The shading and the lit limb go by the way the light leaves the surface, whose cosine is sqrt(1 - (b / b_rim)^2) exactly: the flat ball's own `n.z`, unchanged.
-- Surface Bend (`neutronBend`) is the share of the depth drawn (`composite.neutronDepth`); the rim stays where Star Surface puts it, and 0 is the flat ball.
+- The surface's heat and light are read at that place. The light leaves the surface at the angle whose sine is b / b_rim exactly, so its cosine is the flat ball's own `n.z`; its way along the surface toward the camera is that sine over sin(psi) (`lean`), which the turn's shift reads.
+- Surface Bend (`neutronBend`) is the share of the depth drawn (`composite.neutronDepth`), which the climb's reddening goes by too; the rim stays where Star Surface puts it, and 0 is the flat ball, unreddened.
 - Nearer the photon sphere than 1.76 Schwarzschild radii the rays wind round the star and show it again: that is held at the half turn the table ends at, the far point seen as a ring at the rim.
 
 Reads:
@@ -342,6 +342,63 @@ Checked:
 Gated:
 
 - With no star, or at Surface Bend 0, nothing of it runs: one comparison in the star's own branch.
+
+### Its surface is as hot as its dipole lets heat out
+
+Heat leaves the core through the crust along the magnetic field far more easily than across it, so a place is as hot as the field stands upright there (Greenstein and Hartke): T^4 = T_pole^4 (cos^2 Theta + chi sin^2 Theta), Theta the dipole's field's angle to the normal and chi = Cap Contrast^-4 (`neutronHeat` in `composite_bodies.ts`, `surfaceHeat` in `star_surface.ts`).
+
+- The dipole stands Magnetic Tilt from the spin's axis, its north pole `u_neutronMagnet`. In flat space its field leans from the normal by tan Theta = tan theta / 2, theta the magnetic colatitude; the star's own gravity leans it G / F times that (Wasserman and Shapiro: `dipoleLean`, 1.10 at 3 r_s), at the surface's true depth whatever Surface Bend draws.
+- So the magnetic poles are Pole Heat and the magnetic equator Cap Contrast times cooler, the heat falling mostly within some 30 degrees of the equator.
+- Hot Spot sets the heat round the magnetic north pole, whole to half of Spot Size and gone at it: where a magnetar's twisted currents come back down into the crust.
+
+Changes with it:
+
+- The dipole's field lines (Sheet Marks) are to stand on these caps: one axis, `starFrame` (`star_surface.ts`), for both.
+- `neutronHeat` and `surfaceHeat` are held together by the mirror `neutronLight`.
+
+Checked:
+
+- `pnpm test` (`scripts/laws/bodies.mjs`): the pole is Cap Contrast times the equator's heat at 2 and 3.5; at 20, 45 and 70 degrees from the pole the heat is the law's for the field Wasserman and Shapiro's two parts give at R = 3 r_s, to 1e-13; those parts are flat space's 1000 r_s out to 0.1%; a spot five times the pole's is five times at its middle and the cap's past its edge.
+
+### Its light is a black body's, reddened by the climb and shifted by its turn
+
+Each place sends the light of a black body at its heat (`blackBodyLight`, `black_body.ts`), seen from afar as one sqrt(1 - r_s / R) as hot, by Surface Bend's share of the depth, and by its turn's Doppler factor; its limb darkens as an atmosphere's, I(mu) = I(1) (1 - u (1 - mu)), Limb Darkening u (`neutronLight`, `surfaceLight`).
+
+- The black body is Planck's law at one wavelength for each primary of the screen (638.8, 547.5, 437.2 nm), within 0.004 of the chromaticity and 2.5% of the luminance Planck's spectrum gives through the CIE 1931 observer from 3000 K up. Above some 100 000 K every visible wavelength is in Rayleigh and Jeans's tail: one blue white, the light as the heat.
+- Neutron Star is the light of the pole's own black body at the face's middle (`u_neutronHeat_scale`, 1 / its luminance), made the screen's numbers after the light is summed, as the planet's is.
+- The turn's speed is Black Hole Spin's: the equator moves at (a/M) (GM / R c^2) / k over sqrt(1 - r_s / R), k the moment of inertia nuclear matter gives (Lattimer and Schutz), so Star Turn, the turn the frame shows, does not set it. A place moving at beta, its light leaving at xi from its motion, is seen delta = sqrt(1 - beta^2) / (1 - beta cos xi) as hot (Turn Doppler of that), its limb darkened by the angle in its own frame, cos = delta mu. The drag of space round the star is left out.
+- This is the law F1 of `docs/physics_plan.md` gives what has a heat: a black body at T is seen as one at g T. The star reads it in place of a power of g, which a hot surface's light in a camera's band does not follow.
+
+Changes with it:
+
+- `blackBodyLight` is written in GLSL and in TypeScript, held by the mirror `blackBodyLight`; the star's arithmetic by the mirror `neutronLight` against `surfaceLight`. The grade's white (`grade.ts`) is a black body of Kim's fit, a second text F1 is to fold in.
+
+Checked:
+
+- `pnpm test` (`scripts/laws/heat.mjs`): the colour within 0.0041 of Planck's through the observer at nine heats from 3000 K to 10^7 K, the luminance within 1.9%; ten million kelvin 10.12 times a million's, as Planck's law's next order gives.
+- `scripts/laws/bodies.mjs`: 1 + z at R = 3 r_s 1.2247449, and `advance` hands the pole that much cooler; the limb (2 + 3 mu) / 5 at 60%, Eddington's grey atmosphere; at spin 0.5 and 3 r_s the equator at 0.2893 c, the approaching limb a black body 1.347 times as hot and the two limbs' light the shift's square apart to 0.2%.
+- The mirrors in doubles to 3e-8, and as a card rounds to 5e-6 over 324 places of a flat and a bent face.
+- Seen (`_lab_magnetar_surface`, a star at 3 million kelvin, Cap Contrast 2.5, the caps 30 degrees from the axis): a pale blue white ball, the pole at (192, 223, 251) of 255, the magnetic equator a darker band, the rim 0.70 of the middle as the limb's 0.4 in the screen's numbers gives (0.66), the spot white. At spin 0.9 the approaching limb (214, 235, 252), the receding (135, 160, 227).
+
+### It turns about its spin's axis
+
+The ball turns about the spin's axis, the one the Horizon Grid and Sheet Marks stand about (Spin Tilt and Spin Axis, the spin's vector while there is one), at Star Turn turns a second, the spin's way; a meridian that stood toward the scene's right turns with it, and the magnetic pole stands Magnetic Tilt from the axis toward it (`starFrame`).
+
+- So the caps sweep round the axis, and a camera that sees one go by sees the star brighten and dim as a pulsar does.
+- The veins, a show, are read in that frame and turn with it.
+
+Checked:
+
+- `scripts/laws/bodies.mjs`: with 3D off at Spin Tilt 80 the axis handed is (0, 0.985, 0.174), the pole 30 degrees from it at Magnetic Tilt 30, a quarter turn the right-handed way takes it from the right to the far side, a whole turn brings it back.
+
+### The shows nature does not draw
+
+Veins of plasma (Vein Light), a lit rim (Limb Light) and a glow round the ball (Glow Light) are drawn over the surface where they are on, each off at nature's 0, and their numbers go up only then. A neutron star's crust lies under an atmosphere centimetres deep, smooth.
+
+Gated:
+
+- With no star nothing of it runs. A star runs its heat, its light and its limb for each of its pixels; the veins' noise, the rim and the glow only while their light is above 0.
+- A frame's cost: `docs/frame_cost.md`, "A neutron star's surface as physics gives it".
 
 ## The zoom
 
