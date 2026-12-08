@@ -91,6 +91,13 @@ its date, by whoever receives it.
 
 - 07.12.2026: the operator skips E5 (the spin, for matter) for now. It is taken at the operator's word
   alone, and F7, which waits for it, with it.
+- 08.12.2026, Q3: yes. The flat mode becomes the 3D camera looking straight on, and G1 is open.
+- 08.12.2026, Q2: as recommended. A lab film puts the two laws side by side on the operator's screen, and
+  F2 lands only once the operator has chosen on it.
+- 08.12.2026, Q1: as recommended. The operator sees the Nature preset (C2) first; then the field's three,
+  Inertia, Orbital Force and Gravity Reach, move to nature's values together, after E3. The rest of E1's
+  table keeps its defaults, and E4 and E8 keep theirs.
+- Q4 is open.
 
 ## Order
 
@@ -100,6 +107,8 @@ B, in any order. Packages that edit one file take turns; the rest run side by si
 
 The step's cut is in: `field_step.ts` joins the shader from its parts (`src/lib/step_*.ts`), and its header
 maps each function to its part. A row below that names `field_step.ts` edits the part its symbol lies in.
+G1 takes `stepFlat` away and leaves one loop where there are two: a package that edits `step_flat.ts` or
+`step_space.ts` takes its turn after it.
 
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
@@ -124,19 +133,19 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
-| E1 | The defaults at nature's values | Q1, C2 | the store, `knobs.md` |
+| E1 | The field's three at nature's values: Inertia, Orbital Force, Gravity Reach | C2, E3 | the store, `knobs.md` |
 | E2 | The flight is part of a particle's velocity | D1 | `field_step.ts` |
-| E3 | The integrator: nothing steps over a horizon | A4 | `field_step.ts` |
-| E4 | Viscosity carries angular momentum | Q1 | `field_step.ts` |
+| E3 | The integrator: nothing steps over a horizon | G1 | `field_step.ts` |
+| E4 | Viscosity carries angular momentum | G1 | `field_step.ts` |
 | E5 | The spin, for matter | the operator's word (below), A2, B3 | `orbiters.ts`, `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |
 | E7 | A star is torn where its size and mass say | A2, A4 | `orbiters.ts`, `field_step.ts` |
-| E8 | The pair loses what it radiates | A2, Q1 | `companion.ts` |
+| E8 | The pair loses what it radiates | | `companion.ts` |
 | E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
-| F2 | Light that adds | Q2 | `particle_renderer.ts`, the stroke shaders |
+| F2 | Light that adds: a lab film of both laws first | the operator's choice on the film, to land | `particle_renderer.ts`, the stroke shaders |
 | F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |
 | F4 | Light takes time, where it is free | D1 | `flows.ts`, `disc_glsl.ts` |
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
@@ -144,8 +153,8 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6, E5 | `disc_glsl.ts`, `disc_trace.ts` |
 | F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
 | **`g_structure.md`** | | | |
-| G1 | One engine: flat is the 3D camera straight on | Q3 | `field_step.ts`, `scene.ts`, `composite_sky.ts` |
-| G2 | The bodies are a list | | `step_laws.ts`, `step_flat.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
+| G1 | One engine: flat is the 3D camera straight on | | `field_step.ts`, `scene.ts`, `composite_sky.ts` |
+| G2 | The bodies are a list | G1 | `step_laws.ts`, `step_flat.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
 | G4 | The step's structs on the card's clock | the discrete card | none: `bench.mjs passes` reads it |
 | G5 | What is a show leaves the laws | G6; Q4 for a removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |

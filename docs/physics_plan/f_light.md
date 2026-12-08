@@ -30,7 +30,8 @@ Sources: light 3.2, 2.16, 2.10; step 2.12.
 
 ### F2. Light that adds
 
-Sources: light 2.10, step 2.12. Waits for the operator's decision Q2.
+Sources: light 2.10, step 2.12. The operator's answer to Q2 (08.12.2026): a lab film of both laws first;
+F2 lands only once the operator has chosen on it.
 
 - **Now.** A stroke's brightness is its speed on the screen (`glow`), what does not move draws nothing,
   and strokes are stamped as the brighter of two (CLAUDE.md, "Motion is frame-rate independent"). So a

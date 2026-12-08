@@ -20,7 +20,7 @@ F that edit the same files, and when no other worktree has the file changed (`gi
 
 ### G1. One engine: the flat mode is the 3D camera looking straight on
 
-Sources: step 1.1, bodies 1.2, light 1.6. Waits for the operator's decision Q3.
+Sources: step 1.1, bodies 1.2, light 1.6. The operator said yes to Q3 on 08.12.2026.
 
 - **Now.** `stepFlat` and `stepSpace` hold the laws twice, and not the same laws: the flat step pulls by
   the distance on the screen through a bell over depth (`gravityDepth`, `gravityBell`), takes what crosses
