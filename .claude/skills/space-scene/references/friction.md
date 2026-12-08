@@ -178,17 +178,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
-### Light Front's place read in the shadow's radii at a wider well (2026-12-08)
-- Wanted / got: a flash 5 radii out at Well Width 4, for the photon the entry below holds on the rim; the
-  descriptions of Front Place X and Y, Front Run, Front Width, Front Pulse Gap and Front Field say "radii of
-  the main hole's shadow", and the scene multiplies each by the throat, the shadow's times
-  `gridWellWidth` (`scene.ts` by `flashX`, the renderer's `put4` of `u_flash` and `u_flashShape`).
-- Cause: the two are one at Well Width 1, the default, where the descriptions were written.
-- Now: knobs.md says the well's radii (Photons and Light Front, the paragraph on reading the band off a
-  still). Still missing: the descriptions in `setting_descriptions.ts` saying the main well's radii, with
-  the audit run on them.
-- Where: `gridFrontX`, `gridFrontY`, `gridFrontRun`, `gridFrontWidth`, `gridFrontPulseGap`, `gridFrontField`.
-
 ### A photon held at the photon sphere, to read its circle off a still (2026-12-08)
 - Wanted / got: one photon circling the hole, to measure where the sheet draws the photon sphere; Front
   Place lands on tenths of a radius and Photon Count on multiples of 64, so no setting puts a photon on the
