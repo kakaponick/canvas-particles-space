@@ -350,3 +350,36 @@ master's `--readback 8` landed, which times the same draw the same way:
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> <before> <after> --readback 8
 ```
+
+## Light and matter at one radius on the sheet (2026-12-08)
+
+B5: the sheet's measure (`5f6d5c2`) finds the place of the sheet in the medium (`mediumRadius`,
+`sheetRadius`) at each vertex of the sheet while Light Front is on and at each vertex of the photons, and a
+photon's trail went from 16 pieces to 32 (`PHOTON_PIECES`), twice the photons' quads. The default scene in
+3D at 1920×1080 with the sheet, Light Front and 2048 photons on their default trail of 2 radii. The card
+was the integrated one (AMD Radeon, ANGLE on D3D11), whose clock read 0.0 for every pass in a run with
+nothing read back, so both passes were timed by reading back: a draw alone between two reads of a pixel,
+then eight more before a third, the first wait taken from the second. Microseconds a frame, the builds in
+turn, two turns of the machine:
+
+| The builds | The sheet | The photons (quads) |
+|---|---|---|
+| `e765635`, before the measure | 417.6, 310.6 | 112.7, 69.0 (32 768) |
+| `466b9de`, the measure, 16 pieces | 260.3, 329.8; 293.7, 384.7 | 47.3, 76.0; 56.0, 89.8 (32 768) |
+| 32 pieces: on `466b9de`; this commit | 259.9, 223.1; 272.4, 325.4 | 124.6, 99.9; 125.9, 147.2 (65 536) |
+
+- **The measure costs nothing the card tells.** One build's runs spread over 100 µs, wider than the builds
+  stand apart: the sheet 311 to 418 before it, 260 to 385 after, and 223 to 325 in builds whose sheet is
+  the same text as the one after.
+- **32 pieces cost the photons about 50 µs a frame here**, and only while Photons is on: 100 to 147
+  against 47 to 113 with 16, medians 125.3 and 72.5, the 32 dearer in all four pairs taken in one turn
+  (1.3 to 2.6 times).
+
+The commands, with `<set>` the scene below; the first turn was read by this commit's procedure before its
+`--readback-passes` joined master's `--readback`:
+
+```
+node scripts/bench.mjs passes <e765635> <466b9de> <32 on 466b9de> <e765635> <466b9de> <32 on 466b9de> --readback 8 --readback-passes sheet,photons --set <set>
+node scripts/bench.mjs passes <466b9de> <this> <466b9de> <this> --readback 8 --readback-passes sheet,photons --set <set>
+<set>: '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
+```

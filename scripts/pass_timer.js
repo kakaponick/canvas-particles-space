@@ -4,15 +4,18 @@
 // a build is measured as it is.
 //
 // On a card whose clock answers no query, bench.mjs passes --readback <n> sets window.passTimerReadback
-// before this script runs, and the composite's draw onto the screen is timed by the page's clock instead:
-// one pixel read back, which waits for every draw before it, the draw made n times, the pixel read again.
-// Drawing the composite again changes nothing on the screen, so the n draws are n of the same pass; every
-// other pass moves state or adds light when drawn twice, and is counted, not timed. The time holds the
-// read's own wait for the card, a tenth of a millisecond or so, over n: it compares builds, not passes.
+// (and --readback-passes window.passTimerReadbackPasses, the composite unless it names others) before this
+// script runs, and a draw of those passes is timed by the page's clock instead: one pixel of the frame
+// buffer bound read back, which waits for every draw before it, the draw made once, the pixel read again,
+// the draw made n times more, the pixel read a third time. The second wait less the first, over n - 1
+// draws, is one draw's time with the read's own wait taken out. It holds for a pass that does the same work
+// each time it is drawn again, one drawn over what is there (the composite, the sheet's lines, the
+// photons), whatever light it adds; not for a pass that moves state (the step), which is counted, not timed.
 (() => {
   const P = WebGL2RenderingContext.prototype
   const readback = Math.max(Math.round(Number(window.passTimerReadback) || 0), 0)
-  const pixel = new Uint8Array(4)
+  const readbackPasses = new Set(window.passTimerReadbackPasses ?? ['composite'])
+  const pixel = { bytes: new Uint8Array(4), halves: new Uint16Array(4), floats: new Float32Array(4) }
   // A pass is known by a word only its program's shaders hold; one that matches none is named by its number
   // and its first attribute
   const PASSES = [
@@ -95,19 +98,33 @@
     return state.framebuffer && twoTargets.has(state.framebuffer) ? name + ', 2 targets' : name
   }
 
-  // A draw timed by reading back (--readback): the composite onto the screen alone
+  // Waits for everything the card was given: a read of one pixel of the frame buffer bound, in the format
+  // and type that buffer is read in (a float layer is not read as bytes)
+  function waitForCard (gl) {
+    const type = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE)
+    const into = type === gl.FLOAT ? pixel.floats : type === gl.HALF_FLOAT ? pixel.halves : pixel.bytes
+    gl.readPixels(0, 0, 1, 1, gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT), type, into)
+  }
+
+  // A draw timed by reading back (--readback): the passes named, wherever they draw
   function readTimed (gl, size, draw) {
     const name = passName()
     const pass = passes[name] ?? (passes[name] = { nanoseconds: 0, answered: 0, draws: 0, size: 0 })
     pass.draws++
     pass.size += size
-    if (timing || state.framebuffer !== null || name !== 'composite') return draw()
+    if (timing || !readbackPasses.has(name.replace(/, 2 targets$/, ''))) return draw()
     timing = true
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    waitForCard(gl)
     const start = performance.now()
+    draw()
+    waitForCard(gl)
+    const once = performance.now()
     for (let i = 0; i < readback; i++) draw()
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
-    pass.nanoseconds += (performance.now() - start) * 1e6 / readback
+    waitForCard(gl)
+    const end = performance.now()
+    // Not held at 0: the waits' noise moves a quick draw's reading below 0 as often as above it, and the mean
+    // stays true
+    pass.nanoseconds += ((end - once) - (once - start)) * 1e6 / (readback - 1)
     pass.answered++
     timing = false
   }

@@ -71,29 +71,6 @@ Sources: light 2.15, light 3.5.
 - **Done when.** A law of A2: a photon reaches a place of the sheet at Light Front's time there, within 2%,
   at Strength 1 and at 3.
 
-### B5. Light and matter at one radius on the sheet: what a browser has to show
-
-Sources: light 2.13, light 2.14. The measure is in, and its law stands in `docs/scene.md`, "Light stands on
-the sheet where matter does" (F8 says what surface lies over it). On a still a photon held at the photon
-sphere stood at 0.35 of the throat's radius before it and stands on the rim with it, where matter at 1.5
-r_s ends; `pnpm test` holds the measure, the photons, the path and the front's field. This is what was left
-when the operator took the browser from the agents' checks (08.12.2026).
-
-- **The lit band was never drawn.** `flashAt` (`grid_shaders.ts`) finds a place of the sheet in the medium
-  and reads the field there. Its text compiled, with the sheet of the still, and the field it reads is
-  held by `pnpm test`; no still shows Light Front's band through it. Not checked: needs a browser.
-- **A long trail shows its corners.** A photon's trail is 16 straight pieces (`PHOTON_PIECES`), and the rim
-  is 2.8 times wider than the circle the photon sphere was drawn at: a trail of 6.5 radii cuts 3.8 px
-  inside a rim of 172.8 px at the pieces' middles, under a stroke 2 px wide. 32 pieces hold a whole turn
-  within half a percent of the rim's radius, by arithmetic; the shader's line with 32 was never compiled.
-- **The cost was not timed.** The measure adds a few multiplications to a vertex of the sheet while Light
-  Front is on, and to a vertex of the photons. Not checked: needs a browser.
-- **Done when.** On a still of the sheet from above the band's leading edge lies on the photons' front all
-  round the hole and stops at the rim, and with Front Field above 0 lies on Front Ghost's ring beyond the
-  zone. On the still the photon's circle and the well's bottom are one circle, to a line's width, along a
-  trail a whole turn long. `bench.mjs passes` gives the sheet's and the photons' passes before and after,
-  with its row in `docs/frame_cost.md`.
-
 ### B6. Small disagreements
 
 Sources: step 2.12, step 2.13, bodies 1.4, light 1.2, light 1.8.

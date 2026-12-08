@@ -178,6 +178,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### Light Front's place read in the shadow's radii at a wider well (2026-12-08)
+- Wanted / got: a flash 5 radii out at Well Width 4, for the photon the entry below holds on the rim; the
+  descriptions of Front Place X and Y, Front Run, Front Width, Front Pulse Gap and Front Field say "radii of
+  the main hole's shadow", and the scene multiplies each by the throat, the shadow's times
+  `gridWellWidth` (`scene.ts` by `flashX`, the renderer's `put4` of `u_flash` and `u_flashShape`).
+- Cause: the two are one at Well Width 1, the default, where the descriptions were written.
+- Now: knobs.md says the well's radii (Photons and Light Front, the paragraph on reading the band off a
+  still). Still missing: the descriptions in `setting_descriptions.ts` saying the main well's radii, with
+  the audit run on them.
+- Where: `gridFrontX`, `gridFrontY`, `gridFrontRun`, `gridFrontWidth`, `gridFrontPulseGap`, `gridFrontField`.
+
 ### A photon held at the photon sphere, to read its circle off a still (2026-12-08)
 - Wanted / got: one photon circling the hole, to measure where the sheet draws the photon sphere; Front
   Place lands on tenths of a radius and Photon Count on multiples of 64, so no setting puts a photon on the
@@ -370,19 +381,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   that tells a shader which does not compile from one which does.
 - Where: `scripts/mirrors/`, `scripts/laws/mirrors.mjs`; `docs/physics_plan/a_checks.md`, A3.
 
-### A shader's line changed after the still that compiled its text (2026-12-08)
-- Wanted / got: a photon's trail in 32 pieces, once a still showed 16 of them cutting inside the rim; the
-  stills that would have compiled the new line stood in the queue when the operator took the browser from
-  the agents' checks, and a shader's text lands only when every line of it was seen to compile. The 32
-  stayed out, with its line of the package.
-- Cause: the build compiles no shader, so a still is the only compile an agent sees, and a still drawn
-  before the last edit of a text says nothing of that edit.
-- Now: draw the still that tests a shader's text after its last edit, and when the still asks for one more
-  change to that text, draw again before any other work; `node scripts/shader_hash.mjs --dump <dir>` before
-  and after shows which texts moved (the photons' and Sheet Marks' are built inside their modules and are
-  not in the dump: read their diff). Still missing: a compile of every program from the shell (A3).
-- Where: `PHOTON_PIECES` in `src/lib/photon_program.ts`; `scripts/shader_hash.mjs`.
-
 ### A check that draws nothing waited ten minutes for the turn (2026-12-08)
 - Wanted / got: `space.mjs check` of a lab film before `screen.mjs live`, as "A lab film with a key its
   script does not take" below asks, and `space.mjs describe` for seven ranges; with twelve agents at work
@@ -511,11 +509,12 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Cause: the integrated card is the one Windows lists on this machine now ("The pass bench read 0.0 for
   every pass", below), and a WebGL call returns when its command is queued, not when it is drawn; only a
   read of the pixels waits.
-- Now: the one pass that writes every pixel is timed by reading back: `bench.mjs passes --readback 8`
-  reads one pixel, draws the composite eight times over (it changes nothing the second time), reads the
-  pixel again, by `performance.now()`, and prints every other pass "untimed". It tells nothing of a pass
-  that moves state (the step: `step_pair.mjs`) or adds light (the stamp), nor of a frame that blooms or is
-  graded, whose composite goes into a texture. Two things made the first rounds, taken with copies of the
+- Now: a pass drawn over what is there is timed by reading back: `bench.mjs passes --readback 8` reads
+  one pixel of the buffer bound, draws the pass once, reads, draws it eight times more, reads again, by
+  `performance.now()`, takes the first wait from the second, and prints every other pass "untimed";
+  `--readback-passes sheet,photons` names others than the composite (B5 timed the sheet and the photons
+  so, `docs/frame_cost.md`). It tells nothing of a pass that moves state (the step: `step_pair.mjs`); the
+  stamp and a composite drawn into a texture (a frame that blooms or is graded) are untried. Two things made the first rounds, taken with copies of the
   bench and the timer, worth little (`docs/frame_cost.md`, "Names for the packed uniforms"):
   the "after" build was frozen two commits before the change was finished, so its four rounds were of
   another build; and each run took a turn of its own, with another agent's job on the card between a
@@ -595,8 +594,13 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   Win32_VideoController`), so no flag could have found the RTX 3070. Still missing: the discrete card back
   in the machine, then Windows' graphics preference for the Chrome the bench starts (not tried: it is the
   operator's setting); and the stamp's time on a card with no clock, which nothing gives yet (the
-  composite's: `bench.mjs passes --readback 8`). On 2026-12-08 Windows still listed the AMD card alone
-  (`Get-PnpDevice -Class Display` names the RTX 3070 as not present).
+  composite's, the sheet's and the photons': `bench.mjs passes --readback 8`). On 2026-12-08 Windows still
+  listed the AMD card alone (`Get-PnpDevice -Class Display` names the RTX 3070 as not present). That
+  evening a copy of the timer that read back the sheet and the photons and asked the clock for every other
+  pass got answers from it (the composite 2411 to 3088 us a frame over six runs, where the readback reads
+  2400 to 3400), with each frame stalled by the reads at 44 to 78 frames a second; the same card, nothing
+  read back, read 0.0 for every pass at 324 frames a second. Untried: whether its clock answers whenever a
+  frame waits for the card, which would time every pass beside a readback.
 - Where: `scripts/bench.mjs passes` (`openBrowser`, `firstFrame`), `scripts/pass_timer.js`,
   `scripts/step_pair.mjs`.
 
@@ -1011,7 +1015,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Wanted / got: stills drawn after the operator's screen showed the clip; `screen.mjs live ... | tail -1 &&
   space.mjs still ...` drew them although the screen had refused ("is behind master"), since the pipe's exit
   is tail's.
-- Now: never pipe `screen.mjs live`; chain it bare with `&&`, or read its line before drawing.
+- Now: never pipe `screen.mjs live`; chain it bare with `&&`, or read its line before drawing. Done again on
+  2026-12-08 (B5): `live ... | tail -2 && still ...` drew two stills while the screen refused a branch master
+  had passed a minute before. Still missing: `live` and `still` sharing a check, so that a still drawn
+  from a branch the screen refused says so.
 
 ### A clip that computes too long to have its lines read (2026-11-27)
 - Wanted / got: the reel's lines read by `linesOfReel`; got "could not be read for its lines: Script execution

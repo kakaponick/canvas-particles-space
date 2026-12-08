@@ -1345,7 +1345,13 @@ straight-on (section 11).
   line between the two places comes to the hole, not the ray's own impact parameter, which is larger. `node
   scripts/light_front_check.mjs <rF> <b>` prints the field, the traced ray and both formulas.
   The lag shows best from straight above (3D `cameraPitch` 0, or the flat mode's `gridTilt` 0) with a
-  narrow band: `gridFrontWidth` 1 and `gridCell` 2, its least, framed a few radii round the hole. A second hole is not
+  narrow band: `gridFrontWidth` 1 and `gridCell` 2, its least, framed a few radii round the hole. Its
+  place, run, width and field are in the main well's radii, the shadow's times `gridWellWidth`. Read off a
+  still, the band's edge lies on the photons' front at half its light, while a sixth of it runs up to a
+  piece of a line ahead (some 14 px at 720p: the band is read at the ends of a line's 192 pieces), and where
+  two colours cross they add (green and red to yellow): a still that measures them gives each a channel
+  (`gridFrontColor` #00ff00, `gridPhotonColor` #ff0000, `gridFrontGhostColor` #0000ff, `gridColor` grey,
+  `gridFrontLead` 0) and reads each by its excess over the channel it does not use. A second hole is not
   in the field: the front runs over its well as if it were not there (its lines are still cut at its
   throat). The flash's place is read from the hole while `gridFrontRun` is 0 and then stays on the sheet: a
   hole that moves across the sheet after the flash (in the flat mode dragged, following the cursor or on a
@@ -1395,8 +1401,9 @@ straight-on (section 11).
   sphere is the throat's rim, so the winding runs along it, where matter on the sheet (`gridRide`) ends.
   At `gridWellWidth` 1 the rim is the shadow's edge, where `gridClearing` clears what lies behind the hole
   out to 1.04 of the shadow's radius: a close look at the winding takes `gridClearing` 0 or a well wider
-  than the shadow. A trail is 16 straight pieces, so one of 2 to 3 radii follows the rim and one a whole
-  turn long, 6.3 radii, shows its corners. No setting sends a single photon at a chosen impact
+  than the shadow. A trail is 32 straight pieces, so one a whole turn long, 6.3 radii, follows the rim
+  within half a percent of its radius (1 px of a rim of 230 px at 720p), and one twice as long cuts four
+  times as deep at its pieces' middles. No setting sends a single photon at a chosen impact
   parameter: a flash 5 radii out with `gridPhotonCount` 3136 holds one on the rim from 9 to 15 radii of
   run. The paths are traced on the main thread when the flash's place from the hole
   or `gridPhotonCount` changes, about 0.05 ms a photon (0.1 s at the default 2048), and only while the light

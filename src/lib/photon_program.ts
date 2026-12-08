@@ -21,9 +21,10 @@ import { createSceneColor, type SceneColor } from './scene_color'
 
 // The pieces a photon's trail is drawn in: what the vertex work holds it to. A photon held at the photon
 // sphere runs round the throat's rim a radian for each radius of run, and a straight piece cuts inside the
-// rim by its angle squared over 8 of the rim's radius: 16 keep the default trail of 2 radii within a
-// fifth of a percent of it, and a trail a whole turn long, 6.3 radii, within 2%, where its corners show
-const PHOTON_PIECES = 16
+// rim by its angle squared over 8 of the rim's radius: 32 keep a trail a whole turn long, 6.3 radii, within
+// half a percent of it (under a line's width: 0.9 px of a rim of 173 px at 720p, where 16 cut 3.8 px), and
+// the default trail of 2 radii within a twentieth of a percent
+const PHOTON_PIECES = 32
 
 // The packed uniforms the photons' vertex shader reads (uniform_rows.ts), a row's components in the order
 // they are packed: the frame, the scene camera's zoom and shake as Sheet Marks read them, then its own

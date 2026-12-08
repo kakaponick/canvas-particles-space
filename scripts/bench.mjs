@@ -4,7 +4,7 @@
 //
 //   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set '<json>']
 //   node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]
-//   node scripts/bench.mjs passes [<dist> ...] [--set '<json>' ...] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8]
+//   node scripts/bench.mjs passes [<dist> ...] [--set '<json>' ...] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8 [--readback-passes composite,...]]
 //
 // --against <commit> measures that commit beside this checkout: it is checked out into a temporary
 // worktree (pnpm install --offline there, then pnpm build) and removed afterwards; this checkout is built
@@ -54,14 +54,18 @@
 // frame before it counts and says so when none comes, and names the card its browser draws on, so a browser
 // that started on a software renderer, which has no clock to read, is told from a page that drew nothing.
 // A card's clock may answer no query: the integrated AMD Radeon under ANGLE on D3D11 does not, and passes
-// then stops at "every pass read 0.0". Chrome's --force_high_performance_gpu finds no other card where
+// then stops at "every pass read 0.0" (it answered once, in frames a readback stalled: the friction log,
+// "The pass bench read 0.0 for every pass"). Chrome's --force_high_performance_gpu finds no other card where
 // Windows lists that one alone, and gl.finish does not wait for the card in Chrome, so a timer built on it
 // reads ten microseconds for a pass over every pixel. What times a pass there is a readback, --readback 8:
-// readPixels of one pixel, the composite drawn eight times over, readPixels again, by performance.now(),
-// which holds for a pass that draws the same picture each time (the composite onto the screen, so not in a
-// frame that blooms or is graded) and for no other; every other pass is counted and printed "untimed". The
-// time carries the read's own wait over the eight draws, so it compares builds named in one turn, not a
-// pass with this file's other numbers. The step on such a card is step_pair.mjs's.
+// readPixels of one pixel of the frame buffer bound, the pass drawn once, readPixels, the pass drawn eight
+// times more, readPixels again, by performance.now(); the second wait less the first, over seven draws, is
+// a draw with the read's own wait taken out (pass_timer.js, readTimed). --readback-passes names the passes
+// so timed, the composite unless it names others (sheet,photons). It holds for a pass that does the same
+// work each time it is drawn again, one drawn over what is there (the composite, the sheet, the photons),
+// and not for the step, which moves the field; every other pass is counted and printed "untimed". The
+// waits stall the frame, so the page draws fewer frames a second and the card clocks lower: compare builds
+// named in one turn, not a pass with this file's other numbers. The step on such a card is step_pair.mjs's.
 // Several --set give passes several scenes, each build run in each in turn (passes a --set x --set y runs
 // a in x, then a in y, each run named by its scene's letter), so two scenes are timed in one turn.
 import fs from 'node:fs'
@@ -101,11 +105,14 @@ const ratio = Number(flag('--ratio') ?? 1)
 const seconds = Number(flag('--seconds') ?? 5)
 const uniforms = taken('--uniforms')
 const readback = Math.max(Math.round(Number(flag('--readback') ?? 0)), 0)
+// and the passes timed so, by the names pass_timer.js gives them
+const readbackPasses = (flag('--readback-passes') ?? 'composite').split(',').map(name => name.trim()).filter(Boolean)
+if (readback === 1) throw new Error('--readback takes 2 or more: one draw is timed alone to take the read\'s own wait out')
 const [command, ...rest] = args
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const USAGE = 'node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set \'<json>\']\n' +
   'node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]\n' +
-  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\' ...] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8]'
+  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\' ...] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8 [--readback-passes composite,...]]'
 
 // The temporary folder by its long name: git records a worktree's path as given, and Windows hands out
 // the short form (KAKAPO~1) that git then cannot match
@@ -323,7 +330,7 @@ async function passes (builds) {
     await send('Page.enable')
     await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: ratio, mobile: false })
     const timer = fs.readFileSync(path.join(root, 'scripts', 'pass_timer.js'), 'utf8')
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: readback > 0 ? `window.passTimerReadback = ${readback};\n${timer}` : timer })
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: readback > 0 ? `window.passTimerReadback = ${readback};\nwindow.passTimerReadbackPasses = ${JSON.stringify(readbackPasses)};\n${timer}` : timer })
     const sums = []
     const letter = at => String.fromCharCode(97 + at)
     const runs = builds.flatMap((build, index) => scenes.map((settings, at) => ({ index, settings, label: scenes.length > 1 ? `${build.label} [${letter(at)}]` : build.label })))
@@ -351,7 +358,7 @@ async function passes (builds) {
       const perFrame = pass => pass.answered > 0 ? pass.nanoseconds / pass.answered * pass.draws / frames / 1000 : 0
       const sum = rows.reduce((total, [, pass]) => total + perFrame(pass), 0)
       sums.push(`${label} ${sum.toFixed(1)}`)
-      const how = read.readback > 0 ? `the composite alone timed by reading back, ${read.readback} draws between two reads` : `${sum.toFixed(1)} us a frame in draws`
+      const how = read.readback > 0 ? `${readbackPasses.join(', ')} alone timed by reading back, ${read.readback} draws after one` : `${sum.toFixed(1)} us a frame in draws`
       console.log(`${label}  ${canvas} on ${card}, ${(frames / seconds).toFixed(0)} frames drawn a second, ${how}${read.jumps > 0 ? `; the card's clock jumped ${read.jumps} times, run again` : ''}`)
       for (const [name, pass] of rows.sort((a, b) => perFrame(b[1]) - perFrame(a[1]))) {
         const time = read.readback > 0 && pass.answered === 0 ? 'untimed'.padStart(11) : `${perFrame(pass).toFixed(1).padStart(8)} us`
@@ -359,7 +366,7 @@ async function passes (builds) {
       }
       // A card whose clock answers no query reads 0.0 for every pass, which is no timing: the draws above
       // are counted, not timed
-      if (sum === 0 && read.readback > 0) throw new Error(`${label}: no composite was drawn onto the screen to read back (a frame that blooms or is graded draws it into a texture)`)
+      if (sum === 0 && read.readback > 0) throw new Error(`${label}: none of ${readbackPasses.join(', ')} was drawn to read back`)
       if (sum === 0) throw new Error(`${label}: every pass read 0.0 on ${card}: its clock answers no query, so nothing was timed; --readback 8 times the composite there`)
       if (uniforms) {
         const sent = Object.entries(read.uniforms).map(([name, count]) => [name, count / frames]).filter(([, rate]) => rate >= 0.05).sort((a, b) => b[1] - a[1])
