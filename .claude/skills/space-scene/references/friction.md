@@ -324,6 +324,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A squash onto master that undid the commit landed under it (2026-12-08)
+- Wanted / got: a WIP commit, rebased on master, and the frame cost's row folded into one commit with
+  `git reset --soft master`; master had moved a commit on since the rebase, so the commit made then held
+  the tree of the master before and read as one that deleted the other agent's `gl_uniforms.ts` and took
+  back its 25 files. `git show --stat` caught it before the merge.
+- Cause: `master` names the master of the moment, and with five agents landing in an afternoon it moves
+  between two commands; `--soft` keeps the index, which is the old master's tree with the change on it.
+- Now: fold a branch's commits with `git reset --soft $(git merge-base HEAD master)`, the commit it was
+  rebased onto however far master has moved since, then rebase; and read `git diff --stat master HEAD`
+  before the merge, which must list the task's files alone.
+- Where: any worktree of this repository; CLAUDE.md, "Working here", step 3.
+
 ### A step's text whose numbers moved a place, timed against master's (2026-12-08)
 - Wanted / got: the step of the default scene before and after a number joined `STEP_KEYS` (`holeMass`,
   which made `u_step` 33 vec4 where master has 32), on the integrated card, where `bench.mjs passes` reads
