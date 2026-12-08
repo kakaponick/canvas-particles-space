@@ -3,9 +3,10 @@
 // written the way it is, is told there; the comments here say only what the GPU adds.
 //
 // It is pasted into the composite fragment shader after KERR_GLSL, whose kerrSin and kerrCos (series, good
-// to float precision within a quarter turn) it takes in place of the GPU's own sin and cos, and which already
-// has PI, nature's constants (CRITICAL_IMPACT, PHOTON_SPHERE, LAST_ORBIT) and carlsonRF. Every loop has a
-// fixed count: DISC_MEANS steps of the chain of means, DISC_CROSSINGS crossings.
+// to float precision within a quarter turn) it takes in place of the GPU's own sin and cos, and after the
+// lens (composite_lens.ts), whose traceRoots gives a ray that turns its roots with no arcsine of the GPU; the
+// shader already has PI, nature's constants (CRITICAL_IMPACT, PHOTON_SPHERE, LAST_ORBIT) and carlsonRF.
+// Every loop has a fixed count: DISC_MEANS steps of the chain of means, DISC_CROSSINGS crossings.
 import { DISC_CLOSEST_ORBIT, DISC_CROSSINGS, DISC_MEANS } from './disc_trace'
 
 export const DISC_GLSL = `
@@ -52,11 +53,9 @@ export const DISC_GLSL = `
     float end = 0.0;
     float lift = 0.0;
     if (turns) {
-      float angle = 2.0 * asin(CRITICAL_IMPACT / b);
-      float sixth = sin(angle / 6.0);
-      u1 = -4.0 / 3.0 * sin(PI / 3.0 - angle / 6.0) * sixth;
-      float u2 = 4.0 / 3.0 * sin(PI / 3.0 + angle / 6.0) * sixth;
-      float gap = 1.1547005 * sin(PI / 3.0 - angle / 3.0);
+      float u2;
+      float gap;
+      traceRoots(b, u1, u2, gap);
       scale = u2 - u1;
       float away = 2.0 * sqrt(u2) * carlsonRF(vec3(-u1 * gap, scale * gap, (gap + u2) * scale));
       float cotangent = (1.0 - slope * slope) / (2.0 * slope);

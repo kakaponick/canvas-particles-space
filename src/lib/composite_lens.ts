@@ -80,32 +80,60 @@ export const LENS_GLSL = `  // The stylized lens round a hole whose Einstein rin
     return (1.0 + (e2 / 24.0 - 0.1 - 3.0 * e3 / 44.0) * e2 + e3 / 14.0) / sqrt(mean);
   }
 
+  // The ray past a spinning hole (kerr_glsl.ts): kerrRay(psi, chi, hole, out dir), and the arctangent, sine
+  // and cosine to a float's last digits that the roots below are built on
+  ${KERR_GLSL}
+
   // dphi/du of a ray climbing out through 1 / v
   float traceClimb (float b, float v) {
     return b / sqrt(1.0 - b * b * v * v * (1.0 - v));
   }
 
+  // The roots u1 < 0 < u2 <= u3 of the orbit of a ray whose impact parameter b is above the photon sphere's,
+  // as traceSweep in lens_trace.ts takes them from the angle 2 asin(b_c / b), with gap = u3 - u2. The GPU's
+  // asin is a short polynomial good to 0.00007 (asin(0) is 0.0000675), which is the whole of that angle for a
+  // ray that passes far from the hole; so, as in the Kerr ray, no inverse trigonometric function of the GPU
+  // is used, nor its sin and cos. With beta = asin(b_c / b) / 3 and gamma = acos(b_c / b) / 3, which add up
+  // to pi / 6: u1 = -4/3 sin(beta) sin(pi/6 + gamma), u2 = 4/3 sin(beta) cos(gamma) and gap = 4/sqrt(3)
+  // sin(gamma) cos(gamma). beta is small far from the hole and gamma beside the photon sphere, so the smaller
+  // of the two is kerrAtan of its half angle's tangent, each written as no difference, and the other pi / 6
+  // less it, a twelfth of a turn at least; kerrSin and kerrCos (series) give the sines
+  void traceRoots (float b, out float u1, out float u2, out float gap) {
+    float root = sqrt((b - CRITICAL_IMPACT) * (b + CRITICAL_IMPACT));
+    // tan(asin(b_c / b) / 2) and tan(acos(b_c / b) / 2)
+    float halfAsin = CRITICAL_IMPACT / (b + root);
+    float halfAcos = root / (b + CRITICAL_IMPACT);
+    float least = 2.0 / 3.0 * kerrAtan(min(halfAsin, halfAcos));
+    float beta = halfAsin < halfAcos ? least : PI / 6.0 - least;
+    float gamma = halfAsin < halfAcos ? PI / 6.0 - least : least;
+    float sinBeta = kerrSin(beta);
+    float sinGamma = kerrSin(gamma);
+    float cosGamma = kerrCos(gamma);
+    u1 = -4.0 / 3.0 * sinBeta * (0.5 * cosGamma + 0.8660254 * sinGamma);
+    u2 = 4.0 / 3.0 * sinBeta * cosGamma;
+    gap = 2.3094011 * sinGamma * cosGamma;
+  }
+
   // Radians a ray travels round a black hole that does not spin, from the camera at 1 / u Schwarzschild radii
   // until it is off to infinity, for a ray that leaves the camera theta from the direction of the hole. Its
   // orbit obeys (du/dphi)^2 = 1/b^2 - u^2 + u^3; the roots u1 < 0 < u2 <= u3 are written so that none is the
-  // small difference of two large numbers, and u2 is the closest the ray comes. The same sweep, explained, is
-  // traceSweep in lens_trace.ts. A ray aimed inside the photon sphere is taken just outside it: the shadow
-  // covers it
+  // small difference of two large numbers (traceRoots), and u2 is the closest the ray comes. The same sweep,
+  // explained, is traceSweep in lens_trace.ts. A ray aimed inside the photon sphere is taken just outside it:
+  // the shadow covers it
   float traceSweep (float theta, float u) {
     float b = sin(theta) / (u * sqrt(1.0 - u));
     bool inward = theta < 0.5 * PI;
     if (inward) b = max(b, CRITICAL_IMPACT * 1.00001);
     if (b > CRITICAL_IMPACT) {
-      float angle = 2.0 * asin(CRITICAL_IMPACT / b);
-      float sixth = sin(angle / 6.0);
-      float u1 = -4.0 / 3.0 * sin(PI / 3.0 - angle / 6.0) * sixth;
-      float u2 = 4.0 / 3.0 * sin(PI / 3.0 + angle / 6.0) * sixth;
-      float gap = 1.1547005 * sin(PI / 3.0 - angle / 3.0);
+      float u1;
+      float u2;
+      float gap;
+      traceRoots(b, u1, u2, gap);
       float spread = u2 - u1;
       float away = 2.0 * sqrt(u2) * carlsonRF(vec3(-u1 * gap, spread * gap, (gap + u2) * spread));
       // How far the ray still has to fall, u2 - u, from the orbit's equation at the camera rather than as a
       // difference: a ray leaving square to the hole is at its closest already, and the difference is lost
-      // there in the error of asin and sin
+      // there in the rounding of floats
       float cotangent = cos(theta) / sin(theta);
       float left = u * u * (1.0 - u) * cotangent * cotangent / ((u - u1) * (u2 + gap - u));
       float near = 2.0 * sqrt(left) * carlsonRF(vec3((u - u1) * gap, spread * gap, (gap + left) * spread));
@@ -114,10 +142,7 @@ export const LENS_GLSL = `  // The stylized lens round a hole whose Einstein rin
     // Facing away from the hole below the photon sphere's b, the ray only climbs out: four Gauss-Legendre points
     return 0.5 * u * (0.3478548 * (traceClimb(b, u * 0.0694318) + traceClimb(b, u * 0.9305682)) +
       0.6521452 * (traceClimb(b, u * 0.3300095) + traceClimb(b, u * 0.6699905)));
-  }
-
-  // The ray past a spinning hole (kerr_glsl.ts): kerrRay(psi, chi, hole, out dir)
-  ${KERR_GLSL}`
+  }`
 
 // main: the ray bent by the main hole, then by the second
 export const LENS_MAIN = `    // The ray reaches the first black hole where the nearer second one has bent it to

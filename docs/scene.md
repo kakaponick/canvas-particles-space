@@ -216,18 +216,18 @@ The Ray Traced lens (`u_trace_camera`) is the one effect that works every pixel 
 
 - A spinning hole (`u_spin_a` above 0) takes the Kerr ray (`kerrRay`, or `kerrRayFrom` where the sines and cosines are at hand, in `src/lib/kerr_glsl.ts`; its reference is `src/lib/kerr_trace.ts`), and its shadow and ring follow the outline `updateShadowShape` works out when spin, tilt or the camera change.
 - The Horizon Grid (`u_horizonGrid_light`) follows the rays of the shadow back to the horizon (`kerrHorizonFrom`, three rays a pixel there, for the width of its lines).
-- The GPU's `asin` and `sin` lose near-equal differences, so take such a quantity (the ray's remaining fall) from an identity, never by subtracting.
+- The GPU's `asin`, `acos` and `atan` are short polynomials under Direct3D, good to 0.00007 and no better near 0 (`asin(0)` comes back 0.0000675). The lens takes none of them, nor the GPU's `sin` and `cos`, for what a ray's path is built on: the sweep's roots (`traceRoots`, which the traced disc's `discRadii` takes too) and the Kerr ray are built on `kerrAtan`, `kerrSin` and `kerrCos` (`kerr_glsl.ts`), series good to a float's last digits. A near-equal difference (the ray's remaining fall) comes from an identity, never by subtracting.
 
 Changes with it:
 
-- A change to `traceSweep` in the shader goes into `traceSweep` of `lens_trace.ts`, and one to `kerrRayFrom` into `kerr_trace.ts`: the mirrors `traceSweep` and `kerrRay` hold each pair together (`pnpm test`).
+- A change to `traceSweep` in the shader goes into `traceSweep` of `lens_trace.ts`, and one to `kerrRayFrom` into `kerr_trace.ts`: the mirrors `traceSweep` and `kerrRay` hold each pair together (`pnpm test`). How the shader takes the roots (`traceRoots`) is the card's alone: `lens_trace.ts` takes the same roots from the angle `2 asin(b_c / b)` in doubles.
 
 Checked:
 
 - `pnpm test` holds the lens's sweep (`traceSweep`) against the ray followed directly to a millionth of it, and the Kerr ray of `kerr_trace.ts` against Kerr's own, stepped in Mino time, to a millionth of a radian: ten rays of a hole of spin 0.9, two of them within 1% of the shadow's edge, and two that the code steps. At spin 0 the outline is a circle of sqrt(27) / 2 Schwarzschild radii.
 - A ray aimed through the spin's axis has lambda 0, which the code holds a millionth off it (`ELL_FLOOR`): within 1% of the shadow's edge its direction then stands up to 1e-4 radians from the true one.
-- The shader's own texts, read in Node (`scripts/mirrors/glsl_run.mjs`), say what their twins say to a millionth. Worked out as a card under Direct3D does, in 32-bit floats, the Kerr ray stays within 0.0000013 of its reference's direction: it takes none of the card's arcsines.
-- The sweep takes one, `2 asin(b_c / b)`, and Direct3D's `asin` is a short polynomial good to 0.00007 (`asin(0)` comes back 0.0000675). Ten shadow radii from the hole that leaves the sweep 0.0009 rad off whatever the camera's distance, which moves the sky seen there by 0.02 shadow radii for a camera 100 Schwarzschild radii away (Einstein Radius 5.8), by 0.1 at Einstein Radius 10 and by a whole shadow radius at 30; at the default 1.7 it is a ten-thousandth of one. The mirror `traceSweepFar` holds the numbers and waits for B9.
+- The shader's own texts, read in Node (`scripts/mirrors/glsl_run.mjs`), say what their twins say to a millionth. Worked out as a card under Direct3D does, in 32-bit floats, the Kerr ray stays within 0.0000013 of its reference's direction, and the sweep within 0.0000012 rad of its own for a camera from 2 to 100 000 Schwarzschild radii away (Einstein Radius 1 to past 30); on the machine's card itself (`node scripts/lab.mjs mirrors`) the sweep stays within 0.000005 and the traced disc's crossings within 0.0000011 / r_s, a four-thousandth of a radius at the disc's edge. The mirror `traceSweep` holds the sweep to 0.0001 rad and `discRadii` the crossings to 0.00001 / r_s.
+- While the roots took `2 asin(b_c / b)` from the card (before B9, 08.12.2026), its arcsine's 0.0000675 was the whole of a far ray's angle: ten shadow radii from the hole the sweep was 0.0009 rad off whatever the camera's distance, which moved the sky seen there by 0.1 shadow radii at Einstein Radius 10 and by a whole one at 30, warped in rings, and a ray facing away from a camera 100 000 radii out swept 1.06 rad where the law gives 0.54.
 
 ### The White Hole
 

@@ -111,7 +111,6 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 | B5 | Light and matter at one radius on the sheet: what a browser has to show | | `grid_shaders.ts`, `photon_program.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | B8 | Light Front's field holds the delay far from the flash | | `light_front.ts` |
-| B9 | The lens's sweep takes no arcsine from the card | | `composite_lens.ts`, `disc_glsl.ts` |
 | **`c_registry.md`** | | | |
 | C2 | The Nature preset, made from the specs | C1 | `preset_store.ts` |
 | C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/` |

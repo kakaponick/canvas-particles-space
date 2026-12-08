@@ -62,7 +62,9 @@
 // 18.8 s, the step in 15.2 s, the composite with TRACED_DISC in 19.6 s), and with one semicolon taken out
 // of step_flat.ts exited 1, naming field.step and the line the driver stopped at; `mirrors` held 7 rows of
 // 8, traceSweepFar waiting for B9 at 1.064377 where the model gives 1.063924; `step` printed, to the last
-// digit, what step_lab.js, which it replaces, printed on the dev page for the same options.
+// digit, what step_lab.js, which it replaces, printed on the dev page for the same options. Once B9 took
+// the card's arcsine out of the sweep's roots, `mirrors` held all 7 rows (traceSweepFar joined traceSweep):
+// the sweep within 0.0000049 rad, the traced disc's crossings within 0.0000011 / r_s.
 import path from 'node:path'
 import process from 'node:process'
 import { createRequire } from 'node:module'

@@ -326,3 +326,27 @@ were taken with this package's own form of that mode, which landed beside master
 - **The star's bent face adds 11 to 35 microseconds** to the composite in the three pairs where neither run
   was busy (16, 35 and 11; the medians 21.5 apart, 0.8%): a star 121 pixels in radius at the default Black
   Hole Size, some 46 000 pixels, half a nanosecond a pixel for its ten reads of the table.
+
+## The lens's sweep with no arcsine of the card (2026-12-08)
+
+B9 took the card's `asin` and `sin` out of the Ray Traced lens's roots (`traceRoots` in
+`composite_lens.ts`): `kerrAtan` of one half angle's tangent and three series, `kerrSin` and `kerrCos`, in
+place of one `asin` and four `sin`. The sweep runs for every pixel outside the shadow under the default lens
+(Ray Traced, no spin), so the composite's pass was timed before and after in one turn: master `466b9de`
+against the change on it, the default scene at 1920×1080, microseconds a draw of the composite by reading
+back over 8 draws, on the integrated card (AMD Radeon(TM) Graphics, ANGLE on D3D11), 36 to 43 frames a
+second while it read back; 08.12, 20:05 to 20:11 MSK, the lab film of the change playing on the operator's
+screen on the same card throughout.
+
+| The builds | Before, each run | After, each run |
+|---|---|---|
+| `466b9de` against B9 on it, named in turn three times | 2473.4, 2554.5, 2682.6 (median 2554.5) | 2564.3, 2599.9, 2611.8 (median 2599.9) |
+
+The change reads inside the control's spread (2564 to 2612 against 2473 to 2683), its median 1.8% above
+the control's, where the control's own rounds lie 8% apart: three rounds of each tell no cost of the
+change from the card's other work. The command, run with this branch's copy of the readback before
+master's `--readback 8` landed, which times the same draw the same way:
+
+```
+node scripts/bench.mjs passes <before> <after> <before> <after> <before> <after> --readback 8
+```

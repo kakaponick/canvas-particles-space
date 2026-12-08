@@ -105,10 +105,6 @@ export function mirrorRows (m) {
     }
     return rays
   }
-  const sweepSides = [
-    glsl('composite', 'traceSweep', { gives: ['traceSweep(theta, u)'] }),
-    ts('lens_trace.ts', 'traceSweep', ({ theta, u }) => [traceSweep(theta, u)])
-  ]
 
   // A crossing of the equator is settled when two thousandths of a radian either way leave it there or
   // gone: at the end of a ray's sweep and at the horizon the two sides may round to either
@@ -157,32 +153,24 @@ export function mirrorRows (m) {
         })
       ],
       inputs: each({ slope: [0.01, 0.03, 0.08, 0.12, 0.2, 0.35, 0.6, 0.9, 1.1, 1.6, 3, 8], u: [0.5, 0.2, 0.1, 0.03, 0.003], phi0: [0.2, 0.9, 1.6, 2.4, 3.1] }).filter(discSettled),
-      // In 1 / Schwarzschild radii: the card's arcsine in the ray's roots. At the disc's edge, 15 radii
-      // out, a gap of 0.00004 is a hundredth of a radius, a twentieth of a texel of its map
-      tolerance: 0.0002
+      // In 1 / Schwarzschild radii: the roots take no arcsine of the card (traceRoots), and floats alone part
+      // the sides, by 0.0000011 on the card (0.00004 while the roots took its arcsine). At the disc's edge, 15
+      // radii out, 0.00001 is a four-hundredth of a radius, an eightieth of a texel of its map
+      tolerance: 0.00001
     },
     {
       name: 'traceSweep',
       law: 'how far round a hole that does not spin a ray travels before it is off to infinity',
-      sides: sweepSides,
-      // The camera from the nearest it stands, 2 Schwarzschild radii, to 100: Einstein Radius 1 to 5.8, the
-      // default 1.7 standing it 5.2 away
-      inputs: sweptRays([0.5, 0.3, 0.1, 0.03, 0.01]),
-      // Radians: the card's arcsine, which the sweep's roots are built on (traceSweepFar), leaves 0.0004
-      // at a hundred radii and a ray facing away
-      tolerance: 0.001
-    },
-    {
-      name: 'traceSweepFar',
-      law: 'the same sweep for a camera 330 to 100 000 Schwarzschild radii away (Einstein Radius 10 and up)',
-      sides: sweepSides,
-      inputs: sweptRays([0.003, 0.001, 0.0001, 0.00001]),
-      // Radians, and what the sweep holds to where the card's arcsine does not reach it. It does here: the
-      // angle 2 asin(b_c / b) of a ray that passes far from the hole is small, the arcsine's 0.00007 is a
-      // share of it that grows with the camera's distance, and the sweep comes out about 0.00001 / u off.
-      // B9 takes the arcsine out of the shader; this row then holds, and is one with the row above
-      tolerance: 0.0001,
-      waits: 'B9'
+      sides: [
+        glsl('composite', 'traceSweep', { gives: ['traceSweep(theta, u)'] }),
+        ts('lens_trace.ts', 'traceSweep', ({ theta, u }) => [traceSweep(theta, u)])
+      ],
+      // The camera from the nearest it stands, 2 Schwarzschild radii, to 100 000: Einstein Radius 1 to 5.8
+      // within a hundred radii (the default 1.7 standing it 5.2 away), 10 and up beyond 330
+      inputs: sweptRays([0.5, 0.3, 0.1, 0.03, 0.01, 0.003, 0.001, 0.0001, 0.00001]),
+      // Radians. The roots take no arcsine of the card (traceRoots), whose 0.00007 was the whole of a far
+      // ray's angle and left the sweep about 0.00001 / u off: half a radian at 100 000 radii
+      tolerance: 0.0001
     },
     {
       name: 'dent',
