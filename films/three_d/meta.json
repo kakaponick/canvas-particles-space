@@ -17,6 +17,12 @@
       "agent": "Claude Code (T3 subagent)",
       "at": "2026-12-08",
       "did": "3D comes on with the camera at rest and swings off the axis over 5 s, since a switch of 3D is now a cut (G1)"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 subagent)",
+      "at": "2026-12-08",
+      "did": "Opens with 3D off along the flight, so 3D comes on at 5 s from the camera at rest with no jump"
     }
   ]
 }

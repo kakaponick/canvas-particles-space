@@ -5,8 +5,8 @@
 // well, a black hole in a deep one, the same kind of thing. No singularity, no wormhole, no white hole.
 // A wave leaves only what moves: nothing here is fired at a hole at rest.
 // The narration sets the pace, as in clip 1 (fourth_dimension_ladder.js says how); the sheet is drawn in
-// rings with its matter lying on it, and what is drawn on it is laid there by the sheet's own sums, as in
-// clip 2 (fourth_dimension_well.js).
+// rings with its matter lying on it, and what is drawn on it is laid there by the film's { sheet } places, as
+// in clip 2 (02_well.js).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/03_ripple.js out.jpg - --input films/voice/fourth_dimension_lines.json
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, drive, input */
 const lines = input.lines ?? {}
@@ -38,7 +38,7 @@ film({
   seed: 9,
   warmup: 10,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
+    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
     threeD: false,
     numParticles: 40000,
     lensingEnabled: false,

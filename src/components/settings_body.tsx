@@ -182,11 +182,10 @@ function SettingsBody () {
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
-          {/* Matter near a hole drawn where the hole's rays show it */}
-          <SettingSlider field="threeDImage" />
           <SettingsFine>
-            {/* Where the camera looks and stands beyond its circle and how it sways, the column of the field, then how the lens takes over what lies behind the holes, how far from a hole
-              matter is drawn at its image and how what stands in front of the holes is laid over them */}
+            {/* How the column of the field fades at its ends, then where the camera looks and stands beyond its
+              circle and how it sways */}
+            <SettingSlider field="threeDEndFade" />
             <SettingsGroup label="Look">
               <SettingSlider field="cameraLookYaw" />
               <SettingSlider field="cameraLookPitch" />
@@ -203,20 +202,6 @@ function SettingsBody () {
               <SettingSlider field="cameraBank" />
               <SettingSlider field="cameraBankLag" />
               <SettingSlider field="cameraBankMax" />
-            </SettingsGroup>
-            <SettingsGroup label="Field Column">
-              <SettingSlider field="threeDEndFade" />
-              <SettingSlider field="threeDNearest" />
-            </SettingsGroup>
-            <SettingsGroup label="Front Layers">
-              <SettingSlider field="threeDFrontDepth" />
-              <SettingSlider field="threeDFrontCurve" />
-              <SettingSlider field="threeDImageReach" />
-              <SettingSlider field="threeDFrontReach" />
-              <SettingSlider field="threeDFrontReachBare" />
-              <SettingSlider field="threeDFrontLetGo" />
-              <SettingSlider field="threeDFrontAdd" />
-              <SettingSlider field="threeDFrontWaves" />
             </SettingsGroup>
           </SettingsFine>
         </ThreeDSection>
@@ -383,8 +368,10 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="blackHoleFormed" />
+            <SettingSlider field="threeDNearest" />
             {/* The groups above, each continued: the spin's drag (its fall, the axis it gives the swirl), how
-              the pull falls, then how the hole follows the cursor */}
+              the pull falls, then how the hole follows the cursor; then how what stands between the camera and
+              the holes is laid over the shadow, the lens and the ring, in either view */}
             <SettingsGroup label="Spin">
               <SettingSlider field="frameDragFalloff" />
               <SettingSlider field="orbitalSpinFollow" />
@@ -398,6 +385,13 @@ function SettingsBody () {
             <SettingsGroup label="Position">
               <SettingSlider field="followFrequency" />
               <SettingSlider field="followDamping" />
+            </SettingsGroup>
+            <SettingsGroup label="Front Layers">
+              <SettingSlider field="threeDFrontDepth" />
+              <SettingSlider field="threeDFrontCurve" />
+              <SettingSlider field="threeDFrontLetGo" />
+              <SettingSlider field="threeDFrontAdd" />
+              <SettingSlider field="threeDFrontWaves" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>
@@ -472,7 +466,8 @@ function SettingsBody () {
           <SettingSlider field="companionWaves" />
           <SettingsFine>
             {/* The plane of the orbit and its last turns, what the merger leaves, the second hole's own spin, its
-              ring and lens, how two at different depths see each other, then the plane a hole alone rings in */}
+              ring and lens, how two at different depths see each other and how far the nearer takes what stands
+              between them, then the plane a hole alone rings in */}
             <SettingsGroup label="Orbit">
               <SettingSlider field="companionTilt" />
               <SettingSlider field="companionNode" />
@@ -499,6 +494,8 @@ function SettingsBody () {
               <SettingSlider field="companionLensDepth" />
               <SettingSlider field="companionHideDepth" />
               <SettingSlider field="companionWaveLens" />
+              <SettingSlider field="threeDFrontReach" />
+              <SettingSlider field="threeDFrontReachBare" />
             </SettingsGroup>
             <SettingsGroup label="Lone Hole">
               <SettingSlider field="loneTilt" />
@@ -557,12 +554,14 @@ function SettingsBody () {
         </PhotonRingSection>
 
         <LensingSection>
-          {/* The mode, what both modes read, then what only the stylized lens reads: reach, the falloff,
-            the twist and the limits near the hole */}
+          {/* The mode, what both modes read (matter drawn where the rays show it among it), then what only the
+            stylized lens reads: reach, the falloff, the twist and the limits near the hole */}
           <RayTracedRow />
           <SettingSlider field="lensingRadius" />
           <SettingSlider field="lensingFromCamera" />
           <SettingSlider field="lensingAbsorption" />
+          {/* Matter near a hole drawn where the hole's rays show it */}
+          <SettingSlider field="threeDImage" />
           <StylizedLens>
             <SettingSlider field="lensingReach" />
             <SettingsGroup label="Falloff" quiet>
@@ -580,6 +579,7 @@ function SettingsBody () {
           </StylizedLens>
           <SettingsFine>
             <SettingSlider field="lensingFormed" />
+            <SettingSlider field="threeDImageReach" />
             <StylizedLens repeat>
               <SettingSlider field="lensingBubble" />
             </StylizedLens>

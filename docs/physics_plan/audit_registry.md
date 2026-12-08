@@ -74,7 +74,7 @@ It is source material for `docs/physics_plan.md`, whose packages cite its findin
 **5. Одна вещь под разными именами на каждом слое**
 - `src/lib/scene.ts:1339,1401,1415,1552,1567,1813`, `src/lib/field_step.ts:50-64`.
 - Прямых копий store→step 56, переименовано 39; store→composite 152, переименовано 54.
-- Цепочки: «Particles on Sheet» = `gridRide` = `u_ride.x`; «Inertia» = `gravityInertia` = `inertia` = `s_inertia`; «3D Ray Image» = `threeDImage` = `rayImage`; «Twist» = `lensingRotation` = `swirl`; «Field Depth» = `farZ` = `holeDepth` и `gravityDepth`; «Orbital Force» = `orbitalStrength` = `orbitSense`.
+- Цепочки: «Particles on Sheet» = `gridRide` = `u_ride.x`; «Inertia» = `gravityInertia` = `inertia` = `s_inertia`; «Lens Ray Image» = `threeDImage` = `rayImage`; «Twist» = `lensingRotation` = `swirl`; «Field Depth» = `farZ` = `holeDepth` и `gravityDepth`; «Orbital Force» = `orbitalStrength` = `orbitSense`.
 - Коллизия: `orbitEscape` в store — настройка звёзд, в step — производная от `gravityReach`.
 - Префиксы: 15 из 68 разнесены по нескольким категориям. У Supernova 16 префиксов и ни одного своего; `grid*` покрывает 99 ключей двух категорий; `star*` — и сверхновая, и фон; `orbit*` — звёзды, `fieldOrbit*` — вещество, `orbitalStrength` — закрутка.
 - 50 меток делят несколько ключей («Size» — 11, «Brightness» — 8).

@@ -26,45 +26,15 @@ const GRID = '#4de3ff'
 // Strontium glows blue in its trap; a superconductor is drawn as cold as it is
 const ATOM = '#6fb2ff'
 const COLD = '#aeeeff'
-const LONG = 1920
-const SHORT = 1080
 const TILT = 62
 
 // A caption and a shape that are left out when their time has shrunk to nothing
 const cap = (text, seconds, options) => { if (seconds > 0.15) caption(text, seconds, options) }
 const sketch = (shape, seconds) => { if (seconds > 0.15) draw(shape, seconds) }
 const part = value => +value.toFixed(4)
-
-// ---- the sheet's own sums, for what is drawn on it ----
-
-const dent = (away, edge) => {
-  const x = away > edge ? edge / away : 1
-  return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
-}
-// Where a point of the sheet stands on the screen, in black hole radii from the hole: across and toward are
-// its place on the sheet, in radii to the right of the hole and toward the camera
-function laySheet (size, radii, holeY) {
-  const shadow = size / 100 * SHORT
-  const distance = 2.5 * LONG
-  const sin = Math.sin(TILT * Math.PI / 180)
-  const cos = Math.cos(TILT * Math.PI / 180)
-  const down = (holeY - 0.5) * SHORT
-  let throat = shadow
-  let depth = 0
-  let away = 0
-  for (let round = 0; round < 3; round++) {
-    depth = radii * throat
-    away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
-    if (round < 2) throat = shadow * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
-  }
-  return (across, toward = 0) => {
-    const x = across * throat
-    const y = toward * throat + away
-    const deep = depth * dent(Math.hypot(x, toward * throat), throat)
-    const scale = distance / (distance + deep * cos - y * sin)
-    return [part(x * scale / shadow), part((down - (y * cos + deep * sin) * scale) / shadow)]
-  }
-}
+// A point of the sheet `across` radii to the right of the hole's middle, on the line through it, as the
+// scene draws the sheet; what stands at it on the frame is `shift` from it in the hole's radii, y up
+const onSheet = (across, shift) => shift ? { sheet: [part(across), 0], shift } : { sheet: [part(across), 0] }
 
 // ---- the three framings of the Earth ----
 
@@ -75,16 +45,13 @@ const NEAR = { blackHoleSize: 8, blackHoleX: 0.5, blackHoleY: 0.6, gridDepth: 2,
 const SCALE = { blackHoleSize: 2.2, blackHoleX: 0.12, blackHoleY: 0.6, gridDepth: 1.2, gridSpan: 2.4, gridRings: 112, particleSize: 1.8, particleSizeMin: 1.8 }
 // Two places: the Earth at the left with a deeper well, and room far out on the flat of the sheet
 const TWO = { blackHoleSize: 4, blackHoleX: 0.22, blackHoleY: 0.64, gridDepth: 3, gridSpan: 2, gridRings: 72, particleSize: 1.8, particleSizeMin: 1.8 }
-const onNear = laySheet(NEAR.blackHoleSize, NEAR.gridDepth, NEAR.blackHoleY)
-const onScale = laySheet(SCALE.blackHoleSize, SCALE.gridDepth, SCALE.blackHoleY)
-const onTwo = laySheet(TWO.blackHoleSize, TWO.gridDepth, TWO.blackHoleY)
 
 film({
   fps: 60,
   seed: 23,
   warmup: 10,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
+    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
     threeD: false,
     ...NEAR,
     numParticles: 10000,
@@ -180,10 +147,11 @@ function wound (made, seconds, { wind = 0, color = COLD, width = 0.0034 } = {}) 
     })
   })
 }
-// A photon through a coil: `share` is how far along it is at a second of its own
-function photon (made, share, seconds, hole) {
-  const spot = (x, y) => hole ? { hole: [x, y] } : [x, y]
-  const size = hole ? [0.16, 0.42] : [0.0085, 0.022]
+// A photon through a coil: `share` is how far along it is at a second of its own; a coil standing on the
+// sheet (`foot`) is drawn in radii of the Earth from there, the others on the frame
+function photon (made, share, seconds) {
+  const spot = (x, y) => made.foot === undefined ? [x, y] : onSheet(made.foot, [x, y])
+  const size = made.foot === undefined ? [0.0085, 0.022] : [0.16, 0.42]
   const values = { x: s => made.along(share(s))[0], y: s => made.along(share(s))[1] }
   sketch({ kind: 'circle', center: spot('x', 'y'), radius: size[1], fill: GOLD, color: GOLD, width: 0.0005, opacity: 0.2, fade: 0.2, values }, seconds)
   sketch({ kind: 'circle', center: spot('x', 'y'), radius: size[0], fill: '#fffbe8', color: GOLD, width: 0.002, fade: 0.2, values }, seconds)
@@ -204,11 +172,12 @@ shot('a millimetre', () => {
   at(clock - 2.6, () => { to({ cameraZoom: 3, cameraX: 1.5, cameraY: -0.3, gridSheet: 0.7 }, 3.4) })
   // The clock of 2021: a cloud of atoms held by a beam of light in a stack of sheets, a millimetre from its
   // foot to its head. It stands in the well, its foot the deeper; each sheet blinks, the higher the faster.
-  // It stays while the next line names it, until the camera leaves
+  // It stays while the next line names it, until the camera leaves. Its place is the hole's: against the wall,
+  // which rises within a radius and a tenth of the Earth's middle to the flat sheet a radius above it
   at(clock + 0.5, () => {
     const life = tPull + 0.4 - now()
     const SHEETS = 13
-    const X = 1.7
+    const X = 1.4
     const FOOT = 0.4
     const HEAD = 1.45
     const MIDDLE = (FOOT + HEAD) / 2
@@ -225,7 +194,7 @@ shot('a millimetre', () => {
     at(millimetre - 0.7, () => {
       const rest = tPull + 0.4 - now()
       sketch({ kind: 'line', points: [{ hole: [X + 0.52, FOOT] }, { hole: [X + 0.52, HEAD] }], arrow: 'both', color: INK, width: 0.0024, fade: 0.4, draw: 0.5 }, rest)
-      cap('1 mm', rest, { at: { hole: [X + 0.95, MIDDLE - 0.12] }, size: 0.03, font: 'unbounded', color: INK, fade: 0.4 })
+      cap('1 mm', rest, { at: { hole: [X + 0.95, MIDDLE - 0.12] }, size: 0.03, font: 'unbounded', color: INK, fade: 0.4, plate: 'auto' })
     })
   })
   at(clock + 2.2, () => {
@@ -254,33 +223,33 @@ shot('the atomic ruler', () => {
     wound(made, far + 2.2 - now(), { wind: 2.2, width: 0.004 })
     cap('a coil of superconductor', far + 2.2 - now(), { at: [0.5, 0.185], size: 0.028, font: 'unbounded', color: INK, fade: 0.5 })
   })
-  // and laid out: a wire from the Earth along the sheet, which runs down a little into the Earth's well
-  const wire = []
+  // and laid out: a wire from the Earth along the sheet, which runs down a little into the Earth's well. Its
+  // length and the Moon's distance in radii of the Earth, and the middle of the wire, where the words stand
   const REACH = 1 + 299792.458 / 6371
-  for (let across = 1.5; across < REACH; across += 1.5) wire.push(onScale(across))
-  wire.push(onScale(REACH))
-  const tip = wire[wire.length - 1]
-  const middle = [tip[0] * 0.5, tip[1]]
+  const MOON = 384400 / 6371
+  const MIDDLE = REACH / 2
+  const wire = []
+  for (let across = 1.5; across < REACH; across += 1.5) wire.push(onSheet(across))
+  wire.push(onSheet(REACH))
   const OUT = 2.8
   at(far - 0.3, () => {
     const life = end + 0.6 - now()
-    sketch({ kind: 'line', points: wire.map(([x, y]) => ({ hole: [x, y] })), color: COLD, width: 0.0036, draw: OUT, fade: 0.5 }, life)
-    cap('*{#{thousands:0} 000 km}', OUT, { at: { hole: [middle[0], middle[1] + 4.4] }, size: 0.04, font: 'unbounded', accent: COLD, fade: 0.2, values: { thousands: [0, 300] } })
+    sketch({ kind: 'line', points: wire, color: COLD, width: 0.0036, draw: OUT, fade: 0.5 }, life)
+    cap('*{#{thousands:0} 000 km}', OUT, { at: onSheet(MIDDLE, [0, 4.4]), size: 0.04, font: 'unbounded', accent: COLD, fade: 0.2, values: { thousands: [0, 300] } })
     at(now() + OUT, () => {
-      cap('*{299 792.458 km}', end + 0.6 - now(), { at: { hole: [middle[0], middle[1] + 4.4] }, size: 0.04, font: 'unbounded', accent: COLD, fade: 0.2 })
-      sketch({ kind: 'circle', center: { hole: tip }, radius: 0.5, fill: COLD, color: COLD, fade: 0.3 }, end + 0.6 - now())
+      cap('*{299 792.458 km}', end + 0.6 - now(), { at: onSheet(MIDDLE, [0, 4.4]), size: 0.04, font: 'unbounded', accent: COLD, fade: 0.2 })
+      sketch({ kind: 'circle', center: onSheet(REACH), radius: 0.5, fill: COLD, color: COLD, fade: 0.3 }, end + 0.6 - now())
     })
   })
   // The Moon, as far and as large as it is beside this Earth
   at(moon - 0.9, () => {
     const life = end + 0.6 - now()
-    const [x, y] = onScale(384400 / 6371)
-    sketch({ kind: 'circle', center: { hole: [x, y] }, radius: 0.62, fill: '#8a8f9c', color: '#8a8f9c', opacity: 0.22, fade: 0.8 }, life)
-    sketch({ kind: 'circle', center: { hole: [x, y] }, radius: 0.273, fill: '#cfd2da', color: '#eef0f5', width: 0.001, fade: 0.8 }, life)
-    sketch({ kind: 'line', points: [{ hole: [tip[0] + 0.9, tip[1]] }, { hole: [x - 0.7, y] }], dash: true, color: SOFT, width: 0.002, opacity: 0.7, fade: 0.8, draw: 0.8 }, life)
-    cap('the Moon', life, { at: { hole: [x, y - 2.3] }, size: 0.026, font: 'unbounded', color: INK, fade: 0.8 })
+    sketch({ kind: 'circle', center: onSheet(MOON), radius: 0.62, fill: '#8a8f9c', color: '#8a8f9c', opacity: 0.22, fade: 0.8 }, life)
+    sketch({ kind: 'circle', center: onSheet(MOON), radius: 0.273, fill: '#cfd2da', color: '#eef0f5', width: 0.001, fade: 0.8 }, life)
+    sketch({ kind: 'line', points: [onSheet(REACH, [0.9, 0]), onSheet(MOON, [-0.7, 0])], dash: true, color: SOFT, width: 0.002, opacity: 0.7, fade: 0.8, draw: 0.8 }, life)
+    cap('the Moon', life, { at: onSheet(MOON, [0, -2.3]), size: 0.026, font: 'unbounded', color: INK, fade: 0.8 })
     cap('the Earth', life, { at: { hole: [0, -2.9] }, size: 0.026, font: 'unbounded', color: INK, fade: 0.8 })
-    cap('more than three quarters of the way', life, { at: { hole: [middle[0], middle[1] - 2.3] }, size: 0.028, font: 'noto', color: SOFT, fade: 0.8 })
+    cap('more than three quarters of the way', life, { at: onSheet(MIDDLE, [0, -2.3]), size: 0.028, font: 'noto', color: SOFT, fade: 0.8 })
     cap('the Earth and the Moon, to scale', life, { at: [0.5, 0.185], size: 0.024, font: 'unbounded', color: SOFT, fade: 0.8 })
   })
   // "in one second": a photon crosses the wire in one second of the film
@@ -288,26 +257,18 @@ shot('the atomic ruler', () => {
     cap('light crosses it in *{1 second}', end + 0.6 - now(), { at: [0.5, 0.835], size: 0.034, font: 'noto', accent: GOLD, plate: 0.65 })
   })
   at(second - 0.5, () => {
-    const lengths = [0]
-    for (let index = 1; index < wire.length; index++) lengths.push(lengths[index - 1] + Math.hypot(wire[index][0] - wire[index - 1][0], wire[index][1] - wire[index - 1][1]))
-    const whole = lengths[lengths.length - 1]
-    const along = share => {
-      const run = whole * Math.min(Math.max(share, 0), 1)
-      let index = 1
-      while (index < lengths.length - 1 && lengths[index] < run) index++
-      const piece = (run - lengths[index - 1]) / (lengths[index] - lengths[index - 1])
-      return [part(wire[index - 1][0] + (wire[index][0] - wire[index - 1][0]) * piece), part(wire[index - 1][1] + (wire[index][1] - wire[index - 1][1]) * piece)]
-    }
+    // Along the wire on the sheet, from its first point to its end in the second
+    const along = share => part(1.5 + (REACH - 1.5) * Math.min(Math.max(share, 0), 1))
     // Twice: once as the word is said, and once more to be watched
     for (const from of [0, 2.2]) {
       at(now() + from, () => {
-        const values = { x: s => along(s)[0], y: s => along(s)[1] }
-        sketch({ kind: 'circle', center: { hole: ['x', 'y'] }, radius: 1.3, fill: GOLD, color: GOLD, width: 0.0005, opacity: 0.22, fade: 0.1, values }, 1.25)
-        sketch({ kind: 'circle', center: { hole: ['x', 'y'] }, radius: 0.5, fill: '#fffbe8', color: GOLD, width: 0.002, fade: 0.1, values }, 1.25)
-        cap('*{#{t:3} s}', 2, { at: { hole: [middle[0], middle[1] + 1.9] }, size: 0.034, font: 'geistMono', accent: GOLD, fade: 0.15, values: { t: [[now(), 0], [now() + 1, 1, 'linear']] } })
+        const values = { x: along }
+        sketch({ kind: 'circle', center: { sheet: ['x', 0] }, radius: 1.3, fill: GOLD, color: GOLD, width: 0.0005, opacity: 0.22, fade: 0.1, values }, 1.25)
+        sketch({ kind: 'circle', center: { sheet: ['x', 0] }, radius: 0.5, fill: '#fffbe8', color: GOLD, width: 0.002, fade: 0.1, values }, 1.25)
+        cap('*{#{t:3} s}', 2, { at: onSheet(MIDDLE, [0, 1.9]), size: 0.034, font: 'geistMono', accent: GOLD, fade: 0.15, values: { t: [[now(), 0], [now() + 1, 1, 'linear']] } })
       })
     }
-    cap('shown at its true speed', 4.2, { at: { hole: [middle[0], middle[1] - 3.9] }, size: 0.026, font: 'noto', color: SOFT, fade: 0.4 })
+    cap('shown at its true speed', 4.2, { at: onSheet(MIDDLE, [0, -3.9]), size: 0.026, font: 'noto', color: SOFT, fade: 0.4 })
   })
   wait(end - now())
 })
@@ -315,24 +276,17 @@ shot('the atomic ruler', () => {
 // ---- the photon, on Earth and far out ----
 
 // The two coils of the experiment, the same coil in two places: beside the Earth, down in its well, and far
-// out on the flat of the sheet, 20 radii of the Earth away on the screen. In radii of the Earth
+// out on the flat of the sheet, about 20 radii of the Earth away on the screen. Each stands on its foot, a
+// point of the sheet (in radii of the Earth from its middle, to the right), and is drawn from there on the
+// frame in radii of the Earth
 const COIL = { length: 4.4, radius: 0.78, lean: 0.36, turns: 7 }
-const HERE_FROM = 1.5
-let near = 1
-let wide = 90
-for (let round = 0; round < 40; round++) {
-  const tried = (near + wide) / 2
-  if (onTwo(tried)[0] < 20) near = tried
-  else wide = tried
-}
-const [, levelHere] = onTwo(1.02)
-const [thereX, levelThere] = onTwo(near)
-const here = coil({ ...COIL, at: (along, up) => [part(HERE_FROM + along), part(levelHere + 0.15 + up)] })
-const there = coil({ ...COIL, at: (along, up) => [part(thereX + along), part(levelThere + 0.5 + up)] })
-const holes = made => ({ ...made, arcs: made.arcs.map(arc => ({ ...arc, points: arc.points.map(([x, y]) => ({ hole: [x, y] })) })) })
-// Where the camera looks to see each of them
+const here = { ...coil({ ...COIL, at: (along, up) => [part(0.48 + along), part(0.15 + up)] }), foot: 1.02 }
+const there = { ...coil({ ...COIL, at: (along, up) => [part(along), part(0.5 + up)] }), foot: 19.5 }
+const holes = made => ({ ...made, arcs: made.arcs.map(arc => ({ ...arc, points: arc.points.map(shift => onSheet(made.foot, shift)) })) })
+// Where the camera looks to see each of them, in radii of the Earth from it: the far coil's foot stands 20
+// to the right of the Earth and 2.6 above it on the frame, as the sheet is seen at TILT with TWO's well
 const AT_EARTH = { cameraX: 2.7, cameraY: 0.7 }
-const FAR_OUT = { cameraX: part(thereX + COIL.length / 2), cameraY: part(levelThere + 0.3) }
+const FAR_OUT = { cameraX: 22.2, cameraY: 2.9 }
 
 shot('on Earth and far out', () => {
   const start = now()
@@ -348,8 +302,8 @@ shot('on Earth and far out', () => {
     wound(holes(there), tAnswers - 0.4 - now(), { wind: 1.6 })
   })
   at(onEarth - 0.2, () => {
-    photon(here, upTo(RUN), RUN + 0.5, true)
-    cap('on Earth, deep in the well\n*{#{t:3} s}', inSpace + 0.6 - now(), { at: { hole: [HERE_FROM + COIL.length / 2, levelHere - 2.1] }, size: 0.026, font: 'noto', accent: GOLD, plate: 0.6, values: { t: [[now(), 0], [now() + RUN, 1, 'linear']] } })
+    photon(here, upTo(RUN), RUN + 0.5)
+    cap('on Earth, deep in the well\n*{#{t:3} s}', inSpace + 0.6 - now(), { at: onSheet(here.foot, [0.48 + COIL.length / 2, -2.1]), size: 0.026, font: 'noto', accent: GOLD, plate: 0.6, values: { t: [[now(), 0], [now() + RUN, 1, 'linear']] } })
   })
   // The camera flies out along the sheet to the same coil, far from the Earth. The trails are cut short for
   // the flight, which would draw them as rain, and stay short where little moves
@@ -357,9 +311,9 @@ shot('on Earth and far out', () => {
   at(inSpace - 1.4, () => { to(FAR_OUT, 3.4) })
   // Its stopwatch waits at nought until the photon is sent
   at(Math.min(inSpace + 2.2, farAt - 0.3), () => {
-    cap('far out, where the well is almost flat\n*{#{t:3} s} ?', end - 0.4 - now(), { at: { hole: [thereX + COIL.length / 2, levelThere - 1.3] }, size: 0.026, font: 'noto', accent: GOLD, plate: 0.6, values: { t: [[farAt, 0], [farAt + RUN, 1, 'linear']] } })
+    cap('far out, where the well is almost flat\n*{#{t:3} s} ?', end - 0.4 - now(), { at: onSheet(there.foot, [COIL.length / 2, -1.3]), size: 0.026, font: 'noto', accent: GOLD, plate: 0.6, values: { t: [[farAt, 0], [farAt + RUN, 1, 'linear']] } })
   })
-  at(farAt, () => { photon(there, upTo(RUN), RUN + 0.5, true) })
+  at(farAt, () => { photon(there, upTo(RUN), RUN + 0.5) })
   wait(end - now())
 })
 
@@ -398,8 +352,8 @@ shot('two answers', () => {
   const FIRST = 2.4
   at(start + heard('answers', 'relativity', 0.1) + 0.5, () => {
     const until = hypothesis - 0.3 - now()
-    photon(farLane, upTo(FIRST), until, false)
-    photon(earthLane, upTo(FIRST), until, false)
+    photon(farLane, upTo(FIRST), until)
+    photon(earthLane, upTo(FIRST), until)
     for (const y of [LANE.far, LANE.earth]) {
       cap('*{#{t:3} s}', until, { at: [LANE.from + LANE.length + 0.085, y], size: 0.032, font: 'geistMono', accent: GOLD, fade: 0.3, values: { t: [[now(), 0], [now() + FIRST, 1, 'linear']] } })
     }
@@ -420,8 +374,8 @@ shot('two answers', () => {
     // The photon far out follows the coil as it is drawn: the coil of the Earth, then the part it has more.
     // Both at the speed of light: when the one on Earth is through, the one far out has the rest still to go
     const whole = { along: share => share * MORE <= 1 ? farLane.along(share * MORE) : rest.along((share * MORE - 1) / (MORE - 1)) }
-    photon(whole, upTo(SECOND * MORE), board - now(), false)
-    photon(earthLane, upTo(SECOND), board - now(), false)
+    photon(whole, upTo(SECOND * MORE), board - now())
+    photon(earthLane, upTo(SECOND), board - now())
     cap('*{#{t:3} s}', board - now(), { at: [LANE.from + LANE.length + 0.085, LANE.earth], size: 0.032, font: 'geistMono', accent: GOLD, fade: 0.3, values: { t: [[now(), 0], [now() + SECOND, 1, 'linear']] } })
     at(now() + SECOND, () => {
       cap('*{more than 1 s}', board - now(), { at: [LANE.from + LANE.length * (1 + MORE) / 2, LANE.far + 0.105], size: 0.028, font: 'unbounded', accent: W, fade: 0.3 })
@@ -451,7 +405,7 @@ shot('an open question', () => {
   })
   wait(tOne - now())
   say('one', 5.4)
-  at(tOne + heard('one', 'photon', 1.7) - 0.2, () => { photon(there, upTo(3.4), END - now(), true) })
+  at(tOne + heard('one', 'photon', 1.7) - 0.2, () => { photon(there, upTo(3.4), END - now()) })
   at(tOne + heard('one', 'second', 3.1) - 0.3, () => {
     cap('*{1.000 s}, or a little more', tLast + 0.3 - now(), { at: [0.5, 0.835], size: 0.036, font: 'geistMono', accent: GOLD, color: INK, plate: 0.65 })
   })

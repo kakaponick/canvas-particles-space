@@ -114,6 +114,12 @@
       "agent": "Claude Code (T3 subagent)",
       "at": "2026-12-08",
       "did": "Clip 10 starts in 3D turned round the hole by TILT and swings from there with no cut; the flat step's knobs out of its clips (G1)"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 subagent)",
+      "at": "2026-12-08",
+      "did": "Clips 6, 8 and 10 lay what they draw on the sheet through { sheet } and { space } places instead of their own copy of the old flat sheet camera; clip 6's circles and arrows and clip 8's line of W refitted to the camera at rest"
     }
   ],
   "audio": {

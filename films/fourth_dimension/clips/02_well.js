@@ -7,7 +7,8 @@
 // lattice of space, and the lattice is drawn inward too, into a fourth.
 // It is one move of one camera from the hole to the lattice: gridTilt is that camera, the sheet is drawn in
 // rings (gridRings), the particles lie on it (gridRide), and what is drawn over it is laid on it by the
-// sheet's own sums (laySheet).
+// film's places on the sheet ({ sheet }) and in the space round the hole ({ space }), which the scene sees
+// through the camera it sees the sheet by.
 // The narration sets the pace, as in clip 1 (fourth_dimension_ladder.js says how).
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/fourth_dimension/clips/02_well.js out.jpg - --input films/voice/fourth_dimension_lines.json
 /* global film, set, to, wait, shot, caption, draw, mark, now, at, meanwhile, opening, drive, input */
@@ -27,7 +28,7 @@ film({
   fps: 60,
   seed: 5,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
+    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
     threeD: false,
     blackHoleSize: 8,
     numParticles: 40000,
@@ -147,14 +148,8 @@ shot('a black hole', () => {
 const cap = (text, seconds, look) => { if (seconds > 0.15) caption(text, seconds, look) }
 const sketch = (shape, seconds) => { if (seconds > 0.15) draw(shape, seconds) }
 
-// ---- the sheet as the scene lays it out, so that a drawing can lie on it ----
+// ---- the clip's own tracks, which the camera and the drawings on the sheet follow ----
 
-// The flat mode draws the sheet with a camera of its own (layFlatSheet in src/lib/space_grid.ts, sheetSeen
-// and sheetScreen in the grid vertex shader). The same sums here say where a point of the sheet stands on the screen, so that an axis, a line
-// down the wall of the well or a creature can be drawn on the surface while the camera moves over it.
-const LONG = 1920
-const SHORT = 1080
-const SHADOW = 0.08 * SHORT
 const EASES = { ease: share => share * share * (3 - 2 * share), out: share => 1 - (1 - share) ** 3, in: share => share ** 3 }
 // A number that moves along the clip: [[second, value, how it arrives], ...], held before and after
 const track = keys => second => {
@@ -166,36 +161,6 @@ const track = keys => second => {
     return until === from ? value : before + (value - before) * EASES[how]((second - from) / (until - from))
   }
   return keys[keys.length - 1][1]
-}
-// How deep the sheet lies at a distance from the hole, as a share of its depth at the shadow's edge
-const dent = (away, edge) => {
-  const x = away > edge ? edge / away : 1
-  return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
-}
-// The sheet at one tilt, depth and place of the hole: a function from a point of it (across and toward the
-// camera, from the hole, in the well's radii) to its place on the screen, from the hole, in hole radii, x to
-// the right and y up. `level` takes the point off the surface, to a share of the well's depth: 0 is the
-// height of the flat sheet, 1 the bottom of the well
-function laySheet (tilt, radii, holeY) {
-  const distance = 2.5 * LONG
-  const sin = Math.sin(tilt * Math.PI / 180)
-  const cos = Math.cos(tilt * Math.PI / 180)
-  const down = (holeY - 0.5) * SHORT
-  let throat = SHADOW
-  let depth = 0
-  let away = 0
-  for (let round = 0; round < 3; round++) {
-    depth = radii * throat
-    away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
-    if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
-  }
-  return (across, toward, level) => {
-    const x = across * throat
-    const y = toward * throat + away
-    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
-    const scale = distance / (distance + deep * cos - y * sin)
-    return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
-  }
 }
 
 // ---- the textbook picture, and the camera that goes over it ----
@@ -248,28 +213,22 @@ meanwhile(() => {
   drive({ gridTilt: s => tilt(SHEET + s), gridDepth: s => depth(SHEET + s), blackHoleY: s => holeY(SHEET + s) }, tWe + FLAT - SHEET)
 })
 
-// Where a point of the sheet stands at a second of the clip
-const sheets = new Map()
-const sheetAt = at => {
-  const key = Math.round(at * 240)
-  if (!sheets.has(key)) sheets.set(key, laySheet(tilt(at), depth(at), holeY(at)))
-  return sheets.get(key)
-}
 const part = value => +value.toFixed(4)
-// A line between two points of the sheet ([across, toward, level]) that stays on it as the camera moves
+// A point of the sheet, [across, toward, level] in the well's radii from the hole (to the right and toward
+// the camera), as a place of the film and the values it reads: on the surface as the scene draws it
+// ({ sheet }), or, given a level, in the space round the hole ({ space }) that share of the well's depth down
+// from the flat sheet's height (0 that height, 1 the bottom), following the depth's track from `born` on.
+// `name` is its height's name among the values
+const placeOf = ([across, toward, level], born, name) => level === undefined
+  ? [{ sheet: [across, -toward] }, {}]
+  : [{ space: [across, -toward, name] }, { [name]: s => part(depth(born + s) * (1 - level)) }]
+const withValues = values => Object.keys(values).length ? { values } : {}
+// A line between two points of the sheet that stays on it as the camera moves
 function onSheet (from, to, look, seconds) {
   const born = now()
-  sketch({
-    kind: 'line',
-    points: [{ hole: ['ax', 'ay'] }, { hole: ['bx', 'by'] }],
-    ...look,
-    values: {
-      ax: s => part(sheetAt(born + s)(...from)[0]),
-      ay: s => part(sheetAt(born + s)(...from)[1]),
-      bx: s => part(sheetAt(born + s)(...to)[0]),
-      by: s => part(sheetAt(born + s)(...to)[1])
-    }
-  }, seconds)
+  const [a, aValues] = placeOf(from, born, 'az')
+  const [b, bValues] = placeOf(to, born, 'bz')
+  sketch({ kind: 'line', points: [a, b], ...look, ...withValues({ ...aValues, ...bValues }) }, seconds)
 }
 
 // The matter on the sheet (Particles on Sheet): a disc in the hole's equator, circling, that Viscosity winds
@@ -306,11 +265,12 @@ shot('X, Y and W', () => {
   const spoken = say('axes', 8.8)
   const lettersEnd = tDown - 0.3
   const axesEnd = riseAt + RISE + 0.6
-  const here = sheetAt(tAxes)
-  const letter = (text, color, tip, shift) => {
-    const [x, y] = here(...tip)
-    cap(text, lettersEnd - now(), { at: { hole: [part(x + shift[0]), part(y + shift[1])] }, size: 0.034, font: 'unbounded', color, fade: 0.4 })
+  // A word beside a point of the sheet, `shift` from it on the frame in hole radii
+  const word = (text, point, shift, seconds, look) => {
+    const [place, values] = placeOf(point, now(), 'z')
+    cap(text, seconds, { at: { ...place, shift }, ...withValues(values), ...look })
   }
+  const letter = (text, color, tip, shift) => word(text, tip, shift, lettersEnd - now(), { size: 0.034, font: 'unbounded', color, fade: 0.4 })
   at(tAxes + heard('axes', 'x', 1.4), () => {
     onSheet(W_TOP, X_TIP, { arrow: 'end', color: X, width: 0.006, draw: 0.5, fade: 0.5 }, axesEnd - now())
     letter('X', X, X_TIP, [0.6, 0])
@@ -320,14 +280,12 @@ shot('X, Y and W', () => {
     letter('Y', Y, Y_TIP, [-0.6, 0.25])
   })
   at(tAxes + heard('axes', 'y', 2.6) + 1.1, () => {
-    const [x, y] = here(1.6, -2.4, 0)
-    cap('space', 2.6, { at: { hole: [part(x), part(y + 0.5)] }, size: 0.03, font: 'noto', color: '#c9d4f0' })
+    word('space', [1.6, -2.4, 0], [0, 0.5], 2.6, { size: 0.03, font: 'noto', color: '#c9d4f0' })
   })
   at(tAxes + heard('axes', 'w', 6.6), () => {
     onSheet(W_TOP, W_TIP, { arrow: 'end', color: W, width: 0.016, opacity: 0.22, draw: 0.9, fade: 0.5 }, axesEnd - now())
     onSheet(W_TOP, W_TIP, { arrow: 'end', color: W, width: 0.0065, draw: 0.9, fade: 0.5 }, axesEnd - now())
-    const [x, y] = here(0, 0, 0.45)
-    cap('*{W}  gravity', lettersEnd - now(), { at: { hole: [part(x - 2.5), part(y)] }, size: 0.034, font: 'unbounded', accent: W, fade: 0.4 })
+    word('*{W}  gravity', [0, 0, 0.45], [-2.5, 0], lettersEnd - now(), { size: 0.034, font: 'unbounded', accent: W, fade: 0.4, plate: 'auto' })
   })
   wait(spoken + 0.9)
 })
@@ -361,8 +319,10 @@ shot('rise above the sheet', () => {
 })
 
 // The line of W the camera finds again: it runs down the wall of the well, and from above it is the line
-// between the outer circle and the inner one
-const R_OUT = 4
+// between the outer circle and the inner one. Seen from straight above the flat of the sheet stands nearer the
+// camera than the hole by the well's depth, which draws it larger: the outer circle at 2.5 radii is 4.4 hole
+// radii across on the frame at depth 6, inside the letterbox, where one at 4 ran off its top and bottom
+const R_OUT = 2.5
 const R_IN = 1.08
 const WALL_PIECES = 14
 function wall (seconds) {
@@ -413,20 +373,25 @@ function hypercube (centre, size, seconds) {
   }
 }
 
+// A ring of the sheet at a radius, as a closed line of its places, so it lies where the sheet does
+const ring = radius => Array.from({ length: 72 }, (_, index) => {
+  const turn = index * Math.PI / 36
+  return { sheet: [part(radius * Math.cos(turn)), part(radius * Math.sin(turn))] }
+})
+
 shot('a circle inside a circle', () => {
   const spoken = say('circle', 12.3)
   const end = tCreature - 0.4
-  const flat = sheetAt(tCircle)
   // "It simply points inward": with nothing to swing it round, the matter goes straight in along the spokes
   at(tCircle + heard('circle', 'inward', 3.5) - 0.4, () => { to(INFALL, 2) })
   at(tCircle + heard('circle', 'circle', 5.1), () => {
-    sketch({ kind: 'circle', center: { hole: [0, 0] }, radius: part(flat(R_OUT, 0)[0]), color: INK, width: 0.004, draw: 0.9, fade: 0.4 }, end - now())
+    sketch({ kind: 'line', close: true, smooth: true, points: ring(R_OUT), color: INK, width: 0.004, draw: 0.9, fade: 0.4 }, end - now())
   })
   at(tCircle + heard('circle', 'circle', 5.1) + 0.8, () => {
-    sketch({ kind: 'circle', center: { hole: [0, 0] }, radius: part(flat(R_IN, 0)[0]), color: INK, width: 0.004, draw: 0.7, fade: 0.4 }, end - now())
+    sketch({ kind: 'line', close: true, smooth: true, points: ring(R_IN), color: INK, width: 0.004, draw: 0.7, fade: 0.4 }, end - now())
   })
   at(tCircle + heard('circle', 'w', 7.2), () => {
-    cap('W', end - now(), { at: { hole: [part(-(flat(R_OUT, 0)[0] + flat(R_IN, 0)[0]) / 2), 0.75] }, size: 0.04, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
+    cap('W', end - now(), { at: { sheet: [part(-(R_OUT + R_IN) / 2), 0], shift: [0, 0.75] }, size: 0.04, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
   })
   at(tCircle + heard('circle', 'cube', 10.6) - 0.8, () => { hypercube([0.87, 0.5], 0.19, end - now()) })
   wait(spoken + 0.8)
@@ -441,17 +406,15 @@ shot('a flat creature', () => {
   // Where it lives on the sheet, in front of the well and to the right, and how far out; it slides in, and
   // down, when the line says so
   const way = 0.5
-  const out = track([[tCreature, 5], [slideAt, 5], [slideAt + 3, 1.02, 'in']])
-  const place = at => sheetAt(at)(out(at) * Math.cos(way), out(at) * Math.sin(way))
+  // 3 radii out it stands inside the frame from above; at 5 the nearer camera drew it on the letterbox
+  const out = track([[tCreature, 3], [slideAt, 3], [slideAt + 3, 1.02, 'in']])
   meanwhile(() => { to({ ...WHIRL, baseBrightness: 0.5 }, 2) })
   at(tCreature + 1.2, () => {
     const born = now()
-    sketch({
-      kind: 'circle', center: { hole: ['x', 'y'] }, radius: 0.2, fill: creature, color: creature, fade: 0.5,
-      values: { x: s => part(place(born + s)[0]), y: s => part(place(born + s)[1]) }
-    }, end - born)
-    const [x, y] = place(born)
-    cap('a flat creature', lookAt - 0.2 - born, { at: { hole: [part(x + 2), part(y - 0.7)] }, size: 0.028, font: 'unbounded', color: creature })
+    // Its place on the sheet, x across and y away from the camera
+    const values = { x: s => part(out(born + s) * Math.cos(way)), y: s => part(-out(born + s) * Math.sin(way)) }
+    sketch({ kind: 'circle', center: { sheet: ['x', 'y'] }, radius: 0.2, fill: creature, color: creature, fade: 0.5, values }, end - born)
+    cap('a flat creature', lookAt - 0.2 - born, { at: { sheet: ['x', 'y'], shift: [2, -0.7] }, values, size: 0.028, font: 'unbounded', color: creature })
   })
   // "It cannot look down into the well": we can, so the camera comes down beside it
   at(lookAt + 3.2, () => {

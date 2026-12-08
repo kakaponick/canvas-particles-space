@@ -68,7 +68,7 @@ film({
   fps: 60,
   seed: 8,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
+    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
     threeD: false,
     lensingEnabled: false,
     // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
@@ -105,45 +105,15 @@ const STRETCHED = { gridDepth: 4.3, blackHoleY: 0.68 }
 chapter('08', 'SPACE CAN RIPPLE')
 // The cut to the pair: black from this second
 const CUT = now() + long('stretch') + 1.4 + heard('small', 'curved', 0.18) - 0.6 + 0.35
-
-// The sheet as the scene lays it out (the sums of fourth_dimension_well.js), to place a label beside the well
-const LONG = 1920
-const SHORT = 1080
-const SHADOW = 0.08 * SHORT
-const dent = (away, edge) => {
-  const x = away > edge ? edge / away : 1
-  return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
-}
-function laySheet (tilt, radii, holeY) {
-  const distance = 2.5 * LONG
-  const sin = Math.sin(tilt * Math.PI / 180)
-  const cos = Math.cos(tilt * Math.PI / 180)
-  const down = (holeY - 0.5) * SHORT
-  let throat = SHADOW
-  let depth = 0
-  let away = 0
-  for (let round = 0; round < 3; round++) {
-    depth = radii * throat
-    away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
-    if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
-  }
-  return (across, toward, level) => {
-    const x = across * throat
-    const y = toward * throat + away
-    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
-    const scale = distance / (distance + deep * cos - y * sin)
-    return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
-  }
-}
 const part = value => +value.toFixed(4)
-const stretched = laySheet(66, STRETCHED.gridDepth, STRETCHED.blackHoleY)
-// W runs down the left wall of the well, along its spoke from the flat sheet to where the spoke meets the
-// ball's outline: laid on the sheet, it sinks with the well as it deepens. Run on to 1.2 radii its last stretch
-// and head lay on the ball's face (review 5, 7.1 to 11.17 s); probed with dots on a still at depth 4.3, the
-// spoke meets the outline at 1.4 radii (2.0 stops well short on the steep wall), so the head ends at 1.45.
-// Its name stands above the line's middle, clear of its tail
-const W_LINE = [4.6, 3.6, 2.8, 2.3, 2.0, 1.75, 1.6, 1.45].map(away => ({ sheet: [-away, 0] }))
-const W_LABEL = (() => { const [x, y] = stretched(-3.2, 0); return { hole: [part(x), part(y + 1.1)] } })()
+
+// W runs down the left wall of the well, along its spoke from the flat sheet to the ball: laid on the sheet,
+// it sinks with the well as it deepens. The camera at rest sees the throat as a tube standing over the ball,
+// whose wall the spoke runs down within a hundredth of a radius of the shadow's edge, so the line is cut finer
+// there and its head ends at 1.004 radii, just above the ball's outline. Its name stands above the line's
+// middle, clear of its tail, on a plate as dark as the matter under it needs
+const W_LINE = [4.6, 3.6, 2.8, 2.3, 2.0, 1.75, 1.6, 1.45, 1.3, 1.18, 1.1, 1.05, 1.02, 1.01, 1.004].map(away => ({ sheet: [-away, 0] }))
+const W_LABEL = { sheet: [-3.2, 0], shift: [0, 1.1] }
 
 shot('stretch', () => {
   const start = now()
@@ -170,7 +140,7 @@ shot('stretch', () => {
     draw({ kind: 'line', points: W_LINE, smooth: true, arrow: 'end', color: W, width: 0.0065, draw: 0.8, fade: 0.4 }, end - now())
   })
   // Its name stands beside the wall once the well has nearly settled
-  at(hypothesis + 1.5, () => { caption('W', end - now(), { at: W_LABEL, size: 0.05, font: 'unbounded', color: W, fade: 0.4 }) })
+  at(hypothesis + 1.5, () => { caption('W', end - now(), { at: W_LABEL, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' }) })
   wait(end - start)
 })
 

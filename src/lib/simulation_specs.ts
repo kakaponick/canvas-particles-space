@@ -299,17 +299,7 @@ export const SIMULATION_SETTING_SPECS = {
     cameraMoveRight: spoken(spec('Move Right', -100, 100, 0.1, radii(1), 'Camera moves right, in hole radii', { mode: '3d' }), 'Camera Move Right'),
     cameraMoveUp: spoken(spec('Move Up', -100, 100, 0.1, radii(1), 'Camera moves up, in hole radii', { mode: '3d' }), 'Camera Move Up'),
     cameraMoveIn: spoken(spec('Move In', -100, 100, 0.1, radii(1), 'Camera moves toward the hole, in radii', { mode: '3d' }), 'Camera Move In'),
-    threeDEndFade: spoken(spec('Column Ends', 0, 0.5, 0.01, share(0), 'Fade at the column\'s ends, % of depth', { mode: '3d' }), '3D Column End Fade'),
-    threeDFrontDepth: curved(spoken(spec('Front Depth', 0, 20, 0.1, radii(1), 'Depth the lens takes over, in hole radii'), '3D Front Depth'), 2),
-    threeDFrontCurve: curved(spoken(spec('Front Curve', 0.2, 5, 0.05, plain(2), 'Higher: the lens takes the band later', { real: 1, gate: ['threeDFrontDepth'] }), '3D Front Curve'), 2),
-    threeDImage: spoken(spec('Ray Image', 0, 1, 0.01, share(0), 'Matter seen where a hole\'s rays show it', { real: 1 }), '3D Ray Image'),
-    threeDImageReach: curved(spoken(spec('Image Reach', 0, 20, 0.1, radii(1), 'How far from a hole, in its radii', { gate: ['threeDImage'] }), '3D Image Reach'), 2),
-    threeDFrontReach: spoken(spec('Front Reach', 0, 8, 0.1, times(1), 'Nearer hole takes, in Einstein rings', { gate: ['companionSize'] }), '3D Front Reach'),
-    threeDFrontReachBare: spoken(spec('Bare Reach', 0, 8, 0.1, radii(1), 'Least reach, in shadow radii', { gate: ['companionSize'] }), '3D Bare Reach'),
-    threeDFrontLetGo: spoken(spec('Front Let Go', 1.05, 6, 0.05, times(2), 'Higher: the reach fades out slower', { gate: ['companionSize'] }), '3D Front Let Go'),
-    threeDFrontAdd: spoken(spec('Front Add', 0, 1, 0.01, share(0), 'Light in front added, not the brighter'), '3D Front Add'),
-    threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Waves move what is in front too', { real: 1 }), '3D Front Waves'),
-    threeDNearest: curved(spoken(spec('Nearest Pivot', 0.01, 1, 0.01, share(0), 'Nearest the 3D camera circles, % of depth'), '3D Nearest Pivot'), 2)
+    threeDEndFade: spoken(spec('Column Ends', 0, 0.5, 0.01, share(0), 'Fade at the column\'s ends, % of depth', { mode: '3d' }), '3D Column End Fade')
   }),
   ...within('particles', {
     numParticles: curved(spoken(spec('Count', 500, 200000, 500, count, 'How many particles fly at once', { gate: ['fieldEnabled'] }), 'Particle Count'), 3),
@@ -410,7 +400,13 @@ export const SIMULATION_SETTING_SPECS = {
     blackHoleX: spec('Position X', 0, 1, 0.01, share(0), 'Anchor, left to right; turns Follow off'),
     blackHoleY: spec('Position Y', 0, 1, 0.01, share(0), 'Anchor, top to bottom; turns Follow off'),
     whiteHole: spoken(spec('White Hole', 0, 1, 0.01, share(0), 'Shadow lit as a white hole; 0 = black'), 'White Hole Share'),
-    blackHoleFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its size the hole has grown to'), 'Black Hole Formed')
+    blackHoleFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its size the hole has grown to'), 'Black Hole Formed'),
+    threeDNearest: curved(spoken(spec('Nearest Pivot', 0.01, 1, 0.01, share(0), 'Nearest the hole may sit, % of depth'), 'Black Hole Nearest Pivot'), 2),
+    threeDFrontDepth: curved(spoken(spec('Front Depth', 0, 20, 0.1, radii(1), 'Depth the lens takes over, in hole radii'), 'Front Layer Depth'), 2),
+    threeDFrontCurve: curved(spoken(spec('Front Curve', 0.2, 5, 0.05, plain(2), 'Higher: the lens takes the band later', { real: 1, gate: ['threeDFrontDepth'] }), 'Front Layer Curve'), 2),
+    threeDFrontLetGo: spoken(spec('Front Let Go', 1.05, 6, 0.05, times(2), 'Higher: the reach fades out slower', { gate: ['companionSize|threeDImage'] }), 'Front Layer Let Go'),
+    threeDFrontAdd: spoken(spec('Front Add', 0, 1, 0.01, share(0), 'Light in front added, not the brighter'), 'Front Layer Add'),
+    threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Waves move what is in front too', { real: 1 }), 'Front Layer Waves')
   }),
   ...within('neutron-star', {
     neutronStar: spoken(spec('Neutron Star', 0, 2, 0.01, share(0), 'Star drawn in the hole\'s stead; 0 = none'), 'Neutron Star'),
@@ -469,6 +465,8 @@ export const SIMULATION_SETTING_SPECS = {
     companionLensDepth: curved(spoken(spec('Lens Through', 0, 20, 0.1, times(1), 'Far hole bent by the near one, × real', { real: 1, gate: ['companionSize', 'lensingEnabled'] }), 'Pair Lens Through'), 2),
     companionHideDepth: curved(spoken(spec('Hide Depth', 0.05, 10, 0.05, times(2), 'Depth gap where a shadow hides the ring', { gate: ['companionSize'] }), 'Pair Hide Depth'), 3),
     companionWaveLens: curved(spoken(spec('Wave Through', 0, 20, 0.1, times(1), 'Waves bent by the nearer hole, × real', { real: 1, gate: ['companionSize'] }), 'Pair Wave Through Lens'), 2),
+    threeDFrontReach: spoken(spec('Front Reach', 0, 8, 0.1, times(1), 'Nearer hole takes, in Einstein rings', { gate: ['companionSize'] }), 'Pair Front Reach'),
+    threeDFrontReachBare: spoken(spec('Bare Reach', 0, 8, 0.1, radii(1), 'Least reach, in shadow radii', { gate: ['companionSize'] }), 'Pair Bare Reach'),
     loneTilt: spoken(spec('Lone Ring Tilt', 0, 180, 1, deg(0), 'Plane a hole alone rings in; 0° = facing', { gate: ['ringing'] }), 'Lone Hole Ring Tilt'),
     loneNode: spoken(spec('Lone Ring Toward', -180, 180, 1, deg(0), 'Edge tipped away; 0° = top · 90° = left', { gate: ['ringing', 'loneTilt'] }), 'Lone Hole Ring Tilt Toward')
   }),
@@ -512,7 +510,9 @@ export const SIMULATION_SETTING_SPECS = {
     lensingMaxBend: curved(spec('Fold Limit', 1, 256, 1, plain(0), 'Higher: more nested rings in the lens', { gate: ['lensingEnabled', '!lensingTraced'] }), 2),
     lensingCore: spec('Core', 0, 2, 0.05, times(2), 'Higher: more detail inside the ring', { gate: ['lensingEnabled', '!lensingTraced'] }),
     lensingAbsorption: curved(spec('Light Absorption', 0, 5, 0.05, plain(2), 'Dark zone around the shadow; 0 = none', { real: 0, gate: ['lensingEnabled'] }), 2),
-    lensingFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its strength the lens has', { gate: ['lensingEnabled'] }), 'Lens Formed')
+    lensingFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its strength the lens has', { gate: ['lensingEnabled'] }), 'Lens Formed'),
+    threeDImage: spoken(spec('Ray Image', 0, 1, 0.01, share(0), 'Matter seen where a hole\'s rays show it', { real: 1, gate: ['lensingEnabled'] }), 'Lens Ray Image'),
+    threeDImageReach: curved(spoken(spec('Image Reach', 0, 20, 0.1, radii(1), 'How far from a hole, in its radii', { gate: ['threeDImage', 'lensingEnabled'] }), 'Lens Image Reach'), 2)
   }),
   ...within('orbiting-stars', {
     orbitCount: spoken(spec('Count', 0, MAX_ORBITERS, 1, count, 'Stars in orbit around the hole; 0 = none'), 'Orbiting Star Count'),

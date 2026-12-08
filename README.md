@@ -103,8 +103,10 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   motion speed does not depend on the frame rate) and FPS Counter
 - **3D View**: the ON/OFF switch at the head of the section. The field becomes a column of particles flowing
   through space past the black hole, stepped with gravity along the true distance, and a camera circles the
-  hole: **Orbit Angle** around it, **Elevation** above or below it, **Auto Orbit** in degrees a second. Straight
-  on it looks like the flat mode, and the camera eases between the two in about a second. The shadow, ring and
+  hole: **Orbit Angle** around it, **Elevation** above or below it, **Auto Orbit** in degrees a second. With 3D
+  off the scene is this camera at rest, straight on, so the switch there changes nothing; elsewhere it is a cut.
+  The section holds only what 3D reads: what stands in front of the holes is the Black Hole's, matter drawn where
+  the rays show it the lens's. The shadow, ring and
   lens look the same from every side, as a non-rotating hole's do; the orbiting stars, the second black hole, the
   sky and the space sheet turn with the camera (the sheet fades out as the camera comes level with it)
 - **Particles**: the field (**Count**, 500-200 000; 24 000 by default, 12 000 on screens narrower than 768 px),

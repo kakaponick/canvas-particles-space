@@ -10,6 +10,9 @@
 film({
   size: '1080p', fps: 60, seed: 7, warmup: 4,
   settings: {
+    // It opens with 3D off, the camera at rest straight down the flight: the page's own 3D view, 40 degrees
+    // round, would show the column from the side before the caption says the scene reads flat
+    threeD: false, cameraYaw: 0, cameraPitch: 0,
     blackHoleSize: 7, starsBrightness: 1.8, starDensity: 0.2, nebula: 0.45, nebulaScale: 300,
     numParticles: 40000, baseSpeed: 3.5, baseBrightness: 1.6
   }
@@ -42,8 +45,8 @@ shot('along the flight', () => {
 
 shot('off the axis', () => {
   // The same flight is a column of matter, and the hole stands in the middle of it: 3D comes on with the
-  // camera at rest, where the flat view is, and it steps off the axis over five seconds
-  set({ cameraYaw: 0, cameraPitch: 0, threeD: true })
+  // camera at rest, where the view with 3D off is, and it steps off the axis over five seconds
+  set({ threeD: true })
   say('Камера сходит с оси: полёт оказывается колонной, а дыра стоит внутри неё', () => { to({ cameraYaw: 82, cameraPitch: 12 }, 5); wait(3) })
 })
 

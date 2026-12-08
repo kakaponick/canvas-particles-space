@@ -1245,7 +1245,13 @@ straight-on (section 11).
   plane is lifted toward a camera looking down the flight by `gridDepth` radii (`gridLift` of it), and the
   funnel runs down to the shadow, its throat the shadow's edge, where the sheet ends from any side. Its
   lines stay put while the hole moves across it. With 3D off the camera at rest sees it turned about the
-  hole by `gridTilt`; in 3D the scene's camera sees it (section 11).
+  hole by `gridTilt`; in 3D the scene's camera sees it (section 11). That camera stands half the frame's
+  long side from the hole (its focal length), so the flat of a deep well, `gridDepth` radii nearer it, is
+  drawn larger than the hole's own radii: at `blackHoleSize` 8 and `gridDepth` 6 on a 16:9 frame, seen
+  from above, a ring of the sheet 4 radii out stands 7.6 hole radii from the hole's middle, and one 2.5
+  radii out 4.4. A drawing laid on the
+  sheet by a film's sheet or space places is sized by the sheet's radii and checked in a still at the shot's
+  depth.
 - The dent is gravitational time dilation, and a caption can say so: a place is lowered by how much time
   is slowed where the light seen at that distance passed closest to the hole. Far away the sheet is flat;
   at the shadow's edge it is `gridDepth` deep and ends.

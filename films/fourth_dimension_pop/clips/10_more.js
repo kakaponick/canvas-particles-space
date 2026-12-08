@@ -117,40 +117,7 @@ film({
 })
 chapter('10', 'WHAT ELSE WOULD IT EXPLAIN?')
 
-// Where a point of the sheet stands on the screen, from the hole in hole radii (the sums of
-// films/fourth_dimension/clips/02_well.js). `level` takes the point off the surface to a share of the well's depth:
-// 0 the flat sheet, 1 the bottom, past 1 below it
-const LONG = 1920
-const SHORT = 1080
-const dent = (away, edge) => {
-  const x = away > edge ? edge / away : 1
-  return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
-}
-function laySheet (tilt, radii, holeY, size = 8) {
-  const SHADOW = size / 100 * SHORT
-  const distance = 2.5 * LONG
-  const sin = Math.sin(tilt * Math.PI / 180)
-  const cos = Math.cos(tilt * Math.PI / 180)
-  const down = (holeY - 0.5) * SHORT
-  let throat = SHADOW
-  let depth = 0
-  let away = 0
-  for (let round = 0; round < 3; round++) {
-    depth = radii * throat
-    away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
-    if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
-  }
-  return (across, toward, level) => {
-    const x = across * throat
-    const y = toward * throat + away
-    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
-    const scale = distance / (distance + deep * cos - y * sin)
-    return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
-  }
-}
 const part = value => +value.toFixed(4)
-const onScreen = ([x, y]) => ({ hole: [part(x), part(y)] })
-const side = laySheet(TILT, DEPTH, HOLE_Y)
 // Goes through black to the next picture: the shapes of the last one end before it
 const dip = change => {
   to({ fade: 1 }, 0.5)
@@ -167,15 +134,16 @@ shot('others', () => {
   const spoken = say('others')
   const end = start + spoken + 0.6
   status('idea', spoken + 0.4)
-  // W, the well's depth, down its middle
+  // W, the well's depth, down its middle: in the space round the hole, from just under the flat sheet's
+  // height (z = DEPTH, the hole at the well's bottom) to near the bottom
   at(start + 0.2, () => {
-    draw({ kind: 'line', points: [onScreen(side(0, 0, 0.05)), onScreen(side(0, 0, 0.85))], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
-    caption('W', end - now(), { at: onScreen(side(0.6, 0, 0.45)), size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
+    draw({ kind: 'line', points: [{ space: [0, 0, part(DEPTH * 0.95)] }, { space: [0, 0, part(DEPTH * 0.15)] }], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
+    caption('W', end - now(), { at: { space: [0.6, 0, part(DEPTH * 0.55)] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
   })
   // "a few other puzzles": named down the left, one after another
   PUZZLES.forEach((text, row) => {
     at(start + heard('others', 'puzzles', 0.6) + row * 0.35, () => {
-      caption(text, end - now(), { at: listAt(row), anchor: 'left', size: 0.032, font: 'unbounded', color: SOFT, fade: 0.4 })
+      caption(text, end - now(), { at: listAt(row), anchor: 'left', size: 0.032, font: 'unbounded', color: SOFT, fade: 0.4, plate: 'auto' })
     })
   })
   wait(spoken + 0.6)
@@ -504,14 +472,10 @@ shot('grows', () => {
 })
 
 // The flat sheet as one slice of something that grows along W: the same patch of it drawn where it would be
-// later, further along W and wider, the corners joined, W down the middle. The sums of the sheet laid flat
-// (no well): a point of the plane lifted `level` hole radii down along W
-const flat = laySheet(FLAT_TILT, 0, 0.5, SPECK)
-const flatAt = (x, y, down) => {
-  const [sx, sy] = flat(x * SCALE, y * SCALE, 0)
-  // Down along W: the flat camera sees it as the depth of a well, sin of the tilt of it straight down the frame
-  return [sx, sy - down * SCALE * Math.sin(FLAT_TILT * Math.PI / 180)]
-}
+// later, further along W and wider, the corners joined, W down the middle. A point of the plane (x across, y
+// toward the camera, in size-8 radii) taken `down` size-8 radii down along W, the way a well goes, in the
+// space round the hole: the sheet lies flat at the hole's middle, so that is z below it in the speck's radii
+const flatAt = (x, y, down) => ({ space: [part(x * SCALE), part(-y * SCALE), part(-down * SCALE)] })
 
 shot('growsw', () => {
   const start = now()
@@ -524,18 +488,18 @@ shot('growsw', () => {
   at(start + heard('growsw', 'somewhere', 0.3) - 0.3, () => {
     slices.forEach(([down, wide], index) => {
       at(now() + index * 0.5, () => {
-        const points = corners.map(([x, y]) => onScreen(flatAt(x * PATCH * wide, y * PATCH * wide, down)))
+        const points = corners.map(([x, y]) => flatAt(x * PATCH * wide, y * PATCH * wide, down))
         draw({ kind: 'line', points, close: true, color: index ? W : INK, width: index ? 0.0025 : 0.003, ...(index ? { dash: true } : {}), draw: 0.5, fade: 0.4 }, end - now())
       })
     })
     for (const [x, y] of corners) {
       const [last, wide] = slices[slices.length - 1].slice(0, 2)
-      draw({ kind: 'line', points: [onScreen(flatAt(x * PATCH, y * PATCH, 0)), onScreen(flatAt(x * PATCH * wide, y * PATCH * wide, last))], color: W, width: 0.0016, opacity: 0.6, draw: 1, fade: 0.4 }, end - now())
+      draw({ kind: 'line', points: [flatAt(x * PATCH, y * PATCH, 0), flatAt(x * PATCH * wide, y * PATCH * wide, last)], color: W, width: 0.0016, opacity: 0.6, draw: 1, fade: 0.4 }, end - now())
     }
   })
   at(start + heard('growsw', 'stretching', 0.62) - 0.2, () => {
-    draw({ kind: 'line', points: [onScreen(flatAt(0, 0, 0.2)), onScreen(flatAt(0, 0, 2.4))], arrow: 'end', color: W, width: 0.006, draw: 0.5, fade: 0.4 }, end - now())
-    caption('W', end - now(), { at: onScreen(flatAt(0.8, 0, 1.6)), size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
+    draw({ kind: 'line', points: [flatAt(0, 0, 0.2), flatAt(0, 0, 2.4)], arrow: 'end', color: W, width: 0.006, draw: 0.5, fade: 0.4 }, end - now())
+    caption('W', end - now(), { at: flatAt(0.8, 0, 1.6), size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.4 })
     keep('The sheet would grow *{along W}.', end - now())
   })
   wait(spoken + 0.6)
@@ -559,7 +523,6 @@ const GROWN = 8 / DISC_SIZE
 // A galaxy dents the sheet into a shallow dish, not a black hole's throat: at depth 3 (size-8 radii) the throat
 // hung under the disc and its core sat at the bottom like a ball below the galaxy (the operator's note)
 const DISC_DEPTH = 1.2
-const disc = laySheet(DISC_TILT, DISC_DEPTH * GROWN, DISC_Y, DISC_SIZE)
 dip(() => {
   set({
     blackHoleSize: DISC_SIZE,
@@ -634,14 +597,17 @@ shot('missingw', () => {
   const end = start + spoken + 0.6
   const lasts = end + long('reading') + 0.6 - start
   status('idea', spoken + 0.4)
-  // A faint mass under the well, off the sheet, along W: dashed, since nobody has seen it
-  // under the hole on the frame, clear of the disc's near edge, whatever the dish's depth
-  const below = [disc(0, 0, 1)[0], disc(0, 0, 1)[1] - 2.8 * GROWN]
+  // A faint mass under the well, off the sheet, along W: dashed, since nobody has seen it. It hangs in the
+  // space round the hole, 2.9 size-8 radii down from the dish's bottom, where the hole is, which at DISC_TILT
+  // stands it under the hole on the frame, clear of the disc's near edge; the arrow and the name are drawn
+  // from it on the frame
+  const below = { space: [0, 0, part(-2.9 * GROWN)] }
   const MASS = 0.8 * GROWN
+  const fromMass = shift => ({ ...below, shift: shift.map(part) })
   at(start + heard('missingw', 'mass', 0.4) - 0.2, () => {
-    draw({ kind: 'circle', center: onScreen(below), radius: MASS, fill: W, fillOpacity: 0.14, color: W, width: 0.0022, dash: true, glow: 0.02, draw: 0.8, fade: 0.6 }, lasts - (now() - start))
-    draw({ kind: 'line', points: [onScreen([below[0], below[1] + 2.4 * GROWN]), onScreen([below[0], below[1] + MASS + 0.08 * GROWN])], arrow: 'end', color: W, width: 0.005, draw: 0.5, fade: 0.4 }, lasts - (now() - start))
-    caption('W', lasts - (now() - start), { at: onScreen([below[0] + 1.6 * GROWN, below[1] + 1.4 * GROWN]), size: 0.05, font: 'unbounded', color: W, fade: 0.4 })
+    draw({ kind: 'circle', center: below, radius: MASS, fill: W, fillOpacity: 0.14, color: W, width: 0.0022, dash: true, glow: 0.02, draw: 0.8, fade: 0.6 }, lasts - (now() - start))
+    draw({ kind: 'line', points: [fromMass([0, 2.4 * GROWN]), fromMass([0, MASS + 0.08 * GROWN])], arrow: 'end', color: W, width: 0.005, draw: 0.5, fade: 0.4 }, lasts - (now() - start))
+    caption('W', lasts - (now() - start), { at: fromMass([1.6 * GROWN, 1.4 * GROWN]), size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 'auto' })
   })
   at(start + heard('missingw', 'look', 0.85) - 0.6, () => {
     keep('Some of the missing mass along *{W}, out of sight?', end - now())

@@ -51,7 +51,9 @@ leaves the page black; after such a git step, call `live` again rather than trus
    if it is not up, and shows `?live=<film>` there. Master moves every half hour or so: before each call,
    stash, `git rebase master`, `git stash pop`, and `pnpm build` when `src/` moved.
 3. Then the agent's own stills, chained after the screen with `&&`, never `;`, so none renders while the
-   screen still shows the last clip. The report says what it put on the screen.
+   screen still shows the last clip; the screen's own call stands before the `&&` unpiped, since
+   `screen.mjs live ... | tail -1` hands on the exit of `tail`, and a refusal (a worktree behind master)
+   lets the stills run. The report says what it put on the screen.
 4. The dev server runs until the worktree goes; `node scripts/worktree.mjs drop` stops it.
    `node scripts/screen.mjs status` lists what the screen shows and the servers it knows.
 

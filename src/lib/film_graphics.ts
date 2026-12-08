@@ -343,7 +343,8 @@ export function drawGraphics (
     }
 
     if (graphic.kind === 'line') {
-      const path = sheet && graphic.points.every(point => point.anchor === 'sheet')
+      // A place with a shift is a drawing standing at it on the frame, which the sheet's own path would lose
+      const path = sheet && graphic.points.every(point => point.anchor === 'sheet' && !point.shift)
         ? onSheet(graphic.points as FilmPoint[], graphic.smooth, graphic.close, read, at)
         : onFrame(graphic.points.map(at), graphic.smooth, graphic.close)
       if (path) {

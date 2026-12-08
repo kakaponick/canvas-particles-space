@@ -56,7 +56,7 @@ const leave = () => { to({ fade: 1 }, LEAVE) }
 // ---- end of the kit ----
 
 // The sheet as chapter 05 leaves it: seen from the side, the well deep under the mass, the matter on it
-// whirling down. The flat mode draws the sheet; the camera is its tilt
+// whirling down. With 3D off the camera at rest, turned round the hole by the sheet's tilt, sees it
 const GRID = '#4de3ff'
 // The matter on the sheet is chapter 05's: flow A laid on the sheet, born 2 to 7 radii out round the mouth
 // and winding down into the well (the field laid on the sheet draws no matter there since the engine's
@@ -75,7 +75,7 @@ film({
   fps: 60,
   seed: 6,
   settings: {
-    // The flat mode: the sheet's camera is gridTilt, which works only there
+    // 3D off: gridTilt turns the camera at rest round the hole to see the sheet, and works only there
     threeD: false,
     blackHoleSize: 8,
     fieldEnabled: false,
@@ -123,7 +123,7 @@ film({
     // The flow lies on the sheet
     gridRide: 1,
     blackHoleY: 0.7,
-    // "round" circles the hole in 3D: straight on, where it starts, the 3D camera sees what the flat mode does
+    // "round" circles the hole in 3D: straight on, where it starts, the 3D camera is the camera at rest
     cameraYaw: 0,
     cameraPitch: 0,
     ringBrightness: 0,
@@ -135,54 +135,36 @@ film({
 // ring, which would edge the ball, is hidden
 chapter('06', 'LOOK FROM ABOVE')
 
-// Where a point of the sheet stands on the screen, from the hole in hole radii (the sums of
-// films/fourth_dimension/clips/02_well.js), for the sheet seen from straight above
-const LONG = 1920
-const SHORT = 1080
-const SHADOW = 0.08 * SHORT
+// How deep the sheet lies at a distance from the hole, as a share of its depth at the shadow's edge: the
+// scene's dent() of the well of slowed time (space_grid.ts), for the surface's own length in "cells"
 const dent = (away, edge) => {
   const x = away > edge ? edge / away : 1
   return (1 - Math.sqrt(Math.max(1 - x / (3 * Math.cos(Math.acos(-x) / 3)), 0))) * 2.3660254
 }
-function laySheet (tilt, radii, holeY) {
-  const distance = 2.5 * LONG
-  const sin = Math.sin(tilt * Math.PI / 180)
-  const cos = Math.cos(tilt * Math.PI / 180)
-  const down = (holeY - 0.5) * SHORT
-  let throat = SHADOW
-  let depth = 0
-  let away = 0
-  for (let round = 0; round < 3; round++) {
-    depth = radii * throat
-    away = (down * (distance + depth * cos) - distance * depth * sin) / Math.max(distance * cos + down * sin, distance * 0.05)
-    if (round < 2) throat = SHADOW * Math.max(distance + depth * cos - away * sin, distance * 0.05) / distance
-  }
-  return (across, toward, level) => {
-    const x = across * throat
-    const y = toward * throat + away
-    const deep = depth * (level ?? dent(Math.hypot(x, toward * throat), throat))
-    const scale = distance / (distance + deep * cos - y * sin)
-    return [x * scale / SHADOW, (down - (y * cos + deep * sin) * scale) / SHADOW]
-  }
-}
 const DEPTH = 4
-const above = laySheet(0, DEPTH, 0.5)
 const part = value => +value.toFixed(4)
-// A point of the sheet at a radius and an angle, on the screen
-const onTop = (radius, angle) => {
-  const [x, y] = above(radius * Math.cos(angle), radius * Math.sin(angle))
-  return { hole: [part(x), part(y)] }
+// A point of the sheet at a radius and an angle in degrees, x to the right and y away from the camera at
+// rest; it sinks into the well as the surface does, at any tilt
+const onSheet = (radius, degrees) => {
+  const turn = degrees * Math.PI / 180
+  return { sheet: [part(radius * Math.cos(turn)), part(radius * Math.sin(turn))] }
 }
+const arc = (radius, from, to, count) => Array.from({ length: count + 1 }, (_, index) => onSheet(radius, from + (to - from) * index / count))
+// A ring of the sheet at a radius, closed
+const ring = radius => arc(radius, 0, 355, 71)
 
 const ASPECT = 9 / 16
 
 const RISE = 4
 // Two steps of the well that the circles pick out, far enough apart that W between them reads as an arrow
-// (3.2 and 2.4 drew it tiny, review 3:47), and the rim the arrows of the last line start from: from 3.9 the
-// lowest arrow's tail nearly touched the caption at the foot of the frame (review 5, 34.5 to 36.4 s)
-const R_OUT = 4.6
-const R_IN = 2.5
-const RIM = 3.5
+// (3.2 and 2.4 drew it tiny, review 3:47), and the rim the arrows of the last line start from. From above,
+// the flat of the sheet stands DEPTH radii nearer the camera than the hole and is drawn larger, about 1.4
+// times at these radii: the outer circle at 3.7 is 5.4 hole radii across the frame, where 4.6 ran off its
+// top and bottom, and the lowest arrow from 2.7 ends clear of the caption at the foot, where 3.5 ran through
+// it (as 3.9 nearly touched it in review 5, 34.5 to 36.4 s)
+const R_OUT = 3.7
+const R_IN = 2.3
+const RIM = 2.7
 const FLYUP = Math.max(long('flyup') + 0.6, heard('flyup', 'up', 0.45) - 0.3 + RISE + 0.2)
 
 // The mass is the black hole with its ring, as in chapter 05: the textbook's flat yellow ball drawn over it
@@ -250,15 +232,14 @@ shot('same', () => {
   status('math', spoken + 0.4)
   // "A circle inside a circle": an outer and an inner ring of the well, W the way between them
   at(start + heard('same', 'circle', 0.22), () => {
-    draw({ kind: 'circle', center: { hole: [0, 0] }, radius: part(above(R_OUT, 0)[0]), color: INK, width: 0.004, draw: 0.8, fade: 0.4 }, end - now())
+    draw({ kind: 'line', close: true, smooth: true, points: ring(R_OUT), color: INK, width: 0.004, draw: 0.8, fade: 0.4 }, end - now())
   })
   at(start + heard('same', 'circle', 0.32), () => {
-    draw({ kind: 'circle', center: { hole: [0, 0] }, radius: part(above(R_IN, 0)[0]), color: INK, width: 0.004, draw: 0.6, fade: 0.4 }, end - now())
+    draw({ kind: 'line', close: true, smooth: true, points: ring(R_IN), color: INK, width: 0.004, draw: 0.6, fade: 0.4 }, end - now())
   })
   at(start + heard('same', 'w', 0.45), () => {
-    draw({ kind: 'line', points: [onTop(R_OUT, Math.PI), onTop(R_IN, Math.PI)], arrow: 'end', color: W, width: 0.008, draw: 0.6, fade: 0.4 }, end - now())
-    const [x] = above(-(R_OUT + R_IN) / 2, 0)
-    caption('W', end - now(), { at: { hole: [part(x), 0.9] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.5 })
+    draw({ kind: 'line', points: [onSheet(R_OUT, 180), onSheet(R_IN, 180)], arrow: 'end', color: W, width: 0.008, draw: 0.6, fade: 0.4 }, end - now())
+    caption('W', end - now(), { at: { ...onSheet((R_OUT + R_IN) / 2, 180), shift: [0, 0.9] }, size: 0.05, font: 'unbounded', color: W, fade: 0.4, plate: 0.5 })
   })
   // "The lamp and the wall again": chapter 03's rhyme, drawn small beside the picture on a dark card of its
   // own, so the spokes do not run through it (nearly opaque: at 0.82 the sheet showed through, review 4, 4:56).
@@ -324,8 +305,8 @@ shot('points', () => {
   })
   at(start + heard('points', 'points', 0.6), () => {
     for (let index = 0; index < 8; index++) {
-      const angle = index * Math.PI / 4
-      draw({ kind: 'line', points: [onTop(RIM, angle), onTop(EDGE + 0.3, angle)], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
+      const degrees = index * 45
+      draw({ kind: 'line', points: [onSheet(RIM, degrees), onSheet(EDGE + 0.3, degrees)], arrow: 'end', color: W, width: 0.006, draw: 0.6, fade: 0.4 }, end - now())
     }
   })
   at(start + heard('points', 'inward', 0.9) - 0.4, () => {
@@ -378,13 +359,6 @@ const RINGS = []
 for (let walked = 0; radiusAt(walked) < FAR - 0.5; walked += STEP) RINGS.push(radiusAt(walked))
 // The radius a share of the way along the surface from one radius to another
 const alongSurface = (from, to, share) => radiusAt(walkedTo(from) + surface(from, to) * share)
-// A point of the sheet at a radius and an angle in degrees, x to the right and y away from the flat camera; it
-// sinks into the well as the surface does, at any tilt
-const onSheet = (radius, degrees) => {
-  const turn = degrees * Math.PI / 180
-  return { sheet: [part(radius * Math.cos(turn)), part(radius * Math.sin(turn))] }
-}
-const arc = (radius, from, to, count) => Array.from({ length: count + 1 }, (_, index) => onSheet(radius, from + (to - from) * index / count))
 // The two cells, as on the slide: between the spokes at 165 and 180 degrees, left of the hole; the wide one near
 // the rim, the thin one near the middle (rings by their number out from the shadow's edge)
 const SECTOR = [165, 180]
@@ -412,10 +386,9 @@ const rulerOf = ({ inner }) => {
 // How the camera sees the cells while "Walk down into the well": the sheet tipped nearly edge on, so the wall the
 // thin cell lies on stands almost upright, sin 76 = 0.97 of its length, and zoomed in about the hole, so the two
 // rulers are about 80 px long instead of 45 (zoom 1, the first still) and both cells stay in the frame.
-// Measured by the sheet's sums (laySheet, and the surface integrated in 20000 steps): along the surface the cells
-// are 0.5080 and 0.5078 radii, 0.04% apart; seen from above the green one is 0.163 radii across against the red
-// one's 0.545 (a third), tipped to 76 degrees 0.491 against 0.520 (94%: the wall's last 3% and the camera's
-// perspective)
+// Measured by the surface integrated in 20000 steps: along the surface the cells are 0.5080 and 0.5078 radii,
+// 0.04% apart; seen from above the green one is a small sliver on the throat's wall and the red one a wide
+// cell on the flat, and tipped to 76 degrees the two rulers stand about as long
 const SIDE_TILT = 76
 const SIDE_Y = 0.72
 const SIDE_ZOOM = 1.8
@@ -494,7 +467,7 @@ shot('round', () => {
     set({ lensingEnabled: true, ringFormed: 1 })
     to({ lensingRadius: 2.5, ringBrightness: 2 }, 1.5)
   })
-  // and the camera goes round it in 3D, straight on at first, where it sees what the flat mode saw: over and
+  // and the camera goes round it in 3D, straight on at first, where it is the camera at rest: over and
   // past the side and under, the shadow and its ring stay round
   const turns = lit + 1
   at(turns, () => {
@@ -522,14 +495,15 @@ shot('round', () => {
     draw({ kind: 'circle', center: ['cx', 'cy'], radius: 0.01, fill: GOLD, color: GOLD, width: 0, fade: 0.4, values: { cx: xs, cy: ys } }, seconds)
     caption('the camera', seconds, { at: [centre[0], centre[1] + ring + 0.04], size: 0.022, font: 'unbounded', color: SOFT, fade: 0.4 })
   })
-  // "looking straight down the well": the well's rings from above laid round the shadow, round from every side too
+  // "looking straight down the well": the well's rings from above laid round the shadow on the frame, each at
+  // its radius, round from every side too, whichever way the camera has gone round
   const down = Math.max(start + heard('round', 'looking', 0.72) - 0.3, reading + 1)
   at(Math.max(start + heard('round', 'round', 0.2), turns + 0.6), () => {
     caption('round from every side', down - now(), { at: [0.5, 0.12], size: 0.04, font: 'unbounded', color: INK, fade: 0.4 })
   })
   at(down, () => {
     for (const radius of RINGS.slice(3, 11)) {
-      draw({ kind: 'circle', center: { hole: [0, 0] }, radius: part(above(radius, 0)[0]), color: GRID, width: 0.0014, opacity: 0.55, draw: 0.8, fade: 0.4 }, end - now())
+      draw({ kind: 'circle', center: { hole: [0, 0] }, radius: part(radius), color: GRID, width: 0.0014, opacity: 0.55, draw: 0.8, fade: 0.4 }, end - now())
     }
     keep('From any side, we would be looking *{down the well}.', end - now())
   })
