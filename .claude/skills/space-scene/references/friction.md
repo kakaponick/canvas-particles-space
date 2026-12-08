@@ -513,18 +513,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Cause: the integrated card is the one Windows lists on this machine now ("The pass bench read 0.0 for
   every pass", below), and a WebGL call returns when its command is queued, not when it is drawn; only a
   read of the pixels waits.
-- Now: the one pass that writes every pixel can be timed by reading back. A copy of `pass_timer.js` in
-  which the composite's draw is `readPixels` of one pixel, the draw eight times over (it changes nothing
-  the second time), `readPixels` again, by `performance.now()`; a copy of `bench.mjs` loads it in place of
-  the timer and prints as before. It tells nothing of a pass that moves state (the step) or adds light (the
-  stamp). Two things made its rounds worth little (`docs/frame_cost.md`, "Names for the packed uniforms"):
+- Now: the one pass that writes every pixel is timed by reading back: `bench.mjs passes --readback 8`
+  reads one pixel, draws the composite eight times over (it changes nothing the second time), reads the
+  pixel again, by `performance.now()`, and prints every other pass "untimed". It tells nothing of a pass
+  that moves state (the step: `step_pair.mjs`) or adds light (the stamp), nor of a frame that blooms or is
+  graded, whose composite goes into a texture. Two things made the first rounds, taken with copies of the
+  bench and the timer, worth little (`docs/frame_cost.md`, "Names for the packed uniforms"):
   the "after" build was frozen two commits before the change was finished, so its four rounds were of
   another build; and each run took a turn of its own, with another agent's job on the card between a
   control and its changed build, where the two rounds of the finished change read 1.8 times the control's
   with the same calls and the same shaders once the names are put back. So freeze the build after the last
   edit, check its commit, and name the builds several times in one turn (`passes a b a b a b`). Still
-  missing: the readback as a mode of the bench, and a card with a clock.
-- Where: `scripts/bench.mjs passes` (`openBrowser`), `scripts/pass_timer.js` (`timed`).
+  missing: a card with a clock.
+- Where: `scripts/bench.mjs passes` (`--readback`), `scripts/pass_timer.js` (`readTimed`).
 
 ### A text with a backslash written through a heredoc, again (2026-12-08)
 - Wanted / got: a splice script written with `cat > file <<'EOF'`, holding `replace(/\\r/g, '')` inside a
@@ -596,8 +597,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   Win32_VideoController`), so no flag could have found the RTX 3070. Still missing: the discrete card back
   in the machine, then Windows' graphics preference for the Chrome the bench starts (not tried: it is the
   operator's setting); and the stamp's time on a card with no clock, which nothing gives yet (the
-  composite's: by reading back, the entry "The composite's pass timed on a card whose clock answers
-  nothing").
+  composite's: `bench.mjs passes --readback 8`). On 2026-12-08 Windows still listed the AMD card alone
+  (`Get-PnpDevice -Class Display` names the RTX 3070 as not present).
 - Where: `scripts/bench.mjs passes` (`openBrowser`, `firstFrame`), `scripts/pass_timer.js`,
   `scripts/step_pair.mjs`.
 

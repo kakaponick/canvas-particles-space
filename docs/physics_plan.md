@@ -94,8 +94,8 @@ its date, by whoever receives it.
 
 ## Order
 
-A first: it changes no picture, needs no decision, and gives every later package its numbers. The
-cut that changes nothing (the first step of G6) next, before E and F edit the same file. Then
+The checks of A are in: `pnpm test`, `lab.mjs` and `measure()` give every package its numbers. The
+cut that changes nothing (the first step of G6) first, before E and F edit the same file. Then
 B, in any order. Packages that edit one file take turns; the rest run side by side.
 
 The step's cut is in: `field_step.ts` joins the shader from its parts (`src/lib/step_*.ts`), and its header
@@ -103,8 +103,6 @@ maps each function to its part. A row below that names `field_step.ts` edits the
 
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
-| **`a_checks.md`** | | | |
-| A4 | The angular momentum's sum on the running page; `space.measure()` has landed and nothing waits for this | a browser | none: `scripts/measure.mjs` reads it |
 | **`b_errors.md`** | | | |
 | B1 | The second hole's ring on the picture, under the default lens | D2 | `scene.ts`, `lens_trace.ts` |
 | B2 | A planet's surface is the main body's alone | A2 | `scene.ts`, `orbiters.ts` |

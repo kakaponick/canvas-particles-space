@@ -89,17 +89,12 @@ and the names of its own packed uniforms are in, and so are the names it waited 
   A line given a name is a line no driver has compiled: it lands once a browser has compiled the step.
 - **Done when.** `grep -nE "u_sheetWell2?\.[xyzw]" src/lib/step_*.ts` finds nothing, and `u_ride`'s numbers
   are named in one module.
-- **Not checked: needs a browser.** What the step's structs were landed without, each open until taken
-  (`docs/frame_cost.md`, "The step in parts", holds what was measured):
-  - the same bytes as the text of `7b8d564` in the two scenes of twelve that were not run once nature's
-    constants stood in the step: `node scripts/step_pair.mjs same <that text> --set
-    '{"threeD":false,"blast":1.5,"expansion":-0.05,"expansionRedshift":2}' --set
-    '{"orbitCount":64,"orbitSize":6,"orbitEccentricity":0.8,"orbitSpeed":5,"orbitTidal":20,"orbitTidalShare":0.3,"orbitClosest":1.5,"then":{"fieldOrbit":0.4}}'`;
-  - whether a `Stepped` handed to the loops costs the step's cold compile anything: it took longer than the
-    cut's text (`c62055e`) in 17 of 24 rounds, inside its spread in every session; ten rounds of
-    `step_pair.mjs compile` of the two texts on a quiet machine tell;
-  - the step's pass on the card's clock, `node scripts/bench.mjs passes <the cut's build> <this build>`
-    twice each on a disc in orbit, on the discrete card;
+- **Not measured on this machine.** What the step's structs cost its pass by the card's clock, `node
+  scripts/bench.mjs passes <the cut's build> <this build>` twice each on a disc in orbit: it needs the
+  discrete card, and on 08.12.2026 Windows listed the integrated one alone, whose clock answers no query
+  (`Get-PnpDevice -Class Display` names the RTX 3070 not present). By the page's clock the two texts' steps
+  stand inside each other's spread, and the rest of what the structs landed without is measured
+  (`docs/frame_cost.md`, "The step in parts").
 
 ### G5. What is a show leaves the laws
 
@@ -173,14 +168,6 @@ Sources: light 1.7; registry 10.
     vectors that are one thing throughout.
   - `grep -rnE "u_(sheet|flash)[A-Za-z0-9]*\.[xyzw]" src/lib` finds `field_step.ts` and the step's parts
     alone, or nothing once G4 has named the step's.
-  - The composite's pass is no slower with its uniforms named than it was with their letters. Not checked:
-    needs a browser. The rounds taken before browsers were closed to agents do not settle it
-    (`docs/frame_cost.md`, "Names for the packed uniforms"): four of an earlier build of the names read
-    it level with the control, two of the build that landed read it 1.8 times the control's, on a card
-    other agents' jobs shared, and no round was taken after. What says the card's work is the same: its
-    calls (`gl_calls.mjs`, the same lines as master's) and its shaders once the preprocessor has put the
-    letters back. Take master's build and the build before the names in one turn of the bench, each
-    named three times.
 
 ### G8. One text for a law
 

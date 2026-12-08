@@ -2,8 +2,17 @@
 // script into the page before its own, so every WebGL2 call goes through it: each draw is timed with a
 // query of EXT_disjoint_timer_query_webgl2 and added up under its pass's name. The page is not changed, and
 // a build is measured as it is.
+//
+// On a card whose clock answers no query, bench.mjs passes --readback <n> sets window.passTimerReadback
+// before this script runs, and the composite's draw onto the screen is timed by the page's clock instead:
+// one pixel read back, which waits for every draw before it, the draw made n times, the pixel read again.
+// Drawing the composite again changes nothing on the screen, so the n draws are n of the same pass; every
+// other pass moves state or adds light when drawn twice, and is counted, not timed. The time holds the
+// read's own wait for the card, a tenth of a millisecond or so, over n: it compares builds, not passes.
 (() => {
   const P = WebGL2RenderingContext.prototype
+  const readback = Math.max(Math.round(Number(window.passTimerReadback) || 0), 0)
+  const pixel = new Uint8Array(4)
   // A pass is known by a word only its program's shaders hold; one that matches none is named by its number
   // and its first attribute
   const PASSES = [
@@ -86,7 +95,25 @@
     return state.framebuffer && twoTargets.has(state.framebuffer) ? name + ', 2 targets' : name
   }
 
+  // A draw timed by reading back (--readback): the composite onto the screen alone
+  function readTimed (gl, size, draw) {
+    const name = passName()
+    const pass = passes[name] ?? (passes[name] = { nanoseconds: 0, answered: 0, draws: 0, size: 0 })
+    pass.draws++
+    pass.size += size
+    if (timing || state.framebuffer !== null || name !== 'composite') return draw()
+    timing = true
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    const start = performance.now()
+    for (let i = 0; i < readback; i++) draw()
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+    pass.nanoseconds += (performance.now() - start) * 1e6 / readback
+    pass.answered++
+    timing = false
+  }
+
   function timed (gl, size, draw) {
+    if (readback > 0) return readTimed(gl, size, draw)
     if (ext === undefined) ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
     context = gl
     if (!ext || timing) return draw()
@@ -165,7 +192,7 @@
     },
     // timer: whether the card's clock can be read; jumps: how often it lost its place (a run with any is void)
     read () {
-      return JSON.stringify({ timer: Boolean(ext), ticks, jumps, passes, uniforms })
+      return JSON.stringify({ timer: Boolean(ext) || readback > 0, readback, ticks, jumps, passes, uniforms })
     }
   }
 })()

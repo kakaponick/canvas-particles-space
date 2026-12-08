@@ -189,15 +189,20 @@ globals: `main` hands a loop a `Stepped` to fill and hands it on to `rebirth` or
 frame found goes to the loop as a `Gas`, and a law of light is handed the shift it adds to. The step is to
 write what it wrote, and does (`node scripts/step_pair.mjs same <master's text>`, a scene to every loop
 and both modes): the same bytes as master's text in twelve scenes, 615 648 000 floats over 1 166 steps,
-before nature's constants took their names in the step (`48b927d`), and with them in ten of the twelve,
-507 936 000 floats over 962 steps. Not checked with the constants in, needs a browser: the two scenes left,
-a flat blast in shrinking space and a torn star's debris.
+before nature's constants took their names in the step (`48b927d`), and with them in all twelve: ten
+before the browser was closed to agents, 507 936 000 floats over 962 steps, and the two left on 08.12.2026
+at 19:52 MSK, a flat blast in shrinking space and a torn star's debris, 63 888 000 floats over 121 steps
+and 66 000 000 over 125 (`node scripts/step_pair.mjs same <the text of 7b8d564> --dist <the build of
+e80a0e8>`, the two scenes of G4; the landed step's text is master's still, but for `RIDE_GLSL`'s row).
+There a step of the landed text took 0.962 and 1.000 of the other's, 2.1 to 2.6 ms at 24 000 particles.
 
-Every number here was taken on 2026-12-07 and 2026-12-08, before the operator's word that no subagent
-drives a browser; no round was taken after it. The card was the machine's integrated one (AMD Radeon,
-Chrome on ANGLE's D3D11), beside up to ten other agents' builds. `node scripts/bench.mjs passes` read 0.0
-for every pass there (friction.md, "The pass bench read 0.0 for every pass"), so the step's microseconds
-on the card are not here: not checked, needs a browser on the discrete card.
+The numbers below were taken on 2026-12-07 and 2026-12-08, before the operator's word that no subagent
+drives a browser, but for the last session of the compile, taken once that word was lifted. The card was
+the machine's integrated one (AMD Radeon, Chrome on ANGLE's D3D11), beside up to ten other agents' builds.
+`node scripts/bench.mjs passes` read 0.0 for every pass there (friction.md, "The pass bench read 0.0 for
+every pass"), so the step's microseconds on the card's clock are not here, and cannot be read on this
+machine: on 2026-12-08 Windows listed the AMD card alone, the RTX 3070 not present (`Get-PnpDevice -Class
+Display`). The step's time by the page's clock below stands in for them.
 
 The step by the page's clock instead, both texts run in turn on the page's own records and each step
 waited for; milliseconds a step, the median of 200 steps and their least and most:
@@ -226,21 +231,25 @@ least and the most of a session's rounds and their median:
 | 6 rounds, four texts | 7.2–10.9 (8.5) | 16.4–22.8 (20.6) | 8.3–11.0 (9.0) | 4 of 6 |
 | 6 rounds, two texts | 7.2–19.4 (14.3) | | 14.5–17.8 (16.4) | 4 of 6 |
 | 6 rounds, three texts, the busiest machine | 9.7–27.5 (15.3) | 18.7–32.7 (23.1) | 12.0–19.7 (15.6) | 3 of 6 |
+| 10 rounds, two texts, the landed one (`e80a0e8`), 08.12 at 19:52 MSK | 6.4–12.5 (7.0) | | 6.7–24.9 (7.6) | 8 of 10 |
 
 - **A struct a loop returns doubles the compile.** That text took longer than the cut's in 17 of the 18
   rounds they shared and longer than the handed one in all 14. Why was not looked for. It was dropped.
-- **A struct a loop is handed stays inside the control's spread, and leans to its slow side.** Its range
-  overlaps the cut's in every session and its median is the larger in each, by 0.3 to 7.8 s; it took longer
-  in 17 of 24 rounds. On the quietest session the two stood 8.5 and 9.0 s. A cost of half a second to two
-  seconds would read like this and so would none; the rounds do not tell which. It was kept: the composite,
-  20 to 27 s cold on this card, still decides when the first frame comes.
+- **A struct a loop is handed costs the compile half a second at most.** Its range overlaps the cut's in
+  every session and its median is the larger in each, by 0.3 to 7.8 s. The last session, ten rounds of the
+  landed text (`node scripts/step_pair.mjs compile <the text of c62055e> <the text of e80a0e8> --rounds
+  10`) on the quietest machine yet, read 7.6 against 7.0 s and longer in 8 rounds of 10; its eight quiet
+  rounds (from the third) stood -0.9 to +1.4 s apart, the median +0.4. No session shows it in every
+  round, which is when CLAUDE.md counts a difference of the compile; yet the handed text took longer in
+  25 rounds of 34, which chance gives about one time in a hundred. So read it as a cost of some 0.5 s, 7%
+  of the step's compile, held under 1.5 s by the quiet rounds. It was kept: the composite, 20 to 27 s
+  cold on this card, still decides when the first frame comes.
 - **What moved nothing**: the stroke's shift as a global again beside the handed struct (8.0–11.9 s, median
   10.3, where the handed text read 9.0), and `stroke` taking plain values instead of the struct (12.0–17.2
   s, median 14.0, where it read 16.0).
 
-Not checked, needs a browser: ten rounds of `step_pair.mjs compile` of the cut's text (commit `c62055e`)
-and the landed one on a quiet machine, which would tell the lean from the noise; and `bench.mjs passes
-<the cut's build> <this build>` twice each on a disc in orbit, on the discrete card.
+Not measured, and not to be on this machine while Windows lists no discrete card: `bench.mjs passes <the
+cut's build> <this build>` twice each on a disc in orbit, the step's microseconds by the card's clock.
 
 ## Names for the packed uniforms (2026-12-08)
 
@@ -252,21 +261,27 @@ uniforms is written out part by part (`node scripts/shader_hash.mjs --dump` of b
 same calls in the same order on both: `node scripts/gl_calls.mjs`, 16 scenes, 44 442 calls, 15 600 uniforms
 sent, 2 237 draws.
 
-Whether the composite's pass costs the same was not settled. The bench's browser draws on the integrated
-card (AMD Radeon(TM) Graphics, ANGLE on D3D11), whose clock answers no query: `bench.mjs passes` read 0.0
-for every pass. The pass was timed by reading back instead (the friction log, "The composite's pass timed
-on a card whose clock answers nothing"): the default scene at 1920×1080, microseconds a draw of the
-composite, a run of one build to a turn of the machine, the builds in turn, other agents' jobs on the card
-between the turns.
+The bench's browser draws on the integrated card (AMD Radeon(TM) Graphics, ANGLE on D3D11), whose clock
+answers no query: `bench.mjs passes` read 0.0 for every pass. The composite's pass was timed by reading
+back instead (the friction log, "The composite's pass timed on a card whose clock answers nothing"): the
+default scene at 1920×1080, microseconds a draw of the composite. The first two days' rounds took a run of
+one build to a turn of the machine, the builds in turn, other agents' jobs on the card between the turns.
 
 | The day and the builds | The control, each run | The names, each run |
 |---|---|---|
 | 07.12: the cut on `a0d9314` against it with the rows of the composite, the sheet and the sides, two commits short of the change | 2761.1, 3649.5, 3506.9, 3002.9, 3483.9 | 2868.6, 2950.8, 2852.0, 2970.2 |
 | 08.12: master `910dc62` against the finished change on it | 2906.5, 2538.8 | 5291.3, 4634.2 |
+| 08.12, 19:43 MSK: `e80a0e8` against `31ca65b`, the commit before the names and the names, in one turn | 2848.2, 2551.8, 2647.5, 3148.8 | 2631.4, 2596.3, 2523.6, 2571.6 |
 
 The first day's four rounds read the names inside the control's spread (2852 to 2970 against 2761 to 3650).
-The second day's two read them 1.82 times the control's, both times. The composite's text was the same on
-both days, and what the second build added is the other programs' rows, which send what they sent. So the
-two days disagree about one shader, and these rounds cannot tell a cost of the names from a job that shared
-the card in two turns. No round was taken after: browsers were closed to agents that day. The line stays
-open in `docs/physics_plan/g_structure.md`, G7, which says what to run.
+The second day's two read them 1.82 times the control's, both times, each build in a turn of its own. The
+composite's text was the same on both days, and what the second build added is the other programs' rows,
+which send what they sent.
+
+The third row settles it: both builds named four times in one turn, `node scripts/bench.mjs passes <e80a0e8>
+<31ca65b> <e80a0e8> <31ca65b> <e80a0e8> <31ca65b> <e80a0e8> <31ca65b> --readback 8`, so no other agent's
+job stood between a control and its changed build. The names read 2524 to 2631, median 2584, inside the
+control's 2552 to 3149, median 2748, and below the run before them in three rounds of four: the composite's
+pass is no slower with its uniforms named. The 1.82 of the second day was a job that shared the card in
+its turns. The card was the same integrated one (`--readback`: one pixel read back, the composite drawn
+eight times, read again, by the page's clock), 34 to 44 frames a second while it read back.
