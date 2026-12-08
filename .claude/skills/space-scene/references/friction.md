@@ -515,8 +515,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   one pixel of the buffer bound, draws the pass once, reads, draws it eight times more, reads again, by
   `performance.now()`, takes the first wait from the second, and prints every other pass "untimed";
   `--readback-passes sheet,photons` names others than the composite (B5 timed the sheet and the photons
-  so, `docs/frame_cost.md`). It tells nothing of a pass that moves state (the step: `step_pair.mjs`); the
-  stamp and a composite drawn into a texture (a frame that blooms or is graded) are untried. Two things made the first rounds, taken with copies of the
+  so, `docs/frame_cost.md`), and `stamp,fade` the strokes' stamp and the trails' fade, into one target or
+  two, in 8 bits or half floats (F2's lab, 2026-12-08: the default stamp read 191 and 325 us, its fade 80
+  and 91, two rounds of one build in one turn). It tells nothing of a pass that moves state (the step:
+  `step_pair.mjs`); a composite drawn into a texture (a frame that blooms or is graded) is untried. Two things made the first rounds, taken with copies of the
   bench and the timer, worth little (`docs/frame_cost.md`, "Names for the packed uniforms"):
   the "after" build was frozen two commits before the change was finished, so its four rounds were of
   another build; and each run took a turn of its own, with another agent's job on the card between a
@@ -595,8 +597,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   bench's browser on the integrated card, and Windows listed that card alone (`Get-CimInstance
   Win32_VideoController`), so no flag could have found the RTX 3070. Still missing: the discrete card back
   in the machine, then Windows' graphics preference for the Chrome the bench starts (not tried: it is the
-  operator's setting); and the stamp's time on a card with no clock, which nothing gives yet (the
-  composite's, the sheet's and the photons': `bench.mjs passes --readback 8`). On 2026-12-08 Windows still
+  operator's setting). On a card with no clock the stamp's and the fade's times are read back as the
+  composite's, the sheet's and the photons' are (`bench.mjs passes --readback 8 --readback-passes
+  composite,stamp,fade`); this line, which said nothing gives the stamp's, sent F2's lab toward building a
+  timer master already had. On 2026-12-08 Windows still
   listed the AMD card alone (`Get-PnpDevice -Class Display` names the RTX 3070 as not present). That
   evening a copy of the timer that read back the sheet and the photons and asked the clock for every other
   pass got answers from it (the composite 2411 to 3088 us a frame over six runs, where the readback reads
