@@ -49,7 +49,8 @@
 //   --aim <widths>          the flight instead, 1000 particles (--count) shot through the hole at that many of
 //                           its horizon's widths a 60 Hz frame by the speed they keep (Inertia 1), evenly over
 //                           the horizon's disc; told by how many the horizon took and how many came out
-//   --slide                 aimed by the flight's own slide toward the camera (Base Speed) instead
+//   --slide                 aimed by the flight itself toward the camera (Base Speed) at Inertia 0 instead,
+//                           born moving with it; --set '{"inertia":0.5}' takes it below 1 elsewhere
 //   --sheet                 particles on the sheet aimed across the well's bottom in the hole's equator instead
 //                           (Particles on Sheet 1, Well Width 1), Gravity raised till they move at 0.9 of light
 //   --set '<json>'          any other step settings by their names: {"frameScale":6,"viscosity":0}

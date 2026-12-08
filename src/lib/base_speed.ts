@@ -4,6 +4,9 @@ export const BASE_SPEED_MIN = 0
 export const BASE_SPEED_MAX = 300
 export const BASE_SPEED_STEP = 0.05
 
+// The flight's speed toward the camera, scene units per 60 Hz frame, held within Base Speed's range either way
+export const heldFlight = (flight: number) => Math.max(-BASE_SPEED_MAX, Math.min(flight, BASE_SPEED_MAX))
+
 // One notch of a mouse wheel is about 100 pixels
 const WHEEL_NOTCH_PIXELS = 100
 // A finger travels less than a wheel, so a swipe counts double

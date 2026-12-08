@@ -28,7 +28,7 @@ import { createMarksView, createSheetMarks, layMarks, marksFieldShown } from './
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
-import { BASE_SPEED_MAX } from './base_speed'
+import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, stepOrbiters } from './orbiters'
 import { createPair, precessPair, precessed, stepPair } from './companion'
 import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, einsteinRing, shadowAngle } from './lens_trace'
@@ -352,7 +352,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     palette: createPaletteSampler(input.settings.colorPalette),
     farZ: input.settings.farZ,
     speedVariance: input.settings.speedVariance,
-    radius: input.settings.spawnRadius
+    radius: input.settings.spawnRadius,
+    speed: heldFlight(input.settings.baseSpeed * input.settings.flightDirection)
   }
   setParticleCount(field, input.settings.fieldEnabled ? input.settings.numParticles : 0, spawn)
 
@@ -789,6 +790,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     spawn.farZ = state.farZ
     spawn.speedVariance = state.speedVariance
     spawn.radius = state.spawnRadius
+    spawn.speed = heldFlight(state.baseSpeed * state.flightDirection)
   }
 
   function useTitle (sprite: TitleSprite) {
@@ -1218,7 +1220,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     metresWas = state.frameMetres
     const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
     const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
-    const speed = Math.max(-BASE_SPEED_MAX, Math.min(flight, BASE_SPEED_MAX)) * blast.speedBoost
+    const speed = heldFlight(flight) * blast.speedBoost
     scene.speed = speed
 
     settings.frameScale = frameScale

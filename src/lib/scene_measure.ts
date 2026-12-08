@@ -97,6 +97,12 @@ export interface FieldMeasure {
   // The angular momentum of matter in orbit round the main hole about the swirl's axis, summed, each particle
   // a unit of mass, in r_s c; above 0 the way Orbital Force turns. Null while there is no hole
   momentum: number | null
+  // The fastest speed a particle keeps in space (of the flight, in orbit, a torn star's, on a line), in the
+  // main hole's frame, in the speed of light: the u its own clock counts, which has no limit, and which a far
+  // camera at Far Clock 1 sees carry it u / sqrt(1 + u^2) of light's way at most. Matter that falls from rest
+  // far away meets the horizon at about 1 (Newton's v^2 = c^2 r_s / r there). At Inertia 0 the flight's
+  // record holds the speed it was born with. Null while there is no hole
+  fastest: number | null
 }
 
 export interface SceneMeasure {
@@ -212,6 +218,7 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
   const radius = world.rs * worldPerPixel
   const lightStep = world.light / REFERENCE_FPS
   let momentum = 0
+  let fastest = 0
   let rushed = 0
   for (let i = 0; i < particles; i++) {
     const o = i * FIELD_FLOATS
@@ -234,18 +241,20 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
       const fromY = (y - step.holeWorldY) / radius
       const fromZ = (z - step.holeWorldZ) / radius
       distance = Math.hypot(fromX, fromY, fromZ)
-      if (kind === 'orbit') {
-        const ownX = (vx - step.holeVelX) / (lightStep * worldPerPixel)
-        const ownY = (vy - step.holeVelY) / (lightStep * worldPerPixel)
-        const ownZ = (vz - step.holeVelZ) / (lightStep * worldPerPixel)
-        momentum += (fromY * ownZ - fromZ * ownY) * step.swirlX + (fromZ * ownX - fromX * ownZ) * step.swirlY + (fromX * ownY - fromY * ownX) * step.swirlZ
-      }
+      const ownX = (vx - step.holeVelX) / (lightStep * worldPerPixel)
+      const ownY = (vy - step.holeVelY) / (lightStep * worldPerPixel)
+      const ownZ = (vz - step.holeVelZ) / (lightStep * worldPerPixel)
+      // What a shape holds keeps its spring's speed, not one of its own
+      if (kind !== 'shape') fastest = Math.max(fastest, Math.hypot(ownX, ownY, ownZ))
+      if (kind === 'orbit') momentum += (fromY * ownZ - fromZ * ownY) * step.swirlX + (fromZ * ownX - fromX * ownZ) * step.swirlY + (fromX * ownY - fromY * ownX) * step.swirlZ
     }
     if (!(distance >= near)) distances.nearer[kind]++
     else if (!(distance < far)) distances.farther[kind]++
     else distances.counts[kind][Math.min(Math.floor(Math.log(distance / near) * binsPerLog), DISTANCE_BINS - 1)]++
   }
-  return { particles, steps, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null }
+  return {
+    particles, steps, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null
+  }
 }
 
 /**

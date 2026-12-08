@@ -509,3 +509,32 @@ control (`e3c54a6`, master) and the build named in turn within one turn of the m
 ```
 node scripts/bench.mjs passes <control> <this build> <control> <this build> <control> <this build> <control> <this build> --readback 8 --set '{"neutronStar":0}' --set '{"neutronStar":1,"neutronSurface":1.6,"blackHoleSize":31,"ringEnabled":false}'
 ```
+
+## The flight is a particle's own speed (2026-12-09)
+
+E2 took the flight's slide out of `stepSpace` and made the flight a speed of each particle's own: a vec3
+more in each kick (`flow`), the clock away from every hole's reach (one inverse square root a round while
+Far Clock is above 0), and with Doppler above 0 the shift of the flight at Inertia 0, which the slide never
+had. The card was the machine's integrated one (AMD Radeon, Chrome on ANGLE's D3D11), where `bench.mjs
+passes` reads 0.0 for the step, with the operator's screen drawing two scenes of the lab film on it
+throughout. Master's text (`6ac56f2`) has the same record and numbers and ran as it is, on the records
+this build's step wrote.
+
+| The step, ms a step by the page's clock, median (least–most) | Master's text | E2 | E2 of master |
+|---|---|---|---|
+| The defaults, 24 000 particles, 127 steps | 3.0 (2.0–23.0) | 3.0 (2.3–7.6) | 1.000 |
+| Nature's three (Inertia 1, Orbital Force 0, Gravity Reach 200), 24 000, 123 steps | 2.9 (2.2–9.3) | 2.9 (2.1–7.1) | 1.000 |
+| Nature's three, 24 000, frameScale 6 (a cap of 10), 404 steps | 4.9 (1.7–27.1) | 4.9 (1.9–251) | 1.000 |
+| The defaults, 200 000 particles, 120 steps | 15.15 (12.9–20.7) | 15.1 (13.0–21.6) | 0.997 |
+| Nature's three, 200 000, 122 steps | 23.3 (16.6–57.1) | 23.45 (15.2–47.5) | 1.006 |
+| The step's cold compile, five rounds of each in turn | 9.0–10.2 s, median 10.1 | 6.8–9.3 s, median 7.6 | within each other's ranges; E2 faster in all 5 rounds |
+
+So the flight in every kick, the clock and the flight's Doppler shift cost the pass nothing the page's
+clock tells: the record read and written is still its work.
+
+```
+node scripts/step_pair.mjs same <master's text> --set '{"numParticles":24000}' --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --set '{"numParticles":200000}'
+node scripts/step_pair.mjs same <master's text> --set '{"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --steps 120
+node scripts/step_pair.mjs same <master's text> --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":10}' --steps 400
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 5
+```

@@ -21,7 +21,9 @@ Sources: bodies 2.1, bodies 1.5, light 3.1, light 2.12.
   in pixels a second. The step reads `s_light` (a name in `STEP_KEYS`) and `s_gravityStrength` is the
   pull's multiple alone; the stars, the pair, the fronts, both ringdowns and the Horizon Grid read
   `world.light`. A knob that paces one of them is a multiple, 1 the real thing: Light Cross Time and
-  Horizon Pace become such.
+  Horizon Pace become such. Base Speed's spec shows the flight's speed as a share of `world.light`, which
+  E2 left here: the flight is a speed of each particle's own, u by its clock, which a far camera sees carry
+  it u / sqrt(1 + u^2) of light's way (docs/scene.md, "The flight is a particle's own speed").
 - **Done when.** `measure().world.light` (A4) is the one number, and in a film at every pace 1 the blast's
   light front, a photon on the sheet and the ringdown's wave cross 10 radii of the hole in the same time,
   within 2%.

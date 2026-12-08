@@ -156,6 +156,30 @@ export default function measure ({ law }, m) {
     t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(ring(hole, [0, 0, 0], [0, 0, -1], 1))).field.momentum, null)
   })
 
+  law('The fastest speed a particle keeps in space is read in the hole\'s own frame, in the speed of light', t => {
+    const hole = [100, -50, DEPTH]
+    const moving = [0.4, -0.3, 0.2]
+    // A speed of so many times light's, along a direction, in scene units a frame, plus the hole's own
+    const at = (c, direction) => unit(direction).map((x, axis) => x * c * LIGHT * PER_PIXEL + moving[axis])
+    const near = [hole[0] + 300, hole[1], hole[2]]
+    const kept = [
+      { share: 1.3, place: near, speed: at(0.5, [0, 0, -1]) },
+      { share: 0, place: near, speed: at(0.8, [0, 1, 0]) },
+      { share: -1, place: near, speed: at(1.2, [1, -2, 2]) },
+      { share: -3, place: near, speed: at(0.3, [1, 0, 0]) }
+    ]
+    const step = stepOf({ at: hole, moving })
+    // A record is single floats round a hole 1500 units away
+    const share = 1e-5
+    t.within('of a flight, matter in orbit, debris and a line\'s, c', measured(step, recordsOf(kept)).field.fastest, 1.2, share)
+    // What a shape holds keeps its spring's speed and what lives on the sheet keeps one in the hole's radii:
+    // neither is a speed of its own in space
+    const others = [{ share: 1.3, claim: 1.2, place: near, speed: at(5, [0, 1, 0]) }, { share: -2, place: [2, 0, 0], speed: [9, 0, 0] }]
+    t.within('with a shape\'s and the sheet\'s beside them', measured(step, recordsOf([...kept, ...others])).field.fastest, 1.2, share)
+    t.is('of a field with no particle', measured(step, recordsOf([])).field.fastest, 0)
+    t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(kept)).field.fastest, null)
+  })
+
   law('A star\'s measure is its orbit\'s: energy, angular momentum and the two turning points', t => {
     // The geodesic's potential, with GM a half: energy = u_r^2 / 2 + potential
     const potential = (r, momentumSq) => -0.5 / r + momentumSq * (r - 1) / (2 * r * r * r)

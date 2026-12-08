@@ -186,8 +186,9 @@ export function stepField (gl, opts = {}) {
       }
     : {}, opts.settings ?? {})
   // --aim: the flight's particles shot through the hole at that many of its horizon's widths a 60 Hz frame,
-  // by the speed they keep (Inertia 1) across the view, or with --slide by the flight's own slide toward the
-  // camera; none is born in orbit when it is made anew. With --sheet, particles on the sheet shot across the
+  // by the speed they keep (Inertia 1) across the view, or with --slide by the flight itself toward the
+  // camera (Base Speed) at Inertia 0, where the flight is what a particle moves at, born with it as rebirth
+  // gives it; none is born in orbit when it is made anew. With --sheet, particles on the sheet shot across the
   // well's bottom in the hole's equator, in the hole's radii (the well's throat one radius out, Well Width 1);
   // the sheet holds its matter under the field's speed of light, so Gravity is raised until the speed they
   // are shot at is 0.9 of light's
@@ -196,12 +197,12 @@ export function stepField (gl, opts = {}) {
   const aim = opts.aim > 0
     ? {
         widths: opts.aim, speed: opts.aim * 2 * capture, capture,
-        by: opts.sheet ? 'on the sheet' : opts.slide ? 'by the flight\'s slide' : 'by the speed they keep',
+        by: opts.sheet ? 'on the sheet' : opts.slide ? 'by the flight' : 'by the speed they keep',
         hole: opts.sheet ? [0, 0, 0] : [settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ], way: opts.slide ? [0, 0, -1] : [1, 0, 0],
         across: opts.sheet ? [[0, 1, 0]] : opts.slide ? [[1, 0, 0], [0, 1, 0]] : [[0, 1, 0], [0, 0, 1]], offsets: []
       }
     : null
-  if (aim) Object.assign(settings, { inertia: 1, orbitShare: 0, speed: opts.slide ? aim.speed : 0 }, opts.settings ?? {})
+  if (aim) Object.assign(settings, { inertia: opts.slide ? 0 : 1, orbitShare: 0, speed: opts.slide ? aim.speed : 0 }, opts.settings ?? {})
   if (aim && opts.sheet) settings.gravityStrength = (aim.speed * R / 0.9) ** 2 / (2 * SHADOW_RADII * R)
   const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
   step.fillStepNumbers(numbers, settings, 400, 0)
@@ -242,7 +243,7 @@ export function stepField (gl, opts = {}) {
       const before = 4 * capture + aim.speed * (1 + random())
       const [a, b] = aim.across
       const at = [0, 1, 2].map(k => aim.hole[k] - aim.way[k] * before + (a[k] * Math.cos(turn) + b[k] * Math.sin(turn)) * off)
-      const kept = opts.slide ? [0, 0, 0] : aim.way.map(k => k * aim.speed)
+      const kept = aim.way.map(k => k * aim.speed)
       aim.offsets.push(off)
       records.set([...at, 1, ...kept, 1, AIMED, 0, 0], i * FLOATS)
       continue

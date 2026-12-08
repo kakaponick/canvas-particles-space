@@ -167,6 +167,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### A law of birth given to the card's rebirth alone (2026-12-08)
+- Wanted / got: E2's flight as the speed a particle is born with, written into `rebirth` (`step_birth.ts`);
+  at Nature `measure()` then read 1 187 particles within 2 r_s at 14.6 s, a wave of the whole first field
+  falling from rest into the hole, though no particle made anew stood still.
+- Cause: a particle is born in two places: on the card when the step makes it anew (`rebirth`), and on the
+  main thread when the field grows, the scene's first 24 000 among them (`spawnParticle` in
+  `particle_simulation.ts`, which wrote a kept speed of 0). Nothing in either says the other exists.
+- Now: a change to what a particle is born with goes into both; `spawnParticle` takes the flight from
+  `SpawnSettings.speed`. Still missing: one text of a birth both read, or a law of `pnpm test` that holds
+  the two to the same record.
+- Where: `spawnParticle` in `src/lib/particle_simulation.ts`, `rebirth` in `src/lib/step_birth.ts`.
+
 ### A gated effect in the composite still cost the default scene (2026-12-08)
 - Wanted / got: the neutron star's new face (a black body, the heat under its dipole, the turn's shift)
   behind `u_neutron > 0`, which CLAUDE.md's "The composite shader is gated effect by effect" reads as free
@@ -704,12 +716,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ### A lab film with a key its script does not take went to the operator's screen (2026-12-05)
 - Wanted / got: a lab film of matter in orbit on the operator's screen, then its stills; the script's
-  `film()` held `intro: false, warmup: 0`, which a JSON film takes and a script does not. `screen.mjs live`
-  showed it without a word, and only the preview after it said "Unknown key film(): intro".
-- Cause: `live` checks nothing of the film it shows, and a script has no opening to leave out.
-- Now: `space.mjs check <film>` before `screen.mjs live`; it reads the timeline and draws nothing, so the
-  operator still sees the simulation first. Still missing: `live` refusing a film that does not check.
-- Where: `scripts/screen.mjs`, `film()` in `src/lib/film_script.ts`.
+  `film()` held `intro: false, warmup: 0`, which a JSON film took and a script does not. `screen.mjs live`
+  showed it without a word, and only the preview after it said "Unknown key film(): intro". Again on
+  2026-12-09 with a JSON film: E2's `films/_lab_e2_flight.json`, written after `_lab_doppler.json` of the
+  main checkout, held `"intro": false`, which no film takes now ("Unknown key "intro""), and went to the
+  operator's screen; a still forty minutes later was the first to say so.
+- Cause: `live` checks nothing of the film it shows; a script has no opening to leave out, and the film
+  format has since lost the key, while the untracked `_lab_` films of the main checkout still hold it.
+- Now: `node .claude/skills/space-scene/scripts/plan.mjs <film>` before `screen.mjs live`: it plans the
+  film in Node with no browser and no turn, so the operator still sees the simulation first; never copy a
+  `_lab_` film as a template. Still missing: `live` refusing a film that does not plan.
+- Where: `scripts/screen.mjs`, `film()` in `src/lib/film_script.ts`, `films/_lab_*` of the main checkout.
 
 ### Constants of the composite turned into uniforms cost a scene that draws none of them (2026-12-05)
 - Wanted / got: knobs for numbers the composite shader held as constants (how much finer and fainter each

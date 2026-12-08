@@ -33,27 +33,27 @@ Changes with it:
 
 The holes' pull is worked out where a particle stands and half of it changes its speed, that speed moves it, and the other half is taken with the pull where the move ended (`stepSpace`, a leapfrog); a pull taken where the old speed would carry it points behind the hole for anything going round it and drains an orbit as a friction does.
 
-- So an orbit holds, and speed is lost only where a law takes it: Inertia below 1 for the flight (`inertiaOver`: per 60 Hz frame the kept speed, `drift`, keeps that share and gains the push, so two half kicks give what a whole one would; at 0 the speed is the push alone, a step taken once and nothing kept), Viscosity for matter in orbit.
+- So an orbit holds, and speed is lost only where a law takes it: Inertia below 1 for the flight (`inertiaOver`: per 60 Hz frame the kept speed, `drift`, keeps that share of what it has beside the flight's and gains the push, so two half kicks give what a whole one would; at 0 the speed is the flight's and the push alone, a step taken once and nothing kept), Viscosity for matter in orbit.
 - The pull where a piece ends is the one the next begins with: each round of the loop works it out once, closes one piece and opens the next, and a round after the last piece only closes it. The pull is along the radius and leaves the angular momentum as it was, so relativity's factor, worked out with the pull, serves both kicks.
 - With Viscosity 0 and Collisions 0 the pull is along the radius alone, and matter in orbit keeps its angular momentum about the swirl's axis: the field's sum of it (`measure().field.momentum`) stays within 0.1% of its first value over 600 steps, read off the built page by `node scripts/measure.mjs --set '{"fieldOrbit":1,"fieldViscosity":0,"fieldCollisions":0,"frameRateCap":60}' --frames 600` (on 08.12.2026 it moved by a hundred-millionth of itself, 24 000 particles, the integrated card).
 - What moves a particle without being a force is a transport after the move, before the half kick that closes it: space round a spinning hole turns about the spin's axis at the Lense-Thirring rate, c r_s^2 / (2 r^3) times the spin and Frame Drag (`spaceTurn`, Drag Falloff powers of the distance faster), and carries the place and the kept speed round together, so nothing of it is kept as speed; the kick holds only the push that turn gives what moves through it, out for what goes round with it and in for what goes against.
 - The step's span is the particle's own time: Far Clock shortens it by the rate of a far camera's clock (`ownClock`).
 - A frame of what keeps its speed is taken in pieces whose own time carries it no farther than `FIELD_PIECE` of its distance from the nearer hole at its speed, so a close pass is a curve; what keeps none takes the frame whole. A piece of the far camera's time is its own time slowed by the pace of its clock (Far Clock), and its own time is the one it moves in: a bound laid on the far camera's time cut a frame near a horizon, where Far Clock slows that clock a thousandfold, into pieces each a thousandth of what it could take.
 - A frame takes `FIELD_STEPS` pieces at most for each 60 Hz frame it is long (`pieces`, 48 at frameScale 6), so a long frame, of which the card draws that many times fewer a second, is stepped as finely as a short one. The last takes what is left of the frame: the 60 Hz frames it takes past its bound go into the record (`rushed`), and `measure().field.rushed` is the share of the field whose step ran out so.
-- At Inertia 1, Orbital Force 0 and Gravity Reach 200 none runs out, at 60 Hz or at frameScale 6. The 9.1% that ran out there under the far camera's bound stood 1.07 to 1.5 r_s in front of the hole, held by the flight's slide, which their clock does not slow (E2 of `docs/physics_plan.md`), against a fall Far Clock has all but stopped. They stand there still, some 6% of the field, dark, the speed they keep growing by the pull: E2 takes the slide away.
-- A horizon takes what a move carries within it: the nearest the straight move from where a piece began to where it ended comes to the hole's centre (`horizonMet`, one dot product and a clamp a hole), and the same for the flight's slide and Expansion's carry before the loop, so nothing steps over a horizon however fast it goes. The particle is put where the move met the sphere, which is where the ring sees it taken, and what the slide carries out of the field is made anew only if it crossed no horizon on the way.
+- At Inertia 1, Orbital Force 0 and Gravity Reach 200 none runs out, at 60 Hz or at frameScale 6. The 9.1% that ran out there under the far camera's bound stood 1.07 to 1.5 r_s in front of the hole, held by the flight, then a slide outside their speed that their clock did not slow, against a fall Far Clock had all but stopped; since the flight is their own speed ("The flight is a particle's own speed") none stands there.
+- A horizon takes what a move carries within it: the nearest the straight move from where a piece began to where it ended comes to the hole's centre (`horizonMet`, one dot product and a clamp a hole), and the same for Expansion's carry before the loop, so nothing steps over a horizon however fast it goes. The particle is put where the move met the sphere, which is where the ring sees it taken, and what its speed or Expansion carries out of the field is made anew only if it crossed no horizon on the way.
 
 Checked:
 
-- `node scripts/lab.mjs step --collisions 0 --frames 3000 --every 1000`, and with `--set '{"frameScale":6}'`: a ring 4 radii out with Viscosity 0 keeps its mean radius within 0.006% at frameScale 1 and 0.27% at 6, and its angular momentum to the float's last digits, over 3 000 steps (08.12.2026, the integrated card). A kick then a whole move kept the momentum as well and moved the mean radius by 0.43% and 0.23%.
-- `node scripts/lab.mjs step --aim 3`, with `--slide`, and each at frameScale 6: of 1 000 particles shot through the hole at three of its horizon's widths a frame, by the speed they keep or by the flight's slide, the horizon takes all 1 000. A capture tested where a piece ended let 570, 715, 1 000 and 1 000 through.
+- `node scripts/lab.mjs step --collisions 0 --frames 3000 --every 1000`, and with `--set '{"frameScale":6}'`: a ring 4 radii out with Viscosity 0 keeps its mean radius within 0.006% at frameScale 1 and 0.27% at 6, and its angular momentum to the float's last digits, over 3 000 steps (08.12.2026, the integrated card; the same lines to the last digit once the flight was the particles' own speed). A kick then a whole move kept the momentum as well and moved the mean radius by 0.43% and 0.23%.
+- `node scripts/lab.mjs step --aim 3`, with `--slide`, and each at frameScale 6: of 1 000 particles shot through the hole at three of its horizon's widths a frame, by the speed they keep at Inertia 1 or by the flight at Inertia 0, the horizon takes all 1 000 (again on 08.12.2026, once the flight was the particles' own speed). A capture tested where a piece ended let 570, 715, 1 000 and 1 000 through.
 - `node scripts/measure.mjs --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":60}' --frames 1800 --every 600`, and with `"frameRateCap":10` (frameScale 6) over 450 steps: `rushed` reads 0.000% at every measure, where the bound in the far camera's time read 8.97% at 60 Hz and 0.93% at frameScale 6, and the bound in its own time with 8 pieces a step 0.25% at frameScale 6 (08.12.2026, 24 000 particles, the integrated card).
 - `node scripts/lab.mjs step --far-clock 1 --records '<three particles>' --every 1 --set '{"inertia":1,"orbitShare":0,"speed":0,"captureRadius":14.5492}'`, three falling straight in, from 10 r_s at 9.5 c and 0.3 c and from 4 r_s at 1 c: the sphere at 1.05 r_s takes them in frames 22, 45 and 12, where the geodesic by the far camera's clock reaches it at 22.5, 46.1 and 13.0, and at frameScale 6 in the steps ending at 24, 48 and 12. So the clock's pace, taken where a piece starts, keeps the far camera's time though pieces near a horizon are longer.
 
 Changes with it:
 
 - A new force on the particles is a term of the kick (`force`), worked out where the particle stands.
-- A new move of the particle outside the loop's pieces is tested against the horizons as the slide is, before the loop; a new loop that a horizon takes from tests each of its moves by `horizonMet` (`step_laws.ts`), as `stepSpace` and `stepSheet` do.
+- A new move of the particle outside the loop's pieces is tested against the horizons as Expansion's carry is, before the loop; a new loop that a horizon takes from tests each of its moves by `horizonMet` (`step_laws.ts`), as `stepSpace` and `stepSheet` do.
 
 ### One law of gravity for the field and the stars
 
@@ -105,17 +105,47 @@ Changes with it:
 
 ### A particle's light is shifted by its own motion
 
-With Doppler above 0 the step works out the Doppler factor of the speed a particle kept, seen through this frame's pose (`dopplerShift`), lights it by its power Beaming and writes the doublings times Doppler Tint into the stroke (the fourth number of `v_style`), which the stroke shader turns toward the ring's two side colours.
+With Doppler above 0 the step works out the Doppler factor of the speed a particle has, the flight's with it, seen through this frame's pose (`dopplerShift`), lights it by its power Beaming and writes the doublings times Doppler Tint into the stroke (the fourth number of `v_style`), which the stroke shader turns toward the ring's two side colours.
 
-- A particle that keeps no speed (Inertia 0, the flight) is not shifted, and costs nothing beyond the gate.
+- A particle that does not move (Base Speed 0 at Inertia 0) is not shifted, and costs nothing beyond the gate.
+
+### The flight is a particle's own speed
+
+The flight is a speed of each particle's own, Base Speed times its speed share toward the camera, per 60 Hz frame of its own clock as every speed the step keeps is (`flow` in `stepSpace`): a particle is born with it (`rebirth`; `spawnParticle` for the field's first births), and its angular momentum, relativity's term, its clock (`ownClock`) and its Doppler shift read it.
+
+- At Inertia 1 that is all: a particle keeps what it was born with and what the holes give it, so they bend and take the flight as they take anything that moves, and a new Base Speed reaches the field as it is made anew.
+- Below 1 Inertia draws its speed toward the flight's: what it moves at beside the flight keeps the share Inertia a 60 Hz frame (`inertiaOver`), and at 0 it moves at the flight and the push alone. So Base Speed reaches such a field at once, and the speed a field kept goes on into Inertia 1 with no jump.
+- A speed is the one the particle's clock counts, u, with no limit. Away from every hole's reach that clock is slowed by the speed alone, sqrt(1 + u^2) times (special relativity), as `ownClock` slows it within a reach, so at Far Clock 1 a far camera sees nothing outrun light, and a Base Speed past light's (about 33 scene units a frame at 1080p and Gravity 1) only nears its pace. At Far Clock 0 the particle's clock is the camera's and a speed has no limit.
+- What its speed carries out of the field is made anew after the loop's pieces, unless a horizon took it on the way: past the camera, or past the far end going away.
+- A shape catches a particle with the speed its record holds, the flight's with it (at Inertia 0 the one it was born with), and what it lets go keeps its spring's speed, so at Inertia 1 it does not fly until it is made anew.
+
+Reads:
+
+- `s_speed`, the flight `advance` works out ("The flight runs either way"), and the particle's speed share, `place.w`; the field's first births take Base Speed times Direction (`heldFlight`).
+
+Checked:
+
+- `node scripts/lab.mjs step --frames 1 --every 1 --set '{"inertia":0,"speed":5.04283,"orbitShare":0,"doppler":1,"shiftTint":1,"beam":0,"redshift":0,"farClock":1}' --records '[[20,0,600,1,0,0,0,1]]'`, and at Inertia 0.5 and 1 with the record's speed `-5.04283`, as it is born: a particle flying straight at the camera at half light's speed (u = 1/sqrt(3) c) writes 0.79167 doublings, log2(sqrt 3) being 0.79248, and moves 0.49999 c a frame. Under the slide the flight at Inertia 0 wrote 0 (08.12.2026, the integrated card).
+- The same at u = 9 c (`"speed":78.6099`, a record at `[20,0,1900,1]`, far out of Gravity Reach): it moves 0.99388 c a frame, 9 / sqrt(82), where the slide moved it 9 c.
+- Eighteen particles 1.1, 1.3 and 1.6 r_s in front of the hole on the camera's side, at shares 2 to 10 of Base Speed 0.4 (0.09 to 0.46 c) and Far Clock 1, the horizon's sphere at 1.05 r_s (`--set '{"inertia":1,"orbitShare":0,"speed":0.4,"farClock":1,"captureRadius":14.5492}'`): the horizon takes all within 6 to 24 frames, and at frameScale 6 within 4 steps. Under the slide 15 of them stood there all 600 frames, 1.07 to 1.63 r_s out at 7 to 9 c, and 6 of them all 100 steps at frameScale 6.
+- `node scripts/measure.mjs --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":60}' --frames 1500 --every 30 --from 2`, a measure every half second: 24 to 194 particles within 2 r_s, the fastest at 1.6 to 2.5 c by its own clock (the speed round the hole of an orbit that just plunges, L near 2 r_s c, meets the horizon at about 2 c), `rushed` 0, and at frameScale 6 the same.
+- Under the slide the same measure (`--frames 1800 --every 600`) gathered 136, 771, 1 422 and 1 539 within 2 r_s at 5, 15, 25 and 31 s, the fastest at 20, 165, 284 and 343 c. Once, at 14 s, 1 490 stood there for less than half a second: the whole first field, set into Nature at once, falls in together.
+
+Changes with it:
+
+- D1 of `docs/physics_plan.md` gives Base Speed's spec in shares of the world's light.
+
+Gated:
+
+- Not gated: the flight is a vec3 more in each kick, the clock away from the holes one inverse square root a round while Far Clock is above 0, and with Doppler above 0 the flight at Inertia 0 now works its shift out. A step by the page's clock took what master's text took on the same records, from 0.997 to 1.006 of it at 24 000 and 200 000 particles (`docs/frame_cost.md`, "The flight is a particle's own speed").
 
 ### The flight runs either way
 
-The step's speed is Base Speed times Flight Direction less Scale Flight times the frame's pace through the powers of ten (Frame Size's change since the last step, a second), held within Base Speed's range, all worked out in `advance`.
+The flight's speed is Base Speed times Flight Direction less Scale Flight times the frame's pace through the powers of ten (Frame Size's change since the last step, a second), held within Base Speed's range, all worked out in `advance`.
 
 - A step with no time in it, or one in which Frame Size moves by `METRES_CUT` powers or more (a film starting on the page, looping, seeking), is a cut and flies nothing, and the next is measured from where it left, so a jump never flings the field.
 - Below 0 a particle flies away from the camera: it is reborn once it passes the far end of the field (`s_farZ`), just in front of the camera, at a depth drawn within one step of its flight (`NEAREST_BIRTH` the least), so the field is the flight toward the camera run backward. A flight toward the camera draws no number for that depth, so its field is the one it always was.
-- Gravity, the flows and matter in orbit do not feel the flight.
+- Gravity is not scaled by the flight, and the flows and matter in orbit do not fly.
 
 ### Space grows between the flight's matter
 

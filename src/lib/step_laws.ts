@@ -120,11 +120,11 @@ export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radi
   }
 
   // Inertia over a kick of "span" frames (half a piece, which Far Clock may shorten): the share of its speed
-  // a particle keeps, and how many times the push per 60 Hz frame adds to it. Per 60 Hz frame the speed
-  // keeps the share Inertia and gains the push, so two half kicks give what one whole kick would. Matter in
-  // orbit ("whole") and the field at Inertia 1 keep all of it, which is free fall; at Inertia 0 the speed is
-  // the push alone, a step taken once and nothing of it kept, the motion the scene had before particles
-  // kept any speed
+  // beside the flight's a particle keeps (the flight makes up the rest), and how many times the push per
+  // 60 Hz frame adds to it. Per 60 Hz frame that speed keeps the share Inertia and gains the push, so two half
+  // kicks give what one whole kick would. Matter in orbit ("whole") and the field at Inertia 1 keep all of
+  // it, which is free fall; at Inertia 0 the speed is the flight's and the push alone, a step taken once and
+  // nothing of it kept, the motion the scene had before particles kept any speed
   vec2 inertiaOver (float span, bool whole) {
     if (whole || s_inertia >= 1.0) return vec2(1.0, span);
     if (s_inertia <= 0.0) return vec2(0.0, 1.0);

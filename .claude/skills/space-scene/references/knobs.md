@@ -112,7 +112,9 @@ in front of the camera and reborn there when it passes the far end: the streaks 
 gather at the point ahead, a camera pulling back; between 1 and -1 the flight slows through 0, so a track
 on it turns the flight round smoothly. `scaleFlight` adds the frame's pace through the powers of ten
 (`frameMetres` a second, times it): in while the frame shrinks, back while it grows, dark where it stops.
-Only the holes bend its path (sections 3 and 4). Each
+Only the holes bend its path (sections 3 and 4). The flight is the particle's own speed, which its clock
+and its Doppler shift read: past light's speed (about 33 at 1080p) it only nears light's pace, and at 100
+the frame is a bright blue cone ahead in a dark red field, the hole seen through it. Each
 frame it draws a stroke, a round-capped line from where it was seen last frame to where it is seen now,
 stamped as the brighter of two, so strokes never add up. Seen straight on, the flight streams outward from
 the point the field flies out of, fastest near the camera and toward the frame's edges.
@@ -173,8 +175,10 @@ the trails that stay (`trailIntensity`), its brightness the speed.
   Schwarzschild radii), and a kept speed is counted by the particle's own clock, u, seen as
   u / sqrt(1 + u^2 / c^2): on the last stable orbit 0.58 c by its own clock, 0.5 c as seen. It shows on
   speed gravity gave and the particle kept, matter in orbit (section 3), a torn star (section 7), a field
-  under `gravityInertia`, and on what a spinning hole's turning space carries; the flight is the
-  camera's travel, which `flightTintAhead` stands for. Gate: a hole and `gravityStrength` above 0. An orbit
+  under `gravityInertia`, on what a spinning hole's turning space carries, and on the flight, which is a
+  speed of each particle's own: straight ahead it comes in bluer and brighter, and past half light's speed
+  the sides go red and dark (`flightTintAhead`, a look of its own, tints a fast flight besides). Gate: a
+  hole and `gravityStrength` above 0. An orbit
   seen face on crosses the sight and is only dimmed; seen from its rim (3D, `cameraPitch` near ±80), the
   approaching side is blue-white and bright, the receding side red and dim, the asymmetry of M87*.
   Strokes stop at full, so beaming mostly darkens the receding side.
@@ -494,7 +498,9 @@ slide carries across it, however fast; measure() gives the share of the field wh
   (`orbitalSpinFollow`, `orbitalSpinFollowCurve`). 3D off is the camera at rest, looking down the line of
   flight.
 - `gravityInertia` is the share of the speed the holes gave a particle that it keeps every 60th of a
-  second. Under a steady push its speed builds to 1 / (1 - inertia) times the classic displacement: ten
+  second, its speed beside the flight's: below 1 the flight draws it back toward the flight's speed, and at
+  1 the flight is the speed a particle is born with and keeps, so a new `baseSpeed` reaches the field as it
+  is made anew, and the holes bend and swallow the flight as they do any matter. Under a steady push its speed builds to 1 / (1 - inertia) times the classic displacement: ten
   times at 0.9. So a falling particle hurries as it nears the hole, and one passing close with the swirl's
   sideways speed swings round instead of falling in: near passes close into orbits and a turning ring
   gathers round the shadow, while those that swing out leave and the field outside thins. At 1 nothing is
@@ -544,8 +550,10 @@ slide carries across it, however fast; measure() gives the share of the field wh
   hole by that camera's clock: each particle's step is shortened by d tau / dt = (1 - r_s / r) / E, E its
   energy per mass, so matter slows as it nears the horizon, never crosses it, and fades there as
   `gravityRedshift` takes its light: the frozen fall a far observer sees. 0 moves it by its own clock, and
-  it falls through the horizon in its own short time. The flight is the camera's travel and is not slowed.
-  Matter on the sheet follows it too.
+  it falls through the horizon in its own short time. The flight is a speed of each particle's own and is
+  slowed with it; away from the holes a clock is slowed by its speed alone, sqrt(1 + u^2) times (special
+  relativity), so a far camera sees nothing outrun light, and a `baseSpeed` past light's (about 33 at 1080p
+  and Gravity 1) only nears light's pace. Matter on the sheet follows it too.
 
 ### Matter in orbit: the field moved by gravity alone
 

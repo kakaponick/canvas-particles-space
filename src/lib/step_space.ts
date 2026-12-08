@@ -22,15 +22,23 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
 
     // Matter in orbit and from a torn star does not fly, keeps all its speed and feels no Orbital Force
     bool orbiting = place.w <= 0.0;
-    at.z -= s_speed * s_frameScale * max(place.w, 0.0);
-    // Space grows between the flight's matter (Expansion)
-    if (s_expansion != 0.0 && !orbiting) at = expanded(at);
-    // What the slide or Expansion carried out of the field is made anew, unless it crossed a horizon on the
-    // way, which the loop's first round asks
-    bool outside = (s_expansion != 0.0 && !orbiting && expandedOut(at)) || at.z <= 0.0 || (s_speed < 0.0 && at.z > s_farZ);
+    // The flight is a speed of the particle's own, Base Speed times its speed share toward the camera, per
+    // 60 Hz frame of its own clock, as every speed the step keeps is. A particle is born with it (rebirth),
+    // and at Inertia 1 that is all: it keeps what it was born with and what the holes give it. Below 1
+    // Inertia draws its speed toward the flight's, so what it moves at beside the flight keeps the share
+    // Inertia a frame, and at 0 it moves at the flight and the push alone. Either way the flight is in the
+    // speed the loop reads: its angular momentum, relativity's term, its clock and its Doppler shift
+    vec3 flow = vec3(0.0, 0.0, -s_speed * max(place.w, 0.0));
+    // Space grows between the flight's matter (Expansion), which carries it before the loop: what it carried
+    // out of the field is made anew, unless it crossed a horizon on the way, which the loop's first round asks
+    bool outside = false;
+    if (s_expansion != 0.0 && !orbiting) {
+      at = expanded(at);
+      outside = expandedOut(at);
+    }
 
     bool inertial = s_inertial > 0.5 || orbiting;
-    vec3 kept = inertial ? drift.xyz : vec3(0.0);
+    vec3 kept = inertial ? drift.xyz : flow;
 
     bool hasHole = s_hasHole > 0.5;
     bool hasSecond = hasHole && s_companionRadius > 0.0;
@@ -69,6 +77,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // times too short. A frame takes FIELD_STEPS pieces at most for each 60 Hz frame it is long (pieces), so a
     // longer frame, of which the card draws fewer a second, is stepped as finely, and the last piece takes
     // what is left of it (rushed tells how much past its bound); what keeps no speed takes the frame whole.
+    // Away from every hole's reach its clock is slowed by its speed alone, which Gravity Reach does not cut
+    // (special relativity): the far camera's time passes sqrt(1 + u^2) times its own, so a speed u by its own
+    // clock carries it u / sqrt(1 + u^2) of light's way a frame, never as far; ownClock says the same within
+    // a reach. So at Far Clock 1 no particle outruns light, whatever Base Speed asks.
     // "carried" is how far the turn of space took the particle, for its light, and "lived" the time its own
     // clock counted
     float capture = s_captureRadius * worldPerPixel;
@@ -79,7 +91,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     bool nearSecond = false;
     int taken = 0;
     float left = s_frameScale;
-    // Where the last move started, the flight's slide in the first round, and the half kick that closes it
+    // Where the last move started, Expansion's carry in the first round, and the half kick that closes it
     vec3 moveFrom = was;
     vec2 closing = vec2(1.0, 0.0);
     int pieces = int(ceil(float(FIELD_STEPS) * max(s_frameScale, 1.0)));
@@ -132,14 +144,16 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           if (s_farClock > 0.0) pace *= mix(1.0, ownClock(from, away, secondRadius, kept, light), s_farClock);
         }
       }
+      if (s_farClock > 0.0 && !byMain && !bySecond && light > 0.0) pace = mix(1.0, inversesqrt(1.0 + dot(kept, kept) / (light * light)), s_farClock);
 
       // Gas pushes from where it is dense to where it is thin (Pressure)
       if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, at - hole, radius);
       nearMain = nearMain || byMain;
       nearSecond = nearSecond || bySecond;
 
-      // The half kick that closes the piece before, with the pull where it ended
-      kept = kept * closing.x + force * closing.y;
+      // The half kick that closes the piece before, with the pull where it ended; what it keeps of its speed
+      // beside the flight's, the flight makes up (Inertia below 1)
+      kept = kept * closing.x + flow * (1.0 - closing.x) + force * closing.y;
       if (left <= 0.0) break;
 
       // The piece it takes, of the far camera's time: its own clock counts pace of it, and that is the time
@@ -159,9 +173,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         fluxBefore = fluxOn(length(at - hole), abs(dot(at - hole, swirl)), power);
       }
       // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
-      // by the push alone (Inertia 0)
+      // by the flight and the push alone (Inertia 0)
       vec2 kick = inertiaOver(0.5 * span, orbiting);
-      vec3 moving = kept * kick.x + force * kick.y;
+      vec3 moving = kept * kick.x + flow * (1.0 - kick.x) + force * kick.y;
       moveFrom = at;
       at += moving * span;
       if (inertial) kept = moving;
@@ -200,6 +214,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       lived += span;
       left -= piece;
     }
+    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
+    // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
+    if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
     if (outside && taken == 0) {
       did.reborn = 1;
       return;
@@ -287,9 +304,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       bool cooler = hasSecond && length(at - second) < length(at - hole);
       shown *= heated(discHeat(cooler ? length(at - second) : length(at - hole), cooler ? secondRadius : heavy), did.shift);
     }
-    // and shifted by its own motion as the camera sees it, the speed it keeps and the turn of space that
-    // carries it: the side of an orbit coming toward the camera bluer and brighter, the side going away
-    // redder and dimmer, and all of it dimmed by the transverse shift
+    // and shifted by its own motion as the camera sees it, the speed it keeps (the flight's with it) and the
+    // turn of space that carries it: the side of an orbit coming toward the camera bluer and brighter, the
+    // side going away redder and dimmer, and all of it dimmed by the transverse shift
     if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (kept != vec3(0.0) || carried != vec3(0.0))) {
       vec3 moving = kept + carried / lived;
       vec3 seenVelocity = vec3(dot(u_pose[0].xyz, moving), dot(u_pose[1].xyz, moving), dot(u_pose[2].xyz, moving));

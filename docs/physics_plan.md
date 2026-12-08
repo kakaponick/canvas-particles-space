@@ -131,7 +131,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
 | E1 | The field's three at nature's values: Inertia, Orbital Force, Gravity Reach | the operator's look at Nature (Q1) | the store, `knobs.md` |
-| E2 | The flight is part of a particle's velocity | D1 | `field_step.ts` |
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |
 | E5 | The spin, for matter | the operator's word (below), A2, B3 | `orbiters.ts`, `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |

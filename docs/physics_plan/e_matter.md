@@ -38,34 +38,15 @@ answer.
   falls through it on near-radial orbits, and the step's pieces now reach the end of every frame: a piece
   is bounded in the particle's own time and a frame takes 8 for each 60 Hz frame it is long, so
   `measure().field.rushed` reads 0 at 60 Hz and at frameScale 6 where it read 9.1% (docs/scene.md, "A step
-  is a half kick, the move and a half kick"). Some 6% of the field stands dark 1.07 to 1.5 r_s in front of
-  the hole, held there by the flight's slide: E2's.
+  is a half kick, the move and a half kick"). Some 6% of the field stood dark 1.07 to 1.5 r_s in front of
+  the hole, held there by the flight's slide, until E2 made the flight the particles' own speed: within
+  2 r_s 95 to 293 stand at a time where 1 539 had gathered by 31 s, the fastest at 2.3 c by its own clock
+  where it was 343 c (docs/scene.md, "The flight is a particle's own speed").
 - **Do.** The operator sees the scene at the new values first (`screen.mjs live`). Then the defaults, the
   hints that name them, `knobs.md`, the audit.
 - **Done when.** `gravityInertia`, `orbitalStrength` and `gravityReach` stand at their `real` (C1), and
   the Default preset differs from Nature only in keys whose `real` is `'none'` or that the operator
   left.
-
-### E2. The flight is part of a particle's velocity
-
-Sources: step 2.4, bodies 2.14.
-
-- **Now.** `stepSpace` slides a particle along z by `s_speed * s_frameScale * place.w` before the loop.
-  The slide is no part of `momentum` (so of relativity's term), of `ownClock` or of the Doppler's `moving`.
-  Base Speed reaches 300, about nine times the speed of light at 1080p (the audit's arithmetic), and one
-  particle in a hundred flies up to a hundred times faster.
-- **What it does at Nature (E3b, 08.12.2026).** With Far Clock 1 a particle near a horizon moves at the pace
-  its clock allows, a tenth of light's speed at 1.1 r_s, and the slide moves it at the far camera's pace.
-  On the camera's side of the hole the slide carries it out as fast as it falls, so it stands 1.07 to 1.5
-  r_s from the hole while the pull adds to the speed it keeps: 1 529 of 24 000 particles within 2 r_s after
-  30 s of Nature's field at 60 Hz, a fiftieth of the field at 100 c and more, dark by their shift. Gone
-  once the slide is the speed a particle is born with.
-- **Law.** Matter that passes a hole at v has that v in its angular momentum, its clock and its shift.
-- **Target.** With Inertia 1 (E1) the flight is the speed a particle is born with, `drift.z`, and the
-  slide is gone. While Inertia stays below 1 the slide stays and its velocity is added where the loop
-  reads one. Base Speed's spec shows the speed as a share of `world.light` (D1).
-- **Done when.** In `lab.mjs step` a particle flying straight at the camera at half the speed of
-  light writes a shift of log2(sqrt(3)) = 0.79 doublings at Doppler 1 and Doppler Tint 1, within 2%.
 
 ### E4. Viscosity carries angular momentum
 

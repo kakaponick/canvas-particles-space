@@ -127,6 +127,10 @@ export interface SpawnSettings {
   // Particles spawn in a disc of this radius, so the tunnel reads round on every aspect ratio. The
   // radius sets how many bright strokes pass close to the camera
   radius: number
+  // The flight's speed toward the camera a particle is born with, before its speed share: Base Speed the
+  // way Direction says, scene units per 60 Hz frame. At Inertia 1 it is the flight, as rebirth on the card
+  // (step_birth.ts) gives a particle made anew
+  speed: number
 }
 
 export interface StepSettings {
@@ -421,7 +425,6 @@ export function spawnParticle (field: ParticleField, i: number, z: number, spawn
   field.z[i] = z
   field.vx[i] = 0
   field.vy[i] = 0
-  field.vz[i] = 0
   field.color[i] = samplePaletteColor(spawn.palette, random)
   field.alpha[i] = 0.3 + nextRandom(random) * 0.7
   field.pulsePhase[i] = nextRandom(random) * Math.PI * 2
@@ -429,6 +432,7 @@ export function spawnParticle (field: ParticleField, i: number, z: number, spawn
   // 99% of particles stay near the base speed, 1% reach up to 100x
   const r = nextRandom(random)
   field.speedMultiplier[i] = 1 + spawn.speedVariance * (2 + r * r * r * r * r * 98)
+  field.vz[i] = -spawn.speed * field.speedMultiplier[i]
 }
 
 function growFloats (source: Float32Array, capacity: number): Float32Array {

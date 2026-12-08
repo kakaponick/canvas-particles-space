@@ -151,6 +151,7 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
     float phase = chance() * TWO_PI;
     // 99% of particles stay near the base speed, 1% reach up to 100x
     float r = chance();
+    float share = 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0);
     // Made anew, it is the field's: no shape has a claim on it
     look = vec3(phase, 0.0, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
     if (onSheet) {
@@ -158,7 +159,8 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
       return;
     }
     if (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && orbitBirth(alpha)) return;
-    place = vec4(at, bornZ, 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0));
-    drift = vec4(0.0, 0.0, 0.0, alpha);
+    // It is born moving with the flight, the speed it keeps from then on at Inertia 1 (stepSpace)
+    place = vec4(at, bornZ, share);
+    drift = vec4(0.0, 0.0, -s_speed * share, alpha);
   }
 `
