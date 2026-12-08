@@ -4,7 +4,7 @@
 //
 //   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set '<json>']
 //   node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]
-//   node scripts/bench.mjs passes [<dist> ...] [--set '<json>'] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8]
+//   node scripts/bench.mjs passes [<dist> ...] [--set '<json>' ...] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8]
 //
 // --against <commit> measures that commit beside this checkout: it is checked out into a temporary
 // worktree (pnpm install --offline there, then pnpm build) and removed afterwards; this checkout is built
@@ -62,6 +62,8 @@
 // frame that blooms or is graded) and for no other; every other pass is counted and printed "untimed". The
 // time carries the read's own wait over the eight draws, so it compares builds named in one turn, not a
 // pass with this file's other numbers. The step on such a card is step_pair.mjs's.
+// Several --set give passes several scenes, each build run in each in turn (passes a --set x --set y runs
+// a in x, then a in y, each run named by its scene's letter), so two scenes are timed in one turn.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -90,6 +92,9 @@ const taken = name => args.includes(name) ? (args.splice(args.indexOf(name), 1),
 // Settings of the scene to measure, as window.space.set takes them
 const scene = flag('--set')
 if (scene !== undefined) JSON.parse(scene)
+// passes takes several, a scene each
+const scenes = scene === undefined ? [undefined] : [scene]
+for (let more = flag('--set'); more !== undefined; more = flag('--set')) scenes.push((JSON.parse(more), more))
 // passes: the device pixel ratio, the seconds its draws are timed over, whether the uniforms sent are
 // listed, and how many times the composite is drawn between two reads of a pixel (0: the card's clock)
 const ratio = Number(flag('--ratio') ?? 1)
@@ -100,7 +105,7 @@ const [command, ...rest] = args
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const USAGE = 'node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set \'<json>\']\n' +
   'node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]\n' +
-  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\'] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8]'
+  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\' ...] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8]'
 
 // The temporary folder by its long name: git records a worktree's path as given, and Windows hands out
 // the short form (KAKAPO~1) that git then cannot match
@@ -246,8 +251,8 @@ async function skipOpening (evaluate) {
 }
 
 // Gives the page the scene of --set. A refusal stops the run: the scene measured would not be the one asked for
-async function setScene (evaluate, label) {
-  const told = await evaluate(`(() => { try { return JSON.stringify(window.space.set(${scene}).clamped) } catch (error) { return 'refused: ' + error.message } })()`)
+async function setScene (evaluate, label, settings = scene) {
+  const told = await evaluate(`(() => { try { return JSON.stringify(window.space.set(${settings}).clamped) } catch (error) { return 'refused: ' + error.message } })()`)
   if (String(told).startsWith('refused')) throw new Error(`${label} took no --set (${told}): name only settings every build measured has`)
   if (told !== '[]' && told !== '{}') console.log(`${label}  set: ${told}`)
 }
@@ -320,7 +325,10 @@ async function passes (builds) {
     const timer = fs.readFileSync(path.join(root, 'scripts', 'pass_timer.js'), 'utf8')
     await send('Page.addScriptToEvaluateOnNewDocument', { source: readback > 0 ? `window.passTimerReadback = ${readback};\n${timer}` : timer })
     const sums = []
-    for (const [index, { label }] of builds.entries()) {
+    const letter = at => String.fromCharCode(97 + at)
+    const runs = builds.flatMap((build, index) => scenes.map((settings, at) => ({ index, settings, label: scenes.length > 1 ? `${build.label} [${letter(at)}]` : build.label })))
+    if (scenes.length > 1) scenes.forEach((settings, at) => console.log(`[${letter(at)}] ${settings ?? 'the defaults'}`))
+    for (const { index, label, settings } of runs) {
       await forget(send, servers[index])
       await send('Page.navigate', { url: `http://127.0.0.1:${servers[index].address().port}/?agent` })
       await sleep(2500)
@@ -329,7 +337,7 @@ async function passes (builds) {
       // The card this browser draws on: one that started on a software renderer has no clock to read
       const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
       await sleep(7000)
-      if (scene !== undefined) await setScene(evaluate, label)
+      if (settings !== undefined) await setScene(evaluate, label, settings)
       await sleep(SETTLE_MS)
       await evaluate('window.passTimer.reset()')
       await sleep(seconds * 1000)

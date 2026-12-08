@@ -285,3 +285,44 @@ control's 2552 to 3149, median 2748, and below the run before them in three roun
 pass is no slower with its uniforms named. The 1.82 of the second day was a job that shared the card in
 its turns. The card was the same integrated one (`--readback`: one pixel read back, the composite drawn
 eight times, read again, by the page's clock), 34 to 44 frames a second while it read back.
+
+## A planet's and a neutron star's mass (2026-12-08)
+
+E11 of the physics plan: the field pulled, and its light shifted, by a planet's own mass (`s_holeMass`, a
+number more of the step's, so `u_step` holds 33 vec4 where it held 32), and a neutron star's face bent by its
+own gravity through Ray Image's table (`neutronSeen`, ten reads of the table for each pixel of the star,
+behind the star's gate). Taken on 08.12.2026 on the machine's integrated card (AMD Radeon(TM) Graphics,
+ANGLE on D3D11), whose clock answers no query, with other agents' jobs on the card between the turns and
+the operator's screen playing another agent's film on it throughout.
+
+The step, by the page's clock (`node scripts/step_pair.mjs same <control> --dist <this build>`). Master's
+own text reads every number after `holeMass` one place off from the page's, so the control is this
+step's text with `s_holeMass` written as `1.0` wherever a law reads it: master's arithmetic on the new
+layout. Milliseconds a step, the median of some 120 steps and their least and most:
+
+| The scene | This text | The control | Of the control's | What the two wrote |
+|---|---|---|---|---|
+| The defaults, 24 000 particles | 2.80 (2.0–22.0) | 2.90 (2.0–1074.5) | 0.966 | the same 66 000 000 floats over 125 steps |
+| 200 000 particles | 13.3 (12.0–89.8) | 13.1 (11.5–30.9) | 1.015 | the same 532 400 000 over 121 |
+| 200 000 in orbit, Orbit Heat 1 | 12.1 (11.5–17.0) | 12.3 (11.4–18.4) | 0.984 | the same 536 800 000 over 122 |
+| 200 000, a planet of half the mass, Inertia 1 | 12.6 (11.2–22.0) | 12.7 (11.7–23.4) | 0.992 | other bytes, as the mass gives: 68 016 909 floats of 541 200 000 |
+
+The composite, by reading back: microseconds a draw at 1920×1080, the composite drawn eight times between
+two reads of a pixel, each draw carrying an eighth of the second read's wait, the builds in turn within
+one turn of the machine (`node scripts/bench.mjs passes --readback 8`, its scenes as two `--set`; the runs
+were taken with this package's own form of that mode, which landed beside master's and gave way to it).
+
+| The scene, the control against this build | The control, each run | This build, each run |
+|---|---|---|
+| The defaults: `7688f0d`, before the package's first commit (`4c78236`) | 2466.6, 2419.6, 2488.7, 3384.4, 2690.3 (median 2488.7) | 2565.3, 2486.7, 3309.5, 3457.0, 2504.9 (median 2565.3) |
+| Neutron Star 1, Star Surface 1.4: Surface Bend 0 against 1, this build both | 2569.8, 2558.9, 2565.8, 2561.4, 2819.6 (median 2565.8) | 2913.9, 2574.8, 2601.0, 2572.8, 2587.3 (median 2587.3) |
+
+- **The step of the default scene stays within the control's spread**: 0.966 to 1.015 of the control's time
+  in the four scenes, each text's steps spread far wider than the two stand apart.
+- **The composite of the default scene stays within the control's spread** (2487 to 3457 against 2420 to
+  3384), its median 1.03 times the control's: in two of the three pairs where neither run was busy this
+  build read 3 and 4% more, in the third 7% less. Five rounds do not tell a cost of the star's code, which
+  the default scene never runs, from the card's noise.
+- **The star's bent face adds 11 to 35 microseconds** to the composite in the three pairs where neither run
+  was busy (16, 35 and 11; the medians 21.5 apart, 0.8%): a star 121 pixels in radius at the default Black
+  Hole Size, some 46 000 pixels, half a nanosecond a pixel for its ten reads of the table.

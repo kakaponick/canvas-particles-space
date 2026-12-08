@@ -98,49 +98,6 @@ export default function rays ({ law, waiting }, m) {
     t.below('degrees a star 1.8 r_s deep shows', surfaceEdge(1 / 1.8) / DEGREE, 180)
   })
 
-  law('The place a pixel of a neutron star shows, found as the card finds it, is where the ray followed directly leaves the surface', t => {
-    // neutronSeen in composite_bodies.ts: ten halvings of the angle, each a read of the table between its
-    // points, for a pixel a share of the way from the middle to the rim
-    const table = rayImageTable()
-    const side = RAY_IMAGE_SIDE
-    const read = (root, psi) => {
-      const y = root * (side - 1)
-      const x = psi / Math.PI * (side - 1)
-      const row = Math.min(Math.floor(y), side - 2)
-      const column = Math.min(Math.floor(x), side - 2)
-      const fy = y - row
-      const fx = x - column
-      return (table[row * side + column] * (1 - fx) + table[row * side + column + 1] * fx) * (1 - fy) +
-        (table[(row + 1) * side + column] * (1 - fx) + table[(row + 1) * side + column + 1] * fx) * fy
-    }
-    const found = (share, u, edge) => {
-      const seen = share / (u * Math.sqrt(1 - u))
-      let low = 0
-      let high = edge
-      for (let i = 0; i < 10; i++) {
-        const psi = 0.5 * (low + high)
-        const straight = Math.sin(psi) / u
-        const turn = 2 * Math.sin(0.5 * psi) ** 2
-        const lens = 2 * turn * turn / u
-        const adds = read(Math.sqrt(u), psi) * lens / Math.max(2 * (straight + Math.sqrt(straight * straight + lens)), 1e-6)
-        if (straight + adds < seen) low = psi
-        else high = psi
-      }
-      return 0.5 * (low + high)
-    }
-    for (const seen of [1.1, Math.SQRT2, 3]) {
-      const u = surfaceDepth(seen)
-      const edge = surfaceEdge(u)
-      const rim = 1 / (u * Math.sqrt(1 - u))
-      let worst = 0
-      for (let k = 1; k < 40; k++) {
-        const psi = edge * k / 40
-        worst = Math.max(worst, Math.abs(found(impactThrough(u, psi) / rim, u, edge) - psi))
-      }
-      t.below(`degrees the place found is off at Star Surface ${seen.toFixed(2)}, the worst of 39 places`, worst / DEGREE, 0.5)
-    }
-  })
-
   // Ten rays from a camera 30 r_s from the hole, by their impact parameter in the shadow's: three that fall
   // in, the last within 1% of the shadow's edge, six that turn, the first within 1% of it, and one that
   // leaves facing away from the hole

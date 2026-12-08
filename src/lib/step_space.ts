@@ -252,14 +252,14 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     }
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance
     if (hasHole && s_redshift > 0.0) {
-      shown *= climbed(length(at - hole), radius, did.shift);
+      shown *= climbed(length(at - hole), heavy, did.shift);
       if (hasSecond) shown *= climbed(length(at - second), secondRadius, did.shift);
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole; what the
     // magnetic field has lifted off the disc shines by its own motion alone
     if (orbiting && !tied && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
-      shown *= heated(discHeat(cooler ? length(at - second) : length(at - hole), cooler ? secondRadius : radius), did.shift);
+      shown *= heated(discHeat(cooler ? length(at - second) : length(at - hole), cooler ? secondRadius : heavy), did.shift);
     }
     // and shifted by its own motion as the camera sees it, the speed it keeps and the turn of space that
     // carries it: the side of an orbit coming toward the camera bluer and brighter, the side going away

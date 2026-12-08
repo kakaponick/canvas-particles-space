@@ -964,7 +964,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'titleWinkRest', 'titleBurnRimWidth',
     'echoTintEase', 'starFlareRate',
     'web', 'webHole', 'webSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'skyGridLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaDrift', 'nebulaSpace', 'gridPull', 'gridColor',
-    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronColor', 'neutronVein', 'neutronCore', 'neutronBend',
+    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronColor', 'neutronVein', 'neutronCore',
     'planetX', 'planetY', 'planetZ', 'planetHaze',
     'cameraZoom', 'zoomCenter', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
   ] as const
@@ -1972,7 +1972,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform3f(gl, u.neutronCore, settings.neutronCoreColor.r, settings.neutronCoreColor.g, settings.neutronCoreColor.b)
       put2(gl, u.neutronFlow, 'flowed', settings.neutronFlowed, 'cross', settings.neutronCross)
       // Its face bent by its own gravity reads Ray Image's table, sent the first time either needs it
-      setUniform2f(gl, u.neutronBend, settings.neutronDepth, settings.neutronEdge)
+      put2(gl, u.neutronBend, 'depth', settings.neutronDepth, 'edge', settings.neutronEdge)
       sendRayImage(settings.neutronDepth > 0)
     }
     // The planet stands where the hole is drawn, as large as the hole is drawn: none while there is no hole

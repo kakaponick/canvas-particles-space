@@ -191,8 +191,8 @@ export default function bodies ({ law }, m) {
     const bare = frameOf(m, { ...STRAIGHT, neutronSurface: 1.4 })
     t.within('the sphere of Star Surface 1.4 with no ball drawn', bare.step.captureRadius / bare.step.holeRadius, radius, 1e-12)
     // The face: Surface Bend of the depth, and how far round the star the rim's ray leaves it
-    t.is('the depth the composite is handed (u_neutronBend.x)', space.composite.neutronDepth, surfaceDepth(1.4))
-    t.is('how far round the star its rim shows (u_neutronBend.y), radians', space.composite.neutronEdge, surfaceEdge(surfaceDepth(1.4)))
+    t.is('the depth the composite is handed (u_neutronBend_depth)', space.composite.neutronDepth, surfaceDepth(1.4))
+    t.is('how far round the star its rim shows (u_neutronBend_edge), radians', space.composite.neutronEdge, surfaceEdge(surfaceDepth(1.4)))
     t.above('degrees round the star its rim shows', space.composite.neutronEdge * 180 / Math.PI, 115)
     t.is('the depth at Surface Bend 0, a flat ball', frameOf(m, { ...STAR, neutronBend: 0 }).composite.neutronDepth, 0)
     t.within('the depth at Surface Bend 0.5', frameOf(m, { ...STAR, neutronBend: 0.5 }).composite.neutronDepth, 0.5 * surfaceDepth(1.4), 1e-12)

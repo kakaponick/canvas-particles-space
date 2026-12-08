@@ -893,8 +893,10 @@ grows the planet with it). A said look: no warm-up.
   well is the one a hole that many times smaller dents, so under a light planet a dish that reads takes
   `gridDepth` raised (a stand-in, as section 1's table says). `lensingEnabled` false is no longer the
   way to the Earth's look: `planetMass` 0 is.
-- The reddening of the field's light does not go by `planetMass` yet: near a lighter planet
-  `gravityRedshift` dims the particles as near a hole. Set it 0 beside a `planetMass` under 1.
+- The field's light goes by it too: near a lighter planet `gravityRedshift` dims and reddens the particles
+  only as much as that mass's well does (nothing at 0), and `fieldOrbitHeat` gives matter in orbit the heat
+  of a disc round that mass, whose hottest ring lies at 1.36 times the mass's own last stable orbit, deep
+  inside the planet: round a light planet a disc is cool and dim at its surface, and black at 0.
 - Still the hole's, whatever `planetMass` says: the photon ring (under the planet; switch `ringEnabled` off),
   the spin's drag as far as `blackHoleSpin` is set, and a second hole, which keeps its own mass and lens
   (beside one, `threeDImage` moves a lighter planet's matter as a hole's would). The traced disc

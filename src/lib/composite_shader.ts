@@ -93,7 +93,6 @@ ${declareRows(BODIES_ROWS)}
   uniform vec3 u_neutronColor;   // its plasma's colour, and its veins' and glow's
   uniform vec3 u_neutronVein;
   uniform vec3 u_neutronCore;    // the colour its veins run to where they are brightest
-  uniform vec2 u_neutronBend;    // its own gravity on the light of its face: Schwarzschild radii in its radius (0 = a flat ball), how far round it the rim's ray leaves its surface in radians
   uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's (ray_image.ts): rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
   uniform vec3 u_planetY;

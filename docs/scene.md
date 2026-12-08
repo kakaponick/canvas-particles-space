@@ -252,7 +252,7 @@ Its laws:
 The shadow is still there under it, so Black Hole Size stays the unit of every place and radius; the planet is Planet Surface of those radii (`planetAt` in `advance`) and Planet Mass of the hole's mass (`bodyMass` in `src/lib/hole_stead.ts`, which holds this arithmetic: 1 for a hole and for a neutron star), which its pull, its lens and its well go by. At 0 it bends nothing and pulls nothing, which is what a planet beside a hole its size does.
 
 - **The pull.** The step is handed the share (`s_holeMass`, held above `LEAST_MASS`, a floor against a division), and the main body's laws take the radius of the shadow a hole that heavy casts (`heavy` in `stepFlat`, `stepSpace` and `orbitBirth`; the sheet's pull, the gas's turn and the magnetic field's the same way): Newton's pull with relativity's term, the far camera's clock, the turn of space. The speed of light stays the hole's (`lightIn`) and a second hole keeps its own pull.
-- The climb's reddening and a disc's heat (`climbed`, `discHeat`: five calls in `stepFlat`, `stepSpace` and `stepSheet`) still go by the hole's radius, so the field near a lighter planet is dimmed as near a hole: E11 of `docs/physics_plan.md`.
+- **The light.** The climb out of the well (`climbed`) and a disc's heat (`discHeat`) take `heavy` too (`s_holeMass` in `stepSheet`, whose unit is the hole's radius): near a lighter planet the field keeps more of its light and reddens less, nothing at 0, and matter in orbit has the heat of a disc round that mass, in doublings of that disc's own hottest ring, which lies at 49/36 of its last stable orbit, deep inside a planet. So round a light planet a disc is cool and dim at the surface, and with no mass it is black: gas that falls into no well turns nothing into heat.
 - **The stars and the flows.** `stepOrbiters` takes the share (`mass`): the pull, the clock, the light a star keeps, the spin's field as its square, and a star is made at the speed its orbit has round that mass, slower by the share's root. A flow under Gravity Pace turns by it.
 - **The lens.** The Ray Traced lens follows the rays of that mass through the same camera: `u_trace_camera` is the camera's distance in the body's own Schwarzschild radii (`lensU`) and the scale stays the hole's. The Einstein radius, which the stylized lens, the absorption and the front's reach go by, is the ring those rays draw (`massEinstein`), narrower by the share's root from far away; at 0 there is no lens. The hole's own ring goes on giving the lens its length, so a second hole keeps its lens.
 - **The image and the grid.** Ray Image moves matter by the share of what the hole's would (the weak field's law, exact at 0 and at 1), and the Lensed Grid's own pull goes by the share.
@@ -271,7 +271,8 @@ Checked:
 - `pnpm test` (`scripts/laws/bodies.mjs`, the scene run in Node by `stand_in.mjs`): at Planet Mass 0 `advance` hands the composite an Einstein radius of 0, which gates its lens, no camera for the rays, no pull of the Lensed Grid and no Ray Image; at 1 the same numbers as for a hole.
 - At Planet Mass 0.5, 0.25 and 0.04 the camera handed is that share of the hole's, and the ray aimed at the ring handed comes out straight behind the planet to 6e-8 radians; from 1000 r_s the ring is the hole's by the share's root to 1.3%. A ray 50 r_s from a quarter of the mass is bent 0.244 as far as by the hole.
 - The well's depth is the slowing of time by that mass to 2e-9 at five places, and under no mass 5e-5 of a hole's depth at its edge. Round a quarter of the mass a star keeps its orbit and takes 2.016 times as long over it; at no mass it flies straight to 1e-11 r_s.
-- Not checked, needs a browser: the picture itself (the Lensed Grid straight behind the planet at Planet Mass 0) and the step's pull by the mass it is handed, which are shader text (E11 of `docs/physics_plan.md`).
+- On the card (`lab.mjs step --records`): two particles in orbit 3 and 6 radii from a planet of a quarter of the mass write the shift a quarter of the mass's climb and disc heat give, -1.655155 and -2.348653 doublings, the law's to 3e-7 (the hole's would be -0.446 and -1.004). `step_pair.mjs same` against the step with the mass written as 1: the same bytes with no planet, at the defaults, at 200 000 particles and with all of them in orbit at Orbit Heat 1.
+- Seen, the 3D camera straight on, the planet 1.5 radii across: at Planet Mass 1 the Lensed Grid bends round it and the field (Inertia 1) swirls into it; at 0 the grid stands straight behind it and the field flies straight past.
 
 ### It stands in the scene
 
@@ -305,7 +306,7 @@ Changes with it:
 
 A pixel b from the star's middle shows the place psi round the star where a point of a sphere of its radius is seen b from the centre, b(R, psi): the law Ray Image draws matter by, read from its table (`neutronSeen` in `composite_bodies.ts`), so matter that lands on the star is drawn on its surface.
 
-- From the middle to the rim b only grows, so the place is found by halving: `NEUTRON_HALVINGS` reads of the table for a pixel of the star. The rim's ray leaves the surface `surfaceEdge` round the star (`u_neutronBend.y`), past the quarter turn a flat ball ends at.
+- From the middle to the rim b only grows, so the place is found by halving: `NEUTRON_HALVINGS` reads of the table for a pixel of the star. The rim's ray leaves the surface `surfaceEdge` round the star (`u_neutronBend_edge`), past the quarter turn a flat ball ends at.
 - The veins are read at that place. The shading and the lit limb go by the way the light leaves the surface, whose cosine is sqrt(1 - (b / b_rim)^2) exactly: the flat ball's own `n.z`, unchanged.
 - Surface Bend (`neutronBend`) is the share of the depth drawn (`composite.neutronDepth`); the rim stays where Star Surface puts it, and 0 is the flat ball.
 - Nearer the photon sphere than 1.76 Schwarzschild radii the rays wind round the star and show it again: that is held at the half turn the table ends at, the far point seen as a ring at the rim.
@@ -316,13 +317,15 @@ Reads:
 
 Changes with it:
 
-- `u_neutronBend` (the depth, the edge) is a plain vec2 read by its letters, and the line that turns the place reads `u_neutronVeins.x`: both as a driver compiled them. They become a row of `BODIES_ROWS` and its names with the next compile of the pass (E11 of `docs/physics_plan.md`).
+- A change to `neutronSeen` meets the mirror `neutronSeen`: the pass's function read with the table as the renderer sends it, in half floats, against `rayImpact` (`pnpm test`, and `lab.mjs mirrors` on the card).
 
 Checked:
 
-- `pnpm test` (`scripts/laws/rays.mjs`): at Star Surface sqrt(2) the surface is 3 r_s out and is seen 119.07 degrees round (the grazing ray followed directly: 119.06), 74.3% of it, its poles at 0.9433 of the rim, both inside the picture; the place found by the shader's own arithmetic, the table read as the card reads it, is within 0.07 degrees of the ray followed directly, the worst of 39 places at three surfaces.
+- `pnpm test` (`scripts/laws/rays.mjs`): at Star Surface sqrt(2) the surface is 3 r_s out and is seen 119.07 degrees round (the grazing ray followed directly: 119.06), 74.3% of it, its poles at 0.9433 of the rim, both inside the picture.
+- The mirror `neutronSeen` (`scripts/mirrors/rows.mjs`): the pass's own function, reading the table, finds the place `rayImpact` shows at each of 117 places of three surfaces to 0.0013 in doubles (0.07 degrees), and to 0.0054 as a card rounds, near the rim, where the table's half floats move it: the model of `pnpm test` and the card itself (`lab.mjs mirrors`) gave that same number. `rayImpact` is held against the ray followed directly in `rays.mjs`.
 - `scripts/laws/bodies.mjs`: at Star Surface 1.4 `advance` hands the step a sphere 1.1392 shadow radii out to take matter at in 3D (2.96 r_s, against the horizon's 1.05 before) and the rim's 1.4 in the flat mode, with or without the ball, and the composite the depth 0.3379 and an edge 119.7 degrees round.
-- Not checked, needs a browser: the star's face as drawn, a particle seen to end at its surface, and what the halving costs a frame (E11 of `docs/physics_plan.md`).
+- Seen, the 3D camera straight on: at Surface Bend 1 the face within a fifth of the rim is the flat ball's shrunk 0.815 times (the law: sqrt(1 - r_s / R), 0.8137 at Star Surface 1.4; the two pictures correlate 0.978 there), and its far side shows at the rim. Matter born in orbit, with no ball and no lens, ends 1.772 radii from the middle in 3D, the surface's 1.77, and 2.003 in the flat mode, the rim's 2: where the ring's light is half its own, the mean of 36 sectors.
+- A frame's cost: the bent face adds 11 to 35 microseconds to the composite at 1920×1080 (`docs/frame_cost.md`, "A planet's and a neutron star's mass").
 
 Gated:
 

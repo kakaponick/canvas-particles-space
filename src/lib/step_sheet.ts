@@ -190,13 +190,13 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     // Light from near the hole climbs out of its well, by the particle's own distance
     float light = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      light = climbed(r, 1.0, did.shift);
+      light = climbed(r, s_holeMass, did.shift);
       if (secondRadius > 0.0) light *= climbed(length(at - second), secondRadius, did.shift);
     }
     // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole
     if (hasHole && s_heat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
-      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : 1.0), did.shift);
+      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass), did.shift);
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
     // camera bluer and brighter, the side going away redder and dimmer

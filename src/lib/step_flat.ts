@@ -244,13 +244,13 @@ export const FLAT_GLSL = `  // The flat loop: the holes pull a particle where it
     // flat mode sees the field as if in the hole's plane
     float shown = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      shown = climbed(length(hole - end), s_holeRadius, did.shift);
+      shown = climbed(length(hole - end), heavy, did.shift);
       if (hasSecond) shown *= climbed(length(second - end), s_companionRadius, did.shift);
     }
     // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole
     if (orbiting && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(second - end) < length(hole - end);
-      shown *= heated(discHeat(cooler ? length(second - end) : length(hole - end), cooler ? s_companionRadius : s_holeRadius), did.shift);
+      shown *= heated(discHeat(cooler ? length(second - end) : length(hole - end), cooler ? s_companionRadius : heavy), did.shift);
     }
     // Its light shifted by its own motion, the speed it keeps and the turn of space that carries it, seen
     // from the camera, which the flat step puts at the origin of the scene looking down its depth: a disc

@@ -11,7 +11,9 @@ import { cutFunction, words } from '../mirrors/cut.mjs'
  *   run       the lines that call the function
  *   gives     the float expressions read back, in order
  * `read(values)` sets the inputs (an object by name) and returns the numbers as a Float32Array;
- * `uniform(name, numbers)` sets a uniform of the cut text. Throws the driver's words when it does not build.
+ * `uniform(name, numbers)` sets a uniform of the cut text, and `uniform(name, table)` a sampler's texture
+ * (a table of scripts/mirrors/glsl_run.mjs: filtered linearly, clamped at its edges, as half floats where
+ * it says so). Throws the driver's words when it does not build.
  */
 export function floatProgram (gl, source, { function: name, inputs, run, gives }) {
   const cut = cutFunction(source, name, [...words(run), ...gives.flatMap(words)])
@@ -96,18 +98,45 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     return numbers
   }
 
-  // A uniform of the cut text, a float, a vector or an array of them, from its numbers in order
+  // A sampler's table as a texture of its own unit, sent once
+  const tables = new Map()
+  const FORMATS = [null, ['RED', 'R16F', 'R32F'], ['RG', 'RG16F', 'RG32F'], ['RGB', 'RGB16F', 'RGB32F'], ['RGBA', 'RGBA16F', 'RGBA32F']]
+  function sampler (location, given) {
+    let held = tables.get(location)
+    if (!held) {
+      held = { unit: tables.size + 1, texture: gl.createTexture(), given: null }
+      tables.set(location, held)
+    }
+    if (held.given !== given) {
+      if (!given.half) gl.getExtension('OES_texture_float_linear')
+      const [format, half, full] = FORMATS[given.channels]
+      gl.activeTexture(gl.TEXTURE0 + held.unit)
+      gl.bindTexture(gl.TEXTURE_2D, held.texture)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl[given.half ? half : full], given.width, given.height, 0, gl[format], gl.FLOAT, Float32Array.from(given.data))
+      gl.activeTexture(gl.TEXTURE0)
+      held.given = given
+    }
+    gl.uniform1i(location, held.unit)
+  }
+
+  // A uniform of the cut text, a float, a vector or an array of them, from its numbers in order; a sampler
+  // from its table
   function uniform (uniformName, numbers) {
     gl.useProgram(program)
     const location = gl.getUniformLocation(program, uniformName)
     if (!location) throw new Error(`${name}, cut out, reads no uniform ${uniformName}`)
+    if (numbers && numbers.table) return sampler(location, numbers)
     const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS)
     let type = gl.FLOAT
     for (let i = 0; i < count; i++) {
       const info = gl.getActiveUniform(program, i)
       if (info.name === uniformName || info.name === `${uniformName}[0]`) type = info.type
     }
-    const values = new Float32Array(numbers)
+    const values = new Float32Array(typeof numbers === 'number' ? [numbers] : numbers)
     if (type === gl.FLOAT_VEC4) gl.uniform4fv(location, values)
     else if (type === gl.FLOAT_VEC3) gl.uniform3fv(location, values)
     else if (type === gl.FLOAT_VEC2) gl.uniform2fv(location, values)
@@ -115,6 +144,7 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
   }
 
   function dispose () {
+    for (const { texture } of tables.values()) gl.deleteTexture(texture)
     gl.deleteProgram(program)
     gl.deleteFramebuffer(target)
     gl.deleteTexture(texture)

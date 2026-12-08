@@ -2,13 +2,11 @@
 // shape, with its GLSL side cut out of its program's text and run on the card (glsl.js), where `pnpm test`
 // reads it in Node. The page side of `node scripts/lab.mjs mirrors`, whose header says how to read what it
 // prints.
-//
-// Not run yet in this form: the rows moved to scripts/mirrors/ after this file's last run on a card, and
-// what its first run has to show is in docs/physics_plan/a_checks.md, A3.
 import * as disc_trace from '../../src/lib/disc_trace'
 import * as field_step from '../../src/lib/field_step'
 import * as kerr_trace from '../../src/lib/kerr_trace'
 import * as lens_trace from '../../src/lib/lens_trace'
+import * as ray_image from '../../src/lib/ray_image'
 import * as space_grid from '../../src/lib/space_grid'
 import * as units from '../../src/lib/units'
 import * as webgl_shaders from '../../src/lib/webgl_shaders'
@@ -16,7 +14,7 @@ import { gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
 import { floatProgram } from './glsl'
 
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
-const m = { disc_trace, field_step, kerr_trace, lens_trace, space_grid, units, webgl_shaders }
+const m = { disc_trace, field_step, kerr_trace, lens_trace, ray_image, space_grid, units, webgl_shaders }
 
 /**
  * Runs the rows named (all of them when none is) on the card of `gl` and returns for each what it found:
@@ -43,7 +41,12 @@ export function mirrors (gl, names = [], { texts = false, widest = 5 } = {}) {
         if (!side.glsl) return side.run
         const program = floatProgram(gl, sources[side.of], { function: side.function, inputs, run: side.run, gives: side.gives })
         made.push(program)
-        return program.read
+        if (!side.uniforms) return program.read
+        // The uniforms the row hands the function for each input, a sampler's table among them
+        return input => {
+          for (const [name, given] of Object.entries(side.uniforms(input))) program.uniform(name, given)
+          return program.read(input)
+        }
       })
       const gaps = gapsOf(row, sides)
       told.numbers = gaps.length

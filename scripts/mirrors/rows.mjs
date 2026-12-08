@@ -6,26 +6,32 @@
 // A row:
 //   name       what the checks call it
 //   law        what the two sides both say, in a line
-//   sides      two of them: glsl(shader, function, { run, gives }) or ts(module, function, run)
+//   sides      two of them: glsl(shader, function, { run, gives, uniforms }) or ts(module, function, run)
 //   inputs     the cases, each an object of named numbers; both sides get them rounded to a float
 //   tolerance  how far apart the sides may be on a card, in the measure below, with what sets it
+//   said       how far apart in doubles, for a row whose GLSL side reads a table (below); SAID otherwise
 //   waits      the package of docs/physics_plan.md that repairs a row a card does not hold today
 //
 // A GLSL side names a function, never a line: it is cut out of the text the driver is given (shaderTexts)
 // with all it reads (cut.mjs), its inputs floats of the row's names. `run` is the GLSL that calls it and
 // `gives` the float expressions read back; a TypeScript side returns the same numbers in the same order.
-// Two numbers a and b are |a - b| / max(1, |b|) apart (apart, below): their difference where they are
-// small, their difference as a share of b where they are large.
+// A uniform the function reads is `uniforms(input)`'s, by name, for each input: its numbers, or for a
+// sampler a table (glsl_run.mjs), sent as the renderer sends it. Two numbers a and b are
+// |a - b| / max(1, |b|) apart (apart, below): their difference where they are small, their difference as
+// a share of b where they are large.
 //
-// A row is held twice. In doubles the two texts say one thing to a millionth (SAID), whatever the row: the
-// last digits of a constant written out in a shader. On a card they part further, and `tolerance` is what
-// a card's rounding does not trip and a constant changed on one side does: a card works in 32-bit floats,
-// and under Direct3D its asin, acos and atan are short polynomials good to four digits, so that asin(0)
-// comes back 0.0000675. A row a card does not hold within such a tolerance is a finding: it gets `waits`,
-// and its tolerance stays what the law should hold to, with no input left out to pass it.
+// A row is held twice. In doubles the two texts say one thing to a millionth (SAID): the last digits of a
+// constant written out in a shader. A function that reads a table between its points says what the
+// points say, and its twin is then the law the table is made of, held to the table's own reach (`said`).
+// On a card they part further, and `tolerance` is what a card's rounding does not trip and a constant
+// changed on one side does: a card works in 32-bit floats, and under Direct3D its asin, acos and atan are
+// short polynomials good to four digits, so that asin(0) comes back 0.0000675. A row a card does not hold
+// within such a tolerance is a finding: it gets `waits`, and its tolerance stays what the law should hold
+// to, with no input left out to pass it.
 //
 // The rows are a function of the scene's modules (`m.<module>.<its export>`, as the laws of scripts/laws/
 // take them), so this file imports nothing of src/ and runs in Node and in a page alike.
+import { table } from './glsl_run.mjs'
 
 // How far apart the two texts of any row may be in doubles
 export const SAID = 1e-6
@@ -40,7 +46,7 @@ export const shaderTexts = m => ({
   sheet: m.webgl_shaders.gridVertexShaderSource
 })
 
-const glsl = (shader, name, { run = '', gives }) => ({ glsl: true, of: shader, function: name, run, gives })
+const glsl = (shader, name, { run = '', gives, uniforms }) => ({ glsl: true, of: shader, function: name, run, gives, uniforms })
 const ts = (module, name, run) => ({ of: module, function: name, run })
 
 // Every way of taking one value of each list: { a: [1, 2], b: [3] } gives { a: 1, b: 3 } and { a: 2, b: 3 }
@@ -61,6 +67,10 @@ export function mirrorRows (m) {
   const { shadowAngle, traceSweep } = m.lens_trace
   const { dent, sheetSlow, sheetSpace } = m.space_grid
   const { SHADOW_RADII } = m.units
+  const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
+  // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as half floats
+  let rayTableMade = null
+  const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { half: true }))
 
   // Rays past a spinning hole: three spins, the camera near the axis, off it and in the equator, from 10 to
   // 1000 Schwarzschild radii away, each pixel by its angle from the hole and round it. The angles from the
@@ -219,6 +229,40 @@ export function mirrorRows (m) {
       inputs: each({ r: [1.2, 3, 4, 4.0833, 4.5, 6, 10, 30, 100, 1000], shadow: [1, 36] }),
       // Doublings: two shaders on one card part by the last digit of a float alone
       tolerance: 0.000001
+    },
+    {
+      name: 'neutronSeen',
+      law: 'where on a neutron star the ray through a pixel left its surface: the place whose image is seen there',
+      // The composite halves the angle round the star, reading Ray Image's table between its points (sent as
+      // half floats); its twin is the image itself, rayImpact, which the table is made of. Each place is a
+      // share of the way round to where the rim's ray leaves the surface, and the pixel the share of the
+      // way to the rim at which rayImpact shows that place
+      sides: [
+        glsl('composite', 'neutronSeen', {
+          run: 'vec2 place = neutronSeen(share);',
+          gives: ['place.x', 'place.y'],
+          uniforms: ({ u, edge }) => ({ u_neutronBend: [u, edge], u_rayImage: rayTable() })
+        }),
+        ts('ray_image.ts', 'rayImpact', ({ psi }) => [Math.sin(psi), Math.cos(psi)])
+      ],
+      // Three stars: one just outside the photon sphere, one 3 r_s across, one far out
+      inputs: [1.1, Math.SQRT2, 3].flatMap(seen => {
+        const u = surfaceDepth(seen)
+        const edge = surfaceEdge(u)
+        const rim = 1 / (u * Math.sqrt(1 - u))
+        return Array.from({ length: 39 }, (_, k) => {
+          const psi = edge * (k + 1) / 40
+          return { share: rayImpact(u, psi) / rim, u, edge, psi }
+        })
+      }),
+      // The sine and cosine of the place. In doubles: the halving stops within a thousandth of a radian of
+      // the place its last read gives, and the table's points read between leave a few ten-thousandths more
+      // (0.0013 at worst), so a halving less, or a table read wrong, shows here. On a card the table is half
+      // floats, five ten-thousandths of each number, and near the rim, where the image barely moves as the
+      // place goes round (the rim is the farthest any place is seen), that moves the place found by up to
+      // 0.0055 at 0.999 of the rim: a fiftieth of a pixel of a star 200 pixels across
+      said: 0.002,
+      tolerance: 0.01
     }
   ]
 }

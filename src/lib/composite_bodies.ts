@@ -63,6 +63,9 @@ export const BODIES_ROWS = {
   // How far the neutron star's plasma has flowed, in cells of the coarsest veins; how much its layers flow against one
   // another
   neutronFlow: ['flowed', 'cross'],
+  // The neutron star's own gravity on the light of its face: Schwarzschild radii in its radius (0 = a flat
+  // ball), how far round it the rim's ray leaves its surface, in radians
+  neutronBend: ['depth', 'edge'],
   // A planet in the hole's stead: its light (0 = none), its radius, the light its night keeps, its air at the
   // rim
   planet: ['light', 'radius', 'night', 'air'],
@@ -99,18 +102,18 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
 
   // Where on a neutron star the ray through a pixel left its surface: the sine and cosine of the angle
   // round the star's middle from the line to the camera, for a pixel "share" of the way from the middle to
-  // the rim. The star's own gravity bends the light of its face (u_neutronBend.x: Schwarzschild radii in
+  // the rim. The star's own gravity bends the light of its face (u_neutronBend_depth: Schwarzschild radii in
   // its radius): the ray seen b from the middle left the sphere where a point of it is seen b from the
   // centre, b(R, psi), the law Ray Image draws matter by, read from its table (ray_image.ts: what the lens
   // adds to R sin(psi), as a multiple of the weak field's), so matter that lands on the star is drawn where
-  // its surface is. The rim's ray grazes the surface u_neutronBend.y round the star, past the quarter turn
+  // its surface is. The rim's ray grazes the surface u_neutronBend_edge round the star, past the quarter turn
   // a flat ball ends at, and from the middle to there b only grows, so the angle is found by halving
   vec2 neutronSeen (float share) {
-    float u = u_neutronBend.x;
+    float u = u_neutronBend_depth;
     float seen = share / (u * sqrt(1.0 - u));
     float row = (sqrt(u) * RAY_LAST + 0.5) / RAY_SIDE;
     float low = 0.0;
-    float high = u_neutronBend.y;
+    float high = u_neutronBend_edge;
     for (int i = 0; i < NEUTRON_HALVINGS; i++) {
       float psi = 0.5 * (low + high);
       float straight = sin(psi) / u;
@@ -156,13 +159,13 @@ export const NEUTRON_GLSL = `  vec3 hash33 (vec3 p) {
     // The place of the surface the pixel shows: on a ball that bends no light the one facing it, which is n;
     // n stays the way the light leaves the surface, which its shading goes by
     vec3 at = n;
-    if (u_neutronBend.x > 0.0) {
+    if (u_neutronBend_depth > 0.0) {
       vec2 place = neutronSeen(min(d, 1.0));
       at = vec3(vec2(p.x, -p.y) * (place.x / max(d, 0.000001)), place.y);
     }
     float c = cos(u_neutron_turned);
     float s = sin(u_neutron_turned);
-    vec3 q = vec3(c * at.x + s * at.z, at.y, c * at.z - s * at.x) * u_neutronVeins.x;
+    vec3 q = vec3(c * at.x + s * at.z, at.y, c * at.z - s * at.x) * u_neutronVeins_across;
     float flowed = u_neutronFlow_flowed;
     vec3 slow = valueNoise33(q * 0.5 + vec3(0.31, 0.83, -0.47) * flowed * 0.35);
     if (u_neutronShade_warp > 0.0) q += u_neutronShade_warp * 2.0 * (slow - 0.5);

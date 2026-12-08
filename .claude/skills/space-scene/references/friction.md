@@ -324,6 +324,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A step's text whose numbers moved a place, timed against master's (2026-12-08)
+- Wanted / got: the step of the default scene before and after a number joined `STEP_KEYS` (`holeMass`,
+  which made `u_step` 33 vec4 where master has 32), on the integrated card, where `bench.mjs passes` reads
+  0.0 and the step's time comes from `step_pair.mjs same <master's text>`; master's text reads every
+  number after `holeMass` one place off from the page's, so it would have stepped other numbers than the
+  page's and its time would have been another scene's.
+- Cause: `same` hands the other text the page's own uniforms, and adapts only a uniform declared wider.
+- Now: make the control from the new text: the new number written as its resting value wherever a law
+  reads it (`awk` putting `1.0` for `s_holeMass` on every line but its `#define`) is master's arithmetic
+  on the new layout, writes the same bytes where the number rests, and is timed beside the new text on the
+  page's own records. Still missing: `same` handing the other text its numbers by their names (its own
+  `#define s_<name>`), so a commit's own text runs as it was.
+- Where: `scripts/step_pair.mjs` (`same`), `STEP_KEYS` in `src/lib/step_numbers.ts`.
+
 ### A law's two texts held together through the browsers' queue (2026-12-08)
 - Wanted / got: each law written in GLSL and again in TypeScript run on the same inputs, the shader's side
   on the card through a headless Chrome that takes the machine's turn; a run of a second stood three to
@@ -396,20 +410,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   before the rebase is called done. Still missing: `stepOrbiters` taking its numbers by name, or the laws
   checked by tsc.
 - Where: `stepOrbiters` in `src/lib/orbiters.ts`; `createStar` in `scripts/laws/stars.mjs`.
-
-### A rebase made a compiled declaration a line no driver had seen (2026-12-08)
-- Wanted / got: a step number added and its shader text landed with no browser, every line of it compiled
-  on the dev page an hour before; after a rebase `node scripts/gl_calls.mjs --seen` printed one line in
-  neither text, `uniform vec4 u_step[33];`, and the step's text stayed on the branch.
-- Cause: the page had compiled that declaration with a comment after it. A change that landed meanwhile
-  writes it through `packed` (`step_numbers.ts`), without the comment, at master's 32: the new count and
-  the new spelling had never gone to a driver together. `--seen` reads lines as they are written, as the
-  landing rule does.
-- Now: a count that a generator writes into a declaration (`u_step[N]`, a row's `vec4`) is a line of its
-  own: with no browser to hand, a change that moves the count waits for one, so find that out before the
-  text is written round it (`node scripts/gl_calls.mjs --seen` on a copy with the key added). Still
-  missing: the shaders compiled from the shell (A3 of `docs/physics_plan.md`).
-- Where: `STEP_KEYS` and `packed` in `src/lib/step_numbers.ts`; `scripts/gl_calls.mjs --seen`.
 
 ### A headless page's frame taken for a 60 Hz one (2026-12-08)
 - Wanted / got: 600 frames of the built page as ten seconds of the scene, to see whether a sum of the field

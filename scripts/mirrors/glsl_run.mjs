@@ -2,20 +2,30 @@
 // text in a shader is worked out with no graphics card and held against its twin (rows.mjs, the mirrors
 // of `pnpm test`). It reads the text cut.mjs cuts out: functions, constants, uniforms (0 unless handed
 // over), floats, ints, bools, vectors of two to four, arrays of floats, `out` parameters, if, for, while,
-// the arithmetic and the built-in functions. What it does not read (a struct, a matrix, a sampler, a
-// macro with arguments) it says by name and stops: a law that needs one is read once the reader has it.
+// the arithmetic and the built-in functions, and a 2D sampler a uniform is handed as a table (table below),
+// read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges. What it
+// does not read (a struct, a matrix, a cube's sampler, a macro with arguments) it says by name and stops: a
+// law that needs one is read once the reader has it.
 //
 // It works a number out two ways:
 //   readGlsl(text)                 in doubles with JavaScript's own functions: what the text says
 //   readGlsl(text, CARD)           as a card under Direct3D does: every result rounded to a 32-bit float,
 //                                  and asin, acos and atan the short polynomials the shader compiler writes
 //                                  out in their stead (Abramowitz and Stegun 4.4.45 and 4.4.47), good to
-//                                  0.00007 and 0.00001, so that asin(0) is 0.0000675
+//                                  0.00007 and 0.00001, so that asin(0) is 0.0000675; a table sent as half
+//                                  floats holds each number to a half float's 11 bits, and a read between
+//                                  its points weighs them in 256ths, the least Direct3D 11 filters with
 // The second is a model of the card, not the card: its sine, logarithm and power are JavaScript's rounded
 // to a float, where a card's own differ in the last digit. `node scripts/lab.mjs mirrors` runs the rows on
 // the card itself.
 
 export const CARD = { single: true, direct3d: true }
+
+/**
+ * What a sampler of the text is handed: `width` x `height` points of `channels` numbers each (1 to 4), row
+ * after row from the texture's first, as texImage2D takes them, and with `half` sent as half floats (R16F).
+ */
+export const table = (width, height, data, { channels = 1, half = false } = {}) => ({ table: true, width, height, data, channels, half })
 
 class Int {
   constructor (value) {
@@ -24,8 +34,10 @@ class Int {
 }
 
 const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4'])
+// A sampler is a uniform's type alone: a table handed over, which only texture2D and texture read
+const SAMPLER = 'sampler2D'
 const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
-const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'sampler2D', 'samplerCube', 'ivec2', 'ivec3', 'ivec4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
+const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'samplerCube', 'ivec2', 'ivec3', 'ivec4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
 const SIZES = { vec2: 2, vec3: 3, vec4: 4 }
 const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 }
 const BINARY = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
@@ -161,7 +173,7 @@ function parser (list) {
     const qualifiers = []
     while (peek() !== undefined && peek().kind === 'word' && QUALIFIERS.has(peek().text)) qualifiers.push(list[at++].text)
     const type = word()
-    if (!TYPES.has(type)) throw new Error(`the reader does not read the type "${type}"`)
+    if (!TYPES.has(type) && type !== SAMPLER) throw new Error(`the reader does not read the type "${type}"`)
     return { qualifiers, type }
   }
 
@@ -265,6 +277,7 @@ function parser (list) {
         while (!accept('}')) body.push(statement())
         functions.set(`${name}/${params.length}`, { name, type, params, body })
       } else {
+        if (type === SAMPLER && !qualifiers.includes('uniform')) throw new Error(`the reader takes a ${SAMPLER} as a uniform alone`)
         globals.push({ ...declared(type), uniform: qualifiers.includes('uniform') })
       }
     }
@@ -296,15 +309,42 @@ const direct3d = round => {
 }
 
 /**
- * Reads a shader's text (as cut.mjs cuts it) and returns `run(inputs, lines, gives)`: the numbers of the
- * float expressions `gives` once the GLSL `lines` have run, with each of `inputs` a float of that name.
- * `uniforms` gives a uniform its numbers by name; `single` rounds every result to a 32-bit float and
- * `direct3d` takes that compiler's asin, acos and atan (CARD is both).
+ * Reads a shader's text (as cut.mjs cuts it) and returns `run(inputs, lines, gives, handed)`: the numbers
+ * of the float expressions `gives` once the GLSL `lines` have run, with each of `inputs` a float of that
+ * name and each of `handed` a uniform's numbers for this run. `uniforms` gives a uniform its numbers by
+ * name, and a sampler its table (table above); `single` rounds every result to a 32-bit float and
+ * `direct3d` takes that compiler's asin, acos and atan and its weights between a table's points (CARD is
+ * both).
  */
 export function readGlsl (text, { single = false, direct3d: polynomials = false, uniforms = {} } = {}) {
   const round = single ? Math.fround : value => value
   const { functions, globals } = parser(tokens(text)).program()
   const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan }
+
+  // A read of a table at the place `at` (0 to 1 across it), as a texture of linear filtering clamped at its
+  // edges is read: the four points round the place, weighed by how near it stands to each
+  const stored = value => (single ? Math.fround(value) : value)
+  const weighed = share => (polynomials ? Math.round(share * 256) / 256 : share)
+  function sample (given, at) {
+    if (!given || !given.table) throw new Error('the text reads a sampler it was handed no table for')
+    const { width, height, data, channels, half } = given
+    const x = at[0] * width - 0.5
+    const y = at[1] * height - 0.5
+    const column = Math.floor(x)
+    const row = Math.floor(y)
+    const across = weighed(x - column)
+    const down = weighed(y - row)
+    const point = (i, j, part) => {
+      const value = data[(Math.min(Math.max(j, 0), height - 1) * width + Math.min(Math.max(i, 0), width - 1)) * channels + part]
+      return half && single ? Math.f16round(value) : stored(value)
+    }
+    return Float64Array.from({ length: 4 }, (_, part) => {
+      if (part >= channels) return part === 3 ? 1 : 0
+      const near = round(round(point(column, row, part) * (1 - across)) + round(point(column + 1, row, part) * across))
+      const far = round(round(point(column, row + 1, part) * (1 - across)) + round(point(column + 1, row + 1, part) * across))
+      return round(round(near * (1 - down)) + round(far * down))
+    })
+  }
 
   const isVector = value => value instanceof Float64Array
   const kept = value => (isVector(value) ? Float64Array.from(value) : Array.isArray(value) ? value.map(kept) : value)
@@ -345,6 +385,8 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     distance: (a, b) => BUILT.length(less(a, b)),
     normalize: a => both((part, size) => part / size)(a, BUILT.length(a)),
     cross: (a, b) => Float64Array.from([round(round(a[1] * b[2]) - round(a[2] * b[1])), round(round(a[2] * b[0]) - round(a[0] * b[2])), round(round(a[0] * b[1]) - round(a[1] * b[0]))]),
+    texture2D: sample,
+    texture: sample,
     float: value => (value instanceof Int ? value.value : value === true ? 1 : value === false ? 0 : float(value, 'float()')),
     int: value => (value instanceof Int ? value : new Int(Math.trunc(value))),
     bool: value => (value instanceof Int ? value.value !== 0 : Boolean(value))
@@ -517,22 +559,32 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   }
 
   // The globals in the text's order: a constant by its value, a uniform by what was handed over, or zeros
+  // (a sampler by its table, or none)
   const top = new Map()
+  const declaredUniforms = new Map()
+  const hand = (name, given) => {
+    const { type, count } = declaredUniforms.get(name)
+    if (type === SAMPLER) return top.set(name, { value: given ?? null })
+    const one = at => (given === undefined ? empty(type) : SIZES[type] ? Float64Array.from(given.slice(at, at + SIZES[type]), round) : round(given[at] ?? given))
+    top.set(name, { value: count > 0 ? Array.from({ length: count }, (_, i) => one(i * (SIZES[type] ?? 1))) : one(0) })
+  }
   for (const tree of globals) {
     if (!tree.uniform) {
       declare(tree, [top])
       continue
     }
     for (const { name, size } of tree.names) {
-      const given = uniforms[name]
-      const count = size === undefined || size === null ? 0 : plain(value(size, [top]))
-      const one = at => (given === undefined ? empty(tree.type) : SIZES[tree.type] ? Float64Array.from(given.slice(at, at + SIZES[tree.type]), round) : round(given[at] ?? given))
-      top.set(name, { value: count > 0 ? Array.from({ length: count }, (_, i) => one(i * (SIZES[tree.type] ?? 1))) : one(0) })
+      declaredUniforms.set(name, { type: tree.type, count: size === undefined || size === null ? 0 : plain(value(size, [top])) })
+      hand(name, uniforms[name])
     }
   }
 
   const read = new Map()
-  return function evaluate (inputs, lines, gives) {
+  return function evaluate (inputs, lines, gives, handed = {}) {
+    for (const [name, given] of Object.entries(handed)) {
+      if (!declaredUniforms.has(name)) throw new Error(`the text declares no uniform ${name}`)
+      hand(name, given)
+    }
     const key = `${lines}\n${gives.join('\n')}`
     if (!read.has(key)) {
       const body = []

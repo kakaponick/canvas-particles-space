@@ -2,8 +2,8 @@
 // second shader, says one thing in both. The rows are scripts/mirrors/rows.mjs, whose header gives a row's
 // shape. Here the shader's function is cut out of its program's text by its name (cut.mjs) and read in Node
 // (glsl_run.mjs), so the two texts are held together with no graphics card:
-// - in doubles, where the two say one thing to a millionth (SAID): a constant or a step changed on one
-//   side shows here first;
+// - in doubles, where the two say one thing to a millionth (SAID), or a side that reads a table to the
+//   table's own reach (the row's `said`): a constant or a step changed on one side shows here first;
 // - as a card under Direct3D works it out, in 32-bit floats and with that compiler's polynomials for asin,
 //   acos and atan, within the row's own tolerance. This is a model of the card: `node scripts/lab.mjs
 //   mirrors` runs the rows on the card itself.
@@ -21,7 +21,7 @@ export default function mirrors ({ law, waiting }, m) {
       if (!side.glsl) return side.run
       const cut = cutFunction(texts[side.of], side.function, [...words(side.run), ...side.gives.flatMap(words)])
       const run = readGlsl(cut.text, how)
-      return input => run(input, side.run, side.gives)
+      return input => run(input, side.run, side.gives, side.uniforms ? side.uniforms(input) : {})
     })
     const told = (t, what, how, limit) => {
       const gaps = gapsOf(row, sides(how))
@@ -30,7 +30,7 @@ export default function mirrors ({ law, waiting }, m) {
       t.below(`${what}, the widest gap of ${gaps.length} numbers (${widest.gives}: ${short(widest.values[0])} against ${short(widest.values[1])} at ${at})`, widest.gap, limit)
     }
     const pair = row.sides.map(side => `${side.function} of ${side.of.endsWith('.ts') ? side.of : `the ${side.of}'s text`}`).join(' and ')
-    law(`mirror ${row.name}: ${pair} say one thing, ${row.law}`, t => told(t, 'in doubles', {}, SAID))
+    law(`mirror ${row.name}: ${pair} say one thing, ${row.law}`, t => told(t, 'in doubles', {}, row.said ?? SAID))
     const onCard = `mirror ${row.name}: a card under Direct3D keeps the two within ${short(row.tolerance)}`
     if (row.waits) waiting(row.waits, onCard, t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance))
     else law(onCard, t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance))
