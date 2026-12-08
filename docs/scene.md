@@ -48,7 +48,7 @@ Checked:
 - `node scripts/lab.mjs step --collisions 0 --frames 3000 --every 1000`, and with `--set '{"frameScale":6}'`: a ring 4 radii out with Viscosity 0 keeps its mean radius within 0.006% at frameScale 1 and 0.27% at 6, and its angular momentum to the float's last digits, over 3 000 steps (08.12.2026, the integrated card; the same lines to the last digit once the flight was the particles' own speed). A kick then a whole move kept the momentum as well and moved the mean radius by 0.43% and 0.23%.
 - `node scripts/lab.mjs step --aim 3`, with `--slide`, and each at frameScale 6: of 1 000 particles shot through the hole at three of its horizon's widths a frame, by the speed they keep at Inertia 1 or by the flight at Inertia 0, the horizon takes all 1 000 (again on 08.12.2026, once the flight was the particles' own speed). A capture tested where a piece ended let 570, 715, 1 000 and 1 000 through.
 - `node scripts/measure.mjs --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":60}' --frames 1800 --every 600`, and with `"frameRateCap":10` (frameScale 6) over 450 steps: `rushed` reads 0.000% at every measure, where the bound in the far camera's time read 8.97% at 60 Hz and 0.93% at frameScale 6, and the bound in its own time with 8 pieces a step 0.25% at frameScale 6 (08.12.2026, 24 000 particles, the integrated card).
-- `node scripts/measure.mjs --set '{"frameRateCap":60}' --frames 1800 --every 300 --from 2` at the defaults, and `"frameRateCap":10` over 450 steps: `rushed` 0.000% at every measure, 0 to 202 particles within 2 r_s at 60 Hz once the first field's fall is past (below), the fastest at 0.71 to 2.37 c (09.12.2026, 24 000 particles, the integrated card).
+- `node scripts/measure.mjs --set '{"frameRateCap":60}' --frames 1800 --every 300 --from 2` at the defaults, and `"frameRateCap":10` over 450 steps: `rushed` 0.000% at every measure, 0 to 202 particles within 2 r_s at 60 Hz once the first field's fall was past, before the field was born as the stream, the fastest at 0.71 to 2.37 c (09.12.2026, 24 000 particles, the integrated card).
 - `node scripts/lab.mjs step --far-clock 1 --records '<three particles>' --every 1 --set '{"inertia":1,"orbitShare":0,"speed":0,"captureRadius":14.5492}'`, three falling straight in, from 10 r_s at 9.5 c and 0.3 c and from 4 r_s at 1 c: the sphere at 1.05 r_s takes them in frames 22, 45 and 12, where the geodesic by the far camera's clock reaches it at 22.5, 46.1 and 13.0, and at frameScale 6 in the steps ending at 24, 48 and 12. So the clock's pace, taken where a piece starts, keeps the far camera's time though pieces near a horizon are longer.
 
 Changes with it:
@@ -115,7 +115,7 @@ With Doppler above 0 the step works out the Doppler factor of the speed a partic
 The flight is a speed of each particle's own, Base Speed times its speed share toward the camera, per 60 Hz frame of its own clock as every speed the step keeps is (`flow` in `stepSpace`): a particle is born with it (`rebirth`; `spawnParticle` for the field's first births), and its angular momentum, relativity's term, its clock (`ownClock`) and its Doppler shift read it.
 
 - At Inertia 1, the default, that is all: a particle keeps what it was born with and what the holes give it, so they bend and take the flight as they take anything that moves, and a new Base Speed, Flight Direction or Scale Flight (the mouse wheel's speed among them) reaches the field as it is made anew, from the far end in.
-- At the default Base Speed 1.5 the flight is 0.045 c, a third of the speed that leaves the hole from where most of the field stands at Gravity 1 (0.13 c at 50 to 64 r_s, the fullest bin of `measure()`'s distances), and above it only past some 500 r_s, where the field's far end lies. So what is born at the far end streams past the hole and on to the camera, and the first field, born at every depth at the flight's speed, is bound where it stands: what of it was born between the hole and the camera turns back and falls in together: `measure()` reads 187, 343, 1 570 and 836 particles within 2 r_s at 13, 14, 14.5 and 15 s of a page at the defaults (60 Hz), then 33, and 100 to 200 from 18 s on. On a still it is a few more strokes across the shadow at 14 s and its surroundings clearer for a second or two after.
+- At the default Base Speed 1.5 the flight is 0.045 c a share of it, 0.058 c for most particles (share 1.3), under the 0.12 c that leaves the hole from the far end, 67 r_s behind it at Gravity 1. So most of what is born there is bound and falls in, some 14 s later; the third whose share is above 2.75 is not, and what of it misses the horizon streams past the hole and on to the camera. The field is born as that stream ("The field is born as the stream", below).
 - Below 1 Inertia draws its speed toward the flight's: what it moves at beside the flight keeps the share Inertia a 60 Hz frame (`inertiaOver`), and at 0 it moves at the flight and the push alone. So Base Speed reaches such a field at once, and the speed a field kept goes on into Inertia 1 with no jump.
 - A speed is the one the particle's clock counts, u, with no limit. Away from every hole's reach that clock is slowed by the speed alone, sqrt(1 + u^2) times (special relativity), as `ownClock` slows it within a reach, so at Far Clock 1 a far camera sees nothing outrun light, and a Base Speed past light's (about 33 scene units a frame at 1080p and Gravity 1) only nears its pace. At Far Clock 0 the particle's clock is the camera's and a speed has no limit.
 - What its speed carries out of the field is made anew after the loop's pieces, unless a horizon took it on the way: past the camera, or past the far end going away.
@@ -140,6 +140,37 @@ Changes with it:
 Gated:
 
 - Not gated: the flight is a vec3 more in each kick, the clock away from the holes one inverse square root a round while Far Clock is above 0, and with Doppler above 0 the flight at Inertia 0 now works its shift out. A step by the page's clock took what master's text took on the same records, from 0.997 to 1.006 of it at 24 000 and 200 000 particles (`docs/frame_cost.md`, "The flight is a particle's own speed").
+
+### The field is born as the stream
+
+A particle the scene makes (`spawnParticle`) stands where a flight from the far end with no hole would have put it, and before it is first stepped or shown the field's step carries it through its past (`settle` in `field_feedback.ts`): so the field the camera finds is the stream that has flowed past the holes all along, each particle with the speed and direction the flight and the holes gave it on its way, what a horizon took made anew at the far end.
+
+- The steps are the step itself, each `SETTLE_SCALE` 60 Hz frames, the scene's longest (10 Hz), with the frame's own numbers but no star torn (`settleStepNumbers`), numbered before the frame's own so their chance is their own.
+- They take `SETTLE_FALLS` falls into the main hole from rest from the field's farthest place within Gravity Reach, by the pull the step gives there (`settleSteps`): 459 steps, 46 s of their past, at the defaults; none with no pull, where the flight alone moves them and where they were made is the stream.
+- Only the newborn are carried: the first field, a field that grows or is turned on, a field sent again to a restored context. What the field held stands in both buffers through them, so the censuses of a shape and of the gas read it.
+- The renderer settles newborn whenever they go up, a frame with no time in it too, so a film's first frame finds the stream; the page hands its first field its own scene before the opening is laid over it (`settleField` in `particle_canvas.tsx`), since the opening has no hole for its first 1.3 s.
+- Past `SETTLE_MOST` steps (a big hole near the camera at the foot of a deep field, Pull Falloff well above 2) the newborn stand where they were made, unsettled, as before: what to do there waits for the operator.
+- The photon ring's light is not fed by those steps: the field's part of it fills from the first frame, within a few Afterglows.
+
+Reads:
+
+- `frame.fieldSettle`, which `advance` works out from the step's numbers it gathered, and the birth disc's radius.
+
+Changes with it:
+
+- A new thing a particle is born with goes into `spawnParticle` and `rebirth` both (friction.md, "A law of birth given to the card's rebirth alone").
+- `scripts/laws/birth.mjs` holds what the main thread hands the card: the newborn sent through a frame of no particles, carried on for the span the falls give, a growth's newborn alone.
+
+Checked:
+
+- Before, a frame of no particles (`drawIdle`, the page's first) marked the newborn sent without sending them, and the first step made the card's empty records anew at the far end at once: a wall that fell in together. `node scripts/measure.mjs --set '{"frameRateCap":60}' --frames 1800 --every 30 --from 2` read 0 within 2 r_s until 2.6 s, 1 500 at 14.6 s, 33 at 16 s and 491 at 29 s.
+- The same now: 141 to 192 from the first measure at 1.3 s to 31 s, 138 to 189 from 18 s on; at `"frameRateCap":10` over 300 steps, 130 to 188.
+- With `--born`, the field made anew under the settings set: at Base Speed 1.5, 0.5 and 5, 141 to 195, 113 to 174 and 78 to 124 within 2 r_s over the first 34 to 70 s, and 142 to 178, 113 to 161 and 78 to 124 from 18 s on. Made where a flight with no hole puts it and not carried on, the field read 335, 322 and 191 at 1.6 to 9 s, and 252 and 263 again at 17 and 21 s (09.12.2026, 24 000 particles, the integrated card).
+- A model of the step written out in Node (one hole, the defaults) read the wall as the page did (1 324 at 14.5 s, 462 at 28.5 s) and set the span: carried on for 1.3 falls or more the field read as the stream at Base Speed 0.5, 1.5 and 5 and at 10 Hz; 0.9 falls read 256 at Base Speed 0.5 against some 150.
+
+Gated:
+
+- Nothing a frame: the steps run only when newborn go up. A whole settle at the defaults took 150 ms at 24 000 particles and 1.3 s at 200 000, and a frame that grows the field by 500 particles 21 to 27 ms against 5 for one that does not (`docs/frame_cost.md`, "The field is born as the stream").
 
 ### The flight runs either way
 

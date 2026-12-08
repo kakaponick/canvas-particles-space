@@ -5,19 +5,20 @@
 // Its GL objects are made by createFieldFeedback, which the renderer calls, so a restored context builds
 // them again with the rest.
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
-// those newborns go up once (`fieldBorn`). After that a particle is the card's: no frame reads anything of
-// it back, and only scene.measure, asked on demand, does (`read`).
+// those newborns go up once (`fieldBorn`), and the step carries them through their past before their first
+// frame (`settle`, settleSteps in particle_simulation.ts). After that a particle is the card's: no frame
+// reads anything of it back, and only scene.measure, asked on demand, does (`read`).
 import { TEXTURE_UNITS } from './texture_units'
 import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
-import type { PaletteSampler, ParticleField, ShapeStep, StepSettings } from './particle_simulation'
+import { SETTLE_SCALE, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
   FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
-  fillPalette, fillStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
+  fillPalette, fillStepNumbers, settleStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
   ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
   shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource,
   GAS_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, fillGas, fillPaletteSize, fillRide, fillShape
@@ -98,10 +99,12 @@ export interface FieldCopy {
 // What a frame says about the field
 export interface FieldInput {
   // The particles as they are born, and how many the field holds now. Those from `fieldBorn` on are newborn
-  // and not yet on the card; the renderer sends them up and moves `fieldBorn` past them
+  // and not yet on the card; the renderer sends them up, carries them through their past by `fieldSettle`
+  // steps of SETTLE_SCALE frames (settleSteps) and moves `fieldBorn` past them
   field: ParticleField
   fieldCount: number
   fieldBorn: number
+  fieldSettle: number
   // The scene's seed and how many steps the field has made since it was last made anew: together they are
   // where this step's random numbers come from
   fieldSeed: number
@@ -120,7 +123,10 @@ export interface FieldInput {
 }
 
 export interface FieldFeedback {
-  // Sends the newborn up and steps every particle once
+  // Sends the newborn up and carries them through their past, whether or not the frame steps: nothing of it
+  // is drawn. Leaves the frame buffer unbound and the viewport for the caller to set
+  settle: (input: FieldInput) => void
+  // Sends and settles the newborn when that is still to do, and steps every particle once
   step: (input: FieldInput) => void
   // Adds what the step's particles left to the ring's light and lets the rest fade. Leaves the frame buffer
   // and the viewport for the caller to set
@@ -484,17 +490,14 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.uniform4fv(location, rows)
   }
 
-  function step (input: FieldInput) {
-    const count = input.fieldCount
-    reserve(count)
-    if (input.fieldBorn < count) send(input.field, input.fieldBorn, count)
-    input.fieldBorn = Number.MAX_SAFE_INTEGER
-    held = count
-    if (count === 0) return
-
+  // The step's program in use with what a step of `input` reads: its numbers, a step `scale` 60 Hz frames long
+  // when one is given (the newborn's past, settleStepNumbers), the camera's two poses, the palette and the
+  // sheet
+  function prepare (input: FieldInput, scale = -1) {
     const settings = input.step
     gl.useProgram(stepProgram)
     fillStepNumbers(numbers, settings, input.spawnRadius, input.speedVariance)
+    if (scale >= 0) settleStepNumbers(numbers, settings, scale)
     gl.uniform4fv(stepUniforms.step, numbers)
     cameraPose(
       settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
@@ -514,7 +517,6 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       fillPaletteSize(paletteSize, colors, input.palette.totalWeight)
       gl.uniform4fv(stepUniforms.paletteSize, paletteSize)
     }
-    gl.uniform1ui(stepUniforms.tick, (Math.imul(input.fieldSeed | 0, 0x9e3779b1) + input.fieldTick) >>> 0)
     // Particles on Sheet: the surface and the pose it is seen through, which the matter on it is drawn on
     const sheet = settings.sheet
     if (settings.ride > 0) {
@@ -529,6 +531,14 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gl.uniform4fv(stepUniforms.ride, rideNumbers)
       rideOff = true
     }
+  }
+
+  // Steps the particles `from`..`count` once, step number `tick` of the field: what the step reads of the
+  // field as it stands is counted first, all `count` of it. The step reads one buffer and the feedback writes
+  // the other, from the same place; nothing is drawn
+  function stepOnce (input: FieldInput, from: number, count: number, tick: number) {
+    const settings = input.step
+    gl.uniform1ui(stepUniforms.tick, (Math.imul(input.fieldSeed | 0, 0x9e3779b1) + tick) >>> 0)
     // The field round the shape is counted only for a step that may claim some of it
     if (sendShape(settings.shape)) takeCensus(count)
     // Matter in orbit is a gas while Collisions or Pressure is above 0, a hole pulls and the field has had
@@ -552,18 +562,52 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gasPressureSent = 0
     }
 
-    // The step reads one buffer and the feedback writes the other; nothing is drawn
     gl.bindVertexArray(stepArrays[current])
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffers[1 - current])
+    if (from === 0) gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffers[1 - current])
+    else gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffers[1 - current], from * FIELD_STRIDE, (count - from) * FIELD_STRIDE)
     gl.enable(gl.RASTERIZER_DISCARD)
     gl.beginTransformFeedback(gl.POINTS)
-    gl.drawArrays(gl.POINTS, 0, count)
+    gl.drawArrays(gl.POINTS, from, count - from)
     gl.endTransformFeedback()
     gl.disable(gl.RASTERIZER_DISCARD)
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindVertexArray(null)
     current = 1 - current
+  }
+
+  // The newborn, `fieldBorn` on, go up as the scene made them, where a flight with no hole would have put
+  // them, and the step carries them through their past: `fieldSettle` steps of SETTLE_SCALE frames with the
+  // frame's own numbers (settleSteps in particle_simulation.ts), numbered before the frame's own step so
+  // their chance is their own. What the field held already is put in both buffers first, so whichever one a
+  // step reads holds it, for the censuses that count the whole field, and whichever one the last step
+  // wrote ends as the one the next frame reads
+  function settle (input: FieldInput) {
+    const count = input.fieldCount
+    const from = input.fieldBorn
+    // Only what is sent is marked so: a frame of no particles (drawIdle) leaves the newborn to the next
+    if (from >= count) return
+    reserve(count)
+    send(input.field, from, count)
+    input.fieldBorn = Number.MAX_SAFE_INTEGER
+    // They are on the card now, so a copy taken before any frame steps them (a film's first frame with no
+    // warm-up, whose copy a seek goes back to) holds them; their strokes are drawn only after a step
+    held = count
+    const steps = input.fieldSettle
+    if (steps <= 0) return
+    if (from > 0) copyBytes(gl, buffers[current], buffers[1 - current], from * FIELD_STRIDE)
+    prepare(input, SETTLE_SCALE)
+    for (let step = 0; step < steps; step++) stepOnce(input, from, count, input.fieldTick - steps + step)
+  }
+
+  function step (input: FieldInput) {
+    const count = input.fieldCount
+    reserve(count)
+    settle(input)
+    held = count
+    if (count === 0) return
+    prepare(input)
+    stepOnce(input, 0, count, input.fieldTick)
   }
 
   // The gas of matter in orbit as the step is about to find it: the census of the records, then its means,
@@ -749,5 +793,5 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     for (const program of made) gl.deleteProgram(program)
   }
 
-  return { step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
+  return { settle, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
 }

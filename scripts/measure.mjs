@@ -4,7 +4,7 @@
 // to hold, the pair's gap) and for a session with no browser tool. Needs Node 22+, Chrome, Chromium or Edge,
 // and the page built (pnpm build).
 //
-//   node scripts/measure.mjs [<dist>] [--set '<json>'] [--frames 600] [--every 100] [--settle 120]
+//   node scripts/measure.mjs [<dist>] [--set '<json>'] [--born] [--frames 600] [--every 100] [--settle 120]
 //                            [--from 1] [--to 10000] [--json <file>]
 //
 // It serves the build (this checkout's dist/ unless one is named) in headless Chrome at 1920x1080 with
@@ -19,6 +19,10 @@
 // first value.
 // --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes every measure
 // whole.
+// The page's field is born with the page, under its defaults, and --set changes the scene it runs in: at
+// Inertia 1 the particles keep the flight they were born with, so a new Base Speed reaches the field as it
+// is made anew and the first measures read that change. --born makes the field anew under --set first (the
+// opening replayed and ended, which is what the page's own restart is), so they read a field born there.
 //
 // A frame is as long as the browser makes it, and a headless one with no display draws at its own pace (166
 // frames a second on the machine this was written on): "frameRateCap":60 in --set makes a step a 60 Hz frame,
@@ -50,6 +54,8 @@ const settle = Number(flag('--settle') ?? 120)
 const from = flag('--from')
 const to = flag('--to')
 const written = flag('--json')
+const born = args.includes('--born')
+if (born) args.splice(args.indexOf('--born'), 1)
 const dist = path.resolve(args[0] ?? path.join(root, 'dist'))
 const span = JSON.stringify({ ...(from === undefined ? {} : { from: Number(from) }), ...(to === undefined ? {} : { to: Number(to) }) })
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -168,6 +174,8 @@ async function run () {
       const clamped = await evaluate(`JSON.stringify(window.space.set(${scene}).clamped)`)
       if (clamped !== '[]' && clamped !== '{}') console.log(`set: ${clamped}`)
     }
+    // The field made anew under the settings just set, as the page's own restart makes it
+    if (born) await evaluate('(window.space.opening.replay(), window.space.opening.skip(), 0)')
     if (settle > 0) await evaluate(`window.space.frames(${settle})`)
     const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
     const particles = await evaluate('window.space.readout().particles')

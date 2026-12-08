@@ -609,3 +609,27 @@ node scripts/step_hash.mjs --text
 node scripts/step_pair.mjs same <this text> --steps 1500 --set '{"frameRateCap":60,"gravityInertia":0,"orbitalStrength":40,"gravityReach":5}' --set '{"frameRateCap":60,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --set '{"frameRateCap":60,"numParticles":200000,"gravityInertia":0,"orbitalStrength":40,"gravityReach":5}' --set '{"frameRateCap":60,"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}'
 node scripts/step_pair.mjs same <this text> --steps 400 --set '{"frameRateCap":10,"gravityInertia":0,"orbitalStrength":40,"gravityReach":5}' --set '{"frameRateCap":10,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}'
 ```
+
+## The field is born as the stream (2026-12-09)
+
+Nothing a frame: the field's newborn are carried through their past (`settle` in `field_feedback.ts`, docs/
+scene.md "The field is born as the stream") only when they go up, the page's first field, a restart, a
+field that grows or is turned on. What it costs then, on the integrated card (AMD Radeon Graphics, Chrome on
+ANGLE's D3D11), the built page at 1920x1080, each time from the call to a read of the field's records, which
+waits for the card; the read alone took 3 to 6 ms at 24 000 particles and 24 to 42 at 200 000:
+
+| What goes up | Steps of its past | Milliseconds |
+|---|---|---|
+| The whole field at the defaults, 24 000 particles (the opening replayed: the field made anew and settled), five times | 459 | 146 to 164 |
+| The same at 200 000 particles | 459 | 1 208 to 1 448 |
+| 500 newborn, a frame that grows the field from 24 000, six times | 459 | 21 to 27 in four, 6 in the last two (not traced), against 5 to 6 for a frame that grows nothing |
+
+So a step of the past costs the card 0.32 ms at 24 000 particles and 2.7 at 200 000, frameScale 6, and a
+growth's step of 500 newborn some 35 us, mostly the draw's own: 459 draws with transform feedback a frame
+while a slider adds particles. The span grows with the field's longest fall: 750 steps at Black Hole Size 3,
+1 194 at 1, 1 688 at 1 and Gravity 0.5 (the stand-in's `frame.fieldSettle`), and past `SETTLE_MOST`, 2 000
+steps, nothing is settled. Not timed: an RTX card, where a frame's step at 24 000 particles takes 28 us.
+
+The times came from throwaway lines run in the page through `window.space` (a read of `measure()`, then
+`opening.replay()`, `opening.skip()` and `measure()` again; `set({ numParticles })` and one frame), not a
+script of the repository.

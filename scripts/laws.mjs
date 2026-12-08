@@ -49,8 +49,9 @@ import mirrors from './laws/mirrors.mjs'
 import bodies from './laws/bodies.mjs'
 import heat from './laws/heat.mjs'
 import field from './laws/field.mjs'
+import birth from './laws/birth.mjs'
 
-const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure, mirrors, bodies, heat, field]
+const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure, mirrors, bodies, heat, field, birth]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [

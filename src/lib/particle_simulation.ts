@@ -438,6 +438,56 @@ export function spawnParticle (field: ParticleField, i: number, z: number, spawn
   field.vz[i] = -spawn.speed * field.speedMultiplier[i]
 }
 
+// A particle the scene makes (spawnParticle) stands where a flight from the far end with no hole would have
+// put it by now. The field the camera finds is the stream that has been flowing past the holes all along,
+// so before the newborn are first stepped or shown the field's step itself carries them on through their
+// past (settle in field_feedback.ts): SETTLE_SCALE 60 Hz frames a step, the longest step the scene takes
+// (10 Hz), with the frame's own numbers, for as many steps as settleSteps gives. What a horizon takes or
+// the field leaves on the way is made anew by the step's own law, so they stand at the end as the stream
+// stands: each at its place with the speed and direction the flight and the holes gave it. With no pull the
+// flight alone moves them, and where they were made is already where the stream stands.
+// Checked (09.12.2026) on a model of the step written out in Node, one hole at the defaults, 24 000
+// particles: made where a flight with no hole puts them, the field read 322 particles within 2 r_s 2 s in
+// and 258 at 16.5 s, against 156 for the stream; carried on for 1.3 times the fall below or more, the
+// readings of the first 30 s lay within those of the stream's, at Base Speed 0.5, 1.5 and 5, and at 10 Hz
+export const SETTLE_SCALE = MAX_FRAME_SCALE
+// The span the newborn are carried on by, in falls: how long a body takes to fall from rest from the field's
+// farthest place within Gravity Reach into the main hole by Newton's law, with the mass that pulls there as
+// the field's step pulls (pullAt, at Pull Falloff 2 the hole's own). The model above read the stream's
+// numbers from 1.3 falls on; less, at 0.9, read 256 within 2 r_s at Base Speed 0.5
+export const SETTLE_FALLS = 2
+// The most steps a page can wait for at its start, here as one task: past it the newborn are made as they
+// were made before, where a flight with no hole puts them, and stand there unsettled. A step of 24 000
+// particles costs the card what one frame's does
+export const SETTLE_MOST = 2000
+
+/**
+ * How many steps of SETTLE_SCALE frames the field's newborn are carried on by before their first frame
+ * (field_feedback.ts, settle): SETTLE_FALLS falls into the main hole from the field's farthest place within
+ * Gravity Reach. `step` is the frame's step numbers and `spawnRadius` the birth disc's radius, in scene
+ * units. 0 with no pull, which leaves the flight alone, and past SETTLE_MOST.
+ */
+export function settleSteps (step: StepSettings, spawnRadius: number) {
+  // Scene units in a CSS pixel at the hole's depth, as the step has them
+  const unit = step.holeDepth / step.focal
+  const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
+  if (!(step.holeRadius > 0) || step.gravityStrength === 0 || !placed || !(unit > 0)) return 0
+  // The field's farthest place from the hole: its column of the birth disc's radius about the line of flight,
+  // from the camera to the far end, within Gravity Reach
+  const aside = Math.hypot(step.holeWorldX, step.holeWorldY) + spawnRadius
+  const along = Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)
+  const farthest = Math.min(Math.hypot(aside, along), step.gravityReach * unit)
+  if (!(farthest > 0)) return 0
+  // The pull there, per 60 Hz frame squared, as the step works it out (pullAt in step_laws.ts): Gravity at the
+  // shadow's edge falling by Pull Falloff from what stands at the hole, as heavy as its mass makes it
+  const heavy = step.holeRadius * unit * step.holeMass
+  const pull = Math.abs(step.gravityStrength) * unit / step.holeMass * Math.pow(heavy / farthest, step.gravityFalloff)
+  // The fall from rest under the mass that pulls so there, GM = pull d^2: (pi / 2) sqrt(d^3 / 2GM)
+  const fall = Math.PI / 2 * Math.sqrt(farthest / (2 * pull))
+  const steps = Math.ceil(SETTLE_FALLS * fall / SETTLE_SCALE)
+  return Number.isFinite(steps) && steps <= SETTLE_MOST ? steps : 0
+}
+
 function growFloats (source: Float32Array, capacity: number): Float32Array {
   const grown = new Float32Array(capacity)
   grown.set(source)

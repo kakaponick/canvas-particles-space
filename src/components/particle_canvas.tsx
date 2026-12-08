@@ -169,6 +169,15 @@ function ParticleCanvas () {
       return input
     }
 
+    // The field is born into the page's own scene, before the opening is laid over it: the stream that has
+    // flowed past the page's hole all along, where the opening's first second has no hole yet. A step with
+    // no time in it under the page's own settings sends the newborn up and carries them through their past
+    // (settleSteps in particle_simulation.ts), and draws nothing; the frame after reads the opening again
+    function settleField () {
+      input.settings = useParticleStore.getState()
+      scene.advance(0, 0, input, false)
+    }
+
     // A shape's places are made the first time it is written, and its words again when the title's look
     // changes (shape_table.ts, a chunk of its own, a few tens of milliseconds), and handed to the scene, which
     // reads no window; it shows the last table meanwhile. One that cannot be drawn is the field, the panel's
@@ -247,6 +256,7 @@ function ParticleCanvas () {
     function replayOpening () {
       opening.restart()
       scene.restart(readInput())
+      if (scene.ready()) settleField()
       useParticleStore.getState().setOpeningOver(false)
     }
 
@@ -663,6 +673,7 @@ function ParticleCanvas () {
         else if (scene.failed()) setUnsupported(true)
         return
       }
+      settleField()
       if (!frameId) scene.drawIdle()
       syncLoop()
       prepareId = window.setTimeout(() => scene.prepare(), PREPARE_DELAY_MS)

@@ -2341,6 +2341,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   function render (frame: FrameInput) {
+    // The newborn go up and are carried through their past whether or not this frame steps, so a step with no
+    // time in it (a film's first frame, the page's field born into its own scene) finds them as the stream
+    if (frame.fieldBorn < frame.fieldCount) {
+      sendShadows(frame.composite)
+      sendRayImage(frame.step.rayImage > 0)
+      field.settle(frame)
+    }
     if (frame.updateScene) {
       // The particles and the orbits are drawn magnified, so a zoom shows them sharp. A camera that
       // pulls back (a zoom below 1) is left to the composite pass, which then reads a wider view

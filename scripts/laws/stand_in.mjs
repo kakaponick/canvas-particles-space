@@ -6,7 +6,8 @@
 // (`scene.frame.composite` for the composite pass, `scene.frame.step` for the field's step). Nothing a
 // shader does is here: the numbers are the main thread's.
 
-function standIn (width, height) {
+// `calls`, when given, gets each call the scene makes as [its name, its arguments]
+function standIn (width, height, calls = null) {
   const constants = new Map()
   const gl = new Proxy({}, {
     get (_, key) {
@@ -31,10 +32,27 @@ function standIn (width, height) {
       if (key === 'getUniformLocation') return () => ({})
       if (key === 'getAttribLocation') return () => 0
       if (key.startsWith('create')) return () => ({})
+      if (calls) return (...args) => { calls.push([key, args]) }
       return () => undefined
     }
   })
   return gl
+}
+
+/**
+ * The scene made from the page's defaults with `settings` over them on a view of `width` by `height` CSS
+ * pixels, its programs built and its hole placed, before its first step; and the input it was made from.
+ * `m` is the laws' bundle, which holds the scene and the page's store; `calls`, when given, gets every
+ * call it makes on the context from then on that is not a question or a making.
+ */
+export function sceneOf (m, settings, { width = 1920, height = 1080, calls = null } = {}) {
+  const input = { settings: { ...m.particle_store.useParticleStore.getState(), ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 } }
+  const scene = m.scene.createScene(standIn(width, height, calls), 1, input)
+  scene.resize(width, height, 1, true)
+  scene.ready(true)
+  scene.placeHole(input)
+  if (calls) calls.length = 0
+  return { scene, input }
 }
 
 /**
@@ -43,11 +61,7 @@ function standIn (width, height) {
  * the scene and the page's store.
  */
 export function frameOf (m, settings, { frames = 2, width = 1920, height = 1080 } = {}) {
-  const input = { settings: { ...m.particle_store.useParticleStore.getState(), ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 } }
-  const scene = m.scene.createScene(standIn(width, height), 1, input)
-  scene.resize(width, height, 1, true)
-  scene.ready(true)
-  scene.placeHole(input)
+  const { scene, input } = sceneOf(m, settings, { width, height })
   for (let frame = 0; frame < frames; frame++) scene.advance(1, 1 / 60, input)
   return scene.frame
 }

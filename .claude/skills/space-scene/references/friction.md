@@ -342,6 +342,21 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Comparing ways of making the field before touching the card (2026-12-09)
+- Wanted / got: which first field gives the stream (the field's even depths, a birth at the far end at
+  moments drawn evenly, each particle's own age, a warm-up), at three Base Speeds and 10 Hz, each 30 s of
+  24 000 particles; the card's tools take the machine's turn and a build each, and `docs/scene.md` said the
+  first field was born at every depth, so a model of that birth did not read what the page read (no burst
+  at 14.5 s): the page's field was a wall at the far end (`drawIdle` had marked it sent), which `measure()`
+  showed only once its distances were asked from 1 r_s at the first measure.
+- Now: the step written out in Node for one hole (the leapfrog, its pieces, relativity's term, `ownClock`,
+  `horizonMet`, rebirth at the far end; some 140 lines, 3 s a run of 12 000 particles over 40 s) read the
+  page's wall to within a tenth (1 324 at 14.5 s against 1 500), and then each birth in seconds. Read a
+  first field's distances (`--from 1 --to 200 --json`) at its first measure before modelling it. Still
+  missing: that model in `scripts/`, held to the card's step by a law, so the next agent runs it instead
+  of writing it again (the second time: "Which particles a share of measure() counts" below wrote one too).
+- Where: `scripts/measure.mjs`, `stepSpace` in `src/lib/step_space.ts`, `rebirth` in `step_birth.ts`.
+
 ### The composite's cold compile before and after a change (2026-12-09)
 - Wanted / got: what taking the neutron star's veins out of the composite gives its variants' cold compile,
   by `lab.mjs shaders` twice before the change and twice after; the composite itself, whose text did not
@@ -404,8 +419,13 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   `index.html` has the place it writes into.
 - Now: such a page is a `.htm` file (`films/_lab_<name>.htm`, which `.gitignore` keeps out), which Vite
   serves as it is, shown with `screen.mjs show http://127.0.0.1:<the worktree's port>/films/_lab_<name>.htm`
-  after a `live` call has started the dev server. Still missing: `screen.mjs live` taking two films and
-  laying them side by side itself.
+  after a `live` call has started the dev server. Master beside a change (2026-12-09): a worktree of master
+  (`git worktree add --detach`, `pnpm install --offline`) and its own `live` call give master's page a port
+  of its own; the main checkout's server is no master to compare with, since every agent's lab films write
+  their settings into its origin. A port another worktree used keeps that origin's stored settings, so the
+  lab film sets the defaults and the page of two frames reloads both every 22 s: from the second round on
+  each page starts from them. Still missing: `screen.mjs live` taking two films (or master and a worktree)
+  and laying them side by side itself.
 - Where: `scripts/screen.mjs`, `describePage` in `vite.config.ts`.
 
 ### A squash onto master that undid the commit landed under it (2026-12-08)

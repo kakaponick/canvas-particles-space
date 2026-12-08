@@ -77,3 +77,15 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   out[at.spawnRadius] = spawnRadius
   out[at.speedVariance] = speedVariance
 }
+
+/**
+ * Makes the numbers fillStepNumbers wrote into `out` those of a step `scale` 60 Hz frames long that carries
+ * the field's newborn through the time before their first frame (settle in field_feedback.ts): the frame's
+ * own numbers but its length, and no star torn in it, a tearing being the frame's and not their past's.
+ */
+export function settleStepNumbers (out: Float32Array, settings: StepSettings, scale: number) {
+  const at = STEP.slot
+  out[at.frameScale] = scale
+  out[at.inertial] = settings.inertia > 0 && scale > 0 ? 1 : 0
+  out[at.burst] = 0
+}

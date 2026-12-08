@@ -4,7 +4,7 @@
 // a film (film_render.ts) calls it in a plain loop with a fixed step. Everything a frame depends on arrives
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
 // draws the same frames.
-import { createParticleField, createPaletteSampler, createStepSettings, setParticleCount, type SpawnSettings } from './particle_simulation'
+import { createParticleField, createPaletteSampler, createStepSettings, setParticleCount, settleSteps, type SpawnSettings } from './particle_simulation'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, captureSphere, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
@@ -398,6 +398,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     field,
     fieldCount: 0,
     fieldBorn: 0,
+    fieldSettle: 0,
     fieldSeed: seed,
     fieldTick: 0,
     palette: spawn.palette,
@@ -1690,6 +1691,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       shape.reach = state.shapeReach
       shape.core = state.shapeCore
     }
+    // How long the step carries newborn through their past before they are first stepped or shown, under the
+    // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too
+    frame.fieldSettle = settleSteps(settings, spawn.radius)
 
     // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn
     frame.updateScene = frameScale > 0
