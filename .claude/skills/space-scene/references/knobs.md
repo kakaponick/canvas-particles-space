@@ -67,8 +67,9 @@ put words and shapes on them (films.md, "A pull back over orders of magnitude").
 ### Nature and its stand-ins
 
 Most laws have a value nature gives, which describe holds for each knob as "real" (and its hint says where
-it has the room: "1 = real", "2 = Newton") and the table below lists whole; a few laws the scene
-does not simulate are drawn by a stand-in. A caption may claim what a knob at nature's value shows; what a
+it has the room: "1 = real", "2 = Newton") and the table below lists whole, and the `Nature` preset puts
+every one of them there; a few laws the scene does not simulate are drawn by a stand-in, whose real value
+describe gives as "none". A caption may claim what a knob at nature's value shows; what a
 stand-in shows is a picture of the idea. Know which of the two a shot is made of.
 
 | Law | Nature's value | Stand-in, and what it replaces |
@@ -90,7 +91,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | A neutron star's face | `neutronBend` 1: its own gravity bends the light of its face, and more than half of it is seen | `neutronBend` 0, a flat ball |
 
 The field on nature's values alone, `threeD`, `gravityInertia` 1, `gravityFalloff` 2, `orbitalStrength` 0,
-`gravityReach` 200 and a flight, shows what gravity does to a stream of matter flying past a hole: the
+`gravityReach` 200 and a flight (the `Nature` preset), shows what gravity does to a stream of matter flying past a hole: the
 streams bend toward it, the near ones swing round it, and behind it they cross into a narrow wake,
 gravitational focusing (seen in a tracer at `gravityStrength` 5, 8 s of warm-up). No disc forms, as none
 would in nature: a disc needs angular momentum, and a straight flight brings none. A disc in this scene is
@@ -792,8 +793,8 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   Under Follow Spin the contrast is still `ringDoppler` times that sine: at the default 0.2 the ring of a
   fast-spinning hole stays nearly even, and about 0.9 shows a bright and a dim side. Raised from the start
   of a film it lights the sides of holes that do not spin yet, so a merger raises it along a track.
-- The `Kerr` preset is the `Schwarzschild` preset (section 17 says what that sets) spinning near its
-  fastest, seen nearly side-on, with the ring's bright side on the flat side.
+- The `Kerr` preset is the `Nature` preset (section 17) spinning near its fastest, seen nearly side-on;
+  Follow Spin, at nature's 1 there, puts the ring's bright side on the flat side.
 
 ### A neutron star in the hole's stead
 
@@ -854,8 +855,9 @@ none yet). `horizonScale` does not matter: the surface is the shadow itself.
 - Its lines are dark, not Grid Color: `gridColor` and `gridHorizonShift` do not reach them, and their darkness
   is `gridHorizon`.
 - Matter does not come out of the hole by the field's laws (the field falls in). The outflow is a flow: `flowC`
-  2, `flowCFrom` 1.1 (the slider's step: 1.05 is set to 1.1), `flowCTo` 14, `flowCSwirl` 0, a life of 3 seconds,
-  with `fieldEnabled` off. The `White Hole` preset (section 17) sets all of it.
+  2, `flowCFrom` 1.1 (the slider's step: 1.05 is set to 1.1), `flowCTo` 14, `flowCSwirl` 0, with `fieldEnabled`
+  off, at `flowGravity` 1, which times it as a fall from rest far away run backward (fast off the surface,
+  slowing as it climbs) in place of `flowCLife`. The `White Hole` preset (section 17) sets all of it.
 - A stand-in: a white hole's surface is the horizon run backward in time, and its light is drawn flat, not
   computed from its emission. A second hole's shadow stays black; its own grid (`gridHorizonCompanion`) lies on
   black.
@@ -950,8 +952,8 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
   the Einstein ring, the mirrored image inside it and the thin photon rings come from the physics, and
   `lensingRadius` (where the camera stands) and `lensingAbsorption` are its only knobs. The other lens keys
   shape the stylized lens; a film that moves them under the traced lens gets a note saying so.
-- The physically faithful setup is the `Schwarzschild` preset (section 17 says what it sets). `Default`
-  traces the lens too and tunes the rest for the look.
+- The physically faithful setup is the `Nature` preset, or `Schwarzschild`, the same with no spin (section
+  17). `Default` traces the lens too and tunes the rest for the look.
 - For a real hole `lensingRadius` says how far away the camera is (describe gives the conversion): a near
   camera sees a small ring and a very wide field around the hole, a far one a wide ring. Its top, 30, is
   about 3 000 Schwarzschild radii, the farthest the traced lens of a hole that does not spin draws cleanly;
@@ -2180,14 +2182,17 @@ Gate: each above 0: `letterbox`, `vignette`, `filmGrain`, `lensFringe`.
 
 ## 17. Presets, fonts, sizes, caption places
 
-- Simulation presets: `Default`, `Schwarzschild`, `Kerr`, `White Hole`; preset.list() on the page names them with a
-  line each, and each is defined in `src/store/preset_store.ts`. `Default` is the store's defaults.
-  `Schwarzschild` is `Default` with the physics left untuned: `horizonScale` 1, `orbitalStrength` 0,
-  `blackHoleSpin` 0, the lens traced with `lensingRadius` 2.5 and `lensingAbsorption` 0, and its stylized
-  keys a point mass (`lensingReach` 1, `lensingFalloff` 2, `lensingRotation` 0, `lensingCore` 0.1,
-  `lensingMaxBend` 256); the field's look, gravity and the ring stay at their defaults. `Kerr` is
-  `Schwarzschild` with `blackHoleSpin` 0.99, `spinTilt` 80, `spinAxis` 0, `lensingRadius` 2.2 and
-  `ringSide` on the flat, approaching side. `White Hole` is `Schwarzschild` with `whiteHole` 1 (the shadow lit
+- Simulation presets: `Default`, `Nature`, `Schwarzschild`, `Kerr`, `White Hole`; preset.list() on the page
+  names them with a line each and what each sets, and each is defined in `src/store/preset_store.ts`.
+  `Default` is the store's defaults. `Nature` is made from the specs: every slider whose real value describe
+  gives as a number stands at it, and everything else as in `Default`, so it keeps the stand-ins and the
+  picture's own measures (`.claude/skills/space-scene/scripts/audit.mjs` run with --nature lists what it changes
+  and the stand-ins that still draw in it). The stylized lens's keys with a real value stand at a point
+  mass's (`lensingReach`, `lensingFalloff`, `lensingRotation`) and the rest as in `Default`; none acts under
+  the traced lens. `Schwarzschild` is `Nature` with `blackHoleSpin` 0, and `Kerr` `Nature` with
+  `blackHoleSpin` 0.99 seen side-on (`spinTilt` 80, `spinAxis` 0). Their lens sees the hole from the scene's
+  camera (`lensingFromCamera` 1), so `lensingRadius` is only its switch, and Follow Spin takes the ring's
+  bright side from the spin, so `ringSide` does nothing. `White Hole` is `Schwarzschild` with `whiteHole` 1 (the shadow lit
   as its surface, `whiteHoleColor` its light), `gridHorizon` 0.8 with 12 `gridHorizonCells`, `gridSky` 0.5 (the
   sky's grid, bent round it), the field off and the outflow of section 4 (`flowC`).
 - Title fonts: `unbounded`, `orbitron`, `geistMono`. The first and the last follow `titleWeight`.

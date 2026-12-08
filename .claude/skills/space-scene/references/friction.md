@@ -324,6 +324,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Two scenes side by side on the operator's screen (2026-12-08)
+- Wanted / got: the Nature preset beside Default on the operator's screen, both running at once; `screen.mjs
+  live` shows one film, so a page of two frames, each `?live=` of a lab film, went into `films/` as
+  `_lab_c2_side.html`, and the worktree's dev server answered 500, "index.html has no place for the page
+  description".
+- Cause: `describePage` in `vite.config.ts` runs on every HTML file Vite serves, and only the page's own
+  `index.html` has the place it writes into.
+- Now: such a page is a `.htm` file (`films/_lab_<name>.htm`, which `.gitignore` keeps out), which Vite
+  serves as it is, shown with `screen.mjs show http://127.0.0.1:<the worktree's port>/films/_lab_<name>.htm`
+  after a `live` call has started the dev server. Still missing: `screen.mjs live` taking two films and
+  laying them side by side itself.
+- Where: `scripts/screen.mjs`, `describePage` in `vite.config.ts`.
+
 ### A squash onto master that undid the commit landed under it (2026-12-08)
 - Wanted / got: a WIP commit, rebased on master, and the frame cost's row folded into one commit with
   `git reset --soft master`; master had moved a commit on since the rebase, so the commit made then held

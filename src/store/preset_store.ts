@@ -7,6 +7,7 @@ import {
   type SimulationPreset,
   type SimulationSettings
 } from '../lib/simulation_presets'
+import { SIMULATION_SETTING_SPECS, type SimulationSettingSpec } from '../lib/simulation_specs'
 
 const STORAGE_KEY = 'simulation-presets-v1'
 
@@ -18,54 +19,50 @@ const defaultSettings: SimulationSettings = pickSimulationSettings(useParticleSt
 
 export const DEFAULT_PRESET: Readonly<SimulationPreset> = { id: DEFAULT_PRESET_ID, name: DEFAULT_PRESET_NAME, settings: defaultSettings }
 
-// A black hole as general relativity has it, as far as the scene can show one, where Default traces the
-// lens too but tunes the rest for the look. The lens is ray traced: every pixel follows the exact path of
-// light past a hole that does not rotate, with no light taken away outside the shadow, and an Einstein ring
-// of 2.5 shadow radii places the camera about 15 Schwarzschild radii away. Turned to the stylized lens it
-// stays a point mass: the whole sky pulled, one mirrored image inside the ring, no twist. What reaches the
-// edge of the shadow is captured, and nothing swirls the particles around the hole
+// Nature's value of every slider whose spec gives one (`real` in simulation_specs.ts)
+const natureValues = Object.fromEntries(Object.entries<SimulationSettingSpec>(SIMULATION_SETTING_SPECS)
+  .flatMap(([key, spec]) => typeof spec.real === 'number' ? [[key, spec.real]] : [])) as Partial<SimulationSettings>
+
+// The scene at nature's values: every slider whose spec says what nature gives it stands there, and the rest
+// as Default has them. It is made from the specs, so a `real` given to a knob moves it here. What it keeps of
+// the look is what nature gives no value to: the stand-ins whose `real` is 'none' (audit.mjs --nature lists
+// those that still draw) and the picture's own measures. The stylized lens's keys that have a real value
+// stand at it (a point mass's Reach 1, Falloff 2, no Twist) and the rest stay as Default has them: none of
+// them acts under the traced lens
+export const NATURE_PRESET: Readonly<SimulationPreset> = {
+  id: 'nature',
+  name: 'Nature',
+  description: 'Every knob at nature\'s value where it has one',
+  settings: pickSimulationSettings({ ...defaultSettings, ...natureValues })
+}
+
+// A black hole as general relativity has it, as far as the scene can show one: Nature, with no spin. The
+// lens follows every pixel's exact ray past a hole that does not rotate and sees it from where the camera
+// stands, matter keeps the speed gravity gives it with nothing to swirl it, gravity reaches as far as the
+// picture can tell, and what reaches the horizon is captured
 export const SCHWARZSCHILD_PRESET: Readonly<SimulationPreset> = {
   id: 'schwarzschild',
   name: 'Schwarzschild',
-  description: 'A real non-rotating black hole: no tuning',
-  settings: {
-    ...pickSimulationSettings(defaultSettings),
-    horizonScale: 1,
-    orbitalStrength: 0,
-    blackHoleSpin: 0,
-    lensingTraced: true,
-    lensingRadius: 2.5,
-    lensingReach: 1,
-    lensingFalloff: 2,
-    lensingRotation: 0,
-    lensingAbsorption: 0,
-    lensingCore: 0.1,
-    lensingMaxBend: 256
-  }
+  description: 'A real non-rotating black hole: Nature, no spin',
+  settings: { ...NATURE_PRESET.settings, blackHoleSpin: 0 }
 }
 
-// The same faithful hole spinning nearly as fast as a hole can, seen almost side-on: the shadow flattened on
-// the side that turns toward the camera and pushed the other way, the lensed sky dragged round with it and
-// the orbiting stars swung by it. The camera stands a little nearer than Schwarzschild's, where spin shows more
+// Nature spinning nearly as fast as a hole can, seen almost side-on: the shadow flattened on the side that
+// turns toward the camera and pushed the other way, the lensed sky dragged round with it, the orbiting stars
+// swung by it, and the photon ring brightest on the flat side, which Follow Spin takes from the spin
 export const KERR_PRESET: Readonly<SimulationPreset> = {
   id: 'kerr',
   name: 'Kerr',
-  description: 'A fast-spinning black hole seen side-on: ray-traced lens',
-  settings: {
-    ...SCHWARZSCHILD_PRESET.settings,
-    blackHoleSpin: 0.99,
-    spinTilt: 80,
-    spinAxis: 0,
-    lensingRadius: 2.2,
-    // The ring is brightest on the side that turns toward the camera, the flat one: the left, with the axis up
-    ringSide: 3.15
-  }
+  description: 'A real hole spinning fast, seen side-on: Nature',
+  settings: { ...NATURE_PRESET.settings, blackHoleSpin: 0.99, spinTilt: 80, spinAxis: 0 }
 }
 
 // A white hole: the time-reverse of the hole above, as far as the scene draws one. Its shadow is the lit surface
 // of the horizon (whiteHole), the grid on it dark across the light, and the sky behind it is lensed as before. No
 // particle falls in: matter leaves the surface (a flow whose radii run out from the shadow's edge), so the particle
-// field is off. It is a stand-in: the light is drawn flat and the outflow is told, not computed
+// field is off. At Nature's Gravity Pace the outflow is a fall from rest far away run backward: fast off the
+// surface, slowing as it climbs. It is a stand-in: the light is drawn flat and the outflow is a flow's, told
+// its path, not the field's
 export const WHITE_HOLE_PRESET: Readonly<SimulationPreset> = {
   id: 'white-hole',
   name: 'White Hole',
@@ -83,14 +80,13 @@ export const WHITE_HOLE_PRESET: Readonly<SimulationPreset> = {
     flowCTo: 14,
     flowCSpread: 0.4,
     flowCSwirl: 0,
-    flowCLife: 3,
     flowCTrail: 0.3,
     flowCSize: 1.4
   }
 }
 
 // Presets that come with the page: they can be applied, never changed or deleted
-export const BUILT_IN_PRESETS: readonly Readonly<SimulationPreset>[] = [DEFAULT_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, WHITE_HOLE_PRESET]
+export const BUILT_IN_PRESETS: readonly Readonly<SimulationPreset>[] = [DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, WHITE_HOLE_PRESET]
 
 export const isBuiltInPreset = (id: string) => BUILT_IN_PRESETS.some(preset => preset.id === id)
 

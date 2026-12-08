@@ -2350,7 +2350,8 @@ Recipes
   Pan between two holes:   "settings": { "companionSize": 0.7, "cameraZoom": 3 },
                            "tracks": { "cameraPair": [[2, -1], [6, 1]] }   (-1 main, 0 their centre, 1 second)
   Move the hole:           "tracks": { "blackHoleX": [[0, 0.3], [10, 0.7]], "blackHoleY": [[0, 0.5]] }
-  Real black hole:         "preset": "Schwarzschild"
+  Real black hole:         "preset": "Schwarzschild"   (Nature, every knob at nature's value, with no spin;
+                           "Kerr" spins fast, seen side-on)
   Curved space sheet:      "settings": { "threeD": false, "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 3 }
                            (the flat mode's sheet, seen by its own camera, which gridTilt tips. In 3D, the
                            default, the sheet lies in the hole's equator and the 3D camera sees it from where

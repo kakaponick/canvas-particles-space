@@ -85,9 +85,11 @@ export interface SimulationSettingSpec {
   // The category of the Settings panel its row stands in (the audit holds the two together)
   category: SettingsCategoryId
   // Nature's value, on the slider's own grid, where a law gives one: the Schwarzschild geodesic's term at 1,
-  // Newton's falloff at 2. 'none' for a knob that stands in for something nature gives no value to (a
-  // diagram's depth, a stand-in's strength). Absent for what is the picture's own (a width in pixels, a
-  // title's curve, the camera's place) and for what nobody has settled yet
+  // Newton's falloff at 2; where nature's value lies past the slider's end and the picture stops changing
+  // before that end, the end (Gravity Reach's 200, for gravity with no edge). 'none' for a knob that stands
+  // in for something nature gives no value to (a diagram's depth, a stand-in's strength). Absent for what is
+  // the picture's own (a width in pixels, a title's curve, the camera's place) and for what nobody has
+  // settled yet. The Nature preset (preset_store.ts) is every number here over the defaults
   real?: number | 'none'
   // The settings this one needs to act: while any entry of the list fails, changing it changes nothing. An
   // entry is a key that must be on (true, a number other than 0, text that is not empty), '!key' for one
@@ -395,7 +397,8 @@ export const SIMULATION_SETTING_SPECS = {
     frameDragSweep: curved(spec('Drag Sweep', 0, 20, 0.1, times(1), 'Sweep of side-on spin; 1 = as the swirl', { mode: 'flat' }), 2),
     frameDragFalloff: spec('Drag Falloff', 0, 3, 0.05, plain(2), 'Extra powers the drag fades by; 0 = real', { real: 0 }),
     frameDragSight: spec('Drag Along Sight', 0, 4, 0.05, times(2), 'Side-on spin pushes particles in depth', { real: 1, gate: ['blackHoleSpin|companionSize', 'frameDrag', 'gravityStrength'], mode: 'flat' }),
-    gravityReach: curved(spec('Gravity Reach', 0, 200, 0.5, radii(1), 'How far gravity reaches, in hole radii'), 3),
+    // Gravity has no edge; from about 200 radii the wake behind the hole stops changing, so the top is nature's
+    gravityReach: curved(spec('Gravity Reach', 0, 200, 0.5, radii(1), 'How far gravity reaches, in hole radii', { real: 200 }), 3),
     blackHoleDepth: spoken(spec('Depth', 0, 100, 1, percent(0), 'Where the hole sits, % of Field Depth'), 'Black Hole Depth'),
     gravityDepth: spec('Gravity Layer', 1, 100, 1, percent(0), 'Pulled layer thickness, % of Field Depth', { mode: 'flat' }),
     gravityStrength: spec('Gravity', -20, 50, 0.5, times(1), 'Pull, × the stars\' gravity; below 0 pushes', { real: 1 }),
@@ -704,7 +707,10 @@ export const SIMULATION_SETTING_SPECS = {
     gridCell: curved(spoken(spec('Spacing', 2, 40, 0.5, percent(1), 'Cell of the sheet and the lensed grid'), 'Grid Spacing'), 2),
     gridSheet: spoken(spec('Sheet', 0, 1, 0.01, share(0), 'Curved sheet under the hole; 0 = off'), 'Sheet Brightness'),
     gridTilt: spec('Sheet Tilt', 0, 85, 1, deg(0), '0° = from above · higher: from the side', { mode: 'flat' }),
-    gridDepth: spec('Well Depth', 0, 12, 0.1, radii(1), 'Depth of the dent, in hole radii; 0 = flat', { real: 'none' }),
+    // The well is laid only while something stands on the sheet (advance, where it lays the sheet)
+    gridDepth: spec('Well Depth', 0, 12, 0.1, radii(1), 'Depth of the dent, in hole radii; 0 = flat', {
+      real: 'none', gate: ['gridSheet|gridRide|gridFrontPhotons|gridBeams|lightPath|lightPathStraight|spinAxisLine|dragRings|fieldLines']
+    }),
     gridRings: spoken(spec('Rings', 0, GRID_LINES_PER_SIDE, 1, count, 'Rings at equal steps of depth; 0 = squares', { gate: ['gridSheet'] }), 'Sheet Rings'),
     gridRide: spoken(spec('Particles on Sheet', 0, 1, 0.01, share(0), 'Share of the field living on the sheet'), 'Particles on Sheet'),
     gridRideOrbit: spoken(spec('Sheet Orbit', 0, 1.5, 0.01, share(0), 'Birth speed round the hole; 0 = falls in', { gate: ['gridRide'] }), 'Sheet Orbit'),

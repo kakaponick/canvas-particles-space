@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // Proves that an agent can reach every knob of the scene, that each spec says what its number is (its
 // unit, nature's value where its hint speaks of one, a gate of settings that exist, the category of its
-// row) and describe gives it in parts of a size an agent can read, that the map in references/knobs.md names
-// each knob, that a fractal film reaches every target, palette and value it has, and that every film of
-// films/ still plans. Run it from anywhere inside the repository after a setting, a preset, a key of the film
-// format, a word of a script, or anything of a fractal film is added, renamed or removed:
+// row) and describe gives it in parts of a size an agent can read, that every preset stands on the sliders'
+// grids and Nature at every real value, that the map in references/knobs.md names each knob, that a fractal
+// film reaches every target, palette and value it has, and that every film of films/ still plans. Run it
+// from anywhere inside the repository after a setting, a preset, a key of the film format, a word of a
+// script, or anything of a fractal film is added, renamed or removed:
 //
 //   node .claude/skills/space-scene/scripts/audit.mjs          the checks, a line per failure
 //   node .claude/skills/space-scene/scripts/audit.mjs --keys   also prints every key by kind
+//   node .claude/skills/space-scene/scripts/audit.mjs --nature also prints where the Nature preset leaves
+//                                                              Default, and the stand-ins (real 'none')
+//                                                              whose default still draws in it
 //
 // It bundles the registries the panels are built from (esbuild ships with vite) and checks them in Node,
 // so it needs no browser and no build: a few seconds.
@@ -49,7 +53,7 @@ export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KE
 export { FRACTAL_TARGETS, FRACTAL_PALETTES } from ${source('lib/fractal_catalog.ts')}
 export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
 export { useParticleStore } from ${source('store/particle_store.ts')}
-export { BUILT_IN_PRESETS, DEFAULT_PRESET } from ${source('store/preset_store.ts')}
+export { BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET } from ${source('store/preset_store.ts')}
 export { FLAT_ONLY_KEYS, SPACE_ONLY_KEYS } from ${source('lib/film.ts')}
 export { SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 `
@@ -85,7 +89,7 @@ const {
   SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
   TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, CALM_REFUSED_KEYS,
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED,
-  useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
+  useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
   writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE, planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS,
   FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
@@ -540,6 +544,35 @@ for (const speed of [0, 0.1, 4, [[0, 1], [1, 0], [2, 4]]]) {
 const presetNames = BUILT_IN_PRESETS.map(preset => preset.name)
 for (const name of presetNames) attempt(`film.preset "${name}"`, () => planFilm({ duration: 1, preset: name }))
 for (const size of Object.keys(FILM_SIZES)) attempt(`film.size "${size}"`, () => planFilm({ duration: 1, size }))
+// Every slider of a preset stands on its own grid, where set() would leave it
+for (const preset of BUILT_IN_PRESETS) {
+  const parsed = attempt(`preset "${preset.name}"`, () => parseSettings(preset.settings, ALL_SETTING_KEYS))
+  for (const [key, value] of Object.entries(parsed?.clamped ?? {})) {
+    const { min, max, step } = SLIDERS[key]
+    problem(`preset "${preset.name}": ${key} ${preset.settings[key]} is not one the slider can show (${min}..${max}, step ${step}); set() would make it ${value}`)
+  }
+}
+// Nature is every spec's real value over the defaults: once it is applied, describe gives each slider whose
+// spec has a real number at that number, and every other setting is Default's. Schwarzschild and Kerr are
+// Nature with a spin, so they leave it in the spin's own keys alone
+const nature = NATURE_PRESET.settings
+const naturalTold = attempt('describe() after preset Nature', () => describeSettings({ fields: ['key', 'value', 'real'] }, { ...state, ...nature }, defaults))
+for (const entry of naturalTold?.sliders ?? []) {
+  if (typeof entry.real === 'number' && entry.value !== entry.real) problem(`preset Nature: describe gives "${entry.key}" ${entry.value}, not its real value ${entry.real}`)
+}
+for (const [key, value] of Object.entries(nature)) {
+  if (typeof SLIDERS[key]?.real !== 'number' && JSON.stringify(value) !== JSON.stringify(defaults[key])) {
+    problem(`preset Nature: "${key}" is ${JSON.stringify(value)}, not Default's ${JSON.stringify(defaults[key])}, and its spec gives no real number`)
+  }
+}
+const SPIN_KEYS = ['blackHoleSpin', 'spinTilt', 'spinAxis']
+for (const preset of [SCHWARZSCHILD_PRESET, KERR_PRESET]) {
+  for (const [key, value] of Object.entries(preset.settings)) {
+    if (!SPIN_KEYS.includes(key) && JSON.stringify(value) !== JSON.stringify(nature[key])) {
+      problem(`preset ${preset.name}: "${key}" is ${JSON.stringify(value)} where Nature has ${JSON.stringify(nature[key])}: it is Nature with a spin (${SPIN_KEYS.join(', ')})`)
+    }
+  }
+}
 
 // 7. A film as a script: the guide tells every word and its own example runs, a script says what the JSON
 // says and moves everything a film moves, the same script is the same film, and a mistake names its line
@@ -1240,6 +1273,37 @@ if (process.argv.includes('--keys')) {
   list('Choices (sliders over their options)', choiceKeys)
   list('Words', textKeys)
   list('Presets', presetNames)
+}
+
+// What the Nature preset changes, and the looks it keeps: the stand-ins (real 'none') whose default still
+// draws. A knob draws while it is not 0 and every entry of its gate is open in Nature (readGate), in the mode
+// Nature is in; a gate says what the code needs as far as its spec says it (the friction log, "What a spec
+// says a knob needs was read off its description")
+if (process.argv.includes('--nature')) {
+  const isOn = value => value === true || (typeof value === 'number' && value !== 0) || (typeof value === 'string' && value !== '')
+  const shown = (key, value) => SLIDERS[key] ? SLIDERS[key].format(value) : JSON.stringify(value)
+  const named = key => `${key} (${SLIDERS[key]?.label ?? 'switch'}, ${SLIDERS[key]?.category ?? PLAIN_SETTING_CATEGORIES[key]})`
+  // What keeps a knob from acting in Nature: the entries of its gate that are shut, and the other mode
+  const waits = key => {
+    const spec = SLIDERS[key]
+    const shut = (spec?.gate ?? []).filter(entry => !readGate(entry).some(needed => isOn(nature[needed.key]) === needed.on))
+    const mode = spec?.mode && (spec.mode === '3d') !== Boolean(nature.threeD) ? [`the ${spec.mode === '3d' ? '3D' : 'flat'} mode`] : []
+    return [...shut, ...mode]
+  }
+  const moved = Object.keys(nature).filter(key => JSON.stringify(nature[key]) !== JSON.stringify(defaults[key]))
+  const acting = moved.filter(key => waits(key).length === 0)
+  console.log(`Nature leaves Default in ${moved.length} keys, Default's value first; the gates of ${acting.length} are open in Nature as it stands:`)
+  for (const key of acting) console.log(`  ${named(key)}: ${shown(key, defaults[key])} → ${shown(key, nature[key])}`)
+  console.log('and these wait for what their gate or mode names:')
+  for (const key of moved.filter(key => !acting.includes(key))) console.log(`  ${named(key)}: ${shown(key, defaults[key])} → ${shown(key, nature[key])}, until ${waits(key).join(' and ')}`)
+  const standIns = sliderKeys.filter(key => SLIDERS[key].real === 'none')
+  const draws = standIns.filter(key => nature[key] !== 0 && waits(key).length === 0)
+  console.log(`\nThe stand-ins (real 'none') whose default still draws in Nature, ${draws.length} of ${standIns.length}: the looks it keeps`)
+  for (const key of draws) console.log(`  ${named(key)}: ${shown(key, nature[key])}`)
+  for (const key of standIns.filter(key => !draws.includes(key))) {
+    console.log(`  not drawing: ${named(key)}: ${shown(key, nature[key])}, ${nature[key] === 0 ? 'which draws nothing' : `until ${waits(key).join(' and ')}`}`)
+  }
+  console.log(`${sliderKeys.filter(key => SLIDERS[key].real === undefined).length} sliders more give nature no value: the picture's own measures, as Default has them\n`)
 }
 
 if (problems.length > 0) {

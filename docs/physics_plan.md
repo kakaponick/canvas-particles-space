@@ -120,7 +120,6 @@ G1 takes `stepFlat` away and leaves one loop where there are two: a package that
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | B8 | Light Front's field holds the delay far from the flash | | `light_front.ts` |
 | **`c_registry.md`** | | | |
-| C2 | The Nature preset, made from the specs | C1 | `preset_store.ts` |
 | C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/` |
 | C4 | One declaration for a setting | C1 | `particle_store.ts`, `scene.ts`, `field_step.ts` |
 | C5 | Each fact has one home, held by the audit | C1 | `knobs.md`, `SKILL.md`, `film.ts` |
@@ -132,7 +131,7 @@ G1 takes `stepFlat` away and leaves one loop where there are two: a package that
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
-| E1 | The field's three at nature's values: Inertia, Orbital Force, Gravity Reach | C2, E3 | the store, `knobs.md` |
+| E1 | The field's three at nature's values: Inertia, Orbital Force, Gravity Reach | E3 | the store, `knobs.md` |
 | E2 | The flight is part of a particle's velocity | D1 | `field_step.ts` |
 | E3 | The integrator: nothing steps over a horizon | G1 | `field_step.ts` |
 | E4 | Viscosity carries angular momentum | G1 | `field_step.ts` |

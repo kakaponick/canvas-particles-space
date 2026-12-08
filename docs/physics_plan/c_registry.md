@@ -14,19 +14,6 @@ number is", holds the law. The packages below read those fields, and inherit two
 - The panel prints a value by its unit and shows nothing of `real`, `gate` or `mode`: no row tells
   nature's value or what it waits for. No package asks it to yet.
 
-### C2. The Nature preset, made from the specs
-
-Sources: registry 9. Waits for C1.
-
-- **Now.** The Schwarzschild preset (`src/store/preset_store.ts`) is described as "A real non-rotating
-  black hole: no tuning". It differs from Default in seven keys, four of them the stylized lens's, which
-  do nothing under the traced lens; it leaves Inertia 0, Gravity Reach 5 and Ring Follow Spin 0.
-- **Target.** A preset built from every spec's `real` over the defaults; Schwarzschild and Kerr are that
-  preset with a spin. The audit holds it on each slider's grid.
-- **Done when.** After `preset.apply('Nature')`, `describe` shows `value === real` for every spec that has
-  one, and `audit.mjs --nature` lists the specs whose `real` is `'none'` and whose default still draws:
-  the looks the Nature scene keeps.
-
 ### C3. A knob that does nothing says so
 
 Sources: registry 2, 11. Waits for C1.

@@ -9,7 +9,7 @@ after and its row in `docs/frame_cost.md`.
 
 Sources: step 2.1 to 2.3, registry's table, light 3.3. The operator's answer to Q1 (08.12.2026): the
 field's three, Inertia, Orbital Force and Gravity Reach, move together, after E3 and once the operator has
-seen the Nature preset (C2). The rest of the table keeps its defaults: it is here for a later answer.
+seen the Nature preset (`preset.apply('Nature')`). The rest of the table keeps its defaults: it is here for a later answer.
 
 | Key | Default | Nature |
 |---|---|---|
@@ -36,7 +36,7 @@ seen the Nature preset (C2). The rest of the table keeps its defaults: it is her
 - **Do.** The operator sees the scene at the new values first (`screen.mjs live`). Then the defaults, the
   hints that name them, `knobs.md`, the audit.
 - **Done when.** `gravityInertia`, `orbitalStrength` and `gravityReach` stand at their `real` (C1), and
-  the Default preset differs from Nature (C2) only in keys whose `real` is `'none'` or that the operator
+  the Default preset differs from Nature only in keys whose `real` is `'none'` or that the operator
   left.
 
 ### E2. The flight is part of a particle's velocity
