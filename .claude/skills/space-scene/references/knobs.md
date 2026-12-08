@@ -778,6 +778,7 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 | A magnetar's hot spot round its magnetic north pole: its heat in kelvin (0 none) and its size | `neutronSpot`, `neutronSpotSize` |
 | How fast it turns about its spin's axis (`spinTilt`, `spinAxis`), turns a second | `neutronTurn` |
 | How its light leaves it: its own gravity bending and reddening it (1 nature's), the limb's darkening (60% nature's), the turn's Doppler shift (1 nature's, its speed from `blackHoleSpin`) | `neutronBend`, `neutronShade`, `neutronDoppler` |
+| Its dipole's loops (Sheet Marks' `fieldLines`, which a star draws by default): the field at its pole in powers of ten of gauss, a magnetar's twist of its loops, their faint light where the field resonates with the surface's light, and that light's width | `neutronField`, `neutronTwist`, `neutronLoopLight`, `neutronLoopWidth` |
 | Shows nature does not draw, off at nature's 0: veins of plasma over its surface, how many, how thin, how they wander, branch, burn and flow | `neutronVeinLight`, `neutronVeins`, `neutronVeinSharp`, `neutronWarp`, `neutronLayers`, `neutronBranch`, `neutronCore`, `neutronStir`, `neutronFlow`, `neutronCross`, `neutronVeinColor`, `neutronCoreColor` |
 | A lit rim and a glow round it, shows too | `neutronLimb`, `neutronGlowLight`, `neutronGlow` |
 
@@ -834,6 +835,27 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   lights the rim and `neutronGlowLight` puts a glow round the ball `neutronGlow` radii wide. Nature draws
   none of them: a neutron star's crust lies under an atmosphere centimetres deep, smooth. For a halo, Bloom
   (section 11) is the camera's own, round anything bright.
+- Its dipole (`docs/scene.md`, "Its dipole's loops"): `fieldLines` above 0 draws closed loops from cap to cap
+  about the magnetic axis the caps stand on (`neutronTilt` from the spin's), turning with the star, with
+  no gas and no `magnet`: `fieldKind` "by body", the default, gives a star its dipole and a hole the jets'
+  field. `fieldLineFeet` shells of `fieldLineCount` loops each, the outermost crossing the magnetic equator
+  `fieldLineLength` shadow radii out, the rest inside it at even steps of its logarithm. Each loop is a
+  line of the flux in the star's gravity (Wasserman and Shapiro), so it stands a little nearer the star
+  than flat space's r = L sin^2 theta and leaves the surface at the edge of its cap, at the angle the cap's
+  heat is worked out by. For a magnetar seen whole: `blackHoleSize` 3.5, `neutronSurface` 1.6,
+  `fieldLineLength` 16 (ten star radii), `fieldLineFeet` 3, `fieldLineCount` 6, `blackHoleSpin` 0,
+  `neutronTurn` 0.2, `fieldEnabled` false and `ringEnabled` false (films/_lab_ is where such a scene
+  stays).
+- `neutronTwist` (radians, nature's 0 for a plain dipole) twists the loops as a magnetar's currents do: a
+  loop's two feet turned that many radians against each other near the poles (Thompson, Lyutikov and
+  Kulkarni's twisted dipole where the twist is small; 0.5 to 1.5 for a magnetar in outburst). The loops do
+  not swell with it.
+- `neutronLoopLight` above 0, with a twist, draws each shell again wide (`neutronLoopWidth` pixels) and soft
+  in the surface's own colour, as bright as the twist, where the dipole's field is the one whose electrons
+  resonate with the surface's light (resonant cyclotron scattering): whole there, a tenth where the field is
+  8.6 times off. `neutronField` sets where that is: at 10^14 gauss and a 3 million K pole some 9 star radii
+  out on the magnetic equator, at 10^13 some 4, at 10^15 some 20, outside every loop shorter than that, so
+  a short loop stays dark. Nature's brightness is no number the scene has: it is a stand-in, off.
 - `neutronSurface` is the star's, not only its body's: above 0 the sheet's well (section 9) closes in a
   round bottom inside that radius, so a star on the sheet sits in a bowl instead of over a throat.
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and
@@ -1452,7 +1474,8 @@ straight-on (section 11).
 Gate: `blackHoleSize` above 0 (there is no sheet to lay them on without a hole), and the mark's own
 brightness: `lightPath` or `lightPathStraight`, `spinAxisLine`, `dragRings`, `fieldLines`. The sheet's lines
 need not show (`gridSheet` 0 keeps its surface and pose); the turn arrow and the rings need `blackHoleSpin`
-above 0, the field's lines `magnet` above 0.
+above 0, the field's lines the field `fieldKind` picks: a star (`neutronStar`) for its dipole, `magnet`
+above 0 for the jets'.
 
 What a diagram draws round a body and physics places, worked out by the scene and drawn over the frame
 after the sheet, riding its surface (the paths and the rings) or standing in its space (the axis), so each
@@ -1470,7 +1493,8 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
 | The arrow round the axis in the sense of the turn: its radius, height, arc and head | `spinAxisTurn`, `spinAxisTurnAt`, `spinAxisTurnArc`, `spinAxisHead` |
 | Rings round the body turned by frame dragging: how many, the first's radius, the gap, the pace | `dragRings`, `dragRingCount`, `dragRingInner`, `dragRingGap`, `dragRingPace` |
 | Their arrowed arcs and colour | `dragRingArcs`, `dragRingArc`, `dragRingWidth`, `dragRingHead`, `dragRingColor` |
-| The magnetic field's lines: how many rings of feet they rise from, how many round the axis from each, how far they reach | `fieldLines`, `fieldLineFeet`, `fieldLineCount`, `fieldLineLength` |
+| The magnetic field's lines: how many rings of feet they rise from (a dipole's shells), how many round the axis from each, how far they reach | `fieldLines`, `fieldLineFeet`, `fieldLineCount`, `fieldLineLength` |
+| Which field they draw: by body (a star's dipole where a star is drawn, the jets' elsewhere), the jets', the dipole | `fieldKind` |
 | Their turn, × the law's rate, and their winding past the lever, as a share of the law's | `fieldLinePace`, `fieldLineTwist` |
 | Their stroke, dash and colour | `fieldLineWidth`, `fieldLineDash`, `fieldLineColor` |
 
@@ -1508,8 +1532,13 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
 - A line turns at its line's rate in the step: the hole's lines (feet inside 1.15 radii) at half the
   horizon's rate, the disc's with the disc. That is tens of turns a second for a small hole, which frames
   show as spokes: `fieldLinePace` 0.02, the default, is a turn the eye follows; 1 is the law's.
+- `fieldKind` picks the field: "by body", the default, draws a neutron star's dipole (section 4, "A
+  neutron star in the hole's stead") where `neutronStar` is on and the jets' field elsewhere; "jets" draws
+  the jets' field round a star too, "dipole" the star's alone. The dipole needs no `magnet`.
 - Past `magnetLever` times its foot from the axis a line winds round the axis, trailing its turn: at spin
-  0.9 about three turns in 30 radii, less for a slower line, none round a hole that does not spin.
+  0.9 about three turns in 30 radii, less for a slower line, none round a hole that does not spin. The
+  winding grows from nothing at the lever, as (1 - (lever / distance)^2) of its far rate, since the gas
+  keeps the angular momentum it had there: the line bends there smoothly.
   `fieldLineTwist` 0 unwinds them into nested parabolas, the picture of the field's shape alone. Many
   wound lines hide each other: 2 rings of 4 lines read, 3 of 6 are a spring.
 - A film's words stand at them: { light: share } along the bent path (0 the source, 1 the observer, in

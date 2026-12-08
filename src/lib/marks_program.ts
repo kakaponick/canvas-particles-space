@@ -7,7 +7,7 @@
 // lines. Off (Light Path, Spin Axis Line, Drag Rings and Field Lines at 0) nothing of it is bound or drawn
 
 import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
-import { getUniforms, put4, rowUniforms, setUniform4f, type CachedUniform } from './gl_uniforms'
+import { getUniforms, put4, rowUniforms, setUniform3f, setUniform4f, type CachedUniform } from './gl_uniforms'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
 import { SHEET_GLSL } from './sheet_glsl'
@@ -25,6 +25,9 @@ export const MARKS_ROWS = {
   line: ['row', 'last', 'from', 'to'],
   // The point whose piece is left out (-1 = none)
   copy: ['skip', '', '', ''],
+  // A star's twisted loop's light: the star's radius in throat radii, the field at its pole over the field
+  // that resonates with its light (0 = a plain line)
+  glow: ['body', 'resonance', '', ''],
   // The stroke's width and the arrowhead's barbs in CSS pixels, 1 when the points carry their depth, the
   // nearer hole's distance as a share of the main one's (0 = nothing in front)
   style: ['width', 'barb', 'free', 'front']
@@ -36,16 +39,20 @@ export const MARKS_LIGHT_ROWS = {
   color: OVER_FRAME_ROWS.color,
   frame: OVER_FRAME_ROWS.frame,
   shadow: OVER_FRAME_ROWS.shadow,
-  // A dash and its gap together, throat radii along the line (0 = solid), the dash's share of them
-  dash: ['period', 'share', '', '']
+  // A dash and its gap together, throat radii along the line (0 = solid), the dash's share of them; how soft
+  // the stroke's edge is (0 = a hard line, 1 = a bell of light across it)
+  dash: ['period', 'share', 'soft', '']
 } as const satisfies UniformRows
 
-const marksVertexShaderSource = MODERN_VERTEX + `
+export const marksVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
   uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it
 ${declareRows(MARKS_ROWS)}
-  uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: the turn about the hole, round the sheet's up, it is drawn at, as one direction (its cosine and sine); zw nothing
+  uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: the turn about the hole, round the line's own third direction, it is drawn at, as one direction (its cosine and sine); zw nothing
+  uniform vec3 u_lineX;       // the line's own frame in the sheet's: its first, second and third directions (the sheet's own but for a star's dipole, whose third is its magnetic north pole)
+  uniform vec3 u_lineY;
+  uniform vec3 u_lineZ;
 ${SHEET_GLSL}
   out vec2 v_ends;            // distance along the piece from its start and from its end
   out float v_across;         // signed distance from its axis
@@ -53,10 +60,24 @@ ${SHEET_GLSL}
   out float v_along;          // length along the line, throat radii, which the dashes are counted by (-1: a barb, never dashed)
   out float v_front;          // 1 for a piece nearer the camera than the holes, which passes in front of the shadow
   out float v_light;          // a stroke thinner than a pixel is dimmed by the area it would cover
+  out float v_lit;            // the share of its light a star's twisted loop sends here (loopLight); 1 for any other line
 
-  // The line's point at a fractional index, in the sheet camera's space, turned as this copy is, and its
-  // length along the line
+  // The share of its light a point of a star's twisted loop sends (loopLight in star_surface.ts): q in the
+  // dipole's frame, its third direction the magnetic north pole, in throat radii. A bell in the logarithm of
+  // the dipole's field there over the field that resonates with the star's light
+  float loopLight (vec3 q) {
+    float square = dot(q, q);
+    float r = sqrt(square) / u_glow_body;
+    float field = u_glow_resonance * sqrt(1.0 + 3.0 * q.z * q.z / square) / (2.0 * r * r * r);
+    float off = log(field);
+    return exp(-0.5 * off * off);
+  }
+
+  // The line's point at a fractional index, in the sheet camera's space, turned as this copy is about the
+  // line's own third direction and carried from the line's frame into the sheet's, and its length along the
+  // line and its light
   float alongAt;
+  float litAt;
   vec2 turn;
   vec3 pointAt (float index) {
     int row = int(u_line_row);
@@ -65,9 +86,12 @@ ${SHEET_GLSL}
     int b = min(a + 1, int(u_line_last));
     vec4 p = mix(texelFetch(u_points, ivec2(a, row), 0), texelFetch(u_points, ivec2(b, row), 0), i - float(a));
     alongAt = p.w;
-    vec2 at = vec2(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x) * u_sheetWell_throat;
+    vec3 q = vec3(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x, p.z);
+    litAt = u_glow_resonance > 0.0 ? loopLight(q) : 1.0;
+    q = q.x * u_lineX + q.y * u_lineY + q.z * u_lineZ;
+    vec2 at = q.xy * u_sheetWell_throat;
     float depth;
-    if (u_style_free > 0.5) depth = u_sheetWell_stands + p.z * u_sheetWell_throat;
+    if (u_style_free > 0.5) depth = u_sheetWell_stands + q.z * u_sheetWell_throat;
     else depth = sheetDepth(at) + sheetWave(at);
     return sheetSeen(at, depth);
   }
@@ -83,6 +107,7 @@ ${SHEET_GLSL}
     v_along = 0.0;
     v_front = 0.0;
     v_light = 0.0;
+    v_lit = 0.0;
     float last = u_line_last;
     // The instances are the copies' pieces and barbs, a copy after a copy
     int each = int(last) + 2;
@@ -95,6 +120,8 @@ ${SHEET_GLSL}
     float barb = 0.0;
     float alongFirst = 0.0;
     float alongSecond = 0.0;
+    float litFirst = 1.0;
+    float litSecond = 1.0;
     if (piece < last) {
       if (piece + 1.0 <= u_line_from || piece >= u_line_to || piece == u_copy_skip) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -102,8 +129,10 @@ ${SHEET_GLSL}
       }
       first = pointAt(max(piece, u_line_from));
       alongFirst = alongAt;
+      litFirst = litAt;
       second = pointAt(min(piece + 1.0, u_line_to));
       alongSecond = alongAt;
+      litSecond = litAt;
     } else {
       // The arrowhead's two barbs, back from the head along the way the line comes in
       if (u_style_barb <= 0.0 || u_line_to <= u_line_from) {
@@ -155,6 +184,7 @@ ${SHEET_GLSL}
     v_halfWidth = halfWidth;
     v_along = barb != 0.0 ? -1.0 : mix(alongFirst, alongSecond, clamp(alongPiece / max(len, 0.0001), 0.0, 1.0));
     v_light = width / drawWidth;
+    v_lit = mix(litFirst, litSecond, clamp(alongPiece / max(len, 0.0001), 0.0, 1.0));
     gl_Position = vec4(pixel.x / u_frame_size.x * 2.0 - 1.0, 1.0 - pixel.y / u_frame_size.y * 2.0, 0.0, 1.0);
   }
 `
@@ -170,12 +200,17 @@ ${declareRows(MARKS_LIGHT_ROWS)}
   in float v_along;
   in float v_front;
   in float v_light;
+  in float v_lit;
   out vec4 color;
 
   void main () {
     // Round caps, so the pieces of a line join without a notch
     float beyondEnds = max(0.0, -min(v_ends.x, v_ends.y));
-    float alpha = v_light * clamp(v_halfWidth + 0.5 - length(vec2(beyondEnds, v_across)), 0.0, 1.0);
+    float fromAxis = length(vec2(beyondEnds, v_across));
+    float alpha = clamp(v_halfWidth + 0.5 - fromAxis, 0.0, 1.0);
+    // A soft stroke is a bell of light across it, a twentieth of its middle's at its edge
+    if (u_dash_soft > 0.0) alpha = mix(alpha, exp(-3.0 * fromAxis * fromAxis / (v_halfWidth * v_halfWidth)), u_dash_soft);
+    alpha *= v_light * v_lit;
     if (u_dash_period > 0.0 && v_along >= 0.0 && fract(v_along / u_dash_period) > u_dash_share) alpha = 0.0;
     // A line behind the body does not cross it
     if (v_front < 0.5 && u_shadow_gone > 0.0) alpha *= smoothstep(u_shadow_gone, u_shadow_whole + 1.0, length(vec2(gl_FragCoord.x, u_frame_size.y - gl_FragCoord.y) - u_shadow_centre));
@@ -208,7 +243,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   // Each uniform is sent only when its value changed (gl_uniforms.ts): the sheet's through sendSheet, the
   // lines' own by their rows
   const u = {
-    ...getUniforms(gl, program, SHEET_UNIFORMS),
+    ...getUniforms(gl, program, [...SHEET_UNIFORMS, 'lineX', 'lineY', 'lineZ'] as const),
     ...rowUniforms(gl, program, MARKS_ROWS),
     ...rowUniforms(gl, program, MARKS_LIGHT_ROWS)
   }
@@ -254,8 +289,13 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
       put4(gl, u.line, 'row', line.row, 'last', line.last, 'from', line.from, 'to', line.to)
       put4(gl, u.style, 'width', Math.max(line.width, 0), 'barb', line.arrow, 'free', line.free, 'front', front)
       put4(gl, u.copy, 'skip', line.skip, '', 0, '', 0, '', 0)
+      put4(gl, u.glow, 'body', line.glowBody, 'resonance', line.resonance, '', 0, '', 0)
+      const frame = line.frame
+      setUniform3f(gl, u.lineX, frame[0], frame[1], frame[2])
+      setUniform3f(gl, u.lineY, frame[3], frame[4], frame[5])
+      setUniform3f(gl, u.lineZ, frame[6], frame[7], frame[8])
       gl.uniform4fv(turns, line.turns, 0, 4 * line.copies)
-      put4(gl, u.dash, 'period', line.dash, 'share', line.dashShare, '', 0, '', 0)
+      put4(gl, u.dash, 'period', line.dash, 'share', line.dashShare, 'soft', line.soft, '', 0)
       put4(gl, u.color, 'light.r', line.r, 'light.g', line.g, 'light.b', line.b, '', 0)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, (line.last + 2) * line.copies)
     }

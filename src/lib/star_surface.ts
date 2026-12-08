@@ -44,22 +44,99 @@ export function starRedshift (depth: number) {
   return 1 / starClimb(depth)
 }
 
+// The deepest a dipole's field is read at, r_s / r: a floor against the logarithm of nothing at a horizon
+const DEEPEST = 0.999
+
+/**
+ * A static dipole's radial field at x = r_s / r over flat space's, F(x) = -(3 / x^3) (ln(1 - x) + x + x^2 /
+ * 2) (Wasserman and Shapiro 1983): 1 far out, 1.34 at 3 r_s. It is a small difference of near numbers where
+ * x is small, so its series is read there, the first three terms, whose next lies under 2e-9 of it.
+ */
+export function dipoleRadial (x: number) {
+  const at = Math.min(Math.max(x, 0), DEEPEST)
+  if (at < 0.001) return 1 + 0.75 * at + 0.6 * at * at
+  return -3 / (at * at * at) * (Math.log(1 - at) + at + 0.5 * at * at)
+}
+
 /**
  * How far the star's own gravity leans a dipole's field at its surface from where flat space has it, G / F
  * (Wasserman and Shapiro 1983): the field's part along the meridian over its radial part, each as a multiple
  * of flat space's, at a surface `depth` deep (r_s / R, below 1). 1 with no depth; 1.10 at R = 3 r_s.
  */
 export function dipoleLean (depth: number) {
-  const x = Math.min(Math.max(depth, 0), 0.999)
+  const x = Math.min(Math.max(depth, 0), DEEPEST)
   const n = Math.sqrt(1 - x)
-  // The radial part: -(3 / x^3) (ln(1 - x) + x + x^2 / 2), and the meridian's: (3 N / x^2) ((2 / x) ln(1 - x) +
-  // 1 / (1 - x) + 1). Each is a small difference of near numbers where the star is shallow, so their series
-  // are read there, the first three terms, whose next lies under 2e-9 of them
-  if (x < 0.001) return n * (1 + 1.5 * x + 1.8 * x * x) / (1 + 0.75 * x + 0.6 * x * x)
-  const log = Math.log(1 - x)
-  const radial = -3 / (x * x * x) * (log + x + 0.5 * x * x)
-  const meridian = 3 * n / (x * x) * (2 / x * log + 1 / (1 - x) + 1)
-  return meridian / radial
+  // The meridian's part: (3 N / x^2) ((2 / x) ln(1 - x) + 1 / (1 - x) + 1), and its series where the star is
+  // shallow, as the radial part's
+  const meridian = x < 0.001 ? n * (1 + 1.5 * x + 1.8 * x * x) : 3 * n / (x * x) * (2 / x * Math.log(1 - x) + 1 / (1 - x) + 1)
+  return meridian / dipoleRadial(x)
+}
+
+// Halvings that find where a dipole's loop stands at a colatitude: forty leave it within 1e-12 of its reach
+const LOOP_HALVINGS = 40
+
+/**
+ * Where a dipole's loop stands at the magnetic colatitude whose sine squared is `sin2`: its distance from the
+ * star's middle, in the star's radii, for the loop that crosses the magnetic equator `reach` radii out, round
+ * a star `depth` deep (r_s / R). A loop is a line of the field's flux, sin^2 theta f(r) = f(reach), f(r) =
+ * F(depth / r) / r (dipoleRadial): in flat space r = reach sin^2 theta, and the star's gravity, which
+ * strengthens the field near it, draws the loop in toward it. f falls outward, so r is found by halving.
+ */
+export function dipoleLoop (sin2: number, reach: number, depth: number) {
+  const flux = (r: number) => dipoleRadial(depth / r) / r
+  const want = flux(reach) / Math.max(sin2, 1e-12)
+  let low = Math.max(depth / DEEPEST, 1e-6)
+  let high = reach
+  for (let i = 0; i < LOOP_HALVINGS; i++) {
+    const r = 0.5 * (low + high)
+    if (flux(r) > want) low = r
+    else high = r
+  }
+  return 0.5 * (low + high)
+}
+
+/**
+ * The magnetic colatitude, radians, at which the dipole's loop that crosses the magnetic equator `reach` radii
+ * out leaves the surface of a star `depth` deep: sin^2 theta = f(reach) / f(1). Its cap is inside it.
+ */
+export function dipoleFoot (reach: number, depth: number) {
+  const top = dipoleRadial(depth / reach) / reach
+  return Math.asin(Math.sqrt(Math.min(top / dipoleRadial(depth), 1)))
+}
+
+// The electron's cyclotron energy in a field of 10^12 gauss, keV: hbar e B / (m_e c)
+const CYCLOTRON_KEV = 11.577
+// Boltzmann's constant, keV a kelvin
+const KEV_PER_KELVIN = 8.617333e-8
+// The energy at which a black body's light per frequency peaks, in k T (Wien's law)
+const PHOTON_KT = 2.82
+
+/**
+ * How many times the field that resonates with the star's light a dipole of 10^`logGauss` gauss at its pole
+ * is: the field whose electrons' cyclotron energy is the energy of the photons of a black body at `kelvin`.
+ * Out along its loops the field falls as 1 / r^3, and where it comes down to this share the twisted loops
+ * scatter the surface's light (resonant cyclotron scattering).
+ */
+export function resonantField (logGauss: number, kelvin: number) {
+  const resonant = PHOTON_KT * KEV_PER_KELVIN * Math.max(kelvin, 1) / CYCLOTRON_KEV * 1e12
+  return 10 ** logGauss / resonant
+}
+
+/**
+ * The share of its light a point of a twisted loop sends, at `x`, `y`, `z` in the dipole's frame (z along
+ * the magnetic north pole) in units whose star's radius is `body`: a bell in the logarithm of the field there
+ * over the resonant field, `resonance` times it at the pole (resonantField), whole where the two are equal and
+ * a tenth where they are 8.6 times apart, which along a loop is some twice or half the distance: a black
+ * body's light spreads over about that range of energy.
+ * 1 for `resonance` 0, a line that is no loop's light. The GLSL twin is loopLight (marks_program.ts).
+ */
+export function loopLight (x: number, y: number, z: number, body: number, resonance: number) {
+  if (!(resonance > 0)) return 1
+  const square = x * x + y * y + z * z
+  const r = Math.sqrt(square) / body
+  const field = resonance * Math.sqrt(1 + 3 * z * z / square) / (2 * r * r * r)
+  const off = Math.log(field)
+  return Math.exp(-0.5 * off * off)
 }
 
 /**

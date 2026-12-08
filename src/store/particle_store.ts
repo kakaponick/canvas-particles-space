@@ -333,6 +333,10 @@ export interface ParticleState extends FlowState {
   neutronSpot: number
   neutronSpotSize: number
   neutronDoppler: number
+  neutronField: number
+  neutronTwist: number
+  neutronLoopLight: number
+  neutronLoopWidth: number
   neutronBend: number
   neutronGlow: number
   neutronTurn: number
@@ -435,6 +439,7 @@ export interface ParticleState extends FlowState {
   // and how many round the axis from each, how far they reach, in hole radii, their turn as a multiple of
   // the law's and their winding as a share of it, their stroke, dash and colour
   fieldLines: number
+  fieldKind: number
   fieldLineFeet: number
   fieldLineCount: number
   fieldLineLength: number
@@ -1118,6 +1123,10 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   neutronSpot: 0,
   neutronSpotSize: 12,
   neutronDoppler: 1,
+  neutronField: 14,
+  neutronTwist: 0,
+  neutronLoopLight: 0,
+  neutronLoopWidth: 16,
   neutronBend: 1,
   neutronGlow: 0.35,
   neutronTurn: 0.2,
@@ -1208,6 +1217,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   dragRingHead: 7,
   dragRingColor: '#6fc3ff',
   fieldLines: 0,
+  fieldKind: 0,
   fieldLineFeet: 2,
   fieldLineCount: 4,
   fieldLineLength: 12,

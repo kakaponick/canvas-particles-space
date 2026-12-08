@@ -10,6 +10,7 @@ import { LATTICE_LINES_PER_SIDE } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_KEYS, FLOW_METRES_OFF, METRES_HIGHEST, METRES_LOWEST, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
 import { LONGEST_TRACE, MAX_ORBITERS } from './orbiters'
 import { MAX_PHOTONS } from './photons'
+import { FIELD_KINDS } from './sheet_marks'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
 
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
@@ -45,6 +46,7 @@ export const SETTING_UNITS = {
   stops: 'stops of exposure, each a doubling of the light',
   metres: 'a length in metres, as the power of ten it is',
   kelvin: 'kelvin',
+  gauss: 'a magnetic field in gauss, as the power of ten it is',
   lightSpeeds: 'a share of the speed of light',
   em: 'ems of the title\'s type',
   cells: 'cells of the lattice',
@@ -136,6 +138,8 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   // Shown with a caret, and said in words (metresSaid)
   metres: (value, digits) => `10^${value.toFixed(digits)} m`,
   kelvin: (value, digits) => `${fix(value, digits)} K`,
+  // Shown with a caret, and said in words (gaussSaid)
+  gauss: (value, digits) => `10^${value.toFixed(digits)} G`,
   lightSpeeds: (value, digits) => `${fix(value, digits)} c`,
   em: (value, digits) => `${fix(value, digits)} em`,
   cells: (value, digits) => `${fix(value, digits)} cells`,
@@ -172,6 +176,7 @@ const count: Measure = ['count', 0]
 const scene: Measure = ['scene', 0]
 const stops: Measure = ['stops', 2]
 const metres: Measure = ['metres', 2]
+const gauss: Measure = ['gauss', 1]
 const onOff: Measure = ['switch', 0]
 
 // A spec before its category, which the run it is written in gives it (within)
@@ -212,6 +217,7 @@ const within = <Key extends string>(category: SettingsCategoryId, specs: Record<
 
 // A length given as the power of ten of metres it is, said in words
 const metresSaid = (value: number) => `10 to the ${+value.toFixed(2)} metres`
+const gaussSaid = (value: number) => `10 to the ${+value.toFixed(1)} gauss`
 const flowMetresOff = (value: number) => value <= FLOW_METRES_OFF ? 'off' : undefined
 const flowMetresSaid = (value: number) => flowMetresOff(value) ?? metresSaid(value)
 // Base Speed's way: toward the camera, away, or a share of either
@@ -415,6 +421,10 @@ export const SIMULATION_SETTING_SPECS = {
     neutronTilt: spoken(spec('Magnetic Tilt', 0, 180, 1, deg(0), 'Magnetic axis from the spin axis', { gate: ['neutronStar'] }), 'Neutron Star Magnetic Tilt'),
     neutronSpot: curved(spoken(spec('Hot Spot', 0, 30000000, 10000, kelvin(0), 'Heat of a spot at its north pole; 0 = none', { gate: ['neutronStar'] }), 'Neutron Star Hot Spot'), 3),
     neutronSpotSize: spoken(spec('Spot Size', 1, 90, 0.5, deg(1), 'The hot spot\'s radius round the pole', { gate: ['neutronStar', 'neutronSpot'] }), 'Neutron Star Spot Size'),
+    neutronField: said(spoken(spec('Dipole Field', 8, 16, 0.1, gauss, 'Field at its magnetic poles', { gate: ['neutronStar', 'neutronLoopLight', 'neutronTwist'] }), 'Neutron Star Dipole Field'), gaussSaid),
+    neutronTwist: spoken(spec('Field Twist', 0, 2.5, 0.01, rad(2), 'A magnetar\'s twist of its loops; 0 = none', { real: 0, gate: ['neutronStar', 'fieldLines|neutronLoopLight'] }), 'Neutron Star Field Twist'),
+    neutronLoopLight: spoken(spec('Loop Light', 0, 3, 0.01, times(2), 'Twisted loops\' faint light; 0 = none', { real: 'none', gate: ['neutronStar', 'neutronTwist'] }), 'Neutron Star Loop Light'),
+    neutronLoopWidth: curved(spoken(spec('Loop Width', 2, 60, 0.5, px(1), 'Width of the loops\' light', { gate: ['neutronStar', 'neutronTwist', 'neutronLoopLight'] }), 'Neutron Star Loop Width'), 2),
     neutronTurn: spoken(spec('Star Turn', -2, 2, 0.01, perSecond(2), 'Turns a second about its axis; sign: way', { gate: ['neutronStar'] }), 'Neutron Star Turn'),
     neutronBend: spoken(spec('Surface Bend', 0, 1, 0.01, share(0), 'Its gravity bends, reddens its light', { real: 1, gate: ['neutronStar'] }), 'Neutron Star Surface Bend'),
     neutronShade: spoken(spec('Limb Darkening', 0, 1, 0.01, share(0), 'Dimmer toward the rim; 60% = real', { real: 0.6, gate: ['neutronStar'] }), 'Neutron Star Limb Darkening'),
@@ -830,14 +840,15 @@ export const SIMULATION_SETTING_SPECS = {
     dragRingArc: spoken(spec('Ring Arc', 0.05, 1, 0.01, share(0), 'Share of its slot each arc spans', { gate: ['dragRings'] }), 'Drag Ring Arc'),
     dragRingWidth: curved(spoken(spec('Ring Width', 0.25, 12, 0.05, px(2), 'Width of the rings\' arcs', { gate: ['dragRings'] }), 'Drag Ring Width'), 2),
     dragRingHead: curved(spoken(spec('Ring Head', 0, 40, 0.5, px(1), 'Arrowhead on each arc; 0 = none', { gate: ['dragRings'] }), 'Drag Ring Head'), 2),
-    fieldLines: curved(spec('Field Lines', 0, 4, 0.05, times(2), 'The magnetic field\'s lines; 0 = none', { gate: ['magnet'] }), 2),
-    fieldLineFeet: spoken(spec('Line Feet', 1, 4, 1, count, 'Rings of feet the lines rise from', { gate: ['fieldLines', 'magnet'] }), 'Field Line Feet'),
-    fieldLineCount: spoken(spec('Line Count', 1, 12, 1, count, 'Lines round the axis from each foot', { gate: ['fieldLines', 'magnet'] }), 'Field Line Count'),
-    fieldLineLength: curved(spoken(spec('Line Length', 1, 200, 0.5, radii(1), 'How far the lines reach, in radii', { gate: ['fieldLines', 'magnet'] }), 'Field Line Length'), 2),
+    fieldLines: curved(spec('Field Lines', 0, 4, 0.05, times(2), 'The magnetic field\'s lines; 0 = none', { gate: ['magnet|neutronStar'] }), 2),
+    fieldKind: spoken(choice('Field Kind', FIELD_KINDS, 'Jets\' field or a star\'s dipole', { gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar'] }), 'Field Line Kind'),
+    fieldLineFeet: spoken(spec('Line Feet', 1, 4, 1, count, 'Rings of feet; for a dipole, its shells', { gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar'] }), 'Field Line Feet'),
+    fieldLineCount: spoken(spec('Line Count', 1, 12, 1, count, 'Lines round the axis from each foot', { gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar'] }), 'Field Line Count'),
+    fieldLineLength: curved(spoken(spec('Line Length', 1, 200, 0.5, radii(1), 'How far the lines reach, in radii', { gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar'] }), 'Field Line Length'), 2),
     fieldLinePace: curved(spoken(spec('Line Pace', 0, 1, 0.001, times(3), 'Turn rate, × the lines\' own; 1 = real', { real: 1, gate: ['fieldLines', 'magnet'] }), 'Field Line Pace'), 3),
     fieldLineTwist: spoken(spec('Line Twist', 0, 1, 0.01, share(0), 'Winding past the lever; 100% = real', { real: 1, gate: ['fieldLines', 'magnet'] }), 'Field Line Twist'),
-    fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 12, 0.05, px(2), 'Width of the field lines\' stroke', { gate: ['fieldLines', 'magnet'] }), 'Field Line Width'), 2),
-    fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { gate: ['fieldLines', 'magnet'] }), 'Field Line Dash'), 2)
+    fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 12, 0.05, px(2), 'Width of the field lines\' stroke', { gate: ['fieldLines', 'magnet|neutronStar'] }), 'Field Line Width'), 2),
+    fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { gate: ['fieldLines', 'magnet|neutronStar'] }), 'Field Line Dash'), 2)
   }),
   ...within('stars', {
     starsBrightness: curved(spoken(spec('Brightness', 0, 10, 0.05, times(2), 'Brightness of the background stars'), 'Star Brightness'), 2),

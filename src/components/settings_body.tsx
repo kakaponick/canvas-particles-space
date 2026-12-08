@@ -407,6 +407,12 @@ function SettingsBody () {
           <SettingSlider field="neutronSpot" />
           <SettingSlider field="neutronSpotSize" />
           <SettingSlider field="neutronTurn" />
+          <SettingsGroup label="Magnetosphere">
+            <SettingSlider field="neutronTwist" />
+            <SettingSlider field="neutronLoopLight" />
+            <SettingSlider field="neutronField" />
+            <SettingSlider field="neutronLoopWidth" />
+          </SettingsGroup>
           <SettingsFine>
             <SettingsGroup label="Light">
               <SettingSlider field="neutronBend" />
@@ -1104,6 +1110,7 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsGroup label="Field Lines" quiet>
             <SettingSlider field="fieldLines" />
+            <SettingSlider field="fieldKind" />
             <SettingColor field="fieldLineColor" />
           </SettingsGroup>
           <SettingsFine>

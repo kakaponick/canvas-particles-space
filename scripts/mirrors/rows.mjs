@@ -44,7 +44,8 @@ export const shaderTexts = m => ({
   'composite with the traced disc': m.webgl_shaders.compositeDiscFragmentShaderSource,
   'composite with the neutron star': m.webgl_shaders.compositeStarFragmentShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
-  sheet: m.webgl_shaders.gridVertexShaderSource
+  sheet: m.webgl_shaders.gridVertexShaderSource,
+  'line program': m.marks_program.marksVertexShaderSource
 })
 
 const glsl = (shader, name, { run = '', gives, uniforms }) => ({ glsl: true, of: shader, function: name, run, gives, uniforms })
@@ -70,7 +71,7 @@ export function mirrorRows (m) {
   const { SHADOW_RADII } = m.units
   const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
   const { blackBodyLight } = m.black_body
-  const { surfaceLight } = m.star_surface
+  const { loopLight, surfaceLight } = m.star_surface
   // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as half floats
   let rayTableMade = null
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { half: true }))
@@ -343,6 +344,29 @@ export function mirrorRows (m) {
       inputs: neutronPlaces(),
       // As blackBodyLight, through a fourth root, a power and the shift: a card keeps them within 1e-5
       tolerance: 0.00002
+    },
+    {
+      name: 'loopLight',
+      law: 'the share of its light a point of a magnetar\'s twisted loop sends: a bell in the logarithm of the dipole\'s field there over the field that resonates with the surface\'s light',
+      sides: [
+        glsl('line program', 'loopLight', {
+          run: 'float light = loopLight(vec3(qx, qy, qz));',
+          gives: ['light'],
+          uniforms: input => ({ u_glow: [input.body, input.resonance, 0, 0] })
+        }),
+        ts('star_surface.ts', 'loopLight', ({ qx, qy, qz, body, resonance }) => [loopLight(qx, qy, qz, body, resonance)])
+      ],
+      // Points on the magnetic equator, on the axis, either side of it and between, from the surface out to
+      // forty star radii, round a star drawn small and large, for a field barely past the resonant one, a
+      // hundred times it and a magnetar's (10^14 gauss at 3 million kelvin)
+      inputs: each({ r: [1, 1.5, 3, 6, 9.3, 15, 40], way: [[1, 0, 0], [0, 0, 1], [0.6, 0.3, -0.74], [0.2, -0.9, 0.39]], body: [1.6, 4], resonance: [3, 100, 1588] })
+        .map(({ r, way: [x, y, z], body, resonance }) => {
+          const reach = r * body / Math.hypot(x, y, z)
+          return { qx: x * reach, qy: y * reach, qz: z * reach, body, resonance }
+        }),
+      // A card's log and exp are good to their single floats: the field to some 1e-7 of itself, its logarithm
+      // to some 1e-7, and the bell, at most 0.6 a unit of it, to less than that
+      tolerance: 0.00001
     }
   ]
 }

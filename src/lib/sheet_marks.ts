@@ -14,10 +14,14 @@
 //   to the sheet as the hole's axis stands to its equator.
 // - Drag Rings (dragRings): rings on the sheet round the body whose arcs turn at the rate the scene's frame
 //   dragging carries matter round there (dragRate, the field step's law), the textbook's twisting of space.
-// - Field Lines (fieldLines): the lines of the magnetic field that throws jets out of a disc's gas (Magnetic
-//   Field; magnetise in field_step.ts), standing in the sheet's space about its own up, the disc's axis. They
-//   are the level lines of the same flux the step holds gas to, each turning at the rate the step turns its
-//   line at (lineRate), and wound round the axis past the distance where the field stops turning matter.
+// - Field Lines (fieldLines): the lines of the magnetic field Field Kind names (fieldKind, marksField). The
+//   field that throws jets out of a disc's gas (Magnetic Field; magnetise in step_magnet.ts) stands in the
+//   sheet's space about its own up, the disc's axis: the level lines of the same flux the step holds gas to,
+//   each turning at the rate the step turns its line at (lineRate), and wound round the axis past the
+//   distance where the field stops turning matter, as the gas's angular momentum winds it. A neutron star's
+//   dipole stands about its magnetic axis and turns with the star: closed loops from cap to cap
+//   (layDipoleLoop), twisted by a magnetar's currents (Field Twist), and those twisted loops' faint light
+//   where they scatter the surface's light (Loop Light), drawn along the same loops.
 //
 // What costs the main thread: the light's path is traced only when the source, the observer, the side, the
 // field or a star's surface change (a few milliseconds, `traceLightPath`); the axis and the rings' places only
@@ -30,6 +34,7 @@ import { FRONT_RS, SPHERE_RHO, frontIndex, mediumRadius, sheetRadius } from './l
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 import type { GridSettings } from './space_grid'
+import { dipoleFoot, dipoleLoop } from './star_surface'
 import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // Points a line is drawn through, and the rows of the table the renderer uploads: a texel a point, its place
@@ -55,16 +60,20 @@ export const MARK_ROW_FIELD = MARK_ROW_RINGS + MAX_DRAG_RINGS
 export const MARK_ROWS = MARK_ROW_FIELD + MAX_FIELD_FEET
 // The most copies of one line a draw turns round the hole: a ring's arcs, the lines of one foot of the field
 export const MAX_MARK_COPIES = Math.max(MAX_RING_ARCS, MAX_FIELD_LINES)
-// The most draws a frame makes: both paths, both halves of the axis, its turn, a draw a ring and a draw a foot
-// of the field
-export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS + MAX_FIELD_FEET
+// The most draws a frame makes: both paths, both halves of the axis, its turn, a draw a ring, and a draw a foot
+// of the field and one more for its loops' light
+export const MAX_MARK_DRAWS = 5 + MAX_DRAG_RINGS + 2 * MAX_FIELD_FEET
 
 // One draw of a frame: a line's row of the table and its last point, the stretch of it drawn (point indices,
 // fractional) and the piece of it left out (the point it starts from; -1: none), its stroke's width and its
 // arrowhead's barbs (CSS pixels; 0: none), its dashes (a dash and its gap in throat radii along the line, 0:
 // solid, and the dash's share), whether its points carry their own depth (1) or lie on the surface (0), how
 // many copies of it are drawn and the turn about the hole, round the sheet's up, of each (its cosine and
-// sine, four floats a copy as the card keeps them), and its colour at its brightness
+// sine, four floats a copy as the card keeps them), and its colour at its brightness. A line laid in a frame
+// of its own (a star's dipole, about its magnetic axis) carries that frame's three directions in the sheet's
+// (`frame`, row by row; the sheet's own for every other line) and its copies turn about the third; a loop's
+// light carries the star's radius in throat radii and the field at its pole over the resonant one (0: a
+// plain line), and how soft its stroke's edge is (0: a hard line, 1: a bell)
 export interface MarkDraw {
   row: number
   last: number
@@ -78,6 +87,10 @@ export interface MarkDraw {
   free: number
   copies: number
   turns: Float32Array
+  frame: Float32Array
+  glowBody: number
+  resonance: number
+  soft: number
   r: number
   g: number
   b: number
@@ -128,7 +141,10 @@ export interface SheetMarks {
 export function createSheetMarks (): SheetMarks {
   const draws: MarkDraw[] = []
   for (let slot = 0; slot < MAX_MARK_DRAWS; slot++) {
-    draws.push({ row: 0, last: 0, from: 0, to: 0, skip: -1, width: 1, arrow: 0, dash: 0, dashShare: 1, free: 0, copies: 1, turns: new Float32Array(4 * MAX_MARK_COPIES), r: 0, g: 0, b: 0 })
+    draws.push({
+      row: 0, last: 0, from: 0, to: 0, skip: -1, width: 1, arrow: 0, dash: 0, dashShare: 1, free: 0, copies: 1, turns: new Float32Array(4 * MAX_MARK_COPIES),
+      frame: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), glowBody: 1, resonance: 0, soft: 0, r: 0, g: 0, b: 0
+    })
   }
   return {
     table: new Float32Array(MARK_ROWS * MARK_POINTS * 4),
@@ -518,9 +534,12 @@ const orbitAt = new Float64Array(1)
  * end on the side the wells go down away from (above the sheet) in to where it leaves the body, the second
  * from there out to its end below. The line is where the flux r^nu - |z| r^(nu - 1) is `foot`^nu, so it
  * crosses the equator `foot` out; it is drawn from `body` out (or from its foot, when that is farther) to
- * `reach` from the hole, and past `lever` times its foot from the axis it is wound round the axis by `wind`
- * radians for each unit of its length. All in throat radii but `shape`, the power nu; denser near the body,
- * where it bends most
+ * `reach` from the hole. Past `lever` times its foot from the axis it winds round the axis by `wind` radians
+ * for each unit of its length far out, and by `wind` (1 - (lever foot / out)^2) at `out` from the axis: the gas
+ * the field let go there keeps the angular momentum it had, Omega (lever foot)^2, so it trails the line's
+ * turn by Omega (1 - (lever foot / out)^2), and the field's part round the axis, which is that trail over the
+ * gas's speed along the line, grows from nothing at the lever. So the line has no corner there. All in throat
+ * radii but `shape`, the power nu; denser near the body, where it bends most
  */
 export function layFieldLine (table: Float32Array, row: number, foot: number, shape: number, body: number, reach: number, lever: number, wind: number) {
   const from = Math.max(foot, body)
@@ -537,7 +556,9 @@ export function layFieldLine (table: Float32Array, row: number, foot: number, sh
     if (point > 0) {
       const piece = Math.hypot(out - lastOut, up - lastUp)
       along += piece
-      if (out > lever * foot) wound += wind * piece
+      const middle = 0.5 * (out + lastOut)
+      const levered = lever * foot
+      if (middle > levered) wound += wind * piece * (1 - (levered / middle) * (levered / middle))
     }
     lastOut = out
     lastUp = up
@@ -564,6 +585,65 @@ export function layFieldLine (table: Float32Array, row: number, foot: number, sh
   }
 }
 
+/**
+ * A loop of a neutron star's dipole into `table` at `row`, from its north foot over the magnetic equator to
+ * its south foot, in the dipole's own frame: z along the magnetic north pole, the loop in the plane of its
+ * first direction where it crosses the equator. It crosses the equator `reach` star radii out and leaves the
+ * surface at its cap's edge (dipoleFoot), a line of the flux in the star's gravity (dipoleLoop: r = reach
+ * sin^2 theta in flat space) round a star `depth` deep (r_s / R). A magnetar's currents twist it: round the
+ * axis it runs by -twist cos(theta) / 2, so the two feet of a loop whose north foot lies at theta_f are turned
+ * twist cos(theta_f) against each other (twist is that of the loops nearest the poles), a twist that is even
+ * along cos(theta), as the self-similar twisted dipole of Thompson, Lyutikov and Kulkarni (2002) has it where
+ * the twist is small; the twist's inflation of the loops is left out. Lengths in `scale` (the star's radius
+ * in throat radii), evenly in the colatitude
+ */
+export function layDipoleLoop (table: Float32Array, row: number, reach: number, depth: number, twist: number, scale: number) {
+  const foot = dipoleFoot(reach, depth)
+  const base = row * MARK_POINTS * 4
+  let along = 0
+  let lastX = 0
+  let lastY = 0
+  let lastZ = 0
+  for (let point = 0; point < MARK_POINTS; point++) {
+    const theta = foot + (Math.PI - 2 * foot) * point / (MARK_POINTS - 1)
+    const sine = Math.sin(theta)
+    const r = point === 0 || point === MARK_POINTS - 1 ? 1 : dipoleLoop(sine * sine, reach, depth)
+    const round = -0.5 * twist * Math.cos(theta)
+    const x = r * sine * Math.cos(round) * scale
+    const y = r * sine * Math.sin(round) * scale
+    const z = r * Math.cos(theta) * scale
+    if (point > 0) along += Math.hypot(x - lastX, y - lastY, z - lastZ)
+    lastX = x
+    lastY = y
+    lastZ = z
+    table[base + 4 * point] = x
+    table[base + 4 * point + 1] = y
+    table[base + 4 * point + 2] = z
+    table[base + 4 * point + 3] = along
+  }
+}
+
+// Field Kind's options: the field of the body that stands at the hole, the jets' field, a neutron star's dipole
+export const FIELD_KINDS = ['by body', 'jets', 'dipole'] as const
+
+/**
+ * Which field Field Lines draw, by Field Kind (`fieldKind`): 2 a neutron star's dipole, 1 the field that throws
+ * jets out of a disc's gas (Magnetic Field), 0 none. "by body" takes the star's dipole where a star is drawn and
+ * the jets' field elsewhere; the dipole needs a star, the jets' field Magnetic Field
+ */
+export function marksField (state: SimulationSettings) {
+  const star = state.neutronStar > 0
+  const dipole = state.fieldKind >= 1.5 || (state.fieldKind < 0.5 && star)
+  if (dipole) return star ? 2 : 0
+  return state.magnet > 0 ? 1 : 0
+}
+
+/** Whether Sheet Marks draw anything of the magnetic field: its lines, or a star's twisted loops' light */
+export function marksFieldShown (state: SimulationSettings) {
+  const kind = marksField(state)
+  return kind === 2 ? state.fieldLines > 0 || (state.neutronLoopLight > 0 && state.neutronTwist > 0) : kind === 1 && state.fieldLines > 0
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // The frame's lines
 
@@ -573,7 +653,9 @@ export function layFieldLine (table: Float32Array, row: number, foot: number, sh
 // unit vector (Spin Tilt and Spin Axis while there is no spin), the body's outline in radii of the hole, the
 // seconds the scene stepped, and what the magnetic field's lines turn by: the axis the field stands about in
 // the scene's coordinates (the swirl's), the rate its lines through the hole turn at about it, in c / r_s,
-// the way the disc goes round it and Relativity's share
+// the way the disc goes round it and Relativity's share; and a neutron star's dipole: its magnetic north pole
+// and its meridian that has turned with it in the scene's coordinates (starFrame), how deep the star is
+// (r_s / R), its pole's field over the field that resonates with its light, and the colour of that light
 export interface MarksView {
   shadow: number
   // The field's speed of light, CSS pixels a second
@@ -594,12 +676,22 @@ export interface MarksView {
   holeTurn: number
   orbitSense: number
   relativity: number
+  magnetX: number
+  magnetY: number
+  magnetZ: number
+  meridianX: number
+  meridianY: number
+  meridianZ: number
+  starDepth: number
+  resonance: number
+  loopColor: SceneColor
 }
 
 export function createMarksView (): MarksView {
   return {
     shadow: 0, light: 0, wellWidth: 1, dragX: 0, dragY: 0, dragZ: 0, axisX: 0, axisY: 0, axisZ: -1, spinning: false, body: 1, dt: 0,
-    fieldX: 0, fieldY: 0, fieldZ: -1, holeTurn: 0, orbitSense: 1, relativity: 1
+    fieldX: 0, fieldY: 0, fieldZ: -1, holeTurn: 0, orbitSense: 1, relativity: 1,
+    magnetX: 0, magnetY: -1, magnetZ: 0, meridianX: 1, meridianY: 0, meridianZ: 0, starDepth: 0, resonance: 0, loopColor: createSceneColor()
   }
 }
 
@@ -627,6 +719,17 @@ function addDraw (marks: SheetMarks, row: number, from: number, to: number, widt
     line.turns[4 * copy] = Math.cos(turn + copy * between)
     line.turns[4 * copy + 1] = Math.sin(turn + copy * between)
   }
+  line.frame[0] = 1
+  line.frame[1] = 0
+  line.frame[2] = 0
+  line.frame[3] = 0
+  line.frame[4] = 1
+  line.frame[5] = 0
+  line.frame[6] = 0
+  line.frame[7] = 0
+  line.frame[8] = 1
+  line.resonance = 0
+  line.soft = 0
   line.r = color.r * brightness
   line.g = color.g * brightness
   line.b = color.b * brightness
@@ -642,9 +745,9 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
   marks.lit = false
   marks.axis = false
   const lightShown = state.lightPath > 0 || state.lightPathStraight > 0
-  // The field's lines are drawn while there is a field
-  const fieldShown = state.fieldLines > 0 && state.magnet > 0
-  if (!(grid.throat > 0) || (!lightShown && !(state.spinAxisLine > 0) && !(state.dragRings > 0) && !fieldShown)) return
+  // The field Field Lines draw (marksField), while anything of it is drawn
+  const field = marksFieldShown(state) ? marksField(state) : 0
+  if (!(grid.throat > 0) || (!lightShown && !(state.spinAxisLine > 0) && !(state.dragRings > 0) && field === 0)) return
   const table = marks.table
   const last = MARK_POINTS - 1
   const holeShare = 1 / Math.max(view.wellWidth, 0.000001)
@@ -751,7 +854,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
   // momentum and falls behind the foot by the line's rate times the time it has flown, at the speed the field
   // gave it at the lever (the rate times the lever's distance, light's at most). A line that turns slower than
   // an orbit at its foot flings nothing out and is wound that much less
-  if (fieldShown) {
+  if (field === 1 && state.fieldLines > 0) {
     const e = grid.equator
     const handed = e[6] * (e[1] * e[5] - e[2] * e[4]) + e[7] * (e[2] * e[3] - e[0] * e[5]) + e[8] * (e[0] * e[4] - e[1] * e[3]) < 0 ? -1 : 1
     // An angle on the plane runs from its first direction toward its second, the turn about the way down
@@ -772,12 +875,12 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
       // shadow's size on the screen: a hole that grows or a frame that is resized lays no row again
       const unit = lineRate(foot, 1, 1, view.holeTurn, view.orbitSense, view.relativity, orbitAt) * about
       const rate = unit * perSecond
-      // Radians of winding for each throat radius of the line past the lever
+      // Radians of winding for each throat radius of the line far past the lever
       const flown = Math.min(Math.abs(unit) * lever * Math.max(foot, 1 / SHADOW_RADII), 1)
       const flung = Math.min(Math.abs(unit) / Math.max(orbitAt[0], 1e-9), 1)
       const wind = rate !== 0 && flown > 0 ? -unit / flown * flung * state.fieldLineTwist / holeShare : 0
       const row = MARK_ROW_FIELD + slot
-      if (keyChanged(marks.fieldKeys[slot], foot * holeShare, shape, body, reach, lever, wind)) {
+      if (keyChanged(marks.fieldKeys[slot], 1, foot * holeShare, shape, body, reach, lever, wind)) {
         layFieldLine(table, row, foot * holeShare, shape, body, reach, lever, wind)
         marks.version++
       }
@@ -788,4 +891,83 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
         count, 2 * Math.PI / count, MARK_POINTS / 2 - 1)
     }
   }
+
+  // A neutron star's dipole: loops from cap to cap about its magnetic axis, which turns with the star, so no
+  // row is laid again as it turns; the frame it is drawn in is. Field Lines Count of them round the axis on
+  // each of Line Feet shells, the outermost crossing the magnetic equator Line Length out, the rest at even
+  // steps of the logarithm inside it. They stand on the star as it is seen, its rim the surface, so a loop
+  // leaves the ball where its cap is drawn. Where Field Twist twists them and Loop Light is on, each shell is
+  // drawn once more, wide and soft, in the surface's own light, as bright as its twist, where its field
+  // resonates with that light (loopLight)
+  if (field === 2) {
+    const e = grid.equator
+    const handed = e[6] * (e[1] * e[5] - e[2] * e[4]) + e[7] * (e[2] * e[3] - e[0] * e[5]) + e[8] * (e[0] * e[4] - e[1] * e[3]) < 0 ? -1 : 1
+    // The dipole's frame in the sheet's: its north pole, its meridian (the star's, turned square to the pole)
+    // and the third, so that its loops' copies turn the right-handed way about the pole
+    const mx = e[0] * view.magnetX + e[1] * view.magnetY + e[2] * view.magnetZ
+    const my = e[3] * view.magnetX + e[4] * view.magnetY + e[5] * view.magnetZ
+    const mz = e[6] * view.magnetX + e[7] * view.magnetY + e[8] * view.magnetZ
+    let ex = e[0] * view.meridianX + e[1] * view.meridianY + e[2] * view.meridianZ
+    let ey = e[3] * view.meridianX + e[4] * view.meridianY + e[5] * view.meridianZ
+    let ez = e[6] * view.meridianX + e[7] * view.meridianY + e[8] * view.meridianZ
+    const onPole = ex * mx + ey * my + ez * mz
+    ex -= onPole * mx
+    ey -= onPole * my
+    ez -= onPole * mz
+    const length = Math.hypot(ex, ey, ez) || 1
+    ex /= length
+    ey /= length
+    ez /= length
+    const nx = (my * ez - mz * ey) * handed
+    const ny = (mz * ex - mx * ez) * handed
+    const nz = (mx * ey - my * ex) * handed
+    const feet = Math.min(Math.max(Math.round(state.fieldLineFeet), 1), MAX_FIELD_FEET)
+    const count = Math.min(Math.max(Math.round(state.fieldLineCount), 1), MAX_FIELD_LINES)
+    // The star's radius as it is seen, in throat radii, and the outermost loop's reach in its radii
+    const scale = view.body * holeShare
+    const outermost = Math.max(state.fieldLineLength / Math.max(view.body, 0.000001), 1.05)
+    const twist = Math.max(state.neutronTwist, 0)
+    const glow = state.neutronLoopLight > 0 && twist > 0 ? state.neutronLoopLight * twist : 0
+    readSceneColor(marks.fieldColor, state.fieldLineColor)
+    const dash = state.fieldLineDash * holeShare
+    for (let slot = 0; slot < feet; slot++) {
+      const reach = Math.pow(outermost, (slot + 1) / feet)
+      const row = MARK_ROW_FIELD + slot
+      if (keyChanged(marks.fieldKeys[slot], 2, reach, view.starDepth, twist, scale)) {
+        layDipoleLoop(table, row, reach, view.starDepth, twist, scale)
+        marks.version++
+      }
+      // Each shell's loops start a little farther round than the one inside it, so they do not line up
+      const turn = 0.35 * slot * 2 * Math.PI / count
+      if (glow > 0) {
+        addDraw(marks, row, 0, last, state.neutronLoopWidth, 0, 0, 1, turn, view.loopColor, glow, count, 2 * Math.PI / count)
+        dipoleDraw(marks, mx, my, mz, ex, ey, ez, nx, ny, nz, scale, view.resonance)
+      }
+      if (state.fieldLines > 0) {
+        addDraw(marks, row, 0, last, state.fieldLineWidth, 0, dash, 1, turn, marks.fieldColor, state.fieldLines, count, 2 * Math.PI / count)
+        dipoleDraw(marks, mx, my, mz, ex, ey, ez, nx, ny, nz, scale, 0)
+      }
+    }
+  }
+}
+
+// The draw just added stands in the dipole's frame: its first direction (ex, ey, ez), its second (nx, ny,
+// nz) and its north pole (mx, my, mz), each in the sheet's; a loop's light, its star's radius in throat
+// radii and the resonance (0: a plain line), and a soft stroke for it
+function dipoleDraw (marks: SheetMarks, mx: number, my: number, mz: number, ex: number, ey: number, ez: number, nx: number, ny: number, nz: number,
+  scale: number, resonance: number) {
+  const line = marks.draws[marks.count - 1]
+  const frame = line.frame
+  frame[0] = ex
+  frame[1] = ey
+  frame[2] = ez
+  frame[3] = nx
+  frame[4] = ny
+  frame[5] = nz
+  frame[6] = mx
+  frame[7] = my
+  frame[8] = mz
+  line.glowBody = scale
+  line.resonance = resonance
+  line.soft = resonance > 0 ? 1 : 0
 }

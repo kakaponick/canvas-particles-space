@@ -8,7 +8,8 @@ import { createParticleField, createPaletteSampler, createStepSettings, setParti
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, captureSphere, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
-import { dipoleLean, equatorSpeed, poleScale, starClimb, starFrame } from './star_surface'
+import { dipoleLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
+import { blackBodyLight } from './black_body'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, sampleBlast } from './blast'
@@ -23,7 +24,7 @@ import { laySheet, orbitOnSheet, placeSheet, shapeWell, tiltedPose, waveSheet } 
 import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
 import { createBeamSettings } from './beams'
-import { createMarksView, createSheetMarks, layMarks } from './sheet_marks'
+import { createMarksView, createSheetMarks, layMarks, marksFieldShown } from './sheet_marks'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
@@ -67,6 +68,8 @@ const RING_FADES = 3
 // The tint of a fast flight is at its fullest no nearer than this to the speed it begins at
 const MIN_TINT_SPAN = 1e-6
 const DEGREE = Math.PI / 180
+// The screen's numbers are light's to the power 1 / 2.2: what a colour worked out as light is brought to
+const SCREEN_ROOT = 1 / 2.2
 // The most a black hole spins, a/M: the top of the Spin slider
 const SPIN_MAX = 0.998
 // 1 / the camera's distance in Schwarzschild radii with no lens to place it: far enough to be at infinity
@@ -1629,7 +1632,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const wellStar = planetAt > 0 ? Math.max(state.neutronSurface, planetAt / wellWidth, 1) : state.neutronSurface
     // The flash's photons ride the sheet too, drawn or not
     // and so do Sheet Marks
-    const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || (state.fieldLines > 0 && state.magnet > 0)
+    const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || marksFieldShown(state)
     if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
       const worldPerPixel = pivot / settings.focal
       // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
@@ -2648,6 +2651,36 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       marksView.holeTurn = settings.magnetTurn
       marksView.orbitSense = settings.orbitSense
       marksView.relativity = settings.relativity
+      // A neutron star's dipole: its magnetic north pole and the meridian that has turned with it, in the
+      // scene's coordinates, made as the composite's face makes them (starFrame) from the same axis and a
+      // meridian that stood toward the scene's right, so its loops stand on the caps the face draws; how deep
+      // the star is; the field at its pole over the field that resonates with its light, and that light's
+      // colour as the screen shows it, a black body at its pole's heat at its brightest channel's full
+      if (state.neutronStar > 0) {
+        let toward = Math.cos(ownTilt)
+        let right = -Math.sin(ownTilt) * Math.sin(ownAxis)
+        let up = Math.sin(ownTilt) * Math.cos(ownAxis)
+        if (spinLength > 0) {
+          right = sceneRight / spinLength
+          up = sceneUp / spinLength
+          toward = sceneToward / spinLength
+        }
+        starFrame(right, up, toward, 1, 0, 0, neutronTurned, state.neutronTilt * DEGREE, starTurn)
+        marksView.meridianX = starTurn[0]
+        marksView.meridianY = -starTurn[1]
+        marksView.meridianZ = -starTurn[2]
+        marksView.magnetX = starTurn[3]
+        marksView.magnetY = -starTurn[4]
+        marksView.magnetZ = -starTurn[5]
+        marksView.starDepth = surfaceDepth(starSeen)
+        const poleKelvin = Math.max(state.neutronHeat, 1)
+        marksView.resonance = resonantField(state.neutronField, poleKelvin)
+        const loop = blackBodyLight(poleKelvin, marksView.loopColor)
+        const brightest = Math.max(loop.r, loop.g, loop.b, 1e-30)
+        loop.r = (loop.r / brightest) ** SCREEN_ROOT
+        loop.g = (loop.g / brightest) ** SCREEN_ROOT
+        loop.b = (loop.b / brightest) ** SCREEN_ROOT
+      }
     }
     layMarks(frame.marks, state, grid, marksView)
     if (state.gridSheet > 0 || (settings.ride > 0 && state.gridRideWave > 0) || state.gridFrontPhotons > 0 || state.gridBeams > 0 || ring.brightness > 0 || marked) waveSheet(grid, composite)

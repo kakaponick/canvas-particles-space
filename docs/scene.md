@@ -391,6 +391,23 @@ Checked:
 
 - `scripts/laws/bodies.mjs`: with 3D off at Spin Tilt 80 the axis handed is (0, 0.985, 0.174), the pole 30 degrees from it at Magnetic Tilt 30, a quarter turn the right-handed way takes it from the right to the far side, a whole turn brings it back.
 
+### Its dipole's loops
+
+Field Lines draws a star's own field, which needs no gas and no Magnetic Field: Field Kind "by body", the default, takes a star's dipole where a star is drawn and the jets' field elsewhere (`marksField` in `sheet_marks.ts`). The loops close from cap to cap about the magnetic axis the face's caps stand on: the scene hands Sheet Marks the pole and the turned meridian that `starFrame` gives the face, from the same axis and the same turn, so a loop leaves the ball where its cap is drawn and turns with it, and no row is laid again as it turns; the frame it is drawn in is (`frame` of a draw, `u_lineX` to `u_lineZ`).
+
+- A loop is a line of the dipole's flux in the star's gravity (Wasserman and Shapiro 1983; Rezzolla, Ahmedov and Miller 2001): sin² θ F(r_s / r) / r is one number along it (`dipoleLoop`, `dipoleFoot` in `star_surface.ts`), so it stands nearer the star than flat space's r = L sin² θ and leaves the surface at the angle to the normal whose tangent is (G / F) tan θ / 2, the lean the cap's heat is worked out by. It is laid on the star as it is seen, its rim the surface, with the true depth for its shape.
+- Line Feet shells of Line Count loops each, the outermost crossing the magnetic equator Line Length out, the rest inside it at even steps of the logarithm of their reach.
+- Field Twist twists them as a magnetar's currents do, a turn round the axis of −twist cos θ / 2 along a loop, the self-similar twisted dipole of Thompson, Lyutikov and Kulkarni (2002) where its twist is small; the twist's swelling of the loops is left out.
+- Loop Light, with a twist, draws each shell once more, wide and soft, in the colour of the pole's black body, as bright as the twist, where the dipole's field is the one whose electrons' cyclotron energy is the energy at which the surface's light peaks (2.82 kT, resonant cyclotron scattering): a bell in the logarithm of the field over that one, whole where they are equal, a tenth where they are 8.6 times apart (`loopLight`, written in `marks_program.ts` too). Dipole Field sets where that is.
+
+Gated:
+
+- Nothing of it is laid or drawn while Field Lines is 0 and Loop Light or Field Twist is; the loops' light is worked out per vertex only in the draw that carries it.
+
+Checked:
+
+- `scripts/laws/field.mjs`: the flux of Rezzolla's static dipole is one number along a loop of reach 6 round a star 3 r_s deep within 1.1e-7 of itself, a flat loop is r = L sin² θ within 1.5e-7; a loop's foot leaves at tan Θ = (G / F) tan θ / 2 within 1.3e-6 of it; the twist turns a loop's feet by twist cos θ_f; the loops' light is whole where the field resonates, some 9 star radii out on the magnetic equator at 10^14 gauss and 3 million K; Field Kind by body draws the dipole about a pole Magnetic Tilt from the axis Sheet Marks draw. `scripts/mirrors/rows.mjs`, `loopLight`: the line program's text and `star_surface.ts` within 1.8e-7 in the card's floats.
+
 ### The shows nature does not draw
 
 Veins of plasma (Vein Light), a lit rim (Limb Light) and a glow round the ball (Glow Light) are drawn over the surface where they are on, each off at nature's 0, and their numbers go up only then. A neutron star's crust lies under an atmosphere centimetres deep, smooth.
@@ -496,7 +513,7 @@ What a diagram draws round a body and physics places is the scene's, never a fil
 
 Gated:
 
-- With Light Path, Straight Path, Spin Axis Line, Drag Rings and Field Lines at 0 nothing of it is traced, laid, uploaded or drawn, and its program is only started for the driver by `prepare`; the sheet is laid out for them as for the photons, drawn or not.
+- With Light Path, Straight Path, Spin Axis Line, Drag Rings and Field Lines at 0, and a star's Loop Light or Field Twist, nothing of it is traced, laid, uploaded or drawn, and its program is only started for the driver by `prepare`; the sheet is laid out for them as for the photons, drawn or not.
 
 ### One medium for light
 
@@ -532,15 +549,15 @@ Changes with it:
 
 ### The field's lines are the step's law
 
-Field Lines draws the magnetic field the step moves gas by (`magnetise` in `step_magnet.ts`), never a shape of its own: a line is laid where the step's flux is one number (`layFieldLine`: r^ν − |z| r^(ν−1) = foot^ν, ν Field Shape), its feet reach to Field Reach, and it turns at the rate the step turns that line at (`lineRate`: half the horizon's rate inside the last stable orbit, an orbit's rate beyond it).
+Field Lines draws the field Field Kind picks: round a neutron star its dipole ("Its dipole's loops", above), elsewhere the magnetic field the step moves gas by (`magnetise` in `step_magnet.ts`), never a shape of its own: a line is laid where the step's flux is one number (`layFieldLine`: r^ν − |z| r^(ν−1) = foot^ν, ν Field Shape), its feet reach to Field Reach, and it turns at the rate the step turns that line at (`lineRate`: half the horizon's rate inside the last stable orbit, an orbit's rate beyond it).
 
-- Past Field Lever times the foot from the axis it is wound round the axis by its rate times the time the gas has flown at the speed the field gave it at the lever, light's at most, and by that less for a line that turns slower than an orbit and flings nothing.
+- Past Field Lever times the foot from the axis it is wound round the axis by its rate times the time the gas has flown at the speed the field gave it at the lever, light's at most, and by that less for a line that turns slower than an orbit and flings nothing. The winding grows from nothing at the lever: the gas there keeps the angular momentum the field gave it, Ω lever², so B_φ / B_p = −(Ω ϖ / v_p)(1 − (lever / ϖ)²) and the line turns by its far rate times (1 − (lever / ϖ)²) a unit of its length, with no corner where it bends. The step lets the gas go the same way: `magnetise` holds it to the line's turn up to the lever and lets go over 0.8 to 1.2 of it, and past it the gas keeps the turn it has.
 - The lines stand about the sheet's up, which is the disc's axis, so every line of one foot is one row of the table drawn at another turn (`u_turns`, a turn a copy, which a line in the sheet's space takes as one on its surface does), and all of a foot's lines are one draw, without the piece that would join the row's two halves through the body (`skip`).
 - A row is laid again only when its shape or its winding changes, and the winding is worked out in the hole's own units (its shadow's radius and the time light takes to cross it), so a hole that grows on the screen lays nothing again.
 
 Changes with it:
 
-- A change to that law in the shader goes into `lineRate` and `layFieldLine`. No check holds it yet (G8).
+- A change to that law in the shader goes into `lineRate` and `layFieldLine`. No check holds that the drawing follows the step's own law yet (G8); `scripts/laws/field.mjs` holds the winding's shape past the lever: nothing inside it, a thirtieth of the far rate in the first piece past it, (1 − (lever / ϖ)²) of it within 1.1e-5 beyond.
 
 ## The cosmic web
 
