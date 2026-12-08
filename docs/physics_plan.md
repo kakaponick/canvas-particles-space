@@ -97,6 +97,7 @@ its date, by whoever receives it.
 - 08.12.2026, Q1: as recommended. The operator sees the Nature preset (C2) first; then the field's three,
   Inertia, Orbital Force and Gravity Reach, move to nature's values together, after E3. The rest of E1's
   table keeps its defaults, and E4 and E8 keep theirs.
+- 09.12.2026, Q1: the operator has seen the Nature preset and approves it. E1 is open.
 - Q4 is open.
 
 ## Order
@@ -130,7 +131,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
-| E1 | The field's three at nature's values: Inertia, Orbital Force, Gravity Reach | the operator's look at Nature (Q1) | the store, `knobs.md` |
+| E1 | The field's three at nature's values: Inertia, Orbital Force, Gravity Reach | | the store, `knobs.md` |
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |
 | E5 | The spin, for matter | the operator's word (below), A2, B3 | `orbiters.ts`, `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |
