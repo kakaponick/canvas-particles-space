@@ -143,6 +143,26 @@ export const SPACE_NOISE_GLSL = `  // The value noise of a place in space, for t
       mix(mix(hash13(i + e.yyx), hash13(i + e.xyx), u.x), mix(hash13(i + e.yxx), hash13(i + e.xxx), u.x), u.y),
       u.z
     ) - 0.5);
+  }
+
+  vec3 hash33 (vec3 p) {
+    vec3 p3 = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yxz + 33.33);
+    return fract((p3.xxy + p3.yxx) * p3.zyx);
+  }
+
+  // Three value noises of a place in space at the cost of one, for the nebula's wisps: each corner of the
+  // cell draws three numbers. Spread as valueNoise3 is
+  vec3 valueNoise33 (vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    vec3 u = f * f * (3.0 - 2.0 * f);
+    vec2 e = vec2(1.0, 0.0);
+    return 0.5 + 1.1602 * (mix(
+      mix(mix(hash33(i), hash33(i + e.xyy), u.x), mix(hash33(i + e.yxy), hash33(i + e.xxy), u.x), u.y),
+      mix(mix(hash33(i + e.yyx), hash33(i + e.xyx), u.x), mix(hash33(i + e.yxx), hash33(i + e.xxx), u.x), u.y),
+      u.z
+    ) - 0.5);
   }`
 
 export const PLASMA_GLSL = `  // The primordial plasma at a point of the picture, from the sky's centre: nothing inside the wall, the

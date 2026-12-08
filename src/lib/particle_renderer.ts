@@ -217,20 +217,16 @@ export interface CompositeSettings {
   ringGlowSkirt: number
   ringGlowCoreShare: number
   ringGlowSkirtShare: number
-  // A neutron star in the hole's stead: its brightness (0: none), its radius in shadow radii, how far its glow
-  // reaches in radii and how bright it is
+  // A neutron star in the hole's stead: its brightness (0: none), its radius in shadow radii
   neutron: number
   neutronSurface: number
   // How deep in its well its surface lies as its face is drawn (Schwarzschild radii in its radius, 0: a flat
   // ball), and how far round it the rim's ray leaves the surface, in radians (ray_image.ts)
   neutronDepth: number
   neutronEdge: number
-  neutronGlow: number
-  neutronGlowLight: number
-  // Its frame as the camera sees it (right, up, toward it): its spin's axis, its meridian that has turned with
-  // it, its magnetic north pole (star_surface.ts, starFrame)
+  // Its frame as the camera sees it (right, up, toward it): its spin's axis and its magnetic north pole, which
+  // has turned with it (star_surface.ts, starFrame)
   neutronSpin: Float64Array
-  neutronMeridian: Float64Array
   neutronMagnet: Float64Array
   // Its surface's heat: the pole's as a far camera sees it (kelvin), the crust's conduction across the field
   // over along it, the square of how far its gravity leans the dipole's field, what its light is multiplied by
@@ -248,24 +244,6 @@ export interface CompositeSettings {
   neutronSpeed: number
   neutronDoppler: number
   neutronDarkening: number
-  // The shows over its surface: its veins (how many across, how thin, how bright, how far they wander), its
-  // lit limb
-  neutronVeins: number
-  neutronVeinSharp: number
-  neutronVeinLight: number
-  neutronWarp: number
-  neutronLimb: number
-  // Its veins' layers, how much each grows out of the last, how far their brightest runs to the hot core's
-  // colour, how much the underlayer stirs the surface
-  neutronLayers: number
-  neutronBranch: number
-  neutronCore: number
-  neutronStir: number
-  // How far its plasma has flowed, in cells of the coarsest veins, and how much its layers flow against one another
-  neutronFlowed: number
-  neutronCross: number
-  neutronVeinColor: SceneColor
-  neutronCoreColor: SceneColor
   // A planet in the hole's stead (planet_map.ts): its light (0: none) and its radius in shadow radii; the turn
   // from a direction seen from the camera (right, up, toward it) to one on its map's world (x at 0 degrees east
   // on the equator, z north), row by row; its sun seen from the camera; the map's u at the place facing the
@@ -973,7 +951,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'titleWinkRest', 'titleBurnRimWidth',
     'echoTintEase', 'starFlareRate',
     'web', 'webHole', 'webSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'skyGridLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaSpace', 'gridPull', 'gridColor',
-    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMeridian', 'neutronMagnet', 'neutronVein', 'neutronCore',
+    'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet',
     'planetX', 'planetY', 'planetZ', 'planetHaze',
     'cameraZoom', 'zoomCenter', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
   ] as const
@@ -1973,43 +1951,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'share.x', settings.ringGlowCoreShare,
       'share.y', settings.ringGlowSkirtShare)
     setUniform3f(gl, u.ringColor, settings.ringColor.r, settings.ringColor.g, settings.ringColor.b)
-    put4(gl, u.neutron,
+    put2(gl, u.neutron,
       'light', settings.horizon > 0 ? settings.neutron : 0,
-      'radius', Math.max(settings.neutronSurface, 1) * settings.horizon * ratio,
-      'glow', settings.neutronGlow,
-      'glowLight', settings.neutronGlowLight)
+      'radius', Math.max(settings.neutronSurface, 1) * settings.horizon * ratio)
     if (settings.neutron > 0) {
       const spin = settings.neutronSpin
-      const meridian = settings.neutronMeridian
       const magnet = settings.neutronMagnet
       setUniform3f(gl, u.neutronSpin, spin[0], spin[1], spin[2])
       setUniform3f(gl, u.neutronMagnet, magnet[0], magnet[1], magnet[2])
       put4(gl, u.neutronHeat, 'kelvin', settings.neutronKelvin, 'chi', settings.neutronChi, 'lean', settings.neutronLean, 'scale', settings.neutronScale)
       put3(gl, u.neutronSpot, 'inside', settings.neutronSpotInside, 'outside', settings.neutronSpotOutside, 'heat', settings.neutronSpotHeat)
-      put4(gl, u.neutronFace,
-        'speed', settings.neutronSpeed,
-        'doppler', settings.neutronDoppler,
-        'darkening', settings.neutronDarkening,
-        'lit', settings.neutronLimb)
-      put4(gl, u.neutronVeins,
-        'across', settings.neutronVeins,
-        'thin', settings.neutronVeinSharp,
-        'light', settings.neutronVeinLight,
-        'warp', settings.neutronWarp)
-      // The shows' numbers go up only while one of them is drawn
-      if (settings.neutronVeinLight > 0 || settings.neutronLimb > 0 || settings.neutronGlowLight > 0) {
-        setUniform3f(gl, u.neutronVein, settings.neutronVeinColor.r, settings.neutronVeinColor.g, settings.neutronVeinColor.b)
-      }
-      if (settings.neutronVeinLight > 0) {
-        setUniform3f(gl, u.neutronMeridian, meridian[0], meridian[1], meridian[2])
-        put4(gl, u.neutronPlasma,
-          'layers', settings.neutronLayers,
-          'branch', settings.neutronBranch,
-          'core', settings.neutronCore,
-          'stir', settings.neutronStir)
-        setUniform3f(gl, u.neutronCore, settings.neutronCoreColor.r, settings.neutronCoreColor.g, settings.neutronCoreColor.b)
-        put2(gl, u.neutronFlow, 'flowed', settings.neutronFlowed, 'cross', settings.neutronCross)
-      }
+      put3(gl, u.neutronFace, 'speed', settings.neutronSpeed, 'doppler', settings.neutronDoppler, 'darkening', settings.neutronDarkening)
       // Its face bent by its own gravity reads Ray Image's table, sent the first time either needs it
       put2(gl, u.neutronBend, 'depth', settings.neutronDepth, 'edge', settings.neutronEdge)
       sendRayImage(settings.neutronDepth > 0)

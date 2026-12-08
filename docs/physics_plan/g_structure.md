@@ -70,7 +70,8 @@ in `sheet_glsl.ts`).
 ### G5. What is a show leaves the laws
 
 Sources: step 1.5, bodies 1.8, light 1.1, 1.4. What is left waits for the title's layout for G6, and taking
-a feature out for the operator's decision Q4.
+the stylized lens out for the operator's decision Q4. The neutron star's show (its veins, the plasma's flow,
+the lit rim, the glow) left the engine on 09.12.2026 at Q4's answer for it.
 
 - **Now.** The modules the scene reaches are entered as laws, show or joints in `scripts/scene_kinds.mjs`,
   which `pnpm lint` runs: no law imports the show, and none of them reads `document` or `window`, the
@@ -85,7 +86,7 @@ a feature out for the operator's decision Q4.
   (`gl_uniforms.ts`), the stroke's and the sheet's GLSL.
 - **Target.** `WAITING` is empty: the shape's numbers travel beside the step's, from a module of the shape,
   and a joint hands them to the step. The title's layout is a function of the title's module that a stage
-  of `advance` calls (with G6). Nothing is taken out without Q4.
+  of `advance` calls (with G6). The stylized lens is taken out only on Q4's answer for it.
 - **Done when.** `WAITING` in `scripts/scene_kinds.mjs` is empty, and its joints are `scene.ts`, the renderer
   and the modules that hold the step's and the composite's `main`, each holding no law and no show of its
   own.

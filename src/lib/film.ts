@@ -1882,7 +1882,7 @@ function noteSeam (plan: FilmPlan, own: Patch) {
     ['companionSize', ever('companionSize', value => value > 0), 'the second black hole circles'],
     ['orbitCount', ever('orbitCount', value => value > 0), 'the orbiting stars go round'],
     ['gridHorizon', ever('gridHorizon', value => value > 0) && ever('gridHorizonPace', value => value > 0), 'the horizon grid turns'],
-    ['neutronStar', ever('neutronStar', value => value > 0) && (ever('neutronTurn', value => value !== 0) || ever('neutronFlow', value => value !== 0)), 'the neutron star turns and its plasma flows'],
+    ['neutronStar', ever('neutronStar', value => value > 0) && ever('neutronTurn', value => value !== 0), 'the neutron star turns'],
     ['nebula', ever('nebula', value => value > 0) && ever('nebulaDrift', value => value !== 0), 'the clouds drift']
   ]
   for (const [key, on, what] of turning) if (on) notes.push(`loop: ${key} ${most(key)}: ${what} ${clock}`)

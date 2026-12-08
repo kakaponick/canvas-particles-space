@@ -342,6 +342,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### The composite's cold compile before and after a change (2026-12-09)
+- Wanted / got: what taking the neutron star's veins out of the composite gives its variants' cold compile,
+  by `lab.mjs shaders` twice before the change and twice after; the composite itself, whose text did not
+  change, read 14.7 s before and 21.2 and 19.1 s after, and 9.0 to 21.8 s over eight runs: the card's load
+  moved every program more than the change did.
+- Cause: `lab.mjs shaders` compiles the source of the checkout it runs in, so a "before" is another
+  checkout's run at another time, and the machine's other agents keep the card busy between turns.
+- Now: a second worktree at master (`git worktree add --detach`, `pnpm install --offline`), the two run in
+  turn, and each variant read against the TRACED_DISC variant of its own run, whose text did not change and
+  which compiles beside it: that ratio moved by 0.08 at most over runs whose seconds moved by half. Still missing: `lab.mjs
+  shaders --against <commit>` that compiles both texts in turn, as `step_pair.mjs compile` does the step's.
+- Where: `scripts/lab.mjs shaders`; `docs/frame_cost.md`, "The neutron star's show leaves the engine".
+
 ### Which particles a share of measure() counts (2026-12-08)
 - Wanted / got: why 9% of Nature's field ran out of the step's pieces (`measure().field.rushed`), which E3 had
   read as particles flung by a long last piece; `measure()` gives the share and the distances of each kind

@@ -45,8 +45,6 @@ export type { SceneMeasure } from './scene_measure'
 // The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
 // turns by this many radians at Dust Swirl 1
 const TITLE_REFERENCE_GRAVITY = 1
-// Where a neutron star's flowed plasma wraps, in cells of its coarsest veins (see neutronFlowed)
-const FLOW_WRAP = 4096
 const TITLE_REFERENCE_ORBIT = 40
 const TITLE_SWIRL_RADIANS = 0.35
 // The camera's shake: two sines a side, the second slower (its weight is Shake Undertone, its pace a multiple
@@ -315,10 +313,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let neutronTurned = 0
   // Its meridian and its magnetic north pole this frame (starFrame)
   const starTurn = new Float64Array(6)
-  // How far its plasma has flowed, in cells of its coarsest veins: Plasma Flow run up on the scene's clock,
-  // wrapped at FLOW_WRAP, where the GPU's hash of a noise cell still keeps its precision (a wrap jumps
-  // the pattern once in hours at the default flow)
-  let neutronFlowed = 0
   // How far a planet has turned about its axis, in degrees: Spin run up on the scene's clock
   let planetTurned = 0
   let undertoneLead = 0
@@ -519,10 +513,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       neutronSurface: 0,
       neutronDepth: 0,
       neutronEdge: 0,
-      neutronGlow: 0,
-      neutronGlowLight: 0,
       neutronSpin: new Float64Array([0, 1, 0]),
-      neutronMeridian: new Float64Array([1, 0, 0]),
       neutronMagnet: new Float64Array([0, 1, 0]),
       neutronKelvin: 0,
       neutronChi: 1,
@@ -534,19 +525,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       neutronSpeed: 0,
       neutronDoppler: 0,
       neutronDarkening: 0,
-      neutronVeins: 1,
-      neutronVeinSharp: 1,
-      neutronVeinLight: 0,
-      neutronWarp: 0,
-      neutronLimb: 0,
-      neutronLayers: 1,
-      neutronBranch: 0,
-      neutronCore: 0,
-      neutronStir: 0,
-      neutronFlowed: 0,
-      neutronCross: 0,
-      neutronVeinColor: createSceneColor(),
-      neutronCoreColor: createSceneColor(),
       planet: 0,
       planetSurface: 1,
       planetTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
@@ -2200,18 +2178,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.neutronDepth = bend
         composite.neutronEdge = bend > 0 ? surfaceEdge(bend) : 0
       }
-      composite.neutronGlow = state.neutronGlow
-      composite.neutronGlowLight = state.neutronGlowLight
       // Its own frame as the camera sees it (star_surface.ts): the spin's axis, the one the Horizon Grid and
-      // Sheet Marks stand about, a meridian that stood toward the scene's right turned about it as far as the
-      // star has turned, and the magnetic north pole Magnetic Tilt from the axis toward that meridian
+      // Sheet Marks stand about, and the magnetic north pole Magnetic Tilt from the axis toward a meridian that
+      // stood toward the scene's right, turned about the axis as far as the star has turned
       composite.neutronSpin[0] = axisRight
       composite.neutronSpin[1] = axisUp
       composite.neutronSpin[2] = axisToward
       starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], neutronTurned, state.neutronTilt * DEGREE, starTurn)
-      composite.neutronMeridian[0] = starTurn[0]
-      composite.neutronMeridian[1] = starTurn[1]
-      composite.neutronMeridian[2] = starTurn[2]
       composite.neutronMagnet[0] = starTurn[3]
       composite.neutronMagnet[1] = starTurn[4]
       composite.neutronMagnet[2] = starTurn[5]
@@ -2234,21 +2207,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.neutronSpeed = state.neutronDoppler > 0 ? equatorSpeed(spin, depth) : 0
       composite.neutronDoppler = Math.max(state.neutronDoppler, 0)
       composite.neutronDarkening = Math.min(Math.max(state.neutronShade, 0), 1)
-      // The shows over it: the veins, the lit limb
-      composite.neutronVeins = state.neutronVeins
-      composite.neutronVeinSharp = state.neutronVeinSharp
-      composite.neutronVeinLight = state.neutronVeinLight
-      composite.neutronWarp = state.neutronWarp
-      composite.neutronLimb = state.neutronLimb
-      composite.neutronLayers = state.neutronLayers
-      composite.neutronBranch = state.neutronBranch
-      composite.neutronCore = state.neutronCore
-      composite.neutronStir = state.neutronStir
-      neutronFlowed = (neutronFlowed + dt * state.neutronFlow) % FLOW_WRAP
-      composite.neutronFlowed = neutronFlowed
-      composite.neutronCross = state.neutronCross
-      readSceneColor(composite.neutronVeinColor, state.neutronVeinColor)
-      readSceneColor(composite.neutronCoreColor, state.neutronCoreColor)
     }
     // The planet in the hole's stead, as it stands in the scene, its turn run up on the scene's clock, seen
     // through this frame's pose and swung round by the viewer's tilt
@@ -2739,7 +2697,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     companionShape, spawn, settings, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaSpace, photonTrace, marksView, shapeShown
   ]
-  const HELD = 23
+  const HELD = 22
   const held = (into: Float64Array) => {
     into[0] = anchorX
     into[1] = anchorY
@@ -2750,20 +2708,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     into[6] = flashPlaceY
     into[7] = shakeLead
     into[8] = neutronTurned
-    into[9] = neutronFlowed
-    into[10] = planetTurned
-    into[11] = undertoneLead
-    into[12] = ringWasFed ? 1 : 0
-    into[13] = horizonTurned
-    into[14] = companionTurned
-    into[15] = tearings
-    into[16] = metresWas
-    into[17] = scene.time
-    into[18] = scene.speed
-    into[19] = scene.ringdown
-    into[20] = scene.holeShiftX
-    into[21] = scene.holeShiftY
-    into[22] = field.count
+    into[9] = planetTurned
+    into[10] = undertoneLead
+    into[11] = ringWasFed ? 1 : 0
+    into[12] = horizonTurned
+    into[13] = companionTurned
+    into[14] = tearings
+    into[15] = metresWas
+    into[16] = scene.time
+    into[17] = scene.speed
+    into[18] = scene.ringdown
+    into[19] = scene.holeShiftX
+    into[20] = scene.holeShiftY
+    into[21] = field.count
   }
   const putHeld = (from: Float64Array) => {
     anchorX = from[0]
@@ -2775,22 +2732,21 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     flashPlaceY = from[6]
     shakeLead = from[7]
     neutronTurned = from[8]
-    neutronFlowed = from[9]
-    planetTurned = from[10]
-    undertoneLead = from[11]
-    ringWasFed = from[12] === 1
-    horizonTurned = from[13]
-    companionTurned = from[14]
-    tearings = from[15]
-    metresWas = from[16]
-    scene.time = from[17]
-    scene.speed = from[18]
-    scene.ringdown = from[19]
-    scene.holeShiftX = from[20]
-    scene.holeShiftY = from[21]
+    planetTurned = from[9]
+    undertoneLead = from[10]
+    ringWasFed = from[11] === 1
+    horizonTurned = from[12]
+    companionTurned = from[13]
+    tearings = from[14]
+    metresWas = from[15]
+    scene.time = from[16]
+    scene.speed = from[17]
+    scene.ringdown = from[18]
+    scene.holeShiftX = from[19]
+    scene.holeShiftY = from[20]
     // Only the count: the particles below it went up to the card when they were born, and a step reads the
     // main thread's copy only for those born in it
-    field.count = from[22]
+    field.count = from[21]
   }
 
   function save (into: SceneCopy | null = null): SceneCopy | null {

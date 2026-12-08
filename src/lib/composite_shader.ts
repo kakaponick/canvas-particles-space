@@ -20,8 +20,6 @@ import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE } from './units'
 // holds and the most rings of neighbouring cells a star is drawn from (the tops of Stars per Cell and Star
 // Neighbours): the composite shader's loops stop there
 export const NEBULA_LAYERS = 8
-// The most layers of noise a neutron star's veins are made of (the top of Vein Layers)
-export const NEUTRON_LAYERS = 6
 export const STARS_PER_CELL = 4
 export const STAR_RINGS = 2
 
@@ -92,11 +90,8 @@ ${declareRows(BODIES_ROWS)}
   uniform vec3 u_ringColor;      // the ring's colour, and what its approaching and receding sides turn toward
 #ifdef NEUTRON_STAR
 ${declareRows(NEUTRON_ROWS)}
-  uniform vec3 u_neutronSpin;    // a neutron star's spin's axis, its meridian that has turned with it and its magnetic north pole, in the camera's right, up and toward it
-  uniform vec3 u_neutronMeridian;
+  uniform vec3 u_neutronSpin;    // a neutron star's spin's axis and its magnetic north pole, in the camera's right, up and toward it
   uniform vec3 u_neutronMagnet;
-  uniform vec3 u_neutronVein;    // the colour of its veins, its lit limb and its glow
-  uniform vec3 u_neutronCore;    // the colour its veins run to where they are brightest
   uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's (ray_image.ts): rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
 #endif
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
@@ -247,7 +242,6 @@ ${declareRows(FILM_ROWS)}
   // one leaves it well under a pixel off
   const int GRID_PULL_STEPS = 8;
   const int NEBULA_LAYERS = ${NEBULA_LAYERS};
-  const int NEUTRON_LAYERS = ${NEUTRON_LAYERS};
   const int STARS_PER_CELL = ${STARS_PER_CELL};
   const int STAR_RINGS = ${STAR_RINGS};
   // Nature's constants (units.ts), in Schwarzschild radii: the impact parameter of the photon sphere, under

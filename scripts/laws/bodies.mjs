@@ -303,28 +303,26 @@ export default function bodies ({ law }, m) {
     t.is('and with no spin', frameOf(m, DEEP).composite.neutronSpeed, 0)
   })
 
-  law('A neutron star turns about its spin\'s axis, its magnetic pole Magnetic Tilt from it, and the shows nature does not draw are off', t => {
+  law('A neutron star turns about its spin\'s axis, its magnetic pole Magnetic Tilt from it, and its face is nature\'s at the defaults', t => {
     // 3D off: the camera at rest sees Spin Tilt 80 and Spin Axis 0 as an axis up, leaning 10 degrees toward it
     const frame = frameOf(m, { ...DEEP, threeD: false, spinTilt: 80, spinAxis: 0, neutronTilt: 30 }, { frames: 120 })
-    const { neutronSpin: spin, neutronMagnet: magnet, neutronMeridian: meridian } = frame.composite
+    const { neutronSpin: spin, neutronMagnet: magnet } = frame.composite
     const tilt = 80 * Math.PI / 180
     t.within('the spin\'s axis handed, its part up', spin[1], Math.sin(tilt), 1e-9)
     t.within('its part toward the camera', spin[2], Math.cos(tilt), 1e-9)
     t.within('the cosine of the magnetic pole\'s angle from it', magnet[0] * spin[0] + magnet[1] * spin[1] + magnet[2] * spin[2], Math.cos(30 * Math.PI / 180), 1e-9)
-    t.near('the meridian square to the axis', meridian[0] * spin[0] + meridian[1] * spin[1] + meridian[2] * spin[2], 0, 1e-9)
-    // A turn: the pole goes round the axis and comes back
+    // The meridian the pole leans toward, turned with the star about the axis handed, stays square to it
     const out = new Float64Array(6)
+    starFrame(spin[0], spin[1], spin[2], 1, 0, 0, 1, 0.5, out)
+    t.near('the meridian square to the axis', out[0] * spin[0] + out[1] * spin[1] + out[2] * spin[2], 0, 1e-9)
+    // A turn: the pole goes round the axis and comes back
     starFrame(0, 1, 0, 1, 0, 0, 0, 0.5, out)
     const start = Array.from(out.slice(3))
     starFrame(0, 1, 0, 1, 0, 0, Math.PI / 2, 0.5, out)
     t.within('a quarter turn the right-handed way about the axis up takes the pole from the right toward the camera\'s far side', out[5], -Math.sin(0.5), 1e-12)
     starFrame(0, 1, 0, 1, 0, 0, 2 * Math.PI, 0.5, out)
     t.near('a whole turn brings it back', Math.hypot(out[3] - start[0], out[4] - start[1], out[5] - start[2]), 0, 1e-12)
-    // What nature does not draw is off at the defaults: the veins, the lit limb, the glow
     const plain = frameOf(m, DEEP).composite
-    t.is('the veins\' light (u_neutronVeins_light)', plain.neutronVeinLight, 0)
-    t.is('the lit limb\'s (u_neutronFace_lit)', plain.neutronLimb, 0)
-    t.is('the glow\'s (u_neutron_glowLight)', plain.neutronGlowLight, 0)
     t.is('the Doppler shift, nature\'s (u_neutronFace_doppler)', plain.neutronDoppler, 1)
     t.within('the light the pole\'s own black body is multiplied by at the default heat', plain.neutronScale, poleScale(1e6), 1e-12)
   })

@@ -415,7 +415,7 @@ Checked:
 The ball turns about the spin's axis, the one the Horizon Grid and Sheet Marks stand about (Spin Tilt and Spin Axis, the spin's vector while there is one), at Star Turn turns a second, the spin's way; a meridian that stood toward the scene's right turns with it, and the magnetic pole stands Magnetic Tilt from the axis toward it (`starFrame`).
 
 - So the caps sweep round the axis, and a camera that sees one go by sees the star brighten and dim as a pulsar does.
-- The veins, a show, are read in that frame and turn with it.
+- The dipole's loops (below) stand in that frame and turn with it.
 
 Checked:
 
@@ -438,14 +438,14 @@ Checked:
 
 - `scripts/laws/field.mjs`: the flux of Rezzolla's static dipole is one number along a loop of reach 6 round a star 3 r_s deep within 1.1e-7 of itself, a flat loop is r = L sin² θ within 1.5e-7; a loop's foot leaves at tan Θ = (G / F) tan θ / 2 within 1.3e-6 of it; the twist turns a loop's feet by twist cos θ_f; the loops' light is whole where the field resonates, some 9 star radii out on the magnetic equator at 10^14 gauss and 3 million K; Field Kind by body draws the dipole about a pole Magnetic Tilt from the axis Sheet Marks draw. `scripts/mirrors/rows.mjs`, `loopLight`: the line program's text and `star_surface.ts` within 1.8e-7 in the card's floats.
 
-### The shows nature does not draw
+### Its face is all of it that is drawn
 
-Veins of plasma (Vein Light), a lit rim (Limb Light) and a glow round the ball (Glow Light) are drawn over the surface where they are on, each off at nature's 0, and their numbers go up only then. A neutron star's crust lies under an atmosphere centimetres deep, smooth.
+A neutron star's crust lies under an atmosphere centimetres deep, smooth, and shines on nothing round it: the face above is all the composite draws of the star, with no veins over it, no lit rim and no glow round it. The show that drew those left the engine on 09.12.2026 at the operator's word (Q4 of `docs/physics_plan.md`), and no knob keeps it. A halo round the star is the camera's (Bloom), as round anything bright.
 
 Gated:
 
-- With no star nothing of it runs. A star runs its heat, its light and its limb for each of its pixels; the veins' noise, the rim and the glow only while their light is above 0.
-- A frame's cost: `docs/frame_cost.md`, "A neutron star's surface as physics gives it".
+- With no star nothing of it runs: its code stands only in the composite's variants with `NEUTRON_STAR`. A star runs its heat, its light and its limb for each pixel of its face; a pixel past its rim runs the test of its distance alone.
+- A frame's cost: `docs/frame_cost.md`, "A neutron star's surface as physics gives it" and "The neutron star's show leaves the engine".
 
 ## The zoom
 

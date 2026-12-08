@@ -338,23 +338,8 @@ export interface ParticleState extends FlowState {
   neutronLoopLight: number
   neutronLoopWidth: number
   neutronBend: number
-  neutronGlow: number
   neutronTurn: number
-  neutronVeins: number
-  neutronVeinSharp: number
-  neutronVeinLight: number
-  neutronLimb: number
   neutronShade: number
-  neutronGlowLight: number
-  neutronWarp: number
-  neutronLayers: number
-  neutronBranch: number
-  neutronCore: number
-  neutronStir: number
-  neutronFlow: number
-  neutronCross: number
-  neutronCoreColor: string
-  neutronVeinColor: string
   // The sheet's light: how many times brighter a line is at a throat and the power of the slowing of time it
   // follows; the light the holes shed on it, the shadow radii it falls to half at, and its colour
   gridThroatGlow: number
@@ -1128,23 +1113,8 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   neutronLoopLight: 0,
   neutronLoopWidth: 16,
   neutronBend: 1,
-  neutronGlow: 0.35,
   neutronTurn: 0.2,
-  neutronVeins: 4.5,
-  neutronVeinSharp: 9,
-  neutronVeinLight: 0,
-  neutronLimb: 0,
   neutronShade: 0.6,
-  neutronGlowLight: 0,
-  neutronWarp: 1.2,
-  neutronLayers: 6,
-  neutronBranch: 1.3,
-  neutronCore: 1,
-  neutronStir: 0.6,
-  neutronFlow: 0.4,
-  neutronCross: 1,
-  neutronVeinColor: '#8fdcff',
-  neutronCoreColor: '#ffffff',
   gridThroatGlow: 1.5,
   gridThroatCurve: 2,
   gridLight: 1,

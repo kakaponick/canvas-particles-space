@@ -429,19 +429,6 @@ export const SIMULATION_SETTING_SPECS = {
     neutronBend: spoken(spec('Surface Bend', 0, 1, 0.01, share(0), 'Its gravity bends, reddens its light', { real: 1, gate: ['neutronStar'] }), 'Neutron Star Surface Bend'),
     neutronShade: spoken(spec('Limb Darkening', 0, 1, 0.01, share(0), 'Dimmer toward the rim; 60% = real', { real: 0.6, gate: ['neutronStar'] }), 'Neutron Star Limb Darkening'),
     neutronDoppler: spoken(spec('Turn Doppler', 0, 3, 0.05, times(2), 'Shift by its spin\'s turn; 1 = real', { real: 1, gate: ['neutronStar', 'blackHoleSpin|companionSize'] }), 'Neutron Star Turn Doppler'),
-    neutronVeinLight: spoken(spec('Vein Light', 0, 4, 0.05, times(2), 'Veins of plasma, a show; 0 = none', { real: 0, gate: ['neutronStar'] }), 'Neutron Star Vein Light'),
-    neutronVeins: spoken(spec('Veins', 0.5, 12, 0.1, plain(1), 'Veins across the star; higher: finer', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Veins'),
-    neutronVeinSharp: spoken(spec('Vein Thinness', 1, 30, 0.5, plain(1), 'Higher: thinner, sharper veins', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Vein Thinness'),
-    neutronWarp: spoken(spec('Vein Wander', 0, 3, 0.05, plain(2), 'Higher: veins branch and wander more', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Vein Wander'),
-    neutronLayers: spoken(spec('Vein Layers', 1, 6, 1, count, 'Layers of veins; higher: finer branches', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Vein Layers'),
-    neutronBranch: spoken(spec('Branching', 0, 6, 0.05, plain(2), 'Higher: fine veins keep near coarse ones', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Branching'),
-    neutronCore: spoken(spec('Hot Core', 0, 2, 0.01, share(0), 'Brightest veins turn to the core colour', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Hot Core'),
-    neutronStir: spoken(spec('Turbulence', 0, 1, 0.01, share(0), 'Surface stirred between the veins', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Turbulence'),
-    neutronFlow: spoken(spec('Plasma Flow', 0, 3, 0.01, perSecond(2), 'How fast the veins flow; 0 = still', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Plasma Flow'),
-    neutronCross: spoken(spec('Flow Cross', 0, 1, 0.01, share(0), 'Layers flow against each other', { gate: ['neutronStar', 'neutronVeinLight'] }), 'Neutron Star Flow Cross'),
-    neutronLimb: spoken(spec('Limb Light', 0, 3, 0.05, times(2), 'Lit rim, a show; 0 = none', { real: 0, gate: ['neutronStar'] }), 'Neutron Star Limb Light'),
-    neutronGlowLight: spoken(spec('Glow Light', 0, 3, 0.01, times(2), 'Glow round the star, a show; 0 = none', { real: 0, gate: ['neutronStar'] }), 'Neutron Star Glow Light'),
-    neutronGlow: spoken(spec('Glow Reach', 0, 3, 0.01, times(2), 'How far the star\'s glow reaches, radii', { gate: ['neutronStar', 'neutronGlowLight'] }), 'Neutron Star Glow Reach'),
     neutronSurface: spoken(spec('Star Surface', 0, 6, 0.05, radii(2), 'Star in place of the hole, radii; 0 = hole'), 'Star Surface')
   }),
   ...within('planet', {
@@ -978,10 +965,6 @@ export const SIMULATION_COLOR_SPECS = {
   }),
   ...tinted('black-hole', {
     whiteHoleColor: color('White Hole Color', 'Light of a white hole\'s surface', 'White Hole Surface Color')
-  }),
-  ...tinted('neutron-star', {
-    neutronCoreColor: color('Core Color', 'Color of the veins\' white-hot middles', 'Neutron Star Core Color'),
-    neutronVeinColor: color('Vein Color', 'Color of its veins, limb and glow', 'Neutron Star Vein Color')
   }),
   ...tinted('planet', {
     planetHazeColor: color('Air Color', 'Colour of the air at the planet\'s rim', 'Planet Air Color')

@@ -88,7 +88,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
 | A planet's mass | `planetMass` 0: beside a hole its own size a planet weighs nothing (the Earth a billionth), so it bends no light, pulls nothing and dents no sheet | `planetMass` above 0, 1 by default: the hole's own mass under the map, a body as compact as a neutron star, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
-| A neutron star's face | a black body at the heat its crust has under its dipole (`neutronHeat`, `neutronCaps`, `neutronTilt`); `neutronBend` 1: its own gravity bends and reddens the light of its face, and more than half of it is seen; `neutronShade` 0.6, an atmosphere's limb; `neutronDoppler` 1 | `neutronBend` 0, a flat ball; the shows `neutronVeinLight`, `neutronLimb`, `neutronGlowLight` above 0 |
+| A neutron star's face | a black body at the heat its crust has under its dipole (`neutronHeat`, `neutronCaps`, `neutronTilt`); `neutronBend` 1: its own gravity bends and reddens the light of its face, and more than half of it is seen; `neutronShade` 0.6, an atmosphere's limb; `neutronDoppler` 1 | `neutronBend` 0, a flat ball |
 
 The field on nature's values alone, `threeD`, `gravityInertia` 1, `gravityFalloff` 2, `orbitalStrength` 0,
 `gravityReach` 200 and a flight (the `Nature` preset), shows what gravity does to a stream of matter flying past a hole: the
@@ -787,8 +787,6 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 | How fast it turns about its spin's axis (`spinTilt`, `spinAxis`), turns a second | `neutronTurn` |
 | How its light leaves it: its own gravity bending and reddening it (1 nature's), the limb's darkening (60% nature's), the turn's Doppler shift (1 nature's, its speed from `blackHoleSpin`) | `neutronBend`, `neutronShade`, `neutronDoppler` |
 | Its dipole's loops (Sheet Marks' `fieldLines`, which a star draws by default): the field at its pole in powers of ten of gauss, a magnetar's twist of its loops, their faint light where the field resonates with the surface's light, and that light's width | `neutronField`, `neutronTwist`, `neutronLoopLight`, `neutronLoopWidth` |
-| Shows nature does not draw, off at nature's 0: veins of plasma over its surface, how many, how thin, how they wander, branch, burn and flow | `neutronVeinLight`, `neutronVeins`, `neutronVeinSharp`, `neutronWarp`, `neutronLayers`, `neutronBranch`, `neutronCore`, `neutronStir`, `neutronFlow`, `neutronCross`, `neutronVeinColor`, `neutronCoreColor` |
-| A lit rim and a glow round it, shows too | `neutronLimb`, `neutronGlowLight`, `neutronGlow` |
 
 - `neutronStar` above 0 draws the star in the composite pass at the hole: a ball whose rim is seen
   `neutronSurface` shadow radii out (the shadow's own size below 1), its surface as physics gives it. It
@@ -838,11 +836,9 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   lens: it is the star's own, whatever `lensingEnabled` says.
 - `neutronShade` darkens the face toward the rim by the angle its light leaves at: 60%, Eddington's grey
   atmosphere, leaves the rim 2/5 of the middle's light (in the screen's numbers 0.66 of it).
-- The shows: `neutronVeinLight` above 0 lays veins of plasma over the surface in `neutronVeinColor`, read in
-  the star's own frame so they turn with it, crowd toward the limb and flow (`neutronFlow`); `neutronLimb`
-  lights the rim and `neutronGlowLight` puts a glow round the ball `neutronGlow` radii wide. Nature draws
-  none of them: a neutron star's crust lies under an atmosphere centimetres deep, smooth. For a halo, Bloom
-  (section 11) is the camera's own, round anything bright.
+- The face is all of the star the scene draws, as nature does: its crust lies under an atmosphere
+  centimetres deep, smooth, with no veins, no lit rim and no glow round it. For a halo, Bloom (section 11)
+  is the camera's own, round anything bright.
 - Its dipole (`docs/scene.md`, "Its dipole's loops"): `fieldLines` above 0 draws closed loops from cap to cap
   about the magnetic axis the caps stand on (`neutronTilt` from the spin's), turning with the star, with
   no gas and no `magnet`: `fieldKind` "by body", the default, gives a star its dipole and a hole the jets'

@@ -398,7 +398,7 @@ function SettingsBody () {
 
         <SettingsSection id="neutron-star">
           {/* A star in the hole's stead: its light, its surface, the heat of its crust under its dipole and its
-            turn; then how its light leaves it, and the shows nature does not draw: veins, a lit rim, a glow */}
+            turn; its dipole's loops; then how its light leaves it */}
           <SettingSlider field="neutronStar" />
           <SettingSlider field="neutronSurface" />
           <SettingSlider field="neutronHeat" />
@@ -418,27 +418,6 @@ function SettingsBody () {
               <SettingSlider field="neutronBend" />
               <SettingSlider field="neutronShade" />
               <SettingSlider field="neutronDoppler" />
-            </SettingsGroup>
-            <SettingsGroup label="Veins">
-              <SettingSlider field="neutronVeinLight" />
-              <SettingSlider field="neutronVeins" />
-              <SettingSlider field="neutronVeinSharp" />
-              <SettingColor field="neutronVeinColor" />
-              <SettingSlider field="neutronWarp" />
-              <SettingSlider field="neutronLayers" />
-              <SettingSlider field="neutronBranch" />
-              <SettingSlider field="neutronCore" />
-              <SettingColor field="neutronCoreColor" />
-            </SettingsGroup>
-            <SettingsGroup label="Plasma">
-              <SettingSlider field="neutronStir" />
-              <SettingSlider field="neutronFlow" />
-              <SettingSlider field="neutronCross" />
-            </SettingsGroup>
-            <SettingsGroup label="Rim &amp; Glow">
-              <SettingSlider field="neutronLimb" />
-              <SettingSlider field="neutronGlowLight" />
-              <SettingSlider field="neutronGlow" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>

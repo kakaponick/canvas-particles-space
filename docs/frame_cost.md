@@ -53,8 +53,7 @@ in the same worktree.
 | The control beside that run | 2222.3, 2180.2, 2155.3, 2021.8, 2136.4 | 2155 |
 
 What stays a constant in `src/lib/composite_bodies.ts` and `composite_sky.ts`, each with a comment that says
-so: how much finer (2.03) and fainter (0.6) each layer of the neutron star's veins is and the power of its lit limb (3), the power of
-the planet's air toward its rim (2.5), the power of the ring's Doppler factor (3), and the square of a
+so: the power of the planet's air toward its rim (2.5), the power of the ring's Doppler factor (3), and the square of a
 star's brightness, the hottest loop of the pass. The star's power did not account for the cost by itself in
 any of three forms (a pow, a pow behind a test of the uniform, a blend of multiplies); the cause below the
 driver was not found. The nineteen kept (the cosmic web's and the plasma's shares, the blast's dust, the
@@ -479,7 +478,8 @@ node scripts/step_pair.mjs compile <master's text> <this text> --rounds 5
 
 The star's face is a black body at the heat its dipole lets out (Greenstein and Hartke), climbed out of its
 gravity, shifted by its turn and darkened toward its limb: one `blackBodyLight` (three `exp`) and the heat's
-fourth root a pixel, where it ran the veins' and the plasma's noise, which stay as knobs off by default.
+fourth root a pixel, where it ran the veins' and the plasma's noise, which stayed as knobs off by default
+until they left the engine (below, "The neutron star's show leaves the engine").
 Behind its gate in the composite (`u_neutron > 0`) that code cost the default scene, which draws no star, so
 the star went into a variant of the composite of its own, as the traced disc had (`#define NEUTRON_STAR`,
 `VARIANT_SOURCES` in `particle_renderer.ts`), started by `prepare`. Taken on 08.12.2026 on the machine's
@@ -537,4 +537,49 @@ node scripts/step_pair.mjs same <master's text> --set '{"numParticles":24000}' -
 node scripts/step_pair.mjs same <master's text> --set '{"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --steps 120
 node scripts/step_pair.mjs same <master's text> --set '{"gravityInertia":1,"orbitalStrength":0,"gravityReach":200,"frameRateCap":10}' --steps 400
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 5
+```
+
+## The neutron star's show leaves the engine (2026-12-09)
+
+Q4 of `docs/physics_plan.md`, answered for the star on 09.12.2026: its veins and their noise, the plasma's
+flow, the lit rim and the glow left the composite's `NEUTRON_STAR` variants. `neutronStar` lost the loop of
+six layers of value noise (`neutronVeins`), the glow's and the rim's arithmetic, three packed uniforms
+(`u_neutronVeins`, `u_neutronPlasma`, `u_neutronFlow`), three plain ones, two components of `u_neutron`
+and one of `u_neutronFace`: a pixel of the star runs the face's law alone, and one past its rim returns after its distance. The noise of
+three numbers the nebula reads (`valueNoise33`) moved to the sky's noise as it was, so a scene with no star
+runs the same text in another order. Taken on 09.12.2026 on the machine's integrated card (AMD Radeon(TM)
+Graphics, ANGLE on D3D11), whose clock answers no query, with other agents' jobs on the card between the
+turns: the composite by reading back, microseconds a draw at 1920×1080, master (`8e464de`) and this build
+named in turn within one turn of the machine.
+
+| The scene | Master, each run | This build, each run |
+|---|---|---|
+| The defaults, no star, four pairs | 2433.8, 2306.4, 2247.8, 2312.6 (median 2309.5) | 2420.7, 2284.9, 2304.1, 2369.5 (median 2336.8) |
+| A star as large as the frame, four pairs | 2273.4, 2314.9, 2332.3, 2309.7 (median 2312.3) | 2241.5, 2201.0, 2238.8, 2352.0 (median 2240.2) |
+
+- **The star's pass is 72 microseconds a draw cheaper** (the medians, 3.1%), cheaper in three pairs of four,
+  with Black Hole Size 31 and Star Surface 1.6, the ring off. Master's star drew none of the show either,
+  its lights being 0: what is gone is the code the one pixel shader held behind their gates.
+- **The default scene did not move**: two pairs either way, the medians 27 apart within either build's
+  spread (2248 to 2434).
+- **The cold compile** moved with the card's load more than with the change: the composite, whose text is
+  the same, took 9.0 to 21.8 s over these runs. Read against the TRACED_DISC variant of the same run, whose
+  text did not change and which the driver compiles beside the star's, the star's variant went from a
+  median 0.856 of it to 0.796 and the variant with both from 1.055 to 1.004, every run of this build below
+  every run of master but the star's in run 6: some 1.5 s of a 25 s compile.
+
+| `lab.mjs shaders`, s | Build | Composite | TRACED_DISC | NEUTRON_STAR | Both | Star / disc | Both / disc |
+|---|---|---|---|---|---|---|---|
+| Run 1 | master | not read | 25.1 | 21.6 | 26.6 | 0.861 | 1.060 |
+| Run 2 | master | 14.7 | 25.7 | 22.1 | 27.0 | 0.860 | 1.051 |
+| Run 3 | this build | 21.2 | 29.9 | 23.2 | 30.9 | 0.776 | 1.033 |
+| Run 4 | this build | 19.1 | 25.6 | 20.4 | 25.6 | 0.797 | 1.000 |
+| Run 5 | master | 16.9 | 28.3 | 24.1 | 29.5 | 0.852 | 1.042 |
+| Run 6 | this build | 21.8 | 24.1 | 20.5 | 24.3 | 0.851 | 1.008 |
+| Run 7 | master | 14.6 | 22.0 | 18.4 | 23.7 | 0.836 | 1.077 |
+| Run 8 | this build | 9.0 | 18.5 | 14.7 | 18.0 | 0.795 | 0.973 |
+
+```
+node scripts/bench.mjs passes <master> <this build> <master> <this build> <master> <this build> <master> <this build> --readback 8 --set '{"neutronStar":0}' --set '{"neutronStar":1,"neutronSurface":1.6,"blackHoleSize":31,"ringEnabled":false}'
+node scripts/lab.mjs shaders   # in a worktree of master and in this one, runs 5 to 8 in turn
 ```

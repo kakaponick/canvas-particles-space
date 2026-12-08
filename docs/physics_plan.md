@@ -87,7 +87,7 @@ its date, by whoever receives it.
 | Q1 | Which defaults move to nature's values (the table of E1): all, or which? | See the Nature preset first (C2). Move the field's three (Inertia, Orbital Force, Gravity Reach) together, after E3 | E1, the defaults of E4 and E8 |
 | Q2 | Does light add, in place of the brighter-of-two stamp CLAUDE.md lays down? | Decide on a lab film of both | F2 |
 | Q3 | Does the flat mode become the 3D camera looking straight on, its own laws gone (the bell over depth, capture at any depth)? | Yes: it halves the step's laws | G1 |
-| Q4 | Which shows leave the engine: the stylized lens (eight knobs that do nothing under the default lens), and any other (the neutron star's veins, lit rim and glow, off at nature's 0 since 08.12.2026)? | Take out the stylized lens alone | the removals of G5 |
+| Q4 | Does the stylized lens leave the engine (eight knobs that do nothing under the default lens)? The neutron star's show left it on 09.12.2026 | Take it out | its removal in G5 |
 
 - 07.12.2026: the operator skips E5 (the spin, for matter) for now. It is taken at the operator's word
   alone, and F7, which waits for it, with it.
@@ -98,7 +98,10 @@ its date, by whoever receives it.
   Inertia, Orbital Force and Gravity Reach, move to nature's values together, after E3. The rest of E1's
   table keeps its defaults, and E4 and E8 keep theirs.
 - 09.12.2026, Q1: the operator has seen the Nature preset and approves it. E1 is open.
-- Q4 is open.
+- 09.12.2026, Q4, in part: the neutron star's show leaves the engine, everything of the star that nature
+  does not draw: its veins and their noise, the plasma's flow, the lit rim and the glow, with no knob, flag
+  or preset keeping them. Done the same day; the star's face is its heat, its light and its dipole's loops.
+- Q4 is open for the stylized lens.
 
 ## Order
 
@@ -152,7 +155,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
 | G4 | The step's structs on the card's clock | the discrete card | none: `bench.mjs passes` reads it |
-| G5 | What is a show leaves the laws | G6; Q4 for a removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
+| G5 | What is a show leaves the laws | G6; Q4 for the stylized lens's removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |

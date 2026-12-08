@@ -1,4 +1,4 @@
-// The infographic look on one frame, after the operator's reference: a glowing neutron star sitting in a
+// The infographic look on one frame, after the operator's reference: a hot neutron star sitting in a
 // deep, lit well of space, light from a distant source bent down into the well and under the star to an
 // observatory on a rock, the path it would take without the star dashed beside it, the spin axis with its
 // turn and the rings frame dragging turns, a title and a legend on a quiet plate. The scene is cold blue, the
@@ -25,11 +25,10 @@ film({
     threeD: false,
     fieldEnabled: false, lensingEnabled: false, ringEnabled: false, blackHoleX: 0.5, blackHoleY: 0.47,
     // The neutron star the scene draws in the hole's stead, its surface 1.4 shadow radii out, as a typical
-    // one of three Schwarzschild radii is seen; streaks and swirls of current that turn with it, white-hot
-    // in their middles, a lit limb and a glow a radius wide. It spins fast, its axis square to its equator's
-    // sheet (Spin Tilt 0), which the axis, its turn and the drag's rings are drawn from
+    // one of three Schwarzschild radii is seen: a black body as hot as its dipole makes it, turning. It spins
+    // fast, its axis square to its equator's sheet (Spin Tilt 0), which the axis, its turn and the drag's
+    // rings are drawn from
     blackHoleSize: 8.4, neutronStar: 1, neutronSurface: 1.4, blackHoleSpin: 0.9, spinTilt: 0,
-    neutronVeinLight: 1, neutronLimb: 1.4, neutronGlow: 1, neutronGlowLight: 0.6,
     // A sheet of large square cells seen at 66 degrees, the textbook's rubber sheet: the well drawn 2.5 times
     // wider than the real one (whose wall stands vertical round a compact star, a narrow tube), 4 radii deep
     // and lifted 62% of the way, so the star rests on the round bottom of a star's well (no throat: inside its
