@@ -582,4 +582,30 @@ named in turn within one turn of the machine.
 ```
 node scripts/bench.mjs passes <master> <this build> <master> <this build> <master> <this build> <master> <this build> --readback 8 --set '{"neutronStar":0}' --set '{"neutronStar":1,"neutronSurface":1.6,"blackHoleSize":31,"ringEnabled":false}'
 node scripts/lab.mjs shaders   # in a worktree of master and in this one, runs 5 to 8 in turn
+
+## The field's three at nature's values (2026-12-09)
+
+E1 moved the defaults of Inertia, Orbital Force and Gravity Reach from 0, 40 and 5 to 1, 0 and 200. At
+Inertia 1 a frame of the flight is taken in up to `FIELD_STEPS` pieces for each 60 Hz frame, where at 0 it
+was one, and the pull reaches the whole field. One text of the step (this build's) ran both scenes, each
+from a fresh page, on the machine's integrated card (AMD Radeon, Chrome on ANGLE's D3D11), where `bench.mjs
+passes` reads 0.0 for the step; the operator's screen drew two scenes of the lab film on it throughout. A
+step is the page's own, by the page's clock, the median over the run (least–most).
+
+| The step, ms a step | Inertia 0, Orbital Force 40, Gravity Reach 5 | The new defaults (1, 0, 200) |
+|---|---|---|
+| 24 000 particles, 60 Hz, 1 503 and 1 509 steps (25 s of the scene) | 2.1 (1.6–9.3) | 2.0 (1.6–5.0) |
+| 200 000 particles, 60 Hz, 1 500 steps each | 12.9 (11.6–24.1) | 12.6 (11.6–50.4) |
+| 24 000 particles, frameScale 6 (a cap of 10), 402 and 403 steps (40 s) | 2.1 (1.7–3.7) | 1.9 (1.5–3.6) |
+| 24 000 and 200 000, the first 125 to 131 steps (2 s) | 2.4 and 12.4 | 2.3 and 12.4 |
+
+So the new defaults cost the step nothing the page's clock tells: few particles stand near enough the hole
+for their frame to be cut into many pieces (0 to 202 within 2 r_s at 24 000, `measure()`), and the record
+read and written is still the pass's work. E2's row above read 23.3 ms at 200 000 for these three over 122 steps,
+beside 15.15 at the old ones; what made that run dearer was not found.
+
+```
+node scripts/step_hash.mjs --text
+node scripts/step_pair.mjs same <this text> --steps 1500 --set '{"frameRateCap":60,"gravityInertia":0,"orbitalStrength":40,"gravityReach":5}' --set '{"frameRateCap":60,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}' --set '{"frameRateCap":60,"numParticles":200000,"gravityInertia":0,"orbitalStrength":40,"gravityReach":5}' --set '{"frameRateCap":60,"numParticles":200000,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}'
+node scripts/step_pair.mjs same <this text> --steps 400 --set '{"frameRateCap":10,"gravityInertia":0,"orbitalStrength":40,"gravityReach":5}' --set '{"frameRateCap":10,"gravityInertia":1,"orbitalStrength":0,"gravityReach":200}'
 ```

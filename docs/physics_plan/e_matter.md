@@ -5,49 +5,6 @@ term (`wellPull`, and the stars' pull), the far camera's clock (`ownClock`), Pet
 hole's spin and tone. A package that changes the step's work a frame owes `bench.mjs passes` before and
 after and its row in `docs/frame_cost.md`.
 
-### E1. The defaults at nature's values
-
-Sources: step 2.1 to 2.3, registry's table, light 3.3. The operator's answer to Q1 (08.12.2026): the
-field's three, Inertia, Orbital Force and Gravity Reach, move together once the operator has seen the
-Nature preset (`preset.apply('Nature')`). The rest of the table keeps its defaults: it is here for a later
-answer.
-
-| Key | Default | Nature |
-|---|---|---|
-| `gravityInertia` | 0 | 1 |
-| `orbitalStrength` | 40 | 0 |
-| `gravityReach` | 5 radii | no edge (200 is the slider's top) |
-| `lensingAbsorption` | 0.25 | 0 |
-| `lensingFromCamera` | 0 | 1 |
-| `ringSpinFollow` | 0 | 1 |
-| `fieldOrbitHeat`, `flowTraceHeat` | 0 | 1 |
-| `flowGravity` | 0 | 1 |
-| `companionInspiral` | 0 | 1 |
-| `companionWaves` | 4.3 | 1 |
-| `ringdownPitch`, `ringdownLength` | 0.28, 5.1 | 1, 1 |
-| `particleBeam` | 3 | 4 (F1) |
-| `fieldLinePace` | 0.02 | 1 |
-| `threeDFrontWaves` | 0 | 1 |
-| `planetMass` | 1, the hole's mass | 0, a planet's (E11 made the knob) |
-
-- **Why it is more than a table.** At Inertia 0 the flight's matter takes a frame whole; at 1 it keeps its
-  speed and takes up to `FIELD_STEPS` pieces for each 60 Hz frame, so the step's pass is measured. Inertia 1 with Orbital Force
-  40 and Gravity Reach 5 is no scene: the three move together. Light Absorption subtracts light the lens
-  only moves (`color - 0.5 * bend * u_absorption` in the composite).
-- **What E3 and E3b measured there.** At the three's nature, matter born at rest is bound to the hole and
-  falls through it on near-radial orbits, and the step's pieces now reach the end of every frame: a piece
-  is bounded in the particle's own time and a frame takes 8 for each 60 Hz frame it is long, so
-  `measure().field.rushed` reads 0 at 60 Hz and at frameScale 6 where it read 9.1% (docs/scene.md, "A step
-  is a half kick, the move and a half kick"). Some 6% of the field stood dark 1.07 to 1.5 r_s in front of
-  the hole, held there by the flight's slide, until E2 made the flight the particles' own speed: within
-  2 r_s 95 to 293 stand at a time where 1 539 had gathered by 31 s, the fastest at 2.3 c by its own clock
-  where it was 343 c (docs/scene.md, "The flight is a particle's own speed").
-- **Do.** The operator approved Nature on 09.12.2026. The defaults, the hints that name them, `knobs.md`,
-  the audit, with the scene at the new defaults on the operator's screen first (`screen.mjs live`).
-- **Done when.** `gravityInertia`, `orbitalStrength` and `gravityReach` stand at their `real` (C1), and
-  the Default preset differs from Nature only in keys whose `real` is `'none'` or that the operator
-  left.
-
 ### E4. Viscosity carries angular momentum
 
 Sources: step 2.9, 2.10.
@@ -133,8 +90,9 @@ Sources: bodies 2.2, 2.9, 2.10.
 - **Law.** Two holes without spin radiate E / M = (1 - sqrt(8) / 3) v + 0.5436 v^2, v = m1 m2 / M^2: 4.8%
   for equal masses (Barausse, Morozova and Rezzolla 2012; read the fit in the paper before using it).
   Their kick is 175 km/s at most, under a pixel a second: left out, and said so in `companion.ts`.
-- **Target.** The merged hole's mass, and so its size, is the sum less what was radiated. The defaults are
-  E1's. The ringing's speed of light is D1's.
+- **Target.** The merged hole's mass, and so its size, is the sum less what was radiated. Its defaults
+  (Inspiral, Waves, Wobble Pitch and Length) wait for the operator's word (Q1). The ringing's speed of light
+  is D1's.
 - **Done when.** A law of A2: the merged mass is (1 + q) (1 - E / M) within 0.1% for q of 1 and 0.25.
 
 ### E9. Expansion's redshift follows from Expansion

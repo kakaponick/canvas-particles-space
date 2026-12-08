@@ -45,6 +45,8 @@ export type { SceneMeasure } from './scene_measure'
 // The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
 // turns by this many radians at Dust Swirl 1
 const TITLE_REFERENCE_GRAVITY = 1
+// The Orbital Force at which Dust Swirl 1 turns the dust by TITLE_SWIRL_RADIANS, the knob's unit; at nature's
+// 0, the default, the dust falls straight
 const TITLE_REFERENCE_ORBIT = 40
 const TITLE_SWIRL_RADIANS = 0.35
 // The camera's shake: two sines a side, the second slower (its weight is Shake Undertone, its pace a multiple
@@ -1336,6 +1338,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.sizeSpread = state.particleSizeSpread
     settings.rideStretch = state.gridRideStretch
     settings.sheetOrbit = state.gridRideOrbit
+    settings.sheetReach = state.gridRideReach
     // A blast that bears the field (Births Field) shows a sphere round the blast's place, which goes on
     // growing after its matter front has left the screen, until it holds the whole field
     {

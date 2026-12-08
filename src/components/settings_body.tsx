@@ -924,6 +924,7 @@ function SettingsBody () {
           <SettingsGroup label="Particles on Sheet" quiet>
             <SettingSlider field="gridRide" />
             <SettingSlider field="gridRideOrbit" />
+            <SettingSlider field="gridRideReach" />
           </SettingsGroup>
           <SettingsGroup label="Lattice" quiet>
             <SettingSlider field="gridLattice" />

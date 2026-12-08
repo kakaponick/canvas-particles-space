@@ -93,7 +93,7 @@ Sources: light 2.11.
   farther round, brighter on the side the gas comes toward the camera.
 - **Target.** With Traced Disc on, the ring is the disc's later crossings, which `discRadii` already
   finds; the drawn ring's base light is then 0 and what remains of it (the captures' glow) is a look with
-  `real: 'none'`. Its side follows the spin (`ringSpinFollow`, E1) and its shift goes through F1.
+  `real: 'none'`. Its side follows the spin (`ringSpinFollow`, whose default waits for Q1) and its shift goes through F1.
 - **Done when.** Traced Disc on and Ring off: a still shows a ring at the shadow's edge from the disc's
   light alone, brighter on the approaching side.
 
@@ -107,7 +107,7 @@ Sources: light 2.12 (the motion along the path is inferred: confirm first).
   merger's wave at `LIGHT_SPEED`. The strain is 4.3 times the quadrupole's (`WAVE_SHARE` is right at 1),
   a lone hole's gain is 5.5, and the front layers are not moved (`threeDFrontWaves` 0).
 - **Do.** Read the wave block of the composite and of `SHEET_GLSL` (they are one law written twice: G8)
-  and settle whether the shift has a part along the path. One speed (D1), the defaults (E1). The near
+  and settle whether the shift has a part along the path. One speed (D1), the defaults (Q1). The near
   zone becomes a knob or the quadrupole's own near field.
 - **Done when.** A mirror of `pnpm test`: at twenty pixels the shift's part along the line from the source
   is under 1e-4 of the shift; the composite's wave and the sheet's agree at those pixels.

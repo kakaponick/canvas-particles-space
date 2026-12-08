@@ -69,7 +69,7 @@ no still.
 
 - `bodies 2.2` gives a lone ringdown's real pitch and length as 0.309 and 2.163. Those are
   `RINGDOWN_PHYSICAL_FREQUENCY` and `RINGDOWN_PHYSICAL_DECAY`, in c / R and R / c. The knobs multiply
-  them: nature is Wobble Pitch 1 and Wobble Length 1, against the defaults 0.28 and 5.1 (E1, E8).
+  them: nature is Wobble Pitch 1 and Wobble Length 1, against the defaults 0.28 and 5.1 (Q1, E8).
 - The registry's closing list counts `particleBeam` 3 among the defaults that are real. A surface's
   brightness goes as g^4, as the disc's knob has it (F1).
 - `light 2.6` is settled in the number: the second hole's ring comes of its mass (`einsteinRing`;
@@ -84,7 +84,7 @@ its date, by whoever receives it.
 
 | | The question | Recommended | Opens |
 |---|---|---|---|
-| Q1 | Which defaults move to nature's values (the table of E1): all, or which? | See the Nature preset first (C2). Move the field's three (Inertia, Orbital Force, Gravity Reach) together, after E3 | E1, the defaults of E4 and E8 |
+| Q1 | Which defaults move to nature's values (where Nature leaves Default: `audit.mjs --nature`): all, or which? | See the Nature preset first (C2). Move the field's three (Inertia, Orbital Force, Gravity Reach) together, after E3 | the field's three, the defaults of E4 and E8 |
 | Q2 | Does light add, in place of the brighter-of-two stamp CLAUDE.md lays down? | Decide on a lab film of both | F2 |
 | Q3 | Does the flat mode become the 3D camera looking straight on, its own laws gone (the bell over depth, capture at any depth)? | Yes: it halves the step's laws | G1 |
 | Q4 | Does the stylized lens leave the engine (eight knobs that do nothing under the default lens)? The neutron star's show left it on 09.12.2026 | Take it out | its removal in G5 |
@@ -101,6 +101,10 @@ its date, by whoever receives it.
 - 09.12.2026, Q4, in part: the neutron star's show leaves the engine, everything of the star that nature
   does not draw: its veins and their noise, the plasma's flow, the lit rim and the glow, with no knob, flag
   or preset keeping them. Done the same day; the star's face is its heat, its light and its dipole's loops.
+- 09.12.2026: E1 landed: the field's three stand at nature's values by default. Where Nature still leaves
+  Default, `audit.mjs --nature` lists, each key at its default until the operator's word: the 14 the
+  operator kept on 08.12.2026, and the stylized lens's Twist and Reach, which act only with Ray Traced off
+  and wait for Q4.
 - Q4 is open for the stylized lens.
 
 ## Order
@@ -134,7 +138,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
-| E1 | The field's three at nature's values: Inertia, Orbital Force, Gravity Reach | | the store, `knobs.md` |
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |
 | E5 | The spin, for matter | the operator's word (below), A2, B3 | `orbiters.ts`, `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |

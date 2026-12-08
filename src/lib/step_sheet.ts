@@ -22,7 +22,7 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
   // frames, and longer pieces cut its curve into a polygon and fling what passes close out of the field
   const int SHEET_STEPS = 24;
   const float SHEET_PIECE = 0.04;
-  // A particle on the sheet that flies this many times Gravity Reach from the hole is made anew
+  // A particle on the sheet that flies this many times Disc Reach from the hole is made anew
   const float SHEET_ESCAPE = 1.6;
 
   // ---- Particles on Sheet: matter that lives in the main hole's equator ----
@@ -79,13 +79,13 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
 
   // A particle born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc fed from
   // outside is, between the last stable orbit (or just outside the well's
-  // bottom, if that is wider) and Gravity Reach, moving round the hole the way Orbital Force turns at Sheet
+  // bottom, if that is wider) and Disc Reach, moving round the hole the way Orbital Force turns at Sheet
   // Orbit of a circular orbit's speed there, scattered by Orbit Scatter. At Sheet Orbit 1 it circles and
   // Viscosity winds it in; below 1 it falls in on an ellipse, at 0 straight down the well
   void sheetBirth (float alpha) {
     vec2 well = sheetWell();
     float inner = max(LAST_ORBIT / SHADOW_RADII, well.y * 1.2);
-    float outer = max(s_gravityReach / max(s_holeRadius, 0.000001), inner * 1.5);
+    float outer = max(s_sheetReach, inner * 1.5);
     float r = mix(inner, outer, chance());
     float angle = chance() * TWO_PI;
     vec2 outward = vec2(cos(angle), sin(angle));
@@ -165,7 +165,7 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
       did.reborn = 2;
       return;
     }
-    if (r > SHEET_ESCAPE * max(s_gravityReach / max(s_holeRadius, 0.000001), 3.0)) {
+    if (r > SHEET_ESCAPE * max(s_sheetReach, 3.0)) {
       did.reborn = 1;
       return;
     }

@@ -90,8 +90,8 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | A planet's mass | `planetMass` 0: beside a hole its own size a planet weighs nothing (the Earth a billionth), so it bends no light, pulls nothing and dents no sheet | `planetMass` above 0, 1 by default: the hole's own mass under the map, a body as compact as a neutron star, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
 | A neutron star's face | a black body at the heat its crust has under its dipole (`neutronHeat`, `neutronCaps`, `neutronTilt`); `neutronBend` 1: its own gravity bends and reddens the light of its face, and more than half of it is seen; `neutronShade` 0.6, an atmosphere's limb; `neutronDoppler` 1 | `neutronBend` 0, a flat ball |
 
-The field on nature's values alone, `threeD`, `gravityInertia` 1, `gravityFalloff` 2, `orbitalStrength` 0,
-`gravityReach` 200 and a flight (the `Nature` preset), shows what gravity does to a stream of matter flying past a hole: the
+The default field stands on nature's values (as in the `Nature` preset): `threeD`, `gravityInertia` 1,
+`gravityFalloff` 2, `orbitalStrength` 0, `gravityReach` 200 and a flight. It shows what gravity does to a stream of matter flying past a hole: the
 streams bend toward it, the near ones swing round it, and behind it they cross into a narrow wake,
 gravitational focusing (seen in a tracer at `gravityStrength` 5, 8 s of warm-up). No disc forms, as none
 would in nature: a disc needs angular momentum, and a straight flight brings none. A disc in this scene is
@@ -112,6 +112,10 @@ in front of the camera and reborn there when it passes the far end: the streaks 
 gather at the point ahead, a camera pulling back; between 1 and -1 the flight slows through 0, so a track
 on it turns the flight round smoothly. `scaleFlight` adds the frame's pace through the powers of ten
 (`frameMetres` a second, times it): in while the frame shrinks, back while it grows, dark where it stops.
+A particle is born with the flight and, at `gravityInertia` 1 (the default), keeps it: a change of
+`baseSpeed`, `flightDirection` or `scaleFlight` then reaches the field only as it is made anew, from the
+far end in. A look that moves the flight along a film and wants the whole field to follow at once sets
+`gravityInertia` 0, under which each particle takes the flight's speed every frame.
 Only the holes bend its path (sections 3 and 4). The flight is the particle's own speed, which its clock
 and its Doppler shift read: past light's speed (about 33 at 1080p) it only nears light's pace, and at 100
 the frame is a bright blue cone ahead in a dark red field, the hole seen through it. Each
@@ -378,7 +382,10 @@ the pull fading with distance beyond `shapeCore` by `gravityFalloff`, and a damp
 the core, worked out exactly over each frame. One the shape came to hold beyond its reach stays the field's
 while the shape holds: the flight runs on through it. Held, it is matter told where to go: the flight,
 gravity, the spin's drag and the horizon leave it alone. Let go, it goes back to the field's laws where it
-stands, with its flight speed share and, under `gravityInertia`, the speed the spring gave it.
+stands, with its flight speed share and, under `gravityInertia`, the speed the spring gave it. The field it
+does not hold is the field's: a hole pulls it out to `gravityReach`, the whole field at the default 200, so
+at `baseSpeed` 0 the field round a shape stands dark only with no hole (`blackHoleSize` 0) or a reach that
+ends short of the shape.
 
 | What | Keys |
 |---|---|
@@ -523,7 +530,7 @@ slide carries across it, however fast; measure() gives the share of the field wh
   the lens off; the default lens shows each about a radius farther out (3.1, 4.1 and 5.4). The ring widens
   as the cube root of the pull and as (1 / (1 - i))^(2/3), stands at the same radii at any frame size, and
   stands closer, in radii, round a larger hole (as share^(-2/3)). A ring inside the last stable orbit
-  spirals in (the default `gravityStrength` and `orbitalStrength` put it there up to inertia 0.93), one
+  spirals in (`gravityStrength` 1 and `orbitalStrength` 40 put it there up to inertia 0.93), one
   inside `horizonScale` is taken, and one beyond `gravityReach` never forms.
 - `gravityFalloff` is the power of the distance the pull falls by, at the same strength at one radius: 2
   is Newton's inverse square. Lower reaches farther with the same pull at the shadow, so the whole field
@@ -712,8 +719,8 @@ orbiting stars, in black hole radii for a flow's end.
 - Growing it over a film swallows the orbiting stars one by one, each with a flare on the ring.
 - What the hole takes comes back at the far end of the field, where gravity may not reach it and the
   default size floor draws it as a hairline. So at `baseSpeed` 0 the hole uses its surroundings up over the
-  warm-up: the well and the ring dim as the field drains. A `gravityReach` that holds the whole field with
-  `particleSizeMin` raised to `particleSize` keeps the whole field pulled and visible.
+  warm-up: the well and the ring dim as the field drains. A `gravityReach` that holds the whole field (200,
+  the default) with `particleSizeMin` raised to `particleSize` keeps the whole field pulled and visible.
 
 ### Spin: a hole that turns (Kerr)
 
@@ -747,12 +754,13 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 - Where the real drag (`frameDrag` 1) reads: the fall goes as `gravityStrength` and the turn as its square
   root, so at `gravityInertia` 0 and the default size the turn is 1.5 times the fall's step at
   `gravityStrength` 1 and half of it at 10, at every distance, since both fall as the inverse square. For
-  the drag alone, `orbitalStrength` 0, `baseSpeed` 0 and a zoom (`cameraZoom` 3): the rays of an infall
+  the drag alone, `orbitalStrength` 0, `baseSpeed` 0, `gravityInertia` 0 and a zoom (`cameraZoom` 3): the rays of an infall
   lean into an open spiral over the whole frame, about 55° at `gravityStrength` 1 and 25° at 10;
   `frameDrag` 3 winds a wide spiral, 6 a tight one and 20 closes it into circles round the shadow (flat
   tracers at `spinTilt` 2 with the lens off). Only the share of spin toward the camera swirls on the
-  screen, so a hole seen nearly side-on (the default `spinTilt`) swirls little. Under a flight at the
-  defaults the flight's own streaks and the swirl of `orbitalStrength` cover it: 1 barely shows,
+  screen, so a hole seen nearly side-on (the default `spinTilt`) swirls little. Under a flight at
+  `gravityInertia` 0, `orbitalStrength` 40 and `gravityReach` 5 the flight's own streaks and the swirl
+  cover it: 1 barely shows,
   `frameDrag` 4 curls the strokes round the shadow and 12 turns the field within three radii into arcs
   circling the hole. `frameDrag` 0 keeps the shadow, the lens and the stars' swing and lets the particles
   fall straight.
@@ -1560,7 +1568,7 @@ setup of films.md, "On the sheet".
 |---|---|
 | The share of the field that lives on the sheet (0 leaves it all in flight), and its speed round the hole at birth, a share of a circular orbit's | `gridRide`, `gridRideOrbit` |
 | What moves it: the pull, the last stable orbit, the spiral in, the scatter of its orbits, which way round | `gravityStrength`, `gravityRelativity`, `fieldViscosity`, `fieldOrbitScatter`, the sign of `orbitalStrength` |
-| Where it is born, between the last stable orbit and this many radii | `gravityReach` |
+| Where it is born, between the last stable orbit and this many radii | `gridRideReach` |
 | Its light: its speed across the screen, its climb out of the well, its own motion | `speedGlow`, `speedGlowKnee`, `gravityRedshift`, `particleDoppler`, `particleBeam` |
 | How far a stroke the sheet stretches or squeezes keeps the light of its move in the plane | `gridRideStretch` |
 | The share of the sheet's waves it goes with; the most of a stroke cut at the near plane rather than dropped | `gridRideWave`, `gridRideCut` |
@@ -1570,7 +1578,8 @@ setup of films.md, "On the sheet".
   moved by the field's gravity: the pull the orbiting stars and matter in orbit feel, with relativity's
   term (section 3), a second hole's pull, the clock `gravityFarClock` sets, and `fieldViscosity`, which
   takes its angular momentum. A spinning hole's turning space does not carry it. It is born evenly in radius
-  between the last stable orbit and `gravityReach`, so the disc is denser toward the hole. Base Speed,
+  between the last stable orbit and `gridRideReach` (5 radii by default), so the disc is denser toward the
+  hole, and made anew past 1.6 times it; `gravityReach` does not reach it. Base Speed,
   Inertia and Orbital Force do not move it; the sign of `orbitalStrength` says which way round it goes.
 - It is drawn on the surface where the sheet's own measure puts it (docs/scene.md, "Particles on the
   sheet"): as deep as its own clock is slowed. So the last stable orbit, three Schwarzschild radii, is a
@@ -1592,7 +1601,7 @@ setup of films.md, "On the sheet".
   light over the length the sheet gives it, so the matter fades down the wall instead of filling it with
   long white strokes, or from above closing into a solid white ring; 0 lights a stroke by its length on
   the screen, so the plunge streaks white.
-- The count is the shot's: the disc covers the sheet out to `gravityReach`, and from the side the flat
+- The count is the shot's: the disc covers the sheet out to `gridRideReach`, and from the side the flat
   part's strokes crowd. Sweep `numParticles` and `baseBrightness` at the shot's framing until the sheet's
   lines show through the streaks.
 - With 3D off `gridTilt` turns the camera that sees the sheet and the matter on it: tilting it streaks the
@@ -2184,7 +2193,8 @@ passed, so `blast` runs with it; the other three ways need no blast.
   nothing. `titleMargin` is read every frame.
 - `titleSize` is the longest line as a share of the frame's width, so short words stand tall. `titlePush`
   draws the title larger by a share; a track on it from 0 pushes in on the words over their life.
-- The falling title follows `gravityStrength` and `orbitalStrength`, up to `titlePullLimit`; the titleBurn
+- The falling title follows `gravityStrength` and `orbitalStrength`, up to `titlePullLimit`: at
+  `orbitalStrength` 0, the default, its dust falls straight in and `titleSwirl` does nothing. The titleBurn
   keys shape the Burns away exit alone.
 - A key that ends in Ease is the power of a curve, 1 an even pace (`starChargeEase`, and one for each way
   a title moves: `titleInEase`, `titleRiseEase`, `titleFlyEase`, `titleOutEase`, `titleFallEase`).

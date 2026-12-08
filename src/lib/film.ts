@@ -2338,7 +2338,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              given (the grid, the web and the plasma stay at the middle). Its shapes lie under
                              the film's own; the timeline names each body with the seconds it shows, and
                              words stand at a body with { "metres": [dx, dy] }. The field flies with the
-                             frame's pace by scaleFlight, in as it shrinks and back as it grows
+                             frame's pace by scaleFlight, in as it shrinks and back as it grows, once
+                             gravityInertia is below 1 (at 1, the default, a particle keeps the flight it was
+                             born with)
 }
 
 Everything but duration is optional. Start from describe to find setting keys.
@@ -2364,7 +2366,7 @@ Recipes
                            gathers it before the first frame. gravityStrength is a multiple of the gravity the
                            orbiting stars move by, 1 the real thing)
   Matter on the sheet:     "warmup": 8, "settings": { "threeD": false, "gridSheet": 0.85, "gridTilt": 66,
-                             "gridDepth": 6, "blackHoleY": 0.7, "gridRide": 1, "gravityReach": 9,
+                             "gridDepth": 6, "blackHoleY": 0.7, "gridRide": 1, "gridRideReach": 9,
                              "fieldViscosity": 0.2, "lensingEnabled": false }
                            (a grown look: matter lives in the hole's equator, a disc circling on the sheet whose
                            inner edge Viscosity winds over the rim of the throat, where it fades down the wall; the
@@ -2383,8 +2385,10 @@ Recipes
                            the ramp, the nearest first, each particle to the place its own spot stands for, and
                            stays where it is let go on the way down; shapeB with shapeMorph turns the word into
                            another shape; .claude/skills/space-scene/references/knobs.md, "A shape")
-  The flight alone slowed: "tracks": { "baseSpeed": [[0, 6], [4, 6], [5, 0.5], [8, 0.5], [9, 6]] }
-                           (a particle's light is its own speed on the screen, so the slowed field dims)
+  The flight alone slowed: "settings": { "gravityInertia": 0 },
+                           "tracks": { "baseSpeed": [[0, 6], [4, 6], [5, 0.5], [8, 0.5], [9, 6]] }
+                           (a particle's light is its own speed on the screen, so the slowed field dims; at Inertia
+                           0 the field takes a new flight at once, where at 1, the default, only what is born after)
   A wave from the hole:    "settings": { "gridSheet": 0.5 }, "tracks": { "ringing": [[4, 0], [14, 10, "linear"]] }
   A star explodes:         "tracks": { "star": [[13.5, 0], [14, 1, "linear"], [14, 0, "hold"]],
                              "blast": [[14, 0], [44, 30, "linear"]] }
@@ -2407,10 +2411,10 @@ Recipes
                            (a slow dark gradient shows contours in the video; the encoder keeps grain from 0.04)
   The camera pulls back:   "tracks": { "cameraZoom": [[0, 1], [6, 0.5]] }
   The field flies away:    "settings": { "flightDirection": -1 }   (the streaks gather at the vanishing point)
-  From the universe to an atom: "warmup": 0, "settings": { "scaleFlight": 1.8, "baseSpeed": 0 },
+  From the universe to an atom: "warmup": 0, "settings": { "scaleFlight": 1.8, "baseSpeed": 0, "gravityInertia": 0 },
                              "powers": { "keys": [[0, 27.3], [8, 21], [16, 7.4], [26, -10]] }
                            (every body at its true size on the way, the ruler's counter, the field streaking as
-                           fast as the frame shrinks and dark where it stops)
+                           fast as the frame shrinks and dark where it stops, which Inertia 0 lets it take at once)
   A chapter title:         "settings": { "titleEntrance": "Fades in", "titleExit": "Fades out" },
                            "tracks": { "titleText": [[12, "ACT TWO"]], "title": [[12, 0], [13, 1, "linear"], [16, 0, "hold"]],
                              "titleLeave": [[12, 0, "hold"], [15, 0], [16, 1, "linear"]] }

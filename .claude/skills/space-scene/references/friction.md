@@ -607,6 +607,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   template literal; the script it wrote had a carriage return and a line break in the middle of a line, and
   `node` refused it. Again the same day: a `python - <<'EOF'` that spliced the neutron star's specs wrote
   `\'` inside a quoted hint as `'`, which tsc refused, and a `'\\n'` it joined a shader with as a line break.
+  Again on 2026-12-09 (E1): a Node splice of knobs.md through `cat > file <<'EOF'`, whose texts were plain
+  prose with a `\n` at each line's end and a `\'` in "frame's"; node stopped at "missing ) after argument
+  list". Prose that holds no backslash of its own still gets them in a JS string: `\n` and `\'` are both.
 - Cause: the Bash tool halves `\\` before the shell runs, quoted heredoc included (the global
   instructions say so); a script that writes another script wants its backslashes doubled, which is where
   the rule is forgotten, and a Python or Node script fed through a heredoc is such a script.

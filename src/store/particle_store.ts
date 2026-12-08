@@ -290,6 +290,8 @@ export interface ParticleState extends FlowState {
   // thickness of the slab round the main hole's equator whose particles are, in black hole radii
   gridRide: number
   gridRideOrbit: number
+  // How far out a particle on the sheet is born, in black hole radii (Disc Reach)
+  gridRideReach: number
   gridRideDepth: number
   gridSky: number
   // How far the Lensed Grid is drawn in towards the hole (0 leaves it flat), and the colour of every grid
@@ -895,11 +897,11 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   frameMetres: 0,
   scaleFlight: 0,
   gravityStrength: 1,
-  orbitalStrength: 40,
+  orbitalStrength: 0,
   orbitalSpinFollow: 1,
   orbitalSpinFollowCurve: 1,
   gravityFalloff: 2,
-  gravityInertia: 0,
+  gravityInertia: 1,
   gravityRelativity: 1,
   gravityFarClock: 1,
   fieldOrbit: 0,
@@ -928,7 +930,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   magnetShape: 1,
   magnetHeight: 0.02,
   jetLength: 40,
-  gravityReach: 5,
+  gravityReach: 200,
   ringEnabled: true,
   ringFeedEnabled: true,
   ringBrightness: 1,
@@ -1074,6 +1076,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridSpokes: 24,
   gridRide: 0,
   gridRideOrbit: 1,
+  gridRideReach: 5,
   gridRideDepth: 40,
   gridSky: 0,
   gridSkyPull: 0,

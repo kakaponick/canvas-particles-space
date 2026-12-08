@@ -245,6 +245,9 @@ export interface StepSettings {
   // Particles on Sheet: a particle's speed round the hole at its birth on the sheet, as a share of a
   // circular orbit's there (Sheet Orbit)
   sheetOrbit: number
+  // Particles on Sheet: how far out a particle is born on the sheet, in black hole radii, and past what
+  // multiple of it one that leaves is made anew (Disc Reach)
+  sheetReach: number
   // Only particles within this distance of the explosion are drawn (the blast's matter front): in space from
   // the blast's place at the hole's depth, in CSS pixels there
   revealRadius: number
@@ -553,6 +556,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     sizeSpread: 0,
     rideStretch: 0,
     sheetOrbit: 1,
+    sheetReach: 5,
     revealRadius: 0,
     revealX: 0,
     revealY: 0,
