@@ -1301,7 +1301,8 @@ pass that draws each width was timed alone by reading back, eight draws after on
 ratio of 1, each knob's scene with its effect on and the rest at the defaults; the build had the sliders'
 ranges widened, since a value past a top is held at it: `dbefeee` for the lines, the marks, the flows and the
 orbits, which F2 left as they were, and this change on `acd252b` (F2) for the strokes' stamp, which F2 made a
-particle's light laid over the capsule it sweeps. Microseconds a frame, width: time:
+particle's light laid over the capsule it sweeps, measured again once a frame's strokes went into a layer
+cleared for the frame ("The stamp's time, part by part"). Microseconds a frame, width: time:
 
 | Knob | Its scene | Pass | Widths in CSS px: µs | The top |
 |---|---|---|---|---|
@@ -1313,10 +1314,10 @@ particle's light laid over the capsule it sweeps. Microseconds a frame, width: t
 | Path Width | Light Path | marks | 48: 30; 1 200: 8 621; 1 792: 13 089; 2 048: 14 341; 2 400: 22 979 | 2 140 |
 | Straight Width | Straight Path | marks | 48: 26; 1 200: 9 493; 1 664: 11 589; 1 920: 12 785; 2 400: 25 095 | 2 070 |
 | a flow's Size | Flow A 1.8, 6 000 particles | flows | 20: 1 894; 80: 12 961; 88: 16 762; 96: 18 391 | 87 |
-| Particle Size | 3D, the default; Base Speed 0.25 | stamp | 64: 12 631; 96: 23 443; 128: 35 533 | 76 |
-| Particle Size | flat; Base Speed 0.25 | stamp | 64: 6 869; 128: 24 756; 192: 45 940 | 3D's |
-| Min Size | 3D; Base Speed 0.25 | stamp | 32: 14 091; 48: 25 116; 64: 36 467 | 35 |
-| Min Size | flat; Base Speed 0.25 | stamp | 32: 9 247; 64: 29 527 | 3D's |
+| Particle Size | 3D, the default; Base Speed 0.25 | stamp | 64: 9 157; 96: 14 120; 128: 22 886; 160: 33 471 | 105 |
+| Particle Size | flat; Base Speed 0.25 | stamp | 96: 9 002; 128: 14 125; 192: 28 936 | 3D's |
+| Min Size | 3D; Base Speed 0.25 | stamp | 32: 10 947; 48: 17 508; 64: 26 522; 80: 36 120 | 45 |
+| Min Size | flat; Base Speed 0.25 | stamp | 48: 11 941; 64: 18 994; 96: 33 180 | 3D's |
 | Beam Width | Beams, Beam Run 6 | photons | 12 and 48: under the clock; 1 200: 196; 2 400: 1 963 | 2 400, the frame's reach |
 | Path Arrow, Turn Arrow Head, Ring Head | their lines | marks | 40 to 2 400: under the clock | 2 400, the frame's reach |
 | Orbiting Star Size | 8 stars | orbits | 80: 88; 1 200: 402; 2 400: 7 495 | 2 400, the frame's reach |
@@ -1334,9 +1335,14 @@ particle's light laid over the capsule it sweeps. Microseconds a frame, width: t
   frame's (bench.mjs's header).
 - **F2's stamp takes five times the brighter-of-two's** at the same widths: at the default speed Particle Size
   64 in 3D took 2 952 µs on `dbefeee` and 16 032 on `acd252b`, Min Size 32 3 371 and 16 152, so the tops moved
-  from 199 and 118, read on `dbefeee`, to 76 and 35. Particle Size's picture stops at 76 too: a disc lays
-  light as its area, half the frame is white there, and 152 moves the frame 24% as much as the default to 76
-  does.
+  from 199 and 118, read on `dbefeee`, to 76 and 35. Particle Size's picture stops at 76: a disc lays light
+  as its area, half the frame is white there, and 152 moves the frame 24% as much as the default to 76 does.
+- **Strokes laid into a layer cleared for the frame take 0.58 to 0.70 of F2's** at these widths: in the same
+  turn's queue F2's stamp (`c842a6f`, ranges widened) read 15 901 µs at Particle Size 64 and 23 668 at 96 in
+  3D, Min Size 15 740 at 32 and 25 623 at 48, and this one 9 157, 14 120, 10 947 and 17 508, so the tops
+  moved to 105 and 45. A width read back draws the stamp eight times more into the frame's layer it lit
+  first, which a frame's one draw into a cleared layer does not, so the tops are on the safe side; and the
+  fade's draw that adds the layer into the trails comes on top, the same at any width.
 - **No context was lost** climbing to 2 400 px a line and 640 px a particle, where `65a1f3e`'s stills lost it
   twice (1 590 px particles, 2 400 px lines), each width drawn for every knob before the next.
 - **The light path's tracer is no frame cost since B8**: it takes 2 to 4 ms at any Path Field up to 2 560,
@@ -1345,6 +1351,108 @@ particle's light laid over the capsule it sweeps. Microseconds a frame, width: t
 ```
 node scripts/bench.mjs passes <dbefeee, ranges widened> --readback 8 --readback-passes sheet,photons,marks,orbits,flows --seconds 2 --set '{"gridSheet":0.85,"gridLine":128}' --set '{"gridSheet":0.85,"gridLine":160}' ...
 node scripts/bench.mjs passes <this change on acd252b, ranges widened> --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSize":64}' --set '{"baseSpeed":0.25,"particleSize":96}' ...
+node scripts/bench.mjs passes <the stamp into a cleared layer, ranges widened> --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSize":64}' ... --set '{"threeD":false,"baseSpeed":0.25,"particleSizeMin":96}'
+node scripts/bench.mjs passes <c842a6f, ranges widened> --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSize":64}' --set '{"baseSpeed":0.25,"particleSize":96}' --set '{"baseSpeed":0.25,"particleSizeMin":32}' --set '{"baseSpeed":0.25,"particleSizeMin":48}'
+```
+
+## The stamp's time, part by part (2026-12-09)
+
+F2's stamp and fade ("Light that adds" above) read 1.8 to 6 times master's. Where that time goes, measured
+with variants of one build: the paused page stepped at 60 Hz from one seed (`space.step`), so every variant
+draws the same strokes, each variant read from a global the harness sets before the page's scripts, all of a
+table in one turn, two or three rounds each. The card was the integrated one (AMD Radeon 680M, ANGLE on
+D3D11, 1920×1080), whose clock answers no query. A draw was timed by reading back (eight draws after one),
+and a whole step by the page's clock: 300 steps in one call, no draw read, the card waited for by a fence
+before and after. A stamp's draw lays 23 200 strokes over 237 000 pixels of their quads at the defaults
+(24 000 particles) and 96 700 over 985 000 at 100 000.
+
+The stamp's draw, µs a step, each round:
+
+| The stamp | 24 000 | 100 000 |
+|---|---|---|
+| F2 as it stands | 1 279, 1 353, 1 368, 1 383 | 5 938, 5 945, 5 953, 5 981 |
+| Its disc's area by a table in place of `asin` | 1 333, 1 342 | 5 927, 5 967 |
+| By a cheaper closed form | 1 426, 1 428 | 6 051, 6 071 |
+| A flat disc, no arithmetic | 1 499, 1 540 | 6 503, 6 527 |
+| Its fragments run and write nothing | 83, 234 | 895, 896 |
+| Into 8 bits, light added (out by the law) | 871, 894 | 4 353, 4 354 |
+| Master's kind: 8 bits, the brighter of two | 717 to 804, six rounds | 4 077 to 4 198, six rounds |
+| Two draws, a target each | 1 297, 1 411 | 6 585, 6 645 |
+| The quad cut at the disc's edge, `STROKE_REACH` 0.0625 (out by the law) | 1 139, 1 173 | 5 092, 5 107 |
+| The quad's margin a 32nd | 1 242, 1 277 | 5 878, 7 224 |
+| A disc under a pixel drawn its own size | 1 299, 1 367 | 5 726, 6 633 |
+| Pixels of no light discarded (17% of them), against the same build | 1 140 to 1 353 against 1 148 to 1 333 | 5 832 to 5 934 against 5 880 to 5 945 |
+| Trails in R11F_G11F_B10F (out by the law) | 1 049, 1 078, 1 151 | 4 661, 4 686, 5 075 |
+| Into a layer cleared for the frame, half floats, with its fold | 797 + 109, 808 + 130 | 4 668 + 185, 4 674 + 199 |
+| The same in R11F_G11F_B10F (this change) | 602 + 110, 712 + 132 | 3 946 + 179, 4 177 + 231 |
+
+- **The arithmetic is not the cost**: a table, a cheaper form or none at all leave the stamp where it was,
+  and its fragments with nothing written take 83 to 234 µs of 1 300 and 895 of 5 950.
+- **The cost is blending into the lit trails**: a stroke blended into the half floats has the card read back
+  every pixel it covers, in the order the particles come, from a layer whose pixels other strokes lit. Eight
+  bytes a pixel against master's four: 8 bits with the same light took 0.65 and 0.73 of F2's stamp.
+- **The second target costs nothing measurable**: the layer in front of the holes stays black where nothing
+  stands there, and two draws of a target each cost more than one of two.
+- **The quad**: only a cut that drops light pays. Cut at the disc's edge it took 0.85 of the stamp, and lost
+  the light of a disc's outer rows, 14% of a 1 px disc's.
+- **A layer cleared for the frame**: a stroke's pixels come for nothing until a stroke has been there. The
+  frame's strokes there and the layer added into the trails in one draw over the screen took 0.67 to 0.69 of
+  F2's stamp at the defaults and 0.82 at 100 000 in half floats, 0.52 to 0.62 and 0.69 to 0.74 in
+  R11F_G11F_B10F, half the bytes.
+- **The draws' own reads mislead for a pass over the screen**: a pass drawn again eight times is timed over
+  what its first draw left. F2's fade read 160 to 400 µs a draw and the fold 100 to 1 300, by how busy the
+  card's clock was kept, where a whole step without four of F2's fades in five was 2 ms shorter. A whole
+  step tells what the frame costs.
+
+A whole step by the page's clock, µs, each round:
+
+| The build | 24 000 | 100 000 |
+|---|---|---|
+| F2 as it stands (master `26d837e`) | 4 057, 4 518, 4 645 | 11 909, 12 099, 12 459 |
+| The fade owed, taken once it comes to a halving | 2 325, 2 510, 3 145 | 9 276, 9 313, 9 441 |
+| And the strokes into a layer of half floats cleared for the frame | 2 186, 2 655, 2 688 | 9 272, 9 408, 9 649 |
+| And that layer in R11F_G11F_B10F (this change) | 2 232, 2 428, 2 437 | 8 455, 8 613, 12 955 |
+| Trails in R11F_G11F_B10F (out by the law) | 1 972, 2 028, 2 036 | 7 739, 7 746, 7 868 |
+| Master's kind: 8 bits, the brighter of two | 1 869, 1 894, 2 343 | 8 205, 8 291, 8 523 |
+
+- **The fade over the screen every frame was most of what F2 added**: it reads and writes the half floats of
+  both layers at every pixel. Owed and taken once it comes to a halving, a fifth as often at the defaults,
+  the whole step takes 0.56 of F2's at 24 000 and 0.77 at 100 000, by the medians.
+- **The strokes into a cleared layer** gain nothing more in half floats, where its fold over the screen every
+  frame costs what the stamp saves, and in R11F_G11F_B10F take 0.97 of the owed fade's step at 24 000 and
+  0.92 at 100 000. Against master's kind the whole step is then 1.28 and 1.04 times its median, where F2's
+  was 2.39 and 1.46.
+- **Trails in R11F_G11F_B10F** would be the cheapest, and leave the law: 7 bits (6 in blue) hold a slow
+  trail's light against the light each frame adds no better than the steady light within 15 to 39% at
+  Trail Fade 0.03 and 37 to 78% at 0.01 on a 240 Hz display, the fade owed (a model of the card's rounding).
+  A frame's light alone rounded to them keeps it within 1.3% at every Trail Fade.
+- A layer of a frame's light is cleared, 4 bytes a pixel at the scene's size twice: 16.6 MB at 1080p and 36
+  MB at the pixel budget, which no copy of the scene carries.
+
+`bench.mjs passes --rate 60`, master (`26d837e`, F2) and this change on it named three times each in one turn,
+the stamp, the fade and the composite read back, eight draws after one, and a whole step by the page's clock;
+the operator's screen played the lab film meanwhile, master beside this change at 100 000 particles each.
+Microseconds a frame, master's three runs → this build's:
+
+| Scene | The stamp | The fade | The composite | A whole step |
+|---|---|---|---|---|
+| The defaults, 24 000 particles | 1 487, 1 170, 1 299 → 918, 953, 979 | 214, 161, 161 → 121, 116, 107 | 3 108, 2 597, 2 590 → 2 619, 2 581, 2 577 | 5 273, 4 185, 4 658 → 2 284, 2 497, 2 510 |
+| 100 000 particles | 5 980, 5 911, 5 900 → 4 697, 4 658, 4 644 | 297, 290, 294 → 181, 164, 167 | 2 613, 2 559, 2 566 → 2 578, 2 577, 2 564 | 12 317, 12 231, 12 234 → 9 277, 9 122, 8 598 |
+
+- **A whole step takes 0.54 of F2's at 24 000 and 0.75 at 100 000**, by the medians, as in the lab.
+- **The stamp** read back takes 0.75 and 0.79 of F2's: its seven draws after the first go into the frame's
+  layer the first lit, where a frame's one draw finds it cleared.
+- **The fade** draws every frame in both: F2's takes its share, this one adds the frame's layer and takes
+  its share a fifth as often at the defaults.
+- **The composite** is the same pass in both, within each other's spread.
+- The three passes' reads add up to more than a whole step at 24 000 (3 648 to 3 663 µs against 2 284 to
+  2 510): under the reads' stalls the card clocks lower.
+
+```
+node stamp_lab.mjs (throwaway: variants of one build, a stamp's and a fade's draw read back, a whole step
+  by a fence) --rounds 3 --set '{}' --set '{"numParticles":100000}' <variants>
+node stamp_lab.mjs --rounds 3 --steps 0 --wall 300 --set '{}' --set '{"numParticles":100000}' <variants>
+node scripts/bench.mjs passes <26d837e> <this> <26d837e> <this> <26d837e> <this> --rate 60 --readback 8 --readback-passes composite,stamp,fade --set '{}' --set '{"numParticles":100000}'
 ```
 
 ## Kerr's law written out once (2026-12-09)

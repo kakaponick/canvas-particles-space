@@ -431,19 +431,20 @@ export const SIMULATION_SETTING_SPECS = {
     // more only raises every speed, which Base Speed does
     speedVariance: curved(spec('Speed Variance', 0, 3, 0.05, plain(2), 'Spread of speeds between particles'), 2),
     trailIntensity: curved(spec('Trail Fade', 0, 1, 0.01, share(0), 'Higher: shorter trails'), 2),
-    // Ends: 0.3, where the picture stops: 0.075 draws as 0.3 does; 76, where the picture stops and frame time,
-    // which meet there: each disc lays light as its area, so discs this wide draw half the frame white, and 152
-    // moves it 24% as much as the default to 76 does (1080p stills); and the strokes' stamp alone takes a 60 Hz
-    // frame (16.7 ms) there in 3D, the default, 12.6 ms at 64 px and 23.4 at 96, strokes a 60 Hz frame long at the
-    // default count (flat: 6.9 at 64, 24.8 at 128; bench.mjs passes at 1080p, on an integrated Radeon 680M;
-    // docs/frame_cost.md)
-    particleSize: curved(spoken(spec('Size', 0.3, 76, 0.1, px(1), 'Width of the nearest particles'), 'Particle Size'), 3),
-    // Ends: 0, its own range: the farthest particles thin away to nothing; 35, frame time: past it, in 3D, the
+    // Ends: 0.3, where the picture stops: 0.075 draws as 0.3 does; 105, frame time: past it, in 3D, the default,
+    // the strokes' stamp alone takes longer than a 60 Hz frame (16.7 ms), 14.1 ms at 96 px and 22.9 at 128,
+    // strokes a 60 Hz frame long at the default count, laid into a layer cleared for the frame (flat: 14.1 at
+    // 128, 28.9 at 192; bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md). The picture
+    // stops sooner, at 76: each disc lays light as its area, so discs that wide draw half the frame white, and 152
+    // moves it 24% as much as the default to 76 does (1080p stills)
+    particleSize: curved(spoken(spec('Size', 0.3, 105, 0.1, px(1), 'Width of the nearest particles'), 'Particle Size'), 3),
+    // Ends: 0, its own range: the farthest particles thin away to nothing; 45, frame time: past it, in 3D, the
     // default, where the far particles take it, the strokes' stamp alone takes longer than a 60 Hz frame (16.7
-    // ms), 14.1 ms at 32 px and 25.1 at 48, strokes a 60 Hz frame long at the default count (flat: 9.2 at 32, 29.5
-    // at 64; bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md); the picture stops
-    // later, 118 moving the frame 22% as much as the default to 59 does (1080p stills)
-    particleSizeMin: curved(spoken(spec('Min Size', 0, 35, 0.05, px(2), 'Width of the farthest particles'), 'Particle Min Size'), 3),
+    // ms), 10.9 ms at 32 px and 17.5 at 48, strokes a 60 Hz frame long at the default count, laid into a layer
+    // cleared for the frame (flat: 11.9 at 48, 19.0 at 64; bench.mjs passes at 1080p, on an integrated Radeon
+    // 680M; docs/frame_cost.md); the picture stops later, 118 moving the frame 22% as much as the default to 59
+    // does (1080p stills)
+    particleSizeMin: curved(spoken(spec('Min Size', 0, 45, 0.05, px(2), 'Width of the farthest particles'), 'Particle Min Size'), 3),
     // Ends: 0, alike; 7.4, its own range: the widths it spreads reach Size's whole range (0.3 to 50 px) from
     // any Size
     particleSizeSpread: curved(spoken(spec('Size Spread', 0, 7.4, 0.01, plain(2), 'How much the particles differ in width'), 'Particle Size Spread'), 2),

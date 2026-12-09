@@ -64,7 +64,11 @@ export const TEXTURE_UNITS = {
   jetEnergy: 25,
   // How far a neutron star's field leans from the normal at its surface, which the composite's star reads
   // for its heat (star_surface.ts)
-  neutronLean: 24
+  neutronLean: 24,
+  // The light a frame's strokes lay, behind the holes and in front of them, cleared for each frame, which the
+  // fade adds into the trails (particle_renderer.ts)
+  fresh: 26,
+  freshFront: 27
 } as const
 
 export type TextureUnit = keyof typeof TEXTURE_UNITS

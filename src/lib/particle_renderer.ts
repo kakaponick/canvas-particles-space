@@ -86,17 +86,30 @@ const DISC_STROKE_MOST = 4
 // Samples the traced disc's map is read with along the way it is squeezed
 const DISC_ANISOTROPY = 4
 
-// The trails hold light in half floats, linear light above black: the most a half float holds, and the light
-// under half a step of the screen's 8 bits through the gamma, which shows as nothing on a black background
-export const TRAIL_MOST = 65504
+// The trails fade when the fade they owe comes to this many e-folds of their light, a halving, all of it in
+// one draw; until then they hold the light laid on them carried at e^owed / 2 of what it is, and the stamp is
+// handed its light so and the composite pass takes it back (trailCarried). A fade of a half or more moves
+// whatever a half float holds, where the share of one frame is under half a step of a half float's 10 bits
+// for light near steady once it is small (Trail Fade 0.01 takes 0.17% a frame at 360 Hz), and such light
+// rounded back to itself: faded every frame, the trails stood short of their steady light by up to a quarter
+// at the slow end of Trail Fade on a fast display
+const OWED_MOST = Math.LN2
+// The share of their light the trails hold while they owe `owed` e-folds of fade: from a half after a fade to
+// the whole as the fade comes due
+export function trailCarried (owed: number) {
+  return 0.5 * Math.exp(owed)
+}
+// The trails hold light in half floats, linear light above black, carried at half of it at least: the most
+// light they hold, a half float's most at that share, and the light under half a step of the screen's 8 bits
+// through the gamma, which shows as nothing on a black background
+export const TRAIL_MOST = 65504 * 2
 export const TRAIL_DARK = Math.pow(0.5 / 255, 2.2)
 // The least share of its light a trail keeps over a 60 Hz frame: Trail Fade at its top keeps this, since a
 // fade of the whole would leave no light at all, the light given off over the frame having faded by its end
 const TRAIL_KEPT_LEAST = 0.01
-// What a frame's fade takes from the trails besides its share: the least a half float holds above 0. Light
-// so faint that its share is under half of that rounds back to itself (under 2 levels of the screen at Trail
-// Fade 0.01 on a 360 Hz display) and would stay; this takes it, leaving the faded trails a hair under 0,
-// which the composite pass reads as none
+// What a fade takes from the trails besides its share: the least a half float holds above 0, so light that
+// rounds back to itself cannot stay, leaving the faded trails a hair under 0, which the composite pass reads
+// as none
 const FADE_FLOOR = Math.pow(2, -24)
 
 // The e-folds of their light the trails lose over a 60 Hz frame at Trail Fade `trailFade`, its share of the
@@ -778,7 +791,8 @@ export interface RendererCopy {
   rowSize: Uint8Array
   rowFlown: Float64Array
   // oldestRow, rowCount, traceDimmed, frontLeft, layerZoomX, layerZoomY, layerZoom, fromZoomX, fromZoomY,
-  // fromZoom, and the flags: ringLit, frontSides, flowsLaid, orbitsShown, sheetLaid, frontLinesShown
+  // fromZoom, the flags: ringLit, frontSides, flowsLaid, orbitsShown, sheetLaid, frontLinesShown, and the
+  // fade the trails owe (trailOwed)
   numbers: Float64Array
   bytes: number
 }
@@ -965,7 +979,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, orbitProgram, SIDE_ROWS)
   }
   const COMPOSITE_UNIFORMS = [
-    'background', 'resolution', 'pixelRatio', 'time', 'hole', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
     'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
@@ -1020,6 +1034,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.useProgram(lastProgram)
   gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_frame'), TEXTURE_UNITS.frame)
   gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_bloom'), TEXTURE_UNITS.bloom)
+  gl.useProgram(fadeProgram)
+  gl.uniform1i(gl.getUniformLocation(fadeProgram, 'u_fresh'), TEXTURE_UNITS.fresh)
+  gl.uniform1i(gl.getUniformLocation(fadeProgram, 'u_freshFront'), TEXTURE_UNITS.freshFront)
   // The sheet's surface and pose go to the grid and flow programs through the same setter
   const setSheetUniform = (uniform: CachedUniform, x: number, y: number, z: number, w: number) => setUniform4f(gl, uniform, x, y, z, w)
 
@@ -1256,13 +1273,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // fades as the scene texture does and is lit while the composite pass reads it; the lines nearer than the
   // holes go into a layer of lines of their own, and whether that holds this frame's lines. Whether the last
   // stepped frame had a front, whose sides a frame that only lays the flows takes; and the share of its light
-  // the trail in front has kept since the front ended, which is faded until the brightest light half a float
-  // holds would be dark
+  // the trail in front has kept since the front ended, which is faded until the brightest light the trails
+  // hold would be dark
   const frontScene = createLayer(TEXTURE_UNITS.frontScene, true)
   const frontLines = createLayer(TEXTURE_UNITS.frontLines)
   let frontLinesShown = false
   let frontSides = false
   let frontLeft = 0
+  // The e-folds of fade both scene textures owe since their last fade (OWED_MOST, trailCarried)
+  let trailOwed = 0
 
   // The stretches the stars have flown, a ring of records the layer is drawn from every frame. Rows of
   // them are written one after another and start again at the front when the end is reached, over the
@@ -1312,6 +1331,24 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   const sceneBoth = createBoth(sceneTexture, frontScene.texture)
   const linesBoth = createBoth(lines.texture, frontLines.texture)
+
+  // The light a frame's strokes lay, behind the holes and in front of them: two layers cleared for each frame,
+  // which the fade adds into the trails in one draw over the screen (fadeFragmentShaderSource). A stroke
+  // blended straight into the trails had the card read back from the lit half floats every pixel it covered,
+  // in the order the particles come, which was most of the stamp's time; a cleared layer gives a stroke's
+  // pixels for nothing until a stroke has been there (docs/frame_cost.md, "The stamp's time, part by part").
+  // They are R11F_G11F_B10F, 4 bytes a pixel and 7 significant bits (6 in blue): a frame's light rounded once
+  // to them before it joins the trails keeps the steady light within 0.6% in red and green and 1.3% in blue
+  // at every Trail Fade and frame rate, the most where faint strokes fall on a pixel others lit a thousand
+  // times brighter in the same frame (a model of the card's rounding); the trails' half floats round the sum.
+  // resize gives them their size
+  const freshTexture = createLinearTexture(TEXTURE_UNITS.fresh)
+  const freshFrontTexture = createLinearTexture(TEXTURE_UNITS.freshFront)
+  const freshFramebuffer = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, freshFramebuffer)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, freshTexture, 0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  const freshBoth = createBoth(freshTexture, freshFrontTexture)
 
   // The traced disc's map: the equator seen from straight above it, the flows that lie in it drawn anew
   // whenever the flows are, its light in colour and its coverage in alpha. It gets its size the first time
@@ -1368,8 +1405,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (gl.canvas.width !== width) gl.canvas.width = width
     if (gl.canvas.height !== height) gl.canvas.height = height
 
-    // The scene texture, on the unit left active
+    // The scene texture, on the unit left active, and the layers a frame's strokes are laid into
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
+    for (const unit of [TEXTURE_UNITS.fresh, TEXTURE_UNITS.freshFront]) {
+      gl.activeTexture(gl.TEXTURE0 + unit)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R11F_G11F_B10F, width, height, 0, gl.RGB, gl.HALF_FLOAT, null)
+    }
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
 
     gl.viewport(0, 0, width, height)
     // The layers get their new size when they are next opened: the lines are drawn anew then, and the
@@ -1409,8 +1451,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     clearLayer(lines)
     sheetLaid = false
-    // The trails in front of the holes go too: unread until the next stepped frame opens their layer black
+    // The trails in front of the holes go too: unread until the next stepped frame opens their layer black.
+    // Black owes no fade
     frontScene.lit = false
+    trailOwed = 0
   }
 
   // A scene that starts over: the trails and the orbits' traces both go
@@ -1863,8 +1907,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.useProgram(program)
     setUniform2f(gl, u.resolution, width, height)
     setUniform1f(gl, u.pixelRatio, ratio)
-    // The background's light, linear as the trails' is, which it is added to
+    // The background's light, linear as the trails' is, which it is added to, and the trails' light for each
+    // unit they hold
     setUniform3f(gl, u.background, Math.pow(background[0] / 255, 2.2), Math.pow(background[1] / 255, 2.2), Math.pow(background[2] / 255, 2.2))
+    setUniform1f(gl, u.trailScale, 1 / trailCarried(trailOwed))
     const titleVisible = title.alpha > 0 && titleWidth > 0
     setUniform1f(gl, u.titleAlpha, titleVisible ? title.alpha : 0)
     if (titleVisible) {
@@ -2446,13 +2492,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       const rate = frame.fadeRate
       const lasted = frame.step.frameScale
       const kept = Math.exp(-rate * lasted)
-      const energy = frame.lightEnergy * (rate > 0 ? (1 - kept) / rate : lasted)
-      // 3D, while something can stand in front of the holes: the strokes in front go into their own scene
-      // texture, bound beside the scene's, so one fade and one draw of the strokes serve both. It fades
-      // toward black, the light it holds being added over the rest. A front that begins starts black; one
-      // that ends (3D eased out, the hole gone or behind the camera) draws nothing more into it, and its
-      // trails fade on as the scene's do until the brightest light a half float holds would be dark, when it
-      // is no longer read
+      // This frame's fade joins what the trails owe, and once that passes a halving they take all of it
+      const due = trailOwed + rate * lasted
+      const fades = due > OWED_MOST
+      trailOwed = fades ? 0 : due
+      // The light the frame's strokes lay, carried at the share the trails now hold their light at
+      const energy = frame.lightEnergy * (rate > 0 ? (1 - kept) / rate : lasted) * trailCarried(trailOwed)
+      // 3D, while something can stand in front of the holes: the strokes in front go into a layer of their own
+      // for the frame and so into their own scene texture, faded and added with the scene's in one draw. It
+      // fades toward black, the light it holds being added over the rest. A front that begins starts black; one that ends (3D eased out, the hole gone or
+      // behind the camera) draws nothing more into it, and its trails fade on as the scene's do until the
+      // brightest light the trails hold would be dark, when it is no longer read
       const frontAway = frame.step.frontAway
       const inFront = frontAway > 0
       frontSides = inFront
@@ -2463,18 +2513,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         frontLeft *= kept
         if (frontLeft * TRAIL_MOST < TRAIL_DARK) frontScene.lit = false
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, frontScene.lit ? sceneBoth : sceneFramebuffer)
-      if (kept < 1) {
-        // dst * (1 - share) - floor (fadeFragmentShaderSource); half floats are not clamped at 0
-        gl.useProgram(fadeProgram)
-        put2(gl, fadeUniforms.fade, 'share', 1 - kept, 'step', FADE_FLOOR)
-        gl.blendEquationSeparate(gl.FUNC_REVERSE_SUBTRACT, gl.FUNC_ADD)
-        gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-        gl.blendEquation(gl.FUNC_ADD)
-        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-      }
+      // The frame's strokes into their layers, cleared for the frame, then into the trails with the fade:
+      // src + dst * (1 - share) (fadeFragmentShaderSource), share and step 0 on a frame that owes on; half
+      // floats are not clamped at 0
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frontScene.lit ? freshBoth : freshFramebuffer)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clear(gl.COLOR_BUFFER_BIT)
       drawParticles(frame, energy)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frontScene.lit ? sceneBoth : sceneFramebuffer)
+      gl.useProgram(fadeProgram)
+      put2(gl, fadeUniforms.fade, 'share', fades ? 1 - Math.exp(-due) : 0, 'step', fades ? FADE_FLOOR : 0)
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       // The orbits' traces, the lattice and the flows share one layer of lines, and those in front of the
       // holes another
       const latticeShown = frame.lattice.brightness > 0
@@ -2765,7 +2816,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       width: 0, height: 0, scene: null, front: null, lines: null, frontLines: null, disc: null,
       frontLit: false, linesLit: false, frontLinesLit: false, discKept: false, field: null, traces: null, traceRoom: 0,
       rowStart: new Int32Array(TRACE_ROWS), rowSize: new Uint8Array(TRACE_ROWS), rowFlown: new Float64Array(TRACE_ROWS),
-      numbers: new Float64Array(16), bytes: 0
+      numbers: new Float64Array(17), bytes: 0
     }
     copy.width = width
     copy.height = height
@@ -2806,6 +2857,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     n[13] = orbitsShown ? 1 : 0
     n[14] = sheetLaid ? 1 : 0
     n[15] = frontLinesShown ? 1 : 0
+    n[16] = trailOwed
     copy.bytes = targetBytes(copy.scene) + targetBytes(copy.front) + targetBytes(copy.lines) + targetBytes(copy.frontLines) + targetBytes(copy.disc) +
       (copy.field.records?.bytes ?? 0) + (copy.field.ring ? RING_BINS * 2 * 2 : 0) + (copy.traces?.bytes ?? 0)
     return copy
@@ -2862,6 +2914,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     orbitsShown = n[13] === 1
     sheetLaid = n[14] === 1
     frontLinesShown = n[15] === 1
+    trailOwed = n[16]
     // What was sent up by a version is sent again: in another stretch of the film one version may stand for
     // another outline or table. The ring's energy is compared byte for byte and needs nothing
     shadowVersion = -1
@@ -2892,12 +2945,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const across = Math.max(1, Math.min(Math.round(w), width - left))
     const down = Math.max(1, Math.min(Math.round(h), height - top))
     const floats = new Float32Array(across * down * 4)
+    // What they hold is their light carried at a share of it (trailCarried)
+    const carried = trailCarried(trailOwed)
     const mean = (framebuffer: WebGLFramebuffer | null) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
       gl.readPixels(left, top, across, down, gl.RGBA, gl.FLOAT, floats)
       let sum = 0
       for (let i = 0; i < floats.length; i += 4) sum += floats[i] + floats[i + 1] + floats[i + 2]
-      return sum / (3 * across * down)
+      return sum / (3 * across * down * carried)
     }
     const behind = mean(sceneFramebuffer)
     const front = frontScene.lit ? mean(frontScene.framebuffer) : 0
@@ -2918,6 +2973,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteFramebuffer(sceneFramebuffer)
     gl.deleteFramebuffer(sceneBoth)
     gl.deleteFramebuffer(linesBoth)
+    gl.deleteFramebuffer(freshFramebuffer)
+    gl.deleteFramebuffer(freshBoth)
+    gl.deleteTexture(freshTexture)
+    gl.deleteTexture(freshFrontTexture)
     gl.deleteFramebuffer(discFramebuffer)
     gl.deleteTexture(discMap)
     gl.deleteFramebuffer(finishFrameBuffer)

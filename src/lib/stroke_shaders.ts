@@ -1,13 +1,14 @@
 // The strokes: the programs that fade the trails and stamp a particle's stroke, and what every stroke
 // program shares (the quad, its reach). A particle's stroke lays the light it gave off over the frame, added
-// to what the trails hold (particleFragmentShaderSource); the line programs (line_shaders.ts) draw their
+// to what the frame's strokes laid before it (particleFragmentShaderSource), and the fade adds the frame's
+// light to what the trails hold (fadeFragmentShaderSource); the line programs (line_shaders.ts) draw their
 // strokes by the same quad into the layers of lines, keeping the brighter of two (lineFragmentShaderSource),
 // and the sheet's (grid_shaders.ts), the photons' and Sheet Marks' by the same quad as well
 
 import { declareRows, type UniformRows } from './uniform_rows'
 
 // The fade's packed uniform (uniform_rows.ts): the share of the light a frame's fade takes, and the light it
-// takes besides
+// takes besides, both 0 on a frame that takes none
 export const FADE_ROWS = {
   fade: ['share', 'step']
 } as const satisfies UniformRows
@@ -75,16 +76,21 @@ export const fadeVertexShaderSource = MODERN_VERTEX + `
 export const fadeFragmentShaderSource = `#version 300 es
   precision highp float;
 
-  // The share of the light a frame's fade takes, and the light it takes besides: the trails hold light in
-  // half floats, linear light above black (the scene's layer and the layer in front of the black holes, bound
-  // beside it), and the renderer blends this as dst * (1 - share) - step (particle_renderer.ts, FADE_FLOOR)
+  // The frame's strokes, laid into layers cleared for the frame (behind the black holes and in front of
+  // them), added into the trails with the frame's fade: the trails hold light in half floats, linear light
+  // above black (the scene's layer and the layer in front of the holes, bound beside it), and the renderer
+  // blends this as src + dst * (1 - share), so a pixel keeps what it held less the share and the step, and
+  // gains the frame's light (particle_renderer.ts, FADE_FLOOR). A frame without a fade sends both as 0
+  uniform sampler2D u_fresh;
+  uniform sampler2D u_freshFront;
 ${declareRows(FADE_ROWS)}
   layout(location = 0) out vec4 behind;
   layout(location = 1) out vec4 before;
 
   void main () {
-    behind = vec4(vec3(u_fade_step), u_fade_share);
-    before = behind;
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    behind = vec4(texelFetch(u_fresh, at, 0).rgb - u_fade_step, u_fade_share);
+    before = vec4(texelFetch(u_freshFront, at, 0).rgb - u_fade_step, u_fade_share);
   }
 `
 

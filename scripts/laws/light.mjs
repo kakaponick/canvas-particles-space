@@ -70,33 +70,95 @@ export default function light ({ law }, m) {
     }
   })
 
-  // The light the renderer hands a frame's stroke and the share of the trails its fade takes, after `frames`
-  // frames of `frameScale` 60ths of a second each
-  const handed = (settings, frameScale, frames = 6) => {
+  // A pixel of the layer behind the holes that a particle of light 1 covers whole every frame, followed through
+  // the calls the scene makes on the stand-in, in their order, over `frames` frames of `frameScale` 60ths of a
+  // second each: a draw of the stamp adds the light it was handed to the frame's layer, a draw of the fade
+  // takes its share of what the pixel holds and its floor and adds the frame's layer, which the next frame
+  // starts empty, and the composite pass reads what the pixel holds times the trails' scale. A program is
+  // known by the uniform first sent while it was in use. The light the composite pass read at each frame, and
+  // the shares the fades took (a frame's draw of the fade that takes none adds the frame's light alone)
+  const followed = (settings, frameScale, frames) => {
     const calls = []
     const { scene, input } = sceneOf(m, settings, { calls })
-    for (let frame = 0; frame < frames; frame++) scene.advance(frameScale, frameScale / 60, input)
-    const last = (name, uniform) => calls.findLast(([called, args]) => called === name && args[0]?.name === uniform)?.[1]
-    return { energy: last('uniform1f', 'u_energy')?.[1], fade: last('uniform2f', 'u_fade')?.[1] }
+    const sent = new Map()
+    const programOf = new Map()
+    let program = null
+    let held = 0
+    let fresh = 0
+    let next = 0
+    const seen = []
+    const shares = []
+    for (let frame = 0; frame < frames; frame++) {
+      scene.advance(frameScale, frameScale / 60, input)
+      for (; next < calls.length; next++) {
+        const [name, args] = calls[next]
+        if (name === 'useProgram') {
+          program = args[0]
+        } else if (name.startsWith('uniform') && args[0]?.name) {
+          sent.set(args[0].name, args.slice(1))
+          if (!programOf.has(args[0].name)) programOf.set(args[0].name, program)
+        } else if (name === 'drawArrays' && program === programOf.get('u_fade')) {
+          const [share, floor] = sent.get('u_fade')
+          held = held * (1 - share) - floor + fresh
+          fresh = 0
+          if (share > 0) shares.push(share)
+        } else if (name === 'drawArraysInstanced' && program === programOf.get('u_energy') && (sent.get('u_side')?.[0] ?? 0) === 0) {
+          fresh += sent.get('u_energy')[0]
+        } else if (name === 'drawArrays' && program === programOf.get('u_trailScale')) {
+          seen.push(Math.max(held, 0) * sent.get('u_trailScale')[0])
+        }
+      }
+    }
+    return { seen, shares }
   }
   const RATES = [30, 60, 144, 240]
+  // Frames followed: at least 120 (two seconds at 30 a second, some twenty fades at the defaults), and enough
+  // for three fades at the slowest Trail Fade, each taken the frame the fade owed passes a halving
+  const framesFor = (trailIntensity, frameScale) =>
+    Math.max(120, 3 * (Math.floor(Math.LN2 / (-Math.log(Math.max(1 - trailIntensity, 0.01)) * frameScale)) + 1) + 1)
+  // What the floor the fades take besides their share (2^-24 a fade) makes of a pixel's light, against the
+  // least light followed, an eighth of a 60 Hz frame's at Light Energy 0.7
+  const FLOOR_SHARE = 1e-6
 
   law('The trails hold a light given off steadily at Light Energy / -ln(1 - Trail Fade) at any frame rate, Trail Fade 1 as 0.99', t => {
-    for (const [trailIntensity, lightEnergy] of [[0.15, 2], [0.03, 2], [0.5, 0.7], [1, 3]]) {
-      const held = lightEnergy / -Math.log(Math.max(1 - trailIntensity, 0.01))
-      for (const rate of RATES) {
-        // A light laid every frame and faded by the frame's share holds energy / share once it settles
-        const { energy, fade } = handed({ trailIntensity, lightEnergy }, 60 / rate)
-        t.within(`Trail Fade ${trailIntensity}, Light Energy ${lightEnergy}, at ${rate} a second`, energy / fade, held, 1e-9)
+    for (const [trailIntensity, lightEnergy] of [[0.15, 2], [0.03, 2], [0.01, 2], [0.5, 0.7], [1, 3]]) {
+      const rate = -Math.log(Math.max(1 - trailIntensity, 0.01))
+      const held = lightEnergy / rate
+      for (const perSecond of RATES) {
+        const frameScale = 60 / perSecond
+        const kept = Math.exp(-rate * frameScale)
+        const frames = framesFor(trailIntensity, frameScale)
+        const { seen, shares } = followed({ trailIntensity, lightEnergy }, frameScale, frames)
+        // A light laid every frame and faded by e^(-rate t) holds Light Energy / rate (1 - kept^n) after n
+        // frames, whose end is Light Energy / rate: the widest gap from that over every frame followed
+        let widest = 0
+        seen.forEach((light, at) => {
+          widest = Math.max(widest, Math.abs(light / (held * (1 - Math.pow(kept, at + 1))) - 1))
+        })
+        const where = `Trail Fade ${trailIntensity}, Light Energy ${lightEnergy}, at ${perSecond} a second`
+        t.is(`${where}: frames read`, seen.length, frames)
+        t.above(`${where}: fades drawn over them, more than two`, shares.length, 2)
+        t.below(`${where}: the widest gap from Light Energy / rate (1 - kept^n) over them`, widest, FLOOR_SHARE)
+      }
+    }
+  })
+
+  law('A fade takes half the trails\' light or more, so none of it rounds back to itself in half floats', t => {
+    for (const trailIntensity of [0.15, 0.03, 0.01, 0.5, 1]) {
+      for (const perSecond of RATES) {
+        const { shares } = followed({ trailIntensity, lightEnergy: 2 }, 60 / perSecond, framesFor(trailIntensity, 60 / perSecond))
+        const where = `Trail Fade ${trailIntensity} at ${perSecond} a second`
+        t.above(`${where}: fades drawn, more than two`, shares.length, 2)
+        t.above(`${where}: the least share a fade took, over half`, Math.min(...shares), 0.5)
       }
     }
   })
 
   law('With Trail Fade 0 nothing fades, and a second gives the trails Light Energy sixty times at any frame rate', t => {
-    for (const rate of RATES) {
-      const { energy, fade } = handed({ trailIntensity: 0, lightEnergy: 2 }, 60 / rate)
-      t.is(`at ${rate} a second, a fade drawn`, fade !== undefined, false)
-      t.within(`at ${rate} a second, the light a second lays`, energy * rate, 2 * 60, 1e-12)
+    for (const perSecond of RATES) {
+      const { seen, shares } = followed({ trailIntensity: 0, lightEnergy: 2 }, 60 / perSecond, perSecond)
+      t.is(`at ${perSecond} a second, fades drawn`, shares.length, 0)
+      t.within(`at ${perSecond} a second, the light a second lays`, seen[perSecond - 1], 2 * 60, 1e-12)
     }
   })
 }

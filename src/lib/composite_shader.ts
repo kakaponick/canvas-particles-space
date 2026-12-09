@@ -53,6 +53,7 @@ export const compositeFragmentShaderSource = `
 
   uniform sampler2D u_image;     // the particle scene: the trails' light in half floats, linear light above black
   uniform vec3 u_background;     // the background colour as linear light, which the trails' light adds to
+  uniform float u_trailScale;    // the trails' light for each unit they hold: one over the share of it they carry while they owe a fade (trailCarried in particle_renderer.ts)
   uniform sampler2D u_title;     // white alpha mask of the title
   uniform vec2 u_resolution;
   uniform float u_pixelRatio;
@@ -295,10 +296,10 @@ ${KNEE_GLSL}
 
   // The particle scene at a point of its layer: the trails' light added to the background's in linear light,
   // given as the screen's numbers through the gamma. A trail the fade left a hair under 0 holds none, and
-  // light past the most a half float holds is that most. Rays that leave the screen reflect off its edge
-  // instead of smearing the edge pixels
+  // what is past the most a half float holds is that most, before the share it is carried at is taken back.
+  // Rays that leave the screen reflect off its edge instead of smearing the edge pixels
   vec3 scene (vec2 layerPx) {
-    vec3 light = clamp(texture2D(u_image, 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0))).rgb, 0.0, 65504.0);
+    vec3 light = clamp(texture2D(u_image, 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0))).rgb, 0.0, 65504.0) * u_trailScale;
     return pow(u_background + light, vec3(1.0 / 2.2));
   }
 
@@ -314,7 +315,7 @@ ${KNEE_GLSL}
   // holes, as the screen's numbers, and, while there are any, the lines in front of them
   vec3 drawnInFront (vec2 layerPx) {
     vec2 at = 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0));
-    vec3 color = pow(clamp(texture2D(u_frontImage, at).rgb, 0.0, 65504.0), vec3(1.0 / 2.2));
+    vec3 color = pow(clamp(texture2D(u_frontImage, at).rgb, 0.0, 65504.0) * u_trailScale, vec3(1.0 / 2.2));
     if (u_front_lines > 0.0) color = max(color, texture2D(u_frontLines, at).rgb);
     return color;
   }

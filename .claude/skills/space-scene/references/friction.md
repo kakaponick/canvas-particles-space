@@ -207,6 +207,21 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   finer pieces there), which E13's report of 09.12.2026 brings.
 - Where: `stepSpace` in `src/lib/step_space.ts`, `FIELD_PIECE` in `src/lib/step_laws.ts`.
 
+### A law of the trails held at the default Trail Fade alone (2026-12-09)
+- Wanted / got: the fade's cost under F2's light that adds. A model of the card's rounding (each frame's
+  fade and stroke rounded to a half float) found F2's trails short of the steady light its law names, by
+  0.3% at the defaults and 6 to 27% at Trail Fade 0.01 on a 240 or 360 Hz display, which `pnpm test` (in
+  doubles) and `light.mjs` (at Trail Fade 0.15) had passed.
+- Cause: near its steady level a light's change in a frame is its share of a small fade, under half a step
+  of a half float's 10 bits there, which rounds back to itself; a law read in doubles has no rounding to
+  find, and the card's check ran one Trail Fade.
+- Now: the fade is owed and taken once it comes to a halving (`OWED_MOST`), and `scripts/laws/light.mjs`
+  holds every fade to a half or more at Trail Fade 0.01 to 1. Read a law of the trails on the card at the
+  ends of the knobs it reads too (`light.mjs --set '{"trailIntensity":0.02}' --rates 60,240`), and model a
+  rounding in Node before the card (a few lines that round to the format, as `glsl_run.mjs` rounds to 32
+  bits). Still missing: such a model of the trails' format among the laws.
+- Where: `src/lib/particle_renderer.ts` (`OWED_MOST`, `trailCarried`), `scripts/laws/light.mjs`, `scripts/light.mjs`.
+
 ### A past guessed from the code, four to sixteen orders short (2026-12-09)
 - Wanted / got: `gl_calls.mjs` run to its end on master. It never ended, whatever kept or hashed its calls;
   the brief guessed the past's draws of many steps (f28adfa), and the agent before guessed some ten million
@@ -483,6 +498,30 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   checkout of it (`git worktree add --detach`, `pnpm install --offline`); one spare worktree moved with
   `git checkout --detach <commit>` serves every commit after. Still missing: `step_hash.mjs --text <folder>`.
 - Where: `scripts/step_hash.mjs`.
+
+### Timing two builds' stamps by their own frames (2026-12-09)
+- Wanted / got: where F2's stamp and fade spend their time, against master's. `bench.mjs passes --readback 8`
+  had read F2's stamp 2.4 to 6 times master's at 24 000 particles; with the paused page stepped at 60 Hz from
+  one seed, every build drawing the same strokes, it was 1.77 times a stamp of master's kind (8 bits, the
+  brighter of two) at 24 000 and 1.46 at 100 000.
+- Cause: a frame the page draws lasts as long as the frame before took, and a stroke is as long as its
+  frame. Under the readback's stalls the slower build drew longer strokes, so the bench counted its
+  slowness twice. Telling the stamp's parts apart (the arithmetic, the format, the second target, the
+  quad) took a build per variant, and a build stands in the turn's queue each time.
+- Now: `bench.mjs passes --rate 60` steps the paused page at one rate from one seed (`space.step`, which a
+  build from before F2 lacks); variants of one build go into one throwaway build that reads them from a
+  global set before the page's scripts (`Page.addScriptToEvaluateOnNewDocument`, the variant in the address),
+  all timed in one turn.
+- Two readings there were the timer's, not the card's. An R11F_G11F_B10F layer first read negative times:
+  the one-pixel read asked for the type the buffer names, a packed one that the harness's arrays did not
+  take, so it failed and waited for nothing, and `pass_timer.js` read the same way; both read a float buffer
+  as RGBA and FLOAT now, which any one takes. And a pass drawn over again eight times times the eighth over
+  what the first seven left: strokes stamped into a layer cleared for the frame read as dear as into the
+  trails until the layer was cleared before each draw, and a light pass over the screen (the fade, the
+  layer's fold) read 100 to 1 300 µs by how busy the card's clock was kept. A whole step by the page's
+  clock, the card waited for by a fence before and after, says what the frame costs: `bench.mjs passes
+  --rate 60` adds it (docs/frame_cost.md, "The stamp's time, part by part").
+- Where: `scripts/bench.mjs` (`passes`, `--rate`), `scripts/pass_timer.js`.
 
 ### A compile pair whose every round read a difference the next pair did not (2026-12-09)
 - Wanted / got: whether the field's side, a test of twelve lines in `stepSpace`, costs the step's cold

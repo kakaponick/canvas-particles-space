@@ -610,7 +610,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     second = next
   }
   // How many frames back from frame `index` light still shows in it: the trails keep e^(-rate) of their light
-  // over each 60th of a second (trailRate in particle_renderer.ts), so the most light a half float holds is
+  // over each 60th of a second (trailRate in particle_renderer.ts), so the most light the trails hold is
   // dark after so many 60 Hz fades, all of them at Trail Fade 0, which never fades, and a frame holds a 60 Hz
   // fade for each 60th of a second of the scene it moves (the film's speed bends that). TAIL_MARGIN fades more
   // cover the first step of a stretch drawn again from that far back. Only the frames from there on make the

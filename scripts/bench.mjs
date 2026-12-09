@@ -4,7 +4,7 @@
 //
 //   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set '<json>']
 //   node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]
-//   node scripts/bench.mjs passes [<dist> ...] [--set '<json>' ...] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8 [--readback-passes composite,...]]
+//   node scripts/bench.mjs passes [<dist> ...] [--set '<json>' ...] [--ratio 1] [--seconds 5] [--rate 60] [--uniforms] [--readback 8 [--readback-passes composite,...]]
 //
 // --against <commit> measures that commit beside this checkout: it is checked out into a temporary
 // worktree (pnpm install --offline there, then pnpm build) and removed afterwards; this checkout is built
@@ -72,6 +72,19 @@
 // 3 read 6 ms, 12 less than 3). The step on such a card is step_pair.mjs's.
 // Several --set give passes several scenes, each build run in each in turn (passes a --set x --set y runs
 // a in x, then a in y, each run named by its scene's letter), so two scenes are timed in one turn.
+// A frame the page draws lasts as long as the frame before took, and the strokes are as long as the frame:
+// a build whose frames are slower lays longer strokes, so its stamp covers more pixels and reads dearer than
+// the same strokes cost (F2's stamp read 2.4 to 6 times master's at 24 000 particles, and 1.8 times a stamp
+// of master's kind at strokes of one length). --rate 60 steps the paused page at that rate from one seed
+// instead (window.space.step, which a build from before F2 does not have): it starts the scene of --set again
+// from seed 11, runs four seconds of it, and times --seconds of it a step at a time, each step a frame drawn,
+// so every build draws the same strokes; the timer's readback still stalls each step, and only the steps' own
+// length is fixed. Then as many steps more go in one call, no draw timed, the card waited for by a fence
+// before and after (pass_timer.js, wholeSteps): "a whole step" is that by the page's clock, the card's work
+// and the main thread's together, which the verdict adds. It is what the frame costs where the passes' reads
+// mislead: a pass drawn again reads what it costs over what its first draw left, so on the integrated card a
+// fade over the screen read 160 to 400 us a draw, while a whole step without three fades of four was 1.7 to
+// 3.1 ms shorter (docs/frame_cost.md, "The stamp's time, part by part").
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -107,6 +120,8 @@ for (let more = flag('--set'); more !== undefined; more = flag('--set')) scenes.
 // listed, and how many times the composite is drawn between two reads of a pixel (0: the card's clock)
 const ratio = Number(flag('--ratio') ?? 1)
 const seconds = Number(flag('--seconds') ?? 5)
+// passes: the frames a second the paused page is stepped at, from one seed (0: the page's own frames)
+const fixedRate = Math.max(Number(flag('--rate') ?? 0), 0)
 const uniforms = taken('--uniforms')
 const readback = Math.max(Math.round(Number(flag('--readback') ?? 0)), 0)
 // and the passes timed so, by the names pass_timer.js gives them
@@ -116,7 +131,7 @@ const [command, ...rest] = args
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const USAGE = 'node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set \'<json>\']\n' +
   'node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]\n' +
-  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\' ...] [--ratio 1] [--seconds 5] [--uniforms] [--readback 8 [--readback-passes composite,...]]'
+  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\' ...] [--ratio 1] [--seconds 5] [--rate 60] [--uniforms] [--readback 8 [--readback-passes composite,...]]'
 
 // The temporary folder by its long name: git records a worktree's path as given, and Windows hands out
 // the short form (KAKAPO~1) that git then cannot match
@@ -322,6 +337,27 @@ async function firstFrame (evaluate, label) {
   throw new Error(`${label} drew no frame in ${FIRST_FRAME_MS / 1000} s: its programs did not compile, or the page did not start`)
 }
 
+// --rate: the scene started again from this seed, run this many seconds before it is timed, and handed to the
+// page so many steps a call while it runs
+const STEP_SEED = 11
+const STEP_WARM_SECONDS = 4
+const STEP_CHUNK = 120
+
+// Steps the paused page at --rate from STEP_SEED, then times --seconds of it a step a call, each step drawn,
+// and as many steps more in one call by the page's clock (pass_timer.js, wholeSteps): the microseconds of a
+// whole step
+async function stepFixed (evaluate, label) {
+  const step = (count, options) => evaluate(`(() => { try { return window.space.step(${count}, ${JSON.stringify(options)}).steps } catch (error) { return 'refused: ' + error.message } })()`)
+  const first = await step(1, { rate: fixedRate, seed: STEP_SEED })
+  if (!(first > 0)) throw new Error(`${label} cannot step at a fixed rate (${first}): --rate needs a build whose agent API has space.step`)
+  const warm = Math.round(STEP_WARM_SECONDS * fixedRate)
+  for (let done = 1; done < warm; done += STEP_CHUNK) await step(Math.min(STEP_CHUNK, warm - done), { rate: fixedRate })
+  await evaluate('window.passTimer.reset()')
+  const timed = Math.max(1, Math.round(seconds * fixedRate))
+  for (let done = 0; done < timed; done++) await step(1, { rate: fixedRate })
+  return evaluate(`window.passTimer.wholeSteps(${timed}, ${JSON.stringify({ rate: fixedRate })})`)
+}
+
 // builds: [{ label, dist }]
 async function passes (builds) {
   for (const { dist } of builds) {
@@ -336,6 +372,7 @@ async function passes (builds) {
     const timer = fs.readFileSync(path.join(root, 'scripts', 'pass_timer.js'), 'utf8')
     await send('Page.addScriptToEvaluateOnNewDocument', { source: readback > 0 ? `window.passTimerReadback = ${readback};\nwindow.passTimerReadbackPasses = ${JSON.stringify(readbackPasses)};\n${timer}` : timer })
     const sums = []
+    const wholes = []
     const letter = at => String.fromCharCode(97 + at)
     const runs = builds.flatMap((build, index) => scenes.map((settings, at) => ({ index, settings, label: scenes.length > 1 ? `${build.label} [${letter(at)}]` : build.label })))
     if (scenes.length > 1) scenes.forEach((settings, at) => console.log(`[${letter(at)}] ${settings ?? 'the defaults'}`))
@@ -350,8 +387,12 @@ async function passes (builds) {
       await sleep(7000)
       if (settings !== undefined) await setScene(evaluate, label, settings)
       await sleep(SETTLE_MS)
-      await evaluate('window.passTimer.reset()')
-      await sleep(seconds * 1000)
+      let whole = 0
+      if (fixedRate > 0) whole = await stepFixed(evaluate, label)
+      else {
+        await evaluate('window.passTimer.reset()')
+        await sleep(seconds * 1000)
+      }
       const read = JSON.parse(await evaluate('window.passTimer.read()'))
       if (!read.timer) throw new Error(`this browser, on ${card}, gives no EXT_disjoint_timer_query_webgl2: the card's clock cannot be read`)
       const canvas = await evaluate('(() => { const canvas = document.querySelector("canvas"); return canvas.width + "x" + canvas.height })()')
@@ -362,8 +403,10 @@ async function passes (builds) {
       const perFrame = pass => pass.answered > 0 ? pass.nanoseconds / pass.answered * pass.draws / frames / 1000 : 0
       const sum = rows.reduce((total, [, pass]) => total + perFrame(pass), 0)
       sums.push(`${label} ${sum.toFixed(1)}`)
+      if (whole > 0) wholes.push(`${label} ${whole.toFixed(0)}`)
       const how = read.readback > 0 ? `${readbackPasses.join(', ')} alone timed by reading back, ${read.readback} draws after one` : `${sum.toFixed(1)} us a frame in draws`
-      console.log(`${label}  ${canvas} on ${card}, ${(frames / seconds).toFixed(0)} frames drawn a second, ${how}${read.jumps > 0 ? `; the card's clock jumped ${read.jumps} times, run again` : ''}`)
+      const pace = fixedRate > 0 ? `${frames} steps of 1/${fixedRate} s from seed ${STEP_SEED}, a whole step ${whole.toFixed(0)} us by the page's clock` : `${(frames / seconds).toFixed(0)} frames drawn a second`
+      console.log(`${label}  ${canvas} on ${card}, ${pace}, ${how}${read.jumps > 0 ? `; the card's clock jumped ${read.jumps} times, run again` : ''}`)
       for (const [name, pass] of rows.sort((a, b) => perFrame(b[1]) - perFrame(a[1]))) {
         const time = read.readback > 0 && pass.answered === 0 ? 'untimed'.padStart(11) : `${perFrame(pass).toFixed(1).padStart(8)} us`
         console.log(`  ${time}  ${name}  (${(pass.draws / frames).toFixed(2)} a frame, ${(pass.size / pass.draws).toFixed(0)} each)`)
@@ -378,7 +421,7 @@ async function passes (builds) {
         for (const [name, rate] of sent) console.log(`  ${rate.toFixed(2).padStart(8)}  ${name}`)
       }
     }
-    console.log(`VERDICT timed: ${sums.join(', ')} us a frame on the graphics card`)
+    console.log(`VERDICT timed: ${sums.join(', ')} us a frame on the graphics card${wholes.length > 0 ? `; a whole step by the page's clock: ${wholes.join(', ')} us` : ''}`)
   } finally {
     await close()
     for (const server of servers) server.close()

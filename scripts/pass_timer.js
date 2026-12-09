@@ -15,7 +15,7 @@
   const P = WebGL2RenderingContext.prototype
   const readback = Math.max(Math.round(Number(window.passTimerReadback) || 0), 0)
   const readbackPasses = new Set(window.passTimerReadbackPasses ?? ['composite'])
-  const pixel = { bytes: new Uint8Array(4), halves: new Uint16Array(4), floats: new Float32Array(4) }
+  const pixel = { bytes: new Uint8Array(4), floats: new Float32Array(4) }
   // A pass is known by a word only its program's shaders hold; one that matches none is named by its number
   // and its first attribute
   const PASSES = [
@@ -47,6 +47,9 @@
   let ext
   let context = null
   let timing = false
+  // While held, draws are made and neither timed nor counted (whole steps, below); the context last drawn on
+  let held = false
+  let drawnOn = null
   const idle = []
   let waiting = []
   let passes = {}
@@ -98,16 +101,18 @@
     return state.framebuffer && twoTargets.has(state.framebuffer) ? name + ', 2 targets' : name
   }
 
-  // Waits for everything the card was given: a read of one pixel of the frame buffer bound, in the format
-  // and type that buffer is read in (a float layer is not read as bytes)
+  // Waits for everything the card was given: a read of one pixel of the frame buffer bound, a byte buffer's
+  // as bytes and a float buffer's of any format as RGBA and FLOAT, which every one takes. An R11F_G11F_B10F
+  // buffer names a packed type of its own, which none of these arrays takes: read in it, the read failed and
+  // waited for nothing
   function waitForCard (gl) {
-    const type = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE)
-    const into = type === gl.FLOAT ? pixel.floats : type === gl.HALF_FLOAT ? pixel.halves : pixel.bytes
-    gl.readPixels(0, 0, 1, 1, gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT), type, into)
+    if (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.UNSIGNED_BYTE) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel.bytes)
+    else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel.floats)
   }
 
   // A draw timed by reading back (--readback): the passes named, wherever they draw
   function readTimed (gl, size, draw) {
+    if (held) return draw()
     const name = passName()
     const pass = passes[name] ?? (passes[name] = { nanoseconds: 0, answered: 0, draws: 0, size: 0 })
     pass.draws++
@@ -130,7 +135,9 @@
   }
 
   function timed (gl, size, draw) {
+    drawnOn = gl
     if (readback > 0) return readTimed(gl, size, draw)
+    if (held) return draw()
     if (ext === undefined) ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
     context = gl
     if (!ext || timing) return draw()
@@ -210,6 +217,29 @@
     // timer: whether the card's clock can be read; jumps: how often it lost its place (a run with any is void)
     read () {
       return JSON.stringify({ timer: Boolean(ext) || readback > 0, readback, ticks, jumps, passes, uniforms })
+    },
+    // Microseconds a step of `count` steps of the paused page (window.space.step with `options`) take by the
+    // page's clock, made in one call with no draw timed, the card waited for by a fence before and after: the
+    // card's work and the main thread's together, every pass of the step counted as it is in a frame. A
+    // fence's answer comes between two tasks, so the wait looks again after each
+    async wholeSteps (count, options) {
+      const gl = drawnOn
+      const settle = async () => {
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+        gl.flush()
+        while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise(resolve => setTimeout(resolve, 0))
+        gl.deleteSync(fence)
+      }
+      held = true
+      try {
+        await settle()
+        const start = performance.now()
+        window.space.step(count, options)
+        await settle()
+        return (performance.now() - start) * 1000 / count
+      } finally {
+        held = false
+      }
     }
   }
 })()
