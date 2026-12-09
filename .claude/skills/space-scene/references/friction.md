@@ -194,6 +194,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### A blast's dust given its depth along the bent ray (2026-12-09)
+- Wanted / got: F11 of docs/physics_plan, the dust "in the plane of the hole" given its depth along the
+  bent ray; the composite reads the dust on the lens's sky instead (`samplePx`, directions seen from the
+  hole, stereographic), and the lens's camera stands 5.24 r_s from the hole at the default Einstein Radius,
+  where a pixel 10 radii out looks 134° away from the hole and its ray never crosses the hole's plane.
+- Cause: the lens's camera is placed by Einstein Radius (`cameraFor`), not by the frame (D2), and the
+  package's text described the dust's place from the picture, not from the code.
+- Now: before a law is given a place along a ray of the lens, find where the lens's camera stands
+  (`cameraFor(lensingRadius)`, 1 / u in r_s) and where the pixel looks from there (θ = 2 atan(ρ / traceScale)).
+  F11 now waits for D2 and says so. Delete this entry when D2 lands.
+- Where: `BLAST_FRONT_MAIN` in `src/lib/composite_show.ts`, `LENS_MAIN` in `composite_lens.ts`,
+  `cameraFor` in `lens_trace.ts`; docs/physics_plan/f_light.md, F11.
+
 ### The traced disc drew nothing, on the page and in films (2026-12-09)
 - Wanted / got: the ends of Disc Doppler, Disc Beaming and Disc Tint, swept on the Traced Disc preset. Every
   still was black but the ring, at every value and with the lens's reach cut, and the preset drew the same
