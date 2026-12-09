@@ -1008,7 +1008,7 @@ grows the planet with it). A said look: no warm-up.
   field falls to it as to a hole. At 0 it is a planet, which weighs nothing beside a hole its size: the
   Lensed Grid stands straight behind it, the field flies straight past and ends only where it meets the
   surface, the orbiting stars drift off, the sheet lies flat. Between them: the Einstein ring is the one
-  the rays of that mass draw (the hole's narrowed by the root of the mass from far away; 0.43 of it at a
+  the rays of that mass draw (the hole's narrowed by the root of the mass from far away; 0.47 of it at a
   quarter of the mass from the default camera), the pull and the clocks' slowing go by the mass, and the
   well is the one a hole that many times smaller dents, so under a light planet a dish that reads takes
   `gridDepth` raised (a stand-in, as section 1's table says). `lensingEnabled` false is no longer the
@@ -1345,10 +1345,11 @@ particles alone barely show them. The plane's precession needs a spin on either 
   times over. The plane carries the waves, the oval and the merged hole's spin with it, and the main
   hole's turned spin turns its equator, so the sheet and the flows that follow the spin turn too. 0 stops
   the turn where it stands.
-- The second hole's lens is as strong as its mass, a point mass's: at the main hole's depth its Einstein
-  ring is the main one's times the square root of `companionSize` (half at 0.25, 1.41 times at 2), so in
-  its own shadow's radii it is the main ring over that root: a small second hole has a wide ring for its
-  shadow (6.6 of its radii at Size 0.25 round the default hole), a heavy one a ring near its shadow's edge.
+- The second hole's lens is as strong as its mass, its Einstein ring the ray's from where it stands: far
+  off, the main one's times the square root of `companionSize`, and less for a lighter hole near the camera
+  (0.468 of the main ring at Size 0.25 and one distance round the default hole, where the root gives 0.5).
+  In its own shadow's radii a small second hole has a wide ring (6.2 at Size 0.25 round the default hole,
+  the main one 3.3), a heavy one a ring nearer its shadow's edge.
 - `companionLensCore` lower folds the sky tighter round the second shadow.
 - Two horizons take more of the flight than one, so over a long approach the field thins. Lower
   `gravityStrength`, or `horizonScale`, when the picture needs the particles.
@@ -1736,10 +1737,19 @@ Gate: `gridSky` above 0, with the lens on to see it bent; `gridSkyPull` above 0 
   `lensingAbsorption` 0 leave nothing else lit. A circle fitted to the lit pixels away from the line gives
   the radius to a fifth of a pixel. Stand each hole in the middle of a cell (the lines across are 40% of
   the short side apart, one through the frame's middle): a line across that passes beside a hole draws a
-  second loop on its ring.
+  second loop on its ring. The default hole's ring (285 pixels) is wider than half a cell (216), so a line
+  across always passes near it: stand the hole on the line through the frame's middle (`blackHoleX` moves
+  it there), where that line images as the ring itself, and read the ring by azimuth, as below.
 - The lens sees the default hole from 28.9 Schwarzschild radii, the scene's own camera; a hole as large
-  as the frame from as near as 2, where it magnifies the whole sky round the hole, and a second hole's
-  ring with it (B1 of docs/physics_plan.md has not read that picture since).
+  as the frame from as near as 2, where it magnifies the whole sky round the hole. A second hole is seen
+  from where it stands, and its ring is the ray's from there: near a hole no point mass's, so a hole a
+  quarter as heavy beside the default one has a ring 0.468 of the first at one distance, not 0.5. Each
+  hole's lens stretches the sky across the line behind the other, so on a still the second ring stands
+  wider than it is handed (1.12 times, 648 pixels from the default hole on the camera's axis), and the
+  first a little: read a ring along each degree of azimuth where one lit line lies near it, and take the
+  other hole's stretch out, the second hole's point mass E^2 / r^2 and the main hole's tan(beta) / tan(psi)
+  from its traced rays, before comparing a ring with what the scene hands. Done so on
+  10.12.2026 (B1), each ring stood within 0.2% of its number.
 - `gridSkyPull` draws the grid in towards the hole, the classic picture of space pulled in by a mass:
   lines above the hole sag to it, lines beside it bow in, cells crowd into a haze round the shadow. The lens
   bends the grid outward on top of it, so with `lensingEnabled` false the pull shows alone, the picture of

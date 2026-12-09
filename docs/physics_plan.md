@@ -72,9 +72,8 @@ no still.
   them: nature is Wobble Pitch 1 and Wobble Length 1, against the defaults 0.28 and 5.1 (Q1, E8).
 - The registry's closing list counts `particleBeam` 3 among the defaults that are real. A surface's
   brightness goes as g^4, as the disc's knob has it (F1).
-- `light 2.6` is settled in the number: the second hole's ring comes of its mass (`einsteinRing`;
-  `docs/scene.md`, "Its lens is as strong as its mass"). B1 holds what is left, the picture under the
-  default lens.
+- `light 2.6` is settled: the second hole's ring is the ray's from where it stands, near a hole too (B1;
+  `docs/scene.md`, "Its ring is the ray's from where it stands").
 - The costs the sources guess ("+0.1 to 0.3 ms", "hundreds of steps a pixel") were not measured.
 
 ## The operator's decisions
@@ -201,8 +200,8 @@ its date, by whoever receives it.
   hole's distance is the field's r_s (the flat shadow over `SHADOW_RADII`) at the frame's distance, and the
   shadow is drawn where a static camera there sees it, 1.4% inside the projection of `SHADOW_RADII` r_s round
   the default hole: nature's, in place of a distance solved to keep the shadow at Size, which would give the
-  lens an r_s of its own. The second hole's ring keeps the far field's law through the main hole's traced
-  ring; what it is near a hole stays B1's.
+  lens an r_s of its own. The second hole's ring kept the far field's law until B1 (10.12.2026) gave it
+  the ray's from where it stands.
 - 10.12.2026, taken as recommended under the operator's standing word: the merger's kick (E8) takes its direction
   in the orbit's plane and the superkick's phase from the line at the peak, which Lousto, Zlochower, Dotti and
   Volonteri's fit leaves open. Its yes, with its three facts, stands over `kickPair`; E15 brings
@@ -241,7 +240,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`b_errors.md`** | | | |
-| B1 | The second hole's ring on the picture, under the default lens | | `scene.ts`, `lens_trace.ts` |
 | B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | **`c_registry.md`** | | | |

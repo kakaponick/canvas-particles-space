@@ -106,29 +106,23 @@ export function cameraAt (rs: number, focal: number) {
 }
 
 // The Einstein ring in shadow radii for a camera at 1 / u, as ringRatio, worked out again only when u
-// changes: a camera that stands still costs nothing
-let ratioU = NaN
-let ratioAtU = 1
-export function einsteinRatioAt (u: number) {
-  if (u !== ratioU) {
-    ratioU = u
-    ratioAtU = ringRatio(u)
+// changes: a camera that stands still costs nothing. One for each hole the scene sees: a second hole that
+// moves in depth works its ring out again each frame, some 17 microseconds
+export function createRingRatio () {
+  let at = NaN
+  let ratio = 1
+  return (u: number) => {
+    if (u !== at) {
+      at = u
+      ratio = ringRatio(u)
+    }
+    return ratio
   }
-  return ratioAtU
 }
+export const einsteinRatioAt = createRingRatio()
 
 // The Einstein ring a frame's lens draws, in its shadow's radii: what a film reads as "einsteinRadius" and
 // measure() as lens.einstein. 0 while there is no shadow
 export function einsteinRadius (frame: { einstein: number, horizon: number }) {
   return frame.horizon > 0 ? frame.einstein / frame.horizon : 0
-}
-
-// A point mass's Einstein ring on the screen, in pixels, from its shadow's radius there. A ray passing b from
-// a mass is bent by 2 r_s / b, so from D away its ring's angle is sqrt(2 r_s / D) and its shadow's
-// CRITICAL_IMPACT r_s / D: both come of the mass over the distance, and on one screen the ring's radius
-// squared is the shadow's radius times a length that is the same for every hole that camera sees
-// (2 F / CRITICAL_IMPACT at a focal length of F pixels). `lens` is that length. A hole a quarter as heavy
-// at the same depth has a ring half as wide
-export function einsteinRing (shadow: number, lens: number) {
-  return Math.sqrt(shadow * lens)
 }

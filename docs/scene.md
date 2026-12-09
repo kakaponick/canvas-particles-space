@@ -1069,27 +1069,26 @@ Gated:
 
 - The field's step takes the companion's capture and pull in one block behind `s_companionRadius`; its lens, shadow, ring and spiral wave sit behind `u_companion_radius` and `u_pairWave_stretch`, and the sheet takes its second well and wave from uniforms.
 
-### Its lens is as strong as its mass
+### Its ring is the ray's from where it stands
 
-The second hole's lens is a point mass's (`companionBend`): a ray seen r from it is moved in by E^2 / r, E its Einstein ring on the screen, which comes of its mass and its distance by the law the main hole's comes of (`einsteinRing` in `src/lib/lens_trace.ts`).
+The second hole is seen from where it stands, as the main one is (B1, 10.12.2026): the frame draws its r_s at its own depth, so the camera stands that many focal lengths of its r_s away, farther by the slant of its direction off the camera's axis (`companionU` in `advance`), and its Einstein ring is the ray's from there, the inward ray that comes out straight behind it (`ringRatio` in `src/lib/lens_trace.ts`, the main hole's own law), worked out again only when that distance moves (`createRingRatio`, some 17 microseconds). Its shadow's outline (`updateShadowShape`) and its horizon grid are seen from the same distance.
 
-- A ray passing b from a mass is bent by 2 r_s / b, so from D away a hole's ring has the angle sqrt(2 r_s / D) and its shadow `CRITICAL_IMPACT` r_s / D. Both come of the mass over the distance: on one screen every hole's ring squared is its shadow's radius there times one length, 2 F / `CRITICAL_IMPACT` for a camera of focal length F pixels.
-- Where the two stand at one depth the second ring is the main one's times the square root of its Size, 0.50 at Size 0.25. In its own projected shadow's radii a lighter hole's ring is the wider by that root, and nearer the camera a hole's ring grows as the root of its projected shadow's.
-- The law is the far field's. The scene's camera sees the default hole from 28.9 r_s, and from 2 r_s a hole as large as the frame, where the ring of a hole a quarter as heavy is no longer half the first by the ray followed directly (B1).
+- Far off, a ring's angle is sqrt(2 r_s / D), the point mass's, and a hole a quarter as heavy at the same distance has a ring half the first's. Near a hole it is no point mass's: from the scene's 28.9 r_s round the default hole such a hole's ring is 0.468 of the first, from 5.2 r_s 0.375, and from the nearest camera, 2 r_s, 0.097, where the first ring stands 82 degrees off its hole.
+- The composite draws the second hole round on the picture, its shadow as wide as the frame projects a sphere across its direction (`CRITICAL_IMPACT` r_s at its depth), and its ring the same way: F tan(angle) times the slant, so its ring stays the same number of its shadow's radii wherever it stands on the picture. The main hole's ring is handed on the plane square to its direction, where the composite measures it (`seenFromHole`).
+- The composite bends the light round it as a point mass does (`companionBend`): a ray seen r from it is moved in by E^2 / r on top of the main hole's lens, E its ring on the picture. That puts the ring where the ray's is; near the shadow, and beyond the ring where the bend's next term counts, it is the point mass's.
 
 Reads:
 
-- `advance` hands both rings by one length (`lensLength`): the main hole's ring as the camera sees it, squared over its projected shadow (`holeProjected`, `SHADOW_RADII` r_s at its distance), and the far field's 2 F / `CRITICAL_IMPACT` once the camera has flown past it. The second hole's shadow is drawn as the frame projects it.
+- The second hole's shadow is drawn as the frame projects it, `CRITICAL_IMPACT` r_s at its depth, round: not where a static camera there sees it, as the main one's is (0.4% wider round a hole a quarter as heavy beside the default one), and not stretched away from the frame's middle as a perspective camera draws a sphere off its axis.
 
 Changes with it:
 
-- Front Reach counts the nearer hole's own rings: `advance` hands the step the reach in that hole's shadow's radii (`frontReach`), by the same function.
+- Front Reach counts the nearer hole's own rings: `advance` hands the step the reach in that hole's shadow's radii (`frontReach`), the second hole's ring over its drawn shadow.
 
 Checked:
 
-- `pnpm test` holds the rings `advance` hands the composite pass (`scripts/laws/pair.mjs`, the scene run on a stand-in for the graphics context): the second over the first is 0.5, 0.707, 1 and 1.414 at Size 0.25, 0.5, 1 and 2 at one depth, 0.5 with 3D off, with the camera nearer, with the lens half formed and round a hole of Size 2, and at two depths the rings' squares go as the projected shadows' radii. Front Reach is twice the nearer hole's ring there.
-- It holds `einsteinRing` against the ring of the ray followed directly (`scripts/laws/rays.mjs`): within 0.16% from 100 000 r_s, 0.52% from 10 000 and 1.65% from 1000, the bend's next term. What the scene's camera sees from 28.9 r_s and from 2 it prints as waiting for B1.
-- No check of `pnpm test` holds what the composite does with the ring it is handed (`companionBend`): that is a picture. On two tracer stills at 1080p (knobs.md, "The lensed grid"), taken while the lens had a camera of its own (before D2), the second ring measured 0.502 of the first at Size 0.25 with that camera 109 r_s away, and 0.528 with it 5.2 r_s away, where the main lens drew the sky 1.12 times as far from its hole and the ring 1.06 times as wide. Not read again since.
+- `pnpm test` holds the rings `advance` hands the composite pass against the ray followed directly from where each hole stands (`scripts/laws/pair.mjs`, the scene run on a stand-in for the graphics context), to a hundred-thousandth, at Size 0.25, 0.5, 1 and 2 at one depth, with 3D off, with the camera nearer, with the lens half formed, round a hole of Size 2 and at two depths; two equal holes either side of the axis have one ring. Front Reach is twice the nearer hole's ring there. `scripts/laws/rays.mjs` holds `ringRatio` against the ray followed directly from 2 r_s to 100 000.
+- On tracer stills at 1080p (knobs.md, "The lensed grid"), the main hole on the camera's axis and the second 648 pixels off it, each ring measured along each degree where no other line crosses it, with the other hole's stretch across the line taken out (the second hole's point mass, and the main hole's tan(beta) / tan(psi) from its traced rays): the second ring is 0.5114 of the first at Size 0.25, where the law hands 0.5118 (-0.08%), 0.7430 at Size 0.5 for 0.7420, and 1.0921 at Size 1 round a hole of Size 4% for 1.0901; each ring within 0.2% of what it is handed. Raw, the second ring stands 1.12 times as wide, the main hole's lens stretching the sky across the line there.
 
 ### The merger
 

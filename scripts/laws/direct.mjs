@@ -92,6 +92,32 @@ export function sweepFrom (u, theta) {
   return NaN
 }
 
+// The angle from the hole, found by halving, below which `within` holds of the ray's sweep, as F tan(angle) on
+// the plane square to the hole's direction for a focal length F of 1
+function halved (u, within) {
+  let lo = 0
+  let hi = 0.5 * Math.PI
+  for (let i = 0; i < 50; i++) {
+    const mid = 0.5 * (lo + hi)
+    if (within(sweepFrom(u, mid))) lo = mid
+    else hi = mid
+  }
+  return Math.tan(0.5 * (lo + hi))
+}
+
+/** The shadow's radius a camera at 1 / `u` sees, over its focal length: inside it every ray falls in. */
+export function shadowThrough (u) {
+  return halved(u, sweep => sweep === Infinity)
+}
+
+/**
+ * The Einstein ring's radius a camera at 1 / `u` sees, over its focal length: the inward ray that comes from
+ * straight behind the hole, half a turn round it.
+ */
+export function ringThrough (u) {
+  return halved(u, sweep => sweep > Math.PI)
+}
+
 // A ray past a hole that spins (Kerr), in Boyer-Lindquist's coordinates with M = 1 and the photon's energy
 // 1. It keeps lambda, its angular momentum about the spin's axis, and eta, Carter's constant. In Mino time
 // (d gamma = d affine / Sigma) the radius and the polar angle part: with u = 1 / r,

@@ -38,7 +38,7 @@ import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, s
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, kickOrbiters, stepOrbiters } from './orbiters'
 import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
-import { CLOSEST_CAMERA, cameraAt, einsteinRadius, einsteinRatioAt, einsteinRing, shadowAngle, shadowSeen } from './lens_trace'
+import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowAngle, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
 import { lastOrbit } from './kerr_orbit'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
@@ -423,8 +423,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const orbitTuning = createOrbitTuning()
   const pair = createPair()
   const shadowShape = createShadowShape()
-  // The outline of the second hole's shadow, for its own spin
+  // The outline of the second hole's shadow, for its own spin, and its Einstein ring from where it stands
   const companionShape = createShadowShape()
+  const companionRatioAt = createRingRatio()
   // How far a neutron star's field leans from the normal at its surface, which its heat goes by
   // (star_surface.ts), filled from its magnetosphere when it is twisted (updateStarLean)
   const starLean = createStarLean()
@@ -1820,8 +1821,21 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const lensU = massCamera(cameraU, massShare)
     const bodyRatio = massEinstein(einsteinRatio, massShare, cameraU)
     updateShadowShape(shadowShape, spin, spinTilt, cameraU)
-    // The second hole is seen from the same place, a lighter hole by its share of the mass
-    updateShadowShape(companionShape, companionSpin, companionSpinTilt, Math.min(cameraU * pair.companion / pair.growth, 1 / CLOSEST_CAMERA))
+    // The second hole is seen from where it stands, as the main one is: the frame draws its r_s
+    // companionRadius / CRITICAL_IMPACT pixels long at the pivot's depth and companionScale of that where it
+    // stands, a hole of its own mass at its own distance, the slant of its direction off the camera's axis
+    // making it farther than its depth (B1, 10.12.2026). Its outline and its Einstein ring are the rays' from
+    // there, as the main hole's are. A ring is no point mass's near a hole: from 28.9 r_s a hole a quarter as
+    // heavy beside the default one has a ring 0.468 of the first, not the far field's 0.5. The composite draws
+    // it round on the picture, its shadow as wide as the frame projects a sphere across its direction, F
+    // tan(angle) times the slant, and its ring is handed the same way
+    const companionHere = companionRadius > 0 && companionScale > 0
+    const companionSlantX = (settings.companionX - settings.vanishX) / settings.focal
+    const companionSlantY = (settings.companionY - settings.vanishY) / settings.focal
+    const companionSlant = Math.sqrt(1 + companionSlantX * companionSlantX + companionSlantY * companionSlantY)
+    const companionU = companionHere ? cameraAt(companionRadius * companionScale / CRITICAL_IMPACT / companionSlant, settings.focal) : FAR_CAMERA
+    const companionRingPx = companionHere ? companionSlant * settings.focal * shadowSeen(companionU) * companionRatioAt(companionU) : 0
+    updateShadowShape(companionShape, companionSpin, companionSpinTilt, companionU)
     // The pull near the horizon, matter born in orbit and the light of a particle's own motion
     // (field_step.ts). Matter in orbit is made anew past its band three times over, past the flight's reach
     // and past a second hole's orbit round the main one, all in the main hole's radii
@@ -1917,14 +1931,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.companionSeen = secondBefore ? companionRadius * companionScale : 0
     settings.holeFront = frontAway > 0 ? holeAway * settings.focal / pivot : 0
     settings.companionFront = secondBefore ? companionAway * settings.focal / pivot : 0
-    // Each hole's Einstein ring comes of its shadow's radius as the frame projects it (CRITICAL_IMPACT r_s at its
-    // distance) by one length (einsteinRing): a point mass's ring squared goes as its mass over its distance
-    // from the camera, as that projection does. The length is the main hole's ring as the camera sees it,
-    // squared over its projection, and the far field's
-    // 2 F / CRITICAL_IMPACT at a focal length of F once the camera has flown past it. So the second hole's lens
-    // is as strong as its mass: where the two stand at one depth its ring is the main one's times the square
-    // root of its size. It is the far field's law; what it makes of a ring near a hole is B1's
-    const lensLength = holeSeen ? (shadowSeenPx * einsteinRatio) ** 2 / (horizon * holeScale) : 2 * settings.focal / CRITICAL_IMPACT
     // What stands between the two is the nearer hole's alone to bend, as far over the picture as its lens
     // moves things: Front Reach of its Einstein rings, or Bare Reach of its shadow's radii while there is no
     // lens, whichever is wider, and it lets go by Front Let Go times that. The step takes the reach in the
@@ -1932,7 +1938,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const lensOn = state.lensingEnabled && einsteinRatio > 0
     const bareReach = Math.max(state.threeDFrontReachBare, 0.01)
     const nearerSeen = secondBefore && companionAway < holeAway ? companionRadius * companionScale : 0
-    const nearerRing = nearerSeen > 0 ? einsteinRing(nearerSeen, lensLength) / nearerSeen : bodyRatio
+    const nearerRing = nearerSeen > 0 ? companionRingPx / nearerSeen : bodyRatio
     settings.frontReach = lensOn ? Math.max(state.threeDFrontReach * nearerRing, bareReach) : bareReach
     settings.frontLetGo = Math.max(state.threeDFrontLetGo, 1.01)
     // Front Curve bends the thin lens's share across Front Depth; a spinning hole's outline is what hides
@@ -2400,7 +2406,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The shadow where the camera sees it (shadowSeenPx above), on the plane square to the hole's direction
     composite.horizon = shadowSeenPx
     composite.holeProjected = holeSeen ? horizon * holeScale : 0
-    // Both holes' rings by the lens's one length (lensLength above), grown in by Lens Formed
+    // Both holes' rings, the rays' from where each stands (einsteinRatio and companionRingPx above), grown in by
+    // Lens Formed
     const lensShare = state.lensingEnabled ? state.lensingFormed : 0
     // and the main one's by its own mass where a planet lighter than the hole stands there
     composite.einstein = lensShare * shadowSeenPx * bodyRatio
@@ -2486,12 +2493,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.companionX = settings.companionX
     composite.companionY = settings.companionY
     composite.companionRadius = companionRadius * companionScale
-    // The second hole's horizon grid: seen from the same place at its own size and mass, about its own spin's
+    // The second hole's horizon grid: seen from where it stands (companionU above), about its own spin's
     // axis, or the main grid's while it does not spin, its horizon turning at its own rate by its own time
     const companionRate = companionSpin / (2 * (1 + Math.sqrt(1 - companionSpin * companionSpin)))
     companionTurned = (companionTurned + companionRate * holeTime(world, companionRadius) * horizonPace * dt) % FULL_TURN
     if (composite.horizonGrid > 0 && composite.companionRadius > 0) {
-      const companionU = Math.min(cameraU * pair.companion / pair.growth, 1 / CLOSEST_CAMERA)
       composite.companionGridScale = composite.companionRadius / Math.tan(shadowAngle(companionU))
       composite.companionGridU = companionU
       composite.companionGridRate = companionRate
@@ -2507,7 +2513,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.companionGridTurn = cameraLongitude
       }
     }
-    composite.companionEinstein = companionRadius > 0 ? lensShare * einsteinRing(companionRadius * companionScale, lensLength) : 0
+    composite.companionEinstein = lensShare * companionRingPx
     // How far the waves slide the light in front of the holes
     composite.frontWaves = state.threeDFrontWaves
     composite.companionLensCore = state.companionLensCore

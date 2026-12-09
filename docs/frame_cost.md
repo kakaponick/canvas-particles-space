@@ -1954,3 +1954,26 @@ where master drew it 2.5, so the two builds draw different pictures there.
 ```
 node scripts/bench.mjs passes <master> <this> <master> <this> --set '{"gridSheet":1,"gridRings":24,"gridWellShape":0}' --set '{"gridSheet":1,"gridRings":24,"gridWellShape":1}'
 ```
+
+## The second hole's ring from where it stands (B1, 2026-12-10)
+
+B1: the second hole's Einstein ring is the ray's from its own distance (`ringRatio`, the main hole's law), worked
+out again only when that distance moves; the composite's text is not changed, only the ring it is handed. The
+card was the RTX 3070 (ANGLE on D3D11), master (`1efffc5f`) and this change named twice each in one turn, at
+1920×1080, in the default scene (a) and with a second hole of Size 0.25 orbiting at the defaults (b).
+Microseconds a frame of the composite:
+
+| Build | (a) no second hole | (b) a second hole |
+|---|---|---|
+| master | 379.1, 382.6 | 375.6, 399.8 |
+| this change | 368.1, 374.9 | 400.4, 408.8 |
+
+- The same shader, handed a ring of another size: the pairs go either way, and master's own two runs with a
+  second hole lie 24 µs apart.
+- The main thread works the ring out again on each frame the second hole's distance moves, which it does on every
+  frame the pair turns: one `ringRatio`, 16.6 µs in Node (2000 calls timed). `bench.mjs advance` could
+  not read it on the busy machine: one build read 50 to 100 µs a frame by its place in the turn.
+
+```
+node scripts/bench.mjs passes <1efffc5f> <this> <1efffc5f> <this> --set '{}' --set '{"companionSize":0.25}'
+```
