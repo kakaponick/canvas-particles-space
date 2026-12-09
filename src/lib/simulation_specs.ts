@@ -231,6 +231,15 @@ const direction = (value: number) => value === 1 ? 'toward you' : value === -1 ?
 const FRAME_REACH = 1100
 // The longest film, an hour (film.ts takes it as MAX_DURATION): a span of time past it never runs through
 export const LONGEST_FILM = 3600
+// A brightness ends at ten times its white point (decided on 09.12.2026): there its own place turns white
+// where it is a tenth of its peak, and past it more of the frame only turns white. The white point is the
+// least value at which the brightest place it lights turns white, every channel full, through the film's knee
+// at the default exposure: a 1080p still of a scene that shows it at its brightest moment, read where the
+// still differs from one without it and where that one is under half white in every channel, its own place,
+// so that light it falls on does not turn it white first. Read so, a light of a deep colour has its full
+// point instead, where a channel fills, and a density its full point, where its densest place is full. A
+// light the ring keeps in its energy, which a byte holds, never turns its own place white: it ends where the
+// picture stops, as the ring's Capture Light does
 // Half a turn in a 60 Hz frame, in turns a second and in degrees a second: a turn faster reads backward
 const HALF_TURN_A_FRAME = REFERENCE_FPS / 2
 const HALF_TURN_DEGREES = 360 * HALF_TURN_A_FRAME
@@ -623,10 +632,11 @@ export const SIMULATION_SETTING_SPECS = {
     // 6% as much of the trail as the default to 60 does. The page's alone: a film does not follow the cursor
     // (stepSpring keeps every corner of the two sliders steady, scripts/laws/ends.mjs)
     followFrequency: curved(spec('Follow Stiffness', 0.1, 60, 0.1, radPerSecond(1), 'Lower: the hole trails the cursor more'), 2),
-    // Ends: 0.05, the step above none: at 0 the hole rings about the cursor for ever; 3, open: the picture still
-    // moves past it, the hole trailing a moving cursor 2 × this / Follow Stiffness seconds behind, longer without
-    // end
-    followDamping: spec('Follow Damping', 0.05, 3, 0.05, plain(2), 'Below 1: the hole swings past its place'),
+    // Ends: 0.05, the step above none: at 0 the hole rings about the cursor for ever; 13.5, where the picture
+    // stops, on the page, where alone it acts: 2 s after the cursor steps, the hole's place moves by under a
+    // quarter as much from 13.5 to 27 as from the default to 13.5, at the default stiffness (stepSpring at 60 Hz,
+    // scripts/laws/ends.mjs; on the page in Chrome a doubling moved it 0.261 as much at 12 and 0.182 at 18)
+    followDamping: curved(spec('Follow Damping', 0.05, 13.5, 0.05, plain(2), 'Below 1: the hole swings past its place'), 2),
     blackHoleX: spec('Position X', 0, 1, 0.01, share(0), 'Anchor, left to right; turns Follow off'),
     blackHoleY: spec('Position Y', 0, 1, 0.01, share(0), 'Anchor, top to bottom; turns Follow off'),
     whiteHole: spoken(spec('White Hole', 0, 1, 0.01, share(0), 'Shadow lit as a white hole; 0 = black'), 'White Hole Share'),
@@ -636,9 +646,11 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, a hard plane; 20, where the picture stops: the band reaches no more of what stands round the
     // hole (to 40 moves the frame by 0.6 of a level)
     threeDFrontDepth: curved(spoken(spec('Front Depth', 0, 20, 0.1, radii(1), 'Depth the lens takes over, in hole radii'), 'Front Layer Depth'), 2),
-    // Ends: 0.2, open: the stills of its scene did not show it; 5, open: the stills of its scene did not show
-    // it
-    threeDFrontCurve: curved(spoken(spec('Front Curve', 0.2, 5, 0.05, plain(2), 'Higher: the lens takes the band later', { real: 1, gate: ['threeDFrontDepth'] }), 'Front Layer Curve'), 2),
+    // Ends: 0.1, where the picture stops: 0.0625 moves the frame 13% as much as the default to 0.125 does; 8,
+    // where the picture stops: 16 moves it 16% as much as the default to 8 does (1080p stills of the default scene
+    // with Ray Image 0: at its default 1 the rays place every stroke near the hole themselves, and the curve does
+    // not show)
+    threeDFrontCurve: curved(spoken(spec('Front Curve', 0.1, 8, 0.05, plain(2), 'Higher: the lens takes the band later', { real: 1, gate: ['threeDFrontDepth'] }), 'Front Layer Curve'), 2),
     // Ends: 1.05, the step above 1, which the fade divides by its excess; 24, where the picture stops: 48 moves
     // the frame 20% as much as the default to 6 does
     threeDFrontLetGo: curved(spoken(spec('Front Let Go', 1.05, 24, 0.05, times(2), 'Higher: the reach fades out slower', { gate: ['companionSize|threeDImage'] }), 'Front Layer Let Go'), 3),
@@ -738,9 +750,10 @@ export const SIMULATION_SETTING_SPECS = {
     // Wobble Size's top (0.1) the oval's first order, which the composite draws, holds to within 1% of the
     // radius
     companionOval: curved(spoken(spec('Merger Oval', 0, 1, 0.1, times(1), 'Oval a merger leaves, × a ringdown\'s', { gate: ['companionSize'] }), 'Merger Oval'), 2),
-    // Ends: 0.01, open: the stills of its scene did not show it; 4, open: the stills of its scene did not show
-    // it
-    companionHandover: curved(spoken(spec('Wave Handover', 0.01, 4, 0.01, plain(2), 'Wobbles the ringing takes to take over', { gate: ['companionSize'] }), 'Merger Wave Handover'), 3),
+    // Ends: 0.03, where the picture stops: 0.0156 moves the frame 14% as much as the default to 0.031 does; 16,
+    // where the picture stops: 32 moves it 19% as much as the default to 16 does (1080p stills of an equal pair
+    // merging at Inspiral 400 with 3D off and the sheet on, a third of a second after the merger)
+    companionHandover: curved(spoken(spec('Wave Handover', 0.03, 16, 0.01, plain(2), 'Wobbles the ringing takes to take over', { gate: ['companionSize'] }), 'Merger Wave Handover'), 3),
     // Ends: 0, none; 0.998, nature's: as far as infalling matter spins a hole up (Thorne)
     companionOwnSpin: spoken(spec('Own Spin', 0, 0.998, 0.002, plain(3), 'How fast the second hole turns; 0 = not', { gate: ['companionSize'] }), 'Second Black Hole Spin'),
     // Ends: 0° and 180°, its own range: the axis at the camera and turned over
@@ -749,8 +762,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 360, the frame rate: a touching pair's plane (some 6 turns of the pair at 1) turns half a
     // turn in a 60 Hz frame
     companionPrecession: curved(spoken(spec('Precession', 0, 360, 0.5, times(1), 'Spins turn the orbit\'s plane, × real', { real: 1, gate: ['companionSize'] }), 'Pair Precession'), 3),
-    // Ends: 0, none: its ring is not fed; 3, open: the stills of its scene did not show it
-    companionRingFeed: spoken(spec('Ring Feed', 0, 3, 0.05, times(2), 'Its ring lit by infall, × the main ring\'s', { gate: ['companionSize', 'ringEnabled', 'ringFeedEnabled'] }), 'Second Black Hole Ring Feed'),
+    // Ends: 0, none: its ring is not fed; 100, ten times its white point (10.3..10.5, a second hole of Size 1)
+    companionRingFeed: curved(spoken(spec('Ring Feed', 0, 100, 0.05, times(2), 'Its ring lit by infall, × the main ring\'s', { gate: ['companionSize', 'ringEnabled', 'ringFeedEnabled'] }), 'Second Black Hole Ring Feed'), 4),
     // Ends: 0, a plain line; 5, where the picture stops: the contrast reaches the main ring's strongest, 1, at
     // the default Doppler Contrast
     companionRingSides: spoken(spec('Ring Sides', 0, 5, 0.05, times(2), 'Its ring\'s bright side, × the main ring\'s', { gate: ['companionSize', 'ringEnabled'] }), 'Second Black Hole Ring Sides'),
@@ -761,9 +774,10 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, its own lens alone; 20, where the picture stops: the share is held at the whole bend (to 40
     // moves nothing)
     companionLensDepth: curved(spoken(spec('Lens Through', 0, 20, 0.1, times(1), 'Far hole bent by the near one, × real', { real: 1, gate: ['companionSize', 'lensingEnabled'] }), 'Pair Lens Through'), 2),
-    // Ends: 0.05, open: the stills of its scene did not show it; 10, open: the stills of its scene did not show
-    // it
-    companionHideDepth: curved(spoken(spec('Hide Depth', 0.05, 10, 0.05, times(2), 'Depth gap where a shadow hides the ring', { gate: ['companionSize'] }), 'Pair Hide Depth'), 3),
+    // Ends: 0.05, the step above none: at 0 neither shadow hides the other's ring; 16, where the picture stops: 32
+    // moves the frame 12% as much as the default to 16 does (1080p stills of an equal pair seen edge on, Orbit
+    // Tilt 90° with 3D off, 3.8 s in, as one passes behind the other)
+    companionHideDepth: curved(spoken(spec('Hide Depth', 0.05, 16, 0.05, times(2), 'Depth gap where a shadow hides the ring', { gate: ['companionSize'] }), 'Pair Hide Depth'), 3),
     // Ends: 0, none; 20, where the picture stops: the bend is held at the whole of it (to 40 moves nothing)
     companionWaveLens: curved(spoken(spec('Wave Through', 0, 20, 0.1, times(1), 'Waves bent by the nearer hole, × real', { real: 1, gate: ['companionSize'] }), 'Pair Wave Through Lens'), 2),
     // Ends: 0, its own range: Bare Reach alone; 8, where the picture stops: 16 draws as 8 does (a 1080p still)
@@ -776,12 +790,10 @@ export const SIMULATION_SETTING_SPECS = {
     loneNode: spoken(spec('Lone Ring Toward', -180, 180, 1, deg(0), 'Edge tipped away; 0° = top · 90° = left', { gate: ['ringing', 'loneTilt'] }), 'Lone Hole Ring Tilt Toward')
   }),
   ...within('photon-ring', {
-    // Ends: 0, none: the ring dark; 20, open: the picture still moves at 640, 34% as much as from the default
-    // to 20
-    ringBrightness: curved(spoken(spec('Brightness', 0, 20, 0.05, times(2), 'Brightness of the photon ring', { gate: ['ringEnabled'] }), 'Ring Brightness'), 2),
-    // Ends: 0, none: no glow round the line; 6, open: the picture still moves at 192, 34% as much as from the
-    // default to 6
-    ringGlow: curved(spoken(spec('Glow', 0, 6, 0.05, times(2), 'Soft light around the ring; 0 = none', { gate: ['ringEnabled'] }), 'Ring Glow'), 2),
+    // Ends: 0, none: the ring dark; 9.1, ten times its white point (0.907..0.922, the default scene)
+    ringBrightness: curved(spoken(spec('Brightness', 0, 9.1, 0.05, times(2), 'Brightness of the photon ring', { gate: ['ringEnabled'] }), 'Ring Brightness'), 2),
+    // Ends: 0, none: no glow round the line; 21, ten times its white point (2.09..2.12, the default scene)
+    ringGlow: curved(spoken(spec('Glow', 0, 21, 0.05, times(2), 'Soft light around the ring; 0 = none', { gate: ['ringEnabled'] }), 'Ring Glow'), 4),
     // Ends: 0, its own range: the thinnest ring, Finest Line alone; 2, where the picture stops: 4 moves the
     // frame 21% as much as the default to 0.5 does
     ringWidth: curved(spoken(spec('Thickness', 0, 2, 0.001, radii(3), 'Added width, in hole radii; 0 = finest', { gate: ['ringEnabled'] }), 'Ring Thickness'), 5),
@@ -789,11 +801,12 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0 and 6.28, its own range: the whole turn
     ringSide: spec('Bright Side', 0, 6.28, 0.05, rad(2), 'Bright side\'s direction; 0 = right', { gate: ['ringEnabled'] }),
     ringSpinFollow: spoken(spec('Follow Spin', 0, 1, 0.01, share(0), 'Bright side follows the spin as seen', { real: 1, gate: ['ringEnabled'] }), 'Ring Follow Spin'),
-    // Ends: 0, none: the ring dark while nothing falls in; 3, open: the stills of its scene did not show it
-    ringBase: spec('Base Light', 0, 3, 0.01, plain(2), 'Ring glow with nothing falling in', { gate: ['ringEnabled'] }),
-    // Ends: 0, none: what falls in leaves the ring as it was; 10, open: the picture still moves at 320, 147% as
-    // much as from the default to 10
-    ringFeed: curved(spec('Infall Strength', 0, 10, 0.01, plain(2), 'How brightly infall lights the ring', { real: 'none', gate: ['ringEnabled', 'ringFeedEnabled'] }), 2),
+    // Ends: 0, none: the ring dark while nothing falls in; 15, ten times its white point (1.51..1.53, the default
+    // scene)
+    ringBase: curved(spec('Base Light', 0, 15, 0.01, plain(2), 'Ring glow with nothing falling in', { gate: ['ringEnabled'] }), 2),
+    // Ends: 0, none: what falls in leaves the ring as it was; 26, ten times its white point (2.56..2.61, the
+    // default scene)
+    ringFeed: curved(spec('Infall Strength', 0, 26, 0.01, plain(2), 'How brightly infall lights the ring', { real: 'none', gate: ['ringEnabled', 'ringFeedEnabled'] }), 3),
     // Ends: 0.003, where the picture stops: the light is under a 255th by the next 60 Hz frame; 3 600, the
     // longest film
     ringAfterglow: curved(spec('Afterglow', 0.003, LONGEST_FILM, 0.001, seconds(2), 'How long infall light lingers', { gate: ['ringEnabled'] }), 5),
@@ -816,34 +829,43 @@ export const SIMULATION_SETTING_SPECS = {
     // spreads past the default hole's frame, and 32 moves the frame 14% as much as the default to 16 does (1080p
     // stills)
     ringGlowCore: curved(spoken(spec('Glow Core', 0.005, 16, 0.005, radii(3), 'Reach of the tight glow, in hole radii', { gate: ['ringEnabled', 'ringGlow'] }), 'Ring Glow Core Reach'), 3),
-    // Ends: 0, none: no core to the glow; 3, open: the stills of its scene did not show it
-    ringGlowCoreShare: curved(spoken(spec('Core Strength', 0, 3, 0.01, share(0), 'Share of Glow in the tight core', { gate: ['ringEnabled', 'ringGlow'] }), 'Ring Glow Core Strength'), 2),
+    // Ends: 0, none: no core to the glow; 31, ten times its white point (3.09..3.15, the default scene)
+    ringGlowCoreShare: curved(spoken(spec('Core Strength', 0, 31, 0.01, share(0), 'Share of Glow in the tight core', { gate: ['ringEnabled', 'ringGlow'] }), 'Ring Glow Core Strength'), 4),
     // Ends: 0.005, where the picture stops: 0.0025 moves the frame 2% as much as the default to 0.005 does; 16,
     // where the picture stops: the glow spreads past the default hole's frame, and 32 moves the frame 14% as much
     // as the default to 16 does (1080p stills)
     ringGlowSkirt: curved(spoken(spec('Glow Skirt', 0.005, 16, 0.005, radii(3), 'Reach of the wide glow, in hole radii', { gate: ['ringEnabled', 'ringGlow'] }), 'Ring Glow Skirt Reach'), 3),
-    // Ends: 0, none: no skirt to the glow; 3, open: the picture still moves at 96, 29% as much as from the
-    // default to 3
-    ringGlowSkirtShare: curved(spoken(spec('Skirt Strength', 0, 3, 0.01, share(0), 'Share of Glow in the wide skirt', { gate: ['ringEnabled', 'ringGlow'] }), 'Ring Glow Skirt Strength'), 2),
+    // Ends: 0, none: no skirt to the glow; 28, ten times its white point (2.82..2.87, the default scene)
+    ringGlowSkirtShare: curved(spoken(spec('Skirt Strength', 0, 28, 0.01, share(0), 'Share of Glow in the wide skirt', { gate: ['ringEnabled', 'ringGlow'] }), 'Ring Glow Skirt Strength'), 5),
     // Ends: 0, none: a captured particle leaves no light; 10, where the picture stops: the light infall leaves
     // saturates, and 20 moves the frame 6% as much as the default to 10 does (1080p stills)
     ringFeedCapture: curved(spoken(spec('Capture Light', 0, 10, 0.05, plain(2), 'Light a captured particle leaves', { gate: ['ringEnabled', 'ringFeedEnabled'] }), 'Ring Capture Light'), 2),
-    // Ends: 0, none: only the captured light the ring; 0.05, open: the stills of its scene did not show it
-    ringFeedSkim: curved(spoken(spec('Skim Light', 0, 0.05, 0.0001, perFrame(4), 'Light a passing particle adds a frame', { gate: ['ringEnabled', 'ringFeedEnabled'] }), 'Ring Skim Light'), 3),
-    // Ends: 1, open: the stills of its scene did not show it; 10, open: the stills of its scene did not show it
-    ringFeedReach: curved(spoken(spec('Skim Reach', 1, 10, 0.05, radii(2), 'How near a passer lights it, in radii', { gate: ['ringEnabled', 'ringFeedEnabled'] }), 'Ring Skim Reach'), 2),
-    // Ends: 0, none: a star taken leaves no flare; 100, open: the stills of its scene did not show it
-    ringStarFlare: curved(spoken(spec('Star Flare', 0, 100, 0.5, plain(1), 'Light a captured star leaves', { gate: ['ringEnabled', 'orbitCount'] }), 'Ring Star Flare'), 2),
+    // Ends: 0, none: only the captured light the ring; 0.128, where the picture stops: the ring keeps its energy
+    // in a byte, which skimming fills, and 0.256 moves the ring 12% as much as the default to 0.128 does (1080p
+    // stills of the default scene, read round the ring)
+    ringFeedSkim: curved(spoken(spec('Skim Light', 0, 0.128, 0.0001, perFrame(4), 'Light a passing particle adds a frame', { gate: ['ringEnabled', 'ringFeedEnabled'] }), 'Ring Skim Light'), 5),
+    // Ends: 0.2, none: at the real Event Horizon a particle that near is taken before it can skim, at every spin
+    // (noReturn: 0.404 radii without spin, 0.215 at the fastest; scripts/laws/ends.mjs); 12, where the picture
+    // stops: 24 moves the frame 9% as much as the default to 12 does (a 1080p still of the ring lit by skimming
+    // alone: Base Light 0, Capture Light 0, Skim Light 0.005)
+    ringFeedReach: curved(spoken(spec('Skim Reach', 0.2, 12, 0.05, radii(2), 'How near a passer lights it, in radii', { gate: ['ringEnabled', 'ringFeedEnabled'] }), 'Ring Skim Reach'), 2),
+    // Ends: 0, none: a star taken leaves no flare; 192, where the picture stops: the ring's energy fills, and 384
+    // moves the ring 24% as much as the default to 192 does (1080p stills of 128 stars on orbits of Eccentricity
+    // 0.97, read round the ring)
+    ringStarFlare: curved(spoken(spec('Star Flare', 0, 192, 0.5, plain(1), 'Light a captured star leaves', { gate: ['ringEnabled', 'orbitCount'] }), 'Ring Star Flare'), 3),
     // Ends: 0, a point: the flare stays where the star went in; 2, where the picture stops: a side of the flare
     // stands atan(this) round the ring from the middle, 63° at 2, and 4 turns it 12.5° more, 24% of the 52° the
     // default to 2 turns it (scripts/laws/ends.mjs)
     ringStarSpread: spoken(spec('Flare Spread', 0, 2, 0.01, rad(2), 'How far round a star\'s flare spreads', { gate: ['ringEnabled', 'orbitCount'] }), 'Ring Star Flare Spread'),
-    // Ends: 0, its own range: a single point of light where the star went in; 2, open: the stills of its scene
-    // did not show it
-    ringStarSides: spoken(spec('Flare Sides', 0, 2, 0.05, times(2), 'Light in each side of a flare, × middle', { gate: ['ringEnabled', 'orbitCount'] }), 'Ring Star Flare Sides'),
+    // Ends: 0, its own range: a single point of light where the star went in; 16, where the picture stops: the
+    // ring's energy fills, and 32 moves the ring 24.9% as much as the default to 16 does (1080p stills of 128
+    // stars on orbits of Eccentricity 0.97, read round the ring)
+    ringStarSides: curved(spoken(spec('Flare Sides', 0, 16, 0.05, times(2), 'Light in each side of a flare, × middle', { gate: ['ringEnabled', 'orbitCount'] }), 'Ring Star Flare Sides'), 3),
     ringFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its light the ring shows', { gate: ['ringEnabled'] }), 'Ring Formed'),
-    // Ends: 0, none: the flows leave the ring as it was; 5, open: the stills of its scene did not show it
-    flowRingFeed: spoken(spec('Flow Light', 0, 5, 0.05, times(2), 'Light a flow falling in leaves in the ring', { gate: ['ringEnabled', 'ringFeedEnabled', anyFlow] }), 'Ring Flow Light'),
+    // Ends: 0, none: the flows leave the ring as it was; 8, where the picture stops: the ring's energy fills, and
+    // 16 moves the ring 17% as much as the default to 8 does (1080p stills of Flow A falling in to 0.2 radii, read
+    // round the ring)
+    flowRingFeed: curved(spoken(spec('Flow Light', 0, 8, 0.05, times(2), 'Light a flow falling in leaves in the ring', { gate: ['ringEnabled', 'ringFeedEnabled', anyFlow] }), 'Ring Flow Light'), 2),
     flowRingFlicker: spoken(spec('Flow Flicker', 0, 1, 0.01, share(0), 'How unevenly a flow\'s light is spread', { gate: ['ringEnabled', 'ringFeedEnabled', anyFlow] }), 'Ring Flow Flicker')
   }),
   ...within('lensing', {
@@ -923,12 +945,15 @@ export const SIMULATION_SETTING_SPECS = {
     ...FLOW_SHARED_SPECS,
     flowTrace: spec('Traced Disc', 0, 1, 0.01, share(0), 'Equator flows seen along light paths', { gate: ['flowA|flowB|flowC', 'lensingEnabled'] }),
     flowTraceHide: spec('Disc Hides', 0, 1, 0.01, share(0), 'How much the disc hides behind it', { gate: ['flowTrace'] }),
-    // Ends: 0, none: no shift of light by its speed; 6, open: the stills of its scene did not show it
-    flowTraceDoppler: curved(spec('Disc Doppler', 0, 6, 0.01, times(2), 'Beaming and redshift; 1 = nature', { real: 1, gate: ['flowTrace'] }), 2),
-    // Ends: 0, open: the stills of its scene did not show it; 6, open: the stills of its scene did not show it
-    flowTraceBeam: spec('Disc Beaming', 0, 6, 0.05, plain(2), 'Brightness as this power of the shift', { real: 4, gate: ['flowTrace'] }),
-    // Ends: 0, none: no tint; 4, open: the stills of its scene did not show it
-    flowTraceTint: spec('Disc Tint', 0, 4, 0.05, times(2), 'Colour turned per doubling of the shift', { gate: ['flowTrace'] }),
+    // Ends: 0, none: no shift of light by its speed; 4, where the picture stops: the side going away is dark, and
+    // 8 moves the frame 24.6% as much as the default to 4 does (1080p stills of the Traced Disc preset)
+    flowTraceDoppler: spec('Disc Doppler', 0, 4, 0.01, times(2), 'Beaming and redshift; 1 = nature', { real: 1, gate: ['flowTrace'] }),
+    // Ends: 0, none: both sides alike bright, the shift kept in the colour alone; 32, where the picture stops: 64
+    // moves the frame 11% as much as the default to 32 does (1080p stills of the Traced Disc preset)
+    flowTraceBeam: curved(spec('Disc Beaming', 0, 32, 0.05, plain(2), 'Brightness as this power of the shift', { real: 4, gate: ['flowTrace'] }), 2),
+    // Ends: 0, none: no tint; 8, where the picture stops: 16 moves the frame 23% as much as the default to 8 does
+    // (1080p stills of the Traced Disc preset)
+    flowTraceTint: curved(spec('Disc Tint', 0, 8, 0.05, times(2), 'Colour turned per doubling of the shift', { gate: ['flowTrace'] }), 2),
     flowTraceHeat: spec('Disc Heat', 0, 1, 0.01, share(0), 'Outer disc redder, dimmer; 100% = real', { real: 1, gate: ['flowTrace'] })
   }),
   ...within('supernova', {
@@ -936,8 +961,8 @@ export const SIMULATION_SETTING_SPECS = {
     blast: curved(spec('Blast Clock', 0, LONGEST_FILM, 0.01, seconds(2), 'Seconds since the explosion; 0 = none'), 4),
     star: spoken(spec('Star', 0, 1, 0.01, share(0), 'The star before it explodes; 0 = none'), 'Progenitor Star'),
     blastBirth: spoken(spec('Births Field', 0, 1, 1, onOff, 'On: the field shows behind the front', { gate: ['blast'] }), 'Blast Births Field'),
-    // Ends: 0, none; 5, open: the stills of its scene did not show it
-    starPeakGlow: spoken(spec('Peak Glow', 0, 5, 0.05, times(2), 'Star brightness just before it explodes', { gate: ['star'] }), 'Star Peak Glow'),
+    // Ends: 0, none; 14, ten times its white point (1.43..1.46, the star on, 2 s in)
+    starPeakGlow: curved(spoken(spec('Peak Glow', 0, 14, 0.05, times(2), 'Star brightness just before it explodes', { gate: ['star'] }), 'Star Peak Glow'), 2),
     // Ends: 0, a pixel: the renderer draws the glow no narrower than half a device pixel; 1.1, the frame's
     // reach: the corner of a 16:9 frame is 1.02 short sides from its middle
     starRadiusStart: curved(spoken(spec('Size at Start', 0, 1.1, 0.001, share(1), 'Glow radius at start, % of short side', { gate: ['star'] }), 'Star Size at Start'), 3),
@@ -964,8 +989,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.01, where the picture stops: light that crosses within a 60 Hz frame is everywhere at once;
     // 3 600, the longest film
     lightCrossTime: curved(spoken(spec('Crossing', 0.01, LONGEST_FILM, 0.01, seconds(2), 'Seconds for light to cross the screen'), 'Light Crossing'), 5),
-    // Ends: 0, none; 8, open: the stills of its scene did not show it
-    lightPower: spoken(spec('Brightness', 0, 8, 0.1, times(1), 'Light front brightness on dust', { gate: ['blast'] }), 'Front Brightness'),
+    // Ends: 0, none; 17, ten times its white point (1.71..1.74, the default supernova at Blast Clock 0.5)
+    lightPower: curved(spoken(spec('Brightness', 0, 17, 0.1, times(1), 'Light front brightness on dust', { gate: ['blast'] }), 'Front Brightness'), 2),
     // Ends: 0.003, where the picture stops: the front's light is under a 255th by the next 60 Hz frame; 3 600,
     // the longest film
     lightPowerDecay: curved(spoken(spec('Fade', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: the light front fades slower', { gate: ['blast'] }), 'Front Fade'), 5),
@@ -977,8 +1002,8 @@ export const SIMULATION_SETTING_SPECS = {
     // life (Crossing / Reach) divide by none; 3, where the picture stops: the fronts have run out of the frame by
     // then, and 6 moves the frame 18% as much as the default to 3 does (a 1080p still at Blast Clock 0.5)
     lightReach: spoken(spec('Reach', 0.01, 3, 0.01, times(2), 'Fronts\' run, × the farthest corner'), 'Front Reach'),
-    // Ends: 0, none; 4, open: the stills of its scene did not show it
-    echoPower: spoken(spec('Brightness', 0, 4, 0.05, times(2), 'Dust glow after the light front passes', { gate: ['blast'] }), 'Echo Brightness'),
+    // Ends: 0, none; 43, ten times its white point (4.22..4.31, the default supernova at Blast Clock 0.5)
+    echoPower: curved(spoken(spec('Brightness', 0, 43, 0.05, times(2), 'Dust glow after the light front passes', { gate: ['blast'] }), 'Echo Brightness'), 3),
     // Ends: 0.003, where the picture stops: the echo is under a 255th by the next 60 Hz frame; 3 600, the
     // longest film
     echoPowerDecay: curved(spoken(spec('Fade', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: the whole echo fades slower', { gate: ['blast', 'echoPower'] }), 'Echo Fade'), 5),
@@ -986,8 +1011,8 @@ export const SIMULATION_SETTING_SPECS = {
     // film
     echoDecay: curved(spoken(spec('Afterglow', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: dust glows longer, in a wider band', { gate: ['blast', 'echoPower'] }), 'Echo Afterglow'), 5),
     echoFloor: spoken(spec('Stays Lit', 0, 1, 0.01, share(0), 'Glow the dust keeps after the flash', { gate: ['blast', 'echoPower'] }), 'Echo Stays Lit'),
-    // Ends: 0, none; 5, open: the stills of its scene did not show it
-    dustShock: spec('Matter Lights Dust', 0, 5, 0.05, times(2), 'Dust flare where the matter front hits', { gate: ['blast'] }),
+    // Ends: 0, none; 30, ten times its white point (2.98..3.04, the default supernova at Blast Clock 0.6)
+    dustShock: curved(spec('Matter Lights Dust', 0, 30, 0.05, times(2), 'Dust flare where the matter front hits', { gate: ['blast'] }), 3),
     // Ends: 1, a pixel: the renderer reads the noise in cells of a CSS pixel at the least; 2 400, the frame's
     // reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle
     dustScale: curved(spoken(spec('Scale', 1, 2400, 1, px(0), 'Size of the dust structures', { gate: ['blast'] }), 'Dust Scale'), 3),
@@ -1085,8 +1110,10 @@ export const SIMULATION_SETTING_SPECS = {
     remnantRadius: curved(spoken(spec('Size', 0, 1.1, 0.001, share(1), 'Core glow radius, % of short side', { gate: ['blast'] }), 'Core Size'), 3),
     remnantEmberAt: spoken(spec('Ember At', 0, 1, 0.01, share(0), 'Share of the redshift it is the ember at', { gate: ['blast'] }), 'Core Ember At'),
     remnantWhiteness: spoken(spec('Ember Whiteness', 0, 1, 0.01, share(0), 'Flash color left in the ember', { gate: ['blast'] }), 'Core Ember Whiteness'),
-    // Ends: 0, black; 2, open: the stills of its scene did not show it
-    remnantDeep: spoken(spec('Deep Red', 0, 2, 0.01, times(2), 'Brightness of the last, deep color', { gate: ['blast'] }), 'Core Deep Red'),
+    // Ends: 0, black; 230, ten times its full point, where a channel of its brightest place fills (22.3..22.9, the
+    // hole not yet formed, at Blast Clock 0.95): its colour, the Ember Color squared, holds a sixty-eighth as much
+    // blue as red, and turns white only through the knee, past 320
+    remnantDeep: curved(spoken(spec('Deep Red', 0, 230, 0.01, times(2), 'Brightness of the last, deep color', { gate: ['blast'] }), 'Core Deep Red'), 5),
     remnantDim: spoken(spec('Dims By', 0, 1, 0.01, share(0), 'Glow lost by the end of the redshift', { gate: ['blast'] }), 'Core Dims By'),
     // Ends: 0, none; 55, Zoom's top: the punch takes a frame at Zoom 1 to 56, the most the camera zooms
     cameraKick: curved(spec('Zoom Punch', 0, 55, 0.01, times(2), 'Instant zoom-in at the blast; 0 = none', { gate: ['blast'] }), 3),
@@ -1126,8 +1153,9 @@ export const SIMULATION_SETTING_SPECS = {
     // dies the moment it is struck; 30 500, the longest film: in the default scene a hole without spin, whose
     // tones fade soonest, fades by e in 0.118 s at 1, and rings for an hour at 30 500
     ringdownLength: curved(spec('Wobble Length', 0, 30500, 0.1, times(1), 'Higher: the wobble rings longer', { real: 1 }), 5),
-    // Ends: 0, steady: the ring keeps its light; 10, open: the stills of its scene did not show it
-    ringFlicker: spec('Ring Flicker', 0, 10, 0.1, times(1), 'How much the ring flickers with the wobble'),
+    // Ends: 0, steady: the ring keeps its light; 1 000, ten times its white point (102..104, the ring at Ringdown
+    // Clock 0.1)
+    ringFlicker: curved(spec('Ring Flicker', 0, 1000, 0.1, times(1), 'How much the ring flickers with the wobble'), 5),
     // Ends: 0, none; 14.2, nature's: at the shadow's edge the wave stretches the sky across its way by twice this
     // × Wobble Size, and a stretch of a whole length (at 14.3 for the default Wobble Size) would fold the sky over
     // itself, which space under a wave never does (scripts/laws/ends.mjs)
@@ -1149,10 +1177,10 @@ export const SIMULATION_SETTING_SPECS = {
     // spacing only shrinks the letters toward dots, and 2.4 moves the frame 15% as much as the default to 1.2
     // does (a 1080p still)
     titleTracking: spoken(spec('Letter Spacing', 0, 1.2, 0.01, em(2), 'Space between letters', { gate: ['title'] }), 'Title Letter Spacing'),
-    // Ends: 0, none; 3, open: the stills of its scene did not show it
-    titleGlow: spoken(spec('Glow', 0, 3, 0.05, times(2), 'Letter brightness after the flash cools', { gate: ['title'] }), 'Title Glow'),
-    // Ends: 0, none; 8, open: the stills of its scene did not show it
-    titleFlash: spoken(spec('Flash', 0, 8, 0.1, times(1), 'Flash where the light hits the letters', { gate: ['title'] }), 'Title Flash'),
+    // Ends: 0, none; 9.7, ten times its white point (0.965..0.979, the title faded in, 2 s in)
+    titleGlow: curved(spoken(spec('Glow', 0, 9.7, 0.05, times(2), 'Letter brightness after the flash cools', { gate: ['title'] }), 'Title Glow'), 2),
+    // Ends: 0, none; 100, ten times its white point (10.1..10.2, the flash alone, Glow 0, at Blast Clock 1.5)
+    titleFlash: curved(spoken(spec('Flash', 0, 100, 0.1, times(1), 'Flash where the light hits the letters', { gate: ['title'] }), 'Title Flash'), 4),
     // Ends: 0.003, where the picture stops: the flash is under a 255th by the next 60 Hz frame; 3 600, the
     // longest film
     titleCooling: curved(spoken(spec('Cooling', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: the flash cools slower', { gate: ['title'] }), 'Title Cooling'), 5),
@@ -1161,8 +1189,8 @@ export const SIMULATION_SETTING_SPECS = {
     // 1 400 px on a 4K screen, and 2.72 times that spans it less Edge Margin (3 808 px); past it the words are
     // held inside
     titlePush: curved(spoken(spec('Push-In', 0, 1.72, 0.01, share(0), 'How much larger the title is drawn', { gate: ['title'] }), 'Title Push-In'), 3),
-    // Ends: 0, none; 3, open: the stills of its scene did not show it
-    titleHalo: spoken(spec('Halo', 0, 3, 0.05, times(2), 'Brightness of the glow around the letters', { gate: ['title'] }), 'Title Halo'),
+    // Ends: 0, none; 16, ten times its white point (1.57..1.60, the title faded in, 2 s in)
+    titleHalo: curved(spoken(spec('Halo', 0, 16, 0.05, times(2), 'Brightness of the glow around the letters', { gate: ['title'] }), 'Title Halo'), 3),
     // Ends: 1, a pixel: a glow reaching under one CSS pixel is the letters themselves; 190, memory: the title's
     // sprite is at most 4 096 px a side (MAX_BITMAP_SIZE), and a wider glow (Halo Streak 3, a pixel ratio of 2)
     // draws the letters coarser
@@ -1182,8 +1210,11 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none: the dust winks out where it stands; 2 400, the frame's reach: dust pulled past the corner
     // of a 4K screen from its middle (2 203 px)
     titleDrift: curved(spoken(spec('Dust Pull', 0, 2400, 5, px(0), 'How far the hole pulls the falling dust', { gate: ['title'] }), 'Title Dust Pull'), 2),
-    // Ends: 0, none: the dust falls straight; 4, open: the stills of its scene did not show it
-    titleSwirl: spoken(spec('Dust Swirl', 0, 4, 0.05, times(2), 'How much the dust swirls around the hole', { gate: ['title', 'orbitalStrength'] }), 'Title Dust Swirl'),
+    // Ends: 0, none: the dust falls straight; 6 687.3, precision: it draws its pattern anew at every doubling,
+    // and past it the fastest speck turns by over 4 096 radians at the knob's unit (Orbital Force 40, gravity 1,
+    // every part winding as the pivot), where the last bit of a 32-bit turn moves dust at the frame's reach
+    // more than half a pixel (scripts/laws/ends.mjs)
+    titleSwirl: curved(spoken(spec('Dust Swirl', 0, 6687.3, 0.05, times(2), 'How much the dust swirls around the hole', { gate: ['title', 'orbitalStrength'] }), 'Title Dust Swirl'), 4),
     titleRedshift: spoken(spec('Dust Redshift', 0, 1, 0.01, share(0), 'How much the dust reddens as it falls', { gate: ['title'] }), 'Title Dust Redshift'),
     titleGrain: spoken(spec('Dissolve Grain', 0, 1, 0.01, share(0), '0 = whole · 1 = specks; Falls in only', { gate: ['title'] }), 'Title Dissolve Grain'),
     // Ends: 1, where the picture stops: the renderer takes no less, the whole title sliding alike; 5, where the
@@ -1194,10 +1225,11 @@ export const SIMULATION_SETTING_SPECS = {
     titleSpread: spoken(spec('Speck Speed Spread', 0, 1, 0.01, share(0), 'Specks\' speed spread; needs Dissolve Grain', { gate: ['title', 'titleGrain'] }), 'Title Speck Speed Spread'),
     titleStream: spoken(spec('Speck Streams', 0, 1, 0.01, share(0), 'Patchy speck motion; needs Dissolve Grain', { gate: ['title', 'titleGrain'] }), 'Title Speck Streams'),
     titleOrder: spoken(spec('Vanish Order', 0, 1, 0.01, share(0), '0 = random · 1 = outward from the hole', { gate: ['title', 'titleGrain'] }), 'Title Vanish Order'),
-    // Ends: 0, none; 1.2, open: the stills of its scene did not show it
-    titleTrail: spoken(spec('Trail', 0, 1.2, 0.01, times(2), 'Brightness of the letters\' streak', { gate: ['title'] }), 'Title Trail'),
-    // Ends: 0, none: an even light; 5, open: the stills of its scene did not show it
-    titleHeat: spoken(spec('Infall Heat', 0, 5, 0.05, times(2), 'How much the title brightens as it falls', { gate: ['title'] }), 'Title Infall Heat'),
+    // Ends: 0, none; 22, ten times its white point (2.15..2.18, the title falling into the hole, at Leaving 0.6)
+    titleTrail: curved(spoken(spec('Trail', 0, 22, 0.01, times(2), 'Brightness of the letters\' streak', { gate: ['title'] }), 'Title Trail'), 3),
+    // Ends: 0, none: an even light; 120, ten times its white point (11.8..11.9, the title falling into the hole,
+    // at Leaving 0.6)
+    titleHeat: curved(spoken(spec('Infall Heat', 0, 120, 0.05, times(2), 'How much the title brightens as it falls', { gate: ['title'] }), 'Title Infall Heat'), 4),
     titleEntrance: spoken(choice('Arrives', TITLE_ENTRANCES, 'How the title appears', { gate: ['title'] }), 'Title Arrives'),
     titleExit: spoken(choice('Leaves', TITLE_EXITS, 'How the title leaves', { gate: ['title'] }), 'Title Leaves'),
     // Ends: 0.8, memory: the sprite gives each line its spacing and the whole 0.4 em more (title_draw.ts), and
@@ -1250,9 +1282,10 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none: the far part does not wind; 1, its own range: the turn Dust Swirl sets, the pivot's, which
     // the far part winds no more than
     titleSpiralMin: spoken(spec('Spiral Outer Turn', 0, 1, 0.05, times(2), 'Least the far part winds round', { gate: ['title', 'titleSwirl', 'orbitalStrength'] }), 'Title Spiral Outer Turn'),
-    // Ends: 1, its own range: the turn Dust Swirl sets, the pivot's, which the near part winds no less than;
-    // 12, open: the stills of its scene did not show it
-    titleSpiralMax: spoken(spec('Spiral Inner Turn', 1, 12, 0.1, times(1), 'Most the near part winds round', { gate: ['title', 'titleSwirl', 'orbitalStrength'] }), 'Title Spiral Inner Turn'),
+    // Ends: 1, its own range: the turn Dust Swirl sets, the pivot's, which the near part winds no less than; 6,
+    // where the picture stops: 12 moves the frame 22% as much as the default to 6 does (a 1080p still of the title
+    // over the hole, Position 0, falling in at Leaving 0.6 under Orbital Force 40)
+    titleSpiralMax: spoken(spec('Spiral Inner Turn', 1, 6, 0.1, times(1), 'Most the near part winds round', { gate: ['title', 'titleSwirl', 'orbitalStrength'] }), 'Title Spiral Inner Turn'),
     // Ends: 1, a pixel: a tongue under one CSS pixel draws no finer; 3 840, the frame's reach: a 4K frame's
     // long side, past which the whole frame lies in one cell of the tongues' noise
     titleBurnGrain: curved(spoken(spec('Burn Tongues', 1, 3840, 1, px(0), 'Size of the fire edge\'s large tongues', { gate: ['title'] }), 'Title Burn Tongues'), 4),
@@ -1260,9 +1293,9 @@ export const SIMULATION_SETTING_SPECS = {
     // side, past which the whole frame lies in one cell of the teeth's noise
     titleBurnFine: curved(spoken(spec('Burn Teeth', 1, 3840, 0.5, px(1), 'Size of the fire edge\'s small teeth', { gate: ['title'] }), 'Title Burn Teeth'), 5),
     titleBurnEnds: spoken(spec('Burn From Ends', 0, 1, 0.01, share(0), '0 = all over at once · 1 = ends inward', { gate: ['title'] }), 'Title Burn From Ends'),
-    // Ends: 0, no glow: the edge ahead of the fire goes dark; 8, open: the picture still moves at 256, 26% as
-    // much as from the default to 8
-    titleBurnRim: spoken(spec('Burn Rim', 0, 8, 0.1, times(1), 'Glow of the burning edge, × Ember Color', { gate: ['title'] }), 'Title Burn Rim'),
+    // Ends: 0, no glow: the edge ahead of the fire goes dark; 75, ten times its white point (7.40..7.51, the title
+    // burning away, at Leaving 0.3)
+    titleBurnRim: curved(spoken(spec('Burn Rim', 0, 75, 0.1, times(1), 'Glow of the burning edge, × Ember Color', { gate: ['title'] }), 'Title Burn Rim'), 3),
     // Ends: 0.01, precision: the step above none, since smoothstep's two edges must differ (a thin line); 1,
     // its own range: the fuel's whole range (0 to 1), so the rim spans all that is left
     titleBurnRimWidth: curved(spoken(spec('Burn Rim Width', 0.01, 1, 0.01, plain(2), 'Higher: a wider glowing edge', { gate: ['title'] }), 'Title Burn Rim Width'), 2),
@@ -1279,7 +1312,8 @@ export const SIMULATION_SETTING_SPECS = {
     // (1) the fade then ends 1 100 radii out, past the corner of a 16:9 frame round the smallest hole
     titleCaptureEdge: curved(spoken(spec('Horizon Edge', 0, 1099, 0.01, share(0), 'Width dust fades over at the horizon', { gate: ['title'] }), 'Title Horizon Edge'), 5),
     // Ends: 0.05, precision: the step above none, since smoothstep's two edges must differ (a sharp line); 4,
-    // open: the stills of its scene did not show it
+    // where the picture stops: 8 moves the frame 17% as much as the default to 4 does at Gravity Reach 3 and 7% at
+    // 5 (1080p stills of the title falling in)
     titleReachFade: spoken(spec('Reach Fade', 0.05, 4, 0.05, times(2), 'Width the pull fades over, × reach', { gate: ['title'] }), 'Title Reach Fade'),
     // Ends: 0.5, a pixel: one device pixel at the top pixel ratio, 2 (MAX_PIXEL_RATIO); 3 840, the frame's
     // reach: a 4K frame's long side, past which the whole frame lies in one cell of the clumps' noise
@@ -1391,9 +1425,10 @@ export const SIMULATION_SETTING_SPECS = {
     // 140, frame time: past it the sheet's pass alone takes longer than a 60 Hz frame (16.7 ms), 15.2 ms at 128 px
     // and 18.3 at 160 (bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md)
     gridLine: curved(spoken(spec('Sheet Line', 0.25, 140, 0.05, px(2), 'Width of the sheet\'s lines', { gate: ['gridSheet'] }), 'Sheet Line Width'), 3),
-    // Ends: 1, its own range: no widening, every line held to Sheet Line or thinner; 20, open: the stills of
-    // its scene did not show it
-    gridLineNear: curved(spoken(spec('Near Line', 1, 20, 0.1, times(1), 'Most the lines widen near the camera', { gate: ['gridSheet'] }), 'Sheet Near Line Width'), 2),
+    // Ends: 1, its own range: no widening, every line held to Sheet Line or thinner; 12, where the picture stops:
+    // 24 moves the frame 6% as much as the default to 12 does, and nothing past 24 (1080p stills of the sheet seen
+    // from Orbit Angle 80°; at 88° and Elevation 0° it stops at 6)
+    gridLineNear: curved(spoken(spec('Near Line', 1, 12, 0.1, times(1), 'Most the lines widen near the camera', { gate: ['gridSheet'] }), 'Sheet Near Line Width'), 2),
     // Ends: 0.1, where the picture stops: at the default Size the shadow's clearing (1.04 radii) reaches 0.05
     // long sides, within which a sheet is all cleared; 25.2, where the picture stops: the sheet ends at its
     // 112th line (GRID_LINES_PER_SIDE) whatever its span, 112 cells of the largest Spacing (40% of the short
@@ -1434,9 +1469,8 @@ export const SIMULATION_SETTING_SPECS = {
     gridRideFar: curved(spoken(spec('Ride Far Side', 0, 27.5, 0.05, times(2), 'Slab past the sheet, × Ride Depth', { gate: ['gridRide'] }), 'Sheet Ride Far Side'), 2),
     gridRideWave: spoken(spec('Ride the Waves', 0, 1, 0.01, share(0), 'Share of the sheet\'s waves riders follow', { gate: ['gridRide'] }), 'Sheet Ride the Waves'),
     gridRideCut: spoken(spec('Ride Near Cut', 0, 1, 0.01, share(0), 'Share cut at the near plane; rest dropped', { gate: ['gridRide'] }), 'Sheet Ride Near Cut'),
-    // Ends: 0, none: every line alike; 8, open: the picture still moves at 256, 157% as much as from the
-    // default to 8
-    gridThroatGlow: curved(spoken(spec('Throat Glow', 0, 8, 0.05, times(2), 'Lines brighter down the well; 0 = even', { gate: ['gridSheet'] }), 'Sheet Throat Glow'), 2),
+    // Ends: 0, none: every line alike; 58, ten times its white point (5.70..5.80, the sheet on)
+    gridThroatGlow: curved(spoken(spec('Throat Glow', 0, 58, 0.05, times(2), 'Lines brighter down the well; 0 = even', { gate: ['gridSheet'] }), 'Sheet Throat Glow'), 3),
     // Ends: 0.05, precision: at 0 the glow would be the slowing to the power 0, which a graphics card leaves
     // undefined where nothing is slowed, so the step above none; 8, where the picture stops: 15.75 moves the
     // frame 3% as much as the default to 8 does (a 1080p still)
@@ -1466,9 +1500,8 @@ export const SIMULATION_SETTING_SPECS = {
     gridLatticeUnit: curved(spoken(spec('Lattice Unit, No Hole', 0.01, 1.1, 0.01, share(0), 'Cell unit with no hole, of the short side', { gate: ['!blackHoleSize|!blackHoleFormed'] }), 'Lattice Unit Without Hole'), 2)
   }),
   ...within('sheet-light', {
-    // Ends: 0, none: the sheet unlit; 8, open: the picture still moves at 256, 26% as much as from the default
-    // to 8
-    gridLight: curved(spoken(spec('Sheet Light', 0, 8, 0.05, times(2), 'Holes\' light on the sheet\'s lines; 0 = off', { gate: ['gridSheet'] }), 'Sheet Light'), 2),
+    // Ends: 0, none: the sheet unlit; 33, ten times its white point (3.27..3.33, the sheet on)
+    gridLight: curved(spoken(spec('Sheet Light', 0, 33, 0.05, times(2), 'Holes\' light on the sheet\'s lines; 0 = off', { gate: ['gridSheet'] }), 'Sheet Light'), 3),
     // Ends: 0.05, where the picture stops: the sheet comes no nearer a hole than its throat's rim, a well
     // radius off, where a reach under 0.063 sheds under a 255th of Sheet Light 1; 1 100, the frame's reach:
     // past 1 020 radii the light falls to half outside every frame round the smallest hole
@@ -1496,8 +1529,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none: nothing traced or drawn; 8, where the picture stops: 16 moves the frame 20% as much as the
     // default to 8 does (a 1080p still)
     gridFrontPhotons: curved(spoken(spec('Photons', 0, 8, 0.05, times(2), 'Light of the flash as photons; 0 = none'), 'Sheet Light Front Photons'), 2),
-    // Ends: 0, none: nothing laid or drawn; 8, open: the stills of its scene did not show it
-    gridBeams: curved(spoken(spec('Sheet Beams', 0, 8, 0.05, times(2), 'Two beams along the dented sheet; 0 = none'), 'Sheet Beams'), 2),
+    // Ends: 0, none: nothing laid or drawn; 21, ten times its white point (2.09..2.13, the beams run 6 radii out)
+    gridBeams: curved(spoken(spec('Sheet Beams', 0, 21, 0.05, times(2), 'Two beams along the dented sheet; 0 = none'), 'Sheet Beams'), 2),
     // Ends: ±1 100, the frame's reach: beams set off past 1 020 radii start outside every frame round the
     // smallest hole; the beams' table holds Beam Run from any start here (LONGEST_RUN, photons.ts)
     gridBeamX: spoken(spec('Beam Start', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Where both beams start, right of the well', { gate: ['gridBeams'] }), 'Sheet Beam Start'),
@@ -1668,8 +1701,8 @@ export const SIMULATION_SETTING_SPECS = {
     fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { gate: ['fieldLines', 'magnet|neutronStar'] }), 'Field Line Dash'), 2)
   }),
   ...within('stars', {
-    // Ends: 0, none; 10, open: the stills of its scene did not show it
-    starsBrightness: curved(spoken(spec('Brightness', 0, 10, 0.05, times(2), 'Brightness of the background stars'), 'Star Brightness'), 2),
+    // Ends: 0, none; 29, ten times its white point (2.87..2.91, the default scene)
+    starsBrightness: curved(spoken(spec('Brightness', 0, 29, 0.05, times(2), 'Brightness of the background stars'), 'Star Brightness'), 3),
     starDensity: spoken(spec('Density', 0, 1, 0.01, share(0), 'Share of grid cells that hold a star', { gate: ['starsBrightness'] }), 'Star Density'),
     // Ends: 1, a pixel: a cell a CSS pixel across, the least the renderer draws (max(starCell, 1)); 2 400, the
     // frame's reach: cells past the corner of a 4K screen (2 203 px from its middle), where a face of the sky,
@@ -1701,15 +1734,15 @@ export const SIMULATION_SETTING_SPECS = {
     // 24 960 in a 1080p frame (focal 960 px), where the stars run into an even grain (scripts/laws/ends.mjs)
     skySize: curved(spec('Sky Size', 0, 24960, 10, px(0), 'Sphere radius; 0 = the focal length', { words: value => value > 0 ? undefined : 'focal' }), 3),
     skyLight: spec('Sky Light', 0, 1, 0.01, share(0), 'Share of the sky\'s light let through'),
-    // Ends: 0, none; 10, open: the stills of its scene did not show it
-    starFlare: spoken(spec('Flare', 0, 10, 0.1, times(1), 'Star flash as the light front passes', { gate: ['starsBrightness', 'blast'] }), 'Stars Flare'),
+    // Ends: 0, none; 61, ten times its white point (6.03..6.14, the default supernova at Blast Clock 0.4)
+    starFlare: curved(spoken(spec('Flare', 0, 61, 0.1, times(1), 'Star flash as the light front passes', { gate: ['starsBrightness', 'blast'] }), 'Stars Flare'), 3),
     // Ends: 0.003, where the picture stops: the flare falls under a 255th of itself by the next 60 Hz frame;
     // 3 600, the longest film
     starFlareDecay: curved(spoken(spec('Flare Decay', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: stars stay flared longer', { gate: ['starsBrightness', 'blast', 'starFlare'] }), 'Stars Flare Decay'), 5)
   }),
   ...within('nebula', {
-    // Ends: 0, off; 3, open: the picture still moves at 96, 33% as much as from the default to 3
-    nebula: spoken(spec('Brightness', 0, 3, 0.01, times(2), 'Glowing clouds behind the stars; 0 = off'), 'Nebula Brightness'),
+    // Ends: 0, off; 76, ten times its white point (7.57..7.71, the default scene)
+    nebula: curved(spoken(spec('Brightness', 0, 76, 0.01, times(2), 'Glowing clouds behind the stars; 0 = off'), 'Nebula Brightness'), 2),
     // Ends: 1, a pixel: a cloud a CSS pixel across is a new value at every pixel, the least the renderer draws
     // (max(nebulaScale, 1)); 2 400, the frame's reach: a cloud past the corner of a 4K screen (2 203 px from
     // its middle) is wider than every picture
@@ -1760,8 +1793,8 @@ export const SIMULATION_SETTING_SPECS = {
     nebulaGrainSize: curved(spoken(spec('Grain Size', 0, 23.75, 0.05, times(2), 'Higher: finer grain', { gate: ['nebula', 'nebulaGrain'] }), 'Nebula Grain Size'), 2)
   }),
   ...within('web', {
-    // Ends: 0, off; 3, open: the picture still moves at 96, 142% as much as from the default to 3
-    cosmicWeb: spoken(spec('Brightness', 0, 3, 0.01, times(2), 'The cosmic web of galaxies; 0 = off'), 'Cosmic Web Brightness'),
+    // Ends: 0, off; 1.6, ten times its white point (0.153..0.157, the default scene)
+    cosmicWeb: curved(spoken(spec('Brightness', 0, 1.6, 0.01, times(2), 'The cosmic web of galaxies; 0 = off'), 'Cosmic Web Brightness'), 2),
     // Ends: 0.05, where the picture stops: a void under 3 px is drawn as the web's even glow, and 0.05% of the
     // largest frame's short side (3 840 px) is 1.9 px; 2 000, nature's: a void's 50 megaparsecs (VOID in
     // film_powers.ts) over a frame 2.5 Mpc high, a group of galaxies' size, in which a frame shows galaxies and
@@ -1782,9 +1815,14 @@ export const SIMULATION_SETTING_SPECS = {
     cosmicWebHole: curved(spoken(spec('Clear Middle', 0, 400, 0.1, percent(1), 'Web faded round the middle, % short side', { gate: ['cosmicWeb'] }), 'Cosmic Web Clear Middle'), 3),
     // Ends: 0 and 1, its own range: a share of the places where the web's density is 1, none of them to all
     cosmicWebFill: spoken(spec('Fill', 0, 1, 0.01, share(0), 'Share of galaxy places that hold one', { gate: ['cosmicWeb'] }), 'Cosmic Web Fill'),
-    // Ends: 0, none: the walls alone, a foam of even filaments; 8, open: the picture still moves at 256, 219%
-    // as much as from the default to 8
-    cosmicWebClusters: curved(spoken(spec('Cluster Light', 0, 8, 0.05, times(2), 'Galaxies where three filaments meet', { gate: ['cosmicWeb'] }), 'Cosmic Web Cluster Light'), 2),
+    // Ends: 0, none: the walls alone, a foam of even filaments; 6.2, ten times its full point, a brightness's top
+    // read for a density: it sets how many galaxies stand in the knots, not how bright each is, so it turns
+    // nothing white. At 0.62 the densest knot of the default web holds a galaxy at every place (Fill 0.42 times
+    // its density there, 0.6 + this + Void Galaxies 0.03, times 1.9, the superclusters' most at Contrast 1,
+    // reaches 1: webDensity in composite_sky.ts), and past ten times that only more of the web round the knots
+    // fills, each doubling up to 1 024 moving the frame half to three quarters as much as the default to it
+    // does (1080p stills)
+    cosmicWebClusters: spoken(spec('Cluster Light', 0, 6.2, 0.05, times(2), 'Galaxies where three filaments meet', { gate: ['cosmicWeb'] }), 'Cosmic Web Cluster Light'),
     // Ends: 0, none: empty voids; 4, where the picture stops: 8 moves the frame 13% as much as the default to 4
     // does (a 1080p still)
     cosmicWebVoids: curved(spoken(spec('Void Galaxies', 0, 4, 0.005, share(1), 'Galaxies inside the voids; 0 = empty', { gate: ['cosmicWeb'] }), 'Cosmic Web Void Galaxies'), 3),
@@ -1815,9 +1853,9 @@ export const SIMULATION_SETTING_SPECS = {
     plasmaWall: spoken(spec('Wall Light', 0, 1, 0.01, share(0), 'Light at the wall, share of the hottest', { gate: ['plasma'] }), 'Plasma Wall Light')
   }),
   ...within('bloom', {
-    // Ends: 0, off: the frame goes straight to the screen; 12, open: the picture still moves at 384, 64% as
-    // much as from the default to 12
-    bloom: curved(spoken(spec('Bloom', 0, 12, 0.01, times(2), 'Glow round bright things; 0 = off'), 'Bloom Strength'), 2),
+    // Ends: 0, off: the frame goes straight to the screen; 11, ten times its white point (1.13..1.15, its halo,
+    // the default scene)
+    bloom: curved(spoken(spec('Bloom', 0, 11, 0.01, times(2), 'Glow round bright things; 0 = off'), 'Bloom Strength'), 2),
     bloomThreshold: spoken(spec('Threshold', 0, 1, 0.01, share(0), 'Brightness the glow starts at; lower: more', { gate: ['bloom'] }), 'Bloom Threshold'),
     bloomKnee: spoken(spec('Knee', 0, 1, 0.01, share(0), 'Softness of the threshold\'s edge', { gate: ['bloom'] }), 'Bloom Knee'),
     // Ends: 0, where the picture stops: the halo is one halving at the least, which every reach under 4 device

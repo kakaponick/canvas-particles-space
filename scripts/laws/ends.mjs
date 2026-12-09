@@ -1,6 +1,8 @@
 // The ends of the sliders that a number of the code sets (src/lib/simulation_specs.ts, the "Ends:" comment
 // over a spec): what the code does at the end, held here so the end and the code do not drift apart. An end
 // read off stills or timed on the card is the comment's alone; an end the code's arithmetic gives is a law.
+import { frameOf } from './stand_in.mjs'
+
 export default function ends ({ law }, m) {
   const { stepSpring } = m.black_hole_motion
   const { SIMULATION_SETTING_SPECS: specs } = m.simulation_specs
@@ -34,6 +36,21 @@ export default function ends ({ law }, m) {
   })
 
   const defaults = m.particle_store.useParticleStore.getState()
+
+  law('Follow Damping\'s top is where the hole\'s place 2 s after a step of the cursor moves by under a quarter as the damping doubles, at the default stiffness', t => {
+    // The page's spring at 60 Hz frames; a still 2 s in is the picture's measure, as for the knobs read off
+    // stills (simulation_specs.ts), and the page's own frames gave the same (the comment over the spec)
+    const placeAt = ratio => {
+      const spring = { x: 0, y: 0, vx: 0, vy: 0 }
+      for (let frame = 0; frame < 120; frame++) stepSpring(spring, 1, 0, 1 / 60, defaults.followFrequency, ratio)
+      return spring.x
+    }
+    const share = end => Math.abs(placeAt(2 * end) - placeAt(end)) / Math.abs(placeAt(end) - placeAt(defaults.followDamping))
+    const damping = specs.followDamping
+    t.below('the move a doubling past the top makes, a share of the default\'s to the top', share(damping.max), 0.25)
+    t.above('the same a step under the top', share(damping.max - damping.step), 0.25)
+  })
+
   const { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, noReturn } = m.units
   // The frame's reach in CSS pixels and a 1080p frame's focal length, half its long side (the head of
   // simulation_specs.ts, the sky's lens in particle_renderer.ts)
@@ -214,6 +231,27 @@ export default function ends ({ law }, m) {
     const share = end => (Math.atan(2 * end) - Math.atan(end)) / (Math.atan(end) - Math.atan(defaults.ringStarSpread))
     t.below('the turn a doubling past the top makes, a share of the default\'s to the top', share(specs.ringStarSpread.max), 0.25)
     t.above('the same a tenth under the top', share(0.9 * specs.ringStarSpread.max), 0.25)
+  })
+
+  law('Dust Swirl\'s top turns the fastest dust by under 4 096 radians, past which the last bit of the turn moves dust at the frame\'s reach more than half a pixel', t => {
+    // composite_show.ts, titleSource: a speck turns by u_titleSwirl x its fall x its winding, in 32-bit floats,
+    // whose turn is rounded to half its last bit, and dust r from the hole moves r times that. At the knob's
+    // unit (Orbital Force 40, gravity 1, the swirl the scene hands the composite), the fastest speck (its fall
+    // 1 + Spread), every part winding as the pivot does (Spiral Tightness 0), at the frame's reach: the device
+    // pixels from the middle of a 4K frame past its corner
+    const swirlAt = value => frameOf(m, { title: 1, titleLeave: 0.5, titleExit: 0, orbitalStrength: 40, titleSwirl: value }).title.swirl
+    t.near('the swirl at Dust Swirl 1, radians', swirlAt(1), 0.35, 1e-9)
+    const miss = value => 2 ** (Math.floor(Math.log2(swirlAt(value) * (1 + defaults.titleSpread))) - 24) * REACH_PX
+    t.below('the miss at the top, pixels', miss(specs.titleSwirl.max), 0.5)
+    t.above('the miss a step past the top, pixels', miss(stepPast(specs.titleSwirl)), 0.5)
+  })
+
+  law('Skim Reach\'s bottom lies inside what the real horizon takes at every spin, and a step above it outside it at the fastest', t => {
+    // step_space.ts: a particle within Skim Reach of the shadow's radius lights the ring unless the horizon took
+    // it first, noReturn r_s out, SHADOW_RADII r_s to the shadow's radius; nearest at the fastest spin
+    const taken = noReturn(defaults.horizonScale, specs.blackHoleSpin.max) / SHADOW_RADII
+    t.below('the bottom, radii', specs.ringFeedReach.min, taken)
+    t.above('a step above it, radii', specs.ringFeedReach.min + specs.ringFeedReach.step, taken)
   })
 
   law('Halo Streak\'s top at the default Halo Size leaves the title\'s glow the room Halo Size\'s top does at the default streak', t => {

@@ -194,6 +194,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### The traced disc drew nothing, on the page and in films (2026-12-09)
+- Wanted / got: the ends of Disc Doppler, Disc Beaming and Disc Tint, swept on the Traced Disc preset. Every
+  still was black but the ring, at every value and with the lens's reach cut, and the preset drew the same
+  on the page: the flows the disc takes leave the strokes, and nothing came back through the lens.
+- Cause: 80f9ed2 (G1) made the flows' `seen` always see in perspective, multiplying a point by the focal,
+  and the disc's map draws its flows with no camera, focal 0: every stroke fell on the map's middle, inside
+  the shadow. No check draws the disc: `lab.mjs shaders` builds its program, `gl_calls.mjs` hashes its
+  calls, and neither looks at the map.
+- Now: `seen` lays a point straight on again where the focal is 0. Still missing: a check that the map
+  holds the flow, a lab command that reads it back, so the next change to the flows' program that empties
+  it fails.
+- Where: `seen` in `src/lib/line_shaders.ts`, `drawDiscMap` in `src/lib/particle_renderer.ts`.
+
 ### Kerr's circle near a fast spin set going below its speed (2026-12-09)
 - Wanted / got: matter on the sheet set going on Kerr's circles round a hole of spin 0.998, to hold the
   sheet's law to them; the circle 0.742 r_s out sank toward the hole frame after frame while its energy and
@@ -472,6 +485,21 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### White points read where the picture was already near white (2026-12-09)
+- Wanted / got: each brightness's white point, the least value at which its brightest place turns white,
+  bisected on 1080p stills where they differ from one without it. On F2's light, whose stream already lies
+  near white, a speck of the effect tipped those pixels: thirteen white points came out three times too low,
+  Light Power's at 0.02. Five never whitened (Skim Light, Flow Light, Star Flare and its sides, whose ring
+  holds its energy in a byte, and Cluster Light, which adds galaxies and not their light), and Core Deep Red
+  hid in the shadow, where the supernova's centre stands.
+- Cause: a mask of what moved counts the pixels under the effect that were bright before it.
+- Now: read a white point only where the picture without the effect is under half white in every channel,
+  its own place (the rule over the brightnesses in `simulation_specs.ts`); bisect the knob only after a
+  still shows its light, at the moment a scan of its clock finds brightest; a light that cannot whiten ends
+  where the picture stops. A series holds the machine's turn in blocks of minutes, or every still waits
+  behind each other agent's measurement.
+- Where: the `Ends:` comments of the brightnesses in `src/lib/simulation_specs.ts`, `scripts/turn.mjs`.
+
 ### A part of the step past 400 lines that no check counts (2026-12-09)
 - Wanted / got: Kerr's law written out once (fc8b233), its comments only lengthened; `step_laws.ts` went from
   396 lines to 403 past CLAUDE.md's "No part is over 400 lines", and build, lint and `pnpm test` passed it.
@@ -726,17 +754,14 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Wanted / got: ends for the knobs 65a1f3e left open because their stills still moved at 32 times the
   range. Doubling on, the measure never stopped for a knob that draws its pattern anew by chance at each
   value (Flow Arms, Nebula Curl, Wave Strength past the fold, the nebula's cells under a pixel, Sky Size):
-  every doubling moved the frame as much as the default to it did, up to 1 000 times the range. And the
-  white point of a brightness, bisected on its brightest place, came out at or under the default for the
-  ring's six terms, Title Glow, Title Halo and Front Brightness, whose defaults already draw white.
+  every doubling moved the frame as much as the default to it did, up to 1 000 times the range.
 - Cause: the mean difference of two stills counts a pattern moved by chance as changed through, however
   alike the two look; a thin line moved by more than its width counts the same as one moved across the
-  frame; and a place already white stays white.
+  frame.
 - Now: where stills cannot stop, find the end in the code's arithmetic (a cell under a pixel, a turn of half
   a turn a frame, a stretch of a whole length, a search that misses by half a pixel) and hold it as a law in
   `scripts/laws/ends.mjs`; time what runs on the main thread in Node (the light path's tracer). A probe
   that takes the machine's turn once a sweep, not once a still, gets through while other agents measure.
-  Still missing: a rule for a brightness whose default is already white.
 - Where: `scripts/laws/ends.mjs`, the `Ends:` comments in `src/lib/simulation_specs.ts`, `scripts/turn.mjs`.
 
 ### Stills drawn while the screen had refused the film (2026-12-09)

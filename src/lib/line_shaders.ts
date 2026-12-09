@@ -365,9 +365,11 @@ ${RIDE_GLSL}${SIDE_GLSL}
   // A point of the flow, in device pixels from the black hole along its own three directions, where the
   // camera draws it, and how far from the camera it lies as a share of the black hole's distance. Each point
   // is seen in its own perspective, the hole standing off the line of sight by its place from the vanishing
-  // point
+  // point. The traced disc's map (drawDiscMap) has no camera, focal 0: it lays the equator straight on, every
+  // point at the black hole's distance
   vec3 seen (vec3 point) {
     vec3 turned = u_turnX_to * point.x + u_turnY_to * point.y + u_turnZ_to * point.z;
+    if (u_turnX_focal <= 0.0) return vec3(u_place_hole + turned.xy, 1.0);
     float depth = u_turnY_depth + turned.z;
     vec2 at = (turned.xy * u_turnX_focal - u_flowFrom * turned.z) / max(depth, 1.0);
     return vec3(u_place_hole + at, depth / u_turnY_depth);
