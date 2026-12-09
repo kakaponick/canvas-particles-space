@@ -294,6 +294,12 @@ export interface Scene {
   save: (into?: SceneCopy | null) => SceneCopy | null
   load: (copy: SceneCopy) => boolean
   drop: (copy: SceneCopy) => void
+  // Moves the 3D camera's memory of the step before by a turn no step made, `yaw` and `pitch` degrees: a
+  // viewer's turn of a film that differs from the one a copy put back was taken under (film_render.ts,
+  // load). The next step's strokes then start where its particles were seen through the camera as it now
+  // turns, and its bank leans into none of the difference, as for a camera turned so since the first frame.
+  // A flat camera has no turn, and none is moved
+  turnBefore: (yaw: number, pitch: number) => void
   // The scene's state in numbers, as its last step left it (scene_measure.ts): the world's lengths and its
   // speed of light, the pair, each orbiting star, and the field, whose distances from the main hole are
   // counted in bins from `from` to `to` Schwarzschild radii (1 to 10 000 unless given); with `light`, a patch
@@ -301,6 +307,10 @@ export interface Scene {
   // demand and never by a frame: it makes its answer anew and reads the field's records back from the card,
   // and the trails' light when asked, which waits for the card
   measure: (from?: number, to?: number, light?: readonly [number, number, number, number]) => SceneMeasure
+  // The brightest light the trails hold as the last step left them, in linear light (the renderer's
+  // brightest), which a paused film's tail is told by: read back from the card on demand, never by a frame.
+  // Null with no renderer, and until the pass's program is built, which the first ask starts
+  brightest: () => number | null
   loseContext: () => void
   restoreContext: (input: SceneInput) => void
   dispose: () => void
@@ -3029,7 +3039,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     save,
     load,
     drop,
+    turnBefore: (yaw, pitch) => {
+      // The circle is far below every angle while the camera is flat, and before the first 3D step
+      if (view.circle <= -1e8) return
+      view.circle += yaw
+      view.yaw += yaw * DEGREE
+      view.pitch += pitch * DEGREE
+    },
     measure,
+    brightest: () => renderer ? renderer.brightest() : null,
     loseContext: () => {
       renderer = null
       // Programs still compiling went with the context: the restored one builds its own

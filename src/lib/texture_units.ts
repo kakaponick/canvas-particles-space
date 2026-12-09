@@ -43,8 +43,9 @@ export const TEXTURE_UNITS = {
   marks: 14,
   // The places of the field's shapes (shape_table.ts), which the step reads for what a shape holds
   shapePlaces: 15,
-  // A copy the scene keeps of itself to seek to (save in scene.ts), bound here only while its textures are
-  // made; no shader reads it
+  // A copy the scene keeps of itself to seek to (save in scene.ts), and the small target the trails' brightest
+  // light is found in (brightest in particle_renderer.ts), bound here only while their textures are made
+  // (copyTarget in field_feedback.ts); no shader reads them
   copy: 16,
   // The census of what a shape is to claim and of the ranks it holds, its rows' sums, and the tally of it the
   // step's claims read (field_feedback.ts)

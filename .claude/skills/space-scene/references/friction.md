@@ -472,6 +472,33 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A paused turn held against a reference player drawn in the same page (2026-12-09)
+- Wanted / got: the frame a paused turn draws, byte for byte against a player of the film turned so since
+  its first frame, made in the same page after the live one; after nine timed turns and a drag the
+  references laid a caption's plate up to 10 levels apart on 12 801 pixels, which read as the turn's
+  defect for two runs, while the live player's frames were the same bytes in every run.
+- Cause: the references' 2D canvas laid the plate's half-dark fill otherwise from one run to the next (the
+  page had read pixels back many times before it); not followed further.
+- Now: hold the live frames of two runs against each other first, then the references; a difference that
+  stays inside a caption's box is the overlay's raster, not the scene's. And a check of a turn's tail picks
+  a frame whose trails hold light: `three_d` at 20 s, the check docs/films.md named, holds none, so its
+  tail is two frames.
+- Where: a scratch `films/_lab_*.htm` driving `createLivePlayer` and `createFilmPlayer`; `drawCaptions` in
+  `src/lib/film_captions.ts`.
+
+### Timing the film mode before a change from a dev server that serves the change (2026-12-09)
+- Wanted / got: a paused film's turn timed on master and on the change, by a scratch page that imports the
+  film mode's modules from the worktree's dev server; the run of master's code, queued for the machine's
+  turn behind other agents' checks, would have loaded the worktree as it stood when its turn came, the
+  change half written in it, and Vite reloads a page whose module changes under it.
+- Cause: a dev server serves its worktree's files as they are when the page loads them, and a run that
+  waits for the turn loads later than it was started.
+- Now: time the code before a change from a worktree of its own at that commit (`git worktree add --detach
+  <path> <commit>`, `pnpm install --offline --frozen-lockfile`, `node scripts/screen.mjs dev` there), and
+  touch no module of the worktree whose run is queued until that run is done; drop it after with
+  `node scripts/worktree.mjs drop`.
+- Where: a `films/_lab_*.htm` page on `node scripts/screen.mjs dev`; `scripts/turn.mjs`.
+
 ### White points read where the picture was already near white (2026-12-09)
 - Wanted / got: each brightness's white point, the least value at which its brightest place turns white,
   bisected on 1080p stills where they differ from one without it. On F2's light, whose stream already lies

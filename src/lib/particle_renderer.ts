@@ -9,6 +9,8 @@ import {
   type ProgramBuild,
   fadeVertexShaderSource,
   fadeFragmentShaderSource,
+  brightestFragmentShaderSource,
+  BRIGHTEST_BLOCK,
   particleVertexShaderSource,
   particleFragmentShaderSource,
   lineFragmentShaderSource,
@@ -57,7 +59,7 @@ import { RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
 import { LEAN_CELLS, type StarLean } from './star_surface'
 import { TEXTURE_UNITS } from './texture_units'
 import {
-  getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
+  getUniform, getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
   type CachedUniform, type RowUniforms
 } from './gl_uniforms'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
@@ -741,7 +743,7 @@ export interface ParticleRenderer {
   // goes on with the numbers `frame` holds (scene.settle)
   settle: (frame: FrameInput) => void
   // Hands the programs built only when an effect first turns on (the composite of the traced disc and of a
-  // neutron star) to the driver,
+  // neutron star) or on demand (the trails' brightest) to the driver,
   // so they compile on its threads while the scene runs and that first frame does not wait for them
   prepare: () => void
   // Copies what the card keeps from one frame to the next into `into` (made when null): the trails, the layers a
@@ -758,6 +760,11 @@ export interface ParticleRenderer {
   // linear light, each colour alike: behind the holes and in front of them (0 while nothing stands in front).
   // Read back from the card, for scene.measure, on demand and never for a frame
   readLight: (x: number, y: number, w: number, h: number) => TrailLight
+  // The brightest light the trails hold, behind the holes or in front of them, in linear light, a colour at a
+  // time: found by a pass over them and read back from the card, which waits for it, on demand and never for
+  // a frame (a paused film's tail, film_live.ts). Null until the pass's program is built, which prepare or the
+  // first ask starts
+  brightest: () => number | null
   // The steps of the newborn's past begun and still to run (`past` in field_feedback.ts), and its steps in all;
   // 0 while none is
   fieldPast: () => number
@@ -1085,6 +1092,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
     // The step of the newborn's past, for the pasts after the page's first seconds (a long one starts it itself)
     field.preparePast()
+    // The pass that finds the trails' brightest light, for a paused film's tail (a film's scene starts it itself)
+    startBrightest()
   }
   // The variant's program, built now if it is not yet (null when it does not build)
   function variantComposite (variant: number) {
@@ -2960,6 +2969,59 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     return { behind, front }
   }
 
+  // The brightest light the trails hold (brightest in ParticleRenderer): a pass takes the most of each block of
+  // BRIGHTEST_BLOCK device pixels a side into a target of half floats that many times smaller each way, which
+  // holds a half float's most exactly, and the most of it is read back: 8 160 pixels at 1080p. Its program is
+  // started by prepare or the first ask and waited for by nothing: until the driver has it, and where the
+  // driver cannot be asked how a compile goes (no KHR_parallel_shader_compile), there is no answer
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  let brightestBuild: ProgramBuild | null = null
+  let brightestProgram: WebGLProgram | null = null
+  let brightestFront: CachedUniform | null = null
+  let brightestStarted = false
+  let brightestTarget: CopyTarget | null = null
+  let brightestFloats = new Float32Array(0)
+  function startBrightest () {
+    if (brightestStarted || !parallel) return
+    brightestStarted = true
+    brightestBuild = startProgram(gl, fadeVertexShaderSource, brightestFragmentShaderSource, position)
+  }
+  function brightestReady () {
+    if (brightestProgram || !brightestBuild) return brightestProgram
+    if (!parallel || !gl.getProgramParameter(brightestBuild.program, parallel.COMPLETION_STATUS_KHR)) return null
+    brightestProgram = finishProgram(gl, brightestBuild)
+    brightestBuild = null
+    if (!brightestProgram) return null
+    gl.useProgram(brightestProgram)
+    gl.uniform1i(gl.getUniformLocation(brightestProgram, 'u_behind'), TEXTURE_UNITS.scene)
+    gl.uniform1i(gl.getUniformLocation(brightestProgram, 'u_before'), TEXTURE_UNITS.frontScene)
+    brightestFront = getUniform(gl, brightestProgram, 'u_beforeLit')
+    return brightestProgram
+  }
+  function brightest (): number | null {
+    startBrightest()
+    const program = brightestReady()
+    if (!program) return null
+    const across = Math.ceil(width / BRIGHTEST_BLOCK)
+    const down = Math.ceil(height / BRIGHTEST_BLOCK)
+    brightestTarget = copyTarget(gl, brightestTarget, across, down, gl.RGBA16F)
+    if (brightestFloats.length !== across * down * 4) brightestFloats = new Float32Array(across * down * 4)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, brightestTarget.framebuffer)
+    gl.viewport(0, 0, across, down)
+    gl.disable(gl.BLEND)
+    gl.useProgram(program)
+    if (brightestFront) setUniform1f(gl, brightestFront, frontScene.lit ? 1 : 0)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    gl.readPixels(0, 0, across, down, gl.RGBA, gl.FLOAT, brightestFloats)
+    gl.enable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, width, height)
+    let most = 0
+    for (let index = 0; index < brightestFloats.length; index += 4) most = Math.max(most, brightestFloats[index])
+    // What they hold is their light carried at a share of it (trailCarried)
+    return most / trailCarried(trailOwed)
+  }
+
   function dispose () {
     photonDrawer?.dispose()
     beamDrawer?.dispose()
@@ -3014,7 +3076,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropProgram(gl, photonBuild)
     marksDrawer?.dispose()
     dropProgram(gl, marksBuild)
+    dropProgram(gl, brightestBuild)
+    if (brightestProgram) gl.deleteProgram(brightestProgram)
+    dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, save, load, drop, readField: field.read, readLight, fieldPast: field.past, fieldPastSpan: field.pastSpan, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, dispose }
 }

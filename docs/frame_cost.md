@@ -1314,10 +1314,11 @@ cleared for the frame ("The stamp's time, part by part"). Microseconds a frame, 
 | Path Width | Light Path | marks | 48: 30; 1 200: 8 621; 1 792: 13 089; 2 048: 14 341; 2 400: 22 979 | 2 140 |
 | Straight Width | Straight Path | marks | 48: 26; 1 200: 9 493; 1 664: 11 589; 1 920: 12 785; 2 400: 25 095 | 2 070 |
 | a flow's Size | Flow A 1.8, 6 000 particles | flows | 20: 1 894; 80: 12 961; 88: 16 762; 96: 18 391 | 87 |
-| Particle Size | 3D, the default; Base Speed 0.25 | stamp | 64: 9 157; 96: 14 120; 128: 22 886; 160: 33 471 | 105 |
+| Particle Size | 3D, the default; Base Speed 0.25 | stamp | 64: 9 157; 96: 14 120; 128: 22 886; 160: 33 471 | 76, the picture's; frame time's at 105 |
 | Particle Size | flat; Base Speed 0.25 | stamp | 96: 9 002; 128: 14 125; 192: 28 936 | 3D's |
 | Min Size | 3D; Base Speed 0.25 | stamp | 32: 10 947; 48: 17 508; 64: 26 522; 80: 36 120 | 45 |
 | Min Size | flat; Base Speed 0.25 | stamp | 48: 11 941; 64: 18 994; 96: 33 180 | 3D's |
+| Size Spread | 3D, the default; Base Speed 0.25 | stamp | 0.5: 976; 4: 1 691; 6: 3 218; 7: 7 186; 7.99: 25 516 | 7.51 |
 | Beam Width | Beams, Beam Run 6 | photons | 12 and 48: under the clock; 1 200: 196; 2 400: 1 963 | 2 400, the frame's reach |
 | Path Arrow, Turn Arrow Head, Ring Head | their lines | marks | 40 to 2 400: under the clock | 2 400, the frame's reach |
 | Orbiting Star Size | 8 stars | orbits | 80: 88; 1 200: 402; 2 400: 7 495 | 2 400, the frame's reach |
@@ -1339,10 +1340,16 @@ cleared for the frame ("The stamp's time, part by part"). Microseconds a frame, 
   as its area, half the frame is white there, and 152 moves the frame 24% as much as the default to 76 does.
 - **Strokes laid into a layer cleared for the frame take 0.58 to 0.70 of F2's** at these widths: in the same
   turn's queue F2's stamp (`c842a6f`, ranges widened) read 15 901 µs at Particle Size 64 and 23 668 at 96 in
-  3D, Min Size 15 740 at 32 and 25 623 at 48, and this one 9 157, 14 120, 10 947 and 17 508, so the tops
-  moved to 105 and 45. A width read back draws the stamp eight times more into the frame's layer it lit
-  first, which a frame's one draw into a cleared layer does not, so the tops are on the safe side; and the
-  fade's draw that adds the layer into the trails comes on top, the same at any width.
+  3D, Min Size 15 740 at 32 and 25 623 at 48, and this one 9 157, 14 120, 10 947 and 17 508, so frame time
+  ends them at 105 and 45: Min Size's top is 45, and Particle Size's stays at 76, where its picture stops
+  first (the earlier of two ends holds, as Path Field's below). A width read back draws the stamp eight
+  times more into the frame's layer it lit first, which a frame's one draw into a cleared layer does not, so
+  the ends are on the safe side; and the fade's draw that adds the layer into the trails comes on top, the
+  same at any width.
+- **Size Spread spreads the widths 2 to the power of itself each way**, so the pixels it stamps grow as
+  4^s / s and frame time ends it first, at 7.51 (this change's build, the stamp read as above): its own
+  range, where its widths reach Size's whole range, 0.3 to 76 px, from any Size, comes later, at log2(76 /
+  0.3) = 7.99. The straight line between 7 and 7.99 lies above the curve, so 7.51 is on the safe side.
 - **No context was lost** climbing to 2 400 px a line and 640 px a particle, where `65a1f3e`'s stills lost it
   twice (1 590 px particles, 2 400 px lines), each width drawn for every knob before the next.
 - **The light path's tracer is no frame cost since B8**: it takes 2 to 4 ms at any Path Field up to 2 560,
@@ -1352,6 +1359,7 @@ cleared for the frame ("The stamp's time, part by part"). Microseconds a frame, 
 node scripts/bench.mjs passes <dbefeee, ranges widened> --readback 8 --readback-passes sheet,photons,marks,orbits,flows --seconds 2 --set '{"gridSheet":0.85,"gridLine":128}' --set '{"gridSheet":0.85,"gridLine":160}' ...
 node scripts/bench.mjs passes <this change on acd252b, ranges widened> --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSize":64}' --set '{"baseSpeed":0.25,"particleSize":96}' ...
 node scripts/bench.mjs passes <the stamp into a cleared layer, ranges widened> --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSize":64}' ... --set '{"threeD":false,"baseSpeed":0.25,"particleSizeMin":96}'
+node scripts/bench.mjs passes dist --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSizeSpread":0.5}' --set '{"baseSpeed":0.25,"particleSizeSpread":4}' ... --set '{"baseSpeed":0.25,"particleSizeSpread":7.99}'
 node scripts/bench.mjs passes <c842a6f, ranges widened> --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSize":64}' --set '{"baseSpeed":0.25,"particleSize":96}' --set '{"baseSpeed":0.25,"particleSizeMin":32}' --set '{"baseSpeed":0.25,"particleSizeMin":48}'
 ```
 
@@ -1602,3 +1610,51 @@ node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"fra
 node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"numParticles":200000}' --steps 120
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
 ```
+
+## A paused film's turn, its tail from the trails' brightest (2026-12-09)
+
+A paused film's turn draws its frame again: the frames whose light the trails still hold are stepped from a
+copy through the viewer's camera (docs/films.md, "The film mode is a video player first"). F2's half floats
+made that tail 159 frames at Trail Fade 0.15, from where the most light a half float can hold would be dark
+(25 with the 8-bit trails before them); it begins now where the trails' own brightest light is dark, which a
+pass reads (`brightest` in the renderer, `makeTail` in `createLivePlayer`). Timed by a scratch page of the dev
+server that plays a film in the film mode's live player at its own size, seeks, lets the tail be made and
+turns the camera: `945f757` from a worktree of its own and this change, run by run in one turn of the
+machine, at 1080p on the integrated Radeon 680M (Chrome on ANGLE's D3D11), the operator's screen playing a
+lab film beside them. A turn is the time from the turn to the picture on the stage, a pixel of it read back
+(nine turns; five on `immersion`); a drag turns the camera every 5 ms for 3 s and counts the pictures.
+
+| Film, second, turn | Tail, frames: `945f757`, this | A turn, ms, median (least): `945f757`, this | A drag, pictures a second |
+|---|---|---|---|
+| `three_d` 20 s, (35°, 12°) | 159, 2 | 63 (63), 36 (27) | 15.3, 21.4 |
+| `three_d` 20 s, (5°, 2°) | 159, 2 | 199 (185), 35 (26) | 4.8, 36.7 |
+| `three_d` 5 s, (5°, 2°) | 159, 129 | 824 (819), 581 (547) | 1.0, 1.7 |
+| `immersion` 20 s, (35°, 12°) | 308, 245 | 1 961 (1 881), 1 564 (1 552) | 0.5, 0.6 |
+
+- **The tail follows the light**: `three_d` at 20 s holds none in its trails (both layers read 0: what it
+  shows there is drawn anew each frame), so its tail is the margin's two frames; at 5 s the
+  trails' brightest is 469 and the tail 129 frames, from the frame on screen's brightest doubled; on
+  `immersion` at 20 s (60 000 particles, Trail Fade 0.08) 80, and 245 frames where the most light a half
+  float holds took 308.
+- **The pass** reads 16 to 38 ms a time on this card, the readback's wait for the card included: twice
+  for a tail, once on the frame on screen and once where the tail begins, and never for a frame. It keeps a
+  target of 120 x 68 half floats (64 KB) and a row of floats to read it into (130 KB); the copies hold what
+  they held, 420 MB at `three_d`'s 20 s.
+- **Making the tail** took 0.4 to 0.6 s after the frame settled on `three_d` at 20 s, 3.4 to 4.1 s at 5 s
+  and 4.2 to 5.9 s on `immersion`, stepped in slices of `FILL_PAUSED_MS` beside the copies taken further
+  (`945f757` has no word of when its tail is ready, so it is not timed there).
+- **Every picture is the film's turned from its first frame**: turned (5°, 2°) and back, `three_d` at 5 s
+  is 0 pixels from a player turned so since frame 0, and its own frame; `immersion` at 20 s 60 pixels a
+  level apart, and back 0; `three_d` at 20 s 9 pixels a level apart near the holes, turned (35°, 12°) 13 as
+  on `945f757`; zoomed 1.05 and 1.5 at 5 s, 12 and 30 pixels a level apart. On `945f757` the turn of (5°,
+  2°) at 20 s stood 286 337 pixels up to 3 levels from it: the first step from the copy took the turn for a
+  swing and the bank leaned into it, a lean a tail of 159 frames of that film's slow time did not outlast;
+  the copy's camera is moved by the turn now (`turnBefore` in the scene).
+- **What the bench cannot tell apart**: the reference players, drawn whole in the page after the live one,
+  laid a caption's plate up to 10 levels apart on 12 801 pixels from one run to the next, where the live
+  player's pictures were the same bytes in every run; those runs are left out of the pixels above.
+
+```
+node tail_lab.mjs <worktree> '[{"port":5200,"film":"three_d","second":20,"look":[5,2,1],"turns":9,"dragSeconds":3,"check":true}, {"port":5203, ...}]'
+```
+(a scratch driver of `films/_lab_tail.htm` on two dev servers, `node scripts/screen.mjs dev` in each worktree; not kept)

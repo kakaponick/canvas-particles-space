@@ -52,8 +52,10 @@ interface ClipPlayer {
   load?: (copy: FilmCopy) => boolean
   drop?: (copy: FilmCopy) => void
   round?: () => FilmCopy | null
-  // How many frames back from one of its own frames light still shows in it (film_render.ts)
-  fadeFrames?: (index: number) => number
+  // How many frames back from one of its own frames light as bright as a given light still shows in it, and
+  // the brightest light its trails hold now (film_render.ts)
+  fadeFrames?: (index: number, brightest?: number) => number
+  brightest?: () => number | null
 }
 
 // The reel as one frame left it, for the film mode to seek back to (film_live.ts): taken only while one film
@@ -70,7 +72,7 @@ const CLIP_PLAYERS: { [Kind in ReelClip['kind']]: (clip: Extract<ReelClip, { kin
   // A scene only goes forward, so every frame before the one shown is stepped
   film: async (clip, pixel, images, measure = true) => {
     const player = await createFilmPlayer(clip.plan, pixel, images, Infinity, measure)
-    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames }
+    return { canvas: player.canvas, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, filmValues: player.filmValues, crowded: player.crowded, wraps: player.wraps, save: player.save, load: player.load, drop: player.drop, round: player.round, fadeFrames: player.fadeFrames, brightest: player.brightest }
   },
   // A fractal frame depends on its second alone, so a frame that is not shown is not drawn
   fractal: async (clip, pixel) => {
@@ -305,12 +307,14 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     next[current]++
     return true
   }
-  // How many frames back from frame `frame` of the reel light still shows in it, by the clip of the last frame
-  // drawn; none for a fractal clip, which keeps nothing from one frame to the next
-  const fadeFrames = (frame: number) => {
+  // How many frames back from frame `frame` of the reel light (as bright as `brightest`, or the most the trails
+  // hold) still shows in it, by the clip of the last frame drawn, and the brightest light that clip's trails
+  // hold; none for a fractal clip, which keeps nothing from one frame to the next
+  const fadeFrames = (frame: number, brightest?: number) => {
     const clip = clips[current]
-    return players[current]?.fadeFrames?.(clip.fromFrame + frame - clip.start) ?? 0
+    return players[current]?.fadeFrames?.(clip.fromFrame + frame - clip.start, brightest) ?? 0
   }
+  const brightest = () => players[current]?.brightest?.() ?? null
   // The copy a reel of one looping film began its new round from, once
   const round = (): ReelCopy | null => {
     const player = players[0]
@@ -321,7 +325,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
     return { clip: 0, player, copy, next: before }
   }
 
-  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, step, round, fadeFrames }
+  return { canvas, drawFrame, dispose, notes, crowded, setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, filmValues, wraps, save, load, drop, step, round, fadeFrames, brightest }
 }
 
 // What a reel will be, without drawing it

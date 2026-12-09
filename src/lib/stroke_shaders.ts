@@ -1,7 +1,8 @@
 // The strokes: the programs that fade the trails and stamp a particle's stroke, and what every stroke
 // program shares (the quad, its reach). A particle's stroke lays the light it gave off over the frame, added
 // to what the frame's strokes laid before it (particleFragmentShaderSource), and the fade adds the frame's
-// light to what the trails hold (fadeFragmentShaderSource); the line programs (line_shaders.ts) draw their
+// light to what the trails hold (fadeFragmentShaderSource), whose brightest a pass finds on demand
+// (brightestFragmentShaderSource); the line programs (line_shaders.ts) draw their
 // strokes by the same quad into the layers of lines, keeping the brighter of two (lineFragmentShaderSource),
 // and the sheet's (grid_shaders.ts), the photons' and Sheet Marks' by the same quad as well
 
@@ -91,6 +92,36 @@ ${declareRows(FADE_ROWS)}
     ivec2 at = ivec2(gl_FragCoord.xy);
     behind = vec4(texelFetch(u_fresh, at, 0).rgb - u_fade_step, u_fade_share);
     before = vec4(texelFetch(u_freshFront, at, 0).rgb - u_fade_step, u_fade_share);
+  }
+`
+
+// The brightest light the trails hold, which a paused film's tail is told by (brightest in
+// particle_renderer.ts): each pixel of a target BRIGHTEST_BLOCK times smaller each way takes the most of any
+// colour over its block of the trails behind the holes and, while they hold light, in front of them. Drawn
+// with the fade's vertex shader, over the whole of its target
+export const BRIGHTEST_BLOCK = 16
+
+export const brightestFragmentShaderSource = `#version 300 es
+  precision highp float;
+
+  uniform sampler2D u_behind;
+  uniform sampler2D u_before;
+  uniform float u_beforeLit;
+  out vec4 most;
+
+  void main () {
+    ivec2 size = textureSize(u_behind, 0);
+    ivec2 from = ivec2(gl_FragCoord.xy) * ${BRIGHTEST_BLOCK};
+    ivec2 to = min(from + ${BRIGHTEST_BLOCK}, size);
+    float light = 0.0;
+    for (int y = from.y; y < to.y; y++) {
+      for (int x = from.x; x < to.x; x++) {
+        vec3 held = texelFetch(u_behind, ivec2(x, y), 0).rgb;
+        if (u_beforeLit > 0.0) held = max(held, texelFetch(u_before, ivec2(x, y), 0).rgb);
+        light = max(light, max(held.r, max(held.g, held.b)));
+      }
+    }
+    most = vec4(light, 0.0, 0.0, 1.0);
   }
 `
 

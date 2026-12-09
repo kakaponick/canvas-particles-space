@@ -104,7 +104,10 @@ const LOOP_WARM_PER_FRAME = 1
 // Milliseconds between two asks whether a new second scene's programs are compiled, in the film mode
 const LOOP_POLL_MS = 50
 // Fades a stretch drawn again from a copy begins earlier than the light it must outlast (fadeFrames): its first
-// step's strokes, drawn where the copy's camera jumps to the viewer's, are as old as the stretch and go too
+// step's strokes, drawn where the copy's zoom jumps to the viewer's, are as old as the stretch and go too. They
+// are one frame's light, which the trails at the copy hold too, with what came before it, so the brightest of
+// the copy bounds them as it bounds the rest; a jump past Cut at Zoom draws none, and the viewer's turn none
+// (scene.turnBefore)
 const TAIL_MARGIN = 2
 // Milliseconds after the film mode's wrap the next round's second scene is made, clear of the seam: making it
 // holds the main thread about 28 ms once a round (a context and its field; RTX 3070), within a 30 fps
@@ -302,6 +305,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const look = { yaw: 0, pitch: 0, zoom: 1 }
   const viewer = { tilt: input.tilt, look }
   const lookAdded = { yaw: 0, pitch: 0, zoom: 1 }
+  // The turn a copy put back was taken under (load), and the film's own Elevation at its frame: before the next
+  // step the scene's camera is told how far the viewer's turn now lies from it (scene.turnBefore), so the frames
+  // after a copy are those of a camera turned as the viewer now turns it since the first frame
+  const copyTurn = { yaw: 0, pitch: 0, filmPitch: 0, due: false }
   // The least size of a subtitle's letters in the canvas's pixels (setSubtitleFloor); none in a render
   let subtitleFloor = 0
   // Settings the viewer has taken over from the film (setOverrides): their values win over the film's and
@@ -454,6 +461,12 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     const time = index / plan.fps
     const blended = secondWork(index, show)
     track(time)
+    if (copyTurn.due) {
+      copyTurn.due = false
+      // The pitch the viewer's turn would have added at the copy's frame, held as track holds it
+      const pitch = Math.max(-MAX_LOOK_PITCH, Math.min(MAX_LOOK_PITCH, copyTurn.filmPitch + look.pitch)) - copyTurn.filmPitch
+      scene.turnBefore(look.yaw - copyTurn.yaw, pitch - copyTurn.pitch)
+    }
     showTitle(scene, time)
     stepScene(scene, index, show)
     if (!show) return
@@ -587,6 +600,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     drawn = copy.drawn
     titleShown.set(scene, copy.title)
     keptAny = copy.keptAny
+    copyTurn.yaw = lookAdded.yaw
+    copyTurn.pitch = lookAdded.pitch
+    copyTurn.filmPitch = (Number(plan.settings.cameraPitch) || 0) - lookAdded.pitch
+    copyTurn.due = true
     if (secondStarted) freshSecond()
     return true
   }
@@ -609,15 +626,17 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     handOver(next.scene)
     second = next
   }
-  // How many frames back from frame `index` light still shows in it: the trails keep e^(-rate) of their light
-  // over each 60th of a second (trailRate in particle_renderer.ts), so the most light the trails hold is
-  // dark after so many 60 Hz fades, all of them at Trail Fade 0, which never fades, and a frame holds a 60 Hz
-  // fade for each 60th of a second of the scene it moves (the film's speed bends that). TAIL_MARGIN fades more
-  // cover the first step of a stretch drawn again from that far back. Only the frames from there on make the
-  // trails of `index`
-  const fadeFrames = (index: number) => {
+  // How many frames back from frame `index` light as bright as `brightest` still shows in it: the trails keep
+  // e^(-rate) of their light over each 60th of a second (trailRate in particle_renderer.ts), so it is dark
+  // after so many 60 Hz fades, all of them at Trail Fade 0, which never fades, and a frame holds a 60 Hz fade
+  // for each 60th of a second of the scene it moves (the film's speed bends that). TAIL_MARGIN fades more
+  // cover the first step of a stretch drawn again from that far back. Without `brightest`, the most light the
+  // trails can hold: only the frames from there on make the trails of `index`, whatever they held; with the
+  // brightest they held at a frame (brightest below), what they held there is dark at `index` once `index`
+  // stands that far after it
+  const fadeFrames = (index: number, brightest = TRAIL_MOST) => {
     const rate = trailRate(clamp(Number(plan.settings.trailIntensity) || 0, 0, 1))
-    let owed = TAIL_MARGIN + (rate > 0 ? Math.log(TRAIL_MOST / TRAIL_DARK) / rate : Infinity)
+    let owed = TAIL_MARGIN + (rate > 0 ? Math.log(Math.max(brightest, TRAIL_DARK) / TRAIL_DARK) / rate : Infinity)
     let frames = 0
     for (let at = index; at > 0 && owed > 0; at--) {
       owed -= REFERENCE_FPS / plan.fps * filmSpeed(plan, loopTime(plan, at / plan.fps))
@@ -625,6 +644,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     }
     return frames
   }
+  // The brightest light the trails hold as the last frame drawn left them (the scene's brightest), read back
+  // from the card; null while its pass is not built
+  const brightest = () => disposed ? null : scene.brightest()
 
   // The copy a looping film's new round started from, once, after the frame that began it
   const round = () => {
@@ -674,7 +696,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     return values
   }
 
-  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, retrack, filmValues, wraps, save, load, drop, round, fadeFrames }
+  return { canvas, drawFrame, dispose, crowded: (shift = 0) => crowd ? crowdNotes(crowd, shift) : [], setLook, looks, zooms, holds, setTilt, setSubtitleFloor, setOverrides, retrack, filmValues, wraps, save, load, drop, round, fadeFrames, brightest }
 }
 
 // A film player as one frame left it (createFilmPlayer's save): the scene it was of and that scene's copy, the

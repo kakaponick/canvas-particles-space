@@ -252,8 +252,11 @@ interface Keeper {
   step: (index: number) => boolean
   round: () => unknown
   // How many frames back from frame `index` light still shows in it, which a frame drawn again from that far
-  // back holds whole
-  tail: (index: number) => number
+  // back holds whole: light as bright as `brightest`, or the most the trails can hold
+  tail: (index: number, brightest?: number) => number
+  // The brightest light the trails hold as the last frame drawn left them, read back from the card on demand;
+  // null where it cannot be read (yet: the first ask starts the pass's program)
+  brightest: () => number | null
 }
 
 // `first`: the frame the player is made for, so a reel opens the clip that frame is in first; `stepped` hears
@@ -272,7 +275,8 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?:
         return true
       },
       round: player.round,
-      tail: player.fadeFrames
+      tail: player.fadeFrames,
+      brightest: player.brightest
     }
     return { canvas: player.canvas, stepsEvery: true, goesBack: false, draw: (index, show) => player.drawFrame(index, show), dispose: player.dispose, setLook: player.setLook, looks: player.looks, zooms: player.zooms, holds: player.holds, setTilt: player.setTilt, setSubtitleFloor: player.setSubtitleFloor, setOverrides: player.setOverrides, retrack: next => player.retrack(next.plan ?? planFilm(next.source)), filmValues: player.filmValues, wraps: player.wraps, keeper }
   }
@@ -308,7 +312,8 @@ async function makePlayer (film: LoadedFilm, pixel: number, first = 0, stepped?:
       bytes: copy => (copy as ReelCopy).copy.at.bytes,
       step: player.step,
       round: player.round,
-      tail: player.fadeFrames
+      tail: player.fadeFrames,
+      brightest: player.brightest
     }
   }
 }
@@ -446,6 +451,8 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     keptBytes += bytes
   }
   keepStart()
+  // The pass that reads the trails' brightest light starts compiling, so a paused frame's tail finds it built
+  keeper?.brightest()
   const canvas = document.createElement('canvas')
   canvas.width = player.canvas.width
   canvas.height = player.canvas.height
@@ -778,10 +785,12 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
   // further rather than ask again
   let tailFailed = -2
   // A tail on its way: stepped from a copy far before it, it goes on in the next ticks from where this one
-  // stopped (its copy, the frame it stands at, the frame it serves, and whether every step had the film's camera)
+  // stopped (its copy, the frame it stands at, the frame it serves, the frame the tail is to begin at, and
+  // whether every step had the film's camera)
   let tailWay: unknown = null
   let tailWayAt = -2
   let tailWayFor = -2
+  let tailWayTo = -2
   let tailWayPure = false
   let tailWayStale = false
   // The viewer turned or zoomed since the paused frame was drawn
@@ -810,57 +819,85 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     return keptBefore(at + 1) ?? shorter ?? keptBefore(target)
   }
   // Copies the tail of frame `target` from the nearest copy before it, the frame on screen put aside and back.
-  // With no copy where the tail begins or before it, the newest before the frame gives a shorter tail, which
-  // holds less of the trails' light but turns with the camera; with none before the frame there is no tail,
-  // and the frame is not asked for again until another copy is kept. The steps from the copy take at most
-  // FILL_PAUSED_MS of a tick, and a tail they do not reach goes on at the next (tailWay): true once it is there
+  // The tail begins where the light the trails hold is dark at the target (keeper.tail): the brightest light of
+  // the frame on screen, doubled for how the trails' brightest wanders from frame to frame, says where, and the
+  // brightest light of the trails where it begins, read as its copy is taken, says whether it is so; where it is
+  // not, or the brightest cannot be read, the tail begins where the most light the trails can hold is dark
+  // (surely). With no copy where the tail begins or before it, the newest before the frame gives a shorter
+  // tail, which holds less of the trails' light but turns with the camera; with none before the frame there is
+  // no tail, and the frame is not asked for again until another copy is kept. The steps from the copy take at
+  // most FILL_PAUSED_MS of a tick, and a tail they do not reach goes on at the next (tailWay): true once it is
+  // there
   const makeTail = (target: number) => {
     if (!keeper) return false
     if (tailFits(target)) return true
     if (tailFailed === target) return false
-    const at = Math.max(-1, target - keeper.tail(target))
+    const surely = Math.max(-1, target - keeper.tail(target))
+    const going = tailWayFor === target
+    // Read while the frame on screen is the scene's, before a copy is put back
+    const seen = going ? null : keeper.brightest()
     if (!putAside()) return false
+    let at = surely
     let from = -Infinity
     let plain = viewerPlain()
     let behind = false
-    if (tailWayFor === target && keeper.load(tailWay)) {
-      from = tailWayAt
-      plain = plain && tailWayPure
-      behind = tailWayStale
-    } else {
-      dropTailWay()
+    // Puts back the copy a tail beginning at `start` is stepped from (tailSource), taken no later than
+    // `latest`: false with none, and nothing is put back
+    const copies = keeper
+    const begin = (start: number, latest = Infinity) => {
       for (;;) {
-        const source = tailSource(at, target)
-        if (!source) break
-        if (keeper.load(source.copy)) {
+        const source = tailSource(start, target)
+        if (!source || source.at > latest) return false
+        if (copies.load(source.copy)) {
+          at = start
           from = source.at
           // A copy stepped on with the film's own camera is still what it was
-          plain = plain && source.pure
+          plain = viewerPlain() && source.pure
           behind = source.stale
-          break
+          return true
         }
         const index = played.indexOf(source)
         if (index < 0) {
           forget(source.at)
         } else {
           played.splice(index, 1)
-          keeper.drop(source.copy)
+          copies.drop(source.copy)
         }
       }
+    }
+    if (going && keeper.load(tailWay)) {
+      from = tailWayAt
+      at = tailWayTo
+      plain = plain && tailWayPure
+      behind = tailWayStale
+    } else {
+      dropTailWay()
+      begin(seen === null ? surely : Math.max(surely, target - keeper.tail(target, 2 * seen)))
     }
     const started = performance.now()
     let reached = from
     let blocked = false
-    while (reached !== -Infinity && reached < at && performance.now() - started < FILL_PAUSED_MS) {
-      if (!keeper.step(reached + 1)) {
-        blocked = true
-        break
+    for (;;) {
+      while (reached !== -Infinity && reached < at && performance.now() - started < FILL_PAUSED_MS) {
+        if (!keeper.step(reached + 1)) {
+          blocked = true
+          break
+        }
+        reached++
       }
-      reached++
+      if (reached === -Infinity || reached < at || at <= surely) break
+      // At the tail's start, the brightest light the trails hold must be dark at the target; a start where it
+      // is not goes back to where the most they can hold is, from a copy no later than this start, and with
+      // none this start gives a shorter tail
+      const light = keeper.brightest()
+      if (light !== null && target - reached >= keeper.tail(target, light)) break
+      if (!begin(surely, reached)) break
+      reached = from
     }
     if (reached !== -Infinity && reached < at && !blocked) {
       tailWay = keeper.save(tailWay)
       tailWayAt = reached
+      tailWayTo = at
       tailWayFor = tailWay === null ? -2 : target
       tailWayPure = plain
       tailWayStale = behind
@@ -969,6 +1006,7 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
     forgetGone()
     player = await makePlayer(film, pixel, first, frame => stepped(frame))
     keeper = options.keep === false ? null : player.keeper
+    keeper?.brightest()
     player.setLook(look.yaw, look.pitch, look.zoom)
     player.setTilt(tilt.x, tilt.y)
     player.setSubtitleFloor(subtitleFloor)
@@ -1241,10 +1279,13 @@ export async function createLivePlayer (film: LoadedFilm, pixel: number, report:
       send(true)
       return true
     },
-    // What the copies hold, for a check of them: the frames kept, the spacing in frames, the bytes, and the
-    // frame the copies have been taken to
+    // What the copies hold, for a check of them: the frames kept, the spacing in frames, the bytes, the frame
+    // the copies have been taken to, and the paused frame's tail (the frame it begins at and the one it serves)
     copies () {
-      return { frames: [...kept.keys()].sort((a, b) => a - b), spacing, bytes: keptBytes, through: Math.max(newestKept(), cursor !== null ? cursorAt : -Infinity), played: played.map(entry => entry.at) }
+      return {
+        frames: [...kept.keys()].sort((a, b) => a - b), spacing, bytes: keptBytes, through: Math.max(newestKept(), cursor !== null ? cursorAt : -Infinity), played: played.map(entry => entry.at),
+        tail: tail !== null && tailFor >= 0 ? { at: tailAt, for: tailFor } : null
+      }
     },
     // The loudness of the sound, 0 to 1
     setVolume (volume: number) {

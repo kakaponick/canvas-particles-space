@@ -134,7 +134,7 @@ Reads: Light Energy and Trail Fade, which `advance` hands the renderer (`frame.l
 Changes with it:
 
 - A new thing drawn as matter goes through the same stamp, its light a share of Light Energy; a diagram's line goes through the line shader.
-- `fadeFrames` in `film_render.ts`, the frames a film's tail holds, reads the same rate: light at the most the trails hold (`TRAIL_MOST`) fades under half an 8-bit step (`TRAIL_DARK`) in ln(TRAIL_MOST / TRAIL_DARK) / rate frames, and the front layer is let go by the same two numbers.
+- `fadeFrames` in `film_render.ts`, the frames a paused film's tail holds, reads the same rate: a light fades under half an 8-bit step (`TRAIL_DARK`) in ln(light / TRAIL_DARK) / rate frames, the light the brightest the trails hold where the tail begins, which a pass over them reads (`brightest` in the renderer), or the most they can hold (`TRAIL_MOST`) where it is not read; the front layer is let go by the most and the dark.
 - What reads the trails' light reads it through `trailCarried` (the composite's `u_trailScale`, `readLight`), and a film's copy keeps what the trails owe (`save`), so a seek's frame is the render's.
 - A NaN in a trail stays there for good (a fade keeps a share of it), and the composite shows it black: a ratio the stamp hands asin or acos is held within [-1, 1], since Direct3D divides by a reciprocal and r / r can come out over 1.
 
