@@ -57,21 +57,27 @@ Sources: bodies 2.6, step 2.17.
 - **Done when.** A law of A2 for r_t; in `measure()` the debris's energy has the half-width the law gives
   within 10%, and half of it is bound within 5%.
 
-### E8. The pair loses what it radiates
+### E8. The pair's kick and its chirp's jump: the rest
 
 Sources: bodies 2.2, 2.9, 2.10.
 
-- **Now.** Inspiral is 0 by default while the waves are drawn at 4.3 times their strain. As the shadows
-  overlap, `growth = 1 + size * merged`: the masses add whole. A lone hole rings at 0.28 of its real pitch
-  for 5.1 times its real length. The chirp is held at Orbit Floor and meets the ringing with a jump of
-  about 1.5 in pitch (the audit's arithmetic).
-- **Law.** Two holes without spin radiate E / M = (1 - sqrt(8) / 3) v + 0.5436 v^2, v = m1 m2 / M^2: 4.8%
-  for equal masses (Barausse, Morozova and Rezzolla 2012; read the fit in the paper before using it).
-  Their kick is 175 km/s at most, under a pixel a second: left out, and said so in `companion.ts`.
-- **Target.** The merged hole's mass, and so its size, is the sum less what was radiated. Its defaults
-  (Inspiral, Waves, Wobble Pitch and Length) wait for the operator's word (Q1). The ringing's speed of light
-  is the world's (`world.light`).
-- **Done when.** A law of A2: the merged mass is (1 + q) (1 - E / M) within 0.1% for q of 1 and 0.25.
+- **Landed 09.12.2026.** The hole two leave weighs the pair less what its waves carried away, by the fit the
+  ringing takes (`leaveMass` in `companion.ts`, Jimenez-Forteza et al. 2017): one mass for its shadow, its lens,
+  the field's and the stars' pull and its ringing, held by a law of `scripts/laws/pair.mjs`, which also holds
+  it to Barausse, Morozova and Rezzolla's E / M (2012) within 0.1% at q 1 and 0.25. The ringing's speed of
+  light is the world's (D1).
+- **Now.** The merger gives no kick. The chirp is held at Orbit Floor and meets the ringing with a jump of
+  about 1.5 in pitch (the audit's arithmetic). Inspiral is 0 by default while the waves are drawn at 4.3 times
+  their strain, and a lone hole rings at 0.28 of its real pitch for 5.1 times its real length: those defaults
+  stand by the operator's word of 08.12.2026 (Q1).
+- **Law.** The kick: 175 km/s at most for holes without spin (Gonzalez et al. 2007), 0.75 pixels a second of
+  a 1080p frame at Orbit Speed 1; up to some 5 000 km/s for spins laid in the orbit's plane (Lousto and
+  Zlochower 2011), 22 pixels a second, which a film sees. The chirp: the pair's frequency runs on into the
+  ringing's with no jump (the model's inspiral-plunge).
+- **Waits for.** The operator's word on the kick, a simplification found with no yes on 09.12.2026: left out,
+  or the hole they leave moves off at the kick a fit gives for its masses and spins.
+- **Done when.** A law of A2 for the kick's speed against its fit, if it is drawn; the chirp's frequency at
+  Orbit Floor within a few percent of the ringing's at the merger.
 
 ### E9. Expansion's redshift follows from Expansion
 

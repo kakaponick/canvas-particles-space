@@ -226,7 +226,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |
 | E7 | A star is torn where its size and mass say | A2, A4 | `orbiters.ts`, `field_step.ts` |
-| E8 | The pair loses what it radiates | | `companion.ts` |
+| E8 | The pair's kick and its chirp's jump: the rest | the operator's word on the kick | `companion.ts`, `scene.ts` |
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E12 | A merger rings as SEOBNRv5HM rings: the rest, the phases over the whole range | the operator's yes for its pod, once development has moved to another machine | `scripts/ringdown/v5_attach.py`, `merger_phases.ts`, `merger_fits.ts` |
@@ -285,6 +285,5 @@ The audit names these as leaving nature. None is a package: whoever wants one wr
 - **Matter on the sheet takes a change of the flight's push in its plane alone.** The sheet is a diagram
   of the equator, with no third coordinate for an orbit the push tilts out of it (the operator's standing
   word, 09.12.2026; docs/scene.md, "A change of the flight pushes everything at once").
-- **A merger gives no kick**: 175 km/s at most, under a pixel a second.
 - **The page's time slows when a frame takes longer than a tenth of a second** (`frameScale`'s cap of 6).
   A film is rendered in a plain loop and never meets it.

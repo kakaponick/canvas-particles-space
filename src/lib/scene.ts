@@ -37,7 +37,7 @@ import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, kickOrbiters, stepOrbiters } from './orbiters'
-import { createPair, mergeSpins, precessPair, precessed, stepPair } from './companion'
+import { createPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, einsteinRing, shadowAngle } from './lens_trace'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
 import { lastOrbit } from './kerr_orbit'
@@ -1198,6 +1198,24 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         turn * pairPlane[6], turn * pairPlane[7], turn * pairPlane[8]
       )
     }
+    // The pair as the model reads it: the heavier hole's mass over the lighter's, and each one's spin along the
+    // orbit's axis; the main hole is the heavier while the second is no larger. The mass they leave comes of it
+    // (leaveMass), and the main hole grows toward that mass as their shadows overlap, so the hole drawn, its
+    // lens, its pull and its ringing weigh what the ringing's fits leave, the pair less what its waves carried
+    let pairRatio = 1
+    let pairTurn = 1
+    let chi1 = 0
+    let chi2 = 0
+    if (pair.companion > 0) {
+      const mainHeavier = state.companionSize <= 1
+      pairRatio = mainHeavier ? 1 / state.companionSize : state.companionSize
+      pairTurn = pair.mergedAt >= 0 ? pair.mergedTurn : pair.omega > 0 ? 1 : -1
+      const mainAlong = pairTurn * (spins[0] * pairPlane[6] + spins[1] * pairPlane[7] + spins[2] * pairPlane[8])
+      const secondAlong = pairTurn * (spins[3] * pairPlane[6] + spins[4] * pairPlane[7] + spins[5] * pairPlane[8])
+      chi1 = mainHeavier ? mainAlong : secondAlong
+      chi2 = mainHeavier ? secondAlong : mainAlong
+      leaveMass(pair, pairRatio, chi1, chi2)
+    }
     // Where the two stand from their centre, in the scene's x, y and z, in radii of the main hole before it grew
     const mainSceneX = pair.mainX * pairPlane[0] + pair.mainY * pairPlane[3]
     const mainSceneY = pair.mainX * pairPlane[1] + pair.mainY * pairPlane[4]
@@ -1228,9 +1246,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const reach = Math.max(shadowRadius, 4)
     mergerRing.frequency = RINGDOWN_PHYSICAL_FREQUENCY * pair.ringPitch * pairRate * world.light / reach
     mergerRing.decay = RINGDOWN_PHYSICAL_DECAY * pair.ringLength * reach / (pairRate * world.light)
-    // Seconds of the scene an M of the pair takes, M the mass of the hole drawn now, whose shadow is
-    // 2 SHADOW_RADII M across at the world's light, Orbit Speed its multiple
-    const mergerUnit = 1 / (holeTime(world, reach) * pairRate)
+    // Seconds of the scene an M of the pair takes, M the two holes' whole mass, the unit the model's fits are
+    // in: a hole of it would have a shadow 2 SHADOW_RADII M across, the one drawn after the merger being
+    // `pair.remnant` of that, at the world's light, Orbit Speed its multiple
+    const mergerUnit = 1 / (holeTime(world, Math.max(shadowShare * shortSide * (1 + pair.companion), 4)) * pairRate)
     // The oval in the scene, and how far it is drawn out along the line the two stand on, which the ring's
     // light flickers with: as they close, the line between them; once they are one, the line they met on,
     // and the merger's own shape, Merger Oval times its share of the radius (`mergerMost`)
@@ -1238,19 +1257,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     let mergerMost = 0
     pairOval.fill(0)
     if (pair.companion > 0) {
-      // The pair as the model reads it: the heavier hole's mass over the lighter's, and each one's spin along
-      // the orbit's axis; the main hole is the heavier while the second is no larger
-      const size = state.companionSize
-      const mainHeavier = size <= 1
-      const ratio = mainHeavier ? 1 / size : size
-      const turn = sinceMerger >= 0 ? pair.mergedTurn : pair.omega > 0 ? 1 : -1
-      const axisX = turn * pairPlane[6]
-      const axisY = turn * pairPlane[7]
-      const axisZ = turn * pairPlane[8]
-      const mainAlong = spins[0] * axisX + spins[1] * axisY + spins[2] * axisZ
-      const secondAlong = spins[3] * axisX + spins[4] * axisY + spins[5] * axisZ
-      const chi1 = mainHeavier ? mainAlong : secondAlong
-      const chi2 = mainHeavier ? secondAlong : mainAlong
+      const ratio = pairRatio
+      const mainHeavier = state.companionSize <= 1
+      const axisX = pairTurn * pairPlane[6]
+      const axisY = pairTurn * pairPlane[7]
+      const axisZ = pairTurn * pairPlane[8]
       const most = state.ringdownAmplitude * state.companionOval * peakStrain(ratio, chi1, chi2) / EQUAL_PEAK
       const along = sinceMerger >= 0 ? pair.mergedPhase : pair.phase
       const cos = Math.cos(along)
@@ -2097,7 +2108,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // own), and move by Far Clock of a far camera's clock. The
       // second hole pulls them from where it stands off the main one, in their unit, the Schwarzschild
       // radius of the main hole as it has grown, at its full size as they are; its mass is what the main
-      // one has not taken of it yet, so the two weigh the same together all the way into one. It takes them
+      // one has not taken of it yet, so the two weigh together what the pair weighs less what its waves have
+      // carried away, all the way into one (leaveMass). It takes them
       // at its own surface of no return, which no planet in the main hole's stead moves
       const starUnit = SHADOW_RADII / pair.growth
       // A change of the flight pushes them as it pushes the field, in the world's speed of light, scene units

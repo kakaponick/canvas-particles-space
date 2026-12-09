@@ -1259,8 +1259,9 @@ particles alone barely show them. The plane's precession needs a spin on either 
   itself, and moving it from far to 0 over a film is a merger (the in ease on its last key). Inside
   `companionClosest` of touching they turn no faster: lower it and the last turns whip round. At
   `companionSpeed` 1 a turn takes many seconds, so a short film wants about 2 to show the pair circling.
-- As the shadows overlap the main hole grows by the companion's mass; at 0 they are one hole, which rings
-  and sends a last wave.
+- As the shadows overlap the main hole grows by the companion's mass less what the waves carry away; at 0
+  they are one hole, 4.8% lighter than the two for equal holes without spin and up to 11% with fast spins
+  along the orbit, which rings and sends a last wave.
 - `companionInspiral` lets the pair merge by itself: above 0 the gap starts at `companionDistance` and
   closes by Peters' law while that knob stands still, slowly far apart and ever faster, the turns
   quickening into the merger (the chirp). The time left grows as the fourth power of the gap: at 1 two

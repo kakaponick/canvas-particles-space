@@ -1,7 +1,8 @@
 // A second black hole. The two circle their common centre of mass, which is where the scene's black hole
 // used to be, at the rate Kepler gives for their masses and distance, so the pair turns faster as it
-// closes in. Their mass is their size. As their shadows overlap the main one takes the companion's mass
-// and grows by it; at distance 0 they are one black hole.
+// closes in. Their mass is their size. As their shadows overlap the main one takes the companion's mass,
+// less what the pair's waves carry away; at distance 0 they are one black hole, of the mass a merger of
+// theirs leaves (leaveMass).
 //
 // The gap between them is the pair's own: it starts at Distance and moves by every change of that knob, and
 // while the knob stands still the waves the pair sends out close it, by Peters' law for a circular orbit,
@@ -12,6 +13,7 @@
 // strongest as the two become one, and from then on it is the ringing of the hole they leave: a spinning
 // one, which rings higher and longer than a hole without spin, as SEOBNRv5HM's merger-ringdown rings, its
 // modes about the orbit's axis carried about its own spin (merger_ring.ts).
+import { finalMass } from './merger_fits'
 import { kerrTone } from './ringdown'
 import { SHADOW_RADII, THORNE_SPIN } from './units'
 
@@ -62,8 +64,12 @@ export interface Pair {
   mergedAt: number
   // The companion's radius; 0 while there is none
   companion: number
-  // How much the main hole has grown by taking the companion in: 1 apart, 1 + its size when merged
+  // How much the main hole has grown by taking the companion in: 1 apart, (1 + its size) times `remnant` when
+  // merged (leaveMass)
   growth: number
+  // The mass of the hole the two leave, in their own whole mass: 1 less the share their waves carry away, as
+  // the fit SEOBNRv5HM's merger-ringdown takes gives it for their mass ratio and spins (finalMass)
+  remnant: number
   mainX: number
   mainY: number
   companionX: number
@@ -98,7 +104,7 @@ export interface Pair {
 
 export function createPair (): Pair {
   return {
-    phase: 0, gap: 0, asked: -1, mergedAt: -1, companion: 0, growth: 1, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
+    phase: 0, gap: 0, asked: -1, mergedAt: -1, companion: 0, growth: 1, remnant: 1, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
     precessed: 0, precessX: 0, precessY: 0, precessZ: 1
   }
@@ -112,7 +118,8 @@ export function createPair (): Pair {
  * The pair never turns faster than it would `closest` of the way in from touching, so the last moment
  * before the merger does not spin without bound; `inspiral` is how many times faster than nature the
  * pair's waves close the gap (0: the gap is `distance`). The gap as it now stands is `pair.gap`, which
- * whatever places the pair reads. The spin the two leave is mergeSpins', once the holes' own spins are known.
+ * whatever places the pair reads. The spin the two leave is mergeSpins', and their mass, and so the main hole's
+ * growth, leaveMass', once the holes' own spins are known.
  */
 export function stepPair (
   pair: Pair, size: number, distance: number, speed: number, waves: number, perSecond: number, dt: number, time: number,
@@ -123,6 +130,7 @@ export function stepPair (
     pair.asked = -1
     pair.companion = 0
     pair.growth = 1
+    pair.remnant = 1
     pair.mainX = 0
     pair.mainY = 0
     pair.wave = 0
@@ -157,7 +165,6 @@ export function stepPair (
   const touching = 1 + size
   const merge = distance < touching ? 1 - Math.max(distance, 0) / touching : 0
   const merged = merge * merge * (3 - 2 * merge)
-  pair.growth = 1 + size * merged
   pair.companion = size
   pair.merged = merged
 
@@ -189,6 +196,23 @@ export function stepPair (
   const symmetry = 4 * size / ((1 + size) * (1 + size))
   pair.symmetry = symmetry
   pair.wave = waves * WAVE_SHARE * size / Math.max(distance, touching)
+}
+
+/**
+ * The mass the pair leaves and the main hole's growth toward it: the two weigh 1 + `pair.companion` of the main
+ * hole's mass apart and (1 + its size) (1 - E_rad / M) once they are one, E_rad what their waves carry away by the fit
+ * SEOBNRv5HM's merger-ringdown takes (Jimenez-Forteza et al. 2017, finalMass), for the heavier's mass over
+ * the lighter's `ratio` and the two spins along the orbit's axis, the heavier's `chi1` and the lighter's `chi2`,
+ * as the ringing reads them (scene.ts), so the hole drawn, its pull and its ringing have one mass. The main
+ * hole grows toward it as the two overlap (`pair.merged`): from 1 to that, while the second hole's own mass
+ * goes from whole to none. The kick the waves give the hole they leave is not drawn: 175 km/s at most for
+ * holes without spin (Gonzalez et al. 2007), 0.75 pixels a second of a 1080p frame at Orbit Speed 1 (light
+ * crosses LIGHT_SPEED short sides a second), but some 5 000 km/s for spins laid in the orbit's plane (Lousto
+ * and Zlochower 2011), 22 pixels a second: a simplification with no yes, brought to the operator 09.12.2026.
+ */
+export function leaveMass (pair: Pair, ratio: number, chi1: number, chi2: number) {
+  pair.remnant = finalMass(ratio, chi1, chi2)
+  pair.growth = 1 + pair.merged * ((1 + pair.companion) * pair.remnant - 1)
 }
 
 // A test body's last stable circular orbit round a hole of spin a (a / M, negative against the orbit), in M

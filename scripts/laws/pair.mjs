@@ -38,9 +38,10 @@ export function leftRing (m, spins, met) {
   return { left, ring, chi }
 }
 
-// An M of the pair in seconds of the scene: the hole drawn once they are one holds both masses (its growth
-// 1 + size), its shadow SHADOW_SHARE of a 1080p frame's short side twice over, 2 SHADOW_RADII M across, and
-// light crosses LIGHT_SPEED short sides a second at Orbit Speed 1
+// An M of the pair in seconds of the scene, M the two equal holes' whole mass, the unit the model's fits are in:
+// a hole of it would have a shadow SHADOW_SHARE of a 1080p frame's short side twice over, 2 SHADOW_RADII M
+// across (the one drawn once they are one is less by what their waves carried), and light crosses LIGHT_SPEED
+// short sides a second at Orbit Speed 1
 export const mergedUnit = m => 2 * SHADOW_SHARE * 1080 / (2 * m.units.SHADOW_RADII * m.units.LIGHT_SPEED * 1080)
 
 export default function pair ({ law }, m) {
@@ -266,6 +267,42 @@ export default function pair ({ law }, m) {
       const skyRuns = runs(before.composite.pairPhase, now.composite.pairPhase)
       t.is(`${name}: on the sheet the crest farther out stands back against the way the pair runs`, Math.sign(now.grid.wave[10]), sheetRuns)
       t.is('on the sky', Math.sign(now.composite.pairPitch), skyRuns)
+    }
+  })
+
+  // The energy two holes without spin radiate, over their whole mass, by Barausse, Morozova and Rezzolla's fit
+  // (2012, ApJ 758 63, eq. 18 at a spin of 0, where E_isco = sqrt(8) / 3 and p0 = 0.04827):
+  // (1 - sqrt(8) / 3) nu + 4 nu^2 (4 p0 + sqrt(8) / 3 - 1), 0.5436 nu^2, nu = m1 m2 / M^2
+  const radiated = size => {
+    const nu = size / (1 + size) ** 2
+    return (1 - Math.sqrt(8) / 3) * nu + 4 * nu * nu * (4 * 0.04827 + Math.sqrt(8) / 3 - 1)
+  }
+
+  law('The hole two leave weighs what they weighed less what their waves carried away, (1 + q) (1 - E / M) of the main hole: one mass for its shadow, its lens, the field\'s pull and its ringing', t => {
+    const { finalMass } = m.merger_fits
+    // Each hole as advance hands it: its shadow's radius to the composite and to the field's step, whose pull
+    // goes as it (G M = c^2 r_s / 2), and the main lens's ring, which Einstein Radius sets in the shadow's radii
+    // of the hole where it is drawn, so it goes as the mass
+    const seen = settings => {
+      const frame = frameOf(m, settings)
+      return { shadow: frame.composite.horizon, step: frame.step.holeRadius, ring: frame.composite.einstein }
+    }
+    for (const [name, settings, size, chi] of [
+      ['two equal holes without spin', MERGED, 1, 0],
+      ['a second hole of a quarter the mass, without spin', { ...MERGED, companionSize: 0.25 }, 0.25, 0],
+      ['two equal holes of spin 0.8 along the way they turned', ALONG, 1, 0.8]
+    ]) {
+      const alone = seen({ ...settings, companionSize: 0 })
+      const left = seen(settings)
+      const mass = left.shadow / alone.shadow
+      const q = size <= 1 ? 1 / size : size
+      // The ringing's mass: the fit SEOBNRv5HM's merger-ringdown takes, which buildMergerRing reads as fits.finalMass
+      const ringing = (1 + size) * finalMass(q, chi, chi)
+      if (chi === 0) t.within(`${name}: its mass in the main hole's, against (1 + q) (1 - E / M) by Barausse, Morozova and Rezzolla`, mass, (1 + size) * (1 - radiated(size)), 1e-3)
+      t.within(`${name}: its shadow's mass, against the mass its ringing is worked out for`, mass, ringing, 1e-9)
+      t.within(`${name}: the mass the field's step pulls by`, left.step / alone.step, ringing, 1e-9)
+      t.within(`${name}: its Einstein ring, against the lone main hole's`, left.ring / alone.ring, ringing, 1e-9)
+      t.below(`${name}: its mass against the two holes' whole`, mass, 1 + size)
     }
   })
 
