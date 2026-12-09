@@ -19,6 +19,7 @@
 // Writes suggest.csv, serp.csv (a row a phrase) and videos.csv (a row a video) into --out (yt-keywords/ by
 // default, kept out of git). The choice of the main and the second phrases is left to whoever reads them:
 // the youtube-seo skill. The address of the suggestions is not an official API, so asks are spaced out.
+import './net_ipv4.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'

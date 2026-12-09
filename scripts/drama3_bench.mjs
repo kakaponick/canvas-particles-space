@@ -10,6 +10,7 @@
 // --dry cuts the samples and lists the jobs without renting anything.
 // VoiceStudio (VOICESTUDIO_URL, default http://127.0.0.1:3900) gives the voices' recordings and writes the takes
 // down: run it while no other client works it.
+import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
 import path from 'node:path'

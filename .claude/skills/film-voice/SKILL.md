@@ -64,13 +64,15 @@ dollars, and rent only after the answer. A yes covers that one
 run, not the next re-speak.
 
 ```
-RUNPOD_KEY_FILE=<the operator's key file> node scripts/drama3_pod.mjs <film> [voice] [--set <DRAMA3_SET>] [--dry]
+RUNPOD_KEY_FILE=<the operator's key file> node scripts/drama3_pod.mjs <film> [voice] [--set <DRAMA3_SET>] [--deadline <minutes>] [--dry]
 ```
 
 It rents one pod of `scripts/drama3_server.sh` (an A100 80 GB, or the next card in stock: the prebuilt server
 does not run on Blackwell), waits for its servers, runs the speak job on them, deletes the pod whatever
 happened, and prints the minutes and the dollars. `--dry` runs the voice script with no server: it lists what
-is not spoken yet and rents nothing. The key file is read inside the process and never printed.
+is not spoken yet and rents nothing. The key file is read inside the process and never printed. The pod
+also deletes itself `--deadline` minutes after it starts (90 by default), in case this process dies or this
+machine's link fails its DELETE: a job expected to run longer than an hour names a deadline above its minutes.
 
 - Default servers: two `Q4_K_S:cuda_perf` on one card. They spoke the 60 lines of `fourth_dimension_pop` in
   3 min 22 s of work; a whole voice of that film cost about $0.5 (November 2026). Start-up is the model's

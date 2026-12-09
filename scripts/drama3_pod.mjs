@@ -2,9 +2,12 @@
 // a Runpod pod of scripts/drama3_server.sh with its servers, then the film's voice script speaking the lines not
 // yet spoken on them (DRAMA3_SERVERS), then the pod deleted whatever happened, and what it cost. The skill
 // film-voice says when to use it; the global runpod-rent skill says how the account and its money are handled.
-//   RUNPOD_KEY_FILE=<file holding a Runpod API key> node scripts/drama3_pod.mjs <film> [voice,voice,...] [--set <DRAMA3_SET>] [--dry]
+//   RUNPOD_KEY_FILE=<file holding a Runpod API key> node scripts/drama3_pod.mjs <film> [voice,voice,...] [--set <DRAMA3_SET>] [--deadline <minutes>] [--dry]
 // <film> names films/<film>/voice.mjs; [voice] one or more of its VOICES, comma-separated, spoken one after another
 // on the same pod (its first by default). --dry lists what would be spoken and rents nothing. The key is read inside this process and never printed.
+// --deadline: minutes after which the pod deletes itself if this process has not (DRAMA3_DEADLINE in
+// scripts/drama3_server.sh); 90 by default, five times the longest narration so far (17.9 min).
+import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -43,7 +46,7 @@ export async function get (url, ms = 8000) {
  * on the first of GPUS in stock. Returns the pod with the card it took, its servers' addresses and the address
  * of its status files.
  */
-export async function startDrama3Pod (name, set) {
+export async function startDrama3Pod (name, set, deadline = 90) {
   const script = fs.readFileSync(path.join(root, 'scripts', 'drama3_server.sh'), 'utf8').replace(/\r\n/g, '\n')
   const count = set.split(',').length
   if (count > PORTS.length) throw new Error(`at most ${PORTS.length} servers on a pod`)
@@ -56,7 +59,7 @@ export async function startDrama3Pod (name, set) {
         gpu: { id: gpu, count: 1, minCudaVersion: '12.8' },
         disk: 80,
         ports: [...PORTS.slice(0, count), 8082].map(port => `${port}/http`),
-        env: { SETUP_B64: Buffer.from(script).toString('base64'), DRAMA3_SET: set },
+        env: { SETUP_B64: Buffer.from(script).toString('base64'), DRAMA3_SET: set, DRAMA3_DEADLINE: String(deadline) },
         cmd: ['bash', '-c', 'echo "$SETUP_B64" | base64 -d > /setup.sh && bash /setup.sh']
       })
       const at = port => `https://${pod.id}-${port}.proxy.runpod.net`
@@ -76,7 +79,7 @@ export async function deletePod (id) {
       await api('DELETE', `/v2/pods/${id}`)
       return
     } catch (error) {
-      if (attempt >= 5) throw new Error(`pod ${id} was NOT deleted, delete it by hand: ${error.message}`)
+      if (attempt >= 5) throw new Error(`pod ${id} was NOT deleted, delete it by hand (it deletes itself at its deadline): ${error.message}`)
       await sleep(3000 * attempt)
     }
   }
@@ -96,8 +99,10 @@ async function main () {
   const flag = name => { const at = args.indexOf(name); return at < 0 ? null : args.splice(at, 2)[1] }
   const dry = args.includes('--dry')
   const set = flag('--set') ?? 'Q4_K_S:cuda_perf,Q4_K_S:cuda_perf'
+  const deadline = Number(flag('--deadline') ?? 90)
+  if (!(deadline > 0)) throw new Error('--deadline is minutes above 0')
   const [film, voice] = args.filter(arg => arg !== '--dry')
-  if (!film) throw new Error('node scripts/drama3_pod.mjs <film> [voice,voice,...] [--set <DRAMA3_SET>] [--dry]')
+  if (!film) throw new Error('node scripts/drama3_pod.mjs <film> [voice,voice,...] [--set <DRAMA3_SET>] [--deadline <minutes>] [--dry]')
   const voices = voice ? voice.split(',') : [null]
   const script = path.join(root, 'films', film, 'voice.mjs')
   if (!fs.existsSync(script)) throw new Error(`no ${path.relative(root, script)}`)
@@ -116,8 +121,8 @@ async function main () {
   for (const one of voices) await runOne('plan', [], one)
   keyOf()
   const created = Date.now()
-  const pod = await startDrama3Pod(`drama3-${film}`, set)
-  console.log(`pod ${pod.id} on ${pod.card} in ${pod.dataCenterId}, $${pod.cost}/h`)
+  const pod = await startDrama3Pod(`drama3-${film}`, set, deadline)
+  console.log(`pod ${pod.id} on ${pod.card} in ${pod.dataCenterId}, $${pod.cost}/h; it deletes itself after ${deadline} min if this process has not`)
   let failure = null
   const stop = async () => { await deletePod(pod.id).catch(error => console.error(error.message)); process.exit(1) }
   process.once('SIGINT', stop)

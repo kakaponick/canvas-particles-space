@@ -18,6 +18,7 @@
 // and its say() marks are read from the script, its lengths go only to films/voice/, and its sound is laid
 // at the seconds it marks, so a line must end before the next one starts.
 // VOICESTUDIO_URL=http://host:port names another VoiceStudio.
+import './net_ipv4.mjs'
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
