@@ -780,3 +780,72 @@ node scripts/step_pair.mjs same <master's text> --set '{"numParticles":24000}' -
 node scripts/step_pair.mjs same <this text, the push forced on> --set '{"numParticles":24000}' --set '{"numParticles":200000}'
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
 ```
+
+## The past in draws of many steps (2026-12-09)
+
+A step of the newborn's past cost the card what a frame's step does, a record read and written for each
+particle, not its arithmetic ("No past is cut" above). The past now goes to the card in draws of many steps
+each, by a program of its own (docs/scene.md, "The field is born as the stream"): the step's text round a
+loop that takes the steps a draw is told, each the step a draw of its own would take, so a record is read and
+written once a draw. Nothing a frame, as before, and the same bytes: the corner's film at Pull Falloff 4, its
+frame half a second in, `fafb4b74` from master's draw a step and from this build's draws.
+
+The frame's own step stays master's text (`node scripts/step_hash.mjs`: the same lines). The same loop in it,
+one program for both, wrote the same bytes in `step_pair.mjs same`'s five scenes, and a frame's step took
+1.222, 1.233, 1.103, 1.071 and 1.154 of master's there: a cost on every frame, for a past that runs at birth.
+So the past has a program of its own, which compiles 3 to 4 times as long as the frame's step (`lab.mjs
+shaders`: 32.0 and 34.2 s started beside every program, 37.7 and 44.6 s started by `prepare`, against 8.3 to
+15.0 s for the frame's step). Started with the programs a first frame waits for, it shares the driver's
+threads with them for half a minute, and that frame read 21.0, 21.1 and 21.9 s on cold loads against master's
+12.0, 18.4 and 19.1: so a past of more than `PAST_PROGRAM_FROM` particle-steps starts it, and the page's `prepare`, and nothing
+waits for it. Out of that queue the first frames read 11.3 to 24.8 s over fourteen cold loads against
+master's 10.8 to 23.3 (medians 17.7 and 15.0), and master against a copy of itself 12.3 to 20.8: the load's
+noise (`node scripts/measure.mjs <dist> --settle 0 --frames 0`, which now says when the page first drew).
+
+A draw's size, `PAST_DRAW_MOST` particle-steps, in the corner of 4 488 steps (Size 44, Depth 0), the loop
+then in the one program; the 00c0708 build took 1.75 s at 24 000 with the main thread busy 0.55 s:
+
+| A draw holds | 24 000: the page waits | 200 000: the page waits | 200 000: main thread busy | 200 000: frames a second |
+|---|---|---|---|---|
+| 1 000 000 particle-steps | 0.34 s | 3.45 s | 0.52 s | 37 to 58 |
+| 4 000 000 | 0.34 s | 2.56 s | 0.18 s | 51 to 57 |
+| 16 000 000 | 0.35 s | 2.50 s | 0.21 s | |
+
+4 000 000 is what the integrated card does in about a frame (166 steps of 24 000 particles, 20 of 200 000),
+and a paced past's first slice holds as much now (`PAST_BUDGET_FIRST`, 1 000 000 before).
+
+The table of "No past is cut" again, master (65a1f3e) and this build on it in turn, each row of both before the
+next, the page given a minute to have the past's program (`--wait 60`); the integrated card, the built page at
+1920x1080, 09.12.2026 06:10 to 06:37, another agent's live scene on the operator's screen throughout. The
+page's frames ran at 49 to 59 a second on both, at a cap of 60:
+
+| Scene | Particles | Steps of the past | master: the page waits | This build | Main thread busy, master and this | The card a step, master and this |
+|---|---|---|---|---|---|---|
+| The defaults | 24 000 | 459 | through before the first ask | the same | | |
+| The defaults | 200 000 | 459 | 1.04 s | 0.52 s | 0.15 s, 0.10 s | 4.3 ms, 1.3 ms |
+| Size 44, Depth 0 | 24 000 | 4 488 | 1.09 s | 0.46 s | 0.07 s, 0.04 s | 0.40 ms, 0.11 ms |
+| Size 44, Depth 0 | 200 000 | 4 488 | 10.2 s | 2.61 s | 1.33 s, 0.22 s | 2.36 ms, 0.58 ms |
+| The same at Pull Falloff 3 | 24 000 | 27 950 | 7.02 s | 1.75 s | 0.39 s, 0.08 s | 0.27 ms, 0.064 ms |
+| The same at Pull Falloff 3 | 200 000 | 27 950 | 65.8 s | 15.1 s | 7.55 s, 0.66 s | 2.37 ms, 0.54 ms |
+| The same at Pull Falloff 4 | 24 000 | 174 094 | 50.5 s | 11.2 s | 6.09 s, 0.33 s | 0.29 ms, 0.065 ms |
+| The same at Pull Falloff 4 | 200 000 | 174 094 | some 6.9 min by its 2.37 ms (not run) | 93.6 s | 3.40 s on this build | 0.54 ms on this build |
+
+A step of the past costs a quarter of what it did, 0.064 ms of 24 000 particles and 0.54 ms of 200 000 once
+the past is long enough for the slices to grow; the main thread hands the card a draw for 166 steps of 24 000
+particles and for 20 of 200 000, its scripts 0.46 us a step of the past against 9.5 at Pull Falloff 4. On a visitor's first load the program
+comes some 40 s on, and a past before then is master's: the corner at 24 000 took 1.21 s on both (`--wait
+0`), the same at Pull Falloff 4 53.0 s against 50.5. A film's render does the same, its programs kept for the
+next render by the `space` server, so a render after the first has it at once.
+
+What this leaves of the knobs' far corners, now that Pull Falloff reaches 12 (65a1f3e), by those 0.065 and
+0.54 ms a step: the corner at Pull Falloff 6, 6.75 million steps, 7.3 minutes at 24 000 and an hour at
+200 000; the defaults at 12, 5.9 thousand million steps, 4.4 and 37 days; the corner at 12, 3.9 × 10^11
+steps, 0.8 and 6.8 years. The page and a render stay live through them, the line telling how far the past has come.
+
+```
+node scripts/measure.mjs <dist> --born --set '{"blackHoleSize":44,"blackHoleDepth":0,"gravityFalloff":3,"frameRateCap":60}' --settle 1 --frames 0 --from 2 --wait 60   # each row, master and this build in turn
+node scripts/measure.mjs <dist> --settle 0 --frames 0   # the first frames on a cold load, the builds in turn
+node scripts/lab.mjs shaders   # twice
+node .claude/skills/space-scene/scripts/space.mjs still <the corner's film at Pull Falloff 4> <out.jpg> 0.5   # on each build
+node scripts/step_pair.mjs same <master's text>   # the loop in the frame's own program
+```

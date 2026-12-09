@@ -24,6 +24,7 @@ import { filmShapes } from './film'
 import { SHAPE_KEYS, type ShapeTable } from './shape_spec'
 import { clamp, fail } from './agent_values'
 import { createFramePacker, packable, type FramePacker } from './frame_pack'
+import { createPastPace, followPast, pastWords, type PastPace } from './past_pace'
 
 // A film waits for its faces: a title in a fallback face would be a different video
 const FONT_WAIT_MS = 8000
@@ -59,9 +60,17 @@ export interface FilmProgress {
   phase: 'idle' | 'preparing' | 'rendering' | 'finishing' | 'done' | 'failed' | 'cancelled'
   frame: number
   frames: number
+  // The newborn's past the film's field is carried through before its first frame (scene.settle), which can
+  // take minutes in a corner of the knobs: its steps still to run and in all, 0 while none runs, and the line
+  // that says how much is left and how long that takes at the pace so far (past_pace.ts), '' while none runs
+  past: number
+  pastSteps: number
+  pastWords: string
 }
 
-export const progress: FilmProgress = { phase: 'idle', frame: 0, frames: 0 }
+export const progress: FilmProgress = { phase: 'idle', frame: 0, frames: 0, past: 0, pastSteps: 0, pastWords: '' }
+// How far that past has come, for the film mode's stage, which says so while it waits (film_player.tsx)
+export const filmPast: PastPace = createPastPace()
 let busy = false
 let cancelRequested = false
 
@@ -464,11 +473,21 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
 
   // The newborn go through their past before the first step, a slice the card does in about a frame at a time
-  // (scene.settle), so the page that plays or renders the film stays live through a past of minutes. The
-  // steps and their numbers are those one call takes, however many slices they come in, so the first frame is
-  // the same bytes on every render
+  // (scene.settle), so the page that plays or renders the film stays live through a past of minutes, and the
+  // progress says how much of it is left. The steps and their numbers are those one call takes, however many
+  // slices they come in, so the first frame is the same bytes on every render
   const carryPast = async () => {
-    while (scene.settle(input) > 0) await breathe()
+    for (let left = scene.settle(input); left > 0; left = scene.settle(input)) {
+      followPast(filmPast, left, scene.pastSpan(), performance.now())
+      progress.past = left
+      progress.pastSteps = filmPast.span
+      progress.pastWords = filmPast.left > 0 ? pastWords(filmPast.left, filmPast.seconds) : ''
+      await breathe()
+    }
+    followPast(filmPast, 0, 0, performance.now())
+    progress.past = 0
+    progress.pastSteps = 0
+    progress.pastWords = ''
   }
 
   // The same start for the same seed, whatever was drawn while the scene was made
@@ -676,6 +695,9 @@ export async function exclusively<T> (frames: number, work: () => Promise<T>): P
   progress.phase = 'preparing'
   progress.frame = 0
   progress.frames = frames
+  progress.past = 0
+  progress.pastSteps = 0
+  progress.pastWords = ''
   const wasPaused = useParticleStore.getState().isPaused
   useParticleStore.setState({ isPaused: true })
   try {

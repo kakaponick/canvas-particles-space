@@ -64,6 +64,9 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            faded through black or dissolved into one video (the guide's last part)
   film.script(source, input?)   the JSON a script writes, with the seconds it marked
   film.progress() / film.cancel()
+                           how far a preview or render is: its phase and frame, and before its first frame the
+                           newborn's past its field is carried through (past and pastSteps, its steps left and in
+                           all; pastWords, how much is left and how long it takes at the pace so far)
   film.live(film, { from?, loop?, input? }) / film.liveStop({ keep? }) / film.liveTime()
                            plays a film inside this page's own scene, its tracks written into the settings each
                            frame and its graphics and captions drawn over it, looping; the film, its script, or

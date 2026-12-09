@@ -7,7 +7,9 @@
 // defaults read 141 to 195 particles within 2 r_s from its first second to its 34th, where it read none for
 // 2.6 s and then 1 500 at 14.6 s before (`node scripts/measure.mjs`, docs/scene.md). These laws hold what the
 // main thread hands the card for it: the span, whole however long, and that the newborn get there and are
-// carried on, in one call or a slice a frame (scene.settle) alike.
+// carried on, in one call or a slice a frame (scene.settle) alike, in draws of many steps each. That a draw of
+// many steps writes the bytes as many draws of one do is the card's: `node scripts/lab.mjs step --steps <n>`
+// reads it (docs/scene.md, "The field is born as the stream").
 import { sceneOf } from './stand_in.mjs'
 
 export default function birth ({ law }, m) {
@@ -38,37 +40,48 @@ export default function birth ({ law }, m) {
     return { steps: SETTLE_FALLS * fall / SETTLE_SCALE, fall, r }
   }
 
-  // A sink for the stand-in's calls (sceneOf) that keeps only the field's steps, as stepsIn reads them, for a
-  // past too long to keep every call of
+  // The field's steps in the stand-in's calls (sceneOf): a draw with transform feedback takes the steps its
+  // program was told (u_steps, which only the past's program reads; one until told otherwise) one after
+  // another, numbered from the step number it was told on (u_tick, which the shader counts on as a word of 32
+  // bits). Each step is kept with its first particle, how many it moves and its number, and each draw with its
+  // first step's number and how many it takes; `push` makes it a sink for the stand-in, for a past too long to
+  // keep every call of
   function stepSink () {
     const steps = []
-    let tick = null
+    const draws = []
+    // The program in use, the steps each was told and the step number it was told last
+    let program = null
+    const taken = new Map()
+    const ticks = new Map()
     let feeding = false
     return {
       steps,
-      set length (_) { steps.length = 0 },
+      draws,
+      set length (_) {
+        steps.length = 0
+        draws.length = 0
+      },
       push ([name, args]) {
-        if (name === 'uniform1ui') tick = args[1]
+        if (name === 'useProgram') program = args[0]
+        else if (name === 'uniform1ui' && args[0]?.name === 'u_steps') taken.set(program, Math.max(args[1], 1))
+        else if (name === 'uniform1ui' && args[0]?.name === 'u_tick') ticks.set(program, args[1])
         else if (name === 'beginTransformFeedback') feeding = true
         else if (name === 'endTransformFeedback') feeding = false
-        else if (name === 'drawArrays' && feeding) steps.push({ first: args[1], count: args[2], tick })
+        else if (name === 'drawArrays' && feeding) {
+          const tick = ticks.get(program) ?? null
+          const many = taken.get(program) ?? 1
+          draws.push({ first: args[1], count: args[2], tick, steps: many })
+          for (let step = 0; step < many; step++) steps.push({ first: args[1], count: args[2], tick: (tick + step) >>> 0 })
+        }
       }
     }
   }
 
-  // The steps of the field a run of calls holds: each a draw with transform feedback, its first particle, how
-  // many it moves and the field's step number it was told (u_tick)
+  // The steps of the field a run of calls holds, as stepSink reads them
   function stepsIn (calls) {
-    const steps = []
-    let tick = null
-    let feeding = false
-    for (const [name, args] of calls) {
-      if (name === 'uniform1ui') tick = args[1]
-      if (name === 'beginTransformFeedback') feeding = true
-      if (name === 'endTransformFeedback') feeding = false
-      if (name === 'drawArrays' && feeding) steps.push({ first: args[1], count: args[2], tick })
-    }
-    return steps
+    const sink = stepSink()
+    for (const call of calls) sink.push(call)
+    return sink.steps
   }
   const sendsOf = (calls, particles) => calls.filter(([name, args]) => name === 'bufferSubData' && args[4] === particles * FIELD_FLOATS).length
 
@@ -84,7 +97,7 @@ export default function birth ({ law }, m) {
     t.is('the first births sent up by the step with no time in it, all of them at once', sendsOf(calls, PARTICLES), 1)
     const past = stepsIn(calls)
     t.above('the steps of their past at the defaults', settled, 0)
-    t.is('the steps drawn, one for each step of their past', past.length, settled)
+    t.is('the steps the card is handed, one for each step of their past', past.length, settled)
     t.is('the particles each of them moves, the whole field', past.every(step => step.first === 0 && step.count === PARTICLES), true)
     t.is('the step numbers they are told, each its own', new Set(past.map(step => step.tick)).size, settled)
     // A film with no warm-up keeps a copy of its first frame, which steps nothing, for a seek to go back to
@@ -152,6 +165,28 @@ export default function birth ({ law }, m) {
       t.is('the step numbers they are told, each its own', new Set(sink.steps.map(step => step.tick)).size, asked)
       t.is('a past still to run after them', scene.past(), 0)
     }
+  })
+
+  law('A past goes to the card in draws of many steps, PAST_DRAW_MOST particle-steps at most, so a record is read and written once a draw; a step that counts the field before it moves it takes a draw of its own', t => {
+    const { PAST_DRAW_MOST } = m.field_feedback
+    for (const particles of [PARTICLES, 200000]) {
+      const sink = stepSink()
+      const { scene, input } = sceneOf(m, { ...CORNER, numParticles: particles }, { calls: sink })
+      scene.advance(0, 0, input, false)
+      const asked = scene.frame.fieldSettle
+      const most = Math.floor(PAST_DRAW_MOST / particles)
+      t.is(`the steps the card is handed at ${particles} particles, every one`, sink.steps.length, asked)
+      t.is(`the draws they come in, ${most} steps each and the rest in the last`, sink.draws.length, Math.ceil(asked / most))
+      t.is('each draw\'s particle-steps, PAST_DRAW_MOST at most', sink.draws.every(draw => draw.steps * draw.count <= PAST_DRAW_MOST), true)
+      t.is('each draw\'s first step number, the one after the last of the draw before', sink.draws.every((draw, at) =>
+        at === 0 || draw.tick === ((sink.draws[at - 1].tick + sink.draws[at - 1].steps) >>> 0)), true)
+    }
+    // Matter in orbit is a gas whose map is made from the records before every step (takeGas)
+    const sink = stepSink()
+    const { scene, input } = sceneOf(m, { ...CORNER, fieldOrbit: 0.2, fieldCollisions: 1 }, { calls: sink })
+    scene.advance(0, 0, input, false)
+    t.above('the steps of a past whose gas is mapped before every step', scene.frame.fieldSettle, 1)
+    t.is('the draws it comes in, one a step', sink.draws.length, scene.frame.fieldSettle)
   })
 
   law('Carried a slice a frame (scene.settle), the newborn\'s past is the steps one call takes, in their order, and no frame moves the field before its last', t => {

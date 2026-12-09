@@ -9,7 +9,9 @@
 // distances from the hole, in the hole's radii), its mean radius there, its angular momentum, and before
 // each such line its inner edge by 64ths with its largest jump between neighbours, which tells a ragged
 // edge from a lopsided ring. With `records` it steps those particles instead and returns each one's
-// record as the step wrote it.
+// record as the step wrote it. Each reading ends in the records' bytes as one number, which tells two texts
+// of the step apart: with `steps` the step of the newborn's past runs instead, that many steps a draw, and
+// leaves the same number a draw a step does when it writes the same bytes.
 // A new law of the step gets its option here and its numbers from here.
 import * as step from '../../src/lib/field_step'
 import { createStepSettings } from '../../src/lib/particle_simulation'
@@ -144,6 +146,14 @@ function aimLines (back, count, aim, steps) {
 }
 
 // Each record as the step left it, a line a particle, its parts by name
+// The records' bytes as one number (FNV-1a over their 32-bit words): two texts of the step that leave them
+// the same bytes give the same
+function recordsHash (back) {
+  let hash = 2166136261
+  for (const word of new Uint32Array(back.buffer, back.byteOffset, back.length)) hash = Math.imul(hash ^ word, 16777619) >>> 0
+  return hash.toString(16).padStart(8, '0')
+}
+
 function recordLines (back, count, steps) {
   const lines = [`${steps} steps:`]
   for (let i = 0; i < count; i++) {
@@ -161,7 +171,12 @@ function recordLines (back, count, steps) {
 export function stepField (gl, opts = {}) {
   gl.getExtension('EXT_color_buffer_float')
   gl.getExtension('EXT_float_blend')
-  const stepProgram = build(gl, step.fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL), step.fieldStepFragmentShaderSource, ATTRIBUTES, step.FIELD_VARYINGS)
+  // --steps: the step of the newborn's past instead (field_step.ts, `steps`), up to that many steps a draw
+  // (u_steps), numbered from u_tick on as a draw a step numbers them; a draw takes one step where the gas is
+  // mapped before each, as the past's does, and ends where a line is read or the flight changes
+  const past = opts.steps !== undefined
+  const most = Math.max(Math.floor(opts.steps ?? 1), 1)
+  const stepProgram = build(gl, step.fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, past), step.fieldStepFragmentShaderSource, ATTRIBUTES, step.FIELD_VARYINGS)
   const census = build(gl, step.gasCensusVertexShaderSource, step.gasCensusFragmentShaderSource, ATTRIBUTES)
   const means = build(gl, COVER, step.gasMeansFragmentShaderSource, {})
   const SIDE = step.GAS_SIDE
@@ -333,8 +348,13 @@ export function stepField (gl, opts = {}) {
   // The ring as it was born, which its whole is told against
   const start = given || aim ? null : ringSums(records, count, settings, R)
   if (start) lines.push(wholeLine(start, start, 0))
-  for (let f = 1; f <= frames; f++) {
-    const gas = f > (opts.delay ?? 0) && (collisions > 0 || pressure > 0)
+  const gassy = collisions > 0 || pressure > 0
+  const gasFrom = (opts.delay ?? 0) + 1
+  for (let f = 1, taken = 1; f <= frames; f += taken) {
+    const gas = f >= gasFrom && gassy
+    taken = gas || (opts.before !== undefined && f <= 2)
+      ? 1
+      : Math.min(most, frames - f + 1, every - (f - 1) % every, gassy ? gasFrom - f : Infinity)
     if (gas) {
       gl.useProgram(census)
       gl.uniform4fv(censusStep, numbers)
@@ -356,6 +376,7 @@ export function stepField (gl, opts = {}) {
     }
     gl.useProgram(stepProgram)
     gl.uniform1ui(at('u_tick'), f + (opts.tick ?? 0))
+    if (past) gl.uniform1ui(at('u_steps'), taken)
     // --before: the first step is the frame the flight changes in, and pushes every particle by it
     if (opts.before !== undefined && f <= 2) {
       step.flightStepNumbers(numbers, f === 1 ? opts.before : settings.speed, count, settings.speed)
@@ -373,13 +394,15 @@ export function stepField (gl, opts = {}) {
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindVertexArray(null)
     current = 1 - current
-    if (f % every === 0) {
+    const done = f + taken - 1
+    if (done % every === 0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
       gl.getBufferSubData(gl.ARRAY_BUFFER, 0, back)
       gl.bindBuffer(gl.ARRAY_BUFFER, null)
-      if (given) lines.push(...recordLines(back, count, f))
-      else if (aim) lines.push(...aimLines(back, count, aim, f))
-      else lines.push(...ringLines(back, count, settings, R, f), wholeLine(ringSums(back, count, settings, R), start, f))
+      if (given) lines.push(...recordLines(back, count, done))
+      else if (aim) lines.push(...aimLines(back, count, aim, done))
+      else lines.push(...ringLines(back, count, settings, R, done), wholeLine(ringSums(back, count, settings, R), start, done))
+      lines.push(`  the records after ${done} steps${past ? `, up to ${most} a draw` : ''}: ${recordsHash(back)}`)
     }
   }
   const error = gl.getError()

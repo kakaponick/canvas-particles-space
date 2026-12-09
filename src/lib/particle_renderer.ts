@@ -718,8 +718,10 @@ export interface ParticleRenderer {
   // The field's records as the last step left them, read back from the card (`read` in field_feedback.ts):
   // for scene.measure, on demand, and never for a frame
   readField: () => Float32Array
-  // The steps of the newborn's past begun and still to run (`past` in field_feedback.ts); 0 while none is
+  // The steps of the newborn's past begun and still to run (`past` in field_feedback.ts), and its steps in all;
+  // 0 while none is
   fieldPast: () => number
+  fieldPastSpan: () => number
   dispose: () => void
 }
 
@@ -1031,6 +1033,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     if (!photonBuild && photonDrawer === undefined && beamDrawer === undefined && ringDrawer === undefined) photonBuild = startPhotonProgram(gl)
     if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
+    // The step of the newborn's past, for the pasts after the page's first seconds (a long one starts it itself)
+    field.preparePast()
   }
   // The variant's program, built now if it is not yet (null when it does not build)
   function variantComposite (variant: number) {
@@ -2846,5 +2850,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropProgram(gl, marksBuild)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, save, load, drop, readField: field.read, fieldPast: field.past, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, save, load, drop, readField: field.read, fieldPast: field.past, fieldPastSpan: field.pastSpan, dispose }
 }

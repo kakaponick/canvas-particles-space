@@ -398,8 +398,12 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   worktree's `films/` too) writes the corner into that origin's stored settings, frames `/?live=<film>`,
   and puts back what was stored every two seconds from the eighth on, since the page writes its settings
   again whenever its store changes; a third page lays the two side by side ("Two scenes side by side" below).
-  Still missing: `?live=` (or `screen.mjs live --born`) making the field anew under the film's settings, as
-  `measure.mjs --born` does.
+  Both dev servers come up with `node scripts/screen.mjs dev` from each worktree, which leaves the screen as
+  it is, and the third page goes up with `show`. A `_lab_` page is out of git and goes with its worktree:
+  the next task in a corner (2026-12-09, the past in draws of many steps) wrote it again
+  (`_lab_past_go.htm`, `_lab_past_side.htm`), its first round a minute long so a program the page does not
+  wait for compiles before the next reload. Still missing: `?live=` (or `screen.mjs live --born`) making the
+  field anew under the film's settings, as `measure.mjs --born` does, which would retire these pages.
 - Where: `scripts/screen.mjs`, `playInScene` in `src/lib/film_in_scene.ts`, `src/store/settings_persistence.ts`.
 
 ### A stand-in scene in a deep corner that did not come back (2026-12-09)

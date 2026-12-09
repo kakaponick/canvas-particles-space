@@ -46,6 +46,9 @@
 //   --push                  a speed given every particle alike at birth, as a share of a circular orbit's
 //   --engine                the numbers of the page's own scene at 1600 x 900 (needs --shader-birth)
 //   --tick                  the number the steps are counted from, which their random numbers are drawn by (0)
+//   --steps <n>             the step of the newborn's past instead, up to n steps a draw, one where the gas is
+//                           mapped before each: the records' number after each reading, which every reading
+//                           ends in, is the one a draw a step leaves when the two write the same bytes
 //   --aim <widths>          the flight instead, 1000 particles (--count) shot through the hole at that many of
 //                           its horizon's widths a 60 Hz frame by the speed they keep (Inertia 1), evenly over
 //                           the horizon's disc; told by how many the horizon took and how many came out
@@ -89,7 +92,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
-const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before']
+const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
 const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide', 'sheet']
 const STEP_JSON = { set: 'settings', records: 'records' }
 

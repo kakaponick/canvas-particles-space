@@ -8,7 +8,9 @@
 // It bundles the module with the esbuild Vite carries, as the audit does (audit.mjs of the space-scene
 // skill), so it needs no browser and no build: a second or two. The step's vertex shader is a function of
 // the two texts it is joined with; it is hashed as field_feedback.ts builds it, with RIDE_GLSL and
-// BEHIND_GLSL of webgl_shaders.ts, and with two marks in their stead, which is the step's own text alone.
+// BEHIND_GLSL of webgl_shaders.ts, and with two marks in their stead, which is the step's own text alone,
+// and again as the step of the newborn's past (`steps`, the same text round a loop). It hashes the checkout
+// it stands in: a comparison with another runs it there too.
 // The last two lines are what else the module exports (the names, and the values of what is no function)
 // and the numbers fillStepNumbers writes for the settings createStepSettings makes.
 import crypto from 'node:crypto'
@@ -19,6 +21,13 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// It hashes the checkout it stands in and takes no other: a word it does not know would leave a comparison
+// with another tree reading this one twice
+const unknown = process.argv.slice(2).filter(word => word !== '--text')
+if (unknown.length > 0) {
+  console.error(`step_hash takes --text alone, not ${unknown.join(' ')}: run it in each checkout and compare the lines`)
+  process.exit(1)
+}
 
 const ENTRY = `
 export * as step from './src/lib/field_step'
@@ -50,6 +59,8 @@ for (const name of Object.keys(step).sort()) {
   if (typeof source === 'function') {
     sources.push([`${name}(RIDE_GLSL, BEHIND_GLSL)`, source(RIDE_GLSL, BEHIND_GLSL)])
     sources.push([`${name}(<ride>, <behind>)`, source('<ride>', '<behind>')])
+    // The step of the newborn's past, the same text round a loop (`steps`)
+    if (name === 'fieldStepVertexShaderSource') sources.push([`${name}(RIDE_GLSL, BEHIND_GLSL, steps)`, source(RIDE_GLSL, BEHIND_GLSL, true)])
   } else {
     sources.push([name, source])
   }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useInteractionHints } from '../../hooks/use_interaction_hints'
 import { useParticleStore } from '../../store/particle_store'
 import { useFilmStore } from '../../store/film_store'
+import { usePastStore } from '../../store/past_store'
 
 const isTouchScreen = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
@@ -27,10 +28,12 @@ function useSceneKeyboardFocus () {
 
 // Bottom line of hints: the scene's keys while it holds the keyboard's focus, otherwise the interactions
 // the visitor has not tried yet. A film playing in the scene has its words where these stand, so they fade
-// out while it plays and keep what the visitor has tried for after it
+// out while it plays and keep what the visitor has tried for after it; and they give way to the line that
+// tells the field's past while the scene waits for it (field_past.tsx)
 function InteractionHints () {
   const openingOver = useParticleStore(state => state.openingOver)
   const filmInScene = useFilmStore(state => state.inScene)
+  const settling = usePastStore(state => state.left > 0)
   const threeD = useParticleStore(state => state.threeD)
   const used = useInteractionHints()
   const keyboard = useSceneKeyboardFocus()
@@ -57,7 +60,7 @@ function InteractionHints () {
     <div
       className={`interaction-hints fixed bottom-20 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 flex w-[min(84vw,640px)] flex-wrap justify-center gap-x-5
         font-orbitron text-[11px] leading-relaxed text-neon-cyan tracking-[1px]
-        pointer-events-none transition-opacity duration-700 ease-out ${openingOver && !filmInScene && phrases.length > 0 ? 'opacity-100' : 'opacity-0'}`}
+        pointer-events-none transition-opacity duration-700 ease-out ${openingOver && !filmInScene && !settling && phrases.length > 0 ? 'opacity-100' : 'opacity-0'}`}
       style={{ textShadow: '0 0 10px #00ffff' }}
     >
       {/* A line breaks between phrases, never inside one, and the gap alone parts them, so no separator is

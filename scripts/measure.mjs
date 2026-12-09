@@ -5,10 +5,11 @@
 // and the page built (pnpm build).
 //
 //   node scripts/measure.mjs [<dist>] [--set '<json>'] [--born] [--frames 600] [--every 100] [--settle 120]
-//                            [--from 1] [--to 10000] [--json <file>] [--then '<json>']
+//                            [--from 1] [--to 10000] [--json <file>] [--then '<json>'] [--wait 0]
 //
 // It serves the build (this checkout's dist/ unless one is named) in headless Chrome at 1920x1080 with
-// ?agent, waits for the page's first frames, ends its opening, hands it the settings of --set through
+// ?agent, waits for the page's first frames (and says how long they took, its profile new and every program
+// compiled cold, to the half second it counts frames by), ends its opening, hands it the settings of --set through
 // window.space.set, lets --settle frames pass and then measures: once, and again every --every steps of the
 // field until it has made --frames steps more (0: the one measure). A line a measure: the field's steps, the
 // scene's seconds, how many particles are of each kind, the angular momentum of matter in orbit, the share
@@ -27,7 +28,11 @@
 // field born there.
 // A field made anew or grown waits for its newborn's past, which the page carries on a slice a frame
 // (readout().past, docs/scene.md "The field is born as the stream"): the script waits for it before
-// --settle, and says how many steps it was and how long the page took over them.
+// --settle, and says how many steps it was and how long the page took over them. The step of the past is a
+// program the page does not wait for, which a fresh profile compiles in half a minute on a slow card, and until
+// it comes the past takes a draw a step (docs/scene.md, "The field is born as the stream"): --wait lets the
+// page run that many seconds after its first frames before --set, so a past is read as a page that has its
+// programs runs it, where none waits is a visitor's first.
 //
 // A frame is as long as the browser makes it, and a headless one with no display draws at its own pace (166
 // frames a second on the machine this was written on): "frameRateCap":60 in --set makes a step a 60 Hz frame,
@@ -58,6 +63,7 @@ if (then !== undefined) JSON.parse(then)
 const frames = Number(flag('--frames') ?? 600)
 const every = Math.max(Number(flag('--every') ?? 100), 1)
 const settle = Number(flag('--settle') ?? 120)
+const wait = Number(flag('--wait') ?? 0)
 const from = flag('--from')
 const to = flag('--to')
 const written = flag('--json')
@@ -169,6 +175,7 @@ async function run () {
   try {
     await send('Page.enable')
     await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+    const asked = performance.now()
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?agent` })
     // The agent API is a chunk of its own, and the page's loop starts once its programs are compiled
     let drawing = false
@@ -177,7 +184,10 @@ async function run () {
       drawing = await evaluate('typeof window.space === "object" && window.space.readout().fps > 0').catch(() => false)
     }
     if (!drawing) throw new Error(`the page drew no frame in ${FIRST_FRAME_MS / 1000} s: its programs did not compile, or it did not start`)
+    // The frames are counted every half second, so this is the first frames' time to that
+    console.log(`page: drawing ${((performance.now() - asked) / 1000).toFixed(1)} s after it was asked for, every program compiled cold`)
     await evaluate('window.space.opening.skip()')
+    if (wait > 0) await sleep(wait * 1000)
     if (scene !== undefined) {
       const clamped = await evaluate(`JSON.stringify(window.space.set(${scene}).clamped)`)
       if (clamped !== '[]' && clamped !== '{}') console.log(`set: ${clamped}`)

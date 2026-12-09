@@ -46,6 +46,10 @@ const MIME = {
 }
 const PAGE_READY_MS = 30_000
 const PROGRESS_EVERY_MS = 1000
+// How often the terminal of a client that follows no progress (space.mjs) is told the newborn's past a film's
+// field is carried through before its first frame, which can take minutes: the first time it is seen, then
+// this often
+const PAST_TOLD_EVERY_MS = 10_000
 // How long a browser asked to leave is given before it is killed
 const BROWSER_LEAVES_MS = 2000
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -834,13 +838,23 @@ async function runTool (name, args, report) {
   throw new Error(`Unknown tool "${name}". Tools: ${TOOLS.map(tool => tool.name).join(', ')}`)
 }
 
-// While the page draws, tells the client how far it is, when the client asked to be told
+// While the page draws, tells the client how far it is, when the client asked to be told. The newborn's past
+// a film's field is carried through before its first frame (film.progress().past) is told too, and on the
+// terminal of a client that asked for nothing (space.mjs), as a wait in the queue is, so a render or a still
+// that waits minutes for it never looks like one that hangs
 async function withProgress (page, report, work) {
-  if (!report) return work()
+  let pastTold = -Infinity
   const timer = setInterval(async () => {
     try {
       const state = await page.evaluate('window.space.film.progress()')
-      if (state.frames > 0) report(state.frame, state.frames, `${state.phase} ${state.frame}/${state.frames}`)
+      const past = state.past > 0 ? `${state.pastWords} (${state.past} of ${state.pastSteps} steps)` : ''
+      if (report) {
+        if (past) report(state.frame, Math.max(state.frames, 1), past)
+        else if (state.frames > 0) report(state.frame, state.frames, `${state.phase} ${state.frame}/${state.frames}`)
+      } else if (past && Date.now() - pastTold >= PAST_TOLD_EVERY_MS) {
+        pastTold = Date.now()
+        console.error(past)
+      }
     } catch {}
   }, PROGRESS_EVERY_MS)
   try {

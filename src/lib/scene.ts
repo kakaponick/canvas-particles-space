@@ -269,6 +269,8 @@ export interface Scene {
   // while newborn wait to go up (the field made, grown or sent again to a restored context, by `settings`
   // when given), at least 1. 0 once every particle is through its past, and with no renderer
   past: (settings?: SceneInput['settings']) => number
+  // The steps of the past under way in all, for how much of it is left; 0 while none is
+  pastSpan: () => number
   // A frame with no time in it that only carries the newborn on through their past, as much of it as the
   // card does in about a frame, and shows nothing: the page calls it while past() is above 0, so it stays
   // live through a past of minutes. The steps and their numbers are those advance() would take at once, so
@@ -2885,6 +2887,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     },
     advance,
     past,
+    pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,
     drawIdle,
     save,

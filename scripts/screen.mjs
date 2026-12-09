@@ -7,6 +7,10 @@
 //                                                          (kerr_around), a part (fourth_dimension/clips/
 //                                                          02_well.js) or a scratch film (_lab_<name>.js)
 //   node scripts/screen.mjs show <address> "<what>" --by "<who>" the screen shows any address
+//   node scripts/screen.mjs dev                             starts this worktree's dev server afresh, as live
+//                                                          does, and prints its address, the screen left as
+//                                                          it is: for a page of its own that `show` then
+//                                                          puts up, two worktrees side by side
 //   node scripts/screen.mjs stop                            stops this worktree's dev server (before the
 //                                                          worktree is removed)
 //   node scripts/screen.mjs status                          what the screen shows and the servers it knows
@@ -453,12 +457,13 @@ try {
   if (command === 'serve') serve()
   else if (command === 'live') await live(rest[0], rest[1], by)
   else if (command === 'show') await show(rest[0], rest[1], by)
+  else if (command === 'dev') console.log(`The dev server of ${root} serves http://127.0.0.1:${await devServer(root, true)}/`)
   else if (command === 'stop') stop()
   else if (command === 'status') {
     await ensureScreen()
     console.log(JSON.stringify({ screen: `${SCREEN}/`, ...readState() }, null, 2))
   } else {
-    console.log('node scripts/screen.mjs live <film> "<what>" --by "<who>" | show <address> "<what>" --by "<who>" | stop | status')
+    console.log('node scripts/screen.mjs live <film> "<what>" --by "<who>" | show <address> "<what>" --by "<who>" | dev | stop | status')
     process.exitCode = 1
   }
 } catch (error) {

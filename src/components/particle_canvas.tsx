@@ -21,6 +21,8 @@ import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
 import { setShapeProblem } from '../store/shape_problem_store'
+import { createPastPace, followPast } from '../lib/past_pace'
+import { usePastStore } from '../store/past_store'
 
 // The opening's light front reaches the title about 0.85 s in; a face that is not ready by then is swapped in later
 const TITLE_FONT_TIMEOUT_MS = 700
@@ -37,6 +39,11 @@ const NO_URLS: Record<string, string> = {}
 // rAF timestamps jitter; a frame this close to its slot still counts as on time
 const FRAME_SLOT_TOLERANCE_MS = 1
 const FPS_SAMPLE_MS = 500
+// A past the page carries is told over the scene once it has lasted this long, ms (field_past.tsx): the
+// defaults' first field, or a field a slider grows, is through in a moment not worth a word
+const PAST_TOLD_AFTER_MS = 500
+// How often the line is told how far the past has come once it shows, ms: React draws it again each time
+const PAST_TOLD_EVERY_MS = 250
 
 // Device pixels drawn per frame are capped, so HiDPI and 4K screens stay within the GPU's means
 const PIXEL_BUDGET = 4_500_000
@@ -158,6 +165,11 @@ function ParticleCanvas () {
     const framePacer = createFramePacer()
     let fpsFrames = 0
     let fpsWindowStart = 0
+    // The newborn's past the loop carries: how far it has come, the time the loop first found one, -1 while
+    // none, and when the line was last told
+    const pastPace = createPastPace()
+    let pastSince = -1
+    let pastTold = 0
     // The settings the title's words were last drawn from
     const titleDrawn: unknown[] = []
     // The title's words drawn since the last frame, which the next frame hands to the scene, and the count of
@@ -301,7 +313,25 @@ function ParticleCanvas () {
         cancelAnimationFrame(frameId)
         frameId = 0
         useParticleStore.getState().setMeasuredFps(0)
+        // A past the loop no longer carries is not told: the line comes back with the loop
+        tellPast(0, performance.now())
       }
+    }
+
+    // Tells the line over the scene how much of the newborn's past is left, `left` of its steps at `now` (0: it
+    // is through, or the loop stopped), a few times a second once it has lasted PAST_TOLD_AFTER_MS
+    function tellPast (left: number, now: number) {
+      if (left <= 0) {
+        pastSince = -1
+        followPast(pastPace, 0, 0, now)
+        if (usePastStore.getState().left > 0) usePastStore.setState({ left: 0, seconds: null })
+        return
+      }
+      followPast(pastPace, left, scene.pastSpan(), now)
+      if (pastSince < 0) pastSince = now
+      if (pastPace.left <= 0 || now - pastSince < PAST_TOLD_AFTER_MS || now - pastTold < PAST_TOLD_EVERY_MS) return
+      pastTold = now
+      usePastStore.setState({ left: pastPace.left, seconds: pastPace.seconds })
     }
 
     function reportFps (now: number) {
@@ -339,14 +369,15 @@ function ParticleCanvas () {
       // nothing (scene.settle), each a slice the card does in about a frame: so the page stays live through a
       // past of minutes, at every frame rate cap, and the field it ends in is the one a single call makes. The
       // scene and the opening wait; settings changed meanwhile reach the field once it moves on, and the
-      // field turned off ends the wait at once
+      // field turned off ends the wait at once. A line over the scene says how much of it is left
       if (scene.past(state) > 0) {
         input.settings = opening.step(state, 0)
-        scene.settle(input)
+        tellPast(scene.settle(input), now)
         lastFrameTime = now
         reportFps(now)
         return
       }
+      if (pastSince >= 0) tellPast(0, now)
 
       // Optional frame rate cap; 0 follows the display refresh rate
       if (state.frameRateCap > 0) {
@@ -708,6 +739,7 @@ function ParticleCanvas () {
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
       if (sceneHooks.measure === scene.measure) sceneHooks.measure = null
       if (sceneHooks.past === pastHook) sceneHooks.past = null
+      tellPast(0, performance.now())
       stopTilt()
       unsubscribeStore()
       if (openingControl.replay === replayOpening) {

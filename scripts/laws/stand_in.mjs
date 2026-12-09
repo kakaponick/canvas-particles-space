@@ -1,8 +1,9 @@
 // The scene itself, in Node: what `advance` hands the renderer for a frame, read with no graphics card.
 //
 // createScene asks for a WebGL2 context and draws through it. The stand-in here answers every call and
-// draws nothing: a constant is a number of its own, a status is a yes, a handle is an empty object. So the
-// scene runs as it runs on the page up to the card's edge, and a law reads the frame it assembled
+// draws nothing: a constant is a number of its own, a status is a yes, a handle is an empty object, and a
+// uniform's place one that holds its name, so a law tells what was sent where. So the scene runs as it runs
+// on the page up to the card's edge, and a law reads the frame it assembled
 // (`scene.frame.composite` for the composite pass, `scene.frame.step` for the field's step). Nothing a
 // shader does is here: the numbers are the main thread's.
 
@@ -29,7 +30,7 @@ function standIn (width, height, calls = null) {
       if (key === 'getShaderInfoLog' || key === 'getProgramInfoLog') return () => ''
       if (key === 'getSupportedExtensions') return () => []
       if (key === 'getExtension') return () => ({})
-      if (key === 'getUniformLocation') return () => ({})
+      if (key === 'getUniformLocation') return (_, name) => ({ name })
       if (key === 'getAttribLocation') return () => 0
       if (key.startsWith('create')) return () => ({})
       if (calls) return (...args) => { calls.push([key, args]) }

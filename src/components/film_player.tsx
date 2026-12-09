@@ -16,6 +16,8 @@ import {
   FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openNeighbour, endScrub, scrubFilm, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
   stepFilm, toggleLoop, toggleMuted, togglePlaying
 } from '../lib/film_session'
+import { filmPast } from '../lib/film_render'
+import { pastWords } from '../lib/past_pace'
 
 // The film mode's player (film_mode.tsx holds its panel): the stage the film plays on, its transport, what
 // stands over the picture (the first Play, the end, a seek under way, the answer to a key), full screen and
@@ -25,6 +27,8 @@ import {
 export const LIBRARY_SEARCH_ID = 'films-library-search'
 // How long the pointer may rest in full screen before the transport and the cursor step aside, in ms
 const IDLE_MS = 2500
+// How often the stage reads how far a film's field has come through its past while it waits, in ms
+const PAST_READ_MS = 250
 // How long the sign of an action stays over the picture, in ms: the length of its fade (index.css)
 const FLASH_MS = 600
 // A seek shorter than this shows no badge, so a step of a few frames does not blink one, in ms
@@ -992,18 +996,45 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
   )
 }
 
-// What the stage says while it has no picture: how to bring a film, why one could not play, or that it is coming
+// The newborn's past a film's field is carried through before its first frame (filmPast in film_render.ts),
+// minutes in a corner of the knobs: read PAST_READ_MS apart while the stage waits, in the words of the line the
+// page shows over its own scene (field_past.tsx), and spoken at each quarter of it, not at every change
+function useFilmPast (waiting: boolean) {
+  const [told, setTold] = useState({ words: '', quarter: 0, spoken: '' })
+  useEffect(() => {
+    if (!waiting) return
+    const timer = window.setInterval(() => {
+      const { left, seconds } = filmPast
+      const words = left > 0 ? pastWords(left, seconds) : ''
+      const quarter = Math.ceil(left * 4)
+      setTold(old => old.words === words && old.quarter === quarter
+        ? old
+        : { words, quarter, spoken: quarter === old.quarter ? old.spoken : words && pastWords(left, seconds, true) })
+    }, PAST_READ_MS)
+    return () => {
+      window.clearInterval(timer)
+      setTold({ words: '', quarter: 0, spoken: '' })
+    }
+  }, [waiting])
+  return told
+}
+
+// What the stage says while it has no picture: how to bring a film, why one could not play, or that it is
+// coming, and how much of its field's past is left while that runs
 function StageMessage () {
   const status = useFilmStore(state => state.status)
   const problem = useFilmStore(state => state.problem)
   const needs = useFilmStore(state => state.needs)
   const waiting = useFilmStore(state => state.waiting)
+  const preparing = status === 'loading' || (status === 'ready' && waiting)
+  const past = useFilmPast(preparing)
 
-  if (status === 'loading' || (status === 'ready' && waiting)) {
+  if (preparing) {
     return (
-      <p role="status" className="flex items-center gap-2 font-mono text-xs text-text-light/80">
+      <p className="flex items-center gap-2 font-mono text-xs text-text-light/80">
         <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-neon-cyan motion-reduce:animate-none" />
-        Preparing the film…
+        <span aria-hidden="true">{past.words || 'Preparing the film…'}</span>
+        <span role="status" className="sr-only">{past.spoken || 'Preparing the film…'}</span>
       </p>
     )
   }

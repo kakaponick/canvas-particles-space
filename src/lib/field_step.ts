@@ -84,10 +84,19 @@ export const fieldStepFragmentShaderSource = `#version 300 es
   }
 `
 
+// The step of the newborn's past (`steps`): main takes the steps a draw is told (u_steps) one after another,
+// each the step a draw of its own would take, numbered from u_tick on, so a particle's record is read and
+// written once for all of them, which is what a step costs the card (docs/frame_cost.md, "The past in draws of
+// many steps"). A program of its own (field_feedback.ts): a frame's step is one, and the loop round it cost a
+// frame's step 7 to 23% more of the card's time on the integrated card, the same bytes written
+const PAST_STEPS_GLSL = `  uniform uint u_steps;   // the steps this draw takes, numbered from u_tick on; a program never told takes one
+`
+
 // "ride" is RIDE_GLSL of sheet_glsl.ts, the sheet for what the card places, and "behind" BEHIND_GLSL of
 // behind_glsl.ts, the share of a stroke behind the holes that is seen through the lens. The parts follow in the order of
-// what each reads of those before it: the record and the numbers first, the field's loop last
-export const fieldStepVertexShaderSource = (ride: string, behind: string) => `#version 300 es
+// what each reads of those before it: the record and the numbers first, the field's loop last. With `steps` it
+// is the step of the newborn's past (PAST_STEPS_GLSL), the frame's own text round a loop
+export const fieldStepVertexShaderSource = (ride: string, behind: string, steps = false) => `#version 300 es
   precision highp float;
   precision highp int;
 
@@ -112,15 +121,15 @@ ${SHEET_STEP_GLSL}
 ${MAGNET_GLSL}
 ${BIRTH_GLSL}
 ${SPACE_GLSL}
-  void main () {
+${steps ? PAST_STEPS_GLSL : ''}  void main () {
     place = a_place;
     drift = a_drift;
     look = a_look;
-    segment = vec4(0.0);
+${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : ''}    segment = vec4(0.0);
     style = vec4(0.0);
     deposit = vec3(0.0);
     rushed = 0.0;
-    seed = (uint(gl_VertexID) * 2654435761u) ^ (u_tick * 2246822519u + 3266489917u);
+    seed = (uint(gl_VertexID) * 2654435761u) ^ (${steps ? '(u_tick + taken)' : 'u_tick'} * 2246822519u + 3266489917u);
     chance();
 
     bool held = s_hasHole > 0.5;
@@ -179,7 +188,7 @@ ${SPACE_GLSL}
       if (did.reborn > 0) rebirth(onSheet, did);
       else if (did.moved) stroke(did);
     }
-
+${steps ? '    }\n' : ''}
     v_place = place;
     v_drift = drift;
     v_look = look;

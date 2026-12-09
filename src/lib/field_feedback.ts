@@ -6,11 +6,11 @@
 // them again with the rest.
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
 // those newborns go up once (`fieldBorn`), and the step carries them through their past before their first
-// frame (`settle`, settleSteps in particle_simulation.ts), all of it at once or a slice a frame. After that a
-// particle is the card's: no frame reads anything of it back, and only scene.measure, asked on demand, does
-// (`read`).
+// frame (`settle`, settleSteps in particle_simulation.ts), all of it at once or a slice a frame, in draws of
+// many steps each. After that a particle is the card's: no frame reads anything of it back, and only
+// scene.measure, asked on demand, does (`read`).
 import { TEXTURE_UNITS } from './texture_units'
-import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
+import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, dropProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
@@ -135,8 +135,12 @@ export interface FieldFeedback {
   // left of it, or with `fieldPaced` a slice. Nothing of it is drawn. Leaves the frame buffer unbound and
   // the viewport for the caller to set
   settle: (input: FieldInput) => void
-  // The steps of a past begun that are still to run; 0 while none is under way
+  // The steps of a past begun that are still to run, and its steps in all; 0 while none is under way
   past: () => number
+  pastSpan: () => number
+  // Starts the step of the newborn's past compiling, which a past long enough to want it starts itself: the
+  // renderer's prepare, for the pasts that come after the page's first seconds
+  preparePast: () => void
   // Sends the newborn and carries them through all of their past that is left, and steps every particle once
   step: (input: FieldInput) => void
   // Adds what the step's particles left to the ring's light and lets the rest fade. Leaves the frame buffer
@@ -157,17 +161,35 @@ export interface FieldFeedback {
   dispose: () => void
 }
 
-// The slices of a past carried a slice a frame (fieldPaced), in particle-steps: a step of the past costs the
-// card its particles and its draw, which costs what PAST_DRAW particles do (35 us a step of 500 newborn
-// against 0.32 ms a step of 24 000 on the integrated card, docs/frame_cost.md). The card holds two slices at
-// most, so it has the next while it does one. The first holds what that card does in some 13 ms; when the
-// older is done by the first frame that asks, the next slice is twice as large, and when the card is still on
-// it at the third, half: so a slice keeps the card one to two frames, it never waits for the page, and the
-// page's own frames come. Frame time sets these numbers, and none of them changes what the past does
-const PAST_BUDGET_FIRST = 1_000_000
+// A past is carried in draws of many of its steps each, by a program of its own (the step's text round a loop,
+// u_steps in field_step.ts), so a particle's record is read and written once a draw, not once a step: that was
+// what a step of the past cost the card, not its arithmetic (0.32 ms a step of 24 000 particles on the
+// integrated card, docs/frame_cost.md), and a draw costs what PAST_DRAW particles do besides (35 us a step of
+// 500 newborn). A draw holds PAST_DRAW_MOST particle-steps at most, what that card does in about a frame (some
+// 12 ms in the corner of docs/scene.md, "The field is born as the stream", at 24 000 particles and at 200 000),
+// and one step where the step counts the field before it moves it (a shape's census, the gas's map), which a
+// draw of several steps could not hold. The steps, their numbers and their step numbers are those of a draw a
+// step, so the field it ends in is the same bytes.
+// A past carried a slice a frame (fieldPaced) is sliced in particle-steps. The card holds two slices at most,
+// so it has the next while it does one. The first holds what that card does in some 12 ms; when the older is
+// done by the first frame that asks, the next slice is twice as large, and when the card is still on it at the
+// third, half: so a slice keeps the card one to two frames, it never waits for the page, and the page's own
+// frames come. Frame time sets these numbers, and none of them changes what the past does
+export const PAST_DRAW_MOST = 4_000_000
+const PAST_DRAW = 2_700
+// A past of more particle-steps than this starts the past's program at once (startPast): the frame's step
+// takes some 0.6 s over them on the integrated card. A shorter one is through before a cold compile of the
+// program could come (32 to 38 s there, against 8 to 15 for the frame's step), and leaves it to the page's prepare, past the opening's first seconds
+export const PAST_PROGRAM_FROM = 50_000_000
+const PAST_BUDGET_FIRST = 4_000_000
 const PAST_BUDGET_LEAST = 50_000
 const PAST_BUDGET_MOST = 64_000_000
-const PAST_DRAW = 2_700
+
+// Whether matter in orbit is a gas the step maps from the records before each step (takeGas): Collisions or
+// Pressure above 0, a hole that pulls, and matter in orbit since the field was last emptied
+function gasMapped (settings: StepSettings) {
+  return (settings.gasCollisions > 0 || settings.gasPressure > 0) && settings.gasMatter > 0 && settings.gravityStrength > 0 && settings.holeRadius > 0
+}
 
 // One triangle over the whole target, for the pass that fades the ring's light
 const COVER_VERTEX = `#version 300 es
@@ -176,7 +198,15 @@ const COVER_VERTEX = `#version 300 es
   }
 `
 
-// The field's programs, handed to the driver (startProgram) so they compile beside the renderer's own
+// Where the step's programs read a particle's record
+const STEP_ATTRIBUTES = {
+  a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
+  a_drift: ATTRIBUTE_LOCATIONS.fieldDrift,
+  a_look: ATTRIBUTE_LOCATIONS.fieldLook
+}
+
+// The field's programs, handed to the driver (startProgram) so they compile beside the renderer's own. The
+// step of the newborn's past is not among them (startPast)
 export interface FieldPrograms {
   step: ProgramBuild | null
   deposit: ProgramBuild | null
@@ -190,11 +220,7 @@ export interface FieldPrograms {
 
 export function startFieldPrograms (gl: WebGL2RenderingContext): FieldPrograms {
   return {
-    step: startProgram(gl, fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL), fieldStepFragmentShaderSource, {
-      a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
-      a_drift: ATTRIBUTE_LOCATIONS.fieldDrift,
-      a_look: ATTRIBUTE_LOCATIONS.fieldLook
-    }, FIELD_VARYINGS),
+    step: startProgram(gl, fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS),
     deposit: startProgram(gl, ringDepositVertexShaderSource, ringDepositFragmentShaderSource, {
       a_deposit: ATTRIBUTE_LOCATIONS.fieldDeposit
     }),
@@ -229,39 +255,85 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     return null
   }
 
-  const uniform = (name: string) => gl.getUniformLocation(stepProgram, name)
-  const stepUniforms = {
-    step: uniform('u_step'),
-    pose: uniform('u_pose'),
-    poseFrom: uniform('u_poseFrom'),
-    palette: uniform('u_palette'),
-    paletteSize: uniform('u_paletteSize'),
-    tick: uniform('u_tick'),
-    ride: uniform('u_ride'),
-    equator: uniform('u_equator'),
-    sheetU: uniform('u_sheetU'),
-    sheetV: uniform('u_sheetV'),
-    sheetN: uniform('u_sheetN'),
-    sheetO: uniform('u_sheetO'),
-    sheetWell: uniform('u_sheetWell'),
-    sheetWell2: uniform('u_sheetWell2'),
-    sheetWave: uniform('u_sheetWave'),
-    sheetWaveSpread: uniform('u_sheetWaveSpread'),
-    sheetWaveTurn: uniform('u_sheetWaveTurn'),
-    sheetPairWave: uniform('u_sheetPairWave'),
-    sheetPairAt: uniform('u_sheetPairAt'),
-    sheetPairFront: uniform('u_sheetPairFront'),
-    sheetShape: uniform('u_sheetShape'),
-    rideShape: uniform('u_rideShape'),
-    shape: uniform('u_shape'),
-    gas: uniform('u_gas')
+  // A program of the step with the places of its uniforms, and what it was last told of what is sent only
+  // when it changes: the frame's own, a step a draw, and the newborn's past's, which takes the steps it is
+  // told (u_steps, `steps`). A uniform the step reads that is not sent here reads 0 in the other program
+  function stepProgramOf (program: WebGLProgram, past: boolean) {
+    const uniform = (name: string) => gl.getUniformLocation(program, name)
+    gl.useProgram(program)
+    gl.uniform1i(uniform('u_behindShape'), TEXTURE_UNITS.shadowShape)
+    gl.uniform1i(uniform('u_rayImage'), TEXTURE_UNITS.rayImage)
+    gl.uniform1i(uniform('u_shapePoints'), TEXTURE_UNITS.shapePlaces)
+    gl.uniform1i(uniform('u_shapeTally'), TEXTURE_UNITS.shapeTally)
+    gl.uniform1i(uniform('u_gasMeans'), TEXTURE_UNITS.gasMeans)
+    return {
+      program,
+      uniforms: {
+        step: uniform('u_step'),
+        pose: uniform('u_pose'),
+        poseFrom: uniform('u_poseFrom'),
+        palette: uniform('u_palette'),
+        paletteSize: uniform('u_paletteSize'),
+        tick: uniform('u_tick'),
+        steps: past ? uniform('u_steps') : null,
+        ride: uniform('u_ride'),
+        equator: uniform('u_equator'),
+        sheetU: uniform('u_sheetU'),
+        sheetV: uniform('u_sheetV'),
+        sheetN: uniform('u_sheetN'),
+        sheetO: uniform('u_sheetO'),
+        sheetWell: uniform('u_sheetWell'),
+        sheetWell2: uniform('u_sheetWell2'),
+        sheetWave: uniform('u_sheetWave'),
+        sheetWaveSpread: uniform('u_sheetWaveSpread'),
+        sheetWaveTurn: uniform('u_sheetWaveTurn'),
+        sheetPairWave: uniform('u_sheetPairWave'),
+        sheetPairAt: uniform('u_sheetPairAt'),
+        sheetPairFront: uniform('u_sheetPairFront'),
+        sheetShape: uniform('u_sheetShape'),
+        rideShape: uniform('u_rideShape'),
+        shape: uniform('u_shape'),
+        gas: uniform('u_gas')
+      },
+      past,
+      paletteSent: null as PaletteSampler | null,
+      // Whether it has been told that nothing rides the sheet, which is said once
+      rideOff: false,
+      shapeHeldSent: -1,
+      // What it was last told of the gas: its two numbers, 0 and 0 while it is off
+      gasCollisionsSent: 0,
+      gasPressureSent: 0,
+      // The steps a draw it was last told takes (u_steps), 0 before it is told: a program never told takes one
+      stepsSent: 0
+    }
   }
-  gl.useProgram(stepProgram)
-  gl.uniform1i(uniform('u_behindShape'), TEXTURE_UNITS.shadowShape)
-  gl.uniform1i(uniform('u_rayImage'), TEXTURE_UNITS.rayImage)
-  gl.uniform1i(uniform('u_shapePoints'), TEXTURE_UNITS.shapePlaces)
-  gl.uniform1i(uniform('u_shapeTally'), TEXTURE_UNITS.shapeTally)
-  gl.uniform1i(uniform('u_gasMeans'), TEXTURE_UNITS.gasMeans)
+  type StepProgram = ReturnType<typeof stepProgramOf>
+  const frameStep: StepProgram = stepProgramOf(stepProgram, false)
+  // The program the step is in now, which a census or the gas's map hands the card back to
+  let active = frameStep
+  // The step of the newborn's past, many steps a draw (docs/frame_cost.md, "The past in draws of many steps"):
+  // started by a past long enough to want it (PAST_PROGRAM_FROM) or by the page's prepare, and waited for by
+  // nothing, so until the driver has it the past takes a draw a step of the frame's own, which writes the same
+  // bytes. Started with the programs a first frame waits for, its half minute of cold compile held that frame
+  // back 2 to 3 s. Where the driver cannot be asked how a compile goes (no KHR_parallel_shader_compile) it is
+  // never started, since finishing it would hold the page for the whole compile
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  let pastStarted = false
+  let pastBuild: ProgramBuild | null = null
+  let pastStep: StepProgram | null = null
+  function startPast () {
+    if (pastStarted || !parallel) return
+    pastStarted = true
+    pastBuild = startProgram(gl, fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, true), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
+  }
+  function pastProgramReady () {
+    if (pastStep || !pastBuild) return pastStep
+    if (!parallel || !gl.getProgramParameter(pastBuild.program, parallel.COMPLETION_STATUS_KHR)) return null
+    const program = finishProgram(gl, pastBuild)
+    pastBuild = null
+    if (program) pastStep = stepProgramOf(program, true)
+    return pastStep
+  }
   const gasUniforms = {
     step: gl.getUniformLocation(gasCensusProgram, 'u_step'),
     gas: gl.getUniformLocation(gasCensusProgram, 'u_gas'),
@@ -308,14 +380,11 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let pastBudget = PAST_BUDGET_FIRST
 
   const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
-  // Whether the step has been told that nothing rides the sheet, which is said once
-  let rideOff = false
   const pose = new Float64Array(POSE_SLOTS)
   const rows = new Float32Array(12)
   // The camera's pose this step as the census takes it (rows ends the step holding the pose before)
   const poseNow = new Float32Array(12)
   const paletteNumbers = new Float32Array(FIELD_PALETTE * 4)
-  let paletteSent: PaletteSampler | null = null
   let staging = new Float32Array(0)
   let stagingBits = new Uint32Array(0)
 
@@ -383,7 +452,6 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   const gasNumbers = new Float32Array(GAS_FLOATS)
   const rideNumbers = new Float32Array(RIDE_FLOATS)
   const paletteSize = new Float32Array(PALETTE_SIZE_FLOATS)
-  let shapeHeldSent = -1
   // The share the shape held and how far from A to B it stood at the step before, which tell the step what it
   // comes to hold this step (main in field_step.ts)
   let heldBefore = 0
@@ -411,10 +479,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   gl.activeTexture(gl.TEXTURE0)
   let gasSums: { texture: WebGLTexture | null, framebuffer: WebGLFramebuffer | null } | null = null
   let gasMeansFramebuffer: WebGLFramebuffer | null = null
-  // What the step was last told of the gas: its two numbers, and whether it is on at all; and what the
-  // passes that make its map were
-  let gasCollisionsSent = 0
-  let gasPressureSent = 0
+  // What the passes that make the gas's map were last told of it
   let mapCollisionsSent = NaN
   let mapPressureSent = NaN
 
@@ -502,10 +567,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // True when the step may claim particles, as the shape comes to hold more of them or a morph moves
   function sendShape (shape: ShapeStep) {
     if (shape.held <= 0) {
-      if (shapeHeldSent !== 0) {
+      if (active.shapeHeldSent !== 0) {
         shapeNumbers.fill(0)
-        gl.uniform4fv(stepUniforms.shape, shapeNumbers)
-        shapeHeldSent = 0
+        gl.uniform4fv(active.uniforms.shape, shapeNumbers)
+        active.shapeHeldSent = 0
       }
       heldBefore = 0
       return false
@@ -516,8 +581,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     sendPlaces(1, shape.b)
     gl.activeTexture(gl.TEXTURE0)
     fillShape(shapeNumbers, shape, heldBefore, morphBefore)
-    gl.uniform4fv(stepUniforms.shape, shapeNumbers)
-    shapeHeldSent = shape.held
+    gl.uniform4fv(active.uniforms.shape, shapeNumbers)
+    active.shapeHeldSent = shape.held
     const claims = shape.held !== heldBefore || shape.morph !== morphBefore
     heldBefore = shape.held
     morphBefore = shape.morph
@@ -535,12 +600,15 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.uniform4fv(location, rows)
   }
 
-  // The step's program in use with what a step of `input` reads: its numbers, a step `scale` 60 Hz frames long
-  // when one is given (the newborn's past, settleStepNumbers) and otherwise the push of the flight's change
-  // since the field's last step, the camera's two poses, the palette and the sheet
-  function prepare (input: FieldInput, scale = -1) {
+  // A step's program in use, `target` (the frame's own unless another is given), with what a step of `input`
+  // reads: its numbers, a step `scale` 60 Hz frames long when one is given (the newborn's past,
+  // settleStepNumbers) and otherwise the push of the flight's change since the field's last step, the camera's
+  // two poses, the palette and the sheet
+  function prepare (input: FieldInput, scale = -1, target = frameStep) {
     const settings = input.step
-    gl.useProgram(stepProgram)
+    const u = target.uniforms
+    active = target
+    gl.useProgram(target.program)
     fillStepNumbers(numbers, settings, input.spawnRadius, input.speedVariance)
     if (scale >= 0) settleStepNumbers(numbers, settings, scale)
     else {
@@ -549,68 +617,79 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         Number.isFinite(newbornFlight) ? newbornFlight : settings.speed
       )
     }
-    gl.uniform4fv(stepUniforms.step, numbers)
+    gl.uniform4fv(u.step, numbers)
     cameraPose(
       settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
       settings.cameraMoveRight, settings.cameraMoveUp, settings.cameraMoveIn, settings.holeDepth, pose
     )
-    sendPose(stepUniforms.pose)
+    sendPose(u.pose)
     poseNow.set(rows)
     cameraPose(
       settings.cameraYawFrom, settings.cameraPitchFrom, settings.cameraRollFrom, settings.cameraLookYawFrom, settings.cameraLookPitchFrom,
       settings.cameraMoveRightFrom, settings.cameraMoveUpFrom, settings.cameraMoveInFrom, settings.holeDepth, pose
     )
-    sendPose(stepUniforms.poseFrom)
-    if (input.palette !== paletteSent) {
-      paletteSent = input.palette
+    sendPose(u.poseFrom)
+    if (input.palette !== target.paletteSent) {
+      target.paletteSent = input.palette
       const colors = fillPalette(paletteNumbers.fill(0), input.palette)
-      gl.uniform4fv(stepUniforms.palette, paletteNumbers)
+      gl.uniform4fv(u.palette, paletteNumbers)
       fillPaletteSize(paletteSize, colors, input.palette.totalWeight)
-      gl.uniform4fv(stepUniforms.paletteSize, paletteSize)
+      gl.uniform4fv(u.paletteSize, paletteSize)
     }
     // Particles on Sheet: the surface and the pose it is seen through, which the matter on it is drawn on
     const sheet = settings.sheet
     if (settings.ride > 0) {
       fillRide(rideNumbers, settings.ride, Math.max(settings.rideDepth, 0.001))
-      gl.uniform4fv(stepUniforms.ride, rideNumbers)
-      gl.uniform4f(stepUniforms.rideShape, sheet.rideSoft, sheet.rideFar, sheet.rideWave, sheet.rideCut)
-      gl.uniform3fv(stepUniforms.equator, sheet.equator)
-      sendSheet(setUniform4, stepUniforms, sheet)
-      rideOff = false
-    } else if (!rideOff) {
+      gl.uniform4fv(u.ride, rideNumbers)
+      gl.uniform4f(u.rideShape, sheet.rideSoft, sheet.rideFar, sheet.rideWave, sheet.rideCut)
+      gl.uniform3fv(u.equator, sheet.equator)
+      sendSheet(setUniform4, u, sheet)
+      target.rideOff = false
+    } else if (!target.rideOff) {
       fillRide(rideNumbers, 0, 1)
-      gl.uniform4fv(stepUniforms.ride, rideNumbers)
-      rideOff = true
+      gl.uniform4fv(u.ride, rideNumbers)
+      target.rideOff = true
     }
   }
 
-  // Steps the particles `from`..`count` once, step number `tick` of the field: what the step reads of the
-  // field as it stands is counted first, all `count` of it. The step reads one buffer and the feedback writes
-  // the other, from the same place; nothing is drawn
-  function stepOnce (input: FieldInput, from: number, count: number, tick: number) {
+  // Steps the particles `from`..`count` in one draw of the program in use (prepare), `steps` steps numbered
+  // from `tick` on where it takes many (the past's): one when what the step reads of the field as it stands is
+  // counted first, all `count` of it, since no step after it in the draw could read the field it left. The step
+  // reads one buffer and the feedback writes the other, from the same place; nothing is drawn. Returns the
+  // steps taken
+  function stepOnce (input: FieldInput, from: number, count: number, tick: number, steps = 1) {
     const settings = input.step
-    gl.uniform1ui(stepUniforms.tick, (Math.imul(input.fieldSeed | 0, 0x9e3779b1) + tick) >>> 0)
+    const target = active
+    gl.uniform1ui(target.uniforms.tick, (Math.imul(input.fieldSeed | 0, 0x9e3779b1) + tick) >>> 0)
     // The field round the shape is counted only for a step that may claim some of it
-    if (sendShape(settings.shape)) takeCensus(count)
+    let taken = target.past ? steps : 1
+    if (sendShape(settings.shape)) {
+      takeCensus(count)
+      taken = 1
+    }
     // Matter in orbit is a gas while Collisions or Pressure is above 0, a hole pulls and the field has had
     // matter in orbit: its map is made from the records as they stand, and the step told its two numbers;
     // otherwise the step is told once that there is none, and no record is read for a map nothing would read
     const collisions = settings.gasCollisions
     const pressure = settings.gasPressure
-    const gassy = (collisions > 0 || pressure > 0) && settings.gasMatter > 0 && settings.gravityStrength > 0 && settings.holeRadius > 0
-    if (gassy) {
+    if (gasMapped(settings)) {
       takeGas(count, collisions, pressure)
-      if (collisions !== gasCollisionsSent || pressure !== gasPressureSent) {
+      taken = 1
+      if (collisions !== target.gasCollisionsSent || pressure !== target.gasPressureSent) {
         fillGas(gasNumbers, collisions, pressure, true)
-        gl.uniform4fv(stepUniforms.gas, gasNumbers)
-        gasCollisionsSent = collisions
-        gasPressureSent = pressure
+        gl.uniform4fv(target.uniforms.gas, gasNumbers)
+        target.gasCollisionsSent = collisions
+        target.gasPressureSent = pressure
       }
-    } else if (gasCollisionsSent !== 0 || gasPressureSent !== 0) {
+    } else if (target.gasCollisionsSent !== 0 || target.gasPressureSent !== 0) {
       fillGas(gasNumbers, 0, 0, false)
-      gl.uniform4fv(stepUniforms.gas, gasNumbers)
-      gasCollisionsSent = 0
-      gasPressureSent = 0
+      gl.uniform4fv(target.uniforms.gas, gasNumbers)
+      target.gasCollisionsSent = 0
+      target.gasPressureSent = 0
+    }
+    if (target.uniforms.steps && taken !== target.stepsSent) {
+      gl.uniform1ui(target.uniforms.steps, taken)
+      target.stepsSent = taken
     }
 
     gl.bindVertexArray(stepArrays[current])
@@ -625,6 +704,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindVertexArray(null)
     current = 1 - current
+    return taken
   }
 
   // The newborn, `fieldBorn` on, go up as the scene made them, where a flight with no hole would have put
@@ -665,13 +745,18 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     pastInput = input
   }
 
-  // Carries the past on by `steps` of its steps, from where it stands; at its end its particles are the field's
-  function carry (input: FieldInput, steps: number) {
-    prepare(input, SETTLE_SCALE)
-    const first = pastSteps - pastLeft
-    for (let step = 0; step < steps; step++) stepOnce(input, pastFrom, pastTo, pastTick + first + step)
-    pastLeft -= steps
+  // Carries the past on by `steps` of its steps, from where it stands, in draws of `target`'s of `most` steps at
+  // most; at its end its particles are the field's. Returns the draws made
+  function carry (input: FieldInput, steps: number, target: StepProgram, most: number) {
+    prepare(input, SETTLE_SCALE, target)
+    let draws = 0
+    for (let done = 0; done < steps; draws++) {
+      const took = stepOnce(input, pastFrom, pastTo, pastTick + pastSteps - pastLeft, Math.min(steps - done, most))
+      pastLeft -= took
+      done += took
+    }
     if (pastLeft === 0) held = pastTo
+    return draws
   }
 
   // Whether a paced past may hand the card its next slice: it holds fewer than two, or is done with the older.
@@ -715,13 +800,19 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         begin(input)
         continue
       }
-      const cost = pastTo - pastFrom + PAST_DRAW
-      const room = paced ? Math.floor(budget / cost) : pastLeft
+      // The past's own program once the driver has it, and the frame's a step a draw until then or while the gas
+      // is mapped before every step: the steps a draw holds, and those the slice has room for with their draws
+      const particles = pastTo - pastFrom
+      const mapped = gasMapped(input.step)
+      if (!mapped && particles * pastLeft > PAST_PROGRAM_FROM) startPast()
+      const own = mapped ? null : pastProgramReady()
+      const most = own ? Math.max(Math.floor(PAST_DRAW_MOST / particles), 1) : 1
+      const room = paced ? Math.floor(budget / (particles + PAST_DRAW / most)) : pastLeft
       if (room <= 0 && carried) break
       const steps = Math.min(pastLeft, Math.max(room, 1))
-      carry(input, steps)
+      const draws = carry(input, steps, own ?? frameStep, most)
       carried = true
-      if (paced) budget -= steps * cost
+      if (paced) budget -= steps * particles + draws * PAST_DRAW
     }
     if (pastLeft === 0) pastInput = null
     if (paced && carried) {
@@ -797,7 +888,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.bindVertexArray(null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.useProgram(stepProgram)
+    gl.useProgram(active.program)
   }
 
   // Counts what a shape is to claim and the ranks it holds as the step is about to find them, for the claims
@@ -830,7 +921,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.bindVertexArray(null)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.useProgram(stepProgram)
+    gl.useProgram(active.program)
   }
 
   function lightRing (input: FieldInput) {
@@ -947,8 +1038,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gl.deleteTexture(gasSums.texture)
     }
     for (const program of made) gl.deleteProgram(program)
+    if (pastStep) gl.deleteProgram(pastStep.program)
+    dropProgram(gl, pastBuild)
     for (const fence of pastFences) if (fence) gl.deleteSync(fence)
   }
 
-  return { settle, past: () => pastLeft, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
+  return { settle, past: () => pastLeft, pastSpan: () => pastLeft > 0 ? pastSteps : 0, preparePast: startPast, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
 }
