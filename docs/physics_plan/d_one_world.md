@@ -44,3 +44,27 @@ Sources: bodies 3.6, step 1.8.
 - **Done when.** With one seed, a change of Orbit Count leaves the field's first frame of births the same
   to the bit (read through `measure()`), and the step's table is the only place a stream's constants are
   written.
+
+### D6. The second hole seen through the scene's camera
+
+Sources: B1's stills (10.12.2026; `docs/scene.md`, "Its ring is the ray's from where it stands", Reads).
+
+- **Now.** The main hole's shadow is drawn where a static camera there sees it, F tan(asin(`CRITICAL_IMPACT`
+  u sqrt(1 - u))), measured on the plane square to its direction (`seenFromHole`), so it is stretched away
+  from the frame's middle as a perspective camera draws a sphere off its axis (D2). The second hole's is
+  drawn as the frame projects it, `CRITICAL_IMPACT` r_s at its depth (`composite.companionRadius`), and
+  round, measured flat from its centre (`fromCompanion` in `composite_lens.ts`, `composite_bodies.ts`):
+  0.4% wider than the seen shadow round a hole a quarter as heavy beside the default one, and as wide as
+  the frame projects it across its direction but not along it. A perspective camera draws a sphere 36
+  degrees off its axis 1.23 times the projection at its depth across and 1.5 times along: the round
+  drawing is right across and short along by the slant, 1.23 times there. Its ring, its horizon grid
+  and its outline (`updateShadowShape`) already stand where it stands (B1).
+- **Target.** The second hole measured on the plane square to its own direction, as the main one is: its
+  shadow `shadowSeen` of its own camera (`companionU`), its ring, its bend (`companionBend`), its grid and
+  its front read in that measure, so an off-axis second hole is drawn as the camera draws the first.
+- **Keep.** The composite runs every pixel: the second hole's frame is worked out once a frame, as the
+  main one's (`u_holeAhead`, `u_holeRight`, `u_holeDown`), never a pixel; `bench.mjs passes` with a second
+  hole before and after, a row in `docs/frame_cost.md`.
+- **Done when.** On a tracer still with the second hole 36 degrees off the axis, its shadow and ring stand
+  where the ray followed directly from its camera puts them along and across the direction from the frame's
+  middle, within a pixel, and `pnpm test` holds the shadow handed to the seen one.

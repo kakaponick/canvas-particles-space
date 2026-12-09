@@ -1068,8 +1068,8 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
   frame draws it. `blackHoleSize` sets it (28.9 Schwarzschild radii at the default 8% on a 16:9 frame, a
   ring of 3.34 shadow radii; 7.7 r_s and 2.09 at 30%; 115 r_s and 6.19 at 2%), and in 3D `cameraMoveIn`
   brings it nearer (a smaller ring, a wider warp of the sky). `cameraZoom` is a longer lens and leaves the
-  lens as it is. measure() reports the ring (lens.einstein) and the camera's distance (lens.camera); a
-  film reads the ring as `einsteinRadius`, a circle's radius or a caption's number.
+  lens as it is. measure() reports the ring (lens.einstein) and the camera's distance (lens.camera), and a
+  second hole's beside them (lens.secondEinstein, lens.secondCamera); a film reads the main ring as `einsteinRadius`, a circle's radius or a caption's number.
 - A wide ring needs a small hole: a ring wider than the frame puts the whole frame inside it, where the sky
   is seen shrunk and mirrored. From some 3 000 Schwarzschild radii (`blackHoleSize` about 0.08%) the
   graphics card's precision breaks the sky's lines far from the hole into dots.

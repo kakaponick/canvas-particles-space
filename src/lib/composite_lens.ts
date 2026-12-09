@@ -54,7 +54,10 @@ export const LENS_GLSL = `  // The scene's camera, which the lens sees through (
   }
 
   // Where the second black hole moves the ray seen at a point this far from it: in towards it by E^2 / r,
-  // as a point mass does, held in at Lens Core of its shadow's radius
+  // as a point mass does, held in at Lens Core of its shadow's radius. E is the ray's ring from where it
+  // stands (B1), so the ring stands right; the strong-field bend near its shadow, its higher images and the
+  // bend's next term are left out, with no yes: G2 of docs/physics_plan.md repairs it, tracing each body's
+  // lens as the main one's is
   vec2 companionBend (vec2 fromCompanion) {
     float closest = u_companionLens_core * u_companion_radius;
     return -fromCompanion * (u_companion_einstein * u_companion_einstein / max(dot(fromCompanion, fromCompanion), closest * closest));

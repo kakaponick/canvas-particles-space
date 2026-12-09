@@ -344,6 +344,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The main hole's distance from the scene's camera, in its Schwarzschild radii, as the last frame laid it (0
   // with no hole seen), for measure()
   let lensCamera = 0
+  // The same of the second hole, in its own Schwarzschild radii (companionU in advance)
+  let lensSecondCamera = 0
   const jetPair = createJetSpinPair()
   // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
   const shapeLibrary = new Map<string, ShapeTable | null>()
@@ -1835,6 +1837,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const companionSlant = Math.sqrt(1 + companionSlantX * companionSlantX + companionSlantY * companionSlantY)
     const companionU = companionHere ? cameraAt(companionRadius * companionScale / CRITICAL_IMPACT / companionSlant, settings.focal) : FAR_CAMERA
     const companionRingPx = companionHere ? companionSlant * settings.focal * shadowSeen(companionU) * companionRatioAt(companionU) : 0
+    lensSecondCamera = companionHere ? 1 / companionU : 0
     updateShadowShape(companionShape, companionSpin, companionSpinTilt, companionU)
     // The pull near the horizon, matter born in orbit and the light of a particle's own motion
     // (field_step.ts). Matter in orbit is made anew past its band three times over, past the flight's reach
@@ -3232,7 +3235,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function measure (from?: number, to?: number, light?: readonly [number, number, number, number]) {
     const measured = measureScene(
       scene.time, world, settings, pair, orbiters, frame.fieldTick, renderer ? renderer.readField() : new Float32Array(0), from, to,
-      { camera: lensCamera, shadow: frame.composite.horizon, einstein: einsteinRadius(frame.composite) }
+      {
+        camera: lensCamera,
+        shadow: frame.composite.horizon,
+        einstein: einsteinRadius(frame.composite),
+        secondCamera: lensSecondCamera,
+        secondShadow: frame.composite.companionRadius,
+        secondEinstein: frame.composite.companionRadius > 0 ? frame.composite.companionEinstein / frame.composite.companionRadius : 0
+      }
     )
     measured.field.past = past()
     if (light && renderer) measured.light = renderer.readLight(light[0], light[1], light[2], light[3])

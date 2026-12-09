@@ -5,6 +5,11 @@
 // the flight speed, a kept speed, the claim of a shape. So these laws hold the measure's arithmetic and no
 // more: whether the step keeps what the measure reads (the angular momentum of matter in orbit over many
 // frames) needs the card, and is not held here.
+// What it says of the lens, which advance works out, is read off the scene itself on the laws' stand-in for
+// the graphics context (stand_in.mjs).
+
+import { sceneOf } from './stand_in.mjs'
+import { ringThrough, shadowThrough } from './direct.mjs'
 
 export default function measure ({ law }, m) {
   const { measureScene, DISTANCE_BINS } = m.scene_measure
@@ -303,5 +308,31 @@ export default function measure ({ law }, m) {
     t.is('how far it has merged', two.merged, 0)
     t.is('the main hole\'s growth', two.growth, 1)
     t.is('the spin it would leave', two.spin, pair.spin)
+  })
+  law('measure().lens reports the second hole\'s ring beside the first: where the camera stands from each in its own r_s, each shadow, and each ring the ray\'s from there, in its shadow\'s radii', t => {
+    const { CRITICAL_IMPACT } = m.units
+    const measured = settings => {
+      const { scene, input } = sceneOf(m, { cameraFloat: 0, companionSpeed: 0, companionWaves: 0, fieldEnabled: false, ...settings })
+      for (let frame = 0; frame < 2; frame++) scene.advance(1, 1 / REFERENCE_FPS, input)
+      return { lens: scene.measure().lens, composite: scene.frame.composite }
+    }
+    // A hole's camera, 1 / r_s from it: the r_s the frame draws at its depth, farther by the slant of its
+    // direction off the camera's axis, the frame's middle
+    const slantOf = (x, y) => Math.hypot(1, (x - WIDTH / 2) / FOCAL, (y - HEIGHT / 2) / FOCAL)
+    for (const size of [0.25, 1]) {
+      const { lens, composite } = measured({ companionSize: size })
+      const first = composite.holeProjected / (CRITICAL_IMPACT * FOCAL * slantOf(composite.holeX, composite.holeY))
+      const slant = slantOf(composite.companionX, composite.companionY)
+      const second = composite.companionRadius / (CRITICAL_IMPACT * FOCAL * slant)
+      t.within(`Size ${size}: the camera from the main hole, its r_s`, lens.camera, 1 / first, 1e-9)
+      t.within(`Size ${size}: its ring, in its seen shadow's radii, against the ray's`, lens.einstein, ringThrough(first) / shadowThrough(first), 1e-5)
+      t.within(`Size ${size}: the camera from the second hole, its own r_s`, lens.secondCamera, 1 / second, 1e-9)
+      t.is(`Size ${size}: the second shadow, CSS pixels, as the composite draws it`, lens.secondShadow, composite.companionRadius)
+      t.within(`Size ${size}: the second ring, in that shadow's radii, against the ray's from there across its direction`, lens.secondEinstein, slant * FOCAL * ringThrough(second) / composite.companionRadius, 1e-5)
+    }
+    const alone = measured({}).lens
+    t.is('a hole alone: the camera from a second hole', alone.secondCamera, 0)
+    t.is('a hole alone: its shadow', alone.secondShadow, 0)
+    t.is('a hole alone: its ring', alone.secondEinstein, 0)
   })
 }

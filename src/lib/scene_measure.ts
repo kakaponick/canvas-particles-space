@@ -62,10 +62,16 @@ export interface LensMeasure {
   // The Einstein ring the lens draws, in that shadow's radii (a film's "einsteinRadius"): 0 while the lens is
   // off, and Lens Formed's share of it while it forms
   einstein: number
+  // The same of the second hole: where the camera stands from it in its own Schwarzschild radii, its shadow
+  // as the composite draws it, round, in CSS pixels (CRITICAL_IMPACT r_s at its depth), and its Einstein ring,
+  // the ray's from where it stands, in that shadow's radii. 0 while there is no second hole before the camera
+  secondCamera: number
+  secondShadow: number
+  secondEinstein: number
 }
 
 // What measure() says of the lens while there is no scene to read it from
-export const NO_LENS: LensMeasure = { camera: 0, shadow: 0, einstein: 0 }
+export const NO_LENS: LensMeasure = { camera: 0, shadow: 0, einstein: 0, secondCamera: 0, secondShadow: 0, secondEinstein: 0 }
 
 export interface PairMeasure {
   // The second hole's radius, in the main hole's radii before it grew: 0 while there is none
@@ -375,7 +381,7 @@ export function measureScene (
   return {
     time,
     world,
-    lens: { camera: lens.camera, shadow: lens.shadow, einstein: lens.einstein },
+    lens: { ...lens },
     // A hole alone keeps the spin the last pair would have left, which is no spin of anything
     pair: { size: pair.companion, gap: pair.gap, phase: pair.phase, omega: pair.omega, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
     stars: measureStars(orbiters, step),

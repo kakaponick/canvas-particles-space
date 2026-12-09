@@ -24,18 +24,27 @@ Sources: step 1.2, light 1.3, bodies 2.7.
 
 - **Now.** Every law of the step is written for `hole` and again for `second`, three blocks a loop;
   `STEP_KEYS` names them in pairs; the composite draws the two rings in two blocks, and the second hole's
-  lens is a function of its own (`companionBend`), which is how B1 came to be. The stars' pulls are
+  lens is a function of its own (`companionBend`), which is how B1 came to be: it bends light as a point
+  mass does, E^2 / r, E the ring B1 gave it from where it stands, which puts the ring right and leaves out
+  the strong-field bend near its shadow, the higher images within some 1.2 of its shadow's radii, and the
+  bend's next term beyond the ring. The stars' pulls are
   written a third time in `orbiters.ts`.
 - **Target.** In the step, `uniform vec4 u_body[BODIES * rows]` and a loop of `BODIES` (2, a constant)
   over three functions: a body's pull, its turn of space, what it takes. In the composite, one function
-  for a ring and one for a shadow. A third hole is then a number, though no package asks for one. In the
+  for a ring and one for a shadow, and each body's lens traced as the main one is (`traceSweep` from its own
+  camera, the Kerr ray for its spin): the strong-field bend and the higher images round the second hole
+  too, in place of `companionBend`. A third hole is then a number, though no package asks for one. In the
   step the three functions join `step_laws.ts`, the table is a list of `step_numbers.ts` (`packed`), and
   the loops that call them are `step_space.ts` and `step_sheet.ts`.
-- **Keep.** A loop is called in one place (`main` in `field_step.ts` says why). Measure the step's pass
+- **Keep.** A loop is called in one place (`main` in `field_step.ts` says why). The second hole's traced
+  lens costs the composite a sweep a pixel where it bends: `bench.mjs passes` with a second hole, before and
+  after, a row in `docs/frame_cost.md`. Measure the step's pass
   and the cold compile, before and after (`node scripts/step_pair.mjs`, which also tells whether the two
   texts write the same bytes).
 - **Done when.** In the step's parts (`src/lib/step_*.ts`) the word `companion` is left only where the
-  bodies' table is packed; the two numbers are no worse.
+  bodies' table is packed; the two numbers are no worse. `companionBend` is gone, and on a tracer still the
+  sky round the second hole stands where the ray followed directly from its camera puts it, its higher
+  images within a pixel.
 
 ### G3. A particle's kind has a name
 
