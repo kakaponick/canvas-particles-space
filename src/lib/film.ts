@@ -2358,12 +2358,11 @@ Recipes
                            camera at rest turned about the hole by gridTilt. In 3D, the default, the camera
                            sees the sheet from where it stands: gridTilt does nothing there, which the plan tells;
                            .claude/skills/space-scene/references/knobs.md, "The sheet seen by the 3D camera")
-  A ring of matter:        "warmup": 8, "settings": { "gravityInertia": 0.92, "orbitalStrength": 90,
-                             "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 0.03, "trailIntensity": 0.08 }
+  A ring of matter:        "warmup": 8, "preset": "Accretion Ring"
                            (a grown look: inertia keeps the speed gravity gives, the swirl turns it, and near passes
-                           close into a bright ring three radii from the hole, at any frame size; the warm-up
-                           gathers it before the first frame. gravityStrength is a multiple of the gravity the
-                           orbiting stars move by, 1 the real thing)
+                           close into a bright ring three radii from the hole, at any frame size, seen straight on;
+                           the warm-up gathers it before the first frame. space_describe with the preset's name
+                           lists what it sets; a film's own "settings" go over it)
   Matter on the sheet:     "warmup": 8, "settings": { "threeD": false, "gridSheet": 0.85, "gridTilt": 66,
                              "gridDepth": 2.4, "blackHoleY": 0.7, "gridRide": 1, "gridRideReach": 9,
                              "fieldViscosity": 0.2, "lensingEnabled": false }

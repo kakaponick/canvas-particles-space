@@ -39,7 +39,10 @@ const RING_PATH = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40
 
 export const SCENE_PRESETS: readonly ScenePreset[] = [
   // The field's own gravity: inertia keeps the speed the pull and the swirl give, and near passes close into
-  // a ring three radii from the hole's middle. The guide's recipe "A ring of matter", seen with 3D off
+  // a ring three radii from the hole's middle, seen straight on with 3D off. The one home of the ring's
+  // recipe: the film guide's "A ring of matter", the skill's tracer and sweep and films.md's "gather into a
+  // ring" name it. Light Energy from a sweep on 10.12.2026 (1.5, 0.6, 0.25, 0.1 after 8 s of warm-up): 1.5
+  // burned the band white over the shadow, 0.6 keeps the shadow and the photon ring inside a bright band
   {
     id: 'accretion-ring',
     name: 'Accretion Ring',
@@ -53,7 +56,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       gravityReach: 8,
       baseSpeed: 0.03,
       trailIntensity: 0.08,
-      lightEnergy: 1.5
+      lightEnergy: 0.6
     }
   },
   // Matter in orbit as a gas: born on circles five radii out, it takes its neighbours' motion (Collisions),

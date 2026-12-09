@@ -16,19 +16,29 @@ number is", holds the law. The packages below read those fields, and inherit two
 
 ### C3. A knob that does nothing says so
 
-Sources: registry 2, 11. Waits for C1.
+Sources: registry 2, 8, 11. Waits for C1. Took over C5's gates on 10.12.2026.
 
 - **Now.** `set()` returns `{ applied, clamped }`, and `clamped` holds a key whether it left its range or
   only met its step (`parseSettings` in `agent_values.ts`). A film's planner knows a few couplings, each
   written by hand (a pan without a zoom, the two cameras' knobs from `FLAT_ONLY_KEYS` and
   `SPACE_ONLY_KEYS` in `film.ts`, a setting its own track overrides), and returns its notes as one string.
   `set()` takes a knob set in the wrong mode in silence, and the planner any knob outside those two lists.
+  The specs' `gate` holds in part what the 38 `Gate:` lines of `knobs.md` tell: of the keys the lines'
+  sections name in their tables, about 250 lack the key the line opens with, many by design (a table that
+  names another law's keys), and among the rest the field's 29 lack `fieldEnabled`, Sheet Marks' 39
+  `blackHoleSize` and the ringdown's 5 `ringing`. A gate read off words was wrong ten times in C1 (the
+  friction log, "What a spec says a knob needs was read off its description"), and an `inert` drawn from a
+  wrong gate tells an agent a knob that acts does nothing.
 - **Target.** `set()` and `film.check()` return `inert: [{ key, because }]` from `gate` and `mode`, and
   `clamped: [{ key, asked, set, why }]` with `why` `'range'` or `'step'`. A note is `{ code, key,
-  message }`; the string an agent reads is made from it. The `space` MCP server passes them whole.
+  message }`; the string an agent reads is made from it. The `space` MCP server passes them whole. Each gate
+  a `Gate:` line tells goes into the specs of the keys it holds back, held first by two stills: the key at
+  both its ends with its gate shut draws the same frame, and with the gate open it does not. The lines are
+  then deleted, `knobs.md` keeping of each only what no setting says (something behind the hole to bend,
+  matter that reaches the horizon), and SKILL.md's "gate" names the specs' field in their place.
 - **Done when.** `set({ gridTilt: 60 })` in 3D answers `inert` with `because: '3D off only'`, the
   audit's check of the guides' recipes (its section 11) reads `inert` instead of notes, and the two lists
-  of `film.ts` are gone, the specs' `mode` in their place.
+  of `film.ts` are gone, the specs' `mode` in their place; `grep -c "Gate:" knobs.md` is 0.
 
 ### C4. One declaration for a setting
 
@@ -47,25 +57,6 @@ Sources: registry 5, 7; bodies 3.4, 3.5. Waits for C1.
   out from several keeps a name of its own. The audit runs in `pnpm lint`.
 - **Done when.** A slider is added and taken away in three places (its spec, its description, its row),
   shown once in the commit; the dead defaults are gone; `pnpm lint` fails where the audit does.
-
-### C5. Each fact has one home, and the audit holds it
-
-Sources: registry 8. Landed in part on 10.12.2026: the audit holds every value the skill's prose and the
-three guides give beside a key (its section 12; CLAUDE.md, "Each fact has one home"), the switches and the
-plain settings are described in `setting_descriptions.ts`, and `filmless` is one list. Two things are left.
-
-- **Now.** The ring's recipe stands in four places: `SKILL.md`'s tracer and its sweep, `FILM_GUIDE`'s "A
-  ring of matter", the `Accretion Ring` preset, which adds 3D off and Light Energy 1.5 and names the recipe
-  in its comment, and films.md's row "gather into a ring". And 38 laws of `knobs.md` open with a `Gate:`
-  line whose keys the specs' `gate` holds in part: of the keys the sections' tables name, about 250 lack the
-  key the line opens with, many by design (a table that names another law's keys), and among the rest the
-  field's 29 lack `fieldEnabled`, Sheet Marks' 39 `blackHoleSize` and the ringdown's 5 `ringing`. A gate
-  read off words was wrong ten times in C1 (the friction log, "What a spec says a knob needs was read off
-  its description").
-- **Do.** One home for the ring's recipe, the other places naming it. Each gate a `Gate:` line tells goes
-  into the specs of the keys it holds back, read in the code first; the line then keeps only what no setting
-  says (something behind the hole to bend, matter that reaches the horizon).
-- **Done when.** The ring's settings stand in one place, and `grep -c "Gate:" knobs.md` is 0.
 
 ### C6. `docs/scene.md` names the check behind each law written twice
 

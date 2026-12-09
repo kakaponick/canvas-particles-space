@@ -66,18 +66,18 @@ predicted change in its place.
 ### The tracer
 
 A look of the particle field is grown (a flow's is said). "Matter circles the hole" predicts a bright ring of streaks round the
-shadow, with the streaks farther out swinging into it:
+shadow, with the streaks farther out swinging into it. Its knobs are the `Accretion Ring` preset's, the
+one home of that recipe (`space_describe` with its name lists them), seen straight on:
 
 ```json
-{ "duration": 2, "size": "720p", "warmup": 8,
-  "settings": { "gravityInertia": 0.92, "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8,
-                "baseSpeed": 0.03, "trailIntensity": 0.08 } }
+{ "duration": 2, "size": "720p", "warmup": 8, "preset": "Accretion Ring" }
 ```
 
 - `"warmup"`: seconds for a grown look, the time the field needs to fill (up to 10; 8 gathers a ring); 0
   for a said one. A said tracer, the lens made visible: `"warmup": 0, "settings": { "gridSky": 0.5,
   "blackHoleSize": 3 }`.
-- `settings`: the law's knobs and its gate, the rest at the page's defaults: the scene in 3D (`threeD`,
+- `settings` (or a preset, which is Default with a law's knobs over it): the law's knobs and its gate, the
+  rest at the page's defaults: the scene in 3D (`threeD`,
   the camera round the hole and above it; `cameraYaw` and `cameraPitch` 0 see it straight on, as
   `threeD` false, the camera at rest, does) with every other thing off, `fieldEnabled` on, and the field's
   gravity at nature's values, describe's `real`: a particle keeps the flight it was born with, the push of
@@ -96,12 +96,10 @@ A sweep is the tracer for how a knob feels: when the request leaves a value to t
 how fast), run one before choosing. A picture that is wrong is not swept: read one still, name the cause,
 change the one knob it names and draw again; sweep only a knob whose law gives no prediction. The knob steps over 3 to 5 values on a track with `hold`, and one
 preview shows a frame at the end of each step. Inertia, the share of the speed gravity gives that a
-particle keeps, swept over the ring above:
+particle keeps, swept over the ring above, its track over the preset's value:
 
 ```json
-{ "duration": 15, "size": "720p", "warmup": 8,
-  "settings": { "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 0.03,
-                "trailIntensity": 0.08 },
+{ "duration": 15, "size": "720p", "warmup": 8, "preset": "Accretion Ring",
   "tracks": { "gravityInertia": [[0, 0], [5, 0.5, "hold"], [10, 0.9, "hold"]] } }
 ```
 
