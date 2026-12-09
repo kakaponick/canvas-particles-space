@@ -194,6 +194,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### A closed form held against the step at its own pieces (2026-12-09)
+- Wanted / got: the field E13's fall places (`newborn_fall.ts`) beside the whole past on a model of the step
+  in Node, at Far Clock 1 and Pull Falloff 2 in a short column: the band of 5 to 10 r_s read 544 particles
+  placed and 708 and 723 on the model, five standard deviations apart, where Far Clock 0 agreed.
+- Cause: the step takes a piece's clock where the piece starts (`FIELD_PIECE` 0.1), so near a horizon a fall
+  ends a frame or two early; on pieces ten and a hundred times finer the model read 592 and 570, the fall's
+  within the noise. The fall was right and the step's precision was the gap.
+- Now: hold a closed form against the step's law where finer pieces no longer move what is held
+  (`stepModel(..., { fine: 10 })` in `scripts/laws/step_model.mjs`), and give the step's own precision as a
+  number of its own. Still missing: a word on the step's clock near a horizon (taken at a piece's middle, or
+  finer pieces there), which E13's report of 09.12.2026 brings.
+- Where: `stepSpace` in `src/lib/step_space.ts`, `FIELD_PIECE` in `src/lib/step_laws.ts`.
+
 ### A past guessed from the code, four to sixteen orders short (2026-12-09)
 - Wanted / got: `gl_calls.mjs` run to its end on master. It never ended, whatever kept or hashed its calls;
   the brief guessed the past's draws of many steps (f28adfa), and the agent before guessed some ten million
@@ -206,8 +219,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   (docs/physics_plan/e_matter.md, E13).
 - Now: read a span off the frame before reckoning a run's length (`scene.frame.fieldSettle`, as "A stand-in
   scene in a deep corner" below reads it). `gl_calls.mjs` carries 250 000 steps of a past at most and names
-  the whole span on stderr. Still missing: E13. A film at those knobs would never render either, and
-  `space.mjs check` does not name a past longer than a render carries.
+  the whole span on stderr. E13 carries a past by the fall where every newborn falls from rest toward one
+  hole (`newborn_fall.ts`, 09.12.2026); the sweeps are not such a field and keep theirs, 8.6e10, 5.8e16 and
+  4.2e20 steps since c842a6f. Still missing: their own pasts (e_matter.md, E13). A film at those knobs would
+  never render either, and `space.mjs check` does not name a past longer than a render carries.
 - Where: `PAST_MOST` in `scripts/gl_calls.mjs`, `settleSteps` in `src/lib/particle_simulation.ts`.
 
 ### A birth judged by its first seconds near the hole (2026-12-09)
@@ -427,6 +442,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `PAIR`, `WAVES` in `films/fourth_dimension_pop/clips/08_ripple.js`.
 
 ## The tools and the machine
+
+### The main thread's arithmetic checked through the card's floats (2026-12-09)
+- Wanted / got: each newborn E13's fall places, held against a direct quadrature of its fall; read off the
+  records the scene sends the card, the time since each one's birth came within 3.4 roundings of its place
+  in floats, which read as exact, and the speed within 1%. Called in doubles the same module was 3e-7 of a
+  fall off with the hole aside: three nodes across a narrow piece of heights, where nine read 1e-11.
+- Cause: a record is 32-bit floats, a few parts in 10^8 of a place a thousand units out, and as a time
+  that is a frame for a body just made anew at the far end, whose speed is all but nothing.
+- Now: a law of the main thread's arithmetic calls its function in doubles (a `Float64Array` handed where
+  the scene hands the staging's floats: `placeNewborn` in `scripts/laws/birth.mjs`), and reads the card's
+  floats only for what the card itself is handed.
+- Where: `src/lib/newborn_fall.ts`, `send` in `src/lib/field_feedback.ts`.
 
 ### Where the step's cold compile goes, which no timing tells (2026-12-09)
 - Wanted / got: which of Kerr's functions the card's compiler wrote out more than once, after E5 took the
@@ -740,6 +767,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   150 million steps there, each a step's calls on the stand-in.
 - Now: read a span with `scene.settle(input)`, which runs one slice of it, then `scene.frame.fieldSettle`;
   `gl_calls.mjs` carries a past for 250 000 steps at most (`PAST_MOST`) and names on stderr the span it cut.
+  Met again by a probe of the census's sweeps (2026-12-09, E13), ten minutes to a timeout on the sweep at a
+  half: a setter put on `scene.frame.fieldSettle` before `advance` (`Object.defineProperty`, as `boundPast`
+  in `gl_calls.mjs` does) keeps the span and hands the frame 0, so no step of it runs.
 - Where: `scripts/laws/stand_in.mjs`, `settleSteps` in `src/lib/particle_simulation.ts`.
 
 ### Comparing ways of making the field before touching the card (2026-12-09)

@@ -139,23 +139,33 @@ Sources: the newborn's past of 09.12.2026 (`settleSteps`, `flowSpeed` and `bornS
 `particle_simulation.ts`; docs/scene.md, "The field is born as the stream"); the operator's standing word
 of the same day (physics_plan.md, "The operator's decisions").
 
+- **Done (09.12.2026).** Where every newborn falls from rest toward one hole that does not spin (Base
+  Speed 0 at Inertia 1 and Gravity above 0, the flight's matter alone, no Expansion, no second hole, no
+  Orbital Force), the main thread carries each newborn through its whole past by its fall and the card runs
+  none of it (`newborn_fall.ts`; docs/scene.md, "The field is born as the stream"). The corner's 4 488 to
+  3.9·10^11 steps at Pull Falloff 2 to 12 go up in some 0.13 s of the main thread at 24 000 particles and
+  0.5 to 0.8 s at 200 000, where the card took 0.46 s, 11 s and some 0.8 years at 24 000.
+  `scripts/laws/birth.mjs` holds the placed field against the whole past on a model of the step at Pull
+  Falloff 2 and 4 by 90bc655's comparisons, and each fall against a direct quadrature of its time.
 - **Now.** Where the flight carries every birth away, the past is four crossings of the field at the
   slowest speed in it: no particle of a stream is older. That is 1 223 steps by default and 1 738 in the
-  corner (Size 44, Depth 0). Where it does not, the past is two falls from rest from the farthest place
-  within Gravity Reach, run whole by the step. That holds at Base Speed 0, under a flight slower than
-  escape at the far edge, a flight away from the camera, Inertia below 1, Expansion, a second hole,
-  Gravity below 0, and for matter in orbit, on the sheet or in a shape. At Pull Falloff 2, Newton's and the
-  default, that takes seconds. It grows with the power:
+  corner (Size 44, Depth 0). Where it does not and the fall does not carry it, the past is two falls from
+  rest from the farthest place within Gravity Reach, run whole by the step: a hole that spins at Base Speed
+  0, a flight slower than escape at the far edge, a flight away from the camera, Inertia below 1,
+  Expansion, a second hole, Gravity below 0, Orbital Force, matter in orbit, on the sheet or in a shape,
+  and a birth that falls in more than 64 times over the past (a hole near the far end of a deep field). At
+  Pull Falloff 2, Newton's and the default, that takes seconds; past 4 it grows to days and years. The
+  census's sweeps (`scripts/gl_calls.mjs`, on master c842a6f) stand there, each with five to seven of those
+  at once:
 
-  | The corner at Pull Falloff | Steps | 24 000 particles | 200 000 particles |
+  | Every slider at | Pull Falloff | Steps of the past | What keeps it from the fall and the crossings |
   |---|---|---|---|
-  | 4 | 174 094 | 11 s | 94 s |
-  | 6 | 6.75 million | 7.3 min | ~1 h |
-  | 12 | 3.9·10^11 | ~0.8 years | ~6.8 years |
+  | a half (and flat) | 6 | 8.6·10^10 | Inertia 0.5, Expansion −0.73, a second hole, orbit and sheet shares 0.5, spin 0.5 |
+  | four fifths | 9.6 | 5.8·10^16 | Inertia 0.8, Expansion 0.99, a second hole, Orbital Force 600, orbit and sheet 0.8, spin 0.8 |
+  | its top | 12 | 4.2·10^20 | Expansion 2.1, a second hole, Orbital Force 1 000, orbit and sheet 1, spin 1 |
 
-  The default scene at 12 takes 5.9·10^9 steps (~4.5 days, ~37 days), and the knobs' far ends more than
-  10^26. The page stays live and its line tells the past's progress, but the field does not show before the
-  past is over.
+  The page stays live and its line tells the past's progress, but the field does not show before the past
+  is over.
 - **Law.** A field nothing carries away is what has fallen since the hole began to pull. Each particle
   stands along its fall from its birth, as old as the time since, so the field piles up near the births at
   the far edge and thins toward the hole. Far from the hole, the fall is the pull's alone, by Pull
@@ -169,7 +179,9 @@ of the same day (physics_plan.md, "The operator's decisions").
 - **Done when.** `scripts/laws/birth.mjs` holds the placed field against the whole past's in the step's
   model at Pull Falloff 2 and 4, by the comparisons of 90bc655: the counts within 2 r_s, the fastest
   particle and the bands of distance, within the counts' own noise. On the page the corner at Pull Falloff
-  12 shows its field within seconds.
+  12 shows its field within seconds. Both hold for a hole that does not spin (Done, above); what is left is
+  a spinning hole's fall, and the other cases' own closed paths or measured bounds, which wait for a
+  choice among the options E13's report of 09.12.2026 brings.
 
 ### E14. A body is taken at its horizon
 

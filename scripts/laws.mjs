@@ -10,9 +10,11 @@
 // runs on the card (the field's step, a shader) needs a browser and is not held here.
 //
 // The laws stand in scripts/laws/, a file to a subject (SUBJECTS below); direct.mjs there holds the paths of
-// light followed directly, which the engine's closed forms are held against, and stand_in.mjs runs the scene
+// light followed directly, which the engine's closed forms are held against, stand_in.mjs runs the scene
 // itself on a stand-in for the graphics context, for a law of a number `advance` hands the renderer (the
-// bundle holds the scene and the page's store for it). A subject is a function of the
+// bundle holds the scene and the page's store for it), and step_model.mjs is a model of the field's step in
+// doubles for the flight's matter round one hole, for a law of what the step makes of a field over many
+// steps. A subject is a function of the
 // two words below and the bundle, `m.<module>.<its export>`:
 //
 //   law('what holds, as a sentence', t => { ... })       fails the run when a number is out
@@ -66,7 +68,8 @@ const MODULES = [
   'units', 'orbiters', 'companion', 'ringdown', 'ring_modes', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'light_front', 'photons',
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid',
   'webgl_shaders', 'field_step', 'black_body', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
-  'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader'
+  'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall',
+  'step_laws', 'step_birth'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'

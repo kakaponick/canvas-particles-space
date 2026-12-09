@@ -15,6 +15,7 @@ import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
 import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
+import { placeNewborn, prepareFall } from './newborn_fall'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
@@ -114,6 +115,9 @@ export interface FieldInput {
   fieldBorn: number
   fieldSettle: number
   fieldPaced: boolean
+  // Where every newborn falls from rest toward one hole, the steps of their past the main thread carries them
+  // through instead, by the fall itself (newborn_fall.ts), before they go up; `fieldSettle` is then 0
+  fieldPlaced: number
   // The scene's seed and how many steps the field has made since it was last made anew: together they are
   // where this step's random numbers come from
   fieldSeed: number
@@ -583,26 +587,35 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     capacity = room
   }
 
-  // The newborn from `from` to `to` go up as the scene made them, each moving as its fall from its birth would
-  // have it move under `step`, the frame's numbers (bornSpeed): the field keeps the flight spawnParticle gave
-  // them, so a field sent again to a restored context goes up the same way
-  function send (field: ParticleField, from: number, to: number, step: StepSettings) {
+  // The newborn from `from` to `to` of `input`'s field go up as the scene made them, each moving as its fall
+  // from its birth would have it move under the frame's numbers (bornSpeed): the field keeps the flight
+  // spawnParticle gave them, so a field sent again to a restored context goes up the same way. Where the main
+  // thread carries them through their past (`fieldPlaced`), each goes up where it stands at its end
+  // (placeNewborn), from the same field, the same seed and the same numbers, so the same way again
+  function send (input: FieldInput, from: number, to: number) {
+    const field = input.field
+    const step = input.step
+    const placed = input.fieldPlaced > 0
+    if (placed) prepareFall(step, input.spawnRadius, input.speedVariance, field, from, to, input.fieldPlaced)
     const floats = (to - from) * FIELD_FLOATS
     if (staging.length < floats) {
       staging = new Float32Array(Math.ceil(floats * 1.5))
       stagingBits = new Uint32Array(staging.buffer)
     }
     for (let i = from, o = 0; i < to; i++, o += FIELD_FLOATS) {
-      staging[o] = field.x[i]
-      staging[o + 1] = field.y[i]
-      staging[o + 2] = field.z[i]
-      staging[o + 3] = field.speedMultiplier[i]
-      bornSpeed(step, field, i, staging, o + 4)
-      staging[o + 7] = field.alpha[i]
-      staging[o + 8] = field.pulsePhase[i]
-      // A newborn is the field's: no shape has a claim on it
-      staging[o + 9] = 0
-      stagingBits[o + 10] = (field.color[i] & 0xffffff) | COLOR_KEPT
+      if (placed) placeNewborn(field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
+      else {
+        staging[o] = field.x[i]
+        staging[o + 1] = field.y[i]
+        staging[o + 2] = field.z[i]
+        staging[o + 3] = field.speedMultiplier[i]
+        bornSpeed(step, field, i, staging, o + 4)
+        staging[o + 7] = field.alpha[i]
+        staging[o + 8] = field.pulsePhase[i]
+        // A newborn is the field's: no shape has a claim on it
+        staging[o + 9] = 0
+        stagingBits[o + 10] = (field.color[i] & 0xffffff) | COLOR_KEPT
+      }
       // A newborn has drawn nothing yet
       staging.fill(0, o + 11, o + FIELD_FLOATS)
     }
@@ -789,7 +802,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     const count = input.fieldCount
     const from = input.fieldBorn
     reserve(count)
-    send(input.field, from, count, input.step)
+    send(input, from, count)
     input.fieldBorn = Number.MAX_SAFE_INTEGER
     // They are made at this frame's flight: a whole field made anew flies at it from now on, and a growth's
     // newborn stand apart from the rest until the next step, which pushes the rest from the flight they last

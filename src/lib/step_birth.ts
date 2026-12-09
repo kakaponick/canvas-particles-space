@@ -8,6 +8,10 @@ import { COLOR_KEPT } from './step_record'
 
 // The most colours of the palette the card samples from
 export const FIELD_PALETTE = 16
+// Random spawns at the far end tried for a captured particle before it comes back across what is seen
+// instead (a loop bound the shader's time holds), which the newborn's past on the main thread tries too
+// (newborn_fall.ts)
+export const RESPAWN_TRIES = 4
 
 /**
  * Writes the palette for the shader: for each colour its three bytes and the weight summed up to it.
@@ -39,7 +43,7 @@ export function fillPaletteSize (out: Float32Array, count: number, weight: numbe
 export const BIRTH_GLSL = `  uniform vec4 u_palette[${FIELD_PALETTE}];  // a colour's bytes (rgb) and the weight summed up to it (w), as fillPalette writes them
 ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle before it comes back across what is seen
   // instead (a loop bound the shader's time holds)
-  const int RESPAWN_TRIES = 4;
+  const int RESPAWN_TRIES = ${RESPAWN_TRIES};
   // The nearest the camera a particle flying away from it is made anew, in scene units: a place at depth 0
   // has no picture
   const float NEAREST_BIRTH = 1.0;

@@ -368,7 +368,11 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     place.xyz = at;
     // What the field took hold of or let go this step
     if (tied != (place.w <= LINE_PLACE)) place.w += tied ? LINE_PLACE : -LINE_PLACE;
-    if (inertial) drift.xyz = dot(kept, kept) > SPEED_FLOOR_SQ ? kept : vec3(0.0);
+    // However slow, the speed is kept: a body at rest in a pull falls. A floor that let go of a speed under a
+    // hundredth of a unit a second froze what stood where the pull gives less than that a frame, and by the
+    // frame's length: the far end of Size 44 at Depth 0 stood still at 60 Hz and fell at 10 Hz (docs/scene.md,
+    // "The field is born as the stream")
+    if (inertial) drift.xyz = kept;
 
     // Its stroke, from where it stood through the camera of the frame before to where it stands through this
     // one, and its own move on the screen

@@ -8,6 +8,13 @@
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { LAST_ORBIT, LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
+// The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
+// is long (a bound the shader's time holds: a frame of frameScale 6 takes 48), and the share of its
+// distance from the nearer hole a piece may carry it in its own time (the step's precision, which a model of
+// the step in Node reads too: scripts/laws/step_model.mjs)
+export const FIELD_STEPS = 8
+export const FIELD_PIECE = 0.1
+
 // A hole's own measure, which the step and the gas's census both read: Schwarzschild radii in the radius of
 // the shadow and the nearest a horizon takes as a share of its radius (units.ts), the speed of light that
 // follows from the field's gravity, a body's energy round a hole that does not spin and its constants round
@@ -115,10 +122,8 @@ ${HOLE_GLSL}
   // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
   // is long (a bound the shader's time holds: a frame of frameScale 6 takes 48), and the share of its
   // distance from the nearer hole a piece may carry it in its own time
-  const int FIELD_STEPS = 8;
-  const float FIELD_PIECE = 0.1;
-  // A kept speed below a hundredth of a scene unit a second (squared, per 60 Hz frame) is let go
-  const float SPEED_FLOOR_SQ = ${((0.01 / 60) ** 2).toExponential(6)};
+  const int FIELD_STEPS = ${FIELD_STEPS};
+  const float FIELD_PIECE = ${FIELD_PIECE};
   // Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side,
   // and, while space shrinks, within this share of Field Depth of the middle it shrinks toward
   const float EXPANSE_SIDE = 1.0;

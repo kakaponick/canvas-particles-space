@@ -5,6 +5,7 @@
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
 // draws the same frames.
 import { createParticleField, createPaletteSampler, createStepSettings, setParticleCount, settleSteps, type SpawnSettings } from './particle_simulation'
+import { fallCarries } from './newborn_fall'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
@@ -458,6 +459,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     fieldBorn: 0,
     fieldSettle: 0,
     fieldPaced: false,
+    fieldPlaced: 0,
     fieldSeed: seed,
     fieldTick: 0,
     palette: spawn.palette,
@@ -1866,8 +1868,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       shape.core = state.shapeCore
     }
     // How long the step carries newborn through their past before they are first stepped or shown, under the
-    // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too
-    frame.fieldSettle = settleSteps(settings, spawn)
+    // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too. Where
+    // every newborn falls from rest toward one hole, the main thread carries them through it by the fall itself
+    // as they go up (newborn_fall.ts), and the card runs none of it
+    const pastSteps = settleSteps(settings, spawn)
+    const placed = fallCarries(settings, spawn, pastSteps)
+    frame.fieldSettle = placed ? 0 : pastSteps
+    frame.fieldPlaced = placed ? pastSteps : 0
 
     // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn
     frame.updateScene = frameScale > 0
