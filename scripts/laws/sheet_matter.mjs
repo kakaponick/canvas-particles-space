@@ -4,6 +4,10 @@
 // L hold, and the speed by its own clock at r is sqrt(E^2 - 1 + r_s / r + L^2 r_s / r^3) c, with no bound:
 // past light's inside the last stable orbit. A bound orbit turns where that speed is all round the hole,
 // (1 - r_s / r)(1 + L^2 / r^2) = E^2, and none turns inside 2 r_s.
+// Round a hole that spins it moves by Kerr's geodesic in the equator of the spin's part along the sheet's
+// normal, the law matter in space moves by (kerr_orbit.ts): E and L hold, circles go round at Kerr's rate
+// with the speed Kerr's law gives them, and an orbit turns where Carter's R(r) is 0, the last stable one
+// 1.16 r_s out going with a spin of 0.9 and 0.62 with 0.998.
 //
 // A frame of its fall, sheetFall, lives on the card alone: it is cut out of the step's text by name (cut.mjs)
 // and worked out in Node (glsl_run.mjs), as a card rounds it and in doubles, frame after frame, on the numbers
@@ -16,10 +20,12 @@ import { frameOf } from './stand_in.mjs'
 
 export default function sheetMatter ({ law }, m) {
   const { SHADOW_RADII, LAST_ORBIT, PHOTON_SPHERE } = m.units
+  const { lastOrbit, orbitRate, kerrHeld, kerrClock } = m.kerr_orbit
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
   const text = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'sheetFall').text
   const falls = { exact: readGlsl(text), card: readGlsl(text, CARD) }
-  const FALL = 'vec2 at = vec2(x, y); vec2 speed = vec2(vx, vy); int taken = sheetFall(at, speed, bottom, vec2(0.0), 0.0);'
+  // The main hole alone, spinning at `spin` along the sheet's normal
+  const FALL = 'vec2 at = vec2(x, y); vec2 speed = vec2(vx, vy); vec2 carried = vec2(0.0); float lived = 0.0; int taken = sheetFall(at, speed, bottom, vec2(0.0), 0.0, spin, 0.0, carried, lived);'
   const GIVES = ['at.x', 'at.y', 'speed.x', 'speed.y', 'float(taken)']
   // Lengths on the sheet are in the hole's radii, a Schwarzschild radius 1 / SHADOW_RADII of one; its well's
   // bottom at Well Width 1 is the photon sphere
@@ -52,20 +58,22 @@ export default function sheetMatter ({ law }, m) {
 
   // Steps the particle frame after frame by sheetFall, each `scale` 60 Hz frames long, at most `most` of them,
   // from `state` ({ x, y, vx, vy } in the hole's radii, radii a frame): each frame's end in r_s and light's
-  // speed, until the bottom takes it
-  const fall = (how, field, state, scale, most) => {
+  // speed, until the bottom takes it. Round a hole spinning at `spin` along the sheet's normal, whose bottom
+  // stands `bottom` out, in the hole's radii; `fallBy` steps it by a reader of the fall of its own
+  const fallBy = reader => (field, state, scale, most, { spin = 0, bottom = BOTTOM } = {}) => {
     const numbers = Float32Array.from(field.numbers)
     numbers[STEP_SLOTS.frameScale] = scale
     let { x, y, vx, vy } = state
     const frames = []
     for (let frame = 0; frame < most; frame++) {
-      const [ax, ay, sx, sy, taken] = falls[how]({ x, y, vx, vy, bottom: BOTTOM }, FALL, GIVES, { u_step: numbers })
+      const [ax, ay, sx, sy, taken] = reader({ x, y, vx, vy, bottom, spin }, FALL, GIVES, { u_step: numbers })
       if (taken > 0) return { frames, taken: true, last: { x, y, vx, vy }, takenAt: Math.hypot(ax, ay) / RS, takenSpeed: Math.hypot(sx, sy) / field.light }
       ;[x, y, vx, vy] = [ax, ay, sx, sy]
       frames.push({ rs: Math.hypot(x, y) / RS, speed: Math.hypot(vx, vy) / field.light, state: { x, y, vx, vy } })
     }
     return { frames, taken: false }
   }
+  const fall = (how, ...rest) => fallBy(falls[how])(...rest)
   const startOf = (orbit, field) => ({ x: orbit.r * RS, y: 0, vx: 0, vy: orbit.u * field.light })
 
   law('Matter on the sheet let go at the last stable orbit falls down the well as the geodesic falls, and the bottom takes it at nature\'s speed there, 1.2 c', t => {
@@ -137,6 +145,187 @@ export default function sheetMatter ({ law }, m) {
         t.below(`${at}: the widest change of a bound orbit's energy per mass over five seconds, a share of it`, widest, 0.001)
         t.below(`${at}: the nearest the six that turn 2.1 to 2.8 r_s out stood at a frame's end, inside the last stable orbit, r_s`, nearest, LAST_ORBIT)
       }
+    }
+  })
+
+  // ---- Round a hole that spins: Kerr's law in the equator of the spin's part along the sheet's normal ----
+  // The spins the laws are held at, the spin along the sheet's normal; a turn the first direction of the sheet
+  // takes toward its second is with it
+  const SPINS = [0.9, 0.998]
+  // The well's bottom, as the scene hands it to the fall (sheetWell), in r_s
+  const BOTTOM_RS = BOTTOM / RS
+  // The share of its distance a piece of the fall may carry matter (SHEET_PIECE of the step's text): the angle
+  // a piece of a circle turns through
+  const PIECE = Number(text.match(/const float SHEET_PIECE = ([0-9.]+);/)[1])
+  // The fall with its pieces half as long and twice as many a frame, for the leapfrog's order
+  const finer = {
+    card: readGlsl(text.replace(/const float SHEET_PIECE = [0-9.]+;/, `const float SHEET_PIECE = ${PIECE / 2};`).replace(/const int SHEET_STEPS = ([0-9]+);/, (_, steps) => `const int SHEET_STEPS = ${2 * Number(steps)};`), CARD)
+  }
+  // A frame's end's Kerr constants (kerrHeld): E, L in r_s c, K and Q
+  const heldOf = (state, field, spin) => {
+    const out = new Float64Array(4)
+    kerrHeld(state.x / RS, state.y / RS, 0, state.vx / field.light, state.vy / field.light, 0, 0, 0, 1, spin, out)
+    return out
+  }
+  // Nature's circle in a spinning hole's equator (Bardeen, Press and Teukolsky 1972), going with the spin or
+  // against it (below 0): its speed round the hole, L / r in light's, and how much slower the pull brings back
+  // what leaves it than it goes round, (kappa / Omega)^2 = 1 - 6 M / r + 8 a sqrt(M) / r^1.5 - 3 a^2 / r^2,
+  // in r_s and c (M is r_s / 2)
+  const circleOf = (r, spin) => {
+    const a = 0.5 * spin
+    const g = Math.sqrt(0.5)
+    const q = Math.sqrt(r)
+    const speed = g * (r * r - 2 * a * g * q + a * a) / (r ** 1.75 * Math.sqrt(r * q - 1.5 * q + 2 * a * g))
+    const m = 2 * r
+    return { speed, back: 1 - 6 / m + 8 * spin / m ** 1.5 - 3 * spin * spin / (m * m) }
+  }
+  // Carter's R(r) of a body in the equator, E and L in r_s units, at r r_s from a hole of spin `spin`, in
+  // units of M: [E (r^2 + a^2) - a L]^2 - Delta (r^2 + (L - a E)^2), the square of its speed along the radius
+  // in Mino's time. A bound orbit turns where it is 0
+  const carterR = (r, spin, energy, momentum) => {
+    const x = 2 * r
+    const ell = 2 * momentum
+    const delta = x * x - 2 * x + spin * spin
+    return (energy * (x * x + spin * spin) - spin * ell) ** 2 - delta * (x * x + (ell - spin * energy) ** 2)
+  }
+  // How far a circle set going at `r` r_s strayed from its distance, a share, and how far it went round
+  // against Kerr's rate, a share, over a second of `scale` frames, stepped by `how`
+  const circleRun = (how, field, spin, sense, r, scale, clock) => {
+    const start = { x: r * RS, y: 0, vx: 0, vy: sense * circleOf(r, sense * spin).speed * field.light }
+    // Kerr's rate, radians a 60 Hz frame: by a far camera's clock at Far Clock 1, by the body's own at 0
+    const pace = new Float64Array(2)
+    kerrClock(r, 0, 0, 0, 0, 1, spin, heldOf(start, field, spin), pace)
+    const rate = sense * orbitRate(r, sense * spin) * field.light / RS / (clock === 0 ? pace[0] : 1) * scale
+    const run = (how === 'finer' ? fallBy(finer.card) : fall.bind(null, how))(field, start, scale, Math.ceil(60 / scale), { spin, bottom: BOTTOM })
+    // The angle it went round, each frame's turn read beside Kerr's, so a frame that turns past half a turn is
+    // counted whole
+    let before = 0
+    let turned = 0
+    for (const f of run.frames) {
+      const angle = Math.atan2(f.state.y, f.state.x)
+      const off = angle - before - rate
+      turned += rate + off - 2 * Math.PI * Math.round(off / (2 * Math.PI))
+      before = angle
+    }
+    return { taken: run.taken, strayed: Math.max(...run.frames.map(f => Math.abs(f.rs / r - 1))), slipped: Math.abs(turned / (rate * run.frames.length) - 1) }
+  }
+
+  law('Round a spinning hole matter on the sheet keeps Kerr\'s circles in the equator: set going at the speed of nature\'s circle, with the spin or against it, it holds its distance and goes round at Kerr\'s rate, within the leapfrog\'s own swing, and the second order brings it to them', t => {
+    for (const spin of SPINS) {
+      for (const sense of [1, -1]) {
+        // Circles outside the well's bottom and the last stable orbit, at 1.1, 2.2 and 4.4 times the farther
+        const inner = 1.1 * Math.max(lastOrbit(sense * spin, 1), BOTTOM_RS)
+        for (const r of [inner, 2 * inner, 4 * inner]) {
+          // The leapfrog's own swing: a piece of a circle turns through PIECE, and the circle it keeps differs
+          // from nature's by its square, which the pull brings back (kappa / Omega)^2 as hard as it goes round
+          const swing = PIECE * PIECE / circleOf(r, sense * spin).back
+          for (const [clock, settings] of CLOCKS) {
+            const field = fieldOf(settings)
+            for (const scale of SCALES) {
+              const at = `Spin ${spin} ${sense > 0 ? 'with' : 'against'} it, ${r.toFixed(3)} r_s, ${clock}, frameScale ${scale}`
+              const run = circleRun('card', field, spin, sense, r, scale, settings.gravityFarClock ?? 1)
+              t.is(`${at}: the bottom left it`, run.taken, false)
+              t.below(`${at}: the widest gap of its distance from where it was set going over a second, a share, against the leapfrog's swing`, run.strayed, swing)
+              t.below(`${at}: how far it went round in a second against Kerr's rate, a share off`, run.slipped, swing)
+            }
+          }
+        }
+      }
+    }
+    // Pieces half as long: the gaps fall by four, the leapfrog's second order, so they go to Kerr's circle
+    const field = fieldOf({})
+    for (const spin of SPINS) {
+      const r = 1.1 * BOTTOM_RS
+      const coarse = circleRun('card', field, spin, 1, r, 1, 1)
+      const fine = circleRun('finer', field, spin, 1, r, 1, 1)
+      t.within(`Spin ${spin} with it, ${r.toFixed(3)} r_s: its distance's widest gap over its gap in pieces half as long`, coarse.strayed / fine.strayed, 4, 0.15)
+      t.within('  its gap from Kerr\'s rate over the same in pieces half as long', coarse.slipped / fine.slipped, 4, 0.15)
+    }
+  })
+
+  law('Round a spinning hole a bound orbit on the sheet keeps Kerr\'s energy and angular momentum, and the bottom takes each orbit nature sends below it and no other', t => {
+    for (const spin of SPINS) {
+      // Orbits let go at their farthest, 2 to 13 r_s out and outside the last stable orbit, with the spin and
+      // against it, at shares of nature's circle's speed there (against a spin of 0.998 the photon orbit stands
+      // at 2 r_s, where no circle goes round)
+      const orbits = []
+      for (const sense of [1, -1]) {
+        for (const r of [2, 3, 4, 6, 9, 13]) {
+          if (r > lastOrbit(sense * spin, 1)) for (const share of [0.5, 0.7, 0.85, 1]) orbits.push({ sense, r, share })
+        }
+      }
+      for (const [clock, settings] of CLOCKS) {
+        const field = fieldOf(settings)
+        for (const scale of SCALES) {
+          const at = `Spin ${spin}, ${clock}, frameScale ${scale}`
+          let wrong = 0
+          let left = 0
+          let widest = 0
+          for (const orbit of orbits) {
+            const start = { x: orbit.r * RS, y: 0, vx: 0, vy: orbit.sense * orbit.share * circleOf(orbit.r, orbit.sense * spin).speed * field.light }
+            const [energy, momentum] = heldOf(start, field, spin)
+            // Where nature turns it: the nearest r below its start where Carter's R is 0, or none above the bottom
+            let turnsAt = null
+            for (let x = orbit.r - 1e-6; turnsAt === null && x > BOTTOM_RS; x -= 1e-4) if (carterR(x, spin, energy, momentum) < 0) turnsAt = x
+            // Five seconds
+            const run = fall('card', field, start, scale, Math.ceil(300 / scale), { spin })
+            if (run.taken !== (turnsAt === null)) wrong++
+            if (run.taken) continue
+            for (const f of run.frames) {
+              const [e, l] = heldOf(f.state, field, spin)
+              widest = Math.max(widest, Math.abs(e / energy - 1), Math.abs(l / momentum - 1))
+            }
+            if (run.frames.some(f => f.rs > orbit.r * 1.01)) left++
+          }
+          t.is(`${at}: of ${orbits.length} orbits, those the bottom took and nature does not send below it, or nature does and it did not`, wrong, 0)
+          t.is(`${at}: those that came back out farther than they were let go from`, left, 0)
+          t.below(`${at}: the widest change of a bound orbit's energy or angular momentum over five seconds, a share of it`, widest, 0.001)
+        }
+      }
+    }
+  })
+
+  law('Round a spinning hole matter on the sheet let go at Kerr\'s last stable orbit falls down the well keeping its energy and angular momentum, and the bottom takes it', t => {
+    // The last stable orbits outside the well's bottom: against spins of 0.9 and 0.998, and with a spin of 0.5
+    for (const [spin, sense] of [[0.9, -1], [0.998, -1], [0.5, 1]]) {
+      const r = lastOrbit(sense * spin, 1)
+      for (const [clock, settings] of CLOCKS) {
+        const field = fieldOf(settings)
+        // It is let go at 0.999 of the circle's speed, so it leaves the orbit within a few turns
+        const start = { x: r * RS, y: 0, vx: 0, vy: sense * 0.999 * circleOf(r, sense * spin).speed * field.light }
+        const [energy, momentum] = heldOf(start, field, spin)
+        for (const scale of SCALES) {
+          const at = `Spin ${spin} ${sense > 0 ? 'with' : 'against'} it, from ${r.toFixed(4)} r_s, ${clock}, frameScale ${scale}`
+          const run = fall('card', field, start, scale, 2000, { spin })
+          t.is(`${at}: the bottom takes it`, run.taken, true)
+          let widest = 0
+          for (const f of run.frames) {
+            const [e, l] = heldOf(f.state, field, spin)
+            widest = Math.max(widest, Math.abs(e / energy - 1), Math.abs(l / momentum - 1))
+          }
+          t.below(`${at}: the widest change of its energy or angular momentum over the ${run.frames.length} frames' ends of its fall, a share`, widest, 0.001)
+        }
+      }
+    }
+  })
+
+  law('Matter on the sheet moves round the spin\'s part along the sheet\'s normal, and the step is handed the last stable orbit of that spin\'s equator', t => {
+    const scenes = [
+      ['Spin 0.9 along the line of flight (Spin Tilt 0)', { blackHoleSpin: 0.9, spinTilt: 0 }],
+      ['Spin 0.9, Spin Tilt 80, the swirl following the spin', { blackHoleSpin: 0.9, spinTilt: 80 }],
+      ['Spin 0.9, Spin Tilt 80, Swirl Follows Spin 0', { blackHoleSpin: 0.9, spinTilt: 80, orbitalSpinFollow: 0 }],
+      ['Spin 0.998, Spin Tilt 0, Orbital Force turning against it', { blackHoleSpin: 0.998, spinTilt: 0, orbitalStrength: -50 }]
+    ]
+    // Where the sheet is the spin's equator, Bardeen's last stable orbits of the whole spin
+    t.near('Spin 0.9 along the line of flight: the last stable orbit the step is handed, r_s, against Bardeen\'s going with it', frameOf(m, { gridRide: 1, ...scenes[0][1] }).step.sheetLastOrbit, 1.1604, 1e-4)
+    t.near('Spin 0.998 against Orbital Force: the same against Bardeen\'s going against it', frameOf(m, { gridRide: 1, ...scenes[3][1] }).step.sheetLastOrbit, 4.4972, 1e-4)
+    for (const [what, settings] of scenes) {
+      const step = frameOf(m, { gridRide: 1, ...settings }).step
+      // The sheet faces against the swirl's axis (placeSheet), and matter on it goes round that axis the way
+      // Orbital Force turns (sheetBorn): with the spin's part along the normal where that part times the
+      // swirl's sense is below 0
+      const along = -(step.spinRight * step.swirlX - step.spinUp * step.swirlY - step.spinToward * step.swirlZ)
+      t.near(`${what}: the last stable orbit the step is handed, r_s, against Kerr's in that equator`, step.sheetLastOrbit, lastOrbit(-along * step.orbitSense, 1), 1e-12)
     }
   })
 }

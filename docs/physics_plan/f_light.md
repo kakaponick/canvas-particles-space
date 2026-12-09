@@ -133,6 +133,11 @@ Sources: light 2.14.
   of the three says so, and each has `real: 1`. Everything else of the sheet is a diagram's look.
 - **Done when.** A mirror of `pnpm test`: at those values the height at 2, 5 and 10 r_s is 2 sqrt(r_s
   (r - r_s)) within 1%, less the height at the edge.
+- **The floor.** Round a hole that spins the sheet's floor stays at the photon sphere of one that does not,
+  1.5 r_s (`sheetWell`, its yes of 09.12.2026): Kerr keeps matter going round with the spin nearer than that,
+  on bound orbits from a spin of 0.464 along the sheet's normal and on circles from 0.782, 3.0% of the field
+  at Spin 0.9 and 7.7% at 0.998 over 13 s, which the floor takes. This package shapes the sheet as Kerr's
+  equator round a spin and lifts the floor with it.
 
 ### F9. Light round a ringing horizon is bent at its own distance
 

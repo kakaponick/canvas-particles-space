@@ -120,7 +120,11 @@ Sources: light 1.2, 1.3; bodies 1.4; registry 4.
     (`sheet_marks.ts`); `circularSpeed`, `magnetise` and `orbitRate`, `lineRate`; `lightIn` and
     `marksView.light`; `ownClock`, `wellPull` and the stars' loop.
   - GLSL twice: the wave in the composite and on the sheet (`waveReach` and `sheetReach`), the two rings,
-    `discHeat`.
+    `discHeat`; and Kerr's leapfrog, a piece's closing turn and pull and the next one's opening, in
+    `stepSpace` and again in `sheetFall` (09.12.2026). The card's compiler writes each where it stands: 332
+    instruction slots more, and the step of the newborn's past compiles a fifth to two fifths longer
+    (`docs/frame_cost.md`, "Matter on the sheet by Kerr's equatorial law"). One integrator for the sheet and
+    space, the sheet's matter stepped through the space loop's pieces in its plane, takes them back.
   - TypeScript twice: the ray's integrator in `photons.ts` and in `sheet_marks.ts`; `carlsonRF` in three
     places; Gauss's nodes in five; the horizon's rate three times in `advance`.
 - **Target.** What is twice in one language becomes one function or one exported text. What must be in

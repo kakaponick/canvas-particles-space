@@ -1455,6 +1455,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.lastOrbit = lastOrbit(spin, spinAlongSwirl * orbitSense)
     const secondAlongSwirl = secondLength > 0 ? (secondRight * settings.swirlX - secondUp * settings.swirlY - secondToward * settings.swirlZ) / secondLength : 0
     settings.companionLastOrbit = lastOrbit(companionSpin, secondAlongSwirl * orbitSense)
+    // Matter on the sheet moves in the equator of each spin's part along the sheet's normal, the swirl's axis
+    // (stepSheet in step_sheet.ts), so its last stable orbit is that spin's in its equator, going with it where
+    // the part along the swirl turns the way Orbital Force does
+    settings.sheetLastOrbit = lastOrbit(spin * spinAlongSwirl * orbitSense, 1)
+    settings.companionSheetLastOrbit = lastOrbit(companionSpin * secondAlongSwirl * orbitSense, 1)
     // The equator faces the way the swirl turns about: down the line of flight while the hole stands still,
     // the spin's axis as far as the swirl follows it. Its two directions are the scene's x and y carried
     // there by the shortest turn, so a plane that does not tilt keeps its places

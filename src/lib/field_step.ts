@@ -10,16 +10,19 @@
 // function that packs them. What the page reads of the step it imports from here.
 //
 // Motion
-//   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, horizonMet (whether a move
-//                    crosses a horizon), inertiaOver, flightKick (the push a change of the flight gives);
+//   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, kerrHeld, horizonMet (whether
+//                    a move crosses a horizon), inertiaOver, flightKick (the push a change of the flight gives);
 //                    expanded
+//   step_kerr.ts     kerrPull, spunPull, kerrTurn, kerrClock, kerrLapse, kerrCircle, dragAt, orbitSpeed: Kerr's
+//                    law round a spinning hole, joined into step_laws.ts's text where it stands
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
-//   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its fall (sheetFall),
-//                    its birth, u_ride and u_equator; flightPush, the push a change of the flight gives what
-//                    keeps its speed on the sheet and in space, which main works out once for both loops
+//   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its well (sheetWell),
+//                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives
+//                    what keeps its speed on the sheet and in space, which main works out once for both loops
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
 //   step_jet.ts      jetHolds, jetTexel and jetEnergy, the jets' field round the main hole (its table, jet_table.ts), u_jet
-//   step_birth.ts    rebirth, orbitBirth and burstBirth: a particle made anew, and the palette it is coloured from
+//   step_birth.ts    rebirth, orbitBirth, sheetBorn and burstBirth: a particle made anew, and the palette it is
+//                    coloured from
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit)
 // Light
 //   step_light.ts    dopplerShift, climbed, discHeat and heated, stretched

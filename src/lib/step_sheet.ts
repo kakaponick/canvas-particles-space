@@ -1,7 +1,7 @@
 // Particles on Sheet: the matter that lives in the main hole's equator and is drawn on the sheet's
-// surface. Its well, its place on the sheet, its pull, its fall, its birth and its loop, stepSheet, which
-// field_step.ts joins, and the equator as it stands in the scene (u_equator), which only it reads; and the
-// push a change of the flight gives what keeps its speed (flightPush), in the sheet's plane and in space
+// surface. Its well, its place on the sheet, its pull, its fall, where it is born and its loop, stepSheet,
+// which field_step.ts joins, and the equator as it stands in the scene (u_equator), which only it reads; and
+// the push a change of the flight gives what keeps its speed (flightPush), in the sheet's plane and in space
 // alike, which main works out once for both loops. The sheet itself is RIDE_GLSL of sheet_glsl.ts, which declares the sheet's
 // uniforms and u_ride's; the step reads them by the names their rows give (SHEET_ROWS, RIDE_ROWS), and
 // fillRide packs u_ride by its row, which the flows' program is sent by too
@@ -20,7 +20,7 @@ export function fillRide (out: Float32Array, share: number, slab: number) {
 }
 
 export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (placeSheet in space_grid.ts): the two directions a place on the
-  // sheet runs along, then the way its well goes down
+  // sheet runs along, then the way its well goes down, which is the first turned toward the second
   uniform vec3 u_equator[3];
   // The most pieces a particle on the sheet is stepped in for each 60 Hz frame its step is long (a bound the
   // shader's time holds: a frame of frameScale 6 takes 144), and the share of its distance from the nearer
@@ -33,8 +33,9 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
 
   // ---- Particles on Sheet: matter that lives in the main hole's equator ----
   // A particle on the sheet has a place in the equator and a speed there, in the main hole's radii, and moves
-  // by the law the flight's matter in orbit moves by: Newton's pull with relativity's term (wellPull), whose last stable
-  // orbit stands at three Schwarzschild radii and inside which matter plunges, a second hole's pull, and
+  // by the law the flight's matter in orbit moves by: round a hole that does not spin Newton's pull with
+  // relativity's term (wellPull), whose last stable orbit stands at three Schwarzschild radii and inside which
+  // matter plunges; round one that spins Kerr's law in its equator (sheetFall); a second hole's pull; and
   // Viscosity, which takes its angular momentum so that it spirals in. It is drawn on the sheet where the
   // sheet's own measure puts it: the sheet stands where light passing the hole at a distance is seen and lies
   // as deep as time is slowed at the nearest that light comes (dent() in sheet_glsl.ts), so a body at r
@@ -44,7 +45,16 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
 
   // The main hole's well on the sheet in the hole's radii: the share of the hole's radius its throat stands
   // at (Well Width), and the distance from the hole inside which the well's bottom takes a particle: the
-  // photon sphere of the hole the well is drawn for, or the surface of a star in its stead
+  // photon sphere of the hole the well is drawn for, or the surface of a star in its stead.
+  // Round a hole that spins the bottom stays at the photon sphere of one that does not: a simplification,
+  // taken on 09.12.2026 by the operator's standing word (CLAUDE.md, "Working here": a decision is taken as
+  // recommended). What it leaves out: matter going round with the spin that Kerr's law keeps nearer than
+  // 1.5 r_s, which the bottom takes: 3.0% of the field at Spin 0.9 and 7.7% at 0.998 over 13 s, all of it on
+  // the sheet at Spin Tilt 0. Where it stops holding: with the spin's part along the sheet's normal going with
+  // matter's turn, from 0.464 for bound orbits, whose marginally bound orbit comes nearer than 1.5 r_s, and
+  // from 0.782 for circles, whose last stable orbit does (1.16 r_s at 0.9, 0.62 at 0.998). What nature's law
+  // would cost: package F8 (docs/physics_plan/f_light.md), the sheet shaped as Kerr's equator, which lifts
+  // this floor with it
   vec2 sheetWell () {
     float width = u_sheetWell_throat / max(s_holeRadius, 0.000001);
     float bottom = PHOTON_SPHERE / SHADOW_RADII;
@@ -66,21 +76,21 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     return at * (seen * width * s_holeRadius / r);
   }
 
-  // The pull at "at" (the hole's radii) on what moves at "speed" there, in radii per 60 Hz frame squared:
-  // the main hole's and the second's, the same law the flight's matter in orbit feels, in its own measure,
-  // with the speed of light "light" in it
-  vec2 sheetPull (vec2 at, vec2 speed, vec2 second, float secondRadius, float light) {
-    float toRadii = 1.0 / max(s_holeRadius, 0.000001);
-    float r = max(length(at), 0.000001);
-    float momentum = at.x * speed.y - at.y * speed.x;
-    vec2 pull = -at / r * (pullAt(r, s_holeMass, toRadii) * wellPull(momentum * momentum, r, light));
-    if (secondRadius > 0.0) {
-      vec2 from = at - second;
-      float d = max(length(from), 0.000001);
-      float about = from.x * speed.y - from.y * speed.x;
-      pull -= from / d * (pullAt(d, secondRadius, toRadii) * wellPull(about * about, d, light));
-    }
-    return pull;
+  // The pull of a hole that does not spin, "from" it (the hole's radii, in the equator), on what moves at
+  // "speed" there, in radii per 60 Hz frame squared: Newton's with relativity's term (wellPull), the law the
+  // flight's matter in orbit feels, in the sheet's own measure, for a hole whose shadow is "mass" radii across
+  // (its mass) and the speed of light "light" in it
+  vec2 holePull (vec2 from, vec2 speed, float mass, float light) {
+    float r = max(length(from), 0.000001);
+    float momentum = from.x * speed.y - from.y * speed.x;
+    return -from / r * (pullAt(r, mass, 1.0 / max(s_holeRadius, 0.000001)) * wellPull(momentum * momentum, r, light));
+  }
+
+  // The part of a hole's spin "spin" (its axis times its chi, as the step's numbers lay it in the scene) that
+  // stands along the sheet's normal: the spin of the equator matter on the sheet moves in, above 0 turning the
+  // sheet's first direction toward its second (sheetFall)
+  float sheetSpin (vec3 spin) {
+    return dot(spin, u_equator[2]);
   }
 
   // A change of the flight from "flown" to the step's own (scene units a 60 Hz frame, as s_speed) is the
@@ -119,33 +129,10 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     }
   }
 
-  // A particle born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc fed from
-  // outside is, between the last stable orbit (or just outside the well's
-  // bottom, if that is wider) and Disc Reach, moving round the hole the way Orbital Force turns at Sheet
-  // Orbit of a circular orbit's speed there, scattered by Orbit Scatter. At Sheet Orbit 1 it circles and
-  // Viscosity winds it in; below 1 it falls in on an ellipse, at 0 straight down the well
-  void sheetBirth (float alpha) {
-    vec2 well = sheetWell();
-    float inner = max(LAST_ORBIT / SHADOW_RADII, well.y * 1.2);
-    float outer = max(s_sheetReach, inner * 1.5);
-    float r = mix(inner, outer, chance());
-    float angle = chance() * TWO_PI;
-    vec2 outward = vec2(cos(angle), sin(angle));
-    vec2 at = outward * r;
-    float light = lightIn(1.0 / max(s_holeRadius, 0.000001));
-    float circular = circularSpeed(r, length(sheetPull(at, vec2(0.0), vec2(0.0), 0.0, light)), light);
-    float scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
-    // Orbital Force turns a particle about the swirl's axis, toward (from.y, -from.x) in the equator's two
-    // directions, as orbitBirth sets it going
-    vec2 along = vec2(outward.y, -outward.x) * s_orbitSense;
-    place = vec4(at, 0.0, SHEET_PLACE);
-    drift = vec4(along * (circular * s_sheetOrbit * scatter), 0.0, alpha);
-  }
-
   // A frame of a particle on the sheet falling in the holes' pull: its place "at" and its speed in the
-  // equator, in the hole's radii, moved as the space loop moves matter in orbit. Each piece is a half kick,
-  // the move and a half kick with the pull where the move ended, which opens the next piece (a leapfrog:
-  // docs/scene.md, "A step is a half kick, the move and a half kick"), and its own time carries the particle
+  // equator, in the hole's radii, moved as the space loop moves matter in orbit (stepSpace says the law, and
+  // why each step of it stands where it does). Each piece is a half kick, the move and a half kick with the
+  // pull where the move ended, which opens the next piece (a leapfrog), and its own time carries the particle
   // no farther than SHEET_PIECE of its distance from the nearer hole; a frame takes SHEET_STEPS pieces at
   // most for each 60 Hz frame it is long, the last what is left of it (rushed: the 60 Hz frames that took
   // past its bound). Its speed is the one its own clock counts, with no bound: past light's where nature has
@@ -153,15 +140,51 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // camera, whose clock Far Clock slows the step by, never sees it outrun light. The well's bottom "bottom"
   // and the second hole's throat take what a move carries within them, as a horizon takes it in space
   // (horizonMet), and put it where the move met the circle. Which took it: 0 none, 1 the main hole's well, 2
-  // the second hole's throat
-  int sheetFall (inout vec2 at, inout vec2 speed, float bottom, vec2 second, float secondRadius) {
-    float light = lightIn(1.0 / max(s_holeRadius, 0.000001));
+  // the second hole's throat. "carried" is how far the turn of space took it, and "lived" the time its own
+  // clock counted.
+  // Round a hole that spins, "spin" and "secondSpin" of the two (sheetSpin), the law is Kerr's geodesic in
+  // the hole's equator, from the functions the space loop moves matter by (step_kerr.ts, kerr_orbit.ts): the
+  // body's constants (kerrHeld) held through each piece, the pull along the radius (spunPull, which in the
+  // equator has no part along the axis), the turn of the place and the speed about the hole (kerrTurn) and its
+  // clock (kerrClock). In the equator s is the body's own time, so a piece is in its own time as before. Its
+  // last stable orbit is the spin's in its equator: 1.16 r_s going with a spin of 0.9, 0.62 with 0.998, 4.36 and
+  // 4.50 against them (s_sheetLastOrbit).
+  // The spin's part along the sheet's normal alone moves it: a simplification, taken on 09.12.2026 by the
+  // operator's standing word (CLAUDE.md, "Working here": a decision is taken as recommended). What it leaves
+  // out: the spin's part that lies in the sheet's plane, which in nature turns each orbit's plane about the
+  // spin's axis (Lense-Thirring's turn of the node, 2 G J / (c^2 r^3) far out) and pulls along that axis, so
+  // matter leaves the sheet's plane and the disc warps. Where it stops holding: wherever the sheet, which faces
+  // the swirl's axis, does not face the spin's, that is Spin Tilt not 0 while Swirl Follows Spin falls short
+  // of turning the swirl's axis onto the spin's (its share, Swirl Follows Spin times the spin to Follow Curve,
+  // below 1): at Spin 0.9 and Spin Tilt 80, 0.106 of the spin lies in the plane at Swirl Follows Spin 1 (the
+  // sheet's normal 6.1 degrees from the spin's axis) and 0.985 of it at 0 (80 degrees). In nature an orbit 4 r_s
+  // out turns about the spin's axis a radian in 3.7 s of a far camera's clock at the default size (2 G J /
+  // (c^2 r^3)), and so leaves the sheet's plane by up to twice that angle. What nature's law would cost: a
+  // third coordinate and speed in the sheet's record and places off the sheet's surface, which the sheet, a
+  // diagram of the equator alone, has none for: tilted matter would leave the sheet for the space loop, as for
+  // the flight's push across it
+  int sheetFall (inout vec2 at, inout vec2 speed, float bottom, vec2 second, float secondRadius, float spin, float secondSpin, out vec2 carried, out float lived) {
+    float toRadii = 1.0 / max(s_holeRadius, 0.000001);
+    float light = lightIn(toRadii);
     float left = s_frameScale;
     int taken = 0;
     int pieces = int(ceil(float(SHEET_STEPS) * max(s_frameScale, 1.0)));
-    // Where the last move started, and the own time of the half kick that closes it
+    // The holes, the main one first, which each loop below runs over to "holes", a number the compiler is not
+    // told, so it writes their laws out once (stepSpace says why); a hole's shadow, its mass, is "mass" radii
+    carried = vec2(0.0);
+    lived = 0.0;
+    int holes = secondRadius > 0.0 ? 2 : 1;
+    // Where the last move started, and the own time of the half kick that closes it and of the piece; and per
+    // spinning hole while a piece is open, the body's constants the piece opened with and the half of its turn
+    // about the hole its start gave
     vec2 moveFrom = at;
     float closing = 0.0;
+    float span = 0.0;
+    bool opened = false;
+    vec4 heldMain = vec4(0.0);
+    vec4 heldSecond = vec4(0.0);
+    float turningMain = 0.0;
+    float turningSecond = 0.0;
     for (int i = 0; i <= pieces; i++) {
       float metMain = horizonMet(vec3(moveFrom, 0.0), vec3(at, 0.0), vec3(0.0), bottom);
       float metSecond = secondRadius > 0.0 ? horizonMet(vec3(moveFrom, 0.0), vec3(at, 0.0), vec3(second, 0.0), secondRadius) : -1.0;
@@ -171,29 +194,92 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         at = mix(moveFrom, at, byFirst ? metMain : metSecond);
         break;
       }
-      float near = length(at);
-      if (secondRadius > 0.0) near = min(near, length(at - second));
-      vec2 pull = sheetPull(at, speed, second, secondRadius, light);
-      speed += pull * closing;
-      if (left <= 0.0) break;
-      // How fast its own clock runs here beside the far camera's (Far Clock): the piece below is of the far
-      // camera's time, and its own clock counts pace of it
-      float pace = 1.0;
-      if (s_farClock > 0.0) {
-        pace = ownClock(vec3(at, 0.0), length(at), s_holeMass, vec3(speed, 0.0), light);
-        if (secondRadius > 0.0) pace *= ownClock(vec3(at - second, 0.0), length(at - second), secondRadius, vec3(speed, 0.0), light);
-        pace = mix(1.0, pace, s_farClock);
+      // A spinning hole turns the place and the speed by the whole of the piece's turn, the half its start gave
+      // and the half its end gives with the constants it opened with, about the sheet's normal
+      for (int k = 0; k < holes; k++) {
+        float spun = k == 0 ? spin : secondSpin;
+        if (!opened || spun == 0.0) continue;
+        vec2 centre = k == 0 ? vec2(0.0) : second;
+        float mass = k == 0 ? s_holeMass : secondRadius;
+        float schwarzschild = mass / SHADOW_RADII;
+        vec3 axis = vec3(0.0, 0.0, sign(spun));
+        vec3 from = vec3(at - centre, 0.0);
+        vec2 turn = kerrTurn(from / schwarzschild, axis, abs(spun), k == 0 ? heldMain : heldSecond);
+        float angle = (k == 0 ? turningMain : turningSecond) + (dragAt(length(from), mass) * turn.x + s_relativity * turn.y) * (light / schwarzschild) * 0.5 * span;
+        vec3 swept = turnAbout(from, axis, angle);
+        carried += swept.xy - from.xy;
+        at = centre + swept.xy;
+        speed = turnAbout(vec3(speed, 0.0), axis, angle).xy;
       }
-      float fast = max(length(speed), sqrt(length(pull) * max(near, 0.000001)));
+      // What the holes do to it where it stands: a hole that does not spin pulls by Schwarzschild's term,
+      // the same at both kicks; one that spins by Kerr's, with the constants the piece opened with, which closes
+      // it, and with it the push its turning space gives what goes round with the turn or against it
+      vec2 force = vec2(0.0);
+      vec2 closeForce = vec2(0.0);
+      float near = 1.0e18;
+      for (int k = 0; k < holes; k++) {
+        float spun = k == 0 ? spin : secondSpin;
+        vec2 centre = k == 0 ? vec2(0.0) : second;
+        float mass = k == 0 ? s_holeMass : secondRadius;
+        vec2 from = at - centre;
+        near = min(near, length(from));
+        if (spun == 0.0) {
+          force += holePull(from, speed, mass, light);
+        } else if (opened) {
+          float away = max(length(from), 0.000001);
+          closeForce += spunPull(vec3(from, 0.0), away, vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond, mass / SHADOW_RADII, dragAt(away, mass) * (1.0 + s_dragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
+        }
+      }
+      speed += (force + closeForce) * closing;
+      if (left <= 0.0) break;
+      // The next piece opens as the kick left it: how fast its own clock runs against the far camera's (Far
+      // Clock), the piece below being of the far camera's time and its own clock counting pace of it; and round
+      // a spinning hole the body's constants, its pull and the turn the piece's start gives
+      float clocks = 1.0;
+      vec2 openForce = vec2(0.0);
+      float turnSpeed = 0.0;
+      float rateMain = 0.0;
+      float rateSecond = 0.0;
+      for (int k = 0; k < holes; k++) {
+        float spun = k == 0 ? spin : secondSpin;
+        vec2 centre = k == 0 ? vec2(0.0) : second;
+        float mass = k == 0 ? s_holeMass : secondRadius;
+        vec2 from = at - centre;
+        if (spun == 0.0) {
+          if (s_farClock > 0.0) clocks *= ownClock(vec3(from, 0.0), length(from), mass, vec3(speed, 0.0), light);
+          continue;
+        }
+        float schwarzschild = mass / SHADOW_RADII;
+        vec3 axis = vec3(0.0, 0.0, sign(spun));
+        float away = max(length(from), 0.000001);
+        vec3 there = vec3(from, 0.0) / schwarzschild;
+        vec4 held = kerrHeld(there, vec3(speed, 0.0) / light, axis, abs(spun));
+        if (k == 0) heldMain = held;
+        else heldSecond = held;
+        if (s_farClock > 0.0) clocks *= kerrClock(there, axis, abs(spun), held).x;
+        float drag = dragAt(away, mass);
+        openForce += spunPull(vec3(from, 0.0), away, axis, abs(spun), held, schwarzschild, drag * (1.0 + s_dragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
+        vec2 turn = kerrTurn(there, axis, abs(spun), held);
+        float rate = (drag * turn.x + s_relativity * turn.y) * (light / schwarzschild);
+        if (k == 0) rateMain = rate;
+        else rateSecond = rate;
+        turnSpeed += abs(rate) * away;
+      }
+      float pace = s_farClock > 0.0 ? mix(1.0, clocks, s_farClock) : 1.0;
+      float fast = max(max(length(speed), sqrt(length(force + openForce) * max(near, 0.000001))), turnSpeed);
       float bound = SHEET_PIECE * near / max(fast * pace, 0.000001);
       float piece = left;
       if (i < pieces - 1) piece = min(left, bound);
       else rushed = max(left - bound, 0.0);
-      float span = piece * pace;
-      speed += pull * (0.5 * span);
+      span = piece * pace;
+      speed += (force + openForce) * (0.5 * span);
       moveFrom = at;
       at += speed * span;
       closing = 0.5 * span;
+      turningMain = rateMain * 0.5 * span;
+      turningSecond = rateSecond * 0.5 * span;
+      opened = true;
+      lived += span;
       left -= piece;
     }
     return taken;
@@ -213,9 +299,14 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     vec2 second = u_sheetWell2_at * toRadii;
     float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2_depth > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;
+    // The holes' spins along the sheet's normal, the equator's (sheetFall)
+    float spin = sheetSpin(vec3(s_spinRight, -s_spinUp, -s_spinToward));
+    float secondSpin = secondRadius > 0.0 ? sheetSpin(vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward)) : 0.0;
     // Which took it: 1 the main hole's well, 2 the second hole's throat
     int taken = 0;
-    if (hasHole && s_gravityStrength > 0.0) taken = sheetFall(at, speed, well.y, second, secondRadius);
+    vec2 carried = vec2(0.0);
+    float lived = 0.0;
+    if (hasHole && s_gravityStrength > 0.0) taken = sheetFall(at, speed, well.y, second, secondRadius, spin, secondSpin, carried, lived);
     else at += speed * s_frameScale;
     float r = length(at);
     vec2 hole = vec2(s_holeX, s_holeY);
@@ -259,21 +350,28 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     did.end = hole + to;
     did.rideFrom = vec3(from, 0.0);
     did.rideTo = vec3(to, 0.0);
-    // Light from near the hole climbs out of its well, by the particle's own distance
+    // Light from near the hole climbs out of its well, by the particle's own distance: round a hole that spins
+    // as a clock that does not turn against space keeps time in its equator (kerrLapse)
     float light = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      light = climbed(r, s_holeMass, did.shift);
-      if (secondRadius > 0.0) light *= climbed(length(at - second), secondRadius, did.shift);
+      light = spin != 0.0 ? climbedBy(kerrLapse(r * SHADOW_RADII / s_holeMass, 0.0, abs(spin)), did.shift) : climbed(r, s_holeMass, did.shift);
+      if (secondRadius > 0.0) {
+        float apart = length(at - second);
+        light *= secondSpin != 0.0 ? climbedBy(kerrLapse(apart * SHADOW_RADII / secondRadius, 0.0, abs(secondSpin)), did.shift) : climbed(apart, secondRadius, did.shift);
+      }
     }
-    // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole
+    // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole, whose
+    // inner edge is its last stable orbit there
     if (hasHole && s_heat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
-      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, LAST_ORBIT), did.shift);
+      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, bySecond ? s_companionSheetLastOrbit : s_sheetLastOrbit), did.shift);
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
-    // camera bluer and brighter, the side going away redder and dimmer
+    // camera bluer and brighter, the side going away redder and dimmer; the speed it keeps and the turn of space
+    // that carries it
     if (s_doppler > 0.0 && hasHole && s_gravityStrength > 0.0) {
-      vec3 velocity = u_sheetU_to * speed.x + u_sheetV_to * speed.y;
+      vec2 moving = lived > 0.0 ? speed + carried / lived : speed;
+      vec3 velocity = u_sheetU_to * moving.x + u_sheetV_to * moving.y;
       vec3 place3 = u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at;
       float shift = dopplerShift(velocity, -normalize(place3), lightIn(1.0 / max(s_holeRadius, 0.000001)));
       light *= exp2(s_beam * shift);

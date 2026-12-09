@@ -140,6 +140,20 @@ its date, by whoever receives it.
 - 09.12.2026, the operator: volumes of that size are not needed. E11, which would have fetched the GRMHD
   library's snapshots again (some 300 GB), is left: the jets' tables stay as the averages on disk build
   them. A large download waits for the operator's yes from now on (CLAUDE.md, "Working here").
+- 09.12.2026, taken as recommended under the operator's standing word: round a hole that spins the sheet
+  keeps its floor at the photon sphere, 1.5 r_s, until F8 shapes the sheet as Kerr's equator and lifts the
+  floor with it. It leaves out matter going round with the spin that Kerr keeps nearer than that, on bound
+  orbits from a spin of 0.464 along the sheet's normal and on circles from 0.782: 3.0% of the field at spin
+  0.9 and 7.7% at 0.998 over 13 s. Its yes stands over `sheetWell`. Taken at the horizon instead, what lies
+  below the floor would be drawn on its rim, and a sheet of Kerr's own is F8's work.
+- 09.12.2026, taken as recommended under the operator's standing word: Spin Drag's top is 5.4, by Frame
+  Drag's rule (c842a6f): Kerr's turn of space reaches half a turn a 60 Hz frame of the stars' clock at the
+  nearest a horizon takes them, 0.558 r_s round a spin of 0.998. The 740 it replaces was Lense-Thirring's
+  rate at 4.24 r_s, no last stable orbit of that spin. `immersion` and `three_d` take 5.4.
+- 09.12.2026, taken as recommended under the operator's standing word: the step of the newborn's past, which
+  nothing waits for, compiles a fifth to two fifths longer with the sheet's own copy of Kerr's leapfrog
+  (medians 67.4 s against 55.3 and 48.0); the frame's step, which the page waits for, did not grow (13.0 s
+  against 12.4 and 11.4). One integrator for the sheet and space, which would take it back, stands under G8.
 
 ## Order
 

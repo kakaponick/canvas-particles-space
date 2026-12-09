@@ -75,7 +75,7 @@ shot('the spin', () => {
 
 through(() => {
   set({
-    flowB: 0, flowA: 1.2, orbitCount: 14, orbitSize: 5.5, orbitTrail: 16, orbitInclination: 35, orbitDrag: 12,
+    flowB: 0, flowA: 1.2, orbitCount: 14, orbitSize: 5.5, orbitTrail: 16, orbitInclination: 35, orbitDrag: 5.4,
     blackHoleSpin: 0.97, spinTilt: 0, cameraYaw: 30, cameraPitch: 70
   })
 })

@@ -885,9 +885,12 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, hidden: the stars orbit unseen; 4, where the picture stops: 8 moves the frame 5% as much as the
     // default to 4 does (a 1080p still)
     orbitBrightness: curved(spoken(spec('Brightness', 0, 4, 0.01, times(2), 'Light of the stars and their traces', { gate: ['orbitCount'] }), 'Orbiting Star Brightness'), 2),
-    // Ends: 0, none; 740, the frame rate: the plane of the last stable orbit round a hole of Spin 0.998 at the
-    // default size turns half a turn in a 60 Hz frame
-    orbitDrag: curved(spoken(spec('Spin Drag', 0, 740, 0.1, times(1), 'How hard spin swings orbits; 1 = real', { real: 1, gate: ['orbitCount', 'blackHoleSpin|companionSize'] }), 'Orbit Spin Drag'), 3),
+    // Ends: 0, none: the stars keep the rest of the spin's law; 5.4, the frame rate, Frame Drag's rule: at the
+    // fastest spin (0.998) space round the default hole turns half a turn in a 60 Hz frame of the stars' clock
+    // (Orbit Speed 1, the field's) at 0.558 r_s, the nearest a horizon takes them (1.05 of Kerr's horizon,
+    // noReturn in units.ts), where Kerr's omega is 0.888 radians for each r_s / c, past which what it carries
+    // there reads backward (scripts/laws/ends.mjs)
+    orbitDrag: curved(spoken(spec('Spin Drag', 0, 5.4, 0.1, times(1), 'How hard spin swings orbits; 1 = real', { real: 1, gate: ['orbitCount', 'blackHoleSpin|companionSize'] }), 'Orbit Spin Drag'), 2),
     // Ends: 0, one size; 1.9, its own range: sizes from 5% to 195% of Orbit Size, short of 2, where the least
     // would be none
     orbitSizeSpread: spoken(spec('Size Spread', 0, 1.9, 0.05, plain(2), 'How much the orbits differ in size', { gate: ['orbitCount'] }), 'Orbit Size Spread'),

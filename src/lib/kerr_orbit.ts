@@ -1,7 +1,8 @@
-// Matter round a black hole that spins (Kerr): the law the field's step moves it by (step_laws.ts writes the
-// same arithmetic in GLSL, function for function, and the mirrors of `pnpm test` hold the two together), the
-// law the orbiting stars follow (orbiters.ts steps them by it), and the numbers of its orbits the rest of the
-// scene reads: where the last stable orbit stands, how fast space turns, how fast a circle goes round.
+// Matter round a black hole that spins (Kerr): the law the field's step moves it by (step_laws.ts and
+// step_kerr.ts write the same arithmetic in GLSL, function for function, and the mirrors of `pnpm test` hold
+// the two together), the law the orbiting stars follow (orbiters.ts steps them by it), and the numbers of its
+// orbits the rest of the scene reads: where the last stable orbit stands, how fast space turns, how fast a
+// circle goes round.
 // Beside kerr_trace.ts, which is light's.
 //
 // Lengths are in the hole's Schwarzschild radii and speeds in light's, so GM = 1/2 and the hole's a = spin / 2,

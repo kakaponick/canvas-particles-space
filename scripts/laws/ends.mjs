@@ -45,7 +45,7 @@ export default function ends ({ law }, m) {
   // hole at the fastest spin, in its equator, where it turns fastest: Kerr's omega there (spaceTurn, the
   // step's twin in kerr_orbit.ts), radians for each r_s / c of a far camera's clock, the turn of what keeps no
   // angular momentum about the axis; times Frame Drag and Drag Falloff powers of shadow / r, r held at r_s
-  // (dragAt in step_laws.ts); c and r_s in short sides of the frame (LIGHT_SPEED a second, Size / 100 /
+  // (dragAt in step_kerr.ts); c and r_s in short sides of the frame (LIGHT_SPEED a second, Size / 100 /
   // SHADOW_RADII)
   const turnAtHorizon = (drag, falloff) => {
     const spin = specs.blackHoleSpin.max
@@ -60,6 +60,13 @@ export default function ends ({ law }, m) {
     t.above('Frame Drag a step past its top: radians a frame', turnAtHorizon(stepPast(specs.frameDrag), 0), Math.PI)
     t.below('Drag Falloff at its top, Frame Drag 1: radians a frame', turnAtHorizon(defaults.frameDrag, specs.frameDragFalloff.max), Math.PI)
     t.above('Drag Falloff a step past its top: radians a frame', turnAtHorizon(defaults.frameDrag, stepPast(specs.frameDragFalloff)), Math.PI)
+  })
+
+  // The orbiting stars are taken where the field is (noReturn) and stepped by the field's clock times Orbit
+  // Speed (stepOrbiters in orbiters.ts), and Spin Drag multiplies the same turn of space there (kerrTurn)
+  law('Spin Drag\'s top turns space round the default hole under half a turn a 60 Hz frame of the stars\' clock at the nearest a horizon takes them, at the fastest spin, and a step past it over it', t => {
+    t.below('Spin Drag at its top, the default Orbit Speed: radians a frame', defaults.orbitSpeed * turnAtHorizon(specs.orbitDrag.max, 0), Math.PI)
+    t.above('Spin Drag a step past its top: radians a frame', defaults.orbitSpeed * turnAtHorizon(stepPast(specs.orbitDrag), 0), Math.PI)
   })
 
   law('Burst Speed\'s top takes the default flight to Base Speed\'s top at the burst\'s peak', t => {

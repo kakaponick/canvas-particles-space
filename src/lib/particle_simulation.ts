@@ -155,7 +155,7 @@ export interface StepSettings {
   holeMass: number
   captureRadius: number
   // The hole's spin, a/M, as a vector: to the right on screen, up, and toward the camera. Matter round it
-  // moves by Kerr's law (step_laws.ts), and space turns about it and carries the particles round; all zero is
+  // moves by Kerr's law (step_kerr.ts), and space turns about it and carries the particles round; all zero is
   // a hole that does not spin
   spinRight: number
   spinUp: number
@@ -179,6 +179,11 @@ export interface StepSettings {
   companionSpinToward: number
   // The last stable orbit of a disc round it, in its own Schwarzschild radii, as the main hole's is
   companionLastOrbit: number
+  // The last stable orbit of matter on the sheet round each hole, in its own Schwarzschild radii: in the
+  // equator of the spin's part along the sheet's normal, the way Orbital Force turns (Kerr's equatorial law,
+  // stepSheet in step_sheet.ts), 3 with none
+  sheetLastOrbit: number
+  companionSheetLastOrbit: number
   // 1 while what falls into it lights its own ring, which needs the ring fed (`ringEnergy`) too
   companionFed: number
   // Collects the light of matter falling in or skimming past; null leaves the photon ring unfed
@@ -729,6 +734,8 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     companionSpinUp: 0,
     companionSpinToward: 0,
     companionLastOrbit: 3,
+    sheetLastOrbit: 3,
+    companionSheetLastOrbit: 3,
     companionFed: 0,
     ringEnergy,
     ringCaptureEnergy: 0.9,

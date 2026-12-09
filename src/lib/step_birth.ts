@@ -1,6 +1,6 @@
-// How a particle is made anew on the card (field_step.ts joins it): born in orbit (orbitBirth), torn from
-// a star (burstBirth), or at the far end of the field with a colour of the palette (rebirth), which hands
-// what belongs on the sheet or in orbit to that birth. The palette goes up as a table of colours (u_palette)
+// How a particle is made anew on the card (field_step.ts joins it): born in orbit (orbitBirth), on the sheet
+// where sheetBorn puts it, torn from a star (burstBirth), or at the far end of the field with a colour of the
+// palette (rebirth), which hands what belongs on the sheet or in orbit to that birth. The palette goes up as a table of colours (u_palette)
 // and its size (u_paletteSize), whose two numbers are named here once (PALETTE)
 import type { PaletteSampler } from './particle_simulation'
 import { packed } from './step_numbers'
@@ -48,50 +48,102 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
   // has no picture
   const float NEAREST_BIRTH = 1.0;
 
-  // A particle born in orbit (Orbit Birth): in the band Orbit Radius and Orbit Spread lay round the main
-  // hole, or round the second by Around Second, evenly by area, in the main hole's equator (the plane
-  // across the swirl's axis) lifted off it by up to Orbit Thickness of its
-  // radius, moving round the hole the way Orbital Force turns at the speed of a circular orbit through its
-  // place in the pull the step pushes by (orbitSpeed: round a spinning hole Kerr's circle in its equator and
-  // off it the spherical orbit, which swings in theta as its plane turns about the spin's axis), scattered by
-  // Orbit Scatter, plus the speed of the hole it
-  // orbits. It does not fly (its speed share is 0), keeps all its speed whatever Inertia says and feels no
-  // Orbital Force, so from then on gravity alone moves it: it precesses, plunges inside the last stable
-  // orbit, and round a pair it is shared, torn and passed between the two. False without a pull to orbit in
-  bool orbitBirth (float alpha) {
-    if (s_gravityStrength <= 0.0) return false;
-    bool second = s_companionRadius > 0.0 && ownSecond() < s_orbitSecond;
-    float shadow = second ? s_companionRadius : s_holeRadius;
-    // The mass it orbits, as the radius of the shadow a hole that heavy casts: the main body's own
-    float heavy = second ? shadow : shadow * s_holeMass;
-    float capture = second ? s_companionCapture : s_captureRadius;
-    float inner = max(s_orbitRadius - 0.5 * s_orbitSpread, 0.0);
-    float outer = max(s_orbitRadius + 0.5 * s_orbitSpread, inner);
-    float radii = sqrt(mix(inner * inner, outer * outer, chance()));
-    // CSS pixels at the hole's distance, held outside the capture
-    float dist = max(radii * shadow, capture * 1.05 + 0.5);
+  // Where a particle is born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc
+  // fed from outside is, between its last stable orbit round the main hole (s_sheetLastOrbit, or just outside
+  // the well's bottom, if that is wider) and Disc Reach; its distance from the hole in the hole's radii, the
+  // way out from it ("outward") and the way round it Orbital Force turns ("along"), and Orbit Scatter's share
+  // ("scatter") of the speed of the circle through its place, which orbitBirth finds (orbitSpeed) and gives it
+  // Sheet Orbit of. At Sheet Orbit 1 it circles and Viscosity winds it in; below 1 it falls in on an ellipse,
+  // at 0 straight down the well
+  float sheetBorn (out vec2 outward, out vec2 along, out float scatter) {
+    vec2 well = sheetWell();
+    float inner = max(s_sheetLastOrbit / SHADOW_RADII, well.y * 1.2);
+    float outer = max(s_sheetReach, inner * 1.5);
+    float r = mix(inner, outer, chance());
     float angle = chance() * TWO_PI;
-    float lift = s_orbitThick * dist * (chance() + chance() - 1.0);
-    float scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
-    float worldPerPixel = s_holeDepth / s_focal;
-    vec3 centre = second ? vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) : vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
-    vec3 carried = second ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
-    vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
-    vec3 first = normalize(cross(swirl, abs(swirl.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
-    vec3 across = cross(swirl, first);
-    vec3 offset = ((first * cos(angle) + across * sin(angle)) * dist - swirl * lift) * worldPerPixel;
-    // The orbit through its place, as far from the hole as it is lifted off the plane too, round the hole's
-    // spin as it stands in the scene
-    float away = length(offset);
-    float mass = heavy * worldPerPixel;
-    vec3 round = normalize(cross(-offset, swirl)) * s_orbitSense;
-    vec3 spin = second ? vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward) : vec3(s_spinRight, -s_spinUp, -s_spinToward);
+    outward = vec2(cos(angle), sin(angle));
+    scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
+    // Orbital Force turns a particle about the swirl's axis, toward (from.y, -from.x) in the equator's two
+    // directions, as a birth in orbit in space sets it going
+    along = vec2(outward.y, -outward.x) * s_orbitSense;
+    return r;
+  }
+
+  // A particle born in orbit, in space or on the sheet, moving round the hole the way Orbital Force turns at
+  // the speed of a circular orbit through its place in the pull the step pushes by (orbitSpeed: round a
+  // spinning hole Kerr's circle in its equator and off it the spherical orbit, which swings in theta as its
+  // plane turns about the spin's axis), scattered by Orbit Scatter. Both births ask for that speed at one call:
+  // a card's compiler writes a function out again at each of its calls (docs/frame_cost.md, "Kerr's law
+  // written out once").
+  // In space (Orbit Birth): in the band Orbit Radius and Orbit Spread lay round the main hole, or round the
+  // second by Around Second, evenly by area, in the main hole's equator (the plane across the swirl's axis)
+  // lifted off it by up to Orbit Thickness of its radius, plus the speed of the hole it orbits. It does not fly
+  // (its speed share is 0), keeps all its speed whatever Inertia says and feels no Orbital Force, so from then
+  // on gravity alone moves it: it precesses, plunges inside the last stable orbit, and round a pair it is
+  // shared, torn and passed between the two. Only with a pull to orbit in.
+  // On the sheet (Particles on Sheet): where sheetBorn puts it, in the equator of the main hole's spin along
+  // the sheet's normal (sheetSpin), at Sheet Orbit of that speed
+  void orbitBirth (float alpha, bool onSheet) {
+    vec3 from = vec3(0.0);
+    vec3 round = vec3(0.0);
+    float away = 0.0;
+    float pull = 0.0;
+    float light = 0.0;
+    vec3 spin = vec3(0.0);
+    // The mass it orbits, as the radius of the shadow a hole that heavy casts, in the unit the place is in
+    float mass = 0.0;
+    float scatter = 1.0;
+    vec3 centre = vec3(0.0);
+    vec3 carried = vec3(0.0);
+    if (onSheet) {
+      vec2 outward;
+      vec2 along;
+      away = sheetBorn(outward, along, scatter);
+      from = vec3(outward * away, 0.0);
+      round = vec3(along, 0.0);
+      light = lightIn(1.0 / max(s_holeRadius, 0.000001));
+      mass = s_holeMass;
+      pull = length(holePull(from.xy, vec2(0.0), mass, light));
+      spin = vec3(0.0, 0.0, sheetSpin(vec3(s_spinRight, -s_spinUp, -s_spinToward)));
+    } else {
+      bool second = s_companionRadius > 0.0 && ownSecond() < s_orbitSecond;
+      float shadow = second ? s_companionRadius : s_holeRadius;
+      float heavy = second ? shadow : shadow * s_holeMass;
+      float capture = second ? s_companionCapture : s_captureRadius;
+      float inner = max(s_orbitRadius - 0.5 * s_orbitSpread, 0.0);
+      float outer = max(s_orbitRadius + 0.5 * s_orbitSpread, inner);
+      float radii = sqrt(mix(inner * inner, outer * outer, chance()));
+      // CSS pixels at the hole's distance, held outside the capture
+      float dist = max(radii * shadow, capture * 1.05 + 0.5);
+      float angle = chance() * TWO_PI;
+      float lift = s_orbitThick * dist * (chance() + chance() - 1.0);
+      scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
+      float worldPerPixel = s_holeDepth / s_focal;
+      centre = second ? vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) : vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
+      carried = second ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
+      vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
+      vec3 first = normalize(cross(swirl, abs(swirl.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+      vec3 across = cross(swirl, first);
+      from = ((first * cos(angle) + across * sin(angle)) * dist - swirl * lift) * worldPerPixel;
+      // The orbit through its place, as far from the hole as it is lifted off the plane too, round the hole's
+      // spin as it stands in the scene
+      away = length(from);
+      mass = heavy * worldPerPixel;
+      round = normalize(cross(-from, swirl)) * s_orbitSense;
+      spin = second ? vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward) : vec3(s_spinRight, -s_spinUp, -s_spinToward);
+      pull = pullAt(away, mass, worldPerPixel);
+      light = lightIn(worldPerPixel);
+    }
     float size = length(spin);
     float push = dragAt(away, mass) * (1.0 + s_dragFalloff / 3.0);
-    float speed = orbitSpeed(offset, away, round, pullAt(away, mass, worldPerPixel), lightIn(worldPerPixel), size > 0.0 ? spin / size : vec3(0.0), size, mass / SHADOW_RADII, push) * scatter;
-    place = vec4(centre + offset, 0.0);
-    drift = vec4(round * speed + carried, alpha);
-    return true;
+    float speed = orbitSpeed(from, away, round, pull, light, size > 0.0 ? spin / size : vec3(0.0), size, mass / SHADOW_RADII, push);
+    if (onSheet) {
+      place = vec4(from.xy, 0.0, SHEET_PLACE);
+      drift = vec4(round.xy * (speed * s_sheetOrbit * scatter), 0.0, alpha);
+    } else {
+      place = vec4(centre + from, 0.0);
+      drift = vec4(round * (speed * scatter) + carried, alpha);
+    }
   }
 
   // Matter torn from a star (Tidal Radius): a share of the field, chosen afresh for each star, is set where
@@ -167,11 +219,10 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
     float share = 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0);
     // Made anew, it is the field's: no shape has a claim on it
     look = vec3(phase, 0.0, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
-    if (onSheet) {
-      sheetBirth(alpha);
+    if (onSheet || (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && s_gravityStrength > 0.0)) {
+      orbitBirth(alpha, onSheet);
       return;
     }
-    if (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && orbitBirth(alpha)) return;
     // It is born moving with the flight, the speed it keeps from then on at Inertia 1 (stepSpace)
     place = vec4(at, bornZ, share);
     drift = vec4(0.0, 0.0, -s_speed * share, alpha);

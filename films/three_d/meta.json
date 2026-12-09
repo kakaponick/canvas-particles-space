@@ -23,6 +23,12 @@
       "agent": "Claude Code (T3 subagent)",
       "at": "2026-12-08",
       "did": "Opens with 3D off along the flight, so 3D comes on at 5 s from the camera at rest with no jump"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 subagent)",
+      "at": "2026-12-09",
+      "did": "Spin Drag 5.4, the slider's top, where the stars' orbits swung at 12: the top is now where Kerr's turn of space reaches half a turn a frame at the nearest a horizon takes them"
     }
   ]
 }

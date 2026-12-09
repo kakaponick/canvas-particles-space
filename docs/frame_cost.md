@@ -1517,3 +1517,58 @@ node scripts/step_pair.mjs same <master's text of the past> --dist <this build> 
 node scripts/step_pair.mjs compile <a951333's text> <master's> <this> <the next change's, the sheet's Kerr> --rounds 3
 node scripts/step_pair.mjs compile <the same four texts of the past> --rounds 3
 ```
+
+## Matter on the sheet by Kerr's equatorial law (2026-12-09)
+
+Matter on the sheet round a spinning hole moves by Kerr's geodesic in the equator of the spin's part along the
+sheet's normal: `sheetFall` takes at each piece the turn that closes it (`kerrTurn`), the pull that closes it
+(`spunPull`) and the constants, clock, pull and turn that open the next, as the space loop does, over loops of
+the holes to a count the compiler is not told ("Kerr's law written out once"). Its birth finds the circle's
+speed through `orbitSpeed`, at the one call both births share (`orbitBirth`), and its heat and its light's
+climb read the last stable orbit and the lapse of that equator (`s_sheetLastOrbit`, `kerrLapse`). The text
+grew from 163 292 characters to 173 266 and `u_step` from 30 vec4 to 31.
+
+| The step, ms a step by the page's clock, median (least–most) | Master's text (`945f757`) | This build | This build of master's |
+|---|---|---|---|
+| The defaults, 24 000 particles, 122 steps | 3.70 (2.6–553.9) | 3.55 (2.4–5.8) | 0.959 |
+| Particles on Sheet 1, no spin, 123 steps | 2.6 (1.8–13.2) | 2.7 (1.9–7.3) | 1.038 |
+| Particles on Sheet 0.5, a second hole, no spin, 127 steps | 2.7 (1.8–4.6) | 3.0 (2.0–9.7) | 1.111 |
+| Particles on Sheet 1, Spin 0.9, Spin Tilt 0, 120 steps | 2.7 (2.0–17.5) | 2.5 (1.8–44.7) | 0.926 |
+| Particles on Sheet 1, Spin 0.998, Spin Tilt 0, 125 steps | 2.8 (2.2–11.4) | 2.8 (2.2–7.5) | 1.000 |
+| The flight round Spin 0.99, 126 steps | 3.0 (2.2–8.6) | 2.8 (2.1–5.3) | 0.933 |
+| A disc 0.2 to 3.0 radii out round Spin 0.9, 123 steps | 2.9 (2.1–11.4) | 2.8 (2.0–6.9) | 0.966 |
+
+- **With no spin the law is master's**: the same bytes where nothing lives on the sheet (67.3 M floats at the
+  defaults, 69.6 M round Spin 0.99, and the past's text 67.9 M round Spin 0.99), and on the sheet with no spin
+  the bytes of the last digit alone, at most 4.8e-7 apart (9 821 of 67.9 M floats, 27 774 of 70.1 M with a
+  second hole, and the past's 13 671 of 67.3 M): its birth's inner edge is now the last stable orbit it is
+  handed, divided at run time, where master's divided a constant the compiler folded. A disc in space round
+  Spin 0.9 differs in 2 158 of 67.9 M floats, 1.4e-4 at most of a speed of 36: the one call of the births'
+  secant is rounded otherwise. Master's text ran on this build's numbers (its `u_step` block put in,
+  `s_sheetLastOrbit` and `s_companionSheetLastOrbit` read by none of it).
+- **Round a spinning hole** a piece of the sheet's fall takes Kerr's constants, two pulls, two turns and a clock
+  where master's took Schwarzschild's pull, and matter Kerr's law keeps nearer the hole takes more pieces; the
+  step's time showed no difference that holds: 0.926 of master's at Spin 0.9 and 1.000 at 0.998 here, 1.037
+  and 1.091 in a run against `35ebc31`'s text before it, all of the field on the sheet.
+- **Its text** is a second copy of Kerr's leapfrog beside the space loop's: 5 563 instruction slots against
+  5 231 for the text before it (FXC, counted as in "Kerr's law written out once"; 5 588 before that, on
+  `35ebc31`). FXC alone compiled it slower than the text before it in each of three rounds in turn (18.9 to
+  29.5 s against 10.1 to 23.4). Chrome's cold compile of the step, which the page waits for, shows no
+  difference that every round does, in two runs of the texts in turn: 15.6, 11.5 and 11.1 s against 9.6, 12.7
+  and 11.5 for the text before it; then 16.4, 12.7, 13.4 and 9.8 against 13.2, 18.1, 11.6 and 8.5 for it and
+  11.4, 11.4, 15.7 and 8.4 for the same text again (medians 13.0, 12.4 and 11.4). The step of the newborn's
+  past, which nothing waits for, compiles longer in every round of both runs: 54.8, 148.1 and 96.7 s against
+  42.5, 63.4 and 84.9; then 88.7, 60.4, 74.4 and 46.1 against 62.1, 49.2, 61.4 and 44.4, and 53.2, 42.8, 53.8
+  and 38.0 for the same text again (medians 67.4, 55.3 and 48.0), a fifth to two fifths longer.
+- **Folded into one loop of passes**, so that each of Kerr's functions stood once in its text, the fall counted
+  5 695 slots against 5 702 (on `cf64860`) and compiled slower than the plain fall in each of three rounds of
+  FXC (21.8 to 34.4 s against 18.9 to 29.5): a call written twice at two kicks is not what the compiler pays
+  for, and the fall keeps its plain three loops.
+
+```
+node scripts/step_pair.mjs same <master's text, 945f757, this block of u_step> --dist <this build> --set '{}' --set '{"gridRide":1}' --set '{"gridRide":0.5,"companionSize":4}' --set '{"gridRide":1,"blackHoleSpin":0.9,"spinTilt":0}' --set '{"gridRide":1,"blackHoleSpin":0.998,"spinTilt":0}' --set '{"blackHoleSpin":0.99}' --set '<the disc 0.2 to 3.0 radii out round Spin 0.9>'
+node scripts/step_pair.mjs same <master's text of the past, the same block> --dist <this build> --set '{"blackHoleSpin":0.99}' --set '{"gridRide":1}'
+node scripts/step_pair.mjs compile <a951333's text> <master's> <the change before> <this> --rounds 3
+node scripts/step_pair.mjs compile <the change before> <this> <the change before again> --rounds 4
+node scripts/step_pair.mjs compile <the same three texts of the past> --rounds 4
+```

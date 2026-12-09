@@ -103,7 +103,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // (special relativity): the far camera's time passes sqrt(1 + u^2) times its own, so a speed u by its own
     // clock carries it u / sqrt(1 + u^2) of light's way a frame, never as far; ownClock says the same within
     // a reach. So at Far Clock 1 no particle outruns light, whatever Base Speed asks.
-    // Round a hole that spins the law is Kerr's geodesic (step_laws.ts, kerr_orbit.ts): in the time s, ds =
+    // Round a hole that spins the law is Kerr's geodesic (step_kerr.ts, kerr_orbit.ts): in the time s, ds =
     // (r^2 / Sigma) dtau, the speed kept moves the place straight, the hole pulls along its radius and along its
     // axis, and turns the place and the speed kept together about its axis, a transport that is no force and
     // gives nothing angular momentum to keep. All three ask the body's constants (kerrHeld), which a piece holds

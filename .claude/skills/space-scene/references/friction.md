@@ -194,6 +194,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### Kerr's circle near a fast spin set going below its speed (2026-12-09)
+- Wanted / got: matter on the sheet set going on Kerr's circles round a hole of spin 0.998, to hold the
+  sheet's law to them; the circle 0.742 r_s out sank toward the hole frame after frame while its energy and
+  angular momentum held, and at Far Clock 1 the horizon took it.
+- Cause: `circleSpeed` (kerr_orbit.ts) and its twin `kerrCircle` (step_kerr.ts) hold the root under their
+  speed at a tenth of r^1.5, "inside the photon orbit", but at 0.998 that floor reaches out to 0.78 r_s, past
+  the photon orbit going with the spin (0.54 r_s) and the last stable orbit (0.62 r_s): circles between are
+  given 0.5 to 0.9 of their speed (0.904 c at 0.742 r_s, where nature's is 0.995 c). The step reads it only
+  as the first guess of the birth's secant (`orbitSpeed`), which the secant then solves.
+- Now: a law takes nature's circle in its closed form (`circleOf` in scripts/laws/sheet_matter.mjs). Still
+  missing: the floor where the comment puts it, at the photon orbit's root, in both twins together (the
+  mirror row `kerrCircle` holds them to each other, not to nature).
+- Where: `circleSpeed` in `src/lib/kerr_orbit.ts`, `kerrCircle` in `src/lib/step_kerr.ts`.
+
 ### A closed form held against the step at its own pieces (2026-12-09)
 - Wanted / got: the field E13's fall places (`newborn_fall.ts`) beside the whole past on a model of the step
   in Node, at Far Clock 1 and Pull Falloff 2 in a short column: the band of 5 to 10 r_s read 544 particles
@@ -458,6 +472,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A circle's rate on the card read off one line in twenty (2026-12-09)
+- Wanted / got: how fast Kerr's circle on the sheet goes round on the card, at Far Clock 0 and 1, from
+  `lab.mjs step --sheet --records ... --every 20` (and `--every 40`); the angles of its lines said 1.2 and 1.5
+  degrees a step, eight to sixteen times short of Kerr's rates and faster by the far camera's clock than by
+  the body's own, which nature has the other way round.
+- Cause: the circle goes round 19.2 degrees a step by its own clock and 10.5 by a far camera's, more than a
+  turn between two lines, and an angle read off a place is the angle modulo a turn.
+- Now: read a line every step, or unwrap each line's angle by the rate the law expects (as the law
+  `circleRun` in scripts/laws/sheet_matter.mjs does), before a rate is taken from `lab.mjs step`. Still
+  missing: `lab.mjs step` printing the angle each particle has turned about the hole since its first line.
+- Where: `scripts/lab.mjs` (`step`), `scripts/lab/step.js`.
+
 ### The main thread's arithmetic checked through the card's floats (2026-12-09)
 - Wanted / got: each newborn E13's fall places, held against a direct quadrature of its fall; read off the
   records the scene sends the card, the time since each one's birth came within 3.4 roundings of its place
@@ -482,9 +508,12 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   through `WEBGL_debug_shaders` (Chrome with `--enable-privileged-webgl-extensions`), its three placeholders
   for the link (`@@ VERTEX ATTRIBUTES @@`, `@@ VERTEX OUTPUT @@`, `@@ MAIN PROLOGUE @@`) filled with the
   step's record, then `D3DCompile` of Chrome's own `d3dcompiler_47.dll`, `vs_5_0`, flags `0xC000` and
-  `ANGLE_ENABLE_LOOP_FLATTEN`, as ANGLE calls it, and its disassembly's "instruction slots used": 4 865 before
-  E5, 5 723 after it, and each variant's own count, which named the copies the seconds could not. A loop the
-  compiler unrolls is the copy to look for.
+  `ANGLE_ENABLE_LOOP_FLATTEN`, as ANGLE calls it, and its disassembly's "instruction slots used": 4 865
+  before E5, 5 723 after it, and each variant's own count, which named the copies the seconds could not. A
+  loop the compiler unrolls is the copy to look for; two calls of one function at two kicks of a piece are
+  not: the sheet's fall with its three kicks folded into one loop of passes, so that each of Kerr's functions
+  stood once in its text, counted 5 695 slots against 5 702 and compiled slower than the plain fall in each
+  of three rounds of FXC in turn (21.8 to 34.4 s against 18.9 to 29.5).
   Still missing: that as a command of `step_pair.mjs` or `lab.mjs`; throwaway scripts in the temp folder
   did it here.
 - Where: `scripts/step_pair.mjs` (`compile`), `docs/frame_cost.md`, "Kerr's law written out once".

@@ -1,11 +1,12 @@
 // Motion: the laws the step's loops push a particle by (field_step.ts joins them; stepSpace and stepSheet
 // call them). Newton's pull of a hole and how it falls with distance, the speed of light that
 // follows from it, relativity's term, a circular orbit's speed, the rate of a body's own clock, Kerr's law
-// round a hole that spins (its constants, its pull, its turn of space, its clocks), where a move meets a
-// horizon, Inertia and the push a change of the flight gives; then Expansion, space growing between the
-// flight's matter.
+// round a hole that spins (its constants and its turn of space here, its pull, its turn of a body and its
+// clocks in step_kerr.ts, whose text LAWS_GLSL joins where it stands), where a move meets a horizon, Inertia
+// and the push a change of the flight gives; then Expansion, space growing between the flight's matter.
 // Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
+import { KERR_GLSL } from './step_kerr'
 import { LAST_ORBIT, LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
@@ -173,143 +174,7 @@ ${HOLE_GLSL}
     return lapse / sqrt(max(energySq(from, dist, shadow, velocity, light), 0.000001));
   }
 
-  // Kerr's law goes on (HOLE_GLSL holds its horizon, its turn of space and a body's constants, kerrHeld).
-  // Kerr's pull on a body "at" from the hole with the constants "held", as shares of Newton's G M / r^2:
-  // x the part along the radius beyond Newton's own with the spin squared or none (Relativity's), y the part
-  // along the radius that changes sign with the spin, the push the turning of space gives what goes round
-  // with it or against it (Frame Drag's), z the part along the axis, toward the equator for what is bound.
-  // The pull is -(G M / r^2) ((1 + x + y) at / r + z axis)
-  vec3 kerrPull (vec3 at, vec3 axis, float spin, vec4 held) {
-    float a = 0.5 * spin;
-    float a2 = a * a;
-    float placed = length(at);
-    float r = max(placed, LEAST_CAPTURE * kerrHorizon(spin));
-    float r2 = r * r;
-    float cosTheta = dot(at, axis) / placed;
-    float bound = 1.0 - held.x * held.x;
-    float odd = -2.0 * a * held.x * held.y;
-    return vec3(
-      3.0 * (held.z - odd) / r2 - 4.0 * a2 * held.w / (r2 * r) - 2.0 * a2 * bound * (1.0 + 2.0 * cosTheta * cosTheta) / r,
-      3.0 * odd / r2,
-      2.0 * a2 * bound * cosTheta / r
-    );
-  }
-
-  // How fast the hole turns a body "at" from it with the constants "held" round its axis, radians for each
-  // r_s / c of s: x the turn of space itself, the frame that does not turn against space carried round at
-  // omega for the time it keeps (Frame Drag's), y the rest of the hole's turn of its place (Relativity's)
-  vec2 kerrTurn (vec3 at, vec3 axis, float spin, vec4 held) {
-    float a = 0.5 * spin;
-    float placed = length(at);
-    float r = max(placed, LEAST_CAPTURE * kerrHorizon(spin));
-    float delta = r * r - r + a * a;
-    float space = a * (held.x - spaceTurn(r, dot(at, axis) / placed, spin) * held.y) / (r * delta);
-    return vec2(space, a * (r * held.x - a * held.y) / (r * r * delta) - space);
-  }
-
-  // The pace of the clocks a body "at" from the hole with the constants "held" is moved by: x its own
-  // against a far camera's, dtau / dt = Sigma Delta / (A E - 2 G M a r L), (1 - r_s / r) / E at no spin
-  // (ownClock), and y its own against s, dtau / ds = Sigma / r^2
-  vec2 kerrClock (vec3 at, vec3 axis, float spin, vec4 held) {
-    float a = 0.5 * spin;
-    float a2 = a * a;
-    float placed = length(at);
-    float r = max(placed, LEAST_CAPTURE * kerrHorizon(spin));
-    float r2 = r * r;
-    float up = dot(at, axis) / placed;
-    float cosSq = up * up;
-    float sigma = r2 + a2 * cosSq;
-    float delta = r2 - r + a2;
-    float big = (r2 + a2) * (r2 + a2) - a2 * delta * (1.0 - cosSq);
-    return vec2(sigma * delta / (big * held.x - a * r * held.y), sigma / r2);
-  }
-
-  // The square of the rate of a clock that does not turn against space "r" from a hole of this spin and
-  // "cosTheta" from its axis, against a far camera's: alpha^2 = Sigma Delta / A, 1 - r_s / r at no spin. Its
-  // light climbs out of the well by alpha. 0 at the horizon and inside it
-  float kerrLapse (float r, float cosTheta, float spin) {
-    float a = 0.5 * spin;
-    float a2 = a * a;
-    float r2 = r * r;
-    float cosSq = cosTheta * cosTheta;
-    float delta = r2 - r + a2;
-    return max((r2 + a2 * cosSq) * delta / ((r2 + a2) * (r2 + a2) - a2 * delta * (1.0 - cosSq)), 0.0);
-  }
-
-  // The speed round the hole a body on a circular orbit "r" out in the equator keeps (w's part round the
-  // axis, L / r, in the speed of light), round a hole of this spin (negative: going against its turn):
-  // sqrt(G M / (r - 3 G M)) at no spin. Inside the photon orbit, the speed of one a tenth of the way out
-  float kerrCircle (float r, float spin) {
-    float a = 0.5 * spin;
-    float root = sqrt(0.5);
-    float rootR = sqrt(r);
-    float free = max(r * rootR - 1.5 * rootR + 2.0 * a * root, 0.1 * r * rootR);
-    return root * (r * r - 2.0 * a * root * rootR + a * a) / (pow(r, 1.75) * sqrt(free));
-  }
-
-  // Frame Drag's share of a spinning hole's turn of space "away" from it, its shadow "shadow" across: Frame
-  // Drag itself, steepened by Drag Falloff powers of the distance (0 is nature's), held at the Schwarzschild
-  // radius
-  float dragAt (float away, float shadow) {
-    return s_dragFalloff == 0.0 ? s_frameDrag : s_frameDrag * pow(shadow / max(away, shadow / SHADOW_RADII), s_dragFalloff);
-  }
-
-  // The pull a hole spinning at "spin" about the unit "axis" gives a body "from" it, "away" long, with the
-  // constants "held", Newton's pull there per unit of distance being "newton" (pullAt over the distance) and
-  // its Schwarzschild radius "schwarzschild": Kerr's (kerrPull), Relativity's share of its part along the
-  // radius that does not change sign with the spin and of its part along the axis, and "push" of the part that
-  // does, the push the turning of space gives what moves through it: Frame Drag's share (dragAt), a third of
-  // Drag Falloff more, as a turn that falls one power faster pushes, or 0 for what keeps no speed
-  vec3 spunPull (vec3 from, float away, vec3 axis, float spin, vec4 held, float schwarzschild, float push, float newton) {
-    vec3 spun = kerrPull(from / schwarzschild, axis, spin, held);
-    return -(from * (1.0 + s_relativity * spun.x + push * spun.y) + axis * (away * s_relativity * spun.z)) * newton;
-  }
-
-  // How far the pull along the radius misses holding a body at its distance: the square of "speed", its
-  // speed along the unit "round" across the radius, less what the pull (spunPull) gives along the radius
-  // times the distance. 0 on a circle, or round a spinning hole off its equator on a spherical orbit
-  float orbitMiss (vec3 from, float away, vec3 round, float speed, float light, vec3 axis, float spin, float schwarzschild, float push, float newton) {
-    vec4 held = kerrHeld(from / schwarzschild, round * (speed / light), axis, spin);
-    return speed * speed + dot(spunPull(from, away, axis, spin, held, schwarzschild, push, newton), from);
-  }
-
-  // The speed matter born in orbit starts at, "from" a hole and "away" from it, going round along the unit
-  // "round" across the radius, where Newton's pull is "pull": the speed the pull the step pushes by holds at
-  // that distance (|w|^2 = -pull . from). Round a hole that does not spin that is circularSpeed. Round a hole
-  // spinning at "spin" about "axis", whose Schwarzschild radius is "schwarzschild" and Frame Drag's push
-  // "push", it is Kerr's circle in the equator, and off it the spherical orbit through that place (R = R' = 0,
-  // Carter's radial function and its slope): the speed's own constants take part in the pull, so it is found
-  // by the secant method from Kerr's circle in the equator for the spin as the orbit's plane has it
-  // (kerrCircle), a few percent off at most, which four rounds bring to what a float holds. Held within half
-  // and twice that, where the pull holds nothing on a circle (inside the photon orbit, or a Frame Drag so
-  // strong its push outweighs the pull). The miss is worked out at one call, the guess's in the loop's first
-  // pass: a card's compiler writes a function out again at each of its calls, and the guess's own call
-  // before the loop wrote Kerr's law out a second time (docs/frame_cost.md, "Kerr's law written out once")
-  float orbitSpeed (vec3 from, float away, vec3 round, float pull, float light, vec3 axis, float spin, float schwarzschild, float push) {
-    float speed = circularSpeed(away, pull, light);
-    if (spin == 0.0 || light <= 0.0) return speed;
-    float r = away / schwarzschild;
-    float newton = pull / away;
-    float guess = speed + s_relativity * light * (kerrCircle(r, spin * dot(axis, cross(from, round)) / away) - kerrCircle(r, 0.0));
-    float before = guess;
-    float missBefore = 0.0;
-    float now = guess;
-    for (int i = 0; i <= 4; i++) {
-      float miss = orbitMiss(from, away, round, now, light, axis, spin, schwarzschild, push, newton);
-      if (i == 0) {
-        missBefore = miss;
-        now = guess * 1.01;
-        continue;
-      }
-      if (miss == missBefore) break;
-      float next = clamp(now - miss * (now - before) / (miss - missBefore), 0.5 * guess, 2.0 * guess);
-      before = now;
-      missBefore = miss;
-      now = next;
-    }
-    return now;
-  }
-
+${KERR_GLSL}
   // "v" turned by "angle" about the unit vector "axis"
   vec3 turnAbout (vec3 v, vec3 axis, float angle) {
     float c = cos(angle);
