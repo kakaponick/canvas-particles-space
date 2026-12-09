@@ -88,7 +88,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
 | A planet's mass | `planetMass` 0: beside a hole its own size a planet weighs nothing (the Earth a billionth), so it bends no light, pulls nothing and dents no sheet | `planetMass` above 0, 1 by default: the hole's own mass under the map, a body as compact as a neutron star, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
-| A neutron star's face | a black body at the heat its crust has under its dipole (`neutronHeat`, `neutronCaps`, `neutronTilt`); `neutronBend` 1: its own gravity bends and reddens the light of its face, and more than half of it is seen; `neutronShade` 0.6, an atmosphere's limb; `neutronDoppler` 1 | `neutronBend` 0, a flat ball |
+| A neutron star's face | a black body at the heat its crust has under its field (`neutronHeat`, `neutronCaps`, `neutronTilt`; a twist's, `neutronTwist`, too); `neutronBend` 1: its own gravity bends and reddens the light of its face, and more than half of it is seen; `neutronShade` 0.6, an atmosphere's limb; `neutronDoppler` 1 | `neutronBend` 0, a flat ball |
 
 The default field stands on nature's values (as in the `Nature` preset): `threeD`, `gravityInertia` 1,
 `gravityFalloff` 2, `orbitalStrength` 0, `gravityReach` 2 100 and a flight. It shows what gravity does to a stream of matter flying past a hole: the
@@ -823,11 +823,11 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 | What you want | Knobs |
 |---|---|
 | A neutron star drawn where the hole stands, and the radius its surface is seen at (which the sheet's well and the capture of matter follow too) | `neutronStar`, `neutronSurface` |
-| The heat of its crust under its dipole: its magnetic poles' heat in kelvin, how much hotter they are than its magnetic equator, the magnetic axis's angle from the spin's | `neutronHeat`, `neutronCaps`, `neutronTilt` |
+| The heat of its crust under its field: its magnetic poles' heat in kelvin, how much hotter they are than its magnetic equator, the magnetic axis's angle from the spin's | `neutronHeat`, `neutronCaps`, `neutronTilt` |
 | A magnetar's hot spot round its magnetic north pole: its heat in kelvin (0 none) and its size | `neutronSpot`, `neutronSpotSize` |
 | How fast it turns about its spin's axis (`spinTilt`, `spinAxis`), turns a second | `neutronTurn` |
 | How its light leaves it: its own gravity bending and reddening it (1 nature's), the limb's darkening (60% nature's), the turn's Doppler shift (1 nature's, its speed from `blackHoleSpin`) | `neutronBend`, `neutronShade`, `neutronDoppler` |
-| Its dipole's loops (Sheet Marks' `fieldLines`, which a star draws by default): the field at its pole in powers of ten of gauss, a magnetar's twist of its loops, their faint light where the field resonates with the surface's light, and that light's width | `neutronField`, `neutronTwist`, `neutronLoopLight`, `neutronLoopWidth` |
+| Its dipole's loops (Sheet Marks' `fieldLines`, which a star draws by default): the field at its pole in powers of ten of gauss, a magnetar's twist of its field (its loops, and its caps' heat with or without them), their faint light where the field resonates with the surface's light, and that light's width | `neutronField`, `neutronTwist`, `neutronLoopLight`, `neutronLoopWidth` |
 
 - `neutronStar` above 0 draws the star in the composite pass at the hole: a ball whose rim is seen
   `neutronSurface` shadow radii out (the shadow's own size below 1), its surface as physics gives it. It
@@ -839,13 +839,14 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   primaries). From some 100 000 K up the colour is one blue white and a hotter place is only brighter, as
   its heat: so `neutronHeat` changes the colour only below that (4000 K orange, 6500 K white, 20 000 K
   pale blue), and above it the heat's ratios across the face are what shows.
-- The heat (`docs/scene.md`, "Its surface is as hot as its dipole lets heat out"): heat leaves the crust
+- The heat (`docs/scene.md`, "Its surface is as hot as its field lets heat out"): heat leaves the crust
   along the field, so the magnetic poles are hot caps and the magnetic equator `neutronCaps` times cooler
   (Greenstein and Hartke; 2 by default, a field of 10^12 to 10^13 gauss; a magnetar's more). Above 100 000 K
   the caps are that many times brighter: 2 is a soft cap, 4 a bright one on a dim star. The caps stand
   `neutronTilt` degrees from the spin's axis, so they sweep round it as the star turns and the star brightens
   and dims as a pulsar pulses: 0 keeps them on the axis, steady; 30 to 60 pulses; 90 lays them on the
-  equator.
+  equator. A twist (`neutronTwist`, below) widens them, field lines drawn or not: the swollen field stands
+  nearer upright at the surface.
 - `neutronSpot` (kelvin, 0 none) heats a spot round the magnetic north pole, whole to half `neutronSpotSize`
   degrees, gone at it: the footprint of a magnetar's twisted currents (3 to 8 million K, a few kilometres:
   12 degrees, the default size, is some 2.5 km on a star of 12). Five times the pole's heat is a white spot
@@ -899,7 +900,16 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   moves a loop of reach 10 to leave the star at 21 degrees from the pole instead of 16). A star holds
   no more than about a radian: 1.13 at Star Surface 6, 0.94 near 1.17, 1.06 at 1; past it the field is
   drawn at its largest (no static field holds more). For the most twisted look of a star, set
-  `neutronTwist` to the slider's top. The loops wait for the table the page fetches (a frame or two).
+  `neutronTwist` to the slider's top. The loops wait for the table the page fetches (a frame or two), and
+  the caps keep the untwisted dipole's heat till it comes. The twist moves the caps' heat too, with no
+  lines drawn: the field leaves the surface nearer upright, so the caps widen (round Star Surface 1.6's
+  star at its largest twist the heat is halfway, in T^4, between the pole's and the equator's 67 degrees
+  from the pole instead of 62, 60 degrees out 6% hotter); the poles and the magnetic equator keep theirs.
+  A still shows it only with `fieldLines` 0 and `neutronLoopLight` 0 (at a twist Loop Light's shells cross
+  the face and ring its rim, so a face found by its bright pixels reads larger and darker) and the star a
+  quarter of the frame or more (`blackHoleSize` 14 at `neutronSurface` 1.6): twist 0 against the top,
+  compared pixel by pixel in linear light at `neutronCaps` 4, leaves 84% of the face brighter, its median
+  ×1.054 and the edges of the band between the caps ×1.085.
 - `neutronLoopLight` above 0, with a twist, draws each shell again wide (`neutronLoopWidth` pixels) and soft
   in the surface's own colour, as bright as the twist the field holds, where its field is the one whose
   electrons resonate with the surface's light there (resonant cyclotron scattering; the light loses

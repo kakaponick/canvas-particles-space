@@ -59,7 +59,10 @@ export const TEXTURE_UNITS = {
   gasMeans: 21,
   gasSums: 22,
   // The jets' table (jet_table.ts), a kind's sigma and gas speed at each spin, which the step reads
-  jetField: 23
+  jetField: 23,
+  // How far a neutron star's field leans from the normal at its surface, which the composite's star reads
+  // for its heat (star_surface.ts)
+  neutronLean: 24
 } as const
 
 export type TextureUnit = keyof typeof TEXTURE_UNITS

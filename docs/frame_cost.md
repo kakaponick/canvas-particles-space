@@ -924,3 +924,49 @@ node scripts/step_pair.mjs same <master's text> --set '{"numParticles":24000}' -
 node scripts/step_pair.mjs same <this text, the sheet's push forced on> --set '{"numParticles":24000,"gridRide":0.5,"blackHoleSpin":0.9}' --set '{"numParticles":200000,"gridRide":0.5,"blackHoleSpin":0.9}'
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
 ```
+
+## A neutron star's caps from its twisted field (2026-12-09)
+
+The heat of a star's face leans its field as the twisted field stands at the surface (`docs/scene.md`, "Its
+surface is as hot as its field lets heat out"): the star's variant of the composite (`NEUTRON_STAR`) reads the
+lean off a table of 128 cells (`u_neutronLean`, unit 24, 128 × 1 texels of two 32-bit floats, read with no
+filter at a texel's middle and interpolated by hand), where it worked the untwisted dipole's out of one number
+a star: one texel and a few operations a pixel of the face. The card was the machine's integrated one (AMD
+Radeon(TM) Graphics, Chrome on ANGLE's D3D11), whose clock answers no query: the composite by reading back,
+microseconds a draw at 1920×1080, master (`904c171`) and this build in turn within one turn of the machine,
+Black Hole Size 31 and Star Surface 1.6, the ring off, Field Twist 0.5.
+
+| The scene | Master, each run | This build, each run |
+|---|---|---|
+| A star as large as the frame, Field Twist 0.5, four pairs | 2487.6, 2729.2, 2299.3, 2388.7 (median 2438.2) | 3044.0, 2405.3, 2299.6, 2331.5 (median 2368.4) |
+
+- **The table costs the face's pixels nothing the card tells**: this build's median 70 microseconds under
+  master's, the pairs +556, −324, +0.3 and −57; the one pair that reads dearer holds this build's first run,
+  the slowest of the eight at 27 frames a second.
+- **The main thread** refills the table when the star's depth or twist moves (`updateStarLean`: the star's own
+  field from the magnetosphere's table, `fillTwisted`, then the lean at 129 cosines, `fillSurfaceLean`), so a
+  film that moves Field Twist refills it each frame: 16.6, 21.6 and 16.8 microseconds a frame (the median of
+  five rounds of 600 frames from 0 to 0.96 rad round a star 0.284 deep, Node 24 on the development machine,
+  its other agents running), nothing while the twist holds. The heap grew 49 bytes a frame there, a few
+  numbers the engine boxes at the calls, and the young heap was collected no time in 3000 frames.
+- **The table's interpolation was compiled and thrown away again**: `foldWeights` added the weight of a node
+  before the first at `w[-first]`, an index of -0 wherever the first node is 0, which the engine takes for no
+  integer; at every film's low twists it threw the function's compiled code away and boxed every number till
+  it compiled it again. With the index written as a number (and `fillTwisted` reading the star's largest twist
+  from the depth's weights it already has), laying a magnetar's four shells grew the heap 138 bytes a frame
+  where master's grew 644 and 642 (its first run collected once), in the same time within the runs' spread
+  (master's 130.9, 140.3 and 138.4 microseconds a frame, this build's 130.0, 137.3 and 135.0, in turn). The
+  numbers are the same: the same element of the weights, and `pnpm test` prints every number of its laws as
+  before.
+- **The cold compile**: `lab.mjs shaders` built the star's variant in 36.1 s and with the traced disc beside it
+  in 44.4 s, against 43.4 s for the traced disc's and 29.8 s for the composite, all 24 programs building.
+  Master's was not built beside it: other agents' measurements held the machine, and this run's turn came
+  after 18 minutes. As a share of the traced disc's, which this change does not touch, the star's variant took
+  0.83 (0.79 in an earlier run of this build), where the row of 08.12 above read 0.85.
+
+```
+node scripts/bench.mjs passes <master> <this build> <master> <this build> <master> <this build> <master> <this build> --readback 8 --set '{"neutronStar":1,"neutronSurface":1.6,"blackHoleSize":31,"ringEnabled":false,"neutronTwist":0.5}'
+node scripts/magnetosphere/lay_bench.mjs <master checkout>
+node scripts/magnetosphere/lay_bench.mjs
+node scripts/lab.mjs shaders
+```

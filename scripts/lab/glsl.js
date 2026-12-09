@@ -13,7 +13,7 @@ import { cutFunction, words } from '../mirrors/cut.mjs'
  * `read(values)` sets the inputs (an object by name) and returns the numbers as a Float32Array;
  * `uniform(name, numbers)` sets a uniform of the cut text, and `uniform(name, table)` a sampler's texture
  * (a table of scripts/mirrors/glsl_run.mjs: filtered linearly, clamped at its edges, as half floats where
- * it says so). Throws the driver's words when it does not build.
+ * it says so, a 3D sampler's in its layers). Throws the driver's words when it does not build.
  */
 export function floatProgram (gl, source, { function: name, inputs, run, gives }) {
   const cut = cutFunction(source, name, [...words(run), ...gives.flatMap(words)])
@@ -98,25 +98,33 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     return numbers
   }
 
-  // A sampler's table as a texture of its own unit, sent once
+  // A sampler's table as a texture of its own unit, kept by the sampler's name and sent again only when the
+  // sampler is handed another table. Not by its location: getUniformLocation makes a new one at every call,
+  // so each read took a unit of its own, and past the card's last unit read the table of the last it bound
   const tables = new Map()
   const FORMATS = [null, ['RED', 'R16F', 'R32F'], ['RG', 'RG16F', 'RG32F'], ['RGB', 'RGB16F', 'RGB32F'], ['RGBA', 'RGBA16F', 'RGBA32F']]
-  function sampler (location, given) {
-    let held = tables.get(location)
+  function sampler (samplerName, location, given) {
+    let held = tables.get(samplerName)
     if (!held) {
       held = { unit: tables.size + 1, texture: gl.createTexture(), given: null }
-      tables.set(location, held)
+      tables.set(samplerName, held)
     }
     if (held.given !== given) {
       if (!given.half) gl.getExtension('OES_texture_float_linear')
       const [format, half, full] = FORMATS[given.channels]
+      // A table of layers (`depth`, glsl_run.mjs) is a 3D sampler's, its layers one after another as
+      // texImage3D takes them
+      const target = given.depth > 0 ? gl.TEXTURE_3D : gl.TEXTURE_2D
       gl.activeTexture(gl.TEXTURE0 + held.unit)
-      gl.bindTexture(gl.TEXTURE_2D, held.texture)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl[given.half ? half : full], given.width, given.height, 0, gl[format], gl.FLOAT, Float32Array.from(given.data))
+      gl.bindTexture(target, held.texture)
+      gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      if (given.depth > 0) gl.texParameteri(target, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      const data = Float32Array.from(given.data)
+      if (given.depth > 0) gl.texImage3D(target, 0, gl[given.half ? half : full], given.width, given.height, given.depth, 0, gl[format], gl.FLOAT, data)
+      else gl.texImage2D(target, 0, gl[given.half ? half : full], given.width, given.height, 0, gl[format], gl.FLOAT, data)
       gl.activeTexture(gl.TEXTURE0)
       held.given = given
     }
@@ -129,7 +137,7 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     gl.useProgram(program)
     const location = gl.getUniformLocation(program, uniformName)
     if (!location) throw new Error(`${name}, cut out, reads no uniform ${uniformName}`)
-    if (numbers && numbers.table) return sampler(location, numbers)
+    if (numbers && numbers.table) return sampler(uniformName, location, numbers)
     const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS)
     let type = gl.FLOAT
     let array = false

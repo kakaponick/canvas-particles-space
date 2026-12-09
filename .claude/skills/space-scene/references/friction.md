@@ -181,8 +181,11 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   hot loop's body is written out in its function; `Math.hypot` of three takes their list too. Count the
   young heap's collections over the frames with a `PerformanceObserver` of `gc` entries (`kind`
   `NODE_PERFORMANCE_GC_MINOR`), the frames inside a function: `scripts/magnetosphere/lay_bench.mjs` does.
-  Still missing: that habit in CLAUDE.md's "The per-frame path allocates nothing", and a check of it in
-  `pnpm test`.
+  A function the engine compiles and throws away again boxes every number while it waits: `node
+  --trace-deopt` names it and why. An index of -0 was one (`w[-first]` with `first` 0 in `foldWeights`,
+  "not unsigned int32" at every film's low twists, some 700 bytes a call of `fillTwisted`, 2026-12-09):
+  an index is never a negated number. Still missing: that habit in CLAUDE.md's "The per-frame path
+  allocates nothing", and a check of it in `pnpm test`.
 - Where: `src/lib/magnetosphere.ts`, `layDipoleLoop` in `src/lib/sheet_marks.ts`.
 
 ### A law of birth given to the card's rebirth alone (2026-12-08)

@@ -1,5 +1,6 @@
 // A neutron star's twisted magnetosphere: the field outside the star where its currents twist its dipole, as
-// nature's law gives it, and the loops of it Field Lines and Loop Light draw (layDipoleLoop in sheet_marks.ts).
+// nature's law gives it, the loops of it Field Lines and Loop Light draw (layDipoleLoop in sheet_marks.ts), and
+// the angle it stands at to the star's surface, which the caps' heat goes by (fillSurfaceLean, star_surface.ts).
 //
 // The law. Outside the star the field is force-free and axisymmetric about the magnetic axis, in the star's own
 // curved space (Schwarzschild's metric, alpha^2 = 1 - r_s / r): the Grad-Shafranov equation of Kojima (2017),
@@ -31,9 +32,12 @@
 // closed form (fillDipole).
 //
 // A frame that moves the twist fills one field (fillTwisted: 4 x 4 nodes) and traces each shell's loop through
-// it (traceLoop: Newton's method in w for each point, a few reads of eight modes): nothing is allocated.
+// it (traceLoop: Newton's method in w for each point, a few reads of eight modes): nothing is allocated. It
+// also fills the star's own field and from it the field's lean at the surface (updateStarLean), whose slope in
+// u there it reads through the table's last five nodes: the angle the heat goes by is the solver's within
+// 1e-4 rad between the table's nodes (scripts/laws/field.mjs).
 
-import { dipoleRadial } from './star_surface'
+import { LEAN_CELLS, dipoleLean, dipoleRadial, type StarLean } from './star_surface'
 
 // The table's shape: its modes (odd l = 1 .. 2 MODES - 1) and its intervals of w. build.mjs writes this shape;
 // the table's header carries it, and readMagnetosphere refuses another
@@ -131,9 +135,12 @@ function foldWeights (x: number, count: number, w: Float64Array) {
     const node = i - 1 + j
     const weight = raw[j]
     if (node < 0) {
-      w[-first] += 3 * weight
-      w[1 - first] -= 3 * weight
-      w[2 - first] += weight
+      // A node before the first stands only where the first is node 0. Its places are written as numbers:
+      // -first is -0 there, an index the engine takes for no integer, so it threw the function's compiled
+      // code away at each such read and boxed every number of the next calls till it compiled it again
+      w[0] += 3 * weight
+      w[1] -= 3 * weight
+      w[2] += weight
     } else if (node > count - 1) {
       w[count - 1 - first] += 3 * weight
       w[count - 2 - first] -= 3 * weight
@@ -161,11 +168,14 @@ export function largestTwist (table: Magnetosphere, depth: number) {
  */
 export function fillTwisted (field: MagnetoField, table: Magnetosphere, depth: number, twist: number) {
   const d = Math.min(Math.max(depth, table.dMin), table.dMax)
-  const largest = largestTwist(table, d)
-  const held = Math.min(Math.max(twist, 0), largest)
-  const sigma = largest > 0 ? 1 - Math.sqrt(Math.max(1 - held / largest, 0)) : 0
   const x = (d - table.dMin) / (table.dMax - table.dMin) * (table.depths - 1)
   const firstDepth = foldWeights(x, table.depths, depthWeights)
+  // The star's largest twist, as largestTwist reads it, from the depth's weights it shares: a number handed
+  // back by a call is a box the engine makes for it, each frame the twist moves
+  let largest = 0
+  for (let a = 0; a < 4; a++) largest += depthWeights[a] * table.ends[2 * (firstDepth + a)]
+  const held = Math.min(Math.max(twist, 0), largest)
+  const sigma = largest > 0 ? 1 - Math.sqrt(Math.max(1 - held / largest, 0)) : 0
   const firstTwist = foldWeights(sigma * (table.twists - 1), table.twists, twistWeights)
   const h = field.h
   h.fill(0)
@@ -360,6 +370,112 @@ export function fluxAt (field: MagnetoField, u: number, mu: number, out: Float64
   out[1] = sums[S] + w * (3 - 2 * w) / (9 - 8 * w) * sums[SLOPE]
   out[2] = -u * sums[T]
   return out
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The field at the surface, which the caps' heat goes by
+
+// The flux's slope in u at the surface from a field's modes, chi_l = u h_l: Lagrange's polynomial in u through
+// the table's last SURFACE_NODES nodes of w, d chi_l / du = sum_j SURFACE_SLOPE[j] h_l(w_j), w_j = 1 - j /
+// MAGNETO_CELLS. The cubic in w the loops are read by (sumsAt) bends with u(w), whose curve is strongest at the
+// surface (d^2 u / dw^2 = -6): its slope there is some 0.6% off the solver's, this one within 3e-5 of it
+const SURFACE_NODES = 5
+const SURFACE_SLOPE = surfaceSlopeWeights()
+
+function surfaceSlopeWeights () {
+  const us = Float64Array.from({ length: SURFACE_NODES }, (_, j) => magnetoU((MAGNETO_CELLS - j) / MAGNETO_CELLS))
+  return Float64Array.from(us, (at, j) => {
+    // The slope at u = 1 of node j's polynomial of Lagrange's basis, times its u
+    let slope = 0
+    for (let i = 0; i < SURFACE_NODES; i++) {
+      if (i === j) continue
+      let term = 1 / (at - us[i])
+      for (let k = 0; k < SURFACE_NODES; k++) if (k !== j && k !== i) term *= (1 - us[k]) / (at - us[k])
+      slope += term
+    }
+    return slope * at
+  })
+}
+
+// A field's modes at the surface: its flux's, h_l(1), and the flux's slope in u
+const surfaceFlux = new Float64Array(MAGNETO_MODES)
+const surfaceSlope = new Float64Array(MAGNETO_MODES)
+
+/**
+ * Fills `leans` (StarLean's table) with how far the field of `field` leans from the normal at the star's
+ * surface, at LEAN_CELLS + 1 cosines c from the magnetic north pole, 0 to 1, each cell its lean at its start
+ * and the step to its end: the lean over the flat dipole's, squared, L = (tan Theta / (tan theta / 2))^2 =
+ * 4 c^2 (B_theta^2 + B_phi^2) / ((1 - c^2) B_r^2), which the heat goes by (surfaceHeat). At u = 1, with
+ * Psi = (1 - c^2) Q(c), Q = sum h_l P_l', d_u Psi = (1 - c^2) Q_s, Q_s = sum s_l P_l', and B_r = c R(c), R =
+ * sum h_l l (l + 1) P_l / c: L = 4 (alpha^2 Q_s^2 + I_0^2 (1 - c^2)^(2/p) Q^(2 + 2/p) / alpha^2) / R^2, I(psi)
+ * = I_0 psi^(1 + 1/p). The untwisted dipole's is dipoleLean squared everywhere, from its closed form.
+ */
+export function fillSurfaceLean (field: MagnetoField, leans: Float64Array) {
+  if (field.dipole > 0) {
+    const lean = dipoleLean(field.depth)
+    for (let k = 0; k < LEAN_CELLS; k++) {
+      leans[2 * k] = lean * lean
+      leans[2 * k + 1] = 0
+    }
+    return leans
+  }
+  const h = field.h
+  for (let a = 0; a < MAGNETO_MODES; a++) {
+    const surface = a * ROW + 1 + MAGNETO_CELLS
+    surfaceFlux[a] = h[surface]
+    let slope = 0
+    for (let j = 0; j < SURFACE_NODES; j++) slope += SURFACE_SLOPE[j] * h[surface - j]
+    surfaceSlope[a] = slope
+  }
+  const alpha2 = 1 - field.depth
+  const round = field.current * field.current / alpha2
+  const narrows = 2 / field.p
+  const swells = 2 + 2 / field.p
+  let before = 0
+  for (let k = 0; k <= LEAN_CELLS; k++) {
+    const c = k / LEAN_CELLS
+    place[MU] = c
+    legendreAt()
+    let q = 0
+    let qs = 0
+    let r = 0
+    for (let a = 0; a < MAGNETO_MODES; a++) {
+      q += surfaceFlux[a] * legendreSlope[a]
+      qs += surfaceSlope[a] * legendreSlope[a]
+      // B_r / c: P_l / c, and on the magnetic equator, where both go to 0 (odd l), P_l'(0)
+      r += surfaceFlux[a] * MODE_SQUARES[a] * (k > 0 ? legendreValue[a] / c : legendreSlope[a])
+    }
+    const lean = 4 * (alpha2 * qs * qs + round * Math.pow(Math.max(1 - c * c, 0), narrows) * Math.pow(Math.max(q, 0), swells)) / (r * r)
+    if (k > 0) {
+      leans[2 * k - 2] = before
+      leans[2 * k - 1] = lean - before
+    }
+    before = lean
+  }
+  return leans
+}
+
+// The star's own field, filled, read for its surface and done with within one call of updateStarLean
+const surfaceField = createMagnetoField()
+
+/**
+ * Brings the table of the field's lean at a star's surface (StarLean) to the star's depth (r_s / R) and twist
+ * (radians, held to the most the star holds): from the twisted field of its magnetosphere's table once that is
+ * handed over, and the untwisted dipole's before it comes and at twist 0. Fills only when one of them changes,
+ * and says whether it did.
+ */
+export function updateStarLean (lean: StarLean, table: Magnetosphere | null, depth: number, twist: number) {
+  const tabled = table !== null && twist > 0 ? 1 : 0
+  const held = tabled > 0 ? twist : 0
+  if (depth === lean.depth && held === lean.twist && tabled === lean.tabled) return false
+  if (table !== null && tabled > 0) fillTwisted(surfaceField, table, depth, held)
+  else fillDipole(surfaceField, depth)
+  fillSurfaceLean(surfaceField, lean.table)
+  lean.depth = depth
+  lean.twist = held
+  lean.tabled = tabled
+  lean.version++
+  return true
 }
 
 // ---------------------------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-// A neutron star's surface (Neutron Star above 0), in numbers: the heat its crust has under its dipole, its
+// A neutron star's surface (Neutron Star above 0), in numbers: the heat its crust has under its field, its
 // light's climb out of the star's well, how its face darkens toward the limb, and how fast its equator
 // moves. The composite pass draws it (neutronStar in composite_bodies.ts; neutronLight there is the GLSL twin
 // of surfaceLight here, and the mirror `neutronLight` holds the two together); advance works out the numbers
@@ -11,7 +11,12 @@
 //   along the surface, so Cap Contrast, T_pole / T_equator, is χ^(-1/4).
 // - The field's angle. A dipole's field leans from the normal by tan Θ = tan θ / 2 in flat space, θ the
 //   magnetic colatitude. In the star's own gravity (Wasserman and Shapiro 1983) its radial part is F times
-//   flat space's and its part along the meridian G times, so tan Θ = (G / F) tan θ / 2 (dipoleLean).
+//   flat space's and its part along the meridian G times, so tan Θ = (G / F) tan θ / 2 (dipoleLean). A
+//   magnetar's currents twist the field (magnetosphere.ts): its part round the axis leans it further and its
+//   flux swells, so the angle is the twisted field's own, read from its solution at the surface. The heat is
+//   handed it as the field's lean, L = (tan Θ / (tan θ / 2))^2, at each cosine from the magnetic pole, in a
+//   table of LEAN_CELLS cells (fillSurfaceLean in magnetosphere.ts): (G / F)^2 everywhere for the untwisted
+//   dipole.
 // - The climb. Light leaving the surface at R reaches a far camera with its frequency sqrt(1 - r_s / R) of
 //   its own, 1 / (1 + z): a black body at T is seen as one at T sqrt(1 - r_s / R) (black_body.ts).
 // - The limb. An atmosphere sends I(mu) = I(1) (1 - u (1 - mu)), mu the cosine of the angle the light
@@ -124,15 +129,54 @@ export function resonantField (logGauss: number, kelvin: number) {
   return 10 ** logGauss / resonant
 }
 
+// The cells of the table of the field's lean at the surface, over the cosine from the magnetic pole from 0 at
+// the magnetic equator to 1 at the pole: a cell is one texel of the composite's (u_neutronLean), and the lean
+// between its points is a straight line. At every star's largest twist that holds the lean within 5.3e-5 of
+// itself and the heat, (T / T_pole)^4, within 2.1e-5. Its fill is some twenty thousand operations in a frame
+// that moves the twist; the composite reads one texel a pixel of the star whatever their number
+export const LEAN_CELLS = 128
+
+/** A table of the field's lean at a star's surface (fillSurfaceLean in magnetosphere.ts), with what it is of. */
+export interface StarLean {
+  // Each cell's lean at its start and its step to the next cell's: (L_k, L_(k+1) - L_k), k = 0 .. LEAN_CELLS - 1
+  table: Float64Array
+  // The star's depth (r_s / R) and the twist it was filled for, and 1 when it was filled from the
+  // magnetosphere's table, 0 for the untwisted dipole's closed form
+  depth: number
+  twist: number
+  tabled: number
+  // Counts the changes of the table, so the renderer sends it up only when it changed
+  version: number
+}
+
+/** A table of the lean of flat space's dipole, 1 everywhere, filled anew before a star is drawn. */
+export function createStarLean (): StarLean {
+  const table = new Float64Array(2 * LEAN_CELLS)
+  for (let k = 0; k < LEAN_CELLS; k++) table[2 * k] = 1
+  return { table, depth: Number.NaN, twist: Number.NaN, tabled: 0, version: 0 }
+}
+
+/**
+ * The field's lean at a place of the surface whose cosine from the magnetic north pole is `c`, read from its
+ * table `leans` (StarLean): the cell of |c| and the straight line through its ends. neutronHeat
+ * (composite_bodies.ts) reads it from its texel the same way.
+ */
+export function surfaceLean (leans: ArrayLike<number>, c: number) {
+  const x = Math.min(Math.abs(c), 1) * LEAN_CELLS
+  const cell = Math.min(Math.floor(x), LEAN_CELLS - 1)
+  return leans[2 * cell] + (x - cell) * leans[2 * cell + 1]
+}
+
 /**
  * The share of its pole's fourth power of heat a place of the surface has, (T / T_pole)^4, for `c` the
  * cosine of its angle from the magnetic north pole: Greenstein and Hartke's law with the conduction ratio
- * `chi`, the field leaning at its square `lean2` of dipoleLean, and the hot spot round the north pole, whole
- * out to the cosine `spotInside`, gone past `spotOutside`, at `spotHeat` of the pole's (0: none).
+ * `chi`, the field leaning from the normal as its table `leans` says (surfaceLean), and the hot spot round
+ * the north pole, whole out to the cosine `spotInside`, gone past `spotOutside`, at `spotHeat` of the pole's
+ * (0: none).
  */
-export function surfaceHeat (c: number, chi: number, lean2: number, spotInside: number, spotOutside: number, spotHeat: number) {
+export function surfaceHeat (c: number, chi: number, leans: ArrayLike<number>, spotInside: number, spotOutside: number, spotHeat: number) {
   const c2 = c * c
-  const along = 4 * c2 / (4 * c2 + lean2 * (1 - c2))
+  const along = 4 * c2 / (4 * c2 + surfaceLean(leans, c) * (1 - c2))
   const heat = along + chi * (1 - along)
   if (!(spotHeat > 0)) return heat
   const t = Math.min(Math.max((c - spotOutside) / (spotInside - spotOutside), 0), 1)
@@ -161,11 +205,11 @@ export function equatorSpeed (spin: number, depth: number) {
 
 // What surfaceLight is handed: the numbers the composite pass is handed for the star (its uniforms)
 export interface SurfaceNumbers {
-  // The pole's heat as a far camera sees it, kelvin; the conduction ratio; dipoleLean squared; what the
-  // light is multiplied by (1 / the luminance of the pole's own black body)
+  // The pole's heat as a far camera sees it, kelvin; the conduction ratio; the table of the field's lean at
+  // the surface (StarLean's); what the light is multiplied by (1 / the luminance of the pole's own black body)
   kelvin: number
   chi: number
-  lean2: number
+  leans: ArrayLike<number>
   scale: number
   // The hot spot: the cosines out to which it is whole and past which it is gone, its share of the pole's
   // fourth power of heat (0: none)
@@ -189,7 +233,7 @@ export interface SurfaceNumbers {
  */
 export function surfaceLight (at: readonly number[], mu: number, lean: number, s: SurfaceNumbers, into: SceneColor) {
   const c = at[0] * s.magnet[0] + at[1] * s.magnet[1] + at[2] * s.magnet[2]
-  const kelvin = s.kelvin * Math.sqrt(Math.sqrt(surfaceHeat(c, s.chi, s.lean2, s.spotInside, s.spotOutside, s.spotHeat)))
+  const kelvin = s.kelvin * Math.sqrt(Math.sqrt(surfaceHeat(c, s.chi, s.leans, s.spotInside, s.spotOutside, s.spotHeat)))
   let shift = 1
   if (s.speed > 0) {
     // The place's velocity over light's, spin x place, and its part along the light it sends

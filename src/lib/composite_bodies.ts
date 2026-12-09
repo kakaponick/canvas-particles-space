@@ -7,6 +7,7 @@ import { RING_BINS } from './ring_energy'
 import { DISC_GLSL } from './disc_glsl'
 import { RAY_IMAGE_SIDE } from './ray_image'
 import { BLACK_BODY_GLSL } from './black_body'
+import { LEAN_CELLS } from './star_surface'
 import type { UniformRows } from './uniform_rows'
 
 // The halvings that find the place of a neutron star's surface a pixel shows (neutronSeen): a bound the
@@ -70,9 +71,9 @@ export const NEUTRON_ROWS = {
   // A neutron star in the hole's stead: brightness (0 = none), its radius
   neutron: ['light', 'radius'],
   // The heat of its surface (star_surface.ts): its pole's as a far camera sees it in kelvin, the ratio of the
-  // crust's conduction across the field to along it, how far its gravity leans the dipole's field (squared),
-  // what its light is multiplied by (1 / the luminance of the pole's own black body)
-  neutronHeat: ['kelvin', 'chi', 'lean', 'scale'],
+  // crust's conduction across the field to along it, what its light is multiplied by (1 / the luminance of
+  // the pole's own black body). How far its field leans from the normal is a table (u_neutronLean)
+  neutronHeat: ['kelvin', 'chi', 'scale'],
   // Its hot spot round the magnetic north pole: the cosines of the angles out to which it is whole and past
   // which it is gone, its share of the pole's fourth power of heat (0 = none)
   neutronSpot: ['inside', 'outside', 'heat'],
@@ -120,13 +121,18 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
 ${BLACK_BODY_GLSL}
 
   // (T / T_pole)^4 at a place of a neutron star's surface whose cosine from the magnetic north pole is c
-  // (surfaceHeat in star_surface.ts): heat leaves the crust along the dipole's field, so the surface is as hot
-  // as the field stands upright there (Greenstein and Hartke), the field leaning from the normal by tan theta
-  // / 2 in flat space and by u_neutronHeat_lean times that in the star's own gravity; the hot spot, where it
-  // is on, sets the heat round the north pole
+  // (surfaceHeat in star_surface.ts): heat leaves the crust along the field, so the surface is as hot as the
+  // field stands upright there (Greenstein and Hartke). The field leans from the normal by tan theta / 2 in
+  // flat space, the dipole's, and by sqrt(lean) times that as the star's gravity and a magnetar's twist have
+  // it: its table (u_neutronLean, fillSurfaceLean in magnetosphere.ts) holds the lean in even cells of |c|,
+  // a texel each, its lean at its start and the step to its end, read at the texel's middle so no filtering
+  // moves it (surfaceLean). The hot spot, where it is on, sets the heat round the north pole
   float neutronHeat (float c) {
     float c2 = c * c;
-    float along = 4.0 * c2 / (4.0 * c2 + u_neutronHeat_lean * (1.0 - c2));
+    float x = min(abs(c), 1.0) * LEAN_CELLS;
+    float cell = min(floor(x), LEAN_CELLS - 1.0);
+    vec2 lean = texture2D(u_neutronLean, vec2((cell + 0.5) / LEAN_CELLS, 0.5)).rg;
+    float along = 4.0 * c2 / (4.0 * c2 + (lean.x + (x - cell) * lean.y) * (1.0 - c2));
     float heat = along + u_neutronHeat_chi * (1.0 - along);
     if (u_neutronSpot_heat > 0.0) heat = mix(heat, u_neutronSpot_heat, smoothstep(u_neutronSpot_outside, u_neutronSpot_inside, c));
     return heat;
@@ -152,7 +158,7 @@ ${BLACK_BODY_GLSL}
 
   // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
   // radius its rim is seen at, each pixel the light of the place of the surface whose ray reaches the camera
-  // there (neutronSeen, as the star's own gravity bends it), as hot as its dipole makes it, turning about the
+  // there (neutronSeen, as the star's own gravity bends it), as hot as its field makes it, turning about the
   // star's spin's axis (neutronLight), made the screen's numbers
   vec3 neutronStar (vec3 color, vec2 fromHole, float px) {
     float d = length(fromHole) / u_neutron_radius;
@@ -175,6 +181,7 @@ ${BLACK_BODY_GLSL}
 #endif`.replace('NEUTRON_HALVINGS', String(NEUTRON_HALVINGS))
   .replace(/RAY_LAST/g, `${RAY_IMAGE_SIDE - 1}.0`)
   .replace(/RAY_SIDE/g, `${RAY_IMAGE_SIDE}.0`)
+  .replace(/LEAN_CELLS/g, `${LEAN_CELLS}.0`)
 
 export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet above 0), "fromHole" from its middle: a ball of the radius of
   // its surface wrapped in its map, seen from far enough that its face is a disc, lit by its sun as a matte

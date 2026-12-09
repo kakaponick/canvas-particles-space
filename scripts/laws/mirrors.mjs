@@ -7,6 +7,8 @@
 // - as a card under Direct3D works it out, in 32-bit floats and with that compiler's polynomials for asin,
 //   acos and atan, within the row's own tolerance. This is a model of the card: `node scripts/lab.mjs
 //   mirrors` runs the rows on the card itself.
+import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { cutFunction, words } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { SAID, gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
@@ -35,4 +37,16 @@ export default function mirrors ({ law, waiting }, m) {
     if (row.waits) waiting(row.waits, onCard, t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance))
     else law(onCard, t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance))
   }
+
+  law('The card\'s lab bundles every module the mirrors\' rows read, so `lab.mjs mirrors` runs each row on the card', t => {
+    // The rows read the scene's modules as m.<module>; the card's page hands them its own m, its imports
+    // (scripts/lab/mirrors.js). A module a row reads that the page does not bundle fails that row on the card
+    // alone, where `pnpm test`, whose m is scripts/laws.mjs's, holds it
+    const read = file => fs.readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8')
+    const wanted = new Set([...read('../mirrors/rows.mjs').matchAll(/\bm\.(\w+)/g)].map(match => match[1]))
+    const page = read('../lab/mirrors.js').match(/const m = \{([^}]*)\}/)
+    const bundled = new Set(page ? page[1].split(',').map(name => name.trim()).filter(Boolean) : [])
+    const missing = [...wanted].filter(name => !bundled.has(name)).sort()
+    t.is(`the modules of ${wanted.size} the rows read that the card's page does not bundle`, missing.join(', ') || 'none', 'none')
+  })
 }

@@ -201,10 +201,18 @@ export default function bodies ({ law }, m) {
 
   // A neutron star's surface (star_surface.ts): its heat under its dipole, its light's climb, its limb and its
   // turn, each against the law it stands for
-  const { GREY_LIMB, dipoleLean, equatorSpeed, inertiaShare, limbLight, poleScale, starFrame, starRedshift, surfaceHeat, surfaceLight } = m.star_surface
+  const { GREY_LIMB, LEAN_CELLS, dipoleLean, equatorSpeed, inertiaShare, limbLight, poleScale, starFrame, starRedshift, surfaceHeat, surfaceLight } = m.star_surface
   const { blackBodyLight, lightLuma } = m.black_body
   // A star whose rim is seen sqrt(2) shadow radii out, its surface 3 r_s out
   const DEEP = { ...STRAIGHT, neutronStar: 1, neutronSurface: Math.SQRT2 }
+  // The table of the untwisted dipole's lean at the surface of a star `depth` deep (fillSurfaceLean), which the
+  // heat reads: (G / F)^2 at every point; flat space's, 1 everywhere, at no depth
+  const dipoleLeans = depth => {
+    const field = m.magnetosphere.createMagnetoField()
+    m.magnetosphere.fillDipole(field, depth)
+    return m.magnetosphere.fillSurfaceLean(field, new Float64Array(2 * LEAN_CELLS))
+  }
+  const flatLeans = dipoleLeans(0)
 
   law('Light leaving a neutron star 3 r_s out reaches a far camera 1.2247 times redder, and its pole is handed that much cooler', t => {
     t.within('1 + z at R = 3 r_s', starRedshift(1 / 3), 1.2247449, 1e-7)
@@ -233,9 +241,10 @@ export default function bodies ({ law }, m) {
     const lean = dipoleLean(1 / 3)
     t.near('how far a surface 3 r_s out leans the field from flat space\'s, G / F', lean, 1.1035, 0.0005)
     t.within('the same with no depth', dipoleLean(1e-6), 1, 1e-6)
+    const leans = dipoleLeans(1 / 3)
     for (const contrast of [2, 3.5]) {
       const chi = contrast ** -4
-      const heat = c => surfaceHeat(c, chi, lean * lean, 1, 0, 0) ** 0.25
+      const heat = c => surfaceHeat(c, chi, leans, 1, 0, 0) ** 0.25
       t.within(`the pole's heat over the equator's at Cap Contrast ${contrast}`, heat(1) / heat(0), contrast, 1e-12)
       t.within(`the south pole's over the north's at ${contrast}`, heat(-1) / heat(1), 1, 1e-12)
       for (const degrees of [20, 45, 70]) {
@@ -244,16 +253,21 @@ export default function bodies ({ law }, m) {
         const [radial, meridian] = field(6, theta, 1)
         const upright = radial * radial / (radial * radial + meridian * meridian)
         t.within(`(T / T_pole)^4 ${degrees} degrees from the magnetic pole at Contrast ${contrast}, the law's for the field there`,
-          surfaceHeat(Math.cos(theta), chi, lean * lean, 1, 0, 0), upright + chi * (1 - upright), 1e-9)
+          surfaceHeat(Math.cos(theta), chi, leans, 1, 0, 0), upright + chi * (1 - upright), 1e-9)
       }
     }
     const frame = frameOf(m, { ...DEEP, neutronCaps: 2.5 })
     t.within('the conduction ratio handed for Cap Contrast 2.5 (u_neutronHeat_chi)', frame.composite.neutronChi, 2.5 ** -4, 1e-12)
-    t.within('the field\'s lean handed, squared (u_neutronHeat_lean)', frame.composite.neutronLean, lean * lean, 1e-9)
+    // The untwisted star's table of its field's lean: (G / F)^2 at every point, no step between them
+    const handed = frame.composite.neutronLean.table
+    const points = Array.from({ length: LEAN_CELLS }, (_, k) => handed[2 * k])
+    t.within('the least of the field\'s lean handed, squared (u_neutronLean)', Math.min(...points), lean * lean, 1e-9)
+    t.within('the most of it', Math.max(...points), lean * lean, 1e-9)
+    t.is('the most a cell of it steps', Math.max(...Array.from({ length: LEAN_CELLS }, (_, k) => Math.abs(handed[2 * k + 1]))), 0)
     // The hot spot sets the heat round the north pole: whole to half its size, gone past it
-    const spot = surfaceHeat(1, 1 / 16, 1, Math.cos(0.1), Math.cos(0.2), 625)
+    const spot = surfaceHeat(1, 1 / 16, flatLeans, Math.cos(0.1), Math.cos(0.2), 625)
     t.within('the heat at the middle of a spot five times the pole\'s', spot ** 0.25, 5, 1e-12)
-    t.within('just past its edge, the cap\'s', surfaceHeat(Math.cos(0.21), 1 / 16, 1, Math.cos(0.1), Math.cos(0.2), 625), surfaceHeat(Math.cos(0.21), 1 / 16, 1, 1, 0, 0), 1e-12)
+    t.within('just past its edge, the cap\'s', surfaceHeat(Math.cos(0.21), 1 / 16, flatLeans, Math.cos(0.1), Math.cos(0.2), 625), surfaceHeat(Math.cos(0.21), 1 / 16, flatLeans, 1, 0, 0), 1e-12)
   })
 
   law('The limb: at Limb Darkening 60%, nature\'s, the face sends (2 + 3 mu) / 5 of its middle\'s light, Eddington\'s grey atmosphere', t => {
@@ -262,7 +276,7 @@ export default function bodies ({ law }, m) {
     // The light a place sends goes by that law alone where its heat is the same: a flat ball, the magnetic
     // axis toward the camera, the places on a ring round it, so the same angle from the pole
     const numbers = {
-      kelvin: 1e6, chi: 1 / 16, lean2: 1, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed: 0, doppler: 1, darkening: GREY_LIMB,
+      kelvin: 1e6, chi: 1 / 16, leans: flatLeans, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed: 0, doppler: 1, darkening: GREY_LIMB,
       spin: [0, 1, 0], magnet: [0, 0, 1]
     }
     const middle = surfaceLight([0, 0, 1], 1, 1, numbers, { source: '', r: 0, g: 0, b: 0 }).g
@@ -270,7 +284,7 @@ export default function bodies ({ law }, m) {
     // The magnetic pole faces the camera, so a place mu from the middle is mu from the pole: its heat's
     // share of the pole's comes in as well, by Greenstein and Hartke
     for (const mu of [0.3, 0.7]) {
-      const heat = surfaceHeat(mu, 1 / 16, 1, 1, 0, 0) ** 0.25
+      const heat = surfaceHeat(mu, 1 / 16, flatLeans, 1, 0, 0) ** 0.25
       const own = blackBodyLight(1e6 * heat, { source: '', r: 0, g: 0, b: 0 }).g / blackBodyLight(1e6, { source: '', r: 0, g: 0, b: 0 }).g
       t.within(`the light at mu = ${mu} over the middle's, over its heat's own`, ringLight(mu, 1) / middle / own, (2 + 3 * mu) / 5, 1e-12)
       t.within(`the same on the other side at mu = ${mu}`, ringLight(mu, -1), ringLight(mu, 1), 1e-12)
@@ -285,7 +299,7 @@ export default function bodies ({ law }, m) {
     // The spin's axis up, the camera on its equator, a flat ball: the place on the left limb comes toward the
     // camera, the right goes away, and the light of each leaves along the line of sight
     const numbers = {
-      kelvin: 1e7, chi: 1, lean2: 1, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed, doppler: 1, darkening: 0,
+      kelvin: 1e7, chi: 1, leans: flatLeans, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed, doppler: 1, darkening: 0,
       spin: [0, 1, 0], magnet: [0, 1, 0]
     }
     const approaching = (1 + speed) / Math.sqrt(1 - speed * speed)

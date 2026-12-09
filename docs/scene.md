@@ -497,22 +497,30 @@ Gated:
 
 - With no star, or at Surface Bend 0, nothing of it runs: one comparison in the star's own branch.
 
-### Its surface is as hot as its dipole lets heat out
+### Its surface is as hot as its field lets heat out
 
-Heat leaves the core through the crust along the magnetic field far more easily than across it, so a place is as hot as the field stands upright there (Greenstein and Hartke): T^4 = T_pole^4 (cos^2 Theta + chi sin^2 Theta), Theta the dipole's field's angle to the normal and chi = Cap Contrast^-4 (`neutronHeat` in `composite_bodies.ts`, `surfaceHeat` in `star_surface.ts`).
+Heat leaves the core through the crust along the magnetic field far more easily than across it, so a place is as hot as the field stands upright there (Greenstein and Hartke): T^4 = T_pole^4 (cos^2 Theta + chi sin^2 Theta), Theta the field's angle to the normal and chi = Cap Contrast^-4 (`neutronHeat` in `composite_bodies.ts`, `surfaceHeat` in `star_surface.ts`).
 
 - The dipole stands Magnetic Tilt from the spin's axis, its north pole `u_neutronMagnet`. In flat space its field leans from the normal by tan Theta = tan theta / 2, theta the magnetic colatitude; the star's own gravity leans it G / F times that (Wasserman and Shapiro: `dipoleLean`, 1.10 at 3 r_s), at the surface's true depth whatever Surface Bend draws.
+- Field Twist twists it as the star's magnetosphere holds it ("Its dipole's loops", below): the field at the surface is that solution's, B_r = −∂_μΨ, B_θ = α ∂_uΨ / sin θ, B_φ = I(Ψ) / (α sin θ) at u = 1, and Theta is its angle to the normal, B_φ included. The currents swell the field, so it leaves the surface nearer upright than the dipole's and the caps widen: round Star Surface 1.6's star at its largest twist, 0.96 rad, the heat is halfway (in T^4) between the pole's and the equator's 67.2 degrees from the pole instead of 61.5, and 60 degrees out it is 6% hotter.
+- The pass reads Theta as the field's lean, L = (tan Theta / (tan theta / 2))^2, from a table of 128 cells of |cos theta| (`u_neutronLean`, a texel a cell: the lean at its start and the step to its end, read at the texel's middle with no filtering), one read a pixel of the star. The scene fills it when the star's depth or twist moves (`updateStarLean`, `fillSurfaceLean` in `magnetosphere.ts`): untwisted, and while a twisted star waits for its magnetosphere's table, it is (G / F)^2 everywhere, the dipole's closed form; twisted, the field filled from the table, its slope in u at the surface read through the table's last five nodes of w by Lagrange's polynomial in u (the table's own cubic in w, which bends with u(w), reads it some 0.6% off there).
 - So the magnetic poles are Pole Heat and the magnetic equator Cap Contrast times cooler, the heat falling mostly within some 30 degrees of the equator.
 - Hot Spot sets the heat round the magnetic north pole, whole to half of Spot Size and gone at it: where a magnetar's twisted currents come back down into the crust.
 
+Reads:
+
+- Unit 24, the table of the field's lean (`neutronLean` in `texture_units.ts`), 128 × 1 texels of two 32-bit floats, sent when its version moves and again after a seek (`sendNeutronLean`).
+
 Changes with it:
 
-- The dipole's field lines (Sheet Marks) are to stand on these caps: one axis, `starFrame` (`star_surface.ts`), for both.
-- `neutronHeat` and `surfaceHeat` are held together by the mirror `neutronLight`.
+- The dipole's field lines (Sheet Marks) are to stand on these caps: one axis, `starFrame` (`star_surface.ts`), for both, and one field: the loops leave the surface at the angle the heat is read by.
+- `neutronHeat` and `surfaceHeat` are held together by the mirrors `neutronHeat` and `neutronLight`, each reading the star's table as the renderer sends it.
 
 Checked:
 
 - `pnpm test` (`scripts/laws/bodies.mjs`): the pole is Cap Contrast times the equator's heat at 2 and 3.5; at 20, 45 and 70 degrees from the pole the heat is the law's for the field Wasserman and Shapiro's two parts give at R = 3 r_s, to 1e-13; those parts are flat space's 1000 r_s out to 0.1%; a spot five times the pole's is five times at its middle and the cap's past its edge.
+- `scripts/laws/field.mjs`: at Field Twist 0 the table handed is (G / F)^2 at every point with no step, and the heat is the closed form's to the last bit at nine places; between the magnetosphere's nodes (r_s / R 0.3415, twists 0.3, 0.6, 0.85 and its largest, 0.9475) the angle the heat reads, at 43 cosines between the table's points each, is the solver's within 1.4e-5 rad (the law: 1e-4), the heat within 5.0e-5 of the solved field's, where the twist moves the angle by up to 0.15 rad; a twisted star's table is the dipole's till the magnetosphere's comes, then the twisted field's, and a seek back to a copy from before it came takes the twisted field again. Over every depth of the table and between them, at half, nine tenths and all of the largest twist, the table holds the lean between its points within 5.3e-5 of itself and the heat within 2.1e-5.
+- The mirrors in doubles to 8.3e-9 (`neutronHeat`, 396 places) and 3.3e-8 (`neutronLight`, 486), as `pnpm test`'s model of a card rounds to 6.4e-8 and 5.4e-6, and on the card itself (`lab.mjs mirrors`) to 8.2e-8 and 4.8e-6.
 
 ### Its light is a black body's, reddened by the climb and shifted by its turn
 
@@ -531,7 +539,7 @@ Checked:
 
 - `pnpm test` (`scripts/laws/heat.mjs`): the colour within 0.0041 of Planck's through the observer at nine heats from 3000 K to 10^7 K, the luminance within 1.9%; ten million kelvin 10.12 times a million's, as Planck's law's next order gives.
 - `scripts/laws/bodies.mjs`: 1 + z at R = 3 r_s 1.2247449, and `advance` hands the pole that much cooler; the limb (2 + 3 mu) / 5 at 60%, Eddington's grey atmosphere; at spin 0.5 and 3 r_s the equator at 0.2893 c, the approaching limb a black body 1.347 times as hot and the two limbs' light the shift's square apart to 0.2%.
-- The mirrors in doubles to 3e-8, and as a card rounds to 5e-6 over 324 places of a flat and a bent face.
+- The mirrors in doubles to 3e-8, and as a card rounds to 5e-6 over 486 places of a flat and a bent face, untwisted and twisted.
 - Seen (`_lab_magnetar_surface`, a star at 3 million kelvin, Cap Contrast 2.5, the caps 30 degrees from the axis): a pale blue white ball, the pole at (192, 223, 251) of 255, the magnetic equator a darker band, the rim 0.70 of the middle as the limb's 0.4 in the screen's numbers gives (0.66), the spot white. At spin 0.9 the approaching limb (214, 235, 252), the receding (135, 160, 227).
 
 ### It turns about its spin's axis
@@ -566,8 +574,8 @@ Gated:
 Changes with it:
 
 - A change to the law, to `solve.mjs` or to the table's shape builds the table again: `node scripts/magnetosphere/build.mjs`, some 2.5 minutes on five processes; `MAGNETO_MODES` and `MAGNETO_CELLS` in `magnetosphere.ts` are the shape `build.mjs`'s `TABLE` writes.
-- The cap's heat (`surfaceHeat`, `neutronHeat`) leans the field as the untwisted dipole does whatever the twist: a twisted field stands at another angle at the surface. Reported to the operator on 09.12.2026 as a simplification with no yes.
-- What a frame costs to lay the loops while the twist moves: `node scripts/magnetosphere/lay_bench.mjs [<checkout>]` (`docs/frame_cost.md`, "A magnetar's loops laid from its magnetosphere").
+- The caps' heat goes by the same field at the surface ("Its surface is as hot as its field lets heat out", above): a change to the table or to how a field is filled from it moves both, and `fillSurfaceLean`'s slope at the surface reads the table's last five nodes of w, so a table of another shape at its surface is checked there too (`scripts/laws/field.mjs`).
+- What a frame costs to lay the loops, and to refill the caps' lean, while the twist moves: `node scripts/magnetosphere/lay_bench.mjs [<checkout>]` (`docs/frame_cost.md`, "A magnetar's loops laid from its magnetosphere" and "A neutron star's caps from its twisted field").
 
 Checked:
 

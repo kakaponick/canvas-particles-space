@@ -243,6 +243,87 @@ export default function field ({ law }, m) {
     t.below('the most the log of its field strays', worstField, 1e-3)
   })
 
+  law('A twisted star\'s caps are as hot as its twisted field stands at its surface: between the table\'s nodes, the angle the heat is read by is the solver\'s', t => {
+    // The field a static observer measures at the surface (u = 1), from the solver's flux and its slopes:
+    // B_r = -d_mu Psi, B_theta = alpha d_u Psi / sin(theta), B_phi = I(Psi) / (alpha sin(theta)); its angle to
+    // the normal against the one the heat reads, tan Theta = sqrt(L) tan(theta) / 2, L read from the star's
+    // table of its lean (surfaceLean) at cosines from the pole between the table's points, and the heat of
+    // each, Greenstein and Hartke's at Cap Contrast 2.5
+    const { LEAN_CELLS, surfaceHeat, surfaceLean } = m.star_surface
+    const parts = [0, 0]
+    const chiCaps = 2.5 ** -4
+    const heatOf = upright => upright + chiCaps * (1 - upright)
+    const largest = M.largestTwist(magnetosphere, depth)
+    let worstAngle = 0
+    let worstHeat = 0
+    let mostTurned = 0
+    for (const asked of [0.3, twist, 0.85, largest]) {
+      M.fillTwisted(field, magnetosphere, depth, asked)
+      const leans = M.fillSurfaceLean(field, new Float64Array(2 * LEAN_CELLS))
+      const chi = solvedAt(field.p)
+      const { p, C } = solved.solver.P
+      const current = Math.sqrt(C * p / (1 + p))
+      const alpha = Math.sqrt(1 - depth)
+      for (let k = 0; k < LEAN_CELLS; k += 3) {
+        const c = (k + 0.37) / LEAN_CELLS
+        const sine = Math.sqrt(1 - c * c)
+        const psi = solved.solver.psiAt(chi, 1, c, parts)
+        const radial = -parts[1]
+        const meridian = alpha * parts[0] / sine
+        const round = current * Math.max(psi, 0) ** (1 + 1 / p) / (alpha * sine)
+        const angle = Math.atan2(Math.hypot(meridian, round), Math.abs(radial))
+        const read = Math.atan(Math.sqrt(surfaceLean(leans, c)) * sine / (2 * c))
+        worstAngle = Math.max(worstAngle, Math.abs(read - angle))
+        const upright = Math.cos(angle) ** 2
+        worstHeat = Math.max(worstHeat, Math.abs(surfaceHeat(c, chiCaps, leans, 1, 0, 0) / heatOf(upright) - 1))
+        // How far the twist leans the field from the untwisted dipole's, for the scale of the gaps
+        mostTurned = Math.max(mostTurned, Math.abs(angle - Math.atan(m.star_surface.dipoleLean(depth) * sine / (2 * c))))
+      }
+    }
+    t.below(`the most the field's angle to the normal the heat reads strays from the solver's, a star ${depth.toFixed(4)} deep twisted 0.3, ${twist}, 0.85 rad and its largest, ${largest.toFixed(4)}, at 43 cosines from the pole each, radians`, worstAngle, 1e-4)
+    t.below('the most (T / T_pole)^4 there strays from the heat the solved field gives, a share of it', worstHeat, 1e-4)
+    t.above('the most the twist moves that angle from the untwisted dipole\'s, radians', mostTurned, 0.05)
+  })
+
+  law('At Field Twist 0 a star\'s caps are as hot as the dipole in its gravity leaves them, as before; a twisted star\'s heat waits for the magnetosphere\'s table and is then its twisted field\'s', t => {
+    const { LEAN_CELLS, surfaceHeat } = m.star_surface
+    const { surfaceDepth } = m.ray_image
+    const STAR = { neutronStar: 1, neutronSurface: 1.6, blackHoleSpin: 0, neutronCaps: 2.5 }
+    const deep = surfaceDepth(1.6)
+    const lean = dipoleLean(deep)
+    const untwisted = frameOf(m, STAR).composite.neutronLean
+    const points = Array.from({ length: LEAN_CELLS }, (_, k) => untwisted.table[2 * k])
+    t.is('the least of the lean handed at Field Twist 0, (G / F)^2', Math.min(...points), lean * lean)
+    t.is('the most of it', Math.max(...points), lean * lean)
+    // Greenstein and Hartke's heat with that lean, as the heat was worked out before the table: the same
+    // arithmetic, so the same number to the last bit
+    const chi = 2.5 ** -4
+    let unlike = 0
+    for (const c of [1, 0.93, 0.71, 0.5, 0.2, 0.05, 0, -0.4, -1]) {
+      const along = 4 * c * c / (4 * c * c + lean * lean * (1 - c * c))
+      if (surfaceHeat(c, chi, untwisted.table, 1, 0, 0) !== along + chi * (1 - along)) unlike++
+    }
+    t.is('the cosines from the pole where (T / T_pole)^4 is not the closed form\'s to the bit, of nine', unlike, 0)
+    // Twisted, before the table comes: the untwisted dipole's still; then the twisted field's, swollen by its
+    // currents, which leaves the surface nearer upright than the dipole's on the magnetic equator
+    const { scene, input } = sceneOf(m, { ...STAR, neutronTwist: 0.5 })
+    scene.advance(1, 1 / 60, input)
+    const waiting = Float64Array.from(scene.frame.composite.neutronLean.table)
+    t.is('the cells of a twisted star\'s lean that are not the dipole\'s before the table comes', waiting.filter((value, i) => i % 2 === 0 ? value !== lean * lean : value !== 0).length, 0)
+    const before = scene.save()
+    scene.setMagnetosphere(magnetosphere)
+    scene.advance(1, 1 / 60, input)
+    const twisted = Float64Array.from(scene.frame.composite.neutronLean.table)
+    M.fillTwisted(field, magnetosphere, deep, 0.5)
+    const own = M.fillSurfaceLean(field, new Float64Array(2 * LEAN_CELLS))
+    t.is('after, the cells that are not the twisted field\'s of the table', twisted.filter((value, i) => value !== own[i]).length, 0)
+    t.below('its lean on the magnetic equator, a share of the dipole\'s', twisted[0] / (lean * lean), 1)
+    // A seek back to a copy from before the table came takes the twisted field again at the next frame
+    t.is('a copy of the scene keeps no table of its own', before !== null && scene.load(before), true)
+    scene.advance(1, 1 / 60, input)
+    t.is('after a seek back to a frame from before it came, the cells not the twisted field\'s', scene.frame.composite.neutronLean.table.filter((value, i) => value !== own[i]).length, 0)
+  })
+
   law('Field Twist past the largest twist a star holds draws its largest: no static field holds more', t => {
     const largest = M.largestTwist(magnetosphere, depth)
     M.fillTwisted(field, magnetosphere, depth, largest)

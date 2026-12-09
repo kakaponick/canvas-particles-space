@@ -649,7 +649,7 @@ export const SIMULATION_SETTING_SPECS = {
     // shallowest's, 1.127 rad at Star Surface 6 (magnetosphere.ts); past a star's own largest no static field
     // exists, its magnetosphere opens, and the field is drawn at that largest
     // Ends: 0, none: an untwisted field; 1.13, nature's, as the comment above says
-    neutronTwist: spoken(spec('Field Twist', 0, 1.13, 0.01, rad(2), 'Twist of its most twisted loop; 0 = none', { real: 0, gate: ['neutronStar', 'fieldLines|neutronLoopLight'] }), 'Neutron Star Field Twist'),
+    neutronTwist: spoken(spec('Field Twist', 0, 1.13, 0.01, rad(2), 'Twist of its most twisted loop; 0 = none', { real: 0, gate: ['neutronStar'] }), 'Neutron Star Field Twist'),
     // Ends: 0, none; 3, where the picture stops: the loops burn white (to 6: under a level)
     neutronLoopLight: spoken(spec('Loop Light', 0, 3, 0.01, times(2), 'Twisted loops\' faint light; 0 = none', { real: 'none', gate: ['neutronStar', 'neutronTwist'] }), 'Neutron Star Loop Light'),
     // Ends: 2 px, where the picture stops (to 0.5 moves nothing); 4 000 px, where the picture stops: a bell

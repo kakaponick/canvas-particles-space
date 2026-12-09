@@ -85,6 +85,7 @@ ${declareRows(NEUTRON_ROWS)}
   uniform vec3 u_neutronSpin;    // a neutron star's spin's axis and its magnetic north pole, in the camera's right, up and toward it
   uniform vec3 u_neutronMagnet;
   uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's (ray_image.ts): rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
+  uniform sampler2D u_neutronLean; // how far its field leans from the normal at its surface (star_surface.ts): a texel a cell of the cosine from its magnetic pole, the lean at its start and the step to its end
 #endif
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
   uniform vec3 u_planetY;

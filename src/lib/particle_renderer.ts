@@ -53,6 +53,7 @@ import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
 import { RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
+import { LEAN_CELLS, type StarLean } from './star_surface'
 import { TEXTURE_UNITS } from './texture_units'
 import {
   getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
@@ -218,10 +219,11 @@ export interface CompositeSettings {
   neutronSpin: Float64Array
   neutronMagnet: Float64Array
   // Its surface's heat: the pole's as a far camera sees it (kelvin), the crust's conduction across the field
-  // over along it, the square of how far its gravity leans the dipole's field, what its light is multiplied by
+  // over along it, the table of how far its field leans from the normal (star_surface.ts), what its light is
+  // multiplied by
   neutronKelvin: number
   neutronChi: number
-  neutronLean: number
+  neutronLean: StarLean
   neutronScale: number
   // Its hot spot: the cosines out to which it is whole and past which it is gone, its share of the pole's
   // fourth power of heat (0: none)
@@ -1005,6 +1007,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_discMap'), TEXTURE_UNITS.discMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_neutronLean'), TEXTURE_UNITS.neutronLean)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1142,6 +1145,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const rayTexture = createLinearTexture(TEXTURE_UNITS.rayImage)
   let raySent = false
   rayImageTable()
+  // How far a neutron star's field leans from the normal at its surface (star_surface.ts): a texel a cell of
+  // the cosine from its magnetic pole, the lean at its start and the step to its end, read at its middle with
+  // no filtering, as 32-bit floats, since its untwisted lean is the closed form's to the float. Sent when the
+  // star's table changes (its version), the frame's copy of it in `leanSent`
+  const leanTexture = createLinearTexture(TEXTURE_UNITS.neutronLean)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, LEAN_CELLS, 1, 0, gl.RG, gl.FLOAT, null)
+  const leanSent = new Float32Array(2 * LEAN_CELLS)
+  let leanVersion = -1
   // A planet's map: a texel of the ocean's deep blue until the page hands the map over (setPlanetMap). It
   // wraps round in longitude and is read through its smaller levels, so a small planet does not shimmer
   const planetTexture = createLinearTexture(TEXTURE_UNITS.planetMap)
@@ -1783,6 +1796,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
+  // A neutron star's table of its field's lean at its surface, sent when it changed: its twist or its depth
+  // moved, or its magnetosphere's table came
+  function sendNeutronLean (lean: StarLean) {
+    if (lean.version === leanVersion) return
+    leanVersion = lean.version
+    for (let i = 0; i < leanSent.length; i++) leanSent[i] = lean.table[i]
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.neutronLean)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LEAN_CELLS, 1, gl.RG, gl.FLOAT, leanSent)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
+
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
@@ -1948,7 +1972,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       const magnet = settings.neutronMagnet
       setUniform3f(gl, u.neutronSpin, spin[0], spin[1], spin[2])
       setUniform3f(gl, u.neutronMagnet, magnet[0], magnet[1], magnet[2])
-      put4(gl, u.neutronHeat, 'kelvin', settings.neutronKelvin, 'chi', settings.neutronChi, 'lean', settings.neutronLean, 'scale', settings.neutronScale)
+      put3(gl, u.neutronHeat, 'kelvin', settings.neutronKelvin, 'chi', settings.neutronChi, 'scale', settings.neutronScale)
+      sendNeutronLean(settings.neutronLean)
       put3(gl, u.neutronSpot, 'inside', settings.neutronSpotInside, 'outside', settings.neutronSpotOutside, 'heat', settings.neutronSpotHeat)
       put3(gl, u.neutronFace, 'speed', settings.neutronSpeed, 'doppler', settings.neutronDoppler, 'darkening', settings.neutronDarkening)
       // Its face bent by its own gravity reads Ray Image's table, sent the first time either needs it
@@ -2782,6 +2807,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // another outline or table. The ring's energy is compared byte for byte and needs nothing
     shadowVersion = -1
     companionShapeVersion = -1
+    leanVersion = -1
     photonDrawer?.forget()
     beamDrawer?.forget()
     ringDrawer?.forget()
@@ -2830,6 +2856,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(ringTexture)
     gl.deleteTexture(shadowTexture)
     gl.deleteTexture(rayTexture)
+    gl.deleteTexture(leanTexture)
     gl.deleteTexture(flashTexture)
     gl.deleteBuffer(quadBuffer)
     field.dispose()

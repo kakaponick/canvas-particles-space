@@ -8,7 +8,7 @@ import { createParticleField, createPaletteSampler, createStepSettings, setParti
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, captureSphere, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
-import { dipoleLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
+import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
 import { blackBodyLight } from './black_body'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
@@ -25,7 +25,7 @@ import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
 import { createBeamSettings } from './beams'
 import { createMarksView, createSheetMarks, layMarks, marksFieldShown } from './sheet_marks'
-import type { Magnetosphere } from './magnetosphere'
+import { updateStarLean, type Magnetosphere } from './magnetosphere'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
@@ -379,6 +379,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const shadowShape = createShadowShape()
   // The outline of the second hole's shadow, for its own spin
   const companionShape = createShadowShape()
+  // How far a neutron star's field leans from the normal at its surface, which its heat goes by
+  // (star_surface.ts), filled from its magnetosphere when it is twisted (updateStarLean)
+  const starLean = createStarLean()
   // The flight a field made anew is made at: Base Speed the way Direction says, with a blast's boost and no
   // pace of the frame through the powers of ten, which the step after a field is made anew does not fly either
   // (advance)
@@ -554,7 +557,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       neutronMagnet: new Float64Array([0, 1, 0]),
       neutronKelvin: 0,
       neutronChi: 1,
-      neutronLean: 1,
+      neutronLean: starLean,
       neutronScale: 1,
       neutronSpotInside: 1,
       neutronSpotOutside: 0,
@@ -2284,14 +2287,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.neutronMagnet[2] = starTurn[5]
       // Its surface's heat: the pole's own, seen from afar redder by the climb out of the well as far as Surface
       // Bend draws its gravity on its light; the crust's conduction across the field, which sets the poles'
-      // contrast; the dipole's field leaned by the star's gravity at its true depth; the hot spot round the
-      // magnetic north pole, whole to half its size
+      // contrast; how far the field leans from the normal, at the surface's true depth, the dipole's in the
+      // star's gravity and, with Field Twist, its magnetosphere's twisted field's once its table is handed
+      // over; the hot spot round the magnetic north pole, whole to half its size
       const poleKelvin = Math.max(state.neutronHeat, 0)
       composite.neutronKelvin = poleKelvin * starClimb(bend)
       composite.neutronScale = poleScale(poleKelvin)
       composite.neutronChi = Math.max(state.neutronCaps, 1) ** -4
-      const lean = dipoleLean(depth)
-      composite.neutronLean = lean * lean
+      updateStarLean(starLean, magnetosphere, depth, Math.max(state.neutronTwist, 0))
       const spot = Math.max(state.neutronSpotSize, 0.1) * DEGREE
       composite.neutronSpotInside = Math.cos(0.5 * spot)
       composite.neutronSpotOutside = Math.cos(spot)
@@ -2793,7 +2796,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // reads, by their count alone
   const carried = [
     hole, pointer, blast, titleLife, ringTiming, mergerRing, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
-    companionShape, spawn, settings, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
+    companionShape, starLean, spawn, settings, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaSpace, photonTrace, marksView, shapeShown
   ]
   const HELD = 23

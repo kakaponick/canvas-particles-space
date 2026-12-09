@@ -3,7 +3,9 @@
 // moves the twist from 0 to 0.96 rad over 600 frames lays every shell again each frame (keyChanged in
 // sheet_marks.ts), four shells of the magnetar scene (Line Feet 4, the outermost ten star radii out) round a star
 // 0.284 deep (Star Surface 1.6). Five rounds after a warm-up; the median's microseconds a frame, and the
-// collections of the young heap while they ran (the engine collecting what the frames allocated).
+// collections of the young heap while they ran (the engine collecting what the frames allocated), or, where
+// none ran, the heap the frames grew. A checkout whose star's caps go by the twisted field (updateStarLean)
+// has the same frames' refill of that lean timed after.
 //
 //   node scripts/magnetosphere/lay_bench.mjs [<checkout>]     this checkout's, or another's (master's, before)
 //
@@ -30,7 +32,7 @@ const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
 const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lay-bench-')), 'm.mjs')
 const source = name => JSON.stringify(path.join(root, `src/lib/${name}.ts`).split(path.sep).join('/'))
 const tabled = fs.existsSync(path.join(root, 'src/lib/magnetosphere_table.ts'))
-const names = tabled ? ['sheet_marks', 'magnetosphere', 'magnetosphere_table'] : ['sheet_marks']
+const names = tabled ? ['sheet_marks', 'magnetosphere', 'magnetosphere_table', 'star_surface'] : ['sheet_marks']
 await esbuild.build({
   stdin: { contents: names.map(name => `export * as ${name} from ${source(name)}`).join('\n'), resolveDir: root, loader: 'ts' },
   bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
@@ -58,23 +60,43 @@ if (tabled) {
     for (let slot = 0; slot < 4; slot++) S.layDipoleLoop(rows, S.MARK_ROW_FIELD + slot, reaches[slot], depth, twist, 1.6)
   }
 }
+// A checkout whose star's heat goes by its twisted field refills the field's lean at the star's surface in the
+// same frames (updateStarLean: the star's own field from the table, then the lean at 129 cosines)
+let refill = null
+if (tabled && typeof m.magnetosphere.updateStarLean === 'function') {
+  const M = m.magnetosphere
+  const table = M.decodeMagnetosphere(m.magnetosphere_table.MAGNETOSPHERE_TABLE)
+  const lean = m.star_surface.createStarLean()
+  refill = twist => M.updateStarLean(lean, table, depth, twist)
+}
 // The film's twists, and its frames in a function of their own: the module's own code runs once, in the
 // engine's interpreter, which makes a box of every number it works out, as no frame of the page does
 const twists = Float64Array.from({ length: 600 }, (_, f) => end * (f + 1) / 600)
 function film () {
   for (let f = 0; f < 600; f++) lay(twists[f])
 }
-for (let i = 0; i < 3; i++) film()
-const timed = performance.now()
-const rounds = []
-for (let round = 0; round < 5; round++) {
-  const t0 = performance.now()
-  film()
-  rounds.push((performance.now() - t0) / 600 * 1000)
+function refillFilm () {
+  for (let f = 0; f < 600; f++) refill(twists[f])
 }
-const done = performance.now()
-// the observer hears of a collection after it, once the frames let the loop turn
-await new Promise(resolve => setTimeout(resolve, 200))
-rounds.sort((a, b) => a - b)
-console.log(`us a frame to lay four shells (${tabled ? 'from the magnetosphere' : 'the dipole turned'}), five rounds:`, rounds.map(r => r.toFixed(1)).join(' '), 'median', rounds[2].toFixed(1))
-console.log(`collections of the young heap over the ${5 * 600} frames timed: ${collections.filter(at => at >= timed && at <= done).length}`)
+async function time (what, run) {
+  for (let i = 0; i < 3; i++) run()
+  const heap = process.memoryUsage().heapUsed
+  const timed = performance.now()
+  const rounds = []
+  for (let round = 0; round < 5; round++) {
+    const t0 = performance.now()
+    run()
+    rounds.push((performance.now() - t0) / 600 * 1000)
+  }
+  const done = performance.now()
+  const grown = process.memoryUsage().heapUsed - heap
+  // the observer hears of a collection after it, once the frames let the loop turn
+  await new Promise(resolve => setTimeout(resolve, 200))
+  const collected = collections.filter(at => at >= timed && at <= done).length
+  rounds.sort((a, b) => a - b)
+  console.log(`us a frame to ${what}, five rounds:`, rounds.map(r => r.toFixed(1)).join(' '), 'median', rounds[2].toFixed(1))
+  // the heap grown says what the frames left only where no collection took some of it away
+  console.log(`collections of the young heap over the ${5 * 600} frames timed: ${collected}${collected === 0 ? `; the heap grew ${(grown / (5 * 600)).toFixed(0)} bytes a frame` : ''}`)
+}
+await time(`lay four shells (${tabled ? 'from the magnetosphere' : 'the dipole turned'})`, film)
+if (refill) await time('refill the star\'s lean (updateStarLean)', refillFilm)

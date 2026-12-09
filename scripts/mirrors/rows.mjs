@@ -75,11 +75,27 @@ export function mirrorRows (m) {
   const { flightKick } = m.base_speed
   const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
   const { blackBodyLight } = m.black_body
-  const { surfaceLight } = m.star_surface
-  const { loopLight } = m.magnetosphere
+  const { LEAN_CELLS, surfaceHeat, surfaceLight } = m.star_surface
+  const { createMagnetoField, decodeMagnetosphere, fillDipole, fillSurfaceLean, fillTwisted, loopLight } = m.magnetosphere
   // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as half floats
   let rayTableMade = null
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { half: true }))
+  // The table of a neutron star's field's lean at its surface (fillSurfaceLean), the star 3 r_s deep, at a
+  // twist: the untwisted dipole's at 0, its magnetosphere's twisted field otherwise. As the scene holds it, in
+  // doubles, and as the renderer sends it (sendNeutronLean): two 32-bit floats a texel, each read at its
+  // middle, where a texture filtered linearly reads the texel itself as one of no filtering does
+  let magnetosphere = null
+  const leanTables = new Map()
+  const leansAt = twist => {
+    if (!leanTables.has(twist)) {
+      const field = createMagnetoField()
+      if (twist > 0) fillTwisted(field, magnetosphere ??= decodeMagnetosphere(m.magnetosphere_table.MAGNETOSPHERE_TABLE), 1 / 3, twist)
+      else fillDipole(field, 1 / 3)
+      const held = fillSurfaceLean(field, new Float64Array(2 * LEAN_CELLS))
+      leanTables.set(twist, { held, sent: table(LEAN_CELLS, 1, Float32Array.from(held), { channels: 2 }) })
+    }
+    return leanTables.get(twist)
+  }
 
   // Rays past a spinning hole: three spins, the camera near the axis, off it and in the equator, from 10 to
   // 1000 Schwarzschild radii away, each pixel by its angle from the hole and round it. The angles from the
@@ -131,9 +147,10 @@ export function mirrorRows (m) {
   // Places of a neutron star's face: a flat ball's, its light leaving it facing the pixel, and a star 3 r_s
   // deep whose gravity bends its light (rayImpact: the pixel at which each place is seen); its spin's axis up
   // and leaning 10 degrees toward the camera, the magnetic pole 30 degrees from it at three turns; a million
-  // kelvin and four thousand, still and turning at 0.29 and 0.6 of light's speed, with and without a hot spot
+  // kelvin and four thousand, still and untwisted, turning at 0.29 of light's speed twisted by 0.5 rad, and
+  // at 0.6 with a hot spot twisted by 0.94, near the most the star holds (0.95)
   const neutronPlaces = () => {
-    const { dipoleLean, poleScale, starFrame } = m.star_surface
+    const { poleScale, starFrame } = m.star_surface
     const deep = 1 / 3
     const edge = surfaceEdge(deep)
     const rim = 1 / (deep * Math.sqrt(1 - deep))
@@ -156,14 +173,13 @@ export function mirrorRows (m) {
       starFrame(spin.sx, spin.sy, spin.sz, 1, 0, 0, turned, 30 * Math.PI / 180, frame)
       return { mx: frame[3], my: frame[4], mz: frame[5] }
     })
-    const lean = dipoleLean(deep)
     const heats = [1e6, 4000].flatMap(pole => [
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0, doppler: 1 },
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0.29, doppler: 1 },
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 81, speed: 0.6, doppler: 2 }
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0, doppler: 1, twist: 0 },
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0.29, doppler: 1, twist: 0.5 },
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 81, speed: 0.6, doppler: 2, twist: 0.94 }
     ])
     return faces.flatMap(face => poles.flatMap(pole => heats.map(heat => ({
-      ...face, ...spin, ...pole, ...heat, chi: 1 / 16, lean2: lean * lean, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
+      ...face, ...spin, ...pole, ...heat, chi: 1 / 16, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
     }))))
   }
   // The jets' field's table, small and made up, as the step's texture holds a kind's tables (field_feedback.ts):
@@ -205,6 +221,13 @@ export function mirrorRows (m) {
     return [1, jetLayer(field, 0, slice), jetLayer(field, 1, slice), mix, field.inner, field.outer, most, shape]
   }
 
+  // Cosines from a neutron star's magnetic north pole, both hemispheres: its ends, the magnetic equator, points
+  // of the lean's table (k / 128) and places between them, and the hot spot's edges (cos 0.15 and cos 0.3)
+  const fromPole = [0, 0.001, 1 / 128, 0.0123, 0.2, 0.25, 0.33, 0.5, 0.61, 0.77, 0.9, 0.95, 0.96, 0.98, 0.99, 0.999, 1]
+  const heatPlaces = () => [0, 0.5, 0.94].flatMap(twist => [1 / 16, 2.5 ** -4].flatMap(chi => [
+    { spotInside: 1, spotOutside: 0, spotHeat: 0 },
+    { spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), spotHeat: 81 }
+  ].flatMap(spot => fromPole.flatMap(c => (c > 0 ? [c, -c] : [c]).map(signed => ({ c: signed, chi, twist, ...spot }))))))
   return [
     {
       name: 'jetHolds',
@@ -430,16 +453,41 @@ export function mirrorRows (m) {
       tolerance: 0.00002
     },
     {
+      name: 'neutronHeat',
+      law: 'the share of its pole\'s fourth power of heat a place of a neutron star\'s surface has: Greenstein and Hartke\'s law, the field leaning from the normal as its table says, the untwisted dipole\'s or a twisted one\'s, and the hot spot',
+      // The heat alone, which neutronLight below takes through a fourth root and the light of a black body:
+      // the cosine from the magnetic north pole, the conduction ratio, the star's table of its field's lean
+      // (3 r_s deep: untwisted, twisted by 0.5 rad and by 0.94) and the hot spot or none
+      sides: [
+        glsl('composite with the neutron star', 'neutronHeat', {
+          run: 'float heat = neutronHeat(c);',
+          gives: ['heat'],
+          uniforms: input => ({
+            u_neutronHeat: [1, input.chi, 1],
+            u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
+            u_neutronLean: leansAt(input.twist).sent
+          })
+        }),
+        ts('star_surface.ts', 'surfaceHeat', input => [surfaceHeat(input.c, input.chi, leansAt(input.twist).held, input.spotInside, input.spotOutside, input.spotHeat)])
+      ],
+      inputs: heatPlaces(),
+      // A share of the pole's, from the equator's 1/39 up to a spot's 81: a card's floats keep the law's few
+      // operations within some 1e-7 of it, its table's 32-bit floats within 6e-8; a lean read a cell off
+      // moves it by up to 2.6e-3, two hundred and fifty times this
+      tolerance: 0.00001
+    },
+    {
       name: 'neutronLight',
-      law: 'the light a place of a neutron star\'s surface sends the camera: its heat under the dipole, the climb, the turn\'s shift and the limb',
-      // The place on the face and the way its light leaves, its frame and its numbers as advance hands them;
-      // the light read as blackBodyLight's is
+      law: 'the light a place of a neutron star\'s surface sends the camera: its heat under its field, the climb, the turn\'s shift and the limb',
+      // The place on the face and the way its light leaves, its frame and its numbers as advance hands them,
+      // its table of the field's lean as the renderer sends it; the light read as blackBodyLight's is
       sides: [
         glsl('composite with the neutron star', 'neutronLight', {
           run: 'vec3 light = neutronLight(vec3(ax, ay, az), mu, lean);',
           gives: ['light.r / light.g', 'light.b / light.g', 'log(light.g)'],
           uniforms: input => ({
-            u_neutronHeat: [input.kelvin, input.chi, input.lean2, input.scale],
+            u_neutronHeat: [input.kelvin, input.chi, input.scale],
+            u_neutronLean: leansAt(input.twist).sent,
             u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
             u_neutronFace: [input.speed, input.doppler, input.darkening],
             u_neutronSpin: [input.sx, input.sy, input.sz],
@@ -447,7 +495,7 @@ export function mirrorRows (m) {
           })
         }),
         ts('star_surface.ts', 'surfaceLight', input => {
-          const numbers = { ...input, spin: [input.sx, input.sy, input.sz], magnet: [input.mx, input.my, input.mz] }
+          const numbers = { ...input, leans: leansAt(input.twist).held, spin: [input.sx, input.sy, input.sz], magnet: [input.mx, input.my, input.mz] }
           const light = surfaceLight([input.ax, input.ay, input.az], input.mu, input.lean, numbers, { source: '', r: 0, g: 0, b: 0 })
           return [light.r / light.g, light.b / light.g, Math.log(light.g)]
         })
