@@ -117,28 +117,6 @@ Sources: light 2.7, 2.8; step 2.8.
   paper has it, within 1%, at spins 0, 0.5 and 0.9; on a still at spin 0.9 the disc's inner edge is at
   1.16 r_s.
 
-### F8. The sheet is a true embedding at one setting
-
-Sources: light 2.14.
-
-- **Now.** The sheet's depth is `dent`, the slowing of time at the nearest approach of light that passes
-  at b, mixed by Well Shape toward `sheetSpace`, Flamm's height taken against b and cut at the photon
-  sphere and at the sheet's edge. Two holes' wells add. Depth, Well Width, Well Shape and Wave Lift are
-  free. No setting gives the surface a textbook draws.
-- **Law.** Flamm's paraboloid over the areal radius r: z = 2 sqrt(r_s (r - r_s)).
-- **Target.** At Well Shape 1, Well Width 1 and Depth 1 the sheet is that surface, over the sheet's own
-  measure, which light and matter share: what lies r from the hole stands at b = r / sqrt(1 - r_s / r),
-  the impact parameter of light whose nearest approach is r (`sheetRadius` in `light_front.ts`, `sheetSpot`
-  in the step; `docs/scene.md`, "Light stands on the sheet where matter does"). The description of each
-  of the three says so, and each has `real: 1`. Everything else of the sheet is a diagram's look.
-- **Done when.** A mirror of `pnpm test`: at those values the height at 2, 5 and 10 r_s is 2 sqrt(r_s
-  (r - r_s)) within 1%, less the height at the edge.
-- **The floor.** Round a hole that spins the sheet's floor stays at the photon sphere of one that does not,
-  1.5 r_s (`sheetWell`, its yes of 09.12.2026): Kerr keeps matter going round with the spin nearer than that,
-  on bound orbits from a spin of 0.464 along the sheet's normal and on circles from 0.782, 3.0% of the field
-  at Spin 0.9 and 7.7% at 0.998 over 13 s, which the floor takes. This package shapes the sheet as Kerr's
-  equator round a spin and lifts the floor with it.
-
 ### F9. Light round a ringing horizon is bent at its own distance
 
 Sources: Shadow ringing to first order round a hole without spin (arXiv 2509.24479); the ringing of
@@ -218,3 +196,37 @@ with no yes over them); `.claude/skills/space-scene/references/knobs.md`, the bl
   three depths, and with the lens on at 10 radii round a hole of Size 3%: the edge stands where light has
   gone, its delays to the camera included, within 2%. The composite's time while a blast runs and without
   one, against master, is in the commit.
+
+### F12. The sheet round a spinning hole is Kerr's equator
+
+Sources: F8's floor (10.12.2026); the sheet's Kerr matter (3e65d82, af4e4334).
+
+- **Now.** The sheet's measure is Schwarzschild light's: what lies r from the hole stands where light whose
+  nearest approach is r is seen, b = r / sqrt(1 - r_s / r) (`sheetSpot` in `step_sheet.ts`, `sheetRadius`
+  and `mediumRadius` in `light_front.ts`, `MEASURE_GLSL`), least at the photon sphere, so the sheet has no
+  place for anything nearer than 1.5 r_s. Its throat is that photon sphere at b = 2.598 r_s, its surfaces
+  are Schwarzschild's (`sheetSlow`, `sheetSpace`), and its bottom takes matter there at any spin
+  (`sheetWell`, its yes of 09.12.2026 kept on 10.12.2026): matter going round with the spin that Kerr keeps
+  nearer, on bound orbits from a spin of 0.464 along the sheet's normal and on circles from 0.782, 3.0% of
+  the field at Spin 0.9 and 7.7% at 0.998 over 13 s.
+- **Law.** Kerr's equator. Its space at t = const (Boyer-Lindquist) is dl² = r² / Δ dr² + R² dφ², with
+  R² = r² + a² + 2 M a² / r and Δ = r² - 2 M r + a², and has a surface along one more direction down to the
+  horizon for a spin below 1: dz² = (r² / Δ - (dR / dr)²) dr². Light in the equator that turns at r has two
+  impact parameters, with the spin and against it: b± = (r² + a² ± a sqrt Δ) / (sqrt Δ ± a), M = 1.
+
+  | Spin | Horizon | With the spin: photon orbit, b | Against: photon orbit, b | Shadow seen from the axis |
+  |---|---|---|---|---|
+  | 0.9 | 0.718 r_s | 0.779, 1.422 r_s | 1.955, 3.416 r_s | 2.458 r_s |
+  | 0.998 | 0.532 r_s | 0.537, 1.055 r_s | 1.999, 3.498 r_s | 2.415 r_s |
+
+- **What it settles.** Which light measures the sheet, since the two senses of Kerr's light give two
+  measures, neither the shadow the composite draws from the sheet's normal (with the spin, the throat would
+  stand at 1.055 r_s inside a shadow of 2.415 at 0.998); where the throat stands against that shadow; the
+  surface of Kerr's equator under Well Shape, as `sheetSpace` is Flamm's at Well Shape 1, Well Width 1 and
+  Well Depth 1; the step's bottom at the least of the measure taken, which lifts the floor; and all the light
+  laid on the sheet with it (`sheetRadius`, `mediumRadius`, `MEASURE_GLSL`, the photons, Light Front, the
+  path of light), which runs in Schwarzschild's medium, so it overlaps B4's one medium.
+- **Done when.** Each choice above taken, with the operator's yes where it simplifies; a law of A2: the
+  sheet at Well Shape 1, Well Width 1 and Well Depth 1 round a spin of 0.9 is Kerr's equator's surface
+  within 1% at three radii; matter the step keeps on Kerr's circles at 0.998 is not taken by the bottom;
+  light and matter as far from the hole stand at one place of the sheet, as `sheet_measure.mjs` holds today.

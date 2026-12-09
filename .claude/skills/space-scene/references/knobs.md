@@ -46,7 +46,7 @@ the lattice and the flows measure their cells and radii in `gridLatticeUnit` ins
 
 `blackHoleSize` is the radius of the shadow, as a percent of the frame's short side. Every other length
 around the hole is in **radii**, black hole radii: `gravityReach`, the Einstein ring (`einsteinRadius`),
-`orbitSize`, `companionSize`, `companionDistance`, `gridDepth`, `ringWidth`, a flow's radii, the
+`orbitSize`, `companionSize`, `companionDistance`, `ringWidth`, a flow's radii, the
 lattice's cell, the 3D camera's moves (`horizonScale` too, but for the field in 3D and the orbiting
 stars, section 4). So one key scales the whole black hole and nothing has to be kept in step. The size is
 the hole's mass as well: at a fixed place on the screen the pull grows with the size, at the shadow's
@@ -83,7 +83,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The lens | every pixel's ray followed round the hole, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
 | A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, 4.3 by default); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
-| Curved space | the shape of the sheet's well and the grid's pull: the slowing of time, or with `gridWellShape` 1 the curving of space itself (Flamm's paraboloid) | their size (`gridDepth`, `gridSkyPull`), a diagram's; the well of space cut at the sheet's edge |
+| Curved space | the sheet's well as the curving of space itself, Flamm's paraboloid: `gridWellShape` 1, `gridDepth` 1, `gridWellWidth` 1, its height at the sheet's edge taken off; the shape of the grid's pull | the well as the slowing of time (`gridWellShape` 0), which nature gives no depth: 2.5 radii at the shadow's edge for each `gridDepth`, the scene's unit; the grid's pull's size (`gridSkyPull`), a diagram's |
 | The path of light on the sheet | `lightPath`'s ray at `lightPathStrength` 1, its delay against `lightPathStraight` | the scale it bends in (`gridWellWidth` widens the well and its field with it), a stronger field (`lightPathStrength` above 1) |
 | The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
@@ -1029,7 +1029,7 @@ grows the planet with it). A said look: no warm-up.
   not drawn, those behind it clear round its rim as `gridClearing` clears round a shadow, measured in its radius,
   and the near rim of the dish passes in front of it. The dish is shallow beside a large
   planet: at `planetSurface` 2.5 it is 0.2 of the throat's depth at the surface, so a dish that reads takes
-  `gridDepth` near 10 and a tipped sheet (`gridTilt` 70 or so).
+  `gridDepth` near 4 and a tipped sheet (`gridTilt` 70 or so).
 - In 3D it stands in the scene as the rest camera (`cameraYaw` 0, `cameraPitch` 0) sees it: Facing Latitude and
   Longitude, Roll and the sun are told for that camera, and the default 3D camera (40 degrees round, 20 up) shows
   it from there; the camera circles it, its sun staying put, so its night side comes round. A film that wants it as
@@ -1376,7 +1376,7 @@ straight-on (section 11).
 
 | What | Keys |
 |---|---|
-| The sheet: brightness (0 is off), the angle 3D off sees it at, depth of the well in radii | `gridSheet`, `gridTilt`, `gridDepth` |
+| The sheet: brightness (0 is off), the angle 3D off sees it at, depth of the well, a multiple of nature's | `gridSheet`, `gridTilt`, `gridDepth` |
 | The sheet as rings and spokes: how many rings stand at equal steps of the well's depth (0 keeps the square cells), and the spokes across them | `gridRings`, `gridSpokes` |
 | The sheet's lines: their width, the most they widen near its camera, and where they stop round a hole | `gridLine`, `gridLineNear`, `gridClearing`, `gridClearingEdge` |
 | How far the sheet reaches and the share of that it fades over | `gridSpan`, `gridFade` |
@@ -1394,19 +1394,20 @@ straight-on (section 11).
 - The sheet is a surface of the scene: a piece of the main hole's equator (the plane matter, the flows and
   the orbiting stars follow; across the line of flight while the hole does not spin), dented where the
   hole sits and rippled by gravitational waves. The well's bottom is the hole, as a textbook draws it: the
-  plane is lifted toward a camera looking down the flight by `gridDepth` radii (`gridLift` of it), and the
+  plane is lifted toward a camera looking down the flight by the well's depth (`gridLift` of it), and the
   funnel runs down to the shadow, its throat the shadow's edge, where the sheet ends from any side. Its
   lines stay put while the hole moves across it. With 3D off the camera at rest sees it turned about the
   hole by `gridTilt`; in 3D the scene's camera sees it (section 11). That camera stands half the frame's
-  long side from the hole (its focal length), so the flat of a deep well, `gridDepth` radii nearer it, is
-  drawn larger than the hole's own radii: at `blackHoleSize` 8 and `gridDepth` 6 on a 16:9 frame, seen
+  long side from the hole (its focal length), so the flat of a deep well, the well's depth nearer it, is
+  drawn larger than the hole's own radii: at `blackHoleSize` 8 and `gridDepth` 2.4 on a 16:9 frame, seen
   from above, a ring of the sheet 4 radii out stands 7.6 hole radii from the hole's middle, and one 2.5
   radii out 4.4. A drawing laid on the
   sheet by a film's sheet or space places is sized by the sheet's radii and checked in a still at the shot's
   depth.
 - The dent is gravitational time dilation, and a caption can say so: a place is lowered by how much time
   is slowed where the light seen at that distance passed closest to the hole. Far away the sheet is flat;
-  at the shadow's edge it is `gridDepth` deep and ends.
+  at the shadow's edge it is 2.5 radii deep for each `gridDepth` and ends. Nature gives this well no length,
+  so that depth is the scene's unit; the well of space (`gridWellShape` 1) has nature's own.
 - `gridRings` draws the sheet as a textbook does, in rings and spokes round the main hole: the rings are
   the well's contour lines, so from the side they step down the well evenly and from above they crowd
   toward the hole, where the well is steepest. 40 rings fill a 1080p frame at the default size. Half of
@@ -1414,7 +1415,7 @@ straight-on (section 11).
   `gridRingSpacing` 1 moves the rings to equal steps of radius: from above a target with no depth, from
   the side bunched at the bottom of the well; at 72 rings it fills the frame with fine rings. Keep the
   contour rings (0): each ring is the same step down the well, which is what a ruler on the wall reads.
-- `gridLift` 1 puts the well's bottom on the hole, so a 3D camera nearer the hole than `gridDepth` along
+- `gridLift` 1 puts the well's bottom on the hole, so a 3D camera nearer the hole than the well's depth along
   the flight stands on the hole's side of the sheet; at 0 the sheet runs through the hole and the funnel
   hangs below it, the textbook's ball resting on a sheet seen from the side.
 - `neutronSurface` above 0 makes the main well a star's: outside its surface, `neutronSurface` shadow radii from the
@@ -1425,21 +1426,23 @@ straight-on (section 11).
 - `gridWellShape` says what the depth draws. At 0 the slowing of time, the potential: flat far out, falling
   as 1 / r, vertical at the shadow's edge, so matter on the sheet sits in a tube and the slope is its pull.
   At 1 the curving of space, Flamm's paraboloid, 2 sqrt(rs (r - rs)): the hole's space in its equator laid
-  out along one more direction, the textbook's W taken literally. It never flattens, so it is cut at the
-  sheet's edge (`gridSpan`), which stands at no depth while the shadow's edge keeps `gridDepth`: from the
-  side at `gridTilt` 66 a wide funnel sloping out to the edge, its rings spread evenly over it, a short
-  vertical lip at the shadow (seen at `gridDepth` 6, `gridSpan` 0.6). 0.5 lies half way, a tube flaring
-  into a cone. Changing `gridSpan` reshapes the well of space, since its edge is where it is cut. Real
-  Flamm depth from an edge 13 radii out to the shadow's edge is about 3.9 radii; `gridDepth` above that is
-  a diagram's. The throat glow keeps the slowing of time, the lattice is not touched.
+  out along one more direction, the textbook's W taken literally. It never flattens, so its height at the
+  sheet's edge (`gridSpan`) is taken off and the sheet stands at no depth there. With `gridDepth` 1 and
+  `gridWellWidth` 1 it is the real surface, as deep as nature has it: about 8 radii at the shadow's edge
+  round the default hole on a 1080p frame, 3.8 with the edge 13 radii out, deeper as the sheet reaches
+  farther (`gridSpan`, a smaller hole, a wider frame); `gridDepth` scales it, a diagram's away from 1. From
+  the side at `gridTilt` 66 a wide funnel sloping out to the edge, its rings spread evenly over it, a short
+  vertical lip at the shadow (seen with the shadow's edge 6 radii deep, `gridSpan` 0.6). 0.5 lies half way,
+  a tube flaring into a cone. Changing `gridSpan` reshapes the well of space, since its edge is where its
+  height is taken off. The throat glow keeps the slowing of time, the lattice is not touched.
 - `gridWellWidth` 1 is the real well: its wall stands vertical at the shadow's edge and the dent falls as
   1 / r, so round a compact star it reads as a narrow tube under the star, whatever `gridDepth` is. The
-  textbook's wide bowl with a star resting on its bottom is `gridWellWidth` 2.5, `gridDepth` 4 and
+  textbook's wide bowl with a star resting on its bottom is `gridWellWidth` 2.5, `gridDepth` 1.6 and
   `gridLift` 0.62 at `gridTilt` 66 (`films/infographic_style/infographic_style.js`). A deep well lifted far (`gridLift` above
-  about 0.7 with `gridDepth` 8 or more) raises the sheet past the flat camera, which then sees its near half
+  about 0.7 with `gridDepth` 3.2 or more) raises the sheet past the flat camera, which then sees its near half
   from below, so make the bowl wider rather than deeper.
 - `gridWell2Bottom` 1 sinks a second hole's well exactly to where that hole stands: a hole on the sheet's
-  far side digs a deep well, one on the near side none. At 0 each well is `gridDepth` of its own radii, the
+  far side digs a deep well, one on the near side none. At 0 each well is as deep as `gridDepth` draws it in its own radii, the
   two add up, and the second well's bottom misses its hole.
 - `gridLensed` draws the share of the sheet behind the holes into the layer the lens reads: its lines bend
   into an Einstein ring and the shadow covers them. The dent already places each point where light passing
@@ -1522,7 +1525,7 @@ straight-on (section 11).
   the band's leading edge and the photons' front are one front: at runs 5 to 30 from (-10, 1.5) the field's
   arrival time at a photon is the run to 0.02 radii (median; 0.04 for 99 of 100). Its gate is
   `gridFrontPhotons` above 0 and `gridFrontRun` moved on a track; `gridFront` and `gridSheet` may be 0, the
-  photons ride the sheet's surface either way. At `gridDepth` 4, `blackHoleSize` 3, a run 0 to 30 over 12
+  photons ride the sheet's surface either way. At `gridDepth` 1.6, `blackHoleSize` 3, a run 0 to 30 over 12
   s: the rays bend round the hole, the front lags over it, its two halves cross behind it (past the band's
   cusp the photons fly on through each other: the caustic where the Einstein ring begins, which the band,
   a first arrival, does not draw), a sparse ring of photons that wound round the photon sphere streams out
@@ -2062,8 +2065,8 @@ each place of the camera shows:
 - The familiar view, the well hanging down the screen into the shadow, seen into its mouth: `cameraPitch`
   -20 to -50 at `cameraYaw` 0. A positive pitch sees the same well rising up the screen to the hole, which
   a viewer reads as a mound with the hole on top; a yaw turns the well sideways the same way.
-- Once the camera is less than `gridDepth` back along the flight (a steep pitch or yaw: past about 57° at
-  `gridDepth` 6, 74° at 3, sooner with both), it has passed through the sheet to the hole's side and sees
+- Once the camera is less than the well's depth back along the flight (a steep pitch or yaw: past about 57° at
+  `gridDepth` 2.4, 74° at 1.2, sooner with both), it has passed through the sheet to the hole's side and sees
   the well from outside. `cameraPitch` -89 is the textbook's cut: the sheet edge on, a line across the
   frame, and the funnel hanging from it down to the hole.
 - From behind (`cameraYaw` 180) the far side: the funnel's outside, its tip toward the camera with the hole

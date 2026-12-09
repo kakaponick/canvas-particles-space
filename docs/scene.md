@@ -718,7 +718,7 @@ The Lensed Grid is a block of the composite shader gated by `u_skyGrid`, read at
 
 ### The Sheet
 
-The Sheet (`src/lib/space_grid.ts`) is a static buffer of line pieces that the grid vertex shader places, dents (`sheetDent`: the slowing of time of `dent`, whose physics its comment gives, Well Shape of the way toward the curving of space of `sheetSpace`, Flamm's paraboloid cut at the sheet's edge) and ripples, in one instanced draw over the finished frame while Sheet is above 0, clearing its lines round each shadow except a piece nearer the camera than the holes.
+The Sheet (`src/lib/space_grid.ts`) is a static buffer of line pieces that the grid vertex shader places, dents (`sheetDent`: the slowing of time of `dent`, whose physics its comment gives, Well Shape of the way toward the curving of space of `sheetSpace`, Flamm's paraboloid with its height at the sheet's edge taken off) and ripples, in one instanced draw over the finished frame while Sheet is above 0, clearing its lines round each shadow except a piece nearer the camera than the holes.
 
 - With Sheet Rings above 0 the same buffer is drawn as rings at equal steps of the well's depth and spokes across them (`u_rings`).
 - `laySheet` and `placeSheet` lay out the surface and the pose it is seen through, a few numbers a frame: the 3D camera's pose, or with 3D off the camera at rest turned about the hole by Sheet Tilt (`tiltedPose`); nothing about the sheet is computed per line in JavaScript.
@@ -787,6 +787,21 @@ Checked:
 Gated:
 
 - The measure is a few multiplications a vertex of a program that is drawn: with Light Front, Photons and Light Path at 0 nothing of it runs.
+
+### The well of space is Flamm's surface, as deep as nature has it
+
+At Well Shape 1, Well Width 1 and Well Depth 1 the sheet is the hole's space in its equator laid out along one more direction: Flamm's paraboloid, z = 2 sqrt(r_s (r - r_s)), over the sheet's own measure, which light and matter share (what lies r from the hole stands at b = r / sqrt(1 - r_s / r), "Light stands on the sheet where matter does"), its height at the sheet's edge taken off, so the sheet stands at no depth there. Well Depth is a multiple of nature's depth.
+
+- The paraboloid has no bottom far away: the farther the sheet reaches (Sheet Span, a smaller hole, a wider frame), the deeper its throat lies under the edge, 8.08 shadow radii round the default hole on a 1080p frame.
+- Well Width W draws the Flamm surface of a hole W times larger, as many times wider and deeper.
+- The well of slowed time (Well Shape 0) has no length in nature: Well Depth draws it `TIME_WELL` (`space_grid.ts`), 2.5 of the hole's radii, deep at the shadow's edge for each unit, at any Well Width, the scene's unit. Between the shapes each place lies Well Shape of the way from one depth to the other (`sheetDent`, u_sheetShape_scale the well of space's throat radius in that depth).
+- The rings at equal steps of depth stand at shares of the well's depth at its throat (`contour` in `grid_shaders.ts`).
+
+Checked:
+
+- `pnpm test` (`scripts/laws/sheet_measure.mjs`), on the sheet the scene lays (`stand_in.mjs`) and read as the shader reads it (`sheetDepthAt`): at 1.5, 2, 5 and 10 r_s the depth is Flamm's less its height at the edge to 1e-9, twice that at Well Depth 2, the larger hole's at Well Width 2.5, and the well of time is 2.5 radii deep at the throat at Well Width 1 and 2.5. The mirror `sheetDepth` holds the shader's text to it: 1.4e-5 apart on the RTX 3070 (10.12.2026).
+
+Round a spinning hole the sheet stays Schwarzschild's, and its floor at 1.5 r_s (Particles on the sheet): F12.
 
 ### The Lattice
 
@@ -879,7 +894,7 @@ Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above
 
 - Its record keeps its place in the equator and its speed there, in the hole's radii, with the speed share `SHEET_PLACE` marking it; a particle that changes sides is made anew where it now belongs, as Orbit Birth does.
 - It is born evenly in radius between its last stable orbit (`s_sheetLastOrbit`, or just outside the well's bottom) and Disc Reach (`gridRideReach`, `sheetBorn`), at the speed of the circle through its place (`orbitBirth`, which solves it as it does in space), and made anew once it flies past 1.6 times that: where a shot puts its matter, a look. The pull on the sheet has no edge, and Gravity Reach does not touch it.
-- It is taken at the well's bottom, the photon sphere, and not at Event Horizon's sphere: that bottom is the limit of the sheet's drawing, `sheetSpot` having no place for what lies inside the photon sphere, so the sheet cannot show matter nearer the hole than that. Round a hole that spins the bottom stays at 1.5 r_s, a simplification the operator's standing word took on 09.12.2026 (its comment over `sheetWell`): Kerr keeps matter going round with the spin nearer than that, on bound orbits from a spin of 0.464 along the normal and on circles from 0.782, which the bottom takes, 3.0% of the field at Spin 0.9 and 7.7% at 0.998 over 13 s with all of it on the sheet at Spin Tilt 0. F8, the sheet shaped as Kerr's equator, lifts the floor with it.
+- It is taken at the well's bottom, the photon sphere, and not at Event Horizon's sphere: that bottom is the limit of the sheet's drawing, `sheetSpot` having no place for what lies inside the photon sphere, so the sheet cannot show matter nearer the hole than that. Round a hole that spins the bottom stays at 1.5 r_s, a simplification the operator's standing word took on 09.12.2026 (its comment over `sheetWell`): Kerr keeps matter going round with the spin nearer than that, on bound orbits from a spin of 0.464 along the normal and on circles from 0.782, which the bottom takes, 3.0% of the field at Spin 0.9 and 7.7% at 0.998 over 13 s with all of it on the sheet at Spin Tilt 0; kept on 10.12.2026 under the same word. F12 (`docs/physics_plan/f_light.md`), the sheet round a spinning hole as Kerr's equator with its own measure for light and matter, lifts the floor with it.
 - Round a hole that spins it moves by Kerr's law in the equator of the spin's part along the sheet's normal (`sheetSpin`): Kerr's pull, the turn of space and its clock, and its last stable orbit is that spin's in its equator, 1.16 r_s going with a spin of 0.9 and 0.62 with 0.998, 4.36 and 4.50 against them (`lastOrbit`, handed to the step as `s_sheetLastOrbit`). The spin's part in the sheet's plane is left out, a simplification the operator's standing word took on 09.12.2026 (its comment over `sheetFall` says what it leaves out, where it stops holding and what nature's law would cost): it holds whole where the sheet is the spin's equator (Spin Tilt 0, or Swirl Follows Spin turning the swirl onto the spin), and at Spin 0.9, Spin Tilt 80 and Swirl Follows Spin 1 leaves out 0.106 of the spin, at Swirl Follows Spin 0 0.985 of it.
 
 ### One law with matter in orbit
@@ -928,7 +943,7 @@ Reads:
 
 Changes with it:
 
-- A change to how the sheet is placed, dented or seen goes there once. Its wells have twins in `space_grid.ts` (`dent`, `sheetSlow`, `sheetSpace`), and the mirrors of those names hold each to its twin (`pnpm test`). No check holds the twins of its pose and of Well Shape's blend yet (G8).
+- A change to how the sheet is placed, dented or seen goes there once. Its wells have twins in `space_grid.ts` (`dent`, `sheetSlow`, `sheetSpace`, and `sheetDepthAt` for `sheetDepth`, Well Shape's blend and both wells), and the mirrors of those names hold each to its twin (`pnpm test`). No check holds the twin of its pose yet (G8).
 
 ## The flows
 

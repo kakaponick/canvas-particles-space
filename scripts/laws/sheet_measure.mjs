@@ -11,9 +11,10 @@
 // reach. Light Front's field is read as the grid's shader reads it, at the place of the medium a place of the
 // sheet stands for; the shader's own lines run on the card and are not held here.
 import { mediumAt, mediumLeg, mediumTurn } from './direct.mjs'
+import { frameOf } from './stand_in.mjs'
 
 export default function sheetMeasure ({ law }, m) {
-  const { PHOTON_SPHERE } = m.units
+  const { PHOTON_SPHERE, SHADOW_RADII } = m.units
   const { createFrontField, frontIndex, sheetRadius, mediumRadius, FRONT_RS, SPHERE_RHO } = m.light_front
   const { tracePhoton, photonAt, photonCore, setClock, layTicks, tickTime, createPhotonClock, LONGEST_RUN, PHOTON_SAMPLES, PHOTON_COLUMNS, PHOTON_MEDIUM } = m.photons
   const { traceLightPath, lightPoint, createSheetMarks, sheetDistance, MARK_POINTS } = m.sheet_marks
@@ -261,6 +262,51 @@ export default function sheetMeasure ({ law }, m) {
     // The straight way to each of these keeps clear of the zone
     for (const [seen, degrees] of [[8, 60], [12, 40], [20, 30], [5, 30]]) {
       t.near(`the arrival ${seen} radii out, ${degrees} degrees round, against the straight way across the sheet`, readAt(onSheet, seen, degrees), across(8, seen, degrees), 0.04)
+    }
+  })
+
+  // The sheet laid by the scene itself (stand_in.mjs), on a 1080p frame round the default hole, read as
+  // SHEET_GLSL's sheetDepth reads it (sheetDepthAt, which the mirror sheetDepth holds to the shader)
+  const laidSheet = settings => frameOf(m, { gridSheet: 1, ...settings }).grid
+  // Where the sheet stands for r (Schwarzschild radii) and Flamm's height there, in throat radii, the throat
+  // the shadow's edge of the hole whose well it is: b = r / sqrt(1 - r_s / r), w = 2 sqrt(r_s (r - r_s))
+  const seenAt = r => r / Math.sqrt(1 - 1 / r) / SHADOW_RADII
+  const flamm = r => 2 * Math.sqrt(r - 1) / SHADOW_RADII
+  // The nearest approach r of light seen at b, the largest root of r^3 = b^2 (r - r_s), by halving
+  const nearestAt = seen => {
+    let low = PHOTON_SPHERE
+    let high = seen * SHADOW_RADII
+    for (let halving = 0; halving < 200; halving++) {
+      const middle = 0.5 * (low + high)
+      if (seenAt(middle) > seen) high = middle
+      else low = middle
+    }
+    return 0.5 * (low + high)
+  }
+
+  law('At Well Shape 1, Well Width 1 and Well Depth 1 the sheet is Flamm\'s paraboloid, 2 sqrt(r_s (r - r_s)) over the sheet\'s measure, its height at the sheet\'s edge taken off', t => {
+    const { sheetDepthAt, TIME_WELL } = m.space_grid
+    const grid = laidSheet({ gridWellShape: 1, gridWellWidth: 1, gridDepth: 1 })
+    const throat = grid.throat
+    const edge = flamm(nearestAt(grid.span / throat))
+    // The closed form against the closed form in doubles: no step between them but the arccosine's root
+    for (const r of [2, 5, 10, PHOTON_SPHERE]) {
+      t.within(`the depth ${r} r_s from the hole, in throat radii`, sheetDepthAt(grid, seenAt(r) * throat, 0) / throat, edge - flamm(r), 1e-9)
+    }
+    t.within('the depth at the shadow\'s edge, in the hole\'s radii, round the default hole on a 1080p frame', sheetDepthAt(grid, throat, 0) / throat, 8.1, 0.01)
+    t.within('the depth at the sheet\'s edge', 1 + sheetDepthAt(grid, grid.span, 0) / throat, 1, 1e-12)
+    // Well Depth scales it; Well Width draws the Flamm surface of a hole that many times larger
+    const twice = laidSheet({ gridWellShape: 1, gridWellWidth: 1, gridDepth: 2 })
+    t.within('at Well Depth 2, the depth 5 r_s out against twice Flamm\'s', sheetDepthAt(twice, seenAt(5) * throat, 0) / throat, 2 * (edge - flamm(5)), 1e-9)
+    const wide = laidSheet({ gridWellShape: 1, gridWellWidth: 2.5, gridDepth: 1 })
+    t.within('at Well Width 2.5, the throat 2.5 times the shadow', wide.throat / throat, 2.5, 1e-12)
+    const wideEdge = flamm(nearestAt(wide.span / wide.throat))
+    t.within('at Well Width 2.5, the depth 5 r_s of the larger hole out, against its Flamm surface, in its throat radii', sheetDepthAt(wide, seenAt(5) * wide.throat, 0) / wide.throat, wideEdge - flamm(5), 1e-9)
+    // The well of time, which nature gives no length, keeps the scene's unit at any Well Width: to the eight
+    // digits dent() writes its share at the shadow's edge in (2.3660254)
+    for (const width of [1, 2.5]) {
+      const time = laidSheet({ gridWellShape: 0, gridWellWidth: width, gridDepth: 1 })
+      t.within(`the well of time at Well Width ${width}: its depth at the throat, in the hole's own radii`, sheetDepthAt(time, time.throat, 0) / (time.throat / width), TIME_WELL, 1e-7)
     }
   })
 }

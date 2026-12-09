@@ -143,11 +143,11 @@ ${declareRows(GRID_GHOST_ROWS)}
   // time, 1 - sqrt(1 - rs / nearest), and light that comes that near is seen at
   // b = nearest / sqrt(1 - rs / nearest), with the shadow's edge at SHADOW_RADII rs (units.ts)
   // For a well drawn toward curved space (Well Shape) the contour is found by halving, out to four times the
-  // sheet's edge
+  // sheet's edge, at that share of the well's depth at its throat
   float contour (float k) {
     if (u_sheetShape_space > 0.0) {
-      float share = k / (u_rings_count + 1.0);
       float low = u_sheetWell_throat;
+      float share = k / (u_rings_count + 1.0) * sheetDent(low, low, 0.0);
       float high = max(u_sheetShape_rim, low * 1.01) * 4.0;
       for (int i = 0; i < CONTOUR_HALVINGS; i++) {
         float middle = 0.5 * (low + high);

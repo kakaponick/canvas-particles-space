@@ -21,6 +21,13 @@ import { cameraTurn, turnOnto } from './camera_pose'
 import { createSceneColor, type SceneColor } from './scene_color'
 import { SHEET_RING_ROWS, SHEET_ROWS } from './sheet_glsl'
 import { RING_TERM_FLOATS, RING_TONES } from './ring_modes'
+import { SHADOW_RADII } from './units'
+
+// The well of slowed time's depth at the shadow's edge at Well Depth 1, in the hole's radii. Nature gives
+// that well no length: it is how far clocks are slowed, a share with no unit, so its depth is the scene's,
+// the look it has had since the sheet was made. The well of curved space has nature's own, Flamm's
+// paraboloid, and Well Depth 1 draws it so (sheetSpace)
+export const TIME_WELL = 2.5
 
 // Lines on each side of the black hole, in both directions, and the pieces each line is drawn in
 export const GRID_LINES_PER_SIDE = 112
@@ -325,7 +332,8 @@ export function laySheet (
   out[15] = vanishY
   grid.throat = horizon
   grid.depth = depthInRadii * horizon
-  grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim)
+  const spaceUnit = spaceScale(grid.wellWidth)
+  grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim, spaceUnit)
   // The well's bottom stands at the hole: the plane is lifted along the way it faces by the depth there, so
   // its flat part lies that much nearer a camera looking down the flight; by a share of it, the hole stands
   // that share of the way down the well
@@ -347,7 +355,7 @@ export function laySheet (
     // Its own depth, or as deep as its bottom must go to reach the hole: from the lifted plane, less what the
     // main well has dented there, down to the hole's height off the equator the way the well goes
     const height = onPlane(equator, 6, companionX - holeX, companionY - holeY, companionZ - holeZ) * down * scale
-    const reached = Math.max(height + grid.holeDepth - grid.depth * sheetDent(Math.hypot(grid.well2X, grid.well2Y), horizon, star, shapeShare, shapeRim * horizon), 0)
+    const reached = Math.max(height + grid.holeDepth - grid.depth * sheetDent(Math.hypot(grid.well2X, grid.well2Y), horizon, star, shapeShare, shapeRim * horizon, spaceUnit), 0)
     grid.depth2 = mix(depthInRadii * companionRadius, reached, bottom)
     grid.pairX = onPlane(equator, 0, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
     grid.pairY = onPlane(equator, 3, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
@@ -408,13 +416,13 @@ export function sheetSlow (away: number, edge: number, star: number) {
   return (1 - (1.5 * Math.sqrt(1 - shallow) - 0.5 * Math.sqrt(Math.max(1 - shallow * within * within, 0)))) * 2.3660254
 }
 
-// sheetSpace() of SHEET_GLSL: the well of curved space, Flamm's paraboloid cut at the sheet's edge `rim`
-// (the unit of `away` and `edge`), as a share of its depth at the shadow's edge
+// sheetSpace() of SHEET_GLSL: the well of curved space, Flamm's paraboloid as deep as nature has it, in
+// throat radii (`edge`, the shadow's edge), its height at the sheet's edge `rim` (the unit of `away` and
+// `edge`) taken off
 export function sheetSpace (away: number, edge: number, star: number, rim: number) {
   if (!(edge > 0)) return 0
   const xRim = Math.min(edge / Math.max(rim, edge * 1.01), 1)
   const top = Math.sqrt(Math.max(3 * Math.cos(Math.acos(-xRim) / 3) / xRim - 1, 0))
-  const span = Math.max(top - Math.SQRT1_2, 0.0001)
   const x = Math.min(edge / Math.max(away, edge), 1)
   let rise: number
   if (!(star >= 1) || away >= star * edge) {
@@ -430,16 +438,37 @@ export function sheetSpace (away: number, edge: number, star: number, rim: numbe
     const inside = within * surface
     rise = Math.sqrt(Math.max(surface - 1, 0)) - 0.5 * (Math.sqrt(Math.max(cap - inside * inside, 0)) - Math.sqrt(Math.max(cap - surface * surface, 0)))
   }
-  // Past the edge the plane lies at no depth, as SHEET_GLSL's says
-  return Math.max(top - rise, 0) / span
+  // Past the edge the plane lies at no depth, as SHEET_GLSL's says; w = 2 rs rise, rs = edge / SHADOW_RADII
+  return Math.max(top - rise, 0) * 2 / SHADOW_RADII
 }
 
-// sheetDent() of SHEET_GLSL: how deep a well lies `away` from it as a share of its depth at the shadow's
-// edge, `shape` of the way from slowed time to curved space, the well of space cut at `rim` (in the unit of
-// `away` and `edge`)
-export function sheetDent (away: number, edge: number, star: number, shape = 0, rim = 1) {
+/**
+ * The well of curved space's unit in the well of time's (u_sheetShape_scale): a throat radius of a well drawn
+ * `wellWidth` times as wide as its hole's is this many of its depth, Well Depth times TIME_WELL of the hole's
+ * own radii. So the well of space is the Flamm surface of a hole that many times larger, Well Depth times as
+ * deep, and the well of time keeps its depth whatever Well Width is
+ */
+export function spaceScale (wellWidth: number) {
+  return (wellWidth > 0 ? wellWidth : 1) / TIME_WELL
+}
+
+// sheetDent() of SHEET_GLSL: how deep a well lies `away` from it, in its depth: the well of time as a share
+// of its depth at the shadow's edge, `shape` of the way toward the well of curved space, whose throat radii
+// are `scale` of that depth (spaceScale), its height at `rim` taken off (in the unit of `away` and `edge`)
+export function sheetDent (away: number, edge: number, star: number, shape = 0, rim = 1, scale = spaceScale(1)) {
   const slow = sheetSlow(away, edge, star)
-  return shape > 0 ? slow + (sheetSpace(away, edge, star, rim) - slow) * shape : slow
+  return shape > 0 ? slow + (scale * sheetSpace(away, edge, star, rim) - slow) * shape : slow
+}
+
+/**
+ * sheetDepth() of SHEET_GLSL: how deep the wells of `grid` lie at a place of its plane, `alongX`, `alongY`
+ * from the main hole in the plane's units, their waves left out
+ */
+export function sheetDepthAt (grid: GridSettings, alongX: number, alongY: number) {
+  const scale = spaceScale(grid.wellWidth)
+  let depth = grid.depth > 0 ? grid.depth * sheetDent(Math.hypot(alongX, alongY), grid.throat, grid.star, grid.shape, grid.span, scale) : 0
+  if (grid.depth2 > 0) depth += grid.depth2 * sheetDent(Math.hypot(alongX - grid.well2X, alongY - grid.well2Y), grid.throat2, 0, grid.shape, grid.span, scale)
+  return depth
 }
 
 /**
@@ -453,9 +482,7 @@ export function sheetPoint (grid: GridSettings, x: number, y: number): { x: numb
   if (!(grid.throat > 0)) return null
   const alongX = x * grid.throat
   const alongY = -y * grid.throat
-  const depth = grid.depth * sheetDent(Math.hypot(alongX, alongY), grid.throat, grid.star, grid.shape, grid.span) +
-    (grid.depth2 > 0 ? grid.depth2 * sheetDent(Math.hypot(alongX - grid.well2X, alongY - grid.well2Y), grid.throat2, 0, grid.shape, grid.span) : 0)
-  return sheetSeenAt(grid, alongX, alongY, depth)
+  return sheetSeenAt(grid, alongX, alongY, sheetDepthAt(grid, alongX, alongY))
 }
 
 /**
@@ -639,5 +666,5 @@ export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: Gr
   put(set, u, 'sheetPairWave', 'height', wave[8], 'angle', wave[9], 'pitch', wave[10], 'edge', wave[11])
   put(set, u, 'sheetPairAt', 'at.x', wave[12], 'at.y', wave[13], '', wave[14], '', wave[15])
   put(set, u, 'sheetPairFront', 'since', wave[16], 'speed', wave[17], 'soft', wave[18], '', wave[19])
-  put(set, u, 'sheetShape', 'space', grid.shape, 'rim', grid.span, '', 0, '', 0)
+  put(set, u, 'sheetShape', 'space', grid.shape, 'rim', grid.span, 'scale', spaceScale(grid.wellWidth), '', 0)
 }

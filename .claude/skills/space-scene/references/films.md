@@ -871,7 +871,7 @@ circling the throat, a stream draining down it, matter swinging in from every si
 the setup; the guide's recipe "Matter on the sheet" and knobs.md section 9 point here.
 
 The setup, framed as in `films/fourth_dimension/clips/02_well.js` and `03_ripple.js`, at `gridTilt` 66 with
-`gridDepth` 5 to 10 and the hole at `blackHoleY` 0.6 to 0.78, and from above at `gridTilt` 0 with the hole
+`gridDepth` 2 to 4 and the hole at `blackHoleY` 0.6 to 0.78, and from above at `gridTilt` 0 with the hole
 at 0.5:
 
 - The surface: `gridSheet` 0.85, `gridRings` 40 with `gridSpokes` 24 and `gridCell` 4, the textbook's
@@ -882,7 +882,7 @@ at 0.5:
 - The disc reaches `gridRideReach` radii (5 by default): 9 keeps it on a sheet of `gridSpan` 0.6 at `blackHoleSize` 8.
   `particleSize` and `particleSizeMin` both 2 and `depthFade` 0 draw every particle alike.
 - **The count is the shot's, never this page's**: how many read as matter on the sheet depends on how much
-  of the frame the well fills and how bright each stroke is. At 720p, `gridTilt` 66, `gridDepth` 6, 20000
+  of the frame the well fills and how bright each stroke is. At 720p, `gridTilt` 66, `gridDepth` 2.4, 20000
   particles at `baseBrightness` 0.6 and `trailIntensity` 0.15 streak the flat part densely and hide the
   lines under it: sweep the count and `baseBrightness` at the shot's framing until the lines show through.
 - The disc is born full at once; the stream into the throat needs Viscosity's seconds to form, so a
@@ -892,7 +892,7 @@ at 0.5:
 - The setup has 3D off (`threeD` false): `gridTilt` turns the camera at rest round the hole for the sheet
   and does nothing in 3D, where the 3D camera sees the sheet (below).
 
-The motion is the sentence of the shot. Each row was seen in a tracer of the setup at `gridDepth` 6, from
+The motion is the sentence of the shot. Each row was seen in a tracer of the setup at `gridDepth` 2.4, from
 the side at `gridTilt` 66 with `blackHoleY` 0.7 (rows 1 to 3 also with the sheet's lines off), and from above
 at `gridTilt` 0 with the hole at 0.5:
 
@@ -901,7 +901,7 @@ at `gridTilt` 0 with the hole at 0.5:
 | circles, a disc on the sheet | Born on circular orbits, wound in slowly by Viscosity -> strokes round the hole, faster inward | `gridRideOrbit` 1, `fieldViscosity` 0.01 | 8 s | The flat part streaked round, bright on its far half and faint on its near one (seen again with 3D off on 2026-12-08), the disc's inner edge a ring at the throat's mouth (the last stable orbit), the wall below it nearly bare | Rings of streaks round the shadow, closest at the throat |
 | drains into the throat | Viscosity takes angular momentum faster, so more matter crosses the last stable orbit and plunges -> matter crowding at the mouth and a stream over its rim | `fieldViscosity` 0.2 (0.15 a thinner one) | 8 s | The mouth lit bright, a stream pouring over its rim on the side coming toward the camera and fading down the wall | |
 | swings in from every side | Born slower than circular, every particle falls in on an ellipse -> strokes crossing the disc and pouring into the throat | `gridRideOrbit` 0.4 | 5 s | Streaks cut across the disc and pour into the throat over its whole near side, fading down the wall | |
-| lines the wall from mouth to hole | A flow told to fall, laid on the sheet: its path runs down the surface -> strokes down the wall, wound by its swirl | `fieldEnabled` false, `gridTilt` 66, `gridDepth` 7, `blackHoleY` 0.7, `flowA` 1.5, `flowACount` 9000, `flowAFrom` 9, `flowATo` 0.8, `flowASpread` 6, `flowASwirl` 0.7, `flowALife` 8, `flowATrail` 0.6, `flowASize` 1.2 | said, 0 | The wall lined from the mouth to the hole, all the way round, turning as it goes | |
+| lines the wall from mouth to hole | A flow told to fall, laid on the sheet: its path runs down the surface -> strokes down the wall, wound by its swirl | `fieldEnabled` false, `gridTilt` 66, `gridDepth` 2.8, `blackHoleY` 0.7, `flowA` 1.5, `flowACount` 9000, `flowAFrom` 9, `flowATo` 0.8, `flowASpread` 6, `flowASwirl` 0.7, `flowALife` 8, `flowATrail` 0.6, `flowASize` 1.2 | said, 0 | The wall lined from the mouth to the hole, all the way round, turning as it goes | |
 | rings the mouth of the well | A flow told to circle at 4 radii, laid on the sheet -> strokes round the mouth | with the row above, `flowB` 1.5, `flowBCount` 3000, `flowBFrom` and `flowBTo` 4, `flowBSpread` 1, `flowBSwirl` 1, `flowBLife` 10, `flowBTrail` 0.9 | said, 0 | A bright ring lying on the sheet round the mouth | |
 
 The stream lies on one side of the mouth because matter near the last stable orbit is seen moving at half
@@ -919,7 +919,7 @@ the textbook's cut at -89, the far side at `cameraYaw` 180) is knobs.md section 
   `cameraPitch` -42, `fieldViscosity` 0.15). A flow lines the well as with 3D off: `flowA` 1.5,
   `flowAFrom` 8, `flowATo` 1, `flowASpread` 6, `flowALife` 8, `flowASwirl` 0.4, `flowATrail` 0.6,
   `flowASize` 1.2 at `cameraPitch` -40 lines it from its mouth to the hole, all the way round, from the
-  first frame (seen in a tracer at `gridDepth` 6). `flowACount` is the shot's: sweep it every second (5000,
+  first frame (seen in a tracer at `gridDepth` 2.4). `flowACount` is the shot's: sweep it every second (5000,
   10000, 20000, 40000) at the shot's framing and take the count at which the wall reads lined without
   turning into a white sheet. A ring (`flowBFrom` and `flowBTo` 4, `flowBSpread` 1) lies round the mouth.
 

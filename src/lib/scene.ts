@@ -26,7 +26,7 @@ import { stepSpring, type Spring2D } from './black_hole_motion'
 import type { TitleSprite } from './title_sprite'
 export type { TitleSprite } from './title_sprite'
 import { clearRingEnergy, createRingEnergy, feedRing, stepRingEnergy } from './ring_energy'
-import { laySheet, orbitOnSheet, placeSheet, shapeWell, tiltedPose, waveSheet } from './space_grid'
+import { laySheet, orbitOnSheet, placeSheet, shapeWell, spaceScale, tiltedPose, TIME_WELL, waveSheet } from './space_grid'
 import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
 import { createBeamSettings } from './beams'
@@ -2032,11 +2032,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         orbitY = turned[0] * equator[3] + turned[1] * equator[4] + turned[2] * equator[5]
       }
       tiltedPose(state.gridTilt, pivot, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, sheetPose)
-      // Well Width draws the main well as a hole that many times larger would dent it, its depth still in the
-      // hole's own radii
+      // Well Width draws the main well as a hole that many times larger would dent it. Well Depth is a multiple
+      // of nature's depth: the well of time TIME_WELL of the hole's own radii deep at the shadow's edge, whatever
+      // Well Width is, the well of space that larger hole's Flamm surface (spaceScale)
       laySheet(
         grid, sheetSeen, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, NEAR_DEPTH, equator,
-        settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth / wellWidth,
+        settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth * TIME_WELL / wellWidth,
         settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
         (hole.x - settings.vanishX + kickedX) * worldPerPixel, (hole.y - settings.vanishY + kickedY) * worldPerPixel,
         pivot + kickedZ * worldPerPixel, pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar
@@ -2978,8 +2979,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       beams.fade = state.gridBeamFade
       const depth = grid.depth / grid.throat
       const rim = grid.span / Math.max(grid.throat, 0.000001)
+      const scale = spaceScale(grid.wellWidth)
       if (beams.start !== state.gridBeamX || beams.near !== state.gridBeamNear || beams.far !== state.gridBeamFar || beams.depth !== depth || beams.star !== grid.star ||
-        beams.shape !== grid.shape || beams.rim !== rim) {
+        beams.shape !== grid.shape || beams.rim !== rim || beams.scale !== scale) {
         beams.start = state.gridBeamX
         beams.near = state.gridBeamNear
         beams.far = state.gridBeamFar
@@ -2987,6 +2989,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         beams.star = grid.star
         beams.shape = grid.shape
         beams.rim = rim
+        beams.scale = scale
         beams.version++
       }
       readSceneColor(beams.color, state.gridBeamColor)

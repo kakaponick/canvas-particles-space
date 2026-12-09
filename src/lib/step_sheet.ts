@@ -47,14 +47,14 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // at (Well Width), and the distance from the hole inside which the well's bottom takes a particle: the
   // photon sphere of the hole the well is drawn for, or the surface of a star in its stead.
   // Round a hole that spins the bottom stays at the photon sphere of one that does not: a simplification,
-  // taken on 09.12.2026 by the operator's standing word (CLAUDE.md, "Working here": a decision is taken as
-  // recommended). What it leaves out: matter going round with the spin that Kerr's law keeps nearer than
-  // 1.5 r_s, which the bottom takes: 3.0% of the field at Spin 0.9 and 7.7% at 0.998 over 13 s, all of it on
-  // the sheet at Spin Tilt 0. Where it stops holding: with the spin's part along the sheet's normal going with
-  // matter's turn, from 0.464 for bound orbits, whose marginally bound orbit comes nearer than 1.5 r_s, and
-  // from 0.782 for circles, whose last stable orbit does (1.16 r_s at 0.9, 0.62 at 0.998). What nature's law
-  // would cost: package F8 (docs/physics_plan/f_light.md), the sheet shaped as Kerr's equator, which lifts
-  // this floor with it
+  // taken on 09.12.2026 and kept on 10.12.2026 by the operator's standing word (CLAUDE.md, "Working here": a
+  // decision is taken as recommended). What it leaves out: matter going round with the spin that Kerr's law
+  // keeps nearer than 1.5 r_s, which the bottom takes: 3.0% of the field at Spin 0.9 and 7.7% at 0.998 over
+  // 13 s, all of it on the sheet at Spin Tilt 0. Where it stops holding: with the spin's part along the
+  // sheet's normal going with matter's turn, from 0.464 for bound orbits, whose marginally bound orbit comes
+  // nearer than 1.5 r_s, and from 0.782 for circles, whose last stable orbit does (1.16 r_s at 0.9, 0.62 at
+  // 0.998). What nature's law would cost: package F12 (docs/physics_plan/f_light.md), the sheet round a
+  // spinning hole as Kerr's equator, its own measure for light and matter and the light on the sheet with it
   vec2 sheetWell () {
     float width = u_sheetWell_throat / max(s_holeRadius, 0.000001);
     float bottom = PHOTON_SPHERE / SHADOW_RADII;

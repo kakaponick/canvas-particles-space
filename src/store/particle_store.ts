@@ -1028,7 +1028,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridCell: 4,
   gridSheet: 0,
   gridTilt: 65,
-  gridDepth: 2.5,
+  gridDepth: 1,
   gridRings: 0,
   gridSpokes: 24,
   gridRide: 0,

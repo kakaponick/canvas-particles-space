@@ -2353,7 +2353,7 @@ Recipes
   Move the hole:           "tracks": { "blackHoleX": [[0, 0.3], [10, 0.7]], "blackHoleY": [[0, 0.5]] }
   Real black hole:         "preset": "Schwarzschild"   (Nature, every knob at nature's value, with no spin;
                            "Kerr" spins fast, seen side-on)
-  Curved space sheet:      "settings": { "threeD": false, "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 3 }
+  Curved space sheet:      "settings": { "threeD": false, "gridSheet": 0.6, "gridTilt": 65, "gridDepth": 1.2 }
                            (with 3D off the field is seen straight on and the sheet under it at a slant: the
                            camera at rest turned about the hole by gridTilt. In 3D, the default, the camera
                            sees the sheet from where it stands: gridTilt does nothing there, which the plan tells;
@@ -2365,7 +2365,7 @@ Recipes
                            gathers it before the first frame. gravityStrength is a multiple of the gravity the
                            orbiting stars move by, 1 the real thing)
   Matter on the sheet:     "warmup": 8, "settings": { "threeD": false, "gridSheet": 0.85, "gridTilt": 66,
-                             "gridDepth": 6, "blackHoleY": 0.7, "gridRide": 1, "gridRideReach": 9,
+                             "gridDepth": 2.4, "blackHoleY": 0.7, "gridRide": 1, "gridRideReach": 9,
                              "fieldViscosity": 0.2, "lensingEnabled": false }
                            (a grown look: matter lives in the hole's equator, a disc circling on the sheet whose
                            inner edge Viscosity winds over the rim of the throat, where it fades down the wall; the

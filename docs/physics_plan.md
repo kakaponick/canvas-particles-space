@@ -141,11 +141,11 @@ its date, by whoever receives it.
   library's snapshots again (some 300 GB), is left: the jets' tables stay as the averages on disk build
   them. A large download waits for the operator's yes from now on (CLAUDE.md, "Working here").
 - 09.12.2026, taken as recommended under the operator's standing word: round a hole that spins the sheet
-  keeps its floor at the photon sphere, 1.5 r_s, until F8 shapes the sheet as Kerr's equator and lifts the
-  floor with it. It leaves out matter going round with the spin that Kerr keeps nearer than that, on bound
+  keeps its floor at the photon sphere, 1.5 r_s, until a sheet of Kerr's own lifts the floor with it (F12
+  since 10.12.2026). It leaves out matter going round with the spin that Kerr keeps nearer than that, on bound
   orbits from a spin of 0.464 along the sheet's normal and on circles from 0.782: 3.0% of the field at spin
   0.9 and 7.7% at 0.998 over 13 s. Its yes stands over `sheetWell`. Taken at the horizon instead, what lies
-  below the floor would be drawn on its rim, and a sheet of Kerr's own is F8's work.
+  below the floor would be drawn on its rim, and a sheet of Kerr's own is F12's work.
 - 09.12.2026, taken as recommended under the operator's standing word: Spin Drag's top is 5.4, by Frame
   Drag's rule (c842a6f): Kerr's turn of space reaches half a turn a 60 Hz frame of the stars' clock at the
   nearest a horizon takes them, 0.558 r_s round a spin of 0.998. The 740 it replaces was Lense-Thirring's
@@ -216,6 +216,17 @@ its date, by whoever receives it.
   the crossings stand where the step keeps the energy, at Relativity 0 with neither hole spinning; the step's
   two holes' relativity, which keeps no energy, gets no yes and is repaired by E16, taken before E13c, after
   which E13b reaches Relativity above 0.
+- 10.12.2026, F8, taken as recommended under the operator's standing word: Well Depth is a multiple of
+  nature's depth, 1 its `real`: at Well Shape 1 and Well Width 1 the sheet is Flamm's paraboloid over the
+  sheet's measure, its height at the sheet's edge taken off. The well of slowed time, which nature gives no
+  length, keeps the scene's unit, 2.5 of the hole's radii at the shadow's edge for each Well Depth
+  (`TIME_WELL`), whatever Well Width is; the well of space at Well Width W is the Flamm surface of a hole W
+  times larger. The default goes from 2.5 radii to 1, the top from 1 100 to 440, presets and the guides'
+  recipes divided by 2.5. Well Shape takes `real` 1, so Nature draws the well of space.
+- 10.12.2026, F8, taken as recommended under the same word: the sheet's floor stays at 1.5 r_s round a spin
+  (its yes over `sheetWell` renewed, with its three facts), and the sheet round a spinning hole is a package
+  of its own, F12: its measure, its throat against the shadow drawn and the light laid on it are choices
+  Flamm's surface at one setting does not take, and its light overlaps B4.
 
 ## Order
 
@@ -267,10 +278,10 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
 | F6 | A wave moves the picture across its path | | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6 | `disc_glsl.ts`, `disc_trace.ts` |
-| F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F11 | A blast lights the dust when its light gets there, through the lens too | | `composite_show.ts`, `composite_lens.ts` |
+| F12 | The sheet round a spinning hole is Kerr's equator | | `step_sheet.ts`, `sheet_glsl.ts`, `light_front.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

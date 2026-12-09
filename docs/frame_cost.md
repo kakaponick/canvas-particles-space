@@ -1937,3 +1937,20 @@ node scripts/step_pair.mjs same <master's text> --set '{}' --set '{"companionSiz
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
 node scripts/bench.mjs passes <master> <this> <master> <this> --set '{"companionSize":1}'
 ```
+
+## The well of space as deep as nature has it (2026-12-10)
+
+F8: Well Depth a multiple of nature's depth, the well of space Flamm's surface at the three settings 1, the
+rings' contour one `sheetDent` more a vertex while Well Shape is above 0 (docs/scene.md, "The well of space is
+Flamm's surface, as deep as nature has it"). The card was the RTX 3070 (Chrome on ANGLE's D3D11), master's
+build e5cc97b7's, the sheet with 24 rings at the defaults otherwise; at Well Shape 1 the well is 8.1 radii deep
+where master drew it 2.5, so the two builds draw different pictures there.
+
+| The sheet's pass, µs a frame, two runs of each | Master | This change |
+|---|---|---|
+| Well Shape 0 | 10.6, 10.1 | 10.1, 10.0 |
+| Well Shape 1 | 6.0, 6.1 | 5.3, 5.0 |
+
+```
+node scripts/bench.mjs passes <master> <this> <master> <this> --set '{"gridSheet":1,"gridRings":24,"gridWellShape":0}' --set '{"gridSheet":1,"gridRings":24,"gridWellShape":1}'
+```

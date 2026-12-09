@@ -9,7 +9,7 @@
 // filled when the beams' lanes, their start or the well change, never per frame while they stand
 
 import { LONGEST_RUN, PHOTON_COLUMNS, PHOTON_SAMPLES, layTicks, setClock, type PhotonClock } from './photons'
-import { sheetDent } from './space_grid'
+import { sheetDent, spaceScale } from './space_grid'
 import { createPhotonSettings, type PhotonSettings } from './photon_program'
 
 // The step the walk along the surface takes across the plane, in throat radii: far finer than a tick of run
@@ -31,23 +31,26 @@ export interface BeamSettings extends PhotonSettings {
   // sheet's dent takes them
   depth: number
   star: number
-  // Well Shape and the sheet's edge in throat radii, as the surface is drawn
+  // Well Shape and the sheet's edge in throat radii, as the surface is drawn, and the well of space's unit in
+  // the depth's (spaceScale in space_grid.ts)
   shape: number
   rim: number
+  scale: number
 }
 
 export function createBeamSettings (): BeamSettings {
-  return { ...createPhotonSettings(), start: -12, near: 1.3, far: 8, depth: 0, star: 0, shape: 0, rim: 1 }
+  return { ...createPhotonSettings(), start: -12, near: 1.3, far: 8, depth: 0, star: 0, shape: 0, rim: 1, scale: spaceScale(1) }
 }
 
 // The depth of the sheet at a place, in throat radii, as SHEET_GLSL's sheetDepth gives it for the main hole
 function depthAt (x: number, y: number, depth: number, star: number) {
-  return depth * sheetDent(Math.hypot(x, y), 1, star, wellShape, wellRim)
+  return depth * sheetDent(Math.hypot(x, y), 1, star, wellShape, wellRim, wellScale)
 }
 
-// The beams being walked: Well Shape and the sheet's edge, in throat radii
+// The beams being walked: Well Shape, the sheet's edge in throat radii and the well of space's unit
 let wellShape = 0
 let wellRim = 1
+let wellScale = spaceScale(1)
 // The runs of the table being walked
 const ticks = new Float64Array(PHOTON_SAMPLES)
 
@@ -103,6 +106,7 @@ function walk (table: Float32Array, row: number, start: number, lane: number, de
 export function traceBeams (table: Float32Array, count: number, beams: BeamSettings, clock: PhotonClock) {
   wellShape = beams.shape
   wellRim = beams.rim
+  wellScale = beams.scale
   setClock(clock, -beams.start, LONGEST_RUN)
   layTicks(clock, ticks)
   walk(table, 0, beams.start, beams.near, beams.depth, beams.star)

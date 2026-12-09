@@ -71,7 +71,7 @@ export function mirrorRows (m) {
   const { DISC_CROSSINGS, discRadius, discRay } = m.disc_trace
   const { kerrRayFrom } = m.kerr_trace
   const { shadowAngle, traceSweep } = m.lens_trace
-  const { dent, sheetSlow, sheetSpace } = m.space_grid
+  const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
   const { SHADOW_RADII } = m.units
   const { flightKick } = m.base_speed
   const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
@@ -409,7 +409,7 @@ export function mirrorRows (m) {
     },
     {
       name: 'sheetSpace',
-      law: 'how deep the well of curved space lies, round a hole and within a star, cut at the sheet\'s edge',
+      law: 'how deep the well of curved space lies, round a hole and within a star, in throat radii, its height at the sheet\'s edge taken off',
       sides: [
         glsl('sheet', 'sheetSpace', { gives: ['sheetSpace(away * edge, edge, star, rim * edge)'] }),
         ts('space_grid.ts', 'sheetSpace', ({ away, edge, star, rim }) => [sheetSpace(away * edge, edge, star, rim * edge)])
@@ -417,6 +417,31 @@ export function mirrorRows (m) {
       inputs: each({ away: AWAY, edge: [1, 36], star: [0, 1.5, 4], rim: [12, 40] }),
       // The same share, and the same arccosine
       tolerance: 0.00002
+    },
+    {
+      name: 'sheetDepth',
+      law: 'how deep the wells lie at a place of the sheet: the well of time a share of its depth, Well Shape of the way toward the well of space, the Flamm surface of a hole Well Width times larger, and a second well added',
+      sides: [
+        glsl('sheet', 'sheetDepth', {
+          gives: ['sheetDepth(vec2(0.6, 0.8) * (away * throat))'],
+          uniforms: ({ throat, depth, shape, width, rim, second }) => ({
+            u_sheetWell: [throat, depth, 0, 0],
+            u_sheetWell2: [5 * throat, 0, 0.5 * throat, second * depth],
+            u_sheetShape: [shape, rim * throat, spaceScale(width), 0]
+          })
+        }),
+        ts('space_grid.ts', 'sheetDepthAt', ({ away, throat, depth, shape, width, rim, second }) => [
+          sheetDepthAt({
+            throat, depth, star: 0, shape, span: rim * throat, wellWidth: width,
+            well2X: 5 * throat, well2Y: 0, throat2: 0.5 * throat, depth2: second * depth
+          }, 0.6 * away * throat, 0.8 * away * throat)
+        ])
+      ],
+      // A well 2.5 throat radii deep, as Well Depth 1 draws the well of time at Well Width 1, and one ten times
+      // that; the sheet's edge 12 and 40 throat radii out
+      inputs: each({ away: AWAY, throat: [1, 36], depth: [2.5, 25], shape: [0, 0.5, 1], width: [1, 2.5], rim: [12, 40], second: [0, 0.5] }),
+      // The same arccosine as the wells', on a depth some ten times their share
+      tolerance: 0.0002
     },
     {
       name: 'ringTone',

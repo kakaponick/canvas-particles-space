@@ -6,6 +6,7 @@
 import { MERGER_GLSL, MERGER_SHEET_ROW } from './merger_ring'
 import { RING_GLSL, RING_TONES } from './ring_modes'
 import { declareRows, type UniformRows } from './uniform_rows'
+import { SHADOW_RADII } from './units'
 
 // A term of a ringing hole as the sheet reads it (ringForms in ring_modes.ts): its pitch (radians a second)
 // and fade (1 / seconds), then the complex forms of its shape along the sheet's two directions
@@ -65,8 +66,9 @@ export const SHEET_ROWS = {
   // the old wave takes to give way to the new
   sheetPairFront: ['since', 'speed', 'soft', ''],
   // The share of the way the wells are drawn from slowed time to curved space (Well Shape), the sheet's edge,
-  // where the well of space stands at no depth, from the main hole
-  sheetShape: ['space', 'rim', '', '']
+  // where the well of space stands at no depth, from the main hole, and the well of space's unit in the well
+  // of time's: a throat radius of it is this many of a well's depth (Well Width over TIME_WELL, space_grid.ts)
+  sheetShape: ['space', 'rim', 'scale', '']
 } as const satisfies UniformRows
 
 // The packed uniforms of what rides on the sheet (uniform_rows.ts): a row's components in the order they
@@ -134,17 +136,16 @@ ${DENT_GLSL}
     return (1.0 - rate) * 2.3660254;
   }
 
-  // The well of curved space, in the same measure as the well of time and as a share of its depth at the
-  // shadow's edge: Flamm's paraboloid, the hole's space in its equator laid out along one more direction,
+  // The well of curved space, in the same measure as the well of time, as deep as nature has it, in the
+  // throat's radii: Flamm's paraboloid, the hole's space in its equator laid out along one more direction,
   // w = 2 sqrt(rs (r - rs)) for the nearest approach r of light seen at "away", or within a star of even
   // density, whose space is a cap of a sphere, w = w(R) - sqrt(a - r^2) + sqrt(a - R^2) with a = R^3 / rs
-  // (r a share of the way out in the star as sheetSlow puts it). The paraboloid has no bottom far away: it
-  // rises as sqrt(r) for ever, so it is cut at the sheet's edge ("rim"), where it stands at no depth, and
-  // the shadow's edge stands at the whole depth
+  // (r a share of the way out in the star as sheetSlow puts it). The throat stands at the shadow's edge,
+  // SHADOW_RADII rs. The paraboloid has no bottom far away: it rises as sqrt(r) for ever, so its height at
+  // the sheet's edge ("rim") is taken off, and the sheet stands at no depth there
   float sheetSpace (float away, float edge, float star, float rim) {
     float xRim = min(edge / max(rim, edge * 1.01), 1.0);
     float top = sqrt(max(3.0 * cos(acos(-xRim) / 3.0) / xRim - 1.0, 0.0));
-    float span = max(top - 0.70710678, 0.0001);
     float x = min(edge / max(away, edge), 1.0);
     float rise;
     if (star < 1.0 || away >= star * edge) {
@@ -162,14 +163,17 @@ ${DENT_GLSL}
     }
     // Past the edge the plane lies at no depth: the paraboloid would rise on above it, and what lies on the
     // sheet there (Particles on Sheet, a flow laid on it) would hang over the cut sheet like a ceiling
-    return max(top - rise, 0.0) / span;
+    // w = 2 rs rise, and rs = edge / SHADOW_RADII
+    return max(top - rise, 0.0) * ${2 / SHADOW_RADII};
   }
 
-  // How deep a well lies at "away" from it as a share of its depth at the shadow's edge: Well Shape of the
-  // way from the well of slowed time to the well of curved space
+  // How deep a well lies at "away" from it, in its depth: the well of slowed time as a share of its depth at
+  // the shadow's edge, and Well Shape of the way toward the well of curved space, whose throat radii are
+  // u_sheetShape_scale of that depth. At Well Shape 1, Well Width 1 and Well Depth 1 the sheet is Flamm's
+  // paraboloid itself, its height at the sheet's edge taken off
   float sheetDent (float away, float edge, float star) {
     float slow = sheetSlow(away, edge, star);
-    return u_sheetShape_space > 0.0 ? mix(slow, sheetSpace(away, edge, star, u_sheetShape_rim), u_sheetShape_space) : slow;
+    return u_sheetShape_space > 0.0 ? mix(slow, u_sheetShape_scale * sheetSpace(away, edge, star, u_sheetShape_rim), u_sheetShape_space) : slow;
   }
 
   // How deep the wells lie at a place of the plane
