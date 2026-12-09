@@ -92,30 +92,6 @@ function LensingSection ({ children }: { children: ReactNode }) {
   )
 }
 
-function RayTracedRow () {
-  const on = useParticleStore(state => state.lensingTraced)
-  const toggle = useParticleStore(state => state.toggleLensingTraced)
-
-  return (
-    <SettingsRow label="Ray Traced" help="Exact light paths of a still black hole">
-      {(describedBy) => <SettingsSwitch on={on} onToggle={toggle} label="Ray traced lens" describedBy={describedBy} />}
-    </SettingsRow>
-  )
-}
-
-// The settings only the stylized lens reads, a group of their own. Under Ray Traced they say so in words, as
-// a switched-off category does, once per category (`repeat` marks the second, in Fine Tuning), and stay
-// editable for when it is turned off
-function StylizedLens ({ children, repeat = false }: { children: ReactNode, repeat?: boolean }) {
-  const traced = useParticleStore(state => state.lensingTraced)
-  return (
-    <SettingsGroup label="Stylized Lens">
-      {traced && !repeat && <p data-settings-note="" className="pl-3 font-mono text-[0.6875rem] leading-5 text-text-light/80">RAY TRACED · these have no effect</p>}
-      {children}
-    </SettingsGroup>
-  )
-}
-
 function ParticlesSection ({ children }: { children: ReactNode }) {
   const on = useParticleStore(state => state.fieldEnabled)
   const toggle = useParticleStore(state => state.toggleField)
@@ -480,7 +456,6 @@ function SettingsBody () {
               <SettingSlider field="companionRingFeed" />
               <SettingSlider field="companionRingSides" />
               <SettingSlider field="companionLensCore" />
-              <SettingSlider field="companionLensStyle" />
             </SettingsGroup>
             <SettingsGroup label="Depth">
               <SettingSlider field="companionLensDepth" />
@@ -546,35 +521,15 @@ function SettingsBody () {
         </PhotonRingSection>
 
         <LensingSection>
-          {/* The mode, what both modes read (matter drawn where the rays show it among it), then what only the
-            stylized lens reads: reach, the falloff, the twist and the limits near the hole */}
-          <RayTracedRow />
+          {/* Where the lens's camera stands, the light it takes round the shadow, then matter near a hole drawn
+            where the hole's rays show it */}
           <SettingSlider field="lensingRadius" />
           <SettingSlider field="lensingFromCamera" />
           <SettingSlider field="lensingAbsorption" />
-          {/* Matter near a hole drawn where the hole's rays show it */}
           <SettingSlider field="threeDImage" />
-          <StylizedLens>
-            <SettingSlider field="lensingReach" />
-            <SettingsGroup label="Falloff" quiet>
-              <SettingSlider field="lensingFalloff" />
-              <SettingSlider field="lensingPivot" />
-            </SettingsGroup>
-            <SettingsGroup label="Twist" quiet>
-              <SettingSlider field="lensingRotation" />
-              <SettingSlider field="lensingTwistLimit" />
-            </SettingsGroup>
-            <SettingsGroup label="Limits">
-              <SettingSlider field="lensingMaxBend" />
-              <SettingSlider field="lensingCore" />
-            </SettingsGroup>
-          </StylizedLens>
           <SettingsFine>
             <SettingSlider field="lensingFormed" />
             <SettingSlider field="threeDImageReach" />
-            <StylizedLens repeat>
-              <SettingSlider field="lensingBubble" />
-            </StylizedLens>
           </SettingsFine>
         </LensingSection>
 

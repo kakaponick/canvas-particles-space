@@ -366,9 +366,13 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   checkout's run at another time, and the machine's other agents keep the card busy between turns.
 - Now: a second worktree at master (`git worktree add --detach`, `pnpm install --offline`), the two run in
   turn, and each variant read against the TRACED_DISC variant of its own run, whose text did not change and
-  which compiles beside it: that ratio moved by 0.08 at most over runs whose seconds moved by half. Still missing: `lab.mjs
-  shaders --against <commit>` that compiles both texts in turn, as `step_pair.mjs compile` does the step's.
-- Where: `scripts/lab.mjs shaders`; `docs/frame_cost.md`, "The neutron star's show leaves the engine".
+  which compiles beside it: that ratio moved by 0.08 at most over runs whose seconds moved by half. A
+  change in every variant has no such control (2026-12-09, the stylized lens: the lens is in all four), and
+  the step's program, unchanged, is none either: it read 10.8 to 32.2 s over four runs, the composite's
+  ratio to it 1.17 to 1.34. Still missing: `lab.mjs shaders --against <commit>` that compiles both texts in
+  turn, as `step_pair.mjs compile` does the step's, several rounds in one turn.
+- Where: `scripts/lab.mjs shaders`; `docs/frame_cost.md`, "The neutron star's show leaves the engine" and
+  "The stylized lens leaves the engine".
 
 ### Which particles a share of measure() counts (2026-12-08)
 - Wanted / got: why 9% of Nature's field ran out of the step's pieces (`measure().field.rushed`), which E3 had

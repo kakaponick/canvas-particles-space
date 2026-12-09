@@ -105,7 +105,12 @@ its date, by whoever receives it.
   Default, `audit.mjs --nature` lists, each key at its default until the operator's word: the 14 the
   operator kept on 08.12.2026, and the stylized lens's Twist and Reach, which act only with Ray Traced off
   and wait for Q4.
-- Q4 is open for the stylized lens.
+- 09.12.2026, Q4: the ray-traced lens, the default, is the only lens. The stylized lens leaves the engine
+  with everything that serves it alone: the switch between the two (`lensingTraced`), the eight knobs that
+  act only under it (Reach, Bubble, Falloff and its Pivot, Twist and its Limit, Fold Limit, Core) and the
+  second hole's Lens Style, which blended its shape into that hole's lens, with no flag, preset or mode
+  keeping it. Done the same day; Twist and Reach, which E1 left at their defaults for this answer, went
+  with it. Q4 is closed.
 
 ## Order
 
@@ -158,7 +163,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
 | G4 | The step's structs on the card's clock | the discrete card | none: `bench.mjs passes` reads it |
-| G5 | What is a show leaves the laws | G6; Q4 for the stylized lens's removal | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
+| G5 | What is a show leaves the laws | G6 | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |

@@ -20,7 +20,7 @@ Sources: registry 2, 11. Waits for C1.
 
 - **Now.** `set()` returns `{ applied, clamped }`, and `clamped` holds a key whether it left its range or
   only met its step (`parseSettings` in `agent_values.ts`). A film's planner knows a few couplings, each
-  written by hand (the stylized lens, a pan without a zoom, the two cameras' knobs from `FLAT_ONLY_KEYS` and
+  written by hand (a pan without a zoom, the two cameras' knobs from `FLAT_ONLY_KEYS` and
   `SPACE_ONLY_KEYS` in `film.ts`, a setting its own track overrides), and returns its notes as one string.
   `set()` takes a knob set in the wrong mode in silence, and the planner any knob outside those two lists.
 - **Target.** `set()` and `film.check()` return `inert: [{ key, because }]` from `gate` and `mode`, and

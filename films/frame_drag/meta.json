@@ -11,6 +11,12 @@
       "did": "Add films/frame_drag.js, 15 seconds that show the particles dragged round by a spinning hole",
       "commits": 1,
       "from": "git"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-09",
+      "did": "the stylized lens left the engine: its keys gone, the lens the traced one throughout"
     }
   ]
 }

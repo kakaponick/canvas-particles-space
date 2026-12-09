@@ -24,6 +24,12 @@
       "agent": "Claude Code",
       "at": "2026-12-06",
       "did": "moved onto the film format where the blast, the ringdown and the title are settings on a clock"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-09",
+      "did": "the stylized lens left the engine: its keys gone, the lens the traced one throughout"
     }
   ]
 }

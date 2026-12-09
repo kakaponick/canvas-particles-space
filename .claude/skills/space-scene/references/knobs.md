@@ -80,7 +80,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | The clock near a hole | `gravityFarClock` 1, a far camera's: matter slows toward the horizon and never crosses it | 0, the falling matter's own clock: it crosses the horizon in its own short time, which no far camera sees |
 | Frame dragging | `frameDrag` 1, `frameDragFalloff` 0 (the turn of space as 1 / r^3); orbits' planes `orbitDrag` 1 | `frameDragFalloff` above 0, a vortex held near the shadow |
 | Capture | `horizonScale` 1: the horizon's own sphere (held at 1.05 Schwarzschild radii, where matter has faded from sight) | |
-| The lens | `lensingTraced` on, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | the stylized lens and its keys |
+| The lens | every pixel's ray followed round the hole, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
 | A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, 4.3 by default); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
 | Curved space | the shape of the sheet's well and the grid's pull: the slowing of time, or with `gridWellShape` 1 the curving of space itself (Flamm's paraboloid) | their size (`gridDepth`, `gridSkyPull`), a diagram's; the well of space cut at the sheet's edge |
@@ -340,7 +340,7 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
   the horizon by too.
 - `flowTrace` turns the flows of the equator into a traced disc: each flow round the main hole with Tilt 0
   and not on the sheet (`gridRide` 0) is drawn into a map of the equator instead of onto the screen, and
-  the Ray Traced lens reads it where each pixel's ray crosses the equator, up to three times, nearest
+  the lens reads it where each pixel's ray crosses the equator, up to three times, nearest
   first. So the disc behind the hole is lifted into an arch over the shadow, the near side crosses in
   front of the shadow (a ray that falls in still meets it on its way), the underside shows as a smaller
   arc under the shadow, and the next picture hugs the shadow as a thin ring. Every flow key keeps its
@@ -355,8 +355,8 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
   takes (its fourth power in brightness, itself in the colour's frequency): 1 is the real disc, a bright
   inner ring about 4 Schwarzschild radii out with a faint red skirt, 0.25 keeps a wide disc in view, 0 is
   off. The disc turns the way its brightest flow does, and flows that turn the
-  other way are shifted as if they turned with it. It needs `lensingTraced` and the lens on; without
-  them, and for a flow it does not take (`flowATilt` or `flowAFace` above 0, `flowAPair` above -1 with a
+  other way are shifted as if they turned with it. It needs the lens on; without
+  it, and for a flow it does not take (`flowATilt` or `flowAFace` above 0, `flowAPair` above -1 with a
   second hole, on the sheet), the flows are drawn as strokes. The
   disc lies over everything the lens shows, the photon ring's line too; the 3D layer in front of the
   holes is laid over it. A second hole's lens does not bend it. A spinning hole's disc is traced as if the hole did not
@@ -726,7 +726,7 @@ orbiting stars, in black hole radii for a flow's end.
 
 Gate: `blackHoleSpin` above 0. The shadow's flattened side needs `spinTilt` well away from 0° and 180°
 (down the axis the shadow stays round and only the sky winds); the particles' drag needs `gravityStrength`
-and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean needs `lensingTraced`.
+and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean needs the lens on.
 
 | What | Keys |
 |---|---|
@@ -737,12 +737,12 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 
 | How many powers of the distance faster than nature the turn of space fades (0 the real thing) | `frameDragFalloff` |
 
-- Spin reshapes the shadow under either lens: the side turning toward the camera flattens and the shadow
+- Spin reshapes the shadow: the side turning toward the camera flattens and the shadow
   shifts the other way, the photon ring along the outline. `blackHoleSize` stays the mass, so a spinning hole's shadow is a little smaller. The ergosphere,
   where nothing can stand still against the spin, lies within the shadow as seen from outside, so no knob
   draws it; the horizon grid (section 9) paints the horizon itself there.
-- Under `lensingTraced` the light itself is followed round a Kerr hole: the sky is dragged round and the
-  rings inside the Einstein ring lean to one side. The stylized lens stays round.
+- The lens follows the light itself round a Kerr hole: the sky is dragged round and the rings inside the
+  Einstein ring lean to one side.
 - What a particle does near a spinning hole: space there turns about the spin's axis at the Lense-Thirring
   rate, the spin × c r_s^2 / (2 r^3), and carries the particle's place and the speed it keeps round
   together: a speed of 0.074 c × the spin at the shadow's edge (c the field's speed of light,
@@ -967,7 +967,7 @@ grows the planet with it). A said look: no warm-up.
 ## 5. The lens: how light bends
 
 Gate: `lensingEnabled` on and `lensingRadius` above 0, with something behind the hole to bend: `gridSky`,
-the stars, the nebula, the field. The stylized keys act only with `lensingTraced` false.
+the stars, the nebula, the field.
 
 The lens bends the finished picture (particles, stars, grids), not the particles' paths.
 
@@ -980,19 +980,12 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
 | What | Keys |
 |---|---|
 | On or off | `lensingEnabled` |
-| Exact light paths (ray traced) or the stylized lens | `lensingTraced` |
 | Size of the Einstein ring, in radii, or how much of it the scene's own camera sets | `lensingRadius`, `lensingFromCamera` |
-| Shape outside the ring: 0 a compact bubble, 1 a point mass | `lensingReach` |
-| The bubble's shape: the power of the pull whose cosine scales the picture | `lensingBubble` |
-| How the pull changes with distance, and where that changes nothing | `lensingFalloff`, `lensingPivot` |
-| What shows inside the ring | `lensingMaxBend`, `lensingCore` |
-| Swirl of the sky | `lensingRotation`, `lensingTwistLimit` |
 | Dark zone around the shadow | `lensingAbsorption` |
 
-- `lensingTraced` true, the default, follows every pixel's ray round the hole (a Kerr one when it spins):
-  the Einstein ring, the mirrored image inside it and the thin photon rings come from the physics, and
-  `lensingRadius` (where the camera stands) and `lensingAbsorption` are its only knobs. The other lens keys
-  shape the stylized lens; a film that moves them under the traced lens gets a note saying so.
+- The lens follows every pixel's ray round the hole (a Kerr one when it spins): the Einstein ring, the
+  mirrored image inside it and the thin photon rings come from the physics, and `lensingRadius` (where the
+  camera stands) and `lensingAbsorption` are its knobs.
 - The physically faithful setup is the `Nature` preset, or `Schwarzschild`, the same with no spin (section
   17). `Default` traces the lens too and tunes the rest for the look.
 - For a real hole `lensingRadius` says how far away the camera is (describe gives the conversion): a near
@@ -1001,7 +994,7 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
   farther, the graphics card's precision breaks the sky's lines far from the hole into dots.
 - A ring wider than the frame puts the whole frame inside it, where the sky is seen shrunk and mirrored:
   with a large `lensingRadius` keep `blackHoleSize` small (the ring is `lensingRadius` times it), or the
-  lensed grid and the stars go dark across the frame. The stylized lens has no top and does the same.
+  lensed grid and the stars go dark across the frame.
 - `lensingRadius` 0 turns the lens off as `lensingEnabled` false does, so a film fades the lens in with
   the number and cuts it with the switch.
 - `lensingRadius` and the camera of the particles are two cameras. `lensingFromCamera` 1 makes them one:
@@ -1012,18 +1005,13 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
   hole. `gridSky` (section 9) shows exactly what the lens does; for the Einstein ring and its mirrored
   image in the sky itself, a nebula (`nebula` about 0.6) behind denser, larger stars (`starCell` about 14,
   `starsSize` about 2, `starsBrightness` about 2.5) draws its arcs.
-- What lights the photon rings under `lensingTraced` is whatever lies right round the hole in the picture
-  behind it: each ring is the whole sky squeezed, and only a bright thing near the hole survives the
-  squeeze. The lensed grid and the stars turn to an even speckle there; orbiting stars with long traces
-  (`orbitCount` 40, `orbitSize` 2.5, `orbitTrail` 20) give every ring a copy of their loops, as a real
-  hole's rings hold its disc. The drawn photon ring sits on top of the traced ones, so turn it off for a
-  look at them. The stylized lens at a high zoom on the shadow's edge folds where it reads past the
-  picture's edge: compare the two lenses away from the shadow's edge.
-- `lensingBubble` shapes the bubble that `lensingReach` 0 shows: higher keeps the warp close round the ring
-  and folds more rings inside it, which `lensingMaxBend` still caps; lower spreads it over the sky. The
-  ring stays where it is. The second hole's lens takes the stylized shape at `companionLensStyle` above 0.
-- Under `lensingTraced` the flows of the equator can be traced too (`flowTrace`, section 2): the lens then
-  reads them where each ray crosses the equator instead of as a picture behind the hole.
+- What lights the photon rings is whatever lies right round the hole in the picture behind it: each
+  ring is the whole sky squeezed, and only a bright thing near the hole survives the squeeze. The lensed
+  grid and the stars turn to an even speckle there; orbiting stars with long traces (`orbitCount` 40,
+  `orbitSize` 2.5, `orbitTrail` 20) give every ring a copy of their loops, as a real hole's rings hold its
+  disc. The drawn photon ring sits on top of the traced ones, so turn it off for a look at them.
+- The flows of the equator can be traced too (`flowTrace`, section 2): the lens then reads them where
+  each ray crosses the equator instead of as a picture behind the hole.
 - `lensingAbsorption` takes light away around the shadow. When the particles next to the hole look dim,
   lower it first, before any brightness of the particles themselves.
 
@@ -1180,7 +1168,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
 | The second hole's own spin and its axis, as the main hole's | `companionOwnSpin`, `companionSpinTilt`, `companionSpinAxis` |
 | How fast the spins and the orbit turn each other, × the real precession | `companionPrecession` |
 | Its ring: lit by what falls in, × the main ring's feed; its Doppler sides, × the main ring's | `companionRingFeed`, `companionRingSides` |
-| Its lens: the core it softens inside, in its shadow's radii; 0 a point mass .. 1 the stylized lens | `companionLensCore`, `companionLensStyle` |
+| Its lens: the core it softens inside, in its shadow's radii | `companionLensCore` |
 | Two at different depths: the farther seen through the nearer's lens, and the waves, × a thin lens's share; the depth gap at which a shadow hides the other's ring, × their radii | `companionLensDepth`, `companionWaveLens`, `companionHideDepth` |
 
 | The plane a hole alone rings in: its tilt, and the side it tips away | `loneTilt`, `loneNode` |
@@ -1263,10 +1251,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
   ring is the main one's times the square root of `companionSize` (half at 0.25, 1.41 times at 2), so in
   its own shadow's radii it is `lensingRadius` over that root: a small second hole has a wide ring for its
   shadow (3.4 of its radii at Size 0.25 and the default 1.7), a heavy one a ring near its shadow's edge.
-- `companionLensCore` lower folds the sky tighter round the second shadow. `companionLensStyle` blends its
-  lens toward the main lens's stylized shape (`lensingReach`, `lensingBubble`, `lensingFalloff`,
-  `lensingRotation`, `lensingMaxBend`, `lensingCore`), traced main lens or not: at 1 with `lensingReach` 0
-  both holes are compact bubbles and the sky between them stays put.
+- `companionLensCore` lower folds the sky tighter round the second shadow.
 - Two horizons take more of the flight than one, so over a long approach the field thins. Lower
   `gravityStrength`, or `horizonScale`, when the picture needs the particles.
 - The companion has its own shadow, lens, ring, gravity and well in the sheet.
@@ -1638,7 +1623,7 @@ Gate: `gridSky` above 0, with the lens on to see it bent; `gridSkyPull` above 0 
   the radius to a fifth of a pixel. Stand each hole in the middle of a cell (the lines across are 40% of
   the short side apart, one through the frame's middle): a line across that passes beside a hole draws a
   second loop on its ring.
-- The Ray Traced lens at the default `lensingRadius` 1.7 sees its hole from 5.2 Schwarzschild radii, and
+- The lens at the default `lensingRadius` 1.7 sees its hole from 5.2 Schwarzschild radii, and
   from there it magnifies the whole sky round the hole, 1.12 times even a frame's width away: the grid's
   cells, and a second hole's ring with them (1.06 times). `lensingRadius` 6 stands the lens's camera 109
   away, where each hole's ring is its own.
@@ -1720,8 +1705,8 @@ needs `gridHorizonPace` above 0 and the shift `gridHorizonShift` above 0.
   side in the middle and its far side wrapped round toward the edge, where the cells crowd into a haze.
   Without spin it is a globe seen through its own lens; a spinning hole drags the rays and twists the grid
   into spirals round the pole that faces the camera. Its longitudes stand in the scene, so a 3D camera
-  circling the hole sees it from all sides. It is seen from the Ray Traced lens's camera (`lensingRadius`,
-  `lensingFromCamera`) under either lens. It is the nearest picture of the ergosphere the scene draws
+  circling the hole sees it from all sides. It is seen from the lens's camera (`lensingRadius`,
+  `lensingFromCamera`), with the lens off too. It is the nearest picture of the ergosphere the scene draws
   (section 4, Spin).
 - A spinning horizon turns, the way the particles are dragged, at the pace `gridHorizonPace` sets; light
   from the far side left earlier, which twists the grid at any pace. Caption it as the horizon's own map,
@@ -1949,7 +1934,7 @@ camera"):
   open on empty space and swing onto the hole, or let the hole cross the frame. `cameraMoveRight`,
   `cameraMoveUp` and `cameraMoveIn` move the camera itself, in radii of the hole at its full size: near
   particles slide past faster than far ones (parallax, which no pan or zoom gives), and a move in is a real
-  approach, which under `lensingTraced` brings the lens's camera nearer too. A fly-by is `cameraMoveRight`
+  approach, which brings the lens's camera nearer too. A fly-by is `cameraMoveRight`
   held at a few radii while `cameraMoveIn` runs from below 0 to past the camera distance, with
   `cameraLookYaw` turning to keep the hole in frame; it turns up to 180, so once the camera has passed the
   hole it looks back at it, shadow, lens and all.
@@ -2221,9 +2206,7 @@ Gate: each above 0: `letterbox`, `vignette`, `filmGrain`, `lensFringe`.
   `Default` is the store's defaults. `Nature` is made from the specs: every slider whose real value describe
   gives as a number stands at it, and everything else as in `Default`, so it keeps the stand-ins and the
   picture's own measures (`.claude/skills/space-scene/scripts/audit.mjs` run with --nature lists what it changes
-  and the stand-ins that still draw in it). The stylized lens's keys with a real value stand at a point
-  mass's (`lensingReach`, `lensingFalloff`, `lensingRotation`) and the rest as in `Default`; none acts under
-  the traced lens. `Schwarzschild` is `Nature` with `blackHoleSpin` 0, and `Kerr` `Nature` with
+  and the stand-ins that still draw in it). `Schwarzschild` is `Nature` with `blackHoleSpin` 0, and `Kerr` `Nature` with
   `blackHoleSpin` 0.99 seen side-on (`spinTilt` 80, `spinAxis` 0). Their lens sees the hole from the scene's
   camera (`lensingFromCamera` 1), so `lensingRadius` is only its switch, and Follow Spin takes the ring's
   bright side from the spin, so `ringSide` does nothing. `White Hole` is `Schwarzschild` with `whiteHole` 1 (the shadow lit

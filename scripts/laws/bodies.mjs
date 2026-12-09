@@ -137,7 +137,7 @@ export default function bodies ({ law }, m) {
   law('At Planet Mass 0 advance hands the composite no lens and the Lensed Grid no pull: the grid stands straight behind the planet', t => {
     const none = frameOf(m, { ...PLANET, planetMass: 0 })
     t.is('the Einstein radius the composite is handed, which gates its lens (u_einstein)', none.composite.einstein, 0)
-    t.is('the Ray Traced lens\'s camera (u_trace_camera), 0 for no trace', none.composite.traceU, 0)
+    t.is('the lens\'s camera (u_trace_camera), 0 for none', none.composite.traceU, 0)
     t.is('the Lensed Grid\'s own pull at Grid Pull 1', none.composite.gridPull, 0)
     t.is('Ray Image\'s share in the step', none.step.rayImage, 0)
     t.is('the planet is drawn', none.composite.planet, 1)

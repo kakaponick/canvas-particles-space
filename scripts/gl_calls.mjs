@@ -28,7 +28,7 @@
 // The scene (src/lib/scene.ts) is bundled with the esbuild vite carries and run as a film's render runs it:
 // made for a seed, sized, handed a title and a planet's map, stepped FRAMES times. It reads no store, no
 // window and no clock, so the stand-in is all it needs. SCENES below are settings laid over the defaults:
-// the defaults in both modes and under each lens, every slider at a share of its range, every effect that
+// the defaults in both modes and with the lens off, every slider at a share of its range, every effect that
 // is off raised, a traced disc; between them they send every row of every table.
 //
 // What is recorded: each call in order, by its name and its arguments. An object of the card is its kind
@@ -226,11 +226,9 @@ function scenesOf (defaults, specs) {
   return {
     'the defaults': {},
     'the defaults, flat': { threeD: false },
-    'the defaults, the stylized lens': { lensingTraced: false },
     'the defaults, no lens': { lensingEnabled: false },
     'every effect that is off raised a third': { ...along(0.34, off), ...few },
     'the same, flat': { ...along(0.34, off), ...few, threeD: false },
-    'the same, the stylized lens': { ...along(0.34, off), ...few, lensingTraced: false },
     'every effect that is off raised to its top': { ...along(1, off), ...few },
     'every slider at a fifth': { ...along(0.2), ...few },
     'every slider at a half': { ...along(0.5), ...few },

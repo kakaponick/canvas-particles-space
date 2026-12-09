@@ -633,3 +633,39 @@ steps, nothing is settled. Not timed: an RTX card, where a frame's step at 24 00
 The times came from throwaway lines run in the page through `window.space` (a read of `measure()`, then
 `opening.replay()`, `opening.skip()` and `measure()` again; `set({ numParticles })` and one frame), not a
 script of the repository.
+
+## The stylized lens leaves the engine (2026-12-09)
+
+Q4 of `docs/physics_plan.md`: the traced lens is the one lens. The composite lost `stylizedLens` and its
+branch in the lens, which every pixel of a lensed frame passed only with Ray Traced off, and eight plain
+uniforms (`u_falloff`, `u_falloffPivot`, `u_lensCore`, `u_maxBend`, `u_lensReach`, `u_lensBubble`,
+`u_twistLimit`, `u_swirl`) with their sends: `node scripts/gl_calls.mjs` gives each of its 14 scenes 8 calls
+fewer than master's tree, the same draws and sources. Taken on 09.12.2026 on the machine's integrated card
+(AMD Radeon(TM) Graphics, ANGLE on D3D11), whose clock answers no query, the operator's screen stopped: the
+composite by reading back, microseconds a draw at 1920×1080, master (`272f480`) and this build named in
+turn within one turn of the machine.
+
+| The scene | Master, each run | This build, each run |
+|---|---|---|
+| The defaults, four pairs | 2565.9, 2603.0, 2668.3, 2503.1 (median 2584.5) | 2684.4, 2582.2, 2554.3, 2500.1 (median 2568.3) |
+
+- **The default scene did not move by what the card tells**: this build cheaper in three pairs of four and
+  dearer in the first by 118, the medians 16 apart within either build's spread (2500 to 2684). Under
+  D3D11 the one pixel shader held the stylized branch beside the traced one, gate or none; what it cost
+  is under this card's noise.
+- **The cold compile** is not read: every variant of the composite holds the lens, so none stands
+  unchanged to read the others against, and the step's program, whose text did not change, compiled in
+  10.8 to 32.2 s over the four runs. Two runs of each text in turn, `lab.mjs shaders` in a worktree of
+  master and in this one:
+
+| `lab.mjs shaders`, s | Build | Composite | TRACED_DISC | NEUTRON_STAR | Both | field.step |
+|---|---|---|---|---|---|---|
+| Run 1 | master | 27.9 | 38.7 | 30.1 | 38.9 | 22.1 |
+| Run 2 | this build | 32.6 | 37.7 | 32.3 | 38.7 | 24.3 |
+| Run 3 | master | 37.5 | 45.9 | 41.4 | 46.2 | 32.2 |
+| Run 4 | this build | 13.1 | 25.0 | 22.4 | 25.6 | 10.8 |
+
+```
+node scripts/bench.mjs passes <master> <this build> <master> <this build> <master> <this build> <master> <this build> --readback 8
+node scripts/lab.mjs shaders   # in a worktree of master and in this one, in turn
+```

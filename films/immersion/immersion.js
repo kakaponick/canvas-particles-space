@@ -164,7 +164,7 @@ through(() => {
   // its plane, its Doppler sides blue-white and red
   set({
     companionSize: 0, gridSky: 0, nebula: 0.35, starsBrightness: 1.6, blackHoleSize: 10, ringBrightness: 1.5,
-    lensingTraced: true, lensingFromCamera: 0, lensingRadius: 6,
+    lensingFromCamera: 0, lensingRadius: 6,
     flowTrace: 1, flowTraceTint: 1, ringColorApproaching: '#bfe6ff', ringColorReceding: '#ff5a1f',
     flowA: 1, flowACount: 30000, flowAFrom: 4.5, flowATo: 1.2, flowASpread: 2, flowASwirl: 0.6, flowALife: 40,
     flowATrail: 3, flowASize: 1, flowAThick: 0, flowAPair: -1, flowB: 0,

@@ -10,7 +10,7 @@ film({
   size: '1080p', fps: 60, seed: 5, preset: 'Kerr',
   settings: {
     blackHoleSpin: 0, spinTilt: 2, spinAxis: 0, orbitalStrength: 0, baseSpeed: 0, trailIntensity: 0.03,
-    gravityReach: 8, starsBrightness: 0, lensingRadius: 0, lensingTraced: false, cameraZoom: 4,
+    gravityReach: 8, starsBrightness: 0, lensingRadius: 0, cameraZoom: 4,
     ringDoppler: 0
   }
 })

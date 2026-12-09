@@ -1,69 +1,32 @@
 // The composite pass's lens: where the ray through a pixel comes from once the holes have bent it. The
-// stylized lens, the second hole's bend, the Ray Traced sweep round a hole that does not spin and the ray
-// past one that does (kerr_glsl.ts). composite_shader.ts joins these into the pass's fragment shader; the
-// laws are in docs/scene.md, "The lens"
+// second hole's bend, the Ray Traced sweep round a hole that does not spin and the ray past one that does
+// (kerr_glsl.ts). composite_shader.ts joins these into the pass's fragment shader; the laws are in
+// docs/scene.md, "The lens"
 
 import { KERR_GLSL } from './kerr_glsl'
 import type { UniformRows } from './uniform_rows'
 
 // The lens's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const LENS_ROWS = {
-  // Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = the stylized lens), pixels of 2
-  // tan(angle / 2) from the hole, share of the bend shown
+  // Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), pixels of 2 tan(angle /
+  // 2) from the hole, share of the bend shown
   trace: ['camera', 'scale', 'share', ''],
   // The hole's spin a/M (0 = none), cosine and sine of its axis's angle to the line to the camera, turn of
   // the axis on screen from up toward the left
   spin: ['a', 'cos', 'sin', 'turn'],
-  // The second hole's lens: the radius it pulls no harder inside, in its shadow's radii; 0 a point mass .. 1 the stylized
-  // lens
-  companionLens: ['core', 'style'],
+  // The second hole's lens: the radius it pulls no harder inside, in its shadow's radii
+  companionLens: ['core', ''],
   // Two holes at different depths: the share of the second one's bend the first is seen through (the second
   // the nearer), the share of the first one's bend the second is seen through (the second the farther), which
   // stands in front (-1 the first .. 1 the second); zeros side by side
   pairDepth: ['throughSecond', 'throughMain', 'nearer']
 } as const satisfies UniformRows
 
-export const LENS_GLSL = `  // The stylized lens round a hole whose Einstein ring is einstein pixels: where it takes the ray seen at
-  // rel from the hole, dist away as the lens measures it, and its pull there (bend)
-  vec2 stylizedLens (vec2 rel, float dist, float einstein, out float bend) {
-    float ratio = einstein / max(dist, 0.0001);
-    bend = ratio * ratio;
-    if (u_falloff != 2.0) bend *= pow(u_falloffPivot / max(dist, 0.0001), u_falloff - 2.0);
-    bend = min(bend, u_maxBend);
-    if (bend * dist * (1.0 + abs(u_swirl)) <= 0.01) return rel;
-    // The original canvas scaled the picture around the hole by the cosine of the pull: a bubble whose
-    // distortion dies off with the cube of the distance, rippling into nested rings inside the ring; a
-    // power of the pull there (Bubble) keeps it nearer the ring and folds more rings, or spreads it.
-    // A point mass, r * (1 - pull), bends rays far across the screen instead, and inside the ring it
-    // turns negative: the ray comes from the other side of the hole, which is the mirrored second
-    // image a real lens shows there. u_lensReach blends the two; both are zero at the ring, so the
-    // ring stays where it is
-    float wave = cos(0.5 * PI * (u_lensBubble == 1.0 ? bend : pow(bend, u_lensBubble)));
-    vec2 lensed = rel * mix(wave, 1.0 - bend, u_lensReach);
-    // Every ray at the ring comes from the single point right behind the hole, which would smear a
-    // few pixels into a flat milky band. Rays stop short of that point, so the ring shows real detail
-    float sourceRadius = length(lensed);
-    float lensCore = u_lensCore * einstein;
-    lensed *= sqrt(sourceRadius * sourceRadius + lensCore * lensCore) / max(sourceRadius, 0.0001);
-    // The pull at the shadow's edge grows with the square of the lens radius. The twist follows it
-    // only up to a limit, so a wider lens is a bigger bubble, not a tighter spiral
-    float twist = u_swirl * min(bend, u_twistLimit);
-    float c = cos(twist);
-    float s = sin(twist);
-    return vec2(c * lensed.x - s * lensed.y, s * lensed.x + c * lensed.y);
-  }
-
-  // Where the second black hole moves the ray seen at a point this far from it: in towards it by E^2 / r,
-  // as a point mass does, held in at Lens Core of its shadow's radius; Lens Style blends in the stylized
-  // lens's shape at its own Einstein ring
+export const LENS_GLSL = `  // Where the second black hole moves the ray seen at a point this far from it: in towards it by E^2 / r,
+  // as a point mass does, held in at Lens Core of its shadow's radius
   vec2 companionBend (vec2 fromCompanion) {
     float closest = u_companionLens_core * u_companion_radius;
-    vec2 shift = -fromCompanion * (u_companion_einstein * u_companion_einstein / max(dot(fromCompanion, fromCompanion), closest * closest));
-    if (u_companionLens_style > 0.0) {
-      float pull;
-      shift = mix(shift, stylizedLens(fromCompanion, length(fromCompanion), u_companion_einstein, pull) - fromCompanion, u_companionLens_style);
-    }
-    return shift;
+    return -fromCompanion * (u_companion_einstein * u_companion_einstein / max(dot(fromCompanion, fromCompanion), closest * closest));
   }
 
   // Carlson's symmetric elliptic integral R_F(x, y, z), by duplication: seven steps hold to float precision
@@ -149,16 +112,14 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
     samplePx += companionShift * u_pairDepth_throughSecond;
     vec2 beforeLens = samplePx;
 
-    // The lens maps the background behind the hole into a ring of radius E, where the pull (E / r)^2
-    // is 1. Falloff pivots around
-    // u_falloffPivot: closer than that a higher power pulls harder. With the pivot a screen away the
-    // lens and its dark zone grow with falloff; with the pivot at the ring only their shape changes
+    // The lens maps the background behind the hole into a ring of radius E, where the pull (E / r)^2 is 1,
+    // which Light Absorption reads
     float bend = 0.0;
     if (u_einstein > 0.0 && u_trace_camera > 0.0) {
-      // Ray Traced: the ray through this pixel is followed round a black hole that does not spin, and the
-      // scene is read from the direction it comes from, in the same stereographic projection. Inside the
-      // shadow every ray falls in and the shadow covers it. The Einstein ring, the mirrored image inside it
-      // and the thinner rings of light that went round the hole once or more all come out of the sweep
+      // The ray through this pixel is followed round a black hole that does not spin, and the scene is read
+      // from the direction it comes from, in the same stereographic projection. Inside the shadow every ray
+      // falls in and the shadow covers it. The Einstein ring, the mirrored image inside it and the thinner
+      // rings of light that went round the hole once or more all come out of the sweep
       float ratio = u_einstein / max(dist, 0.0001);
       bend = ratio * ratio;
       if (dist > shadowEdge) {
@@ -191,8 +152,6 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
           samplePx += (samplePx - u_hole) * (u_trace_scale * source / dist - 1.0) * u_trace_share;
         }
       }
-    } else if (u_einstein > 0.0) {
-      samplePx = u_hole + stylizedLens(samplePx - u_hole, dist, u_einstein, bend);
     }
 
     // The second black hole bends the ray as a point mass does, on top of the first. Farther than the first,

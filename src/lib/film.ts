@@ -9,7 +9,6 @@
 import { BODY_SHAPES, MAX_PIECES, type BodyShape } from './film_body'
 import { DEFAULT_PRESET, BUILT_IN_PRESETS, usePresetStore } from '../store/preset_store'
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
-import { STYLIZED_LENS_KEYS } from './simulation_specs'
 import { readShapeSpec, shapePictures } from './shape_spec'
 import { colorToCss, cssToColor } from './scene_color'
 import { EASES, trackValue, type Ease, type FilmTrack } from './film_track'
@@ -1672,16 +1671,7 @@ export function planFilm (source: unknown): FilmPlan {
     notes.push(`${drawn.join(', ')}: the title's words are drawn when they are set, at the film's start and at each key of titleText, so a track on ` +
       `${drawn.length > 1 ? 'these' : 'this one'} is read at those seconds alone; give ${drawn.length > 1 ? 'them' : 'it'} a hold key where the words change`)
   }
-  // The lens is ray traced unless the film says otherwise, and then the stylized lens's settings do nothing;
-  // a film that sets or moves them while it never leaves the traced lens is told
   const ownSettings = isObject(source.settings) ? source.settings : {}
-  const stylized = STYLIZED_LENS_KEYS.filter(key => key in ownSettings || tracks.some(track => track.key === key))
-  const tracedThroughout = settings.lensingTraced && !tracks.some(track => track.key === 'lensingTraced' && track.values.includes(0))
-  if (stylized.length > 0 && tracedThroughout) {
-    const many = stylized.length > 1
-    notes.push(`${stylized.join(', ')} ${many ? 'shape' : 'shapes'} only the stylized lens, and this film's lens is ray traced throughout, ` +
-      `so ${many ? 'they change' : 'it changes'} nothing; set lensingTraced false (in settings or on a track) to use ${many ? 'them' : 'it'}`)
-  }
   // The scene is in 3D unless the film says otherwise, and a few knobs are read on one side of the switch
   // alone: a film that sets or moves one of them and never comes to that side is told, as nothing in the
   // frame would

@@ -64,14 +64,6 @@ export const compositeFragmentShaderSource = `
   uniform float u_horizon;       // shadow radius; 0 before the black hole forms
   uniform vec2 u_holeOval;       // ringdown wobble: a share of the radius, times the cosine and the sine of twice the angle of its long axis; zero keeps it round
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
-  uniform float u_falloff;       // 2 is a point mass; higher widens the lens, lower shrinks it
-  uniform float u_swirl;         // frame-dragging twist near the ring
-  uniform float u_falloffPivot;  // distance at which falloff leaves the pull unchanged
-  uniform float u_lensCore;      // closest a bent ray gets to the point behind the hole, in Einstein radii
-  uniform float u_maxBend;       // cap on the pull; 1 leaves no nested rings inside the Einstein ring
-  uniform float u_lensReach;     // 0: the compact bubble of the original canvas; 1: a point mass, felt across the screen
-  uniform float u_lensBubble;    // the power of the pull whose cosine shapes the bubble; 1 the original canvas's
-  uniform float u_twistLimit;    // cap on the pull the twist follows, so a wide lens does not wind up the scene
   uniform float u_absorption;    // light the lens's pull removes around the shadow
 ${declareRows(LENS_ROWS)}
   uniform sampler2D u_shadowShape; // a spinning hole's shadow: its radius all the way round, in round-shadow radii, from the axis's right toward its up; the main hole's in the first row, the second hole's in the second

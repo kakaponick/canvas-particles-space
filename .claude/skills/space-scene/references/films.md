@@ -265,10 +265,9 @@ and the turned ellipses lay a rosette. A smaller or more eccentric orbit turns f
 Stars swallowed one by one, each lighting the ring: grow `horizonScale` from 1 to 5 over the last seconds,
 past the stars' closest passes.
 
-The lens explained: `gridSky` on, `baseBrightness` down to about 0.3, `lensingTraced` false to start
-on the stylized lens, then keyframe `lensingRadius`, `lensingReach` from 0 to 1 and `lensingRotation`
-through zero to the other sign. To end on the real thing, flip `lensingTraced` to true: the ring, its
-mirrored image and the photon rings as a hole that does not spin makes them.
+The lens explained: `gridSky` on, `baseBrightness` down to about 0.3, then keyframe `lensingRadius`: the
+camera comes nearer as it falls and the ring, its mirrored image and the photon rings show as a hole that
+does not spin makes them; a cut of `lensingEnabled` shows the sky unbent beside it.
 
 A merger: the keys, the ease and the wave strengths are knobs.md section 8; show it on the sheet. Look at
 the frames half a second either side of the merger: that is where the hole is an oval and the wave is at

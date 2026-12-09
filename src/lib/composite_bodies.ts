@@ -465,7 +465,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
 
 // main: the traced disc over all that is behind it
 export const DISC_MAIN = `    // The traced disc lies over all that is behind it, the shadow and the rings too: a ray that falls in still
-    // crosses the near side of the disc on its way. It needs the Ray Traced lens, which the scene sees to.
+    // crosses the near side of the disc on its way. It needs the lens on, which the scene sees to.
     // Only the program built for it has it (compositeDiscFragmentShaderSource)
 #ifdef TRACED_DISC
     if (u_disc_share > 0.0) {

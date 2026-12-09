@@ -220,8 +220,6 @@ export interface ParticleState extends FlowState {
   // Share of the lens's camera taken from where the scene's camera stands, in place of Einstein Radius
   lensingFromCamera: number
   lensingEnabled: boolean
-  // The exact light paths of a black hole that does not spin (lens_trace.ts) in place of the stylized lens
-  lensingTraced: boolean
   farZ: number
   baseBrightness: number
   depthFade: number
@@ -260,20 +258,6 @@ export interface ParticleState extends FlowState {
   scrollSpeedStep: number
   speedVariance: number
   isPaused: boolean
-  lensingRotation: number
-  lensingFalloff: number
-  // Distance from the black hole at which Falloff leaves the pull unchanged, % of the viewport's short side
-  lensingPivot: number
-  // Closest a bent ray gets to the point right behind the hole, in Einstein radii
-  lensingCore: number
-  // Cap on the lens's pull; 1 leaves no nested rings inside the Einstein ring
-  lensingMaxBend: number
-  // Shape of the lens outside its ring: 0 is the compact bubble of the original canvas, 1 a point mass
-  lensingReach: number
-  // The power of the pull whose cosine shapes the stylized lens's bubble
-  lensingBubble: number
-  // Cap on the pull that Twist follows; the pull is 1 at the Einstein ring and grows inward
-  lensingTwistLimit: number
   lensingAbsorption: number
   // Space grid: cell size as % of the viewport's short side, shared by both grids; brightness of the
   // sheet dented by the black hole, its tilt in degrees and the depth of its well in black hole radii;
@@ -614,9 +598,8 @@ export interface ParticleState extends FlowState {
   // Its ring: the light of what falls in, and the Doppler sides, each a multiple of the main ring's
   companionRingFeed: number
   companionRingSides: number
-  // Its lens: the core it softens inside, in its shadow's radii, and 0 a point mass .. 1 the stylized lens
+  // Its lens: the core it softens inside, in its shadow's radii
   companionLensCore: number
-  companionLensStyle: number
   // Two holes at different depths: the share of the nearer one's bend the farther, and the waves, are seen
   // through, each a multiple of a thin lens's; the depth at which a shadow hides the other's ring, a
   // multiple of the sum of their radii
@@ -874,7 +857,6 @@ export interface ParticleState extends FlowState {
   updateColor: (index: number, updates: Partial<ParticleColor>) => void
   setBackgroundColor: (r: number, g: number, b: number) => void
   toggleLensing: () => void
-  toggleLensingTraced: () => void
   togglePause: () => void
   toggleThreeD: () => void
   toggleField: () => void
@@ -1031,7 +1013,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   lensingRadius: 1.7,
   lensingFromCamera: 0,
   lensingEnabled: true,
-  lensingTraced: true,
   farZ: 5000,
   baseBrightness: 1.0,
   depthFade: 1.0,
@@ -1059,14 +1040,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   scrollSpeedStep: 0.5,
   speedVariance: 0.15,
   isPaused: false,
-  lensingRotation: 0.15,
-  lensingFalloff: 2.0,
-  lensingPivot: 100,
-  lensingCore: 0.3,
-  lensingMaxBend: 64,
-  lensingReach: 0,
-  lensingBubble: 1,
-  lensingTwistLimit: 3,
   lensingAbsorption: 0.25,
   gridCell: 4,
   gridSheet: 0,
@@ -1328,7 +1301,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   companionRingFeed: 1,
   companionRingSides: 1,
   companionLensCore: 0.5,
-  companionLensStyle: 0,
   companionLensDepth: 1,
   companionHideDepth: 1,
   companionWaveLens: 1,
@@ -1548,7 +1520,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   setBlackHolePosition: (x, y) => set({ blackHoleX: toShare(x), blackHoleY: toShare(y) }),
   anchorBlackHoleAt: (x, y) => set({ blackHoleX: toShare(x), blackHoleY: toShare(y), blackHoleFollowing: false }),
   toggleLensing: () => set((state) => ({ lensingEnabled: !state.lensingEnabled })),
-  toggleLensingTraced: () => set((state) => ({ lensingTraced: !state.lensingTraced })),
   togglePause: () => set((state) => ({ isPaused: !state.isPaused })),
   toggleThreeD: () => set((state) => ({ threeD: !state.threeD })),
   toggleField: () => set((state) => ({ fieldEnabled: !state.fieldEnabled })),

@@ -26,9 +26,7 @@ const natureValues = Object.fromEntries(Object.entries<SimulationSettingSpec>(SI
 // The scene at nature's values: every slider whose spec says what nature gives it stands there, and the rest
 // as Default has them. It is made from the specs, so a `real` given to a knob moves it here. What it keeps of
 // the look is what nature gives no value to: the stand-ins whose `real` is 'none' (audit.mjs --nature lists
-// those that still draw) and the picture's own measures. The stylized lens's keys that have a real value
-// stand at it (a point mass's Reach 1, Falloff 2, no Twist) and the rest stay as Default has them: none of
-// them acts under the traced lens
+// those that still draw) and the picture's own measures
 export const NATURE_PRESET: Readonly<SimulationPreset> = {
   id: 'nature',
   name: 'Nature',

@@ -464,7 +464,6 @@ export const SIMULATION_SETTING_SPECS = {
     companionRingFeed: spoken(spec('Ring Feed', 0, 3, 0.05, times(2), 'Its ring lit by infall, × the main ring\'s', { gate: ['companionSize', 'ringEnabled', 'ringFeedEnabled'] }), 'Second Black Hole Ring Feed'),
     companionRingSides: spoken(spec('Ring Sides', 0, 5, 0.05, times(2), 'Its ring\'s bright side, × the main ring\'s', { gate: ['companionSize', 'ringEnabled'] }), 'Second Black Hole Ring Sides'),
     companionLensCore: spoken(spec('Lens Core', 0.05, 2, 0.05, times(2), 'Its lens softens inside, × its shadow', { gate: ['companionSize', 'lensingEnabled'] }), 'Second Black Hole Lens Core'),
-    companionLensStyle: spoken(spec('Lens Style', 0, 1, 0.05, share(0), '0 = point mass · 1 = the stylized lens', { real: 0, gate: ['companionSize', 'lensingEnabled'] }), 'Second Black Hole Lens Style'),
     companionLensDepth: curved(spoken(spec('Lens Through', 0, 20, 0.1, times(1), 'Far hole bent by the near one, × real', { real: 1, gate: ['companionSize', 'lensingEnabled'] }), 'Pair Lens Through'), 2),
     companionHideDepth: curved(spoken(spec('Hide Depth', 0.05, 10, 0.05, times(2), 'Depth gap where a shadow hides the ring', { gate: ['companionSize'] }), 'Pair Hide Depth'), 3),
     companionWaveLens: curved(spoken(spec('Wave Through', 0, 20, 0.1, times(1), 'Waves bent by the nearer hole, × real', { real: 1, gate: ['companionSize'] }), 'Pair Wave Through Lens'), 2),
@@ -504,14 +503,6 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('lensing', {
     lensingRadius: curved(spec('Einstein Radius', 0, 30, 0.05, radii(2), 'Lens ring size, in hole radii; 0 = no lens'), 2),
     lensingFromCamera: spoken(spec('From Camera', 0, 1, 0.01, share(0), 'Lens seen from where the camera stands', { real: 1 }), 'Lens From Camera'),
-    lensingReach: spoken(spec('Reach', 0, 1, 0.05, share(0), '0 = compact bubble · 1 = whole sky bends', { real: 1, gate: ['lensingEnabled', '!lensingTraced'] }), 'Lens Reach'),
-    lensingBubble: curved(spoken(spec('Bubble', 0.25, 4, 0.05, plain(2), 'Higher: tighter bubble, more rings inside', { gate: ['lensingEnabled', '!lensingTraced'] }), 'Lens Bubble'), 2),
-    lensingRotation: spec('Twist', -10, 10, 0.05, plain(2), 'Swirl of the sky; sign sets direction', { real: 0, gate: ['lensingEnabled', '!lensingTraced'] }),
-    lensingTwistLimit: curved(spec('Twist Limit', 0, 64, 0.5, times(1), 'How tightly the swirl winds inward', { gate: ['lensingEnabled', '!lensingTraced'] }), 2),
-    lensingFalloff: spec('Falloff', 0.5, 4, 0.1, plain(1), '2 = realistic · higher widens the lens', { real: 2, gate: ['lensingEnabled', '!lensingTraced'] }),
-    lensingPivot: spec('Falloff Pivot', 1, 300, 1, percent(0), 'No-effect distance, % of short side', { gate: ['lensingEnabled', '!lensingTraced'] }),
-    lensingMaxBend: curved(spec('Fold Limit', 1, 256, 1, plain(0), 'Higher: more nested rings in the lens', { gate: ['lensingEnabled', '!lensingTraced'] }), 2),
-    lensingCore: spec('Core', 0, 2, 0.05, times(2), 'Higher: more detail inside the ring', { gate: ['lensingEnabled', '!lensingTraced'] }),
     lensingAbsorption: curved(spec('Light Absorption', 0, 5, 0.05, plain(2), 'Dark zone around the shadow; 0 = none', { real: 0, gate: ['lensingEnabled'] }), 2),
     lensingFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its strength the lens has', { gate: ['lensingEnabled'] }), 'Lens Formed'),
     threeDImage: spoken(spec('Ray Image', 0, 1, 0.01, share(0), 'Matter seen where a hole\'s rays show it', { real: 1, gate: ['lensingEnabled'] }), 'Lens Ray Image'),
@@ -542,7 +533,7 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('flows', {
     ...FLOW_SPECS,
     ...FLOW_SHARED_SPECS,
-    flowTrace: spec('Traced Disc', 0, 1, 0.01, share(0), 'Equator flows seen along light paths', { gate: ['flowA|flowB|flowC', 'lensingEnabled', 'lensingTraced'] }),
+    flowTrace: spec('Traced Disc', 0, 1, 0.01, share(0), 'Equator flows seen along light paths', { gate: ['flowA|flowB|flowC', 'lensingEnabled'] }),
     flowTraceHide: spec('Disc Hides', 0, 1, 0.01, share(0), 'How much the disc hides behind it', { gate: ['flowTrace'] }),
     flowTraceDoppler: curved(spec('Disc Doppler', 0, 6, 0.01, times(2), 'Beaming and redshift; 1 = nature', { real: 1, gate: ['flowTrace'] }), 2),
     flowTraceBeam: spec('Disc Beaming', 0, 6, 0.05, plain(2), 'Brightness as this power of the shift', { real: 4, gate: ['flowTrace'] }),
@@ -1081,7 +1072,6 @@ export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   ringEnabled: 'photon-ring',
   ringFeedEnabled: 'photon-ring',
   lensingEnabled: 'lensing',
-  lensingTraced: 'lensing',
   threeD: 'three-d',
   backgroundR: 'stars',
   backgroundG: 'stars',
@@ -1089,8 +1079,3 @@ export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   frameRateCap: 'playback',
   fpsCounter: 'playback'
 }
-
-// The settings only the stylized lens reads; the ray traced lens, the default, leaves them alone
-export const STYLIZED_LENS_KEYS = [
-  'lensingReach', 'lensingBubble', 'lensingFalloff', 'lensingPivot', 'lensingRotation', 'lensingTwistLimit', 'lensingMaxBend', 'lensingCore'
-] as const satisfies readonly SimulationSliderKey[]

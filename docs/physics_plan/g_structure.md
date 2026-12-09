@@ -44,7 +44,7 @@ Sources: step 1.4, light 1.5.
 - **Now.** `place.w` is the share of the flight speed and also the particle's kind (above 0, 0, -1, -2, -3
   and below); `look.y` is a rank plus `CLAIMED`; the signs of `style.y` and `deposit.z` are a layer and a
   hole. The tests are bare comparisons all over the step. The composite has the same habit: `u_trace_camera ==
-  0.0` is the stylized lens, `u_sheetWell_star < 1.0` a hole and not a star, `u_turnX_focal > 0.0` is 3D.
+  0.0` is no lens, `u_sheetWell_star < 1.0` a hole and not a star, `u_turnX_focal > 0.0` is 3D.
 - **Target.** One block of the step names the kinds and holds every test and every write: `isFlight()`,
   `isOrbit()`, `isDebris()`, `onSheet()`, `onLine()`, `setKind()`. It grows out of `KINDS_GLSL` in
   `step_record.ts`, which holds the four marks (`SHEET_PLACE`, `LINE_PLACE`, `GAS_LEAST`, `CLAIMED`) as
@@ -69,9 +69,9 @@ in `sheet_glsl.ts`).
 
 ### G5. What is a show leaves the laws
 
-Sources: step 1.5, bodies 1.8, light 1.1, 1.4. What is left waits for the title's layout for G6, and taking
-the stylized lens out for the operator's decision Q4. The neutron star's show (its veins, the plasma's flow,
-the lit rim, the glow) left the engine on 09.12.2026 at Q4's answer for it.
+Sources: step 1.5, bodies 1.8, light 1.1, 1.4. What is left waits for the title's layout for G6. The
+neutron star's show (its veins, the plasma's flow, the lit rim, the glow) and the stylized lens left the
+engine on 09.12.2026 at the operator's answer to Q4.
 
 - **Now.** The modules the scene reaches are entered as laws, show or joints in `scripts/scene_kinds.mjs`,
   which `pnpm lint` runs: no law imports the show, and none of them reads `document` or `window`, the
@@ -80,13 +80,13 @@ the lit rim, the glow) left the engine on 09.12.2026 at Q4's answer for it.
   `field_feedback.ts`): the shape the field gathers into and its census, with its numbers among the step's
   own (`ShapeStep` in `StepSettings`, `particle_simulation.ts`: the one import of `WAITING` in the
   script). In the composite (`webgl_shaders.ts`): the title's dust, the cosmic web, the primordial plasma,
-  the white hole, the film look, and the stylized lens, eight knobs that do nothing under the traced lens.
+  the white hole, the film look.
   In `advance`: the title's layout. The sheet's two programs (`photon_program.ts`, `marks_program.ts`), laws,
   import parts that are laws: the program builders (`gl_program.ts`), the uniforms' senders
   (`gl_uniforms.ts`), the stroke's and the sheet's GLSL.
 - **Target.** `WAITING` is empty: the shape's numbers travel beside the step's, from a module of the shape,
   and a joint hands them to the step. The title's layout is a function of the title's module that a stage
-  of `advance` calls (with G6). The stylized lens is taken out only on Q4's answer for it.
+  of `advance` calls (with G6).
 - **Done when.** `WAITING` in `scripts/scene_kinds.mjs` is empty, and its joints are `scene.ts`, the renderer
   and the modules that hold the step's and the composite's `main`, each holding no law and no show of its
   own.

@@ -41,7 +41,7 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 const ENTRY = `
 export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
 export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
-export { STYLIZED_LENS_KEYS, SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate } from ${source('lib/simulation_specs.ts')}
+export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate } from ${source('lib/simulation_specs.ts')}
 export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_settings.ts')}
 export { FLOW_KEYS } from ${source('lib/flows.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
@@ -93,7 +93,7 @@ const {
   writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE, planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS,
   FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS, FRACTAL_TARGETS, FRACTAL_PALETTES,
   planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS,
-  STYLIZED_LENS_KEYS, trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
+  trackValue, CALM_LIGHT_KEYS, MAX_DURATION, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, PLATFORMS, PLATFORM_NAMES,
   freeMiddle, SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate, describeSettings, DESCRIBE_FIELDS, FLOW_KEYS
 } = registries
 
@@ -226,13 +226,13 @@ const MOST_ROWS = 9
   }
   for (const line of settingsBody.slice(settingsBody.indexOf('<SettingsPane>')).split(/\r?\n/)) {
     const opened = line.match(/^\s*<(\w+Section)\b(?:\s+id="([\w-]+)")?/)
-    const group = line.match(/^\s*<(SettingsGroup|StylizedLens)\b(?:[^>]*?\blabel=(?:"([^"]+)"|\{`([^`]+)`\}))?/)
+    const group = line.match(/^\s*<(SettingsGroup)\b(?:[^>]*?\blabel=(?:"([^"]+)"|\{`([^`]+)`\}))?/)
     if (opened) {
       section = opened[2] ?? opened[1]
       open.push({ name: '', rows: 0 })
     } else if (/^\s*<SettingsFine>/.test(line)) open.push({ name: 'Fine Tuning', rows: 0 })
     else if (group) open.push({ name: group[2] ?? group[3] ?? 'a group', rows: 0 })
-    else if (/^\s*<\/(\w+Section|SettingsFine|SettingsGroup|StylizedLens)>/.test(line)) close()
+    else if (/^\s*<\/(\w+Section|SettingsFine|SettingsGroup)>/.test(line)) close()
     else if (/^\s*<(Setting(Slider|Color|Shape|Text)|SettingsSearchable|\w+Row|\w+Control)\b/.test(line) && open.length) open[open.length - 1].rows++
   }
 }
@@ -427,10 +427,9 @@ const settingTracks = {
   backgroundG: [[0, 0], [1, 255]],
   backgroundB: [[0, 0], [1, 255]]
 }
-// The stylized lens's keys are moved on the stylized lens, since under the traced one they do nothing, and
-// what is read only with 3D off with 3D off
+// What is read only with 3D off is moved with 3D off
 for (const [key, keyframes] of Object.entries(settingTracks)) {
-  const settings = { cameraZoom: 2, ...(STYLIZED_LENS_KEYS.includes(key) ? { lensingTraced: false } : {}), ...(registries.FLAT_ONLY_KEYS.includes(key) ? { threeD: false } : {}) }
+  const settings = { cameraZoom: 2, ...(registries.FLAT_ONLY_KEYS.includes(key) ? { threeD: false } : {}) }
   const plan = attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, settings, tracks: { [key]: keyframes } }))
   // What the title's words are drawn from is read where the words are set, and a track on it is told so
   const drawn = TITLE_DRAWN_KEYS.includes(key)
@@ -467,16 +466,6 @@ for (const key of settingColorKeys) {
     }
   }
 }
-if (!defaults.lensingTraced) problem('the default lens is not ray traced, which the films and the docs say it is')
-for (const key of STYLIZED_LENS_KEYS) {
-  if (!(key in SLIDERS)) problem(`STYLIZED_LENS_KEYS names "${key}", which is no slider`)
-}
-const twisted = attempt('a twist under the traced lens', () => planFilm({ duration: 2, tracks: { lensingRotation: [[0, 0], [2, 4]] } }))
-if (twisted && !twisted.notes.some(note => note.includes('lensingRotation'))) problem('a film that twists the sky under the traced lens is not told that the twist changes nothing')
-const turnedOff = attempt('a twist after the lens turns stylized', () => planFilm({
-  duration: 2, tracks: { lensingTraced: [[0, true], [1, false]], lensingRotation: [[1, 0], [2, 4]] }
-}))
-if (turnedOff && turnedOff.notes.length > 0) problem(`a film that turns to the stylized lens and twists it is told: ${turnedOff.notes.join('; ')}`)
 
 // 5. What plays on a clock is a setting like any other. A film sets and moves the clocks and shares of the
 // blast, the ringdown and the title; a choice switches at a key's second to the option written there, by its

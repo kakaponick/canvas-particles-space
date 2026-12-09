@@ -451,13 +451,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       holeY: 0,
       horizon: 0,
       einstein: 0,
-      falloff: 2,
-      falloffPivot: 1,
-      lensCore: 0.3,
-      maxBend: 64,
-      lensReach: 0,
-      twistLimit: 3,
-      swirl: 0,
       absorption: 0,
       traceU: 0,
       traceScale: 1,
@@ -584,9 +577,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       pairLensMain: 0,
       pairLensCompanion: 0,
       pairNearer: 0,
-      lensBubble: 1,
       companionLensCore: 0.5,
-      companionLensStyle: 0,
       companionSpin: 0,
       companionSpinAxis: 0,
       companionShape,
@@ -1168,7 +1159,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // opposite the way the axis points on the screen
     const horizonAxis = axisRight !== 0 || axisUp !== 0 ? Math.atan2(-axisRight, axisUp) : ownAxis
     const cameraLongitude = meridianLongitude(pose, axisRight, axisUp, axisToward, horizonAxis)
-    // Where the camera stands: the Ray Traced lens and the shadow's outline see the hole from there. A hole
+    // Where the camera stands: the lens and the shadow's outline see the hole from there. A hole
     // still growing, or grown by a merger, is a lighter or heavier one seen from the same place, and a 3D
     // camera that moves nearer sees it from nearer
     const mass = horizon / (shadowShare * shortSide)
@@ -1176,7 +1167,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Lens from Camera: the lens sees the hole from where the scene's camera stands, a shadow of `horizon`
     // pixels (2.6 Schwarzschild radii) half the frame's long side away, nearer by the 3D camera's move, in
     // place of where Einstein Radius puts it; between the two the distances are blended on a log scale. The
-    // Einstein ring is then the one a camera there sees, for the stylized lens too
+    // Einstein ring is then the one a camera there sees
     let einsteinRatio = state.lensingRadius
     const fromCamera = horizon > 0 && state.lensingRadius > 0 ? state.lensingFromCamera : 0
     if (fromCamera > 0) {
@@ -1996,10 +1987,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const lensShare = state.lensingEnabled ? state.lensingFormed : 0
     // and the main one's by its own mass where a planet lighter than the hole stands there
     composite.einstein = lensShare * einsteinRing(horizon * holeScale, lensLength) * (einsteinRatio > 0 ? bodyRatio / einsteinRatio : 1)
-    // Ray Traced: the Einstein Radius places the camera (cameraU above); the scale keeps the shadow a hole
-    // of this mass would cast without spin the size the shadow is drawn, in 3D as it is seen from where the
-    // 3D camera stands
-    if (state.lensingTraced && composite.einstein > 0) {
+    // The lens follows the rays: the Einstein Radius places the camera (cameraU above); the scale keeps the
+    // shadow a hole of this mass would cast without spin the size the shadow is drawn, in 3D as it is seen
+    // from where the 3D camera stands
+    if (composite.einstein > 0) {
       // The rays are a planet's own mass's (lensU), through the same camera, whose scale the hole gives
       composite.traceU = lensU
       composite.traceScale = horizon * holeScale / Math.tan(0.5 * shadowAngle(cameraU))
@@ -2008,7 +1999,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.traceU = 0
     }
     // The traced disc takes the flows that lie in the main hole's equator: round the main hole, with no Tilt
-    // of their own, not turned to face the camera and not laid on the sheet. It is seen along the Ray Traced lens's paths of light, so it
+    // of their own, not turned to face the camera and not laid on the sheet. It is seen along the lens's paths of light, so it
     // needs that lens and a hole in front of the camera; without them every flow is drawn as strokes. Its
     // map reaches the farthest edge of the flows it takes, and it turns the way the brightest of them does
     // Its radii and its map are the hole's, so round a planet lighter than the hole the flows stay strokes
@@ -2044,13 +2035,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.discBeam = Math.max(state.flowTraceBeam, 0)
     composite.discTint = Math.max(state.flowTraceTint, 0)
     composite.discHeat = Math.max(state.flowTraceHeat, 0)
-    // Spin bends the outline of the shadow and the photon ring in either lens, and the light itself under
-    // Ray Traced
+    // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
     composite.spin = spin
     composite.spinTilt = spinTilt
     composite.spinAxis = spinAxis
     composite.shadowShape = shadowShape
-    // The grid on the horizon: the same camera and scale as the Ray Traced lens, for either lens. The
+    // The grid on the horizon: the same camera and scale as the lens, with the lens off too. The
     // horizon's generators turn at Omega_H = a / (2 r+) per M (radii in M), Horizon Pace M a second
     composite.horizonGrid = horizon > 0 ? state.gridHorizon : 0
     // The white hole's surface is the shadow itself, so it needs one (its share is 0 without)
@@ -2074,14 +2064,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.horizonShift = state.gridHorizonShift
       composite.horizonCompanion = state.gridHorizonCompanion
     }
-    composite.falloff = state.lensingFalloff
-    composite.falloffPivot = state.lensingPivot / 100 * shortSide
-    composite.lensCore = state.lensingCore
-    composite.maxBend = state.lensingMaxBend
-    composite.lensReach = state.lensingReach
-    composite.lensBubble = state.lensingBubble
-    composite.twistLimit = state.lensingTwistLimit
-    composite.swirl = state.lensingRotation
     composite.absorption = state.lensingAbsorption
     composite.companionX = settings.companionX
     composite.companionY = settings.companionY
@@ -2112,7 +2094,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.frontAdd = state.threeDFrontAdd
     composite.frontWaves = state.threeDFrontWaves
     composite.companionLensCore = state.companionLensCore
-    composite.companionLensStyle = state.companionLensStyle
     composite.companionSpin = companionSpin
     composite.companionSpinAxis = companionSpinAxis
     composite.pairX = centreX

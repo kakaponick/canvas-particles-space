@@ -116,7 +116,7 @@ and meaning; `window.space.describe()` reads the same text. The groups:
 - **Black Hole**: **Size** (shadow radius as a share of the screen's short side), the Event Horizon where
   particles are captured, the depth it sits at, **Spin** with the tilt and direction of its axis (a spinning
   hole's shadow flattens on the side turning toward the camera and shifts the other way, the photon ring follows
-  it, the orbiting stars and the particles near the hole are dragged round, the particles as hard as **Frame Drag** says, and under Ray Traced so is the light), **Gravity**, **Orbital Force**, **Inertia** (how much of the speed gravity gives the particles they keep: at 0 the classic look, near 1 they swing past the hole along bent paths), **Gravity Reach** (in black hole
+  it, the orbiting stars and the particles near the hole are dragged round, the particles as hard as **Frame Drag** says, and so is the light), **Gravity**, **Orbital Force**, **Inertia** (how much of the speed gravity gives the particles they keep: at 0 the classic look, near 1 they swing past the hole along bent paths), **Gravity Reach** (in black hole
   radii), Follow Cursor and how stiffly it follows, its resting position, and **Zoom**: magnifies the view around
   the black hole, which stays where it is on the screen. The scene is drawn anew at the zoom, not enlarged:
   particles, orbits, the ring and the grids stay sharp, and hairlines stay hairlines. Below 1 the camera pulls
@@ -132,10 +132,9 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   ones do
 - **Photon Ring**: brightness, glow, thickness, the Doppler contrast between its approaching and receding sides,
   and the light that infalling particles leave on it
-- **Gravitational Lensing**: **Ray Traced**, on by default, follows every pixel's ray round the black hole, spinning (Kerr) or not, so
+- **Gravitational Lensing**: every pixel's ray is followed round the black hole, spinning (Kerr) or not, so
   the Einstein ring, the mirrored image inside it and the thin rings of light that circled the hole come from
-  the physics, and **Einstein Radius** (in black hole radii, 0 = no lens) places the camera. Off, the stylized
-  lens adds how far it reaches, its falloff, a twist of the sky and the limits near the hole
+  the physics, and **Einstein Radius** (in black hole radii, 0 = no lens) places the camera
 - **Orbiting Stars**: stars with real orbits around the black hole (**Count**, 0 = none): ellipses that precess,
   faster the closer they come, with a trace that stays lit for **Trail** seconds. The traces are lines kept
   around the black hole, so they move and grow with it. **Orbit Size**, **Eccentricity** and **Orbit Speed**

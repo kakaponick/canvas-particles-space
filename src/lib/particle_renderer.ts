@@ -117,23 +117,12 @@ export interface CompositeSettings {
   holeY: number
   horizon: number
   einstein: number
-  falloff: number
-  // Distance from the black hole at which falloff leaves the pull unchanged
-  falloffPivot: number
-  // In Einstein radii
-  lensCore: number
-  maxBend: number
-  lensReach: number
-  // The power of the pull whose cosine shapes the stylized lens's bubble
-  lensBubble: number
-  twistLimit: number
-  swirl: number
   absorption: number
   // 3D: the share of the light in front of the holes added to what is there instead of the brighter of the
   // two (Front Add), and the share of the waves' and the matter front's slide it takes (Front Waves)
   frontAdd: number
   frontWaves: number
-  // The Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = the stylized lens), the
+  // The Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), the
   // stereographic scale (a direction theta from the hole lies traceScale * tan(theta / 2) from it) and the
   // share of the bend shown
   traceU: number
@@ -159,7 +148,7 @@ export interface CompositeSettings {
   spinAxis: number
   shadowShape: ShadowShape
   // The grid on the horizon: its brightness (0 turns it off); the camera it is seen from and the scale of the
-  // picture, as traceU and traceScale but for either lens; the axis it is drawn about, as spinTilt and
+  // picture, as traceU and traceScale but with the lens off too; the axis it is drawn about, as spinTilt and
   // spinAxis but kept while the hole does not spin; the longitude of the camera's meridian less the turn the
   // horizon has made, radians, and the horizon's rate of turn, radians per M; its cells from pole to pole;
   // the width of its lines in CSS pixels and the most light lines too dense to draw give
@@ -320,11 +309,10 @@ export interface CompositeSettings {
   companionY: number
   companionRadius: number
   companionEinstein: number
-  // Its lens: the radius it pulls no harder inside, in its shadow's radii, and 0 a point mass .. 1 the
-  // stylized lens; its own spin (a/M, 0 = none), the turn of its axis on the screen and its shadow's
-  // outline; its ring's Doppler contrast, the angle of the bright side and the light of what falls in
+  // Its lens: the radius it pulls no harder inside, in its shadow's radii; its own spin (a/M, 0 = none), the
+  // turn of its axis on the screen and its shadow's outline; its ring's Doppler contrast, the angle of the
+  // bright side and the light of what falls in
   companionLensCore: number
-  companionLensStyle: number
   companionSpin: number
   companionSpinAxis: number
   companionShape: ShadowShape
@@ -938,7 +926,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, orbitProgram, SIDE_ROWS)
   }
   const COMPOSITE_UNIFORMS = [
-    'background', 'resolution', 'pixelRatio', 'time', 'hole', 'horizon', 'einstein', 'falloff', 'falloffPivot', 'lensCore', 'maxBend', 'lensReach', 'lensBubble', 'twistLimit', 'swirl', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'background', 'resolution', 'pixelRatio', 'time', 'hole', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
     'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
@@ -1877,14 +1865,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.horizon, settings.horizon * ratio)
     setUniform2f(gl, u.holeOval, settings.holeOvalX, settings.holeOvalY)
     setUniform1f(gl, u.einstein, settings.einstein * ratio)
-    setUniform1f(gl, u.falloff, settings.falloff)
-    setUniform1f(gl, u.falloffPivot, Math.max(settings.falloffPivot * ratio, 1))
-    setUniform1f(gl, u.lensCore, settings.lensCore)
-    setUniform1f(gl, u.maxBend, settings.maxBend)
-    setUniform1f(gl, u.lensReach, settings.lensReach)
-    setUniform1f(gl, u.lensBubble, settings.lensBubble)
-    setUniform1f(gl, u.twistLimit, settings.twistLimit)
-    setUniform1f(gl, u.swirl, settings.swirl)
     setUniform1f(gl, u.absorption, settings.absorption)
     put4(gl, u.trace, 'camera', settings.traceU, 'scale', settings.traceScale * ratio, 'share', settings.traceShare, '', 0)
     put4(gl, u.disc,
@@ -2035,7 +2015,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'centre.y', settings.companionY * ratio,
       'radius', settings.companionRadius * ratio,
       'einstein', settings.companionEinstein * ratio)
-    put2(gl, u.companionLens, 'core', Math.max(settings.companionLensCore, 0.001), 'style', settings.companionLensStyle)
+    put2(gl, u.companionLens, 'core', Math.max(settings.companionLensCore, 0.001), '', 0)
     put2(gl, u.companionSpin, 'a', settings.companionSpin, 'turn', settings.companionSpinAxis)
     put3(gl, u.companionRing,
       'doppler', settings.companionRingDoppler,
