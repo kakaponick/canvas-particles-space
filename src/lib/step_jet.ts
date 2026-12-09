@@ -1,8 +1,9 @@
 // The jets' field round the main hole (Magnetic Field), which field_step.ts joins and stepSpace calls: the
 // table of a general-relativistic simulation of the field and its gas (jet_table.ts) read where a particle in
-// orbit stands, and the law that holds what it is stronger than the gas over (jetHolds). Its numbers go up
-// packed (u_jet), sent only while the field is on, and its table on a texture unit of its own (jetField)
-import { JET_SIGMA_HIGH, JET_SIGMA_LOW, JET_SPEED_KNEE, JET_SPEED_SPAN, type JetStep } from './jet_table'
+// orbit stands, and the law that holds what the simulation's flow carries (jetHolds). Its numbers go up
+// packed (u_jet), sent only while the field is on, and its table on two texture units of its own (jetField,
+// jetEnergy)
+import { JET_ENERGY_KNEE, JET_ENERGY_SPAN, JET_SIGMA_HIGH, JET_SIGMA_LOW, JET_SPEED_KNEE, JET_SPEED_SPAN, type JetStep } from './jet_table'
 import { packed } from './step_numbers'
 
 const JET = packed('u_jet', 'jet', ['on', 'low', 'high', 'mix', 'inner', 'outer', 'most', 'shape'] as const)
@@ -22,14 +23,17 @@ export function fillJet (out: Float32Array, jet: JetStep) {
 }
 
 export const JET_GLSL = `${JET.glsl}  uniform highp sampler3D u_jetField;   // the jets' table: sigma and the gas's speed, a block of snapshots to a spin (jet_table.ts)
+  uniform highp sampler3D u_jetEnergy;  // and its gas's energy over its rest mass, -u_t, in the same blocks
   const float JET_SIGMA_LOW = ${JET_SIGMA_LOW.toFixed(1)};
   const float JET_SIGMA_HIGH = ${JET_SIGMA_HIGH.toFixed(1)};
   const float JET_SPEED_KNEE = ${JET_SPEED_KNEE};
   const float JET_SPEED_SPAN = ${JET_SPEED_SPAN};
+  const float JET_ENERGY_KNEE = ${JET_ENERGY_KNEE};
+  const float JET_ENERGY_SPAN = ${JET_ENERGY_SPAN};
 
   // The table's motion at ln r "lnr" (r in gravitational radii) and "theta" from the axis the disc turns
   // about, between the two spins' tables at this frame's snapshot: sigma and the speed's three parts as
-  // shares of a byte's range (jetTexel in jet_table.ts)
+  // shares of a byte's range (jetTexel in jet_table.ts, its first four numbers)
   vec4 jetTexel (float lnr, float theta) {
     vec2 at = vec2((lnr - jet_inner) / (jet_outer - jet_inner), theta / 3.14159265);
     vec4 low = texture(u_jetField, vec3(at, jet_low));
@@ -37,16 +41,27 @@ export const JET_GLSL = `${JET.glsl}  uniform highp sampler3D u_jetField;   // t
     return low + (high - low) * jet_mix;
   }
 
+  // The table's gas's energy at infinity over its rest mass, -u_t weighed by its mass, there, read as
+  // jetTexel reads (its fifth number in jet_table.ts): at least 1 where the gas is not bound to the hole
+  float jetEnergy (float lnr, float theta) {
+    vec2 at = vec2((lnr - jet_inner) / (jet_outer - jet_inner), theta / 3.14159265);
+    float low = texture(u_jetEnergy, vec3(at, jet_low)).x;
+    float high = texture(u_jetEnergy, vec3(at, jet_high)).x;
+    return 1.0 + JET_ENERGY_KNEE * sinh((2.0 * (low + (high - low) * jet_mix) - 1.0) * JET_ENERGY_SPAN);
+  }
+
   // Whether the jets' field holds matter "from" the hole, the disc turning about "axis", with "gravitational"
   // the hole's G M / c^2 and "light" light's speed (scene units a 60 Hz frame), and how it moves it.
-  // The field holds the gas where it is stronger than the gas, where sigma = b^2 / rho is above 1: there the
-  // gas is frozen into the field and goes where the field's lines and the simulation's flow take it, so it
-  // moves at the table's speed, by the far camera's clock ("moving"), its own clock's speed "own". Below
-  // sigma 1 the gas carries the field, and the disc lives by its own laws (Viscosity, Collisions, Pressure).
-  // Past the table's reach (1 000 r_g) what the field held stays held and goes on along a line of the jet's
-  // shape, z as the distance from the axis to the power Jet Shape, the operator's yes of 09.12.2026 (M87's
-  // jet keeps z ~ R^1.7 to 10^5 r_g): its speed along the line and round the axis are what it had. No more
-  // than its energy over its rest mass, 1 + 1 / Jet Loading, is ever its Lorentz factor
+  // The simulation's flow carries the gas wherever its own laws move it, and the disc's laws (Viscosity,
+  // Collisions, Pressure) stand in for them only where the gas is the disc's: the field holds what stands
+  // where it is stronger than the gas, sigma = b^2 / rho above 1, the funnel, where the gas is frozen into the
+  // field and goes up it or into the hole; and below sigma 1 what the table's gas carries away for good, the
+  // jet's sheath and the disc's wind: unbound (its energy -u_t at least 1) and moving out. What is held moves
+  // at the table's speed, by the far camera's clock ("moving"), its own clock's speed "own". What is bound or
+  // falls in is the disc's. Past the table's reach (1 000 r_g) what the field held stays held and goes on
+  // along a line of the jet's shape, z as the distance from the axis to the power Jet Shape, the operator's
+  // yes of 09.12.2026 (M87's jet keeps z ~ R^1.7 to 10^5 r_g): its speed along the line and round the axis are
+  // what it had. No more than its energy over its rest mass, 1 + 1 / Jet Loading, is ever its Lorentz factor
   bool jetHolds (vec3 from, vec3 axis, float gravitational, float light, bool held, inout vec3 own, out vec3 moving) {
     moving = vec3(0.0);
     float dist = length(from);
@@ -59,9 +74,20 @@ export const JET_GLSL = `${JET.glsl}  uniform highp sampler3D u_jetField;   // t
     vec3 around = cross(axis, outward);
     float lnr = log(dist / gravitational);
     if (lnr <= jet_outer) {
-      vec4 texel = jetTexel(lnr, atan(across, lift));
-      if (texel.x * (JET_SIGMA_HIGH - JET_SIGMA_LOW) + JET_SIGMA_LOW <= 0.0) return false;
+      float theta = atan(across, lift);
+      vec4 texel = jetTexel(lnr, theta);
       vec3 u = JET_SPEED_KNEE * sinh((2.0 * texel.yzw - 1.0) * JET_SPEED_SPAN);
+      // Unbound is the gas's own energy, -u_t, without its heat and its field's share, the Bernoulli number
+      // -h u_t and the field's flux, which the averages the table is built from do not keep: the operator's
+      // yes of 09.12.2026, taken under the standing word of that day by the agent the operator talks to.
+      // It leaves out the hot gas of the funnel's wall and of the wind that its heat or its field would carry
+      // out and its own energy does not, and that is most of it nearest the hole: the field's share alone,
+      // taken from the averages as sigma times the gas's energy, would hold four times as much below sigma 1
+      // within 20 r_g as -u_t does (MAD 0.94: 17% of the volume against 4%) and 6% more from 20 to 200 r_g,
+      // where -u_t holds 15%; the heat's share the averages cannot say. Nature's law costs the snapshots
+      // fetched again (some 300 GB for the ten models) with those sums added to kharma.py, and no frame time:
+      // it is this texture's number (docs/physics_plan.md, E11)
+      if (texel.x * (JET_SIGMA_HIGH - JET_SIGMA_LOW) + JET_SIGMA_LOW <= 0.0 && (u.x <= 0.0 || jetEnergy(lnr, theta) < 1.0)) return false;
       vec3 polar = outward * (lift / dist) - axis * (across / dist);
       own = (from / dist * u.x + polar * u.y + around * u.z) * light;
     } else {

@@ -143,13 +143,18 @@ async function openBrowser () {
     if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description ?? 'the page threw')
     return reply.result?.result?.value
   }
-  // The profile goes once the browser has let go of its files
+  // The profile goes once the browser has let go of its files; one a process of the browser still holds
+  // stays in the temporary folder, as scripts/chrome.mjs leaves it: the measures are printed by then
   const close = async () => {
     socket.close()
     const exited = new Promise(resolve => browser.once('exit', resolve))
     browser.kill()
     await Promise.race([exited, sleep(5000)])
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    try {
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    } catch {
+      // Held by a process of the browser that has not gone yet
+    }
   }
   return { send, evaluate, close }
 }

@@ -17,7 +17,7 @@
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, the push a
 //                    change of the flight gives it in its plane (sheetKick), u_ride and u_equator
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
-//   step_jet.ts      jetHolds and jetTexel, the jets' field round the main hole (its table, jet_table.ts), u_jet
+//   step_jet.ts      jetHolds, jetTexel and jetEnergy, the jets' field round the main hole (its table, jet_table.ts), u_jet
 //   step_birth.ts    rebirth, orbitBirth and burstBirth: a particle made anew, and the palette it is coloured from
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit)
 // Light

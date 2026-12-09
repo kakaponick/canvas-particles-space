@@ -7,9 +7,11 @@
 // model, 1.18 to 1 000 r_g (R_IN and R_OUT in build.py), so the spins' tables are read between one another
 // cell for cell. A cell holds:
 //
-//   the motion (the card's texture, the field's step reads it): the magnetisation sigma = b^2 / rho, and the
-//     speed a tracer of the gas moves at by the far camera's clock, dx^i / dt = <rho u^i> / <rho u^t>, along
-//     r, theta and round the axis (r, r theta, r sin theta)
+//   the motion (the card's two textures, the field's step reads them): the magnetisation sigma = b^2 / rho;
+//     the speed a tracer of the gas moves at by the far camera's clock, dx^i / dt = <rho u^i> / <rho u^t>,
+//     along r, theta and round the axis (r, r theta, r sin theta); and the gas's energy at infinity over its
+//     rest mass, -u_t weighed by its mass, -g_t_nu <rho u^nu> / <rho> in Kerr's metric, which says whether the
+//     gas there leaves the hole for good (unbound, at least 1)
 //   the lines (the main thread's, Sheet Marks draw them): the flux function psi, whose level lines are the
 //     field's lines, the rate a line turns at, Omega_F, and its pitch, atan(B_phi / B_p) of a line traced away
 //     from the hole
@@ -20,10 +22,11 @@
 //
 // A file is gzip's, and inside it a header of HEADER bytes (little-endian: "JETS", the version, cells in ln r,
 // cells in theta, snapshots, the spin a/M, ln r of the grid's inner and outer edges, r_g / c between two
-// snapshots, the first one's time, the flux a byte of psi is a share of, the kind) and then seven channels,
-// each its snapshots in turn, each snapshot its rows of theta, each row ln r from the inside out, a byte a
-// cell, each snapshot as the bytes it moved by since the one before (mod 256). build.py writes it: the
-// encodings below are written there again, and a change to one is a change to both.
+// snapshots, the first one's time, the flux a byte of psi is a share of, the kind) and then eight channels
+// (sigma, the speed's three parts, the energy, psi, Omega_F, the pitch), each its snapshots in turn, each
+// snapshot its rows of theta, each row ln r from the inside out, a byte a cell, each snapshot as the bytes it
+// moved by since the one before (mod 256). build.py writes it: the encodings below are written there again,
+// and a change to one is a change to both.
 
 // sigma as a byte: its logarithm from 10^-3 (0) to 10^3 (255)
 export const JET_SIGMA_LOW = -3
@@ -34,10 +37,17 @@ export const JET_SIGMA_HIGH = 3
 export const JET_SPEED_KNEE = 0.05
 export const JET_SPEED_MOST = 30
 export const JET_SPEED_SPAN = Math.asinh(JET_SPEED_MOST / JET_SPEED_KNEE)
+// The gas's energy over its rest mass, -u_t, as a byte: -u_t - 1 as asinh((-u_t - 1) / KNEE) over
+// asinh(MOST / KNEE), from -1 (0) to 1 (255), so unbound is the byte's upper half and a byte's step is 8e-5 of
+// the rest mass where unbound starts
+export const JET_ENERGY_KNEE = 0.001
+export const JET_ENERGY_MOST = 10
+export const JET_ENERGY_SPAN = Math.asinh(JET_ENERGY_MOST / JET_ENERGY_KNEE)
 // The rate a line turns at, c / r_g, from -0.5 (0) to 0.5 (255): a horizon turns at most at 0.5 (a/M 1)
 export const JET_OMEGA_MOST = 0.5
 const HEADER = 64
-const CHANNELS = 7
+const VERSION = 2
+const CHANNELS = 8
 
 // Magnetic Field's options: no field, a disc with a weak field (Standard And Normal Evolution) or one whose
 // field has piled up on the hole until it stops the gas (Magnetically Arrested Disc)
@@ -59,9 +69,11 @@ export interface JetTable {
   cadence: number
   start: number
   psiScale: number
-  // The motion as the card's texture takes it, RGBA bytes (sigma and the speed's three parts) of `times` + 1
-  // snapshots, the last the first again, so the snapshots read round and round with no seam
+  // The motion as the card's textures take it, RGBA bytes (sigma and the speed's three parts) and one byte
+  // (the energy) a cell, of `times` + 1 snapshots, the last the first again, so the snapshots read round and
+  // round with no seam
   motion: Uint8Array
+  energy: Uint8Array
   // The lines, channel by channel (psi, Omega_F, pitch), each `times` snapshots of rows of theta
   lines: Uint8Array
 }
@@ -89,13 +101,14 @@ export const jetFileName = (kind: number, spin: string) => `${JET_KINDS[kind]}_$
 export function readJetTable (bytes: Uint8Array): JetTable {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])
-  if (magic !== 'JETS' || view.getUint32(4, true) !== 1) throw new Error('not a jets\' table of version 1')
+  if (magic !== 'JETS' || view.getUint32(4, true) !== VERSION) throw new Error(`not a jets' table of version ${VERSION}`)
   const radii = view.getUint32(8, true)
   const angles = view.getUint32(12, true)
   const times = view.getUint32(16, true)
   const cells = radii * angles
   if (bytes.length < HEADER + CHANNELS * times * cells) throw new Error('a jets\' table cut short')
   const motion = new Uint8Array((times + 1) * cells * 4)
+  const energy = new Uint8Array((times + 1) * cells)
   const lines = new Uint8Array(3 * times * cells)
   for (let channel = 0; channel < CHANNELS; channel++) {
     const base = HEADER + channel * times * cells
@@ -104,11 +117,13 @@ export function readJetTable (bytes: Uint8Array): JetTable {
       for (let t = 0; t < times; t++) {
         value = (value + bytes[base + t * cells + cell]) & 255
         if (channel < 4) motion[(t * cells + cell) * 4 + channel] = value
-        else lines[((channel - 4) * times + t) * cells + cell] = value
+        else if (channel === 4) energy[t * cells + cell] = value
+        else lines[((channel - 5) * times + t) * cells + cell] = value
       }
     }
   }
   motion.copyWithin(times * cells * 4, 0, cells * 4)
+  energy.copyWithin(times * cells, 0, cells)
   return {
     kind: view.getUint32(44, true),
     spin: view.getFloat32(20, true),
@@ -121,6 +136,7 @@ export function readJetTable (bytes: Uint8Array): JetTable {
     start: view.getFloat32(36, true),
     psiScale: view.getFloat32(40, true),
     motion,
+    energy,
     lines
   }
 }
@@ -144,9 +160,11 @@ export function jetField (tables: readonly JetTable[]): JetField | null {
     if (t.times === times) return t
     const motion = t.motion.slice(0, (times + 1) * cells * 4)
     motion.copyWithin(times * cells * 4, 0, cells * 4)
+    const energy = t.energy.slice(0, (times + 1) * cells)
+    energy.copyWithin(times * cells, 0, cells)
     const lines = new Uint8Array(3 * times * cells)
     for (let channel = 0; channel < 3; channel++) lines.set(t.lines.subarray(channel * t.times * cells, (channel * t.times + times) * cells), channel * times * cells)
-    return { ...t, times, motion, lines }
+    return { ...t, times, motion, energy, lines }
   })
   return { kind: first.kind, tables: cut, radii: first.radii, angles: first.angles, times, inner: first.inner, outer: first.outer, cadence: first.cadence }
 }
@@ -228,9 +246,13 @@ export const jetSigma = (share: number) => Math.pow(10, share * (JET_SIGMA_HIGH 
 /** A part of u = gamma v (light's speed 1) from its share of the byte's range */
 export const jetSpeedPart = (share: number) => JET_SPEED_KNEE * Math.sinh((2 * share - 1) * JET_SPEED_SPAN)
 
-// One channel of one table's motion at a place, as the card reads its texture: linear between the eight
-// cells round it, clamped at the grid's edges in ln r and theta
-function motionAt (field: JetField, table: JetTable, slice: number, x: number, y: number, part: number) {
+/** The gas's energy over its rest mass, -u_t, from its share of the byte's range */
+export const jetEnergy = (share: number) => 1 + JET_ENERGY_KNEE * Math.sinh((2 * share - 1) * JET_ENERGY_SPAN)
+
+// One channel of one table's motion at a place, as the card reads its textures: linear between the eight
+// cells round it, clamped at the grid's edges in ln r and theta. `bytes` holds `channels` a cell (the motion's
+// four, the energy's one)
+function motionAt (field: JetField, bytes: Uint8Array, channels: number, slice: number, x: number, y: number, part: number) {
   const { radii, angles } = field
   const cells = radii * angles
   const column = Math.floor(x)
@@ -242,7 +264,7 @@ function motionAt (field: JetField, table: JetTable, slice: number, x: number, y
   const read = (i: number, j: number, k: number) => {
     const c = Math.min(Math.max(i, 0), radii - 1)
     const r = Math.min(Math.max(j, 0), angles - 1)
-    return unit(table.motion[(Math.min(k, field.times) * cells + r * radii + c) * 4 + part])
+    return unit(bytes[(Math.min(k, field.times) * cells + r * radii + c) * channels + part])
   }
   const flat = (k: number) => (read(column, row, k) * (1 - across) + read(column + 1, row, k) * across) * (1 - down) +
     (read(column, row + 1, k) * (1 - across) + read(column + 1, row + 1, k) * across) * down
@@ -250,16 +272,18 @@ function motionAt (field: JetField, table: JetTable, slice: number, x: number, y
 }
 
 /**
- * The motion's four channels at ln r `lnr` (r in r_g) and `theta` from the axis, a snapshot `slice` of the
- * field, between the spins `pair` names, as shares of a byte's range (sigma, then the speed's parts along r,
- * theta and round the axis): the card's read (jetTexel in step_jet.ts), written again.
+ * The motion's five channels at ln r `lnr` (r in r_g) and `theta` from the axis, a snapshot `slice` of the
+ * field, between the spins `pair` names, as shares of a byte's range: sigma, the speed's parts along r, theta
+ * and round the axis, and the energy. The card's read (jetTexel and jetEnergy in step_jet.ts), written again.
  */
 export function jetTexel (field: JetField, pair: JetSpinPair, slice: number, lnr: number, theta: number, out: Float64Array): Float64Array {
   const x = (lnr - field.inner) / (field.outer - field.inner) * field.radii - 0.5
   const y = theta / Math.PI * field.angles - 0.5
-  for (let part = 0; part < 4; part++) {
-    const low = motionAt(field, field.tables[pair.low], slice, x, y, part)
-    const high = motionAt(field, field.tables[pair.high], slice, x, y, part)
+  const first = field.tables[pair.low]
+  const second = field.tables[pair.high]
+  for (let part = 0; part < 5; part++) {
+    const low = part < 4 ? motionAt(field, first.motion, 4, slice, x, y, part) : motionAt(field, first.energy, 1, slice, x, y, 0)
+    const high = part < 4 ? motionAt(field, second.motion, 4, slice, x, y, part) : motionAt(field, second.energy, 1, slice, x, y, 0)
     out[part] = low + (high - low) * pair.mix
   }
   return out
@@ -327,10 +351,13 @@ export function createJetStep (): JetStep {
  * The step's law of the jets' field, written again for the main thread and the laws (jetHolds in
  * step_jet.ts): whether the field holds matter `from` the hole (scene units, x y z), the axis the disc turns
  * about `axis` (a unit vector), a gravitational radius `gravitational` and light's speed `light` (scene units
- * a 60 Hz frame), the motion read off `texel` (jetTexel at its place; unused past the table), `held` whether
- * it held it before, its speed by its own clock `own` (changed in place) and the speed it moves at by the far
- * camera's clock `moving`. Past the table's reach only what it held stays held, and its speed round the axis
- * and its speed along the line are kept, the line going on as the jet's shape gives (`step.shape`).
+ * a 60 Hz frame), the motion read off `texel` (jetTexel at its place, its five numbers; unused past the
+ * table), `held` whether it held it before, its speed by its own clock `own` (changed in place) and the speed
+ * it moves at by the far camera's clock `moving`. Within the table it holds where sigma is above 1, and below
+ * it where the table's gas leaves for good: unbound (its energy, -u_t, at least 1) and moving out (the
+ * operator's yes of 09.12.2026 to the energy without the gas's heat and its field's share: step_jet.ts). Past
+ * the table's reach only what it held stays held, and its speed round the axis and its speed along the line
+ * are kept, the line going on as the jet's shape gives (`step.shape`).
  */
 export function jetHolds (step: JetStep, texel: Float64Array, from: readonly number[], axis: readonly number[], gravitational: number, light: number,
   held: boolean, own: number[], moving: number[]): boolean {
@@ -349,10 +376,10 @@ export function jetHolds (step: JetStep, texel: Float64Array, from: readonly num
   const az = axis[0] * oy - axis[1] * ox
   const lnr = Math.log(dist / gravitational)
   if (lnr <= step.outer) {
-    if (texel[0] * (JET_SIGMA_HIGH - JET_SIGMA_LOW) + JET_SIGMA_LOW <= 0) return false
     const ur = jetSpeedPart(texel[1])
     const uq = jetSpeedPart(texel[2])
     const up = jetSpeedPart(texel[3])
+    if (texel[0] * (JET_SIGMA_HIGH - JET_SIGMA_LOW) + JET_SIGMA_LOW <= 0 && (ur <= 0 || jetEnergy(texel[4]) < 1)) return false
     const c = lift / dist
     const s = across / dist
     for (let i = 0; i < 3; i++) {

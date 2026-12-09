@@ -24,7 +24,7 @@ import {
   shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource,
   GAS_FLOATS, JET_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, fillGas, fillJet, fillPaletteSize, fillRide, fillShape
 } from './field_step'
-import { createJetStep, type JetField } from './jet_table'
+import { createJetStep, type JetField, type JetTable } from './jet_table'
 
 // A texture of the scene's copy and the frame buffer it is copied through, made on the unit `copy`, and its size
 export interface CopyTarget {
@@ -268,6 +268,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.uniform1i(uniform('u_shapeTally'), TEXTURE_UNITS.shapeTally)
     gl.uniform1i(uniform('u_gasMeans'), TEXTURE_UNITS.gasMeans)
     gl.uniform1i(uniform('u_jetField'), TEXTURE_UNITS.jetField)
+    gl.uniform1i(uniform('u_jetEnergy'), TEXTURE_UNITS.jetEnergy)
     return {
       program,
       uniforms: {
@@ -488,19 +489,25 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let mapCollisionsSent = NaN
   let mapPressureSent = NaN
 
-  // The jets' table (jet_table.ts): a kind's motion at each of its spins, a block of snapshots to a spin, the
-  // last snapshot of a block the first again, read between its cells as the step needs it. A texel stands in
-  // until the scene is first handed a table, so the step's sampler always reads a whole texture, and a scene
-  // with no field keeps none
-  const jetTexture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.jetField)
-  gl.bindTexture(gl.TEXTURE_3D, jetTexture)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  // The jets' table (jet_table.ts): a kind's motion at each of its spins on two textures, sigma and the gas's
+  // speed four bytes a cell and its energy one, each a block of snapshots to a spin, the last snapshot of a
+  // block the first again, read between its cells as the step needs it. A texel stands in until the scene is
+  // first handed a table, so the step's samplers always read a whole texture, and a scene with no field keeps
+  // none
+  const jetTextures = [
+    { texture: gl.createTexture(), unit: TEXTURE_UNITS.jetField, inner: gl.RGBA8, format: gl.RGBA, size: 4, of: (table: JetTable) => table.motion },
+    { texture: gl.createTexture(), unit: TEXTURE_UNITS.jetEnergy, inner: gl.R8, format: gl.RED, size: 1, of: (table: JetTable) => table.energy }
+  ]
+  for (const { texture, unit, inner, format } of jetTextures) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_3D, texture)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texImage3D(gl.TEXTURE_3D, 0, inner, 1, 1, 1, 0, format, gl.UNSIGNED_BYTE, null)
+  }
   gl.activeTexture(gl.TEXTURE0)
   // The table on the card; a step's program is told the field's numbers every step while it is on, as its
   // snapshot moves, and once more as it goes off (jetOnSent)
@@ -508,14 +515,20 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   const jetNumbers = new Float32Array(JET_FLOATS)
   const jetOff = createJetStep()
 
-  // A kind's tables onto the texture: its room made for them, then a block a spin
+  // A kind's tables onto the textures: their room made for them, then a block a spin. A row of the energy's
+  // is as many bytes as the grid has cells in ln r, which need not be a multiple of four
   function sendJetField (jet: JetField) {
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.jetField)
-    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, jet.radii, jet.angles, jet.tables.length * (jet.times + 1), 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-    jet.tables.forEach((table, block) => {
-      gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, block * (jet.times + 1), jet.radii, jet.angles, jet.times + 1, gl.RGBA, gl.UNSIGNED_BYTE,
-        table.motion.subarray(0, jet.radii * jet.angles * (jet.times + 1) * 4))
-    })
+    const layers = jet.times + 1
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
+    for (const { unit, inner, format, size, of } of jetTextures) {
+      gl.activeTexture(gl.TEXTURE0 + unit)
+      gl.texImage3D(gl.TEXTURE_3D, 0, inner, jet.radii, jet.angles, jet.tables.length * layers, 0, format, gl.UNSIGNED_BYTE, null)
+      jet.tables.forEach((table, block) => {
+        gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, block * layers, jet.radii, jet.angles, layers, format, gl.UNSIGNED_BYTE,
+          of(table).subarray(0, jet.radii * jet.angles * layers * size))
+      })
+    }
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
     gl.activeTexture(gl.TEXTURE0)
     jetSent = jet
   }
@@ -1082,7 +1095,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     }
     gl.deleteTexture(gasMeansTexture)
     gl.deleteFramebuffer(gasMeansFramebuffer)
-    gl.deleteTexture(jetTexture)
+    for (const { texture } of jetTextures) gl.deleteTexture(texture)
     if (gasSums) {
       gl.deleteFramebuffer(gasSums.framebuffer)
       gl.deleteTexture(gasSums.texture)

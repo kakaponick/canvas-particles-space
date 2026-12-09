@@ -213,7 +213,7 @@ export interface StepSettings {
   expansion: number
   farRedshift: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
-  // kind's at every spin, on a texture of its own; and the distance from the main hole, in its radii, past
+  // kind's at every spin, on two textures of its own; and the distance from the main hole, in its radii, past
   // which matter in orbit and in a jet is made anew (Jet Length)
   jet: JetStep
   jetField: JetField | null

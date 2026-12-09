@@ -1,7 +1,7 @@
 // The jets' field (src/lib/jet_table.ts, its table; src/lib/step_jet.ts, the step's law): the table holds the
-// simulation it was built from, the field moves what it holds at the table's speed, and Jet Length is the
-// one boundary of matter in orbit and in a jet, its end where a float stops telling a jet's move from its
-// place.
+// simulation it was built from, the field holds where the simulation's flow carries the gas (sigma above 1,
+// or below it the gas that leaves for good) and moves it at the table's speed, and Jet Length is the one
+// boundary of matter in orbit and in a jet, its end where a float stops telling a jet's move from its place.
 //
 // The table is read here from public/jets as the page reads it (gzip's, then readJetTable), and held against
 // the first snapshot's own numbers at points between its cells, which scripts/jet_table/build.py wrote into
@@ -25,22 +25,27 @@ export function readTable (m, name) {
 }
 
 export default function jets ({ law }, m) {
-  const { jetField, jetTexel, jetLines, jetSigma, jetSpeedPart, jetHolds, createJetStep, createJetSpinPair, jetSpinPair, JET_LENGTH_MOST } = m.jet_table
+  const {
+    jetField, jetTexel, jetLines, jetSigma, jetSpeedPart, jetEnergy, jetHolds, createJetStep, createJetSpinPair, jetSpinPair, JET_LENGTH_MOST,
+    JET_SIGMA_HIGH, JET_SIGMA_LOW, JET_SPEED_KNEE, JET_SPEED_SPAN, JET_ENERGY_KNEE, JET_ENERGY_SPAN
+  } = m.jet_table
   const points = JSON.parse(fs.readFileSync(path.join(root, 'scripts', 'laws', 'jet_points.json'), 'utf8'))
 
-  law('The jets\' table holds its simulation\'s snapshot between its cells: sigma to a quarter of its decade, the speed to 0.05 c, psi to 0.02 of its scale', t => {
+  law('The jets\' table holds its simulation\'s snapshot between its cells: sigma to a quarter of its decade, the speed to 0.05 c, the gas\'s energy to a tenth of itself, psi to 0.02 of its scale', t => {
     for (const [name, { spin, points: picked }] of Object.entries(points)) {
       const table = readTable(m, name)
       if (!table) continue
       const field = jetField([table])
       const pair = createJetSpinPair()
-      const texel = new Float64Array(4)
+      const texel = new Float64Array(5)
       const lines = new Float64Array(3)
       t.near(`${name}: its spin, the simulation's`, table.spin, spin, 1e-6)
       let sigmaWorst = 0
       let speedWorst = 0
+      let energyWorst = 0
       let psiWorst = 0
       const sigmaOff = []
+      const energyOff = []
       for (const p of picked) {
         jetTexel(field, pair, 0, Math.log(p.r), p.theta, texel)
         jetLines(field, pair, 0, Math.log(p.r), p.theta, lines)
@@ -53,14 +58,61 @@ export default function jets ({ law }, m) {
         const gamma = Math.sqrt(1 + u[0] * u[0] + u[1] * u[1] + u[2] * u[2])
         const v = [p.vr, p.vtheta, p.vphi]
         for (let i = 0; i < 3; i++) speedWorst = Math.max(speedWorst, Math.abs(u[i] / gamma - v[i]))
+        // -u_t, whose byte's step grows with its distance from 1 (jet_table.ts)
+        const energyAt = Math.abs(jetEnergy(texel[4]) - p.energy)
+        energyOff.push(energyAt)
+        energyWorst = Math.max(energyWorst, energyAt / Math.abs(p.energy))
         psiWorst = Math.max(psiWorst, Math.abs(lines[0] - p.psi))
       }
       sigmaOff.sort((a, b) => a - b)
+      energyOff.sort((a, b) => a - b)
       t.below(`${name}: the median of |log10 sigma| off the snapshot's at ${picked.length} points between cells, decades`, sigmaOff[Math.floor(sigmaOff.length / 2)], 0.1)
       t.below(`${name}: the most of it, decades`, sigmaWorst, 0.25)
       t.below(`${name}: the most a part of the gas's speed is off, light's speed`, speedWorst, 0.05)
+      t.below(`${name}: the median of the gas's energy -u_t off the snapshot's, its rest mass`, energyOff[Math.floor(energyOff.length / 2)], 0.01)
+      t.below(`${name}: the most it is off, a share of itself`, energyWorst, 0.1)
       t.below(`${name}: the most psi is off, a share of its scale`, psiWorst, 0.02)
     }
+  })
+
+  law('Where the table holds the gas the snapshot does: sigma above 1, or below it unbound (-u_t at least 1) and moving out, read off the table, decides as the snapshot\'s own numbers do, but where a byte\'s step of one of them would turn the decision', t => {
+    // A byte's step where each number meets its threshold: sigma's at 1, the radial speed's at rest and the
+    // energy's at 1 (jet_table.ts)
+    const sigmaStep = (JET_SIGMA_HIGH - JET_SIGMA_LOW) / 255
+    const speedStep = JET_SPEED_KNEE * Math.sinh(2 * JET_SPEED_SPAN / 255)
+    const energyStep = JET_ENERGY_KNEE * Math.sinh(2 * JET_ENERGY_SPAN / 255)
+    const decides = (sigma, vr, energy) => sigma > 1 || (vr > 0 && energy >= 1)
+    // Whether the snapshot's decision at a point turns when any of its numbers moves by a byte's step
+    const turns = p => [-1, 1].some(a => [-1, 1].some(b => [-1, 1].some(c =>
+      decides(p.sigma * 10 ** (a * sigmaStep), p.vr + b * speedStep, p.energy + c * energyStep) !== decides(p.sigma, p.vr, p.energy))))
+    const step = createJetStep()
+    step.on = 1
+    step.most = 1000
+    const axis = [0, 0, 1]
+    const kinds = { sigma: 0, leaving: 0, left: 0 }
+    for (const [name, { points: picked }] of Object.entries(points)) {
+      const table = readTable(m, name)
+      if (!table) continue
+      const field = jetField([table])
+      const pair = createJetSpinPair()
+      step.inner = field.inner
+      step.outer = field.outer
+      const texel = new Float64Array(5)
+      const decided = picked.filter(p => !turns(p))
+      let apart = 0
+      for (const p of decided) {
+        jetTexel(field, pair, 0, Math.log(p.r), p.theta, texel)
+        const from = [p.r * Math.sin(p.theta), 0, p.r * Math.cos(p.theta)]
+        const holds = jetHolds(step, texel, from, axis, 1, 1, false, [0, 0, 0], [0, 0, 0])
+        const snapshot = decides(p.sigma, p.vr, p.energy)
+        if (holds !== snapshot) apart++
+        kinds[p.sigma > 1 ? 'sigma' : snapshot ? 'leaving' : 'left']++
+      }
+      t.is(`${name}: of its ${picked.length} points, the ${decided.length} a byte's step does not turn, those the table decides otherwise than the snapshot`, apart, 0)
+    }
+    t.above('points held where sigma is above 1', kinds.sigma, 0)
+    t.above('points held below sigma 1, unbound and moving out', kinds.leaving, 0)
+    t.above('points left to the disc, bound or falling in', kinds.left, 0)
   })
 
   law('Every kind\'s tables in public/jets join into one field, which the page reads its spins between cell for cell: one grid of ln r, one clock', t => {
@@ -95,7 +147,7 @@ export default function jets ({ law }, m) {
     }
   })
 
-  law('The jets\' field holds what stands where sigma is above 1 and moves it at the table\'s speed, by the far camera\'s clock; below sigma 1 it holds nothing', t => {
+  law('The jets\' field holds what stands where sigma is above 1, and below it what the table\'s gas carries away for good, unbound and moving out, and moves it at the table\'s speed, by the far camera\'s clock; what is bound or falls in it leaves to the disc', t => {
     const table = readTable(m, 'MAD_0.94.jet')
     if (!table) return
     const field = jetField([table])
@@ -105,30 +157,30 @@ export default function jets ({ law }, m) {
     step.inner = field.inner
     step.outer = field.outer
     step.most = 11
-    const texel = new Float64Array(4)
+    const texel = new Float64Array(5)
     // The disc's axis along the scene's -z (the camera's way), a gravitational radius of 3 scene units and light
     // at 20 of them a 60 Hz frame
     const axis = [0, 0, -1]
     const gravitational = 3
     const light = 20
-    let held = 0
-    let free = 0
+    const kinds = { sigma: 0, leaving: 0, bound: 0, falling: 0 }
     let worst = 0
-    for (const r of [2, 5, 20, 80, 300]) {
-      for (const degrees of [3, 10, 25, 45, 70, 89]) {
+    for (const r of [2, 5, 12, 20, 40, 80, 150, 300, 600]) {
+      for (const degrees of [3, 10, 25, 45, 60, 70, 80, 89, 110, 135, 160]) {
         const theta = degrees * Math.PI / 180
         const from = [r * gravitational * Math.sin(theta), 0, -r * gravitational * Math.cos(theta)]
         jetTexel(field, pair, 0, Math.log(r), theta, texel)
         const own = [0, 0, 0]
         const moving = [0, 0, 0]
         const holds = jetHolds(step, texel, from, axis, gravitational, light, false, own, moving)
-        const above = jetSigma(texel[0]) > 1
-        t.is(`r ${r} r_g, ${degrees} degrees from the axis: held where sigma (${jetSigma(texel[0]).toPrecision(3)}) is above 1`, holds, above)
-        if (!holds) {
-          free++
-          continue
-        }
-        held++
+        const sigma = jetSigma(texel[0])
+        const outward = jetSpeedPart(texel[1]) > 0
+        const energy = jetEnergy(texel[4])
+        const kind = sigma > 1 ? 'sigma' : !outward ? 'falling' : energy >= 1 ? 'leaving' : 'bound'
+        kinds[kind]++
+        t.is(`r ${r} r_g, ${degrees} degrees from the axis, sigma ${sigma.toPrecision(3)}, -u_t ${energy.toFixed(4)}, ${outward ? 'out' : 'in'}: held`, holds,
+          kind === 'sigma' || kind === 'leaving')
+        if (!holds) continue
         // The table's speed in r, theta and round the axis, by the far camera's clock
         const u = [jetSpeedPart(texel[1]), jetSpeedPart(texel[2]), jetSpeedPart(texel[3])]
         const gamma = Math.sqrt(1 + u[0] ** 2 + u[1] ** 2 + u[2] ** 2)
@@ -140,8 +192,10 @@ export default function jets ({ law }, m) {
           Math.abs(dot(moving, around) / light - u[2] / gamma))
       }
     }
-    t.above('places held', held, 0)
-    t.above('places it holds nothing at', free, 0)
+    t.above('places held where sigma is above 1', kinds.sigma, 0)
+    t.above('places held below sigma 1, the gas there unbound and moving out', kinds.leaving, 0)
+    t.above('places left to the disc below sigma 1, the gas there bound and moving out', kinds.bound, 0)
+    t.above('places left to the disc below sigma 1, the gas there falling in', kinds.falling, 0)
     t.below('the most a part of the speed it moves at is off the table\'s, light\'s speed', worst, 1e-9)
   })
 

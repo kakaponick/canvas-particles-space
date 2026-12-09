@@ -20,6 +20,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### An old lab film brought to new knobs threw its jets past the camera (2026-12-09)
+- Wanted / got: the operator's scene of a spinning hole with powerful jets, seen from the side, under the
+  jets' rule B; its `_lab_kerr_jets.json` brought to master's knobs (Magnetic Field MAD, a thick disc) kept
+  its Black Hole Size 0.5 and Jet Length 200, and the operator's screen showed scattered streaks across the
+  frame and no jets, which a preview then showed too.
+- Cause, as far as read: at size 0.5 the camera stands some 178 hole radii from the hole, inside Jet Length
+  200, and from some 800 r_g (154 radii) the table's gas leaves at every angle, so what reaches there flies
+  past the camera as streaks across the frame. The trap of knobs.md, "Magnetic field", says to keep
+  `jetLength` under the camera's distance, and it was not read before the film was written.
+- Now: read the traps of a knob's section before bringing an old film's values over; the last agent's view
+  (size 1, Jet Length 80, the axis across the frame) shows the jets as two beams. Still missing: `space.mjs
+  check` naming a `jetLength` beyond the camera's distance.
+- Where: `films/_lab_kerr_jets_b.json` of the task's worktree, `jetLength`, `blackHoleSize`.
+
 ### Showing what an eye sees of a body falling in (2026-12-02)
 - Wanted / got: the solids' fall as a camera would see it, lensing and freezing included; the operator found
   the earlier fall unreal (bodies in proper time crossing the horizon at the shadow's edge). Once the fall
@@ -362,6 +376,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `PAIR`, `WAVES` in `films/fourth_dimension_pop/clips/08_ripple.js`.
 
 ## The tools and the machine
+
+### The jets' table scripts run with the machine's Python (2026-12-09)
+- Wanted / got: `scripts/jet_table/build.py` run as its header says, `python -I ...`; the machine's `python`
+  (3.12) has no numpy: "No module named 'numpy'".
+- Cause: numpy and h5py stand in a venv the agent who fetched the snapshots made, which no file names.
+- Now: run the table's scripts (`build.py`, `check_energy.py`, `fetch.py`) with
+  `C:/Users/kakaponick/grmhd_venv/Scripts/python.exe -I`. A snapshot a stopped fetch left cut short in the
+  cache's `tmp/` opens once a copy is padded to its stored length (`truncate -s 151038200`): its primitives
+  lie whole from offset 43 256, so the rows in r before the cut read true.
+- Where: `scripts/jet_table/`, `C:/Users/kakaponick/grmhd_cache`.
 
 ### Stills drawn while the screen had refused the film (2026-12-09)
 - Wanted / got: a prototype of the jets' field put on the operator's screen, then four stills of it; the

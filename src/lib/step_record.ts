@@ -71,8 +71,8 @@ export const KINDS_GLSL = `  // The speed share that marks a particle living on 
   // in the main hole's equator, in the hole's radii, and its speed is in those radii per 60 Hz frame
   const float SHEET_PLACE = -2.0;
   // What the speed share of matter in orbit or from a torn star is lowered by while the jets' field holds
-  // it (jetHolds, where the field is stronger than the gas), so each stays what it was when the field lets
-  // it go: at or below this, the field holds it. It is made anew past Jet Length
+  // it (jetHolds, where the simulation's flow carries it), so each stays what it was when the field lets it
+  // go: at or below this, the field holds it. It is made anew past Jet Length
   const float LINE_PLACE = -3.0;
   // The speed shares of the gas lie above this and up to 0: 0 is matter born in orbit and -1 a torn star's
   // debris; below it are what lives on the sheet and what the jets' field holds

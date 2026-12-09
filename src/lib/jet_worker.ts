@@ -25,7 +25,7 @@ scope.onmessage = async event => {
     const read = await Promise.all(event.data.urls.map(url => readOne(url).catch(() => null)))
     const tables = read.filter((table): table is JetTable => table !== null)
     if (tables.length === 0) throw new Error(`none of ${event.data.urls.length} jets' tables could be read`)
-    scope.postMessage({ tables }, tables.flatMap(table => [table.motion.buffer, table.lines.buffer]))
+    scope.postMessage({ tables }, tables.flatMap(table => [table.motion.buffer, table.energy.buffer, table.lines.buffer]))
   } catch (error) {
     scope.postMessage({ error: error instanceof Error ? error.message : String(error) })
   }

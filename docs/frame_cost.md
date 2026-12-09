@@ -970,3 +970,35 @@ node scripts/magnetosphere/lay_bench.mjs <master checkout>
 node scripts/magnetosphere/lay_bench.mjs
 node scripts/lab.mjs shaders
 ```
+
+## Rule B of the jets' field (2026-12-09)
+
+Below σ 1 the jets' field also holds the table's gas that leaves for good (`jetHolds` in `step_jet.ts`): for
+matter in orbit below σ 1 whose table's gas moves out, the step reads two texels more, of a second 3D
+texture (`u_jetEnergy`, one byte a cell, the two spins about the hole's), and one sinh. The card was the
+machine's integrated one (AMD Radeon, Chrome on ANGLE's D3D11), whose clock answers no query:
+`step_pair.mjs same` timed each text by the page's clock on the records this build's step wrote, against
+master's text (`904c171`'s, which `step_hash.mjs` finds the same on `9b5e89d`, the master this landed on).
+
+| The step, ms a step by the page's clock, median (least–most) | Master's text | This build | This build of master's |
+|---|---|---|---|
+| The defaults, 24 000 particles, 303 steps | 3.6 (2.6–21.2) | 3.5 (2.6–11.4) | 0.972 |
+| The jets on: MAD, spin 0.998, a thick disc (`_lab_kerr_jets_b`), 24 000, 304 steps | 6.1 (2.8–13.6) | 6.35 (2.8–34.4) | 1.041 |
+
+- **With the field off the step is master's**: the same bytes, 167 M floats in 303 steps.
+- **With it on** the bytes differ, as the laws do (480 held at the last step, of a field born a few seconds
+  before), and this build's step took 1.041 of master's text's time on the same records, where the step
+  with no field took 0.972: the two texts part by a few percent either way on this card, and the step's work
+  is still the record read and written.
+- **The cold compile**, three rounds of each text in turn (`step_pair.mjs compile`): master's 13.4, 18.5 and
+  13.2 s (median 13.4), this one 14.3, 17.6 and 15.6 s (median 15.6), within each other's ranges, the longer
+  in two rounds of three.
+- **The data**: `public/jets/`, seven files of 26.7 MB against 23.7 (MAD's five 19.4 MB against 17.1,
+  SANE's two 7.3 against 6.6), each an eighth channel, the energy, beside seven whose bytes stayed as they
+  were; on the card a kind is two textures, 5 bytes a texel where it was 4: MAD's 46.3 MB against 37.0, SANE's
+  18.5 against 14.8.
+
+```
+node scripts/step_pair.mjs same <master's text> --set '{}' --set '<films/_lab_kerr_jets_b.json's settings, numParticles 24000>' --steps 300
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
+```

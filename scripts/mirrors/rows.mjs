@@ -182,12 +182,15 @@ export function mirrorRows (m) {
       ...face, ...spin, ...pole, ...heat, chi: 1 / 16, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
     }))))
   }
-  // The jets' field's table, small and made up, as the step's texture holds a kind's tables (field_feedback.ts):
+  // The jets' field's table, small and made up, as the step's textures hold a kind's tables (field_feedback.ts):
   // eight cells in ln r from 1 to 1 000 r_g and eight in theta, three snapshots and the first again, for two
   // spins, each byte a share of 255. Sigma is well above 1 near either end of the axis and well below it about
   // the equator, the speed's parts waves from 28 to 228 across the cells, the snapshots and the spins, as a
   // simulation's change from cell to cell, so a read between cells, between snapshots and between the spins
-  // moves every number
+  // moves every number; the energy a wave from 58 to 198, about -u_t = 1 at 127.5. Below sigma 1 the inputs
+  // (below) stand where the gas falls in (160), leaves bound (72) and leaves unbound (88), held, and none
+  // nearer a threshold than 2.4 of a byte's 255ths, where a card's read between cells in 256ths of a cell
+  // cannot cross it
   let jetMade = null
   const jetTables = () => {
     if (jetMade) return jetMade
@@ -195,6 +198,7 @@ export function mirrorRows (m) {
     const cells = radii * angles
     const tables = [0, 1].map(k => {
       const motion = new Uint8Array((times + 1) * cells * 4)
+      const energy = new Uint8Array((times + 1) * cells)
       for (let t = 0; t <= times; t++) {
         for (let c = 0; c < cells; c++) {
           const [row, col, at] = [Math.floor(c / radii), c % radii, (t * cells + c) * 4]
@@ -203,14 +207,24 @@ export function mirrorRows (m) {
           motion[at + 1] = Math.round(128 + 100 * Math.sin(0.7 * col + 0.5 * row + 0.9 * tt + k))
           motion[at + 2] = Math.round(128 + 80 * Math.sin(0.4 * col - 0.8 * row + 1.3 * tt + 2 * k))
           motion[at + 3] = Math.round(128 + 90 * Math.sin(-0.6 * col + 0.3 * row + 0.7 * tt + 3 * k))
+          energy[t * cells + c] = Math.round(128 + 70 * Math.sin(1.1 * col - 0.6 * row + tt + 1.7 * k))
         }
       }
-      return { kind: 2, spin: k ? 0.9 : 0.5, radii, angles, times, inner: 0, outer: Math.log(1000), cadence: 25, start: 0, psiScale: 1, motion, lines: new Uint8Array(3 * times * cells) }
+      return { kind: 2, spin: k ? 0.9 : 0.5, radii, angles, times, inner: 0, outer: Math.log(1000), cadence: 25, start: 0, psiScale: 1, motion, energy, lines: new Uint8Array(3 * times * cells) }
     })
     const field = m.jet_table.jetField(tables)
-    const data = new Float64Array(2 * (times + 1) * cells * 4)
-    field.tables.forEach((one, block) => one.motion.forEach((byte, i) => { data[block * (times + 1) * cells * 4 + i] = byte / 255 }))
-    jetMade = { field, texture: table(radii, angles, data, { channels: 4, depth: 2 * (times + 1) }) }
+    const layers = (times + 1) * cells
+    const data = new Float64Array(2 * layers * 4)
+    const energy = new Float64Array(2 * layers)
+    field.tables.forEach((one, block) => {
+      one.motion.forEach((byte, i) => { data[block * layers * 4 + i] = byte / 255 })
+      one.energy.forEach((byte, i) => { energy[block * layers + i] = byte / 255 })
+    })
+    jetMade = {
+      field,
+      texture: table(radii, angles, data, { channels: 4, depth: 2 * (times + 1) }),
+      energy: table(radii, angles, energy, { channels: 1, depth: 2 * (times + 1) })
+    }
     return jetMade
   }
   // The numbers the step's u_jet holds for an input: on, the two spins' layers at its snapshot, the share
@@ -231,14 +245,14 @@ export function mirrorRows (m) {
   return [
     {
       name: 'jetHolds',
-      law: 'whether the jets\' field holds matter where it stands, and the speed it moves it at: the table\'s gas speed where sigma is above 1, read between cells, snapshots and spins, and past the table\'s reach its own speed along a line of the jet\'s shape, never past the loading\'s Lorentz factor',
+      law: 'whether the jets\' field holds matter where it stands, and the speed it moves it at: the table\'s gas speed where sigma is above 1, or below it where the table\'s gas is unbound and moving out, read between cells, snapshots and spins, and past the table\'s reach its own speed along a line of the jet\'s shape, never past the loading\'s Lorentz factor',
       // The step reads its texture between cells; its twin reads the same bytes the same way (jetTexel) and
       // holds by the same law (jetHolds of jet_table.ts)
       sides: [
         glsl('step', 'jetHolds', {
           run: 'vec3 own = vec3(ox, oy, oz); vec3 moving; float holds = float(jetHolds(vec3(x, y, z), vec3(ax, ay, az), gravitational, light, held > 0.5, own, moving));',
           gives: ['holds', 'own.x', 'own.y', 'own.z', 'moving.x', 'moving.y', 'moving.z'],
-          uniforms: input => ({ u_jet: jetNumbers(input), u_jetField: jetTables().texture })
+          uniforms: input => ({ u_jet: jetNumbers(input), u_jetField: jetTables().texture, u_jetEnergy: jetTables().energy })
         }),
         ts('jet_table.ts', 'jetHolds', input => {
           const { field } = jetTables()
@@ -247,7 +261,7 @@ export function mirrorRows (m) {
           const dist = Math.hypot(...from)
           const lift = from[0] * axis[0] + from[1] * axis[1] + from[2] * axis[2]
           const across = Math.hypot(from[0] - axis[0] * lift, from[1] - axis[1] * lift, from[2] - axis[2] * lift)
-          const texel = jetTexel(field, { low: 0, high: 1, mix: input.mix }, input.slice, Math.log(dist / input.gravitational), Math.atan2(across, lift), new Float64Array(4))
+          const texel = jetTexel(field, { low: 0, high: 1, mix: input.mix }, input.slice, Math.log(dist / input.gravitational), Math.atan2(across, lift), new Float64Array(5))
           const step = { on: 1, low: 0, high: 0, mix: input.mix, inner: field.inner, outer: field.outer, most: input.most, shape: input.shape }
           const own = [input.ox, input.oy, input.oz]
           const moving = [0, 0, 0]
@@ -255,8 +269,8 @@ export function mirrorRows (m) {
           return holds ? [1, ...own, ...moving] : [0, input.ox, input.oy, input.oz, 0, 0, 0]
         })
       ],
-      // Places 2 to 900 r_g from the hole and one past the table, near either end of the axis (held) and about
-      // the equator (not), round an axis that leans, at snapshots between the table's and spins between its
+      // Places 2 to 900 r_g from the hole and one past the table, near either end of the axis (sigma above 1) and
+      // about the equator (below it), round an axis that leans, at snapshots between the table's and spins between its
       // two and past them, held before or not, with loadings that bind and that do not
       inputs: each({
         r: [2, 7, 40, 300, 900, 2500], theta: [0.2, 0.5, 1.5, 1.65, 2.7, 2.95], round: [0.4, 3.9], slice: [0.3, 2.6], mix: [0.25, 1.1],

@@ -74,7 +74,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // The spins' axes stand in the scene (its y runs down and its z away from the camera)
     vec3 spin = vec3(s_spinRight, -s_spinUp, -s_spinToward);
     vec3 secondSpin = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);
-    // The jets' field round the main hole holds matter in orbit where it is stronger than the gas
+    // The jets' field round the main hole holds matter in orbit where the simulation's flow carries it
     // (jetHolds), in the hole's own frame, about the axis the disc turns about, the way it turns: "tied" is
     // whether it held this particle at the piece before. Its table counts lengths in the hole's
     // gravitational radius, G M / c^2, half its Schwarzschild radius
@@ -127,10 +127,11 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       }
       if (outside || (left <= 0.0 && !inertial)) break;
 
-      // Where the jets' field holds it (sigma above 1, or past the table's reach on a line it held it to),
-      // the field moves it at the gas's speed there, by the far camera's clock, with nothing of its own: the
-      // table's speed holds the pull, the turn of space and the field's push already. A piece carries it no
-      // farther than FIELD_PIECE of its distance from the hole. Matter nearer a second hole is that hole's
+      // Where the jets' field holds it (sigma above 1, or below it the table's gas that leaves for good, or
+      // past the table's reach on a line it held it to), the field moves it at the gas's speed there, by the
+      // far camera's clock, with nothing of its own: the table's speed holds the pull, the turn of space and
+      // the field's push already. A piece carries it no farther than FIELD_PIECE of its distance from the
+      // hole. Matter nearer a second hole is that hole's
       if (magnetic) {
         vec3 from = at - hole;
         vec3 own = kept - holeSpeed;

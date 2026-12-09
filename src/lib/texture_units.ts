@@ -58,8 +58,10 @@ export const TEXTURE_UNITS = {
   // they are worked out from (field_feedback.ts)
   gasMeans: 21,
   gasSums: 22,
-  // The jets' table (jet_table.ts), a kind's sigma and gas speed at each spin, which the step reads
+  // The jets' table (jet_table.ts), a kind's sigma and gas speed at each spin, and its gas's energy, which
+  // the step reads
   jetField: 23,
+  jetEnergy: 25,
   // How far a neutron star's field leans from the normal at its surface, which the composite's star reads
   // for its heat (star_surface.ts)
   neutronLean: 24

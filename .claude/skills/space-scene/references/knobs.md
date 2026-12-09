@@ -672,32 +672,40 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 ### Magnetic field: jets out of a disc's gas
 
 Gate: `magnet` SANE or MAD, 3D, `gravityStrength` above 0, `blackHoleSize` above 0, and matter in orbit
-where the field is stronger than the gas: a thick disc (`fieldOrbit` with `fieldOrbitThick` about 1) or a
-torn star's gas. The page fetches the kind's tables (MAD's five, 17.1 MB; SANE's two, 6.6 MB) the first
+where the simulation's flow carries it away: a thick disc (`fieldOrbit` with `fieldOrbitThick` about 1) or
+a torn star's gas. The page fetches the kind's tables (MAD's five, 19.4 MB; SANE's two, 7.3 MB) the first
 time `magnet` names it, and the field holds nothing till they come, a second or two on a fresh page; a
 film's render waits for them.
 
 - No jet is told. The field is the one a general-relativistic MHD simulation of a hot, thick disc left round
   a hole of that spin (Dhruv et al. 2025, CC BY 4.0), averaged round the axis and played as its snapshots
-  run: where the gas's magnetisation σ is above 1 the field moves matter at the simulation's own speed, and
-  below it the gas lives as a disc's (`fieldViscosity`, `fieldCollisions`, `fieldPressure`). The jets rise
-  in a funnel about the disc's axis from both poles, hollow along the axis itself.
-- What a jet looks like: the disc's gas reaches the field at the funnel's wall, where σ flickers about 1
-  from one snapshot to the next, so the field lets most of it go within some 20 r_g and it flies on
-  straight at the speed it had: two wide fans about the axis, as wide as the wall near the hole, and the
-  gas they throw. Of 120 000 particles at MAD 0.94, thickness 1 and `blackHoleSize` 0.5 the field holds
-  700 to 3 800 at a time, nearly all within 10 r_s; gas that gets deeper into the funnel follows the
-  snapshots out to hundreds of r_g.
+  run. It moves matter at the simulation's own speed where the gas's magnetisation σ is above 1 (the
+  funnel), and below it where the gas leaves for good, unbound (its energy −u_t at least 1) and moving out
+  (the jet's sheath and the disc's wind); the rest, bound or falling in, lives as a disc's (`fieldViscosity`,
+  `fieldCollisions`, `fieldPressure`). The jets rise in a funnel about the disc's axis from both poles,
+  hollow along the axis itself.
+- What a jet looks like: the disc's gas reaches the field at the funnel's wall, and the sheath carries what
+  is unbound there out along the funnel as it narrows: gas from MAD 0.94's wall reaches 1 000 r_g 5 to 11
+  degrees from the axis. Seen from the side the jets are two beams some 10 degrees wide each side of the
+  axis, bright and white near the hole and redder farther out, and the gas the wall lets go, bound or
+  falling in, flies on at the speed it had in four sprays about 50 degrees from the axis. Of 120 000
+  particles at MAD 0.94, thickness 1, `blackHoleSize` 0.5 and `jetLength` 600 the field holds 46 000 to
+  84 000 at a time, nearly all out in the jets beyond 100 r_s, and 8 000 to 24 000 fly loose between 100
+  and 3 000 r_s, where σ alone held under 1 100 and flung 52 000 to 63 000 there.
 - MAD, a magnetically arrested disc, throws wide, strong jets: at spin 0.94 the funnel's edge (σ = 1)
   stands 57 degrees from the axis 10 r_g out, 34 at 30, 21 at 100, 10 at 300 and 7 at 900 (a hole radius
   is 5.2 r_g), and the gas there leaves at 0.38 c at 30 r_g, 0.64 c at 100, 0.81 c at 300 and 0.90 c at
-  900. At spin 0.5 the funnel is as wide and the gas slower, 0.48 c at 100 r_g. Round a disc that turns
-  against the spin (-0.5) the funnel is as wide too (53 degrees at 10 r_g, 16 at 100), and its gas still
-  falls in at 10 r_g and leaves at 0.16 c at 30, 0.43 c at 100 and 0.66 c at 300, as fast by 900.
+  900; the unbound sheath round it stands some 45 degrees from the axis at 20 r_g, 35 at 30 to 50 and 15
+  to 25 at 200 to 300. At spin 0.5 the funnel is as wide and the gas slower, 0.48 c at 100 r_g. Round a
+  disc that turns against the spin (-0.5) the funnel is as wide too (53 degrees at 10 r_g, 16 at 100), and
+  its gas still falls in at 10 r_g and leaves at 0.16 c at 30, 0.43 c at 100 and 0.66 c at 300, as fast by
+  900.
 - SANE, a weak and tangled field, throws narrow jets: at spin 0.94 the funnel's edge stands 29 degrees from
   the axis 10 r_g out, 15 at 30 and 8 at 100, the gas there leaving at 0.34 c at 30 r_g and 0.54 c at 100;
-  from some 200 r_g out σ stays above 1 on the axis alone, so there the field lets the jet's gas go. At spin
-  0.5 σ is above 1 only inside some 30 r_g, where the gas falls in: no jet leaves.
+  its unbound sheath stands some 20 degrees from the axis at 20 to 50 r_g, and from some 200 r_g out the
+  gas on the axis is unbound, so the field carries the jet on where σ falls below 1. At spin 0.5 the
+  funnel's gas falls in within some 30 r_g, and the gas on the axis leaves for good only from some 80 r_g
+  out, which the disc's gas reaches only by flying there: no jet leaves the hole.
 - `blackHoleSpin` picks the tables, the library's 0, ±0.5 and ±0.94, mixed between and carried on from
   0.94 to 0.998; a disc that turns against the spin (`orbitalStrength` below 0) reads the negative ones. At
   spin 0 no jet leaves: the funnel's gas falls into the hole. A spin whose table, or its neighbour's, is not
@@ -718,9 +726,9 @@ film's render waits for them.
   `particleDoppler`. `fieldOrbitHeat` lights only what its hole holds: the jets, and what they let go,
   shine by their own motion.
 - `fieldLines` draws the field itself, from the same table (section 9, "Sheet Marks").
-- Trap: a thin disc, `fieldOrbitThick` well under 1, lies where the gas outweighs the field and feeds the
-  jets little: the scene's disc carries no gas up its own wind, so matter reaches the field only where its
-  orbit takes it, inside some 15 r_g.
+- Trap: a thin disc, `fieldOrbitThick` well under 1, lies where the gas outweighs the field and is bound
+  or falls in, and feeds the jets little: the scene's disc lifts no gas into its own wind, so matter
+  reaches the field only where its orbit takes it, inside some 15 r_g.
 - Trap: what the jets throw flies on to `jetLength`, and past the camera if that is farther: the camera
   stands some 89 / `blackHoleSize` hole radii from the hole (11 at the default size, 178 at 0.5), less
   `cameraMoveIn`, and matter that passes it draws long streaks across the frame and chevrons at its edges.

@@ -111,6 +111,11 @@ its date, by whoever receives it.
   second hole's Lens Style, which blended its shape into that hole's lens, with no flag, preset or mode
   keeping it. Done the same day; Twist and Reach, which E1 left at their defaults for this answer, went
   with it. Q4 is closed.
+- 09.12.2026: rule B of the jets' field, taken as recommended under the operator's standing word: below
+  σ 1 the field also carries the table's gas that leaves for good, unbound (−u_t ≥ 1, worked out when the
+  table is built) and moving out. Its simplification, the gas's own energy without its heat and its
+  field's share, has its yes over `jetHolds`; E11 brings nature's law and waits for the operator's word on
+  the link it is fetched over.
 
 ## Order
 
@@ -150,6 +155,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E8 | The pair loses what it radiates | | `companion.ts` |
 | E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
+| E11 | The jets' tables in full | the operator's word on the link | `scripts/jet_table/kharma.py`, `build.py`, `public/jets/`, `step_jet.ts` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F2 | Light that adds: a lab film of both laws first | the operator's choice on the film, to land | `particle_renderer.ts`, the stroke shaders |
@@ -178,8 +184,9 @@ The audit names these as leaving nature. None is a package: whoever wants one wr
   nothing a film's length could show: to the scene's precision this is nature.
 - **Two holes' gravity is the sum of two.** The true field of a pair has no closed form.
 - **The jets' field is read from a simulation, not solved** (`jetHolds`, the operator's option A of
-  09.12.2026): the field, its rate and the gas's speed of a GRMHD library's MAD and SANE runs (Dhruv et al.
-  2025), averaged round the axis, hold the gas where σ is above 1, and the disc's laws the rest. Gas that
+  09.12.2026, and rule B the same day): the field, its rate and the gas's speed of a GRMHD library's MAD and
+  SANE runs (Dhruv et al. 2025), averaged round the axis, hold the gas where σ is above 1 and below it the
+  gas that leaves for good, and the disc's laws the rest. Gas that
   moves its own field is magnetohydrodynamics, a solver the frame has no time for. What the table leaves out,
   with the operator's yes, and what the σ switch does to a jet stand in `docs/scene.md`.
 - **The gas has no height, no heat of its own and no map round the second hole.** Each is one more census
