@@ -130,6 +130,13 @@ its date, by whoever receives it.
   kick, the move and a half kick"). Done the same day with B3, which it took first, and B2; F7 no longer
   waits for it. The matter on the sheet keeps Schwarzschild's law until a word on the simplification Kerr's
   would bring there (its section in `docs/scene.md`, "Particles on the sheet").
+- 09.12.2026, taken as recommended under the operator's standing word: matter on the sheet moves by Kerr's
+  equatorial law, the spin's part along the sheet's normal. It leaves out the spin's part lying in the
+  sheet's plane, which in nature carries orbits off a sheet that holds no motion off its plane. Taken up the
+  same day, together with the step's cold compile, which E5 doubled.
+- 09.12.2026, taken as recommended under the operator's standing word: two simplifications F2 found with
+  no yes in the code become packages, E14 (a body is taken at its horizon) first and F10 (a particle's
+  light falls as the inverse square of its distance) after it.
 
 ## Order
 
@@ -168,6 +175,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E11 | The jets' tables in full | the operator's word on the link | `scripts/jet_table/kharma.py`, `build.py`, `public/jets/`, `step_jet.ts` |
 | E12 | The merger rings in its overtones too | | `companion.ts`, `ring_modes.ts`, `scripts/ringdown/` |
 | E13 | A bound field's newborn stand where their fall puts them | | `particle_simulation.ts`, `field_feedback.ts` |
+| E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |
@@ -177,6 +185,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6 | `disc_glsl.ts`, `disc_trace.ts` |
 | F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
+| F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

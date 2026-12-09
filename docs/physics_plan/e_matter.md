@@ -188,3 +188,27 @@ of the same day (physics_plan.md, "The operator's decisions").
   model at Pull Falloff 2 and 4, by the comparisons of 90bc655: the counts within 2 r_s, the fastest
   particle and the bands of distance, within the counts' own noise. On the page the corner at Pull Falloff
   12 shows its field within seconds.
+
+### E14. A body is taken at its horizon
+
+Sources: F2's finding of 09.12.2026 (`LEAST_CAPTURE` in `units.ts`, with no yes over it); `noReturn` in
+`units.ts` (E5); the step's capture (`horizonMet`).
+
+- **Now.** A horizon takes what falls to it at `LEAST_CAPTURE`, 1.05 of its own radius, however small
+  Event Horizon makes it. There a body round a hole without spin keeps (1 − 1/1.05)², about 0.2%, of its
+  light, and 0.25% round a hole spinning at 0.998 if it does not turn with space; then it goes out at once.
+  Since light adds (F2), a body lit white goes out from 16 of the screen's 255 levels, where the eye finds
+  it. This holds at every Event Horizon from 0.05 to 1.05, nature's 1 among them.
+- **Law.** A body falling to a horizon dims as its light climbs out of the well, by the shift its place
+  and its motion give that light. By a far camera's clock it comes ever closer and never crosses. The
+  picture loses it only where its light falls below the least level the frame shows.
+- **Target.**
+  - The capture moves to where a body's light, by that shift, falls below the least level the frame shows
+    at the default grade. F2's estimate puts that near 1.001 of the horizon's radius, a fall about 3.9 r_s/c
+    longer by a far clock.
+  - `LEAST_CAPTURE`'s comment names that precision as what sets it.
+  - The step near the horizon is measured at the new cut: its pieces, the share that runs out of them
+    (`rushed`) and its time against master's.
+- **Done when.** A law holds the capture radius against the shift's closed form at spins 0, 0.9 and
+  0.998: a body lit white is below one level of the frame when it is taken. The step's time and its
+  `rushed` share near the horizon, against master, are in the commit.

@@ -156,3 +156,22 @@ Sources: Shadow ringing to first order round a hole without spin (arXiv 2509.244
 - **Done when.** A law of A2: the table's change of the bend at the shadow's edge is the oval's share
   within 1% at spins 0 and 0.9, and at 3 and 10 shadow radii it is its law's within 1%; a still of a struck
   hole at Wobble Size 0.1 shows the Einstein ring wobbling by the table's share.
+
+### F10. A particle's light falls as the inverse square of its distance
+
+Sources: F2's finding of 09.12.2026 (`step_stroke.ts`, a stroke's width and light by depth, with no yes
+over them); docs/scene.md, "A particle's light adds".
+
+- **Now.** In 3D a particle's width and light fall with its share of the depth d as (1 − d)³, down to the
+  floors Min Size and Min Opacity. Nature's flux falls as 1/z²: between 0.1 and 0.5 of the depth nature
+  gives a factor of 25, the scene 5.8. Past 0.9 of the depth the width meets its floor, and past 0.98 the
+  light meets its own.
+- **Law.** A body's apparent size goes as 1/z from the camera. Light adds (F2), and a particle's light is
+  its disc's area at a steady brightness, so its flux goes as 1/z². A body smaller than a pixel keeps its
+  flux, spread over the least footprint the frame draws, and its brightness on the frame falls with it.
+- **Target.** A stroke's width goes as 1/z from the camera, one division a particle in the step and no new
+  pass. Below the least footprint, the stroke lays its flux over that footprint. What Size, Min Size, Depth
+  Fade and Min Opacity mean under 1/z² is this package's to settle; none of them keeps the cubic fall.
+- **Done when.** A law of A2 holds a particle's summed light on the frame: at 1, 2, 4 and 8 times a
+  distance it falls as 1/z² within 1% while its footprint is above the floor, and below the floor its flux
+  is kept. The step's time against master is in the commit.
