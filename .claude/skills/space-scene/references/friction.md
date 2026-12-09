@@ -215,10 +215,30 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   and the disc's map draws its flows with no camera, focal 0: every stroke fell on the map's middle, inside
   the shadow. No check draws the disc: `lab.mjs shaders` builds its program, `gl_calls.mjs` hashes its
   calls, and neither looks at the map.
-- Now: `seen` lays a point straight on again where the focal is 0. Still missing: a check that the map
-  holds the flow, a lab command that reads it back, so the next change to the flows' program that empties
-  it fails.
-- Where: `seen` in `src/lib/line_shaders.ts`, `drawDiscMap` in `src/lib/particle_renderer.ts`.
+- Now: `seen` lays a point straight on again where the focal is 0, and `node scripts/lab.mjs disc` runs the
+  scene on the preset and reads the map back, failing one that is empty or holds its light in its middle
+  (with the bug put back: 4 texels covered, all inside the horizon; on master 71.4% of the map, 0.21%); a
+  change to what the map is drawn from owes it (CLAUDE.md, "Checking a change"). Still missing: a check that
+  reads back each other texture the card draws for a later pass, which, as the map did, can go dark or
+  wrong while every check passes. None is read back by any check today:
+  - the layer of lines, `lines` and `frontLines` (the orbits' traces, the lattice, the flows the disc does
+    not take), drawn anew each frame and read by the composite: `light.mjs` reads the trails alone;
+  - the light the field leaves in the photon ring, `ringLight` (`lightRing` in `field_feedback.ts`), which
+    the composite reads;
+  - a shape's census, its rows' sums and its tally, `shapeCensus`, `shapeRows`, `shapeTally`, which the
+    step's claims read;
+  - the gas's census and means, `gasSums` and `gasMeans`, which the step's collisions and pressure read:
+    `lab.mjs step --collisions` sees them only through the records they move;
+  - the finished frame and the bloom's levels, `frame` and `bloom` (the finish pass): `bench.mjs passes
+    --readback` reads one pixel of them for its clock, not what they hold;
+  - the copies a film seeks to (`save` in the renderer: the trails, the front, the lines, the disc's map),
+    which `load` lays back unread.
+  The tables the main thread sends up (the ring's energy, the light front's delay, Ray Image, the neutron
+  star's lean, the merger's wave, the photons, Sheet Marks, the jets, the shapes' places, the shadows'
+  outlines) are worked out on the main thread, where a law reads them in Node with no card, and the trails and the strokes' fresh layers are
+  read by `light.mjs` (`measure({ light })`); a film's frame packer (`frame_pack.ts`) lies outside the scene.
+- Where: `seen` in `src/lib/line_shaders.ts`, `drawDiscMap` in `src/lib/particle_renderer.ts`,
+  `scripts/lab/disc.js`.
 
 ### Kerr's circle near a fast spin set going below its speed (2026-12-09)
 - Wanted / got: matter on the sheet set going on Kerr's circles round a hole of spin 0.998, to hold the

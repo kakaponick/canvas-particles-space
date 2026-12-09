@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // The shaders from the shell: whether every program builds, whether a law written twice says one thing,
-// and what the field's step does to a particle. Each runs the source as it stands, in a headless Chrome on
-// the graphics card: no build, no dev server, no page of the scene. Needs Node 22+ and Chrome, Chromium or
-// Edge.
+// what the field's step does to a particle, and whether the traced disc's map holds its flow. Each runs the
+// source as it stands, in a headless Chrome on the graphics card: no build, no dev server, no page of the
+// scene. Needs Node 22+ and Chrome, Chromium or Edge.
 //
 //   node scripts/lab.mjs shaders
 //   node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]
 //   node scripts/lab.mjs step [--frames 300] [--every 100] [--set '<json>'] [--records '<json>'] ...
+//   node scripts/lab.mjs disc [--frames 60] [--set '<json>']
 //
 // Each command first names the card its browser draws on and ends in a line that begins VERDICT, which is
 // its answer; it exits 1 when the answer is no. The browser takes the machine's turn (turn.mjs), as the
@@ -69,6 +70,20 @@
 //                           flight, the speed it keeps (x, y, z), alpha, pulse, claim, colour], and prints
 //                           each one's record as the step wrote it: place, drift, look, segment, style, deposit
 //
+// disc makes the scene itself, as a film's render does, from the Traced Disc preset (--set over it) on a
+// view of 1280 x 720, steps it --frames frames of 60 Hz and reads the traced disc's map back off the unit the
+// composite pass reads it from (lab/disc.js): a texture no frame reads back, which from 08.12 to 09.12.2026
+// held every stroke on its middle while the disc drew nothing on the page and in films (friction.md). It
+// tells the texels a stroke covers, the share of the light inside the horizon, where no matter of a disc
+// lies, the 2nd to the 98th hundredth of the light's radii against the map's reach (the far edge of the
+// flows it takes), and the light in each eighth of the turn round the hole, and fails a map that the scene
+// never traced, that covers under 1% of its texels, that holds over 2% of its light inside the horizon,
+// whose far edge falls short of half its reach, or whose light leaves an eighth of the turn under a quarter
+// of its even share. On the RTX 3070, 09.12.2026: master covered 748 884 texels (71.4%), 0.21% inside the
+// horizon, light from 1.23 to 5.21 radii of a reach of 5.61, every eighth 12.3% to 12.7%; with seen()'s
+// line for focal 0 taken out of line_shaders.ts (the bug) it covered 4 texels, all inside the horizon, its
+// far edge at 0.008 radii, and exited 1. About half a minute, most of it the scene's cold compile.
+//
 // The card. A mirror compares numbers a card worked out, so each command names its card first. The rows'
 // tolerances stand several times above the widest gap of the Node model of a card under Direct3D, where
 // asin, acos and atan are short polynomials the compiler writes out, the same on every card, and set the
@@ -94,7 +109,8 @@ import { getReady, takeTurn } from './turn.mjs'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]\n' +
-  'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)'
+  'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)\n' +
+  'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
 const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
@@ -198,6 +214,62 @@ function tellMirrors (rows, { texts, widest }) {
   return true
 }
 
+function discOptions (args) {
+  const opts = {}
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--frames') {
+      opts.frames = Number(args[++i])
+      if (!(Number.isInteger(opts.frames) && opts.frames >= 1)) throw new Error('--frames takes a whole number, 1 or more')
+    } else if (args[i] === '--set') {
+      try {
+        opts.settings = JSON.parse(args[++i])
+      } catch {
+        throw new Error('--set takes JSON')
+      }
+    } else {
+      throw new Error(`disc has no option ${args[i]}`)
+    }
+  }
+  return opts
+}
+
+// What the traced disc's map must hold to hold the flow (disc's thresholds, each said in the header)
+const DISC_COVERED = 0.01
+const DISC_INSIDE = 0.02
+const DISC_FAR = 0.5
+const DISC_EIGHTH = 1 / 32
+
+const percent = value => `${(100 * value).toFixed(value < 0.01 ? 2 : 1)}%`
+
+function tellDisc (disc) {
+  const looked = `the Traced Disc preset${disc.settings ? ` with ${disc.settings} over it` : ''}, ${disc.frames} frames at 60 Hz`
+  console.log(`${looked}: the disc traced in ${disc.traced} of them`)
+  const wrong = []
+  if (disc.error !== 0) wrong.push(`the context said error ${disc.error}`)
+  if (disc.traced === 0) {
+    wrong.push('the scene traced no disc, so drew no map')
+  } else if (disc.covered === undefined) {
+    wrong.push('its map could not be read off its unit')
+  } else {
+    const texels = disc.size * disc.size
+    console.log(`its map, ${disc.size} texels across ${short(2 * disc.reach)} radii: ${disc.covered} texels covered (${percent(disc.covered / texels)}, ${percent(DISC_COVERED)} at least), light ${Math.round(disc.light)}`)
+    console.log(`  inside the horizon: ${percent(disc.inside)} of the light (${percent(DISC_INSIDE)} at most)`)
+    console.log(`  its radii, the 2nd to the 98th hundredth of the light: ${disc.inner.toFixed(2)} to ${disc.outer.toFixed(2)} radii, the far edge ${(disc.outer / disc.reach).toFixed(2)} of the map's reach (${DISC_FAR} at least)`)
+    const least = Math.min(...disc.eighths)
+    console.log(`  by eighths of the turn: ${disc.eighths.map(percent).join(' ')} (${percent(DISC_EIGHTH)} each at least)`)
+    if (disc.covered < DISC_COVERED * texels) wrong.push(`the map is empty: ${disc.covered} texels covered`)
+    if (disc.inside > DISC_INSIDE) wrong.push(`its light is gathered in its middle: ${percent(disc.inside)} inside the horizon`)
+    if (disc.outer < DISC_FAR * disc.reach) wrong.push(`its light falls short of the flow: its far edge at ${disc.outer.toFixed(3)} radii of the ${disc.reach.toFixed(2)} the map reaches`)
+    if (least < DISC_EIGHTH) wrong.push(`its light is lopsided: an eighth of the turn holds ${percent(least)}`)
+  }
+  if (wrong.length > 0) {
+    console.log(`VERDICT the traced disc's map does not hold the flow: ${wrong.join('; ')}`)
+    return false
+  }
+  console.log('VERDICT the traced disc\'s map holds the flow: round the hole, outside the horizon, out to its reach')
+  return true
+}
+
 function tellStep (lines) {
   for (const line of lines) console.log(line)
   console.log(`VERDICT stepped: ${lines.length} lines read back`)
@@ -205,7 +277,7 @@ function tellStep (lines) {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
@@ -219,7 +291,7 @@ try {
   const widest = names.includes('--widest') ? Number(names.splice(names.indexOf('--widest'), 2)[1]) : undefined
   if (widest !== undefined && !(widest >= 1)) throw new Error('--widest takes how many gaps to tell, 1 or more')
   if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
-  const opts = command === 'step' ? stepOptions(rest) : null
+  const opts = command === 'step' ? stepOptions(rest) : command === 'disc' ? discOptions(rest) : null
   const script = await bundle()
   const browser = await getReady(() => openBrowser())
   let release = null
@@ -232,6 +304,8 @@ try {
       ok = tellShaders(JSON.parse(await browser.evaluate('lab.run.shaders()')))
     } else if (command === 'mirrors') {
       ok = tellMirrors(JSON.parse(await browser.evaluate(`lab.run.mirrors(${JSON.stringify(names)}, ${JSON.stringify({ texts, widest })})`)), { texts, widest })
+    } else if (command === 'disc') {
+      ok = tellDisc({ ...JSON.parse(await browser.evaluate(`lab.run.disc(${JSON.stringify(opts)})`)), settings: opts.settings && JSON.stringify(opts.settings) })
     } else {
       ok = tellStep(JSON.parse(await browser.evaluate(`lab.run.step(${JSON.stringify(opts)})`)))
     }
