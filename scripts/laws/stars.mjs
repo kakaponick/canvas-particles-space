@@ -30,7 +30,7 @@ export default function stars ({ law, waiting }, m) {
       fly (seconds) {
         stepOrbiters(
           orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, mass, 0, 0, 0, EQUATOR, 1 / LIGHT_SPEED,
-          1, 1, palette, null, tuning, TURN, farClock, 0, 0, 0, 0, 0, 0, 0
+          1, 1, palette, null, tuning, TURN, farClock, 0, 0, 0, 0, 0, 0, 0, 0
         )
       },
       // Puts it at a place with a velocity, both in the orbit's plane

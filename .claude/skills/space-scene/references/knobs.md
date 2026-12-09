@@ -562,7 +562,9 @@ slide carries across it, however fast; measure() gives the share of the field wh
   6 pi GM / (c^2 a (1 - e^2)) further round each pass. What keeps no speed (`gravityInertia` 0) has no
   angular momentum and falls by Newton's pull. Speeds are counted by the body's own clock: 0.58 c on the
   last stable orbit, which the camera sees as 0.5 c. 0 is Newton's alone. `gravityFalloff` shapes Newton's
-  part, which the term multiplies.
+  part, which the term multiplies. Round a spinning hole the pull is Kerr's, its terms of the spin under
+  `gravityRelativity` too (the turn of space under `frameDrag`), and so are the last stable orbit and the
+  horizon (section 4, Spin).
 - `gravityFarClock` 1, the default and the real thing for a camera far from the hole, moves matter near a
   hole by that camera's clock: each particle's step is shortened by d tau / dt = (1 - r_s / r) / E, E its
   energy per mass, so matter slows as it nears the horizon, never crosses it, and fades there as
@@ -596,7 +598,8 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 
 - Born in the main hole's equator (in 3D the plane across the swirl's axis; flat, the screen), at a
   circular orbit's speed in the pull it feels, relativity's term included (a third of the speed of light
-  squared on the last stable orbit), the way `orbitalStrength` turns (its sign alone), plus the speed of
+  squared on the last stable orbit; round a spinning hole Kerr's circle, or off its equator the spherical
+  orbit through its place), the way `orbitalStrength` turns (its sign alone), plus the speed of
   the hole it circles. It does not fly, but a change of the flight pushes it as it pushes every particle
   (section 1): a slow one the disc rides out, a sudden one kicks it, and what the kick gives more than its
   escape speed leaves. It keeps all its speed whatever `gravityInertia` says, feels no `orbitalStrength` and
@@ -604,9 +607,11 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 - An orbit holds: the step takes the pull where the particle stands, so nothing but `fieldViscosity`
   winds it in, and at 0 a ring born four radii out is the same thin ring seconds later.
 - What follows is the law's, not a knob's: circles far out, ellipses that precess (`fieldOrbitScatter`
-  above 0 with `gravityRelativity` 1), a plunge from inside the last stable orbit, a band inside 1.15 radii
-  that empties. Round a spinning hole space carries the disc round (`frameDrag`), and what turns with the
-  hole orbits closer in. Round a pair (`companionSize`, `fieldOrbitSecond` between 0 and 1) each hole
+  above 0 with `gravityRelativity` 1), a plunge from inside the last stable orbit, a band inside it that
+  empties: 1.15 radii round a hole that does not spin. Round a spinning hole the orbit is Kerr's: space
+  carries the disc round (`frameDrag`), and a disc going round with the hole holds closer in (0.45 radii at
+  Spin 0.9, 0.24 at 0.998), one going against it farther out (1.68 and 1.73); the horizon that takes the
+  plunge is drawn in too (0.28 and 0.20 radii). Round a pair (`companionSize`, `fieldOrbitSecond` between 0 and 1) each hole
   keeps a disc and the other's pull tears its outer orbits: matter crosses between the two near the point
   between them and is flung out, which no flow can draw.
 - `fieldViscosity` takes that share of the speed round the nearer hole for each radian turned, so a
@@ -662,9 +667,11 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
   the square root of `gravityStrength` and more with the hole's size, and is stepped finely there. Round a
   hole a quarter of the default size, or from `gravityStrength` 10 up, the innermost orbits outrun the eight
   pieces and their precession is the step's as much as the law's.
-- `fieldOrbitHeat` lights it as a thin disc's gas is lit: hottest in a ring about 4 Schwarzschild radii out
-  (1.6 radii), the gas farther out redder (toward `ringColorReceding`, by `particleDopplerTint`) and dimmer
-  as the fourth power of its heat, 0.65 of the light at 6 Schwarzschild radii and 0.08 at 15. 1 is the law,
+- `fieldOrbitHeat` lights it as a thin disc's gas is lit: hottest in a ring 1.36 times its last stable orbit
+  out, about 4 Schwarzschild radii (1.6 radii) round a hole that does not spin and 1.6 round one of Spin 0.9
+  for a disc going round with it, the gas farther out redder (toward `ringColorReceding`, by
+  `particleDopplerTint`) and dimmer as the fourth power of its heat, 0.65 of the light at 6 Schwarzschild
+  radii and 0.08 at 15 round a hole that does not spin. 1 is the law,
   a bright inner ring with a faint skirt; about 0.25 keeps a wide disc in view; 0, the default, leaves it lit
   by its speed alone. It lights a torn star's debris and matter on the sheet the same way, and only what
   its hole holds: matter that flies off for good, a jet's or a torn star's, shines by its speed alone.
@@ -782,16 +789,20 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   draws it; the horizon grid (section 9) paints the horizon itself there.
 - The lens follows the light itself round a Kerr hole: the sky is dragged round and the rings inside the
   Einstein ring lean to one side.
-- What a particle does near a spinning hole: space there turns about the spin's axis at the Lense-Thirring
-  rate, the spin × c r_s^2 / (2 r^3), and carries the particle's place and the speed it keeps round
-  together: a speed of 0.074 c × the spin one shadow radius from the middle (c the field's speed of light,
-  sqrt(`gravityStrength`) × 1.2 short sides a second) that falls as the square of the distance, out to
-  `gravityReach`. At `gravityStrength` 1, the default size and the fastest spin a turn there takes 5.7 s,
-  and 1.1 s at the photon sphere, 1.5 r_s, whose light is the shadow's edge. It is a transport, not a
+- What a particle does near a spinning hole: it moves by Kerr's law, the pull, the turn of space and the
+  clock of a spinning hole together. Space there turns about the spin's axis at Kerr's rate, which is
+  Lense-Thirring's spin × c r_s^2 / (2 r^3) far out and slower near the hole (by 5% one shadow radius from
+  the middle, by 15% at 1.5 r_s), and carries the particle's place and the speed it keeps round together:
+  a speed of 0.070 c one shadow radius from the middle at the fastest spin (c the field's speed of light,
+  sqrt(`gravityStrength`) × 1.2 short sides a second) that falls about as the square of the distance, out
+  to `gravityReach`. At `gravityStrength` 1, the default size and the fastest spin a turn there takes
+  6.0 s, and 1.3 s at 1.5 r_s, the photon sphere of a hole that does not spin. It is a transport, not a
   force: nothing of it is kept as speed, so what leaves the
   turning space flies on as it came. What moves through turning space (a field under `gravityInertia`,
   matter in orbit, a torn star) is also pushed along the radius, out when it goes round with the turn and
-  in when against it, so matter turning with the hole orbits closer in than matter turning against it.
+  in when against it, so matter turning with the hole orbits closer in than matter turning against it: the
+  last stable orbit, 3 r_s at no spin, is 1.16 r_s at Spin 0.9 and 0.62 at 0.998 going round with the hole
+  and 4.36 and 4.50 against it, and the horizon, where matter is taken, is drawn in to 0.72 and 0.53 r_s.
 - Where the real drag (`frameDrag` 1) reads: the fall goes as `gravityStrength` and the turn as its square
   root, so at `gravityInertia` 0 and the default size the turn is 1.5 times the fall's step at
   `gravityStrength` 1 and half of it at 10, at every distance, since both fall as the inverse square. For
@@ -810,7 +821,7 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   the vortex near the shadow and leaves the field farther out falling straight, a stand-in (a caption over
   it may say that space turns near the hole, not how its turn falls off); 2 and above hold it to a skin
   round the shadow. The strength at the shadow's edge stays `frameDrag`'s. Both modes, both holes.
-- The orbiting stars feel the spin (Lense-Thirring) about its axis as it stands in the scene, at any
+- The orbiting stars move by Kerr's law too, about the spin's axis as it stands in the scene, at any
   `spinTilt`: a tipped orbit's plane turns about that axis, on its own multiple `orbitDrag` (section 7).
 - Two holes that merge leave one spinning about the axis of their orbit, which takes over as the shadows
   join, plus each hole's own spin (`blackHoleSpin`, `companionOwnSpin`) by the square of its share of
@@ -1152,16 +1163,21 @@ and feel a second one's mass (section 8).
 - After its birth a star is moved by its motion alone: an equator that turns later leaves the orbits where
   they are, and a spin axis that turns later precesses them about where it now stands.
 - Both spreads at 0 put every star on the same ellipse, turned differently: a clean rosette.
-- No orbit lasts inside 3 Schwarzschild radii, so an `orbitSize` below about 2.5 radii loses most stars.
-  A new orbit whose pass would lie inside (3 + e) / (1 + e) Schwarzschild radii (3 for a circle, 2 for the
-  longest ellipse) cannot turn back there and falls in: a low `orbitClosest` with a high
-  `orbitEccentricity` feeds stars to the ring; a high one keeps them all clear. A low `orbitEscape`
-  replaces a flung star while it is still in the frame.
-- A star is taken at the horizon's sphere, `horizonScale` of the hole's Schwarzschild radii from its
-  centre by the true distance (never nearer than 1.05), far inside the shadow's edge at 2.6, or at a
-  planet's surface. On its way there its light dims by `gravityRedshift`, (1 - r_s / r)^2 at 1, and
-  `gravityFarClock` slows it as a far camera sees it: at 1 a star falling in fades and freezes above the
-  horizon instead of crossing it, and a circle's turn takes Kepler's time; at 0 it moves by its own clock.
+- Round a hole that does not spin no orbit lasts inside 3 Schwarzschild radii, so an `orbitSize` below
+  about 2.5 radii loses most stars. A new orbit whose pass would lie inside (3 + e) / (1 + e) Schwarzschild
+  radii (3 for a circle, 2 for the longest ellipse) cannot turn back there and falls in: a low
+  `orbitClosest` with a high `orbitEccentricity` feeds stars to the ring; a high one keeps them all clear.
+  A spin draws the last stable orbit in for a star going round with the hole (1.16 Schwarzschild radii at
+  Spin 0.9, 0.62 at 0.998, which `orbitSize`'s least, 0.25 radii, and `orbitClosest`'s, 0.55, reach) and
+  pushes it out for one going against it (4.36 and 4.50). A low `orbitEscape` replaces a flung star while
+  it is still in the frame.
+- A star is taken at the horizon, `horizonScale` times its radius from the hole's centre by the true
+  distance (never nearer than 1.05 of it): r_s round a hole that does not spin, drawn in by the spin to
+  0.72 r_s at 0.9 and 0.53 at 0.998, far inside the shadow's edge at 2.6; or at a planet's surface. On its
+  way there its light dims by `gravityRedshift`, (1 - r_s / r)^2 at 1, round a spinning hole the square of
+  Kerr's lapse, and `gravityFarClock` slows it as a far camera sees it: at 1 a star falling in fades and
+  freezes above the horizon instead of crossing it, and a circle's turn takes Kepler's time (Kerr's round
+  a spinning hole); at 0 it moves by its own clock.
 - A second hole pulls the stars by Newton's law from where it stands and takes the ones that reach its own
   sphere: a wide `orbitSize` beside a close pair is torn open, stars cross to the second hole or are flung
   out, and through a merger the two weigh together what they weighed apart, so far orbits hardly notice.

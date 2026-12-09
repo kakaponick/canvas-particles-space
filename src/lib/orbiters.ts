@@ -4,15 +4,20 @@
 // three Schwarzschild radii. Gravity is the Schwarzschild geodesic's own: by its proper time a body round
 // such a hole is pulled by -(GM / r^2) (1 + 3 L^2 / (c^2 r^2)) along the radius, L its angular momentum per
 // mass. That is exact: the last stable orbit at 3 Schwarzschild radii, the last bound one at 2, and the
-// pericentre turning by 6 pi GM / (c^2 a (1 - e^2)) a pass. A spinning hole adds the gravitomagnetic field
-// of a spinning mass (Lense-Thirring), which turns each orbit's plane about the spin's axis as well as the
-// orbit within its plane; a second hole adds Newton's pull of its mass, as the main hole feels it too.
-// Far Clock runs each star by the clock of a camera far away, d tau / dt of its place and speed.
+// pericentre turning by 6 pi GM / (c^2 a (1 - e^2)) a pass. Round a spinning hole the law is Kerr's geodesic
+// (kerr_orbit.ts), the one the field's matter moves by: the last stable orbit draws in for a star going round
+// with the spin and out for one against it, space turns about the spin's axis and carries the stars round,
+// turning each tipped orbit's plane about the axis (Lense-Thirring's precession far out), and Spin Drag
+// multiplies that turn and the push it gives what moves through it. A second hole adds Newton's pull of its
+// mass, as the main hole feels it too. Far Clock runs each star by the clock of a camera far away, d tau / dt
+// of its place and speed.
 //
 // The state is kept in Schwarzschild radii and units of the speed of light (so GM is 0.5), relative to the
 // black hole, in the scene's three coordinates (x right, y down, z away from the camera at rest), so the orbits
-// scale with the hole and move with it; a star's velocity is its proper one, dx / d tau. A star is born in the hole's equator, tipped out of it about a node of its own;
-// after that it is the motion alone that moves it, so a spin axis that turns later precesses its orbit.
+// scale with the hole and move with it; a star's velocity is its proper one, dx / d tau, and round a spinning
+// hole Kerr's w (kerr_orbit.ts), the same at no spin. A star is born in the hole's equator, tipped out of it
+// about a node of its own; after that it is the motion alone that moves it, so a spin axis that turns later
+// precesses its orbit.
 //
 // The trace of an orbit is kept as lines, not as a picture: a star hands the renderer the stretch it is
 // flying, from where the stretch began to where the star is now, in the same Schwarzschild radii. The
@@ -22,7 +27,8 @@ import { flightKick } from './base_speed'
 import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
-import { LEAST_CAPTURE, LIGHT_SPEED, PHOTON_SPHERE, SHADOW_RADII } from './units'
+import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
+import { LEAST_CAPTURE, LIGHT_SPEED, PHOTON_SPHERE, SHADOW_RADII, horizonRadius } from './units'
 
 // The most stars (the top of the Orbiting Stars' Count): the main thread integrates each every frame
 export const MAX_ORBITERS = 128
@@ -64,7 +70,7 @@ export interface OrbitTuning {
   escape: number
   // Seconds a new star takes to light up
   fadeIn: number
-  // How hard the hole's spin swings the orbits, as a multiple of what the spin gives (Lense-Thirring)
+  // How hard the hole's spin turns space round it and pushes what moves through it, as a multiple of Kerr's
   drag: number
   // Light a captured star leaves in the photon ring, many times a particle's, how far round it spreads to
   // each side, and the light in each side as a multiple of the middle's
@@ -175,6 +181,18 @@ export function createOrbiters (random: Random): Orbiters {
 // effective potential of Schwarzschild's geodesics for the angular momentum squared `momentumSq`
 const potential = (r: number, momentumSq: number) => -0.5 / r + momentumSq * (r - 1) / (2 * r * r * r)
 
+// The angular momentum squared of the Schwarzschild orbit that turns back at `pericentre` and `apocentre`
+// Schwarzschild radii, where the potential is the same
+function turningMomentum (pericentre: number, apocentre: number) {
+  // The potential's third turning point is not inside this pericentre: Newton's L^2 = 2 GM ra rp / (ra + rp)
+  if (2 / pericentre + 1 / apocentre >= 1) return apocentre * pericentre / (apocentre + pericentre)
+  // The pull is the centripetal force: L^2 = GM r^2 / (r - 1.5 rs)
+  if (apocentre - pericentre < 1e-3 * apocentre) return 0.5 * apocentre * apocentre / (apocentre - PHOTON_SPHERE)
+  // The potential is the same at both ends: GM (1 / rp - 1 / ra) over the difference of what L^2 multiplies
+  return (0.5 / pericentre - 0.5 / apocentre) /
+    ((pericentre - 1) / (2 * pericentre * pericentre * pericentre) - (apocentre - 1) / (2 * apocentre * apocentre * apocentre))
+}
+
 // Puts a star at a random point of a random orbit of about the size and eccentricity set. Energy and
 // angular momentum follow from the orbit's two turning points, where that potential is the energy, so
 // the star is on that orbit wherever along it it starts. No orbit turns back inside (3 + e) / (1 + e)
@@ -183,9 +201,15 @@ const potential = (r: number, momentumSq: number) => -0.5 / r + momentumSq * (r 
 // directions, then the one it faces) tipped by up to `inclination` radians about a node of its own, the
 // tilt drawn evenly in angle or, at `tiltSky` 1, by the share of the sky at each tilt (more orbits steep
 // than flat, as for stars come from every direction), the node within `nodeSpread` of the equator's
-// first direction; `retrograde` of the stars go round it the other way
+// first direction; `retrograde` of the stars go round it the other way. Round a hole spinning at `spin`
+// about the unit axis (ax, ay, az) the orbit is Kerr's of the same turning points and the same tilt from
+// the spin's axis (orbitHeld in kerr_orbit.ts), in the body's own Schwarzschild radii, `mass` of the hole's,
+// and the star's speed is that orbit's where it starts, going the same ways along the radius and across it:
+// true then. False where it is Schwarzschild's, for a hole that does not spin or an orbit the spin leaves
+// unbound, made for the hole's mass
 function spawnOrbiter (
-  orbiters: Orbiters, i: number, size: number, eccentricity: number, inclination: number, equator: ArrayLike<number>, palette: PaletteSampler
+  orbiters: Orbiters, i: number, size: number, eccentricity: number, inclination: number, equator: ArrayLike<number>, palette: PaletteSampler,
+  spin: number, ax: number, ay: number, az: number, mass: number
 ) {
   const random = orbiters.random
   const { sizeSpread, eccentricitySpread } = orbiters
@@ -195,27 +219,17 @@ function spawnOrbiter (
   const apocentre = Math.max(semiMajor * (1 + e), pericentre)
 
   let r = apocentre
-  let momentumSq: number
   const circle = apocentre - pericentre < 1e-3 * apocentre
   if (!circle) r = pericentre + (apocentre - pericentre) * nextRandom(random)
-  if (2 / pericentre + 1 / apocentre >= 1) {
-    // The potential's third turning point is not inside this pericentre: Newton's L^2 = 2 GM ra rp / (ra + rp)
-    momentumSq = apocentre * pericentre / (apocentre + pericentre)
-  } else if (circle) {
-    // The pull is the centripetal force: L^2 = GM r^2 / (r - 1.5 rs)
-    momentumSq = 0.5 * apocentre * apocentre / (apocentre - PHOTON_SPHERE)
-  } else {
-    // The potential is the same at both ends: GM (1 / rp - 1 / ra) over the difference of what L^2 multiplies
-    momentumSq = (0.5 / pericentre - 0.5 / apocentre) /
-      ((pericentre - 1) / (2 * pericentre * pericentre * pericentre) - (apocentre - 1) / (2 * apocentre * apocentre * apocentre))
-  }
+  const momentumSq = turningMomentum(pericentre, apocentre)
   const energy = potential(apocentre, momentumSq)
 
   // The way round: every star the same way, unless a share is sent the other. Drawn only then, so the
   // orbits made without it keep their draws
   const against = orbiters.retrograde > 0 && nextRandom(random) < orbiters.retrograde
   const around = (against ? -1 : 1) * Math.sqrt(momentumSq) / r
-  const outward = Math.sqrt(Math.max(2 * (energy - potential(r, momentumSq)), 0)) * (nextRandom(random) < 0.5 ? -1 : 1)
+  const outSign = nextRandom(random) < 0.5 ? -1 : 1
+  const outward = Math.sqrt(Math.max(2 * (energy - potential(r, momentumSq)), 0)) * outSign
   // The plane: the node is a direction in the equator, and the orbit's second direction is the equator's
   // one across the node, turned out of it toward the way the equator faces by the inclination
   const node = nextRandom(random) * orbiters.nodeSpread * DEGREE
@@ -252,6 +266,66 @@ function spawnOrbiter (
   orbiters.drawnZ[i] = NaN
   orbiters.age[i] = 0
   orbiters.color[i] = samplePaletteColor(palette, random)
+  if (!(spin > 0) || !(mass > 0)) return false
+  // Kerr's orbit: its angular momentum leans from the spin's axis as the plane's own does (n x q, the other
+  // way for a star sent against), and it crosses the radius going toward the axis where the plane's way
+  // round does (away from it where that leans off the axis)
+  const sense = against ? -1 : 1
+  const tilt = ((ny * qz - nz * qy) * ax + (nz * qx - nx * qz) * ay + (nx * qy - ny * qx) * az) * sense
+  const near = pericentre / mass
+  const far = apocentre / mass
+  if (!orbitHeld(near, far, tilt, spin, turningMomentum(near, far), spawnHeld)) return false
+  const polar = -((qx * cos - nx * sin) * ax + (qy * cos - ny * sin) * ay + (qz * cos - nz * sin) * az) * sense
+  orbitMotion(orbiters.x[i] / mass, orbiters.y[i] / mass, orbiters.z[i] / mass, ax, ay, az, spin, spawnHeld, outSign, polar, spawnMotion)
+  orbiters.vx[i] = spawnMotion[0]
+  orbiters.vy[i] = spawnMotion[1]
+  orbiters.vz[i] = spawnMotion[2]
+  return true
+}
+// What spawnOrbiter works a Kerr orbit out in
+const spawnHeld = new Float64Array(4)
+const spawnMotion = new Float64Array(3)
+
+// What stepOrbiters works a star's step round a spinning hole out in: its constants, its clocks, its turn
+// and the pull on it
+const starHeld = new Float64Array(4)
+const starPace = new Float64Array(2)
+const starTurn = new Float64Array(2)
+const starShares = new Float64Array(3)
+const starPull = new Float64Array(3)
+
+// The pull on a star at (x, y, z) round a hole spinning at `spin` about the unit axis (ax, ay, az), with the
+// constants starHeld holds, into starPull: Kerr's from the main hole (kerrPull), in the body's own
+// Schwarzschild radii, `mass` of the hole's, Spin Drag times the part that changes sign with the spin, the
+// distance held at LEAST_CAPTURE of the horizon as kerrPull holds it; and the second hole's Newton's pull, less
+// what it gives the main hole, which is per the star's own time and so counted in the time s by Sigma / r^2
+function pullStar (
+  x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, mass: number, drag: number, paired: boolean,
+  secondX: number, secondY: number, secondZ: number, secondGrip: number, secondSq: number, givenX: number, givenY: number, givenZ: number
+) {
+  const inMass = 1 / mass
+  kerrPull(x * inMass, y * inMass, z * inMass, ax, ay, az, spin, starHeld, starShares)
+  const placed = Math.sqrt(x * x + y * y + z * z)
+  const held = Math.max(placed, LEAST_CAPTURE * horizonRadius(spin) * mass)
+  const grip = -0.5 * mass / (held * held)
+  const outward = grip * (1 + starShares[0] + drag * starShares[1]) / placed
+  const up = grip * starShares[2]
+  starPull[0] = outward * x + up * ax
+  starPull[1] = outward * y + up * ay
+  starPull[2] = outward * z + up * az
+  if (!paired) return
+  const a = 0.5 * spin * mass
+  const cosTheta = (x * ax + y * ay + z * az) / placed
+  const sigma = 1 + a * a * cosTheta * cosTheta / (held * held)
+  const dx = x - secondX
+  const dy = y - secondY
+  const dz = z - secondZ
+  const gapSq = dx * dx + dy * dy + dz * dz
+  const gapHeld = gapSq > secondSq ? gapSq : secondSq
+  const toSecond = -secondGrip / (gapHeld * Math.sqrt(gapHeld))
+  starPull[0] += (toSecond * dx - givenX) * sigma
+  starPull[1] += (toSecond * dy - givenY) * sigma
+  starPull[2] += (toSecond * dz - givenZ) * sigma
 }
 
 // Forgets the stars and the traces they left
@@ -290,17 +364,17 @@ export function clearOrbiters (orbiters: Orbiters) {
 /**
  * Advances the stars by `dt` seconds and writes the stretch each is flying into `orbiters.row`. Lengths
  * are CSS pixels; `speed` is the rate of their time, and its sign their direction; (spinX, spinY, spinZ)
- * is the hole's spin (a/M) along its axis as it stands in the scene; `equator` is the plane new stars are
- * born near (two directions in it, then the one it faces); `trail` is the seconds a trace stays lit;
- * `tuning` is how the orbits are made and held; `turn` is the camera's turn, row by row, through which a
+ * is the hole's spin (a/M, at most 0.998) along its axis as it stands in the scene; `equator` is the plane
+ * new stars are born near (two directions in it, then the one it faces); `trail` is the seconds a trace stays
+ * lit; `tuning` is how the orbits are made and held; `turn` is the camera's turn, row by row, through which a
  * swallowed star is seen round the hole. `capture` is the distance a star is taken at, in Schwarzschild
- * radii (never nearer than LEAST_CAPTURE; 0 takes none); `mass` is the mass of what stands at the hole as a
- * share of a hole's that size, 1 or a planet's own, while the unit of length stays the hole's Schwarzschild
- * radius; `farClock` is the share of a far camera's clock a
+ * radii, the main hole's surface of no return (noReturn in units.ts; 0 takes none); `mass` is the mass of
+ * what stands at the hole as a share of a hole's that size, 1 or a planet's own, while the unit of length
+ * stays the hole's Schwarzschild radius; `farClock` is the share of a far camera's clock a
  * star moves by (0 its own, 1 the far one); `redshift` is the power of the light a star keeps climbing out
  * of the well. The second hole is its mass in main hole masses (0: none), its place from the main hole, its
- * Schwarzschild radius and the gap inside which the pair turns no faster, in the stars' unit. Returns the
- * number of stars.
+ * Schwarzschild radius and the gap inside which the pair turns no faster, in the stars' unit, and its own
+ * surface of no return in its own Schwarzschild radii. Returns the number of stars.
  */
 export function stepOrbiters (
   orbiters: Orbiters,
@@ -330,7 +404,8 @@ export function stepOrbiters (
   secondY: number,
   secondZ: number,
   secondRadius: number,
-  secondNearest: number
+  secondNearest: number,
+  secondCapture: number
 ): number {
   const count = Math.min(Math.max(Math.floor(requested), 0), MAX_ORBITERS)
   orbiters.torn = false
@@ -353,12 +428,18 @@ export function stepOrbiters (
   orbiters.nodeSpread = tuning.nodeSpread
   orbiters.retrograde = tuning.retrograde
   const inclination = tuning.inclination * DEGREE
+  // The hole's spin, its chi and its axis: round a spinning hole the stars move by Kerr's law, in units of the
+  // body's own Schwarzschild radius, `mass` of the hole's (none for a body with no mass)
+  const spin = Math.hypot(spinX, spinY, spinZ)
+  const spun = spin > 0 && mass > 0
+  const ax = spun ? spinX / spin : 0
+  const ay = spun ? spinY / spin : 0
+  const az = spun ? spinZ / spin : 0
   // An orbit is made for a hole's mass: round a lighter body the same orbit is flown slower by the root of
-  // its share, as Kepler's speeds go
+  // its share, as Kepler's speeds go (Kerr's orbit is made in the body's own units)
   const slower = Math.sqrt(mass)
   for (let i = remade ? 0 : orbiters.count; i < count; i++) {
-    spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette)
-    if (slower !== 1) slowOrbiter(orbiters, i, slower)
+    if (!spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette, spun ? spin : 0, ax, ay, az, mass) && slower !== 1) slowOrbiter(orbiters, i, slower)
   }
   orbiters.count = count
 
@@ -373,15 +454,13 @@ export function stepOrbiters (
 
   const { x, y, z, vx, vy, vz, drawnX, drawnY, drawnZ, fromX, fromY, fromZ, age, color, row, rowColors } = orbiters
   const radius = shadowRadius / SHADOW_RADII
-  const taken = capture > 0 ? Math.max(capture, LEAST_CAPTURE) : 0
+  const taken = capture
   const elapsed = dt * speed * LIGHT_SPEED * shortSide / radius
   const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
   const step = elapsed / steps
-  // The hole's angular momentum: J = spin M^2 = spin / 4 in Schwarzschild radii, times Spin Drag
-  const share = 0.25 * tuning.drag * mass * mass
-  const jx = spinX * share
-  const jy = spinY * share
-  const jz = spinZ * share
+  // Spin Drag multiplies the turn of space round the spin and the push it gives what moves through it
+  const drag = tuning.drag
+  const inMass = spun ? 1 / mass : 0
   const { escape, fadeIn, flare, flareSpread } = tuning
   const flareSide = flare * tuning.flareSides
   // The second hole: none once the main one has all its mass, or while the two stand in one place
@@ -399,12 +478,9 @@ export function stepOrbiters (
   const givenY = secondPull * secondY
   const givenZ = secondPull * secondZ
   const secondSq = secondRadius * secondRadius
-  // It takes a star at its own horizon's sphere, as many of its Schwarzschild radii as the main one does
-  const secondTaken = paired ? taken * secondRadius : 0
+  // It takes a star at its own surface of no return, which a planet in the main hole's stead does not move
+  const secondTaken = paired ? secondCapture * secondRadius : 0
   const light = 2 * redshift
-  // (jx, jy, jz) is the hole's angular momentum in the scene, in Schwarzschild radii and the speed of light;
-  // 0 leaves the pulls alone
-  const spun = jx !== 0 || jy !== 0 || jz !== 0
 
   for (let i = 0; i < count; i++) {
     // The star being stepped, its place and its velocity, in names of this one loop: a step reads and writes
@@ -420,6 +496,55 @@ export function stepOrbiters (
     // Leapfrog: half a kick, a drift, half a kick. It keeps an orbit's energy over thousands of turns
     // and runs backwards as well as forwards, which is how a negative speed reverses the orbits
     for (let s = 0; s < steps; s++) {
+      if (spun) {
+        // Round a spinning hole, Kerr's law (kerr_orbit.ts) in the time s of its header, ds = (r^2 / Sigma)
+        // dtau, in the body's own Schwarzschild radii, as the field's step moves matter (step_space.ts): the
+        // star's constants where the substep starts, held through it, so the pull is a potential's and the
+        // leapfrog keeps Carter's torus; half a kick, the straight drift, the turn of the place and the speed
+        // together about the spin's axis by the whole substep's turn, half of it from where the substep starts
+        // and half from where the drift ends, then half a kick. The turn and the drift commute, so the turn
+        // stands in the middle. Far Clock's pace is taken where the substep starts
+        const bx = px * inMass
+        const by = py * inMass
+        const bz = pz * inMass
+        kerrHeld(bx, by, bz, ux, uy, uz, ax, ay, az, spin, starHeld)
+        kerrClock(bx, by, bz, ax, ay, az, spin, starHeld, starPace)
+        const pace = farClock > 0 ? step * (1 + farClock * (Math.max(starPace[0], 0) - 1)) : step
+        const span = pace / starPace[1]
+        const half = 0.5 * span
+        kerrTurn(bx, by, bz, ax, ay, az, spin, starHeld, starTurn)
+        let angle = (drag * starTurn[0] + starTurn[1]) * half * inMass
+        pullStar(px, py, pz, ax, ay, az, spin, mass, drag, paired, secondX, secondY, secondZ, secondGrip, secondSq, givenX, givenY, givenZ)
+        ux += starPull[0] * half
+        uy += starPull[1] * half
+        uz += starPull[2] * half
+        px += ux * span
+        py += uy * span
+        pz += uz * span
+        kerrTurn(px * inMass, py * inMass, pz * inMass, ax, ay, az, spin, starHeld, starTurn)
+        angle += (drag * starTurn[0] + starTurn[1]) * half * inMass
+        const c = Math.cos(angle)
+        const sn = Math.sin(angle)
+        let along = (ax * px + ay * py + az * pz) * (1 - c)
+        const tx = px * c + (ay * pz - az * py) * sn + ax * along
+        const ty = py * c + (az * px - ax * pz) * sn + ay * along
+        const tz = pz * c + (ax * py - ay * px) * sn + az * along
+        px = tx
+        py = ty
+        pz = tz
+        along = (ax * ux + ay * uy + az * uz) * (1 - c)
+        const wx = ux * c + (ay * uz - az * uy) * sn + ax * along
+        const wy = uy * c + (az * ux - ax * uz) * sn + ay * along
+        const wz = uz * c + (ax * uy - ay * ux) * sn + az * along
+        ux = wx
+        uy = wy
+        uz = wz
+        pullStar(px, py, pz, ax, ay, az, spin, mass, drag, paired, secondX, secondY, secondZ, secondGrip, secondSq, givenX, givenY, givenZ)
+        ux += starPull[0] * half
+        uy += starPull[1] * half
+        uz += starPull[2] * half
+        continue
+      }
       let pace = step
       if (farClock > 0) {
         // The far camera's clock: d tau / dt = (1 - 1 / r) / E, E the star's energy per mass, from its speed
@@ -439,9 +564,8 @@ export function stepOrbiters (
       const half = pace * 0.5
       const quarter = half * 0.5
       for (let side = 0; side < 2; side++) {
-        // Half a kick of the leapfrog, `half` long, at the star's place: half the pulls, the turn the spin's
-        // field gives the velocity over the whole of it, the other half of the pulls in the opposite order.
-        // The star stands still through it, so its distances are worked out once.
+        // Half a kick of the leapfrog, `half` long, at the star's place: half the pulls, then the other half
+        // in the opposite order. The star stands still through it, so its distances are worked out once.
         // The main hole's pull is the geodesic's, -(GM / r^3) (1 + 3 L^2 / r^2) times the place. It is along
         // the radius, so it leaves L as it found it and runs backwards exactly. Inside the Schwarzschild
         // radius, where a star is only with no horizon (Event Horizon 0), the distance is held at that
@@ -473,27 +597,6 @@ export function stepOrbiters (
           ux += toSecond * dx - givenX * quarter
           uy += toSecond * dy - givenY * quarter
           uz += toSecond * dz - givenZ * quarter
-        }
-        if (spun) {
-          // The gravitomagnetic field of a spinning mass, B = (3 (J.r) r / r^2 - J) / r^3, held at the
-          // Schwarzschild radius, pushes 2 B x v: a star moving with the hole's turn is pushed out and one
-          // against it pulled in, and the plane of an orbit turns about the spin's axis at 2 J / r^3 (the
-          // node's precession), the same way the field's particles are carried round. The velocity turns
-          // about -2 B, and the turn is Boris's: it keeps the speed as the field leaves it and runs
-          // backwards exactly, so the leapfrog still does
-          const inv = 1 / (held * held * held)
-          const along = 3 * (jx * px + jy * py + jz * pz) / (held * held)
-          const t = -half * inv
-          const tx = (along * px - jx) * t
-          const ty = (along * py - jy) * t
-          const tz = (along * pz - jz) * t
-          const turned = 2 / (1 + tx * tx + ty * ty + tz * tz)
-          const wx = ux + (uy * tz - uz * ty)
-          const wy = uy + (uz * tx - ux * tz)
-          const wz = uz + (ux * ty - uy * tx)
-          ux += (wy * tz - wz * ty) * turned
-          uy += (wz * tx - wx * tz) * turned
-          uz += (wx * ty - wy * tx) * turned
         }
         if (paired) {
           ux += toSecond * dx - givenX * quarter
@@ -544,8 +647,7 @@ export function stepOrbiters (
         depositRingEnergy(ringEnergy, seenX - seenY * flareSpread, seenY + seenX * flareSpread, flareSide)
         depositRingEnergy(ringEnergy, seenX + seenY * flareSpread, seenY - seenX * flareSpread, flareSide)
       }
-      spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette)
-      if (slower !== 1) slowOrbiter(orbiters, i, slower)
+      if (!spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette, spun ? spin : 0, ax, ay, az, mass) && slower !== 1) slowOrbiter(orbiters, i, slower)
       px = x[i]
       py = y[i]
       pz = z[i]
@@ -580,10 +682,13 @@ export function stepOrbiters (
     row[o + 5] = py
     row[o + 6] = pz
     // Its light climbs out of the well: (1 - rs / r)^2 of it by Redshift 1, none from inside the
-    // Schwarzschild radius, and the second hole's well takes its share the same way
+    // Schwarzschild radius, and round a spinning hole the square of the rate of a clock that does not turn
+    // against space there (kerrLapse), which its angle from the axis changes too; the second hole's well takes
+    // its share the same way
     let left = 1
     if (light > 0) {
-      left = climb > mass ? Math.pow(1 - mass / climb, light) : 0
+      if (spun) left = Math.pow(kerrLapse(climb * inMass, (px * ax + py * ay + pz * az) / climb, spin), light)
+      else left = climb > mass ? Math.pow(1 - mass / climb, light) : 0
       if (paired) left *= secondClimb > secondRadius ? Math.pow(1 - secondRadius / secondClimb, light) : 0
     }
     row[o + 7] = opacity * left * (age[i] < fadeIn ? age[i] / fadeIn : 1)

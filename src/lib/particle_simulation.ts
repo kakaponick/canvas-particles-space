@@ -154,22 +154,31 @@ export interface StepSettings {
   // The mass of what stands at the main hole as a share of a hole's that size: 1, or a planet's own
   holeMass: number
   captureRadius: number
-  // The hole's spin, a/M, as a vector: to the right on screen, up, and toward the camera, times the Frame
-  // Drag setting. Space near the hole turns about it and carries the particles round (spaceTurn in
-  // field_step.ts); all zero is a hole that does not spin, or one that does not drag
+  // The hole's spin, a/M, as a vector: to the right on screen, up, and toward the camera. Matter round it
+  // moves by Kerr's law (step_laws.ts), and space turns about it and carries the particles round; all zero is
+  // a hole that does not spin
   spinRight: number
   spinUp: number
   spinToward: number
+  // The last stable orbit of the disc round the main hole, in its Schwarzschild radii: of an orbit about the
+  // swirl's axis going the way Orbital Force turns, round the spin (lastOrbit in kerr_orbit.ts), 3 with none:
+  // the inner edge of the disc's heat
+  lastOrbit: number
+  // How hard the holes' spins turn space and push what moves through it, as a multiple of what Kerr's law
+  // gives (Frame Drag)
+  frameDrag: number
   // A second black hole, where the camera sees it: its radius sets the strength of its gravity, and particles
   // closer than its capture radius are recycled. A zero radius means there is none
   companionX: number
   companionY: number
   companionRadius: number
   companionCapture: number
-  // Its own spin as the main hole's is, the same way: to the right, up and toward the camera, times Frame Drag
+  // Its own spin as the main hole's is, the same way: to the right, up and toward the camera
   companionSpinRight: number
   companionSpinUp: number
   companionSpinToward: number
+  // The last stable orbit of a disc round it, in its own Schwarzschild radii, as the main hole's is
+  companionLastOrbit: number
   // 1 while what falls into it lights its own ring, which needs the ring fed (`ringEnergy`) too
   companionFed: number
   // Collects the light of matter falling in or skimming past; null leaves the photon ring unfed
@@ -716,6 +725,8 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     spinRight: 0,
     spinUp: 0,
     spinToward: 0,
+    lastOrbit: 3,
+    frameDrag: 1,
     companionX: 0,
     companionY: 0,
     companionRadius: 0,
@@ -723,6 +734,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     companionSpinRight: 0,
     companionSpinUp: 0,
     companionSpinToward: 0,
+    companionLastOrbit: 3,
     companionFed: 0,
     ringEnergy,
     ringCaptureEnergy: 0.9,

@@ -21,30 +21,6 @@ Sources: step 2.9, 2.10.
 - **Done when.** `lab.mjs step` at the new defaults: the ring spreads both ways and its angular momentum
   holds within 0.1% over 3 000 steps.
 
-### E5. The spin, for matter
-
-Sources: step 2.8, bodies 2.3, light 2.7.
-
-- **Now.** Light is traced through Kerr. Matter feels Schwarzschild's pull and a first-order turn
-  (`spaceTurn`, held at r_s; the stars' gravitomagnetic term). The surface of no return, the last stable
-  orbit (a bare 3 r_s in `magnetise`, `discHeat`, `lineRate`, `sheetBirth`) and the disc's inner edge do
-  not know the spin.
-- **Law.** With M = r_s / 2 and spin a: the horizon is M (1 + sqrt(1 - a^2)); the last stable orbit is
-  M (3 + Z2 -/+ sqrt((3 - Z1)(3 + Z1 + 2 Z2))), Z1 = 1 + (1 - a^2)^(1/3) ((1 + a)^(1/3) + (1 - a)^(1/3)),
-  Z2 = sqrt(3 a^2 + Z1^2) (Bardeen 1972): 1.16 r_s going with a spin of 0.9, 4.36 r_s going against.
-- **Two steps, in this order.**
-  1. The horizon of a spinning hole, M (1 + sqrt(1 - a^2)), in the surface of no return (B3), for the
-     field, the stars and the flows.
-  2. The pull and the last stable orbit together. Moving the bare 3 alone would make the heat reach where
-     the matter cannot orbit. The stars first: 128 bodies in double precision on the main thread, checked
-     by A2 (the orbit of 1.16 r_s holds at spin 0.9 and plunges at 0; the node of a tilted orbit turns at
-     2 G J / (c^2 a^3 (1 - e^2)^(3/2))). Then the same law in the step, its pass measured. Whoever takes
-     it chooses between the Kerr geodesic and a potential that keeps its orbits, and writes the choice
-     into `docs/scene.md`.
-- **Done when.** Step 1: a law of A2 for the horizon. Step 2: `measure()` shows matter in orbit living
-  down to the spin's own last orbit, and `magnetise`, `discHeat`, `lineRate` and `sheetBirth` read one
-  number for it.
-
 ### E6. The stars under the field's law
 
 Sources: bodies 2.4, 2.5, 2.7; step 2.11.

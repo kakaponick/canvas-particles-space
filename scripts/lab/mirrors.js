@@ -7,6 +7,7 @@ import * as black_body from '../../src/lib/black_body'
 import * as disc_trace from '../../src/lib/disc_trace'
 import * as field_step from '../../src/lib/field_step'
 import * as jet_table from '../../src/lib/jet_table'
+import * as kerr_orbit from '../../src/lib/kerr_orbit'
 import * as kerr_trace from '../../src/lib/kerr_trace'
 import * as lens_trace from '../../src/lib/lens_trace'
 import * as light_front from '../../src/lib/light_front'
@@ -25,7 +26,7 @@ import { gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
 import { floatProgram } from './glsl'
 
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
-const m = { base_speed, black_body, disc_trace, field_step, jet_table, kerr_trace, lens_trace, light_front, magnetosphere, magnetosphere_table, marks_program, photon_program, photons, ray_image, ring_modes, space_grid, star_surface, units, webgl_shaders }
+const m = { base_speed, black_body, disc_trace, field_step, jet_table, kerr_orbit, kerr_trace, lens_trace, light_front, magnetosphere, magnetosphere_table, marks_program, photon_program, photons, ray_image, ring_modes, space_grid, star_surface, units, webgl_shaders }
 
 /**
  * Runs the rows named (all of them when none is) on the card of `gl` and returns for each what it found:

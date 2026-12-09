@@ -9,10 +9,10 @@ import { sweepFrom } from './direct.mjs'
 import { frameOf } from './stand_in.mjs'
 
 export default function bodies ({ law }, m) {
-  const { SHADOW_RADII, LEAST_CAPTURE } = m.units
+  const { SHADOW_RADII, LEAST_CAPTURE, noReturn } = m.units
   const { surfaceDepth, surfaceEdge } = m.ray_image
   const {
-    LEAST_MASS, LEAST_WELL, bodyMass, captureCircle, captureSphere, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim,
+    LEAST_MASS, LEAST_WELL, bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim,
     stepMass
   } = m.hole_stead
   const { traceSweep, ringRatio, shadowAngle, cameraFor } = m.lens_trace
@@ -74,9 +74,8 @@ export default function bodies ({ law }, m) {
     const rim = starRim(Math.SQRT2, 0)
     t.is('the rim of Star Surface sqrt(2) with no ball drawn, shadow radii', rim, Math.SQRT2)
     t.within('the radius of its surface, r_s', starRadius(rim) * SHADOW_RADII, 3, 1e-12)
-    // The horizon's own sphere at Event Horizon 1, the least a horizon takes at
-    const horizon = LEAST_CAPTURE / SHADOW_RADII
-    t.within('the sphere the field is taken at in 3D, r_s', captureSphere(horizon, 0, starRadius(rim)) * SHADOW_RADII, 3, 1e-12)
+    // The surface of no return at Event Horizon 1 round a hole that does not spin, or a surface farther out
+    t.within('the sphere the field is taken at in 3D, r_s', noReturn(1, 0, starRadius(rim) * SHADOW_RADII), 3, 1e-12)
     t.is('the circle on the picture the title\'s dust is taken at, shadow radii', captureCircle(1, 0, rim), Math.SQRT2)
     // A star that is drawn is as wide as the shadow at least: its surface on the photon sphere
     t.is('the rim of a drawn star with Star Surface 0', starRim(0, 1), 1)
@@ -84,9 +83,9 @@ export default function bodies ({ law }, m) {
     // A surface counts from 1, the sheet's rule, and none is no star
     t.is('the rim of Star Surface 0.5 with no ball', starRim(0.5, 0), 0)
     t.is('the radius of no star', starRadius(0), 0)
-    t.within('the sphere with no star and no planet, r_s', captureSphere(horizon, 0, starRadius(0)) * SHADOW_RADII, LEAST_CAPTURE, 1e-12)
+    t.within('the sphere with no star and no planet, r_s', noReturn(1, 0, starRadius(0) * SHADOW_RADII), LEAST_CAPTURE, 1e-12)
     // A planet's surface is its own radius, in space and on the picture
-    t.is('the sphere a planet of Planet Surface 1.5 takes at, shadow radii', captureSphere(horizon, planetRadius(1, 1.5), 0), 1.5)
+    t.within('the sphere a planet of Planet Surface 1.5 takes at, shadow radii', noReturn(1, 0, planetRadius(1, 1.5) * SHADOW_RADII) / SHADOW_RADII, 1.5, 1e-12)
     t.is('the circle the title\'s dust is taken at', captureCircle(1, planetRadius(1, 1.5), 0), 1.5)
   })
 

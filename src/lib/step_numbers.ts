@@ -40,8 +40,8 @@ export function packed<Key extends string> (uniform: string, prefix: string, key
 // room, and four times the bytes sent every step
 const STEP_KEYS = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'holeMass', 'captureRadius',
-  'spinRight', 'spinUp', 'spinToward', 'companionX', 'companionY', 'companionRadius',
-  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'jetLength',
+  'spinRight', 'spinUp', 'spinToward', 'lastOrbit', 'frameDrag', 'companionX', 'companionY', 'companionRadius',
+  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionLastOrbit', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'jetLength',
   'lineWidth', 'minLineWidth', 'gravityStrength', 'orbitalStrength', 'gravityFalloff', 'dragFalloff', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'speedGlow', 'speedKnee', 'revealRadius', 'revealX',
   'revealY', 'revealFeather', 'opacityScale', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',

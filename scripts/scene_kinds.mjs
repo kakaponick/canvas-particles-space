@@ -35,7 +35,7 @@ const LAWS = {
     'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts', 'ringdown_table.ts', 'ring_modes.ts', 'hole_stead.ts', 'star_surface.ts',
     'magnetosphere.ts'
   ],
-  'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts'],
+  'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts', 'kerr_orbit.ts'],
   'matter: the field as it is born and the step\'s numbers, the flows, the blast': [
     'particle_simulation.ts', 'flows.ts', 'blast.ts'
   ],

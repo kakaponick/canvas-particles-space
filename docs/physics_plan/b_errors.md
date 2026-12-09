@@ -23,32 +23,6 @@ default lens is not.
   needs a browser, as do the stills at Size 0.5 and 1 and what `companionBend` does at Lens Core and Lens
   Style.
 
-### B2. A planet's surface is the main body's alone
-
-Sources: bodies 2.8.
-
-- **Now.** `advance` hands `stepOrbiters` one number for what takes a star, `Math.max(state.horizonScale,
-  planetAt * SHADOW_RADII)`, and `stepOrbiters` gives the second hole the same (`secondTaken = taken *
-  secondRadius`). With Planet on, the second hole takes stars 3.9 of its own r_s out. The field's own
-  `companionCapture` holds no planet.
-- **Do.** Hand over the horizon's scale and the main body's surface as two numbers; the second hole takes
-  by the first.
-- **Done when.** A law of `pnpm test` (A2): with Planet Surface 1.5 and a second hole, a star passing 2 of
-  the second hole's r_s from it flies on.
-
-### B3. Event Horizon is one unit in every loop
-
-Sources: bodies 1.3, step 2.7.
-
-- **Now.** The field is taken at Event Horizon times r_s; on the sheet at the photon sphere with no Event
-  Horizon in it; the stars at r_s; the flows in radii of the shadow. The spec's hint says "1 = real".
-- **Do.** One function in `units.ts` (A1) gives the surface of no return from Event Horizon and a body's
-  surface, in r_s; the field, the stars and the flows read it. The sheet's bottom is the limit of
-  its drawing, `sheetSpot` having no place for what is inside the photon sphere: say so in its section of
-  `docs/scene.md` and in the knob's description.
-- **Done when.** `grep` finds one definition of the surface; a flow that ends "inside the horizon" ends at
-  the radius a particle of the field is taken at in 3D, to a pixel on a still.
-
 ### B4. One medium for all the light on the sheet
 
 Sources: light 2.15, light 3.5.

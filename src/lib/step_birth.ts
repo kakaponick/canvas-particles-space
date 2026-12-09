@@ -47,8 +47,10 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
   // A particle born in orbit (Orbit Birth): in the band Orbit Radius and Orbit Spread lay round the main
   // hole, or round the second by Around Second, evenly by area, in the main hole's equator (the plane
   // across the swirl's axis) lifted off it by up to Orbit Thickness of its
-  // radius, moving round the hole the way Orbital Force turns at the speed of a circular orbit in the pull
-  // the step pushes by (circularSpeed), scattered by Orbit Scatter, plus the speed of the hole it
+  // radius, moving round the hole the way Orbital Force turns at the speed of a circular orbit through its
+  // place in the pull the step pushes by (orbitSpeed: round a spinning hole Kerr's circle in its equator and
+  // off it the spherical orbit, which swings in theta as its plane turns about the spin's axis), scattered by
+  // Orbit Scatter, plus the speed of the hole it
   // orbits. It does not fly (its speed share is 0), keeps all its speed whatever Inertia says and feels no
   // Orbital Force, so from then on gravity alone moves it: it precesses, plunges inside the last stable
   // orbit, and round a pair it is shared, torn and passed between the two. False without a pull to orbit in
@@ -74,10 +76,17 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
     vec3 first = normalize(cross(swirl, abs(swirl.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
     vec3 across = cross(swirl, first);
     vec3 offset = ((first * cos(angle) + across * sin(angle)) * dist - swirl * lift) * worldPerPixel;
-    float away = dist * worldPerPixel;
-    float speed = circularSpeed(away, pullAt(away, heavy * worldPerPixel, worldPerPixel), lightIn(worldPerPixel)) * scatter;
+    // The orbit through its place, as far from the hole as it is lifted off the plane too, round the hole's
+    // spin as it stands in the scene
+    float away = length(offset);
+    float mass = heavy * worldPerPixel;
+    vec3 round = normalize(cross(-offset, swirl)) * s_orbitSense;
+    vec3 spin = second ? vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward) : vec3(s_spinRight, -s_spinUp, -s_spinToward);
+    float size = length(spin);
+    float push = dragAt(away, mass) * (1.0 + s_dragFalloff / 3.0);
+    float speed = orbitSpeed(offset, away, round, pullAt(away, mass, worldPerPixel), lightIn(worldPerPixel), size > 0.0 ? spin / size : vec3(0.0), size, mass / SHADOW_RADII, push) * scatter;
     place = vec4(centre + offset, 0.0);
-    drift = vec4(normalize(cross(-offset, swirl)) * (speed * s_orbitSense) + carried, alpha);
+    drift = vec4(round * speed + carried, alpha);
     return true;
   }
 

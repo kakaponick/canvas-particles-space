@@ -254,7 +254,7 @@ export default function jets ({ law }, m) {
 
   law('A disc\'s gas is what its hole holds: energy per mass under 1, as on every circular orbit and below the escape speed, and not a jet\'s matter the field let go; the disc\'s heat, its census and its push read only that', t => {
     // boundTo and energySq read in Node as the step's text has them, round a hole of r_s 1 with light 1 whose
-    // spin (its axis times its size, as the step turns space by) is "spin" along z, Drag Falloff 0
+    // spin (its axis times its chi) is "spin" along z
     const step = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
     const read = readGlsl(cutFunction(step, 'boundTo', ['energySq']).text)
     const shadow = m.units.SHADOW_RADII
@@ -262,12 +262,12 @@ export default function jets ({ law }, m) {
       const [held, energy] = read({ r, radial, around, shadow, light, spin }, 'vec3 from = vec3(r, 0.0, 0.0); vec3 velocity = vec3(radial, around, 0.0); float held = float(boundTo(from, velocity, shadow, light, vec3(0.0, 0.0, spin))); float energy = energySq(from, r, shadow, velocity, light);', ['held', 'energy'])
       return { held: held > 0.5, energy }
     }
-    // Round a spinning hole the energy is alpha gamma and the turn of space times the angular momentum,
-    // omega L, with omega = a r_s^2 / (2 r^3) c: at 2 r_s, spin 0.9, going round at 0.85 c by its own clock,
-    // alpha gamma is 0.928 and omega L 0.096, so it is bound going against the spin and not going with it
+    // Round a spinning hole the energy is Kerr's (kerrHeld), alpha gamma and the turn of space times the
+    // angular momentum, omega L: at 2 r_s, spin 0.9, going round at 0.85 c by its own clock (w), alpha gamma is
+    // 0.925 and omega L 0.089, so it is bound going against the spin and not going with it
     t.is('at 2 r_s, 0.85 c round a hole of no spin, bound', at(2, 0, 0.85).held, true)
-    t.is('the same against a spin of 0.9, bound (0.832)', at(2, 0, -0.85, 1, 0.9).held, true)
-    t.is('the same with it, not (1.024)', at(2, 0, 0.85, 1, 0.9).held, false)
+    t.is('the same against a spin of 0.9, bound (0.836)', at(2, 0, -0.85, 1, 0.9).held, true)
+    t.is('the same with it, not (1.014)', at(2, 0, 0.85, 1, 0.9).held, false)
     // A circular orbit's speed by its own clock, in light's: u^2 = r_s / (2 r - 3 r_s)
     const circular = r => Math.sqrt(1 / (2 * r - 3))
     const last = at(3, 0, circular(3))

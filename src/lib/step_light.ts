@@ -22,28 +22,37 @@ export const LIGHT_GLSL = `  // The fastest a particle is taken to move for its 
     return s_doppler * log2(sqrt(1.0 - betaSq) / (1.0 - along));
   }
 
-  // What the climb out of a hole's well does to the light of a particle at "dist" from a hole whose shadow
-  // is "shadow" across (the same unit). It keeps (1 - r_s / r)^2 of its light, for a body at rest there, to
-  // the power of Redshift, which this gives; and it arrives sqrt(1 - r_s / r) times redder, to the power of
-  // Redshift, so what nears a horizon reddens as it fades: those doublings of its frequency, held at four,
-  // are added to the stroke's shift, "shifted". The shadow's radius is SHADOW_RADII Schwarzschild radii,
-  // nature's. Both come of one climb, and at Redshift 1 the light is its square, with no power taken
-  float climbed (float dist, float shadow, inout float shifted) {
-    float climb = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
+  // What the climb out of a hole's well does to the light of a particle whose clock, if it did not turn
+  // against space there, would run "climb" times as fast as a far camera's, squared: 1 - r_s / r round a hole
+  // that does not spin (climbed), Sigma Delta / A round one that does (kerrLapse). It keeps that squared of its
+  // light, to the power of Redshift, which this gives; and it arrives the root of it times redder, to the power
+  // of Redshift, so what nears a horizon reddens as it fades: those doublings of its frequency, held at four,
+  // are added to the stroke's shift, "shifted". Both come of one climb, and at Redshift 1 the light is its
+  // square, with no power taken
+  float climbedBy (float climb, inout float shifted) {
     shifted += s_redshift * 0.5 * log2(max(climb, 0.004)) * s_shiftTint;
     float kept = climb * climb;
     if (s_redshift != 1.0) kept = pow(climb, 2.0 * s_redshift);
     return kept;
   }
 
+  // The climb out of the well of a hole that does not spin, for a particle at "dist" from a hole whose shadow
+  // is "shadow" across (the same unit): 1 - r_s / r for a body at rest there, the shadow's radius being
+  // SHADOW_RADII Schwarzschild radii, nature's
+  float climbed (float dist, float shadow, inout float shifted) {
+    return climbedBy(max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0), shifted);
+  }
+
   // Disc Heat: how hot the gas of a thin disc is at "dist" from a hole whose shadow is "shadow" across, in
-  // doublings of the disc's hottest (0 there, below 0 everywhere else). Gas that spirals in turns the energy
-  // of its fall into heat, and a disc whose inner edge, the last stable orbit r_in = 3 r_s, passes none of
-  // it on stands at T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4), hottest at 49/36 of r_in (0.48787 there).
-  // Inside that ring the gas plunges faster than it cools and is taken to keep its heat. The law's powers
-  // are sums of logarithms here, since what reads it wants the logarithm (heated)
-  float discHeat (float dist, float shadow) {
-    float x = max(dist * SHADOW_RADII / (LAST_ORBIT * shadow), 49.0 / 36.0);
+  // doublings of the disc's hottest (0 there, below 0 everywhere else), for a disc whose inner edge, the last
+  // stable orbit of its gas, is "last" Schwarzschild radii out (3 round a hole that does not spin, nearer for
+  // a disc going round with a spin and farther for one against it: kerr_orbit.ts, lastOrbit). Gas that spirals
+  // in turns the energy of its fall into heat, and a disc whose inner edge passes none of it on stands at
+  // T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4), hottest at 49/36 of r_in (0.48787 there). Inside that ring the gas
+  // plunges faster than it cools and is taken to keep its heat. The law's powers are sums of logarithms here,
+  // since what reads it wants the logarithm (heated)
+  float discHeat (float dist, float shadow, float last) {
+    float x = max(dist * SHADOW_RADII / (last * shadow), 49.0 / 36.0);
     return -0.75 * log2(x) + 0.25 * log2(1.0 - inversesqrt(x)) - log2(0.48787);
   }
 

@@ -130,7 +130,7 @@ Sources: light 2.7, 2.8; step 2.8.
 - **Target.** `discHeat(r, a)` read from a row of numbers the main thread works out when the spin changes,
   as `updateShadowShape` does its outline; one GLSL text for both callers (B6). Inside the last orbit the
   plunge's velocity for the shift. The disc's crossings by the Kerr ray in the composite's `TRACED_DISC`
-  program, its pass measured. Takes E5's last orbit.
+  program, its pass measured. Takes the spin's last orbit for the disc's tilt (`lastOrbit` in `kerr_orbit.ts`, `s_lastOrbit`).
 - **Done when.** A law of A2: the table's flux is 0 at the last stable orbit and at its most where the
   paper has it, within 1%, at spins 0, 0.5 and 0.9; on a still at spin 0.9 the disc's inner edge is at
   1.16 r_s.

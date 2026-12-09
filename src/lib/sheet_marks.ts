@@ -38,6 +38,7 @@ import type { SimulationSettings } from './simulation_presets'
 import type { GridSettings } from './space_grid'
 import { createLoopTrace, createMagnetoField, fillDipole, fillTwisted, traceLoop, type LoopTrace, type MagnetoField, type Magnetosphere } from './magnetosphere'
 import { jetLines, type JetField, type JetSpinPair } from './jet_table'
+import { spaceTurn } from './kerr_orbit'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // Points a line is drawn through, and the rows of the table the renderer uploads: a texel a point, its place
@@ -528,17 +529,18 @@ export function markPoint (table: Float32Array, row: number, share: number, out:
 // The drag's rate
 
 /**
- * The angle a second the scene's frame dragging carries matter round at `distance` from a hole whose shadow
- * is `shadow` across (the same unit, CSS pixels), for a spin and Frame Drag of 1, with the field's speed of
- * light `light` in that unit a second: the field step's law (spaceTurn in step_laws.ts), the turn of space
- * round a spinning mass, c r_s^2 / (2 r^3), Drag Falloff powers of the distance faster, held at the
- * Schwarzschild radius. A change to that law in the shader changes it here
+ * The angle a second the scene's frame dragging carries matter round at `distance` in the equator of a hole
+ * spinning at `spin` whose shadow is `shadow` across (the same unit, CSS pixels), for a Frame Drag of 1, with
+ * the field's speed of light `light` in that unit a second: the field step's law, Kerr's turn of space
+ * (spaceTurn in kerr_orbit.ts, which the step's GLSL twin of it mirrors), the turn by a far camera's clock of
+ * what has no angular momentum about the axis, Lense-Thirring's c r_s^2 spin / (2 r^3) far out, with Drag
+ * Falloff powers of the distance faster, held at the Schwarzschild radius as the step holds them (dragAt)
  */
-export function dragRate (distance: number, shadow: number, light: number, dragFalloff: number): number {
+export function dragRate (distance: number, shadow: number, light: number, dragFalloff: number, spin: number): number {
   if (!(distance > 0) || !(shadow > 0)) return 0
   const schwarzschild = shadow / SHADOW_RADII
   const held = Math.max(distance, schwarzschild)
-  return light * schwarzschild * schwarzschild / (2 * held * held * held) * Math.pow(shadow / held, dragFalloff)
+  return spaceTurn(distance / schwarzschild, 0, spin) * light / schwarzschild * Math.pow(shadow / held, dragFalloff)
 }
 
 /**
@@ -828,6 +830,8 @@ export interface MarksView {
   dragX: number
   dragY: number
   dragZ: number
+  // The spin the drag turns at Kerr's rate for
+  spin: number
   axisX: number
   axisY: number
   axisZ: number
@@ -858,7 +862,7 @@ export interface MarksView {
 
 export function createMarksView (): MarksView {
   return {
-    shadow: 0, light: 0, wellWidth: 1, dragX: 0, dragY: 0, dragZ: 0, axisX: 0, axisY: 0, axisZ: -1, spinning: false, body: 1, dt: 0,
+    shadow: 0, light: 0, wellWidth: 1, dragX: 0, dragY: 0, dragZ: 0, spin: 0, axisX: 0, axisY: 0, axisZ: -1, spinning: false, body: 1, dt: 0,
     fieldX: 0, fieldY: 0, fieldZ: -1, jet: null, jetLow: 0, jetHigh: 0, jetMix: 0, jetSlice: 0, gravitational: 1, jetShape: 1.7,
     magnetX: 0, magnetY: -1, magnetZ: 0, meridianX: 1, meridianY: 0, meridianZ: 0, starDepth: 0, resonance: 0, loopColor: createSceneColor(),
     magnetosphere: null
@@ -1012,7 +1016,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     readSceneColor(marks.ringColor, state.dragRingColor)
     const span = Math.min(Math.max(state.dragRingArc, 0), 1) * last / arcs
     for (let ring = 0; ring < count; ring++) {
-      const rate = dragRate(marks.ringAt[ring] * view.shadow, view.shadow, view.light, state.frameDragFalloff) * about * state.dragRingPace
+      const rate = dragRate(marks.ringAt[ring] * view.shadow, view.shadow, view.light, state.frameDragFalloff, view.spin) * about * state.dragRingPace
       marks.turned[ring] = (marks.turned[ring] + rate * view.dt) % (2 * Math.PI)
       // A ring's arcs are one draw, each a turn of the first. Each ring's arcs start a little further round
       // than the ring's inside it, so the heads do not line up

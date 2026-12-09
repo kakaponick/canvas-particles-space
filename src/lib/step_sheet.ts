@@ -268,7 +268,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole
     if (hasHole && s_heat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
-      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass), did.shift);
+      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, LAST_ORBIT), did.shift);
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
     // camera bluer and brighter, the side going away redder and dimmer

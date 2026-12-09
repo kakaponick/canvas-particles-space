@@ -55,14 +55,6 @@ export function bodyMass (planetAt: number, planetMass: number) {
 }
 
 /**
- * The radius of the sphere the field is taken at: the horizon's own (`sphere`, 0 with none), or the surface
- * of what stands there where that lies farther out, a planet's or a neutron star's own radius.
- */
-export function captureSphere (sphere: number, planetAt: number, starAt: number) {
-  return Math.max(sphere, planetAt, starAt)
-}
-
-/**
  * The circle on the picture the title's dust is taken at: Event Horizon of the shadow's radii, or the rim of
  * what stands there as it is seen, a planet's surface or a neutron star's rim.
  */

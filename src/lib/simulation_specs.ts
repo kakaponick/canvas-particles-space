@@ -459,13 +459,16 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 1, a cone; 2, a paraboloid: the shapes jets are measured between far out (M87's keeps 1.7)
     jetShape: spec('Jet Shape', 1, 2, 0.05, plain(2), 'Far jet\'s length as width^this; 1 = cone', { gate: ['magnet'] }),
     // Ends: 2, the disc's own: nearer, matter in orbit is made anew among the disc's inner rings (the last stable
-    // orbit is 1.15 radii); 60 000, precision: past it a float, the card's number, stops telling a jet's move
+    // orbit is 1.15 radii round a hole that does not spin, and 1.73 at the farthest, a disc going against Spin
+    // 0.998); 60 000, precision: past it a float, the card's number, stops telling a jet's move
     // in a 60 Hz frame from its place to a hundredth at the default size (JET_LENGTH_MOST)
     jetLength: curved(spec('Jet Length', 2, JET_LENGTH_MOST, 1, radii(0), 'Orbits and jets are made anew past this', { gate: ['fieldOrbit|orbitTidal'] }), 3),
     fieldOrbit: spec('Orbit Birth', 0, 1, 0.01, share(0), 'Share of particles born in orbit', { gate: ['gravityStrength', 'blackHoleSize'] }),
-    // Ends: 1, the shadow's edge, inside which no orbit holds; 1 100, where the picture stops: past the corner
-    // of a 16:9 frame at the smallest hole (1 020 radii at Size 0.1)
-    fieldOrbitRadius: curved(spec('Orbit Radius', 1, FRAME_REACH, 0.1, radii(1), 'Middle of the orbit band, in hole radii'), 3),
+    // Ends: 0.3, nature's: the first step of the slider's grid outside the last stable orbit of a disc going
+    // round with a hole of the top spin (Spin 0.998: 0.618 Schwarzschild radii, 0.24 radii; lastOrbit in
+    // kerr_orbit.ts), inside which no orbit holds; 1 100, where the picture stops: past the corner of a 16:9
+    // frame at the smallest hole (1 020 radii at Size 0.1)
+    fieldOrbitRadius: curved(spec('Orbit Radius', 0.3, FRAME_REACH, 0.1, radii(1), 'Middle of the orbit band, in hole radii'), 3),
     // Ends: 0, a ring; 1 100, as Orbit Radius's: past the frame's corner at the smallest hole (1 020 radii)
     fieldOrbitSpread: curved(spec('Orbit Spread', 0, FRAME_REACH, 0.1, radii(1), 'Width of the orbit band, in hole radii'), 3),
     fieldOrbitThick: spec('Orbit Thickness', 0, 1, 0.01, share(0), 'Height off the equator, share of radius', { gate: ['fieldOrbit'] }),
@@ -835,9 +838,11 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('orbiting-stars', {
     // Ends: 0, none; 128, frame time: the main thread steps every star each frame (MAX_ORBITERS)
     orbitCount: spoken(spec('Count', 0, MAX_ORBITERS, 1, count, 'Stars in orbit around the hole; 0 = none'), 'Orbiting Star Count'),
-    // Ends: 1.15, nature's: the last stable orbit (3 Schwarzschild radii), inside which no star circles; 1 100,
-    // the frame's reach
-    orbitSize: curved(spec('Orbit Size', 1.15, FRAME_REACH, 0.05, radii(1), 'Mean orbit radius, in hole radii', { gate: ['orbitCount'] }), 3),
+    // Ends: 0.25, nature's: the first step of the slider's grid outside the last stable orbit of a star going
+    // round with a hole of the top spin (Spin 0.998: 0.618 Schwarzschild radii, 0.24 radii; 1.15 radii, 3
+    // Schwarzschild radii, round a hole that does not spin), inside which no star circles; 1 100, the frame's
+    // reach
+    orbitSize: curved(spec('Orbit Size', 0.25, FRAME_REACH, 0.05, radii(1), 'Mean orbit radius, in hole radii', { gate: ['orbitCount'] }), 3),
     // Ends: 0, circles; 0.99, nature's: a bound orbit's eccentricity is under one, and at one the orbit is a
     // parabola that never comes back
     orbitEccentricity: spec('Eccentricity', 0, 0.99, 0.01, plain(2), '0 = circles · higher: longer ellipses', { gate: ['orbitCount'] }),
@@ -865,9 +870,11 @@ export const SIMULATION_SETTING_SPECS = {
     orbitTiltSky: spoken(spec('Tilt Spread', 0, 1, 0.01, share(0), '0 = even in angle · 1 = as the sky gives', { gate: ['orbitCount'] }), 'Orbit Tilt Spread'),
     orbitNodeSpread: spoken(spec('Node Spread', 0, 360, 1, deg(0), 'Arc of the equator orbits tip about', { gate: ['orbitCount'] }), 'Orbit Node Spread'),
     orbitRetrograde: spoken(spec('Retrograde', 0, 1, 0.01, share(0), 'Share of stars going round the other way', { gate: ['orbitCount'] }), 'Orbit Retrograde'),
-    // Ends: 1.05, nature's: the nearest a horizon takes (LEAST_CAPTURE); 2 900, where the picture stops: past
-    // the widest orbit (Orbit Size's top, 2 860 Schwarzschild radii) every orbit is held off
-    orbitClosest: curved(spoken(spec('Closest Pass', 1.05, 2900, 0.05, rs(2), 'Nearest a new orbit dips; shadow 2.6 rs', { gate: ['orbitCount'] }), 'Orbit Closest Pass'), 4),
+    // Ends: 0.55, nature's: the nearest a horizon takes (LEAST_CAPTURE of it, noReturn in units.ts), that of
+    // the top spin (Spin 0.998: 0.558 Schwarzschild radii; 1.05 round a hole that does not spin), on the
+    // slider's grid; 2 900, where the picture stops: past the widest orbit (Orbit Size's top, 2 860
+    // Schwarzschild radii) every orbit is held off
+    orbitClosest: curved(spoken(spec('Closest Pass', 0.55, 2900, 0.05, rs(2), 'Nearest a new orbit dips; shadow 2.6 rs', { gate: ['orbitCount'] }), 'Orbit Closest Pass'), 4),
     // Ends: 0, its own range: a distance's least, and like every radius inside the horizon it replaces every
     // star at once; 11 000, where the picture stops: past the widest orbit's far turning point (Orbit Size's
     // top at its spread and eccentricity, 10 900) no star is replaced

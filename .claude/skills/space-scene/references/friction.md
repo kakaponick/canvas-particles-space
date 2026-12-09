@@ -517,6 +517,26 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   Still missing: the reader reading a struct, so the space loop's own motion can be held the same way.
 - Where: `scripts/mirrors/glsl_run.mjs`, `scripts/laws/sheet_matter.mjs`.
 
+### A law of a path held against the geodesic at a time the path never reached (2026-12-09)
+- Wanted / got: the stars' Kerr leapfrog against the geodesic followed directly, after three turns of
+  proper time, in two substep lengths, to show its second order; the gap did not shrink with the substep
+  (7e-4 at 0.12, 0.06 and 0.03 r_s / c), which read as a first-order law, or a wrong one.
+- Cause: the star was flown `Math.round(tauEnd / step)` substeps, a time up to half a substep off tauEnd,
+  and the geodesic was read at tauEnd itself: the gap was the star's speed times that rounding.
+- Now: read the path followed directly at the time the stepped body has flown (frames times step), as
+  `scripts/laws/kerr_matter.mjs` does; then the gap falls fourfold a halving (2.2e-3 to 5.4e-4).
+- Where: `scripts/laws/kerr_matter.mjs`, "follows the geodesic followed directly".
+
+### A package landed mid-task on the same functions of the step (2026-12-09)
+- Wanted / got: Kerr's law in `step_laws.ts` and `step_space.ts`; master meanwhile took the jets' field
+  (d5833a0), which moved `spaceTurn` and `boundTo` into a text the gas's census shares, deleted
+  `step_magnet.ts` and put a block of its own into the loop, and the rebase stopped on four files.
+- Cause: several agents change the step's parts at once; a worktree rebased only at the end meets them all
+  in one conflict.
+- Now: `git log --oneline <base>..master -- src/lib/step_*.ts` at each stage of a change to the step, and a
+  WIP commit rebased as soon as one lands, while the conflict is a few hunks.
+- Where: `src/lib/step_laws.ts` (`HOLE_GLSL`), `src/lib/step_space.ts`.
+
 ### Stills drawn while the screen had refused the film (2026-12-09)
 - Wanted / got: a prototype of the jets' field put on the operator's screen, then four stills of it; the
   screen refused it (the worktree was behind master) and the stills were drawn all the same, before the

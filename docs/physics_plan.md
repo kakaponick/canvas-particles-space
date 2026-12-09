@@ -120,6 +120,12 @@ its date, by whoever receives it.
   away keeps its whole past, two falls from rest, nature's law, however long it runs; no past is cut. At
   Pull Falloff 2 (Newton's, the default) that is seconds; past 4 it grows to minutes, days and years. E13
   brings it to seconds at every Pull Falloff without leaving the law.
+- 09.12.2026: E5 is taken up, by the operator's standing word, as recommended: matter round a spinning hole
+  moves by the Kerr geodesic itself, the field's step and the orbiting stars alike, which E5 left to choose
+  against a potential that keeps its orbits (the choice and its reasons in `docs/scene.md`, "A step is a half
+  kick, the move and a half kick"). Done the same day with B3, which it took first, and B2; F7 no longer
+  waits for it. The matter on the sheet keeps Schwarzschild's law until a word on the simplification Kerr's
+  would bring there (its section in `docs/scene.md`, "Particles on the sheet").
 
 ## Order
 
@@ -135,8 +141,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 |---|---|---|---|
 | **`b_errors.md`** | | | |
 | B1 | The second hole's ring on the picture, under the default lens | D2 | `scene.ts`, `lens_trace.ts` |
-| B2 | A planet's surface is the main body's alone | A2 | `scene.ts`, `orbiters.ts` |
-| B3 | Event Horizon is one unit in every loop | A1 | `scene.ts`, `flows.ts` |
 | B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | **`c_registry.md`** | | | |
@@ -152,7 +156,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |
-| E5 | The spin, for matter | the operator's word (below), A2, B3 | `orbiters.ts`, `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |
 | E7 | A star is torn where its size and mass say | A2, A4 | `orbiters.ts`, `field_step.ts` |
 | E8 | The pair loses what it radiates | | `companion.ts` |
@@ -168,7 +171,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F4 | Light takes time, where it is free | D1 | `flows.ts`, `disc_glsl.ts` |
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
 | F6 | A wave moves the picture across its path | D1 | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
-| F7 | A disc's heat is Novikov and Thorne's | A2, B6, E5 | `disc_glsl.ts`, `disc_trace.ts` |
+| F7 | A disc's heat is Novikov and Thorne's | A2, B6 | `disc_glsl.ts`, `disc_trace.ts` |
 | F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | **`g_structure.md`** | | | |

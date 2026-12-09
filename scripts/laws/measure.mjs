@@ -235,6 +235,50 @@ export default function measure ({ law }, m) {
     t.above('a pass that leaves: its energy', stars[4].energy, 0)
   })
 
+  law('Round a spinning hole a star\'s measure is Kerr\'s: the turning points, the energy and the angular momentum of the orbit it was laid on', t => {
+    const { orbitHeld, orbitMotion } = m.kerr_orbit
+    const SPIN = 0.9
+    // The spin as scene.ts hands it to the stars, (spinRight, -spinUp, -spinToward): about z here
+    const step = stepOf()
+    step.spinRight = 0
+    step.spinUp = 0
+    step.spinToward = -SPIN
+    const orbiters = createOrbiters(createRandom(1))
+    const put = (i, place, velocity) => {
+      ;[orbiters.x[i], orbiters.y[i], orbiters.z[i]] = place
+      ;[orbiters.vx[i], orbiters.vy[i], orbiters.vz[i]] = velocity
+    }
+    // An orbit between 6 and 12 r_s whose angular momentum leans 40 degrees from the spin's axis, met in the
+    // equator on its way out at 9; a spherical orbit at 8 r_s leaning 120 degrees, against the spin; Kerr's
+    // constants laid by orbitHeld from Schwarzschild's orbit of the same turning points
+    const orbits = [{ near: 6, far: 12, lean: 40, at: 9 }, { near: 8, far: 8, lean: 120, at: 8 }]
+    const helds = orbits.map(({ near, far, lean, at }, i) => {
+      const momentumSq = near === far
+        ? 0.5 * near * near / (near - 1.5)
+        : (0.5 / near - 0.5 / far) / ((near - 1) / (2 * near ** 3) - (far - 1) / (2 * far ** 3))
+      const held = new Float64Array(4)
+      t.is(`an orbit between ${near} and ${far} r_s is laid`, orbitHeld(near, far, Math.cos(lean * Math.PI / 180), SPIN, momentumSq, held), true)
+      const motion = new Float64Array(3)
+      orbitMotion(at, 0, 0, 0, 0, 1, SPIN, held, 1, 1, motion)
+      put(i, [at, 0, 0], motion)
+      return held
+    })
+    // At rest 2 r_s out, inside every last stable orbit: it falls in from there
+    put(2, [0, 2, 0], [0, 0, 0])
+    orbiters.count = 3
+    const { stars } = measureScene(0, WIDTH, HEIGHT, step, createPair(), orbiters, 0, new Float32Array(0))
+    orbits.forEach(({ near, far }, i) => {
+      const [E, L, , Q] = helds[i]
+      const which = near === far ? `the spherical orbit at ${near} r_s` : `the orbit between ${near} and ${far} r_s`
+      t.within(`${which}: its energy (E^2 - 1) / 2, c^2`, stars[i].energy, 0.5 * (E * E - 1), 1e-12)
+      t.within(`${which}: its angular momentum sqrt(L^2 + Q), r_s c`, stars[i].momentum, Math.sqrt(L * L + Q), 1e-9)
+      t.within(`${which}: its nearest turning point, r_s`, stars[i].nearest, near, 1e-6)
+      t.within(`${which}: its farthest, r_s`, stars[i].farthest, far, 1e-6)
+    })
+    t.is('a fall from rest at 2 r_s: its nearest turning point', stars[2].nearest, null)
+    t.within('a fall from rest at 2 r_s: its farthest', stars[2].farthest, 2, 1e-9)
+  })
+
   law('The world is the shadow\'s radius, r_s and the one speed of light, and the pair is the pair\'s own numbers', t => {
     const pair = createPair()
     const alone = measureScene(12.5, WIDTH, HEIGHT, stepOf(), pair, createOrbiters(createRandom(1)), 77, new Float32Array(0))

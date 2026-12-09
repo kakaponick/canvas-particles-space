@@ -7,7 +7,7 @@
 import { createParticleField, createPaletteSampler, createStepSettings, setParticleCount, settleSteps, type SpawnSettings } from './particle_simulation'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
-import { bodyMass, captureCircle, captureSphere, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
+import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
 import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
 import { blackBodyLight } from './black_body'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
@@ -34,7 +34,8 @@ import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, kickOrbiters, stepOrbiters } from './orbiters'
 import { createPair, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, einsteinRing, shadowAngle } from './lens_trace'
-import { CRITICAL_IMPACT, LEAST_CAPTURE, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN } from './units'
+import { CRITICAL_IMPACT, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, noReturn } from './units'
+import { lastOrbit } from './kerr_orbit'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
@@ -1317,25 +1318,28 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.vanishX = settings.vanishX
     frame.vanishY = settings.vanishY
     settings.companionRadius = companionRadius
-    // What a hole takes: the surface of no return is the horizon's sphere, the shadow's radius over
-    // SHADOW_RADII, times Horizon, never smaller than LEAST_CAPTURE while there is one: what stands in front of
-    // the hole is seen against the shadow down to there, fading. A planet's surface takes what reaches it,
-    // and a neutron star's: the sphere of its own radius
-    const sphere = state.horizonScale > 0 ? Math.max(state.horizonScale, LEAST_CAPTURE) / SHADOW_RADII : 0
-    settings.companionCapture = companionRadius * sphere
+    // What a hole takes: its surface of no return (noReturn in units.ts), here in shadow radii: Event Horizon of
+    // its horizon's radius, which its spin draws in, never nearer than LEAST_CAPTURE of it while there is one,
+    // so what stands in front of the hole is seen against the shadow down to there, fading; or a planet's
+    // surface or a neutron star's, the sphere of its own radius, where that lies farther out
+    const mainTaken = noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII)
+    const secondTaken = noReturn(state.horizonScale, companionSpin)
+    settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII
     settings.holeRadius = horizon
-    settings.captureRadius = horizon * captureSphere(sphere, planetAt, starAt)
-    // The particles are dragged round by the spin the shadow is drawn for: the same vector, held to the
-    // fastest spin there is, times Frame Drag, about the axis as it stands in the scene
-    const dragShare = spin > 0 ? spin / Math.sqrt(across * across + spinToward * spinToward) * state.frameDrag : 0
-    settings.spinRight = sceneRight * dragShare
-    settings.spinUp = sceneUp * dragShare
-    settings.spinToward = sceneToward * dragShare
-    // The second hole drags the particles round its own spin by the same law
-    const secondDrag = companionRadius > 0 ? state.frameDrag : 0
-    settings.companionSpinRight = secondRight * secondDrag
-    settings.companionSpinUp = secondUp * secondDrag
-    settings.companionSpinToward = secondToward * secondDrag
+    settings.captureRadius = horizon * mainTaken / SHADOW_RADII
+    // Matter moves round the spin the shadow is drawn for by Kerr's law: the same vector, held to the fastest
+    // spin there is, about the axis as it stands in the scene; Frame Drag multiplies its turn of space
+    const spinShare = spin > 0 ? spin / Math.sqrt(across * across + spinToward * spinToward) : 0
+    settings.spinRight = sceneRight * spinShare
+    settings.spinUp = sceneUp * spinShare
+    settings.spinToward = sceneToward * spinShare
+    settings.frameDrag = state.frameDrag
+    // The second hole moves matter round its own spin by the same law
+    const secondLength = Math.hypot(secondRight, secondUp, secondToward)
+    const secondShare = companionSpin > 0 ? companionSpin / secondLength : 0
+    settings.companionSpinRight = secondRight * secondShare
+    settings.companionSpinUp = secondUp * secondShare
+    settings.companionSpinToward = secondToward * secondShare
     // With the feed off the simulation stops collecting light, and old light does not return later
     const ringFed = state.ringEnabled && state.ringFeedEnabled
     if (ringWasFed && !ringFed) {
@@ -1412,6 +1416,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       jet.shape = state.jetShape
     }
     settings.jetLength = state.jetLength
+    // The last stable orbit of a disc round each hole (lastOrbit in kerr_orbit.ts), the inner edge of its heat:
+    // of an orbit about the swirl's axis going the way Orbital Force turns, whose tilt from the spin's axis is
+    // the spin's share along the swirl, as a cosine
+    const orbitSense = state.orbitalStrength < 0 ? -1 : 1
+    settings.lastOrbit = lastOrbit(spin, spinAlongSwirl * orbitSense)
+    const secondAlongSwirl = secondLength > 0 ? (secondRight * settings.swirlX - secondUp * settings.swirlY - secondToward * settings.swirlZ) / secondLength : 0
+    settings.companionLastOrbit = lastOrbit(companionSpin, secondAlongSwirl * orbitSense)
     // The equator faces the way the swirl turns about: down the line of flight while the hole stands still,
     // the spin's axis as far as the swirl follows it. Its two directions are the scene's x and y carried
     // there by the shortest turn, so a plane that does not tilt keeps its places
@@ -1870,24 +1881,25 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.flareSpread = state.ringStarSpread
       orbitTuning.flareSides = state.ringStarSides
       orbitTuning.tidal = state.orbitTidal
-      // They feel the spin about its axis as it stands in the scene (x right, y down, z away) and are born
-      // near the equator. They are taken at the horizon's sphere, Event Horizon of the main hole's
-      // Schwarzschild radii, or at a planet's surface or a neutron star's, pulled by the mass of what stands
-      // there (a planet's own), and move by Far Clock of a far camera's clock. The
+      // They move by Kerr's law round the spin the field feels, about its axis as it stands in the scene (x
+      // right, y down, z away), and are born near the equator. They are taken at the surface of no return
+      // the field is taken at (noReturn in units.ts), pulled by the mass of what stands there (a planet's
+      // own), and move by Far Clock of a far camera's clock. The
       // second hole pulls them from where it stands off the main one, in their unit, the Schwarzschild
       // radius of the main hole as it has grown, at its full size as they are; its mass is what the main
-      // one has not taken of it yet, so the two weigh the same together all the way into one
+      // one has not taken of it yet, so the two weigh the same together all the way into one. It takes them
+      // at its own surface of no return, which no planet in the main hole's stead moves
       const starUnit = SHADOW_RADII / pair.growth
       // A change of the flight pushes them as it pushes the field, in their own speed of light, scene units
       // per 60 Hz frame at the hole's depth
       kickOrbiters(orbiters, speed, lightStep * settings.holeDepth / settings.focal)
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
-        shadowRadius, Math.max(state.horizonScale, planetAt * SHADOW_RADII, starAt * SHADOW_RADII), massShare, sceneRight, -sceneUp, -sceneToward, equator, shortSide,
+        shadowRadius, mainTaken, massShare, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, shortSide,
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
         state.gravityFarClock, state.gravityRedshift, pair.companion * (1 - pair.merged) / pair.growth,
         (companionSceneX - mainSceneX) * starUnit, (companionSceneY - mainSceneY) * starUnit, (companionSceneZ - mainSceneZ) * starUnit,
-        pair.companion / pair.growth, (1 + pair.companion) * state.companionClosest * starUnit
+        pair.companion / pair.growth, (1 + pair.companion) * state.companionClosest * starUnit, secondTaken
       )
       // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
       if (orbiters.torn && state.orbitTidalShare > 0) {
@@ -2006,9 +2018,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         flow.plane[7] = equator[3] * offX + equator[4] * offY + equator[5] * offZ
         flow.plane[11] = equator[6] * offX + equator[7] * offY + equator[8] * offZ
       }
-      // Matter that ends inside the main hole's horizon lights its ring, by Ring Feed as much as the field's
-      // would: a particle a life, each leaving what a captured particle leaves, unevenly by Ring Flicker
-      if (ringFed && frame.updateScene && around <= -1 && flow.brightness > 0 && state[keys.to] * ownUnit < state.horizonScale * flowUnit) {
+      // Matter that ends inside the main hole's surface of no return, the one the field is taken at, lights its
+      // ring, by Ring Feed as much as the field's would: a particle a life, each leaving what a captured
+      // particle leaves, unevenly by Ring Flicker
+      if (ringFed && frame.updateScene && around <= -1 && flow.brightness > 0 && state[keys.to] * ownUnit < settings.captureRadius) {
         feedRing(
           ringEnergy, flow.count / Math.max(life, 0.01) * dt * state.ringFeedCapture * Math.min(flow.brightness, 1) * Math.max(state.flowRingFeed, 0),
           state.flowRingFlicker
@@ -2737,9 +2750,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       marksView.shadow = horizon
       marksView.light = Math.sqrt(Math.max(gravity, 0)) * LIGHT_SPEED * shortSide
       marksView.wellWidth = wellWidth
-      marksView.dragX = sceneRight * dragShare
-      marksView.dragY = -sceneUp * dragShare
-      marksView.dragZ = -sceneToward * dragShare
+      // The drag: the spin's axis times Frame Drag, and the spin the rings turn at Kerr's rate for
+      const dragAxis = spin > 0 ? state.frameDrag / spinLength : 0
+      marksView.dragX = sceneRight * dragAxis
+      marksView.dragY = -sceneUp * dragAxis
+      marksView.dragZ = -sceneToward * dragAxis
+      marksView.spin = spin
       // The axis the spin turns about, or Spin Tilt and Spin Axis while there is none
       marksView.spinning = spinLength > 0
       if (spinLength > 0) {

@@ -246,6 +246,23 @@ export function mirrorRows (m) {
     { spotInside: 1, spotOutside: 0, spotHeat: 0 },
     { spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), spotHeat: 81 }
   ].flatMap(spot => fromPole.flatMap(c => (c > 0 ? [c, -c] : [c]).map(signed => ({ c: signed, chi, twist, ...spot }))))))
+  const kerr = m.kerr_orbit
+  const { horizonRadius } = m.units
+  // Bodies round a spinning hole for Kerr's rows: places from near the pole of the fastest spin's horizon out to
+  // twenty r_s, moving every way, about the scene's z and a tilted axis, at half the fastest spin and the
+  // fastest; each with its constants as kerrHeld gives them, which kerrPull, kerrTurn and kerrClock are handed
+  const held = new Float64Array(4)
+  const shares = new Float64Array(3)
+  const pair = new Float64Array(2)
+  const KERR_BODIES = each({
+    place: [[3, 0, 0], [0, 4, 1.5], [-1.1, 0.8, 0.9], [10, -20, 7], [0.2, 0.1, 1.4]],
+    w: [[0, 0.4, 0], [0.1, -0.3, 0.2], [-0.5, 0.1, 0.05]],
+    axis: [[0, 0, 1], [0.6, 0, 0.8]],
+    spin: [0.5, 0.998]
+  }).map(({ place: [x, y, z], w: [wx, wy, wz], axis: [ax, ay, az], spin }) => {
+    kerr.kerrHeld(x, y, z, wx, wy, wz, ax, ay, az, spin, held)
+    return { x, y, z, wx, wy, wz, ax, ay, az, spin, e: held[0], l: held[1], k: held[2], q: held[3] }
+  })
   return [
     {
       name: 'jetHolds',
@@ -424,9 +441,10 @@ export function mirrorRows (m) {
       law: 'how hot a thin disc\'s gas is at a distance from the hole, in doublings of its hottest',
       sides: [
         // The composite's takes Schwarzschild radii; the step's a distance beside the shadow's radius, in
-        // any unit, which is SHADOW_RADII of them
+        // any unit, which is SHADOW_RADII of them, and the disc's last stable orbit, 3 r_s round a hole that does
+        // not spin, which the composite's traced disc keeps (F7 gives it the spin's)
         glsl('composite with the traced disc', 'discHeat', { gives: ['discHeat(r)'] }),
-        glsl('step', 'discHeat', { gives: [`discHeat(r * shadow, ${SHADOW_RADII} * shadow)`] })
+        glsl('step', 'discHeat', { gives: [`discHeat(r * shadow, ${SHADOW_RADII} * shadow, 3.0)`] })
       ],
       inputs: each({ r: [1.2, 3, 4, 4.0833, 4.5, 6, 10, 30, 100, 1000], shadow: [1, 36] }),
       // Doublings: two shaders on one card part by the last digit of a float alone
@@ -593,6 +611,110 @@ export function mirrorRows (m) {
       // inputs). A photon read there stands that much off, a ten-thousandth of a radius; a constant of the
       // clock changed on one side moves a sample by a tick, a quarter radius, or more
       tolerance: 0.001
+    },
+    {
+      name: 'kerrHorizon',
+      law: 'the horizon of a hole that spins, M (1 + sqrt(1 - chi^2)), in Schwarzschild radii, which the surface of no return is Event Horizon of',
+      sides: [
+        glsl('step', 'kerrHorizon', { gives: ['kerrHorizon(spin)'] }),
+        ts('units.ts', 'horizonRadius', ({ spin }) => [horizonRadius(spin)])
+      ],
+      inputs: each({ spin: [0, 0.1, 0.5, 0.9, 0.99, 0.998] }),
+      // Half a Schwarzschild radius to one: a float's last digits
+      tolerance: 0.000001
+    },
+    {
+      name: 'spaceTurn',
+      law: 'how fast space turns round a spinning hole, Kerr\'s omega = 2 G M a r / A, a far camera\'s radians a Schwarzschild radius\'s light time',
+      sides: [
+        glsl('step', 'spaceTurn', { gives: ['spaceTurn(r, cosTheta, spin)'] }),
+        ts('kerr_orbit.ts', 'spaceTurn', ({ r, cosTheta, spin }) => [kerr.spaceTurn(r, cosTheta, spin)])
+      ],
+      // From inside the horizon of the fastest spin (which the scene takes before it gets there) out to a hundred
+      // r_s, in the equator, halfway up and near the axis
+      inputs: each({ r: [0.6, 1, 1.5, 3, 10, 100], cosTheta: [0, 0.5, 0.95], spin: [0.1, 0.9, 0.998] }),
+      // Up to 0.5 rad / (r_s / c) at the horizon: a float's last digits of A's fourth powers
+      tolerance: 0.000002
+    },
+    {
+      name: 'kerrHeld',
+      law: 'a body\'s constants round a spinning hole: its energy E, its angular momentum about the axis L and Carter\'s K and Q, from its place and its w',
+      sides: [
+        glsl('step', 'kerrHeld', { run: 'vec4 held = kerrHeld(vec3(x, y, z), vec3(wx, wy, wz), vec3(ax, ay, az), spin);', gives: ['held.x', 'held.y', 'held.z', 'held.w'] }),
+        ts('kerr_orbit.ts', 'kerrHeld', ({ x, y, z, wx, wy, wz, ax, ay, az, spin }) => {
+          kerr.kerrHeld(x, y, z, wx, wy, wz, ax, ay, az, spin, held)
+          return [...held]
+        })
+      ],
+      inputs: KERR_BODIES,
+      // E near 1 and L, K and Q up to some 300: a float keeps them to a few millionths of themselves, and E
+      // is a root of D, whose terms of r^4 cancel to a part in ten thousand near the horizon
+      tolerance: 0.00002
+    },
+    {
+      name: 'kerrPull',
+      law: 'Kerr\'s pull on a body with its constants, as shares of Newton\'s: along the radius with the spin squared, along the radius changing sign with the spin, and along the axis',
+      sides: [
+        glsl('step', 'kerrPull', { run: 'vec3 pull = kerrPull(vec3(x, y, z), vec3(ax, ay, az), spin, vec4(e, l, k, q));', gives: ['pull.x', 'pull.y', 'pull.z'] }),
+        ts('kerr_orbit.ts', 'kerrPull', ({ x, y, z, ax, ay, az, spin, e, l, k, q }) => {
+          kerr.kerrPull(x, y, z, ax, ay, az, spin, [e, l, k, q], shares)
+          return [...shares]
+        })
+      ],
+      inputs: KERR_BODIES,
+      // Shares of order one, up to 3 K / r^2 some 30 near the horizon: a float's millionths of them
+      tolerance: 0.00002
+    },
+    {
+      name: 'kerrTurn',
+      law: 'how fast a spinning hole turns a body with its constants about its axis: the turn of space itself, and the rest of the hole\'s turn of its place',
+      sides: [
+        glsl('step', 'kerrTurn', { run: 'vec2 turn = kerrTurn(vec3(x, y, z), vec3(ax, ay, az), spin, vec4(e, l, k, q));', gives: ['turn.x', 'turn.y'] }),
+        ts('kerr_orbit.ts', 'kerrTurn', ({ x, y, z, ax, ay, az, spin, e, l, k, q }) => {
+          kerr.kerrTurn(x, y, z, ax, ay, az, spin, [e, l, k, q], pair)
+          return [...pair]
+        })
+      ],
+      inputs: KERR_BODIES,
+      // Radians a light time, up to some 2 near the horizon of the fastest spin, where Delta in the divisor is
+      // a difference of r^2 and r: a float keeps it to a few parts in a million
+      tolerance: 0.00005
+    },
+    {
+      name: 'kerrClock',
+      law: 'the pace of a body\'s own clock round a spinning hole, against a far camera\'s and against its time s',
+      sides: [
+        glsl('step', 'kerrClock', { run: 'vec2 clocks = kerrClock(vec3(x, y, z), vec3(ax, ay, az), spin, vec4(e, l, k, q));', gives: ['clocks.x', 'clocks.y'] }),
+        ts('kerr_orbit.ts', 'kerrClock', ({ x, y, z, ax, ay, az, spin, e, l, k, q }) => {
+          kerr.kerrClock(x, y, z, ax, ay, az, spin, [e, l, k, q], pair)
+          return [...pair]
+        })
+      ],
+      inputs: KERR_BODIES,
+      // Shares of one: a float's millionths, a few of them where A E - 2 G M a r L cancels near the horizon
+      tolerance: 0.00002
+    },
+    {
+      name: 'kerrLapse',
+      law: 'the square of the rate of a clock that does not turn against space round a spinning hole, against a far camera\'s, which light climbs out of the well by',
+      sides: [
+        glsl('step', 'kerrLapse', { gives: ['kerrLapse(r, cosTheta, spin)'] }),
+        ts('kerr_orbit.ts', 'kerrLapse', ({ r, cosTheta, spin }) => [kerr.kerrLapse(r, cosTheta, spin)])
+      ],
+      inputs: each({ r: [0.5, 0.75, 1, 1.5, 3, 10, 100], cosTheta: [0, 0.5, 0.95], spin: [0.1, 0.9, 0.998] }),
+      tolerance: 0.000002
+    },
+    {
+      name: 'kerrCircle',
+      law: 'the speed round the hole of a circular orbit in a spinning hole\'s equator, going with it or against it, which matter born in orbit starts its search from',
+      sides: [
+        glsl('step', 'kerrCircle', { gives: ['kerrCircle(r, spin)'] }),
+        ts('kerr_orbit.ts', 'circleSpeed', ({ r, spin }) => [kerr.circleSpeed(r, spin)])
+      ],
+      // Inside the photon orbit, where it holds one a tenth of the way out, to a thousand r_s; against the spin too
+      inputs: each({ r: [0.6, 0.62, 1, 1.5, 2, 3, 10, 1000], spin: [-0.998, -0.5, 0, 0.5, 0.9, 0.998] }),
+      // Speeds up to some 1.5 of light's: a float's last digits, and pow's
+      tolerance: 0.000005
     }
   ]
 }

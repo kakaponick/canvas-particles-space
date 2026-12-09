@@ -7,7 +7,8 @@
 //
 // Lengths round the hole are in Schwarzschild radii of the main hole and speeds in the speed of light, the
 // orbiting stars' own unit (orbiters.ts), so G M is a half; `world` says how many CSS pixels each is.
-import { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } from './units'
+import { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, horizonRadius } from './units'
+import { kerrHeld } from './kerr_orbit'
 import type { StepSettings } from './particle_simulation'
 import type { Orbiters } from './orbiters'
 import type { Pair } from './companion'
@@ -29,6 +30,13 @@ const HALVINGS = 64
 const TOUCHING = 1e-9
 // The brackets tried for the turning point farthest out, each twice as far as the one before
 const DOUBLINGS = 200
+// Round a spinning hole a turning point is looked for in steps of this share of the distance, inward to the
+// horizon and outward, before halvings close on it: a band of forbidden motion narrower than a step between
+// a star and its turning point would be stepped over, which no orbit Carter's radial sum gives a star has
+const KERR_STEP = 0.99
+// How far out a star's farthest turning point is looked for, in Schwarzschild radii: past the far end of the
+// widest orbit (Orbit Size's top at its spread and eccentricity, 10 900) a thousand times over
+const KERR_FARTHEST = 1e7
 
 export interface WorldMeasure {
   // The radius of the main hole's shadow as it stands (formed, grown by a merger) and its Schwarzschild
@@ -60,11 +68,13 @@ export interface StarMeasure {
   distance: number
   speed: number
   // Its energy and its angular momentum per mass round the main hole alone, in c^2 and in r_s c. The energy is
-  // the one its radial motion keeps, u_r^2 / 2 - GM / r + L^2 / (2 r^2) - GM L^2 / r^3, below 0 while it is bound
+  // the one its radial motion keeps, u_r^2 / 2 - GM / r + L^2 / (2 r^2) - GM L^2 / r^3, below 0 while it is
+  // bound; round a spinning hole (E^2 - 1) / 2 of Kerr's energy per mass E (kerrHeld in kerr_orbit.ts), and the
+  // angular momentum sqrt(L^2 + Q) of Kerr's L and Carter's Q, which are those at no spin
   energy: number
   momentum: number
-  // Where that energy turns its radial motion back, in Schwarzschild radii: null inward for a star that falls
-  // in, outward for one that leaves
+  // Where that energy turns its radial motion back, in Schwarzschild radii (round a spinning hole the zeros of
+  // Carter's radial sum): null inward for a star that falls in, outward for one that leaves
   nearest: number | null
   farthest: number | null
 }
@@ -184,8 +194,62 @@ function turningPoints (r: number, energy: number, momentumSq: number): [number 
   return [inside > 0 ? zeros[inside - 1] : null, inside < zeros.length ? zeros[inside] : null]
 }
 
-function measureStars (orbiters: Orbiters): StarMeasure[] {
+// Carter's radial sum round a hole spinning at `spin`, with G M a half: R = (E (r^2 + a^2) - a L)^2 - Delta
+// (r^2 + (L - a E)^2 + Q), a = spin / 2, Delta = r^2 - r + a^2. Its sign is a star's radial motion's and its
+// zeros are its turning points; at the horizon, where Delta is 0, it is never below 0
+function carterRadial (r: number, a: number, E: number, L: number, Q: number) {
+  const P = E * (r * r + a * a) - a * L
+  return P * P - (r * r - r + a * a) * (r * r + (L - a * E) * (L - a * E) + Q)
+}
+
+// The zero of carterRadial between `allowed`, where the motion is, and `forbidden`, where it is not. Rounding
+// may leave a star at a turning point a hair on its wrong side: halvings then close on its own place
+function kerrTurning (allowed: number, forbidden: number, a: number, E: number, L: number, Q: number) {
+  for (let i = 0; i < HALVINGS; i++) {
+    const middle = 0.5 * (allowed + forbidden)
+    if (carterRadial(middle, a, E, L, Q) >= 0) allowed = middle
+    else forbidden = middle
+  }
+  return 0.5 * (allowed + forbidden)
+}
+
+// The turning points of a star at `r` round a hole spinning at `spin`, of Kerr's constants E, L and Q: the
+// zeros of carterRadial its radial motion runs between, nearest then farthest; null inward for a star nothing
+// turns back before the horizon, outward for one nothing turns back before KERR_FARTHEST
+function kerrTurningPoints (r: number, spin: number, E: number, L: number, Q: number): [number | null, number | null] {
+  const a = 0.5 * spin
+  const horizon = horizonRadius(spin)
+  let nearest: number | null = null
+  for (let above = r; above > horizon;) {
+    const below = Math.max(above * KERR_STEP, horizon)
+    if (carterRadial(below, a, E, L, Q) < 0) {
+      nearest = kerrTurning(above, below, a, E, L, Q)
+      break
+    }
+    above = below
+  }
+  let farthest: number | null = null
+  for (let inside = r; inside < KERR_FARTHEST;) {
+    const outside = inside / KERR_STEP
+    if (carterRadial(outside, a, E, L, Q) < 0) {
+      farthest = kerrTurning(inside, outside, a, E, L, Q)
+      break
+    }
+    inside = outside
+  }
+  return [nearest, farthest]
+}
+
+// The stars as the step moves them: round a spinning main hole by Kerr's law about its spin as the stars are
+// stepped (stepOrbiters, handed the step's spin as scene.ts hands it), and otherwise by the geodesic of a hole
+// that does not spin
+function measureStars (orbiters: Orbiters, step: StepSettings): StarMeasure[] {
   const stars: StarMeasure[] = []
+  const spin = Math.hypot(step.spinRight, step.spinUp, step.spinToward)
+  const ax = spin > 0 ? step.spinRight / spin : 0
+  const ay = spin > 0 ? -step.spinUp / spin : 0
+  const az = spin > 0 ? -step.spinToward / spin : 0
+  const held = new Float64Array(4)
   for (let i = 0; i < orbiters.count; i++) {
     const x = orbiters.x[i]
     const y = orbiters.y[i]
@@ -194,6 +258,13 @@ function measureStars (orbiters: Orbiters): StarMeasure[] {
     const vy = orbiters.vy[i]
     const vz = orbiters.vz[i]
     const distance = Math.hypot(x, y, z)
+    if (spin > 0 && distance > 0) {
+      kerrHeld(x, y, z, vx, vy, vz, ax, ay, az, spin, held)
+      const [E, L, , Q] = held
+      const [nearest, farthest] = kerrTurningPoints(distance, spin, E, L, Q)
+      stars.push({ distance, speed: Math.hypot(vx, vy, vz), energy: 0.5 * (E * E - 1), momentum: Math.sqrt(Math.max(L * L + Q, 0)), nearest, farthest })
+      continue
+    }
     const momentumSq = (y * vz - z * vy) ** 2 + (z * vx - x * vz) ** 2 + (x * vy - y * vx) ** 2
     const along = distance > 0 ? (x * vx + y * vy + z * vz) / distance : 0
     // The potential of orbiters.ts, with G M a half
@@ -287,7 +358,7 @@ export function measureScene (
     world,
     // A hole alone keeps the spin the last pair would have left, which is no spin of anything
     pair: { size: pair.companion, gap: pair.gap, phase: pair.phase, omega: pair.omega, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
-    stars: measureStars(orbiters),
+    stars: measureStars(orbiters, step),
     field: measureField(step, world, steps, records, from, to)
   }
 }

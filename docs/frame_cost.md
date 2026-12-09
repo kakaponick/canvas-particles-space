@@ -1167,3 +1167,61 @@ node scripts/step_pair.mjs same <master's text, 904c171 and ba27e28> --set '{}' 
 node scripts/step_pair.mjs same <the fall's text, the push in each loop> --set '{"numParticles":24000}' --set '{"numParticles":24000,"gridRide":0.5,"blackHoleSpin":0.9,"then":{"baseSpeed":3}}' --set '{"numParticles":24000,"fieldOrbit":1,"fieldCollisions":4,"then":{"baseSpeed":3}}' --set '{"numParticles":24000,"gravityInertia":0.5,"then":{"baseSpeed":0}}' --set '{"numParticles":24000,"gravityInertia":0,"then":{"baseSpeed":3}}'
 node scripts/step_pair.mjs compile <d5833a0's text> <904c171's> <904c171's, no push on the sheet> <904c171's, sheetKick without flightKick> --rounds 6
 ```
+
+## Kerr's law for matter (2026-12-09)
+
+Matter round a spinning hole moves by Kerr's geodesic (E5). A piece of the step that a spinning hole opens
+hands the particle its constants (`kerrHeld`), Kerr's pull at both of its kicks, the one that closes it with
+the constants it opened with and the one that opens the next with the new ones (`kerrPull` through
+`spunPull`), the turn of its place at both ends (`kerrTurn`) and its clock (`kerrClock`), where master's
+took Schwarzschild's term once a piece, Lense-Thirring's turn to first order and `ownClock`; the piece is
+bounded by the speed the turn of space carries it at too. Matter born in orbit solves Kerr's circle through
+its place in four rounds of the secant (`orbitSpeed`), and its heat and its bound read Kerr's last stable
+orbit and energy (`s_lastOrbit`, `boundTo`). The text grew from 2 502 lines to 2 749 (140 154 characters to
+156 180) and `u_step` from 30 vec4 to 31. The card was the machine's integrated one (AMD Radeon, Chrome on
+ANGLE's D3D11), whose clock answers no query: `step_pair.mjs same` timed each text by the page's clock on the
+records this build's step wrote, against master's text (`9b5e89d`, whose step is `904c171`'s) given this
+build's block of `u_step`, while the operator's screen ran the lab film's two scenes of 60 000 particles on the
+same card and other agents' checks took their turns between the runs.
+
+| The step, ms a step by the page's clock, median (least–most) | Master's text | This build | This build of master's |
+|---|---|---|---|
+| The defaults (no spin), 24 000 particles, 123 steps | 7.3 (2.8–804.0) | 7.7 (2.6–67.8) | 1.055 |
+| The same, 308 steps | 3.8 (2.6–399.3) | 3.9 (2.5–416.7) | 1.026 |
+| The flight round Spin 0.99, 24 000, 120 steps | 3.7 (2.4–13.7) | 5.4 (2.7–9.8) | 1.459 |
+| The same, 301 steps | 9.3 (3.8–163.4) | 9.8 (3.9–189.0) | 1.054 |
+| A disc born 2 to 4 radii out round Spin 0.9, no Viscosity, 24 000, 125 steps | 2.6 (2.3–10.4) | 2.6 (2.2–4.2) | 1.000 |
+| The same at 200 000, 120 steps | 16.1 (13.9–24.3) | 16.3 (15.2–63.9) | 1.012 |
+| A disc born 0.2 to 3.0 radii out round Spin 0.9, 24 000, 123 steps | 3.9 (2.3–7.5) | 4.6 (2.8–8.1) | 1.179 |
+| The same at 200 000, 120 steps | 25.15 (14.8–56.7) | 41.7 (17.3–156.5) | 1.658 |
+
+- **With no spin the step is master's**: the same bytes, 170.0 M floats in 308 steps, in 1.026 of its time.
+- **Round a spinning hole a piece's arithmetic costs nothing the card tells**: a disc both laws hold alike,
+  born outside every last stable orbit, in 1.000 of master's step at 24 000 and 1.012 at 200 000, and the
+  flight round Spin 0.99, which the Kerr preset flies, in 1.054 over 301 steps. Its first run, 1.459 over 120
+  steps, stood beside other agents' checks (their least steps 2.7 and 2.4 ms). A piece takes a set of
+  constants, two pulls, two turns and a clock where master's took one pull, and the step's work is still the
+  record read and written.
+- **A disc Kerr's law holds closer in costs what its matter does there**: born 0.2 to 3.0 radii out round
+  Spin 0.9, the band between Kerr's last stable orbit (1.16 r_s) and 3 r_s keeps its matter where master's
+  pull drops it into the hole, and a particle there takes up to FIELD_STEPS pieces a frame, each a tenth of
+  its distance (FIELD_PIECE): 1.179 of master's step at 24 000 and 1.658 at 200 000, where the card is full.
+- **The cold compile** is longer in every round, three of each text in turn (`step_pair.mjs compile`):
+  master's 6.9 to 12.2 s (median 12.2), this one 16.8 to 26.5 s (median 23.0). The card's compiler writes
+  Kerr's functions out again at each of their calls, in both holes' loops, at both kicks and in the four
+  rounds of the birth's secant. `lab.mjs shaders` built this step in 23.6 s beside the composite's 18.7 s,
+  where master's, in a run of its own on a busier card, took 31.6 s beside 38.0 s: 0.83 of the composite's
+  then and 1.26 now, so the step is now the longest of the programs a first frame waits for, by some 5 s
+  here. The step of the newborn's past, which nothing waits for: master's 52.4 to 81.6 s (median 53.2), this
+  one 84.2 to 95.9 s (median 84.2). Its driver warns of a division by zero and an imaginary square root on
+  master as here, in code its constants fold.
+
+```
+node scripts/step_pair.mjs same <master's text, this block of u_step> --set '{}' --set '{"blackHoleSpin":0.99}' --set '{"numParticles":24000,"blackHoleSpin":0.9,"fieldOrbit":1,"fieldOrbitRadius":1.6,"fieldOrbitSpread":2.8,"fieldOrbitThick":0.03,"fieldOrbitScatter":0.01,"spinTilt":90,"orbitalSpinFollowCurve":0,"baseSpeed":0,"jetLength":30}' --set '<the same at 200 000>'
+node scripts/step_pair.mjs same <master's text, this block of u_step> --set '<the disc at fieldOrbitRadius 3, fieldOrbitSpread 2, fieldViscosity 0, 24 000>' --set '<the same at 200 000>'
+node scripts/step_pair.mjs same <master's text, this block of u_step> --set '{}' --steps 300
+node scripts/step_pair.mjs same <master's text, this block of u_step> --set '{"blackHoleSpin":0.99}' --steps 300
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
+node scripts/step_pair.mjs compile <master's text of the past> <this text of the past> --rounds 3
+node scripts/lab.mjs shaders   (here and in a worktree of master)
+```
