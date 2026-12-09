@@ -5,7 +5,7 @@
 // lines are the proof, and both go into the commit message. scripts/shader_hash.mjs is its other half: the
 // text of the shaders those commands run.
 //
-//   node scripts/gl_calls.mjs                    a line for each scene, then one for all of them
+//   node scripts/gl_calls.mjs                    a line for each scene as it ends, then one for all of them
 //   node scripts/gl_calls.mjs --dump <file>      also writes every call, to compare two builds
 //   node scripts/gl_calls.mjs --against <file>   compares with a dump: each scene, and where the first
 //                                                call that differs stands
@@ -38,10 +38,21 @@
 // of its sources apart). A name looked up that no shader of its program declares gets no location, as on a
 // card, and is listed.
 //
+// No call is kept. Each is hashed and counted as the scene makes it; --dump writes it then, and --against
+// reads its twin from the dump then. So the census holds as little over a newborn's past of millions of
+// steps, a draw or more each, as over none: keeping the calls filled Node's heap. A dump is JSON with a call
+// to a line, which --against reads a line at a time; one written on a single line, as this script once wrote
+// it, is read whole. Each scene's time goes to stderr as it ends, and a scene still running after half a
+// minute says so there, with how much of the newborn's past is left.
+//
+// The newborn's past is bounded as the frames and the particles are: a scene carries it for PAST_MOST steps
+// at most, and where it is cut, a line among the calls gives its whole span, so a change to the span still
+// changes the scene's line. Every past shorter than that runs whole, as on the page.
+//
 // What it does not tell: whether a shader compiles, what a pass costs, what the picture is. Constants are
 // numbers of the stand-in's own but for the two the code adds to (TEXTURE0, COLOR_ATTACHMENT0).
 // scripts/laws/stand_in.mjs is the stand-in a law reads through: it answers and keeps nothing, for what
-// `advance` hands the renderer. This one keeps what the renderer hands the card.
+// `advance` hands the renderer. This one hashes what the renderer hands the card.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -68,12 +79,27 @@ if (args.length > 0) {
   console.error('node scripts/gl_calls.mjs [--dump <file>] [--against <file>] [--tree <dir>] [--rows] [--sources <dir>] [--seen <dir> ...]')
   process.exit(1)
 }
+if (dumpTo && against && path.resolve(dumpTo) === path.resolve(against)) {
+  console.error(`--dump and --against name one file, ${against}: it would be written while it is read`)
+  process.exit(1)
+}
 
 // The steps a scene is taken through, and the particles of every scene but the defaults': enough for
 // every pass to draw, few enough for a second's run
 const FRAMES = 5
 const FEW = 3000
 const SEED = 20261208
+// The most steps of a newborn's past a scene carries. The scene carries its newborn through all of their fall
+// from the field's far end (settleSteps in particle_simulation.ts), one draw or more a step, and the scene's
+// own loop makes those calls: once the sliders' ends moved (65a1f3e), the sweeps at a half of every range and
+// above stood in pasts of 6e10 to 3.5e20 steps, which the stand-in takes about 24 000 a second to run with
+// nothing recorded. A longer past is carried for its first PAST_MOST steps. The longest any scene carried
+// before is 206 007 (every slider at its top, on 9a1b853's tree), so every scene that ran then runs as it did
+const PAST_MOST = 250_000
+// How many characters of calls go to the hash or a dump's file at once, and how often a scene still running
+// says so, in milliseconds
+const CHUNK = 1 << 16
+const TELL_EVERY = 30_000
 
 const ENTRY = `
 export { createScene } from './src/lib/scene.ts'
@@ -108,40 +134,208 @@ const KNOWN = { TEXTURE0: 0x84C0, COLOR_ATTACHMENT0: 0x8CE0, FRAMEBUFFER_COMPLET
 const constantOf = name => KNOWN[name] ?? 1000000 + parseInt(hashOf(name, 6), 16)
 const isConstant = key => /^[A-Z][A-Z0-9_]*$/.test(key)
 
-// A scene's calls as they come: their hash (that of the lines joined, the names looked up and declared by no
-// shader after them), how many there are of each kind and the uniforms sent by name, and the lines themselves
-// only for a dump or a comparison. A scene whose field is born goes through its past in millions of calls,
-// which kept as lines run Node out of memory
-function tally (keep) {
+// The shader sources every scene handed over, by their hash; the uniforms sent by name, for --rows
+const allTexts = new Map()
+const sent = rows ? new Set() : null
+const SENT = /^uniform\w+\(\w+#\d+:(u_\w+)/
+
+// The scene being recorded, for the line that says it still runs
+let running = null
+function tell (calls) {
+  const now = performance.now()
+  if (!running || now - running.told < TELL_EVERY) return
+  running.told = now
+  const span = running.scene?.pastSpan?.() ?? 0
+  const past = span > 0 ? `, the newborn's past ${running.scene.past()} of its ${span} steps left` : ''
+  console.error(`  ... ${running.name}: ${calls} calls in ${((now - running.started) / 1000).toFixed(0)} s${past}`)
+}
+
+// Bounds the newborn's past the scene hands its renderer, the span `advance` sets on the frame each frame
+// (frame.fieldSettle), at PAST_MOST steps: a span over it is cut there, with a line among the calls that
+// gives the whole of it. Gives the longest span cut so far; a tree whose frame has no such span is left as
+// it is
+function boundPast (scene, calls) {
+  const bound = { cut: 0 }
+  const frame = scene.frame
+  if (!frame || typeof frame.fieldSettle !== 'number') return bound
+  let steps = frame.fieldSettle
+  Object.defineProperty(frame, 'fieldSettle', {
+    get: () => steps,
+    set: span => {
+      steps = Math.min(span, PAST_MOST)
+      if (!(span > PAST_MOST)) return
+      calls.push(`--- the newborn's past: ${span} steps, the first ${PAST_MOST} carried`)
+      bound.cut = Math.max(bound.cut, span)
+    }
+  })
+  return bound
+}
+
+// A scene's calls as it makes them: each counted, hashed, written to the dump and held against its twin
+// there, then let go. `end` closes the scene with the names it looked up that no shader declares, and gives
+// what its line says
+function tapeOf (dump, twin) {
   const hash = crypto.createHash('sha256')
-  const counts = { all: 0, uniform: 0, draw: 0 }
-  const sent = new Set()
-  const lines = keep ? [] : null
+  let pending = ''
+  let calls = 0
+  let uniforms = 0
+  let draws = 0
   return {
-    counts,
-    sent,
-    lines,
-    push (line) {
-      if (counts.all > 0) hash.update('\n')
-      hash.update(line)
-      counts.all++
-      if (line.startsWith('uniform')) {
-        counts.uniform++
-        const found = /^uniform\w+\(\w+#\d+:(u_\w+)/.exec(line)
+    push (call) {
+      calls++
+      if (call.startsWith('uniform')) {
+        uniforms++
+        const found = sent && SENT.exec(call)
         if (found) sent.add(found[1])
+      } else if (call.startsWith('draw')) draws++
+      pending += call + '\n'
+      if (pending.length > CHUNK) {
+        hash.update(pending)
+        pending = ''
       }
-      if (line.startsWith('draw')) counts.draw++
-      if (lines) lines.push(line)
+      dump?.call(call)
+      twin?.see(call)
+      if ((calls & 0xffff) === 0) tell(calls)
     },
-    digest: unknown => hash.update('\n' + unknown.join('\n')).digest('hex').slice(0, 16)
+    end (unknown) {
+      // The calls joined by newlines, a newline, and the names joined so
+      hash.update(pending + (calls === 0 ? '\n' : '') + unknown.join('\n'))
+      return { hash: hash.digest('hex').slice(0, 16), calls, uniforms, draws }
+    }
   }
 }
 
-// A WebGL2 context that draws nothing and writes down what it is asked
-function standIn () {
-  const calls = tally(Boolean(dumpTo || against))
+// What starts a scene's calls in a dump, after its name
+const OPENS = ': {"calls": ['
+
+// A dump written as the calls are made: JSON with a call to a line, the first of a scene's after the line
+// that names it, the rest each after a comma, and a line that closes them with its sources and its unknown
+// names
+function dumpOf (file) {
+  const fd = fs.openSync(file, 'w')
+  let pending = ''
+  let scenes = 0
+  let first = true
+  const put = text => {
+    pending += text
+    if (pending.length > CHUNK) {
+      fs.writeSync(fd, pending)
+      pending = ''
+    }
+  }
+  return {
+    begin (name) {
+      put(`${scenes++ === 0 ? '{' : ','}${JSON.stringify(name)}${OPENS}\n`)
+      first = true
+    },
+    call (call) {
+      put(`${first ? '' : ','}${JSON.stringify(call)}\n`)
+      first = false
+    },
+    end (sources, unknown) {
+      put(`], "sources": ${JSON.stringify(sources)}, "unknown": ${JSON.stringify(unknown)}}\n`)
+    },
+    close () {
+      fs.writeSync(fd, pending + (scenes === 0 ? '{}\n' : '}\n'))
+      fs.closeSync(fd)
+    }
+  }
+}
+
+// The lines of an open file from byte `from` on, each with the byte it starts at, a megabyte read at a time
+function * linesFrom (fd, from) {
+  const chunk = Buffer.alloc(1 << 20)
+  let rest = Buffer.alloc(0)
+  let at = from
+  for (;;) {
+    const read = fs.readSync(fd, chunk, 0, chunk.length, at + rest.length)
+    if (read === 0) {
+      if (rest.length > 0) yield [rest.toString('utf8'), at]
+      return
+    }
+    const data = Buffer.concat([rest, chunk.subarray(0, read)])
+    let start = 0
+    for (let end = data.indexOf(10); end >= 0; end = data.indexOf(10, start)) {
+      yield [data.toString('utf8', start, end), at + start]
+      start = end + 1
+    }
+    rest = data.subarray(start)
+    at += start
+  }
+}
+
+// A dump read back: its scenes' names in its order, and a scene's calls one at a time, from the byte its
+// first stands at. A dump on a single line is read whole
+function readDump (file) {
+  const fd = fs.openSync(file, 'r')
+  const head = Buffer.alloc(1 << 16)
+  const text = head.toString('utf8', 0, fs.readSync(fd, head, 0, head.length, 0))
+  const newline = text.indexOf('\n')
+  if (newline < 0 || !text.slice(0, newline).endsWith(OPENS)) {
+    fs.closeSync(fd)
+    const whole = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return { names: Object.keys(whole), calls: name => (whole[name]?.calls ?? [])[Symbol.iterator](), close () {} }
+  }
+  const starts = new Map()
+  for (const [line, at] of linesFrom(fd, 0)) {
+    if (line.endsWith(OPENS)) starts.set(JSON.parse(line.slice(1, -OPENS.length)), at + Buffer.byteLength(line) + 1)
+  }
+  return {
+    names: [...starts.keys()],
+    * calls (name) {
+      if (!starts.has(name)) return
+      for (const [line] of linesFrom(fd, starts.get(name))) {
+        if (line.startsWith(']')) return
+        yield JSON.parse(line.startsWith(',') ? line.slice(1) : line)
+      }
+    },
+    close: () => fs.closeSync(fd)
+  }
+}
+
+// A scene's calls held against its twin in a dump as they are made: where the first that differs stands,
+// the calls round it on either side, and how many each has. `end` gives null when they are the same
+function twinOf (dumped) {
+  let index = 0
+  let theirs = 0
+  let mine = 0
+  let at = -1
+  let before = null
+  const round = new Map()
+  const take = () => {
+    const next = dumped.next()
+    if (next.done) return undefined
+    theirs++
+    return next.value
+  }
+  const compare = (there, here) => {
+    if (at < 0) {
+      if (there === here) {
+        before = there
+        index++
+        return
+      }
+      at = index
+      if (at > 0) round.set(at - 1, [before, before])
+      round.set(at, [there, here])
+    } else if (index === at + 1) round.set(index, [there, here])
+    index++
+  }
+  return {
+    see (call) {
+      mine++
+      compare(take(), call)
+    },
+    end () {
+      for (let there = take(); there !== undefined; there = take()) compare(there, undefined)
+      return at < 0 ? null : { at, theirs, mine, round }
+    }
+  }
+}
+
+// A WebGL2 context that draws nothing and hands what it is asked to `calls`
+function standIn (calls) {
   const sources = []
-  const texts = new Map()
   const unknown = new Set()
   const counts = {}
   const names = new WeakMap()
@@ -219,9 +413,13 @@ function standIn () {
         }
         if (key === 'attachShader') {
           const text = textOf.get(list[1]) ?? ''
+          const hash = hashOf(text)
           textsOf.set(list[0], [...(textsOf.get(list[0]) ?? []), text])
-          sources.push(hashOf(text))
-          texts.set(hashOf(text), text)
+          sources.push(hash)
+          if (!allTexts.has(hash)) {
+            allTexts.set(hash, text)
+            if (sourcesTo) fs.writeFileSync(path.join(sourcesTo, `${hash}.glsl`), text)
+          }
         }
         record(key, list)
         if (key.startsWith('create')) return made(key.slice(6))
@@ -231,7 +429,7 @@ function standIn () {
       }
     }
   })
-  return { gl, calls, sources, texts, unknown }
+  return { gl, sources, unknown }
 }
 
 // The scenes: settings laid over the defaults
@@ -273,21 +471,28 @@ function scenesOf (defaults, specs) {
 // The settings that are clocks: a film moves them, and so does a scene here after its first step
 const CLOCKS = ['blast', 'ringing', 'title', 'titleLeave']
 
-const allTexts = new Map()
+const lineOf = scene => `${scene.hash}  ${String(scene.calls).padStart(5)} calls  ${String(scene.uniforms).padStart(4)} uniforms  ` +
+  `${String(scene.draws).padStart(3)} draws  ${String(scene.sources).padStart(2)} sources  ${scene.name}`
 
-function run (m) {
+// Runs every scene, printing its line as it ends
+function run (m, dump, dumped) {
   const state = m.useParticleStore.getState()
   const defaults = {}
   for (const [key, value] of Object.entries(state)) if (typeof value !== 'function') defaults[key] = value
   const specs = m.SIMULATION_SETTING_SPECS
   const sprite = { canvas: { width: 640, height: 160 }, width: 640, height: 160, textWidth: 520, textHeight: 90 }
-  const scenes = {}
+  const scenes = []
   for (const [name, over] of Object.entries(scenesOf(defaults, specs))) {
-    const began = performance.now()
-    const { gl, calls, sources, texts, unknown } = standIn()
+    dump?.begin(name)
+    const twin = dumped ? twinOf(dumped.calls(name)) : null
+    const calls = tapeOf(dump, twin)
+    const { gl, sources, unknown } = standIn(calls)
     const settings = { ...defaults, ...over }
     const input = { settings, reducedMotion: false, tilt: { x: 0, y: 0 } }
+    running = { name, scene: null, started: performance.now(), told: performance.now() }
     const scene = m.createScene(gl, SEED, input)
+    running.scene = scene
+    const bound = boundPast(scene, calls)
     scene.resize(1280, 720, 1, true)
     if (!scene.ready(true)) throw new Error(`${name}: the scene did not come up`)
     scene.prepare()
@@ -302,41 +507,31 @@ function run (m) {
       scene.advance(1, 1 / 60, input)
     }
     scene.dispose()
-    const known = [...unknown].sort()
-    scenes[name] = { calls: calls.lines, counts: calls.counts, sent: calls.sent, hash: calls.digest(known), sources, unknown: known }
-    for (const [hash, text] of texts) allTexts.set(hash, text)
-    // While it runs, on the error stream: a scene whose field is born takes its past, many seconds
-    console.error(`  ${name}: ${calls.counts.all} calls in ${((performance.now() - began) / 1000).toFixed(1)} s`)
+    const looked = [...unknown].sort()
+    dump?.end(sources, looked)
+    const done = { name, ...calls.end(looked), sources: sources.length, unknown: looked, differs: twin?.end() ?? null }
+    done.line = lineOf(done)
+    console.log(done.line)
+    const cut = bound.cut > 0 ? `, the newborn's past cut to ${PAST_MOST} of its ${bound.cut} steps` : ''
+    console.error(`  ${name}: ${done.calls} calls in ${((performance.now() - running.started) / 1000).toFixed(1)} s${cut}`)
+    running = null
+    scenes.push(done)
   }
   return scenes
 }
 
-const lineOf = (name, scene) => {
-  const { counts } = scene
-  return `${scene.hash}  ${String(counts.all).padStart(5)} calls  ${String(counts.uniform).padStart(4)} uniforms  ` +
-    `${String(counts.draw).padStart(3)} draws  ${String(scene.sources.length).padStart(2)} sources  ${name}`
-}
-
 const m = await load()
-const scenes = run(m)
-const lines = Object.entries(scenes).map(([name, scene]) => lineOf(name, scene))
-for (const line of lines) console.log(line)
-const all = Object.values(scenes)
-const sum = word => all.reduce((total, scene) => total + scene.counts[word ?? 'all'], 0)
-console.log(`${crypto.createHash('sha256').update(lines.join('\n')).digest('hex')}  all ${all.length} scenes: ${sum()} calls, ${sum('uniform')} uniforms sent, ${sum('draw')} draws`)
+if (sourcesTo) fs.mkdirSync(sourcesTo, { recursive: true })
+const dump = dumpTo ? dumpOf(dumpTo) : null
+const dumped = against ? readDump(against) : null
+const all = run(m, dump, dumped)
+dump?.close()
+const sum = word => all.reduce((total, scene) => total + scene[word], 0)
+console.log(`${crypto.createHash('sha256').update(all.map(scene => scene.line).join('\n')).digest('hex')}  all ${all.length} scenes: ${sum('calls')} calls, ${sum('uniforms')} uniforms sent, ${sum('draws')} draws`)
 const unknown = [...new Set(all.flatMap(scene => scene.unknown))]
 if (unknown.length > 0) console.log(`looked up, and declared by no shader of its program: ${unknown.join(', ')}`)
 
-if (dumpTo) {
-  const dump = Object.fromEntries(Object.entries(scenes).map(([name, { calls, sources, unknown }]) => [name, { calls, sources, unknown }]))
-  fs.writeFileSync(dumpTo, JSON.stringify(dump))
-}
-
-if (sourcesTo) {
-  fs.mkdirSync(sourcesTo, { recursive: true })
-  for (const [hash, text] of allTexts) fs.writeFileSync(path.join(sourcesTo, `${hash}.glsl`), text)
-  console.log(`${allTexts.size} shader sources written to ${sourcesTo}`)
-}
+if (sourcesTo) console.log(`${allTexts.size} shader sources written to ${sourcesTo}`)
 
 if (seenIn.length > 0) {
   const linesOf = text => text.replace(/\r/g, '').split('\n')
@@ -358,7 +553,6 @@ if (seenIn.length > 0) {
 }
 
 if (rows) {
-  const sent = new Set(all.flatMap(scene => [...scene.sent]))
   let total = 0
   const never = []
   // The renderer's tables stand in its door; the photons' and Sheet Marks' in the modules that build them
@@ -373,22 +567,24 @@ if (rows) {
   console.log(`${sent.size} uniforms sent by name; of the tables' ${total} rows ${total - never.length} sent${never.length > 0 ? `, never: ${never.join(', ')}` : ''}`)
 }
 
-if (against) {
-  const before = JSON.parse(fs.readFileSync(against, 'utf8'))
+if (dumped) {
+  // In the dump's order, then the scenes it does not hold
+  const ran = new Map(all.map(scene => [scene.name, scene.differs]))
+  const names = [...new Set([...dumped.names, ...ran.keys()])]
   let differ = 0
-  for (const name of new Set([...Object.keys(before), ...Object.keys(scenes)])) {
-    const one = before[name]?.calls ?? []
-    const two = scenes[name]?.calls ?? []
-    let at = 0
-    while (at < one.length && at < two.length && one[at] === two[at]) at++
-    if (at === one.length && at === two.length) continue
+  for (const name of names) {
+    const differs = ran.has(name) ? ran.get(name) : twinOf(dumped.calls(name)).end()
+    if (!differs) continue
     differ++
-    console.log(`DIFFERS  ${name}: at call ${at} of ${one.length} in ${against} and ${two.length} here`)
+    const { at, theirs, mine, round } = differs
+    console.log(`DIFFERS  ${name}: at call ${at} of ${theirs} in ${against} and ${mine} here`)
     for (let i = Math.max(0, at - 1); i < at + 2; i++) {
-      console.log(`  ${i === at ? '>' : ' '} there: ${(one[i] ?? '(no call)').slice(0, 160)}`)
-      console.log(`  ${i === at ? '>' : ' '}  here: ${(two[i] ?? '(no call)').slice(0, 160)}`)
+      const [there, here] = round.get(i) ?? []
+      console.log(`  ${i === at ? '>' : ' '} there: ${(there ?? '(no call)').slice(0, 160)}`)
+      console.log(`  ${i === at ? '>' : ' '}  here: ${(here ?? '(no call)').slice(0, 160)}`)
     }
   }
+  dumped.close()
   console.log(differ === 0 ? `the same calls in the same order as ${against}` : `${differ} scenes differ from ${against}`)
   if (differ > 0) process.exit(1)
 }

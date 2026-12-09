@@ -181,6 +181,22 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### A past guessed from the code, four to sixteen orders short (2026-12-09)
+- Wanted / got: `gl_calls.mjs` run to its end on master. It never ended, whatever kept or hashed its calls;
+  the brief guessed the past's draws of many steps (f28adfa), and the agent before guessed some ten million
+  draws. Read off the frame, the newborn's past of its sweeps is 6.1e10 steps at a half of every range,
+  4.8e16 at four fifths and 3.5e20 at the top, three draws a step while the gas is mapped. The stand-in runs
+  some 24 000 such steps a second even with nothing recorded, so the sweep at a half alone would take a month.
+- Cause: no past is cut (00c0708), and 65a1f3e moved the ends to Pull Falloff 12 and Gravity Reach 2 100. In
+  those sweeps the flight does not carry the births away (a second hole, matter in orbit), so the past is two
+  falls from the field's far end. Past Pull Falloff 4 such a fall runs for days to years
+  (docs/physics_plan/e_matter.md, E13).
+- Now: read a span off the frame before reckoning a run's length (`scene.frame.fieldSettle`, as "A stand-in
+  scene in a deep corner" below reads it). `gl_calls.mjs` carries 250 000 steps of a past at most and names
+  the whole span on stderr. Still missing: E13. A film at those knobs would never render either, and
+  `space.mjs check` does not name a past longer than a render carries.
+- Where: `PAST_MOST` in `scripts/gl_calls.mjs`, `settleSteps` in `src/lib/particle_simulation.ts`.
+
 ### A birth judged by its first seconds near the hole (2026-12-09)
 - Wanted / got: the field born with a short past beside the field born with the long, read as the earlier
   checks of the birth read it: within 2 r_s from the first second, the fastest, the distance bins round the
@@ -449,16 +465,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   lie whole from offset 43 256, so the rows in r before the cut read true.
 - Where: `scripts/jet_table/`, `C:/Users/kakaponick/grmhd_cache`.
 
-### The census of the calls runs out of memory (2026-12-09)
-- Wanted / got: `node scripts/gl_calls.mjs --rows`, to see every new uniform row sent; it ran out of Node's
-  heap (4 GB) after 70 s, on master 904c171 and on dbefeee's src through `--tree` too (114 s), and with a
-  heap of 12 GB had printed nothing when `timeout 900` stopped it.
-- Cause: not found. It is older than the jets' commit, and the last change to the script is f28adfa's (the
-  newborn's past in draws of many steps), which may leave the stand-in drawing a past with no end.
-- Now: the rows a change adds are held by `tsc` (put2 to put4 against the row) and the shaders by `lab.mjs
-  shaders`. Still missing: the census running in a default heap, and a line from it while it runs.
-- Where: `scripts/gl_calls.mjs`, `scripts/laws/stand_in.mjs`, `startPast` in `field_feedback.ts`.
-
 ### A published table held as a law's truth, toward an extremal hole (2026-12-09)
 - Wanted / got: the five l = 2 tones of the ringing held to Berti, Cardoso and Starinets' published tables
   at spins up to 0.998; the law failed on m = 1 at 0.998 by 3e-7, and the other modes were further off: m =
@@ -658,7 +664,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   (`sceneOf`, then `advance(0, 0, ...)`); it ran for minutes: no past is cut now, and `advance` runs all of it,
   150 million steps there, each a step's calls on the stand-in.
 - Now: read a span with `scene.settle(input)`, which runs one slice of it, then `scene.frame.fieldSettle`;
-  `gl_calls.mjs` hands its deepest scene 618 278 steps and still ends in 28 s.
+  `gl_calls.mjs` carries a past for 250 000 steps at most (`PAST_MOST`) and names on stderr the span it cut.
 - Where: `scripts/laws/stand_in.mjs`, `settleSteps` in `src/lib/particle_simulation.ts`.
 
 ### Comparing ways of making the field before touching the card (2026-12-09)
