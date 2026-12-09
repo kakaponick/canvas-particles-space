@@ -181,6 +181,24 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### A birth judged by its first seconds near the hole (2026-12-09)
+- Wanted / got: the field born with a short past beside the field born with the long, read as the earlier
+  checks of the birth read it: within 2 r_s from the first second, the fastest, the distance bins round the
+  hole. They agreed, and both fields carried two defects those checks had passed. Nothing made anew what a
+  hole flung aside past the column, so the field thinned as it ran: master's default page held 2 064
+  particles past the column at its birth and 3 242 two minutes on, 4 746 and 6 957 at Base Speed 5. And the
+  newborn went up with the flight's own speed, bound where their births were not: 280 of the default field
+  (1 280 at Base Speed 5) circled the hole for good, on orbits no birth at the far end has.
+- Cause: within 2 r_s over the first half minute reads neither what leaves the column nor what circles at 10
+  to 60 r_s, and the model of the step had the card's rule and the page's birth, so it read the same.
+- Now: the step makes anew what leaves the column's sphere going away, and a newborn goes up with its fall's
+  speed (docs/scene.md, "What leaves the field is made anew", "The field is born as the stream");
+  `scripts/laws/birth.mjs` counts the newborn bound whose birth was not. Hold a birth to a stream born at the
+  far end alone and run three times the span, and read past the column (`--to 20000`) and over the last
+  minute too. Still missing: `measure.mjs --born` printing what stands past the column unasked.
+- Where: `scripts/measure.mjs`, `stepSpace` in `src/lib/step_space.ts`, `bornSpeed` in
+  `src/lib/particle_simulation.ts`.
+
 ### Main-thread arithmetic that allocates nothing in the source and still fills the heap (2026-12-09)
 - Wanted / got: a magnetar's loops laid each frame with no object, array or closure made (`traceLoop` in
   `magnetosphere.ts`); the code made none, and the run still collected its young heap every few dozen frames,
@@ -198,9 +216,13 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   A function the engine compiles and throws away again boxes every number while it waits: `node
   --trace-deopt` names it and why. An index of -0 was one (`w[-first]` with `first` 0 in `foldWeights`,
   "not unsigned int32" at every film's low twists, some 700 bytes a call of `fillTwisted`, 2026-12-09):
-  an index is never a negated number. Still missing: that habit in CLAUDE.md's "The per-frame path
+  an index is never a negated number. Again the same day (the past as old as the stream): `settleSteps`,
+  which `advance` runs each frame, and `bornSpeed`, run for each newborn, handed numbers to helpers and made
+  one collection in 60 000 frames and fourteen in 600 growths of 500, none once the numbers went through
+  `birth` (`particle_simulation.ts`). Still missing: that habit in CLAUDE.md's "The per-frame path
   allocates nothing", and a check of it in `pnpm test`.
-- Where: `src/lib/magnetosphere.ts`, `layDipoleLoop` in `src/lib/sheet_marks.ts`.
+- Where: `src/lib/magnetosphere.ts`, `layDipoleLoop` in `src/lib/sheet_marks.ts`, `settleSteps` and
+  `bornSpeed` in `src/lib/particle_simulation.ts`.
 
 ### A law of birth given to the card's rebirth alone (2026-12-08)
 - Wanted / got: E2's flight as the speed a particle is born with, written into `rebirth` (`step_birth.ts`);
@@ -377,6 +399,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A compile pair whose every round read a difference the next pair did not (2026-12-09)
+- Wanted / got: whether the field's side, a test of twelve lines in `stepSpace`, costs the step's cold
+  compile. `node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3` read this text slower
+  in each round, 30.7, 33.1 and 45.0 s against 28.0, 29.1 and 36.7, which CLAUDE.md counts as a difference.
+  The test was rewritten as one expression to save it, and a second pair of the three texts an hour on read
+  them in no order: medians 22.3, 22.6 and 23.1 s, each text fastest in some round.
+- Cause: the machine's load, which the turn does not hold (other agents' screens and dev servers), moved
+  through the first run, and this text came last in two of its three rounds.
+- Now: before counting a difference of a few seconds, run the pair again with a third text beside the two
+  (a copy with one line added will do), and count it only where both runs show it.
+- Where: `scripts/step_pair.mjs` (compile), CLAUDE.md "Checking a change".
+
 ### Dropping the worktree a T3 session stands in (2026-12-09)
 - Wanted / got: a task's last step, `node scripts/worktree.mjs drop <its worktree>` run from the main checkout
   by the agent whose T3 thread was made in that worktree; git forgot the worktree and its files went, then
@@ -545,7 +579,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   page's wall to within a tenth (1 324 at 14.5 s against 1 500), and then each birth in seconds. Read a
   first field's distances (`--from 1 --to 200 --json`) at its first measure before modelling it. Still
   missing: that model in `scripts/`, held to the card's step by a law, so the next agent runs it instead
-  of writing it again (the second time: "Which particles a share of measure() counts" below wrote one too).
+  of writing it again (the second time: "Which particles a share of measure() counts" below wrote one too;
+  the third the same day, for the past as old as the stream, with the field's side, the newborn's fall and
+  the turn of space, nineteen scenes of two seeds of 24 000 over 30 s, some 40 s a scene).
 - Where: `scripts/measure.mjs`, `stepSpace` in `src/lib/step_space.ts`, `rebirth` in `step_birth.ts`.
 
 ### The composite's cold compile before and after a change (2026-12-09)
@@ -829,6 +865,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   `scripts/laws/light_front.mjs` and `scripts/lab/mirrors.js`, a scratch timing script and a Python splice,
   each fed through a quoted heredoc, each broken where a `\n` or a path's backslash was halved, each redone
   with Edit or Write: the habit below was known and still not kept under a long task.
+  Again the same day (the past as old as the stream): an inline Node splice of `scripts/laws/flight.mjs`,
+  stopped by the halved backslash before it wrote anything and redone with the Edit tool.
 - Cause: the Bash tool halves `\\` before the shell runs, quoted heredoc included (the global
   instructions say so); a script that writes another script wants its backslashes doubled, which is where
   the rule is forgotten, and a Python or Node script fed through a heredoc is such a script.

@@ -24,6 +24,28 @@ export default function flight ({ law }, m) {
   const defaults = useParticleStore.getState()
   const PARTICLES = defaults.numParticles
   const FLIGHT = defaults.baseSpeed * defaults.flightDirection
+  // The flight the newborn from `first` to `last` were made at, from the records they went up with (`sent`) and
+  // the numbers of the step they went up in: each goes up toward the hole at the speed its fall gave it and round
+  // it at the flight's (bornSpeed in particle_simulation.ts), so its angular momentum about the hole is the
+  // flight's, which over its distance from the line of flight through the hole and its share is the flight, scene
+  // units a frame. The least and the most of them, from those standing a hundred units or more aside
+  const flightsMadeAt = (sent, first, last, step) => {
+    let least = Infinity
+    let most = -Infinity
+    for (let i = first; i < last; i++) {
+      const o = i * FIELD_FLOATS
+      const ox = sent[o] - step.holeWorldX
+      const oy = sent[o + 1] - step.holeWorldY
+      const oz = sent[o + 2] - step.holeWorldZ
+      const [vx, vy, vz] = sent.subarray(o + FIELD_DRIFT_FLOAT, o + FIELD_DRIFT_FLOAT + 3)
+      const aside = Math.hypot(ox, oy)
+      if (aside < 100) continue
+      const flight = Math.hypot(oy * vz - oz * vy, oz * vx - ox * vz, ox * vy - oy * vx) / aside / sent[o + FIELD_SHARE_FLOAT]
+      least = Math.min(least, flight)
+      most = Math.max(most, flight)
+    }
+    return { least, most }
+  }
   // The speed of light at the defaults, scene units a 60 Hz frame at the hole's depth (1080p, Gravity 1)
   const LIGHT = 1.2 * 1080 / 60 * (defaults.farZ * defaults.blackHoleDepth / 100) / (1920 / 2)
 
@@ -127,9 +149,10 @@ export default function flight ({ law }, m) {
     calls.length = 0
     scene.advance(1, 1 / 60, at(input, { baseSpeed: 3, numParticles: PARTICLES + 500 }))
     const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === 500 * FIELD_FLOATS)[1][2]
-    let off = 0
-    for (let i = 0; i < 500; i++) off = Math.max(off, Math.abs(sent[i * FIELD_FLOATS + FIELD_DRIFT_FLOAT + 2] / sent[i * FIELD_FLOATS + FIELD_SHARE_FLOAT] + 3))
-    t.below('the newborn\'s speed toward the camera over their share, from the new flight, scene units a frame', off, 1e-5)
+    const made = flightsMadeAt(sent, 0, 500, scene.frame.step)
+    // A record holds single floats
+    t.near('the least flight the newborn were made at, by their angular momentum, scene units a frame', made.least, 3, 1e-4)
+    t.near('the most', made.most, 3, 1e-4)
     const steps = stepsIn(calls)
     const past = steps.slice(0, -1).map(flownOf)
     t.above('the steps of their past', past.length, 0)
@@ -158,8 +181,10 @@ export default function flight ({ law }, m) {
     calls.length = 0
     scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
     const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
+    const anew = flightsMadeAt(sent, 0, PARTICLES, scene.frame.step)
     // A record holds single floats
-    t.near('the field made anew, its first record\'s speed toward the camera over its share', sent[FIELD_DRIFT_FLOAT + 2] / sent[FIELD_SHARE_FLOAT], -3, 1e-5)
+    t.near('the least flight the field made anew was made at, by its angular momentum, scene units a frame', anew.least, 3, 1e-4)
+    t.near('the most', anew.most, 3, 1e-4)
     const made = flownOf(stepsIn(calls).at(-1))
     t.is('and its first step pushes it by nothing', made.before === made.speed && made.newbornFrom >= PARTICLES, true)
   })

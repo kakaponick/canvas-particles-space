@@ -7,7 +7,7 @@ import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
 import { createJetStep, type JetField, type JetStep } from './jet_table'
 import type { ShapeTable } from './shape_spec'
-import { REFERENCE_FPS } from './units'
+import { REFERENCE_FPS, SHADOW_RADII } from './units'
 
 // A shape the field gathers into (Shape, stepShape in field_step.ts), as a step reads it. The step takes it
 // in vec4s of its own (u_shape) rather than in its numbers, which a card keeps a whole vec4 apiece
@@ -432,41 +432,165 @@ export function spawnParticle (field: ParticleField, i: number, z: number, spawn
 }
 
 // A particle the scene makes (spawnParticle) stands where a flight from the far end with no hole would have
-// put it by now. The field the camera finds is the stream that has been flowing past the holes all along,
-// so before the newborn are first stepped or shown the field's step itself carries them on through their
-// past (settle in field_feedback.ts): SETTLE_SCALE 60 Hz frames a step, the longest step the scene takes
-// (10 Hz), with the frame's own numbers, for as many steps as settleSteps gives. What a horizon takes or
-// the field leaves on the way is made anew by the step's own law, so they stand at the end as the stream
-// stands: each at its place with the speed and direction the flight and the holes gave it. With no pull the
-// flight alone moves them, and where they were made is already where the stream stands.
+// put it by now, and goes up moving as its fall from there would have it move (bornSpeed). The field the
+// camera finds is the stream that has been flowing past the holes all along, so before the newborn are first
+// stepped or shown the field's step itself carries them on through their past (settle in field_feedback.ts):
+// SETTLE_SCALE 60 Hz frames a step, the longest step the scene takes (10 Hz), with the frame's own numbers,
+// for as many steps as settleSteps gives. What a horizon takes or the field leaves on the way is made anew by
+// the step's own law, so they stand at the end as the stream stands: each at its place with the speed and
+// direction the flight and the holes gave it. With no pull the flight alone moves them, and where they were
+// made is already where the stream stands.
 // Checked (09.12.2026) on a model of the step written out in Node, one hole at the defaults, 24 000
 // particles: made where a flight with no hole puts them, the field read 322 particles within 2 r_s 2 s in
 // and 258 at 16.5 s, against 156 for the stream; carried on for 1.3 times the fall below or more, the
 // readings of the first 30 s lay within those of the stream's, at Base Speed 0.5, 1.5 and 5, and at 10 Hz
 export const SETTLE_SCALE = MAX_FRAME_SCALE
-// The span the newborn are carried on by, in falls: how long a body takes to fall from rest from the field's
-// farthest place within Gravity Reach into the main hole by Newton's law, with the mass that pulls there as
-// the field's step pulls (pullAt, at Pull Falloff 2 the hole's own). The model above read the stream's
-// numbers from 1.3 falls on; less, at 0.9, read 256 within 2 r_s at Base Speed 0.5
+// The span the newborn are carried on by where the flight leaves some of what it brings bound to the hole, in
+// falls: how long a body takes to fall from rest from the field's farthest place within Gravity Reach into
+// the main hole by Newton's law, with the mass that pulls there as the field's step pulls (pullAt, at Pull
+// Falloff 2 the hole's own). The model above read the stream's numbers from 1.3 falls on; less, at 0.9, read
+// 256 within 2 r_s at Base Speed 0.5
 export const SETTLE_FALLS = 2
+// The span where the flight carries the whole field away, in crossings of the field's sphere (about the main
+// hole, out to the column's farthest place, past which stepSpace makes anew what goes on away) at the slowest
+// speed anything of the flight moves inside it (flowSpeed): nothing is older than the way in from the
+// sphere's far side past the hole and out across it, two of its radii, and the turns a close pass adds
+// round the photon sphere, which Far Clock slows. On the model of the step (09.12.2026), each newborn going up
+// with its fall's speed (bornSpeed) and what leaves the field's side made anew, the last of 24 000 first
+// particles was made anew within 0.67 to 2.4 radii's crossing in seventeen scenes where the flight carries the
+// field (Pull Falloff 3, 4, 6 and 12, Base Speed 0.5 to 5, the corner of Size 44 and Depth 0, Depth 80, spin
+// 0.9 upright and tilted 60 degrees, a planet of Planet Mass 0.01, the hole aside, Far Clock and Relativity 0,
+// Gravity 4), never past 0.6 of the span this gives, and the field read as the stream does from then on
+export const SETTLE_CROSSINGS = 4
+
+// The numbers the birth's arithmetic below hands its helpers and gets back, in place. A number handed to a
+// function, or returned by one, that the engine does not fold into its caller is a box made at each call:
+// settleSteps runs each frame (advance) and bornSpeed for each newborn, and they make none (the friction log,
+// "Main-thread arithmetic that allocates nothing in the source and still fills the heap")
+const birth = new Float64Array(7)
+// pullPotential's: how far from the hole, the angular momentum's square and its part along the spin, and the
+// potential there
+const AT = 0
+const MOMENTUM_SQ = 1
+const SPIN_MOMENTUM = 2
+const POTENTIAL = 3
+// flowSpeed's: how far the column reaches aside of the hole, the radius of the field's sphere about it, and the
+// slowest speed inside that sphere
+const ASIDE = 4
+const EDGE = 5
+const FLOW = 6
+
+/**
+ * The potential the main hole's pull gives the flight's matter `birth[AT]` from it, into `birth[POTENTIAL]`,
+ * scene units per 60 Hz frame squared, 0 at Gravity Reach and beyond, where the pull ends: Newton's pull falling
+ * by Pull Falloff (pullAt in step_laws.ts), relativity's term for a body whose angular momentum about the hole,
+ * per mass, has the square `birth[MOMENTUM_SQ]` (wellPull), and the push the turn of space gives one whose
+ * angular momentum along the spin is `birth[SPIN_MOMENTUM]` (stepSpace; the spin as the step is handed it, times
+ * Frame Drag), both in scene units squared per frame. Each is a force along the radius for a body whose angular
+ * momentum the step keeps, so a body's speed squared over two plus this is the same wherever it goes inside the
+ * reach.
+ */
+function pullPotential (step: StepSettings) {
+  const unit = step.holeDepth / step.focal
+  const heavy = step.holeRadius * unit * step.holeMass
+  const reach = step.gravityReach * unit
+  const at = Math.min(birth[AT], reach)
+  const n = step.gravityFalloff
+  // The pull is s_gravityStrength u / m (heavy / r)^n: this times r^-n
+  const strength = step.gravityStrength * unit / step.holeMass * Math.pow(heavy, n)
+  let potential = n === 1 ? strength * Math.log(at / reach) : -strength * (Math.pow(at, 1 - n) - Math.pow(reach, 1 - n)) / (n - 1)
+  const light = Math.sqrt(Math.max(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius, 0)) * unit
+  if (light > 0 && step.relativity > 0) {
+    potential -= 3 * step.relativity * birth[MOMENTUM_SQ] * strength * (Math.pow(at, -(n + 1)) - Math.pow(reach, -(n + 1))) / (light * light * (n + 1))
+  }
+  if (light > 0 && birth[SPIN_MOMENTUM] !== 0) {
+    // The turn of space for a spin of 1, radians per frame in the unit of `light`, held at the Schwarzschild
+    // radius (spaceTurn in step_laws.ts), here and at the reach
+    const schwarzschild = heavy / SHADOW_RADII
+    const near = Math.max(at, schwarzschild)
+    const far = Math.max(reach, schwarzschild)
+    const turned = Math.pow(heavy / near, step.dragFalloff) / (near * near * near) - Math.pow(heavy / far, step.dragFalloff) / (far * far * far)
+    potential += birth[SPIN_MOMENTUM] * light * schwarzschild * schwarzschild / 2 * turned
+  }
+  birth[POTENTIAL] = potential
+}
+
+/**
+ * The speed newborn `i` of `field` goes up with (send in field_feedback.ts), into `out` from `at` on, scene units
+ * per 60 Hz frame. spawnParticle gave it a place and the flight's speed; matter that flew so from the far end
+ * would have fallen toward the main hole on the way, so it moves toward the hole at the speed that fall gave it,
+ * by the step's own pull (pullPotential), and round it at the flight's, so it keeps the flight's angular
+ * momentum. Placed with the flight's own speed it was slower than anything the stream holds there, bound where
+ * its birth was not, and what of it no horizon took orbited the hole for good: on the model of the step
+ * (09.12.2026) 280 particles of the default field within 60 r_s, 1 280 at Base Speed 5, on orbits no birth at
+ * the far end has. It goes toward the hole, never out from it: going out from near the hole it would have come
+ * out of a periapsis, which matter with so little angular momentum never leaves, and with the fall's speed it
+ * flew out of the horizon's reach as nothing of the stream does. The step's pull keeps a speed squared over two
+ * plus the potential only where it keeps the speed whole: at Inertia below 1, under Expansion, with a second
+ * hole (whose pull turns the angular momentum about the first) and with no pull, it goes up with the flight's
+ * own, and inside the horizon's sphere, which takes it before it moves.
+ */
+export function bornSpeed (step: StepSettings, field: ParticleField, i: number, out: Float32Array, at: number) {
+  const vx = field.vx[i]
+  const vy = field.vy[i]
+  const vz = field.vz[i]
+  out[at] = vx
+  out[at + 1] = vy
+  out[at + 2] = vz
+  const unit = step.holeDepth / step.focal
+  const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
+  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || step.expansion !== 0 || step.companionRadius > 0 ||
+    !(step.holeRadius > 0) || !placed || !(unit > 0)) return
+  const ox = field.x[i] - step.holeWorldX
+  const oy = field.y[i] - step.holeWorldY
+  const oz = field.z[i] - step.holeWorldZ
+  const away = Math.sqrt(ox * ox + oy * oy + oz * oz)
+  if (!(away > step.captureRadius * unit)) return
+  // Its angular momentum about the hole, the straight flight's, in the scene's axes, and along the spin as the
+  // step stands it there (stepSpace: x right, y down, z away from the camera)
+  const momentumX = oy * vz - oz * vy
+  const momentumY = oz * vx - ox * vz
+  const momentumZ = ox * vy - oy * vx
+  birth[MOMENTUM_SQ] = momentumX * momentumX + momentumY * momentumY + momentumZ * momentumZ
+  birth[SPIN_MOMENTUM] = step.spinRight * momentumX - step.spinUp * momentumY - step.spinToward * momentumZ
+  // The potential where it was born, the far end or by the camera for a flight away from it (rebirth in
+  // step_birth.ts), and where it stands
+  const bornZ = (vz > 0 ? 0 : step.farZ) - step.holeWorldZ
+  birth[AT] = Math.sqrt(ox * ox + oy * oy + bornZ * bornZ)
+  pullPotential(step)
+  const atBirth = birth[POTENTIAL]
+  birth[AT] = away
+  pullPotential(step)
+  // Its speed along the radius, and the one its fall from its birth leaves it, toward the hole
+  const radial = (vx * ox + vy * oy + vz * oz) / away
+  const fallen = radial * radial + 2 * (atBirth - birth[POTENTIAL])
+  const change = (-Math.sqrt(Math.max(fallen, 0)) - radial) / away
+  out[at] = vx + change * ox
+  out[at + 1] = vy + change * oy
+  out[at + 2] = vz + change * oz
+}
 
 /**
  * How many steps of SETTLE_SCALE frames the field's newborn are carried on by before their first frame
- * (field_feedback.ts, settle): SETTLE_FALLS falls into the main hole from the field's farthest place within
- * Gravity Reach, however many steps that takes: no past is cut (the operator, 09.12.2026: the whole of it,
- * whatever it costs). `step` is the frame's step numbers and `spawnRadius` the birth disc's radius, in scene
- * units. 0 with no pull, which leaves the flight alone.
+ * (field_feedback.ts, settle): nothing they are given then is older than that span, so the field ends as the
+ * stream stands. Where the flight carries every birth away it is SETTLE_CROSSINGS crossings of the field's
+ * sphere at the slowest speed inside it (flowSpeed), and the lesser of that and the falls; elsewhere
+ * SETTLE_FALLS falls into the main hole from the field's farthest place within Gravity Reach, however many
+ * steps that takes: no past is cut (the operator, 09.12.2026: the whole of it, whatever it costs). `step` is
+ * the frame's step numbers and `spawn` the birth's, its disc's radius in scene units and Speed Variance. 0 with
+ * no pull, which leaves the flight alone.
  */
-export function settleSteps (step: StepSettings, spawnRadius: number) {
+export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   // Scene units in a CSS pixel at the hole's depth, as the step has them
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.holeRadius > 0) || step.gravityStrength === 0 || !placed || !(unit > 0)) return 0
   // The field's farthest place from the hole: its column of the birth disc's radius about the line of flight,
-  // from the camera to the far end, within Gravity Reach
-  const aside = Math.hypot(step.holeWorldX, step.holeWorldY) + spawnRadius
+  // from the camera to the far end; within Gravity Reach for the falls
+  const aside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) + spawn.radius
   const along = Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)
-  const farthest = Math.min(Math.hypot(aside, along), step.gravityReach * unit)
+  const edge = Math.sqrt(aside * aside + along * along)
+  const farthest = Math.min(edge, step.gravityReach * unit)
   if (!(farthest > 0)) return 0
   // The pull there, per 60 Hz frame squared, as the step works it out (pullAt in step_laws.ts): Gravity at the
   // shadow's edge falling by Pull Falloff from what stands at the hole, as heavy as its mass makes it
@@ -474,8 +598,53 @@ export function settleSteps (step: StepSettings, spawnRadius: number) {
   const pull = Math.abs(step.gravityStrength) * unit / step.holeMass * Math.pow(heavy / farthest, step.gravityFalloff)
   // The fall from rest under the mass that pulls so there, GM = pull d^2: (pi / 2) sqrt(d^3 / 2GM)
   const fall = Math.PI / 2 * Math.sqrt(farthest / (2 * pull))
-  const steps = Math.ceil(SETTLE_FALLS * fall / SETTLE_SCALE)
+  const falls = Math.ceil(SETTLE_FALLS * fall / SETTLE_SCALE)
+  birth[ASIDE] = aside
+  birth[EDGE] = edge
+  flowSpeed(step, spawn)
+  const crossings = Math.ceil(SETTLE_CROSSINGS * edge / birth[FLOW] / SETTLE_SCALE)
+  const steps = Math.min(falls, crossings)
   return Number.isFinite(steps) ? steps : 0
+}
+
+/**
+ * The slowest speed the flight's matter moves at inside the field's sphere, of radius `birth[EDGE]` about the
+ * main hole, as the far camera sees it, scene units per 60 Hz frame, into `birth[FLOW]`; 0 where the flight does
+ * not carry every birth away. Every birth is unbound when the slowest share is, born at the far end where it
+ * comes nearest the hole and with the most angular momentum a birth has, at the column's edge `birth[ASIDE]`
+ * from the line through the hole, whose relativity's term and turn of space draw it in the most; its speed
+ * squared over two and the potential then add to no less than at its birth wherever it goes, and since the
+ * potential grows outward no newborn is slower inside the sphere than at its edge (each goes up with its fall's
+ * speed, bornSpeed). It holds where the step keeps a body's speed whole, with one hole pulling (Inertia 1, no
+ * Expansion, no second hole, Gravity above 0), for a flight toward the camera of the flight's matter alone:
+ * matter in orbit, on the sheet and in a shape follows laws of its own.
+ */
+function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
+  birth[FLOW] = 0
+  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.companionRadius > 0 ||
+    step.orbitShare > 0 || step.ride > 0 || step.shape.held > 0) return
+  const unit = step.holeDepth / step.focal
+  const light = Math.sqrt(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius) * unit
+  // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place
+  // nearest the hole and the angular momentum of a birth at its edge farthest aside
+  const slowest = step.speed * Math.min(1 + 2 * spawn.speedVariance, 1 + 100 * spawn.speedVariance)
+  const nearestAside = Math.max(Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) - spawn.radius, 0)
+  const nearestAlong = step.farZ - step.holeWorldZ
+  const most = birth[ASIDE] * slowest
+  const spin = Math.sqrt(step.spinRight * step.spinRight + step.spinUp * step.spinUp + step.spinToward * step.spinToward)
+  birth[AT] = Math.sqrt(nearestAside * nearestAside + nearestAlong * nearestAlong)
+  birth[MOMENTUM_SQ] = most * most
+  birth[SPIN_MOMENTUM] = -spin * most
+  pullPotential(step)
+  const energy = 0.5 * slowest * slowest + birth[POTENTIAL]
+  if (!(energy >= 0)) return
+  birth[AT] = birth[EDGE]
+  birth[MOMENTUM_SQ] = 0
+  birth[SPIN_MOMENTUM] = 0
+  pullPotential(step)
+  const inside = Math.sqrt(2 * (energy - birth[POTENTIAL]))
+  // As the far camera sees it away from the hole, its clock slowed by its speed alone (Far Clock, stepSpace)
+  birth[FLOW] = inside * (1 + (1 / Math.sqrt(1 + inside * inside / (light * light)) - 1) * step.farClock)
 }
 
 function growFloats (source: Float32Array, capacity: number): Float32Array {

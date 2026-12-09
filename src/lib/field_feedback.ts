@@ -14,7 +14,7 @@ import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, dropProgram, finishProgram
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
-import { SETTLE_SCALE, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
+import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
@@ -584,8 +584,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     capacity = room
   }
 
-  // Sends the particles `from`..`to` up as the scene made them
-  function send (field: ParticleField, from: number, to: number) {
+  // The newborn from `from` to `to` go up as the scene made them, each moving as its fall from its birth would
+  // have it move under `step`, the frame's numbers (bornSpeed): the field keeps the flight spawnParticle gave
+  // them, so a field sent again to a restored context goes up the same way
+  function send (field: ParticleField, from: number, to: number, step: StepSettings) {
     const floats = (to - from) * FIELD_FLOATS
     if (staging.length < floats) {
       staging = new Float32Array(Math.ceil(floats * 1.5))
@@ -596,9 +598,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       staging[o + 1] = field.y[i]
       staging[o + 2] = field.z[i]
       staging[o + 3] = field.speedMultiplier[i]
-      staging[o + 4] = field.vx[i]
-      staging[o + 5] = field.vy[i]
-      staging[o + 6] = field.vz[i]
+      bornSpeed(step, field, i, staging, o + 4)
       staging[o + 7] = field.alpha[i]
       staging[o + 8] = field.pulsePhase[i]
       // A newborn is the field's: no shape has a claim on it
@@ -790,7 +790,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     const count = input.fieldCount
     const from = input.fieldBorn
     reserve(count)
-    send(input.field, from, count)
+    send(input.field, from, count, input.step)
     input.fieldBorn = Number.MAX_SAFE_INTEGER
     // They are made at this frame's flight: a whole field made anew flies at it from now on, and a growth's
     // newborn stand apart from the rest until the next step, which pushes the rest from the flight they last

@@ -1023,3 +1023,73 @@ run 20. Microseconds a frame, the builds in turn:
 ```
 node scripts/bench.mjs passes <904c171> <this> <904c171> <this> --readback 8 --readback-passes photons --set '{"gridFrontPhotons":2,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":20,"gridPhotonCount":4096,"gridPhotonTrail":6}'
 ```
+
+## The past as old as the stream (2026-12-09)
+
+Nothing a frame, as before: the newborn's past runs only when they go up. Where the flight carries every birth
+away it is now `SETTLE_CROSSINGS` crossings of the field's sphere at the slowest speed inside it, as old as
+anything the stream holds can be, and the falls elsewhere; the step makes anew what leaves the field's side,
+and each newborn goes up with its fall's speed (docs/scene.md, "What leaves the field is made anew" and "The
+field is born as the stream").
+
+The side's test is two dot products and a comparison for a particle of the flight. `node scripts/step_pair.mjs
+same <master's text>`: a step took 1.000 of master's by the page's clock at the defaults (2.9 ms against 2.9)
+and 1.000 at Base Speed 5 (2.6 against 2.6), writing other bytes only where what left the field was made anew.
+At 200 000 particles it took 0.994 of master's while a growth's newborn went through their past (15.3 ms against
+15.4) and 1.012 at Gravity 0 (16.6 against 16.4); the card, busy with other agents' work, did not repeat its own
+bytes there, so the ratio reads and the bytes do not.
+
+The step's cold compile, `node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3`: 19.1 to
+29.1 s for master's (median 22.3) and 19.6 to 24.7 for this one (22.6), in no order from round to round. A first
+pair an hour before read this text slower in each of its three rounds (30.7, 33.1 and 45.0 s against 28.0, 29.1
+and 36.7), which the second, with a third text beside them, did not repeat (friction.md, "A compile pair whose
+every round read a difference the next pair did not"). `node scripts/lab.mjs shaders` built every program, the
+frame's step in 31.7 s and the past's program in 234.5 s on the busy card, the past's not paired with master's.
+
+The main thread works the span out each frame in 0.15 us at the defaults and 0.33 in the corner at Pull Falloff
+12, and makes nothing; each newborn's speed costs it 0.2 us where it goes up: 109 us in a frame that grows the
+field by 500, 43 to 48 ms for a field of 200 000.
+
+`settleSteps` and `bornSpeed` were run in a loop in Node, the young heap's collections counted as
+`scripts/magnetosphere/lay_bench.mjs` counts them: none over 60 000 frames and 600 growths, where one and
+fourteen came while they handed their helpers numbers (friction.md, "Main-thread arithmetic that allocates
+nothing in the source and still fills the heap").
+
+What the page waits for its first field at Pull Falloff 6 and 12, on the integrated card (AMD Radeon Graphics,
+Chrome on ANGLE's D3D11, headless), the built page at 1920x1080, 09.12.2026 10:17 to 11:07, the page given a
+minute before the field was made anew (`--wait 60`), the machine busy with other agents' checks and screens
+throughout; master's one row 12:19 to 12:22. Master's falls were not run but for that row: their spans by its
+0.065 and 0.54 ms a step of the past's own program ("The past in draws of many steps" above):
+
+| Scene | Particles | Steps of the past: master's falls, this build's crossings | master: the page waits | This build |
+|---|---|---|---|---|
+| The defaults at Pull Falloff 6 | 24 000 | 320 822, 1 223 | 92.0 s, a step a draw (some 21 s by the past's program) | 0.81 s |
+| The defaults at Pull Falloff 6 | 200 000 | 320 822, 1 223 | some 2.9 minutes | 5.01 s |
+| The defaults at Pull Falloff 12 | 24 000 | 5.93 × 10^9, 1 223 | some 4.5 days | 0.73 s |
+| The defaults at Pull Falloff 12 | 200 000 | 5.93 × 10^9, 1 223 | some 37 days | 5.14 s |
+| Size 44, Depth 0, Pull Falloff 6 | 24 000 | 6 754 537, 1 738 | some 7.3 minutes | 1.02 s |
+| Size 44, Depth 0, Pull Falloff 6 | 200 000 | 6 754 537, 1 738 | some an hour | 7.06 s |
+| Size 44, Depth 0, Pull Falloff 12 | 24 000 | 3.95 × 10^11, 1 738 | some 0.8 years | 0.71 s |
+| Size 44, Depth 0, Pull Falloff 12 | 200 000 | 3.95 × 10^11, 1 738 | some 6.8 years | 7.22 s |
+
+At 200 000 this build's pasts ran a step a draw, some 4.1 ms a step on the busy card: the past's own program,
+which a past of more than `PAST_PROGRAM_FROM` particle-steps asks for, had not come in the minute given, by their pace, and
+by its 0.54 ms a step they would take 0.66 and 0.94 s. At 24 000 none of them asks for it (29 and 42 million
+particle-steps), and a step a draw took 0.4 to 0.7 ms. The main thread was busy 0.21 to 0.25 s of a wait at
+24 000 and 0.55 to 0.85 s at 200 000, 0.04 to 0.27 s of it in scripts, and the page drew 97 to 154 frames a
+second meanwhile.
+
+The grid where the two spans differ (docs/scene.md, "The field is born as the stream", Checked: the defaults and
+the corner at Pull Falloff 2, 3 and 4, Base Speed 0.5, 1.5 and 5), a build of each span in turn with `--wait 40`,
+the model of the step running beside some of it: the falls kept the page waiting 0.16 to 51.7 s at 24 000 and
+2.0 to 181 s at 200 000, the crossings 0 to 1.6 s and 0.9 to 20.5 s.
+
+The corner at Pull Falloff 4 went from 17.6
+to 51.7 s to 0.40 to 1.44 at 24 000, and from 120 to 181 s to 2.9 to 14.9 at 200 000. Within 40 s the past's
+program came for some runs and not for others, so a row mixes both paces.
+
+```
+node scripts/step_pair.mjs same <master's text> --set '{"numParticles":24000}' --set '{"numParticles":200000}' --set '{"numParticles":24000,"baseSpeed":5}'
+node scripts/measure.mjs <dist> --born --set '{"gravityFalloff":12,"numParticles":200000,"frameRateCap":60}' --settle 1 --frames 0 --from 2 --wait 60   # each row
+node scripts/measure.mjs <dist> --born --set '<a scene of the grid, "numParticles", "frameRateCap":60>' --settle 60 --frames 1800 --every 60 --from 2 --to 20000 --wait 40   # the grid, a build of each span in turn
+```

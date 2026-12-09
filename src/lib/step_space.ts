@@ -252,6 +252,18 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
+    // and out of its side: farther from the main hole than any place of the column and going on away from it,
+    // where the flight's matter a hole flung aside leaves the field for good. Nothing brings it back, and kept, it
+    // left the stream ever thinner: past the column, 2 064 particles of the default field at its birth and 3 242
+    // two minutes on (docs/scene.md, "What leaves the field is made anew"). Under Expansion its own law says what
+    // has left (expandedOut): a space that shrinks brings back what goes away
+    if (hasHole && !orbiting && s_expansion == 0.0) {
+      vec3 fromHole = at - hole;
+      // The column's farthest place from the hole: aside of it by the birth disc and the hole's own offset, along it
+      // to the farther of its two ends
+      vec2 farthest = vec2(length(hole.xy) + s_spawnRadius, max(hole.z, s_farZ - hole.z));
+      if (dot(fromHole, fromHole) > dot(farthest, farthest) && dot(fromHole, kept) > 0.0) outside = true;
+    }
     if (outside && taken == 0) {
       did.reborn = 1;
       return;

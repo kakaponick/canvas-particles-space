@@ -1834,7 +1834,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     // How long the step carries newborn through their past before they are first stepped or shown, under the
     // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too
-    frame.fieldSettle = settleSteps(settings, spawn.radius)
+    frame.fieldSettle = settleSteps(settings, spawn)
 
     // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn
     frame.updateScene = frameScale > 0

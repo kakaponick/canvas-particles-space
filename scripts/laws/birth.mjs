@@ -1,26 +1,29 @@
-// The field's birth (src/lib/particle_simulation.ts, settleSteps; src/lib/field_feedback.ts, settle): a
-// particle the scene makes stands where a flight with no hole would have put it, and before it is first
-// stepped or shown the field's step carries it through its past, so the field the camera finds is the stream
-// that has flowed past the hole all along.
+// The field's birth (src/lib/particle_simulation.ts, settleSteps and bornSpeed; src/lib/field_feedback.ts,
+// settle): a particle the scene makes stands where a flight with no hole would have put it, moving as its fall
+// from there would have it move, and before it is first stepped or shown the field's step carries it through
+// its past, so the field the camera finds is the stream that has flowed past the hole all along.
 //
 // What the step does in those steps needs the card and is not held here: on the page, the field at the
 // defaults read 141 to 195 particles within 2 r_s from its first second to its 34th, where it read none for
 // 2.6 s and then 1 500 at 14.6 s before (`node scripts/measure.mjs`, docs/scene.md). These laws hold what the
-// main thread hands the card for it: the span, whole however long, and that the newborn get there and are
-// carried on, in one call or a slice a frame (scene.settle) alike, in draws of many steps each. That a draw of
-// many steps writes the bytes as many draws of one do is the card's: `node scripts/lab.mjs step --steps <n>`
-// reads it (docs/scene.md, "The field is born as the stream").
+// main thread hands the card for it: the span, whole however long where the flight leaves a birth bound and
+// the crossings of the field where it carries every birth away; the speed each newborn goes up with; and that
+// the newborn get there and are carried on, in one call or a slice a frame (scene.settle) alike, in draws of
+// many steps each. That a draw of many steps writes the bytes as many draws of one do is the card's: `node
+// scripts/lab.mjs step --steps <n>` reads it (docs/scene.md, "The field is born as the stream").
 import { sceneOf } from './stand_in.mjs'
 
 export default function birth ({ law }, m) {
-  const { SETTLE_FALLS, SETTLE_SCALE } = m.particle_simulation
+  const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS } = m.particle_simulation
   const { FIELD_FLOATS } = m.step_record
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
   const { useParticleStore } = m.particle_store
   const defaults = useParticleStore.getState()
   const PARTICLES = defaults.numParticles
-  // Where the past runs longest that the page meets: a big hole near the camera at the foot of a deep field
+  // A big hole near the camera at the foot of a deep field, where the falls take longest that the page meets
   const CORNER = { blackHoleSize: 44, blackHoleDepth: 0 }
+  // The same with no flight to carry the field away, where its past is the falls however long
+  const STILL_CORNER = { ...CORNER, baseSpeed: 0 }
 
   // The span the falls give at `settings` over the defaults, on a view of 1920 x 1080, worked out here from the
   // law: GM is the pull at the field's farthest place r (in r_s, the hole at the middle of the view) times r
@@ -38,6 +41,61 @@ export default function birth ({ law }, m) {
     const r = Math.min(Math.hypot(s.spawnRadius, Math.max(hole, s.farZ - hole)), s.gravityReach * shadow * perPixel) / rs
     const fall = Math.PI / 2 * rs / light * SHADOW_RADII * Math.sqrt(r * (r / SHADOW_RADII) ** s.gravityFalloff / s.gravityStrength)
     return { steps: SETTLE_FALLS * fall / SETTLE_SCALE, fall, r }
+  }
+
+  // The potential of the hole's pull at `r` for a body whose angular momentum per mass has the square
+  // `momentumSq`, 0 at Gravity Reach and beyond, worked out here from the laws the step pushes by (pullAt and
+  // wellPull in step_laws.ts): the pull falls from `edgePull` at `shadow` by Pull Falloff n, and relativity's
+  // term multiplies it by 1 + 3 L^2 / (c^2 r^2), so the two are -k (r^(1 - n) - reach^(1 - n)) / (n - 1) and
+  // -3 L^2 k (r^-(n + 1) - reach^-(n + 1)) / (c^2 (n + 1)), k = edgePull shadow^n
+  function potential (r, momentumSq, { edgePull, shadow, n, reach, light, relativity }) {
+    const at = Math.min(r, reach)
+    const k = edgePull * shadow ** n
+    const newton = n === 1 ? k * Math.log(at / reach) : -k * (at ** (1 - n) - reach ** (1 - n)) / (n - 1)
+    return newton - 3 * relativity * momentumSq * k * (at ** -(n + 1) - reach ** -(n + 1)) / (light * light * (n + 1))
+  }
+
+  // The span the crossings give at `settings` over the defaults on a view of 1920 x 1080, where the flight carries
+  // every birth away, worked out here in scene units: the pull at the shadow's edge R is Gravity g times the
+  // stars' c^2 / (2 S R) and the field's speed of light sqrt(g) times theirs (pullAt and lightIn in step_laws.ts).
+  // The slowest share, 1 + 2 Speed Variance of Base Speed, born where the far end comes nearest the hole and with
+  // the angular momentum of the birth disc's edge, has the least energy E (a speed squared over two plus the
+  // potential) of any birth: none is bound while E >= 0, and none moves slower inside the field's sphere, out to
+  // the column's farthest place F, than v = sqrt(2 (E - potential(F))), which a far camera sees slowed by
+  // sqrt(1 + v^2 / c^2) at Far Clock 1. Infinity while E < 0
+  function crossings (settings) {
+    const s = { ...defaults, ...settings }
+    const hole = s.farZ * Math.max(s.blackHoleDepth / 100, s.threeDNearest)
+    const perPixel = hole / (1920 / 2)
+    const shadow = s.blackHoleSize / 100 * 1080 * perPixel
+    const stars = LIGHT_SPEED * 1080 / REFERENCE_FPS * perPixel
+    const pull = {
+      edgePull: s.gravityStrength * stars * stars / (2 * SHADOW_RADII * shadow), shadow, n: s.gravityFalloff,
+      reach: s.gravityReach * shadow, light: Math.sqrt(s.gravityStrength) * stars, relativity: s.gravityRelativity
+    }
+    const slowest = s.baseSpeed * (1 + 2 * s.speedVariance)
+    const edge = Math.hypot(s.spawnRadius, Math.max(hole, s.farZ - hole))
+    const energy = slowest * slowest / 2 + potential(s.farZ - hole, (s.spawnRadius * slowest) ** 2, pull)
+    if (!(energy >= 0)) return Infinity
+    const inside = Math.sqrt(2 * (energy - potential(edge, 0, pull)))
+    const seen = inside * (1 + (1 / Math.sqrt(1 + inside * inside / (pull.light * pull.light)) - 1) * s.gravityFarClock)
+    return SETTLE_CROSSINGS * edge / seen / SETTLE_SCALE
+  }
+
+  // The newborn's past at `settings`: the crossings where the flight carries the field, and never more than the
+  // falls
+  const pastOf = settings => Math.min(span(settings).steps, crossings(settings))
+
+  // The falls worked out from the numbers a step was handed (StepSettings), for a scene whose hole the camera at
+  // rest does not see straight ahead (a pair's): the field's farthest place from the main hole within Gravity
+  // Reach, the pull there as pullAt gives it from what stands at the hole, and a fall from rest under the mass
+  // that pulls so there
+  function fallsOf (step, spawnRadius) {
+    const unit = step.holeDepth / step.focal
+    const heavy = step.holeRadius * unit * step.holeMass
+    const farthest = Math.min(Math.hypot(Math.hypot(step.holeWorldX, step.holeWorldY) + spawnRadius, Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)), step.gravityReach * unit)
+    const pull = Math.abs(step.gravityStrength) * unit / step.holeMass * (heavy / farthest) ** step.gravityFalloff
+    return SETTLE_FALLS * Math.PI / 2 * Math.sqrt(farthest / (2 * pull)) / SETTLE_SCALE
   }
 
   // The field's steps in the stand-in's calls (sceneOf): a draw with transform feedback takes the steps its
@@ -127,7 +185,7 @@ export default function birth ({ law }, m) {
     t.is('the frame\'s own step moves the whole field', steps.at(-1).count === PARTICLES + 500 && steps.at(-1).first === 0, true)
   })
 
-  law('The newborn\'s past is SETTLE_FALLS falls into the hole from rest from the field\'s farthest place, (pi / 2) sqrt(r^3 / r_s) r_s / c each, and none with no pull', t => {
+  law('Where the flight leaves a birth bound to the hole, the newborn\'s past is SETTLE_FALLS falls into it from rest from the field\'s farthest place, (pi / 2) sqrt(r^3 / r_s) r_s / c each, and none with no pull', t => {
     // The defaults: a shadow 8% of 1080 CSS pixels, the hole 1500 scene units in on the line of flight, 960 CSS
     // pixels to the focal length, a birth disc 700 units across and the far end 5000 in
     const perPixel = defaults.farZ * defaults.blackHoleDepth / 100 / (1920 / 2)
@@ -150,9 +208,9 @@ export default function birth ({ law }, m) {
     }
   })
 
-  law('No past is cut: a big hole near the camera at the foot of a deep field carries its newborn through the whole span the falls give, at Pull Falloff 2, 3 and 4', t => {
+  law('No past is cut: with no flight to carry it away, a big hole near the camera at the foot of a deep field carries its newborn through the whole span the falls give, at Pull Falloff 2, 3 and 4', t => {
     for (const gravityFalloff of [2, 3, 4]) {
-      const settings = { ...CORNER, gravityFalloff }
+      const settings = { ...STILL_CORNER, gravityFalloff }
       const want = span(settings)
       const sink = stepSink()
       const { scene, input } = sceneOf(m, settings, { calls: sink })
@@ -167,11 +225,108 @@ export default function birth ({ law }, m) {
     }
   })
 
+  law('Where the flight carries every birth away, the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere at the slowest speed inside it, and never more than the falls', t => {
+    const scenes = [
+      { gravityFalloff: 6 }, { gravityFalloff: 12 }, { gravityFalloff: 12, baseSpeed: 0.5 }, { baseSpeed: 5 },
+      { ...CORNER }, { ...CORNER, gravityFalloff: 6 }, { ...CORNER, gravityFalloff: 12 }, { ...CORNER, baseSpeed: 5 },
+      // The falls the shorter: the slowest share only just carried away from the corner's far end
+      { ...CORNER, baseSpeed: 0.5 }
+    ]
+    for (const settings of scenes) {
+      const { scene, input } = sceneOf(m, settings)
+      scene.advance(0, 0, input, false)
+      const falls = span(settings).steps
+      const across = crossings(settings)
+      t.near(`the steps of their past with ${JSON.stringify(settings)}: ${across.toFixed(0)} by the crossings, ${falls.toPrecision(4)} by the falls`,
+        scene.frame.fieldSettle, Math.min(falls, across), 1)
+    }
+    // The default scene: the slowest share is bound at the far end, 0.058 c against the 0.121 c that leaves the
+    // hole there
+    t.is('the crossings at the defaults, the slowest share bound at the far end', crossings({}), Infinity)
+  })
+
+  law('Where the step does not keep a body\'s speed whole, a second hole pulls or the flight does not carry the field toward the camera, the newborn\'s past is the falls however fast it flies', t => {
+    // At Pull Falloff 4 the crossings would be a tenth of the falls
+    const scenes = [
+      { gravityInertia: 0.5 }, { expansion: 0.01 }, { companionSize: 0.5 }, { gravityStrength: -1 }, { flightDirection: -1 },
+      { fieldOrbit: 0.1 }, { gridRide: 0.5 }
+    ]
+    for (const extra of scenes) {
+      const settings = { gravityFalloff: 4, baseSpeed: 5, ...extra }
+      const { scene, input } = sceneOf(m, settings)
+      scene.advance(0, 0, input, false)
+      const want = fallsOf(scene.frame.step, defaults.spawnRadius)
+      t.near(`the steps of their past with ${JSON.stringify(extra)}`, scene.frame.fieldSettle, want, 1)
+    }
+  })
+
+  law('A newborn goes up toward the hole with the energy its fall from its birth at the far end gave it, and with the flight\'s angular momentum about the hole', t => {
+    for (const settings of [{}, { baseSpeed: 5 }, { ...CORNER, gravityFalloff: 3 }]) {
+      const calls = []
+      const { scene, input } = sceneOf(m, settings, { calls })
+      scene.advance(0, 0, input, false)
+      const step = scene.frame.step
+      const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
+      const unit = step.holeDepth / step.focal
+      const shadow = step.holeRadius * unit
+      const pull = {
+        edgePull: step.gravityStrength * unit / step.holeMass, shadow: shadow * step.holeMass, n: step.gravityFalloff, reach: step.gravityReach * unit,
+        light: Math.sqrt(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius) * unit, relativity: step.relativity
+      }
+      const capture = step.captureRadius * unit
+      let energyOff = 0
+      let momentumOff = 0
+      let outward = 0
+      let bound = 0
+      for (let i = 0; i < PARTICLES; i++) {
+        const o = i * FIELD_FLOATS
+        const [x, y, z, share, vx, vy, vz] = sent.subarray(o, o + 7)
+        const ox = x - step.holeWorldX
+        const oy = y - step.holeWorldY
+        const oz = z - step.holeWorldZ
+        const away = Math.hypot(ox, oy, oz)
+        if (!(away > capture)) continue
+        // The flight it was made with, and the angular momentum and energy of its birth at the far end
+        const flight = step.speed * share
+        const momentumSq = (ox * ox + oy * oy) * flight * flight
+        const birth = flight * flight / 2 + potential(Math.hypot(ox, oy, step.farZ - step.holeWorldZ), momentumSq, pull)
+        const sentSq = (oy * vz - oz * vy) ** 2 + (oz * vx - ox * vz) ** 2 + (ox * vy - oy * vx) ** 2
+        const energy = (vx * vx + vy * vy + vz * vz) / 2 + potential(away, sentSq, pull)
+        // Where it stands beyond its birth's turning point it goes up at that point, as fast as its angular
+        // momentum lets it, with no less energy than its birth's
+        const radialSq = 2 * (birth - potential(away, momentumSq, pull)) - momentumSq / (away * away)
+        if (radialSq >= 0) energyOff = Math.max(energyOff, Math.abs(energy - birth) / (flight * flight / 2 + Math.abs(potential(away, momentumSq, pull))))
+        else if (energy < birth - 1e-5 * (flight * flight / 2 + Math.abs(potential(away, momentumSq, pull)))) energyOff = Infinity
+        momentumOff = Math.max(momentumOff, Math.abs(Math.sqrt(sentSq) - Math.sqrt(momentumSq)) / Math.max(Math.sqrt(momentumSq), 1e-9))
+        const depth = flight * flight / 2 + Math.abs(potential(away, momentumSq, pull))
+        if (vx * ox + vy * oy + vz * oz > 1e-5 * away * flight) outward++
+        if (birth >= 0 && energy < -1e-5 * depth) bound++
+      }
+      const name = JSON.stringify(settings)
+      t.below(`${name}: how far a newborn's energy is from its birth's, as a share of its speed squared over two and the potential's depth`, energyOff, 1e-5)
+      t.below(`${name}: how far its angular momentum is from the flight's, as a share of it`, momentumOff, 1e-5)
+      t.is(`${name}: the newborn going out from the hole`, outward, 0)
+      t.is(`${name}: the newborn bound to the hole whose birth was not`, bound, 0)
+    }
+    // Where the step does not keep a body's speed whole the newborn goes up with the flight's own
+    const calls = []
+    const { scene, input } = sceneOf(m, { gravityInertia: 0.5 }, { calls })
+    scene.advance(0, 0, input, false)
+    const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
+    let off = 0
+    for (let i = 0; i < PARTICLES; i++) {
+      const o = i * FIELD_FLOATS
+      off = Math.max(off, Math.abs(sent[o + 4]), Math.abs(sent[o + 5]), Math.abs(sent[o + 6] + scene.frame.step.speed * sent[o + 3]))
+    }
+    t.below('at Inertia 50%, how far a newborn\'s speed is from the flight it was made with, scene units a frame', off, 1e-5)
+  })
+
   law('A past goes to the card in draws of many steps, PAST_DRAW_MOST particle-steps at most, so a record is read and written once a draw; a step that counts the field before it moves it takes a draw of its own', t => {
     const { PAST_DRAW_MOST } = m.field_feedback
     for (const particles of [PARTICLES, 200000]) {
       const sink = stepSink()
-      const { scene, input } = sceneOf(m, { ...CORNER, numParticles: particles }, { calls: sink })
+      // A past long enough for its own program at both counts (PAST_PROGRAM_FROM particle-steps)
+      const { scene, input } = sceneOf(m, { ...STILL_CORNER, numParticles: particles }, { calls: sink })
       scene.advance(0, 0, input, false)
       const asked = scene.frame.fieldSettle
       const most = Math.floor(PAST_DRAW_MOST / particles)
@@ -239,7 +394,7 @@ export default function birth ({ law }, m) {
     t.is('each of the whole field', sink.steps.every(step => step.first === 0 && step.count === PARTICLES), true)
     let slices = 0
     while (scene.settle(input) > 0 && slices++ < 100000);
-    t.near('the steps of its past in all, the span of the settings handed', sink.steps.length, span(CORNER).steps, 1)
+    t.near('the steps of its past in all, the span of the settings handed', sink.steps.length, pastOf(CORNER), 1)
   })
 
   law('A field turned off under a past ends it, and turned on again is born anew through the whole of its own', t => {
