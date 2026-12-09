@@ -232,10 +232,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       }
       speed += (force + closeForce) * closing;
       if (left <= 0.0) break;
-      // The next piece opens as the kick left it: how fast its own clock runs against the far camera's (Far
-      // Clock), the piece below being of the far camera's time and its own clock counting pace of it; and round
-      // a spinning hole the body's constants, its pull and the turn the piece's start gives
-      float clocks = 1.0;
+      // The next piece opens as the kick left it: round a spinning hole the body's constants, its pull and the
+      // turn the piece's start gives
       vec2 openForce = vec2(0.0);
       float turnSpeed = 0.0;
       float rateMain = 0.0;
@@ -245,10 +243,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         vec2 centre = k == 0 ? vec2(0.0) : second;
         float mass = k == 0 ? s_holeMass : secondRadius;
         vec2 from = at - centre;
-        if (spun == 0.0) {
-          if (s_farClock > 0.0) clocks *= ownClock(vec3(from, 0.0), length(from), mass, vec3(speed, 0.0), light);
-          continue;
-        }
+        if (spun == 0.0) continue;
         float schwarzschild = mass / SHADOW_RADII;
         vec3 axis = vec3(0.0, 0.0, sign(spun));
         float away = max(length(from), 0.000001);
@@ -256,7 +251,6 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         vec4 held = kerrHeld(there, vec3(speed, 0.0) / light, axis, abs(spun));
         if (k == 0) heldMain = held;
         else heldSecond = held;
-        if (s_farClock > 0.0) clocks *= kerrClock(there, axis, abs(spun), held).x;
         float drag = dragAt(away, mass);
         openForce += spunPull(vec3(from, 0.0), away, axis, abs(spun), held, schwarzschild, drag * (1.0 + s_dragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
         vec2 turn = kerrTurn(there, axis, abs(spun), held);
@@ -265,13 +259,34 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         else rateSecond = rate;
         turnSpeed += abs(rate) * away;
       }
-      float pace = s_farClock > 0.0 ? mix(1.0, clocks, s_farClock) : 1.0;
-      float fast = max(max(length(speed), sqrt(length(force + openForce) * max(near, 0.000001))), turnSpeed);
-      float bound = SHEET_PIECE * near / max(fast * pace, 0.000001);
+      // The piece it takes, of the far camera's time, and its own time in it, at the pace of its clock (Far
+      // Clock) where its move is halfway, found as stepSpace finds it (and says why): where the piece starts,
+      // whose pace bounds it, then twice at its middle, no nearer a hole that does not spin than what takes there
       float piece = left;
-      if (i < pieces - 1) piece = min(left, bound);
-      else rushed = max(left - bound, 0.0);
-      span = piece * pace;
+      span = 0.0;
+      int rounds = s_farClock > 0.0 ? 2 : 0;
+      for (int j = 0; j <= rounds; j++) {
+        vec2 moving = speed + (force + openForce) * (0.5 * span);
+        vec2 there = at + moving * (0.5 * span);
+        float clocks = 1.0;
+        if (s_farClock > 0.0) {
+          for (int k = 0; k < holes; k++) {
+            float spun = k == 0 ? spin : secondSpin;
+            float mass = k == 0 ? s_holeMass : secondRadius;
+            vec2 from = there - (k == 0 ? vec2(0.0) : second);
+            if (spun == 0.0) clocks *= ownClock(vec3(from, 0.0), max(length(from), k == 0 ? bottom : secondRadius), mass, vec3(moving, 0.0), light);
+            else clocks *= kerrClock(vec3(from, 0.0) / (mass / SHADOW_RADII), vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond).x;
+          }
+        }
+        float pace = s_farClock > 0.0 ? mix(1.0, clocks, s_farClock) : 1.0;
+        if (j == 0) {
+          float fast = max(max(length(speed), sqrt(length(force + openForce) * max(near, 0.000001))), turnSpeed);
+          float bound = SHEET_PIECE * near / max(fast * pace, 0.000001);
+          if (i < pieces - 1) piece = min(left, bound);
+          else rushed = max(left - bound, 0.0);
+        }
+        span = piece * pace;
+      }
       speed += (force + openForce) * (0.5 * span);
       moveFrom = at;
       at += speed * span;

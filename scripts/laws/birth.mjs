@@ -247,7 +247,7 @@ export default function birth ({ law }, m) {
   const BANDS = [0, 2, 5, 10, 20, 40, 70, 100]
   const COUNTED = 6000
 
-  law('Where every newborn falls from rest toward one hole, the field its fall places is the one the step\'s whole past leaves, on a model of the step whose pieces are a tenth of the step\'s: within 2 r_s, by the bands of distance out to 100 r_s and at the far end, each within three standard deviations of the two counts\' noise, and by the fastest, at Pull Falloff 2 and 4', t => {
+  law('Where every newborn falls from rest toward one hole, the field its fall places is the one the step\'s whole past leaves, on a model of the step at the step\'s own pieces: within 2 r_s, by the bands of distance out to 100 r_s and at the far end, each within three standard deviations of the two counts\' noise, and by the fastest, at Pull Falloff 2 and 4', t => {
     for (const gravityFalloff of [2, 4]) {
       const calls = []
       const { scene, input } = sceneOf(m, { ...SHORT, gravityFalloff, numParticles: COUNTED }, { calls })
@@ -267,7 +267,7 @@ export default function birth ({ law }, m) {
         bornSpeed(step, field, i, speed, 0)
         whole.set([field.x[i], field.y[i], field.z[i], field.speedMultiplier[i], speed[0], speed[1], speed[2], field.alpha[i]], o)
       }
-      stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine: 10 }).run(whole, COUNTED, steps, SETTLE_SCALE)
+      stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {}).run(whole, COUNTED, steps, SETTLE_SCALE)
       const unit = step.holeDepth / step.focal
       const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
       const light = Math.sqrt(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius) * unit

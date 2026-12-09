@@ -1572,3 +1572,33 @@ node scripts/step_pair.mjs compile <a951333's text> <master's> <the change befor
 node scripts/step_pair.mjs compile <the change before> <this> <the change before again> --rounds 4
 node scripts/step_pair.mjs compile <the same three texts of the past> --rounds 4
 ```
+
+## The step's clock at a piece's middle (2026-12-09)
+
+The field's step takes Far Clock's pace, and round a spinning hole the rate of s, where a piece's move is
+halfway: while a clock changes, three rounds of it a piece (where the piece starts, which bounds the piece,
+then twice at its middle) where it took one (docs/scene.md, "A step is a half kick, the move and a half
+kick"); the sheet's loop the same. Each clock stands once in the text, in a loop of a count the compiler is
+not told. The card was the machine's integrated one (AMD Radeon, Chrome on ANGLE's D3D11), with other
+agents' work on it; master's text was af4e4334's.
+
+| The step, ms a step by the page's clock, median (least–most) | Master's text | The middle clock | Of master's |
+|---|---|---|---|
+| The defaults (Far Clock 1), 24 000 particles, 124 steps | 3.3 (2.6–14.8) | 3.0 (2.3–14.7) | 0.909 |
+| Spin 0.9, 24 000, 129 steps | 2.6 (1.9–4.7) | 3.0 (1.7–5.2) | 1.154 |
+| Particles on Sheet 0.5, 24 000, 125 steps | 2.7 (1.8–4.7) | 2.6 (1.8–5.5) | 0.963 |
+| The defaults at frameScale 6 (a cap of 10), 401 steps | 2.9 (2.0–9.5) | 2.9 (2.2–7.5) | 1.000 |
+| 200 000 particles (176 000 on the page), 166 steps | 14.8 (13.3–37.3) | 15.25 (13.6–30.2) | 1.030 |
+| The step's cold compile, three rounds of each in turn | 10.3–12.2 s, median 11.0 | 10.6–16.8 s, median 10.6 | within each other's ranges |
+
+At the defaults, at frameScale 6 and on the sheet the two clocks a piece more cost nothing the page's clock
+tells: the record read and written is still the step's work. Round a spinning hole, where Kerr's clock is
+the longer arithmetic, a step read 1.154 of master's, and 1.048 in a run on the base before (92282f2): up
+to a sixth more there, on a busy card.
+
+```
+node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{}' --set '{"blackHoleSpin":0.9}' --set '{"gridRide":0.5}' --steps 120
+node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"frameRateCap":10}' --steps 400
+node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"numParticles":200000}' --steps 120
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
+```

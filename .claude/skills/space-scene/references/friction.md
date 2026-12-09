@@ -221,19 +221,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   mirror row `kerrCircle` holds them to each other, not to nature).
 - Where: `circleSpeed` in `src/lib/kerr_orbit.ts`, `kerrCircle` in `src/lib/step_kerr.ts`.
 
-### A closed form held against the step at its own pieces (2026-12-09)
-- Wanted / got: the field E13's fall places (`newborn_fall.ts`) beside the whole past on a model of the step
-  in Node, at Far Clock 1 and Pull Falloff 2 in a short column: the band of 5 to 10 r_s read 544 particles
-  placed and 708 and 723 on the model, five standard deviations apart, where Far Clock 0 agreed.
-- Cause: the step takes a piece's clock where the piece starts (`FIELD_PIECE` 0.1), so near a horizon a fall
-  ends a frame or two early; on pieces ten and a hundred times finer the model read 592 and 570, the fall's
-  within the noise. The fall was right and the step's precision was the gap.
-- Now: hold a closed form against the step's law where finer pieces no longer move what is held
-  (`stepModel(..., { fine: 10 })` in `scripts/laws/step_model.mjs`), and give the step's own precision as a
-  number of its own. Still missing: a word on the step's clock near a horizon (taken at a piece's middle, or
-  finer pieces there), which E13's report of 09.12.2026 brings.
-- Where: `stepSpace` in `src/lib/step_space.ts`, `FIELD_PIECE` in `src/lib/step_laws.ts`.
-
 ### A law of the trails held at the default Trail Fade alone (2026-12-09)
 - Wanted / got: the fade's cost under F2's light that adds. A model of the card's rounding (each frame's
   fade and stroke rounded to a half float) found F2's trails short of the steady light its law names, by

@@ -4,12 +4,13 @@
 // makes of it at once (birth.mjs: the newborn's past carried by their fall, newborn_fall.ts).
 //
 // Here: the pull falling by Pull Falloff out to Gravity Reach (pullAt), relativity's term (wellPull), Far
-// Clock's pace (ownClock, and the speed's alone beyond the reach), Inertia and the flight, the pieces and
-// their leapfrog, the horizon that takes what a move carries within its sphere (horizonMet), and what leaves
-// past the camera, past the far end going away or out of the column's side going away, made anew at the far
-// end with the step's tries outside the horizon's sphere and a look of its own. Not here, and refused: a
-// spin, a second hole, Expansion, Orbital Force; matter in orbit, on the sheet, in a shape or from a torn
-// star, which a field of the flight alone never holds; and the light a particle leaves, which moves nothing.
+// Clock's pace where a piece starts and at its middle (ownClock, and the speed's alone beyond the reach),
+// Inertia and the flight, the pieces and their leapfrog, the horizon that takes what a move carries within
+// its sphere (horizonMet), and what leaves past the camera, past the far end going away or out of the
+// column's side going away, made anew at the far end with the step's tries outside the horizon's sphere and
+// a look of its own. Not here, and refused: a spin, a second hole, Expansion, Orbital Force; matter in
+// orbit, on the sheet, in a shape or from a torn star, which a field of the flight alone never holds; and
+// the light a particle leaves, which moves nothing.
 //
 // Its pieces are the step's (FIELD_PIECE and FIELD_STEPS of step_laws.ts) cut `fine` times finer: at 1 the
 // model reads the step's own precision, and a law reads the step's law where finer pieces no longer move what
@@ -75,6 +76,20 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     }
     return lapse / Math.sqrt(Math.max(lapse * (1 + aroundSq) + along * along, 1e-6))
   }
+  // The pace of its clock at x, y, z moving at vx, vy, vz (Far Clock's share of it): the hole's where the hole
+  // pulls the piece (`by`), taken no nearer than the sphere that takes what reaches it, and the speed's alone
+  // beyond the hole's reach
+  function paceAt (x, y, z, vx, vy, vz, by) {
+    if (step.farClock <= 0) return 1
+    if (by) {
+      const ox = x - hole[0]
+      const oy = y - hole[1]
+      const oz = z - hole[2]
+      const away = Math.max(Math.sqrt(Math.max(ox * ox + oy * oy + oz * oz, 1)), capture)
+      return 1 + (ownClock(ox, oy, oz, away, vx, vy, vz) - 1) * step.farClock
+    }
+    return light > 0 ? 1 + (1 / Math.sqrt(1 + (vx * vx + vy * vy + vz * vz) / (light * light)) - 1) * step.farClock : 1
+  }
   // How far along the move from a to b it first comes within the capture radius, or -1 (horizonMet)
   function horizonMet (ax, ay, az, bx, by, bz) {
     const mx = bx - ax
@@ -115,7 +130,6 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let fx = 0
       let fy = 0
       let fz = 0
-      let pace = 1
       let nearest = 1e18
       let by = false
       if (hasHole) {
@@ -132,22 +146,33 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           fx = -ox * pull
           fy = -oy * pull
           fz = -oz * pull
-          if (step.farClock > 0) pace *= 1 + (ownClock(ox, oy, oz, away, kx, ky, kz) - 1) * step.farClock
         }
       }
-      if (step.farClock > 0 && !by && light > 0) pace = 1 + (1 / Math.sqrt(1 + (kx * kx + ky * ky + kz * kz) / (light * light)) - 1) * step.farClock
       if (left <= 0 && !inertial) break
       kx = kx * closeKeep + fx * closePush
       ky = ky * closeKeep + fy * closePush
       kz = kz * closeKeep + flowZ * (1 - closeKeep) + fz * closePush
       if (left <= 0) break
+      // The piece's far time, and its own time in it at the pace of its clock where the move at the speed the
+      // opening kick leaves is halfway, found in rounds as the step finds it: where the piece starts, whose pace
+      // bounds the piece, then twice at its middle while Far Clock is on, each from the own time the round
+      // before gave
       let span = left
-      if (inertial && nearest < 1e17) {
-        const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(fx, fy, fz) * nearest))
-        const bound = piece * nearest / Math.max(fast * pace, 1e-6)
-        if (i < pieces - 1) span = Math.min(left, bound)
+      let lived = 0
+      for (let round = 0; round <= (step.farClock > 0 ? 2 : 0); round++) {
+        const keep = keptOver(0.5 * lived)
+        const push = pushOver(0.5 * lived)
+        const mx = kx * keep + fx * push
+        const my = ky * keep + fy * push
+        const mz = kz * keep + flowZ * (1 - keep) + fz * push
+        const pace = paceAt(x + mx * 0.5 * lived, y + my * 0.5 * lived, z + mz * 0.5 * lived, mx, my, mz, by)
+        if (round === 0 && inertial && nearest < 1e17) {
+          const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(fx, fy, fz) * nearest))
+          const bound = piece * nearest / Math.max(fast * pace, 1e-6)
+          if (i < pieces - 1) span = Math.min(left, bound)
+        }
+        lived = span * pace
       }
-      const lived = span * pace
       const keep = keptOver(0.5 * lived)
       const push = pushOver(0.5 * lived)
       const mx = kx * keep + fx * push
