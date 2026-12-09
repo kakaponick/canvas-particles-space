@@ -369,7 +369,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // Its stroke, from where it stood through the camera of the frame before to where it stands through this
     // one, and its own move on the screen
     vec3 seenTo;
-    if (!seenStroke(was, was, at, did, seenTo)) return;
+    if (!seenStroke(was, at, did, seenTo)) return;
 
     // Straight on, the ends of the column are the far end and the camera itself; the more the camera turns
     // away from that, the more they fade, over a share of Field Depth

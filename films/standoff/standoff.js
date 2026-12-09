@@ -56,8 +56,8 @@ film({
     baseSpeed: 0, spawnRadius: 150, numParticles: 50000,
     expansion: H, expansionRedshift: 2, gravityStrength: 0, gravityInertia: 1, gravityFalloff: 2, orbitalStrength: 0, gravityReach: 200,
     fieldOrbit: 0, fieldOrbitRadius: 6, fieldOrbitSpread: 2.5, fieldViscosity: 0,
-    // Each speck lit by its own speed, so what hangs still is dark
-    trailIntensity: 0.05, speedGlow: 0.35, speedGlowKnee: 0.06, baseBrightness: 2.4, particleSize: 2.4, particleSizeMin: 1.5,
+    // Each speck gives off its light whether it drifts or hangs still, and the long trails keep the drift
+    trailIntensity: 0.05, baseBrightness: 2.4, particleSize: 2.4, particleSizeMin: 1.5,
     colorPalette: [{ r: 255, g: 255, b: 255, enabled: true, percent: 80 }, { r: 232, g: 246, b: 240, enabled: true, percent: 20 }],
     ringColorReceding: '#b5532e', ringColor: '#ffffff', ringBrightness: 1.2, ringBase: 1,
     starsBrightness: 0,

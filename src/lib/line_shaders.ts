@@ -1,6 +1,6 @@
 // The line programs: the orbiting stars' traces, the space lattice and the flows, drawn anew each frame
 // into the layers of lines, each end of a piece on its side of the holes (SIDE_GLSL). Their fragment
-// shader is the strokes' (stroke_shaders.ts)
+// shader is a line's (lineFragmentShaderSource in stroke_shaders.ts), kept as the brighter of two
 
 import { LATTICE_SEGMENTS } from './space_lattice'
 import { FLOW_SEGMENTS } from './flows'
@@ -111,7 +111,7 @@ export const SIDE_ROWS = {
 } as const satisfies UniformRows
 
 // The line shaders take the side of each end of a piece: the composite pass lays the front layer over the
-// holes unbent and reads the other through the lens. One draw writes both (the stroke fragment shader),
+// holes unbent and reads the other through the lens. One draw writes both (the line fragment shader),
 // a piece in the band behind the hole into both at their shares, which run from the one end's to the
 // other's along it, so a piece that crosses the boundary passes from one layer into the other where it does
 const SIDE_GLSL = `${declareRows(SIDE_ROWS)}

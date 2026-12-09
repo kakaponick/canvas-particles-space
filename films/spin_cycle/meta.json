@@ -16,6 +16,12 @@
       "agent": "Claude Code",
       "at": "2026-12-09",
       "did": "moved the film to the jets' field of the GRMHD table: Magnetic Field MAD set at the field's shot, a thick disc (Orbit Thickness 1), the spin slowed to 0 at the end, where the funnel's gas falls in"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-12-09",
+      "did": "took out Speed Glow and Glow Knee, which left the engine when light came to add (F2): each particle now gives off Light Energy whatever its speed"
     }
   ]
 }

@@ -129,6 +129,9 @@ export interface SceneMeasure {
   pair: PairMeasure
   stars: StarMeasure[]
   field: FieldMeasure
+  // Asked for alone (scene.measure's `light`): the trails' mean light in a patch of the frame, in linear light,
+  // each colour alike, behind the holes and in front of them (readLight in particle_renderer.ts)
+  light?: { behind: number, front: number }
 }
 
 // What a star's radial motion is allowed by: energy less the potential of orbiters.ts, times 2 r^3, so its

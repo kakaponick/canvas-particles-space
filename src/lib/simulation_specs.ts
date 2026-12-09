@@ -161,7 +161,6 @@ const seconds = measure('seconds')
 const perSecond = measure('perSecond')
 const perFrame = measure('perFrame')
 const pxPerSecond = measure('pxPerSecond')
-const pxPerFrame = measure('pxPerFrame')
 const deg = measure('deg')
 const degPerSecond = measure('degPerSecond')
 const rad = measure('rad')
@@ -513,7 +512,7 @@ export const SIMULATION_SETTING_SPECS = {
     // stir
     shapeStir: curved(spoken(spec('Stir', 0, 0.5, 0.001, share(1), 'Circle each particle runs, of its height', { gate: ['shape'] }), 'Shape Stir'), 3),
     // Ends: 0, still; 30, the frame rate: half a turn in a 60 Hz frame, past which a circle reads backward
-    shapeStirRate: curved(spoken(spec('Stir Rate', 0, HALF_TURN_A_FRAME, 0.05, perSecond(2), 'Turns a second; higher: a brighter shape', { gate: ['shape', 'shapeStir'] }), 'Shape Stir Rate'), 2),
+    shapeStirRate: curved(spoken(spec('Stir Rate', 0, HALF_TURN_A_FRAME, 0.05, perSecond(2), 'Turns a second round its circle', { gate: ['shape', 'shapeStir'] }), 'Shape Stir Rate'), 2),
     shapeStirSpread: spoken(spec('Stir Spread', 0, 1, 0.01, share(0), 'How unlike one another the circles are', { gate: ['shape', 'shapeStir'] }), 'Shape Stir Spread'),
     shapeStirRateSpread: spoken(spec('Rate Spread', 0, 1, 0.01, share(0), 'How unlike one another their paces are', { gate: ['shape', 'shapeStir'] }), 'Shape Stir Rate Spread'),
     shapeStirClockwise: spoken(spec('Clockwise', 0, 1, 0.01, share(0), 'Share circling clockwise; 50% = mixed', { gate: ['shape', 'shapeStir'] }), 'Shape Stir Clockwise'),
@@ -525,12 +524,10 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('lighting', {
     // Ends: 0, dark; 10, where the picture stops: 20 moves the frame 20% as much as the default to 10 does
     baseBrightness: curved(spec('Base Brightness', 0, 10, 0.1, times(1), 'Multiplies every particle\'s brightness'), 2),
-    // Ends: 0, every particle alike; 80, where the picture stops: 160 moves the frame 23% as much as the
-    // default to 20 does
-    speedGlow: curved(spec('Speed Glow', 0, 80, 0.05, plain(2), 'Higher: only fast particles glow'), 3),
-    // Ends: 0.01, the step above none, which it divides; 20, where the picture stops: 40 moves the frame 16% as
-    // much as the default to 20 does
-    speedGlowKnee: curved(spoken(spec('Glow Knee', 0.01, 20, 0.01, pxPerFrame(2), 'Speed the brightness curve bends at'), 'Speed Glow Knee'), 3),
+    // Ends: 0, dark: no particle gives off light; 1 000, where the picture stops: the faintest particle of
+    // the default field (Min Opacity 0.02, Min Size 0.3 px, its light spread over a pixel) lays 1.8 times
+    // white on its pixel a 60th there, so all of the field but what a hole's well dims is white
+    lightEnergy: curved(spec('Light Energy', 0, 1000, 0.01, times(2), 'Light a disc gives off a 60th; 1 = white'), 4),
     // Ends: 0, none: light climbs out of the well undimmed; 24, where the picture stops: 48 moves the frame 14%
     // as much as the default to 3 does
     gravityRedshift: curved(spoken(spec('Redshift', 0, 24, 0.01, times(2), 'Light lost leaving the well; 1 = nature', { real: 1 }), 'Gravitational Redshift'), 3),
@@ -625,7 +622,6 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 1.05, the step above 1, which the fade divides by its excess; 24, where the picture stops: 48 moves
     // the frame 20% as much as the default to 6 does
     threeDFrontLetGo: curved(spoken(spec('Front Let Go', 1.05, 24, 0.05, times(2), 'Higher: the reach fades out slower', { gate: ['companionSize|threeDImage'] }), 'Front Layer Let Go'), 3),
-    threeDFrontAdd: spoken(spec('Front Add', 0, 1, 0.01, share(0), 'Light in front added, not the brighter'), 'Front Layer Add'),
     threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Waves move what is in front too', { real: 1 }), 'Front Layer Waves')
   }),
   ...within('neutron-star', {
@@ -1365,7 +1361,6 @@ export const SIMULATION_SETTING_SPECS = {
     gridWellWidth: curved(spoken(spec('Well Width', 1, 1100, 0.05, times(2), '1 = the real well · higher: wider bowl', { real: 1 }), 'Well Width'), 4),
     gridWell2Bottom: spoken(spec('Second Well Reach', 0, 1, 0.01, share(0), 'Second well reaches its hole · 0 = own', { gate: ['companionSize'] }), 'Sheet Second Well Reach'),
     gridLensed: spoken(spec('Sheet Through Lens', 0, 1, 0.01, share(0), 'Sheet behind the holes seen through lens', { gate: ['gridSheet'] }), 'Sheet Through Lens'),
-    gridRideStretch: spoken(spec('Ride Keeps Light', 0, 1, 0.01, share(0), 'Stretched stroke keeps its light; 1 = full', { gate: ['gridRide'] }), 'Sheet Ride Keeps Light'),
     // Ends: 0.01, precision: at 0 the fade's two ends meet and smoothstep divides by nothing, so the step above
     // none; 1, its own range: faded over the whole slab
     gridRideSoft: spoken(spec('Ride Edge', 0.01, 1, 0.01, share(0), 'Share of the slab the ride fades over', { gate: ['gridRide'] }), 'Sheet Ride Edge'),

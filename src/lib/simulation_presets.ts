@@ -7,7 +7,7 @@ import { isShapeKey, isShapeText, shapeOrField } from './shape_spec'
 import { TITLE_TEXT_MAX_LENGTH } from './title_life'
 
 export const SIMULATION_SETTING_KEYS = [
-  'numParticles', 'fieldEnabled', 'baseSpeed', 'flightDirection', 'expansion', 'expansionRedshift', 'frameMetres', 'scaleFlight', 'speedVariance', 'farZ', 'trailIntensity', 'speedGlow', 'speedGlowKnee',
+  'numParticles', 'fieldEnabled', 'baseSpeed', 'flightDirection', 'expansion', 'expansionRedshift', 'frameMetres', 'scaleFlight', 'speedVariance', 'farZ', 'trailIntensity', 'lightEnergy',
   'particleSize', 'particleSizeMin', 'particleSizeSpread', 'particleLightSpread', 'gravityRedshift', 'spawnRadius', 'fieldAtHole', 'blackHoleDepth', 'scrollSpeedStep',
   'baseBrightness', 'depthFade', 'minOpacity', 'maxOpacity', 'pulseIntensity', 'pulseSpeedMultiplier',
   'flightTintAhead', 'flightTintEdge', 'flightTintBehind', 'flightTintGradient', 'flightTintLimit', 'flightTintFrom', 'flightTintFull',
@@ -22,7 +22,7 @@ export const SIMULATION_SETTING_KEYS = [
   'blackHoleFollowing', 'blackHoleX', 'blackHoleY', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'cameraCutZoom', 'cameraCutShift',
   'threeD', 'cameraYaw', 'cameraPitch', 'cameraSpin', 'cameraFloat', 'cameraBank', 'cameraFloatRate', 'cameraBankLag', 'cameraBankMax', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch',
   'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'threeDEndFade', 'threeDFrontDepth', 'threeDFrontCurve', 'threeDImage',
-  'threeDImageReach', 'threeDFrontReach', 'threeDFrontReachBare', 'threeDFrontLetGo', 'threeDFrontAdd', 'threeDFrontWaves', 'threeDNearest', 'cameraCutTurn',
+  'threeDImageReach', 'threeDFrontReach', 'threeDFrontReachBare', 'threeDFrontLetGo', 'threeDFrontWaves', 'threeDNearest', 'cameraCutTurn',
   'companionSize', 'companionDistance', 'companionInspiral', 'companionSpeed', 'companionWaves', 'companionTilt', 'companionNode', 'companionClosest', 'companionSpin', 'companionOval', 'companionHandover',
   'companionOwnSpin', 'companionSpinTilt', 'companionSpinAxis', 'companionPrecession', 'companionRingFeed', 'companionRingSides', 'companionLensCore',
   'companionLensDepth', 'companionHideDepth', 'companionWaveLens', 'loneTilt', 'loneNode',
@@ -32,7 +32,7 @@ export const SIMULATION_SETTING_KEYS = [
   'lensingEnabled', 'lensingRadius', 'lensingFromCamera', 'lensingAbsorption',
   'gridCell', 'gridSheet', 'gridTilt', 'gridDepth', 'gridRings', 'gridSpokes', 'gridRide', 'gridRideOrbit', 'gridRideReach', 'gridRideDepth', 'gridSky', 'gridSkyPull', 'gridColor', 'gridLattice', 'gridLatticeCell', 'gridLatticeWarp',
   'gridSpan', 'gridFade', 'gridWaveLift', 'gridWaveOrbit', 'gridLine', 'gridLineNear', 'gridClearing', 'gridClearingEdge', 'gridSkyLine', 'gridSkyHaze', 'gridSkyHazeSpan', 'gridSkySphere', 'gridSkySlant', 'gridSkyDecades', 'gridSkyZoom',
-  'gridRingSpacing', 'gridRideWave', 'gridLensed', 'gridRideSoft', 'gridRideStretch', 'gridRideFar', 'gridRideCut', 'gridWell2Bottom', 'gridLift', 'gridWellWidth', 'gridWellShape', 'neutronSurface', 'neutronBend', 'neutronStar', 'neutronHeat', 'neutronCaps', 'neutronTilt', 'neutronSpot', 'neutronSpotSize', 'neutronDoppler', 'neutronField', 'neutronTwist', 'neutronLoopLight', 'neutronLoopWidth', 'neutronTurn', 'neutronShade',
+  'gridRingSpacing', 'gridRideWave', 'gridLensed', 'gridRideSoft', 'gridRideFar', 'gridRideCut', 'gridWell2Bottom', 'gridLift', 'gridWellWidth', 'gridWellShape', 'neutronSurface', 'neutronBend', 'neutronStar', 'neutronHeat', 'neutronCaps', 'neutronTilt', 'neutronSpot', 'neutronSpotSize', 'neutronDoppler', 'neutronField', 'neutronTwist', 'neutronLoopLight', 'neutronLoopWidth', 'neutronTurn', 'neutronShade',
   'gridThroatGlow', 'gridThroatCurve', 'gridLight', 'gridLightReach', 'gridLightColor',
   'gridFront', 'gridFrontX', 'gridFrontY', 'gridFrontRun', 'gridFrontWidth', 'gridFrontLead', 'gridFrontGhost', 'gridFrontPulses', 'gridFrontPulseGap', 'gridFrontStrength', 'gridFrontField', 'gridFrontFieldEven', 'gridFrontFieldLine', 'gridFrontFieldWidth', 'gridFrontFieldColor', 'gridFrontGhostColor', 'gridFrontColor',
   'gridFrontPhotons', 'gridPhotonCount', 'gridPhotonTrail', 'gridPhotonWidth', 'gridPhotonFade', 'gridPhotonColor',

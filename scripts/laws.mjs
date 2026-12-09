@@ -56,8 +56,9 @@ import blast from './laws/blast.mjs'
 import jets from './laws/jets.mjs'
 import ringing from './laws/ringing.mjs'
 import kerrMatter from './laws/kerr_matter.mjs'
+import light from './laws/light.mjs'
 
-const SUBJECTS = [stars, pair, ringing, rays, kerr, lightFront, measure, sheetMeasure, sheetMatter, mirrors, bodies, heat, field, birth, flight, blast, jets, kerrMatter]
+const SUBJECTS = [stars, pair, ringing, rays, kerr, lightFront, measure, sheetMeasure, sheetMatter, mirrors, bodies, heat, field, birth, flight, blast, jets, kerrMatter, light]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [

@@ -41,7 +41,6 @@ film({
     gravityStrength: 6,
     gravityReach: 16,
     baseSpeed: 0,
-    speedGlowKnee: 0.06,
     trailIntensity: 0.3,
     depthFade: 0,
     minOpacity: 0.12,

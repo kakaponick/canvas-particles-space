@@ -98,6 +98,10 @@ its date, by whoever receives it.
   Inertia, Orbital Force and Gravity Reach, move to nature's values together, after E3. The rest of E1's
   table keeps its defaults, and E4 and E8 keep theirs.
 - 09.12.2026, Q1: the operator has seen the Nature preset and approves it. E1 is open.
+- 09.12.2026, Q2: light adds, by the operator's standing word (CLAUDE.md), as recommended on the lab film:
+  a particle's stroke lays the light it gives off over the frame, whatever its speed, and strokes add in
+  linear light, in place of the brighter-of-two stamp. F2 landed with it (`docs/scene.md`, "A particle's
+  light adds").
 - 09.12.2026, Q4, in part: the neutron star's show leaves the engine, everything of the star that nature
   does not draw: its veins and their noise, the plasma's flow, the lit rim and the glow, with no knob, flag
   or preset keeping them. Done the same day; the star's face is its heat, its light and its dipole's loops.
@@ -166,7 +170,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E13 | A bound field's newborn stand where their fall puts them | | `particle_simulation.ts`, `field_feedback.ts` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
-| F2 | Light that adds: a lab film of both laws first | the operator's choice on the film, to land | `particle_renderer.ts`, the stroke shaders |
 | F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |
 | F4 | Light takes time, where it is free | D1 | `flows.ts`, `disc_glsl.ts` |
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |

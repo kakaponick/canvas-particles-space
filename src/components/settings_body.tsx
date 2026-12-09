@@ -277,9 +277,10 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="lighting">
-          {/* Brightness, then the shift of light by gravity and by speed, the opacity range and the pulse */}
+          {/* Brightness and the light each particle gives off, then the shift of light by gravity and by speed,
+            the opacity range and the pulse */}
           <SettingSlider field="baseBrightness" />
-          <SettingSlider field="speedGlow" />
+          <SettingSlider field="lightEnergy" />
           <SettingSlider field="particleLightSpread" />
           <SettingSlider field="depthFade" />
           <SettingsGroup label="Shift">
@@ -295,7 +296,6 @@ function SettingsBody () {
             <SettingSlider field="pulseSpeedMultiplier" />
           </SettingsGroup>
           <SettingsFine>
-            <SettingSlider field="speedGlowKnee" />
             <SettingsGroup label="Shift">
               <SettingSlider field="particleBeam" />
               <SettingSlider field="particleDopplerTint" />
@@ -364,7 +364,6 @@ function SettingsBody () {
               <SettingSlider field="threeDFrontDepth" />
               <SettingSlider field="threeDFrontCurve" />
               <SettingSlider field="threeDFrontLetGo" />
-              <SettingSlider field="threeDFrontAdd" />
               <SettingSlider field="threeDFrontWaves" />
             </SettingsGroup>
           </SettingsFine>
@@ -925,7 +924,6 @@ function SettingsBody () {
               <SettingSlider field="gridRideDepth" />
               <SettingSlider field="gridRideFar" />
               <SettingSlider field="gridRideSoft" />
-              <SettingSlider field="gridRideStretch" />
               <SettingSlider field="gridRideWave" />
               <SettingSlider field="gridRideCut" />
             </SettingsGroup>

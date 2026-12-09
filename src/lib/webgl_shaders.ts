@@ -2,7 +2,7 @@
 // read from here. The GLSL is kept by subject:
 //   sheet_glsl.ts       the space sheet as a surface, its wells and what rides on it (shared text)
 //   behind_glsl.ts      which side of the holes a thing stands on, and Ray Image (shared text)
-//   stroke_shaders.ts   the trails' fade and a particle's stroke
+//   stroke_shaders.ts   the trails' fade, a particle's stroke and a line's
 //   line_shaders.ts     the orbits' traces, the lattice and the flows
 //   grid_shaders.ts     the space sheet's lines
 //   composite_shader.ts the composite pass, joined from composite_sky, _grid, _lens, _bodies, _waves,
@@ -21,7 +21,7 @@ export { SHEET_GLSL, RIDE_GLSL, SHEET_ROWS, RIDE_ROWS } from './sheet_glsl'
 export { BEHIND_GLSL } from './behind_glsl'
 export {
   MODERN_VERTEX, QUAD_VERTICES, QUAD_VERTEX_COUNT, STROKE_REACH, FADE_ROWS, PARTICLE_ROWS,
-  fadeVertexShaderSource, fadeFragmentShaderSource, particleVertexShaderSource, particleFragmentShaderSource
+  fadeVertexShaderSource, fadeFragmentShaderSource, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource
 } from './stroke_shaders'
 export { SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS, orbitVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource } from './line_shaders'
 export { GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS, gridVertexShaderSource, gridFragmentShaderSource } from './grid_shaders'

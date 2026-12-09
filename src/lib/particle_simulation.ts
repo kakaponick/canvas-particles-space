@@ -234,17 +234,11 @@ export interface StepSettings {
   baseBrightness: number
   minOpacity: number
   maxOpacity: number
-  // Brightness follows the particle's own speed on the screen, per 60 Hz frame: how strongly (0 lights
-  // every moving particle in full), and the speed in CSS pixels that lights it half way
-  speedGlow: number
-  speedKnee: number
   // The light a particle loses climbing out of the holes' wells, as a power of nature's (1 - r_s / r)^2;
   // how much the particles differ in their own light, and in width
   redshift: number
   lightSpread: number
   sizeSpread: number
-  // How far a stroke the sheet stretches keeps the light of its own move (Ride Keeps Light)
-  rideStretch: number
   // Particles on Sheet: a particle's speed round the hole at its birth on the sheet, as a share of a
   // circular orbit's there (Sheet Orbit)
   sheetOrbit: number
@@ -766,12 +760,9 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     baseBrightness: 0,
     minOpacity: 0,
     maxOpacity: 0,
-    speedGlow: 1,
-    speedKnee: 0.15,
     redshift: 0,
     lightSpread: 0,
     sizeSpread: 0,
-    rideStretch: 0,
     sheetOrbit: 1,
     sheetReach: 5,
     revealRadius: 0,

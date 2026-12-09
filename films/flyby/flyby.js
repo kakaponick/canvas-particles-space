@@ -55,7 +55,7 @@ film({
     orbitTidal: TIDAL, orbitTidalShare: 0.5, orbitTidalSpread: 0.15,
     // Its debris in the field's gravity alone: no flight, no swirl, every speed kept
     baseSpeed: 0, gravityReach: 200, gravityInertia: 1, orbitalStrength: 0,
-    numParticles: 40000, trailIntensity: 0.04, speedGlow: 0.1, baseBrightness: 2.6, fieldOrbitHeat: 0.1,
+    numParticles: 40000, trailIntensity: 0.04, baseBrightness: 2.6, fieldOrbitHeat: 0.1,
     particleLightSpread: 0.5,
     colorPalette: [
       { r: 246, g: 197, b: 68, enabled: true, percent: 45 },

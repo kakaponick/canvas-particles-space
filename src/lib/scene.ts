@@ -10,7 +10,7 @@ import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
 import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
 import { blackBodyLight } from './black_body'
-import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
+import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
@@ -295,10 +295,11 @@ export interface Scene {
   drop: (copy: SceneCopy) => void
   // The scene's state in numbers, as its last step left it (scene_measure.ts): the world's lengths and its
   // speed of light, the pair, each orbiting star, and the field, whose distances from the main hole are
-  // counted in bins from `from` to `to` Schwarzschild radii (1 to 10 000 unless given). Asked for on demand
-  // and never by a frame: it makes its answer anew and reads the field's records back from the card, which
-  // waits for the card
-  measure: (from?: number, to?: number) => SceneMeasure
+  // counted in bins from `from` to `to` Schwarzschild radii (1 to 10 000 unless given); with `light`, a patch
+  // of device pixels (x, y, width, height from the top left), the trails' mean light there. Asked for on
+  // demand and never by a frame: it makes its answer anew and reads the field's records back from the card,
+  // and the trails' light when asked, which waits for the card
+  measure: (from?: number, to?: number, light?: readonly [number, number, number, number]) => SceneMeasure
   loseContext: () => void
   restoreContext: (input: SceneInput) => void
   dispose: () => void
@@ -334,7 +335,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let anchorX = 0
   let anchorY = 0
 
-  let fadeBacklog = 0
   // Where the sheet's fixed point stood from the hole (grid.anchorX/Y) when Light Front's flash went off, and
   // the place it went off at: a flash stays where it went off on the sheet while the hole moves on. Taken
   // again while Front Run is 0, while the flash is off and when its place changes; kept here, in the step
@@ -445,7 +445,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     background,
     updateScene: true,
     present: true,
-    fadeAlpha: 0,
+    fadeRate: 0,
+    lightEnergy: 0,
     field,
     fieldCount: 0,
     fieldBorn: 0,
@@ -653,7 +654,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       companionY: 0,
       companionRadius: 0,
       companionEinstein: 0,
-      frontAdd: 0,
       frontWaves: 0,
       pairX: 0,
       pairY: 0,
@@ -865,7 +865,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   }
 
   function restart (from: SceneInput) {
-    fadeBacklog = 0
     flashPlaceX = NaN
     photonTrace.x = NaN
     photonTrace.lastX = NaN
@@ -960,7 +959,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.fieldCount = 0
     frame.ringKeep = 1
     frame.orbitCount = 0
-    frame.fadeAlpha = 0
+    // and the trails keep their light
+    frame.fadeRate = 0
     frame.present = true
     renderer.render(frame)
     frame.fieldCount = count
@@ -1457,12 +1457,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.baseBrightness = state.baseBrightness
     settings.minOpacity = state.minOpacity
     settings.maxOpacity = state.maxOpacity
-    settings.speedGlow = state.speedGlow
-    settings.speedKnee = state.speedGlowKnee
     settings.redshift = state.gravityRedshift
     settings.lightSpread = state.particleLightSpread
     settings.sizeSpread = state.particleSizeSpread
-    settings.rideStretch = state.gridRideStretch
     settings.sheetOrbit = state.gridRideOrbit
     settings.sheetReach = state.gridRideReach
     // A blast that bears the field (Births Field) shows a sphere round the blast's place, which goes on
@@ -2040,13 +2037,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.tintGradient = state.flightTintGradient
     frame.tintLimit = state.flightTintLimit
     readBackground(state)
-    // Each fade takes its share and one 8-bit step besides (FADE_STEP in particle_renderer.ts), so a
-    // fade every frame would shorten the trails on fast displays. Fading in whole 60 Hz steps keeps the
-    // trail identical at any frame rate.
-    fadeBacklog += frameScale
-    const fadeSteps = Math.floor(fadeBacklog)
-    fadeBacklog -= fadeSteps
-    frame.fadeAlpha = fadeSteps > 0 ? 1 - Math.pow(1 - state.trailIntensity, fadeSteps) : 0
+    // The trails fade every frame by its share of a 60 Hz frame's fade, and the particles' light is laid by
+    // its share of a 60 Hz frame's (the renderer works both out from the frame's length)
+    frame.fadeRate = trailRate(state.trailIntensity)
+    frame.lightEnergy = state.lightEnergy
 
     const title = frame.title
     title.alpha = titleSprite ? titleLife.alpha : 0
@@ -2256,8 +2250,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
     }
     composite.companionEinstein = companionRadius > 0 ? lensShare * einsteinRing(companionRadius * companionScale, lensLength) : 0
-    // How the light in front of the holes is laid over the rest, and how far the waves slide it
-    composite.frontAdd = state.threeDFrontAdd
+    // How far the waves slide the light in front of the holes
     composite.frontWaves = state.threeDFrontWaves
     composite.companionLensCore = state.companionLensCore
     composite.companionSpin = companionSpin
@@ -2869,58 +2862,56 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     companionShape, starLean, spawn, settings, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaSpace, photonTrace, marksView, shapeShown
   ]
-  const HELD = 23
+  const HELD = 22
   const held = (into: Float64Array) => {
     into[0] = anchorX
     into[1] = anchorY
-    into[2] = fadeBacklog
-    into[3] = flashAnchorX
-    into[4] = flashAnchorY
-    into[5] = flashPlaceX
-    into[6] = flashPlaceY
-    into[7] = shakeLead
-    into[8] = neutronTurned
-    into[9] = planetTurned
-    into[10] = undertoneLead
-    into[11] = ringWasFed ? 1 : 0
-    into[12] = horizonTurned
-    into[13] = companionTurned
-    into[14] = tearings
-    into[15] = metresWas
-    into[16] = scene.time
-    into[17] = scene.speed
-    into[18] = scene.ringdown
-    into[19] = scene.holeShiftX
-    into[20] = scene.holeShiftY
-    into[21] = field.count
-    into[22] = fieldTime
+    into[2] = flashAnchorX
+    into[3] = flashAnchorY
+    into[4] = flashPlaceX
+    into[5] = flashPlaceY
+    into[6] = shakeLead
+    into[7] = neutronTurned
+    into[8] = planetTurned
+    into[9] = undertoneLead
+    into[10] = ringWasFed ? 1 : 0
+    into[11] = horizonTurned
+    into[12] = companionTurned
+    into[13] = tearings
+    into[14] = metresWas
+    into[15] = scene.time
+    into[16] = scene.speed
+    into[17] = scene.ringdown
+    into[18] = scene.holeShiftX
+    into[19] = scene.holeShiftY
+    into[20] = field.count
+    into[21] = fieldTime
   }
   const putHeld = (from: Float64Array) => {
     anchorX = from[0]
     anchorY = from[1]
-    fadeBacklog = from[2]
-    flashAnchorX = from[3]
-    flashAnchorY = from[4]
-    flashPlaceX = from[5]
-    flashPlaceY = from[6]
-    shakeLead = from[7]
-    neutronTurned = from[8]
-    planetTurned = from[9]
-    undertoneLead = from[10]
-    ringWasFed = from[11] === 1
-    horizonTurned = from[12]
-    companionTurned = from[13]
-    tearings = from[14]
-    metresWas = from[15]
-    scene.time = from[16]
-    scene.speed = from[17]
-    scene.ringdown = from[18]
-    scene.holeShiftX = from[19]
-    scene.holeShiftY = from[20]
+    flashAnchorX = from[2]
+    flashAnchorY = from[3]
+    flashPlaceX = from[4]
+    flashPlaceY = from[5]
+    shakeLead = from[6]
+    neutronTurned = from[7]
+    planetTurned = from[8]
+    undertoneLead = from[9]
+    ringWasFed = from[10] === 1
+    horizonTurned = from[11]
+    companionTurned = from[12]
+    tearings = from[13]
+    metresWas = from[14]
+    scene.time = from[15]
+    scene.speed = from[16]
+    scene.ringdown = from[17]
+    scene.holeShiftX = from[18]
+    scene.holeShiftY = from[19]
     // Only the count: the particles below it went up to the card when they were born, and a step reads the
     // main thread's copy only for those born in it
-    field.count = from[21]
-    fieldTime = from[22]
+    field.count = from[20]
+    fieldTime = from[21]
   }
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
@@ -2954,11 +2945,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     copy.bytes = 0
   }
 
-  function measure (from?: number, to?: number) {
+  function measure (from?: number, to?: number, light?: readonly [number, number, number, number]) {
     const measured = measureScene(
       scene.time, scene.width, scene.height, settings, pair, orbiters, frame.fieldTick, renderer ? renderer.readField() : new Float32Array(0), from, to
     )
     measured.field.past = past()
+    if (light && renderer) measured.light = renderer.readLight(light[0], light[1], light[2], light[3])
     return measured
   }
 

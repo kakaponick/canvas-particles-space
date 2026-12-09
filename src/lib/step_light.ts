@@ -1,4 +1,4 @@
-// Light: what the step does to the light of a particle that moved (field_step.ts joins it; the loops call
+// Light: what the step does to the light of a particle it draws (field_step.ts joins it; the loops call
 // it). The Doppler shift of its own motion, the climb out of a hole's well, a disc's heat, and the
 // stretch of growing space. Each gives the share of the light kept or the doublings of its frequency, and
 // those that shift it add the doublings to the stroke's shift, which the loop hands them ("shifted", the

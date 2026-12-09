@@ -237,12 +237,12 @@ function onSheet (from, to, look, seconds) {
 // that tilts moves every particle on the screen, and a long trail would draw that as rain. Every particle is
 // drawn as wide and as bright as the next, and dimly, so that the sheet's lines show through the disc
 const WHIRL = {
-  gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, speedGlowKnee: 0.03, trailIntensity: 0.5,
+  gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, trailIntensity: 0.5,
   depthFade: 0, minOpacity: 0.1, particleSize: 2, particleSizeMin: 2, baseBrightness: 0.6
 }
 // and matter with nothing to swing it round: born at rest, it goes straight in along the spokes, and what
 // still circles loses its turn to a thick Viscosity and follows
-const INFALL = { gridRideOrbit: 0, fieldViscosity: 0.2, gravityStrength: 6, speedGlowKnee: 0.02, trailIntensity: 0.05, minOpacity: 0.2, baseBrightness: 0.5 }
+const INFALL = { gridRideOrbit: 0, fieldViscosity: 0.2, gravityStrength: 6, trailIntensity: 0.05, minOpacity: 0.2, baseBrightness: 0.5 }
 
 shot('the textbook well', () => {
   const spoken = say('textbook', 7.7)
@@ -429,7 +429,7 @@ shot('a flat creature', () => {
 // ---- the switch: one dimension up ----
 
 // What falls in space: straight in from every side, with a slow drift of the field that brings new matter
-const FALLING = { orbitalStrength: 0, gravityInertia: 0.5, gravityStrength: 7, gravityReach: 18, baseSpeed: 0.25, baseBrightness: 1.3, speedGlow: 0.3, trailIntensity: 0.06 }
+const FALLING = { orbitalStrength: 0, gravityInertia: 0.5, gravityStrength: 7, gravityReach: 18, baseSpeed: 0.25, baseBrightness: 1.3, trailIntensity: 0.06 }
 
 shot('we are that creature', () => {
   const spoken = say('we', 4.4)
@@ -443,7 +443,7 @@ shot('we are that creature', () => {
   // It gets its third dimension back: the camera swings off the line of flight and the grid is a lattice
   at(Math.max(tWe + heard('we', 'three', 3) - 1.3, tWe + FLAT + 0.05), () => {
     // The swing of the camera is a cut for the trails: streaked, every particle near the hole would cross the frame
-    set({ threeD: true, cameraCutTurn: 0, speedGlowKnee: 0.15, depthFade: 1, minOpacity: 0.02, particleSize: 3, particleSizeMin: 0.3 })
+    set({ threeD: true, cameraCutTurn: 0, depthFade: 1, minOpacity: 0.02, particleSize: 3, particleSizeMin: 0.3 })
     // In space nothing swings the matter round: it falls toward the hole from every side, along the lines
     // the lattice is about to be drawn in by
     to({ cameraYaw: 30, cameraPitch: 16, gridLattice: 1, ...FALLING }, 2.8)

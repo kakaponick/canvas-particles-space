@@ -46,7 +46,7 @@ film({
     blackHoleSize: 12, blackHoleSpin: 0, spinTilt: 35, spinAxis: 0, cameraZoom: 2.6,
     // The gas of the third round, dropped straight: no flight, no swirl, the pull alone
     baseSpeed: 0, orbitalStrength: 0, gravityStrength: 6, gravityReach: 9, trailIntensity: 0.02,
-    speedGlow: 0.1, speedGlowKnee: 0.25, baseBrightness: 2.6, numParticles: 50000, particleSize: 2.4, particleSizeMin: 1.2,
+    baseBrightness: 2.6, numParticles: 50000, particleSize: 2.4, particleSizeMin: 1.2,
     // The ring's bright side from the spin, as the camera sees it
     ringSpinFollow: 1, ringDoppler: 0.9, ringBase: 0.9, ringBrightness: 1.1, ringGlow: 0.5,
     gridHorizon: 0, gridHorizonCells: 14, gridHorizonHaze: 0, gridHorizonLine: 2.6, gridHorizonPace: 1, gridColor: WATER,

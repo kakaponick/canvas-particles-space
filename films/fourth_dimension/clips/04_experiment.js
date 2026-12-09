@@ -65,7 +65,6 @@ film({
     gridRideOrbit: 0,
     gravityStrength: 3,
     gravityReach: 14,
-    speedGlowKnee: 0.02,
     trailIntensity: 0.2,
     depthFade: 0,
     minOpacity: 0.2,

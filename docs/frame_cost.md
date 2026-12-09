@@ -1166,6 +1166,36 @@ master each run was timed against.
 node scripts/step_pair.mjs same <master's text, 904c171 and ba27e28> --set '{}' --set '{"gridRide":0.5}' --set '{"gridRide":1}'
 node scripts/step_pair.mjs same <the fall's text, the push in each loop> --set '{"numParticles":24000}' --set '{"numParticles":24000,"gridRide":0.5,"blackHoleSpin":0.9,"then":{"baseSpeed":3}}' --set '{"numParticles":24000,"fieldOrbit":1,"fieldCollisions":4,"then":{"baseSpeed":3}}' --set '{"numParticles":24000,"gravityInertia":0.5,"then":{"baseSpeed":0}}' --set '{"numParticles":24000,"gravityInertia":0,"then":{"baseSpeed":3}}'
 node scripts/step_pair.mjs compile <d5833a0's text> <904c171's> <904c171's, no push on the sheet> <904c171's, sheetKick without flightKick> --rounds 6
+
+## Light that adds (2026-12-09)
+
+F2: a particle's stroke adds its light into half floats (the scene's layer and the layer in front of the
+holes, RGBA16F, two targets in one draw), the stamp working out on each pixel the area of the disc's strip
+on its row swept along the stroke (`strokeLight`: two areas with a square root and an arcsine each, four
+sums of the chord), and the fade runs on the half floats every frame; master stamped the brighter of two in 8
+bits. The card was the integrated one (AMD Radeon, ANGLE on D3D11), whose clock answers no query, so the
+stamp, the fade and the composite alone were timed by reading back, eight draws after one, at 1920×1080,
+master (`db15745`) and this build named three times each in one turn, the operator's screen showing stills.
+Microseconds a frame, master's three runs → this build's:
+
+| Scene | The stamp | The fade | The composite |
+|---|---|---|---|
+| The defaults, 24 000 particles | 461, 778, 965 → 2 318, 2 708, 2 917 | 255, 171, 261 → 260, 312, 292 | 4 454, 3 094, 3 563 → 3 463, 3 408, 3 532 |
+| 100 000 particles | 7 321, 6 980, 7 343 → 13 026, 12 959, 14 796 | 128, 154, 158 → 455, 524, 444 | 3 177, 3 308, 3 310 → 3 332, 3 266, 2 929 |
+
+- **The stamp costs 2.4 to 6 times master's at 24 000 and 1.8 to 2.1 times at 100 000**: each fragment
+  works its light out and lays half floats where master's compared bytes.
+- **The fade** on half floats: master's within its spread at 24 000, three to four times it at 100 000.
+- **The composite** reads the layer as it read the bytes, and takes the gamma: the two builds' runs lie
+  within each other's spread.
+- **The three passes summed** (bench's verdict): master 4 043 to 5 170 µs, this build 6 041
+  to 6 741 at 24 000; master 10 442 to 10 811, this build 16 749 to 18 169 at 100 000.
+- Not timed: the step, which on an integrated card only `step_pair.mjs` times; its text lost the speed's
+  glow and gained a share of the light kept at a cut, a few multiplications a particle.
+
+```
+node scripts/bench.mjs passes <db15745> <this> <db15745> <this> <db15745> <this> --readback 8 --readback-passes composite,stamp,fade
+node scripts/bench.mjs passes <db15745> <this> <db15745> <this> <db15745> <this> --readback 8 --readback-passes composite,stamp,fade --set '{"numParticles":100000}'
 ```
 
 ## Kerr's law for matter (2026-12-09)

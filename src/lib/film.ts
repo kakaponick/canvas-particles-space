@@ -1450,7 +1450,7 @@ export const CALM_REFUSED_KEYS = ['blast', 'star', 'ringing'] as const
 // light, the sky, the photon ring, the flows, the grids' light, the bloom, the grade, and the blast's and the
 // title's light. A key added here must be a slider (the audit holds it); a switch that turns a lit thing on or off is a step the eye sees too, and is the author's
 export const CALM_LIGHT_KEYS = [
-  'baseBrightness', 'speedGlow', 'pulseIntensity',
+  'baseBrightness', 'lightEnergy', 'pulseIntensity',
   'starsBrightness', 'nebula', 'cosmicWeb', 'plasma',
   'ringBrightness', 'ringGlow', 'ringBase',
   'flowA', 'flowB', 'flowC',

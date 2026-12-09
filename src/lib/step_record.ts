@@ -114,21 +114,23 @@ ${KINDS_GLSL}
     int reborn;
     vec3 horizonAt;
     float horizonRadius;
-    // The stroke a particle that moved is to draw: its ends on the screen and how far each is from the camera
-    // (x its start's, y its end's), CSS pixels seen straight on
-    bool moved;
+    // The stroke a particle seen on the picture is to draw, its disc where it stood still: its ends on the
+    // screen and how far each is from the camera (x its start's, y its end's), CSS pixels seen straight on
+    bool drawn;
     vec2 start;
     vec2 end;
     vec2 away;
+    // The share of the move the camera sees in front of its near plane, which is the share of the particle's
+    // light the stroke lays
+    float kept;
     // Its two places round the main hole in the hole's equator, along its two directions and the height off
     // it, CSS pixels seen straight on, for the sheet
     vec3 rideFrom;
     vec3 rideTo;
-    // How far to the far end of the field it is, and the share of its opacity it is shown at
+    // How far to the far end of the field it is, and the share of its light it is shown at
     float farShare;
     float shown;
-    // Its own move on the screen and its distance from the blast, both in CSS pixels
-    float own;
+    // Its distance from the blast, in CSS pixels
     float fromBlast;
     // The particle lives on the sheet (stepSheet): its stroke lies on the surface whole
     bool sheetLaid;
@@ -136,8 +138,8 @@ ${KINDS_GLSL}
     float shift;
   };
 
-  // What a loop is handed: a particle that flies on and has not moved
+  // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
-    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, 0.0, false, 0.0);
+    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0);
   }
 `

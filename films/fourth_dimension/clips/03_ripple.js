@@ -27,7 +27,7 @@ const GOLD = '#ffd27a'
 // that tilts moves every particle on the screen, and a long trail would draw that as rain. Every particle is
 // drawn as wide and as bright as the next, and dimly, so that the sheet's lines show through the disc
 const WHIRL = {
-  gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, speedGlowKnee: 0.03, trailIntensity: 0.5,
+  gridRideOrbit: 1, fieldViscosity: 0.04, gravityStrength: 4, gravityReach: 12, trailIntensity: 0.5,
   depthFade: 0, minOpacity: 0.1, particleSize: 2, particleSizeMin: 2, baseBrightness: 0.6
 }
 // The sheet as a textbook draws it, seen from the side, with that matter on it

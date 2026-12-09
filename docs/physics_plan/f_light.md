@@ -32,24 +32,6 @@ Sources: light 3.2, 2.16, 2.10; step 2.12.
 - **Done when.** A mirror of `pnpm test`: at the defaults every caller's brightness is g^4 at g = 0.5, 1
   and 2; `grep` finds one place that turns a shift into a colour.
 
-### F2. Light that adds
-
-Sources: light 2.10, step 2.12. The operator's answer to Q2 (08.12.2026): a lab film of both laws first;
-F2 lands only once the operator has chosen on it.
-
-- **Now.** A stroke's brightness is its speed on the screen (`glow`), what does not move draws nothing,
-  and strokes are stamped as the brighter of two (CLAUDE.md, "Motion is frame-rate independent"). So a
-  hundred particles in one place are as bright as one, and a disc's brightness says nothing of how much
-  matter is there. The fourth powers of F1 are applied to the numbers the screen shows, after the gamma.
-- **Law.** Thin matter's light adds, in linear light, and does not depend on how fast it crosses the
-  screen.
-- **If the operator says yes.** A half-float layer, strokes added, each with an energy for a unit of its
-  length and of time so that the frame rate changes nothing, the knee in the composite (`softKnee`). The
-  trails' fade and the two-target stamp (`sceneBoth`) are rewritten with it, and CLAUDE.md's invariant
-  with them. A lab film puts the two laws side by side on the operator's screen before anything lands.
-- **Done when.** The mean brightness of a patch goes as the number of particles in it, within 5% from
-  1 000 to 100 000, at 60 and at 240 frames a second.
-
 ### F3. Matter behind a hole: its second image, at any distance
 
 Sources: light 2.3; `docs/scene.md`, "The image".

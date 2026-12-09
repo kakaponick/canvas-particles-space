@@ -1,11 +1,12 @@
 // The strokes: the programs that fade the trails and stamp a particle's stroke, and what every stroke
-// program shares (the quad, its reach, the fragment shader that writes a stroke into its two layers). The
-// line programs (line_shaders.ts), the sheet's (grid_shaders.ts), the photons' and Sheet Marks' draw their
-// strokes by the same quad and the same fragment shader
+// program shares (the quad, its reach). A particle's stroke lays the light it gave off over the frame, added
+// to what the trails hold (particleFragmentShaderSource); the line programs (line_shaders.ts) draw their
+// strokes by the same quad into the layers of lines, keeping the brighter of two (lineFragmentShaderSource),
+// and the sheet's (grid_shaders.ts), the photons' and Sheet Marks' by the same quad as well
 
 import { declareRows, type UniformRows } from './uniform_rows'
 
-// The fade's packed uniform (uniform_rows.ts): the share of the light a fade step takes, and the 8-bit step it
+// The fade's packed uniform (uniform_rows.ts): the share of the light a frame's fade takes, and the light it
 // takes besides
 export const FADE_ROWS = {
   fade: ['share', 'step']
@@ -72,13 +73,11 @@ export const fadeVertexShaderSource = MODERN_VERTEX + `
 `
 
 export const fadeFragmentShaderSource = `#version 300 es
-  precision mediump float;
+  precision highp float;
 
-  // The share of the light a fade step takes, and the 8-bit step it takes besides: the layers hold light
-  // above the background (the scene texture) or above black (the layer in front of the black holes, bound
-  // beside it), and the renderer blends this as dst * (1 - share) - step, clamped at 0. Without the step,
-  // light under half a step divided by the share (16 levels at a Trail Fade of 0.03) rounds back to itself
-  // and stays for ever; with it every trail fades all the way
+  // The share of the light a frame's fade takes, and the light it takes besides: the trails hold light in
+  // half floats, linear light above black (the scene's layer and the layer in front of the black holes, bound
+  // beside it), and the renderer blends this as dst * (1 - share) - step (particle_renderer.ts, FADE_FLOOR)
 ${declareRows(FADE_ROWS)}
   layout(location = 0) out vec4 behind;
   layout(location = 1) out vec4 before;
@@ -92,7 +91,7 @@ ${declareRows(FADE_ROWS)}
 export const particleVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the segment end, y the side
   attribute vec4 a_segment;   // x0, y0, x1, y1 in CSS pixels, top-left origin
-  attribute vec4 a_style;     // line width in CSS pixels, opacity, its speed's glow already in it (field_step.ts), below 0 when its start is in front of the holes; the share of the way along it crosses to the other side (0: it does not); its light's shift by its own motion, doublings times Doppler Tint (above 0 bluer)
+  attribute vec4 a_style;     // line width in CSS pixels; its light, a share of Light Energy (field_step.ts), below 0 when its start is in front of the holes; the share of the way along it crosses to the other side (0: it does not); its light's shift by its own motion, doublings times Doppler Tint (above 0 bluer)
   attribute vec4 a_color;     // rgb as normalized bytes
 
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
@@ -105,6 +104,9 @@ ${declareRows(PARTICLE_ROWS)}
   uniform vec3 u_tintBehind;  // its colour straight behind, which the edge colour turns to past a quarter turn,
   uniform vec3 u_shiftToward; // the colour a particle's light turns toward as its own motion brings it nearer,
   uniform vec3 u_shiftAway;   // and as it carries it away (the photon ring's two sides)
+  // The light a particle of light 1 lays on each device pixel of its disc over this frame, in linear light:
+  // Light Energy, times the frame's share of a 60 Hz frame and the mean of the trails' fade over it
+  uniform float u_energy;
 
   varying vec2 v_ends;        // distance along the segment from its start and from its end
   varying float v_across;     // signed distance from the segment axis
@@ -112,8 +114,6 @@ ${declareRows(PARTICLE_ROWS)}
   varying vec4 v_color;
   varying float v_front;      // the share of a stroke drawn in front of the black holes: a particle's is 0 or 1, at its start
   varying vec2 v_cut;         // how far past the point the stroke crosses to the other side, device pixels along it; 1 while it does
-
-  const float PI = 3.14159265359;
 
   void main () {
     // A particle that draws nothing this frame has no opacity; one in front of the holes has it below 0
@@ -139,7 +139,7 @@ ${declareRows(PARTICLE_ROWS)}
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
     vec2 normal = vec2(-direction.y, direction.x);
 
-    // Lines thinner than a pixel are drawn one pixel wide and dimmed by the area they would cover
+    // A particle under a pixel wide is drawn a pixel wide, its disc's light spread over the wider disc
     float width = a_style.x * u_pixelRatio * u_zoom_zoom;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
@@ -149,10 +149,6 @@ ${declareRows(PARTICLE_ROWS)}
     float along = mix(-extent, len + extent, a_position.x * 0.5 + 0.5);
     float across = a_position.y * extent;
     vec2 pixel = start + direction * along + normal * across;
-
-    // Exact area of the requested round-capped line versus the area the anti-aliased capsule covers
-    float targetArea = len * width + PI * width * width * 0.25;
-    float drawnArea = len * drawWidth + PI * (halfWidth * halfWidth + 1.0 / 12.0);
 
     // Relativistic aberration, stylised: light ahead shifts blue, light off the line of flight shifts red.
     // Measured by the angle from the line of flight, as the tangent of it in half screen diagonals at the
@@ -177,13 +173,25 @@ ${declareRows(PARTICLE_ROWS)}
     v_ends = vec2(along, len - along);
     v_across = across;
     v_halfWidth = halfWidth;
-    v_color = vec4(tinted, min(opacity * targetArea / drawnArea, 1.0));
+    // The light it lays on each pixel of the disc drawn, in linear light: a disc keeps its brightness
+    // whatever its size, so its light goes as its area, and one drawn wider than it is spreads its area's
+    // light over the disc drawn
+    float spread = width < 1.0 ? width * width : 1.0;
+    v_color = vec4(pow(tinted, vec3(2.2)) * (opacity * u_energy * spread), 0.0);
 
     // Rows stay top-down in the scene texture, which is the layout the composite pass samples
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `
 
+// A particle's stroke: the light it gave off over the frame, laid where its disc stood for as long as it
+// stood there, added to what the trails hold. A disc of radius r, whose centre went "len" along the stroke
+// over the frame, lit a point for the share of the frame it covered it: the length of the chord through the
+// point that lies on the way, over len. Across, each row of pixels takes the disc's area between its edges,
+// the chord there its mean (rowArea), so the rows' light adds up to the disc's whole light; along, the
+// chord's share is taken over the pixel's width (chordSum). So a stroke lays exactly the light of its disc
+// over the frame, two strokes of half a frame lay what one of the whole frame lays, a particle that stands
+// still lays its light on its disc, and the frame rate changes nothing. Blended by adding, into half floats
 export const particleFragmentShaderSource = `#version 300 es
   precision highp float;
 
@@ -193,10 +201,62 @@ export const particleFragmentShaderSource = `#version 300 es
   in vec4 v_color;
   in float v_front;
   in vec2 v_cut;
-  // The background, which the scene texture holds its light above: the field's strokes into it are the
-  // light over it (max(stroke, background + held) is background + max(stroke - background, held)); 0 for
-  // the layers of lines, which hold light above black
-  uniform vec3 u_floor;
+  // What lies behind the black holes, which the lens reads, and what stands in front of them (3D): one
+  // draw writes each stroke into the two targets at its shares, a whole stroke into one and nothing into
+  // the other, which the blend that adds leaves as it was
+  layout(location = 0) out vec4 behind;
+  layout(location = 1) out vec4 before;
+
+  // The area of a disc of radius r between its middle and the chord t from it, below 0 for t below 0: twice
+  // the integral of sqrt(r^2 - u^2) from 0 to t, t held within the disc. The area between two chords is the
+  // difference of two. Direct3D divides by a reciprocal, so r / r can come out a hair over 1, where asin has
+  // no value and the light it gave would be a NaN the trails kept for ever: the ratio is held within [-1, 1]
+  float discArea (float t, float r) {
+    float u = clamp(t, -r, r);
+    return u * sqrt(max(r * r - u * u, 0.0)) + r * r * asin(clamp(u / r, -1.0, 1.0));
+  }
+
+  // The integral up to t of the integral of a chord 2c long centred on 0: twice integrated, so a pixel's
+  // width and the stroke's length are each a difference of two
+  float chordSum (float t, float c) {
+    return t < -c ? 0.0 : (t > c ? 2.0 * c * t : 0.5 * (t + c) * (t + c));
+  }
+
+  // The share of a stroke's light a pixel takes, for a disc of radius r swept over a frame along a stroke
+  // len long, the pixel's middle "across" from the stroke's line and "from" along it past its start, device
+  // pixels: the area of the disc's strip on the pixel's row, swept along the stroke over the frame and seen
+  // through the pixel's width. Summed over the pixels it is the disc's area at any length, and two strokes of
+  // half a frame, each at half the light, lay on each pixel what the stroke of the whole frame lays
+  // (scripts/laws/light.mjs). A stroke shorter than a hundredth of a pixel is its disc: the chord's share of
+  // the pixel's width
+  float strokeLight (float across, float from, float len, float r) {
+    float c = 0.5 * (discArea(across + 0.5, r) - discArea(across - 0.5, r));
+    return len < 0.01
+      ? clamp(from + 0.5 + c, 0.0, 2.0 * c) - clamp(from - 0.5 + c, 0.0, 2.0 * c)
+      : (chordSum(from + 0.5, c) - chordSum(from - 0.5, c) - chordSum(from - len + 0.5, c) + chordSum(from - len - 0.5, c)) / len;
+  }
+
+  void main () {
+    vec4 light = vec4(v_color.rgb * strokeLight(v_across, v_ends.x, v_ends.x + v_ends.y, v_halfWidth), 0.0);
+    // A particle's stroke that crosses the boundary turns to the other side a pixel past the crossing
+    float front = v_cut.y > 0.5 ? abs(v_front - clamp(v_cut.x + 0.5, 0.0, 1.0)) : v_front;
+    behind = light * (1.0 - front);
+    before = light * front;
+  }
+`
+
+// A line's stroke (the orbits' traces, the lattice, the flows): its coverage of the pixel, premultiplied,
+// which the layers of lines keep the brighter of (the blend MAX), so the pieces of a line and crossing lines
+// do not add up. Those layers hold light above black, drawn anew every frame
+export const lineFragmentShaderSource = `#version 300 es
+  precision highp float;
+
+  in vec2 v_ends;
+  in float v_across;
+  in float v_halfWidth;
+  in vec4 v_color;
+  in float v_front;
+  in vec2 v_cut;
   // What lies behind the black holes, which the lens reads, and what stands in front of them (3D): one
   // draw writes each stroke into the two targets at its shares, a whole stroke into one and nothing into
   // the other, which the brighter-of-two blend leaves as it was
@@ -210,10 +270,9 @@ export const particleFragmentShaderSource = `#version 300 es
     // Premultiplied, the form the brighter-of-two blend compares
     float alpha = v_color.a * coverage;
     vec4 light = vec4(v_color.rgb * alpha, alpha);
-    // A particle's stroke that crosses the boundary turns to the other side a pixel past the crossing
+    // A stroke that crosses the boundary turns to the other side a pixel past the crossing
     float front = v_cut.y > 0.5 ? abs(v_front - clamp(v_cut.x + 0.5, 0.0, 1.0)) : v_front;
     behind = light * (1.0 - front);
-    behind.rgb = max(behind.rgb - u_floor, 0.0);
     before = light * front;
   }
 `

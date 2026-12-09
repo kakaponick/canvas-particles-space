@@ -55,7 +55,7 @@ const away = size => 960 / (size / 100 * 1080)
 // lays them in the plane across the flight
 const DISC_LOOK = {
   gravityInertia: 0.95, baseSpeed: 0.6, gravityStrength: 6, gravityReach: 12, orbitalStrength: 80,
-  speedGlow: 0.3, trailIntensity: 0.08
+  trailIntensity: 0.08
 }
 
 // From one setup of the scene to the next through black

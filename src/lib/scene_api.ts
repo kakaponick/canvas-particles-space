@@ -15,6 +15,7 @@ import { FILM_GUIDE, filmPictures, planFilm } from './film'
 import { FRACTAL_SCRIPT_GUIDE, SCRIPT_GUIDE, writeFilm, writeFractal } from './film_script'
 import { playFromAddress, playInScene, sceneFilmTime, stopInScene, type SceneFilmOptions } from './film_in_scene'
 import { sceneHooks } from './scene_hooks'
+import { REFERENCE_FPS } from './units'
 import { cancelFilm, filmProgress, previewFilm, renderFilm, type PreviewOptions, type RenderOptions } from './film_render'
 import { FRACTAL_GUIDE } from './fractal'
 import { checkFractal, previewFractal, renderFractal } from './fractal_render'
@@ -40,7 +41,7 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
   readout()                fps, particles, pause state, whether the opening is over, and past: the steps of the
                            newborn's past still to run, which the scene waits for before the field moves (a
                            new field, a grown one); 0 once it is through, as it is before a measure
-  measure({ from?, to? })  the scene's state in numbers, as its last frame left it. Lengths round the hole are in
+  measure({ from?, to?, light? })  the scene's state in numbers, as its last frame left it. Lengths round the hole are in
                            Schwarzschild radii (r_s) of the main hole and speeds in the speed of light, so GM is 1/2:
                            world   shadow and rs, the shadow's radius and r_s in CSS pixels; light, pixels a second
                            pair    size (0: no second hole), gap, phase, omega, merged, growth, spin
@@ -51,8 +52,14 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                                    its counts in 32 bins by the logarithm from "from" to "to" r_s (1 to 10 000)
                                    with those nearer and farther; momentum, the angular momentum of matter in
                                    orbit about the swirl's axis, summed
+                           light   only when asked, light: true (the whole frame) or [x, y, width, height] in
+                                   device pixels from the top left: the particles' trails' mean light there, in
+                                   linear light, each colour alike, behind the holes and in front of them
                            It reads the field back from the graphics card, so ask between frames, not every frame
   frames(n)                wait for n drawn frames, e.g. after a change and before a screenshot
+  step(n, { rate?, seed? })  steps the scene n frames of 1 / rate seconds (60 unless given) and draws the last,
+                           the page paused first so its own loop steps nothing between: a measure at a frame rate
+                           the page does not keep. With seed, from the field made anew under it
   film.guide()             how to write a film: the scene as a 1-3600 s video on a timeline: keyframes for every
                            setting, a supernova, a ringdown and a title on clocks a track moves, slow motion,
                            captions; as one JSON object, or as a script that plays the film forward
@@ -198,15 +205,31 @@ export const sceneApi = {
   },
   // The scene's state in numbers (scene_measure.ts), asked for between frames: the field's records are read
   // back from the graphics card for it
-  measure: (span?: { from?: number, to?: number }) => {
+  measure: (span?: { from?: number, to?: number, light?: true | readonly number[] }) => {
     if (!sceneHooks.measure) fail('The scene is not up yet')
     const from = span?.from
     const to = span?.to
     if (from !== undefined && !(from > 0)) fail('measure: "from" is a distance in Schwarzschild radii, above 0')
     if (to !== undefined && !(to > (from ?? 1))) fail(`measure: "to" is a distance in Schwarzschild radii, above "from" (${from ?? 1})`)
-    return sceneHooks.measure(from, to)
+    const light = span?.light
+    if (light !== undefined && light !== true && !(Array.isArray(light) && light.length === 4 && light.every(value => Number.isFinite(value)) && light[2] > 0 && light[3] > 0)) {
+      fail('measure: "light" is true (the whole frame) or [x, y, width, height] in device pixels from the top left')
+    }
+    const patch: [number, number, number, number] | undefined = light === undefined ? undefined
+      : light === true ? [0, 0, Infinity, Infinity] : [light[0], light[1], light[2], light[3]]
+    return sceneHooks.measure(from, to, patch)
   },
   frames: waitFrames,
+  // The scene stepped by the page itself at a fixed frame rate, the page paused first (scene_hooks.ts)
+  step: (count: number, options?: { rate?: number, seed?: number }) => {
+    if (!sceneHooks.step) fail('The scene is not up yet')
+    const rate = options?.rate ?? REFERENCE_FPS
+    if (!(Number.isInteger(count) && count > 0)) fail('step: the count is a whole number of steps, above 0')
+    if (!(rate >= 10 && rate <= 1000)) fail('step: "rate" is frames a second, from 10 to 1000')
+    const seed = options?.seed
+    if (seed !== undefined && !Number.isInteger(seed)) fail('step: "seed" is a whole number')
+    return { steps: sceneHooks.step(count, REFERENCE_FPS / rate, seed), rate }
+  },
   film: {
     guide: () => `${FILM_GUIDE}\n\n${SCRIPT_GUIDE}\n\n${REEL_GUIDE}`,
     // The film a script writes: the JSON the other calls take, and the seconds the script marked

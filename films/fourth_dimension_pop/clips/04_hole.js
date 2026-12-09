@@ -103,14 +103,13 @@ film({
     flowBColor: '#e8dcc0',
     // The field stays as a sparse dust under the flow, a few thousand particles, so the frame is not grain
     numParticles: 4000,
-    // Before the hole the pull is strong and kept (inertia 0.9), and slow strokes are lit (Speed Glow Knee
-    // 0.02), so the field is seen falling to the centre from every side while gravity is named
+    // Before the hole the pull is strong and kept (inertia 0.9), so the field is seen falling to the centre
+    // from every side while gravity is named
     baseSpeed: 0,
     gravityStrength: 30,
     gravityReach: 200,
     gravityInertia: 0.9,
     orbitalStrength: 0,
-    speedGlowKnee: 0.02,
     minOpacity: 0.05,
     trailIntensity: 0.05,
     baseBrightness: 0.6,

@@ -5,7 +5,7 @@
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import { useParticleStore } from '../store/particle_store'
 import { REFERENCE_FPS } from './units'
-import { getRenderingContext } from './particle_renderer'
+import { TRAIL_DARK, TRAIL_MOST, getRenderingContext, trailRate } from './particle_renderer'
 import { createScene, type Scene, type SceneCopy, type SceneInput } from './scene'
 import { copyState, putState, type StateCopy } from './state_copy'
 import type { TitleSprite } from './title_sprite'
@@ -609,19 +609,15 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     handOver(next.scene)
     second = next
   }
-  // How many frames back from frame `index` light still shows in it: each of the scene's fades takes Trail
-  // Fade's share and one 8-bit step besides (fadeAlpha in scene.ts, FADE_STEP in particle_renderer.ts), so a
-  // full stroke is out after so many fades, at most 255, and a frame holds a 60 Hz fade for each 60th of a
-  // second of the scene it moves (the film's speed bends that). TAIL_MARGIN fades more cover the first step
-  // of a stretch drawn again from that far back. Only the frames from there on make the trails of `index`
+  // How many frames back from frame `index` light still shows in it: the trails keep e^(-rate) of their light
+  // over each 60th of a second (trailRate in particle_renderer.ts), so the most light a half float holds is
+  // dark after so many 60 Hz fades, all of them at Trail Fade 0, which never fades, and a frame holds a 60 Hz
+  // fade for each 60th of a second of the scene it moves (the film's speed bends that). TAIL_MARGIN fades more
+  // cover the first step of a stretch drawn again from that far back. Only the frames from there on make the
+  // trails of `index`
   const fadeFrames = (index: number) => {
-    const share = clamp(Number(plan.settings.trailIntensity) || 0, 0, 1)
-    let level = 255
-    let owed = TAIL_MARGIN
-    while (level > 0 && owed < 255 + TAIL_MARGIN) {
-      level = Math.max(0, Math.round(level * (1 - share) - 1))
-      owed++
-    }
+    const rate = trailRate(clamp(Number(plan.settings.trailIntensity) || 0, 0, 1))
+    let owed = TAIL_MARGIN + (rate > 0 ? Math.log(TRAIL_MOST / TRAIL_DARK) / rate : Infinity)
     let frames = 0
     for (let at = index; at > 0 && owed > 0; at--) {
       owed -= REFERENCE_FPS / plan.fps * filmSpeed(plan, loopTime(plan, at / plan.fps))

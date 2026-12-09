@@ -81,8 +81,6 @@ film({
     orbitalStrength: 0,
     gravityReach: 30,
     gravityStrength: 1,
-    speedGlow: 2,
-    speedGlowKnee: 0.08,
     trailIntensity: 0.15,
     particleSize: 2.5,
     particleSizeMin: 2.5,

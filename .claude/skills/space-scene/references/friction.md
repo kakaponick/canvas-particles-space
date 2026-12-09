@@ -411,6 +411,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   (a copy with one line added will do), and count it only where both runs show it.
 - Where: `scripts/step_pair.mjs` (compile), CLAUDE.md "Checking a change".
 
+### A new stamp that compiled clean and drew a black field (2026-12-09)
+- Wanted / got: F2's stamp, light that adds, on the operator's screen beside master; got a black field
+  there and in the stills, and `space.measure({ light: true })` read NaN, after `lab.mjs shaders` built
+  every program and `pnpm test` held every law.
+- Cause: the stamp's disc strip area takes `asin(u / r)` with u held within [-r, r]. Direct3D divides by a
+  reciprocal, so r / r comes out a hair over 1 and asin gives NaN; a trail in half floats keeps a NaN for
+  ever (NaN times what a fade keeps is NaN), and the composite reads it as black. `lab.mjs shaders` only
+  compiles, and the GLSL reader of the mirrors rounds a division exactly, so neither runs into it.
+- Now: hold a ratio that feeds asin or acos within [-1, 1] wherever it divides; before a new stamp, fade or
+  composite goes on the screen, read the layer back on the card (`node scripts/light.mjs --counts 24000
+  --rates 60 --warm 1 --over 1` prints NaN for a poisoned layer). Still missing: a `lab.mjs` command that
+  draws the stamp and the fade on the card and refuses a NaN or an infinity in what they leave.
+- Where: `discArea` in `src/lib/stroke_shaders.ts`; `readLight` in `src/lib/particle_renderer.ts`.
+
 ### Dropping the worktree a T3 session stands in (2026-12-09)
 - Wanted / got: a task's last step, `node scripts/worktree.mjs drop <its worktree>` run from the main checkout
   by the agent whose T3 thread was made in that worktree; git forgot the worktree and its files went, then
@@ -546,6 +560,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Now: the screen's call stands unpiped before the `&&`. Still missing: `space.mjs preview` and `still`
   asking the screen (`screen.mjs status`) whether this worktree's film is what it shows, so no pipe lets a
   still come first.
+- Again the same day (F2): `screen.mjs live ... 2>&1 | tail -2 && screen.mjs show <two builds side by
+  side>` put a branch master had passed on the screen after `live` refused it; `show` asks nothing of the
+  branch it shows. Still missing too: `show` refusing an address of a worktree behind master.
 - Where: `scripts/screen.mjs`, `.claude/skills/space-scene/scripts/space.mjs`.
 
 ### Reading the papers and tables a law is held to (2026-12-09)

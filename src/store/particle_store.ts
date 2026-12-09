@@ -225,11 +225,9 @@ export interface ParticleState extends FlowState {
   maxOpacity: number
   pulseSpeedMultiplier: number
   trailIntensity: number
-  // How strongly a particle's brightness follows its speed: 0 lights every moving particle in full,
-  // 1 is the original canvas, higher values dim slow particles further
-  speedGlow: number
-  // Speed at which a particle reaches half its brightness, CSS pixels per 60 Hz frame
-  speedGlowKnee: number
+  // The light a particle of light 1 gives off over a 60 Hz frame onto each device pixel of its disc, in
+  // linear light, which its stroke lays on the trails, added to what they hold
+  lightEnergy: number
   // The tint of a fast flight (the doppler layer): its colours ahead and at the edges of the frame,
   // '#rrggbb', how fast it turns from one to the other outward from the vanishing point, the most of a
   // particle's colour it replaces, and the flight speeds at which it begins and is whole
@@ -302,7 +300,6 @@ export interface ParticleState extends FlowState {
   gridRideWave: number
   gridLensed: number
   gridRideSoft: number
-  gridRideStretch: number
   gridRideFar: number
   gridRideCut: number
   gridWell2Bottom: number
@@ -659,9 +656,7 @@ export interface ParticleState extends FlowState {
   threeDFrontReach: number
   threeDFrontReachBare: number
   threeDFrontLetGo: number
-  // The share of the light in front of the holes added to what is there instead of the brighter of the two,
-  // and the share of the waves' and the matter front's slide it takes
-  threeDFrontAdd: number
+  // The share of the waves' and the matter front's slide the light in front of the holes takes
   threeDFrontWaves: number
   // The nearest point the camera circles, as a share of Field Depth
   threeDNearest: number
@@ -1016,8 +1011,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   maxOpacity: 1.0,
   pulseSpeedMultiplier: 1.0,
   trailIntensity: 0.15,
-  speedGlow: 1,
-  speedGlowKnee: 0.15,
+  lightEnergy: 2,
   flightTintAhead: '#99c2ff',
   flightTintEdge: '#ff946b',
   flightTintBehind: '#ff946b',
@@ -1065,7 +1059,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   gridRideWave: 1,
   gridLensed: 0,
   gridRideSoft: 1,
-  gridRideStretch: 1,
   gridRideFar: 1,
   gridRideCut: 1,
   gridWell2Bottom: 1,
@@ -1273,7 +1266,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   threeDFrontReach: 2,
   threeDFrontReachBare: 1.5,
   threeDFrontLetGo: 2,
-  threeDFrontAdd: 0,
   threeDFrontWaves: 0,
   threeDNearest: 0.05,
   cameraCutZoom: 0.08,

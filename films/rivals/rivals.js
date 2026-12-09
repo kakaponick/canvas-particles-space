@@ -66,7 +66,7 @@ film({
     companionSpin: 1.5, companionOval: 8, blackHoleSpin: 0.5, companionOwnSpin: 0.5, frameDrag: 3,
     // The field falls toward both holes and is carried round them by inertia: matter that gravity lights
     numParticles: 50000, baseSpeed: 0.5, gravityStrength: 3.5, gravityReach: 16, gravityInertia: 0.88,
-    orbitalStrength: 60, baseBrightness: 1.3, trailIntensity: 0.12, speedGlow: 0.4, particleSize: 2.4,
+    orbitalStrength: 60, baseBrightness: 1.3, trailIntensity: 0.12, particleSize: 2.4,
     colorPalette: [
       { r: 255, g: 130, b: 60, percent: 30 },
       { r: 90, g: 200, b: 255, percent: 30 },

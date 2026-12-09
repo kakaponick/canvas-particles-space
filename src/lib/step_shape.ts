@@ -178,9 +178,9 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     drift.xyz = speed;
 
     vec2 vanish = vec2(s_vanishX, s_vanishY);
-    // As stepSpace sees a particle, its own move counted from where it was carried to
+    // As stepSpace sees a particle: a particle the shape holds still draws its disc
     vec3 seenTo;
-    if (!seenStroke(was, carried, at, did, seenTo)) return;
+    if (!seenStroke(was, at, did, seenTo)) return;
     float worldPerPixel = s_holeDepth / s_focal;
     did.farShare = min(seenTo.z / s_farZ, 1.0);
     did.shown = 1.0;

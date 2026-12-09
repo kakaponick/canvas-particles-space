@@ -108,9 +108,38 @@ const KNOWN = { TEXTURE0: 0x84C0, COLOR_ATTACHMENT0: 0x8CE0, FRAMEBUFFER_COMPLET
 const constantOf = name => KNOWN[name] ?? 1000000 + parseInt(hashOf(name, 6), 16)
 const isConstant = key => /^[A-Z][A-Z0-9_]*$/.test(key)
 
+// A scene's calls as they come: their hash (that of the lines joined, the names looked up and declared by no
+// shader after them), how many there are of each kind and the uniforms sent by name, and the lines themselves
+// only for a dump or a comparison. A scene whose field is born goes through its past in millions of calls,
+// which kept as lines run Node out of memory
+function tally (keep) {
+  const hash = crypto.createHash('sha256')
+  const counts = { all: 0, uniform: 0, draw: 0 }
+  const sent = new Set()
+  const lines = keep ? [] : null
+  return {
+    counts,
+    sent,
+    lines,
+    push (line) {
+      if (counts.all > 0) hash.update('\n')
+      hash.update(line)
+      counts.all++
+      if (line.startsWith('uniform')) {
+        counts.uniform++
+        const found = /^uniform\w+\(\w+#\d+:(u_\w+)/.exec(line)
+        if (found) sent.add(found[1])
+      }
+      if (line.startsWith('draw')) counts.draw++
+      if (lines) lines.push(line)
+    },
+    digest: unknown => hash.update('\n' + unknown.join('\n')).digest('hex').slice(0, 16)
+  }
+}
+
 // A WebGL2 context that draws nothing and writes down what it is asked
 function standIn () {
-  const calls = []
+  const calls = tally(Boolean(dumpTo || against))
   const sources = []
   const texts = new Map()
   const unknown = new Set()
@@ -254,6 +283,7 @@ function run (m) {
   const sprite = { canvas: { width: 640, height: 160 }, width: 640, height: 160, textWidth: 520, textHeight: 90 }
   const scenes = {}
   for (const [name, over] of Object.entries(scenesOf(defaults, specs))) {
+    const began = performance.now()
     const { gl, calls, sources, texts, unknown } = standIn()
     const settings = { ...defaults, ...over }
     const input = { settings, reducedMotion: false, tilt: { x: 0, y: 0 } }
@@ -272,17 +302,19 @@ function run (m) {
       scene.advance(1, 1 / 60, input)
     }
     scene.dispose()
-    scenes[name] = { calls, sources, unknown: [...unknown].sort() }
+    const known = [...unknown].sort()
+    scenes[name] = { calls: calls.lines, counts: calls.counts, sent: calls.sent, hash: calls.digest(known), sources, unknown: known }
     for (const [hash, text] of texts) allTexts.set(hash, text)
+    // While it runs, on the error stream: a scene whose field is born takes its past, many seconds
+    console.error(`  ${name}: ${calls.counts.all} calls in ${((performance.now() - began) / 1000).toFixed(1)} s`)
   }
   return scenes
 }
 
-const count = (calls, word) => calls.filter(call => call.startsWith(word)).length
 const lineOf = (name, scene) => {
-  const { calls } = scene
-  return `${hashOf(calls.join('\n') + '\n' + scene.unknown.join('\n'), 16)}  ${String(calls.length).padStart(5)} calls  ${String(count(calls, 'uniform')).padStart(4)} uniforms  ` +
-    `${String(count(calls, 'draw')).padStart(3)} draws  ${String(scene.sources.length).padStart(2)} sources  ${name}`
+  const { counts } = scene
+  return `${scene.hash}  ${String(counts.all).padStart(5)} calls  ${String(counts.uniform).padStart(4)} uniforms  ` +
+    `${String(counts.draw).padStart(3)} draws  ${String(scene.sources.length).padStart(2)} sources  ${name}`
 }
 
 const m = await load()
@@ -290,12 +322,15 @@ const scenes = run(m)
 const lines = Object.entries(scenes).map(([name, scene]) => lineOf(name, scene))
 for (const line of lines) console.log(line)
 const all = Object.values(scenes)
-const sum = word => all.reduce((total, scene) => total + (word ? count(scene.calls, word) : scene.calls.length), 0)
+const sum = word => all.reduce((total, scene) => total + scene.counts[word ?? 'all'], 0)
 console.log(`${crypto.createHash('sha256').update(lines.join('\n')).digest('hex')}  all ${all.length} scenes: ${sum()} calls, ${sum('uniform')} uniforms sent, ${sum('draw')} draws`)
 const unknown = [...new Set(all.flatMap(scene => scene.unknown))]
 if (unknown.length > 0) console.log(`looked up, and declared by no shader of its program: ${unknown.join(', ')}`)
 
-if (dumpTo) fs.writeFileSync(dumpTo, JSON.stringify(scenes))
+if (dumpTo) {
+  const dump = Object.fromEntries(Object.entries(scenes).map(([name, { calls, sources, unknown }]) => [name, { calls, sources, unknown }]))
+  fs.writeFileSync(dumpTo, JSON.stringify(dump))
+}
 
 if (sourcesTo) {
   fs.mkdirSync(sourcesTo, { recursive: true })
@@ -323,13 +358,7 @@ if (seenIn.length > 0) {
 }
 
 if (rows) {
-  const sent = new Set()
-  for (const scene of all) {
-    for (const call of scene.calls) {
-      const found = /^uniform\w+\(\w+#\d+:(u_\w+)/.exec(call)
-      if (found) sent.add(found[1])
-    }
-  }
+  const sent = new Set(all.flatMap(scene => [...scene.sent]))
   let total = 0
   const never = []
   // The renderer's tables stand in its door; the photons' and Sheet Marks' in the modules that build them

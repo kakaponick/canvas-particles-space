@@ -35,7 +35,6 @@ film({
     gravityReach: 12,
     orbitalStrength: 80,
     baseBrightness: 2,
-    speedGlow: 0.3,
     ringSpinFollow: 1,
     ringDoppler: 0.85,
     ringGlow: 0.8,

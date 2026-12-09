@@ -100,9 +100,9 @@ speed and angular momentum as bodies do.
 
 ## 2. The flight: the particle field
 
-Gate: `fieldEnabled` on, and particles that move on the screen: `baseSpeed` above 0, or gravity moving
-them (section 3). A particle that does not move draws nothing. The field is a grown look: its trails show
-after about a second of warm-up, its falls, rings and long exposures after several (section 3 says which).
+Gate: `fieldEnabled` on and `lightEnergy` above 0. A particle gives off its light whether it moves or not:
+one that stands still lays it on its disc. The field is a grown look: its trails show after about a second
+of warm-up, its falls, rings and long exposures after several (section 3 says which).
 
 What a particle does: it is born at the far end of the field, `farZ` deep, in a disc of `spawnRadius`
 round the point `fieldAtHole` sets, and flies straight toward the camera at `baseSpeed`, each at its own
@@ -111,7 +111,7 @@ passes the camera or crosses a horizon (section 4). `flightDirection` -1 flies i
 in front of the camera and reborn there when it passes the far end: the streaks run in from the edges and
 gather at the point ahead, a camera pulling back; between 1 and -1 the flight slows through 0, so a track
 on it turns the flight round smoothly. `scaleFlight` adds the frame's pace through the powers of ten
-(`frameMetres` a second, times it): in while the frame shrinks, back while it grows, dark where it stops.
+(`frameMetres` a second, times it): in while the frame shrinks, back while it grows, still where it stops.
 A particle is born with the flight and, at `gravityInertia` 1 (the default), keeps it. The flight is the
 motion of the camera's and the holes' frame through the matter, so a change of `baseSpeed`,
 `flightDirection` or `scaleFlight` (the wheel's too) is that frame's acceleration: every particle that keeps
@@ -127,28 +127,33 @@ frame.
 Only the holes bend its path (sections 3 and 4). The flight is the particle's own speed, which its clock
 and its Doppler shift read: past light's speed (about 33 at 1080p) it only nears light's pace, and at 100
 the frame is a bright blue cone ahead in a dark red field, the hole seen through it. Each
-frame it draws a stroke, a round-capped line from where it was seen last frame to where it is seen now,
-stamped as the brighter of two, so strokes never add up. Seen straight on, the flight streams outward from
-the point the field flies out of, fastest near the camera and toward the frame's edges.
+frame it draws a stroke, its disc swept from where it was seen last frame to where it is seen now, and lays
+on it the light it gave off over the frame. Seen straight on, the flight streams outward from the point the
+field flies out of, fastest near the camera and toward the frame's edges.
 
-**Brightness is the particle's own speed on the screen**, its move per 60 Hz frame: it is lit by
-speed / (speed + `speedGlowKnee`), raised to `speedGlow`. This is the gate most often missed:
+**A particle's light adds, whatever its speed.** Over each 60 Hz frame a particle gives off `lightEnergy`
+times its own light (its colour, `baseBrightness`, the opacity its depth gives it, its share of
+`particleLightSpread`, the shifts of the well and of its motion) on every pixel of its disc, and the
+strokes add it in linear light: 1 lays white over a still disc in one frame. This is the gate most often
+missed:
 
-- A particle that stands still draws nothing, at any brightness setting.
-- `baseSpeed` 0 leaves lit only what gravity moves, which keeps its strength at any flight speed: the field
-  goes dark and the hole draws with its own pull, brightest where the fall is fastest, close to the shadow.
-  A field slowed to 0 from a flight keeps its particles' own share of that flight until it is made anew
-  (section 1), so it goes dark as it is renewed; one that starts at 0 is dark at once.
-- A 3D camera that turns or moves streaks the trails (each stroke starts where the particle was seen last
-  frame) and lights nothing: the light comes from the particle's own move, seen through this frame's
-  camera.
-- Far particles move slowly on the screen, so they are dim: lower `speedGlowKnee` to light a slow flight
-  and the far field, raise it to keep only the streaks near the camera. `speedGlow` 0 lights every moving
-  particle in full; high values leave only the fast ones.
+- A particle that moves spreads the same light along its stroke, so a fast streak is faint and a slow one
+  bright: one that crosses its own width ten times in a frame lays about a tenth of its light on each pixel
+  of its path. One that stands still lays it on its disc frame after frame, and the trails hold
+  1 / -ln(1 - `trailIntensity`) frames of it, 6 at the default 0.15: a still disc at full opacity is white
+  from `lightEnergy` 0.17, so a field slowed or stopped stands in bright dots.
+- Light adds: n particles in one place are n times as bright, so a crowd, the knot of a stream, the far
+  field gathered toward the point ahead or a disc's dense inner edge shows how much matter it holds, and
+  `filmKnee` rolls the top off toward white. `numParticles` is how much light the field gives off: twice the
+  particles, twice the light, which `lightEnergy` or `baseBrightness` takes back.
+- A particle's light is its disc's: a thin far one gives off less than a wide near one, as its width
+  squared, down to `particleSizeMin`.
+- A 3D camera that turns or moves streaks every stroke (each starts where the particle was seen last
+  frame), spreading its light along the streak.
 
 Predict a stroke from the knobs: its direction is the particle's move on the screen (out from the point
 ahead, bent toward the hole by the pull, round it by the swirl), its length that move per frame, its tail
-the trails that stay (`trailIntensity`), its brightness the speed.
+the trails that stay (`trailIntensity`), its brightness its light spread along that length.
 
 | What | Keys |
 |---|---|
@@ -157,7 +162,7 @@ the trails that stay (`trailIntensity`), its brightness the speed.
 | How fast | `baseSpeed`, `speedVariance` |
 | Which way it flies, and how far it flies with the frame's pace through the powers of ten | `flightDirection`, `scaleFlight` |
 | Space itself growing between its matter (Hubble's law), and the redshift of light from the far end | `expansion`, `expansionRedshift` |
-| What a particle looks like | `particleSize`, `particleSizeMin`, `trailIntensity`, `speedGlow`, `speedGlowKnee`, `baseBrightness` |
+| What a particle looks like | `particleSize`, `particleSizeMin`, `trailIntensity`, `lightEnergy`, `baseBrightness` |
 | How much the particles differ from each other: in width, in their own light | `particleSizeSpread`, `particleLightSpread` |
 | The light lost climbing out of a hole's well (1 = nature) | `gravityRedshift` |
 | The light shifted by the particle's own motion (1 = nature), the power of the shift its brightness goes as, how far its colour turns per doubling | `particleDoppler`, `particleBeam`, `particleDopplerTint` |
@@ -174,10 +179,9 @@ the trails that stay (`trailIntensity`), its brightness the speed.
   mode at `baseSpeed` 0, where the far end is a speck at the vanishing point) comes back anywhere out to
   the frame's corners, evenly, and falls in again from there: the field thickens toward the hole by itself.
 - No two particles are alike: `particleSizeSpread` draws each wider or thinner than its distance gives,
-  `particleLightSpread` gives each a light of its own with the mean kept, a few bright and most dim. The
-  strokes are stamped brighter-of-two, so without the light spread a place crowded enough is lit by its
-  brightest particle alike: a flat white mass with a hard edge where the crowd thins. With it a crowd shows
-  its grain and brightens smoothly with how many it holds.
+  `particleLightSpread` gives each a light of its own with the mean kept, a few bright and most dim. Their
+  light adds, so a crowd is as bright as how many it holds at any spread; the spread is the grain a thin
+  field shows.
 - `gravityRedshift` 1 dims matter by (1 - r_s / r)^2 as it nears a hole, as redshift and time dilation do:
   infall fades toward the shadow instead of heaping into a white band at its edge. 0 lights every distance
   alike.
@@ -324,9 +328,9 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
   `flowLiftRenew` (0: each particle keeps its height through its lives) shape the same draw for all three.
 - The lens bends a flow as it bends everything behind the hole: a ring shows farther out than its radius
   says and again, mirrored, inside the Einstein ring. `lensingEnabled` false draws it where it was set.
-- A flow's light is its brightness alone; `speedGlow`, `baseBrightness` and `trailIntensity` belong to the
-  field. Strokes keep the brighter of two, so many particles in a narrow band merge into one flat band:
-  for streaks, fewer and thinner. `flowDimmest` low gives a grain of bright and faint.
+- A flow's light is its brightness alone; `lightEnergy`, `baseBrightness` and `trailIntensity` belong to
+  the field. A flow is drawn in lines, which keep the brighter of two, so many particles in a narrow band
+  merge into one flat band: for streaks, fewer and thinner. `flowDimmest` low gives a grain of bright and faint.
 - A long `flowFadeOut` lets a fall dim before the hole; 0 cuts it off sharp at `flowATo`. `flowFadeIn` is
   the same at the start.
 - A flow's trail is a line in the scene, so a moving camera leaves it sharp. `flowTrailFade` 0 keeps it as
@@ -427,11 +431,12 @@ ends short of the shape.
   such as a ring) shows the curve's quadrants as a faint cross of four lobes for half a second of the gather.
 - How many particles a shape gets is the field seen round it, at every depth: a shape at the middle of the
   frame, where the far field crowds toward the vanishing point, takes many; one off to the side, fewer. For a
-  denser grain raise `shapeShare`, `shapeReach` or `numParticles`, whose free particles stand dark at
+  denser grain raise `shapeShare`, `shapeReach` or `numParticles`, whose free particles stand as dots at
   `baseSpeed` 0. A particle from far behind its place, seen on it, comes up out of the depth at the spring's
   pace, since the pull falls with the distance seen on the shape's plane.
-- Settled: each particle's circle is its light, so the shape's brightness is `shapeStir` times
-  `shapeStirRate` at the default `speedGlowKnee`, and `trailIntensity` leaves each circle a dot. The rest of
+- Settled: each particle lays its light round its circle, so the shape is as bright as `lightEnergy` makes
+  its particles and a smaller `shapeStir` gathers it onto fewer pixels; `trailIntensity` leaves each circle
+  a dot. The rest of
   the field flies on round it. A narrow gap in a letter (the opening of a bold С at 18% of the frame a line)
   closes up: give words room.
 - Letting go: `shape` back to 0 lets each particle go at its own moment. In the flight it streams on toward
@@ -1638,8 +1643,7 @@ setup of films.md, "On the sheet".
 | The share of the field that lives on the sheet (0 leaves it all in flight), and its speed round the hole at birth, a share of a circular orbit's | `gridRide`, `gridRideOrbit` |
 | What moves it: the pull, the last stable orbit, the spiral in, the scatter of its orbits, which way round | `gravityStrength`, `gravityRelativity`, `fieldViscosity`, `fieldOrbitScatter`, the sign of `orbitalStrength` |
 | Where it is born, between the last stable orbit and this many radii | `gridRideReach` |
-| Its light: its speed across the screen, its climb out of the well, its own motion | `speedGlow`, `speedGlowKnee`, `gravityRedshift`, `particleDoppler`, `particleBeam` |
-| How far a stroke the sheet stretches or squeezes keeps the light of its move in the plane | `gridRideStretch` |
+| Its light: what it gives off, its climb out of the well, its own motion | `lightEnergy`, `gravityRedshift`, `particleDoppler`, `particleBeam` |
 | The share of the sheet's waves it goes with; the most of a stroke cut at the near plane rather than dropped | `gridRideWave`, `gridRideCut` |
 | The slab round the equator whose flows are laid on the sheet: its half thickness in radii, the share it fades over, its depth on the far side | `gridRideDepth`, `gridRideSoft`, `gridRideFar` |
 
@@ -1674,10 +1678,9 @@ setup of films.md, "On the sheet".
   shows on one side of the mouth and fades down the wall, as an image of a real disc does. Doppler 0 and
   Redshift 0 light the whole tube alike, the diagram's look.
 - The steep throat is where a small step in the plane is a long fall down the wall, and seen from above
-  that wall is foreshortened into a thin ring round the shadow. `gridRideStretch` 1 spreads each stroke's
-  light over the length the sheet gives it, so the matter fades down the wall instead of filling it with
-  long white strokes, or from above closing into a solid white ring; 0 lights a stroke by its length on
-  the screen, so the plunge streaks white.
+  that wall is foreshortened into a thin ring round the shadow. A stroke lays its particle's light along
+  the length the sheet gives it, so the matter fades down the wall where the sheet stretches its strokes,
+  and from above the foreshortened wall gathers the light of all the matter on it into a bright ring.
 - The count is the shot's: the disc covers the sheet out to `gridRideReach`, and from the side the flat
   part's strokes crowd. Sweep `numParticles` and `baseBrightness` at the shot's framing until the sheet's
   lines show through the streaks.
@@ -1951,7 +1954,7 @@ layers); `cameraZoom` above 1 for a pan (`cameraX`, `cameraY`, `cameraPair`), an
 | How much of the 3D column fades at each of its ends, as a share of `farZ` | `threeDEndFade` |
 | The nearest point the 3D camera circles, as a share of `farZ` | `threeDNearest` |
 | What counts as a cut of the camera, where the trails start afresh: a zoom, a move of the picture and, in 3D, a turn, each in one frame | `cameraCutZoom`, `cameraCutShift`, `cameraCutTurn` |
-| What stands in front of the holes, and matter near a hole drawn where its rays show it (the subsection below) | `threeDImage`, `threeDImageReach`, `threeDFrontDepth`, `threeDFrontCurve`, `threeDFrontReach`, `threeDFrontReachBare`, `threeDFrontLetGo`, `threeDFrontAdd`, `threeDFrontWaves` |
+| What stands in front of the holes, and matter near a hole drawn where its rays show it (the subsection below) | `threeDImage`, `threeDImageReach`, `threeDFrontDepth`, `threeDFrontCurve`, `threeDFrontReach`, `threeDFrontReachBare`, `threeDFrontLetGo`, `threeDFrontWaves` |
 
 The camera's rules (the craft of a slow push and of keeping the hole off the frame's edge: films.md, "The
 camera"):
@@ -2084,10 +2087,9 @@ matter within `threeDImageReach` of a hole.
 - Beyond the image's reach the boundary is a band, `threeDFrontDepth` radii deep behind the hole, over
   which the share seen through the lens grows as a thin lens's bend does (`threeDFrontCurve` bends that
   growth). At 0 the lens takes everything behind the hole's plane there.
-- `threeDFrontAdd` 1 adds the light in front to what is behind, so what crosses the ring brightens it; at 0
-  the brighter of the two is kept and a faint particle leaves the ring as it is. `threeDFrontWaves` is how
-  much the waves and a blast's matter front slide what is in front: 1 for a wave that passes between
-  the holes and the camera.
+- The light in front adds to what is behind, in linear light, so what crosses the ring brightens it.
+  `threeDFrontWaves` is how much the waves and a blast's matter front slide what is in front: 1 for a wave
+  that passes between the holes and the camera.
 - With two holes an end within the image's reach of either is moved by both holes' rays. Beyond it, what
   lies between them is behind the nearer one alone, which bends and covers it within `threeDFrontReach` of
   its Einstein rings or `threeDFrontReachBare` of its shadow's radii, whichever is wider, letting go over

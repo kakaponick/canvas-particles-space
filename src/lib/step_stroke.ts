@@ -1,6 +1,6 @@
-// The picture: the stroke a particle that moved draws this frame (field_step.ts joins it). seenStroke is
-// how the camera sees a move, through its pose now and in the frame before; stroke gives the move its
-// width and its opacity by its own speed on the screen, lays what lives on the sheet on the surface
+// The picture: the stroke a particle draws this frame (field_step.ts joins it), along its move, or its disc
+// where it stood still. seenStroke is how the camera sees a move, through its pose now and in the frame
+// before; stroke gives the move its width and its light, lays what lives on the sheet on the surface
 // (RIDE_GLSL of sheet_glsl.ts), cuts it to the picture and sorts it into the layer in front of the
 // holes or behind them (BEHIND_GLSL). Both take what the particle's loop hands on, Stepped of step_record.ts
 
@@ -22,12 +22,10 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
 
   // How the camera sees a particle that went from "from" to "at" in this step: its stroke from where it
   // stood, through the camera of the frame before, to where it stands, through this one, cut where it
-  // crosses the near plane; and its own move on the screen, from "ownFrom" to where it stands, both through
-  // the camera of this frame, so a camera that turns or moves lights nothing that stands still (where either
-  // is nearer than the near plane, the stroke's own length stands in for it). Writes the stroke's ends, its
-  // distances and that move into "did", what the loop hands on, and gives where the particle stands as this
-  // camera sees it; false for a stroke that is not seen, has no length or lies off the picture
-  bool seenStroke (vec3 from, vec3 ownFrom, vec3 at, inout Stepped did, out vec3 seenTo) {
+  // crosses the near plane; a particle that stood still on the screen draws its disc there. Writes the
+  // stroke's ends and its distances into "did", what the loop hands on, and gives where the particle stands
+  // as this camera sees it; false for a stroke that is not seen or lies off the picture
+  bool seenStroke (vec3 from, vec3 at, inout Stepped did, out vec3 seenTo) {
     float pivot = s_holeDepth;
     vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
     vec3 fromPivot = vec3(from.xy, from.z - pivot);
@@ -35,25 +33,28 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w);
     vec3 atPivot = vec3(at.xy, at.z - pivot);
     seenTo = vec3(dot(u_pose[0].xyz, atPivot), dot(u_pose[1].xyz, atPivot), dot(u_pose[2].xyz, atPivot)) + offset;
-    vec3 ownPivot = vec3(ownFrom.xy, ownFrom.z - pivot);
-    vec3 seenWas = vec3(dot(u_pose[0].xyz, ownPivot), dot(u_pose[1].xyz, ownPivot), dot(u_pose[2].xyz, ownPivot)) + offset;
-    float own = seenWas.z >= NEAR && seenTo.z >= NEAR ? length(seenTo.xy / seenTo.z - seenWas.xy / seenWas.z) * s_focal : -1.0;
+    // The move nearer than the near plane is cut away, and with it its share of the particle's light
+    float kept = 1.0;
     if (seenFrom.z < NEAR || seenTo.z < NEAR) {
       if (seenFrom.z < NEAR && seenTo.z < NEAR) return false;
       float cut = (NEAR - seenFrom.z) / (seenTo.z - seenFrom.z);
-      if (seenFrom.z < NEAR) seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
-      else seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+      if (seenFrom.z < NEAR) {
+        seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+        kept = 1.0 - cut;
+      } else {
+        seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+        kept = cut;
+      }
     }
     vec2 vanish = vec2(s_vanishX, s_vanishY);
     vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
     vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
-    if (end == start || offPicture(start, end)) return false;
-    if (own < 0.0) own = length(end - start);
-    did.moved = true;
+    if (offPicture(start, end)) return false;
+    did.drawn = true;
     did.start = start;
     did.end = end;
     did.away = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);
-    did.own = own;
+    did.kept = kept;
     return true;
   }
 
@@ -72,16 +73,17 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     return true;
   }
 
-  // The stroke of a particle that moved, as its loop handed it on ("did"): from "start" to "end" on the
-  // screen, "away" from the camera at its two ends (CSS pixels seen straight on), "distanceFactor" of the way
-  // to the far end of the field. On the sheet it lies where the surface does over its two places in the main
-  // hole's equator ("inFrom", "inTo"), as far as it rides there. "own" is how far the particle itself moved
-  // on the screen, whatever the camera did, and "fromBlast" its distance from the blast, both in CSS pixels;
-  // its light comes shifted by the doublings its loop found. An end of a stroke nearer
+  // The stroke of a particle, as its loop handed it on ("did"): from "start" to "end" on the screen, "away"
+  // from the camera at its two ends (CSS pixels seen straight on), "distanceFactor" of the way to the far
+  // end of the field. On the sheet it lies where the surface does over its two places in the main hole's
+  // equator ("inFrom", "inTo"), as far as it rides there. "fromBlast" is its distance from the blast in CSS
+  // pixels; its light comes shifted by the doublings its loop found. Its light is the light its particle
+  // gives off, a share of Light Energy, whatever its speed: the stamp spreads it along the stroke
+  // (particleFragmentShaderSource). An end of a stroke nearer
   // the camera than the nearer black hole (s_frontAway, 0 with no hole or a hole behind the camera) is in front of the holes, and
   // within Front Depth behind that it stays in front while the share seen through the lens there is below
   // the particle's own (ownShare). The renderer draws what is in front into the layer the lens does not
-  // bend: the opacity is written below 0 when the start is in front, and a stroke whose two ends are on two
+  // bend: the light is written below 0 when the start is in front, and a stroke whose two ends are on two
   // sides crosses to the other layer where the boundary passes between them. With Ray Image an end within
   // Image Reach of a hole is drawn in front whatever its depth, where the hole's rays show it: its primary
   // image (rayMove in BEHIND_GLSL; ray_image.ts holds the law). What a shape holds is laid on the screen
@@ -94,7 +96,6 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     vec3 inFrom = did.rideFrom;
     vec3 inTo = did.rideTo;
     float shown = did.shown;
-    float own = did.own;
     float fromBlast = did.fromBlast;
     float depthFactor = 1.0 - distanceFactor * s_depthFade;
     float lineWidth = max((1.0 - distanceFactor) * s_lineWidth, s_minLineWidth);
@@ -104,10 +105,11 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       ? 1.0 + sin(s_time * (0.5 + 1.5 * ownPulse()) * s_pulseSpeedMultiplier + look.x) * s_pulseIntensity * distanceFactor
       : 1.0;
     // and its own light, (s + 1) u^s with s three times Light Spread: the mean is kept, a few shine and most
-    // are dim, so a crowd stamped brighter-of-two shows its grain instead of its brightest particle everywhere
+    // are dim, as clumps of matter differ
     float spread = 3.0 * s_lightSpread;
     float lit = spread > 0.0 ? (spread + 1.0) * pow(ownLight(), spread) : 1.0;
-    float opacity = max(min(depthFactor * drift.w * pulse * s_baseBrightness * lit, s_maxOpacity), s_minOpacity) * s_opacityScale * shown;
+    // The light it lays: its share of Light Energy, times the share of its move seen in front of the camera
+    float opacity = max(min(depthFactor * drift.w * pulse * s_baseBrightness * lit, s_maxOpacity), s_minOpacity) * s_opacityScale * shown * did.kept;
 
     // Only particles within reach of the explosion are drawn (the blast's matter front)
     if (s_revealing > 0.5) {
@@ -127,40 +129,29 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         float cut = rideCut(laidFrom, laidTo);
         if (cut < 0.0) return;
         if (cut > 0.0) {
+          // and the light of the part cut away with it
           if (laidFrom.z < laidTo.z) {
             laidFrom = mix(laidFrom, laidTo, cut);
             start = mix(start, end, cut);
             away.x = mix(away.x, away.y, cut);
             shareFrom = mix(shareFrom, shareTo, cut);
+            opacity *= 1.0 - cut;
           } else {
             laidTo = mix(laidFrom, laidTo, cut);
             end = mix(start, end, cut);
             away.y = mix(away.x, away.y, cut);
             shareTo = mix(shareFrom, shareTo, cut);
+            opacity *= cut;
           }
         }
-        float flown = length(end - start);
+        // A stroke the sheet stretches spreads its particle's light over its length on the surface, and one
+        // it squeezes (a wall seen from above, foreshortened) gathers it, as the stamp lays a stroke's light
         start = laidOn(start, away.x, laidFrom, shareFrom);
         end = laidOn(end, away.y, laidTo, shareTo);
-        // A stroke the sheet stretches spreads the light of its own move over its length, and one it squeezes
-        // (a wall seen from above, foreshortened) crowds as many strokes into the place, so each keeps as
-        // much less: the sheet's surface stays as bright as the matter on it (Ride Keeps Light)
-        float laid = length(end - start);
-        if (s_rideStretch > 0.0 && laid != flown) opacity *= pow(min(flown, laid) / max(max(flown, laid), 0.000001), s_rideStretch);
         // A ridden stroke stands as far away as laidOn sets it
         away = vec2(mix(away.x, laidFrom.z, shareFrom), mix(away.y, laidTo.z, shareTo));
-        // Both ends of a ridden stroke are seen through the sheet as it lies now, so its length is the move
-        own = mix(own, length(sheetScreen(laidTo) - sheetScreen(laidFrom)), 0.5 * (shareFrom + shareTo));
       }
     }
-
-    // Brightness is set by the particle's own speed: the strokes are stamped with the brighter-of-two
-    // blend, so overlapping stamps of a slow particle do not add up and its edge stays sharp. The speed is
-    // taken per 60 Hz frame, so the result is the same at any refresh rate, and Speed Glow bends the link
-    float reference = own / max(s_frameScale, 0.0001);
-    float glow = max(reference / (reference + s_speedKnee), 0.000001);
-    if (s_speedGlow != 1.0) glow = pow(glow, s_speedGlow);
-    opacity *= glow;
 
     float margin = max(MIN_CLIP_MARGIN, s_lineWidth * 0.5 + 2.0);
     vec2 low = vec2(-margin);
@@ -173,6 +164,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       end = start + delta * span.y;
       start += delta * span.x;
       away = mix(away.xx, away.yy, span);
+      // The part of the stroke past the picture's margin takes its share of the light with it
+      opacity *= span.y - span.x;
     }
     bool front = false;
     float cut = 0.0;

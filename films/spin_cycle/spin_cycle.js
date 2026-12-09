@@ -43,7 +43,7 @@ film({
     blackHoleSpin: 0.9, spinTilt: 90, spinAxis: 0, orbitalSpinFollowCurve: 0,
     // A hot, thick disc, as the simulation's is: its gas reaches the field above the disc's body
     fieldOrbit: 1, fieldOrbitRadius: 3, fieldOrbitSpread: 3, fieldOrbitThick: 1, fieldViscosity: 0.02, fieldOrbitHeat: 0.25,
-    baseSpeed: 0, gravityReach: 30, numParticles: 60000, trailIntensity: 0.08, speedGlow: 0.2,
+    baseSpeed: 0, gravityReach: 30, numParticles: 60000, trailIntensity: 0.08,
     particleBeam: 2, particleLightSpread: 0.8, baseBrightness: 0.9,
     // The field comes on in the second shot
     magnet: 'none', jetLength: 30,

@@ -251,8 +251,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
 
     vec2 from = sheetSpot(was, well.x);
     vec2 to = sheetSpot(at, well.x);
-    did.moved = to != from;
-    if (!did.moved) return;
+    // Drawn whether it moved or stood: one that stood draws its disc
+    did.drawn = true;
     did.sheetLaid = true;
     // Seen straight on at the hole's distance, which stroke() lays on the surface
     did.start = hole + from;
@@ -280,7 +280,6 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       did.shift += shift * s_shiftTint;
     }
     did.shown = light;
-    did.own = length(to - from);
     did.fromBlast = length(hole + to - vec2(s_revealX, s_revealY));
   }
 `

@@ -29,9 +29,8 @@ const LAYER_ROWS = {
   // The zoom the particles and the orbits were drawn at: its fixed point, pixels, and the zoom
   layerZoom: ['centre.x', 'centre.y', 'zoom', ''],
   // 1 while something can stand in front of the holes (0 leaves both layers unread), 1 while the second holds
-  // lines; Front Add, the share of the light in front added to what is there instead of the brighter of the
-  // two; Front Waves, the share of the waves' and the matter front's slide the light in front takes
-  front: ['on', 'lines', 'add', 'waves']
+  // lines; Front Waves, the share of the waves' and the matter front's slide the light in front takes
+  front: ['on', 'lines', 'waves']
 } as const satisfies UniformRows
 
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
@@ -52,8 +51,8 @@ export const compositeVertexShaderSource = `
 export const compositeFragmentShaderSource = `
   precision highp float;
 
-  uniform sampler2D u_image;     // the particle scene: its light above the background
-  uniform vec3 u_background;     // the background colour, which the scene's light lies on
+  uniform sampler2D u_image;     // the particle scene: the trails' light in half floats, linear light above black
+  uniform vec3 u_background;     // the background colour as linear light, which the trails' light adds to
   uniform sampler2D u_title;     // white alpha mask of the title
   uniform vec2 u_resolution;
   uniform float u_pixelRatio;
@@ -151,7 +150,7 @@ ${declareRows(SKY_ROWS)}
   uniform float u_echoTintEase;    // the light's share of struck dust's colour is the freshness of its glow to this power
   uniform sampler2D u_orbitTrails; // the orbiting stars and the traces they leave
   uniform float u_orbits;          // 1 while there are orbiting stars; 0 leaves their layer unread
-  uniform sampler2D u_frontImage;  // 3D: the particles nearer the camera than the black holes, a scene texture of their own
+  uniform sampler2D u_frontImage;  // 3D: the particles nearer the camera than the black holes, trails of their own in linear light
   uniform sampler2D u_frontLines;  // and the traces, the lattice and the flows nearer than them
   uniform float u_web;             // the cosmic web's brightness; 0 turns it off
   uniform float u_webHole;         // the radius round the sky's centre the web fades inside, CSS pixels (0: none)
@@ -296,10 +295,13 @@ ${KNEE_GLSL}
     return u_layerZoom_centre + (px - u_layerZoom_centre) * u_layerZoom_zoom;
   }
 
-  // The particle scene at a point of its layer; rays that leave the screen reflect off its edge instead
-  // of smearing the edge pixels
+  // The particle scene at a point of its layer: the trails' light added to the background's in linear light,
+  // given as the screen's numbers through the gamma. A trail the fade left a hair under 0 holds none, and
+  // light past the most a half float holds is that most. Rays that leave the screen reflect off its edge
+  // instead of smearing the edge pixels
   vec3 scene (vec2 layerPx) {
-    return u_background + texture2D(u_image, 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0))).rgb;
+    vec3 light = clamp(texture2D(u_image, 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0))).rgb, 0.0, 65504.0);
+    return pow(u_background + light, vec3(1.0 / 2.2));
   }
 
   // What is drawn at a point of the layers: the particles and, while there are any, the orbiting stars
@@ -310,11 +312,11 @@ ${KNEE_GLSL}
     return color;
   }
 
-  // What is drawn at a point of the front layers, the same way: the particles in front of the holes and,
-  // while there are any, the lines in front of them
+  // What is drawn at a point of the front layers, the same way: the light of the particles in front of the
+  // holes, as the screen's numbers, and, while there are any, the lines in front of them
   vec3 drawnInFront (vec2 layerPx) {
     vec2 at = 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0));
-    vec3 color = texture2D(u_frontImage, at).rgb;
+    vec3 color = pow(clamp(texture2D(u_frontImage, at).rgb, 0.0, 65504.0), vec3(1.0 / 2.2));
     if (u_front_lines > 0.0) color = max(color, texture2D(u_frontLines, at).rgb);
     return color;
   }
@@ -413,12 +415,11 @@ ${DISC_MAIN}
 
     // What stands between the camera and the black holes (3D): its light comes straight to the camera, so
     // it is read where the pixel is, through the camera's zoom and jolt and not along the bent ray, and is
-    // laid over the shadows, the lenses and the rings, the brighter of it and what is there, as the layers
-    // keep the brighter of two, or added to it by Front Add. The absorption and the second hole's bend are
-    // the holes' doing on the light that passes them, and leave it alone; the waves and the matter front,
-    // which pass between the holes and the camera too, slide it by Front Waves of what they slide the rest.
-    // The camera's own lens splits its colours and its exposure scales it as they do the rest, and the film
-    // below acts on it
+    // added to the shadows, the lenses and the rings behind it, in linear light, as light in front of light
+    // adds. The absorption and the second hole's bend are the holes' doing on the light that passes them,
+    // and leave it alone; the waves and the matter front, which pass between the holes and the camera too,
+    // slide it by Front Waves of what they slide the rest. The camera's own lens splits its colours and its
+    // exposure scales it as they do the rest, and the film below acts on it
 #ifdef NEUTRON_STAR
     if (u_neutron_light > 0.0) color = neutronStar(color, frag - u_hole, px);
 #endif
@@ -432,7 +433,7 @@ ${DISC_MAIN}
         front.b = drawnInFront(frontPx + split).b;
       }
       front *= u_exposure;
-      color = u_front_add > 0.0 ? mix(max(color, front), color + front, u_front_add) : max(color, front);
+      color = pow(pow(max(color, 0.0), vec3(2.2)) + pow(front, vec3(2.2)), vec3(1.0 / 2.2));
     }
 
 ${BLAST_GLARE_MAIN}

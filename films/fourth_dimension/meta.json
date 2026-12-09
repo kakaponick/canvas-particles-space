@@ -55,6 +55,12 @@
       "agent": "Claude Code (T3 subagent)",
       "at": "2026-12-08",
       "did": "Clips 2 to 4 lay what they draw on the sheet through { sheet } and { space } places instead of their own copy of the old flat sheet camera; the ring of W, the creature, the clock and the far coil refitted to the camera at rest"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code",
+      "at": "2026-12-09",
+      "did": "took out Speed Glow and Glow Knee, which left the engine when light came to add (F2): each particle now gives off Light Energy whatever its speed"
     }
   ],
   "audio": {

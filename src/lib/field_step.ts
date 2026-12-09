@@ -200,7 +200,7 @@ ${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : '
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
       // called, and the page waits for it
       if (did.reborn > 0) rebirth(onSheet, did);
-      else if (did.moved) stroke(did);
+      else if (did.drawn) stroke(did);
     }
 ${steps ? '    }\n' : ''}
     v_place = place;

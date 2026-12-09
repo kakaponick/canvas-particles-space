@@ -706,6 +706,21 @@ function ParticleCanvas () {
     sceneHooks.measure = scene.measure
     const pastHook = () => scene.past(useParticleStore.getState())
     sceneHooks.past = pastHook
+    // The agent API's steps at a fixed frame rate (scene_hooks.ts): the page paused, so its loop steps nothing
+    // between, and the scene stepped here, the last step drawn
+    const stepHook = (count: number, frameScale: number, seed?: number) => {
+      if (!scene.ready()) return 0
+      if (!useParticleStore.getState().isPaused) useParticleStore.setState({ isPaused: true })
+      if (seed !== undefined) {
+        scene.reseed(seed)
+        scene.time = 0
+        scene.restart(readInput())
+      }
+      const dt = frameScale / REFERENCE_FPS
+      for (let step = 0; step < count; step++) scene.advance(frameScale, dt, readInput(dt), step === count - 1)
+      return count
+    }
+    sceneHooks.step = stepHook
 
     // A face that missed the timeout is swapped in once every pending font has loaded
     document.fonts?.ready.then(() => {
@@ -758,6 +773,7 @@ function ParticleCanvas () {
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
       if (sceneHooks.measure === scene.measure) sceneHooks.measure = null
       if (sceneHooks.past === pastHook) sceneHooks.past = null
+      if (sceneHooks.step === stepHook) sceneHooks.step = null
       tellPast(0, performance.now())
       stopTilt()
       unsubscribeStore()
