@@ -472,6 +472,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A part of the step past 400 lines that no check counts (2026-12-09)
+- Wanted / got: Kerr's law written out once (fc8b233), its comments only lengthened; `step_laws.ts` went from
+  396 lines to 403 past CLAUDE.md's "No part is over 400 lines", and build, lint and `pnpm test` passed it.
+  The next change found it when its own yes would have taken `step_sheet.ts` past 400 too, and cut both.
+  `step_space.ts` stood at 425 before either (432 now).
+- Cause: the rule is a sentence of CLAUDE.md ("The step is its parts") that no script reads.
+- Now: before a commit that touches the step, `wc -l src/lib/step_*.ts`; a part past 400 is cut by what its
+  functions do, its text joined where it stood, `node scripts/step_hash.mjs` printing the same lines (as
+  `step_kerr.ts` was). Still missing: the count in `pnpm lint` (scene_kinds.mjs reads those files already),
+  and `step_space.ts` cut, which no change has taken up.
+- Where: `src/lib/step_*.ts`, `scripts/scene_kinds.mjs`.
+
 ### A circle's rate on the card read off one line in twenty (2026-12-09)
 - Wanted / got: how fast Kerr's circle on the sheet goes round on the card, at Far Clock 0 and 1, from
   `lab.mjs step --sheet --records ... --every 20` (and `--every 40`); the angles of its lines said 1.2 and 1.5
