@@ -472,7 +472,7 @@ export function markPoint (table: Float32Array, row: number, share: number, out:
 /**
  * The angle a second the scene's frame dragging carries matter round at `distance` from a hole whose shadow
  * is `shadow` across (the same unit, CSS pixels), for a spin and Frame Drag of 1, with the field's speed of
- * light `light` in that unit a second: the field step's law (spaceTurn in field_step.ts), the turn of space
+ * light `light` in that unit a second: the field step's law (spaceTurn in step_laws.ts), the turn of space
  * round a spinning mass, c r_s^2 / (2 r^3), Drag Falloff powers of the distance faster, held at the
  * Schwarzschild radius. A change to that law in the shader changes it here
  */
@@ -486,7 +486,8 @@ export function dragRate (distance: number, shadow: number, light: number, dragF
 /**
  * The distance in the hole's equator, in the hole's radii, of a body the sheet draws `seen` throat radii out
  * with its well `width` times the hole's (Well Width): the sheet stands where light whose nearest approach is
- * that distance is seen (sheetSpot in field_step.ts), b = r / sqrt(1 - r_s / r), solved for r
+ * that distance is seen (sheetSpot in step_sheet.ts), b = r / sqrt(1 - r_s / r), solved for r: the throat's
+ * rim, where the shadow's edge is drawn, is the photon sphere
  */
 export function sheetDistance (seen: number, width: number): number {
   const lowest = PHOTON_SPHERE / SHADOW_RADII

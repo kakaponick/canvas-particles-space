@@ -51,8 +51,9 @@ import heat from './laws/heat.mjs'
 import field from './laws/field.mjs'
 import birth from './laws/birth.mjs'
 import flight from './laws/flight.mjs'
+import blast from './laws/blast.mjs'
 
-const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure, mirrors, bodies, heat, field, birth, flight]
+const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure, mirrors, bodies, heat, field, birth, flight, blast]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [

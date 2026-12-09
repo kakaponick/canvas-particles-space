@@ -508,7 +508,7 @@ export const SIMULATION_SETTING_DESCRIPTIONS: Record<SimulationSliderKey, string
   echoPowerDecay: 'Time for the echo as a whole to fade to about a third.',
   echoDecay: 'How long a patch of dust keeps glowing after the front passes it; sets the width of the glowing band. Thin haze goes dark sooner than this and thick cloud holds its light longer, so the dust goes out patch by patch.',
   echoFloor: 'Share of the glow the dust keeps after the flash has settled, until the matter front clears it. 0: the dust fades out where it stands; higher values keep it lit so it leaves by being swept away, not by fading.',
-  dustShock: 'How brightly the dust flares where the matter front strikes it, the same front the particles are born behind. It weakens as the front spreads. 0 removes it.',
+  dustShock: 'How brightly the dust flares where the matter front strikes it, the same front the particles are born behind. Only dust that is there flares: behind the front, the dust Matter Clears Dust has left. It weakens as the front spreads. 0 removes it.',
   dustScale: 'Size of the dust structures.',
   dustThreshold: 'Higher values leave only a few thin wisps; lower values fill space with haze.',
   dustSweep: 'How completely the ejected matter sweeps away the dust it passes. 1: light lights the dust and the matter front wipes it out. 0: the dust stays where it is.',

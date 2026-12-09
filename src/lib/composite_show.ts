@@ -75,6 +75,22 @@ export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read 
     float edge = mix(0.2, 0.62, u_dustThreshold);
     float cloud = smoothstep(edge, edge + u_dustCloud_edge, n);
     return cloud * (1.0 - u_dustCloud_contrast + u_dustCloud_contrast * cloud) * (1.0 - u_dustCloud_grain + u_dustCloud_grain * valueNoise(p * u_dustCloud_grainSize));
+  }
+
+  // The share of the dust "sourceDist" from the blast that the matter front has left there: all of it ahead
+  // of the front, and behind it what Matter Clears Dust spares, the change spread over the front's width
+  float dustLeft (float sourceDist) {
+    return mix(1.0, smoothstep(u_waveRadius - u_waveWidth, u_waveRadius + u_waveWidth, sourceDist), u_dustSweep);
+  }
+
+  // The light of the dust the matter front strikes, for each unit of the cloud "sourceDist" from the blast:
+  // Matter Lights Dust at Flare Place of the front's widths outside its middle, thinned by Flare Sharpness,
+  // on the dust the front has left there. Dust is lit only where it is: what the front has wiped out gives
+  // no light, as it gives no echo
+  float struckDust (float sourceDist) {
+    if (u_dustShock <= 0.0) return 0.0;
+    float rim = (sourceDist - u_waveRadius) / u_waveWidth - u_dustFlare_offset;
+    return u_dustShock * exp2(u_dustFlare_thin * rim * rim) * dustLeft(sourceDist);
   }`
 
 export const TITLE_GLSL = `  // The title mask at a point of the title's own box, -1..1 on both axes; empty outside it
@@ -205,19 +221,18 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
     // Light lights the dust and the ejected matter, which follows more slowly, sweeps it away. The
     // dust does not fade out where it stands: part of its glow stays until the matter front reaches
     // it, and that front, the same one the particles are born behind, lights the dust it strikes
-    float swept = mix(1.0, smoothstep(u_waveRadius - u_waveWidth, u_waveRadius + u_waveWidth, sourceDist), u_dustSweep);
-    float rim = (sourceDist - u_waveRadius) / u_waveWidth - u_dustFlare_offset;
-    float shock = u_dustShock > 0.0 ? u_dustShock * exp2(u_dustFlare_thin * rim * rim) : 0.0;
+    float left = dustLeft(sourceDist);
+    float struck = struckDust(sourceDist);
     // The echo is over once the dust that holds its light longest has let go of it
-    bool echoing = u_echoPower > 0.0 && lit >= 0.0 && swept > 0.001 &&
+    bool echoing = u_echoPower > 0.0 && lit >= 0.0 && left > 0.001 &&
       (u_echoFloor > 0.0 || exp(-lit / (u_echoShape_longest * u_echoDecay)) > 0.001);
-    if (front > 0.001 || echoing || shock > 0.001) {
+    if (front > 0.001 || echoing || struck > 0.001) {
       // The dust is never still: it drifts slowly all the time, and the blast pushes it outward once
       // the front has passed, quickly at first and then easing off
       vec2 dustAt = dustPx + u_dustDrift * u_time * u_dustMotion_way;
       if (lit > 0.0) dustAt -= sourceOffset / max(sourceDist, 0.0001) * u_dustBlow * (1.0 - exp2(lit * u_dustMotion_ease));
       float cloud = dust(dustAt);
-      float density = cloud * swept;
+      float density = cloud * left;
       emitted += u_colorLight * u_lightPower * front * (1.0 - u_lightDustContrast + u_lightDustContrast * density);
       // The glow swells over a moment instead of switching on, then settles: thin haze lets go of
       // the flash quickly while thick cloud holds it, and what is left stays lit
@@ -231,7 +246,7 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       // Dust the front has just struck still shines with the front's colour and cools to its own
       vec3 echoColor = mix(u_colorDust, u_colorLight, pow(fresh, u_echoTintEase));
       emitted += echoColor * u_echoPower * glow * density / (1.0 + sourceDist / (u_echoShape_reach * u_resolution.x));
-      emitted += mix(u_colorDust, u_colorLight, u_dustFlare_tint) * shock * cloud;
+      emitted += mix(u_colorDust, u_colorLight, u_dustFlare_tint) * struck * cloud;
     }
     if (u_remnantGlow > 0.0) {
       // White-hot, then the ember colour, then the same colour deep and dark

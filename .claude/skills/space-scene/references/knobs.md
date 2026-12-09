@@ -753,9 +753,11 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   Einstein ring lean to one side.
 - What a particle does near a spinning hole: space there turns about the spin's axis at the Lense-Thirring
   rate, the spin × c r_s^2 / (2 r^3), and carries the particle's place and the speed it keeps round
-  together: a speed of 0.074 c × the spin at the shadow's edge (c the field's speed of light,
+  together: a speed of 0.074 c × the spin one shadow radius from the middle (c the field's speed of light,
   sqrt(`gravityStrength`) × 1.2 short sides a second) that falls as the square of the distance, out to
-  `gravityReach`. It is a transport, not a force: nothing of it is kept as speed, so what leaves the
+  `gravityReach`. At `gravityStrength` 1, the default size and the fastest spin a turn there takes 5.7 s,
+  and 1.1 s at the photon sphere, 1.5 r_s, whose light is the shadow's edge. It is a transport, not a
+  force: nothing of it is kept as speed, so what leaves the
   turning space flies on as it came. What moves through turning space (a field under `gravityInertia`,
   matter in orbit, a torn star) is also pushed along the radius, out when it goes round with the turn and
   in when against it, so matter turning with the hole orbits closer in than matter turning against it.
@@ -1532,10 +1534,17 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
   turns the way the spin turns (anticlockwise seen from the axis's tip).
 - The rings turn at the scene's frame dragging (section 4, "Spin"): the field's own law at the distance the
   sheet draws that ring for, by the share of the spin about the sheet's up, so inner rings turn faster by the
-  law's power and the sense follows the spin. That rate is the turn of space a particle is carried by: at
-  `gravityStrength` 1, the default size and a fast spin, a turn in six seconds at the shadow's edge, in
-  two and a half minutes three radii out and in twelve minutes five radii out; `dragRingPace` speeds all
-  rings alike (tens for a turn a few seconds long a few radii out), a stand-in that keeps their ratios.
+  law's power and the sense follows the spin. That rate is the turn of space a particle is carried by at the
+  place the ring stands for, which lies nearer the hole than the ring is drawn: the sheet draws matter where
+  its light is seen, so the ring at the shadow's edge (`dragRingInner` 1) is the photon sphere, 1.5 r_s. At
+  `gravityStrength` 1, the default size and the fastest spin (`blackHoleSpin` 0.998) about the sheet's up
+  (`spinTilt` 0), that ring turns once in 1.1 s, the default first ring (2 radii out, 1.77 in the equator)
+  in 31 s, one 3 radii out (2.79) in 2.0 minutes and one 5 radii out (4.80) in 10.4 minutes; space one
+  shadow radius from the middle, which the sheet draws 1.27 radii out, turns once in 5.7 s. A turn takes
+  time in proportion to `blackHoleSize` and to `gridWellWidth`'s cube, and in inverse proportion to the
+  square root of `gravityStrength` and to the spin about the sheet's up: at the default `spinTilt` 80°
+  that is cos 80° of it, so each ring takes 5.8 times as long. `dragRingPace` speeds all rings alike (tens
+  for a turn a few seconds long a few radii out), a stand-in that keeps their ratios.
 - The field's lines are the diagram of `magnet` (section 3, "Magnetic field: jets out of a disc's gas"):
   the level lines of the flux its step holds gas to, so `magnetShape` shapes them, `magnetReach` is the
   foot of the outermost ring and the jets' gas runs along that ring's lines. Seen in a tracer over the

@@ -665,7 +665,7 @@ A point is the plane's two directions and a depth: on the surface (`sheetDepth` 
 
 ### The drag's rate is the field's law
 
-`dragRate` is the field step's push of frame dragging (`pullAt` times `dragFall`) over the distance, at the distance in the equator the sheet draws a ring for (`sheetDistance`, the inverse of `sheetSpot`).
+`dragRate` is the field step's turn of space round a spinning hole (`spaceTurn` in `step_laws.ts`: c r_s^2 / (2 r^3), and Drag Falloff's powers), in radians a second, at the distance in the equator the sheet draws a ring for (`sheetDistance`, the inverse of `sheetSpot`). The sheet draws matter where its light is seen, farther out than it stands, so a ring turns at the rate of a place nearer the hole than its radius on the sheet: the ring at the shadow's edge stands for the photon sphere, 1.5 r_s.
 
 Changes with it:
 

@@ -360,6 +360,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A law of a shader's function made to fail once, on the code as it was (2026-12-09)
+- Wanted / got: the dust's new law (`scripts/laws/blast.mjs`) run once with the flare's factor of the dust
+  left taken out, as the code lit it before, to see the law fail on a number; the reader stopped instead:
+  "the text declares no uniform u_dustSweep".
+- Cause: `cutFunction` takes only what the named function reads, and without that factor the flare read no
+  Matter Clears Dust; `readGlsl` refuses a uniform its text does not declare (`evaluate` in `glsl_run.mjs`),
+  so a law that hands one stops, unread, on a text that has dropped it.
+- Now: name in `cutFunction`'s third argument the functions that declare what the law hands (`['d',
+  'dustLeft']` there): the text without the factor is then read, and its number shows out (1.2, the whole
+  of Matter Lights Dust, on dust that is gone, where the law says 0).
+- Where: `scripts/laws/blast.mjs`, `cutFunction` in `scripts/mirrors/cut.mjs`, `scripts/mirrors/glsl_run.mjs`.
+
 ### Finding where a slider's picture stops, slider by slider (2026-12-09)
 - Wanted / got: each of 666 sliders' ends read off stills taken at the end and past it; `space.mjs still`
   costs a browser and a page a still, and `film.preview` clamps a value to its slider, so a value past an
