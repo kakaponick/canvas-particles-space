@@ -30,7 +30,7 @@ import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './f
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
-import { clearOrbiters, createOrbitTuning, createOrbiters, stepOrbiters } from './orbiters'
+import { clearOrbiters, createOrbitTuning, createOrbiters, kickOrbiters, stepOrbiters } from './orbiters'
 import { createPair, precessPair, precessed, stepPair } from './companion'
 import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, einsteinRing, shadowAngle } from './lens_trace'
 import { CRITICAL_IMPACT, LEAST_CAPTURE, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } from './units'
@@ -366,13 +366,17 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const shadowShape = createShadowShape()
   // The outline of the second hole's shadow, for its own spin
   const companionShape = createShadowShape()
+  // The flight a field made anew is made at: Base Speed the way Direction says, with a blast's boost and no
+  // pace of the frame through the powers of ten, which the step after a field is made anew does not fly either
+  // (advance)
+  const restingFlight = (state: SimulationSettings) => heldFlight(state.baseSpeed * state.flightDirection) * sampleBlast(state, blast).speedBoost
   const spawn: SpawnSettings = {
     random,
     palette: createPaletteSampler(input.settings.colorPalette),
     farZ: input.settings.farZ,
     speedVariance: input.settings.speedVariance,
     radius: input.settings.spawnRadius,
-    speed: heldFlight(input.settings.baseSpeed * input.settings.flightDirection)
+    speed: restingFlight(input.settings)
   }
   setParticleCount(field, input.settings.fieldEnabled ? input.settings.numParticles : 0, spawn)
 
@@ -786,7 +790,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     spawn.farZ = state.farZ
     spawn.speedVariance = state.speedVariance
     spawn.radius = state.spawnRadius
-    spawn.speed = heldFlight(state.baseSpeed * state.flightDirection)
+    // The newborn are made at the flight the card's rebirth makes them at, the one the scene last worked out
+    spawn.speed = scene.speed
   }
 
   function useTitle (sprite: TitleSprite) {
@@ -852,6 +857,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     pair.mergedAt = -1
     pair.precessed = 0
     for (let slot = 0; slot < frame.flows.length; slot++) resetFlow(frame.flows[slot])
+    // The field is made anew at the flight its settings give, which its first step flies on at
+    scene.speed = restingFlight(from.settings)
     syncSpawn(from.settings)
     setParticleCount(field, from.settings.fieldEnabled ? from.settings.numParticles : 0, spawn)
     placeHole(from)
@@ -1065,6 +1072,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const ringPower = state.ringFormed * Math.max(1 + state.ringFlicker * ringdown, 0)
     scene.ringdown = ringdown
 
+    // The flight: Base Speed the way Direction says, and with Scale Flight the frame's own pace through the
+    // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way. A step
+    // with no time in it, or one the frame jumps in, flies nothing, and the next is measured from where it
+    // left. It is the motion of the camera's and the holes' frame through the matter: a change of it pushes
+    // every particle and star that keeps its speed at once (flightKick in step_laws.ts, kickOrbiters), and
+    // the newborn are made at it
+    const metresMoved = Number.isFinite(metresWas) ? state.frameMetres - metresWas : 0
+    metresWas = state.frameMetres
+    const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
+    const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
+    const speed = heldFlight(flight) * blast.speedBoost
+    scene.speed = speed
+
     syncSpawn(state)
     // With the field off none of its particles is kept; turned on again it is made anew at every depth
     const fieldCount = fieldAsked(state)
@@ -1248,16 +1268,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     updateShadowShape(shadowShape, spin, spinTilt, cameraU)
     // The second hole is seen from the same place, a lighter hole by its share of the mass
     updateShadowShape(companionShape, companionSpin, companionSpinTilt, Math.min(cameraU * pair.companion / pair.growth, 1 / CLOSEST_CAMERA))
-
-    // The flight: Base Speed the way Direction says, and with Scale Flight the frame's own pace through the
-    // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way. A step
-    // with no time in it, or one the frame jumps in, flies nothing, and the next is measured from where it left
-    const metresMoved = Number.isFinite(metresWas) ? state.frameMetres - metresWas : 0
-    metresWas = state.frameMetres
-    const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
-    const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
-    const speed = heldFlight(flight) * blast.speedBoost
-    scene.speed = speed
 
     settings.frameScale = frameScale
     settings.time = animationTime
@@ -1792,6 +1802,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // radius of the main hole as it has grown, at its full size as they are; its mass is what the main
       // one has not taken of it yet, so the two weigh the same together all the way into one
       const starUnit = SHADOW_RADII / pair.growth
+      // A change of the flight pushes them as it pushes the field, in their own speed of light, scene units
+      // per 60 Hz frame at the hole's depth
+      kickOrbiters(orbiters, speed, lightStep * settings.holeDepth / settings.focal)
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
         shadowRadius, Math.max(state.horizonScale, planetAt * SHADOW_RADII, starAt * SHADOW_RADII), massShare, sceneRight, -sceneUp, -sceneToward, equator, shortSide,
@@ -2849,7 +2862,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     height: 0,
     pixelRatio: 1,
     time: 0,
-    speed: 0,
+    // The flight the first field was made at, until the first step works it out
+    speed: spawn.speed,
     ringdown: 0,
     holeShiftX: 0,
     holeShiftY: 0,
@@ -2888,7 +2902,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       failed = renderer === null
       if (renderer && titleSprite) renderer.setTitle(titleSprite)
       if (renderer && planetMap) renderer.setPlanetMap(planetMap)
-      // The field's particles were on the card that was lost: they go up again as they were born
+      // The field's particles were on the card that was lost: they go up again as they were born, at the
+      // flight the scene flies now, which the step carries them through their past at
+      for (let i = 0; i < field.count; i++) field.vz[i] = -scene.speed * field.speedMultiplier[i]
       frame.fieldBorn = 0
       readBackground(from.settings)
       resize(scene.width, scene.height, scene.pixelRatio, true)

@@ -106,6 +106,10 @@ export interface FieldMeasure {
   // far away meets the horizon at about 1 (Newton's v^2 = c^2 r_s / r there). At Inertia 0 the flight's
   // record holds the speed it was born with. Null while there is no hole
   fastest: number | null
+  // The mean speed toward the camera of the flight's matter, by its own clock, in the speed of light: at
+  // Inertia 1 the flight each was born at times its share, with the push of every change of the flight
+  // since (flightKick in step_laws.ts) and what the holes gave it. Null while nothing flies
+  flight: number | null
 }
 
 export interface SceneMeasure {
@@ -223,11 +227,13 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
   let momentum = 0
   let fastest = 0
   let rushed = 0
+  let toward = 0
   for (let i = 0; i < particles; i++) {
     const o = i * FIELD_FLOATS
     const kind = fieldKind(records[o + FIELD_SHARE_FLOAT], records[o + FIELD_CLAIM_FLOAT])
     kinds[kind]++
     if (records[o + FIELD_RUSHED_FLOAT] > 0) rushed++
+    if (kind === 'flight') toward -= records[o + FIELD_DRIFT_FLOAT + 2] / (lightStep * worldPerPixel)
     if (!distances) continue
     const x = records[o + FIELD_PLACE_FLOAT]
     const y = records[o + FIELD_PLACE_FLOAT + 1]
@@ -256,7 +262,8 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
     else distances.counts[kind][Math.min(Math.floor(Math.log(distance / near) * binsPerLog), DISTANCE_BINS - 1)]++
   }
   return {
-    particles, steps, past: 0, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null
+    particles, steps, past: 0, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null,
+    flight: kinds.flight > 0 ? toward / kinds.flight : null
   }
 }
 

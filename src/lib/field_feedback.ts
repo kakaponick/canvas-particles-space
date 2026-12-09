@@ -19,7 +19,7 @@ import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
   FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
-  fillPalette, fillStepNumbers, settleStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
+  fillPalette, fillStepNumbers, flightStepNumbers, settleStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
   ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
   shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource,
   GAS_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, fillGas, fillPaletteSize, fillRide, fillShape
@@ -88,13 +88,17 @@ export function copyBuffer (gl: WebGL2RenderingContext, held: { buffer: WebGLBuf
 }
 
 // What the card holds of the field between two steps, copied: every particle's record and the rings' light;
-// and what the step carries from the step before, the share a shape held and its morph then
+// and what the step carries from the step before, the share a shape held and its morph then, and the flight
+// the records last flew at with those made since
 export interface FieldCopy {
   records: { buffer: WebGLBuffer | null, bytes: number } | null
   held: number
   ring: CopyTarget | null
   shapeHeld: number
   shapeMorph: number
+  flown: number
+  newbornFrom: number
+  newbornFlight: number
 }
 
 // What a frame says about the field
@@ -384,6 +388,13 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // comes to hold this step (main in field_step.ts)
   let heldBefore = 0
   let morphBefore = 0
+  // The flight the field's records last flew at (NaN before the field's first step), and the records made
+  // since that step, from `newbornFrom` on, with the flight they were made at. A change of the flight is the
+  // acceleration of the camera's and the holes' frame, which the next step pushes every particle by, each
+  // from the flight it flew at (flightStepNumbers, stepSpace)
+  let flown = NaN
+  let newbornFrom = Infinity
+  let newbornFlight = NaN
 
   // The gas of matter in orbit (Collisions, Pressure): the census of it (gasCensusVertexShaderSource), floats
   // added up as the shape's census is, with a spare column at each end of the angle, and its means, which the
@@ -525,13 +536,19 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   }
 
   // The step's program in use with what a step of `input` reads: its numbers, a step `scale` 60 Hz frames long
-  // when one is given (the newborn's past, settleStepNumbers), the camera's two poses, the palette and the
-  // sheet
+  // when one is given (the newborn's past, settleStepNumbers) and otherwise the push of the flight's change
+  // since the field's last step, the camera's two poses, the palette and the sheet
   function prepare (input: FieldInput, scale = -1) {
     const settings = input.step
     gl.useProgram(stepProgram)
     fillStepNumbers(numbers, settings, input.spawnRadius, input.speedVariance)
     if (scale >= 0) settleStepNumbers(numbers, settings, scale)
+    else {
+      flightStepNumbers(
+        numbers, Number.isFinite(flown) ? flown : settings.speed, Math.min(newbornFrom, input.fieldCount),
+        Number.isFinite(newbornFlight) ? newbornFlight : settings.speed
+      )
+    }
     gl.uniform4fv(stepUniforms.step, numbers)
     cameraPose(
       settings.cameraYaw, settings.cameraPitch, settings.cameraRoll, settings.cameraLookYaw, settings.cameraLookPitch,
@@ -623,6 +640,16 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     reserve(count)
     send(input.field, from, count)
     input.fieldBorn = Number.MAX_SAFE_INTEGER
+    // They are made at this frame's flight: a whole field made anew flies at it from now on, and a growth's
+    // newborn stand apart from the rest until the next step, which pushes the rest from the flight they last
+    // flew at and these from the one they were made at
+    if (from === 0) {
+      flown = input.step.speed
+      newbornFrom = Infinity
+    } else {
+      newbornFrom = Math.min(newbornFrom, from)
+      newbornFlight = input.step.speed
+    }
     const steps = input.fieldSettle
     // With no past to run they are the field's at once, so a copy taken before any frame steps them (a film's
     // first frame with no warm-up, whose copy a seek goes back to) holds them; their strokes are drawn only
@@ -722,6 +749,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     held = count
     prepare(input)
     stepOnce(input, 0, count, input.fieldTick)
+    flown = input.step.speed
+    newbornFrom = Infinity
+    newbornFlight = NaN
   }
 
   // The gas of matter in orbit as the step is about to find it: the census of the records, then its means,
@@ -846,12 +876,15 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // page's, which keeps no copies, and a film's is whole before its first frame, so this waits for nothing
   function save (into: FieldCopy | null): FieldCopy {
     if (pastLeft > 0 && pastInput) carryPast(pastInput, false)
-    const copy = into ?? { records: null, held: 0, ring: null, shapeHeld: 0, shapeMorph: 0 }
+    const copy = into ?? { records: null, held: 0, ring: null, shapeHeld: 0, shapeMorph: 0, flown: NaN, newbornFrom: Infinity, newbornFlight: NaN }
     copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
     copyBytes(gl, buffers[current], copy.records.buffer, held * FIELD_STRIDE)
     copy.held = held
     copy.shapeHeld = heldBefore
     copy.shapeMorph = morphBefore
+    copy.flown = flown
+    copy.newbornFrom = newbornFrom
+    copy.newbornFlight = newbornFlight
     if (ringKept) {
       copy.ring = copyTarget(gl, copy.ring, RING_BINS, 2, gl.R16F)
       copyPixels(gl, ringFramebuffer, copy.ring.framebuffer, RING_BINS, 2)
@@ -868,6 +901,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     pastInput = null
     heldBefore = copy.shapeHeld
     morphBefore = copy.shapeMorph
+    flown = copy.flown
+    newbornFrom = copy.newbornFrom
+    newbornFlight = copy.newbornFlight
     if (ringKept && copy.ring) copyPixels(gl, copy.ring.framebuffer, ringFramebuffer, RING_BINS, 2)
   }
 

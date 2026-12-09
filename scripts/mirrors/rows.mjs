@@ -72,6 +72,7 @@ export function mirrorRows (m) {
   const { shadowAngle, traceSweep } = m.lens_trace
   const { dent, sheetSlow, sheetSpace } = m.space_grid
   const { SHADOW_RADII } = m.units
+  const { flightKick } = m.base_speed
   const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
   const { blackBodyLight } = m.black_body
   const { surfaceLight } = m.star_surface
@@ -250,6 +251,25 @@ export function mirrorRows (m) {
       ],
       inputs: each({ away: AWAY, edge: [1, 36], star: [0, 1.5, 4], rim: [12, 40] }),
       // The same share, and the same arccosine
+      tolerance: 0.00002
+    },
+    {
+      name: 'flightKick',
+      law: 'the speed a body keeps once the flight changes: the frame the camera and the holes share speeds up or slows, and every body in it is boosted along the line of flight by the change of the flight\'s rapidity',
+      sides: [
+        glsl('step', 'flightKick', { run: 'vec3 kicked = flightKick(vec3(ux, uy, uz), from, to, light);', gives: ['kicked.x', 'kicked.y', 'kicked.z'] }),
+        ts('base_speed.ts', 'flightKick', ({ ux, uy, uz, from, to, light }) => [ux, uy, flightKick(ux, uy, uz, from, to, light)])
+      ],
+      // The default flight, 1.5 scene units a frame, and the slider's end, 300, where light is 33.75 (1080p,
+      // Gravity 1): the wheel's steps either way, a stop, a turn round, the slider swept to its end and back,
+      // and a step near light's speed; each for matter at rest in the flight before, a fast streak of it, a
+      // body crossing the line of flight and one going round the hole faster than light by its own clock; and
+      // the same with no speed of light, where speeds add as Newton has them
+      inputs: [33.75, 0].flatMap(light => [[1.5, 3], [3, 1.5], [1.5, 0], [0, 1.5], [1.5, -1.5], [300, 0], [0, 300], [300, 299.95], [1.5, 1.55], [50, 300], [-300, 300]]
+        .flatMap(([from, to]) => [[0, 0, -1.3 * from], [0, 0, -16 * from], [10, -5, -from], [0, 13, 0], [40, 0, 20], [-60, 30, -80]]
+          .map(([ux, uy, uz]) => ({ ux, uy, uz, from, to, light })))),
+      // Scene units a frame up to some 2 700 (a body at rest in a flight of 300 by its own clock, gamma 9):
+      // a card's single floats keep them to a few millionths of themselves
       tolerance: 0.00002
     },
     {

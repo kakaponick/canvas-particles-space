@@ -24,7 +24,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     bool orbiting = place.w <= 0.0;
     // The flight is a speed of the particle's own, Base Speed times its speed share toward the camera, per
     // 60 Hz frame of its own clock, as every speed the step keeps is. A particle is born with it (rebirth),
-    // and at Inertia 1 that is all: it keeps what it was born with and what the holes give it. Below 1
+    // and at Inertia 1 that is all: it keeps what it was born with, what the holes give it and the push a
+    // change of the flight gives everything at once (below). Below 1
     // Inertia draws its speed toward the flight's, so what it moves at beside the flight keeps the share
     // Inertia a frame, and at 0 it moves at the flight and the push alone. Either way the flight is in the
     // speed the loop reads: its angular momentum, relativity's term, its clock and its Doppler shift
@@ -38,7 +39,6 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     }
 
     bool inertial = s_inertial > 0.5 || orbiting;
-    vec3 kept = inertial ? drift.xyz : flow;
 
     bool hasHole = s_hasHole > 0.5;
     bool hasSecond = hasHole && s_companionRadius > 0.0;
@@ -56,6 +56,21 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     float orbitScale = orbiting ? 0.0 : s_orbitalStrength * 0.02;
     vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
     float light = lightIn(worldPerPixel);
+    // The flight is the motion of the camera's and the holes' frame through the matter, so a change of it
+    // since the field's last step is that frame's acceleration: what keeps its speed feels it at once as the
+    // same push, the flight's matter, matter in orbit, a torn star's and what the magnetic field holds alike
+    // (flightKick), and at Inertia 0 the speed is the new flight's. What was made anew since that step was
+    // made at a flight of its own (s_newbornFlight), the frame's from then on. Whether the flight changed is
+    // asked of the step's numbers first, the same for every particle, so a step with no change takes one
+    // branch: asked of each particle's own flight, it took the step 3 to 4% longer (docs/frame_cost.md)
+    vec3 kept = flow;
+    if (inertial) {
+      kept = drift.xyz;
+      if (s_flightBefore != s_speed || s_newbornFlight != s_speed) {
+        float flown = float(gl_VertexID) < s_newbornFrom ? s_flightBefore : s_newbornFlight;
+        if (flown != s_speed) kept = flightKick(kept, flown, s_speed, light);
+      }
+    }
     // The spins' axes stand in the scene (its y runs down and its z away from the camera)
     vec3 spin = vec3(s_spinRight, -s_spinUp, -s_spinToward);
     vec3 secondSpin = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);

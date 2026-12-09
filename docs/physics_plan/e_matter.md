@@ -112,7 +112,9 @@ Sources: bodies 2.11, 2.12.
 
 - **Now.** A blast's matter front flies at Matter Speed, 0.4 c by default (a supernova's ejecta: 0.03 to
   0.1 c), and gives the field no push: it reveals it (`revealRadius`) and speeds the flight
-  (`speedBoost`). The hole's mass appears as it forms. A flow falls as r^1.5 with no angular momentum
+  (`speedBoost`), which since 09.12.2026 is the camera's and the holes' frame speeding up and slowing, a
+  push along the line of flight for every particle and star, matter in orbit too (docs/scene.md, "A change
+  of the flight pushes everything at once"). The hole's mass appears as it forms. A flow falls as r^1.5 with no angular momentum
   while it turns at an orbit's rate; Gravity Pace, which ties its turn and its life to the hole's pull, is
   0 by default and skips a flow measured in metres.
 - **Target.** The blast pushes the field outward within its front, a term of the kick (`force`), by a

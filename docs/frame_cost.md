@@ -744,3 +744,39 @@ of the flat dipole's field worked out from its place; the line program is not ti
 node scripts/magnetosphere/lay_bench.mjs <master checkout>
 node scripts/magnetosphere/lay_bench.mjs
 ```
+
+## A change of the flight pushes everything at once (2026-12-09)
+
+The flight became the motion of the camera's and the holes' frame through the matter: a change of it
+pushes every particle that keeps its speed in the step of the frame it happens in (`flightKick` in
+`stepSpace`), from the flight the field last flew at, which the step is handed as three numbers more of
+`u_step` (a vec4 more). The card was the machine's integrated one (AMD Radeon, Chrome on ANGLE's D3D11), whose
+clock answers no query: `step_pair.mjs same` timed each text by the page's clock on the records this
+build's step wrote, against master's text (`bb973aa`) and against this build's text with the push forced on
+every particle at every step.
+
+| The step, ms a step by the page's clock, median (least–most) | The other text | This build | This build of the other |
+|---|---|---|---|
+| Master's text, the defaults, 24 000 particles, 129 steps | 3.6 (2.4–16.8) | 3.5 (2.4–12.6) | 0.972 |
+| Master's text, 200 000 particles, 126 steps | 17.05 (12.4–22.7) | 16.4 (12.5–21.6) | 0.962 |
+| Master's text, 24 000, Base Speed 1.5 then 3, 123 steps | 3.0 (2.2–5.1) | 2.8 (1.8–18.3) | 0.933 |
+| The push forced on, 24 000, 120 steps | 3.5 (2.4–10.9) | 3.35 (2.3–5.3) | 0.957 |
+| The push forced on, 200 000, 120 steps | 15.85 (12.5–27.3) | 15.9 (12.4–30.3) | 1.003 |
+
+- **A step with no change costs what master's did**: the test asks two of the step's numbers first, the same
+  for every particle, and the step writes master's bytes (71 M and 580 M floats). Asked of each particle's
+  own flight first (`gl_VertexID` against the newborn's first record), the same three scenes took 1.040,
+  1.027 and 1.040 of master's: that text did not land.
+- **The step of a change** wrote other bytes in that step alone (1 of 123). The push on every particle, a
+  few square roots each, took 1.045 and 0.997 of the step without it: the record read and written is still
+  the step's work.
+- **The cold compile**, three rounds of each text in turn (`step_pair.mjs compile`): master's 10.5 to 14.9 s
+  (median 11.6), this one 5.9 to 10.0 s (median 8.7), the quicker in each round by 0.5 to 6.2 s; the text
+  that asked each particle first, 7.1 to 9.6 s against master's 7.2 to 8.8 s an hour before. So the push
+  makes the compile no longer.
+
+```
+node scripts/step_pair.mjs same <master's text> --set '{"numParticles":24000}' --set '{"numParticles":200000}' --set '{"numParticles":24000,"then":{"baseSpeed":3}}'
+node scripts/step_pair.mjs same <this text, the push forced on> --set '{"numParticles":24000}' --set '{"numParticles":200000}'
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
+```

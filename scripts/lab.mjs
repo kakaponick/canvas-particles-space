@@ -54,6 +54,9 @@
 //   --sheet                 particles on the sheet aimed across the well's bottom in the hole's equator instead
 //                           (Particles on Sheet 1, Well Width 1), Gravity raised till they move at 0.9 of light
 //   --set '<json>'          any other step settings by their names: {"frameScale":6,"viscosity":0}
+//   --before <flight>       the flight the field last flew at, scene units a frame: the first step is the frame
+//                           the flight changes in, from this to the step's own (speed), and pushes every
+//                           particle by it (flightKick); the steps after it fly on at the step's own
 //   --records '<json>'      steps these particles instead of the ring, each [x, y, z, its share of the
 //                           flight, the speed it keeps (x, y, z), alpha, pulse, claim, colour], and prints
 //                           each one's record as the step wrote it: place, drift, look, segment, style, deposit
@@ -86,7 +89,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
-const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim']
+const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before']
 const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide', 'sheet']
 const STEP_JSON = { set: 'settings', records: 'records' }
 

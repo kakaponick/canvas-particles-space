@@ -112,10 +112,14 @@ in front of the camera and reborn there when it passes the far end: the streaks 
 gather at the point ahead, a camera pulling back; between 1 and -1 the flight slows through 0, so a track
 on it turns the flight round smoothly. `scaleFlight` adds the frame's pace through the powers of ten
 (`frameMetres` a second, times it): in while the frame shrinks, back while it grows, dark where it stops.
-A particle is born with the flight and, at `gravityInertia` 1 (the default), keeps it: a change of
-`baseSpeed`, `flightDirection` or `scaleFlight` then reaches the field only as it is made anew, from the
-far end in. A look that moves the flight along a film and wants the whole field to follow at once sets
-`gravityInertia` 0, under which each particle takes the flight's speed every frame.
+A particle is born with the flight and, at `gravityInertia` 1 (the default), keeps it. The flight is the
+motion of the camera's and the holes' frame through the matter, so a change of `baseSpeed`,
+`flightDirection` or `scaleFlight` (the wheel's too) is that frame's acceleration: every particle that keeps
+its speed, matter in orbit, debris and the orbiting stars as well, feels it at once as the same push, so a
+track on the flight moves the whole field in the frame it moves. A slow change is ridden out by what a hole
+holds; a sudden one kicks it. A particle born at its share of the flight keeps that share less one of the
+flight it was born at, so a field just slowed or stopped streams on a little, about 0.3 of the old flight
+for most particles, until it is made anew; `gravityInertia` 0 brings it to the new flight within the frame.
 Only the holes bend its path (sections 3 and 4). The flight is the particle's own speed, which its clock
 and its Doppler shift read: past light's speed (about 33 at 1080p) it only nears light's pace, and at 100
 the frame is a bright blue cone ahead in a dark red field, the hole seen through it. Each
@@ -129,6 +133,8 @@ speed / (speed + `speedGlowKnee`), raised to `speedGlow`. This is the gate most 
 - A particle that stands still draws nothing, at any brightness setting.
 - `baseSpeed` 0 leaves lit only what gravity moves, which keeps its strength at any flight speed: the field
   goes dark and the hole draws with its own pull, brightest where the fall is fastest, close to the shadow.
+  A field slowed to 0 from a flight keeps its particles' own share of that flight until it is made anew
+  (section 1), so it goes dark as it is renewed; one that starts at 0 is dark at once.
 - A 3D camera that turns or moves streaks the trails (each stroke starts where the particle was seen last
   frame) and lights nothing: the light comes from the particle's own move, seen through this frame's
   camera.
@@ -506,8 +512,8 @@ slide carries across it, however fast; measure() gives the share of the field wh
   flight.
 - `gravityInertia` is the share of the speed the holes gave a particle that it keeps every 60th of a
   second, its speed beside the flight's: below 1 the flight draws it back toward the flight's speed, and at
-  1 the flight is the speed a particle is born with and keeps, so a new `baseSpeed` reaches the field as it
-  is made anew, and the holes bend and swallow the flight as they do any matter. Under a steady push its speed builds to 1 / (1 - inertia) times the classic displacement: ten
+  1 the flight is the speed a particle is born with and keeps, a new `baseSpeed` pushing every particle at
+  once (section 1), and the holes bend and swallow the flight as they do any matter. Under a steady push its speed builds to 1 / (1 - inertia) times the classic displacement: ten
   times at 0.9. So a falling particle hurries as it nears the hole, and one passing close with the swirl's
   sideways speed swings round instead of falling in: near passes close into orbits and a turning ring
   gathers round the shadow, while those that swing out leave and the field outside thins. At 1 nothing is
@@ -587,8 +593,10 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 - Born in the main hole's equator (in 3D the plane across the swirl's axis; flat, the screen), at a
   circular orbit's speed in the pull it feels, relativity's term included (a third of the speed of light
   squared on the last stable orbit), the way `orbitalStrength` turns (its sign alone), plus the speed of
-  the hole it circles. It does not fly (`baseSpeed` leaves it), keeps all its speed whatever
-  `gravityInertia` says, feels no `orbitalStrength` and no `gravityReach`: an orbit is gravity's alone.
+  the hole it circles. It does not fly, but a change of the flight pushes it as it pushes every particle
+  (section 1): a slow one the disc rides out, a sudden one kicks it, and what the kick gives more than its
+  escape speed leaves. It keeps all its speed whatever `gravityInertia` says, feels no `orbitalStrength` and
+  no `gravityReach`: an orbit is gravity's alone.
 - An orbit holds: the step takes the pull where the particle stands, so nothing but `fieldViscosity`
   winds it in, and at 0 a ring born four radii out is the same thin ring seconds later.
 - What follows is the law's, not a knob's: circles far out, ellipses that precess (`fieldOrbitScatter`
@@ -1572,7 +1580,7 @@ setup of films.md, "On the sheet".
   takes its angular momentum. A spinning hole's turning space does not carry it. It is born evenly in radius
   between the last stable orbit and `gridRideReach` (5 radii by default), so the disc is denser toward the
   hole, and made anew past 1.6 times it; `gravityReach` does not reach it. Base Speed,
-  Inertia and Orbital Force do not move it; the sign of `orbitalStrength` says which way round it goes.
+  a change of it included, Inertia and Orbital Force do not move it; the sign of `orbitalStrength` says which way round it goes.
 - It is drawn on the surface where the sheet's own measure puts it (docs/scene.md, "Particles on the
   sheet"): as deep as its own clock is slowed. So the last stable orbit, three Schwarzschild radii, is a
   ring on the throat's wall about two fifths of the way down, and inside it the plunge runs down the wall

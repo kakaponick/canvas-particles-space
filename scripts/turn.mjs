@@ -23,6 +23,9 @@ const POLL_MS = 250
 const NAMELESS_MS = 5000
 // What a measurement's turn is named with, after its process: a job that is getting ready reads it there
 const ALONE = 'alone: '
+// How many looks in a row the turn's file may be refused (EPERM) while the job before takes it away, ten
+// seconds of them, before the refusal counts as the folder's own
+const EPERM_TRIES = 40
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -77,13 +80,22 @@ const seconds = since => ((Date.now() - since) / 1000).toFixed(1)
 export async function takeTurn (what, say = text => console.error(text), { alone = false } = {}) {
   const asked = Date.now()
   let told = false
+  let refused = 0
   for (;;) {
     try {
       fs.writeFileSync(HELD, `${process.pid} ${alone ? ALONE : ''}${what}`, { flag: 'wx' })
       break
     } catch (error) {
+      // Windows refuses to make the file while the job before is still taking it away (its name pending
+      // deletion): the turn is being given back, so it is looked for again in a moment. A refusal that
+      // lasts is the folder's own, and is said
+      if (error.code === 'EPERM' && ++refused < EPERM_TRIES) {
+        await sleep(POLL_MS)
+        continue
+      }
       if (error.code !== 'EEXIST') throw error
     }
+    refused = 0
     const other = holder()
     if (!other) {
       // Left behind by a process that ended without giving it back

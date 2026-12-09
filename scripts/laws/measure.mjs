@@ -180,6 +180,17 @@ export default function measure ({ law }, m) {
     t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(kept)).field.fastest, null)
   })
 
+  law('The flight\'s speed is the mean speed toward the camera of the flight\'s matter, in the speed of light, in the camera\'s frame whatever the hole\'s own speed', t => {
+    const toward = c => [0, 0, -c * LIGHT * PER_PIXEL]
+    const flying = [{ share: 1.3, speed: toward(0.05) }, { share: 1.6, speed: toward(0.08) }, { share: 16, speed: [0.3, 0.2, toward(0.6)[2]] }]
+    // Matter in orbit, debris, a line's, a shape's and the sheet's are not the flight's
+    const others = [{ share: 0, speed: toward(0.9) }, { share: -1, speed: toward(2) }, { share: -3, speed: toward(1) }, { share: 1.3, claim: 1.2, speed: toward(5) }, { share: -2, place: [2, 0, 0], speed: [0, 0, -9] }]
+    const step = stepOf({ moving: [0.4, -0.3, 0.2] })
+    t.within('of three particles of the flight among the other kinds, c', measured(step, recordsOf([...flying, ...others])).field.flight, (0.05 + 0.08 + 0.6) / 3, 1e-5)
+    t.within('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(flying)).field.flight, (0.05 + 0.08 + 0.6) / 3, 1e-5)
+    t.is('with nothing flying', measured(step, recordsOf(others)).field.flight, null)
+  })
+
   law('A star\'s measure is its orbit\'s: energy, angular momentum and the two turning points', t => {
     // The geodesic's potential, with GM a half: energy = u_r^2 / 2 + potential
     const potential = (r, momentumSq) => -0.5 / r + momentumSq * (r - 1) / (2 * r * r * r)

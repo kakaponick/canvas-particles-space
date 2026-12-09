@@ -356,6 +356,11 @@ export function stepField (gl, opts = {}) {
     }
     gl.useProgram(stepProgram)
     gl.uniform1ui(at('u_tick'), f + (opts.tick ?? 0))
+    // --before: the first step is the frame the flight changes in, and pushes every particle by it
+    if (opts.before !== undefined && f <= 2) {
+      step.flightStepNumbers(numbers, f === 1 ? opts.before : settings.speed, count, settings.speed)
+      gl.uniform4fv(at('u_step'), numbers)
+    }
     gl.uniform4fv(at('u_gas'), gasNumbers(gas))
     gl.bindVertexArray(arrays[current])
     gl.bindBuffer(gl.ARRAY_BUFFER, null)

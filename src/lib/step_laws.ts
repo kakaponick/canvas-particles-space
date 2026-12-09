@@ -1,8 +1,8 @@
 // Motion: the laws the step's loops push a particle by (field_step.ts joins them; stepSpace and stepSheet
 // call them). Newton's pull of a hole and how it falls with distance, the speed of light that
 // follows from it, relativity's term, a circular orbit's speed, the rate of a body's own clock, the turn
-// of space round a spinning hole, where a move meets a horizon and Inertia; then Expansion, space growing
-// between the flight's matter.
+// of space round a spinning hole, where a move meets a horizon, Inertia and the push a change of the flight
+// gives; then Expansion, space growing between the flight's matter.
 // Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
@@ -130,6 +130,29 @@ export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radi
     if (s_inertia <= 0.0) return vec2(0.0, 1.0);
     float keep = pow(s_inertia, span);
     return vec2(keep, (1.0 - keep) / (1.0 - s_inertia));
+  }
+
+  // The flight is the motion of the frame the camera and the holes share through the matter, and a change of
+  // it from "from" to "to" (the speed toward the camera matter at rest in the flight's frame had and has, as
+  // a body's own clock counts it) is that frame speeding up or slowing: everything that moves in it and is
+  // not held to it feels the same push at once, as an accelerated frame's push is the same for every body.
+  // The speeds add as relativity adds them: "u", a speed its own clock counts, is boosted along the line of
+  // flight by the change of the flight's rapidity, d, so its own rapidity along the line, z, goes to z - d and
+  // the speed across the line stays: u_z = c a sinh z, a = sqrt(1 + u_across^2 / c^2), goes to c a sinh(z -
+  // d). With no speed of light ("light" 0, gravity off) the speeds add as Newton has them. Each sinh of a
+  // difference of rapidities, sinh(p - q) = sinh p cosh q - cosh p sinh q, is worked out as (sinh p - sinh q)
+  // (sinh p + sinh q) / sinh(p + q) where sinh p and sinh q have one sign: so a body at rest in a flight near
+  // light's that stops comes to rest, and not to the difference of two numbers each gamma^2 times its speed
+  float sinhApart (float p, float q) {
+    float pCosh = sqrt(1.0 + p * p);
+    float qCosh = sqrt(1.0 + q * q);
+    return p * q > 0.0 ? (p - q) * (p + q) / (p * qCosh + pCosh * q) : p * qCosh - pCosh * q;
+  }
+  vec3 flightKick (vec3 u, float from, float to, float light) {
+    if (light <= 0.0) return vec3(u.xy, u.z - (to - from));
+    float turn = sinhApart(to / light, from / light);
+    float across = sqrt(1.0 + dot(u.xy, u.xy) / (light * light));
+    return vec3(u.xy, light * across * sinhApart(u.z / (light * across), turn));
   }
 
   // Expansion: space itself grows, by the same share of every distance a second, so the flight's matter

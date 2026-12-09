@@ -7,6 +7,29 @@ export const BASE_SPEED_STEP = 0.05
 // The flight's speed toward the camera, scene units per 60 Hz frame, held within Base Speed's range either way
 export const heldFlight = (flight: number) => Math.max(-BASE_SPEED_MAX, Math.min(flight, BASE_SPEED_MAX))
 
+/**
+ * The speed along the line of flight (z, away from the camera) a body moving at (ux, uy, uz) keeps once the
+ * flight changes from `from` to `to`: the flight is the motion of the camera's and the holes' frame through
+ * the matter, and its change that frame's acceleration, the same push for every body in it, added as
+ * relativity adds speeds (a boost along the line of flight by the change of the flight's rapidity). Speeds
+ * are as a body's own clock counts them, in any unit `light`, the speed of light, is given in; with none (0)
+ * they add as Newton has them. The step's own law is flightKick in step_laws.ts, which this twins.
+ */
+export function flightKick (ux: number, uy: number, uz: number, from: number, to: number, light: number) {
+  if (!(light > 0)) return uz - (to - from)
+  const turn = sinhApart(to / light, from / light)
+  const across = Math.sqrt(1 + (ux * ux + uy * uy) / (light * light))
+  return light * across * sinhApart(uz / (light * across), turn)
+}
+
+// sinh(p - q) of two rapidities given by their sinh, p and q: as (p - q) (p + q) / sinh(p + q) where they
+// have one sign, so two near ones give their small difference and not that of two near large numbers
+function sinhApart (p: number, q: number) {
+  const pCosh = Math.sqrt(1 + p * p)
+  const qCosh = Math.sqrt(1 + q * q)
+  return p * q > 0 ? (p - q) * (p + q) / (p * qCosh + pCosh * q) : p * qCosh - pCosh * q
+}
+
 // One notch of a mouse wheel is about 100 pixels
 const WHEEL_NOTCH_PIXELS = 100
 // A finger travels less than a wheel, so a swipe counts double

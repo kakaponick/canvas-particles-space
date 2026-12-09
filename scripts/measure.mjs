@@ -5,7 +5,7 @@
 // and the page built (pnpm build).
 //
 //   node scripts/measure.mjs [<dist>] [--set '<json>'] [--born] [--frames 600] [--every 100] [--settle 120]
-//                            [--from 1] [--to 10000] [--json <file>]
+//                            [--from 1] [--to 10000] [--json <file>] [--then '<json>']
 //
 // It serves the build (this checkout's dist/ unless one is named) in headless Chrome at 1920x1080 with
 // ?agent, waits for the page's first frames, ends its opening, hands it the settings of --set through
@@ -13,16 +13,18 @@
 // field until it has made --frames steps more (0: the one measure). A line a measure: the field's steps, the
 // scene's seconds, how many particles are of each kind, the angular momentum of matter in orbit, the share
 // of the field whose step ran out of pieces with time left (rushed, docs/scene.md), how many particles stand
-// nearer the main hole than --from Schwarzschild radii, and the fastest speed a particle keeps by its own
-// clock, in the speed of light (`fastest` of measure(), which says how a far camera sees it). It ends with
-// what the kinds add up to beside Particles (exit 1 when they differ) and how far the momentum left its
-// first value.
+// nearer the main hole than --from Schwarzschild radii, the fastest speed a particle keeps by its own clock,
+// in the speed of light (`fastest` of measure(), which says how a far camera sees it), and the mean speed
+// toward the camera of the flight's matter in it (`flight`). It ends with what the kinds add up to beside
+// Particles (exit 1 when they differ) and how far the momentum left its first value.
 // --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes every measure
-// whole.
-// The page's field is born with the page, under its defaults, and --set changes the scene it runs in: at
-// Inertia 1 the particles keep the flight they were born with, so a new Base Speed reaches the field as it
-// is made anew and the first measures read that change. --born makes the field anew under --set first (the
-// opening replayed and ended, which is what the page's own restart is), so they read a field born there.
+// whole. --then sets these settings in the same breath as the first measure is read, so the next measures
+// read the change from the step it happens in (with --every 1, step by step).
+// The page's field is born with the page, under its defaults, and --set changes the scene it runs in: a new
+// Base Speed is a push the whole field feels at its next step (docs/scene.md, "A change of the flight pushes
+// everything at once"), which --then reads from the step it happens in. --born makes the field anew under
+// --set first (the opening replayed and ended, which is what the page's own restart is), so they read a
+// field born there.
 // A field made anew or grown waits for its newborn's past, which the page carries on a slice a frame
 // (readout().past, docs/scene.md "The field is born as the stream"): the script waits for it before
 // --settle, and says how many steps it was and how long the page took over them.
@@ -51,6 +53,8 @@ const flag = name => {
 }
 const scene = flag('--set')
 if (scene !== undefined) JSON.parse(scene)
+const then = flag('--then')
+if (then !== undefined) JSON.parse(then)
 const frames = Number(flag('--frames') ?? 600)
 const every = Math.max(Number(flag('--every') ?? 100), 1)
 const settle = Number(flag('--settle') ?? 120)
@@ -153,7 +157,8 @@ const line = measure => [
   (measure.field.momentum === null ? 'no hole' : measure.field.momentum.toFixed(3)).padStart(16),
   `${(measure.field.rushed * 100).toFixed(3)}%`.padStart(9),
   nearer(measure).padStart(9),
-  (measure.field.fastest === null ? 'no hole' : measure.field.fastest.toFixed(3)).padStart(9)
+  (measure.field.fastest === null ? 'no hole' : measure.field.fastest.toFixed(3)).padStart(9),
+  (measure.field.flight == null ? 'none' : measure.field.flight.toFixed(4)).padStart(9)
 ].join(' ')
 
 async function run () {
@@ -206,14 +211,18 @@ async function run () {
     const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
     const particles = await evaluate('window.space.readout().particles')
     const read = async () => JSON.parse(await evaluate(`JSON.stringify(window.space.measure(${span}))`))
-    const measures = [await read()]
+    // The first measure, and --then's change set before the page draws another frame
+    const measures = [then === undefined
+      ? await read()
+      : JSON.parse(await evaluate(`(() => { const first = JSON.stringify(window.space.measure(${span})); window.space.set(${then}); return first })()`))]
     const first = measures[0]
     console.log(`${path.relative(root, dist) || dist} at 1920x1080 on ${card}${scene === undefined ? '' : `, set ${scene}`}`)
     console.log(`world: the shadow's radius ${first.world.shadow.toFixed(2)} px, r_s ${first.world.rs.toFixed(2)} px, light ${first.world.light.toFixed(1)} px a second`)
     console.log(`pair: ${JSON.stringify(first.pair)}; stars: ${first.stars.length}`)
     const near = `< ${first.field.distances?.from ?? 1} r_s`
-    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)} ${'rushed'.padStart(9)} ${near.padStart(9)} ${'fastest c'.padStart(9)}`)
+    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)} ${'rushed'.padStart(9)} ${near.padStart(9)} ${'fastest c'.padStart(9)} ${'flight c'.padStart(9)}`)
     console.log(line(first))
+    if (then !== undefined) console.log(`then set ${then}`)
     // The page's frames are waited for, and under a frame-rate cap not every one steps the field: `pace` is
     // the frames a step took over the last wait
     let pace = 1

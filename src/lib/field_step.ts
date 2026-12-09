@@ -11,7 +11,8 @@
 //
 // Motion
 //   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, horizonMet (whether a move
-//                    crosses a horizon), inertiaOver; expanded
+//                    crosses a horizon), inertiaOver, flightKick (the push a change of the flight gives);
+//                    expanded
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, u_ride
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
@@ -66,7 +67,7 @@ export {
 export {
   GAS_FLOATS, GAS_SIDE, fillGas, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource
 } from './step_gas'
-export { STEP_VECTOR_COUNT, fillStepNumbers, settleStepNumbers } from './step_numbers'
+export { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 export {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET,
   FIELD_VARYINGS

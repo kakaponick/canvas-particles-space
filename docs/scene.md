@@ -114,7 +114,7 @@ With Doppler above 0 the step works out the Doppler factor of the speed a partic
 
 The flight is a speed of each particle's own, Base Speed times its speed share toward the camera, per 60 Hz frame of its own clock as every speed the step keeps is (`flow` in `stepSpace`): a particle is born with it (`rebirth`; `spawnParticle` for the field's first births), and its angular momentum, relativity's term, its clock (`ownClock`) and its Doppler shift read it.
 
-- At Inertia 1, the default, that is all: a particle keeps what it was born with and what the holes give it, so they bend and take the flight as they take anything that moves, and a new Base Speed, Flight Direction or Scale Flight (the mouse wheel's speed among them) reaches the field as it is made anew, from the far end in.
+- At Inertia 1, the default, a particle keeps what it was born with, what the holes give it and the push of every change of the flight ("A change of the flight pushes everything at once", below), so the holes bend and take the flight as they take anything that moves.
 - At the default Base Speed 1.5 the flight is 0.045 c a share of it, 0.058 c for most particles (share 1.3), under the 0.12 c that leaves the hole from the far end, 67 r_s behind it at Gravity 1. So most of what is born there is bound and falls in, some 14 s later; the third whose share is above 2.75 is not, and what of it misses the horizon streams past the hole and on to the camera. The field is born as that stream ("The field is born as the stream", below).
 - Below 1 Inertia draws its speed toward the flight's: what it moves at beside the flight keeps the share Inertia a 60 Hz frame (`inertiaOver`), and at 0 it moves at the flight and the push alone. So Base Speed reaches such a field at once, and the speed a field kept goes on into Inertia 1 with no jump.
 - A speed is the one the particle's clock counts, u, with no limit. Away from every hole's reach that clock is slowed by the speed alone, sqrt(1 + u^2) times (special relativity), as `ownClock` slows it within a reach, so at Far Clock 1 a far camera sees nothing outrun light, and a Base Speed past light's (about 33 scene units a frame at 1080p and Gravity 1) only nears its pace. At Far Clock 0 the particle's clock is the camera's and a speed has no limit.
@@ -123,7 +123,7 @@ The flight is a speed of each particle's own, Base Speed times its speed share t
 
 Reads:
 
-- `s_speed`, the flight `advance` works out ("The flight runs either way"), and the particle's speed share, `place.w`; the field's first births take Base Speed times Direction (`heldFlight`).
+- `s_speed`, the flight `advance` works out ("The flight runs either way"), and the particle's speed share, `place.w`; the field's births on the main thread (`spawnParticle`) take the flight the scene last worked out, and a field made anew the flight its settings give with no pace of the frame (`restingFlight`).
 
 Checked:
 
@@ -140,6 +140,51 @@ Changes with it:
 Gated:
 
 - Not gated: the flight is a vec3 more in each kick, the clock away from the holes one inverse square root a round while Far Clock is above 0, and with Doppler above 0 the flight at Inertia 0 now works its shift out. A step by the page's clock took what master's text took on the same records, from 0.997 to 1.006 of it at 24 000 and 200 000 particles (`docs/frame_cost.md`, "The flight is a particle's own speed").
+
+### A change of the flight pushes everything at once
+
+The flight is the motion of the frame the camera and the holes share through the matter, so a change of it (Base Speed, Flight Direction, Scale Flight, the mouse wheel's speed, a blast's boost) is that frame speeding up or slowing, and everything that moves in it and is not held to it feels the same push at once, in the step of the frame the flight changes in (`flightKick`). The operator chose this reading on 09.12.2026.
+
+- The speeds add as relativity adds them: a speed as the body's clock counts it is boosted along the line of flight by the change of the flight's rapidity, and its speed across the line stays; at Gravity 0, where the field has no speed of light, they add as Newton has them. Matter at rest in the flight before is at rest in the flight after. Each sinh of a difference of rapidities is worked out as a product over a sum (`sinhApart`), so a body at rest in a flight near light's that stops comes to rest, and not to the difference of two numbers each gamma^2 times its speed.
+- A slow change is a run of small pushes that what a hole holds rides out; a sudden one is a kick, and what it gives matter in orbit past its escape speed leaves.
+- Who feels it: the flight's matter, matter born in orbit, a torn star's debris and what the magnetic field holds on a line, in the step (each keeps its speed, so the push stays in it until a law takes it); and the orbiting stars, on the main thread, in their own speed of light (`kickOrbiters`). Below Inertia 1 the push is in the kept speed and Inertia draws it toward the new flight; at 0 the speed is the new flight's within the frame.
+- Who does not: the holes, the pair's two among them, which are the frame (what moves them through the matter moves both alike, and a push the same for both leaves their orbit about each other as it was); what a shape holds, the show's, whose spring holds it to places in the camera's frame; and the flows, which do not fly. Matter on the sheet waits (below).
+- A particle's speed share is its own: born at k times the flight, it keeps k - 1 of the flight it was born at beside the frame's, so after a change the field differs from one born at the new flight by that until it is made anew. A stop from Base Speed 1.5 leaves most of the field (share 1.3) streaming at 0.45 scene units a frame toward the camera, lit, where a field born at 0 stands dark.
+- Each particle is pushed from the flight it last flew at. The field feedback keeps the flight its records last stepped at (`flown`) and the newborn made since with theirs (`newbornFrom`, `newbornFlight`), hands both to the frame's own step (`flightStepNumbers`), and keeps them in a copy for a film's seek; a change in a frame that does not step waits for the next step.
+- Newborn are made at the frame's flight and carried through their past at it, which pushes nothing: those of a growth stand apart from the rest in that frame's step, and a field made anew (the page's restart, a context restored) is made at the flight its settings give with no pace of the frame (`restingFlight`), which its first step flies at.
+
+What waits for the operator, each with what it leaves out, where in the knobs it stops holding and what nature's law would cost:
+
+- The places. The step changes speeds alone. Nature moves each place too, since the scene draws the camera's present: the new frame's present is the old one tilted, so a particle at depth z is found where it stands Δβ z / c later (sooner on a slow-down), and the field is shortened along the flight by the change's gamma.
+  - Where it stops holding: the hole stands 44 light-frames from the camera at 16:9 (0.74 s at 60 Hz, at any size), the far end of the default field 148. A change of Base Speed by 1 is 0.03 c, so 1.5 to 3 moves the hole's present by 2 frames (33 ms) and the far end's by 6.6, gamma 1.001. A change toward light's speed moves it by up to 44 and 147 frames (Base Speed 1.5 to 300, gamma 8.5).
+  - Its cost: on the frame of a change, each particle stepped through Δβ z / c of its own time more, up to 150 frames of the step at once at 24 000 particles (some 0.45 s of the card), and on a slow-down back in time, which a forward step cannot do without the field's history (23 floats a particle a frame: 330 MB for 150 frames at 24 000, 2.8 GB at 200 000) to undo what a horizon took. The stars, the pair and the clocks at the hole's depth would move by the hole's shift.
+- Matter on the sheet takes no push. It lives in the main hole's equator in two coordinates, and the push lies along the line of flight, which with no spin stands across the equator: nature tilts each orbit by the push over its speed and warps the disc.
+  - Where it stops holding: a step of Base Speed from 1.5 to 3 (0.044 c) tilts an orbit at 4 r_s (0.45 c) by 6 degrees and one at 13 r_s, Disc Reach's default, by 12; at a push past an orbit's speed the disc would come apart.
+  - Its cost: a third coordinate and speed in its record and a place off the sheet's surface, which the sheet, a diagram of the equator alone, has none for: tilted matter would have to leave the sheet for the space loop.
+
+Reads:
+
+- `s_speed`, and `s_flightBefore`, `s_newbornFrom` and `s_newbornFlight`, which the field feedback writes into the step's numbers for the frame's own step and leaves at the step's flight for the newborn's past (`fillStepNumbers`); for the stars, the flight and their speed of light at the hole's depth (`LIGHT_SPEED` short sides a second), which at Gravity 1 is the field's.
+
+Changes with it:
+
+- The law is written twice, for the step (`flightKick` in `step_laws.ts`) and for the stars (`flightKick` in `base_speed.ts`): the mirror `flightKick` holds the two (`pnpm test`).
+- `scripts/laws/flight.mjs` holds the twin against the boost written with rapidities and what the main thread hands the step: the flight before at the frame of a change, the newborn of a growth apart, nothing in their past, a frame with no time, a copy, a field made anew, the stars.
+- A new kind of matter that keeps a speed of its own in space takes the push where its loop reads its speed; one that stands in the frame (a body the camera carries) does not.
+- At Gravity other than 1 the field's speed of light is sqrt(Gravity) times the stars', so one flight is two rapidities: D1 of `docs/physics_plan.md` makes them one.
+
+Checked:
+
+- `node scripts/lab.mjs step --frames 2 --every 1 --before 1.5 --set '{"inertia":1,"orbitShare":0,"speed":3,"farClock":0}' --records '<four particles>'`, Base Speed 1.5 to 3 at Inertia 1, light 8.73 units a frame: a share 1.3 of the flight goes from -1.95 to -3.470774 and a share 16 from -24 to -28.59503 in the step of the change, the law's numbers to 1e-7 and 1e-6 of a unit (Newton's: -3.45, -25.5), and the next step adds nothing (09.12.2026, the integrated card).
+- The same step: debris and a line's matter 4 radii from the hole read -1.603269 and -0.536622 (the push alone gives -1.603514 and -0.536680; the hole's pull on the depth they moved gives the rest), and with `"orbitShare":1` matter born in orbit 4 and 11 radii out reads -1.603 and -1.516. At `"inertia":0.5` the share 1.3 reads -3.685387: pushed to -3.4708, then half its gap to the new flight's -3.9 gone. Master's step left -1.95, -24 and 0 as they were.
+- `node scripts/measure.mjs --set '{"frameRateCap":60}' --settle 300 --then '{"baseSpeed":3}' --frames 4 --every 1 --from 2`: the flight's mean speed toward the camera (`measure().field.flight`) went from 0.1384 c to 0.1842 c in the step of the change, then 0.1842, 0.1845, 0.1843; with `--then '{"baseSpeed":0}'` from 0.1397 c to 0.0939 c. The push is 0.0444 c; the field's fast part takes a little more by its own clock.
+- The field after a change, from its 18th second on (`--set '{"baseSpeed":<v>,"frameRateCap":60}' --settle 0 --frames 1800 --every 60 --from 2`), beside one born there (`--born`), within 2 r_s: at 3, 168 to 225 against 158 to 201; at 0.5, 93 to 187 against 126 to 172; at 5, 81 to 141 against 91 to 129. The fastest: 1.8 to 4.0 c against 1.9 to 3.5 c, 1.6 to 2.1 against 1.5 to 2.1, 1.6 to 5.4 against 2.6 to 5.6 (09.12.2026, 24 000 particles).
+- The first seconds after a step to 5 read up to 306 within 2 r_s: the field bound at 1.5, kicked at once, falls onto the hole together, where a field born at 5 never was bound.
+- `pnpm test`: the laws of `scripts/laws/flight.mjs` hold, and the mirror `flightKick` within 4.4e-6 in Node's model of a card and 2.7e-6 on the card itself (`node scripts/lab.mjs mirrors flightKick`), against 2e-5.
+
+Gated:
+
+- A step in which the flight did not change asks two of the step's numbers, the same for every particle, and does nothing more: it writes the bytes master's text writes and took 0.972 of its time at 24 000 particles and 0.962 at 200 000 (`step_pair.mjs same`). Asked of each particle's own flight first, the test took 1.027 to 1.040 of master's. A step that pushes every particle took 1.045 and 0.997 of one that pushes none (`docs/frame_cost.md`, "A change of the flight pushes everything at once").
 
 ### The field is born as the stream
 
@@ -181,9 +226,9 @@ Gated:
 
 The flight's speed is Base Speed times Flight Direction less Scale Flight times the frame's pace through the powers of ten (Frame Size's change since the last step, a second), held within Base Speed's range, all worked out in `advance`.
 
-- A step with no time in it, or one in which Frame Size moves by `METRES_CUT` powers or more (a film starting on the page, looping, seeking), is a cut and flies nothing, and the next is measured from where it left, so a jump never flings the field.
+- A step with no time in it, or one in which Frame Size moves by `METRES_CUT` powers or more (a film starting on the page, looping, seeking), is a cut and flies nothing, and the next is measured from where it left, so a jump never flings the field: Scale Flight's share of the flight drops out for that step alone, a push and its return.
 - Below 0 a particle flies away from the camera: it is reborn once it passes the far end of the field (`s_farZ`), just in front of the camera, at a depth drawn within one step of its flight (`NEAREST_BIRTH` the least), so the field is the flight toward the camera run backward. A flight toward the camera draws no number for that depth, so its field is the one it always was.
-- Gravity is not scaled by the flight, and the flows and matter in orbit do not fly.
+- Gravity is not scaled by the flight, and the flows and matter in orbit do not fly, though a change of the flight pushes matter in orbit ("A change of the flight pushes everything at once").
 
 ### Space grows between the flight's matter
 

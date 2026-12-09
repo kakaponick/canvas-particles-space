@@ -18,6 +18,7 @@
 // flying, from where the stretch began to where the star is now, in the same Schwarzschild radii. The
 // renderer keeps every stretch and draws them all anew each frame, so the traces follow the hole, grow
 // with it and stay sharp at any zoom.
+import { flightKick } from './base_speed'
 import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
@@ -126,6 +127,8 @@ export interface Orbiters {
   nodeSpread: number
   retrograde: number
   closest: number
+  // The flight the stars last flew at, scene units per 60 Hz frame (kickOrbiters); NaN before the first
+  flight: number
 }
 
 export function createOrbiters (random: Random): Orbiters {
@@ -163,7 +166,8 @@ export function createOrbiters (random: Random): Orbiters {
     tiltSky: 0,
     nodeSpread: 0,
     retrograde: 0,
-    closest: 0
+    closest: 0,
+    flight: NaN
   }
 }
 
@@ -256,6 +260,24 @@ function slowOrbiter (orbiters: Orbiters, i: number, share: number) {
   orbiters.vx[i] *= share
   orbiters.vy[i] *= share
   orbiters.vz[i] *= share
+}
+
+/**
+ * Pushes the stars by the change of the flight since they last flew, to `flight` (scene units per 60 Hz
+ * frame, toward the camera), with `light` the speed of light in the same unit. The flight is the motion of
+ * the camera's and the holes' frame through the matter, so its change is that frame's acceleration: the
+ * stars move in it and are not held to it, and feel it at once as every particle of the field does, the same
+ * push added as relativity adds speeds (flightKick in base_speed.ts), their speeds being in the speed of light
+ * already. The first flight pushes nothing.
+ */
+export function kickOrbiters (orbiters: Orbiters, flight: number, light: number) {
+  const before = orbiters.flight
+  orbiters.flight = flight
+  if (!(before !== flight) || !Number.isFinite(before) || !(light > 0)) return
+  const from = before / light
+  const to = flight / light
+  const { vx, vy, vz } = orbiters
+  for (let i = 0; i < orbiters.count; i++) vz[i] = flightKick(vx[i], vy[i], vz[i], from, to, 1)
 }
 
 export function clearOrbiters (orbiters: Orbiters) {

@@ -51,10 +51,15 @@ const STEP_KEYS = [
   'holeVelX', 'holeVelY', 'holeVelZ', 'companionVelX', 'companionVelY', 'companionVelZ', 'doppler', 'beam', 'shiftTint',
   'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstSpread', 'burstSeed'
 ] as const satisfies readonly (keyof StepSettings)[]
-const DERIVED_KEYS = ['hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance'] as const
+const DERIVED_KEYS = [
+  'hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance', 'flightBefore', 'newbornFrom', 'newbornFlight'
+] as const
 const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS])
 // The vec4s they fill, the last one padded with zeros
 export const STEP_VECTOR_COUNT = STEP.floats / 4
+// Each number's place among the floats u_step takes, by its name: what a law reads of the numbers a step was
+// handed
+export const STEP_SLOTS = STEP.slot
 // u_step as a shader that reads the step's numbers declares it, and each number by its name
 export const STEP_NUMBERS_GLSL = STEP.glsl
 
@@ -76,12 +81,31 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   out[at.inertial] = settings.inertia > 0 && settings.frameScale > 0 ? 1 : 0
   out[at.spawnRadius] = spawnRadius
   out[at.speedVariance] = speedVariance
+  // The flight the field last flew at, and the records made since with the flight they were made at: the
+  // step's own, so nothing is pushed (flightStepNumbers says otherwise for the frame's own step)
+  out[at.flightBefore] = out[at.speed]
+  out[at.newbornFrom] = 0
+  out[at.newbornFlight] = out[at.speed]
+}
+
+/**
+ * Makes the numbers fillStepNumbers wrote into `out` push the field by the change of the flight since its
+ * last step, the acceleration of the frame the camera and the holes share (stepSpace, flightKick): the
+ * records below `newbornFrom` last flew at `before`, and those from it on were made since that step, at
+ * `newbornFlight`. Each is pushed from its own flight to the step's.
+ */
+export function flightStepNumbers (out: Float32Array, before: number, newbornFrom: number, newbornFlight: number) {
+  const at = STEP.slot
+  out[at.flightBefore] = finite(before)
+  out[at.newbornFrom] = newbornFrom
+  out[at.newbornFlight] = finite(newbornFlight)
 }
 
 /**
  * Makes the numbers fillStepNumbers wrote into `out` those of a step `scale` 60 Hz frames long that carries
  * the field's newborn through the time before their first frame (settle in field_feedback.ts): the frame's
- * own numbers but its length, and no star torn in it, a tearing being the frame's and not their past's.
+ * own numbers but its length, and no star torn in it, a tearing being the frame's and not their past's. Their
+ * past is flown at the frame's flight, which pushes nothing (fillStepNumbers).
  */
 export function settleStepNumbers (out: Float32Array, settings: StepSettings, scale: number) {
   const at = STEP.slot
