@@ -31,9 +31,9 @@
 // the line they met on.
 //
 // The wave is read from a table of the time it left (MERGER_SAMPLES samples, from 12 M before the peak to
-// where the longest tone has faded): the strain's modes about the spin are sampled once a merger, and each
-// frame turns them into the plane the picture shows and the sheet's plane, as the harmonics in the angle
-// around the hole of the slide they make there (planeRows), which a shader reads (MERGER_GLSL).
+// where the longest tone has faded): the strain's modes about the spin are sampled once a merger, and turned
+// into the sheet's plane, as the harmonics in the angle around the hole of the strain they make there
+// (planeRows), which a shader reads (MERGER_GLSL).
 //
 // The hole two leave rings in the model's seven modes and their mirrors and in no other: a simplification,
 // taken on 09.12.2026 by the operator's standing word (CLAUDE.md, "Working here": a decision is taken as
@@ -63,15 +63,13 @@ const sphereIndex = (l: number, m: number) => l * l - LEAST_L * LEAST_L + l + m
 
 // The terms: each mode of the model, its part turning as m' about the spin; 53 at most
 const MAX_TERMS = 53
-// Samples of the table in time: a number frame time holds (each frame turns every sample into the picture's
-// plane while the camera moves, 276 complex products a sample); read by Catmull-Rom's cubic, it holds a
-// tone whose radians a sample stay below 0.5 to 0.1% of its amplitude
+// Samples of the table in time: read by Catmull-Rom's cubic, it holds a tone whose radians a sample stay below
+// 0.5 to 0.1% of its amplitude; each is some 0.96 us of the main thread to lay, once a merger
 export const MERGER_SAMPLES = 512
-// The table's rows: the sky's three (the picture's plane) and the sheet's three, eleven harmonics in three
-// texels each
-export const MERGER_ROWS = 6
-export const MERGER_SKY_ROW = 0
-export const MERGER_SHEET_ROW = 3
+// The table's rows: the sheet's three, eleven harmonics in three texels each. The sky has none: a wave moves no
+// picture across its path (docs/scene.md, "Every gravitational wave")
+export const MERGER_ROWS = 3
+export const MERGER_SHEET_ROW = 0
 // The table starts this many M before the peak: (5,5) is matched 10 M before it
 const BEFORE = 12
 // It ends where the strongest late tone is below this share of the unit oval's strain, within these bounds
@@ -557,7 +555,7 @@ export function mergerModes (ring: MergerRing, t: number, electric: boolean, out
 // spin, 2 -2Y_{l m''}(pi / 2, 0) D^l_{m'' m'} (or Y_{l m''}(pi / 2, 0) D^l_{m'' m'} for a shape), in
 // wignerIndex's order (l, m'', m'), and which mode and harmonic each is. The wave's and the shape's are kept
 // apart, each with the plane and the ring it was laid for, and laid again only when one of those moves: the
-// shape's plane is the picture's and the wave's the sky's or the sheet's, which stand while the camera does
+// shape's plane is the picture's and the wave's the sheet's, which stands while the camera moves
 const PLANE_TERMS = WIGNER_SIZE
 const planeMode = new Int16Array(PLANE_TERMS)
 const planeHarmonic = new Int8Array(PLANE_TERMS)
@@ -765,9 +763,8 @@ export function mergerSum (samples: Float64Array | Float32Array | number[], frac
   return sum
 }
 
-// The table in GLSL ES 1.00, for the composite's sky and the sheet: u_mergerTable, RGBA32F, a texel a sample,
-// three rows each; read at texel centres (NEAREST) and joined by Catmull-Rom's cubic. The composite and the sheet's
-// program read it as GLSL ES 1.00, the field's step, the flows, Sheet Marks and the photons as 3.00 (SHEET_GLSL);
+// The table in GLSL ES 1.00, for the sheet: u_mergerTable, RGBA32F, a texel a sample, in three rows; read at
+// texel centres (NEAREST) and joined by Catmull-Rom's cubic. The sheet's program reads it as GLSL ES 1.00, the field's step, the flows, Sheet Marks and the photons as 3.00 (SHEET_GLSL);
 // it is read as floats a card keeps whole, highp, whatever a vertex shader's samplers default to
 export const MERGER_GLSL = `  uniform highp sampler2D u_mergerTable;
 

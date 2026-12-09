@@ -1,8 +1,8 @@
 // The composite pass: one full-screen fragment shader that reads the scene's layers through the holes'
 // lens and draws the sky, the bodies, the blast, the title and the film look over them. Its text is cut by
 // subject into the composite_*.ts modules; here are what they share (the uniforms, the constants, the noise,
-// the layers) and main, whose order is the order light takes: the waves slide the picture, the lens bends
-// the ray, the scene and the sky are read where it comes from, the bodies are drawn over them, then what
+// the layers) and main, whose order is the order light takes: the lens bends the ray, the matter front slides
+// it, the scene and the sky are read where it comes from, the bodies are drawn over them, then what
 // stands in front, and the film. GLSL ES 1.00, which WebGL2 compiles as it is
 
 import { SHADOW_SAMPLES } from './kerr_shadow'
@@ -14,7 +14,6 @@ import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
-import { WAVES_ROWS, WAVES_GLSL, WAVES_MAIN } from './composite_waves'
 import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE } from './units'
 
 // The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
@@ -30,14 +29,19 @@ const LAYER_ROWS = {
   // The zoom the particles and the orbits were drawn at: its fixed point, pixels, and the zoom
   layerZoom: ['centre.x', 'centre.y', 'zoom', ''],
   // 1 while something can stand in front of the holes (0 leaves both layers unread), 1 while the second holds
-  // lines; Front Waves, the share of the waves' and the matter front's slide the light in front takes
-  front: ['on', 'lines', 'waves']
+  // lines; Front Waves, the share of the matter front's slide the light in front takes
+  front: ['on', 'lines', 'waves'],
+  // The ringing horizon's shape on the picture, a share of its radius for the direction n there, as harmonics of
+  // its angle: mean + sum_k Re(h_k (n.x + i n.y)^k) to k = 5 (scene.ts); on, 1 while it is not round
+  holeOval: ['mean', 'one.x', 'one.y', 'on'],
+  holeOvalTwo: ['two.x', 'two.y', 'three.x', 'three.y'],
+  holeOvalFour: ['four.x', 'four.y', 'five.x', 'five.y']
 } as const satisfies UniformRows
 
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...SHOW_ROWS, ...WAVES_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 export const compositeVertexShaderSource = `
@@ -131,12 +135,6 @@ ${declareRows(SHOW_ROWS)}
   uniform float u_remnantGlow;   // the collapsing core
   uniform float u_remnantRedshift;
   uniform float u_remnantRadius;
-  uniform float u_gravityWaveAmplitude; // pixels of stretch at the shadow's edge; 0 turns the wave off
-  uniform float u_gravityWaveTime;      // seconds since the wave left the hole, with the ringdown
-  uniform float u_gravityWaveRadius;    // shadow radius; the wave weakens with distance beyond it
-  uniform vec2 u_gravityWaveCenter;     // where the wave left from
-${declareRows(WAVES_ROWS)}
-  uniform vec2 u_pair;           // the centre the two black holes turn around
   uniform vec3 u_turnRight;      // the camera's turn, row by row: where its right,
   uniform vec3 u_turnDown;       // its down
   uniform vec3 u_turnAhead;      // and its line of sight point in the scene; the scene's own axes with 3D off
@@ -340,8 +338,6 @@ ${DISC_LIGHT_GLSL}
 
 ${HORIZON_GLSL}
 
-${WAVES_GLSL}
-
   void main () {
     // Where this pixel is on the screen, and where the zoomed and jolted camera looks through it
     vec2 screen = vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y);
@@ -397,10 +393,13 @@ ${WAVES_GLSL}
     // 1 where a traced ray fell into a spinning hole outside the outline drawn, which is only ever a hair
     float fallen = 0.0;
     vec2 samplePx = frag;
-    // How far the waves and the matter front slide the picture here, which Front Waves gives the light in front
+    // How far the matter front slides the picture here, which Front Waves gives the light in front. A
+    // gravitational wave slides none of it: light that crosses a wave on its way past the source is not bent by
+    // the wave at the order of its strain there, and what bends it in time is the source's own near field
+    // (docs/scene.md, "Every gravitational wave"), which the holes' lenses draw
     vec2 waveMoved = vec2(0.0);
-
-${WAVES_MAIN}
+    // How far this pixel is from the blast's centre, which its flash, its glare and the remnant's glow fall by
+    float centerDist = length(frag - u_center);
 
 ${LENS_MAIN}
 
@@ -439,8 +438,8 @@ ${DISC_MAIN}
     // it is read where the pixel is, through the camera's zoom and jolt and not along the bent ray, and is
     // added to the shadows, the lenses and the rings behind it, in linear light, as light in front of light
     // adds. The absorption and the second hole's bend are the holes' doing on the light that passes them,
-    // and leave it alone; the waves and the matter front, which pass between the holes and the camera too,
-    // slide it by Front Waves of what they slide the rest. The camera's own lens splits its colours and its
+    // and leave it alone; the matter front, which passes between the holes and the camera too, slides it by
+    // Front Waves of what it slides the rest. The camera's own lens splits its colours and its
     // exposure scales it as they do the rest, and the film below acts on it
 #ifdef NEUTRON_STAR
     if (u_neutron_light > 0.0) color = neutronStar(color, seenFromHole(frag), px);

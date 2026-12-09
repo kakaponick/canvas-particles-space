@@ -94,14 +94,6 @@ export default function ends ({ law }, m) {
     t.near('the up-down jolt at Shake 1 px, CSS pixels', specs.shakeVertical.max * 1, REACH_PX, 1e-9)
   })
 
-  law('Wave Strength\'s top keeps the stretch of the default wave at the shadow\'s edge under a whole length, and a step past it over', t => {
-    // composite_waves.ts: the sky slides across the way by Strength x Wobble Size x R at the shadow's edge, R
-    // the shadow's radius, along sin 2 theta, so it stretches across by twice that over R where cos 2 theta is 1
-    const stretch = gain => 2 * gain * defaults.ringdownAmplitude
-    t.below('the stretch at the top', stretch(specs.gravityWaveGain.max), 1)
-    t.above('the stretch a step past it', stretch(stepPast(specs.gravityWaveGain)), 1)
-  })
-
   law('Grid Pull\'s top keeps the composite\'s search for the node a pixel shows within half a pixel of it round the default hole', t => {
     // The search of composite_grid.ts in 32-bit floats: GRID_PULL_STEPS halvings of the span the node lies in
     // and a straight line across the last, against the node found to the last bit; its miss on the screen is
@@ -218,10 +210,12 @@ export default function ends ({ law }, m) {
     t.near('a supercluster\'s cell at the top, CSS pixels', specs.cosmicWebSuper.max * defaults.cosmicWebCell, REACH_PX, 1e-9)
   })
 
-  law('Sheet Wave Lift\'s top lifts a fresh wave\'s crest at the shadow\'s edge to the frame\'s reach, at the sky wave\'s defaults in a 1080p frame', t => {
-    // scene.ts and space_grid.ts: the sky slides Wave Strength x Wobble Size x the shadow's radius at the
-    // shadow's edge (Size / 100 of the short side), and the sheet stands Wave Lift times that high
-    const slide = defaults.gravityWaveGain * defaults.ringdownAmplitude * defaults.blackHoleSize / 100 * 1080
+  law('Sheet Wave Lift\'s top lifts the crest two equal holes send as they touch, at the default Waves, to the frame\'s reach at the shadow\'s edge in a 1080p frame', t => {
+    // companion.ts, scene.ts and sheet_glsl.ts: two equal holes touching at a gap of two radii send h D / 2 =
+    // Waves x 2 / 27 x 1 / 2 radii, and the sheet stands Wave Lift x h R / 2 off itself, R the shadow's radius
+    // (Size / 100 of the short side), which at the shadow's edge, D = R, is Wave Lift x h D / 2
+    const R = defaults.blackHoleSize / 100 * 1080
+    const slide = defaults.companionWaves * 2 / (4 * m.units.SHADOW_RADII * m.units.SHADOW_RADII) / 2 * R
     t.within('the crest at the top, CSS pixels', specs.gridWaveLift.max * slide, REACH_PX, 0.01)
   })
 

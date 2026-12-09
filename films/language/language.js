@@ -38,7 +38,7 @@ shot('approach', () => {
 shot('waves', () => {
   caption('Четыре волны, каждая сильнее: цикл')
   for (let wave = 0; wave < 4; wave++) {
-    set({ gravityWaveGain: 1 + wave })
+    set({ ringdownAmplitude: 0.025 * (1 + wave) })
     // The last wave rings to the film's end
     if (wave < 3) ringdown(1.5)
     else ringdown()

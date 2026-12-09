@@ -11,7 +11,7 @@
     "lightCrossTime": 4.09, "lightPower": 5, "lightPowerDecay": 5, "lightWidth": 0.02,
     "echoPower": 2.5, "echoPowerDecay": 6, "echoDecay": 1.6, "echoFloor": 0.5, "dustThreshold": 0.4, "dustScale": 420,
     "matterSpeed": 0.14, "waveRefraction": 60, "waveWidth": 0.14, "remnantAt": 1, "remnantDecay": 3, "redshiftDuration": 3,
-    "ringdownAmplitude": 0.12, "ringdownLength": 20, "gravityWaveGain": 14, "titleCooling": 3, "titleSize": 0.5, "titleSwirl": 3,
+    "ringdownAmplitude": 0.12, "ringdownLength": 20, "titleCooling": 3, "titleSize": 0.5, "titleSwirl": 3,
     "blackHoleSize": 7,
     "colorPalette": [
       {

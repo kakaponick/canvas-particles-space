@@ -657,7 +657,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 1.05, the step above 1, which the fade divides by its excess; 24, where the picture stops: 48 moves
     // the frame 20% as much as the default to 6 does
     threeDFrontLetGo: curved(spoken(spec('Front Let Go', 1.05, 24, 0.05, times(2), 'Higher: the reach fades out slower', { gate: ['companionSize|threeDImage'] }), 'Front Layer Let Go'), 3),
-    threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Waves move what is in front too', { real: 1 }), 'Front Layer Waves')
+    threeDFrontWaves: spoken(spec('Front Waves', 0, 1, 0.01, share(0), 'Matter front moves what is in front too', { real: 1 }), 'Front Layer Waves')
   }),
   ...within('neutron-star', {
     // Ends: 0, none; 2, where the picture stops: its face burns white (to 4: under a fifth of the change below)
@@ -735,9 +735,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: ±78, the frame rate: a touching pair of the default size (some 2.6 s a turn at 1) turns half a turn
     // in a 60 Hz frame
     companionSpeed: curved(spoken(spec('Orbit Speed', -78, 78, 0.05, times(2), 'Rate of the pair\'s time; sign: direction', { real: 1, gate: ['companionSize'] }), 'Pair Orbit Speed'), 3),
-    // Ends: 0, none; 43, where the picture stops: more folds the Lensed Grid's lines over beside two touching
-    // holes, a strain past one
-    companionWaves: curved(spoken(spec('Waves', 0, 43, 0.05, times(2), 'Strain of the pair\'s waves; 1 = real', { real: 1, gate: ['companionSize'] }), 'Gravitational Wave Strength'), 2),
+    // Ends: 0, none; 13.5, where the law stops: two equal holes touching send a strain of 2 / 27 of this to
+    // the shadow's edge, 1 at 13.5, past which no wave is weak enough for the quadrupole formula's linear field
+    companionWaves: curved(spoken(spec('Waves', 0, 13.5, 0.05, times(2), 'Strain of the pair\'s waves; 1 = real', { real: 1, gate: ['companionSize'] }), 'Gravitational Wave Strength'), 2),
     // Ends: 0° and 180°, its own range: the plane facing the camera and turned over
     companionTilt: spoken(spec('Orbit Tilt', 0, 180, 1, deg(0), '0° = faces the camera · 90° = edge-on', { gate: ['companionSize'] }), 'Pair Orbit Tilt'),
     companionNode: spoken(spec('Tilt Toward', -180, 180, 1, deg(0), 'Edge tipped away; 0° = top · 90° = left', { gate: ['companionSize', 'companionTilt'] }), 'Pair Orbit Tilt Toward'),
@@ -781,8 +781,6 @@ export const SIMULATION_SETTING_SPECS = {
     // moves the frame 12% as much as the default to 16 does (1080p stills of an equal pair seen edge on, Orbit
     // Tilt 90° with 3D off, 3.8 s in, as one passes behind the other)
     companionHideDepth: curved(spoken(spec('Hide Depth', 0.05, 16, 0.05, times(2), 'Depth gap where a shadow hides the ring', { gate: ['companionSize'] }), 'Pair Hide Depth'), 3),
-    // Ends: 0, none; 20, where the picture stops: the bend is held at the whole of it (to 40 moves nothing)
-    companionWaveLens: curved(spoken(spec('Wave Through', 0, 20, 0.1, times(1), 'Waves bent by the nearer hole, × real', { real: 1, gate: ['companionSize'] }), 'Pair Wave Through Lens'), 2),
     // Ends: 0, its own range: Bare Reach alone; 8, where the picture stops: 16 draws as 8 does (a 1080p still)
     threeDFrontReach: spoken(spec('Front Reach', 0, 8, 0.1, times(1), 'Nearer hole takes, in Einstein rings', { gate: ['companionSize'] }), 'Pair Front Reach'),
     // Ends: 0, its own range: no floor under Front Reach, and nothing taken while Lensing is off; 8, where the
@@ -1164,11 +1162,7 @@ export const SIMULATION_SETTING_SPECS = {
     ringdownLength: curved(spec('Wobble Length', 0, 25000, 0.1, times(1), 'Higher: the wobble rings longer', { real: 1 }), 5),
     // Ends: 0, steady: the ring keeps its light; 1 000, ten times its white point (102..104, the ring at Ringdown
     // Clock 0.1)
-    ringFlicker: curved(spec('Ring Flicker', 0, 1000, 0.1, times(1), 'How much the ring flickers with the wobble'), 5),
-    // Ends: 0, none; 14.2, nature's: at the shadow's edge the wave stretches the sky across its way by twice this
-    // × Wobble Size, and a stretch of a whole length (at 14.3 for the default Wobble Size) would fold the sky over
-    // itself, which space under a wave never does (scripts/laws/ends.mjs)
-    gravityWaveGain: spoken(spec('Strength', 0, 14.2, 0.1, times(1), 'Warp of the sky by the gravitational wave'), 'Wave Strength')
+    ringFlicker: curved(spec('Ring Flicker', 0, 1000, 0.1, times(1), 'How much the ring flickers with the wobble'), 5)
   }),
   ...within('title', {
     title: spec('Title', 0, 1, 0.01, share(0), 'How far the title has arrived; 0 = none'),
@@ -1458,11 +1452,12 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, its own range: whole from the middle, held no nearer than Hole Clearing; 1 100, the frame's
     // reach: as Hole Clearing's
     gridClearingEdge: curved(spoken(spec('Clearing Edge', 0, 1100, 0.01, radii(2), 'Lines whole this far from a hole, radii', { gate: ['gridSheet'] }), 'Sheet Clearing Edge'), 4),
-    // Ends: 0, still: the sheet does not ripple; 144, the frame's reach: a fresh wave's crest at the shadow's edge
-    // stands this × the sky's slide off the sheet (16.6 px at Wave Strength's and Wobble Size's defaults, a 1080p
-    // frame), 2 400 px at 144, past the corner of a 4K screen at a pixel ratio of 1; from about there the crest
-    // folds over in the sheet's view (1080p stills at Ringdown Clock 1; scripts/laws/ends.mjs)
-    gridWaveLift: curved(spoken(spec('Wave Lift', 0, 144, 0.5, times(1), 'Height of a wave on the sheet, × the sky\'s'), 'Sheet Wave Lift'), 2),
+    // A diagram's height: the sheet stands this × h R / 2 off itself where a wave's strain is h, R the shadow's
+    // radius (sheetWave in sheet_glsl.ts). Ends: 0, still: the sheet does not ripple; 174.5, the frame's reach:
+    // the crest two equal holes send as they touch, at the default Waves, stands 13.76 px × this off the sheet at
+    // the shadow's edge in a 1080p frame, 2 400 px at 174.5, past the corner of a 4K screen at a pixel ratio of 1
+    // (scripts/laws/ends.mjs)
+    gridWaveLift: curved(spoken(spec('Wave Lift', 0, 174.5, 0.5, times(1), 'Height of a wave on the sheet', { real: 'none' }), 'Sheet Wave Lift'), 2),
     gridWaveOrbit: spoken(spec('Wave Turn', 0, 1, 0.05, share(0), '0 = with the wells · 1 = with the orbit', { gate: ['companionSize'] }), 'Sheet Wave Turn'),
     // Ends: 0, its own range: only what runs in the plane itself rides; 1 100, the frame's reach: a slab past
     // 1 020 radii takes flows from outside every frame round the smallest hole

@@ -82,21 +82,6 @@ Sources: light 2.11.
 - **Done when.** Traced Disc on and Ring off: a still shows a ring at the shadow's edge from the disc's
   light alone, brighter on the approaching side.
 
-### F6. A gravitational wave moves the picture across its path
-
-Sources: light 2.12 (the motion along the path is inferred: confirm first).
-
-- **Now.** `docs/scene.md`: a wave "moves the picture across its path, never along it". The composite's
-  block shifts the picture by `strength * across`, which the audit read as having a part along the path.
-  Its near zone is `share * share`, a shape with no law. The ringing travels at the blast's light, the
-  merger's wave at `LIGHT_SPEED`. The strain is 4.3 times the quadrupole's (`WAVE_SHARE` is right at 1),
-  a lone hole's gain is 5.5, and the front layers are not moved (`threeDFrontWaves` 0).
-- **Do.** Read the wave block of the composite and of `SHEET_GLSL` (they are one law written twice: G8)
-  and settle whether the shift has a part along the path. One speed (`world.light`), the defaults (Q1). The near
-  zone becomes a knob or the quadrupole's own near field.
-- **Done when.** A mirror of `pnpm test`: at twenty pixels the shift's part along the line from the source
-  is under 1e-4 of the shift; the composite's wave and the sheet's agree at those pixels.
-
 ### F7. A disc's heat is Novikov and Thorne's, with the spin's inner edge
 
 Sources: light 2.7, 2.8; step 2.8.
@@ -129,7 +114,10 @@ Sources: Shadow ringing to first order round a hole without spin (arXiv 2509.244
   is several times smaller than the one drawn, some 5 px at the default Wobble Size on a 1080p frame and
   15 px at its top.
 - **Law.** Light that passes a ringing hole is bent by the ringing's own field along its path, to first
-  order in the squash: at the shadow's edge by the oval's share (arXiv 2509.24479), further out by the
+  order in the squash. Since F6 (10.12.2026) this near field is the whole of what the ringing does to the light
+  passing it: its wave, far out, bends none of it at the order of its strain (Damour and Esposito-Farèse 1998;
+  docs/scene.md, "Every gravitational wave"), so the sky no longer slides with the wave and the oval's stretch
+  stands alone until this package: at the shadow's edge by the oval's share (arXiv 2509.24479), further out by the
   perturbed metric integrated along the ray, which falls as a quadrupole's field does. No paper gives it
   past the shadow's edge: it is solved here, from the modes' own radial functions.
 - **Target.** For each of the five l = 2 modes and each spin, the first-order change of a ray's bend at
@@ -210,3 +198,23 @@ Sources: F8's floor (10.12.2026); the sheet's Kerr matter (3e65d82, af4e4334).
   sheet at Well Shape 1, Well Width 1 and Well Depth 1 round a spin of 0.9 is Kerr's equator's surface
   within 1% at three radii; matter the step keeps on Kerr's circles at 0.998 is not taken by the bottom;
   light and matter as far from the hole stand at one place of the sheet, as `sheet_measure.mjs` holds today.
+
+### F14. A struck hole's wave is as strong as its tones make it
+
+Sources: F6 of 10.12.2026 (`RING_STRAIN` in `ring_modes.ts`, its yes over the constant).
+
+- **Now.** A struck hole sends the strain the one tensor of `merger_ring.ts` gives its shape: h D / 2 = c_2 S
+  r_s / 4 for Wobble Size S, a strain a quarter of S at the shadow's edge, at every tone and spin. A
+  simplification, taken on 10.12.2026 by the operator's standing word, its three facts over that code: it
+  leaves out each tone's own ratio of the horizon's shape to the strain far away; its size is right in its
+  order and not its digits at every Wobble Size and spin, least so for a fast spin.
+- **Law.** A tone of a perturbed hole is one solution of Teukolsky's equation, from the horizon to infinity:
+  the ratio of the horizon's shape (its intrinsic curvature's change) to r h / M far away is fixed by the
+  tone, its l, m and the spin.
+- **Target.** Each of the five l = 2 tones' radial function solved ahead over the spin (Leaver's series, as
+  `scripts/ringdown/build.mjs` solves the tones), the ratio laid in a table `ringForms` reads once when the
+  hole is struck: nothing a frame. F9 solves the same radial functions for the bend: whichever is taken
+  first solves them for both.
+- **Done when.** A law of A2: at spin 0 the table's ratio is the published one for Schwarzschild's l = 2
+  tone within 1%, and a struck hole's reach through `advance` is its tones' within 1e-9; `RING_STRAIN` and
+  its yes are gone.

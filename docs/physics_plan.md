@@ -290,12 +290,12 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
-| F6 | A wave moves the picture across its path | | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6 | `disc_glsl.ts`, `disc_trace.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F12 | The sheet round a spinning hole is Kerr's equator | | `step_sheet.ts`, `sheet_glsl.ts`, `light_front.ts` |
 | F13 | A blast between two holes lights its dust when its light gets there | | `blast_echo.ts`, `composite_show.ts` |
+| F14 | A struck hole's wave is as strong as its tones make it | | `ring_modes.ts`, a table as `scripts/ringdown/build.mjs` makes |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

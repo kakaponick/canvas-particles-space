@@ -115,7 +115,7 @@ Sources: light 1.2, 1.3; bodies 1.4; registry 4.
     and `weakDelta`; `sheetSpot`, `sheetDistance` and `contour`; `spaceTurn` and `dragRate`
     (`sheet_marks.ts`); `circularSpeed`, `magnetise` and `orbitRate`, `lineRate`; `lightIn` and
     `marksView.light`; `ownClock`, `wellPull` and the stars' loop.
-  - GLSL twice: the wave in the composite and on the sheet (`waveReach` and `sheetReach`), the two rings,
+  - GLSL twice: the two rings,
     `discHeat`; and Kerr's leapfrog, a piece's closing turn and pull and the next one's opening, in
     `stepSpace` and again in `sheetFall` (09.12.2026). The card's compiler writes each where it stands: 332
     instruction slots more, and the step of the newborn's past compiles a fifth to two fifths longer

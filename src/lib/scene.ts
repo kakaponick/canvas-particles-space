@@ -17,9 +17,9 @@ import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, sta
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, FADED, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
-import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, ringWaveForms, shapeForm, strikeRing } from './ring_modes'
+import { RING_STRAIN, RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, shapeForm, strikeRing } from './ring_modes'
 import { createMergerFits, fitMerger, peakStrain } from './merger_fits'
-import { MERGER_ROWS, MERGER_SAMPLES, MERGER_SHEET_ROW, MERGER_SKY_ROW, buildMergerRing, createMergerRing, mergerEnd, mergerShape, mergerShapeAlong, planeRows } from './merger_ring'
+import { MERGER_ROWS, MERGER_SAMPLES, MERGER_SHEET_ROW, buildMergerRing, createMergerRing, mergerEnd, mergerShape, mergerShapeAlong, planeRows } from './merger_ring'
 import { createTitleLife, sampleTitle } from './title_life'
 import type { SimulationSettings } from './simulation_presets'
 import { stepSpring, type Spring2D } from './black_hole_motion'
@@ -404,8 +404,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let mergerBuilt = 0
   const pairOval = new Float64Array(6)
   const holeShape = new Float64Array(11)
-  // What the merger's table was laid for: the ring's build and the directions of the sky's rows and the sheet's
-  const skyLaid = new Float64Array(7)
+  // What the merger's table was laid for: the ring's build and the sheet's directions
   const sheetLaid = new Float64Array(7)
   // A shape read along two directions (shapeForm)
   const ringRead = new Float64Array(3)
@@ -684,7 +683,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       remnantDeep: 0.6,
       remnantDim: 0.7,
       holeOval: new Float32Array(11),
-      ringWave: new Float32Array(RING_TONES * RING_TERM_FLOATS),
       ringSheet: new Float32Array(RING_TONES * RING_TERM_FLOATS),
       mergerTable: new Float32Array(MERGER_ROWS * MERGER_SAMPLES * 4),
       mergerVersion: 0,
@@ -698,8 +696,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       gravityWaveSpeed: 1,
       pairFront: -1,
       pairFrontSoft: 1,
-      pairScale: 1,
-      waveScale: 1,
       pairLensMain: 0,
       pairLensCompanion: 0,
       pairNearer: 0,
@@ -710,25 +706,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       companionRingDoppler: 0,
       companionRingSide: 0,
       companionRingFeed: 0,
-      waveLensCompanion: 0,
-      waveLensMain: 0,
-      pairPlane: new Float32Array([1, 0, 0, 1]),
       turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
       skyCenter: 0,
       skyVanishX: 0,
       skyVanishY: 0,
       skySize: 0,
-      gravityWaveX: 0,
-      gravityWaveY: 0,
       companionX: 0,
       companionY: 0,
       companionRadius: 0,
       companionEinstein: 0,
       frontWaves: 0,
-      pairX: 0,
-      pairY: 0,
       pairWave: 0,
-      pairPhase: 0,
+      pairSource: 1,
       pairPitch: 0,
       backgroundStars: 0,
       starCell: 26,
@@ -870,71 +859,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     step: settings
   }
 
-  // The merger's table (merger_ring.ts): the sky's rows along the picture's right and down (`seen`'s first two
-  // rows) turned back an eighth of a turn about the facing of the plane F, S (`plane`), as a struck hole's oval
-  // is read on the sky (ringWaveForms), and the sheet's rows along its two directions (`sheet`); each laid again
-  // only when its directions or the ring moved, and the table's version moved with them. The sky's rows follow
-  // the camera, which in 3D sways every frame, so they are laid over the samples the frame's sky can read
-  // alone, `first` to `last`, and the range laid for the directions they were laid along (`skyRange`, the first
-  // and the last, none while the first is above the last) widens as the wave goes out. The sheet's are laid
-  // whole: its directions stand while the merged hole rings
-  const skyAsked = new Float64Array(7)
+  // The merger's table (merger_ring.ts): the sheet's rows along its two directions (`sheet`), laid whole and
+  // again only when its directions or the ring moved, the table's version moved with them: the sheet's
+  // directions stand while the merged hole rings
   const sheetAsked = new Float64Array(7)
-  const skyRange = new Int32Array([0, -1])
-  function laySky (from: number, to: number) {
-    planeRows(merged, skyLaid[0], skyLaid[1], skyLaid[2], skyLaid[3], skyLaid[4], skyLaid[5], frame.composite.mergerTable, MERGER_SKY_ROW, from, to)
-  }
-  function layMergerRows (plane: ArrayLike<number>, seen: ArrayLike<number>, sheet: ArrayLike<number>, first: number, last: number) {
-    const composite = frame.composite
-    const nx = plane[1] * plane[5] - plane[2] * plane[4]
-    const ny = plane[2] * plane[3] - plane[0] * plane[5]
-    const nz = plane[0] * plane[4] - plane[1] * plane[3]
-    const cos = Math.SQRT1_2
-    const sin = -Math.SQRT1_2
-    const rAlong = (seen[0] * nx + seen[1] * ny + seen[2] * nz) * (1 - cos)
-    const dAlong = (seen[3] * nx + seen[4] * ny + seen[5] * nz) * (1 - cos)
-    skyAsked[0] = seen[0] * cos + (ny * seen[2] - nz * seen[1]) * sin + nx * rAlong
-    skyAsked[1] = seen[1] * cos + (nz * seen[0] - nx * seen[2]) * sin + ny * rAlong
-    skyAsked[2] = seen[2] * cos + (nx * seen[1] - ny * seen[0]) * sin + nz * rAlong
-    skyAsked[3] = seen[3] * cos + (ny * seen[5] - nz * seen[4]) * sin + nx * dAlong
-    skyAsked[4] = seen[4] * cos + (nz * seen[3] - nx * seen[5]) * sin + ny * dAlong
-    skyAsked[5] = seen[5] * cos + (nx * seen[4] - ny * seen[3]) * sin + nz * dAlong
-    skyAsked[6] = mergerBuilt
+  function layMergerRows (sheet: ArrayLike<number>) {
     for (let part = 0; part < 6; part++) sheetAsked[part] = sheet[part]
     sheetAsked[6] = mergerBuilt
-    let laid = false
-    let skyMoved = false
-    let sheetMoved = false
-    for (let part = 0; part < 7; part++) {
-      if (skyAsked[part] !== skyLaid[part]) skyMoved = true
-      if (sheetAsked[part] !== sheetLaid[part]) sheetMoved = true
-    }
-    if (skyMoved || last < skyRange[0] - 1 || first > skyRange[1] + 1) {
-      // New directions, or a window apart from the range laid: the window alone
-      skyLaid.set(skyAsked)
-      laySky(first, last)
-      skyRange[0] = first
-      skyRange[1] = last
-      laid = first <= last
-    } else {
-      // The same directions: what the window holds past either end of the range laid
-      if (first < skyRange[0]) {
-        laySky(first, skyRange[0] - 1)
-        skyRange[0] = first
-        laid = true
-      }
-      if (last > skyRange[1]) {
-        laySky(skyRange[1] + 1, last)
-        skyRange[1] = last
-        laid = true
-      }
-    }
-    if (sheetMoved) {
-      sheetLaid.set(sheetAsked)
-      planeRows(merged, sheet[0], sheet[1], sheet[2], sheet[3], sheet[4], sheet[5], composite.mergerTable, MERGER_SHEET_ROW)
-      laid = true
-    }
-    if (laid) composite.mergerVersion++
+    let moved = false
+    for (let part = 0; part < 7; part++) if (sheetAsked[part] !== sheetLaid[part]) moved = true
+    if (!moved) return
+    sheetLaid.set(sheetAsked)
+    planeRows(merged, sheet[0], sheet[1], sheet[2], sheet[3], sheet[4], sheet[5], frame.composite.mergerTable, MERGER_SHEET_ROW)
+    frame.composite.mergerVersion++
   }
 
   function readBackground (state: SimulationSettings) {
@@ -1731,7 +1668,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     let centreScale: number
     let holeAway: number
     let companionAway: number
-    let centreAway: number
     {
       // The camera never circles a point nearer than a share of Field Depth (pivot, above), so a black hole
       // at depth 0 still has room around it
@@ -1765,7 +1701,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       look(pairX, pairY, pairZ, pivot, focal)
       centreX = seen.x
       centreY = seen.y
-      centreAway = seen.depth
       centreScale = seen.depth > NEAR_DEPTH ? pivot / seen.depth : 0
       settings.holeX = holeX
       settings.holeY = holeY
@@ -1910,11 +1845,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Two holes at different depths: the nearer one's lens bends the light of the farther, by the share
     // of the way from the camera to the farther that lies behind the nearer (a thin lens's share of what
     // it does to the sky) times Lens Through, and the nearer one's shadow covers the farther one's ring,
-    // wholly once they are Hide Depth times their two radii apart in depth. The waves leave the pair's
-    // centre, and are read through the nearer lens by the share that centre lies behind it, times Wave
-    // Through
-    let waveLensCompanion = 0
-    let waveLensMain = 0
+    // wholly once they are Hide Depth times their two radii apart in depth
     if (companionRadius > 0 && holeAway > NEAR_DEPTH && companionAway > NEAR_DEPTH) {
       const behind = companionAway - holeAway
       const through = state.companionLensDepth
@@ -1922,10 +1853,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.pairLensMain = behind < 0 ? Math.min(-behind / holeAway * through, 1) : 0
       const apart = (horizon + companionRadius) * pivot / settings.focal * state.companionHideDepth
       composite.pairNearer = apart > 0 ? Math.min(Math.max(-behind / apart, -1), 1) : 0
-      const nearest = Math.min(holeAway, companionAway)
-      const waveShare = centreAway > nearest ? Math.min((centreAway - nearest) / centreAway * state.companionWaveLens, 1) : 0
-      waveLensCompanion = behind < 0 ? waveShare : 0
-      waveLensMain = behind > 0 ? waveShare : 0
     }
     // What stands nearer the camera than the nearer black hole is in front of the holes: its light comes
     // straight to the camera, neither bent by the lens nor covered by a shadow, and the renderer draws it
@@ -1968,20 +1895,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.rayReach = state.threeDImageReach
     settings.spinShape = frontAway > 0 && spin > 0 ? 1 : 0
     settings.spinTurn = spinAxis
-    // The plane the waves and the ringing oval lie in, as the camera sees its two directions (right and
-    // down on the picture): the pair's while there is one. A hole alone has no orbit, and its ringing and
-    // a wave it sends alone keep the plane across the line of flight, the one a blast at the hole is seen in
-    const planeTurn = composite.pairPlane
+    // The plane the ringing oval lies in: the pair's while there is one. A hole alone has no orbit, and its
+    // ringing keeps the plane across the line of flight, the one a blast at the hole is seen in
     const inPlane = pair.companion > 0
     if (!inPlane) tiltPlane(state.loneTilt, state.loneNode, lonePlane)
     const ringPlane = inPlane ? pairPlane : lonePlane
-    for (let side = 0; side < 2; side++) {
-      const x = ringPlane[3 * side]
-      const y = ringPlane[3 * side + 1]
-      const z = ringPlane[3 * side + 2]
-      planeTurn[2 * side] = seenTurn[0] * x + seenTurn[1] * y + seenTurn[2] * z
-      planeTurn[2 * side + 1] = seenTurn[3] * x + seenTurn[4] * y + seenTurn[5] * z
-    }
     // A struck hole rings in its five tones about its spin as it now stands (ring_modes.ts): the strike pushes
     // the horizon toward an oval in this plane, long along its first direction, and each tone takes its part.
     // Without spin the oval swings along the plane's first direction and across, as a bell does
@@ -2528,15 +2446,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
     }
     composite.companionEinstein = lensShare * companionRingPx
-    // How far the waves slide the light in front of the holes
+    // How far the matter front slides the light in front of the holes
     composite.frontWaves = state.threeDFrontWaves
     composite.companionLensCore = state.companionLensCore
     composite.companionSpin = companionSpin
     composite.companionSpinAxis = companionSpinAxis
-    composite.pairX = centreX
-    composite.pairY = centreY
-    composite.pairScale = centreScale
-    composite.pairPhase = pair.phase
     composite.pairPitch = pair.omega / world.light
     composite.ring = !state.ringEnabled ? 0 : state.ringBrightness * ringPower
     composite.ringWidth = state.ringWidth
@@ -2769,51 +2683,27 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // flies on ahead of it until its last arm is past the far corner
     const pairWave = pair.wave * pairUnit
     const mergerWave = !ringWave && pairWave > 0 && sinceMerger >= 0 && sinceMerger <= farthest / world.light + mergerEnd(merged) * mergerUnit
-    // Each tone of a struck hole whose wave is out, as the sky's wave reads it in the plane it rings in, and as
-    // the sheet's does along the equator; the wave of the hole two leave from its table, laid on the main thread
-    if (ringWave) {
-      ringWaveForms(
-        struck, ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5],
-        seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], composite.ringWave
-      )
-      ringForms(struck, equator[0], equator[1], equator[2], equator[3], equator[4], equator[5], composite.ringSheet, 0)
-    }
-    if (mergerWave) {
-      // The samples the sky can read this frame: from the time the wave left for the far corner's point, or for
-      // a point the nearer lens reads it from farther still (by its Einstein radius squared over the closest
-      // it bends at, at most: composite_waves.ts), to the time it leaves now, with the sample before and the
-      // two after that the cubic joins
-      const push = Math.max(
-        waveLensMain * 2 * composite.einstein * composite.einstein / Math.max(composite.horizon, 1e-6),
-        waveLensCompanion * composite.companionEinstein * composite.companionEinstein / Math.max(Math.max(state.companionLensCore, 0.001) * composite.companionRadius, 1e-6)
-      ) / Math.max(centreScale, 0.01)
-      const earliest = (sinceMerger - (farthest + push) / world.light) / mergerUnit
-      const latest = sinceMerger / mergerUnit
-      const first = Math.max(Math.floor((earliest - merged.start) / merged.step) - 1, 0)
-      const last = Math.min(Math.floor((latest - merged.start) / merged.step) + 2, MERGER_SAMPLES - 1)
-      layMergerRows(ringPlane, seenTurn, equator, first, last)
-    }
+    // Each tone of a struck hole whose wave is out, as the sheet's wave reads it along the equator; the wave of
+    // the hole two leave from its table, laid on the main thread once a merger
+    if (ringWave) ringForms(struck, equator[0], equator[1], equator[2], equator[3], equator[4], equator[5], composite.ringSheet, 0)
+    if (mergerWave) layMergerRows(equator)
     composite.mergerOn = mergerWave ? 1 : 0
     composite.mergerStart = merged.start * mergerUnit
     composite.mergerStep = merged.step * mergerUnit
-    composite.pairWave = sinceMerger >= 0 && sinceMerger * world.light > farthest + shadowRadius ? 0 : pairWave
+    // A wave's reach on the sheet is its h D / 2 times a shadow radius (waveSheet in space_grid.ts), and its source's
+    // size the farther body's orbit, or the horizon of the hole that rings
+    composite.pairWave = sinceMerger >= 0 && sinceMerger * world.light > farthest + shadowRadius ? 0 : pairWave * shadowRadius
+    composite.pairSource = Math.max(Math.hypot(pair.mainX, pair.mainY), Math.hypot(pair.companionX, pair.companionY)) * pairUnit
     composite.pairFront = mergerWave ? sinceMerger : -1
     composite.pairFrontSoft = state.companionHandover / mergerRing.frequency
     composite.gravityWaveAmplitude = !(ringWave || mergerWave)
       ? 0
-      : mergerWave ? pairWave : state.gravityWaveGain * state.ringdownAmplitude * shadowRadius
+      : (mergerWave ? pairWave : RING_STRAIN * state.ringdownAmplitude * shadowRadius / SHADOW_RADII) * shadowRadius
     composite.gravityWaveTime = mergerWave ? sinceMerger : sinceRing
-    composite.gravityWaveX = centreX
-    composite.gravityWaveY = centreY
-    composite.waveScale = centreScale
-    composite.gravityWaveRadius = shadowRadius
+    composite.gravityWaveRadius = shadowRadius / SHADOW_RADII
     // The merger's wave takes over from the pair's over a quarter of a wobble either side of the merger
     composite.gravityWaveHandover = mergerWave ? 0.25 / mergerRing.frequency : 0
     composite.gravityWaveSpeed = world.light
-    // The waves are read through the nearer hole's lens only while one is on
-    const waveOn = composite.pairWave > 0 || composite.gravityWaveAmplitude > 0
-    composite.waveLensCompanion = waveOn ? waveLensCompanion : 0
-    composite.waveLensMain = waveOn ? waveLensMain : 0
     // Sky Light dims the whole sky together: the stars, the nebula, the cosmic web and the plasma
     composite.backgroundStars = state.skyLight * state.starsBrightness
     composite.starCell = state.starCell

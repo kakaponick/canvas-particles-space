@@ -13,9 +13,9 @@
 // for the horizon and the wave.
 //
 // A term is a tone, w = pitch - i fade, and a complex shape E of the horizon: the oval t seconds after the
-// strike is Re sum E e^{-i w t}, a share of the radius for each unit of Wobble Size. The oval, the sky's wave
-// and the sheet's wave each read the terms along their own two directions (ringShape and shapeForm, ringForms,
-// ringWaveForms), and the shaders sum them by ringTone (RING_GLSL).
+// strike is Re sum E e^{-i w t}, a share of the radius for each unit of Wobble Size. The oval and the sheet's
+// wave each read the terms along their own two directions (ringShape and shapeForm, ringForms), and the shaders
+// sum them by ringTone (RING_GLSL).
 //
 // The shape of each mode is a hole's without spin: a simplification, taken on 09.12.2026 by the operator's
 // standing word (CLAUDE.md, "Working here": a decision is taken as recommended). It holds for the merger's
@@ -44,7 +44,22 @@
 // same solver as a table, and 10 more terms in the oval and both waves, twice and three times the ringing's
 // work a pixel. A merger's ringing (merger_ring.ts) is SEOBNRv5HM's, whose ansatz shapes each mode from the
 // peak to its fundamental tone in place of the overtones, fitted to numerical relativity.
+import { shapeShare } from './merger_ring'
 import { kerrTone } from './ringdown'
+
+// The strain a struck hole sends, h D / 2 at the distance D in Schwarzschild radii, for each unit of its shape
+// as a share of its radius: the one tensor of merger_ring.ts, a shape of the horizon S_lm whose strain modes
+// are H_lm = c_l S_lm (r h / M), so h D / 2 = c_2 S M / 2 = c_2 S r_s / 4.
+// A simplification, taken on 10.12.2026 by the operator's standing word (CLAUDE.md, "Working here": a decision
+// is taken as recommended). What it leaves out: the ringing horizon's true ratio of its shape to the strain far
+// away, which each tone's radial function sets from the horizon to infinity, by the tone, its l and the spin;
+// the one tensor takes the strain's form from the shape and its size as if the two stood at one radius. Where
+// it stops holding: at every Wobble Size and spin its size is a stand-in, right in its order (h D / M of the
+// order of the shape's share) and not in its digits, and least so for a fast spin, whose tones' radial
+// functions part most from a still hole's. What nature's law would cost: each tone's radial function solved
+// ahead into a table over the spin (Leaver's series, F14 of docs/physics_plan.md), and nothing a frame:
+// the table is read once when the hole is struck
+export const RING_STRAIN = shapeShare(2) / 4
 
 // The terms a strike rings in: l = 2, m = 2, 1, 0, -1 and -2 about the spin
 export const RING_TONES = 5
@@ -280,48 +295,6 @@ export function ringForms (
       out[at + 2 + part] = between(ring.shape, from, ax, ay, az, ax, ay, az)
       out[at + 4 + part] = 2 * between(ring.shape, from, ax, ay, az, bx, by, bz)
       out[at + 6 + part] = between(ring.shape, from, bx, by, bz, bx, by, bz)
-    }
-  }
-}
-
-/**
- * Each term as the sky's wave reads it (WAVES_MAIN in composite_waves.ts), into `out`, RING_TERM_FLOATS a term:
- * the shape turned an eighth of a turn about the facing of the plane F, S (the strike's, or the orbit's of the
- * pair a merged hole was), F toward S, read along the picture's
- * right and down (`right`, `down`: the scene's directions whose parts are those of the picture, seenTurn's
- * first two rows), and the slide across a direction n of the picture it makes, -(2 t.E.t + n.E.n) for t = (-n.y,
- * n.x): the forms of -(M_xx + 2 M_yy) n.x^2 + 2 M_xy n.x n.y - (2 M_xx + M_yy) n.y^2.
- */
-export function ringWaveForms (
-  ring: Ring, fx: number, fy: number, fz: number, sx: number, sy: number, sz: number,
-  rx: number, ry: number, rz: number, dx: number, dy: number, dz: number, out: Float32Array
-) {
-  // Turning the shape an eighth of a turn about N = F x S reads it along the directions turned back as far
-  const nx = fy * sz - fz * sy
-  const ny = fz * sx - fx * sz
-  const nz = fx * sy - fy * sx
-  const cos = Math.SQRT1_2
-  const sin = -Math.SQRT1_2
-  const rAlong = (rx * nx + ry * ny + rz * nz) * (1 - cos)
-  const dAlong = (dx * nx + dy * ny + dz * nz) * (1 - cos)
-  const ux = rx * cos + (ny * rz - nz * ry) * sin + nx * rAlong
-  const uy = ry * cos + (nz * rx - nx * rz) * sin + ny * rAlong
-  const uz = rz * cos + (nx * ry - ny * rx) * sin + nz * rAlong
-  const vx = dx * cos + (ny * dz - nz * dy) * sin + nx * dAlong
-  const vy = dy * cos + (nz * dx - nx * dz) * sin + ny * dAlong
-  const vz = dz * cos + (nx * dy - ny * dx) * sin + nz * dAlong
-  for (let term = 0; term < RING_TONES; term++) {
-    const at = term * RING_TERM_FLOATS
-    out[at] = ring.pitch[term]
-    out[at + 1] = ring.fade[term]
-    for (let part = 0; part < 2; part++) {
-      const from = term * 12 + 6 * part
-      const xx = between(ring.shape, from, ux, uy, uz, ux, uy, uz)
-      const xy = between(ring.shape, from, ux, uy, uz, vx, vy, vz)
-      const yy = between(ring.shape, from, vx, vy, vz, vx, vy, vz)
-      out[at + 2 + part] = -(xx + 2 * yy)
-      out[at + 4 + part] = 2 * xy
-      out[at + 6 + part] = -(2 * xx + yy)
     }
   }
 }

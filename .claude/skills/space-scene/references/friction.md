@@ -538,6 +538,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A package's number taken by another agent the same hour (2026-12-10)
+- Wanted / got: F6 entered the package that replaces its stand-in as F13 of `docs/physics_plan.md`, the next
+  free number in its worktree; master had given F13 to the dust of a blast between two holes an hour
+  before (F11's agent), so the rebase left two rows of F13.
+- Cause: a package is named by the next free number of the checkout it is written in, and several agents
+  write packages of one file at once; nothing checks the numbers of the plan's rows.
+- Now: name a new package after `git fetch`, against master's plan (`git show master:docs/physics_plan.md`),
+  and look again after the rebase. Still missing: a check, in `pnpm lint`, that no number of **Order** stands
+  twice and each has its section.
+- Where: `docs/physics_plan.md`, **Order**; `docs/physics_plan/*.md`.
+
 ### Two mirrors the model of the card held and the card did not (2026-12-10)
 - Wanted / got: `lab.mjs mirrors` on the RTX 3070 failed `traceSweep` (0.0295 rad at a ray just outside
   the shadow from 100 000 r_s) and `neutronSeen` (0.0129 at 0.9997 of the star's rim), both of which

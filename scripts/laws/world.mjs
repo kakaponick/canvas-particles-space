@@ -14,7 +14,9 @@ export default function world ({ law }, m) {
   // 3D off holds the camera still, so what turns between two frames is the scene's own
   const STILL = { threeD: false }
   // A hole struck a second ago that rings and sends its wave, and a supernova half a second after it went off
-  const STRUCK = { ringing: 1, ringdownAmplitude: 0.12, gravityWaveGain: 14 }
+  const STRUCK = { ringing: 1, ringdownAmplitude: 0.12 }
+  // 3D off holds the camera at rest, which sees the blast's place, the pair's centre, at the scale of the pivot
+  const SCALE = 1
   const BLAST = 0.5
   const FRAMES = [[1920, 1080], [1024, 768], [1080, 1080], [2560, 1080]]
 
@@ -38,9 +40,9 @@ export default function world ({ law }, m) {
         }
         // The front's radius at the blast's depth over its scale on the screen there, in seconds of the world's light
         t.within(`${shape}, Light Crossing ${crossing}: the light front's run ${BLAST} s after the blast, seconds of light`,
-          composite.lightRadius / composite.waveScale / light, BLAST / crossing, 1e-9)
+          composite.lightRadius / SCALE / light, BLAST / crossing, 1e-9)
         t.within(`${shape}, Light Crossing ${crossing}: the light front's speed the dust's echo is timed by, of the world's light`,
-          composite.lightSpeed / composite.waveScale / light, 1 / crossing, 1e-9)
+          composite.lightSpeed / SCALE / light, 1 / crossing, 1e-9)
         t.within(`${shape}, Light Crossing ${crossing}: the ringing hole's wave, of the world's light`, composite.gravityWaveSpeed / light, 1, 1e-12)
       }
     }
@@ -111,7 +113,7 @@ export default function world ({ law }, m) {
       const { frame, measured } = frameAt({ ...STRUCK, blast: BLAST, gridSheet: 1, gridFrontPhotons: 1, gridWellWidth: 1 }, width, height)
       const { composite } = frame
       const { shadow, light } = measured.world
-      const front = RADII * shadow / (composite.lightSpeed / composite.waveScale)
+      const front = RADII * shadow / (composite.lightSpeed / SCALE)
       const wave = RADII * shadow / composite.gravityWaveSpeed
       // Front Run at pace 1 runs the world's light over the throat, the shadow at Well Width 1, a second
       const photon = RADII / photonRadii * RADII * shadow / light

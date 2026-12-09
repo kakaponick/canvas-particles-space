@@ -84,7 +84,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | Capture | `horizonScale` 1: the horizon's own sphere (held at 1.05 Schwarzschild radii, where matter has faded from sight) | |
 | The lens | every pixel's ray followed round the hole, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
-| A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, as Default has it); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
+| A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, as Default has it); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
 | Curved space | the sheet's well as the curving of space itself, Flamm's paraboloid: `gridWellShape` 1, `gridDepth` 1, `gridWellWidth` 1, its height at the sheet's edge taken off; the shape of the grid's pull | the well as the slowing of time (`gridWellShape` 0), which nature gives no depth: 2.5 radii at the shadow's edge for each `gridDepth`, the scene's unit; the grid's pull's size (`gridSkyPull`), a diagram's |
 | The path of light on the sheet | `lightPath`'s ray at `lightPathStrength` 1, its delay against `lightPathStraight` | the scale it bends in (`gridWellWidth` widens the well and its field with it), a stronger field (`lightPathStrength` above 1) |
 | The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
@@ -1233,9 +1233,9 @@ above 0, since the debris is particles of the field.
 
 ## 8. A second black hole and its waves
 
-Gate: `companionSize` above 0, with a main hole. Its waves need `companionWaves` above 0 and something to
-stretch: the sheet (`gridSheet`, with `gridWaveLift` above 0), `gridSky`, the stars or the nebula; the
-particles alone barely show them. The plane's precession needs a spin on either hole and
+Gate: `companionSize` above 0, with a main hole. Its waves need `companionWaves` above 0 and the sheet to
+draw them (`gridSheet`, with `gridWaveLift` above 0): a wave moves no picture across its way, so the sky,
+the stars, the nebula, `gridSky` and the particles do not show it. The plane's precession needs a spin on either hole and
 `companionPrecession` above 0.
 
 | What | Keys |
@@ -1252,7 +1252,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
 | How fast the spins and the orbit turn each other, × the real precession | `companionPrecession` |
 | Its ring: lit by what falls in, × the main ring's feed; its Doppler sides, × the main ring's | `companionRingFeed`, `companionRingSides` |
 | Its lens: the core it softens inside, in its shadow's radii | `companionLensCore` |
-| Two at different depths: the farther seen through the nearer's lens, and the waves, × a thin lens's share; the depth gap at which a shadow hides the other's ring, × their radii | `companionLensDepth`, `companionWaveLens`, `companionHideDepth` |
+| Two at different depths: the farther seen through the nearer's lens, × a thin lens's share; the depth gap at which a shadow hides the other's ring, × their radii | `companionLensDepth`, `companionHideDepth` |
 
 | The plane a hole alone rings in: its tilt, and the side it tips away | `loneTilt`, `loneNode` |
 
@@ -1298,23 +1298,26 @@ particles alone barely show them. The plane's precession needs a spin on either 
   against the way the pair turned (a heavy hole spinning against the orbit, a light one falling in) rings
   mostly in its lower m = -2 tone. `companionHandover` low leaves a seam between the spiral wave and the
   ringing, high a long blend.
-- Merger strengths: `companionWaves` alone sets the wave, the spiral rising to its peak at the merger and
-  the ringing after it at the same strength. 1 is nature's size, too small to see in most frames; on
-  the sheet `companionWaves` 4.3, the default, sways it through a merger of equal holes and 13 folds it into steep spiral
-  arms. The wave grows with the second hole's mass, as Size over the gap. A value copied from a clip of
-  `films/` (3 in `films/fourth_dimension/clips/03_ripple.js`, 6 in
+- Merger strengths: `companionWaves` sets the strain, the spiral rising to its peak at the merger and
+  the ringing after it at the same strength, and `gridWaveLift` how high the sheet draws it. 1 is nature's
+  strain, too small to see in most frames; on the sheet `companionWaves` 4.3, the default, sways it through
+  a merger of equal holes. Its top, 13.5, is a strain of 1 at the shadow's edge of two equal holes touching,
+  where the formula's weak wave ends: a steeper ripple is `gridWaveLift` higher. The wave grows with the
+  second hole's mass, as Size over the gap; inside the pair's orbit it is the one at the orbit. A value
+  copied from a clip of `films/` (3 in `films/fourth_dimension/clips/03_ripple.js`, 6 in
   `films/fourth_dimension_pop/clips/08_ripple.js`) is of the scale whose 1 was 0.16 radii as equal
-  holes touch: multiply it by 8.64 / (1 + `companionSize`). `gravityWaveGain` shapes only the wave of a lone hole's ringdown (section 14).
+  holes touch: multiply it by 8.64 / (1 + `companionSize`), and past 13.5 raise `gridWaveLift` by what
+  is left over. A lone hole's ringdown sends a strain its Wobble Size sets (section 14).
 - A ripple that reads all through a merger: the wave grows as the pair closes, weak while they are far
-  apart and steep at the merger, so move both strengths against the approach: `companionWaves` 14.4 and
-  `gridWaveLift` 30 while `companionDistance` leaves 6, down to 7.7 and 11 as it reaches 0 (`companionSize` 0.8). Held high to
+  apart and steep at the merger, so move both strengths against the approach: `companionWaves` 13.5 and
+  `gridWaveLift` 32 while `companionDistance` leaves 6, down to 7.7 and 11 as it reaches 0 (`companionSize` 0.8). Held high to
   the end, the sheet round the merger breaks into spikes. Frame it wide and plain: `blackHoleSize` 3.5,
   square cells (`gridCell` 3, `gridRings` 0), `gridTilt` 60, no particles
   (`films/fourth_dimension/clips/03_ripple.js`).
 - Crests seen while the pair still circles far apart: the crest's spacing follows the orbit's pace, so a
   slow pair sends long, low crests no lift raises without folding the wells first. A pair 4 radii apart on
-  wells 1.5 deep, `companionSpeed` 3 and `gridCell` 3 at `gridTilt` 66, `companionSize` 0.8, `companionWaves` 28.8 and
-  `gridWaveLift` 3.5, the clearing 1.6 out to 4.2, ripples the whole sheet; on cells of 2 with the orbit at
+  wells 1.5 deep, `companionSpeed` 3 and `gridCell` 3 at `gridTilt` 66, `companionSize` 0.8, `companionWaves` 13.5 and
+  `gridWaveLift` 7.5, the clearing 1.6 out to 4.2, ripples the whole sheet; on cells of 2 with the orbit at
   2 the same lift showed nothing away from the pair, a wider pair (5.5 or 6) at lift 5 folded white
   creases between the holes, and a lower camera (74 or 76) did not bring the crests out (shot "small" of
   `films/fourth_dimension_pop/clips/08_ripple.js`). Close the clearing to 1.04 while the pair closes, over the
@@ -1322,10 +1325,11 @@ particles alone barely show them. The plane's precession needs a spin on either 
 - A wave comes from something that moved: run `ringing` (section 14) where a pair has just merged or
   a hole has just formed, and let a ripple in a film come from a pair closing in, ending in the ringing of
   their merger.
-- A wave stretches the picture across its path, never along it, and weakens as 1 over the distance. The
-  waves and the merged hole's oval lie in the pair's plane, and the camera sees the slice through the pair
-  that faces it: from above the orbit a two-armed spiral, from its side rings, twice as strong along the
-  orbit's axis, round a shadow that swells and shrinks along that plane.
+- A wave moves no picture: light that crosses it on its way past the pair is not bent by it at the order of
+  its strain, and what bends that light in time is the pair's own near field, the two holes' lenses. The
+  sheet draws the wave's transverse strain as height, weakening as 1 over the distance from the pair and
+  the one at the pair's orbit inside it: along the sheet a two-armed spiral round wells that turn, and the
+  merged hole's oval in the pair's plane on the shadow.
 - The pair's plane: `companionTilt` 0 is the plane across the line of flight, which the camera at rest looks
   straight at; 90 stands it edge-on, so the two pass in front of each other at every half turn;
   `companionNode` picks the side that tips away (0 the top: at 90 the orbit is a horizontal line). With a
@@ -1335,8 +1339,8 @@ particles alone barely show them. The plane's precession needs a spin on either 
   ringing in the orbit's plane sets these two to the pair's tilt and node.
 - The two holes stand at their own depths, so seen along the orbit's plane one passes in front of the
   other: the nearer one's lens bends the farther, which is seen pushed out round it, and its shadow hides
-  the farther ring behind it. `companionLensDepth` and `companionWaveLens` are small at 1 unless the orbit
-  stands deep; 5 to 20 pushes the farther hole, its ring and the waves out round the nearer.
+  the farther ring behind it. `companionLensDepth` is small at 1 unless the orbit stands deep; 5 to 20
+  pushes the farther hole and its ring out round the nearer.
   `companionHideDepth` low covers the farther ring as soon as one hole is ahead, high lets both rings show.
 - With 3D off the camera at rest sees the orbit in perspective, as 3D straight on does: the nearer hole
   larger and farther from the centre.
@@ -1563,9 +1567,11 @@ straight-on (section 11).
 - `gridLine` is the width where the camera looks; nearer lines widen up to `gridLineNear` times. The lines
   clear round each hole between `gridClearing` and `gridClearingEdge`; both at 0 let the sheet cross the
   shadow. In 3D a piece nearer the camera than the holes passes in front of them, uncleared.
-- `gridWaveLift` scales every wave on the sheet at once (`companionWaves`, `gravityWaveGain`) and leaves
-  the sky alone: 0 keeps the sheet still under a rippling sky, high values raise
-  steep hills of a merger (merger strengths: section 8).
+- `gridWaveLift` scales every wave on the sheet at once, a pair's (`companionWaves`) and a struck hole's
+  (`ringdownAmplitude`): the sheet stands it times h R / 2 off itself, a diagram's height. A struck hole's
+  wave is small, a strain a quarter of its Wobble Size at the shadow's edge, and shows only high on it
+  (`gridWaveLift` 60 and up); a pair's reads at `gridWaveLift` 4, the default, and high values raise steep
+  hills of a merger (merger strengths: section 8).
 - `gridWaveOrbit` matters while a pair's orbit is tilted to the sheet: at 0 the spiral follows the two
   wells as they land on the sheet and stalls where the orbit is seen edge-on; at 1 it turns at the pair's
   own even pace.
@@ -2264,14 +2270,14 @@ every part a track, and a tested start for any of them.
 
 Gate: `ringing` above 0, the Ringdown Clock: seconds since the horizon was struck (0 is a quiet hole), and
 a shadow to wobble (`blackHoleSize` and `blackHoleFormed` above 0). `ringdownAmplitude` above 0 for the
-wobble and the wave it carries, `gravityWaveGain` above 0 for the wave in the sky, a lit ring for
+wobble and the wave it carries, which the sheet draws (`gridSheet`, `gridWaveLift`), a lit ring for
 `ringFlicker`. A said look: one still with `ringing` set.
 
 | What it changes | Keys |
 |---|---|
 | The clock | `ringing` |
 | The wobble: how far the shadow squashes, its pitch and its length × the hole's own | `ringdownAmplitude`, `ringdownPitch`, `ringdownLength` |
-| How much the photon ring flickers with it, and how far the wave stretches the sky | `ringFlicker`, `gravityWaveGain` |
+| How much the photon ring flickers with it | `ringFlicker` |
 
 - The clock is a track like the blast's (`ringing` from 0 to 12 over 12 seconds, linear); in a script the word
   `ringdown` writes it. The wave leaves the hole when the clock starts and crosses the frame at the

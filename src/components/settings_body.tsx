@@ -457,7 +457,6 @@ function SettingsBody () {
             <SettingsGroup label="Depth">
               <SettingSlider field="companionLensDepth" />
               <SettingSlider field="companionHideDepth" />
-              <SettingSlider field="companionWaveLens" />
               <SettingSlider field="threeDFrontReach" />
               <SettingSlider field="threeDFrontReachBare" />
             </SettingsGroup>
@@ -754,13 +753,12 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="ringdown">
-          {/* Its clock, the wobble's size, pitch and length, the ring's flicker and the wave it sends out */}
+          {/* Its clock, the wobble's size, pitch and length and the ring's flicker */}
           <SettingSlider field="ringing" />
           <SettingSlider field="ringdownAmplitude" />
           <SettingSlider field="ringdownPitch" />
           <SettingSlider field="ringdownLength" />
           <SettingSlider field="ringFlicker" />
-          <SettingSlider field="gravityWaveGain" />
         </SettingsSection>
 
         <SettingsSection id="title">

@@ -515,9 +515,9 @@ Clocks:
   backwards, a hold key back to 0 ends it. A preview's still at any second shows that second's frame.
 - Give a clock the seconds its light lasts (about 25 for a blast at the defaults, the wave's crossing for
   a ringdown): stopped sooner it stands where it stopped, a faint glow or an oval held still.
-- What a clock shows is its settings (knobs.md): a stronger wave is `gravityWaveGain` and
-  `ringdownAmplitude`, a part left out is its strength at 0. A wave shows on the sheet and the lensed
-  grid; the particles alone barely show it.
+- What a clock shows is its settings (knobs.md): a stronger wave is `ringdownAmplitude`, a part left out
+  is its strength at 0. A wave shows on the sheet alone (`gridWaveLift`): it moves no picture across its
+  way, so the sky, the lensed grid and the particles do not show it.
 - A blast and a ringdown happen at the black hole, wherever tracks have moved it.
 - Two things at once are two tracks; the same clock cannot run twice at once, so a second blast starts
   where the first has ended or been set back to 0.

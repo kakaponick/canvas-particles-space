@@ -54,8 +54,8 @@ node scripts/bench.mjs page --against HEAD
 The page opens on its own, no click needed. A star brightens and explodes: its light races outward at
 the on-screen speed of light, visible only where it strikes dust, which keeps glowing for a moment
 (a light echo). The ejected matter follows more slowly and becomes the particle field. The core's light
-reddens away as it collapses, a black hole forms, rings down and sends out a gravitational wave that
-ripples the background stars, swallows the title and then drifts to your cursor. The whole opening takes
+reddens away as it collapses, a black hole forms and rings down, its shadow wobbling as its horizon does, and
+it swallows the title and then drifts to your cursor. The whole opening takes
 about 6 seconds. With the system "reduce motion" setting the explosion, fronts and wobble are skipped and
 the scene fades in.
 
@@ -301,7 +301,7 @@ src/
 │   ├── camera_pose.ts           # The 3D camera: where it stands and looks
 │   ├── particle_renderer.ts     # WebGL passes: trails, particles, orbits, composite, space sheet
 │   ├── webgl_shaders.ts         # The door to the GLSL sources and to gl_program.ts, the making of a program
-│   ├── composite_shader.ts      # The composite pass, joined from composite_sky, _grid, _lens, _bodies, _waves, _show, _film
+│   ├── composite_shader.ts      # The composite pass, joined from composite_sky, _grid, _lens, _bodies, _show, _film
 │   ├── stroke_shaders.ts        # The trails' fade and a particle's stroke; line_shaders.ts the traces, the lattice, the flows
 │   ├── sheet_glsl.ts            # The space sheet's shared GLSL; grid_shaders.ts its lines; behind_glsl.ts the sides of the holes
 │   ├── finish_shaders.ts        # The bloom and the finish

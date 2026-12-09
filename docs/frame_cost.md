@@ -2041,3 +2041,49 @@ D3D11), master (`b1bb62e8`) and this change named twice each in one turn, at 192
 ```
 node scripts/bench.mjs passes <b1bb62e8> <this> <b1bb62e8> <this> --set '{}' --set '{"companionSize":0.25}'
 ```
+
+## A wave moves no picture (F6, 2026-12-10)
+
+The composite has no wave block: a gravitational wave slides no pixel, so the five tones a struck hole's
+wave summed a pixel and the merger table's twelve reads and cubic are gone from it, and the main thread lays
+no sky rows of the merger's table (the eighth-turned rows that followed a swaying camera every frame). The
+sheet's wave is 1 / r beyond its source's size and the one at its edge inside it, where it was the square of
+the distance: one `max` in place of a branch. The card was the RTX 3070 (ANGLE on D3D11), its clock read by
+`bench.mjs passes` at 1920×1080, master (`4653ea9c`) and this change named twice each in one turn, in the
+default scene (a), a merger's wave out (b: Size 0.8 one from the start, Orbit Speed 0.05, Sheet 1, Wave Lift
+12, timed 6 to 11 s after it) and a struck hole's (c: Ringdown Clock held at 0.5 s, Sheet 1, Wave Lift 12).
+Microseconds a frame:
+
+| Scene | The composite, master → this | The sheet, master → this |
+|---|---|---|
+| (a) the defaults | 394.5, 362.1 → 370.7, 352.2 | (off) |
+| (b) a merger's wave out | 868.1, 883.4 → 853.6, 833.1 | 37.9, 38.1 → 38.1, 38.0 |
+| (c) a struck hole's wave out | 428.7, 406.2 → 358.4, 354.7 | 37.3, 37.3 → 38.3, 38.4 |
+
+- **A struck hole's wave out**: the composite 61 µs a frame cheaper by the means (417.5 → 356.6), its five
+  tones a pixel gone; it now reads as the defaults do.
+- **A merger's wave out**: 32 µs cheaper (875.8 → 843.4), the table's reads a pixel; the rest of that scene's
+  composite is the merged hole's lens and oval, which stay.
+- **Without a wave** nothing is to move: master's runs read 362 and 395, this build's 352 and 371, within
+  master's own spread.
+- **The sheet** draws in the same time, 38 µs a frame either way; with a struck hole's wave 1 µs over master's
+  in both runs.
+
+The main thread's `advance` on the laws' stand-in, `bench.mjs advance` with the two trees in turn (frames 2 to
+600, 9 rounds a run, beside another agent's shader builds), microseconds a frame, master's runs → this
+build's:
+
+| Scene | `advance` |
+|---|---|
+| (a) the defaults | 83.9, 81.2, 49.4 → 80.6, 45.6, 53.0 |
+| a merger's wave out in 3D as the camera sways, Orbit Speed 0.15, Sheet 1 | 324.6, 403.2, 382.0 → 287.7, 260.3, 273.7 |
+| (c) a struck hole's wave out | 86.1, 63.6, 60.8 → 47.3, 66.3, 52.6 |
+
+- **A merger's wave as the camera sways**: 0.716 of master's by the medians, 108 µs a frame, the ranges
+  apart: the sky's rows no longer laid over the samples a frame can read.
+- The defaults and a struck hole's wave overlap: within the busy machine's noise.
+
+```
+node scripts/bench.mjs passes <4653ea9c> <this> <4653ea9c> <this> --set '{}' --set '{"companionSize":0.8,"companionDistance":0,"companionSpeed":0.05,"gridSheet":1,"gridWaveLift":12}' --set '{"ringing":0.5,"gridSheet":1,"gridWaveLift":12}'
+node scripts/bench.mjs advance <4653ea9c> <this> --set '{}' --set '{"threeD":true,"companionSize":0.8,"companionDistance":0,"companionSpeed":0.15,"gridSheet":1,"gridWaveLift":12}' --set '{"ringing":0.5,"gridSheet":1,"gridWaveLift":12}' --frames 2-600
+```

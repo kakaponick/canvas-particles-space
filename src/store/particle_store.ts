@@ -596,7 +596,6 @@ export interface ParticleState extends FlowState {
   // multiple of the sum of their radii
   companionLensDepth: number
   companionHideDepth: number
-  companionWaveLens: number
   // The plane a hole alone rings in, as the pair's tilt and the side it tips away
   loneTilt: number
   loneNode: number
@@ -741,7 +740,6 @@ export interface ParticleState extends FlowState {
   ringdownPitch: number
   ringdownLength: number
   ringFlicker: number
-  gravityWaveGain: number
   titleText: string
   titleFont: number
   titleUppercase: number
@@ -1288,7 +1286,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   companionLensCore: 0.5,
   companionLensDepth: 1,
   companionHideDepth: 1,
-  companionWaveLens: 1,
   loneTilt: 0,
   loneNode: 0,
   orbitCount: 0,
@@ -1397,7 +1394,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   ringdownPitch: 0.28,
   ringdownLength: 5.1,
   ringFlicker: 2,
-  gravityWaveGain: 5.5,
   titleText: 'Experience\nthe speed of light',
   titleFont: 0,
   titleUppercase: 1,

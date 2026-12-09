@@ -20,7 +20,8 @@
 import { cameraTurn, turnOnto } from './camera_pose'
 import { createSceneColor, type SceneColor } from './scene_color'
 import { SHEET_RING_ROWS, SHEET_ROWS } from './sheet_glsl'
-import { RING_TERM_FLOATS, RING_TONES } from './ring_modes'
+import { MERGER_SAMPLES, MERGER_SHEET_ROW, mergerSum } from './merger_ring'
+import { RING_TERM_FLOATS, RING_TONES, ringTone } from './ring_modes'
 import { SHADOW_RADII } from './units'
 
 // The well of slowed time's depth at the shadow's edge at Well Depth 1, in the hole's radii. Nature gives
@@ -567,7 +568,9 @@ function mix (a: number, b: number, share: number) {
   return a + (b - a) * share
 }
 
-// The waves the composite pass slides the sky by, as the scene hands them over (CompositeSettings)
+// The waves the sheet draws, as the scene hands them over (CompositeSettings): each one's reach is its strain's
+// h D / 2 times a shadow radius (the depth at the distance D times D, Wave Lift aside), its source's size and
+// its timing
 export interface SheetWaveSource {
   gravityWaveAmplitude: number
   gravityWaveTime: number
@@ -575,6 +578,7 @@ export interface SheetWaveSource {
   gravityWaveSpeed: number
   gravityWaveHandover: number
   pairWave: number
+  pairSource: number
   pairPitch: number
   pairFront: number
   pairFrontSoft: number
@@ -588,9 +592,9 @@ export interface SheetWaveSource {
 }
 
 /**
- * Sets the sheet's waves for this frame from the sky's (`waves`), each lifted `waveLift` times as high: the
- * wave of a ringing hole, and the pair's spiral wave while there is a second well. Once a frame, after the
- * sheet is placed; the grid program, the field's step and the flows all read them (SHEET_GLSL)
+ * Sets the sheet's waves for this frame from `waves`, each lifted `waveLift` times as high: the wave of a
+ * ringing hole, and the pair's spiral wave while there is a second well. Once a frame, after the sheet is
+ * placed; the grid program, the field's step and the flows all read them (SHEET_GLSL)
  */
 export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
   const wave = grid.wave
@@ -599,6 +603,7 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
     wave[0] = waves.gravityWaveAmplitude * grid.waveLift
     wave[1] = waves.gravityWaveTime
     wave[2] = waves.gravityWaveHandover
+    // The source's size: a floor of a pixel against a division by nothing
     wave[4] = Math.max(waves.gravityWaveRadius, 1)
     wave[5] = Math.max(waves.gravityWaveSpeed, 1)
     // The ringing hole's terms, worked out along the sheet's two directions, or the merger's table, whose
@@ -615,13 +620,74 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
     wave[8] = waves.pairWave * grid.waveLift
     wave[9] = grid.pairPhase
     wave[10] = grid.pairTurn * waves.pairPitch
-    wave[11] = Math.max(waves.gravityWaveRadius, 1)
+    wave[11] = Math.max(waves.pairSource, 1)
     wave[12] = grid.pairX
     wave[13] = grid.pairY
     wave[16] = waves.pairFront
     wave[17] = Math.max(waves.gravityWaveSpeed, 1)
     wave[18] = Math.max(waves.pairFrontSoft, 0.001)
   }
+}
+
+// Catmull-Rom's four samples of the merger's table, as mergerWave() reads them
+const mergerFour = new Float64Array(44)
+
+/**
+ * sheetWave() of SHEET_GLSL: how far the waves of `grid` lift the sheet at a place of its plane, `alongX`,
+ * `alongY` from the main hole in the plane's units, the merger's wave read from `table` (the table the
+ * renderer sends, MERGER_ROWS rows of MERGER_SAMPLES texels)
+ */
+export function sheetWaveAt (grid: GridSettings, alongX: number, alongY: number, table: ArrayLike<number>) {
+  const wave = grid.wave
+  let depth = 0
+  if (wave[8] > 0) {
+    const x = alongX - wave[12]
+    const y = alongY - wave[13]
+    const pairDist = Math.hypot(x, y)
+    const away = Math.max(pairDist, wave[11])
+    const turn = 2 * (wave[10] * away - wave[9])
+    let height = wave[8] / away
+    if (wave[16] >= 0) height *= smoothstep(-wave[18], wave[18], away / wave[17] - wave[16])
+    depth += height * ((x * x - y * y) * Math.cos(turn) - 2 * x * y * Math.sin(turn)) / Math.max(pairDist * pairDist, 0.0001)
+  }
+  if (wave[0] > 0) {
+    const r = Math.hypot(alongX, alongY)
+    const away = Math.max(r, wave[4])
+    const emitted = wave[1] - away / wave[5]
+    const handover = wave[2]
+    if (emitted > -handover) {
+      const nx = alongX / Math.max(r, 0.0001)
+      const ny = alongY / Math.max(r, 0.0001)
+      let along = 0
+      if (wave[SHEET_MERGER_AT + 2] > 0) {
+        const at = (emitted - wave[SHEET_MERGER_AT]) / wave[SHEET_MERGER_AT + 1]
+        if (at >= 1 && at <= MERGER_SAMPLES - 2) {
+          const first = Math.floor(at)
+          const rowFloats = MERGER_SAMPLES * 4
+          for (let sample = 0; sample < 4; sample++) {
+            for (let part = 0; part < 11; part++) {
+              mergerFour[sample * 11 + part] = table[(MERGER_SHEET_ROW + (part >> 2)) * rowFloats + (first - 1 + sample) * 4 + (part & 3)]
+            }
+          }
+          along = mergerSum(mergerFour, at - first, nx, ny)
+        }
+      } else {
+        for (let term = 0; term < RING_TONES; term++) {
+          const of = SHEET_RING_AT + term * RING_TERM_FLOATS
+          along += ringTone(wave[of], wave[of + 1], wave[of + 2], wave[of + 3], wave[of + 4], wave[of + 5], wave[of + 6], wave[of + 7], nx, ny, emitted)
+        }
+      }
+      if (handover > 0) along *= smoothstep(-handover, handover, emitted)
+      depth += wave[0] / away * along
+    }
+  }
+  return depth
+}
+
+// GLSL's smoothstep
+function smoothstep (from: number, to: number, x: number) {
+  const t = Math.min(Math.max((x - from) / (to - from), 0), 1)
+  return t * t * (3 - 2 * t)
 }
 
 // The uniforms SHEET_GLSL reads, the rows of its table (SHEET_ROWS in sheet_glsl.ts), by their names without

@@ -218,9 +218,11 @@ export default function pair ({ law }, m) {
     // The horizon's shape on the picture is its mean and h_1 to h_5 (re, im): the odd ones are h_1, h_3, h_5
     const odd = shape => Math.max(...[1, 2, 5, 6, 9, 10].map(at => Math.abs(shape[at])))
     for (const [way, settings] of [['along', ALONG], ['across', ACROSS]]) {
-      const met = frameOf(m, settings, { frames: 1 }).composite
+      const meeting = sceneOf(m, settings)
+      meeting.scene.advance(1, 1 / 60, meeting.input)
+      const met = meeting.scene.frame.composite
       const after = frameOf(m, settings, { frames: 1 + AFTER }).composite
-      const { left, ring, chi } = leftRing(m, SPINS[way], met.pairPhase)
+      const { left, ring, chi } = leftRing(m, SPINS[way], meeting.scene.measure().pair.phase)
       const lean = Math.acos(left.spinZ) * 180 / Math.PI
       const most = defaults.ringdownAmplitude * defaults.companionOval * peakStrain(1, chi, chi) / peakStrain(1, 0, 0)
       t.within(`spins ${way}: an M of the pair in seconds, as the composite steps through the table`, after.mergerStep / ring.step, MERGED_UNIT, 1e-12)
@@ -251,7 +253,7 @@ export default function pair ({ law }, m) {
     }
   })
 
-  law('The pair\'s spiral wave trails the pair on the sheet as on the sky: a crest farther out stands where the line between the two stood when it left, behind it as the pair turns', t => {
+  law('The pair\'s spiral wave trails the pair on the sheet: a crest farther out stands where the line between the two stood when it left, behind it as the pair turns', t => {
     for (const [name, settings] of [
       ['straight on', { companionSize: 0.5, companionDistance: 8 }],
       ['turning the other way', { companionSize: 0.5, companionDistance: 8, companionSpeed: -1 }],
@@ -261,13 +263,11 @@ export default function pair ({ law }, m) {
       const on = { fieldEnabled: false, cameraFloat: 0, gridSheet: 1, ...settings }
       const before = frameOf(m, on, { frames: 20 })
       const now = frameOf(m, on, { frames: 21 })
-      // The angle each draws the pair at, and the way it runs from one frame to the next; a crest at the distance
-      // d from the middle stands at that angle less the pitch times d (sheetWave, composite_waves.ts)
+      // The angle the sheet draws the pair at, and the way it runs from one frame to the next; a crest at the
+      // distance d from the middle stands at that angle less the pitch times d (sheetWave in sheet_glsl.ts)
       const runs = (a, b) => Math.sign(Math.atan2(Math.sin(b - a), Math.cos(b - a)))
       const sheetRuns = runs(before.grid.wave[9], now.grid.wave[9])
-      const skyRuns = runs(before.composite.pairPhase, now.composite.pairPhase)
       t.is(`${name}: on the sheet the crest farther out stands back against the way the pair runs`, Math.sign(now.grid.wave[10]), sheetRuns)
-      t.is('on the sky', Math.sign(now.composite.pairPitch), skyRuns)
     }
   })
 
@@ -387,7 +387,7 @@ export default function pair ({ law }, m) {
     }
   })
 
-  law('Through advance the hole two leave flies at the fit\'s kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre the waves leave from and the hole on the screen with it', t => {
+  law('Through advance the hole two leave flies at the fit\'s kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, and the pair\'s centre and the hole on the screen with it', t => {
     const speed = m.particle_store.useParticleStore.getState().companionSpeed
     // Two equal holes one from the start, seen straight on with 3D off: the plane they turn in is the picture's,
     // its axis the scene's z the way they turned. Their spins of 0.9 at 51 degrees to it, their parts in the
@@ -400,12 +400,12 @@ export default function pair ({ law }, m) {
     for (const [name, settings] of [['the superkick', SUPER], ['a second hole of 0.4 without spin', UNEQUAL]]) {
       const { scene, input } = sceneOf(m, settings)
       scene.advance(1, 1 / 60, input)
-      const met = scene.frame.composite.pairPhase
+      const met = scene.measure().pair.phase
       const read = () => {
         const { step, composite } = scene.frame
         return {
           hole: [step.holeWorldX, step.holeWorldY, step.holeWorldZ], second: [step.companionWorldX, step.companionWorldY, step.companionWorldZ],
-          screen: [composite.holeX, composite.holeY], centre: [composite.pairX, composite.pairY], source: [composite.gravityWaveX, composite.gravityWaveY],
+          screen: [composite.holeX, composite.holeY], centre: [composite.centerX, composite.centerY],
           light: step.light, perPixel: step.holeDepth / step.focal
         }
       }
@@ -426,7 +426,6 @@ export default function pair ({ law }, m) {
       t.near(`${name}: the second hole it took in moved with it, scene units`, Math.hypot(...after.second.map((v, i) => v - before.second[i] - moved[i])), 0, 1e-9 * Math.hypot(...want))
       const onScreen = after.screen.map((v, i) => v - before.screen[i])
       t.near(`${name}: the pair's centre moved on the screen with the hole, px`, Math.hypot(...after.centre.map((v, i) => v - before.centre[i] - onScreen[i])), 0, 1e-9)
-      t.near(`${name}: the waves' source with it, px`, Math.hypot(...after.source.map((v, i) => v - before.source[i] - onScreen[i])), 0, 1e-9)
     }
   })
 

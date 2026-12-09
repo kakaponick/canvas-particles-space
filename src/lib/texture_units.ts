@@ -70,8 +70,8 @@ export const TEXTURE_UNITS = {
   // fade adds into the trails (particle_renderer.ts)
   fresh: 26,
   freshFront: 27,
-  // The wave of the hole two leave as it left, sampled in time on the sky's plane and the sheet's
-  // (merger_ring.ts), which the composite reads and every program that reads the sheet's waves (SHEET_GLSL)
+  // The wave of the hole two leave as it left, sampled in time on the sheet's plane (merger_ring.ts), which
+  // every program that reads the sheet's waves reads (SHEET_GLSL)
   mergerTable: 28
 } as const
 

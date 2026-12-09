@@ -756,7 +756,7 @@ for (const font of CAPTION_FONTS) captionOf(`a caption in the face ${font}`, { f
 for (const reveal of CAPTION_REVEALS) captionOf(`a caption arriving by ${reveal}`, { reveal, revealOver: 1 })
 for (const align of CAPTION_ALIGNS) captionOf(`a caption standing ${align}`, { align })
 const marked = captionOf('a caption with every mark', {
-  text: 'r_{s} = 2GM / c^{2}, *{a term with c^{2} and #{own:2,}}, #{seconds:1}, #{cameraZoom:1}, #{gravityWaveGain}',
+  text: 'r_{s} = 2GM / c^{2}, *{a term with c^{2} and #{own:2,}}, #{seconds:1}, #{cameraZoom:1}, #{ringFlicker}',
   values: { own: [[0, 0], [10, 1, 'linear']] },
   accent: '#88ccff',
   plate: 0.5,
@@ -973,7 +973,7 @@ for (const place of [[0.5, 0.5], { hole: [1, 0] }, { companion: [0, 1] }, { metr
   attempt(`a shape at ${JSON.stringify(place)}`, () => planFilm(shapeFilm({ kind: 'circle', center: place, radius: 1 })))
   attempt(`a caption at ${JSON.stringify(place)}`, () => planFilm({ duration: 4, settings: { companionSize: 0.5 }, captions: [{ text: 'x', at: place }] }))
 }
-for (const name of ['own', 'seconds', 'einsteinRadius', 'gravityWaveGain']) {
+for (const name of ['own', 'seconds', 'einsteinRadius', 'ringFlicker']) {
   attempt(`a shape whose radius reads "${name}"`, () => planFilm(shapeFilm({ kind: 'circle', center: [0.5, 0.5], radius: name, values: { own: [[0, 0.1], [4, 0.2]] } })))
 }
 refused('a shape whose radius reads a name nothing has', shapeFilm({ kind: 'circle', center: [0.5, 0.5], radius: 'nope' }))

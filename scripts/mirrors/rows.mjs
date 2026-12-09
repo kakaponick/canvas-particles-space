@@ -296,6 +296,60 @@ export function mirrorRows (m) {
     kerr.kerrHeld(x, y, z, wx, wy, wz, ax, ay, az, spin, held)
     return { x, y, z, wx, wy, wz, ax, ay, az, spin, e: held[0], l: held[1], k: held[2], q: held[3] }
   })
+  // The sheet's waves (sheetWave): four sheets, each one wave as waveSheet lays it, its source WAVE_SOURCE pixels
+  // across: 0 the pair's spiral, 1 the same as the merger's wave takes over from it, 2 a struck hole's five tones
+  // (forms of order 1), 3 the merger's table (made-up samples of order 1, as the renderer sends a table)
+  const { createGridSettings, sendSheet, waveSheet, sheetWaveAt, SHEET_UNIFORMS } = m.space_grid
+  const { MERGER_ROWS, MERGER_SAMPLES } = m.merger_ring
+  const { RING_TONES, RING_TERM_FLOATS } = m.ring_modes
+  const WAVE_SOURCE = 40
+  const WAVE_PAIR_AT = [5, -3]
+  let waveData = null
+  let waveTableMade = null
+  const waveTableData = () => (waveData ??= Float32Array.from({ length: MERGER_ROWS * MERGER_SAMPLES * 4 }, (_, at) => Math.sin(0.37 * at + 0.5) * (0.2 + (at % 7) / 5)))
+  const waveTable = () => waveTableData()
+  const waveTableSent = () => (waveTableMade ??= table(MERGER_SAMPLES, MERGER_ROWS, waveTableData(), { channels: 4 }))
+  const waveGrids = new Map()
+  function waveGrid ({ kind }) {
+    if (waveGrids.has(kind)) return waveGrids.get(kind)
+    const grid = createGridSettings()
+    grid.waveLift = 2
+    grid.throat2 = 10
+    grid.pairX = WAVE_PAIR_AT[0]
+    grid.pairY = WAVE_PAIR_AT[1]
+    grid.pairPhase = 0.4
+    grid.pairTurn = -1
+    const ringSheet = new Float32Array(RING_TONES * RING_TERM_FLOATS)
+    for (let at = 0; at < ringSheet.length; at++) {
+      const part = at % RING_TERM_FLOATS
+      ringSheet[at] = part === 0 ? 3 + at / RING_TERM_FLOATS : part === 1 ? 0.5 + at / 40 : Math.sin(1.3 * at + 0.2)
+    }
+    waveSheet(grid, {
+      gravityWaveAmplitude: kind >= 2 ? 60 : 0,
+      gravityWaveTime: kind === 2 ? 0.4 : 1,
+      gravityWaveRadius: WAVE_SOURCE,
+      gravityWaveSpeed: kind === 2 ? 300 : 3000,
+      gravityWaveHandover: kind === 3 ? 0.05 : 0,
+      pairWave: kind < 2 ? 60 : 0,
+      pairSource: WAVE_SOURCE,
+      pairPitch: 0.02,
+      pairFront: kind === 1 ? 0.3 : -1,
+      pairFrontSoft: 0.05,
+      ringSheet,
+      mergerOn: kind === 3 ? 1 : 0,
+      mergerStart: -0.3,
+      mergerStep: 0.0057
+    })
+    waveGrids.set(kind, grid)
+    return grid
+  }
+  function waveSheetUniforms (input) {
+    const uniforms = { u_mergerTable: waveTableSent() }
+    // The rows of the waves alone, the ones sheetWave reads
+    sendSheet((name, x, y, z, w) => { if (/^sheet(Wave|Merger|Ring|Pair)/.test(name)) uniforms[`u_${name}`] = [x, y, z, w] }, Object.fromEntries(SHEET_UNIFORMS.map(name => [name, name])), waveGrid(input))
+    return uniforms
+  }
+
   return [
     {
       name: 'jetHolds',
@@ -502,10 +556,27 @@ export function mirrorRows (m) {
       tolerance: 0.0002
     },
     {
-      name: 'ringTone',
-      law: 'one tone of a ringing hole read along a direction of the picture or the sheet, some seconds after it rang: its complex form there turned by its pitch and faded by its fade, and before it rang turned back at the strength it began with',
+      name: 'sheetWave',
+      law: 'how far the waves lift the sheet at a place of its plane: the transverse strain -2 h_tt across the way each goes, the pair\'s spiral, a struck hole\'s tones or the merger\'s table, falling as 1 over the distance from its source and within the source the one at its edge, in size and in the time it left',
       sides: [
-        glsl('composite', 'ringTone', { gives: ['ringTone(pitch, fade, vec2(xxRe, xxIm), vec2(xyRe, xyIm), vec2(yyRe, yyIm), vec2(cos(angle), sin(angle)), t)'] }),
+        glsl('sheet', 'sheetWave', { gives: ['sheetWave(vec2(x, y))'], uniforms: input => waveSheetUniforms(input) }),
+        ts('space_grid.ts', 'sheetWaveAt', input => [sheetWaveAt(waveGrid(input), input.x, input.y, waveTable())])
+      ],
+      // The pair's spiral, its front out and on its way; a struck hole's five tones; the merger's table: inside
+      // the source, at its edge either side, and out to thirty of its sizes, in five directions
+      inputs: [0, 1, 2, 3].flatMap(kind => [0.3, 0.999, 1, 1.001, 2, 7, 30].flatMap(away => [0, 0.7, 1.9, 3.5, 5.6].map(angle => {
+        const from = kind < 2 ? WAVE_PAIR_AT : [0, 0]
+        return { kind, x: from[0] + away * WAVE_SOURCE * Math.cos(angle), y: from[1] + away * WAVE_SOURCE * Math.sin(angle) }
+      }))),
+      // Lifts of order 1 to 10: a card's single floats hold a turn of some 50 radians to 3e-6 of a radian, and
+      // a weight of the cubic or a phase changed by a hundredth moves the lift by more than this
+      tolerance: 0.0001
+    },
+    {
+      name: 'ringTone',
+      law: 'one tone of a ringing hole read along a direction of the sheet, some seconds after it rang: its complex form there turned by its pitch and faded by its fade, and before it rang turned back at the strength it began with',
+      sides: [
+        glsl('sheet', 'ringTone', { gives: ['ringTone(pitch, fade, vec2(xxRe, xxIm), vec2(xyRe, xyIm), vec2(yyRe, yyIm), vec2(cos(angle), sin(angle)), t)'] }),
         ts('ring_modes.ts', 'ringTone', ({ pitch, fade, xxRe, xxIm, xyRe, xyIm, yyRe, yyIm, angle, t }) => [
           ringTone(pitch, fade, xxRe, xxIm, xyRe, xyIm, yyRe, yyIm, Math.cos(angle), Math.sin(angle), t)
         ])
@@ -522,9 +593,9 @@ export function mirrorRows (m) {
     },
     {
       name: 'mergerSum',
-      law: 'the wave of the hole two leave between four samples of its table: their eleven harmonics of the angle round it joined by Catmull-Rom\'s cubic at a share of the way between the middle two, read along a direction of the plane',
+      law: 'the wave of the hole two leave between four samples of its table: their eleven harmonics of the angle round it joined by Catmull-Rom\'s cubic at a share of the way between the middle two, read along a direction of the sheet',
       sides: [
-        glsl('composite', 'mergerSum', { gives: [`mergerSum(${mergerTexels}, f, vec2(cos(angle), sin(angle)))`] }),
+        glsl('sheet', 'mergerSum', { gives: [`mergerSum(${mergerTexels}, f, vec2(cos(angle), sin(angle)))`] }),
         ts('merger_ring.ts', 'mergerSum', input => [mergerSum(mergerSamples(input), input.f, Math.cos(input.angle), Math.sin(input.angle))])
       ],
       // On the middle two samples, a quarter, half and nearly all the way between them, in five directions

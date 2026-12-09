@@ -5,7 +5,7 @@ import { frameOf } from './stand_in.mjs'
 
 export default function ringing ({ law }, m) {
   const { kerrTone, RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
-  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringShape, ringTone, ringWaveForms, shapeForm, strikeRing } = m.ring_modes
+  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringShape, ringTone, shapeForm, strikeRing } = m.ring_modes
 
   // The fundamental l = 2 modes of a hole of spin a, M omega, as Berti, Cardoso and Starinets (2009) publish
   // them: n1l2m<m>.dat and n1l2mm<-m>.dat of their tables of l = 2 (centra.tecnico.ulisboa.pt/grit,
@@ -203,7 +203,7 @@ export default function ringing ({ law }, m) {
     }
   })
 
-  law('Without spin the sky\'s wave and the sheet\'s are the bell\'s: the oval turned an eighth about its plane\'s facing slides the sky across, and the sheet rises along it', t => {
+  law('Without spin the sheet\'s wave is the bell\'s: the sheet rises along the oval', t => {
     const terms = new Float32Array(RING_TONES * RING_TERM_FLOATS)
     const sum = (n, time) => {
       let total = 0
@@ -212,31 +212,6 @@ export default function ringing ({ law }, m) {
         total += ringTone(terms[at], terms[at + 1], terms[at + 2], terms[at + 3], terms[at + 4], terms[at + 5], terms[at + 6], terms[at + 7], n[0], n[1], time)
       }
       return total
-    }
-    // The sky, seen through a camera turned about: the picture's right and down in the scene
-    const camera = plane(0.5, -0.7, 0.9)
-    const right = camera.first
-    const down = camera.second
-    for (const strike of STRIKES) {
-      const ring = struck(0, unit(1.1, 0.2), strike)
-      ringWaveForms(ring, ...strike.first, ...strike.second, ...right, ...down, terms)
-      // The law before the tones, composite_waves.ts: c = (0, sin(w t)) e^{-g t} in the plane's two
-      // directions as the picture sees them, the slide -(2 planeQuad(t, c) + planeQuad(n, c))
-      const seen = [dot(right, strike.first), dot(down, strike.first), dot(right, strike.second), dot(down, strike.second)]
-      const planeQuad = (v, c) => {
-        const x = v[0] * seen[0] + v[1] * seen[1]
-        const y = v[0] * seen[2] + v[1] * seen[3]
-        return c[0] * (x * x - y * y) + c[1] * 2 * x * y
-      }
-      for (const angle of [0, 0.4, 1.9, 3.3, 5]) {
-        const n = [Math.cos(angle), Math.sin(angle)]
-        const across = [-n[1], n[0]]
-        for (const time of [0.1, 0.83]) {
-          const c = [0, Math.sin(PITCH * time) * Math.exp(-FADE * time)]
-          const was = -(2 * planeQuad(across, c) + planeQuad(n, c))
-          t.near(`the sky's slide at ${angle} rad and ${time} s`, sum(n, time), was, 1e-6)
-        }
-      }
     }
     // The sheet at its rest, the equator (1, 0, 0), (0, -1, 0), and a strike in the plane across the line of
     // flight: sin(w t) e^{-g t} cos 2 theta, as sheetWave drew it

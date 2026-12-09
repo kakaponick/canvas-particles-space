@@ -38,11 +38,11 @@ export const SHEET_ROWS = {
   sheetWell: ['throat', 'depth', 'stands', 'star'],
   // A second hole's well: where it falls on the plane from the main hole, its radius and depth (0 = none)
   sheetWell2: ['at.x', 'at.y', 'radius', 'depth'],
-  // A ringing hole's wave on the sheet, its terms the rows below: height (0 = none), seconds since it left the
-  // hole, the seconds either side of the moment two became one over which the wave of the hole they leave
+  // A ringing hole's wave on the sheet, its terms the rows below: height, in the plane's units squared (Wave
+  // Lift times h D / 2 times a shadow radius, its 1 / r taken out; 0 = none), seconds since it left the hole, the seconds either side of the moment two became one over which the wave of the hole they leave
   // takes over from the pair's (0 = a struck hole's, which starts at the strike)
   sheetWave: ['height', 'since', 'handover', ''],
-  // The ringing hole's wave: the radius beyond which it weakens, how far it travels a second
+  // The ringing hole's wave: its source's size, the horizon, beyond which it weakens, how far it travels a second
   sheetWaveSpread: ['edge', 'speed', '', ''],
   // The wave of the hole two leave, read from its table (merger_ring.ts) instead of the terms: the seconds of
   // its first sample from the moment they became one and of a sample, and on, 1 while it is out
@@ -57,8 +57,8 @@ export const SHEET_ROWS = {
   sheetRingForm3: SHEET_RING_FORM_ROW,
   sheetRing4: SHEET_RING_ROW,
   sheetRingForm4: SHEET_RING_FORM_ROW,
-  // The pair's spiral wave: height (0 = none), the pair's angle on the sheet, turn of its arms per unit of
-  // distance, radius beyond which it weakens
+  // The pair's spiral wave: height, as the ringing hole's (0 = none), the pair's angle on the sheet, turn of its
+  // arms per unit of distance, its source's size, the farther body's orbit, beyond which it weakens
   sheetPairWave: ['height', 'angle', 'pitch', 'edge'],
   // The centre the pair turns around, from the main hole
   sheetPairAt: ['at.x', 'at.y', '', ''],
@@ -185,37 +185,44 @@ ${DENT_GLSL}
     return depth;
   }
 
-  // How strong a gravitational wave is at a distance from where it left: it falls as 1 / r. Closer than
-  // the edge there is no wave yet, only the field of the source itself, which fades to nothing at the centre
-  float sheetReach (float dist, float edge) {
-    float share = dist / edge;
-    return share < 1.0 ? share * share : 1.0 / share;
+  // How far a gravitational wave reaches from its source's middle: the distance there, and within the source
+  // its own size. Outside the source its strain falls as 1 / r, the leading term of the field its stress sends
+  // (2 G d2I/dt2 / (c^4 r) at the time it left, in Lorenz's gauge, which holds down to the source's size). Within
+  // it that stress lies on the orbit of the farther body, or on the horizon of a ringing hole, and the leading
+  // term of the field a slow shell sends is the same everywhere inside it: the strain there is the one at its
+  // edge, in size and in the time it left, and the surface is whole across the edge
+  float sheetAway (float dist, float source) {
+    return max(dist, source);
   }
 
 ${RING_GLSL}
 ${MERGER_GLSL}
 
-  // How far the sheet's waves lift it at a place of the plane, given from the main hole, along the way
-  // the wells go down. The pair's spiral wave is drawn as height: the sheet rises where the wave stretches
-  // space along the line the two stood on as it left, and sinks where it squeezes; the wave of a struck hole
-  // the same way, in its tones (ring_modes.ts), its shape as it left read along the direction from the hole;
-  // the wave of the hole two leave as the strain of its modes, -2 h_tt along the sheet across that direction
-  // (merger_ring.ts), which for a quadrupole in the sheet is its shape there, read from its table. The
-  // composite pass slides the sky by the same waves
+  // How far the sheet's waves lift it at a place of the plane, given from the main hole, along the way the
+  // wells go down: a diagram of the strain of the wave that passes there, Wave Lift times the stretch h R / 2
+  // it gives one shadow radius R of space across its way. The pair's spiral wave rises where the wave
+  // stretches space along the line the two stood on as it left, and sinks where it squeezes: -2 h_tt for t
+  // across the way the wave goes, the transverse strain of a quadrupole in the sheet; the wave of a struck hole
+  // the same way, in its tones (ring_modes.ts), its shape as it left read along the direction from the hole; the
+  // wave of the hole two leave as the strain of its modes, -2 h_tt along the sheet across that direction
+  // (merger_ring.ts), read from its table. The sky is not moved by them (docs/scene.md, "Every gravitational
+  // wave")
   float sheetWave (vec2 fromHole) {
     float depth = 0.0;
     if (u_sheetPairWave_height > 0.0) {
       vec2 fromPair = fromHole - u_sheetPairAt_at;
       float pairDist = length(fromPair);
-      float turn = 2.0 * (u_sheetPairWave_pitch * pairDist - u_sheetPairWave_angle);
-      float height = u_sheetPairWave_height * sheetReach(pairDist, u_sheetPairWave_edge);
-      if (u_sheetPairFront_since >= 0.0) height *= smoothstep(-u_sheetPairFront_soft, u_sheetPairFront_soft, pairDist / u_sheetPairFront_speed - u_sheetPairFront_since);
+      float away = sheetAway(pairDist, u_sheetPairWave_edge);
+      float turn = 2.0 * (u_sheetPairWave_pitch * away - u_sheetPairWave_angle);
+      float height = u_sheetPairWave_height / away;
+      if (u_sheetPairFront_since >= 0.0) height *= smoothstep(-u_sheetPairFront_soft, u_sheetPairFront_soft, away / u_sheetPairFront_speed - u_sheetPairFront_since);
       depth += height *
         ((fromPair.x * fromPair.x - fromPair.y * fromPair.y) * cos(turn) - 2.0 * fromPair.x * fromPair.y * sin(turn)) / max(pairDist * pairDist, 0.0001);
     }
     if (u_sheetWave_height > 0.0) {
       float r = length(fromHole);
-      float emitted = u_sheetWave_since - r / u_sheetWaveSpread_speed;
+      float away = sheetAway(r, u_sheetWaveSpread_edge);
+      float emitted = u_sheetWave_since - away / u_sheetWaveSpread_speed;
       // The wave of two that became one takes over from the pair's round the moment they met
       float handover = u_sheetWave_handover;
       if (emitted > -handover) {
@@ -224,7 +231,7 @@ ${MERGER_GLSL}
         if (u_sheetMerger_on > 0.0) along = mergerWave((emitted - u_sheetMerger_start) / u_sheetMerger_step, n, ${MERGER_SHEET_ROW.toFixed(1)});
         else along = ${SHEET_RING_SUM};
         if (handover > 0.0) along *= smoothstep(-handover, handover, emitted);
-        depth += u_sheetWave_height * sheetReach(r, u_sheetWaveSpread_edge) * along;
+        depth += u_sheetWave_height / away * along;
       }
     }
     return depth;

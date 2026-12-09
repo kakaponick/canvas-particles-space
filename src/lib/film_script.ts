@@ -966,7 +966,6 @@ Example
     slow(0.15, () => { wait(3) })
   })
   shot('wave', () => {
-    set({ gravityWaveGain: 2 })
     title('RINGDOWN', 3)
     ringdown(8)
     to({ cameraZoom: 1 }, 4)

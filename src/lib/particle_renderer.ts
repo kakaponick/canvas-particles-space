@@ -65,9 +65,7 @@ import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin
 import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { CRITICAL_IMPACT } from './units'
-import { RING_TERM_ROWS } from './composite_waves'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
-import { RING_TERM_FLOATS, RING_TONES } from './ring_modes'
 import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { traceBeams, type BeamSettings } from './beams'
@@ -322,21 +320,21 @@ export interface CompositeSettings {
   // its angle: the mean, then h_1 to h_5 (real, imaginary), mean + sum_k Re(h_k (n.x + i n.y)^k); zeros leave it
   // round
   holeOval: Float32Array
-  // The terms of a struck hole whose wave is out (ring_modes.ts), RING_TERM_FLOATS each: as the sky's wave reads
-  // them (ringWaveForms), and as the sheet's does along its two directions (ringForms)
-  ringWave: Float32Array
+  // The gravitational waves, which the sheet draws (waveSheet in space_grid.ts) and the composite does not: a
+  // wave moves no picture across its path (docs/scene.md, "Every gravitational wave"). The terms of a struck
+  // hole whose wave is out (ring_modes.ts), RING_TERM_FLOATS each, along the sheet's two directions (ringForms)
   ringSheet: Float32Array
   // The wave of the hole two leave instead (merger_ring.ts): its table, MERGER_ROWS rows of MERGER_SAMPLES
-  // texels, the sky's then the sheet's, sent when its version moves; 1 while the waves read it, and the seconds
-  // of its first sample from the merger and of a sample
+  // texels, sent when its version moves; 1 while the waves read it, and the seconds of its first sample from the
+  // merger and of a sample
   mergerTable: Float32Array
   mergerVersion: number
   mergerOn: number
   mergerStart: number
   mergerStep: number
-  // The gravitational wave carries that wobble outward: pixels the sky is slid at the shadow's edge (0
-  // turns it off), seconds since it left the hole, and the shadow radius beyond which it weakens with
-  // distance
+  // The wave a struck hole or the hole two leave sends: its reach, its strain's h D / 2 at the distance D times
+  // a shadow radius (CSS pixels squared; 0 turns it off), seconds since it left the hole, and its source's size,
+  // the horizon, within which the wave is the one at its edge (sheetWave in sheet_glsl.ts)
   gravityWaveAmplitude: number
   gravityWaveTime: number
   gravityWaveRadius: number
@@ -345,9 +343,6 @@ export interface CompositeSettings {
   // second
   gravityWaveHandover: number
   gravityWaveSpeed: number
-  // Where that wave left from
-  gravityWaveX: number
-  gravityWaveY: number
   // A second black hole: its centre, shadow radius (0 = none) and Einstein radius
   companionX: number
   companionY: number
@@ -363,24 +358,16 @@ export interface CompositeSettings {
   companionRingDoppler: number
   companionRingSide: number
   companionRingFeed: number
-  // The share of the nearer hole's bend the waves are read through: the second hole's, the main one's
-  waveLensCompanion: number
-  waveLensMain: number
-  // The centre the two turn around, and their spiral gravitational wave: pixels of stretch at the
-  // shadow's edge (0 = off), the pair's angle, and how far its arms turn per pixel of distance
-  pairX: number
-  pairY: number
+  // The pair's spiral gravitational wave, which the sheet draws: its reach, as the ringing's (0 = off), its
+  // source's size, the orbit of the farther of the two (CSS pixels), and how far its arms turn per pixel of
+  // distance
   pairWave: number
-  pairPhase: number
+  pairSource: number
   pairPitch: number
   // Once the two are one: seconds since then (negative before), and the seconds over which the pair's
   // wave gives way to the ringing that follows it out
   pairFront: number
   pairFrontSoft: number
-  // How much larger than at the pivot's distance the camera sees the pair's centre, and the place the
-  // ringing's wave left from: a wave's lengths on the screen grow with it
-  pairScale: number
-  waveScale: number
   // Two holes at different depths: the share of the companion's bend the main hole is seen through (the
   // companion the nearer), the share of the main lens's bend the companion is seen through (the companion
   // the farther), and which stands in front, from -1 (the main hole, wholly) to 1 (the companion, wholly).
@@ -388,10 +375,6 @@ export interface CompositeSettings {
   pairLensMain: number
   pairLensCompanion: number
   pairNearer: number
-  // The plane the waves and the ringing oval lie in (the pair's orbit, or the plane across the line of
-  // flight for a hole alone), as the camera sees its two directions: the first's right and down on the
-  // picture, then the second's
-  pairPlane: Float32Array
   // The camera's turn, row by row: where its right, its down and its line of sight point in the scene (the
   // scene's own axes with 3D off). The sky is seen through it
   turn: Float32Array
@@ -1018,7 +1001,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
-    'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveRadius', 'gravityWaveCenter', 'pair', 'turnRight', 'turnDown', 'turnAhead', 'backgroundStars',
+    'turnRight', 'turnDown', 'turnAhead', 'backgroundStars',
     'starCell', 'starDensity', 'starFlare', 'dustScale', 'dustThreshold', 'lightDustContrast',
     'titleCenter', 'titleHalfSize', 'titleAlpha', 'titleReveal', 'titleDissolve', 'titleDrift', 'titleGlow',
     'titleFlash', 'titleCooling', 'titleDust', 'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
@@ -1089,7 +1072,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
     gl.uniform1i(gl.getUniformLocation(program, 'u_neutronLean'), TEXTURE_UNITS.neutronLean)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -2202,26 +2184,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'white', settings.remnantWhiteness,
       'deep', settings.remnantDeep,
       'dim', settings.remnantDim)
-    // A wave's lengths are those of the place it left from, as large as the camera sees that place
-    const waveRatio = ratio * settings.waveScale
-    setUniform1f(gl, u.gravityWaveAmplitude, settings.gravityWaveAmplitude * waveRatio)
-    if (settings.gravityWaveAmplitude > 0) {
-      setUniform1f(gl, u.gravityWaveTime, settings.gravityWaveTime)
-      setUniform1f(gl, u.gravityWaveRadius, Math.max(settings.gravityWaveRadius * waveRatio, 1))
-      setUniform2f(gl, u.gravityWaveCenter, settings.gravityWaveX * ratio, settings.gravityWaveY * ratio)
-      put2(gl, u.gravityWaveFront,
-        'speed', Math.max(settings.gravityWaveSpeed * waveRatio, 1),
-        'handover', settings.gravityWaveHandover)
-      // The wave is the merger's table, or the ringing hole's terms
-      put4(gl, u.mergerWave, 'start', settings.mergerStart, 'step', settings.mergerStep, 'on', settings.mergerOn, '', 0)
-      const wave = settings.ringWave
-      for (let term = 0; term < RING_TONES; term++) {
-        const at = term * RING_TERM_FLOATS
-        const [ring, form] = RING_TERM_ROWS[term]
-        put4(gl, u[ring], 'pitch', wave[at], 'fade', wave[at + 1], 'xx.x', wave[at + 2], 'xx.y', wave[at + 3])
-        put4(gl, u[form], 'xy.x', wave[at + 4], 'xy.y', wave[at + 5], 'yy.x', wave[at + 6], 'yy.y', wave[at + 7])
-      }
-    }
     put4(gl, u.companion,
       'centre.x', settings.companionX * ratio,
       'centre.y', settings.companionY * ratio,
@@ -2233,13 +2195,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'doppler', settings.companionRingDoppler,
       'side', settings.companionRingSide,
       'feed', ringLit ? settings.companionRingFeed : 0)
-    put2(gl, u.waveLens, 'companion', settings.waveLensCompanion, 'main', settings.waveLensMain)
     put3(gl, u.pairDepth, 'throughSecond', settings.pairLensMain, 'throughMain', settings.pairLensCompanion, 'nearer', settings.pairNearer)
-    put4(gl, u.pairPlane,
-      'first.x', settings.pairPlane[0],
-      'first.y', settings.pairPlane[1],
-      'second.x', settings.pairPlane[2],
-      'second.y', settings.pairPlane[3])
     setUniform3f(gl, u.turnRight, settings.turn[0], settings.turn[1], settings.turn[2])
     setUniform3f(gl, u.turnDown, settings.turn[3], settings.turn[4], settings.turn[5])
     setUniform3f(gl, u.turnAhead, settings.turn[6], settings.turn[7], settings.turn[8])
@@ -2266,22 +2222,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, u.holeAhead, ahead0, ahead1, ahead2)
     setUniform3f(gl, u.holeRight, right0, right1, right2)
     setUniform3f(gl, u.holeDown, ahead1 * right2 - ahead2 * right1, ahead2 * right0 - ahead0 * right2, ahead0 * right1 - ahead1 * right0)
-    if (settings.pairWave > 0) {
-      const pairRatio = Math.max(ratio * settings.pairScale, 0.0001)
-      put4(gl, u.pairWave,
-        'stretch', settings.pairWave * pairRatio,
-        'angle', settings.pairPhase,
-        'pitch', settings.pairPitch / pairRatio,
-        'edge', Math.max(settings.gravityWaveRadius * pairRatio, 1))
-      setUniform2f(gl, u.pair, settings.pairX * ratio, settings.pairY * ratio)
-      put4(gl, u.pairFront,
-        'since', settings.pairFront,
-        'speed', Math.max(settings.gravityWaveSpeed * pairRatio, 1),
-        'soft', Math.max(settings.pairFrontSoft, 0.001),
-        '', 0)
-    } else {
-      put4(gl, u.pairWave, 'stretch', 0, 'angle', 0, 'pitch', 0, 'edge', 1)
-    }
     setUniform1f(gl, u.backgroundStars, settings.backgroundStars)
     setUniform1f(gl, u.starCell, Math.max(settings.starCell, 1))
     setUniform1f(gl, u.starDensity, settings.starDensity)

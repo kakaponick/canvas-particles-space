@@ -343,19 +343,13 @@ export default function merger ({ law, waiting }, m) {
     t.near('the table ends where the last tone has faded to a thousandth, at most 600 M after the peak', Math.min(mergerEnd(ring), 600), mergerEnd(ring), 0)
   })
 
-  law('Every frame of a whole merger the card holds the wave\'s table wherever the frame can show it, its samples timed in the pair\'s M from 12 M before the peak: the sky\'s rows, read along the picture\'s right and down turned back an eighth of a turn about the plane they circled, over every sample the frame\'s sky can read, and the sheet\'s along its equator, whole. With the camera still, and as it sways in 3D by default at Orbit Speeds 0.05, 0.15, 1 and 4, where the sky\'s rows are laid again every frame over the samples the frame can read alone', t => {
-    const { MERGER_SKY_ROW, MERGER_SHEET_ROW } = m.merger_ring
+  law('Every frame of a whole merger the card holds the wave\'s table, its samples timed in the pair\'s M from 12 M before the peak: the sheet\'s rows along its equator, whole, laid once a merger and again only when the equator moves. With the camera still, and as it sways in 3D by default at Orbit Speeds 0.05, 0.15, 1 and 4. The sky has no rows: a wave moves no picture across its path', t => {
+    const { MERGER_SHEET_ROW } = m.merger_ring
     const defaults = m.particle_store.useParticleStore.getState()
-    // The stand-in's view, its device pixels its CSS pixels
-    const WIDTH = 1920
-    const HEIGHT = 1080
     const FLOATS = MERGER_ROWS * MERGER_SAMPLES * 4
     const UNIT = mergedUnit(m)
-    // The picture's right and down turned by -45 degrees about the facing of the plane they circled, the
-    // scene's z at Orbit Tilt 0: the shape so turned an eighth of a turn from its first direction to its second
-    const back = ([x, y, z]) => [x * Math.SQRT1_2 + y * Math.SQRT1_2, y * Math.SQRT1_2 - x * Math.SQRT1_2, z]
     // The most a sample of the three rows from `row` parts from the law's over the samples first to last, a
-    // share of the largest of its twelve texels: a sample never laid, or laid for directions the camera has
+    // share of the largest of its twelve texels: a sample never laid, or laid for directions the sheet has
     // left, parts by a share of its own size wherever on the table it stands
     function parted (card, want, row, first, last) {
       let most = 0
@@ -372,16 +366,6 @@ export default function merger ({ law, waiting }, m) {
       return most
     }
 
-    // A sample's rows are worked out on their own: over part of the table planeRows lays what it lays there
-    // over the whole, so the law works out the whole table's rows over the samples a frame can read alone
-    const { ring: sampled } = leftRing(m, SPINS.across, 0.3)
-    const whole = new Float32Array(FLOATS)
-    const part = new Float32Array(FLOATS)
-    planeRows(sampled, 1, 0, 0, 0, 1, 0, whole, MERGER_SKY_ROW)
-    planeRows(sampled, 1, 0, 0, 0, 1, 0, part, MERGER_SKY_ROW, 200, 260)
-    t.is('samples 200 to 260 laid alone against the whole table\'s, the most they part', parted(part, whole, MERGER_SKY_ROW, 200, 260), 0)
-    t.is('the samples before and after them, laid nothing', parted(part, whole.fill(0), MERGER_SKY_ROW, 0, 199) + parted(part, whole, MERGER_SKY_ROW, 261, MERGER_SAMPLES - 1), 0)
-
     const SWAYING = { ...ALONG, threeD: true, cameraFloat: defaults.cameraFloat }
     for (const [name, way, settings] of [
       ['spins in the plane they circled, 3D off, the camera still, Orbit Speed 1', 'across', ACROSS],
@@ -390,32 +374,34 @@ export default function merger ({ law, waiting }, m) {
       const calls = []
       const { scene, input } = sceneOf(m, settings, { calls })
       const seen = scene.frame.composite
-      // The table as the card holds it, what the renderer last sent of the composite's, and the law's rows
+      // The table as the card holds it, what the renderer last sent, and the law's rows
       const card = new Float32Array(FLOATS)
       const want = new Float32Array(FLOATS)
       const sheet = new Float64Array(6).fill(NaN)
       let ring = null
       let limit = Infinity
       let shown = 0
-      let from = MERGER_SAMPLES
-      let to = -1
-      let sky = 0
       let laid = 0
-      let lensed = 0
+      let sent = 0
       let ended = false
       for (let frame = 1; frame <= limit && !ended; frame++) {
         scene.advance(1, 1 / 60, input)
-        for (const [key, args] of calls) if (key === 'texSubImage2D' && args[8] === seen.mergerTable) card.set(seen.mergerTable)
+        for (const [key, args] of calls) {
+          if (key === 'texSubImage2D' && args[8] === seen.mergerTable) {
+            card.set(seen.mergerTable)
+            sent++
+          }
+        }
         calls.length = 0
         if (frame === 1) {
-          t.is(`${name}: the pass reads the table from the frame they met`, seen.mergerOn, 1)
-          ring = leftRing(m, SPINS[way], seen.pairPhase).ring
+          t.is(`${name}: the sheet reads the table from the frame they met`, seen.mergerOn, 1)
+          ring = leftRing(m, SPINS[way], scene.measure().pair.phase).ring
           if (!settings.threeD) {
             t.within('the second of its first sample, from the moment they met', seen.mergerStart, ring.start * UNIT, 1e-12)
             t.within('the seconds from one sample to the next', seen.mergerStep, ring.step * UNIT, 1e-12)
           }
-          // Frames enough for the table's last sample to cross the frame twice over
-          limit = 120 * (seen.mergerStart + MERGER_SAMPLES * seen.mergerStep + Math.hypot(WIDTH, HEIGHT) / Math.max(seen.gravityWaveSpeed * seen.waveScale, 1))
+          // Frames enough for the table's last sample to cross a 1080p frame's diagonal twice over
+          limit = 120 * (seen.mergerStart + MERGER_SAMPLES * seen.mergerStep + Math.hypot(1920, 1080) / Math.max(seen.gravityWaveSpeed, 1))
         }
         if (!seen.mergerOn) {
           ended = shown > 0
@@ -428,33 +414,11 @@ export default function merger ({ law, waiting }, m) {
           planeRows(ring, sheet[0], sheet[1], sheet[2], sheet[3], sheet[4], sheet[5], want, MERGER_SHEET_ROW)
         }
         laid = Math.max(laid, parted(card, want, MERGER_SHEET_ROW, 0, MERGER_SAMPLES - 1))
-        // The samples the frame's sky can read. A pixel shows the wave as it left the hole's place its distance
-        // over the wave's speed before u_gravityWaveTime, the speed the renderer sends in pixels a second, and
-        // no pixel lies farther than the far corner (no lens reading it from farther: held below) or nearer
-        // than the hole's place; the cubic joins the sample before and the two after, from the table's second
-        // sample to its last but one (MERGER_GLSL)
-        lensed = Math.max(lensed, seen.waveLensMain + seen.waveLensCompanion)
-        const speed = Math.max(seen.gravityWaveSpeed * seen.waveScale, 1)
-        const far = Math.hypot(Math.max(seen.gravityWaveX, WIDTH - seen.gravityWaveX), Math.max(seen.gravityWaveY, HEIGHT - seen.gravityWaveY))
-        const sampleAt = time => (time - seen.mergerStart) / seen.mergerStep
-        const earliest = Math.max(sampleAt(seen.gravityWaveTime - far / speed), 1)
-        const latest = Math.min(sampleAt(seen.gravityWaveTime), MERGER_SAMPLES - 2)
-        if (earliest > latest) continue
-        const first = Math.floor(earliest) - 1
-        const last = Math.min(Math.floor(latest) + 2, MERGER_SAMPLES - 1)
-        const turn = seen.turn
-        planeRows(ring, ...back([turn[0], turn[1], turn[2]]), ...back([turn[3], turn[4], turn[5]]), want, MERGER_SKY_ROW, first, last)
-        sky = Math.max(sky, parted(card, want, MERGER_SKY_ROW, first, last))
         shown++
-        from = Math.min(from, first)
-        to = Math.max(to, last)
       }
       t.is(`${name}: the wave has run its course within ${Math.ceil(limit)} frames`, ended, true)
-      // The far corner reads back as far as the light crossing to it takes, from the frame they met
-      t.is(`the samples its ${shown} frames read, from ${from}, reach the table's last`, to, MERGER_SAMPLES - 1)
-      t.is('no lens reads the wave from farther than the far corner, the most of its share', lensed, 0)
-      t.below('the most a sample of the sky\'s rows the card holds parts from the whole table\'s over the samples the frame can read, a share of its largest texel', sky, 1e-6)
-      t.below('the most a sample of the sheet\'s rows parts from the whole table\'s, every frame, a share of its largest texel', laid, 1e-6)
+      t.below(`the most a sample of the sheet's rows parts from the whole table's, over ${shown} frames, a share of its largest texel`, laid, 1e-6)
+      if (!settings.threeD) t.is('the table sent once, the camera still', sent, 1)
     }
   })
 }
