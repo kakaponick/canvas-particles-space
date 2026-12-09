@@ -858,16 +858,23 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   `fieldLineLength` 16 (ten star radii), `fieldLineFeet` 3, `fieldLineCount` 6, `blackHoleSpin` 0,
   `neutronTurn` 0.2, `fieldEnabled` false and `ringEnabled` false (films/_lab_ is where such a scene
   stays).
-- `neutronTwist` (radians, nature's 0 for a plain dipole) twists the loops as a magnetar's currents do: a
-  loop's two feet turned that many radians against each other near the poles (Thompson, Lyutikov and
-  Kulkarni's twisted dipole where the twist is small; 0.5 to 1.5 for a magnetar in outburst). The loops do
-  not swell with it.
+- `neutronTwist` (radians, nature's 0 for a plain dipole) twists the loops as a magnetar's currents do, by
+  nature's law in the star's gravity (Kojima's force-free field with Thompson, Lyutikov and Kulkarni's
+  currents): the twist of the most twisted loop, foot to foot. The currents swell the loops and turn each
+  by its own twist, most for loops reaching a few star radii out (at the largest twist round Star Surface
+  1.6, 0.96 rad, a loop of reach 2 turns all of it, one of reach 10 0.61, one of reach 50 0.32; the swelling
+  moves a loop of reach 10 to leave the star at 21 degrees from the pole instead of 16). A star holds
+  no more than about a radian: 1.13 at Star Surface 6, 0.94 near 1.17, 1.06 at 1; past it the field is
+  drawn at its largest (no static field holds more). For the most twisted look of a star, set
+  `neutronTwist` to the slider's top. The loops wait for the table the page fetches (a frame or two).
 - `neutronLoopLight` above 0, with a twist, draws each shell again wide (`neutronLoopWidth` pixels) and soft
-  in the surface's own colour, as bright as the twist, where the dipole's field is the one whose electrons
-  resonate with the surface's light (resonant cyclotron scattering): whole there, a tenth where the field is
-  8.6 times off. `neutronField` sets where that is: at 10^14 gauss and a 3 million K pole some 9 star radii
-  out on the magnetic equator, at 10^13 some 4, at 10^15 some 20, outside every loop shorter than that, so
-  a short loop stays dark. Nature's brightness is no number the scene has: it is a stand-in, off.
+  in the surface's own colour, as bright as the twist the field holds, where its field is the one whose
+  electrons resonate with the surface's light there (resonant cyclotron scattering; the light loses
+  energy as it climbs): whole there, a tenth where the field is 8.6 times off. `neutronField` sets where
+  that is: at 10^14 gauss and a 3 million K pole round Star Surface 1.6's star, 9.1 star radii out on the
+  magnetic equator untwisted and 10.6 at the largest twist, at 10^13 some 4.2, at 10^15 some 19.5,
+  outside every loop shorter than that, so a short loop stays dark. Nature's brightness is no number the
+  scene has: it is a stand-in, off.
 - `neutronSurface` is the star's, not only its body's: above 0 the sheet's well (section 9) closes in a
   round bottom inside that radius, so a star on the sheet sits in a bowl instead of over a throat.
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and

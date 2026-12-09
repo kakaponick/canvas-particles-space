@@ -422,7 +422,10 @@ export const SIMULATION_SETTING_SPECS = {
     neutronSpot: curved(spoken(spec('Hot Spot', 0, 30000000, 10000, kelvin(0), 'Heat of a spot at its north pole; 0 = none', { gate: ['neutronStar'] }), 'Neutron Star Hot Spot'), 3),
     neutronSpotSize: spoken(spec('Spot Size', 1, 90, 0.5, deg(1), 'The hot spot\'s radius round the pole', { gate: ['neutronStar', 'neutronSpot'] }), 'Neutron Star Spot Size'),
     neutronField: said(spoken(spec('Dipole Field', 8, 16, 0.1, gauss, 'Field at its magnetic poles', { gate: ['neutronStar', 'neutronLoopLight', 'neutronTwist'] }), 'Neutron Star Dipole Field'), gaussSaid),
-    neutronTwist: spoken(spec('Field Twist', 0, 2.5, 0.01, rad(2), 'A magnetar\'s twist of its loops; 0 = none', { real: 0, gate: ['neutronStar', 'fieldLines|neutronLoopLight'] }), 'Neutron Star Field Twist'),
+    // Its top is nature's: the largest twist a static field of any star Star Surface makes holds, the
+    // shallowest's, 1.127 rad at Star Surface 6 (magnetosphere.ts); past a star's own largest no static field
+    // exists, its magnetosphere opens, and the field is drawn at that largest
+    neutronTwist: spoken(spec('Field Twist', 0, 1.13, 0.01, rad(2), 'Twist of its most twisted loop; 0 = none', { real: 0, gate: ['neutronStar', 'fieldLines|neutronLoopLight'] }), 'Neutron Star Field Twist'),
     neutronLoopLight: spoken(spec('Loop Light', 0, 3, 0.01, times(2), 'Twisted loops\' faint light; 0 = none', { real: 'none', gate: ['neutronStar', 'neutronTwist'] }), 'Neutron Star Loop Light'),
     neutronLoopWidth: curved(spoken(spec('Loop Width', 2, 60, 0.5, px(1), 'Width of the loops\' light', { gate: ['neutronStar', 'neutronTwist', 'neutronLoopLight'] }), 'Neutron Star Loop Width'), 2),
     neutronTurn: spoken(spec('Star Turn', -2, 2, 0.01, perSecond(2), 'Turns a second about its axis; sign: way', { gate: ['neutronStar'] }), 'Neutron Star Turn'),

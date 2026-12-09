@@ -719,3 +719,28 @@ node scripts/measure.mjs --born --set '{"blackHoleSize":44,"blackHoleDepth":0,"n
 node scripts/measure.mjs --born --set '{"blackHoleSize":44,"blackHoleDepth":0,"gravityFalloff":4,"frameRateCap":60}' --settle 60 --frames 600 --every 120 --from 2
 node .claude/skills/space-scene/scripts/space.mjs still <a film of {"settings":{"blackHoleSize":44,"blackHoleDepth":0}}> <out.jpg> 0.5   # twice
 ```
+
+## A magnetar's loops laid from its magnetosphere (2026-12-09)
+
+A neutron star's loops are laid on the main thread (`layMarks`, inside `advance`) whenever what a shell is
+made from changes, so a film that moves Field Twist lays every shell each frame. Before, each point of a loop
+was found by forty halvings of the flat dipole's flux, a closure made each call (`dipoleLoop`), and the loop
+only turned; now the field is filled from the table at the star's depth and twist (`fillTwisted`, 4 × 4
+nodes) and each loop traced through it (`traceLoop`: each point by Newton's method from the last two, its
+turn and its field), its numbers kept in typed arrays so the engine makes no box for them. The scene of
+`films/_lab_` magnetars: four shells, the outermost ten star radii out, round a star 0.284 deep (Star Surface
+1.6), the twist moving from 0 to 0.96 rad over 600 frames; Node 24 on the development machine, its other
+agents running, two runs of each build in turn, master `bb973aa` and this build.
+
+| Build | Microseconds a frame, the median of five rounds, each run | The young heap's collections over 3000 frames |
+|---|---|---|
+| Master, the dipole turned | 1727.3, 1677.4 | 538, 538 |
+| This build, the twisted field | 288.4, 200.2 (138 to 155 in quieter minutes) | 0, 0 |
+
+On the card the loop's light reads one more pair of texels a vertex, the loop's field from its row, in place
+of the flat dipole's field worked out from its place; the line program is not timed by `bench.mjs passes`.
+
+```
+node scripts/magnetosphere/lay_bench.mjs <master checkout>
+node scripts/magnetosphere/lay_bench.mjs
+```

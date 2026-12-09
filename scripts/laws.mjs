@@ -57,7 +57,7 @@ const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure, mi
 const MODULES = [
   'units', 'orbiters', 'companion', 'ringdown', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'light_front', 'photons',
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid',
-  'webgl_shaders', 'field_step', 'black_body', 'star_surface', 'marks_program'
+  'webgl_shaders', 'field_step', 'black_body', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'

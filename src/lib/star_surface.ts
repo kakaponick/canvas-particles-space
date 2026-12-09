@@ -80,7 +80,8 @@ const LOOP_HALVINGS = 40
  * star's middle, in the star's radii, for the loop that crosses the magnetic equator `reach` radii out, round
  * a star `depth` deep (r_s / R). A loop is a line of the field's flux, sin^2 theta f(r) = f(reach), f(r) =
  * F(depth / r) / r (dipoleRadial): in flat space r = reach sin^2 theta, and the star's gravity, which
- * strengthens the field near it, draws the loop in toward it. f falls outward, so r is found by halving.
+ * strengthens the field near it, draws the loop in toward it. f falls outward, so r is found by halving. The
+ * closed form the untwisted loops the scene lays (magnetosphere.ts) are held to; the scene lays none by it.
  */
 export function dipoleLoop (sin2: number, reach: number, depth: number) {
   const flux = (r: number) => dipoleRadial(depth / r) / r
@@ -113,30 +114,14 @@ const PHOTON_KT = 2.82
 
 /**
  * How many times the field that resonates with the star's light a dipole of 10^`logGauss` gauss at its pole
- * is: the field whose electrons' cyclotron energy is the energy of the photons of a black body at `kelvin`.
- * Out along its loops the field falls as 1 / r^3, and where it comes down to this share the twisted loops
- * scatter the surface's light (resonant cyclotron scattering).
+ * is: the field whose electrons' cyclotron energy is the energy of the photons of a black body at `kelvin`,
+ * both at the surface. Out along its loops the field falls, and the light loses energy as it climbs, as the
+ * star's magnetosphere has them (magnetosphere.ts); where the field comes down to the one the light resonates
+ * with there, the twisted loops scatter the surface's light (resonant cyclotron scattering, loopLight).
  */
 export function resonantField (logGauss: number, kelvin: number) {
   const resonant = PHOTON_KT * KEV_PER_KELVIN * Math.max(kelvin, 1) / CYCLOTRON_KEV * 1e12
   return 10 ** logGauss / resonant
-}
-
-/**
- * The share of its light a point of a twisted loop sends, at `x`, `y`, `z` in the dipole's frame (z along
- * the magnetic north pole) in units whose star's radius is `body`: a bell in the logarithm of the field there
- * over the resonant field, `resonance` times it at the pole (resonantField), whole where the two are equal and
- * a tenth where they are 8.6 times apart, which along a loop is some twice or half the distance: a black
- * body's light spreads over about that range of energy.
- * 1 for `resonance` 0, a line that is no loop's light. The GLSL twin is loopLight (marks_program.ts).
- */
-export function loopLight (x: number, y: number, z: number, body: number, resonance: number) {
-  if (!(resonance > 0)) return 1
-  const square = x * x + y * y + z * z
-  const r = Math.sqrt(square) / body
-  const field = resonance * Math.sqrt(1 + 3 * z * z / square) / (2 * r * r * r)
-  const off = Math.log(field)
-  return Math.exp(-0.5 * off * off)
 }
 
 /**

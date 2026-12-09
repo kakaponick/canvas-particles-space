@@ -1,39 +1,73 @@
-// The magnetic field's lines (src/lib/sheet_marks.ts, Field Lines): a neutron star's dipole, its loops and
-// their light (src/lib/star_surface.ts), and the field that throws jets out of a disc's gas, each against the
-// law it is drawn by. Lengths are in a star's radii unless a line says otherwise.
-import { frameOf } from './stand_in.mjs'
+// The magnetic field's lines (src/lib/sheet_marks.ts, Field Lines): a neutron star's field, its loops and their
+// light (src/lib/magnetosphere.ts, from its table; the untwisted dipole's closed form in src/lib/star_surface.ts),
+// and the field that throws jets out of a disc's gas, each against the law it is drawn by. A star's twisted
+// field is held against the solver its table was made by (scripts/magnetosphere/solve.mjs), at a depth and a
+// twist off the table's nodes. Lengths are in a star's radii unless a line says otherwise.
+import { frameOf, sceneOf } from './stand_in.mjs'
+import { createFamily, mostTwisted } from '../magnetosphere/build.mjs'
+import { gauss, lineAt, lineTwist, tlk } from '../magnetosphere/solve.mjs'
 
 export default function field ({ law }, m) {
-  const { MARK_POINTS, MARK_ROWS, layDipoleLoop, layFieldLine } = m.sheet_marks
-  const { dipoleFoot, dipoleLean, dipoleLoop, loopLight, resonantField } = m.star_surface
+  const { MARK_POINTS, MARK_ROWS, MARK_ROW_FIELD_LIGHT, layDipoleLoop, layFieldLine } = m.sheet_marks
+  const { dipoleFoot, dipoleLean, dipoleLoop, dipoleRadial, resonantField } = m.star_surface
+  const M = m.magnetosphere
+  const magnetosphere = M.decodeMagnetosphere(m.magnetosphere_table.MAGNETOSPHERE_TABLE)
   const table = new Float32Array(MARK_ROWS * MARK_POINTS * 4)
+  const field = M.createMagnetoField()
+  const trace = M.createLoopTrace(MARK_POINTS)
+  // Lays the loop of `field` that crosses the magnetic equator `reach` out into row 0, its field into its row
+  const lay = reach => layDipoleLoop(table, 0, MARK_ROW_FIELD_LIGHT, reach, field, trace, 1)
   // A row's points as distances from the middle, colatitudes from the north pole and turns round it
   const pointsOf = row => Array.from({ length: MARK_POINTS }, (_, point) => {
     const at = (row * MARK_POINTS + point) * 4
     const [x, y, z, along] = [table[at], table[at + 1], table[at + 2], table[at + 3]]
     const r = Math.hypot(x, y, z)
-    return { x, y, z, along, r, theta: Math.acos(z / r), round: Math.atan2(y, x), out: Math.hypot(x, y) }
+    return { x, y, z, along, r, theta: Math.acos(z / r), round: Math.atan2(y, x), out: Math.hypot(x, y), strength: table[(MARK_ROW_FIELD_LIGHT * MARK_POINTS + point) * 4] }
   })
 
-  law('A star\'s dipole loop is a line of its flux: r = L sin^2 theta in flat space, and in the star\'s gravity the flux Wasserman and Shapiro give is one number along it', t => {
-    layDipoleLoop(table, 0, 4, 1e-9, 0, 1)
+  law('At Field Twist 0 a star\'s loop is a line of its dipole\'s flux: r = L sin^2 theta in flat space, and in the star\'s gravity the flux Wasserman and Shapiro give is one number along it', t => {
+    M.fillDipole(field, 1e-9)
+    lay(4)
     const flat = pointsOf(0)
     t.below('the farthest a flat-space loop of reach 4 stands from r = 4 sin^2 theta, star radii',
       Math.max(...flat.map(p => Math.abs(p.r - 4 * Math.sin(p.theta) ** 2))), 1e-5)
     // Round a star 3 r_s deep (r_s / R = 1/3), its radius 1: M = 1/6. The flux of a static dipole,
     // sin^2 theta r^2 (ln(1 - 2M / r) + 2M / r + 2 M^2 / r^2) (Rezzolla, Ahmedov and Miller 2001)
-    const M = 1 / 6
-    const flux = p => Math.sin(p.theta) ** 2 * p.r * p.r * (Math.log(1 - 2 * M / p.r) + 2 * M / p.r + 2 * M * M / (p.r * p.r))
-    layDipoleLoop(table, 0, 6, 1 / 3, 0, 1)
+    const M6 = 1 / 6
+    const flux = p => Math.sin(p.theta) ** 2 * p.r * p.r * (Math.log(1 - 2 * M6 / p.r) + 2 * M6 / p.r + 2 * M6 * M6 / (p.r * p.r))
+    M.fillDipole(field, 1 / 3)
+    lay(6)
     const deep = pointsOf(0)
     const top = flux({ r: 6, theta: Math.PI / 2 })
     t.below('the farthest its flux strays along a loop of reach 6 round a star 3 r_s deep, a share of its own',
       Math.max(...deep.map(p => Math.abs(flux(p) / top - 1))), 1e-5)
     t.within('where the loop leaves the surface, star radii', deep[0].r, 1, 1e-6)
     t.within('where it crosses the magnetic equator, star radii', deep[MARK_POINTS / 2].r, 6, 0.001)
+    t.near('the colatitude of its foot, radians, the closed form\'s (dipoleFoot)', deep[0].theta, dipoleFoot(6, 1 / 3), 1e-6)
+    t.below('the farthest it stands from the closed form\'s place at its colatitudes (dipoleLoop), a share of it',
+      Math.max(...deep.slice(1, -1).map(p => Math.abs(p.r / dipoleLoop(Math.sin(p.theta) ** 2, 6, 1 / 3) - 1))), 1e-5)
     // The star's gravity strengthens the field near it, so a loop that crosses the equator as far out leaves
     // the star nearer its pole than in flat space
     t.below('the colatitude of its foot over flat space\'s, asin(sqrt(1 / 6))', dipoleFoot(6, 1 / 3) / Math.asin(Math.sqrt(1 / 6)), 1)
+    t.near('the turn from its south foot to its north, untwisted, radians', deep[MARK_POINTS - 1].round - deep[0].round, 0, 1e-12)
+  })
+
+  law('At Field Twist 0 the field along a loop is the dipole\'s in the star\'s gravity, Wasserman and Shapiro\'s F and G, and the light it resonates with is the surface\'s climbed out of the well', t => {
+    // The radial part F(x) 2 cos(theta) / r^3 and the part along the meridian G(x) sin(theta) / r^3, x = r_s / r,
+    // over the pole's 2 F(r_s / R) / R^3; G = (G / F) F (dipoleLean, dipoleRadial). A photon of the surface is
+    // sqrt(1 - x) / sqrt(1 - r_s / R) as energetic at r, so the field it resonates with there is that much less
+    const depth = 1 / 3
+    M.fillDipole(field, depth)
+    lay(6)
+    let worst = 0
+    for (const p of pointsOf(0)) {
+      const x = depth / p.r
+      const radial = dipoleRadial(x) * 2 * Math.cos(p.theta)
+      const meridian = dipoleLean(x) * dipoleRadial(x) * Math.sin(p.theta)
+      const law = Math.log(Math.hypot(radial, meridian) / (p.r ** 3 * 2 * dipoleRadial(depth)) * Math.sqrt(1 - x) / Math.sqrt(1 - depth))
+      worst = Math.max(worst, Math.abs(p.strength - law))
+    }
+    t.below('the farthest the log of the field over the pole\'s, times the climb, strays from the law along a loop of reach 6 round a star 3 r_s deep', worst, 1e-5)
   })
 
   law('A dipole\'s loop leaves the star at the angle to the normal its cap\'s heat is worked out by: tan Theta = (G / F) tan(theta) / 2', t => {
@@ -49,25 +83,197 @@ export default function field ({ law }, m) {
     }
   })
 
-  law('Field Twist turns a loop\'s two feet against each other by the twist times the cosine of its foot\'s colatitude', t => {
-    layDipoleLoop(table, 0, 5, 0.25, 1.2, 1)
-    const points = pointsOf(0)
-    const foot = dipoleFoot(5, 0.25)
-    t.within('the turn from its south foot to its north, radians', points[MARK_POINTS - 1].round - points[0].round, 1.2 * Math.cos(foot), 1e-5)
-    t.near('its turn where it crosses the magnetic equator, radians', points[MARK_POINTS / 2].round, 0, 0.01)
+  law('Where r_s / R goes to 0 the field is the self-similar twisted dipole of Thompson, Lyutikov and Kulkarni: their eigenvalue as Pavan et al. tabulate it, and the solved field\'s loops twisted as theirs', t => {
+    // Pavan, Turolla, Zane and Nobili (2009), table 1: C_TLK by p, each to the digits printed, which TLK's C over
+    // the p printed, half a unit of its last digit either way, holds. The row printed p 0.38 has C 0.43, TLK's at
+    // p 0.370 (0.4322; 0.4468 at 0.375): it is read at 0.37, where the rows' spacing of 0.07 or 0.08 puts it
+    const rows = [[0.97, 0.13], [0.89, 0.41], [0.82, 0.63], [0.74, 0.78], [0.67, 0.86], [0.59, 0.86], [0.52, 0.79], [0.45, 0.64],
+      [0.37, 0.43], [0.30, 0.22], [0.22, 0.06], [0.15, 3.9e-3], [0.07, 4.3e-7]]
+    let outside = 0
+    for (const [p, C] of rows) {
+      const half = 0.5 * 10 ** (Math.floor(Math.log10(C)) - 1)
+      const [a, b] = [tlk(p - 0.005).C, tlk(p + 0.005).C]
+      if (C + half < Math.min(a, b) || C - half > Math.max(a, b)) outside++
+    }
+    t.is('the rows of Pavan\'s table TLK\'s C over the printed p does not hold', outside, 0)
+    const dipole = tlk(1)
+    t.is('C at p 1, the untwisted dipole', dipole.C, 0)
+    t.near('F(0) at p 1, (1 - mu^2) at the equator', dipole.F0, 1, 1e-9)
+    // The field solved round a star 1e-4 deep against TLK's flat one, Psi = u^p F(mu): a line of flux psi leaves
+    // the surface where F(mu_foot) = psi and twists by 2 sqrt(C / (p (1 + p))) int_0^mu_foot F^(1/p) / (1 - mu^2)
+    const p = 0.9
+    const family = createFamily(1e-4, { cells: 480 })
+    const chi = family.at(p)
+    const flat = tlk(p)
+    const { x, w } = gauss(96)
+    let worst = 0
+    for (const reach of [1.5, 3, 6]) {
+      const psi = reach ** -p * flat.F0
+      let lo = 0
+      let hi = 1
+      for (let i = 0; i < 60; i++) {
+        const mid = 0.5 * (lo + hi)
+        if (flat.F(mid) > psi) lo = mid
+        else hi = mid
+      }
+      const foot = 0.5 * (lo + hi)
+      let sum = 0
+      for (let i = 0; i < x.length; i++) {
+        const mu = foot * (x[i] + 1) / 2
+        sum += w[i] * foot / 2 * flat.F(mu) ** (1 / p) / (1 - mu * mu)
+      }
+      const twist = 2 * Math.sqrt(flat.C / (p * (1 + p))) * sum
+      worst = Math.max(worst, Math.abs(lineTwist(family.solver, chi, reach, 96) - twist))
+    }
+    t.below(`the most the twist of a loop of reach 1.5, 3 or 6 round a star 1e-4 deep strays from TLK's at p ${p} (twist ${flat.twist.toFixed(3)}), radians`, worst, 1e-3)
   })
 
-  law('A twisted loop\'s light is whole where the dipole\'s field resonates with the surface\'s light, and a tenth where it is 8.6 times off', t => {
+  // A star between the table's nodes: depth halfway between two, a twist between two of its row's
+  const depth = 0.5 * (magnetosphere.dMin + (magnetosphere.dMax - magnetosphere.dMin) * 5 / (magnetosphere.depths - 1)) +
+    0.5 * (magnetosphere.dMin + (magnetosphere.dMax - magnetosphere.dMin) * 6 / (magnetosphere.depths - 1))
+  const twist = 0.6
+  let solved = null
+  const solvedAt = p => {
+    if (!solved) solved = createFamily(depth, { cells: 480 })
+    return solved.at(p)
+  }
+
+  law('The magnetosphere\'s table holds the field the solver gives between its nodes, twisted as Field Twist asks and out to the largest twist the star holds', t => {
+    M.fillTwisted(field, magnetosphere, depth, twist)
+    const chi = solvedAt(field.p)
+    const parts = new Float64Array(3)
+    let worst = 0
+    for (const u of [0.95, 0.8, 0.5, 0.25, 0.1, 0.02, 0.005]) {
+      for (const mu of [0.05, 0.3, 0.6, 0.9]) {
+        const want = solved.solver.psiAt(chi, u, mu)
+        worst = Math.max(worst, Math.abs(M.fluxAt(field, u, mu, parts)[0] / want - 1))
+      }
+    }
+    t.below(`the most the table's flux strays from the solver's at 28 places, a star ${depth.toFixed(4)} deep twisted ${twist} rad, a share of it`, worst, 2e-4)
+    t.near('the twist of the solved field\'s most twisted line at the p the table gives, radians', mostTwisted(solved.solver, chi).twist, twist, 2e-3)
+    // The largest twist: the field the table gives there is the most twisted the family holds
+    const largest = M.largestTwist(magnetosphere, depth)
+    M.fillTwisted(field, magnetosphere, depth, largest)
+    const end = field.p
+    const most = mostTwisted(solved.solver, solvedAt(end)).twist
+    t.near('the twist of the solved field\'s most twisted line at the largest\'s p, radians', most, largest, 2e-3)
+    t.below('its twist 0.02 of p on, a share of it', mostTwisted(solved.solver, solvedAt(end - 0.02)).twist / most, 1)
+    t.below('its twist 0.02 of p back, a share of it', mostTwisted(solved.solver, solvedAt(end + 0.02)).twist / most, 1)
+    const ends = Array.from({ length: magnetosphere.depths }, (_, i) => magnetosphere.ends[2 * i])
+    t.within('the largest twist any star Star Surface makes holds, the shallowest\'s (Star Surface 6), radians', Math.max(...ends), ends[0], 1e-12)
+    t.within('the least, radians', Math.min(...ends), 0.937, 0.001)
+  })
+
+  law('A loop laid from the table is its field\'s line followed directly through the solved field: its place, its turn round the axis and its field', t => {
+    M.fillTwisted(field, magnetosphere, depth, twist)
+    const chi = solvedAt(field.p)
+    const { p, C } = solved.solver.P
+    const current = Math.sqrt(C * p / (1 + p))
+    const parts = [0, 0]
+    // The line's way in theta: dr / dtheta = alpha r B_r / B_theta, dphi / dtheta = B_phi / (sin(theta) B_theta)
+    // (Kojima's eq. 12), its field from the solver's flux at each place
+    const slope = (r, theta, out) => {
+      const u = 1 / r
+      const mu = Math.cos(theta)
+      const psi = solved.solver.psiAt(chi, u, mu, parts)
+      const alpha = Math.sqrt(1 - depth * u)
+      const sine = Math.sin(theta)
+      const radial = -u * u * parts[1]
+      const meridian = alpha * u ** 3 * parts[0] / sine
+      const round = u * current * Math.max(psi, 0) ** (1 + 1 / p) / (alpha * sine)
+      out[0] = alpha * r * radial / meridian
+      out[1] = round / (sine * meridian)
+      out[2] = Math.log(Math.hypot(radial, meridian, round) / 2 * alpha / Math.sqrt(1 - depth))
+      return out
+    }
+    let worstPlace = 0
+    let worstTurn = 0
+    let worstField = 0
+    for (const reach of [2.5, 8]) {
+      lay(reach)
+      const loop = pointsOf(0)
+      // its foot on the solver's surface, then RK4 in theta to the equator
+      const psi = solved.solver.psiAt(chi, 1 / reach, 0)
+      let lo = 0
+      let hi = 1
+      for (let i = 0; i < 60; i++) {
+        const mid = 0.5 * (lo + hi)
+        if (solved.solver.psiAt(chi, 1, mid) > psi) lo = mid
+        else hi = mid
+      }
+      const foot = Math.acos(0.5 * (lo + hi))
+      const k1 = [0, 0, 0]
+      const k2 = [0, 0, 0]
+      const k3 = [0, 0, 0]
+      const k4 = [0, 0, 0]
+      const steps = 4000
+      const step = (Math.PI / 2 - foot) / steps
+      let r = 1
+      let phi = 0
+      const path = [[foot, 1, 0, slope(1, foot, k1)[2]]]
+      for (let i = 0; i < steps; i++) {
+        const theta = foot + i * step
+        slope(r, theta, k1)
+        slope(r + 0.5 * step * k1[0], theta + 0.5 * step, k2)
+        slope(r + 0.5 * step * k2[0], theta + 0.5 * step, k3)
+        slope(r + step * k3[0], theta + step, k4)
+        r += step / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0])
+        phi += step / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])
+        path.push([theta + step, r, phi, slope(r, theta + step, k1)[2]])
+      }
+      // the line's turn from its north foot to the equator is half its twist; the loop's is centred on it
+      for (let k = 0; k < MARK_POINTS / 2; k += 3) {
+        const at = (loop[k].theta - foot) / step
+        const i = Math.min(Math.floor(at), steps - 1)
+        const s = at - i
+        const [ra, rb] = [path[i][1], path[i + 1][1]]
+        const [pa, pb] = [path[i][2], path[i + 1][2]]
+        const [fa, fb] = [path[i][3], path[i + 1][3]]
+        worstPlace = Math.max(worstPlace, Math.abs(loop[k].r / (ra + (rb - ra) * s) - 1))
+        worstTurn = Math.max(worstTurn, Math.abs(loop[k].round - (pa + (pb - pa) * s - phi)))
+        worstField = Math.max(worstField, Math.abs(loop[k].strength - (fa + (fb - fa) * s)))
+      }
+      t.within(`where the loop of reach ${reach} crosses the equator, star radii`, r, reach, 2e-4)
+    }
+    t.below('the most a loop\'s place strays from the line followed directly, a share of it', worstPlace, 3e-4)
+    t.below('the most its turn round the axis strays, radians', worstTurn, 2e-3)
+    t.below('the most the log of its field strays', worstField, 1e-3)
+  })
+
+  law('Field Twist past the largest twist a star holds draws its largest: no static field holds more', t => {
+    const largest = M.largestTwist(magnetosphere, depth)
+    M.fillTwisted(field, magnetosphere, depth, largest)
+    const at = Float64Array.from(field.h)
+    M.fillTwisted(field, magnetosphere, depth, 2 * largest)
+    t.is('the twist the field holds at twice its largest, radians', field.twist, largest)
+    t.below('the most its modes differ from the largest\'s', Math.max(...field.h.map((h, i) => Math.abs(h - at[i]))), 1e-15)
+  })
+
+  law('A twisted star\'s loops wait for the magnetosphere\'s table, which the page and a film hand over, and are drawn from it', t => {
+    const STAR = { neutronStar: 1, neutronSurface: 1.6, blackHoleSpin: 0, fieldLines: 1, fieldLineFeet: 2, neutronTwist: 0.5 }
+    const { scene, input } = sceneOf(m, STAR)
+    scene.advance(1, 1 / 60, input)
+    t.is('the draws of a twisted star\'s field before the table comes', scene.frame.marks.count, 0)
+    // a copy of the scene from before the table came, which a film's seek may put back (save, load)
+    const before = scene.save()
+    scene.setMagnetosphere(magnetosphere)
+    scene.advance(1, 1 / 60, input)
+    t.is('after, a shell each', scene.frame.marks.count, 2)
+    t.is('a copy of the scene keeps no table of its own', before !== null && scene.load(before), true)
+    scene.advance(1, 1 / 60, input)
+    t.is('after a seek back to a frame from before it came, a shell each still', scene.frame.marks.count, 2)
+    t.is('an untwisted star\'s, which need none', frameOf(m, { ...STAR, neutronTwist: 0 }).marks.count, 2)
+  })
+
+  law('A twisted loop\'s light is whole where its field resonates with the surface\'s light, and a tenth where it is 8.6 times off', t => {
     // 10^14 gauss and 3 million kelvin: electrons' cyclotron energy 11.577 keV at 10^12 gauss, light at 2.82 k T
     const resonant = 2.82 * 8.617333e-8 * 3e6 / 11.577 * 1e12
     t.within('the pole\'s field over the resonant field', resonantField(14, 3e6), 1e14 / resonant, 1e-12)
     const times = resonantField(14, 3e6)
-    // Along the magnetic equator the field is half the pole's at the surface, falling as 1 / r^3
-    const equator = Math.cbrt(times / 2)
-    t.within('the light on the magnetic equator where it resonates, some 9 star radii out', loopLight(equator, 0, 0, 1, times), 1, 1e-9)
-    t.within('on the axis where it resonates', loopLight(0, 0, Math.cbrt(times), 1, times), 1, 1e-9)
-    t.within('on the equator 8.6^(1/3) times as far, the field 8.6 times off', loopLight(equator * Math.cbrt(Math.exp(Math.sqrt(2 * Math.log(10)))), 0, 0, 1, times), 0.1, 1e-9)
-    t.is('a plain line\'s, resonance 0', loopLight(3, 1, 2, 1, 0), 1)
+    t.within('the light where the field over the pole\'s, times the climb, is 1 / that', M.loopLight(-Math.log(times), times), 1, 1e-12)
+    t.within('where it is 8.6 times that', M.loopLight(-Math.log(times) + Math.sqrt(2 * Math.log(10)), times), 0.1, 1e-9)
+    t.within('where it is 8.6 times under', M.loopLight(-Math.log(times) - Math.sqrt(2 * Math.log(10)), times), 0.1, 1e-9)
+    t.is('a plain line\'s, resonance 0', M.loopLight(-3, 0), 1)
   })
 
   law('A jet\'s field line winds round the axis from nothing at its lever, as the gas\'s angular momentum gives it, so it bends there with no corner', t => {

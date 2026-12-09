@@ -32,7 +32,7 @@ const LAWS = {
     'uniform_rows.ts', 'gl_uniforms.ts', 'texture_units.ts'
   ],
   'the bodies: a hole on the screen, the pair, the stars, the ringing, what stands in the hole\'s stead': [
-    'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts', 'hole_stead.ts', 'star_surface.ts'
+    'black_hole_motion.ts', 'companion.ts', 'orbiters.ts', 'ringdown.ts', 'hole_stead.ts', 'star_surface.ts', 'magnetosphere.ts'
   ],
   'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts'],
   'matter: the field as it is born and the step\'s numbers, the flows, the blast': [

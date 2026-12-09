@@ -17,6 +17,8 @@ import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } f
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
 import { readPlanetMap } from './planet_map'
+import { readMagnetosphereTable } from './magnetosphere_load'
+import type { Magnetosphere } from './magnetosphere'
 import { makeShapeTable } from './shape_table'
 import { filmShapes } from './film'
 import { SHAPE_KEYS, type ShapeTable } from './shape_spec'
@@ -200,9 +202,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // What every scene of the film is handed before it draws, its second and the film mode's later rounds' too:
   // the planet's map and the places of each shape of the field
   let planetMap: ImageBitmap | null = null
+  let magnetosphere: Magnetosphere | null = null
   const shapeTables = new Map<string, ShapeTable>()
   const handOver = (target: Scene) => {
     if (planetMap) target.setPlanetMap(planetMap)
+    if (magnetosphere) target.setMagnetosphere(magnetosphere)
     for (const [written, table] of shapeTables) target.setShape(written, table, true)
   }
   try {
@@ -217,6 +221,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     const showsPlanet = plan.settings.planet > 0 ||
       plan.tracks.some(track => track.key === 'planet' && track.target === 'settings' && track.values.some(value => value > 0))
     if (showsPlanet) planetMap = await readPlanetMap()
+    // A twisted star's magnetosphere too, for a film whose star is ever twisted (magnetosphere_load.ts)
+    const twisted = (key: 'neutronStar' | 'neutronTwist') => plan.settings[key] > 0 ||
+      plan.tracks.some(track => track.key === key && track.target === 'settings' && track.values.some(value => value > 0))
+    if (twisted('neutronStar') && twisted('neutronTwist')) magnetosphere = await readMagnetosphereTable()
     // Every shape the film writes, its words in the film's title look, so no frame waits for one
     // (shape_table.ts); made in turn and kept in the order written, so every render hands them over alike
     for (const [written, where] of filmShapes(plan)) {

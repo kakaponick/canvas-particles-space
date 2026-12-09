@@ -18,6 +18,7 @@ import { useFractalStore } from '../store/fractal_store'
 import { useFilmStore } from '../store/film_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
+import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
 import { setShapeProblem } from '../store/shape_problem_store'
 
@@ -146,6 +147,7 @@ function ParticleCanvas () {
     // Loop timing
     let frameId = 0
     let planetMapAsked = false
+    let magnetosphereAsked = false
     // The shapes whose places are being made, and the title's look (shapeLookKey) each one made was drawn in:
     // words are drawn anew when the look changes, a path or a picture (ANY_LOOK) never
     const shapesAsked = new Map<string, Promise<void>>()
@@ -324,6 +326,11 @@ function ParticleCanvas () {
         planetMapAsked = true
         // A map that cannot be read leaves the planet the ocean's blue: asking every frame would flood the network
         readPlanetMap().then(map => { if (!disposed) scene.setPlanetMap(map) }, () => undefined)
+      }
+      // So is a twisted star's magnetosphere, whose loops are not drawn till it comes (magnetosphere_load.ts)
+      if (showsTwistedStar(state) && !magnetosphereAsked) {
+        magnetosphereAsked = true
+        readMagnetosphereTable().then(table => { if (!disposed) scene.setMagnetosphere(table) }, () => { magnetosphereAsked = false })
       }
       askShape(state.shapeA)
       askShape(state.shapeB)

@@ -167,6 +167,24 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### Main-thread arithmetic that allocates nothing in the source and still fills the heap (2026-12-09)
+- Wanted / got: a magnetar's loops laid each frame with no object, array or closure made (`traceLoop` in
+  `magnetosphere.ts`); the code made none, and the run still collected its young heap every few dozen frames,
+  some 15 KB a loop of 256 points, and ran three times slower than its arithmetic.
+- Cause: V8 keeps a number written to a module-level `let` as a box it makes anew at each write, and a number
+  handed to or returned by a function it does not fold into its caller (a long caller's calls usually) is a
+  box made for the call. `process.memoryUsage().heapUsed` and the inspector's sampling heap profiler both
+  missed it; a frame loop written at a module's top level boxes every number too, since it runs once, in the
+  interpreter.
+- Now: per-frame scratch numbers live in a module's `Float64Array` (`sums`, `place` in `magnetosphere.ts`),
+  numbers go to hot helpers through it rather than as arguments, a function's result is written there, and a
+  hot loop's body is written out in its function; `Math.hypot` of three takes their list too. Count the
+  young heap's collections over the frames with a `PerformanceObserver` of `gc` entries (`kind`
+  `NODE_PERFORMANCE_GC_MINOR`), the frames inside a function: `scripts/magnetosphere/lay_bench.mjs` does.
+  Still missing: that habit in CLAUDE.md's "The per-frame path allocates nothing", and a check of it in
+  `pnpm test`.
+- Where: `src/lib/magnetosphere.ts`, `layDipoleLoop` in `src/lib/sheet_marks.ts`.
+
 ### A law of birth given to the card's rebirth alone (2026-12-08)
 - Wanted / got: E2's flight as the speed a particle is born with, written into `rebirth` (`step_birth.ts`);
   at Nature `measure()` then read 1 187 particles within 2 r_s at 14.6 s, a wave of the whole first field

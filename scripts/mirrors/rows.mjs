@@ -16,7 +16,8 @@
 // with all it reads (cut.mjs), its inputs floats of the row's names. `run` is the GLSL that calls it and
 // `gives` the float expressions read back; a TypeScript side returns the same numbers in the same order.
 // A uniform the function reads is `uniforms(input)`'s, by name, for each input: its numbers, or for a
-// sampler a table (glsl_run.mjs), sent as the renderer sends it. Two numbers a and b are
+// sampler a table (glsl_run.mjs), sent as the renderer sends it, as many as it holds: a card sets nothing
+// for another count and leaves it 0, so both readers refuse one. Two numbers a and b are
 // |a - b| / max(1, |b|) apart (apart, below): their difference where they are small, their difference as
 // a share of b where they are large.
 //
@@ -30,7 +31,9 @@
 // to, with no input left out to pass it.
 //
 // The rows are a function of the scene's modules (`m.<module>.<its export>`, as the laws of scripts/laws/
-// take them), so this file imports nothing of src/ and runs in Node and in a page alike.
+// take them), so this file imports nothing of src/ and runs in Node and in a page alike. A module no row read
+// before joins both lists of them: `MODULES` in scripts/laws.mjs, for Node, and the imports and `m` of
+// scripts/lab/mirrors.js, for the card.
 import { table } from './glsl_run.mjs'
 
 // How far apart the two texts of any row may be in doubles
@@ -71,7 +74,8 @@ export function mirrorRows (m) {
   const { SHADOW_RADII } = m.units
   const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
   const { blackBodyLight } = m.black_body
-  const { loopLight, surfaceLight } = m.star_surface
+  const { surfaceLight } = m.star_surface
+  const { loopLight } = m.magnetosphere
   // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as half floats
   let rayTableMade = null
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { half: true }))
@@ -330,7 +334,7 @@ export function mirrorRows (m) {
           uniforms: input => ({
             u_neutronHeat: [input.kelvin, input.chi, input.lean2, input.scale],
             u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
-            u_neutronFace: [input.speed, input.doppler, input.darkening, 0],
+            u_neutronFace: [input.speed, input.doppler, input.darkening],
             u_neutronSpin: [input.sx, input.sy, input.sz],
             u_neutronMagnet: [input.mx, input.my, input.mz]
           })
@@ -347,25 +351,21 @@ export function mirrorRows (m) {
     },
     {
       name: 'loopLight',
-      law: 'the share of its light a point of a magnetar\'s twisted loop sends: a bell in the logarithm of the dipole\'s field there over the field that resonates with the surface\'s light',
+      law: 'the share of its light a point of a magnetar\'s twisted loop sends: a bell in the logarithm of its field over the field that resonates with the surface\'s light there, the field read along the loop as its row holds it',
       sides: [
         glsl('line program', 'loopLight', {
-          run: 'float light = loopLight(vec3(qx, qy, qz));',
+          run: 'float light = loopLight(strength);',
           gives: ['light'],
-          uniforms: input => ({ u_glow: [input.body, input.resonance, 0, 0] })
+          uniforms: input => ({ u_glow: [input.resonance, 0, 0, 0] })
         }),
-        ts('star_surface.ts', 'loopLight', ({ qx, qy, qz, body, resonance }) => [loopLight(qx, qy, qz, body, resonance)])
+        ts('magnetosphere.ts', 'loopLight', ({ strength, resonance }) => [loopLight(strength, resonance)])
       ],
-      // Points on the magnetic equator, on the axis, either side of it and between, from the surface out to
-      // forty star radii, round a star drawn small and large, for a field barely past the resonant one, a
-      // hundred times it and a magnetar's (10^14 gauss at 3 million kelvin)
-      inputs: each({ r: [1, 1.5, 3, 6, 9.3, 15, 40], way: [[1, 0, 0], [0, 0, 1], [0.6, 0.3, -0.74], [0.2, -0.9, 0.39]], body: [1.6, 4], resonance: [3, 100, 1588] })
-        .map(({ r, way: [x, y, z], body, resonance }) => {
-          const reach = r * body / Math.hypot(x, y, z)
-          return { qx: x * reach, qy: y * reach, qz: z * reach, body, resonance }
-        }),
-      // A card's log and exp are good to their single floats: the field to some 1e-7 of itself, its logarithm
-      // to some 1e-7, and the bell, at most 0.6 a unit of it, to less than that
+      // The log of the field over the pole's times light's climb, from the surface's pole (0) down to a loop's
+      // top forty star radii out (some -11), for a field barely past the resonant one, a hundred times it and a
+      // magnetar's (10^14 gauss at 3 million kelvin), where the bell is whole and down its sides
+      inputs: each({ strength: [0, -0.4, -1.1, -2, -3.3, -4.6, -5.5, -6.2, -7.37, -8.1, -9, -11], resonance: [3, 100, 1588] }),
+      // A card's log and exp are good to their single floats: the logarithm to some 1e-7, and the bell, at most
+      // 0.6 a unit of it, to less than that
       tolerance: 0.00001
     }
   ]

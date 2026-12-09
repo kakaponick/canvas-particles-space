@@ -25,6 +25,7 @@ import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
 import { createBeamSettings } from './beams'
 import { createMarksView, createSheetMarks, layMarks, marksFieldShown } from './sheet_marks'
+import type { Magnetosphere } from './magnetosphere'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
@@ -243,6 +244,10 @@ export interface Scene {
   // Takes a planet's map (planet_map.ts), read by the page or a film before a planet is shown: the scene reads
   // no network. Until one comes the planet is the ocean's blue
   setPlanetMap: (map: TexImageSource) => void
+  // Takes the table of a neutron star's twisted magnetosphere (magnetosphere.ts), read by the page or a film
+  // before a twisted star is shown: the scene reads no network, and its first script carries none of it.
+  // Until it comes a twisted star's loops are not drawn; an untwisted star's need none
+  setMagnetosphere: (table: Magnetosphere) => void
   // Takes the places of a shape of the field as it is written (shape_table.ts), made by the page or a film
   // before the shape shows; null for a text that is no shape, which is the field. A shape the scene has no
   // places for yet keeps the last one its slot showed. The scene keeps the last SHAPE_LIBRARY it was given;
@@ -300,6 +305,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // words, a planet's map
   let titleSprite: TitleSprite | null = null
   let planetMap: TexImageSource | null = null
+  // A neutron star's twisted magnetosphere, the main thread's: handed to Sheet Marks each frame, never kept in
+  // a copy of the scene (save), so a seek to a frame from before it came does not lose it
+  let magnetosphere: Magnetosphere | null = null
   // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
   const shapeLibrary = new Map<string, ShapeTable | null>()
   const shapeShown: [ShapeTable | null, ShapeTable | null] = [null, null]
@@ -790,6 +798,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (map === planetMap) return
     planetMap = map
     renderer?.setPlanetMap(map)
+  }
+
+  // The magnetosphere's table is the main thread's: Sheet Marks lay the loops from it, handed it each frame
+  function setMagnetosphere (table: Magnetosphere) {
+    magnetosphere = table
+    marksView.magnetosphere = table
   }
 
   function setShape (written: string, table: ShapeTable | null, kept = false) {
@@ -2671,6 +2685,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         marksView.magnetY = -starTurn[4]
         marksView.magnetZ = -starTurn[5]
         marksView.starDepth = surfaceDepth(starSeen)
+        marksView.magnetosphere = magnetosphere
         const poleKelvin = Math.max(state.neutronHeat, 1)
         marksView.resonance = resonantField(state.neutronField, poleKelvin)
         const loop = blackBodyLight(poleKelvin, marksView.loopColor)
@@ -2789,7 +2804,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
     if (!renderer) return null
-    const byReference = new Set<unknown>([field, spawn.palette, frame.palette, shapeShown[0], shapeShown[1], ...shapeLibrary.values()])
+    const byReference = new Set<unknown>([field, spawn.palette, frame.palette, shapeShown[0], shapeShown[1], magnetosphere, ...shapeLibrary.values()])
     const numbers = copyState(carried, byReference)
     const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, held: new Float64Array(HELD), title: null, gpu: null, bytes: 0 }
     if (into && copy !== into) drop(into)
@@ -2845,6 +2860,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     resize,
     useTitle,
     setPlanetMap,
+    setMagnetosphere,
     setShape,
     hasShape: (written) => written.length === 0 || shapeLibrary.has(written),
     restart,

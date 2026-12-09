@@ -132,11 +132,21 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     if (numbers && numbers.table) return sampler(location, numbers)
     const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS)
     let type = gl.FLOAT
+    let array = false
     for (let i = 0; i < count; i++) {
       const info = gl.getActiveUniform(program, i)
-      if (info.name === uniformName || info.name === `${uniformName}[0]`) type = info.type
+      if (info.name === uniformName || info.name === `${uniformName}[0]`) {
+        type = info.type
+        array = info.name !== uniformName
+      }
     }
     const values = new Float32Array(typeof numbers === 'number' ? [numbers] : numbers)
+    // WebGL sets nothing, and leaves the uniform 0, for numbers that are not its own: a vec3 handed four, or
+    // an array handed part of an element
+    const width = type === gl.FLOAT_VEC4 ? 4 : type === gl.FLOAT_VEC3 ? 3 : type === gl.FLOAT_VEC2 ? 2 : 1
+    if (array ? values.length % width !== 0 : values.length !== width) {
+      throw new Error(`${name}, cut out: its uniform ${uniformName} takes ${width} numbers${array ? ' an element' : ''}, and was handed ${values.length}`)
+    }
     if (type === gl.FLOAT_VEC4) gl.uniform4fv(location, values)
     else if (type === gl.FLOAT_VEC3) gl.uniform3fv(location, values)
     else if (type === gl.FLOAT_VEC2) gl.uniform2fv(location, values)

@@ -565,6 +565,12 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const hand = (name, given) => {
     const { type, count } = declaredUniforms.get(name)
     if (type === SAMPLER) return top.set(name, { value: given ?? null })
+    // as many numbers as the uniform holds, or none: a card refuses a vec3 handed four (WebGL's uniform3fv
+    // sets nothing and leaves it 0), where a slice would quietly take the first three
+    const wants = (SIZES[type] ?? 1) * Math.max(count, 1)
+    if (given !== undefined && typeof given !== 'number' && given.length !== wants) {
+      throw new Error(`the uniform ${name}, a ${type}${count > 0 ? `[${count}]` : ''}, takes ${wants} numbers and was handed ${given.length}`)
+    }
     const one = at => (given === undefined ? empty(type) : SIZES[type] ? Float64Array.from(given.slice(at, at + SIZES[type]), round) : round(given[at] ?? given))
     top.set(name, { value: count > 0 ? Array.from({ length: count }, (_, i) => one(i * (SIZES[type] ?? 1))) : one(0) })
   }

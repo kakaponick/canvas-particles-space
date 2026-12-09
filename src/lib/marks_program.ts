@@ -25,9 +25,9 @@ export const MARKS_ROWS = {
   line: ['row', 'last', 'from', 'to'],
   // The point whose piece is left out (-1 = none)
   copy: ['skip', '', '', ''],
-  // A star's twisted loop's light: the star's radius in throat radii, the field at its pole over the field
-  // that resonates with its light (0 = a plain line)
-  glow: ['body', 'resonance', '', ''],
+  // A star's twisted loop's light: the field at its pole over the field that resonates with its light (0 = a
+  // plain line), and the row of the table that holds the loop's field along it
+  glow: ['resonance', 'row', '', ''],
   // The stroke's width and the arrowhead's barbs in CSS pixels, 1 when the points carry their depth, the
   // nearer hole's distance as a share of the main one's (0 = nothing in front)
   style: ['width', 'barb', 'free', 'front']
@@ -47,7 +47,7 @@ export const MARKS_LIGHT_ROWS = {
 export const marksVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
-  uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it
+  uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it; a star's loop's field along it in a row of its own
 ${declareRows(MARKS_ROWS)}
   uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: the turn about the hole, round the line's own third direction, it is drawn at, as one direction (its cosine and sine); zw nothing
   uniform vec3 u_lineX;       // the line's own frame in the sheet's: its first, second and third directions (the sheet's own but for a star's dipole, whose third is its magnetic north pole)
@@ -62,14 +62,11 @@ ${SHEET_GLSL}
   out float v_light;          // a stroke thinner than a pixel is dimmed by the area it would cover
   out float v_lit;            // the share of its light a star's twisted loop sends here (loopLight); 1 for any other line
 
-  // The share of its light a point of a star's twisted loop sends (loopLight in star_surface.ts): q in the
-  // dipole's frame, its third direction the magnetic north pole, in throat radii. A bell in the logarithm of
-  // the dipole's field there over the field that resonates with the star's light
-  float loopLight (vec3 q) {
-    float square = dot(q, q);
-    float r = sqrt(square) / u_glow_body;
-    float field = u_glow_resonance * sqrt(1.0 + 3.0 * q.z * q.z / square) / (2.0 * r * r * r);
-    float off = log(field);
+  // The share of its light a point of a star's twisted loop sends (loopLight in magnetosphere.ts): a bell in
+  // the logarithm of the field there over the field that resonates with the surface's light there, strength
+  // the log of the field over the pole's times light's climb from there, as the loop's row of its field holds it
+  float loopLight (float strength) {
+    float off = log(u_glow_resonance) + strength;
     return exp(-0.5 * off * off);
   }
 
@@ -87,7 +84,11 @@ ${SHEET_GLSL}
     vec4 p = mix(texelFetch(u_points, ivec2(a, row), 0), texelFetch(u_points, ivec2(b, row), 0), i - float(a));
     alongAt = p.w;
     vec3 q = vec3(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x, p.z);
-    litAt = u_glow_resonance > 0.0 ? loopLight(q) : 1.0;
+    litAt = 1.0;
+    if (u_glow_resonance > 0.0) {
+      int strengths = int(u_glow_row);
+      litAt = loopLight(mix(texelFetch(u_points, ivec2(a, strengths), 0).x, texelFetch(u_points, ivec2(b, strengths), 0).x, i - float(a)));
+    }
     q = q.x * u_lineX + q.y * u_lineY + q.z * u_lineZ;
     vec2 at = q.xy * u_sheetWell_throat;
     float depth;
@@ -289,7 +290,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
       put4(gl, u.line, 'row', line.row, 'last', line.last, 'from', line.from, 'to', line.to)
       put4(gl, u.style, 'width', Math.max(line.width, 0), 'barb', line.arrow, 'free', line.free, 'front', front)
       put4(gl, u.copy, 'skip', line.skip, '', 0, '', 0, '', 0)
-      put4(gl, u.glow, 'body', line.glowBody, 'resonance', line.resonance, '', 0, '', 0)
+      put4(gl, u.glow, 'resonance', line.resonance, 'row', line.glowRow, '', 0, '', 0)
       const frame = line.frame
       setUniform3f(gl, u.lineX, frame[0], frame[1], frame[2])
       setUniform3f(gl, u.lineY, frame[3], frame[4], frame[5])
