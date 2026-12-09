@@ -342,6 +342,27 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A field born in a corner, for the operator's screen (2026-12-09)
+- Wanted / got: master beside a change in a corner (Black Hole Size 44, Depth 0), each page's first field
+  born there; `?live=` writes a film's settings into the store only once the film is read, and the page's
+  first field is born under the settings it loaded with, its port's stored `simulation-settings-v1`, so a
+  live film shows a field born at the defaults moving in the corner, which is not the corner's birth.
+- Now: a page of each dev server's own origin (`films/_lab_corner_go.htm`, copied into the master
+  worktree's `films/` too) writes the corner into that origin's stored settings, frames `/?live=<film>`,
+  and puts back what was stored every two seconds from the eighth on, since the page writes its settings
+  again whenever its store changes; a third page lays the two side by side ("Two scenes side by side" below).
+  Still missing: `?live=` (or `screen.mjs live --born`) making the field anew under the film's settings, as
+  `measure.mjs --born` does.
+- Where: `scripts/screen.mjs`, `playInScene` in `src/lib/film_in_scene.ts`, `src/store/settings_persistence.ts`.
+
+### A stand-in scene in a deep corner that did not come back (2026-12-09)
+- Wanted / got: the span of the newborn's past at the knobs' far ends, from a scene on the laws' stand-in
+  (`sceneOf`, then `advance(0, 0, ...)`); it ran for minutes: no past is cut now, and `advance` runs all of it,
+  150 million steps there, each a step's calls on the stand-in.
+- Now: read a span with `scene.settle(input)`, which runs one slice of it, then `scene.frame.fieldSettle`;
+  `gl_calls.mjs` hands its deepest scene 618 278 steps and still ends in 28 s.
+- Where: `scripts/laws/stand_in.mjs`, `settleSteps` in `src/lib/particle_simulation.ts`.
+
 ### Comparing ways of making the field before touching the card (2026-12-09)
 - Wanted / got: which first field gives the stream (the field's even depths, a birth at the far end at
   moments drawn evenly, each particle's own age, a warm-up), at three Base Speeds and 10 Hz, each 30 s of

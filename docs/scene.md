@@ -147,19 +147,23 @@ A particle the scene makes (`spawnParticle`) stands where a flight from the far 
 
 - The steps are the step itself, each `SETTLE_SCALE` 60 Hz frames, the scene's longest (10 Hz), with the frame's own numbers but no star torn (`settleStepNumbers`), numbered before the frame's own so their chance is their own.
 - They take `SETTLE_FALLS` falls into the main hole from rest from the field's farthest place within Gravity Reach, by the pull the step gives there (`settleSteps`): 459 steps, 46 s of their past, at the defaults; none with no pull, where the flight alone moves them and where they were made is the stream.
+- No past is cut, however long (the operator, 09.12.2026: the whole of it, whatever it costs). A big hole near the camera at the foot of a deep field (Black Hole Size 44, Depth 0) takes 4 488 steps at Pull Falloff 2, 27 950 at 3 and 174 094 at 4, a fall from 101 r_s being 3.7, 23 and 145 minutes there; within the knobs' ranges the span reaches 150 million steps (Size 60, Depth 0, Field Depth 50 000, Pull Falloff 4, Gravity 0.5, a planet of Planet Mass 0.01 in the hole's stead).
 - Only the newborn are carried: the first field, a field that grows or is turned on, a field sent again to a restored context. What the field held stands in both buffers through them, so the censuses of a shape and of the gas read it.
-- The renderer settles newborn whenever they go up, a frame with no time in it too, so a film's first frame finds the stream; the page hands its first field its own scene before the opening is laid over it (`settleField` in `particle_canvas.tsx`), since the opening has no hole for its first 1.3 s.
-- Past `SETTLE_MOST` steps (a big hole near the camera at the foot of a deep field, Pull Falloff well above 2) the newborn stand where they were made, unsettled, as before: what to do there waits for the operator.
+- A past is carried whole in the frame that finds the newborn (`advance`), or a slice a frame (`scene.settle`): the same steps with the same numbers and step numbers, so the field it ends in is the same. A slice holds what the card does in a frame or two, and the card holds two at most, so it has the next while it does one and the page's own frames come (`paceReady` in `field_feedback.ts`, by fences; no clock). A past begun goes on in the numbers of the frame that began it, which no frame moves meanwhile.
+- The page carries it a slice a frame, in frames with no time in them that show nothing (`renderFrame` in `particle_canvas.tsx`, while `scene.past` is above 0), so it stays live through a past of minutes: the scene and the opening wait, the panels answer. A setting changed meanwhile reaches the field once it moves on; the field turned off ends the wait at once, and turned on again is born anew. Its first field is born into its own scene before the opening is laid over it (`settleField`), since the opening has no hole for its first 1.3 s.
+- A film carries its first field's past the same way before its first step (`carryPast` in `film_render.ts`), so the page that plays or renders it stays live; a field that grows in a film is carried whole in that frame, which keeps every render the same.
+- A frame that moves the field finds it through its past: what is left of one runs whole first (`step`), and so before a copy (`save`).
 - The photon ring's light is not fed by those steps: the field's part of it fills from the first frame, within a few Afterglows.
 
 Reads:
 
 - `frame.fieldSettle`, which `advance` works out from the step's numbers it gathered, and the birth disc's radius.
+- `readout().past` and `measure().field.past`: the steps still to run, which `node scripts/measure.mjs` waits for and times.
 
 Changes with it:
 
 - A new thing a particle is born with goes into `spawnParticle` and `rebirth` both (friction.md, "A law of birth given to the card's rebirth alone").
-- `scripts/laws/birth.mjs` holds what the main thread hands the card: the newborn sent through a frame of no particles, carried on for the span the falls give, a growth's newborn alone.
+- `scripts/laws/birth.mjs` holds what the main thread hands the card: the newborn sent through a frame of no particles, carried on for the span the falls give, every step of it at Pull Falloff 2, 3 and 4 in the corner above, a growth's newborn alone, a past in slices the steps of one call in their order, and a field turned off under a past born anew.
 
 Checked:
 
@@ -167,10 +171,11 @@ Checked:
 - The same now: 141 to 192 from the first measure at 1.3 s to 31 s, 138 to 189 from 18 s on; at `"frameRateCap":10` over 300 steps, 130 to 188.
 - With `--born`, the field made anew under the settings set: at Base Speed 1.5, 0.5 and 5, 141 to 195, 113 to 174 and 78 to 124 within 2 r_s over the first 34 to 70 s, and 142 to 178, 113 to 161 and 78 to 124 from 18 s on. Made where a flight with no hole puts it and not carried on, the field read 335, 322 and 191 at 1.6 to 9 s, and 252 and 263 again at 17 and 21 s (09.12.2026, 24 000 particles, the integrated card).
 - A model of the step written out in Node (one hole, the defaults) read the wall as the page did (1 324 at 14.5 s, 462 at 28.5 s) and set the span: carried on for 1.3 falls or more the field read as the stream at Base Speed 0.5, 1.5 and 5 and at 10 Hz; 0.9 falls read 256 at Base Speed 0.5 against some 150.
+- No past cut, in the corner of 4 488 steps (`node scripts/measure.mjs --born --set '{"blackHoleSize":44,"blackHoleDepth":0,"frameRateCap":60}' --settle 60 --frames 28800 --every 600 --from 2`, and with `"numParticles":200000`): 59 within 2 r_s at 0.7 s, and means of 62, 60, 64, 63 and 68 over 0–20, 20–60, 60–180, 180–360 and 360–481 s; at 200 000 particles 529 at 0.8 s, and 551, 555 and 533 over 0–20, 20–60 and 60–153 s. Master, which cut that past, read 11 at 0.8 s, a mean of 48 over the first 20 s and 71 over the next 40 before 65 to 67; at 200 000, 120 at 1 s, 406 at 2.7 s, up to 722 within the first minute and 571 after (09.12.2026, the integrated card).
 
 Gated:
 
-- Nothing a frame: the steps run only when newborn go up. A whole settle at the defaults took 150 ms at 24 000 particles and 1.3 s at 200 000, and a frame that grows the field by 500 particles 21 to 27 ms against 5 for one that does not (`docs/frame_cost.md`, "The field is born as the stream").
+- Nothing a frame: the steps run only when newborn go up. A whole settle at the defaults took 150 ms at 24 000 particles and 1.3 s at 200 000, and a frame that grows the field by 500 particles 21 to 27 ms against 5 for one that does not (`docs/frame_cost.md`, "The field is born as the stream"). A past is the card's work, a step of it what a frame's step costs: the corner's 4 488 steps kept the page waiting 1.7 to 1.8 s at 24 000 particles and 12 to 29 s at 200 000 (the card shared with the operator's screen), its 174 094 at Pull Falloff 4 82 s at 24 000, the page drawing its frames throughout (`docs/frame_cost.md`, "No past is cut").
 
 ### The flight runs either way
 

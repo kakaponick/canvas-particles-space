@@ -669,3 +669,53 @@ turn within one turn of the machine.
 node scripts/bench.mjs passes <master> <this build> <master> <this build> <master> <this build> <master> <this build> --readback 8
 node scripts/lab.mjs shaders   # in a worktree of master and in this one, in turn
 ```
+
+## No past is cut (2026-12-09)
+
+Nothing a frame, as before: the newborn's past runs only when they go up. It now runs whole however long
+(docs/scene.md, "The field is born as the stream"), the page carrying it a slice a frame in frames with no
+time in them that show nothing (`scene.settle`), and a film before its first frame. What it costs, on the
+integrated card (AMD Radeon Graphics, Chrome on ANGLE's D3D11, headless), the built page at 1920x1080, from
+the field made anew to `readout().past` at 0 (`node scripts/measure.mjs --born`, which asks ten times a
+second and prints the line). The main thread's busy time is Chrome's own count over that stretch
+(`Performance.getMetrics`: every task of the page's, its own frames, which headless Chrome draws at no
+display's pace, and the script's asks among them), scripts its share in JavaScript:
+
+| Scene | Particles | Steps of the past | The page waits | Main thread busy, of it scripts | The page's frames a second meanwhile | The card a step |
+|---|---|---|---|---|---|---|
+| The defaults | 24 000 | 459 | 0.14 s (1.25 in another run) | 0.08 s, 0.02 s | too short to count | 0.3 ms |
+| The defaults | 200 000 | 459 | 3.2 s (11.2) | 1.77 s, 0.41 s | 152 to 158 | 7.1 ms |
+| Size 44, Depth 0 | 24 000 | 4 488 | 1.71 s (1.82) | 0.67 s, 0.13 s | 168 to 178 | 0.38 to 0.41 ms |
+| Size 44, Depth 0 | 200 000 | 4 488 | 12.1, 13.3 and 29.3 s | 3.3 to 12.1 s, 0.8 to 2.7 s | 58 to 180 | 2.7 to 6.5 ms |
+| The same at Pull Falloff 3 | 24 000 | 27 950 | 10.2 s | 3.36 s, 0.79 s | 164 to 180 | 0.37 ms |
+| The same at Pull Falloff 3 | 200 000 | 27 950 | 219 s | 107 s, 24.3 s | 110 to 176 | 7.8 ms |
+| The same at Pull Falloff 4 | 24 000 | 174 094 | 81.9 s | 32.4 s, 7.31 s | 130 to 180 | 0.47 ms |
+
+The past is the card's work: a step of it costs what a frame's step does, 0.32 ms at 24 000 and 2.7 at
+200 000 when one call handed all of them ("The field is born as the stream" above). The slices, two at
+most on the card, keep it busy: the fastest runs took what one call took at 200 000, and a fifth to a half
+more at 24 000, where a slice waits a frame for the card. What else draws on the card moves these numbers,
+at 200 000 most: the operator's screen showed a live scene all along (this task's corner, then another
+agent's), which the machine's turn does not hold, and the same past at 200 000 took 2.7 to 7.8 ms a step
+over the afternoon. The main thread hands over a step's draws and waits for nothing; its busy time is
+mostly the page's own frames, drawn throughout, scripts at most 42 us a step of the past. At Pull Falloff 4
+and 200 000 the corner's 174 094 steps come to 8 to 23 minutes by those 2.7 to 7.8 ms (not run), and the
+farthest corner of the knobs' ranges (Size 60, Depth 0, Field Depth 50 000, Pull Falloff 4, Gravity 0.5, a
+planet of Planet Mass 0.01) to 150 557 805 steps: some 20 hours at 24 000 and 5 days at 200 000 on this
+card, the page live through all of it.
+
+A film's first frame waits for the same past, in slices too (`carryPast` in `film_render.ts`), so the page
+that plays or renders it stays live, and its share there is the page's above, the same steps. A still by
+`space.mjs still <film> <out> 0`, the turn's wait taken out, took 6.9 s at the defaults, 9.4 s at 24 000 in
+the corner and 42 to 101 s at 200 000, and a still half a second in 22 and 37 s at 24 000: each call starts a
+browser of its own whose cold compile moves by tens of seconds with the machine's load, so these say little
+of the past's own cost. The same frame half a second in, where the settled field is drawn, rendered twice:
+the same bytes at 24 000 (`ce4b54c5`) and at 200 000 (`be271d4c`), its past having come in as many slices as
+each render's card took.
+
+```
+node scripts/measure.mjs --born --set '{"blackHoleSize":44,"blackHoleDepth":0,"frameRateCap":60}' --settle 60 --frames 120 --every 60 --from 2
+node scripts/measure.mjs --born --set '{"blackHoleSize":44,"blackHoleDepth":0,"numParticles":200000,"frameRateCap":60}' --settle 60 --frames 120 --every 60 --from 2
+node scripts/measure.mjs --born --set '{"blackHoleSize":44,"blackHoleDepth":0,"gravityFalloff":4,"frameRateCap":60}' --settle 60 --frames 600 --every 120 --from 2
+node .claude/skills/space-scene/scripts/space.mjs still <a film of {"settings":{"blackHoleSize":44,"blackHoleDepth":0}}> <out.jpg> 0.5   # twice
+```

@@ -172,6 +172,11 @@ export interface SceneInput {
   tilt: ViewerTilt
 }
 
+// The particles the settings ask the field to hold: none while it is off
+function fieldAsked (settings: SimulationSettings) {
+  return settings.fieldEnabled ? settings.numParticles : 0
+}
+
 // Where the viewer's eye has moved to beside the screen, as a phone's tilt says: x to the right, y up, -1..1
 // at the fullest tilt. A film's globe turns by its own
 export interface ViewerTilt {
@@ -252,8 +257,18 @@ export interface Scene {
   // Makes every later random draw repeat for this seed
   reseed: (seed: number) => void
   // Advances by `frameScale` reference frames, `dt` seconds, and draws. With `present` false the step
-  // goes into the scene's trails only and nothing is shown: a film's extra step between two frames
+  // goes into the scene's trails only and nothing is shown: a film's extra step between two frames. Newborn
+  // the frame finds are carried through the whole of their past first (settleSteps in particle_simulation.ts)
   advance: (frameScale: number, dt: number, input: SceneInput, present?: boolean) => void
+  // The steps of the newborn's past still to run before the field may move on: those of a past begun, or,
+  // while newborn wait to go up (the field made, grown or sent again to a restored context, by `settings`
+  // when given), at least 1. 0 once every particle is through its past, and with no renderer
+  past: (settings?: SceneInput['settings']) => number
+  // A frame with no time in it that only carries the newborn on through their past, as much of it as the
+  // card does in about a frame, and shows nothing: the page calls it while past() is above 0, so it stays
+  // live through a past of minutes. The steps and their numbers are those advance() would take at once, so
+  // the field the past ends in is the same. Returns past()
+  settle: (input: SceneInput) => number
   // Shows the background while nothing animates
   drawIdle: () => void
   // A copy of the scene as its last step left it, to come back to (a film's seek, film_live.ts): what it
@@ -399,6 +414,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     fieldCount: 0,
     fieldBorn: 0,
     fieldSettle: 0,
+    fieldPaced: false,
     fieldSeed: seed,
     fieldTick: 0,
     palette: spawn.palette,
@@ -809,6 +825,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     metresWas = NaN
     field.count = 0
     settings.gasMatter = 0
+    // The frame holds no field either, so a past under way goes with it (settle)
+    frame.fieldCount = 0
     frame.fieldBorn = 0
     frame.fieldTick = 0
     frame.ringClear = true
@@ -884,13 +902,45 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   function drawIdle () {
     if (!build(false) || !renderer) return
-    // Nothing is stepped and the ring's light keeps what it has: only the picture is put together again
+    // Nothing is stepped and the ring's light keeps what it has: only the picture is put together again. The
+    // field's count comes back after, since a past under way goes on from this frame's numbers (settle)
+    const count = frame.fieldCount
     frame.fieldCount = 0
     frame.ringKeep = 1
     frame.orbitCount = 0
     frame.fadeAlpha = 0
     frame.present = true
     renderer.render(frame)
+    frame.fieldCount = count
+  }
+
+  function past (settings?: SimulationSettings) {
+    if (!renderer) return 0
+    const asked = settings ? fieldAsked(settings) : field.count
+    if (asked === 0) return 0
+    const left = renderer.fieldPast()
+    if (left > 0) return left
+    return newbornWait(asked) ? Math.max(frame.fieldSettle, 1) : 0
+  }
+
+  // Whether newborn wait to go up: `asked` particles are more than the field holds, or it holds some not yet sent
+  // (a field made anew, or sent again to a restored context)
+  function newbornWait (asked: number) {
+    return asked > field.count || frame.fieldBorn < field.count
+  }
+
+  // A past begun goes on with the numbers the frame that began it gathered, which no frame has moved since:
+  // so it ends in the field one call would have made, however many frames it takes. Newborn not yet up are
+  // made, sent and begun by a frame with no time in it, under `from`: with none under way, and in the same
+  // call where a past went with the field it was of (made anew, turned off)
+  function settle (from: SceneInput) {
+    if (!renderer) return 0
+    frame.fieldPaced = true
+    const under = renderer.fieldPast() > 0
+    if (under) renderer.settle(frame)
+    if (!under || (renderer.fieldPast() === 0 && newbornWait(fieldAsked(from.settings)))) advance(0, 0, from, false)
+    frame.fieldPaced = false
+    return past(from.settings)
   }
 
   function advance (frameScale: number, dt: number, from: SceneInput, present = true) {
@@ -1003,7 +1053,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
     syncSpawn(state)
     // With the field off none of its particles is kept; turned on again it is made anew at every depth
-    const fieldCount = state.fieldEnabled ? state.numParticles : 0
+    const fieldCount = fieldAsked(state)
     if (fieldCount !== field.count) {
       // The newborn go to the graphics card with the next step
       if (fieldCount > field.count) frame.fieldBorn = Math.min(frame.fieldBorn, field.count)
@@ -2769,9 +2819,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   }
 
   function measure (from?: number, to?: number) {
-    return measureScene(
+    const measured = measureScene(
       scene.time, scene.width, scene.height, settings, pair, orbiters, frame.fieldTick, renderer ? renderer.readField() : new Float32Array(0), from, to
     )
+    measured.field.past = past()
+    return measured
   }
 
   const scene: Scene = {
@@ -2802,6 +2854,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       frame.fieldSeed = next
     },
     advance,
+    past,
+    settle,
     drawIdle,
     save,
     load,

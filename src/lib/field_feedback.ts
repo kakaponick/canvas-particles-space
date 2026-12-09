@@ -6,8 +6,9 @@
 // them again with the rest.
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
 // those newborns go up once (`fieldBorn`), and the step carries them through their past before their first
-// frame (`settle`, settleSteps in particle_simulation.ts). After that a particle is the card's: no frame
-// reads anything of it back, and only scene.measure, asked on demand, does (`read`).
+// frame (`settle`, settleSteps in particle_simulation.ts), all of it at once or a slice a frame. After that a
+// particle is the card's: no frame reads anything of it back, and only scene.measure, asked on demand, does
+// (`read`).
 import { TEXTURE_UNITS } from './texture_units'
 import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
 import { RING_BINS } from './ring_energy'
@@ -100,11 +101,14 @@ export interface FieldCopy {
 export interface FieldInput {
   // The particles as they are born, and how many the field holds now. Those from `fieldBorn` on are newborn
   // and not yet on the card; the renderer sends them up, carries them through their past by `fieldSettle`
-  // steps of SETTLE_SCALE frames (settleSteps) and moves `fieldBorn` past them
+  // steps of SETTLE_SCALE frames (settleSteps) and moves `fieldBorn` past them. With `fieldPaced` a frame
+  // carries them a slice of it, as much as the card does between two frames (scene.settle); otherwise the
+  // whole of what is left
   field: ParticleField
   fieldCount: number
   fieldBorn: number
   fieldSettle: number
+  fieldPaced: boolean
   // The scene's seed and how many steps the field has made since it was last made anew: together they are
   // where this step's random numbers come from
   fieldSeed: number
@@ -123,10 +127,13 @@ export interface FieldInput {
 }
 
 export interface FieldFeedback {
-  // Sends the newborn up and carries them through their past, whether or not the frame steps: nothing of it
-  // is drawn. Leaves the frame buffer unbound and the viewport for the caller to set
+  // Sends the newborn up and carries them through their past, whether or not the frame steps: all that is
+  // left of it, or with `fieldPaced` a slice. Nothing of it is drawn. Leaves the frame buffer unbound and
+  // the viewport for the caller to set
   settle: (input: FieldInput) => void
-  // Sends and settles the newborn when that is still to do, and steps every particle once
+  // The steps of a past begun that are still to run; 0 while none is under way
+  past: () => number
+  // Sends the newborn and carries them through all of their past that is left, and steps every particle once
   step: (input: FieldInput) => void
   // Adds what the step's particles left to the ring's light and lets the rest fade. Leaves the frame buffer
   // and the viewport for the caller to set
@@ -145,6 +152,18 @@ export interface FieldFeedback {
   read: () => Float32Array
   dispose: () => void
 }
+
+// The slices of a past carried a slice a frame (fieldPaced), in particle-steps: a step of the past costs the
+// card its particles and its draw, which costs what PAST_DRAW particles do (35 us a step of 500 newborn
+// against 0.32 ms a step of 24 000 on the integrated card, docs/frame_cost.md). The card holds two slices at
+// most, so it has the next while it does one. The first holds what that card does in some 13 ms; when the
+// older is done by the first frame that asks, the next slice is twice as large, and when the card is still on
+// it at the third, half: so a slice keeps the card one to two frames, it never waits for the page, and the
+// page's own frames come. Frame time sets these numbers, and none of them changes what the past does
+const PAST_BUDGET_FIRST = 1_000_000
+const PAST_BUDGET_LEAST = 50_000
+const PAST_BUDGET_MOST = 64_000_000
+const PAST_DRAW = 2_700
 
 // One triangle over the whole target, for the pass that fades the ring's light
 const COVER_VERTEX = `#version 300 es
@@ -266,8 +285,23 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   const coverArray = gl.createVertexArray()
   let current = 0
   let capacity = 0
-  // Particles the last step moved, each with its stroke
+  // Particles the last step moved, each with its stroke: those through their past
   let held = 0
+  // The newborn's past while it runs: the particles it carries, `pastFrom` to `pastTo`, its steps in all and
+  // those still to run, the step number its first was told, and the frame it was begun in, whose numbers a
+  // step that cannot wait carries it on with
+  let pastFrom = 0
+  let pastTo = 0
+  let pastSteps = 0
+  let pastLeft = 0
+  let pastTick = 0
+  let pastInput: FieldInput | null = null
+  // A past carried a slice a frame (fieldPaced): the fences after the two slices the card may hold at once,
+  // the older first, so it has the next while it does one; the asks that found it still on the older; and
+  // how much the next slice holds, in particle-steps
+  const pastFences: [WebGLSync | null, WebGLSync | null] = [null, null]
+  let pastWaits = 0
+  let pastBudget = PAST_BUDGET_FIRST
 
   const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
   // Whether the step has been told that nothing rides the sheet, which is said once
@@ -577,35 +611,115 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   }
 
   // The newborn, `fieldBorn` on, go up as the scene made them, where a flight with no hole would have put
-  // them, and the step carries them through their past: `fieldSettle` steps of SETTLE_SCALE frames with the
-  // frame's own numbers (settleSteps in particle_simulation.ts), numbered before the frame's own step so
-  // their chance is their own. What the field held already is put in both buffers first, so whichever one a
-  // step reads holds it, for the censuses that count the whole field, and whichever one the last step
-  // wrote ends as the one the next frame reads
-  function settle (input: FieldInput) {
+  // them, and their past begins: `fieldSettle` steps of SETTLE_SCALE frames with the frame's own numbers
+  // (settleSteps in particle_simulation.ts), the whole span however long, numbered before the frame's own
+  // step so their chance is their own. What the field held already is put in both buffers first, so
+  // whichever one a step reads holds it, for the censuses that count the whole field, and whichever one the
+  // last step wrote ends as the one the next frame reads. Only what is sent is marked so: a frame of no
+  // particles (drawIdle) leaves the newborn to the next
+  function begin (input: FieldInput) {
     const count = input.fieldCount
     const from = input.fieldBorn
-    // Only what is sent is marked so: a frame of no particles (drawIdle) leaves the newborn to the next
-    if (from >= count) return
     reserve(count)
     send(input.field, from, count)
     input.fieldBorn = Number.MAX_SAFE_INTEGER
-    // They are on the card now, so a copy taken before any frame steps them (a film's first frame with no
-    // warm-up, whose copy a seek goes back to) holds them; their strokes are drawn only after a step
-    held = count
     const steps = input.fieldSettle
-    if (steps <= 0) return
+    // With no past to run they are the field's at once, so a copy taken before any frame steps them (a film's
+    // first frame with no warm-up, whose copy a seek goes back to) holds them; their strokes are drawn only
+    // after a step
+    held = steps > 0 ? from : count
+    if (!(steps > 0)) return
     if (from > 0) copyBytes(gl, buffers[current], buffers[1 - current], from * FIELD_STRIDE)
-    prepare(input, SETTLE_SCALE)
-    for (let step = 0; step < steps; step++) stepOnce(input, from, count, input.fieldTick - steps + step)
+    pastFrom = from
+    pastTo = count
+    pastSteps = steps
+    pastLeft = steps
+    pastTick = input.fieldTick - steps
+    pastInput = input
   }
 
+  // Carries the past on by `steps` of its steps, from where it stands; at its end its particles are the field's
+  function carry (input: FieldInput, steps: number) {
+    prepare(input, SETTLE_SCALE)
+    const first = pastSteps - pastLeft
+    for (let step = 0; step < steps; step++) stepOnce(input, pastFrom, pastTo, pastTick + first + step)
+    pastLeft -= steps
+    if (pastLeft === 0) held = pastTo
+  }
+
+  // Whether a paced past may hand the card its next slice: it holds fewer than two, or is done with the older.
+  // How soon it was done sizes the next: by the first ask, twice as much; still on it at the third, half
+  function paceReady () {
+    const older = pastFences[0]
+    if (!older || !pastFences[1]) return true
+    if (gl.getSyncParameter(older, gl.SYNC_STATUS) !== gl.SIGNALED) {
+      pastWaits++
+      return false
+    }
+    gl.deleteSync(older)
+    pastFences[0] = pastFences[1]
+    pastFences[1] = null
+    if (pastWaits === 0) pastBudget = Math.min(pastBudget * 2, PAST_BUDGET_MOST)
+    else if (pastWaits >= 2) pastBudget = Math.max(pastBudget / 2, PAST_BUDGET_LEAST)
+    pastWaits = 0
+    return true
+  }
+
+  // Sends the newborn up and carries them through their past: all that is left of it, or with `paced` a slice
+  // the card does in about a frame (none while it is still on the last). The steps, their numbers and their
+  // step numbers are the same either way, so the field the past ends in is too. A past begun before newborn
+  // came is carried to its end first, and theirs follows; what the scene has since made anew or taken away
+  // is no longer the past's to carry
+  function carryPast (input: FieldInput, paced: boolean) {
+    const count = input.fieldCount
+    if (pastLeft > 0) {
+      pastTo = Math.min(pastTo, input.fieldBorn, count)
+      if (pastTo <= pastFrom) {
+        pastLeft = 0
+        held = Math.min(pastFrom, count)
+      }
+    }
+    if (paced && !paceReady()) return
+    let budget = paced ? pastBudget : Infinity
+    let carried = false
+    for (;;) {
+      if (pastLeft === 0) {
+        if (input.fieldBorn >= count) break
+        begin(input)
+        continue
+      }
+      const cost = pastTo - pastFrom + PAST_DRAW
+      const room = paced ? Math.floor(budget / cost) : pastLeft
+      if (room <= 0 && carried) break
+      const steps = Math.min(pastLeft, Math.max(room, 1))
+      carry(input, steps)
+      carried = true
+      if (paced) budget -= steps * cost
+    }
+    if (pastLeft === 0) pastInput = null
+    if (paced && carried) {
+      // A context with no fences (a stand-in) holds none, and is never waited for
+      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null
+      if (pastFences[0]) pastFences[1] = fence
+      else pastFences[0] = fence
+      gl.flush()
+    }
+  }
+
+  function settle (input: FieldInput) {
+    carryPast(input, input.fieldPaced)
+  }
+
+  // A frame that moves the field finds every particle through its past, whatever is left of it run now
   function step (input: FieldInput) {
     const count = input.fieldCount
     reserve(count)
-    settle(input)
+    if (count === 0) {
+      held = 0
+      return
+    }
+    carryPast(input, false)
     held = count
-    if (count === 0) return
     prepare(input)
     stepOnce(input, 0, count, input.fieldTick)
   }
@@ -728,7 +842,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, FIELD_STRIDE, FIELD_COLOR_OFFSET)
   }
 
+  // A copy holds a field through its past: what is left of a past under way runs first. A paced past is the
+  // page's, which keeps no copies, and a film's is whole before its first frame, so this waits for nothing
   function save (into: FieldCopy | null): FieldCopy {
+    if (pastLeft > 0 && pastInput) carryPast(pastInput, false)
     const copy = into ?? { records: null, held: 0, ring: null, shapeHeld: 0, shapeMorph: 0 }
     copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
     copyBytes(gl, buffers[current], copy.records.buffer, held * FIELD_STRIDE)
@@ -742,10 +859,13 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     return copy
   }
 
+  // The copy's field takes the place of a past under way
   function load (copy: FieldCopy) {
     reserve(copy.held)
     if (copy.records) copyBytes(gl, copy.records.buffer, buffers[current], copy.held * FIELD_STRIDE)
     held = copy.held
+    pastLeft = 0
+    pastInput = null
     heldBefore = copy.shapeHeld
     morphBefore = copy.shapeMorph
     if (ringKept && copy.ring) copyPixels(gl, copy.ring.framebuffer, ringFramebuffer, RING_BINS, 2)
@@ -791,7 +911,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gl.deleteTexture(gasSums.texture)
     }
     for (const program of made) gl.deleteProgram(program)
+    for (const fence of pastFences) if (fence) gl.deleteSync(fence)
   }
 
-  return { settle, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
+  return { settle, past: () => pastLeft, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
 }

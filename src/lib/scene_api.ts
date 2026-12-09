@@ -37,14 +37,16 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            the page's opening is a film (films/opening) played over the page's own settings:
                            play it again from its first second, hand the scene back to the settings at once,
                            or read its second (null once it is over)
-  readout()                fps, particles, pause state, whether the opening is over
+  readout()                fps, particles, pause state, whether the opening is over, and past: the steps of the
+                           newborn's past still to run, which the scene waits for before the field moves (a
+                           new field, a grown one); 0 once it is through, as it is before a measure
   measure({ from?, to? })  the scene's state in numbers, as its last frame left it. Lengths round the hole are in
                            Schwarzschild radii (r_s) of the main hole and speeds in the speed of light, so GM is 1/2:
                            world   shadow and rs, the shadow's radius and r_s in CSS pixels; light, pixels a second
                            pair    size (0: no second hole), gap, phase, omega, merged, growth, spin
                            stars   each star's distance, speed, energy and momentum per mass, and the turning
                                    points of its orbit, nearest and farthest (null where it has none)
-                           field   particles and steps; kinds, how many are the flight, in orbit, debris, on the
+                           field   particles, steps and past (as readout's); kinds, how many are the flight, in orbit, debris, on the
                                    sheet, on a line of the magnetic field, in a shape; distances, for each kind
                                    its counts in 32 bins by the logarithm from "from" to "to" r_s (1 to 10 000)
                                    with those nearer and farther; momentum, the angular momentum of matter in
@@ -187,6 +189,7 @@ export const sceneApi = {
       particles: state.fieldEnabled ? state.numParticles : 0,
       paused: state.isPaused,
       openingOver: state.openingOver,
+      past: sceneHooks.past?.() ?? 0,
       hidden: document.hidden
     }
   },

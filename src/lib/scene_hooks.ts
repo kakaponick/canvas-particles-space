@@ -6,7 +6,7 @@
 // settings write, a picture at the address `urls` gives for it (a film of the library's), and resolves once the
 // scene has them, so such a film makes its shapes before its first frame. `measure` is the page's own too:
 // its scene's state in numbers (scene.measure), which the agent API asks for between frames and the loop never
-// calls
+// calls; and `past`, the steps of the field's past still to run (scene.past), which reads nothing back
 import type { Scene, SceneMeasure } from './scene'
 
 export const sceneHooks: {
@@ -14,4 +14,5 @@ export const sceneHooks: {
   after: ((scene: Scene) => void) | null
   makeShapes: ((written: readonly string[], urls: Record<string, string>) => Promise<void>) | null
   measure: ((from?: number, to?: number) => SceneMeasure) | null
-} = { before: null, after: null, makeShapes: null, measure: null }
+  past: (() => number) | null
+} = { before: null, after: null, makeShapes: null, measure: null, past: null }

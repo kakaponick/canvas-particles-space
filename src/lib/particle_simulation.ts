@@ -456,16 +456,13 @@ export const SETTLE_SCALE = MAX_FRAME_SCALE
 // the field's step pulls (pullAt, at Pull Falloff 2 the hole's own). The model above read the stream's
 // numbers from 1.3 falls on; less, at 0.9, read 256 within 2 r_s at Base Speed 0.5
 export const SETTLE_FALLS = 2
-// The most steps a page can wait for at its start, here as one task: past it the newborn are made as they
-// were made before, where a flight with no hole puts them, and stand there unsettled. A step of 24 000
-// particles costs the card what one frame's does
-export const SETTLE_MOST = 2000
 
 /**
  * How many steps of SETTLE_SCALE frames the field's newborn are carried on by before their first frame
  * (field_feedback.ts, settle): SETTLE_FALLS falls into the main hole from the field's farthest place within
- * Gravity Reach. `step` is the frame's step numbers and `spawnRadius` the birth disc's radius, in scene
- * units. 0 with no pull, which leaves the flight alone, and past SETTLE_MOST.
+ * Gravity Reach, however many steps that takes: no past is cut (the operator, 09.12.2026: the whole of it,
+ * whatever it costs). `step` is the frame's step numbers and `spawnRadius` the birth disc's radius, in scene
+ * units. 0 with no pull, which leaves the flight alone.
  */
 export function settleSteps (step: StepSettings, spawnRadius: number) {
   // Scene units in a CSS pixel at the hole's depth, as the step has them
@@ -485,7 +482,7 @@ export function settleSteps (step: StepSettings, spawnRadius: number) {
   // The fall from rest under the mass that pulls so there, GM = pull d^2: (pi / 2) sqrt(d^3 / 2GM)
   const fall = Math.PI / 2 * Math.sqrt(farthest / (2 * pull))
   const steps = Math.ceil(SETTLE_FALLS * fall / SETTLE_SCALE)
-  return Number.isFinite(steps) && steps <= SETTLE_MOST ? steps : 0
+  return Number.isFinite(steps) ? steps : 0
 }
 
 function growFloats (source: Float32Array, capacity: number): Float32Array {

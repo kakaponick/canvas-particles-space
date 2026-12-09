@@ -170,12 +170,13 @@ function ParticleCanvas () {
     }
 
     // The field is born into the page's own scene, before the opening is laid over it: the stream that has
-    // flowed past the page's hole all along, where the opening's first second has no hole yet. A step with
-    // no time in it under the page's own settings sends the newborn up and carries them through their past
-    // (settleSteps in particle_simulation.ts), and draws nothing; the frame after reads the opening again
+    // flowed past the page's hole all along, where the opening's first second has no hole yet. A frame with
+    // no time in it under the page's own settings sends the newborn up and begins their past (settleSteps in
+    // particle_simulation.ts), and draws nothing; the loop carries it on in its numbers (scene.settle) and
+    // reads the opening once it is done
     function settleField () {
       input.settings = useParticleStore.getState()
-      scene.advance(0, 0, input, false)
+      scene.settle(input)
     }
 
     // A shape's places are made the first time it is written, and its words again when the title's look
@@ -326,6 +327,19 @@ function ParticleCanvas () {
       }
       askShape(state.shapeA)
       askShape(state.shapeB)
+
+      // The newborn go through their past before the field moves on, in frames with no time in them that show
+      // nothing (scene.settle), each a slice the card does in about a frame: so the page stays live through a
+      // past of minutes, at every frame rate cap, and the field it ends in is the one a single call makes. The
+      // scene and the opening wait; settings changed meanwhile reach the field once it moves on, and the
+      // field turned off ends the wait at once
+      if (scene.past(state) > 0) {
+        input.settings = opening.step(state, 0)
+        scene.settle(input)
+        lastFrameTime = now
+        reportFps(now)
+        return
+      }
 
       // Optional frame rate cap; 0 follows the display refresh rate
       if (state.frameRateCap > 0) {
@@ -633,6 +647,8 @@ function ParticleCanvas () {
     openingControl.time = () => opening.over ? null : +opening.time.toFixed(2)
     // The scene's state in numbers for the agent API, asked between frames: renderFrame never calls it
     sceneHooks.measure = scene.measure
+    const pastHook = () => scene.past(useParticleStore.getState())
+    sceneHooks.past = pastHook
 
     // A face that missed the timeout is swapped in once every pending font has loaded
     document.fonts?.ready.then(() => {
@@ -684,6 +700,7 @@ function ParticleCanvas () {
       disposed = true
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
       if (sceneHooks.measure === scene.measure) sceneHooks.measure = null
+      if (sceneHooks.past === pastHook) sceneHooks.past = null
       stopTilt()
       unsubscribeStore()
       if (openingControl.replay === replayOpening) {

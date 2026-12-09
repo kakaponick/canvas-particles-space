@@ -701,6 +701,9 @@ export interface ParticleRenderer {
   setPlanetMap: (map: TexImageSource) => void
   clearScene: () => void
   render: (frame: FrameInput) => void
+  // Only carries the newborn on through their past, as render does first, and draws nothing: a past begun
+  // goes on with the numbers `frame` holds (scene.settle)
+  settle: (frame: FrameInput) => void
   // Hands the programs built only when an effect first turns on (the composite of the traced disc and of a
   // neutron star) to the driver,
   // so they compile on its threads while the scene runs and that first frame does not wait for them
@@ -715,6 +718,8 @@ export interface ParticleRenderer {
   // The field's records as the last step left them, read back from the card (`read` in field_feedback.ts):
   // for scene.measure, on demand, and never for a frame
   readField: () => Float32Array
+  // The steps of the newborn's past begun and still to run (`past` in field_feedback.ts); 0 while none is
+  fieldPast: () => number
   dispose: () => void
 }
 
@@ -2320,14 +2325,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.gridLine)
   }
 
+  // The newborn go up and are carried through their past: all of it, or with `fieldPaced` a slice (scene.settle).
+  // A past whose particles the field no longer holds goes
+  function settle (frame: FrameInput) {
+    if (frame.fieldBorn >= frame.fieldCount && field.past() === 0) return
+    sendShadows(frame.composite)
+    sendRayImage(frame.step.rayImage > 0)
+    field.settle(frame)
+  }
+
   function render (frame: FrameInput) {
-    // The newborn go up and are carried through their past whether or not this frame steps, so a step with no
-    // time in it (a film's first frame, the page's field born into its own scene) finds them as the stream
-    if (frame.fieldBorn < frame.fieldCount) {
-      sendShadows(frame.composite)
-      sendRayImage(frame.step.rayImage > 0)
-      field.settle(frame)
-    }
+    // Whether or not this frame steps, so a step with no time in it (a film's first frame, the page's field
+    // born into its own scene) finds them as the stream. A frame of no particles (drawIdle) leaves them be
+    if (frame.fieldCount > 0) settle(frame)
     if (frame.updateScene) {
       // The particles and the orbits are drawn magnified, so a zoom shows them sharp. A camera that
       // pulls back (a zoom below 1) is left to the composite pass, which then reads a wider view
@@ -2836,5 +2846,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropProgram(gl, marksBuild)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, prepare, save, load, drop, readField: field.read, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, save, load, drop, readField: field.read, fieldPast: field.past, dispose }
 }

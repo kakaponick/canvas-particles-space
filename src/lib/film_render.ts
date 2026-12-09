@@ -455,15 +455,25 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if (plan.captions.length > 0) drawCaptions(ctx, plan, time, scene.frame.composite, canvas.width / plan.width, scene.frame.grid, crowd, scene.frame.marks, true, subtitleFloor)
   }
 
+  // The newborn go through their past before the first step, a slice the card does in about a frame at a time
+  // (scene.settle), so the page that plays or renders the film stays live through a past of minutes. The
+  // steps and their numbers are those one call takes, however many slices they come in, so the first frame is
+  // the same bytes on every render
+  const carryPast = async () => {
+    while (scene.settle(input) > 0) await breathe()
+  }
+
   // The same start for the same seed, whatever was drawn while the scene was made
   if (loops) {
     startRound(scene)
+    await carryPast()
     for (let step = 0; step < warmSteps; step++) warmStep(scene, step)
     for (let index = -lead; index < 0; index++) stepScene(scene, index, false)
   } else {
     scene.reseed(plan.seed)
     scene.time = 0
     scene.restart(input)
+    await carryPast()
     for (let step = 0; step < warmSteps; step++) {
       scene.advance(1, 1 / REFERENCE_FPS, input, false)
     }

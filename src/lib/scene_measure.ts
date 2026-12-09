@@ -85,6 +85,9 @@ export interface FieldMeasure {
   // made anew
   particles: number
   steps: number
+  // The steps of the newborn's past still to run before the field moves on (scene.past, docs/scene.md "The
+  // field is born as the stream"); the particles counted here are those through theirs. 0 once all are
+  past: number
   // How many of them are of each kind (fieldKind in step_record.ts); together they are `particles`
   kinds: Record<FieldKind, number>
   // The share of them whose last step took all the pieces it may (FIELD_STEPS for each 60 Hz frame it was
@@ -253,14 +256,15 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
     else distances.counts[kind][Math.min(Math.floor(Math.log(distance / near) * binsPerLog), DISTANCE_BINS - 1)]++
   }
   return {
-    particles, steps, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null
+    particles, steps, past: 0, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null
   }
 }
 
 /**
  * The scene in numbers. `width` and `height` are the view's, in CSS pixels; `step` is what the field's last
  * step was handed, `steps` how many it has made, and `records` what it left on the card, FIELD_FLOATS floats
- * a particle; the field's distances are counted in bins from `from` to `to` Schwarzschild radii.
+ * a particle; the field's distances are counted in bins from `from` to `to` Schwarzschild radii. The field's
+ * `past` is 0 here, the scene's to set.
  */
 export function measureScene (
   time: number, width: number, height: number, step: StepSettings, pair: Pair, orbiters: Orbiters, steps: number, records: Float32Array,

@@ -23,6 +23,9 @@
 // Inertia 1 the particles keep the flight they were born with, so a new Base Speed reaches the field as it
 // is made anew and the first measures read that change. --born makes the field anew under --set first (the
 // opening replayed and ended, which is what the page's own restart is), so they read a field born there.
+// A field made anew or grown waits for its newborn's past, which the page carries on a slice a frame
+// (readout().past, docs/scene.md "The field is born as the stream"): the script waits for it before
+// --settle, and says how many steps it was and how long the page took over them.
 //
 // A frame is as long as the browser makes it, and a headless one with no display draws at its own pace (166
 // frames a second on the machine this was written on): "frameRateCap":60 in --set makes a step a 60 Hz frame,
@@ -175,7 +178,30 @@ async function run () {
       if (clamped !== '[]' && clamped !== '{}') console.log(`set: ${clamped}`)
     }
     // The field made anew under the settings just set, as the page's own restart makes it
+    await send('Performance.enable')
+    const busy = async () => Object.fromEntries((await send('Performance.getMetrics')).result.metrics.map(({ name, value }) => [name, value]))
+    const busyFrom = await busy()
+    const pastFrom = performance.now()
     if (born) await evaluate('(window.space.opening.replay(), window.space.opening.skip(), 0)')
+    // and carried through its past, which the field waits for before it moves: how long the page took, and how
+    // much of that its main thread was busy (its tasks, and the scripts among them)
+    const pastSteps = await evaluate('window.space.readout().past')
+    const pastAsked = performance.now()
+    // The page's frames a second meanwhile, as it counts them every half second. Asked ten times a second, so
+    // the asks take little of the main thread they measure
+    const rates = []
+    for (let left = pastSteps, asked = 0; left > 0; asked++) {
+      await sleep(100)
+      const readout = await evaluate('(({ past, fps }) => ({ past, fps }))(window.space.readout())')
+      left = readout.past
+      if (asked % 5 === 4) rates.push(readout.fps)
+    }
+    if (pastSteps > 0) {
+      const busyTo = await busy()
+      const rate = rates.length > 0 ? `; ${Math.min(...rates)} to ${Math.max(...rates)} frames a second meanwhile` : ''
+      console.log(`past: carried on in ${((performance.now() - pastFrom) / 1000).toFixed(2)} s, ${pastSteps} of its steps still to run when first asked, ${((pastAsked - pastFrom) / 1000).toFixed(2)} s in, and run in ${((performance.now() - pastAsked) / 1000).toFixed(2)} s after; ` +
+        `the main thread busy ${(busyTo.TaskDuration - busyFrom.TaskDuration).toFixed(2)} s of it, ${(busyTo.ScriptDuration - busyFrom.ScriptDuration).toFixed(2)} s in scripts${rate}`)
+    }
     if (settle > 0) await evaluate(`window.space.frames(${settle})`)
     const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
     const particles = await evaluate('window.space.readout().particles')
