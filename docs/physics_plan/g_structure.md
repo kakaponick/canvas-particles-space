@@ -161,3 +161,65 @@ Sources: bodies 1.6, 1.9.
   with the scene and handed to its functions.
 - **Done when.** `HELD` is gone; the four modules declare no `let` and no object they write at their top
   level; a seek and a play to one second give one `measure()` (A4).
+
+### G11. What an agent reads is read in one call
+
+Sources: registry 10 and 11, read again on 10.12.2026; the `writing-for-agents` skill (mattpocock-skills):
+context pointers, the two loads, progressive disclosure, sprawl, sediment, single source of truth, cache.
+
+- **Now.** The agents' text is sprawl, and it grows by sediment. Sizes on 10.12.2026 (on 07.12, when the
+  audit read them):
+
+  | File | How an agent reaches it | Size | Lines over 1 000 characters |
+  |---|---|---|---|
+  | `CLAUDE.md` | always in context, every turn of every agent | 47 KB (28) | 10, up to 1 804 |
+  | `references/friction.md` | CLAUDE.md: read before any film or change to the scene; every brief names it | 157 KB (72) | |
+  | `docs/scene.md` | CLAUDE.md: read the subsystem's section before a change | 224 KB (58) | 11 |
+  | `references/knobs.md` | SKILL.md: find the law there | 218 KB (188) | |
+  | `docs/frame_cost.md` | CLAUDE.md: a change to the frame's path adds its row | 162 KB (12) | 18 |
+  | `references/films.md`, `docs/films.md` | before a film longer than a shot; before film code | 85 KB, 69 KB | `docs/films.md`: 123 lines, 560 characters a line |
+
+  An agent that takes one package of this plan loads some 55 000 tokens of rules before its first edit,
+  and the Read tool shows none of the four largest files whole.
+- **Why the audits let it through.** The audit of 07.12 found it (registry 10: "files do not fit in the
+  context in parts", `docs/scene.md` 12 lines over 1 000 characters; registry 11: `knobs.md` 190 KB of
+  prose), but filed it under the code's structure, and the packages that took registry 10 (C4, G6, G8)
+  cut code, never a document. Nothing holds a document's size, as `scripts/step_parts.mjs` holds a step
+  part's 400 lines. And the rules make the files grow: "Taking a package", step 5, writes each settled
+  law into `docs/scene.md`; "Where a frame's time goes" adds a row to `docs/frame_cost.md` for each
+  change; the friction log's entries leave only when the missing piece is built. Each is an append with
+  no prune. Some 50 packages landed in three days, and `docs/frame_cost.md` grew 13 times.
+- **What each file is, and where its parts belong.**
+  - `CLAUDE.md` mixes rules with the mechanics behind them (what each check prints and how to read it,
+    the invariants' reasons and history): a cache of the scripts' headers and of `docs/`. It keeps the
+    rules and one pointer each; the mechanics go behind pointers, each pointer worded by the branch that
+    reaches it ("before a change to the step", "before a bench").
+  - `docs/scene.md` is a book of laws by subsystem. It becomes a folder, `docs/scene/<subsystem>.md`, one
+    file to each subsystem CLAUDE.md names under "The subsystems", so the pointer there names the file.
+  - `docs/frame_cost.md` is a journal by date. What an agent needs is the cost of each pass now and what
+    makes it cost: a ledger by pass, where a change replaces its row. The history is git's, and every
+    commit message already carries its numbers (CLAUDE.md, "A commit message").
+  - The friction log is a list of what is still missing. An entry whose missing piece exists leaves; an
+    entry that is a habit goes beside the knob or the tool it is about, as its head already asks. What is
+    left is split by its sections, and the rule to read it names the section of the task, not the log.
+  - `knobs.md` maps an effect to its knobs, and caches `describe()` (ranges, units, defaults, gates). It
+    keeps what `describe()` cannot give (which knobs make an effect, how they work together, the traps),
+    split by the categories of `SETTINGS_CATEGORIES`, so a task about one effect reads one file.
+  - The two `films.md` are split by the sections CLAUDE.md and SKILL.md already point at.
+- **Law.** The `writing-for-agents` skill. Each meaning has one home; a document restating the
+  environment (a script's header, `describe()`, the specs) is a cache, kept only where the lookup is dear;
+  a rule names its target positively; every always-loaded line earns its tokens on every turn.
+- **Target.** A check in `pnpm lint`, `scripts/doc_sizes.mjs`, beside `step_parts.mjs`: `CLAUDE.md` at
+  most 16 KB; every other Markdown file an agent is pointed at (`docs/`, `.claude/skills/*/`,
+  `films/README.md`, `public/index.md`) at most 40 KB; no line over 1 000 characters. The three appends
+  above rewritten as replacements: a settled law edits its subsystem's file, a measured pass replaces its
+  row, a friction entry leaves with its fix.
+- **Do.** One file at a time, each its own commit, when no other worktree has that file changed (`git
+  worktree list`, then `git diff master...<branch> --stat`): every package of this plan writes into
+  `docs/scene.md` and `docs/frame_cost.md`. `CLAUDE.md` last, once the files it points at stand. A cut
+  carries every live line to one place: the commit says where each section went; a line that is stale
+  (a law since replaced, a number since measured again) is deleted, with its replacement named.
+- **Done when.** `scripts/doc_sizes.mjs` passes in `pnpm lint`; every pointer in `CLAUDE.md` and
+  `SKILL.md` names a file that exists; a fresh agent given a package of this plan reads its rules, its
+  subsystem's laws and its friction section in calls that each show a whole file, and the tokens it loads
+  before its first edit are measured against the 55 000 of today.

@@ -304,6 +304,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |
+| G11 | What an agent reads is read in one call | a file no other worktree has changed | `CLAUDE.md`, `docs/`, the `space-scene` skill, `scripts/doc_sizes.mjs` |
 
 ## Left as it is, with the reason
 
