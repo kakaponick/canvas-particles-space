@@ -195,11 +195,12 @@ the card for a bound that holds over the whole range of the knobs. A case whose 
 that whole range keeps the whole past: nothing is simplified, nothing is cut. The field's past is then the
 longest its classes still ask of the card.
 
-The check of each is the census's four runs (`scripts/gl_calls.mjs`: every slider at a half, in 3D and
-flat, at four fifths and at its top): its class goes up by its own law, or after its own bound, and its
-part of the past is seconds at 24 000 particles. The runs hold every case at once, the flight's matter
-under several of them, so their first frame comes in seconds once the last case they hold has its past;
-till then a package reads its case in the runs with the cases after it at rest. The step's model in Node
+The check of each (the decision of 09.12.2026 on it, physics_plan.md): its own case in the census's four
+runs (`scripts/gl_calls.mjs`: every slider at a half, in 3D and flat, at four fifths and at its top), with
+the cases after it off, where the first frame comes in seconds at 24 000 particles and its class goes up by
+its own law, or after its own bound. The runs hold every case at once, the flight's matter under several of
+them, so with every case on they reach a first frame in seconds only once E13h is in, which is E13h's
+check too. The step's model in Node
 (`scripts/laws/step_model.mjs`) gains what each case needs, and `scripts/laws/birth.mjs` holds the class's
 field against the whole past on it. The packages take turns in `particle_simulation.ts`, `newborn_fall.ts`
 and `field_feedback.ts`, in this order.

@@ -159,6 +159,9 @@ its date, by whoever receives it.
   `docs/scene.md`, "A step is a half kick, the move and a half kick"); and each class of matter gets a past
   of its own, a class whose measured bound does not hold over the whole range of the knobs keeping its
   whole past, nothing simplified: E13b to E13h, in that order.
+- 09.12.2026, taken as recommended under the operator's standing word: the check of E13b to E13h. Each
+  package checks its own case in the census's four runs with the cases after it off, where the first frame
+  comes in seconds; with every case on, the four runs reach a first frame in seconds only once E13h is in.
 
 ## Order
 
