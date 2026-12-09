@@ -186,6 +186,11 @@ its date, by whoever receives it.
 - 09.12.2026, D1, under the same word: the field keeps the world's light at every Gravity and with no hole,
   so its clocks, its Doppler shift and the push of a change of flight are Einstein's everywhere; the turn of
   space round a spin stays gated on Gravity above 0, as Frame Drag's gate says.
+- 09.12.2026, taken as recommended under the operator's standing word: the blast's light, read through the
+  lens, is to be lit where and when nature's light lights it, the light echo along the bent ray: F11. Until
+  then it stands as D1 found it, with no yes. It leaves out the dust's place along the ray and the time its
+  light takes to the camera; it stops holding near the hole, some 15% at 10 radii round a hole of Size 3%;
+  nature's law costs the dust's depth for each pixel of the composite while a blast runs, not yet measured.
 
 ## Order
 
@@ -239,6 +244,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
+| F11 | A blast lights the dust when its light gets there, through the lens too | | `composite_show.ts`, `composite_lens.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

@@ -180,3 +180,24 @@ over them); docs/scene.md, "A particle's light adds".
 - **Done when.** A law of A2 holds a particle's summed light on the frame: at 1, 2, 4 and 8 times a
   distance it falls as 1/z² within 1% while its footprint is above the floor, and below the floor its flux
   is kept. The step's time against master is in the commit.
+
+### F11. A blast lights the dust when its light gets there, through the lens too
+
+Sources: D1's finding of 09.12.2026 (`composite_show.ts`, the blast's light front and its echo on the dust,
+with no yes over them); `.claude/skills/space-scene/references/knobs.md`, the blast's front under the lens.
+
+- **Now.** The composite reads the blast's dust along the bent ray and lights it by its distance from the
+  blast as if that dust lay in the plane of the hole, seen the moment light reaches that place. It leaves
+  out where along the ray the dust lies and the time its light takes to the camera. Near the hole, where the
+  lens bends most, the front at 10 radii round a hole of Size 3% shows some 15% beyond the distance light
+  has gone, so D1's film draws it with the lens off.
+- **Law.** Light leaves the blast in every direction and lights a grain of dust when it gets there; the
+  camera sees that grain lit once the grain's own light has come to it along its bent path. The grains a
+  far camera sees lit at one moment lie on a paraboloid round the blast that opens away from the camera
+  (the light echo), bent by the lens as the sky is.
+- **Target.** While a blast runs, the composite gives the dust under each pixel its depth along the bent ray
+  and lights it by the time from the blast to that grain and from the grain to the camera. That depth for
+  each pixel, gated on the Blast Clock as the blast is, is the cost, measured in the commit.
+- **Done when.** A law holds the lit edge against the echo's closed form with the lens off, the dust at
+  three depths, and with the lens on at 10 radii round a hole of Size 3%: the edge stands where light has
+  gone, within 2%. The composite's time while a blast runs, against master, is in the commit.
