@@ -1734,5 +1734,43 @@ node scripts/bench.mjs passes <9e65cf1> <this> <9e65cf1> <this> <9e65cf1> <this>
 node scripts/bench.mjs page <9e65cf1> <this> --runs 3 --set '<the same merger, "threeD":true>'
 ```
 
-The main thread's timing has no command of its own yet (friction.md, "The main thread's cost of a change,
-read in the page"): a scene of `sceneOf` a round, `advance` timed by `process.hrtime` over the frames named.
+The main thread's timing is `bench.mjs advance` since 2026-12-09 ("What a merger's ringing keeps from one
+frame to the next", below).
+
+## What a merger's ringing keeps from one frame to the next (2026-12-09)
+
+The hole two leave worked out again every frame what stands from one frame to the next ("A merger rings as
+SEOBNRv5HM rings", above). Now `merger_ring.ts` keeps a plane's weights (Wigner's matrix of the plane against
+the spin, with the harmonics at a right angle) apart for the shape and the wave, each with the plane and the
+ring's `version` it was laid for, and the shape's modes with the ring and the moment they were worked out for,
+so a frame works them out once where it asked three times; the harmonics at a right angle are a table laid
+when the module loads, and Wigner's small d is the same sum of the same numbers, its coefficients laid once
+and the powers of cos(beta / 2) and sin(beta / 2) once a matrix (`smallDAt`), where `smallD` worked out the
+factorials and both powers for each of the 276 elements. What `advance` hands the composite is the same to
+the bit: the hash of every number of the composite a frame, and of the table every fiftieth, over 1 200 frames
+of three mergers (3D off, 3D swaying at Orbit Speed 0.15, and q 2.5 at Orbit Speed 1), is the same on both
+trees; a law of `scripts/laws/merger.mjs` holds what is kept to what is worked out afresh, to 0, after another
+hole, plane, direction or moment and the same hole built again, and fails once the version stops moving.
+
+`advance` timed in Node 24 on the laws' stand-in for the context (`node scripts/bench.mjs advance`), E8's
+commit (`ba91981f`) and this change in turn, three runs each, a run the median of nine mergers timed over frames
+300 to 2 400 after 1 000 that warm the JIT; the merger is E12's (two equal holes one from the start, both
+spinning 0.8 in the plane they circle, Waves 13, Wobble Size 0.1, Sheet 0.6, no field). The machine: AMD Ryzen
+7 5700X3D, the card an RTX 3070, which `advance` on the stand-in does not touch. Microseconds a frame:
+
+| The merger | Before | This change | Median |
+|---|---|---|---|
+| 3D, the camera swaying as by default, Orbit Speed 0.05 | 360.8, 334.8, 328.7 | 253.8, 247.7, 240.3 | 0.740, 87 µs less |
+| 3D off, the camera still, Orbit Speed 0.05 | 120.2, 118.5, 117.0 | 46.8, 44.9, 44.7 | 0.379, 74 µs less |
+| 3D, swaying, Orbit Speed 1 | 265.0, 292.9, 263.6 | 212.2, 211.3, 197.5 | 0.797, 54 µs less |
+
+- **With the camera still** the shape's plane and the sky's stand, so their weights are laid once a merger,
+  and the modes once a frame: 74 µs of 118, where E12 guessed 50 of its 90.
+- **With the camera swaying** both planes move every frame and are laid again, but each matrix is the table's
+  few products: 87 µs at Orbit Speed 0.05, where E12 guessed 20 from the modes and the harmonics alone. At
+  Orbit Speed 1 the window reaches more of the table a frame, whose folding is as it was.
+- The runs of a tree lie within 0.93 to 1.11 of their median.
+
+```
+node scripts/bench.mjs advance ba91981f . --set '{"companionSize":1,"companionDistance":0,"companionWaves":13,"ringdownAmplitude":0.1,"gridSheet":0.6,"blackHoleSpin":0.8,"spinTilt":90,"companionOwnSpin":0.8,"companionSpinTilt":90,"companionPrecession":0,"fieldEnabled":false,"companionSpeed":0.05,"threeD":true}' --set '<the same, "threeD":false>' --set '<the same, "companionSpeed":1,"threeD":true>' --frames 300-2400
+```

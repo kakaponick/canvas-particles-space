@@ -261,6 +261,59 @@ export default function merger ({ law, waiting }, m) {
     }
   })
 
+  law('What a frame keeps of the hole two leave, a plane\'s weights and its shape\'s modes at a moment, is what is worked out afresh: after another hole, another plane or moment, and the same hole built again', t => {
+    const { mergerShape } = m.merger_ring
+    const fits = createMergerFits()
+    const buildInto = (ring, q, chi1, chi2, spin, leaning) => {
+      fitMerger(q, chi1, chi2, fits)
+      buildMergerRing(ring, fits, spin, ...lean(leaning), ...L, ...u)
+      return ring
+    }
+    // A hole made anew for each read, so nothing of it is kept from a read before
+    const afresh = (...built) => buildInto(createMergerRing(), ...built)
+    const first = [3, 0.6, -0.4, 0.75, 0.7]
+    const second = [1, 0.2, 0.2, 0.69, 0.1]
+    const ring = buildInto(createMergerRing(), ...first)
+    const other = buildInto(createMergerRing(), ...second)
+    const a = randomUnit()
+    const b = unit(cross(cross(a, randomUnit()), a))
+    const c = randomUnit()
+    const d = unit(cross(cross(c, randomUnit()), c))
+    const off = (x, y) => Math.max(...Array.from(x, (value, at) => Math.abs(value - y[at])))
+    const shapeOf = (hole, time, p, q) => mergerShape(hole, time, ...p, ...q, 1, new Float64Array(11), 0)
+    const rowsOf = (hole, p, q) => {
+      const table = new Float32Array(MERGER_ROWS * MERGER_SAMPLES * 4)
+      planeRows(hole, ...p, ...q, table, 0)
+      return table
+    }
+    // Each read first leaves something kept, of the first hole at 5 M round the plane (a, b), then asks for what
+    // differs from it in one thing, against the same worked out on a hole made anew
+    const keep = () => {
+      buildInto(ring, ...first)
+      shapeOf(ring, 5, a, b)
+      mergerShapeAlong(ring, 5, ...a)
+      rowsOf(ring, a, b)
+    }
+    const reads = [
+      ['the shape asked again', () => shapeOf(ring, 5, a, b), () => shapeOf(afresh(...first), 5, a, b)],
+      ['another hole\'s, the same plane and moment', () => shapeOf(other, 5, a, b), () => shapeOf(afresh(...second), 5, a, b)],
+      ['at 9 M', () => shapeOf(ring, 9, a, b), () => shapeOf(afresh(...first), 9, a, b)],
+      ['round another plane', () => shapeOf(ring, 5, c, d), () => shapeOf(afresh(...first), 5, c, d)],
+      ['along another direction', () => [mergerShapeAlong(ring, 5, ...c)], () => [mergerShapeAlong(afresh(...first), 5, ...c)]],
+      ['the wave\'s table across the plane asked again', () => rowsOf(ring, a, b), () => rowsOf(afresh(...first), a, b)],
+      ['another hole\'s across it', () => rowsOf(other, a, b), () => rowsOf(afresh(...second), a, b)],
+      ['across another plane', () => rowsOf(ring, c, d), () => rowsOf(afresh(...first), c, d)],
+      ['the same hole built again as the second, its shape', () => shapeOf(buildInto(ring, ...second), 5, a, b), () => shapeOf(afresh(...second), 5, a, b)],
+      ['along a direction', () => [mergerShapeAlong(buildInto(ring, ...second), 5, ...a)], () => [mergerShapeAlong(afresh(...second), 5, ...a)]],
+      ['and its table', () => rowsOf(buildInto(ring, ...second), a, b), () => rowsOf(afresh(...second), a, b)]
+    ]
+    for (const [what, kept, fresh] of reads) {
+      keep()
+      const got = Float64Array.from(kept())
+      t.is(`${what}: the most it parts from the same worked out afresh`, off(got, fresh()), 0)
+    }
+  })
+
   law('The table the shaders read holds the merger\'s wave: the eleven harmonics of its samples joined by the cubic give the slide worked out at the time, along any direction of a plane, to 1e-4 of the unit oval\'s', t => {
     // Catmull-Rom's cubic holds a tone whose radians a sample stay below 0.5 to 0.1% of its amplitude
     // (merger_ring.ts, MERGER_SAMPLES)

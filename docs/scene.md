@@ -1093,6 +1093,7 @@ Changes with it:
 
 - The phase table is made by `scripts/ringdown/v5_attach.py` on a rented machine (`v5_job.sh` runs it there) and turned by `v5_table.mjs` into `merger_phases.ts` and the laws' checks (`v5_checks.json`); the fits' own checks are `v5_fits.py`'s (`v5_fits.json`). A run waits for the operator's yes.
 - `mergerSum` is written twice, in `MERGER_GLSL` and in TypeScript: the mirror row `mergerSum` holds the two together.
+- What a frame works out of the hole is kept while what it comes of stands (`merger_ring.ts`): a plane's weights, the shape's and the wave's apart, each with its plane and the ring's `version`, which `buildMergerRing` moves, and the shape's modes at a moment, which a frame asks for three times; whatever else comes to read the ring reads it through them or moves the version. A law of `scripts/laws/merger.mjs` holds what is kept to the same worked out afresh, to 0.
 
 Checked:
 

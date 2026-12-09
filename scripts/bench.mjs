@@ -5,6 +5,7 @@
 //   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set '<json>']
 //   node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]
 //   node scripts/bench.mjs passes [<dist> ...] [--set '<json>' ...] [--ratio 1] [--seconds 5] [--rate 60] [--uniforms] [--readback 8 [--readback-passes composite,...]]
+//   node scripts/bench.mjs advance [<tree or commit> ...] [--set '<json>' ...] [--frames 300-900] [--warm 1000] [--rounds 9] [--runs 3]
 //
 // --against <commit> measures that commit beside this checkout: it is checked out into a temporary
 // worktree (pnpm install --offline there, then pnpm build) and removed afterwards; this checkout is built
@@ -85,6 +86,18 @@
 // mislead: a pass drawn again reads what it costs over what its first draw left, so on the integrated card a
 // fade over the screen read 160 to 400 us a draw, while a whole step without three fades of four was 1.7 to
 // 3.1 ms shorter (docs/frame_cost.md, "The stamp's time, part by part").
+//
+// advance times the main thread's part of a frame, which the page's count cannot tell on a busy machine (it
+// read 0.42 to 7.71 ms a frame for one build in one scene): `advance` itself, in Node, on the laws' stand-in
+// for the graphics context (sceneOf of scripts/laws/stand_in.mjs), so what the renderer's calls cost the
+// browser is not in it. A tree is a checkout's folder (this one when none is named), or a commit, checked out
+// beside with its dependencies and no build; each tree's scene is bundled from its src/ as scripts/laws.mjs
+// bundles it. A round is a scene of its own made from the page's defaults with --set over them, stepped by
+// 60 Hz frames from its first, and the frames of --frames (from-to) timed one by one; a run is the median of
+// --rounds rounds, and the trees take turns run by run, after --warm frames of each tree's scene that count
+// nothing. Name a window where what is measured runs in every tree (a merger's wave out in both, its
+// `gravityWaveAmplitude`): a tree in which it ends sooner reads cheaper for it. Three runs of a tree lie
+// within a tenth of their median on a quiet machine, a quarter on a busy one.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -92,7 +105,8 @@ import process from 'node:process'
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { execFileSync, execSync, spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { takeTurn } from './turn.mjs'
 import { removeTree } from './worktree.mjs'
 import { filmFiles, filmsDir, readMeta } from './films.mjs'
@@ -105,7 +119,10 @@ const flag = name => {
   const [, value] = args.splice(at, 2)
   return value
 }
-const runs = Number(flag('--runs') ?? 2)
+const runsAsked = flag('--runs')
+const runs = Number(runsAsked ?? 2)
+// advance's runs of each tree
+const advanceRuns = Number(runsAsked ?? 3)
 const against = flag('--against')
 // The seconds of a film whose frames are compared; a film that ends sooner gives its last frame
 const at = (flag('--at') ?? '1.5,4,8,12').split(',').map(Number)
@@ -127,11 +144,17 @@ const readback = Math.max(Math.round(Number(flag('--readback') ?? 0)), 0)
 // and the passes timed so, by the names pass_timer.js gives them
 const readbackPasses = (flag('--readback-passes') ?? 'composite').split(',').map(name => name.trim()).filter(Boolean)
 if (readback === 1) throw new Error('--readback takes 2 or more: one draw is timed alone to take the read\'s own wait out')
+// advance: the frames of a scene timed (from-to: from frame `from` up to `to`), the frames each tree's code
+// runs first to warm the JIT, and the scenes a run's median is taken over
+const frameWindow = (flag('--frames') ?? '300-900').split('-').map(Number)
+const warmFrames = Number(flag('--warm') ?? 1000)
+const advanceRounds = Number(flag('--rounds') ?? 9)
 const [command, ...rest] = args
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const USAGE = 'node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set \'<json>\']\n' +
   'node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]\n' +
-  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\' ...] [--ratio 1] [--seconds 5] [--rate 60] [--uniforms] [--readback 8 [--readback-passes composite,...]]'
+  'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\' ...] [--ratio 1] [--seconds 5] [--rate 60] [--uniforms] [--readback 8 [--readback-passes composite,...]]\n' +
+  'node scripts/bench.mjs advance [<tree or commit> ...] [--set \'<json>\' ...] [--frames 300-900] [--warm 1000] [--rounds 9] [--runs 3]'
 
 // The temporary folder by its long name: git records a worktree's path as given, and Windows hands out
 // the short form (KAKAPO~1) that git then cannot match
@@ -359,6 +382,76 @@ async function stepFixed (evaluate, label) {
 }
 
 // builds: [{ label, dist }]
+// advance: the scene of each tree, bundled from its src/ as scripts/laws.mjs bundles it, on the laws' stand-in
+// for the context (scripts/laws/stand_in.mjs), and `advance` timed by the process's clock
+async function sceneBundle (tree) {
+  const source = (name, folder) => JSON.stringify(path.join(tree, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
+  const entry = `export * as scene from ${source('scene', 'lib')}\nexport * as particle_store from ${source('particle_store', 'store')}`
+  const esbuild = createRequire(createRequire(path.join(root, 'package.json')).resolve('vite'))('esbuild')
+  const folder = fs.mkdtempSync(path.join(temp, 'space-advance-'))
+  const out = path.join(folder, 'scene.mjs')
+  try {
+    await esbuild.build({
+      stdin: { contents: entry, resolveDir: tree, loader: 'ts' },
+      bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
+    })
+    return await import(pathToFileURL(out).href)
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = sorted.length >> 1
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+async function advanceTimes (trees) {
+  const { sceneOf } = await import(pathToFileURL(path.join(root, 'scripts/laws/stand_in.mjs')).href)
+  const bundles = []
+  for (const tree of trees) bundles.push(await sceneBundle(tree.tree))
+  const [from, to] = frameWindow
+  const settingsOf = text => text === undefined ? {} : JSON.parse(text)
+  // A round: a scene of its own from the page's defaults with the scene's settings over them, stepped a 60 Hz
+  // frame at a time, the frames of the window timed one by one; its microseconds a frame are their mean
+  const round = (m, settings) => {
+    const { scene: made, input } = sceneOf(m, settings)
+    let spent = 0n
+    for (let frame = 0; frame < to; frame++) {
+      const began = process.hrtime.bigint()
+      made.advance(1, 1 / 60, input)
+      if (frame >= from) spent += process.hrtime.bigint() - began
+    }
+    return Number(spent) / 1000 / (to - from)
+  }
+  for (const [letter, text] of scenes.map((text, at) => [String.fromCharCode(97 + at), text])) {
+    const settings = settingsOf(text)
+    console.log(`${scenes.length > 1 ? `scene ${letter}: ` : ''}${text ?? 'the defaults'}; frames ${from} to ${to}, ${advanceRounds} rounds a run`)
+    // The JIT warmed on each tree's code before any run counts
+    for (const m of bundles) {
+      const { scene: made, input } = sceneOf(m, settings)
+      for (let frame = 0; frame < warmFrames; frame++) made.advance(1, 1 / 60, input)
+    }
+    const found = trees.map(() => [])
+    for (let run = 0; run < advanceRuns; run++) {
+      for (const [at, m] of bundles.entries()) {
+        const rounds = []
+        for (let count = 0; count < advanceRounds; count++) rounds.push(round(m, settings))
+        found[at].push(median(rounds))
+      }
+    }
+    const first = median(found[0])
+    for (const [at, tree] of trees.entries()) {
+      const middle = median(found[at])
+      const against = at > 0 ? `, ${(middle / first).toFixed(3)} of ${trees[0].label}'s` : ''
+      console.log(`  ${tree.label}: ${found[at].map(value => value.toFixed(1)).join(', ')} us a frame; median ${middle.toFixed(1)}${against}`)
+    }
+    const spread = found.map(values => `${Math.min(...values).toFixed(1)} to ${Math.max(...values).toFixed(1)}`)
+    console.log(`VERDICT ${scenes.length > 1 ? `scene ${letter}: ` : ''}${trees.map((tree, at) => `${tree.label} ${median(found[at]).toFixed(1)} us a frame (${spread[at]})`).join('; ')}`)
+  }
+}
+
 async function passes (builds) {
   for (const { dist } of builds) {
     if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${dist} has no index.html; run pnpm build`)
@@ -553,6 +646,23 @@ if (command === 'page' || command === 'films') {
     else await page(both ?? (rest.length > 0 ? rest.map(dist => ({ label: dist, dist })) : [here]))
   } finally {
     base?.remove()
+    release()
+  }
+} else if (command === 'advance') {
+  const release = await takeTurn('bench.mjs advance', undefined, { alone: true })
+  const made = []
+  try {
+    const trees = rest.length === 0
+      ? [{ label: 'this checkout', tree: root }]
+      : rest.map(name => {
+        if (fs.existsSync(name) && fs.statSync(name).isDirectory()) return { label: name, tree: path.resolve(name) }
+        const base = checkout(name)
+        made.push(base)
+        return { label: base.label, tree: base.tree }
+      })
+    await advanceTimes(trees)
+  } finally {
+    for (const base of made) base.remove()
     release()
   }
 } else if (command === 'passes') {

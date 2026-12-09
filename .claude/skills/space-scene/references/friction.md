@@ -554,26 +554,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   `node scripts/worktree.mjs drop`.
 - Where: a `films/_lab_*.htm` page on `node scripts/screen.mjs dev`; `scripts/turn.mjs`.
 
-### The main thread's cost of a change, read in the page (2026-12-09)
-- Wanted / got: what the merger's table costs the main thread a frame, master beside the change;
-  `bench.mjs page --runs 3` in the same 3D merger read master at 0.44, 0.42 and 7.71 ms a frame and the
-  change at 0.45, 0.98 and 5.52, "within noise", while 0.6 ms a frame was there to find.
-- Cause: the page's count is CDP's TaskDuration over everything the page's main thread does in 4 s, at 33
-  frames a second on the integrated card, beside the other agents' Chromes: one run in three is another
-  machine.
-- Now: time `advance` itself in Node on the laws' stand-in (`sceneOf` of `scripts/laws/stand_in.mjs`, the
-  scene's own code on a context that draws nothing), each tree bundled as `scripts/laws.mjs` bundles it, the
-  two trees in turn. A round is a scene of its own, timed over the same frames of what it measures, and the
-  run is the median of nine: rounds that follow each other through one merger time each a different part of
-  its wave, and outran it at Orbit Speed 0.15, where the wave is out 1 101 frames. Count only the frames
-  where both trees' wave is out (read `gravityWaveAmplitude`, which both have): master's merger fades
-  sooner, 2 473 frames at Orbit Speed 0.05 against this change's 3 199. Run so, the three runs of a tree lie
-  within a quarter of their median, most within a tenth, and the four speeds read 0.13 to 0.45 ms over
-  master, well apart from it. Still missing: a
-  command for it (`bench.mjs advance <tree> ... --set`), which `docs/frame_cost.md` could name in place of a
-  script outside the repository.
-- Where: `scripts/bench.mjs` (`page`), `scripts/laws/stand_in.mjs`.
-
 ### White points read where the picture was already near white (2026-12-09)
 - Wanted / got: each brightness's white point, the least value at which its brightest place turns white,
   bisected on 1080p stills where they differ from one without it. On F2's light, whose stream already lies

@@ -84,6 +84,9 @@ const UNIT_OVAL = 2 * Math.sqrt(Math.PI / 5)
 export interface MergerRing {
   // Terms built: 0 until a merger has rung
   count: number
+  // How many times it has been built: what a frame works out of it (a plane's weights, the shape's modes at a
+  // moment) is kept while this and what it was worked out from stand
+  version: number
   // Each term's source mode (merger_fits.ts's order), m', and its time of match against the peak, in M
   source: Int8Array
   turn: Int8Array
@@ -118,7 +121,7 @@ export interface MergerRing {
 export function createMergerRing (): MergerRing {
   const terms = () => new Float64Array(MAX_TERMS)
   return {
-    count: 0, source: new Int8Array(MAX_TERMS), turn: new Int8Array(MAX_TERMS), match: terms(),
+    count: 0, version: 0, source: new Int8Array(MAX_TERMS), turn: new Int8Array(MAX_TERMS), match: terms(),
     c1c: terms(), c2c: terms(), c1f: terms(), c2f: terms(), d1c: terms(), d1f: terms(), d2f: terms(),
     phase: terms(), frequency: terms(), pitch: terms(), fade: terms(),
     weight: new Float64Array(2 * MAX_TERMS), leak: new Float64Array(2 * MAX_TERMS), nu: 0.25,
@@ -186,15 +189,60 @@ const wignerIndex = (l: number, mp: number, m: number) => {
   for (let k = LEAST_L; k < l; k++) at += (2 * k + 1) * (2 * k + 1)
   return at + (mp + l) * (2 * l + 1) + (m + l)
 }
+
+// smallD's sum for every l, m' and m of the spherical modes, in wignerIndex's order: each element's terms from
+// DTERM_FIRST[e] to DTERM_FIRST[e + 1], each its coefficient as smallD works it out and the powers of cos(beta /
+// 2) and sin(beta / 2) it takes, so that an element at a new beta is the same sum of the same numbers, a few
+// products once the powers are laid (layPowers), where smallD worked out the factorials and both powers again
+const DTERM_FIRST = new Int16Array(WIGNER_SIZE + 1)
+const DTERMS: number[] = []
+const DTERM_C: number[] = []
+const DTERM_S: number[] = []
+for (let l = LEAST_L, e = 0; l <= MOST_L; l++) {
+  for (let mp = -l; mp <= l; mp++) {
+    for (let m = -l; m <= l; m++, e++) {
+      DTERM_FIRST[e] = DTERMS.length
+      const root = Math.sqrt(FACTORIAL[l + m] * FACTORIAL[l - m] * FACTORIAL[l + mp] * FACTORIAL[l - mp])
+      for (let k = Math.max(0, m - mp); k <= Math.min(l + m, l - mp); k++) {
+        const sign = (k - m + mp) % 2 === 0 ? 1 : -1
+        DTERMS.push(sign * root / (FACTORIAL[l + m - k] * FACTORIAL[k] * FACTORIAL[l - k - mp] * FACTORIAL[k - m + mp]))
+        DTERM_C.push(2 * l - 2 * k + m - mp)
+        DTERM_S.push(2 * k - m + mp)
+      }
+    }
+  }
+}
+DTERM_FIRST[WIGNER_SIZE] = DTERMS.length
+const DTERM = Float64Array.from(DTERMS)
+const DTERM_COS = Int8Array.from(DTERM_C)
+const DTERM_SIN = Int8Array.from(DTERM_S)
+// The powers of cos(beta / 2) and sin(beta / 2) an element takes, 0 to 2 MOST_L, at the beta laid last
+const cosPower = new Float64Array(2 * MOST_L + 1)
+const sinPower = new Float64Array(2 * MOST_L + 1)
+function layPowers (beta: number) {
+  const c = Math.cos(beta / 2)
+  const s = Math.sin(beta / 2)
+  for (let n = 0; n <= 2 * MOST_L; n++) {
+    cosPower[n] = c ** n
+    sinPower[n] = s ** n
+  }
+}
+// d^l_{m'm} of element `e` (wignerIndex) at the beta laid
+function smallDAt (e: number) {
+  let sum = 0
+  for (let term = DTERM_FIRST[e]; term < DTERM_FIRST[e + 1]; term++) sum += DTERM[term] * cosPower[DTERM_COS[term]] * sinPower[DTERM_SIN[term]]
+  return sum
+}
+
 function fillWigner (angles: Float64Array, out: Float64Array) {
-  for (let l = LEAST_L; l <= MOST_L; l++) {
+  layPowers(angles[1])
+  for (let l = LEAST_L, e = 0; l <= MOST_L; l++) {
     for (let mp = -l; mp <= l; mp++) {
-      for (let m = -l; m <= l; m++) {
-        const d = smallD(l, mp, m, angles[1])
+      for (let m = -l; m <= l; m++, e++) {
+        const d = smallDAt(e)
         const phase = -mp * angles[0] - m * angles[2]
-        const at = 2 * wignerIndex(l, mp, m)
-        out[at] = d * Math.cos(phase)
-        out[at + 1] = d * Math.sin(phase)
+        out[2 * e] = d * Math.cos(phase)
+        out[2 * e + 1] = d * Math.sin(phase)
       }
     }
   }
@@ -291,6 +339,7 @@ export function buildMergerRing (
   ring: MergerRing, fits: MergerFits, spin: number, kx: number, ky: number, kz: number,
   lx: number, ly: number, lz: number, ux: number, uy: number, uz: number
 ) {
+  ring.version++
   // A spin below 0 along k is its size along -k
   const sense = spin < 0 ? -1 : 1
   const size = Math.abs(spin)
@@ -505,12 +554,40 @@ export function mergerModes (ring: MergerRing, t: number, electric: boolean, out
 }
 
 // A plane's weights: for each harmonic m'' of the angle around it (-5 to 5) and each mode (l, m') about the
-// spin, 2 -2Y_{l m''}(pi / 2, 0) D^l_{m'' m'} (or Y_{l m''}(pi / 2, 0) D^l_{m'' m'} for a shape), and which
-// mode and harmonic each is; laid when the plane moves against the spin
+// spin, 2 -2Y_{l m''}(pi / 2, 0) D^l_{m'' m'} (or Y_{l m''}(pi / 2, 0) D^l_{m'' m'} for a shape), in
+// wignerIndex's order (l, m'', m'), and which mode and harmonic each is. The wave's and the shape's are kept
+// apart, each with the plane and the ring it was laid for, and laid again only when one of those moves: the
+// shape's plane is the picture's and the wave's the sky's or the sheet's, which stand while the camera does
 const PLANE_TERMS = WIGNER_SIZE
-const planeWeight = new Float64Array(2 * PLANE_TERMS)
 const planeMode = new Int16Array(PLANE_TERMS)
 const planeHarmonic = new Int8Array(PLANE_TERMS)
+// Each entry's harmonic of the angle at a right angle, by its l and m'' (sphereIndex)
+const planeRead = new Int16Array(PLANE_TERMS)
+// The harmonics of the plane's angle at a right angle to its facing, 2 -2Y_{l m''}(pi / 2, 0) for the wave and
+// Y_{l m''}(pi / 2, 0) for a shape, a number each (sphereIndex)
+const EQUATOR_WAVE = new Float64Array(SPHERE_MODES)
+const EQUATOR_SHAPE = new Float64Array(SPHERE_MODES)
+for (let l = LEAST_L, count = 0; l <= MOST_L; l++) {
+  for (let mpp = -l; mpp <= l; mpp++) {
+    EQUATOR_WAVE[sphereIndex(l, mpp)] = 2 * spin2Harmonic(l, mpp, Math.PI / 2)
+    EQUATOR_SHAPE[sphereIndex(l, mpp)] = scalarHarmonic(l, mpp, Math.PI / 2)
+    for (let mp = -l; mp <= l; mp++, count++) {
+      planeMode[count] = sphereIndex(l, mp)
+      planeHarmonic[count] = mpp
+      planeRead[count] = sphereIndex(l, mpp)
+    }
+  }
+}
+interface PlaneWeights {
+  weight: Float64Array
+  // The plane's two directions it was laid for, and the ring and its version
+  laid: Float64Array
+  ring: MergerRing | null
+  version: number
+}
+const planeWeights = (): PlaneWeights => ({ weight: new Float64Array(2 * PLANE_TERMS), laid: new Float64Array(6).fill(NaN), ring: null, version: -1 })
+const wavePlane = planeWeights()
+const shapePlane = planeWeights()
 const planeX = new Float64Array(3)
 const planeY = new Float64Array(3)
 const planeZ = new Float64Array(3)
@@ -527,6 +604,20 @@ const scratchY = new Float64Array(3)
 const scratchZ = new Float64Array(3)
 
 function layPlane (ring: MergerRing, ax: number, ay: number, az: number, bx: number, by: number, bz: number, shape: boolean) {
+  const plane = shape ? shapePlane : wavePlane
+  const laid = plane.laid
+  if (
+    plane.ring === ring && plane.version === ring.version &&
+    laid[0] === ax && laid[1] === ay && laid[2] === az && laid[3] === bx && laid[4] === by && laid[5] === bz
+  ) return plane.weight
+  plane.ring = ring
+  plane.version = ring.version
+  laid[0] = ax
+  laid[1] = ay
+  laid[2] = az
+  laid[3] = bx
+  laid[4] = by
+  laid[5] = bz
   planeX[0] = ax
   planeX[1] = ay
   planeX[2] = az
@@ -537,32 +628,26 @@ function layPlane (ring: MergerRing, ax: number, ay: number, az: number, bx: num
   planeZ[1] = az * bx - ax * bz
   planeZ[2] = ax * by - ay * bx
   fillWigner(eulerBetween(planeX, planeY, planeZ, frameAxis(ring, 0, scratchX), frameAxis(ring, 1, scratchY), frameAxis(ring, 2, scratchZ)), planeWigner)
-  let count = 0
-  for (let l = LEAST_L; l <= MOST_L; l++) {
-    for (let mpp = -l; mpp <= l; mpp++) {
-      const read = shape ? scalarHarmonic(l, mpp, Math.PI / 2) : 2 * spin2Harmonic(l, mpp, Math.PI / 2)
-      for (let mp = -l; mp <= l; mp++) {
-        const at = 2 * wignerIndex(l, mpp, mp)
-        planeWeight[2 * count] = read * planeWigner[at]
-        planeWeight[2 * count + 1] = read * planeWigner[at + 1]
-        planeMode[count] = sphereIndex(l, mp)
-        planeHarmonic[count] = mpp
-        count++
-      }
-    }
+  const reads = shape ? EQUATOR_SHAPE : EQUATOR_WAVE
+  const weight = plane.weight
+  for (let entry = 0; entry < PLANE_TERMS; entry++) {
+    const read = reads[planeRead[entry]]
+    weight[2 * entry] = read * planeWigner[2 * entry]
+    weight[2 * entry + 1] = read * planeWigner[2 * entry + 1]
   }
+  return weight
 }
 
 // The harmonics of the plane's angle from the modes at `at` of `modes`, folded to real form: the value at
 // angle psi is h0 + sum_k Re(h_k e^{i k psi}), h0 then h1 to h5 (real, imaginary) into `out` from `offset`
-function foldPlane (modes: Float64Array, at: number, out: Float32Array | Float64Array, offset: number) {
+function foldPlane (weight: Float64Array, modes: Float64Array, at: number, out: Float32Array | Float64Array, offset: number) {
   harmonics.fill(0)
   for (let entry = 0; entry < PLANE_TERMS; entry++) {
     const mode = at + 2 * planeMode[entry]
     const re = modes[mode]
     const im = modes[mode + 1]
-    const wRe = planeWeight[2 * entry]
-    const wIm = planeWeight[2 * entry + 1]
+    const wRe = weight[2 * entry]
+    const wIm = weight[2 * entry + 1]
     const k = 2 * (planeHarmonic[entry] + 5)
     harmonics[k] += wRe * re - wIm * im
     harmonics[k + 1] += wRe * im + wIm * re
@@ -590,18 +675,32 @@ export function planeRows (
   ring: MergerRing, ax: number, ay: number, az: number, bx: number, by: number, bz: number, table: Float32Array, row: number,
   first = 0, last = MERGER_SAMPLES - 1
 ) {
-  layPlane(ring, ax, ay, az, bx, by, bz, false)
+  const weight = layPlane(ring, ax, ay, az, bx, by, bz, false)
   const rowFloats = MERGER_SAMPLES * 4
   for (let sample = Math.max(first, 0); sample <= Math.min(last, MERGER_SAMPLES - 1); sample++) {
-    foldPlane(ring.modes, sample * SPHERE_MODES * 2, sampleHarmonics, 0)
+    foldPlane(weight, ring.modes, sample * SPHERE_MODES * 2, sampleHarmonics, 0)
     for (let part = 0; part < 12; part++) {
       table[(row + (part >> 2)) * rowFloats + sample * 4 + (part & 3)] = part < 11 ? sampleHarmonics[part] : 0
     }
   }
 }
 
-// The shape's modes at a time, laid once
+// The shape's modes at a time, laid once, and the ring, its version and the time they were worked out for: a
+// frame asks for them at one moment three times (the horizon's outline and the ring's light along two
+// directions), and works them out once
 const shapeModes = new Float64Array(SPHERE_MODES * 2)
+let shapeRing: MergerRing | null = null
+let shapeVersion = -1
+let shapeTime = NaN
+function shapeModesAt (ring: MergerRing, t: number) {
+  if (ring === shapeRing && ring.version === shapeVersion && t === shapeTime) return shapeModes
+  shapeRing = ring
+  shapeVersion = ring.version
+  shapeTime = t
+  return mergerModes(ring, t, true, shapeModes)
+}
+// sqrt((2 l + 1) / 4 pi), the scalar harmonic's own share, by l
+const HARMONIC_SHARE = Float64Array.from({ length: MOST_L + 1 }, (_, l) => Math.sqrt((2 * l + 1) / (4 * Math.PI)))
 
 /**
  * The horizon's shape `t` M from the peak around the plane with the unit directions `a` and `b`, as the share
@@ -612,27 +711,28 @@ export function mergerShape (
   ring: MergerRing, t: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number,
   scale: number, out: Float64Array | Float32Array, offset: number
 ) {
-  mergerModes(ring, t, true, shapeModes)
-  layPlane(ring, ax, ay, az, bx, by, bz, true)
-  foldPlane(shapeModes, 0, sampleHarmonics, 0)
+  const modes = shapeModesAt(ring, t)
+  foldPlane(layPlane(ring, ax, ay, az, bx, by, bz, true), modes, 0, sampleHarmonics, 0)
   for (let part = 0; part < 11; part++) out[offset + part] = scale * sampleHarmonics[part]
   return out
 }
 
 /** The horizon's shape `t` M from the peak in the unit direction n, as a share of its radius. */
 export function mergerShapeAlong (ring: MergerRing, t: number, nx: number, ny: number, nz: number) {
-  mergerModes(ring, t, true, shapeModes)
+  const modes = shapeModesAt(ring, t)
   const x = nx * ring.frame[0] + ny * ring.frame[1] + nz * ring.frame[2]
   const y = nx * ring.frame[3] + ny * ring.frame[4] + nz * ring.frame[5]
   const z = nx * ring.frame[6] + ny * ring.frame[7] + nz * ring.frame[8]
   const theta = Math.acos(Math.min(Math.max(z, -1), 1))
   const phi = Math.atan2(y, x)
+  // Y_lm(theta, 0) = sqrt((2 l + 1) / 4 pi) d^l_{m0}(theta), as scalarHarmonic works it out
+  layPowers(theta)
   let sum = 0
   for (let l = LEAST_L; l <= MOST_L; l++) {
     for (let m = -l; m <= l; m++) {
-      const harmonic = scalarHarmonic(l, m, theta)
+      const harmonic = HARMONIC_SHARE[l] * smallDAt(wignerIndex(l, m, 0))
       const at = 2 * sphereIndex(l, m)
-      sum += harmonic * (shapeModes[at] * Math.cos(m * phi) - shapeModes[at + 1] * Math.sin(m * phi))
+      sum += harmonic * (modes[at] * Math.cos(m * phi) - modes[at + 1] * Math.sin(m * phi))
     }
   }
   return sum
