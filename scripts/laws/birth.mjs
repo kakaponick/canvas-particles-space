@@ -17,7 +17,7 @@
 import { sceneOf } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
-export default function birth ({ law, waiting }, m) {
+export default function birth ({ law }, m) {
   const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS, bornSpeed, edgePull, fieldLight } = m.particle_simulation
   const { FIELD_FLOATS } = m.step_record
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
@@ -526,9 +526,14 @@ export default function birth ({ law, waiting }, m) {
     { ...CORNER, companionSize: 1, baseSpeed: 0.3 }, { companionSize: 0.3, companionTilt: 60, baseSpeed: 1, gravityFalloff: 12 },
     { companionSize: 1, companionDistance: 2.2, baseSpeed: 0.148, gravityFalloff: 2 }
   ].map(settings => ({ ...settings, gravityRelativity: 0 }))
+  // The same where the step moves a body by the two holes' static metric: Pull Falloff 2, Relativity 1
+  const METRIC_PAIRS = [
+    { companionSize: 1, companionDistance: 2.2, baseSpeed: 0.148, gravityFalloff: 2 }, { companionSize: 0.5, companionDistance: 2, baseSpeed: 0.148, gravityFalloff: 2 },
+    { companionSize: 1, companionDistance: 4, baseSpeed: 0.5, gravityFalloff: 2 }
+  ]
 
-  law('With a second hole, where the step keeps the energy (Relativity 0, neither hole spinning), the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere under both holes\' potential, and never more than the falls; where it does not, the falls', t => {
-    for (const settings of PAIRS) {
+  law('With a second hole, where the step keeps the energy (Relativity 0, or the two holes\' static metric at Pull Falloff 2 and Relativity 1, neither hole spinning), the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere under both holes\' potential, and never more than the falls; where it does not, the falls', t => {
+    for (const settings of [...PAIRS, ...METRIC_PAIRS]) {
       const { scene, input } = sceneOf(m, settings)
       scene.advance(0, 0, input, false)
       const step = scene.frame.step
@@ -538,9 +543,11 @@ export default function birth ({ law, waiting }, m) {
       t.near(`${JSON.stringify(settings)}: the steps of their past, ${across.toFixed(0)} by the crossings`, scene.frame.fieldSettle, across, 1)
     }
     // Relativity's term and a spin's push, each with the angular momentum about its own hole, add to no
-    // potential round two (E16)
-    for (const extra of [{ gravityRelativity: 1 }, { companionOwnSpin: 0.5 }, { blackHoleSpin: 0.5 }]) {
-      const settings = { ...PAIRS[0], ...extra }
+    // potential round two: off nature's knobs (Pull Falloff 4 at Relativity 1, Relativity 0.5 at Pull Falloff 2)
+    // and with a spin (E18) the past is the falls
+    for (const [base, extra] of [[PAIRS[0], { gravityRelativity: 1 }], [METRIC_PAIRS[0], { gravityRelativity: 0.5 }],
+      [METRIC_PAIRS[0], { companionOwnSpin: 0.5 }], [METRIC_PAIRS[0], { blackHoleSpin: 0.5 }]]) {
+      const settings = { ...base, ...extra }
       const { scene, input } = sceneOf(m, settings)
       scene.advance(0, 0, input, false)
       t.near(`the steps of their past with ${JSON.stringify(extra)}, the falls`, scene.frame.fieldSettle, fallsOf(scene.frame.step, scene.frame.spawnRadius), 1)
@@ -548,17 +555,69 @@ export default function birth ({ law, waiting }, m) {
   })
 
   law('With a second hole where the step keeps the energy, every first particle is made anew within the crossings\' span, on the step\'s model at its own pieces, 1 500 particles of each scene', t => {
-    for (const settings of PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize)) {
+    for (const settings of [...PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize), ...METRIC_PAIRS]) {
       const { last, left, span } = firstGone(settings, {}, 1500, 1)
       t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
       t.below('the share of the span at which the last was made anew', last / span, 1)
     }
   })
 
-  waiting('E16', 'Round two holes at Relativity 1 the step keeps the energy: a close pair\'s first particles, unbound at birth, are made anew within the span the crossings give at Relativity 0, on the step\'s model', t => {
-    const { last, left, span } = firstGone(PAIRS.at(-1), { gravityRelativity: 1 }, 1500, 3)
-    t.is(`the first particles left after three spans of ${span} steps`, left, 0)
-    t.below('the share of the span at which the last was made anew', last / span, 1)
+  law('Near either hole alone the two holes\' static metric is the step\'s own law there, Schwarzschild\'s geodesic by the body\'s own clock: -G M / r^2 (1 + 3 L^2 / (c^2 r^2)) along the radius, within a millionth', t => {
+    const { pairMotion } = m.pair_metric
+    const light = 20
+    const size = 2
+    // The second hole a billion away and a billionth across
+    const holes = { first: [0, 0, 0], second: [1e9, 0, 0], sizes: [size, 1e-9], floors: [2.1, 1e-9] }
+    const out = [0, 0, 0, 0]
+    let off = 0
+    for (const [x, y, z] of [[3, 0, 0], [0, 5, 1], [-7, 2, -4], [20, -30, 9]]) {
+      for (const [vx, vy, vz] of [[0, 0, 0], [4, 1, 0], [0, 9, -3], [-25, 6, 11]]) {
+        pairMotion(holes, x, y, z, vx, vy, vz, light, out)
+        const r = Math.hypot(x, y, z)
+        const momentumSq = (y * vz - z * vy) ** 2 + (z * vx - x * vz) ** 2 + (x * vy - y * vx) ** 2
+        const pull = light * light * size / 2 / (r * r) * (1 + 3 * momentumSq / (light * light * r * r)) / r
+        off = Math.max(off, Math.hypot(out[0] + x * pull, out[1] + y * pull, out[2] + z * pull) / (pull * r))
+      }
+    }
+    t.below('how far the metric\'s acceleration is from the step\'s one-hole law, as a share of it', off, 1e-6)
+  })
+
+  law('Round two still holes at Pull Falloff 2 and Relativity 1 the step keeps a body\'s energy on their static metric: on the step\'s model, over 40 steps of a close pair\'s first particles, E^2 moves as the square of the pieces, 8 times less and more at pieces 4 times finer (16 for a scheme of the second order, 4 for the first)', t => {
+    const settings = { ...METRIC_PAIRS[0], numParticles: 1500 }
+    const { scene, input } = sceneOf(m, settings)
+    scene.advance(0, 0, input, false)
+    const frame = scene.frame
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    const [main, second] = holesOf(step)
+    const pair = {
+      first: main.at, second: second.at, sizes: [main, second].map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)),
+      floors: [step.captureRadius * unit, step.companionCapture * unit]
+    }
+    const speed = new Float32Array(3)
+    const medians = []
+    for (const fine of [1, 4]) {
+      const records = new Float64Array(1500 * RECORD)
+      for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+        bornSpeed(step, frame.field, i, speed, 0)
+        records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+      }
+      const energy = o => m.pair_metric.pairEnergySq(pair, records[o], records[o + 1], records[o + 2], records[o + 4], records[o + 5], records[o + 6], light)
+      const first = Array.from({ length: 1500 }, (_, i) => energy(i * RECORD))
+      const alive = new Uint8Array(1500).fill(1)
+      const moved = new Float64Array(1500)
+      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine })
+      for (let s = 0; s < 40; s++) {
+        model.run(records, 1500, 1, SETTLE_SCALE, s)
+        for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+          if (alive[i] && records[o + 2] === step.farZ && records[o + 4] === 0 && records[o + 5] === 0) alive[i] = 0
+          if (alive[i]) moved[i] = Math.max(moved[i], Math.abs(energy(o) - first[i]))
+        }
+      }
+      medians.push(Array.from(moved).sort((a, b) => a - b)[750])
+    }
+    t.above(`the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
   })
 
   law('With a second hole a newborn goes up along the two holes\' pull with its birth\'s energy in both, and across it at the flight\'s speed: at Relativity 0, where the step keeps that energy', t => {

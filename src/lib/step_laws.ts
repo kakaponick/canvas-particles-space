@@ -7,6 +7,7 @@
 // Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { KERR_GLSL } from './step_kerr'
+import { PAIR_GLSL } from './step_pair'
 import { LAST_ORBIT, LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
@@ -182,6 +183,7 @@ ${HOLE_GLSL}
   }
 
 ${KERR_GLSL}
+${PAIR_GLSL}
   // "v" turned by "angle" about the unit vector "axis"
   vec3 turnAbout (vec3 v, vec3 axis, float angle) {
     float c = cos(angle);

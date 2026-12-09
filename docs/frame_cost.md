@@ -1977,3 +1977,24 @@ Microseconds a frame of the composite:
 ```
 node scripts/bench.mjs passes <1efffc5f> <this> <1efffc5f> <this> --set '{}' --set '{"companionSize":0.25}'
 ```
+
+## Two still holes on their static metric (2026-12-10)
+
+Where both holes pull a body at Pull Falloff 2, Relativity 1 and Gravity 1, neither spinning, the step moves it
+by the metric's geodesic (`pairClosed`, `pairPull` and `pairPace` in `step_pair.ts`: two radii's worth of
+arithmetic and a 2 x 2 solve, twice a closing kick, in place of the two holes' pulls), gated on that pair.
+The card was the RTX 3070 (Chrome on ANGLE's D3D11), master's text 07fcef4b's.
+
+| The step | Master's text | This text | Of master's |
+|---|---|---|---|
+| The defaults, 24 000 particles, ms a step by the page's clock, median (least–most) | 3.0 (2.1–6.3) | 3.0 (2.1–7.2) | 1.000, the same bytes |
+| Companion Size 1, Distance 3 | 2.2 (1.4–3.8) | 2.2 (1.4–4.0) | 1.000 |
+| The same, Base Speed 0.5 | 2.3 (1.5–5.2) | 2.2 (1.5–7.2) | 0.957 |
+| `passes`, Companion Size 1, Distance 3, the step's µs a frame, two runs of each | 80.0, 59.1 | 82.2, 64.3 | within a run's spread |
+| The step's cold compile, three rounds of each in turn | 7.4–7.6 s, median 7.5 | 7.8–8.1 s, median 7.9 | 0.4 s more in every round |
+
+```
+node scripts/step_pair.mjs same <master's text> --set '{}' --set '{"companionSize":1,"companionDistance":3}' --set '{"companionSize":1,"companionDistance":3,"baseSpeed":0.5}' --steps 120
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
+node scripts/bench.mjs passes <master> <this> <master> <this> --set '{"companionSize":1,"companionDistance":3}'
+```

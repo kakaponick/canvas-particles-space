@@ -244,22 +244,16 @@ runs themselves hold their whole field inside a horizon (Companion Size 550, 880
 main hole's star surface at a half and above, so that every birth of the disc is taken in its first step):
 there the past stays whole, and the plan reports them as such fields. In the check runs the half runs fall
 from rest toward a pair at Pull Falloff 6, which no closed path carries, and keep their whole past; the four
-fifths and the top fly at 2 800 and 11 600 c. The step's model in Node
+fifths and the top fly at 2 800 and 11 600 c. A case off nature's knobs keeps its whole past (the decision of
+10.12.2026: no stand-in there): the second hole's crossings hold at Relativity 0 and on the two holes' static
+metric at Pull Falloff 2, Relativity 1 and Gravity 1 (docs/scene.md, "The field of two still holes"), and the
+census's runs stand at Pull Falloff 6, 9.6 and 12 and Relativity 0.5, 0.8 and 1, so with a second hole they keep
+their whole past whatever the later packages bring; E13b gave them that answer (done 10.12.2026), and a
+spinning pair waits for E18. The step's model in Node
 (`scripts/laws/step_model.mjs`) gains what each case needs, and `scripts/laws/birth.mjs` holds the class's
 field against the whole past on it. The packages take turns in `particle_simulation.ts`, `newborn_fall.ts`
 and `field_feedback.ts`, in this order.
 
-- **E13b. The second hole, at Relativity above 0.** Done in part (09.12.2026): where the step keeps the energy
-  round two holes, at Relativity 0 with neither spinning, the past is the crossings under both holes'
-  potential and each newborn goes up along the pair's pull with its birth's energy in both (`flowSpeed`,
-  `pairBorn` in `particle_simulation.ts`; docs/scene.md, "The field is born as the stream"); and the step takes
-  the slowing a body's speed gives its clock once where both holes pull (`stepSpace`), where it took it once
-  for each and a body at 15 c stayed three spans and more. The fall from rest toward two holes keeps its whole
-  past: at Pull Falloff other than 2, and with Far Clock and relativity's term, Euler's problem does not
-  separate. Now: at Relativity above 0, or with either hole spinning, a second hole keeps the falls, since
-  there the step does not keep the energy (E16), and all four check runs stand there (Relativity 0.5, 0.8
-  and 1). Target: once E16 is in, the crossings at every Relativity, held on the step's model as at 0
-  (`scripts/laws/birth.mjs`), where its waiting law then holds.
 - **E13c. Matter in orbit.** Now: an orbit share above 0 keeps the falls (four runs). Law: matter is born
   on the orbit the step's own pull holds through its place (`orbitBirth`), and what moves it off is
   Viscosity, the gas's Collisions and Pressure and the jets' field: born on its orbit it needs no past
@@ -288,7 +282,8 @@ and `field_feedback.ts`, in this order.
   field's counts by distance and its fastest stop moving, measured over Orbital Force's range in each of the
   check runs, as a bound; the whole past where they do not stop. Its check is the check runs with every case
   on: those whose classes each have a past of their own reach a first frame in seconds, and those with a
-  class that keeps its whole past (the half runs' fall from rest toward a pair) say which.
+  class that keeps its whole past say which: the half runs' fall from rest toward a pair, and every run's
+  second hole at knobs off nature (Pull Falloff 6 to 12, Relativity 0.5 and 0.8), whose past stays whole.
 
 ### E14. A body is taken at its horizon
 
@@ -342,29 +337,38 @@ Sources: E8's kick (`kickPair` in `companion.ts`) and the yes of 10.12.2026 over
 - **Done when.** A law of A2 holds the scene's kick to surfinBH's own evaluation at a dozen points of the
   range (written once into a file of checks, as `v5_checks.json` holds pyseobnr's), within the fit's error
   estimate, and the blend with the fit past q 4 moves the kick by no more than the two disagree at q 4.
-### E16. Two holes' relativity keeps the energy
 
-Sources: E13b's measurement of 09.12.2026 on the step's model (`scripts/laws/birth.mjs`); the decision on it
-(physics_plan.md, "The operator's decisions").
+### E17. A moving pair's own field
 
-- **Now.** Round two holes the step pulls by each hole's Schwarzschild term, 1 + 3 L^2 / (c^2 r^2) times
-  Newton's pull with L the angular momentum about that hole (`wellPull` in `stepSpace`), and a spinning hole
-  pushes by its turn of space with the angular momentum about it (`spunPull`). The other hole's pull keeps
-  turning that angular momentum, so the terms add to no potential and the energy a still field of two holes
-  keeps is not kept: on the step's model a close pair (Companion Size 1, Companion Distance 2.2, Base Speed
-  0.148, Pull Falloff 2) held a first particle, unbound at birth, 2.1 to 2.7 crossings' spans, where at
-  Relativity 0 the last left within 0.39 of it. With a single hole the terms keep the energy, the angular
-  momentum being kept.
-- **Law.** A test body in the field of two holes that stand still moves on the geodesic of a static
-  spacetime, whose energy is kept. At first post-Newtonian order its motion is the one-body limit of the
-  field Einstein, Infeld and Hoffmann give, a Lagrangian whose energy is kept; near either hole alone it
-  must come back to the step's own law there (Schwarzschild's term, Kerr's geodesic round a spin), which the
-  laws of `scripts/laws/` hold now.
-- **Target.** The step's pull round two holes from a form that keeps an energy and reduces to each hole's own
-  law near it, the spin's push with it, gated on two holes pulling, so a lone hole's step is the text it is.
-  Its cost on the RTX 3070: the step's pass with a second hole (`bench.mjs passes`) and the step's cold
-  compile (`step_pair.mjs compile`), against master's.
-- **Done when.** The waiting law of `scripts/laws/birth.mjs` (a close pair at Relativity 1 makes its first
-  particles anew within the crossings' span) holds and is entered as a law, beside a law that a body's
-  energy in that form is kept over a pass through a close pair on the step's model; `flowSpeed` lifts its
-  gate on Relativity and the spins, and E13b's remainder is done with it.
+Sources: E16's report of 10.12.2026 and the decision on it (physics_plan.md, "The operator's decisions").
+
+- **Now.** On live frames the pair moves (Orbit Speed, 1 by default, and Inspiral), and the field's step pulls
+  from where each frame places the holes, each still within the frame: the static metric of two holes
+  (docs/scene.md, "The field of two still holes") where the pair is exact, each hole's own term elsewhere. The
+  holes' velocities enter no pull.
+- **Law.** A body in the field of two moving masses feels at first post-Newtonian order the terms Einstein,
+  Infeld and Hoffmann give with the holes' velocities, and the gravitomagnetic part of the metric, g_0i =
+  −4 Σ G M_b v_b / (c^3 r_b). Nature keeps no energy of a body there: round a circular pair it keeps E − ΩJ
+  in the frame that turns with the pair (the helical symmetry), and under Inspiral nothing.
+- **Target.** The step's pull of an exact moving pair from the metric with its holes' velocities, gated on two
+  holes that move; a law of `pnpm test` that E − ΩJ is kept round a circular pair on the step's model, and
+  that a still pair's field is the static metric's.
+- **Done when.** Both laws hold; the step's pass and cold compile with a moving pair are in
+  docs/frame_cost.md against master's.
+
+### E18. A spinning hole in a pair
+
+Sources: E16's report of 10.12.2026 and the decision on it (physics_plan.md, "The operator's decisions").
+
+- **Now.** Where either hole of a pair spins, each hole pulls by its own law (Kerr's geodesic round a spin,
+  Schwarzschild's term round none), each taken with the body's constants or angular momentum about that hole,
+  which the other's pull turns: the step keeps no energy there, and a second hole keeps the newborn's falls.
+- **Law.** Two holes that stand still and spin make a stationary field, whose geodesic keeps the body's
+  energy, E = −p_t.
+- **Target.** A stationary metric of a pair in which a hole spins: each hole's Kerr space and turn of space
+  laid together as the static metric lays Schwarzschild's (step_pair.ts), exact near either hole alone, where
+  it is the step's Kerr law, and first post-Newtonian in what the two share; the step's pull from it, gated on
+  a pair with a spin; `flowSpeed` lifts its gate on the spins.
+- **Done when.** A law holds that a spinning pair keeps the energy on the step's model as the square of the
+  pieces, and its close pairs' first particles are made anew within the crossings' span; the step's pass and
+  cold compile against master's are in docs/frame_cost.md.

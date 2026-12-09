@@ -124,6 +124,12 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     float capture = s_captureRadius * worldPerPixel;
     float secondCapture = s_companionCapture * worldPerPixel;
     float captures[2] = float[2](capture, secondCapture);
+    // Two holes that do not spin, at Pull Falloff 2, Relativity 1 and Gravity 1: within both reaches a body moves
+    // on the geodesic of their static metric (pairPull, step_pair.ts), each hole 2 G M / c^2 across by its pull
+    bool exactPair = hasSecond && s_relativity == 1.0 && s_gravityFalloff == 2.0 && s_gravityStrength == 1.0 && light > 0.0 &&
+      dot(spinFirst, spinFirst) == 0.0 && dot(spinSecond, spinSecond) == 0.0;
+    vec4 pairSizes = vec4(2.0 * pullAt(1.0, heavy, worldPerPixel), 2.0 * pullAt(1.0, secondRadius, worldPerPixel), 0.0, 0.0) /
+      max(light * light, 0.000001) + vec4(0.0, 0.0, capture, secondCapture);
     vec3 carried = vec3(0.0);
     float lived = 0.0;
     bool nearMain = false;
@@ -213,6 +219,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       float sPace = 1.0;
       float nearest = 1.0e18;
       bool by[2] = bool[2](false, false);
+      bool paired = exactPair && dot(at - hole, at - hole) < reach * reach && dot(at - second, at - second) < secondReach * secondReach;
       for (int k = 0; k < holes; k++) {
         if (k == 0 ? !hasHole : !hasSecond) continue;
         vec3 from = at - centres[k];
@@ -221,11 +228,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         float away = sqrt(max(distSq, 1.0));
         by[k] = true;
         nearest = min(nearest, away);
-        // Relativity's term is each hole's Schwarzschild term with the angular momentum about that hole, and a
-        // spin's push likewise: with a second hole pulling, the other hole's pull turns that angular momentum and
-        // the terms add to no potential, so the step does not keep the energy a still field of two holes keeps
-        // (a close pair held a body that came in unbound for good). Not a simplification with a yes: it waits
-        // for its repair, E16 of docs/physics_plan/e_matter.md
+        // Each hole's own term takes the angular momentum about it, which a second hole's pull turns, and keeps
+        // no energy round two: the exact pair takes the metric's geodesic in its place (below), and a pair off
+        // nature's knobs keeps it, and a spinning pair (docs/physics_plan/e_matter.md, E18)
         vec3 momentum = cross(from, kept);
         float pull = pullAt(away, shadows[k], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
         force += cross(swirl, from) * (pull * orbitScale);
@@ -234,8 +239,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           sPace *= 1.0 + s_relativity * lean * lean;
           float push = inertial ? dragAt(away, shadows[k]) * (1.0 + s_dragFalloff / 3.0) : 0.0;
           if (opened[k]) closeForce += spunPull(from, away, axes[k], spins[k], held[k], shadows[k] / SHADOW_RADII, push, pullAt(away, shadows[k], worldPerPixel) / away);
-        } else force -= from * pull;
+        } else if (!paired) force -= from * pull;
       }
+      if (paired) force += pairClosed(at, kept, closing, flow, force, hole, second, pairSizes, light);
       bool byMain = by[0];
       bool bySecond = by[1];
       if (outside || (left <= 0.0 && !inertial)) break;
@@ -303,10 +309,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           }
         }
         if (s_farClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
-        // Each hole's clock counts the slowing its speed alone gives as well (ownClock, kerrClock), which is
-        // one: where both holes pull it, it is taken once. Taken twice, a body at 15 c moved a fifteenth of
-        // light's way a frame between the two holes and stayed in the field three crossings and more (E13b)
-        else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x /= mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
+        // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing
+        // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)
+        else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = paired ? mix(1.0, pairPace(there, moving, hole, second, pairSizes, light), s_farClock) :
+          clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
         if (k == 0 && inertial && nearest < 1.0e17) {
           float fast = max(max(length(kept), sqrt(length(force + openForce) * nearest)), turnSpeed);
           float bound = FIELD_PIECE * nearest / max(fast * clock.x / clock.y, 0.000001);

@@ -229,6 +229,12 @@ its date, by whoever receives it.
   (its yes over `sheetWell` renewed, with its three facts), and the sheet round a spinning hole is a package
   of its own, F12: its measure, its throat against the shadow drawn and the light laid on it are choices
   Flamm's surface at one setting does not take, and its light overlaps B4.
+- 10.12.2026, on E16's measurements, taken as recommended under the operator's standing word: round two still
+  holes the step moves a body on the geodesic of their static metric (each hole's Schwarzschild space laid
+  together, the product of their lapses and Einstein, Infeld and Hoffmann's static interaction) where that is
+  exact, Pull Falloff 2, Relativity 1 and Gravity 1 with neither hole spinning, and no stand-in elsewhere: off
+  nature's knobs a second hole keeps the newborn's falls, the census's runs among them. The moving pair's own
+  field (E17) and a spinning hole in a pair (E18) are packages of their own.
 
 ## Order
 
@@ -263,9 +269,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E12 | A merger rings as SEOBNRv5HM rings: the rest, the phases over the whole range | the operator's yes for its pod, once development has moved to another machine | `scripts/ringdown/v5_attach.py`, `merger_phases.ts`, `merger_fits.ts` |
-| E16 | Two holes' relativity keeps the energy | | `step_space.ts`, `step_laws.ts`, `step_kerr.ts` |
-| E13b | The second hole at Relativity above 0: a past of its own | E16 | `particle_simulation.ts` |
-| E13c | Matter in orbit: a past of its own | E13b | `particle_simulation.ts`, `newborn_fall.ts` |
+| E13c | Matter in orbit: a past of its own | | `particle_simulation.ts`, `newborn_fall.ts` |
 | E13d | The sheet: a past of its own | E13c | `particle_simulation.ts`, `newborn_fall.ts` |
 | E13e | A spinning hole's fall from rest, placed | E13d | `newborn_fall.ts` |
 | E13f | Inertia below 1: a past of its own | E13e | `particle_simulation.ts` |
@@ -273,6 +277,8 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E13h | Orbital Force's past, by measurement | E13g | `particle_simulation.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
+| E17 | A moving pair's own field at first post-Newtonian order | | `step_pair.ts`, `step_space.ts` |
+| E18 | A spinning hole in a pair: a stationary metric of the two | | `step_pair.ts`, `step_kerr.ts` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |

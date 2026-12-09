@@ -9,7 +9,8 @@
 // its sphere (horizonMet), and what leaves past the camera, past the far end going away or out of the
 // column's side going away, made anew at the far end with the step's tries outside the sphere of the horizon
 // that took it and a look of its own. A second hole pulls, slows clocks and takes as the main one does, from
-// its own place, its shadow its mass and its reach the main one's in the ratio of their shadows (E13b). Not
+// its own place, its shadow its mass and its reach the main one's in the ratio of their shadows (E13b); where
+// both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their static metric's geodesic. Not
 // here, and refused: a spin, Expansion, Orbital Force; matter in
 // orbit, on the sheet, in a shape or from a torn star, which a field of the flight alone never holds; and
 // the light a particle leaves, which moves nothing.
@@ -66,6 +67,14 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     })
   }
   const n = step.gravityFalloff
+  // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1 (none spins here): within both reaches a body moves
+  // on the geodesic of their static metric (pairMotion of pair_metric.ts, the step's pairPull and pairPace)
+  const exactPair = holes.length === 2 && n === 2 && step.relativity === 1 && step.gravityStrength === 1 && light > 0
+  const pair = exactPair
+    ? { first: holes[0].at, second: holes[1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)), floors: holes.map(h => h.capture) }
+    : null
+  const pairOut = new Float64Array(4)
+  const { pairMotion } = m.pair_metric
   const farZ = step.farZ
   const flight = step.speed
   const inertia = step.inertia
@@ -96,6 +105,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // alone beyond every hole's reach
   function paceAt (x, y, z, vx, vy, vz, by) {
     if (step.farClock <= 0) return 1
+    if (exactPair && by[0] && by[1]) {
+      pairMotion(pair, x, y, z, vx, vy, vz, light, pairOut)
+      return 1 + (pairOut[3] - 1) * step.farClock
+    }
     let pace = 1
     let pulled = false
     for (let k = 0; k < holes.length; k++) {
@@ -171,6 +184,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let nearest = 1e18
       byHole[0] = false
       byHole[1] = false
+      const paired = exactPair && holes.every(h => (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2 < h.reach * h.reach)
       for (let k = 0; hasHole && k < holes.length; k++) {
         const ox = x - holes[k].at[0]
         const oy = y - holes[k].at[1]
@@ -181,10 +195,24 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         byHole[k] = true
         nearest = Math.min(nearest, away)
         const momentumSq = (oy * kz - oz * ky) ** 2 + (oz * kx - ox * kz) ** 2 + (ox * ky - oy * kx) ** 2
+        if (paired) continue
         const pull = pullAt(away, holes[k].shadow) * wellPull(momentumSq, away) / away
         fx -= ox * pull
         fy -= oy * pull
         fz -= oz * pull
+      }
+      if (paired) {
+        // The pull asks the speed the closing kick leaves: taken at that speed, found by one round from the speed
+        // before it (pairClosed of step_pair.ts)
+        for (let round = 0; round < 2; round++) {
+          const gx = round === 0 ? kx : kx * closeKeep + fx * closePush
+          const gy = round === 0 ? ky : ky * closeKeep + fy * closePush
+          const gz = round === 0 ? kz : kz * closeKeep + flowZ * (1 - closeKeep) + fz * closePush
+          pairMotion(pair, x, y, z, gx, gy, gz, light, pairOut)
+          fx = pairOut[0]
+          fy = pairOut[1]
+          fz = pairOut[2]
+        }
       }
       if (left <= 0 && !inertial) break
       kx = kx * closeKeep + fx * closePush

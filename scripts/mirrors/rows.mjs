@@ -68,6 +68,17 @@ function each (lists) {
 const AWAY = [0.5, 1, 1.001, 1.01, 1.1, 1.5, 2, 3, 5, 10, 30, 100, 1000]
 
 export function mirrorRows (m) {
+  // Two still holes on the x axis, 6 and 20 apart, of sizes 2 and 1 (or 0.5), each taken no nearer than its
+  // floor, light 20: bodies between them, near each floor, beside and far off, at rest, slow, fast and
+  // faster than light by their own clocks
+  const PAIR_INPUTS = [6, 20].flatMap(apart => [1, 0.5].flatMap(s2 => [[3, 0, 0], [-4, 2, 1], [apart + 1.5, 0.3, -0.2], [2.5, 0.6, 0], [0, 5, 0], [apart / 2, 9, -7], [-40, 30, 10]]
+    .flatMap(([x, y, z]) => [[0, 0, 0], [5, 0, 0], [0, 8, -3], [-12, 4, 6], [30, -10, 0]].map(([vx, vy, vz]) => ({ x, y, z, vx, vy, vz, apart, s1: 2, s2, f1: 2.1, f2: 1.05 * s2, light: 20 })))))
+  const pairOf = ({ x, y, z, vx, vy, vz, apart, s1, s2, f1, f2, light }) => {
+    const out = [0, 0, 0, 0]
+    m.pair_metric.pairMotion({ first: [0, 0, 0], second: [apart, 0, 0], sizes: [s1, s2], floors: [f1, f2] }, x, y, z, vx, vy, vz, light, out)
+    return out
+  }
+
   const { DISC_CROSSINGS, discRadius, discRay } = m.disc_trace
   const { kerrRayFrom } = m.kerr_trace
   const { shadowAngle, traceSweep } = m.lens_trace
@@ -474,6 +485,32 @@ export function mirrorRows (m) {
       // Some forty numbers of order 1 summed in single floats part by a few millionths; a weight of the cubic
       // changed by a hundredth moves the sum by as much as 0.01
       tolerance: 0.0001
+    },
+    {
+      name: 'pairPull',
+      law: 'the acceleration by its own clock of a body on the geodesic of two still holes\' static metric: each hole\'s Schwarzschild space laid together, the product of their lapses and Einstein, Infeld and Hoffmann\'s static interaction',
+      sides: [
+        glsl('step', 'pairPull', {
+          run: 'vec3 a = pairPull(vec3(x, y, z), vec3(vx, vy, vz), vec3(0.0), vec3(apart, 0.0, 0.0), vec4(s1, s2, f1, f2), light);',
+          gives: ['a.x', 'a.y', 'a.z']
+        }),
+        ts('pair_metric.ts', 'pairMotion', input => pairOf(input).slice(0, 3))
+      ],
+      inputs: PAIR_INPUTS,
+      // Up to some 400 scene units a frame squared near a floor: a card's single floats, through a 3 x 3
+      // inverse, keep them to some millionths of themselves
+      tolerance: 0.0001
+    },
+    {
+      name: 'pairPace',
+      law: 'the rate of a far camera\'s clock at which a body\'s own runs between two still holes, lapse / sqrt(1 + v h v / c^2) of their static metric',
+      sides: [
+        glsl('step', 'pairPace', { gives: ['pairPace(vec3(x, y, z), vec3(vx, vy, vz), vec3(0.0), vec3(apart, 0.0, 0.0), vec4(s1, s2, f1, f2), light)'] }),
+        ts('pair_metric.ts', 'pairMotion', input => [pairOf(input)[3]])
+      ],
+      inputs: PAIR_INPUTS,
+      // A share between 0 and 1
+      tolerance: 0.00001
     },
     {
       name: 'flightKick',

@@ -71,7 +71,7 @@ const MODULES = [
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid',
   'webgl_shaders', 'field_step', 'black_body', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall',
-  'step_laws', 'step_birth', 'merger_fits', 'merger_ring', 'merger_phases'
+  'step_laws', 'step_birth', 'pair_metric', 'merger_fits', 'merger_ring', 'merger_phases'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'
