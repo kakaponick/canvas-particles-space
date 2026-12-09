@@ -8,6 +8,7 @@
 import { SHADOW_SAMPLES } from './kerr_shadow'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { SHOW_ROWS, DUST_GLSL, TITLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
+import { ECHO_GLSL } from './blast_echo'
 import { FILM_ROWS, FRINGE_GLSL, KNEE_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
@@ -273,6 +274,10 @@ ${LENS_GLOBALS}
 
 ${DUST_GLSL}
 
+#ifdef BLAST_ECHO
+${ECHO_GLSL}
+#endif
+
 ${FRINGE_GLSL}
 
 ${GRID_GLSL}
@@ -469,3 +474,12 @@ export const compositeDiscFragmentShaderSource = '#define TRACED_DISC\n' + compo
 // ANGLE's D3D11, some 70 microseconds of 2600 at 1920×1080: docs/frame_cost.md)
 export const compositeStarFragmentShaderSource = '#define NEUTRON_STAR\n' + compositeFragmentShaderSource
 export const compositeDiscStarFragmentShaderSource = '#define TRACED_DISC\n#define NEUTRON_STAR\n' + compositeFragmentShaderSource
+// The same with a blast's light echo on a sheet of dust (echoGrain in blast_echo.ts, F11), used while a blast's
+// light, its echo or its struck dust is out: the ray a pixel follows to the dust stands only in these
+export const compositeEchoFragmentShaderSource = '#define BLAST_ECHO\n' + compositeFragmentShaderSource
+
+// The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo
+export function compositeVariantSource (variant: number) {
+  return (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 2 ? '#define NEUTRON_STAR\n' : '') +
+    (variant & 4 ? '#define BLAST_ECHO\n' : '') + compositeFragmentShaderSource
+}

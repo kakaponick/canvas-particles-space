@@ -17,9 +17,7 @@ import {
   orbitVertexShaderSource,
   compositeVertexShaderSource,
   compositeFragmentShaderSource,
-  compositeDiscFragmentShaderSource,
-  compositeStarFragmentShaderSource,
-  compositeDiscStarFragmentShaderSource,
+  compositeVariantSource,
   gridVertexShaderSource,
   gridFragmentShaderSource,
   latticeVertexShaderSource,
@@ -461,6 +459,24 @@ export interface CompositeSettings {
   dustThreshold: number
   lightDustContrast: number
   dustSweep: number
+  // The light echo on a sheet of dust (blast_echo.ts): 1 while it is drawn (the composite's variant with it),
+  // 1 / the camera's distance from the blast and the sheet's depth toward the camera, in the hole's r_s or, with
+  // no hole, in CSS pixels of the blast's depth, the share of the hole's bend its light takes, and the CSS
+  // pixels of that unit at the blast's depth, the measure its fronts are drawn in
+  echo: number
+  echoCamera: number
+  echoDepth: number
+  echoTraced: number
+  echoUnit: number
+  // The blast's light at a grain of that sheet, by its distance from the blast: the front's and the echo's
+  // strength at the blast and their fade a CSS pixel out, the matter front's flare on the dust at the blast
+  // and the CSS pixels over which its push is spent
+  echoFront: number
+  echoFrontFade: number
+  echoGlow: number
+  echoGlowFade: number
+  echoShock: number
+  echoShockReach: number
   echoFloor: number
   dustShock: number
   // CSS pixels, and CSS pixels per second
@@ -1077,16 +1093,20 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   bindCompositeTextures(compositeProgram)
 
-  // The composite pass with the traced disc, with a neutron star, and with both: each a program of its own so
-  // that every other frame runs the pass without them, each started by prepare and built the first time it is
-  // needed, its uniforms keeping their own last values. A variant is the sum of its parts: 1 the disc, 2 the
-  // star; 0 is compositeProgram
-  const VARIANT_SOURCES = ['', compositeDiscFragmentShaderSource, compositeStarFragmentShaderSource, compositeDiscStarFragmentShaderSource]
-  const variantPrograms: (WebGLProgram | null)[] = [compositeProgram, null, null, null]
-  const variantUniforms: (typeof compositeUniforms | null)[] = [compositeUniforms, null, null, null]
-  const variantFailed = [false, false, false, false]
+  // The composite pass with the traced disc, with a neutron star, with a blast's light echo and with any of them
+  // together: each a program of its own so that every other frame runs the pass without them, built the first
+  // time it is needed, its uniforms keeping their own last values. A variant is the sum of its parts: 1 the
+  // disc, 2 the star, 4 the echo; 0 is compositeProgram. prepare starts them all, so turning a part on finds it
+  // compiled
+  // The parts a variant keeps, most first, when the one wanted does not build
+  const VARIANT_FALLBACK = [7, 5, 6, 3, 4, 1, 2] as const
+  const VARIANTS = 8
+  const VARIANT_SOURCES = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? compositeVariantSource(variant) : '')
+  const variantPrograms: (WebGLProgram | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeProgram)
+  const variantUniforms: (typeof compositeUniforms | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeUniforms)
+  const variantFailed = Array.from({ length: VARIANTS }, () => false)
   // A variant's program while the driver compiles it (prepare); the first frame that needs it waits for what is left
-  const variantBuilds: (ProgramBuild | null)[] = [null, null, null, null]
+  const variantBuilds: (ProgramBuild | null)[] = Array.from({ length: VARIANTS }, () => null)
   // The photons' program, started by prepare; the first drawer made takes it
   let photonBuild: ProgramBuild | null = null
   function takePhotonBuild () {
@@ -1095,7 +1115,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     return build
   }
   function prepare () {
-    for (let variant = 1; variant < VARIANT_SOURCES.length; variant++) {
+    for (let variant = 1; variant < VARIANTS; variant++) {
       if (!variantPrograms[variant] && !variantBuilds[variant] && !variantFailed[variant]) {
         variantBuilds[variant] = startProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
       }
@@ -1941,9 +1961,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
-    let variant = (settings.discShare > 0 ? 1 : 0) + (settings.neutron > 0 && settings.horizon > 0 ? 2 : 0)
-    if (variant === 3 && !variantComposite(3)) variant = variantComposite(1) ? 1 : 2
-    if (variant > 0 && !variantComposite(variant)) variant = 0
+    const wanted = (settings.discShare > 0 ? 1 : 0) + (settings.neutron > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0)
+    // Where its program does not build, the most of its parts that does
+    let variant = 0
+    for (const part of VARIANT_FALLBACK) {
+      const tried = wanted & part
+      if (tried > 0 && variantComposite(tried)) {
+        variant = tried
+        break
+      }
+    }
     const program = variantPrograms[variant] ?? compositeProgram
     const u = variantUniforms[variant] ?? compositeUniforms
     gl.useProgram(program)
@@ -2320,6 +2347,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.dustBlow, settings.dustBlow)
     setUniform1f(gl, u.dustDrift, settings.dustDrift)
     put3(gl, u.dustMotion, 'way.x', settings.dustDriftX, 'way.y', settings.dustDriftY, 'ease', decayRate(Math.max(settings.dustBlowTime, 0.001)))
+    put4(gl, u.echo, 'camera', settings.echoCamera, 'depth', settings.echoDepth, 'traced', settings.echoTraced, 'unit', settings.echoUnit * ratio)
+    put4(gl, u.echoLight, 'front', settings.echoFront, 'frontFade', settings.echoFrontFade / ratio, 'echo', settings.echoGlow, 'echoFade', settings.echoGlowFade / ratio)
+    put2(gl, u.echoShock, 'full', settings.echoShock, 'reach', Math.max(settings.echoShockReach * ratio, 1))
     put3(gl, u.dustFlare, 'offset', settings.dustShockOffset, 'thin', expRate(-settings.dustShockSharpness), 'tint', settings.dustShockTint)
     put3(gl, u.dustNoise,
       'layers', Math.min(Math.max(settings.dustLayers, 1), 6),

@@ -54,7 +54,7 @@ export const SIMULATION_SETTING_KEYS = [
   ...FLOW_SETTING_KEYS, 'flowTrace', 'flowTraceHide', 'flowTraceDoppler', 'flowTraceBeam', 'flowTraceTint', 'flowTraceHeat',
   'blast', 'star', 'starPeakGlow', 'starRadiusStart', 'starRadiusGrowth', 'colorFlash', 'glarePeak', 'glareRise', 'glareDecay', 'glareRadius', 'exposureDip', 'lightPower',
   'lightCrossTime', 'lightPowerDecay', 'lightWidth', 'lightDustContrast', 'colorLight', 'echoPower', 'echoPowerDecay', 'echoDecay', 'echoFloor', 'colorDust', 'dustScale', 'dustThreshold',
-  'dustShock', 'dustBlow', 'dustDrift', 'dustSweep', 'matterSpeed', 'waveRefraction', 'waveWidth', 'burstPeak', 'burstCurve', 'blastBirth', 'revealFeather', 'remnantAt',
+  'dustShock', 'dustBlow', 'dustDrift', 'dustSweep', 'dustDepth', 'matterSpeed', 'waveRefraction', 'waveWidth', 'burstPeak', 'burstCurve', 'blastBirth', 'revealFeather', 'remnantAt',
   'remnantDecay', 'redshiftDuration', 'remnantRadius', 'colorEmber', 'cameraKick', 'shakeAmount', 'shakeDecay', 'starChargeEase', 'lightReach', 'echoHoldThin', 'echoHoldThick', 'echoSwell',
   'echoSwellMin', 'echoReach', 'echoTintEase', 'dustBlowTime', 'dustDriftAngle', 'dustShockOffset', 'dustShockSharpness', 'dustShockTint', 'dustLayers', 'dustFineness', 'dustRoughness', 'dustWarp',
   'dustWarpScale', 'dustEdge', 'dustContrast', 'dustGrain', 'dustGrainSize', 'remnantEmberAt', 'remnantWhiteness', 'remnantDeep', 'remnantDim', 'cameraKickDecay', 'shakeRate', 'shakeSecond',

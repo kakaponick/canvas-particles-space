@@ -60,7 +60,7 @@ export function createBlastFrame (): BlastFrame {
 
 // A light fainter than this, in multiples of a full-white pixel, is under one step of the picture's 8 bits:
 // it counts as none, so a blast that has faded costs the composite pass nothing
-const FADED = 0.002
+export const FADED = 0.002
 
 const progress = (t: number, start: number, duration: number) => Math.min(Math.max((t - start) / Math.max(duration, 0.0001), 0), 1)
 const lit = (value: number) => value < FADED ? 0 : value

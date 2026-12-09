@@ -209,18 +209,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
-### A blast's dust given its depth along the bent ray (2026-12-09)
-- Wanted / got: F11 of docs/physics_plan, the dust "in the plane of the hole" given its depth along the
-  bent ray; the composite reads the dust on the lens's sky instead (`samplePx`, directions seen from the
-  hole, stereographic), and the lens's camera stands 5.24 r_s from the hole at the default Einstein Radius,
-  where a pixel 10 radii out looks 134° away from the hole and its ray never crosses the hole's plane.
-- Cause: the lens's camera is placed by Einstein Radius (`cameraFor`), not by the frame (D2), and the
-  package's text described the dust's place from the picture, not from the code.
-- Now: before a law is given a place along a ray of the lens, find where the lens's camera stands
-  (`cameraFor(lensingRadius)`, 1 / u in r_s) and where the pixel looks from there (θ = 2 atan(ρ / traceScale)).
-  F11 now waits for D2 and says so. Delete this entry when D2 lands.
-- Where: `BLAST_FRONT_MAIN` in `src/lib/composite_show.ts`, `LENS_MAIN` in `composite_lens.ts`,
-  `cameraFor` in `lens_trace.ts`; docs/physics_plan/f_light.md, F11.
+### A ray march held near the default hole, then run at the knobs' ends (2026-12-10)
+- Wanted / got: F11's march of a pixel's ray to the dust's sheet, its time within 2%; 48 even steps of 0.1
+  rad held 0.5% round the default hole and at sheets within 5 radii, and missed by 40% to 5 000% from a
+  camera 770 r_s off (Size 0.3%) or at Dust Depth -190, where most of the ray's time lies far from the
+  hole; a sheet behind the blast then stayed dark on the screen, the front's and the echo's fades running
+  on the camera's clock while the grain's light came late.
+- Cause: the time was integrated as dt / dphi = 1 / (b u^2 (1 - u)), which grows as r^2 where the ray is
+  far and the even step is long; the mirror row's inputs stopped at the default hole's neighbourhood.
+- Now: a march's row takes the knobs' ends among its inputs from the first run (the farthest camera Size
+  gives, a slider's ends, a ray skimming the shadow); a time along a ray is its chords plus what the clock
+  adds past them. A strength that fades on a clock is read at the moment the light that shows it left.
+- Where: `src/lib/blast_echo.ts`, `scripts/mirrors/rows.mjs` ("echoGrain, round a hole"),
+  `BLAST_ECHO_MAIN` in `composite_show.ts`.
 
 ### The census's sweeps hold the whole field inside the second hole (2026-12-09)
 - Wanted / got: E13b's check, a second hole's past in the census's four runs (`scripts/gl_calls.mjs`, every

@@ -1997,4 +1997,28 @@ The card was the RTX 3070 (Chrome on ANGLE's D3D11), master's text 07fcef4b's.
 node scripts/step_pair.mjs same <master's text> --set '{}' --set '{"companionSize":1,"companionDistance":3}' --set '{"companionSize":1,"companionDistance":3,"baseSpeed":0.5}' --steps 120
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
 node scripts/bench.mjs passes <master> <this> <master> <this> --set '{"companionSize":1,"companionDistance":3}'
+
+## A blast lights its dust when its light gets there (F11, 2026-12-10)
+
+While a blast's light can still be seen on its dust, the composite is its variant with `BLAST_ECHO`: each
+pixel follows its ray to the sheet of dust (`echoGrain`, `blast_echo.ts`), round the hole a march of RK4
+steps with the ray's time. Without a blast the variant is not drawn and the composite is master's text but
+for three locals. The card was the RTX 3070 (ANGLE on D3D11), its clock read by `bench.mjs passes` at
+1920×1080, master (`07fcef4b`) and this change named twice each in one turn, in the default scene (a) and with
+a blast running (b, Blast Clock 3 s, Dust Depth 0, the lens on). Microseconds a frame of the composite:
+
+| Build | (a) default | (b) a blast |
+|---|---|---|
+| master | 368.5, 387.5 | 352.2, 377.5 |
+| the march at most 0.1 rad a step, 64 steps (24 a pixel on average) | 367.0, 380.7 | 818.6, 803.7 |
+| master, in the turn below | 328.9, 367.2 | 359.7, 374.2 |
+| this build: at most 0.3 rad a step, 32 steps (11 a pixel) | 336.9, 387.1 | 536.4, 574.9 |
+
+- The echo costs some 190 µs a frame at 1920×1080 while a blast's light is out, the march's steps the whole
+  of it: the finer march, at 0.17% of the fine ray where this one holds 0.76% against F11's 2%, cost 450.
+- Without a blast the composite reads as master's: the pairs go either way, 8 and 20 µs in one turn, 1.5
+  and 7 under master's in the other.
+
+```
+node scripts/bench.mjs passes <07fcef4b> <this> <07fcef4b> <this> --set '{}' --set '{"blast":3}'
 ```

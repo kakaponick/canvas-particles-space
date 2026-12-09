@@ -46,6 +46,7 @@ export const shaderTexts = m => ({
   composite: m.webgl_shaders.compositeFragmentShaderSource,
   'composite with the traced disc': m.webgl_shaders.compositeDiscFragmentShaderSource,
   'composite with the neutron star': m.webgl_shaders.compositeStarFragmentShaderSource,
+  'composite with the blast echo': m.webgl_shaders.compositeEchoFragmentShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
   'line program': m.marks_program.marksVertexShaderSource,
@@ -82,6 +83,7 @@ export function mirrorRows (m) {
   const { DISC_CROSSINGS, discRadius, discRay } = m.disc_trace
   const { kerrRayFrom } = m.kerr_trace
   const { shadowAngle, traceSweep } = m.lens_trace
+  const { echoStraight, echoTraced } = m.blast_echo
   const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
   const { SHADOW_RADII } = m.units
   const { flightKick } = m.base_speed
@@ -383,14 +385,54 @@ export function mirrorRows (m) {
       tolerance: 0.00001
     },
     {
+      name: 'echoGrain, straight light',
+      law: 'the grain of a sheet of dust a pixel shows with no hole to bend its light, its distance from the blast and how late its light shows it lit: |P| + |C - P| - |C|',
+      sides: [
+        glsl('composite with the blast echo', 'echoGrain', { run: 'vec3 grain = echoGrain(slope, u, depth, 0.0);', gives: ['grain.x', 'grain.y', 'grain.y + grain.z'] }),
+        ts('blast_echo.ts', 'echoStraight', ({ slope, u, depth }) => {
+          const [across, away, tau] = echoStraight(slope, u, depth)
+          return [across, away, away + tau]
+        })
+      ],
+      // The scene's camera round the default hole (28.9 r_s), a hole of 3% (77) and 0.3% (770), the sheet 190
+      // and 5 radii behind the blast, at it and 5 in front, pixels from a twentieth to a whole focal length off
+      inputs: each({ u: [1 / 28.87, 1 / 76.98, 1 / 769.8], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII), slope: [0.05, 0.12, 0.25, 0.5, 1] }),
+      // r_s, or a share of them past one: a card's rounding of a few lengths of the camera's distance
+      tolerance: 0.0001
+    },
+    {
+      name: 'echoGrain, round a hole',
+      law: 'the grain of a sheet of dust a pixel shows round the hole the blast stands at, and how late its light shows it lit, against the ray followed in 63 000 even steps',
+      sides: [
+        glsl('composite with the blast echo', 'echoGrain', { run: 'vec3 grain = echoGrain(slope, u, depth, 1.0);', gives: ['grain.x', 'grain.y', 'grain.y + grain.z'] }),
+        ts('blast_echo.ts', 'echoTraced', ({ slope, u, depth }) => {
+          const [across, away, tau] = echoTraced(slope, u, depth)
+          return [across, away, away + tau]
+        })
+      ],
+      // As above, and a sheet 190 radii behind the blast (Dust Depth's end), past the shadow: pixels from just
+      // off its edge (1.05 of its angle) to eight times it, as far as the frame's corner; and a planet of a
+      // thousandth of the default hole's mass in its stead, its own r_s a thousandth of the hole's, the frame's
+      // pixels from a fortieth of a focal length to a whole one
+      inputs: [
+        ...each({ u: [1 / 28.87, 1 / 76.98, 1 / 769.8], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII), off: [1.05, 1.2, 1.5, 2, 4, 8] })
+          .map(({ u, depth, off }) => ({ u, depth, slope: Math.tan(off * shadowAngle(u)) })),
+        ...each({ u: [1 / 28870], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII * 1000), slope: [0.025, 0.1, 0.4, 1] })
+      ].filter(({ slope }) => slope < 1.2),
+      // The seen light-time to 2% (F11's bar) on a card; in doubles its 32 steps of at most 0.3 rad hold within
+      // 0.8% of 63 000 even steps (blast_echo.ts), the grain's place as its seen time
+      said: 0.008,
+      tolerance: 0.02
+    },
+    {
       name: 'traceSweep',
       law: 'how far round a hole that does not spin a ray travels before it is off to infinity',
       sides: [
         glsl('composite', 'traceSweep', { gives: ['traceSweep(theta, u)'] }),
         ts('lens_trace.ts', 'traceSweep', ({ theta, u }) => [traceSweep(theta, u)])
       ],
-      // The camera from the nearest it stands, 2 Schwarzschild radii, to 100 000: Einstein Radius 1 to 5.8
-      // within a hundred radii (the default 1.7 standing it 5.2 away), 10 and up beyond 330
+      // The camera from the nearest it stands, 2 Schwarzschild radii (a hole as large as the frame), to 100 000
+      // (a speck): 28.9 round the default hole
       inputs: sweptRays([0.5, 0.3, 0.1, 0.03, 0.01, 0.003, 0.001, 0.0001, 0.00001]),
       // Radians. The roots take no arcsine of the card (traceRoots), whose 0.00007 was the whole of a far
       // ray's angle and left the sweep about 0.00001 / u off: half a radian at 100 000 radii

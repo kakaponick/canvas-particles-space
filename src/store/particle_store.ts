@@ -687,6 +687,9 @@ export interface ParticleState extends FlowState {
   dustBlow: number
   dustDrift: number
   dustSweep: number
+  // Where the blast's dust lies: a sheet square to the line of sight, this many hole radii from the blast toward
+  // the camera (below 0 behind it)
+  dustDepth: number
   matterSpeed: number
   waveRefraction: number
   waveWidth: number
@@ -1342,6 +1345,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   dustBlow: 90,
   dustDrift: 10,
   dustSweep: 1,
+  dustDepth: 0,
   matterSpeed: 0.4,
   waveRefraction: 24,
   waveWidth: 0.06,

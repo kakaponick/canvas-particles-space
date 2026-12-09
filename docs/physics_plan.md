@@ -202,6 +202,13 @@ its date, by whoever receives it.
   the default hole: nature's, in place of a distance solved to keep the shadow at Size, which would give the
   lens an r_s of its own. The second hole's ring kept the far field's law until B1 (10.12.2026) gave it
   the ray's from where it stands.
+- 10.12.2026, F11, taken as recommended under the operator's standing word: the blast's dust is a sheet square
+  to the line of sight at Dust Depth (where the dust lies is the scene's choice; the light on it is nature's),
+  the light front, its echo and the matter front read one grain with one delay, and the echo is a variant of
+  the composite drawn while a grain on the frame may still be seen lit. A cloud of some thickness, its depth
+  varied by the dust's own noise or its echo summed along each ray, is not built. The front's and the echo's
+  fades count the front's run to the grain, not the camera's clock, so dust seen late is lit as brightly as
+  the light that reached it. A pair's dust waits for F13.
 - 10.12.2026, taken as recommended under the operator's standing word: the merger's kick (E8) takes its direction
   in the orbit's plane and the superkick's phase from the line at the peak, which Lousto, Zlochower, Dotti and
   Volonteri's fit leaves open. Its yes, with its three facts, stands over `kickPair`; E15 brings
@@ -288,8 +295,8 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6 | `disc_glsl.ts`, `disc_trace.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
-| F11 | A blast lights the dust when its light gets there, through the lens too | | `composite_show.ts`, `composite_lens.ts` |
 | F12 | The sheet round a spinning hole is Kerr's equator | | `step_sheet.ts`, `sheet_glsl.ts`, `light_front.ts` |
+| F13 | A blast between two holes lights its dust when its light gets there | | `blast_echo.ts`, `composite_show.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

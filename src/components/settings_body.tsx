@@ -681,6 +681,7 @@ function SettingsBody () {
             <SettingSlider field="dustBlow" />
             <SettingSlider field="dustDrift" />
             <SettingSlider field="dustSweep" />
+            <SettingSlider field="dustDepth" />
           </SettingsGroup>
           <SettingsGroup label="Matter Wave">
             <SettingSlider field="matterSpeed" />

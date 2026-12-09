@@ -159,43 +159,23 @@ over them); docs/scene.md, "A particle's light adds".
   distance it falls as 1/z² within 1% while its footprint is above the floor, and below the floor its flux
   is kept. The step's time against master is in the commit.
 
-### F11. A blast lights the dust when its light gets there, through the lens too
+### F13. A blast between two holes lights its dust when its light gets there
 
-Sources: D1's finding of 09.12.2026 (`composite_show.ts`, the blast's light front and its echo on the dust,
-with no yes over them); `.claude/skills/space-scene/references/knobs.md`, the blast's front under the lens.
+Sources: F11 (10.12.2026, `blast_echo.ts`), which lights the dust round one hole and leaves a pair's.
 
-- **Now.** The composite reads the blast's dust where the bent ray comes from on the lens's sky
-  (`samplePx`, the stereographic picture of the directions seen from the hole, as every layer is read) and
-  lights it by its distance from the blast there, seen the moment light reaches that place. The dust has no
-  depth: it lies at infinity with the sky, and nothing counts the time its light takes to the camera. Near
-  the hole the sky reads short of the screen, so the front at 10 radii round a hole of Size 3% shows some
-  15% beyond the distance light has gone, and D1's film draws it with the lens off.
-- **Why it waited for D2.** A depth along the ray needs the camera to stand where the frame's picture
-  stands. Before D2 the lens's camera stood where Einstein Radius put it, 5.24 r_s from the hole at the
-  default 1.7: a pixel 10 radii out looked 134° away from the hole there, and its ray never crossed the hole's
-  plane. Since D2 it is the scene's camera, as far off as the frame draws the hole.
-  A camera at the frame's own distance (77 r_s for a hole of 3% on a 1920 × 1080 frame) sees
-  that pixel 19° off, and its ray crosses the hole's plane 9.93 radii out, where the sky reads 7.50.
-- **Law.** Light leaves the blast in every direction and lights a grain of dust when it gets there; the
-  camera sees that grain lit once the grain's own light has come to it along its bent path. The grains a
-  camera sees lit at one moment lie on the surface |P − B| + T(P → C) = const round the blast B and the
-  camera C, a paraboloid opening away from a far camera (the light echo), bent by the lens as the sky is.
-- **Target.** On D2's camera, while a blast runs, the composite gives the dust under each pixel its depth
-  along the bent ray and lights it by the time from the blast to that grain and from the grain to the camera.
-  - The grain's leg to the camera is the bent ray's own time, dt/dφ = 1 / (b u² (1 − u)) in r_s, u = r_s / r,
-    from the grain to the camera: past a straight line, light from the hole's plane comes 2.2 r_s late at 5
-    radii and 1.5 r_s late at 10 (the 77 r_s camera above), a difference of 2.5% of 10 radii, over the bar.
-  - The blast's leg runs straight out of the well from the hole the blast stands at, late by
-    r_s ln((r − r_s) / (r₀ − r_s)) against flat c·t from where its light sets out, r₀, a delay that grows
-    without bound as r₀ nears the horizon. The camera's clock counts from the flash as seen from r₀, so the
-    front drawn is D1's flat c·t far out and slower near the hole, and never reaches the horizon. Where r₀
-    stands (the progenitor's surface, the photon sphere) is a decision F11 brings.
-  - That depth and those times for each pixel, gated on the Blast Clock as the blast is, are the cost,
-    measured in the commit.
-- **Done when.** A law holds the lit edge against the echo's closed form with the lens off, the dust at
-  three depths, and with the lens on at 10 radii round a hole of Size 3%: the edge stands where light has
-  gone, its delays to the camera included, within 2%. The composite's time while a blast runs and without
-  one, against master, is in the commit.
+- **Now.** While a second hole stands, the blast stands at the pair's centre, between the two, and the
+  composite reads its dust where the bent ray comes from on the lensed sky, lit by its distance from the
+  blast there the moment light reaches that place (`BLAST_ECHO_MAIN`, the variant without `BLAST_ECHO`): the
+  dust has no depth, its light no time to the camera, and the fronts fade on the camera's clock. It leaves
+  out the echo's delay, some 40% at the frame's edge round the default hole, and the delay grows with the
+  sheet's depth (Dust Depth); it holds where the dust lies near the blast's plane far from both holes.
+- **Law.** As F11's: a grain is lit when the blast's light gets there, and seen once its own light has come
+  to the camera along its path, here bent by two masses.
+- **Target.** The ray from the camera to the sheet past both holes, with its time: no closed form, a march
+  of the pair's field per pixel (the Kerr ray and `traceSweep` each follow one hole), while a blast runs.
+- **Done when.** A law holds the seen light-time of a grain beside each hole and between them against a ray
+  followed finely, within 2%, at three depths; the composite's time while a blast runs round a pair, against
+  master, is in the commit.
 
 ### F12. The sheet round a spinning hole is Kerr's equator
 

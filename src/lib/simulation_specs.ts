@@ -1020,6 +1020,13 @@ export const SIMULATION_SETTING_SPECS = {
     dustScale: curved(spoken(spec('Scale', 1, 2400, 1, px(0), 'Size of the dust structures', { gate: ['blast'] }), 'Dust Scale'), 3),
     dustThreshold: spoken(spec('Sparseness', 0, 1, 0.01, share(0), 'Higher: fewer, thinner wisps', { gate: ['blast'] }), 'Dust Sparseness'),
     dustSweep: spec('Matter Clears Dust', 0, 1, 0.01, share(0), 'How fully the matter wipes out the dust', { gate: ['blast'] }),
+    // Where the dust lies is the scene's choice, which nature gives no value: real 'none'. Ends: -190, where the
+    // picture stops: dust 190 radii behind the blast is lit once light has run 380 radii, 25 s at Light Crossing 1,
+    // the echo's whole life at the defaults; 190 in front, where the picture stops: seen from a camera farther
+    // off (889 radii at Size 0.1% on a 16:9 frame), dust that far before the blast is lit 10 radii to its side
+    // within two 60 Hz frames, R^2 = (ct)^2 + 2 ct z. Dust nearer than the camera stands (11 radii round the
+    // default hole) lies behind it and is not seen
+    dustDepth: spoken(spec('Depth', -190, 190, 0.5, radii(1), 'Dust sheet\'s place: + toward the camera', { real: 'none', gate: ['blast'] }), 'Dust Depth'),
     // Ends: 0, still: the dust stays in place; 2 400, the frame's reach: the corner of a 4K screen at a pixel
     // ratio of 1 is 2 203 px from its middle
     dustBlow: curved(spec('Blast Pushes Dust', 0, 2400, 5, px(0), 'How far the blast pushes the dust', { gate: ['blast'] }), 3),

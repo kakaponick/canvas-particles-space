@@ -15,7 +15,7 @@ import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, star
 import { blackBodyLight } from './black_body'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
-import { createBlastFrame, sampleBlast } from './blast'
+import { createBlastFrame, FADED, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
 import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, ringWaveForms, shapeForm, strikeRing } from './ring_modes'
 import { createMergerFits, fitMerger, peakStrain } from './merger_fits'
@@ -794,6 +794,17 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       dustThreshold: 0.5,
       lightDustContrast: 1,
       dustSweep: 1,
+      echo: 0,
+      echoCamera: 0,
+      echoDepth: 0,
+      echoTraced: 0,
+      echoUnit: 1,
+      echoFront: 0,
+      echoFrontFade: 0,
+      echoGlow: 0,
+      echoGlowFade: 0,
+      echoShock: 0,
+      echoShockReach: 1,
       echoFloor: 0,
       dustShock: 0,
       dustBlow: 0,
@@ -2660,6 +2671,55 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.dustScale = state.dustScale
     composite.dustThreshold = state.dustThreshold
     composite.dustSweep = state.dustSweep
+    // The light echo on the sheet of dust (blast_echo.ts), drawn while the blast stands at the main hole, whose
+    // rays its light takes: with a second hole it stands at the pair's centre, between the two, and the dust is
+    // read on the lensed sky by its distance from the blast, as before (F13 of docs/physics_plan.md). The camera
+    // stands where the lens's does (cameraU), in r_s of the mass that bends the light (a planet lighter than the
+    // hole bends it by its own, traceU), or with no hole as far as the frame's focal length times the slant of
+    // the blast's direction, in CSS pixels of the blast's depth, the sheet Dust Depth radii toward it (the
+    // lattice's stand-in for a radius with no hole).
+    // The light a grain gets is the blast's as far out as the grain stands, which the front and the echo fade
+    // by as they spread (their Fade, in seconds of the front's run), and the matter's flare by the share of
+    // its reach the front has spent there, however late the grain's light comes to the camera; so the variant
+    // is drawn while a grain on the frame may still be seen lit: while the light the nearest grain got is
+    // above what 8 bits show, and the front's seen run is short of the farthest grain's, at the frame's
+    // corner, three times its distance (its two legs and back to the camera) and, round a hole, what its
+    // bend may add, plus what the echo holds after the front has passed
+    composite.echo = 0
+    if (state.blast > 0 && companionRadius === 0 && centreScale > 0) {
+      if (holeSeen) {
+        const mass = composite.traceU > 0 ? composite.traceU / cameraU : 1
+        composite.echoCamera = cameraU * mass
+        composite.echoDepth = state.dustDepth * SHADOW_RADII / mass
+        composite.echoTraced = composite.traceU > 0 ? composite.traceShare : 0
+        composite.echoUnit = horizon * holeScale / SHADOW_RADII * mass
+      } else {
+        const slant = Math.hypot(1, (centreX - settings.vanishX) / settings.focal, (centreY - settings.vanishY) / settings.focal)
+        composite.echoCamera = 1 / (settings.focal * slant)
+        composite.echoDepth = state.dustDepth * state.gridLatticeUnit * shortSide * centreScale
+        composite.echoTraced = 0
+        composite.echoUnit = 1
+      }
+      const speed = Math.max(composite.lightSpeed, 1e-9)
+      composite.echoFront = state.lightPower
+      composite.echoFrontFade = 1 / (speed * Math.max(state.lightPowerDecay, 1e-3))
+      composite.echoGlow = state.echoPower
+      composite.echoGlowFade = 1 / (speed * Math.max(state.echoPowerDecay, 1e-3))
+      composite.echoShock = state.dustShock
+      composite.echoShockReach = explosionReach * frontScale
+      const nearest = Math.abs(composite.echoDepth) * composite.echoUnit
+      const lights = composite.echoFront * Math.exp(-nearest * composite.echoFrontFade) >= FADED ||
+        composite.echoGlow * Math.exp(-nearest * composite.echoGlowFade) >= FADED ||
+        composite.echoShock * Math.max(1 - nearest / Math.max(composite.echoShockReach, 1e-9), 0) >= FADED
+      const sx = Math.max(holeX, viewportWidth - holeX)
+      const sy = Math.max(holeY, viewportHeight - holeY)
+      const corner = Math.hypot(sx, sy) / settings.focal
+      const far = 1 / Math.max(composite.echoCamera, 1e-12)
+      const reach = Math.hypot(composite.echoDepth, Math.max(far - composite.echoDepth, 0) * corner)
+      const bend = holeSeen ? 2 * Math.log(1 + far * reach) + 10 : 0
+      const holds = state.echoFloor > 0 ? Infinity : 7 * Math.max(state.echoHoldThin, state.echoHoldThick) * state.echoDecay * speed
+      if (lights && composite.lightRadius <= (3 * reach + bend) * composite.echoUnit + holds + 3 * composite.lightWidth) composite.echo = 1
+    }
     composite.echoFloor = state.echoFloor
     composite.dustShock = blast.dustShock
     composite.dustBlow = state.dustBlow

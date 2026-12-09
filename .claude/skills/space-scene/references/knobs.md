@@ -2215,7 +2215,7 @@ every part a track, and a tested start for any of them.
 | The glare in the camera: its rise, peak and decline, its size, how far the exposure dips | `glareRise`, `glarePeak`, `glareDecay`, `glareRadius`, `exposureDip` |
 | The light front: how many times as long as light it takes (1 the real thing), where the blast's push is spent, its brightness and fade, its width, how much it needs dust to show | `lightCrossTime`, `lightReach`, `lightPower`, `lightPowerDecay`, `lightWidth`, `lightDustContrast`, `colorLight` |
 | The echo the light leaves on the dust | `echoPower`, `echoPowerDecay`, `echoDecay`, `echoFloor`, `echoHoldThin`, `echoHoldThick`, `echoSwell`, `echoSwellMin`, `echoReach`, `echoTintEase`, `colorDust` |
-| The dust: its size and coverage, what the matter front and the blast do to it | `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
+| The dust: where its sheet lies, its size and coverage, what the matter front and the blast do to it | `dustDepth`, `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
 | The dust's clouds: the noise they are made of | `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize` |
 | The matter front: its speed as a share of light's, how it bends what is under it, the burst of flight speed behind it, whether it bears the field | `matterSpeed`, `waveRefraction`, `waveWidth`, `burstPeak`, `burstCurve`, `blastBirth`, `revealFeather` |
 | The core left behind: when it starts to dim, how it reddens, its size | `remnantAt`, `remnantDecay`, `redshiftDuration`, `remnantRadius`, `remnantEmberAt`, `remnantWhiteness`, `remnantDeep`, `remnantDim`, `colorEmber` |
@@ -2234,10 +2234,16 @@ every part a track, and a tested start for any of them.
   as long, a blast in slow motion. The matter front moves at `matterSpeed` of it, so one key sets the pace
   of the whole explosion. `lightReach` sets no speed: it is where the matter's push is spent (its bending,
   the shock on the dust, the flight's burst), a multiple of the distance to the farthest corner.
-- The front shows where it lights the dust, which the lens shows bent as it does the sky behind the hole:
-  near the hole the front is seen farther out than light has run, some 15% at 10 radii round a hole of 3%.
-  A film that sets it beside the sheet, whose lines and photons stand at the hole's depth, turns the lens
-  off (`lensingEnabled` false), and the front stands at 10 radii when the photons do.
+- The dust is a sheet square to the line of sight, `dustDepth` radii from the blast toward the camera (0 the
+  blast's plane, below 0 behind it), and the front and the echo show it lit when the camera would see it:
+  a grain is lit when the blast's light gets there and seen once its own light has come back along its
+  path, bent by the lens when it is on (the light echo, docs/scene.md). The camera stands 11 radii from the
+  default hole, so dust in the blast's plane lights as a ring that slows toward the frame's edge; dust in
+  front of the blast lights at once and its ring outruns light; dust behind it stays dark until light has
+  gone twice its depth, then shows as a ring round the shadow, the dust straight behind the hole. A sheet
+  far behind (-40 and more) is seen late, so the clock runs long for it. The front's and the echo's fades
+  count the front's run to the grain, so a late grain is no dimmer for being seen late. With a second hole
+  the blast stands between the two and the dust is read on the lensed sky with no delay.
 - The blast happens where the hole stands: `blackHoleX` and `blackHoleY` place it. `fieldAtHole` 1 has
   the field fly out of that place too, which a blast that bears the field wants.
 - A hole that forms is three tracks from 0 to 1: `blackHoleFormed` (the shadow, the horizon and

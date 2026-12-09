@@ -27,14 +27,14 @@ const flareByLaw = (d, { shock, offset, sharpness }) => shock * Math.exp(-sharpn
 export default function blast ({ law }, m) {
   // The dust the front leaves (dustLeft) is cut out beside the flare, which reads it, so a flare that did
   // not would still be read, and show the light it gives dust that is gone
-  const run = readGlsl(cutFunction(m.webgl_shaders.compositeFragmentShaderSource, 'struckDust', ['d', 'dustLeft']).text)
-  // The light of a unit of the cloud `d` from the blast where the front strikes it (struckDust)
+  const run = readGlsl(cutFunction(m.webgl_shaders.compositeFragmentShaderSource, 'struckDust', ['d', 'shock', 'dustLeft']).text)
+  // The light of a unit of the cloud `d` from the blast where the front strikes it (struckDust), Matter Lights
+  // Dust as the renderer sends it (u_dustShock), or as the light echo's grain has it there
   const struck = (d, knobs = {}) => {
     const { shock, offset, sharpness, sweep } = { ...DEFAULTS, ...knobs }
-    return run({ d }, '', ['struckDust(d)'], {
+    return run({ d, shock }, '', ['struckDust(d, shock)'], {
       u_waveRadius: MIDDLE,
       u_waveWidth: WIDTH,
-      u_dustShock: shock,
       u_dustSweep: sweep,
       // Flare Place, the thinness as a rate for exp2 (expRate in particle_renderer.ts), and the tint
       u_dustFlare: [offset, -sharpness * Math.LOG2E, 0.5]

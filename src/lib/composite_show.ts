@@ -48,7 +48,18 @@ export const SHOW_ROWS = {
   // The grain below which a letter is empty and above which it is solid
   titleDustCut: ['low', 'high'],
   // The edge of the title's fire: the share of its large grain, the rest, and how soft it is
-  titleBurnEdge: ['large', 'rest', 'soft']
+  titleBurnEdge: ['large', 'rest', 'soft'],
+  // The light echo on a sheet of dust (blast_echo.ts), in the variant that draws it: 1 / the camera's distance
+  // from the blast, the sheet's depth toward the camera, both in the hole's r_s (or in pixels at the blast's
+  // depth with no hole), the share of the hole's bend the light takes, and the device pixels of that unit at the
+  // blast's depth, the measure its fronts are drawn in
+  echo: ['camera', 'depth', 'traced', 'unit'],
+  // The blast's light where it reaches a grain of that sheet, by the grain's distance from the blast, as the
+  // front and the echo fade while they spread: the front's strength at the blast and its fade a device pixel
+  // out, the echo's, and the flare of the matter front on the dust at the blast and the device pixels over
+  // which its push is spent
+  echoLight: ['front', 'frontFade', 'echo', 'echoFade'],
+  echoShock: ['full', 'reach']
 } as const satisfies UniformRows
 
 export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read through a second, slower noise that bends its
@@ -85,12 +96,12 @@ export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read 
 
   // The light of the dust the matter front strikes, for each unit of the cloud "sourceDist" from the blast:
   // Matter Lights Dust at Flare Place of the front's widths outside its middle, thinned by Flare Sharpness,
-  // on the dust the front has left there. Dust is lit only where it is: what the front has wiped out gives
-  // no light, as it gives no echo
-  float struckDust (float sourceDist) {
-    if (u_dustShock <= 0.0) return 0.0;
+  // on the dust the front has left there, "shock" the flare's strength there. Dust is lit only where it is:
+  // what the front has wiped out gives no light, as it gives no echo
+  float struckDust (float sourceDist, float shock) {
+    if (shock <= 0.0) return 0.0;
     float rim = (sourceDist - u_waveRadius) / u_waveWidth - u_dustFlare_offset;
-    return u_dustShock * exp2(u_dustFlare_thin * rim * rim) * dustLeft(sourceDist);
+    return shock * exp2(u_dustFlare_thin * rim * rim) * dustLeft(sourceDist);
   }`
 
 export const TITLE_GLSL = `  // The title mask at a point of the title's own box, -1..1 on both axes; empty outside it
@@ -216,37 +227,72 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
 
 // main: the light front on the dust, its echo and the collapsing core
 export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the front shows where it strikes dust, and the dust
-    // keeps glowing for a moment after it passes (the light echo)
-    float shell = (sourceDist - u_lightRadius) / u_lightWidth;
-    float front = u_lightPower > 0.0 ? exp(-shell * shell) : 0.0;
+    // keeps glowing for a moment after it passes (the light echo). Where the dust is and how long ago its
+    // light shows it lit: on the lensed sky at its distance from the blast, or, in the variant that draws the
+    // echo (BLAST_ECHO), at the grain of the sheet the pixel's ray meets (echoGrain, blast_echo.ts), its
+    // distance from the blast and the delay of its light against the blast's own. The light front and the
+    // matter front reach the grain's distance plus their own share of the delay, and the light that reaches
+    // it is the blast's as far out as the grain stands, however late the camera sees it
+    float lightDist = sourceDist;
+    float matterDist = sourceDist;
+    float grainDist = sourceDist;
+    float dustLit = lit;
+    vec2 grainAt = dustPx;
+    vec2 grainWay = sourceOffset / max(sourceDist, 0.0001);
+    bool grainSeen = true;
+    float frontAt = u_lightPower;
+    float echoAt = u_echoPower;
+    float shockAt = u_dustShock;
+#ifdef BLAST_ECHO
+    {
+      // The pixel's slope off the blast's direction, which is the hole's (the variant runs while the blast
+      // stands at the main hole), and the units the grain comes in as pixels on that plane
+      float focalPx = u_skyLens_focal * u_pixelRatio;
+      vec3 grain = echoGrain(length(offset) / focalPx, u_echo_camera, u_echo_depth, u_echo_traced);
+      grainSeen = grain.y >= 0.0;
+      vec2 side = offset / max(length(offset), 0.0001);
+      grainDist = grain.y * u_echo_unit;
+      lightDist = (grain.y + grain.z) * u_echo_unit;
+      matterDist = (grain.y + (u_lightRadius > 0.0 ? u_waveRadius / u_lightRadius : 0.0) * grain.z) * u_echo_unit;
+      dustLit = u_lightSpeed > 0.0 ? (u_lightRadius - lightDist) / u_lightSpeed : -1.0;
+      // On the picture the grain is where the plane square to the blast's direction shows its place
+      grainAt = (u_hole + side * grain.x * focalPx * u_echo_camera) / u_pixelRatio;
+      grainWay = side * sign(grain.x);
+      frontAt = u_echoLight_front * exp(-grainDist * u_echoLight_frontFade);
+      echoAt = u_echoLight_echo * exp(-grainDist * u_echoLight_echoFade);
+      shockAt = u_echoShock_full * max(1.0 - grainDist / u_echoShock_reach, 0.0);
+    }
+#endif
+    float shell = (lightDist - u_lightRadius) / u_lightWidth;
+    float front = frontAt > 0.0 && grainSeen ? exp(-shell * shell) : 0.0;
     // Light lights the dust and the ejected matter, which follows more slowly, sweeps it away. The
     // dust does not fade out where it stands: part of its glow stays until the matter front reaches
     // it, and that front, the same one the particles are born behind, lights the dust it strikes
-    float left = dustLeft(sourceDist);
-    float struck = struckDust(sourceDist);
+    float left = dustLeft(matterDist);
+    float struck = grainSeen ? struckDust(matterDist, shockAt) : 0.0;
     // The echo is over once the dust that holds its light longest has let go of it
-    bool echoing = u_echoPower > 0.0 && lit >= 0.0 && left > 0.001 &&
-      (u_echoFloor > 0.0 || exp(-lit / (u_echoShape_longest * u_echoDecay)) > 0.001);
+    bool echoing = grainSeen && echoAt > 0.0 && dustLit >= 0.0 && left > 0.001 &&
+      (u_echoFloor > 0.0 || exp(-dustLit / (u_echoShape_longest * u_echoDecay)) > 0.001);
     if (front > 0.001 || echoing || struck > 0.001) {
       // The dust is never still: it drifts slowly all the time, and the blast pushes it outward once
       // the front has passed, quickly at first and then easing off
-      vec2 dustAt = dustPx + u_dustDrift * u_time * u_dustMotion_way;
-      if (lit > 0.0) dustAt -= sourceOffset / max(sourceDist, 0.0001) * u_dustBlow * (1.0 - exp2(lit * u_dustMotion_ease));
+      vec2 dustAt = grainAt + u_dustDrift * u_time * u_dustMotion_way;
+      if (dustLit > 0.0) dustAt -= grainWay * u_dustBlow * (1.0 - exp2(dustLit * u_dustMotion_ease));
       float cloud = dust(dustAt);
       float density = cloud * left;
-      emitted += u_colorLight * u_lightPower * front * (1.0 - u_lightDustContrast + u_lightDustContrast * density);
+      emitted += u_colorLight * frontAt * front * (1.0 - u_lightDustContrast + u_lightDustContrast * density);
       // The glow swells over a moment instead of switching on, then settles: thin haze lets go of
       // the flash quickly while thick cloud holds it, and what is left stays lit
       float fresh = 0.0;
       float glow = 0.0;
-      if (u_echoPower > 0.0 && lit >= 0.0) {
-        float swell = 1.0 - exp(-lit / (u_echoSwell_share * u_echoDecay + u_echoSwell_least));
-        fresh = swell * exp(-lit / (u_echoDecay * mix(u_echoShape_thin, u_echoShape_thick, density)));
+      if (echoAt > 0.0 && dustLit >= 0.0) {
+        float swell = 1.0 - exp(-dustLit / (u_echoSwell_share * u_echoDecay + u_echoSwell_least));
+        fresh = swell * exp(-dustLit / (u_echoDecay * mix(u_echoShape_thin, u_echoShape_thick, density)));
         glow = mix(fresh, swell, u_echoFloor);
       }
       // Dust the front has just struck still shines with the front's colour and cools to its own
       vec3 echoColor = mix(u_colorDust, u_colorLight, pow(fresh, u_echoTintEase));
-      emitted += echoColor * u_echoPower * glow * density / (1.0 + sourceDist / (u_echoShape_reach * u_resolution.x));
+      emitted += echoColor * echoAt * glow * density / (1.0 + grainDist / (u_echoShape_reach * u_resolution.x));
       emitted += mix(u_colorDust, u_colorLight, u_dustFlare_tint) * struck * cloud;
     }
     if (u_remnantGlow > 0.0) {
