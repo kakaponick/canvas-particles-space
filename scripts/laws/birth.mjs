@@ -538,7 +538,7 @@ export default function birth ({ law, waiting }, m) {
       t.near(`${JSON.stringify(settings)}: the steps of their past, ${across.toFixed(0)} by the crossings`, scene.frame.fieldSettle, across, 1)
     }
     // Relativity's term and a spin's push, each with the angular momentum about its own hole, add to no
-    // potential round two (E15)
+    // potential round two (E16)
     for (const extra of [{ gravityRelativity: 1 }, { companionOwnSpin: 0.5 }, { blackHoleSpin: 0.5 }]) {
       const settings = { ...PAIRS[0], ...extra }
       const { scene, input } = sceneOf(m, settings)
@@ -555,7 +555,7 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  waiting('E15', 'Round two holes at Relativity 1 the step keeps the energy: a close pair\'s first particles, unbound at birth, are made anew within the span the crossings give at Relativity 0, on the step\'s model', t => {
+  waiting('E16', 'Round two holes at Relativity 1 the step keeps the energy: a close pair\'s first particles, unbound at birth, are made anew within the span the crossings give at Relativity 0, on the step\'s model', t => {
     const { last, left, span } = firstGone(PAIRS.at(-1), { gravityRelativity: 1 }, 1500, 3)
     t.is(`the first particles left after three spans of ${span} steps`, left, 0)
     t.below('the share of the span at which the last was made anew', last / span, 1)

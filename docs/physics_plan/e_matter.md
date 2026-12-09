@@ -257,8 +257,8 @@ and `field_feedback.ts`, in this order.
   for each and a body at 15 c stayed three spans and more. The fall from rest toward two holes keeps its whole
   past: at Pull Falloff other than 2, and with Far Clock and relativity's term, Euler's problem does not
   separate. Now: at Relativity above 0, or with either hole spinning, a second hole keeps the falls, since
-  there the step does not keep the energy (E15), and all four check runs stand there (Relativity 0.5, 0.8
-  and 1). Target: once E15 is in, the crossings at every Relativity, held on the step's model as at 0
+  there the step does not keep the energy (E16), and all four check runs stand there (Relativity 0.5, 0.8
+  and 1). Target: once E16 is in, the crossings at every Relativity, held on the step's model as at 0
   (`scripts/laws/birth.mjs`), where its waiting law then holds.
 - **E13c. Matter in orbit.** Now: an orbit share above 0 keeps the falls (four runs). Law: matter is born
   on the orbit the step's own pull holds through its place (`orbitBirth`), and what moves it off is
@@ -342,7 +342,7 @@ Sources: E8's kick (`kickPair` in `companion.ts`) and the yes of 10.12.2026 over
 - **Done when.** A law of A2 holds the scene's kick to surfinBH's own evaluation at a dozen points of the
   range (written once into a file of checks, as `v5_checks.json` holds pyseobnr's), within the fit's error
   estimate, and the blend with the fit past q 4 moves the kick by no more than the two disagree at q 4.
-### E15. Two holes' relativity keeps the energy
+### E16. Two holes' relativity keeps the energy
 
 Sources: E13b's measurement of 09.12.2026 on the step's model (`scripts/laws/birth.mjs`); the decision on it
 (physics_plan.md, "The operator's decisions").

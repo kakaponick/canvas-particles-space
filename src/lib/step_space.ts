@@ -225,7 +225,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         // spin's push likewise: with a second hole pulling, the other hole's pull turns that angular momentum and
         // the terms add to no potential, so the step does not keep the energy a still field of two holes keeps
         // (a close pair held a body that came in unbound for good). Not a simplification with a yes: it waits
-        // for its repair, E15 of docs/physics_plan/e_matter.md
+        // for its repair, E16 of docs/physics_plan/e_matter.md
         vec3 momentum = cross(from, kept);
         float pull = pullAt(away, shadows[k], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
         force += cross(swirl, from) * (pull * orbitScale);

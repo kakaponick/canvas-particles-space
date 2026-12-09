@@ -805,7 +805,7 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
  * momentum about it, and inside the sphere each hole's most, where the sphere lies farthest from it (E13b,
  * 09.12.2026). Round two holes the step keeps the energy where Newton's pull alone acts, at Relativity 0 with
  * neither hole spinning (pairEnergy); there, on the step's model, every first particle was made anew within
- * the span (scripts/laws/birth.mjs). Elsewhere the past is the falls (E15)
+ * the span (scripts/laws/birth.mjs). Elsewhere the past is the falls (E16)
  */
 function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   birth[FLOW] = 0
@@ -830,7 +830,7 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   // taken with the angular momentum about its own hole, which the other's pull turns, add to no potential, and
   // on the step's model a close pair (Companion Size 1, Companion Distance 2.2, Base Speed 0.148) held a first
   // particle 2.1 to 2.7 spans where at Relativity 0 the last left within 0.39 of it. There the past stays the
-  // falls until E15 gives two holes a relativity that keeps the energy
+  // falls until E16 gives two holes a relativity that keeps the energy
   if (second && ((step.relativity > 0 && light > 0) || step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0 ||
     step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0)) return
   // The second hole's least potential over the births: nearest it, and with the most angular momentum about it
