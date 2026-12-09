@@ -37,7 +37,7 @@ import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, kickOrbiters, stepOrbiters } from './orbiters'
-import { createPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
+import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, einsteinRing, shadowAngle } from './lens_trace'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
 import { lastOrbit } from './kerr_orbit'
@@ -1216,6 +1216,23 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       chi2 = mainHeavier ? secondAlong : mainAlong
       leaveMass(pair, pairRatio, chi1, chi2)
     }
+    // Once they are one, the waves have kicked the hole they leave (kickPair): its frame turned with the line
+    // they met on, from the lighter hole to the heavier, and the orbit's axis the way they turned
+    if (pair.companion > 0 && pair.mergedAt >= 0) {
+      const sense = state.companionSize <= 1 ? -1 : 1
+      const cos = Math.cos(pair.mergedPhase)
+      const sin = Math.sin(pair.mergedPhase)
+      kickPair(
+        pair, state.companionSize, spins[0], spins[1], spins[2], spins[3], spins[4], spins[5],
+        pairTurn * pairPlane[6], pairTurn * pairPlane[7], pairTurn * pairPlane[8],
+        sense * (cos * pairPlane[0] + sin * pairPlane[3]), sense * (cos * pairPlane[1] + sin * pairPlane[4]),
+        sense * (cos * pairPlane[2] + sin * pairPlane[5])
+      )
+    } else {
+      pair.kickX = 0
+      pair.kickY = 0
+      pair.kickZ = 0
+    }
     // Where the two stand from their centre, in the scene's x, y and z, in radii of the main hole before it grew
     const mainSceneX = pair.mainX * pairPlane[0] + pair.mainY * pairPlane[3]
     const mainSceneY = pair.mainX * pairPlane[1] + pair.mainY * pairPlane[4]
@@ -1377,6 +1394,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     stepSpring(hole, pointer.x, pointer.y, dt, state.followFrequency, state.followDamping)
     // The pair's lengths are in radii of the main hole before it grew; alone, the hole is its centre
     const pairUnit = horizon / pair.growth
+    // How far the kick has carried the hole they leave, and the pair's centre with it, since the merger, CSS
+    // pixels at the pivot's distance along the scene's x, y and z: its velocity in c by the pair's clock, light
+    // running `pairTime` Schwarzschild radii of the main hole a second, Orbit Speed times. The hole, the second
+    // one it took in, its lens, the field's and the stars' pull, the sheet's well, the flows and the waves'
+    // source all stand from that centre
+    const kicked = sinceMerger > 0 ? sinceMerger * Math.abs(state.companionSpeed) * pairTime / SHADOW_RADII * pairUnit : 0
+    const kickedX = pair.kickX * kicked
+    const kickedY = pair.kickY * kicked
+    const kickedZ = pair.kickZ * kicked
     const companionRadius = pair.companion * pairUnit
 
     // The field is stepped in space and seen by a camera that circles the point at the black hole's depth on
@@ -1726,9 +1752,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // The pair's centre is a place of the scene: where the camera at rest shows the black hole, as far
       // away as the pivot. A camera that turns sees it move across the screen as it sees everything else.
       // The two turn around it in the plane of their orbit, which the camera sees at an angle
-      const pairX = (hole.x - settings.vanishX) * worldPerPixel
-      const pairY = (hole.y - settings.vanishY) * worldPerPixel
-      const pairZ = pivot
+      const pairX = (hole.x - settings.vanishX + kickedX) * worldPerPixel
+      const pairY = (hole.y - settings.vanishY + kickedY) * worldPerPixel
+      const pairZ = pivot + kickedZ * worldPerPixel
       const unit = pairUnit * worldPerPixel
       settings.holeWorldX = pairX + mainSceneX * unit
       settings.holeWorldY = pairY + mainSceneY * unit
@@ -2011,8 +2037,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         grid, sheetSeen, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, NEAR_DEPTH, equator,
         settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth / wellWidth,
         settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
-        (hole.x - settings.vanishX) * worldPerPixel, (hole.y - settings.vanishY) * worldPerPixel, pivot,
-        pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar
+        (hole.x - settings.vanishX + kickedX) * worldPerPixel, (hole.y - settings.vanishY + kickedY) * worldPerPixel,
+        pivot + kickedZ * worldPerPixel, pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar
       )
       placeSheet(grid, equator, state.gridCell / 100 * shortSide, viewportWidth, viewportHeight, state.gridSpan, state.gridFade)
       grid.waveLift = state.gridWaveLift
@@ -2224,15 +2250,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // hole in the equator, CSS pixels at the hole's distance
       if (settings.ride > 0) {
         const worldPerPixel = pivot / settings.focal
-        const pairX = (hole.x - settings.vanishX) * worldPerPixel
-        const pairY = (hole.y - settings.vanishY) * worldPerPixel
+        const pairX = (hole.x - settings.vanishX + kickedX) * worldPerPixel
+        const pairY = (hole.y - settings.vanishY + kickedY) * worldPerPixel
+        const pairZ = pivot + kickedZ * worldPerPixel
         const toward = around <= -1 ? 0 : around <= 0 ? around + 1 : around
         const fromX = around <= 0 ? settings.holeWorldX : pairX
         const fromY = around <= 0 ? settings.holeWorldY : pairY
-        const fromZ = around <= 0 ? settings.holeWorldZ : pivot
+        const fromZ = around <= 0 ? settings.holeWorldZ : pairZ
         const toX = around <= 0 ? pairX : settings.companionWorldX
         const toY = around <= 0 ? pairY : settings.companionWorldY
-        const toZ = around <= 0 ? pivot : settings.companionWorldZ
+        const toZ = around <= 0 ? pairZ : settings.companionWorldZ
         const offX = (fromX + (toX - fromX) * toward - settings.holeWorldX) / worldPerPixel
         const offY = (fromY + (toY - fromY) * toward - settings.holeWorldY) / worldPerPixel
         const offZ = (fromZ + (toZ - fromZ) * toward - settings.holeWorldZ) / worldPerPixel

@@ -5,7 +5,7 @@
 // The pair's unit is the main hole's Schwarzschild radius and the speed of light, G m1 = 1/2: its gap in
 // them is `pair.gap` times SHADOW_RADII, and a second of the scene is `clock` of r_s / c: the world's light over
 // the main hole's r_s, which the scene hands stepPair (holeTime in units.ts, halved).
-import { frameOf } from './stand_in.mjs'
+import { frameOf, sceneOf } from './stand_in.mjs'
 
 // The main hole's shadow as a share of the screen's short side, the scene's default
 const SHADOW_SHARE = 0.08
@@ -303,6 +303,129 @@ export default function pair ({ law }, m) {
       t.within(`${name}: the mass the field's step pulls by`, left.step / alone.step, ringing, 1e-9)
       t.within(`${name}: its Einstein ring, against the lone main hole's`, left.ring / alone.ring, ringing, 1e-9)
       t.below(`${name}: its mass against the two holes' whole`, mass, 1 + size)
+    }
+  })
+
+  // Lousto, Zlochower, Dotti and Volonteri's kick (2012, PRD 85 084015, eq. 12), transcribed here from the
+  // paper on its own, in km/s: q the lighter's mass over the heavier's, the spins (a/M) of the heavier and the
+  // lighter as vectors, the orbit's axis and the line from the lighter to the heavier at the peak, which the
+  // fit's e1 and phi_Delta are measured from
+  function lzdvKick (q, heavy, light, axis, line) {
+    const eta = q / (1 + q) ** 2
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    const vm = 1.2e4 * eta ** 2 * (1 - q) / (1 + q) * (1 - 0.93 * eta)
+    const vPerp = 6.9e3 * eta ** 2 / (1 + q) * (dot(heavy, axis) - q * dot(light, axis))
+    const s = 2 * (dot(heavy, axis) + q * q * dot(light, axis)) / (1 + q) ** 2
+    const delta = heavy.map((h, i) => h - q * light[i])
+    const deltaPerp = delta.map((d, i) => d - dot(delta, axis) * axis[i])
+    const vPar = 16 * eta ** 2 / (1 + q) * (3677.76 + 2481.21 * s + 1792.45 * s * s + 1506.52 * s ** 3) * dot(deltaPerp, line)
+    const across = [axis[1] * line[2] - axis[2] * line[1], axis[2] * line[0] - axis[0] * line[2], axis[0] * line[1] - axis[1] * line[0]]
+    const xi = 145 * Math.PI / 180
+    return [0, 1, 2].map(i => (vm + vPerp * Math.cos(xi)) * line[i] + vPerp * Math.sin(xi) * across[i] + vPar * axis[i])
+  }
+  // The scene's kick in km/s, for a second hole of `size` times the main one's mass
+  const C_KM_S = m.units.LIGHT_KM_S
+  const sceneKick = (size, main, second, axis, line) => {
+    const pair = createPair()
+    m.companion.kickPair(pair, size, ...main, ...second, ...axis, ...line)
+    return [pair.kickX, pair.kickY, pair.kickZ].map(v => v * C_KM_S)
+  }
+  const spinAt = (a, theta, phi) => [a * Math.sin(theta) * Math.cos(phi), a * Math.sin(theta) * Math.sin(phi), a * Math.cos(theta)]
+  const DEG = Math.PI / 180
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const unit = a => { const n = Math.hypot(...a); return a.map(x => x / n) }
+
+  law('The waves kick the hole two leave as Lousto, Zlochower, Dotti and Volonteri\'s fit (2012) has it: two equal holes of spin a at theta to the orbit, their spins in its plane opposed along the line they fell along, reach the most of their Table VII at the angle it gives; holes without spin reach 175 km/s near q = 1:3 (Gonzalez et al. 2007); a light hole falling in kicks by nothing', t => {
+    const axis = [0, 0, 1]
+    const line = [1, 0, 0]
+    // Their Table VII, eq. 7's columns: a, theta at the most, the most in km/s, read as they printed them: theta
+    // in whole degrees, the speed to the km/s (a = 0.5 reads 1955.5 at 70 degrees, which they print 1955)
+    for (const [a, angle, most] of [[0.1, 86, 369], [0.5, 70, 1955], [0.707, 61, 2968], [0.91, 54, 4232], [1, 51, 4915]]) {
+      let best = [0, 0]
+      for (let degrees = 0; degrees <= 90; degrees++) {
+        const speed = Math.hypot(...sceneKick(1, spinAt(a, degrees * DEG, Math.PI), spinAt(a, degrees * DEG, 0), axis, line))
+        if (speed > best[1]) best = [degrees, speed]
+      }
+      t.near(`a = ${a}: the most it kicks, km/s, to the digit printed`, best[1], most, 1)
+      t.is(`a = ${a}: the angle to the orbit it kicks the most at, whole degrees`, best[0], angle)
+    }
+    let best = [0, 0]
+    for (let size = 0.01; size <= 1; size += 0.0001) {
+      const speed = Math.hypot(...sceneKick(size, [0, 0, 0], [0, 0, 0], axis, line))
+      if (speed > best[1]) best = [size, speed]
+    }
+    t.near('holes without spin: the most it kicks, km/s', best[1], 175, 0.5)
+    t.near('at the mass ratio', best[0], 1 / 3, 0.04)
+    // The kick goes as the square of the symmetric mass ratio: at Size's least, under 1 km/s, a pixel of a 1080p
+    // frame in four minutes
+    t.below('a hole of 1/1100 of the main one\'s mass, spins of 1 opposed in the plane: km/s', Math.hypot(...sceneKick(1 / 1100, spinAt(1, 51 * DEG, Math.PI), spinAt(1, 51 * DEG, 0), axis, line)), 1)
+  })
+
+  law('The kick\'s frame is turned with the line they met on: it is the fit\'s, worked out from the paper, for any masses and spins, and turning the line and the spins together about the orbit\'s axis turns the kick by as much', t => {
+    for (const [size, main, second] of [
+      [0.4, spinAt(0.7, 40 * DEG, 1), spinAt(0.3, 120 * DEG, 4)], [2.5, spinAt(0.9, 80 * DEG, 2), spinAt(0.6, 20 * DEG, 0.5)],
+      [1, spinAt(0.95, 51 * DEG, 0.3), spinAt(0.95, 51 * DEG, 0.3 + Math.PI)], [0.1, [0, 0, 0.5], [0, 0, -0.9]]
+    ]) {
+      const axis = unit([0.2, -0.3, 1])
+      const line = unit(cross(axis, [1, 0.4, -0.2]))
+      const [heavy, light] = size <= 1 ? [main, second] : [second, main]
+      const got = sceneKick(size, main, second, axis, line)
+      const law = lzdvKick(Math.min(size, 1 / size), heavy, light, axis, line)
+      t.near(`Size ${size}: the kick against the fit's, km/s`, Math.hypot(...got.map((v, i) => v - law[i])), 0, 1e-9 * Math.max(Math.hypot(...law), 1))
+      // Rodrigues' turn about the axis
+      const turn = (v, angle) => {
+        const along = (v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]) * (1 - Math.cos(angle))
+        const across = cross(axis, v)
+        return v.map((x, i) => x * Math.cos(angle) + across[i] * Math.sin(angle) + axis[i] * along)
+      }
+      for (const angle of [0.7, 2.9]) {
+        const turned = sceneKick(size, turn(main, angle), turn(second, angle), axis, turn(line, angle))
+        const want = turn(got, angle)
+        t.near(`Size ${size}: turned ${angle} rad with the line, against the kick turned`, Math.hypot(...turned.map((v, i) => v - want[i])), 0, 1e-9 * Math.max(Math.hypot(...want), 1))
+      }
+    }
+  })
+
+  law('Through advance the hole two leave flies at the fit\'s kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre the waves leave from and the hole on the screen with it', t => {
+    const speed = m.particle_store.useParticleStore.getState().companionSpeed
+    // Two equal holes one from the start, seen straight on with 3D off: the plane they turn in is the picture's,
+    // its axis the scene's z the way they turned. Their spins of 0.9 at 51 degrees to it, their parts in the
+    // plane opposed along the picture's right: a superkick, along the axis, toward or from the camera. And a
+    // second hole of 0.4 without spin, kicked in the plane, on the picture
+    const SUPER = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 1, companionDistance: 0, companionPrecession: 0, blackHoleSpin: 0.9, spinTilt: 129, spinAxis: 90, companionOwnSpin: 0.9, companionSpinTilt: 129, companionSpinAxis: 270 }
+    const UNEQUAL = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 0.4, companionDistance: 0, companionPrecession: 0, blackHoleSpin: 0, companionOwnSpin: 0 }
+    // The spins as the scene lays them from Spin Tilt and Spin Axis (its y runs down, its z away from the camera)
+    const laid = (a, tilt, around) => [-a * Math.sin(tilt * DEG) * Math.sin(around * DEG), -a * Math.sin(tilt * DEG) * Math.cos(around * DEG), -a * Math.cos(tilt * DEG)]
+    for (const [name, settings] of [['the superkick', SUPER], ['a second hole of 0.4 without spin', UNEQUAL]]) {
+      const { scene, input } = sceneOf(m, settings)
+      scene.advance(1, 1 / 60, input)
+      const met = scene.frame.composite.pairPhase
+      const read = () => {
+        const { step, composite } = scene.frame
+        return {
+          hole: [step.holeWorldX, step.holeWorldY, step.holeWorldZ], second: [step.companionWorldX, step.companionWorldY, step.companionWorldZ],
+          screen: [composite.holeX, composite.holeY], centre: [composite.pairX, composite.pairY], source: [composite.gravityWaveX, composite.gravityWaveY],
+          light: step.light, perPixel: step.holeDepth / step.focal
+        }
+      }
+      const before = read()
+      for (let frame = 0; frame < 120; frame++) scene.advance(1, 1 / 60, input)
+      const after = read()
+      const main = laid(settings.blackHoleSpin, settings.spinTilt ?? 0, settings.spinAxis ?? 0)
+      const second = laid(settings.companionOwnSpin, settings.companionSpinTilt ?? 0, settings.companionSpinAxis ?? 0)
+      const heavier = settings.companionSize <= 1
+      const line = [-Math.cos(met), -Math.sin(met), 0].map(v => heavier ? v : -v)
+      const q = Math.min(settings.companionSize, 1 / settings.companionSize)
+      const kick = lzdvKick(q, heavier ? main : second, heavier ? second : main, [0, 0, 1], line)
+      // Two seconds of the pair's clock at the world's light, scene units
+      const want = kick.map(v => v / C_KM_S * after.light * 60 * 2 * Math.abs(speed) * after.perPixel)
+      const moved = after.hole.map((v, i) => v - before.hole[i])
+      t.within(`${name}: how far the hole flew in 2 s, scene units (the fit's ${Math.hypot(...kick).toFixed(1)} km/s)`, Math.hypot(...moved), Math.hypot(...want), 1e-9)
+      t.near(`${name}: its way, against the fit's`, Math.hypot(...moved.map((v, i) => v - want[i])) / Math.hypot(...want), 0, 1e-9)
+      t.near(`${name}: the second hole it took in moved with it, scene units`, Math.hypot(...after.second.map((v, i) => v - before.second[i] - moved[i])), 0, 1e-9 * Math.hypot(...want))
+      const onScreen = after.screen.map((v, i) => v - before.screen[i])
+      t.near(`${name}: the pair's centre moved on the screen with the hole, px`, Math.hypot(...after.centre.map((v, i) => v - before.centre[i] - onScreen[i])), 0, 1e-9)
+      t.near(`${name}: the waves' source with it, px`, Math.hypot(...after.source.map((v, i) => v - before.source[i] - onScreen[i])), 0, 1e-9)
     }
   })
 

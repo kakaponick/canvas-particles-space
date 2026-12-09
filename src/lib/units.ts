@@ -55,6 +55,8 @@ export function noReturn (eventHorizon: number, spin: number, surface = 0) {
 // how many seconds of a film one r_s / c is. A frame's world (layWorld) turns it into CSS pixels a second,
 // the one speed of light everything that keeps time reads
 export const LIGHT_SPEED = 1.2
+// The speed of light in km/s (exact, by the metre's definition), for a speed nature gives in km/s
+export const LIGHT_KM_S = 299792.458
 // The speed of light in CSS pixels a second, in a frame whose short side is `shortSide` CSS pixels: the world's
 // (layWorld), and what reads it before a frame is laid (the blast's crossing, which the flight a field is made
 // at needs) reads it here

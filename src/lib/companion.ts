@@ -15,7 +15,7 @@
 // modes about the orbit's axis carried about its own spin (merger_ring.ts).
 import { finalMass } from './merger_fits'
 import { kerrTone } from './ringdown'
-import { SHADOW_RADII, THORNE_SPIN } from './units'
+import { LIGHT_KM_S, SHADOW_RADII, THORNE_SPIN } from './units'
 
 // How far the pair's wave moves the sky, in main hole radii times the gap in them, for a second hole of
 // the main one's mass: the quadrupole formula's strain h = 4 G^2 m1 m2 / (c^4 a D) of a pair a apart moves
@@ -70,6 +70,11 @@ export interface Pair {
   // The mass of the hole the two leave, in their own whole mass: 1 less the share their waves carry away, as
   // the fit SEOBNRv5HM's merger-ringdown takes gives it for their mass ratio and spins (finalMass)
   remnant: number
+  // The velocity the waves kick the hole they leave to, in c along the scene's x, y and z (kickPair); the hole
+  // moves at it from the merger on
+  kickX: number
+  kickY: number
+  kickZ: number
   mainX: number
   mainY: number
   companionX: number
@@ -104,7 +109,7 @@ export interface Pair {
 
 export function createPair (): Pair {
   return {
-    phase: 0, gap: 0, asked: -1, mergedAt: -1, companion: 0, growth: 1, remnant: 1, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
+    phase: 0, gap: 0, asked: -1, mergedAt: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
     precessed: 0, precessX: 0, precessY: 0, precessZ: 1
   }
@@ -205,14 +210,81 @@ export function stepPair (
  * the lighter's `ratio` and the two spins along the orbit's axis, the heavier's `chi1` and the lighter's `chi2`,
  * as the ringing reads them (scene.ts), so the hole drawn, its pull and its ringing have one mass. The main
  * hole grows toward it as the two overlap (`pair.merged`): from 1 to that, while the second hole's own mass
- * goes from whole to none. The kick the waves give the hole they leave is not drawn: 175 km/s at most for
- * holes without spin (Gonzalez et al. 2007), 0.75 pixels a second of a 1080p frame at Orbit Speed 1 (light
- * crosses LIGHT_SPEED short sides a second), but some 5 000 km/s for spins laid in the orbit's plane (Lousto
- * and Zlochower 2011), 22 pixels a second: a simplification with no yes, brought to the operator 09.12.2026.
+ * goes from whole to none. The waves' kick is kickPair's.
  */
 export function leaveMass (pair: Pair, ratio: number, chi1: number, chi2: number) {
   pair.remnant = finalMass(ratio, chi1, chi2)
   pair.growth = 1 + pair.merged * ((1 + pair.companion) * pair.remnant - 1)
+}
+
+// The kick, Lousto, Zlochower, Dotti and Volonteri's fit (2012, PRD 85 084015, eq. 12), in km/s: the masses'
+// part (Gonzalez et al. 2007, A and B), the part of the spins along the orbit in its plane (H, at XI from the
+// masses'), and the superkick along the orbit's axis from the spins in its plane, with the terms in the spins
+// along the axis their hangup kicks add (V11 to VC, their eq. 7). Its largest, 4 915 km/s, is two holes of
+// spin 1 at 51 degrees to the orbit, their parts in its plane opposed (their Table VII)
+const KICK_A = 1.2e4
+const KICK_B = -0.93
+const KICK_H = 6.9e3
+const KICK_XI = 145 * Math.PI / 180
+const KICK_V11 = 3677.76
+const KICK_VA = 2481.21
+const KICK_VB = 1792.45
+const KICK_VC = 1506.52
+
+/**
+ * The kick the waves give the hole a pair leaves, as a velocity in c along the scene's x, y and z, into
+ * `pair.kickX` to `kickZ`: Lousto, Zlochower, Dotti and Volonteri's fit (2012, eq. 12) for a second hole of
+ * `size` times the main one's mass, the holes' own spins (a/M) `main` and `second` along the scene's axes, the
+ * orbit's angular momentum along the unit `axis`, and the unit `line` from the lighter hole to the heavier at
+ * the peak, which the fit's frame is turned with: its e1 along the line, e2 the axis across it, and the angle
+ * of the in-plane spins the superkick goes as measured from it. The fit holds for any mass ratio, the kick
+ * going as the square of the symmetric mass ratio, so a light hole falling in kicks the big one by nothing.
+ *
+ * Where the fit leaves nature open, with no yes: it gives the kick's size and the angles of its parts against
+ * one another, not where in the orbit's plane its first part points, nor the phase phi_1 of the superkick
+ * against the line the holes fall along at the merger, which the paper fits family by family (58 to 342
+ * degrees, its Table IV) and takes as random. Here both are the line at the peak: e1 along it and phi_1 0.
+ * The kick's direction in the plane and the superkick's share of its largest can be wrong by any angle; its
+ * size over all phases is the fit's. NRSur7dq4Remnant (Varma et al. 2019) gives the whole vector, to q = 4
+ * and spins of 0.8 (6 and 1 extrapolated), from a table of numerical relativity's runs.
+ */
+export function kickPair (
+  pair: Pair, size: number, mainX: number, mainY: number, mainZ: number, secondX: number, secondY: number, secondZ: number,
+  axisX: number, axisY: number, axisZ: number, lineX: number, lineY: number, lineZ: number
+) {
+  // The fit's q is the lighter's mass over the heavier's, its hole 2 the heavier
+  const mainHeavier = size <= 1
+  const q = mainHeavier ? size : 1 / size
+  const heavyX = mainHeavier ? mainX : secondX
+  const heavyY = mainHeavier ? mainY : secondY
+  const heavyZ = mainHeavier ? mainZ : secondZ
+  const lightX = mainHeavier ? secondX : mainX
+  const lightY = mainHeavier ? secondY : mainY
+  const lightZ = mainHeavier ? secondZ : mainZ
+  const eta = q / ((1 + q) * (1 + q))
+  const heavyAlong = heavyX * axisX + heavyY * axisY + heavyZ * axisZ
+  const lightAlong = lightX * axisX + lightY * axisY + lightZ * axisZ
+  const masses = KICK_A * eta * eta * (1 - q) / (1 + q) * (1 + KICK_B * eta)
+  const inPlane = KICK_H * eta * eta / (1 + q) * (heavyAlong - q * lightAlong)
+  // S~ along the axis, and the in-plane part of alpha2 - q alpha1 along the line: |alpha2perp - q alpha1perp|
+  // cos(phi_Delta)
+  const spun = 2 * (heavyAlong + q * q * lightAlong) / ((1 + q) * (1 + q))
+  const differX = heavyX - q * lightX
+  const differY = heavyY - q * lightY
+  const differZ = heavyZ - q * lightZ
+  const differAlong = differX * axisX + differY * axisY + differZ * axisZ
+  const differOnLine = (differX - differAlong * axisX) * lineX + (differY - differAlong * axisY) * lineY + (differZ - differAlong * axisZ) * lineZ
+  const superkick = 16 * eta * eta / (1 + q) * (KICK_V11 + spun * (KICK_VA + spun * (KICK_VB + spun * KICK_VC))) * differOnLine
+  // e2 = axis x e1
+  const acrossX = axisY * lineZ - axisZ * lineY
+  const acrossY = axisZ * lineX - axisX * lineZ
+  const acrossZ = axisX * lineY - axisY * lineX
+  const first = (masses + inPlane * Math.cos(KICK_XI)) / LIGHT_KM_S
+  const second = inPlane * Math.sin(KICK_XI) / LIGHT_KM_S
+  const along = superkick / LIGHT_KM_S
+  pair.kickX = first * lineX + second * acrossX + along * axisX
+  pair.kickY = first * lineY + second * acrossY + along * axisY
+  pair.kickZ = first * lineZ + second * acrossZ + along * axisZ
 }
 
 // A test body's last stable circular orbit round a hole of spin a (a / M, negative against the orbit), in M

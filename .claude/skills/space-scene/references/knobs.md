@@ -1261,7 +1261,9 @@ particles alone barely show them. The plane's precession needs a spin on either 
   `companionSpeed` 1 a turn takes many seconds, so a short film wants about 2 to show the pair circling.
 - As the shadows overlap the main hole grows by the companion's mass less what the waves carry away; at 0
   they are one hole, 4.8% lighter than the two for equal holes without spin and up to 11% with fast spins
-  along the orbit, which rings and sends a last wave.
+  along the orbit, which rings and sends a last wave, and flies off at the kick the waves give it: a pixel
+  a second or less without spin, some 18 px/s at 1080p for a superkick (equal holes of spin 0.9 at 51
+  degrees to the orbit, their spins in its plane opposed along the line they meet on).
 - `companionInspiral` lets the pair merge by itself: above 0 the gap starts at `companionDistance` and
   closes by Peters' law while that knob stands still, slowly far apart and ever faster, the turns
   quickening into the merger (the chirp). The time left grows as the fourth power of the gap: at 1 two

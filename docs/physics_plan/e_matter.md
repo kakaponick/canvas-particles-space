@@ -57,7 +57,7 @@ Sources: bodies 2.6, step 2.17.
 - **Done when.** A law of A2 for r_t; in `measure()` the debris's energy has the half-width the law gives
   within 10%, and half of it is bound within 5%.
 
-### E8. The pair's kick and its chirp's jump: the rest
+### E8. The pair's chirp meets the ringing: the rest
 
 Sources: bodies 2.2, 2.9, 2.10.
 
@@ -66,18 +66,30 @@ Sources: bodies 2.2, 2.9, 2.10.
   the field's and the stars' pull and its ringing, held by a law of `scripts/laws/pair.mjs`, which also holds
   it to Barausse, Morozova and Rezzolla's E / M (2012) within 0.1% at q 1 and 0.25. The ringing's speed of
   light is the world's (D1).
-- **Now.** The merger gives no kick. The chirp is held at Orbit Floor and meets the ringing with a jump of
-  about 1.5 in pitch (the audit's arithmetic). Inspiral is 0 by default while the waves are drawn at 4.3 times
-  their strain, and a lone hole rings at 0.28 of its real pitch for 5.1 times its real length: those defaults
-  stand by the operator's word of 08.12.2026 (Q1).
-- **Law.** The kick: 175 km/s at most for holes without spin (Gonzalez et al. 2007), 0.75 pixels a second of
-  a 1080p frame at Orbit Speed 1; up to some 5 000 km/s for spins laid in the orbit's plane (Lousto and
-  Zlochower 2011), 22 pixels a second, which a film sees. The chirp: the pair's frequency runs on into the
-  ringing's with no jump (the model's inspiral-plunge).
-- **Waits for.** The operator's word on the kick, a simplification found with no yes on 09.12.2026: left out,
-  or the hole they leave moves off at the kick a fit gives for its masses and spins.
-- **Done when.** A law of A2 for the kick's speed against its fit, if it is drawn; the chirp's frequency at
-  Orbit Floor within a few percent of the ringing's at the merger.
+- **Landed 10.12.2026.** The waves kick the hole they leave as Lousto, Zlochower, Dotti and Volonteri's fit
+  has it (`kickPair`, 2012, eq. 12: the masses' part, the spins' along the orbit and the superkick with its
+  hangup terms), its frame turned with the line they met on; the hole flies at it from the merger on by the
+  pair's clock, the pair's centre with it, so its shadow, lens, pull, sheet's well, flows and the waves'
+  source go along. Laws of `scripts/laws/pair.mjs` hold it to the paper's Table VII (4 915 km/s at spin 1 and
+  51 degrees), Gonzalez et al.'s 175 km/s without spin, and through `advance` to the fit's velocity. Where in
+  the orbit's plane the kick's first part points, and the superkick's phase phi_1 against the line, the fit
+  leaves open: both are taken from the line at the peak, with no yes (`kickPair`'s comment says what
+  NRSur7dq4Remnant would give).
+- **Now.** The chirp is held at Orbit Floor, a share of the gap at which the shadows touch (0.6 by default),
+  and since E12 the ringing starts at SEOBNRv5HM's (2,2) frequency at its peak, so the jump between the two is
+  how far 2 Omega at the floor stands from |omega_22| at the peak: 0.99 for equal holes without spin at the
+  default, but 1.22 for equal holes of spin 0.8 along the orbit, 0.86 against it, 0.89 at q = 4, 0.81 at
+  q = 10 and 0.75 at q = 100. Inspiral is 0 by default while the waves are drawn at 4.3 times their strain,
+  and a lone hole rings at 0.28 of its real pitch for 5.1 times its real length: those defaults stand by the
+  operator's word of 08.12.2026 (Q1).
+- **Law.** The chirp runs on into the ringing with no jump: the pair stops speeding up where its (2,2)
+  frequency, 2 Omega, is the model's at the peak (`fitMerger`'s `frequency` of (2,2), per M of the pair).
+- **Target.** Orbit Floor is a multiple of the gap a = M (2 / |omega_22|)^(2/3), 1 the real thing: 0.604 of
+  the touching gap for equal holes without spin, 0.527 and 0.662 for spins of 0.8 along and against the
+  orbit, 0.651 at q = 4, 0.690 at q = 10 and 0.728 at q = 100. The floor is worked out once the pair's masses
+  and spins are known each frame (the fits are a few hundred operations); its default 1.
+- **Done when.** A law of A2: at Orbit Floor 1 the pair's 2 Omega at the floor is |omega_22| at the peak
+  within 1e-9 for the six pairs above.
 
 ### E9. Expansion's redshift follows from Expansion
 
