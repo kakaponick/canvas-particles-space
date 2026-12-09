@@ -78,6 +78,9 @@ export interface SimulationPreset {
   name: string
   // What a built-in preset is, shown on the pointer over its name
   description?: string
+  // The heading a built-in preset stands under in the Presets pane (PRESET_GROUPS in preset_scenes.ts); a
+  // preset saved in the browser has none
+  group?: string
   settings: SimulationSettings
 }
 

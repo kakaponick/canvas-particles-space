@@ -20,6 +20,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### Field looks told by the light of speed, after light began to add (2026-12-09)
+- Wanted / got: looks for the twenty-five scene presets from the rows of films.md, "The particle field: a
+  look for every shot", with no browser to draw a tracer. The rows with `baseSpeed` 0 (fall straight in,
+  carried round a spinning hole, stand still) and SKILL.md's word "vectors" say a particle's light is its
+  speed and one that stands still draws nothing; knobs.md, section 2, and docs/scene.md, "A particle's
+  light adds", say it lays its light on its disc and a stopped field stands in bright dots.
+- Cause: light adds since acd252b (09.12.2026), and the rows were last seen the day before.
+- Now: without a tracer, take a field look only where its matter moves (a flight, matter in orbit, on the
+  sheet) or from a still drawn since (the disc of that commit's lab film), and elsewhere a look that is
+  said (flows, grids, bodies); with one, draw the row's tracer before trusting its last column. Still
+  missing: those rows seen again, and the skill's "vectors" brought to the law.
+- Where: films.md, section 16, the rows with `baseSpeed` 0; SKILL.md, "Words"; `src/lib/preset_scenes.ts`.
+
 ### An old lab film brought to new knobs threw its jets past the camera (2026-12-09)
 - Wanted / got: the operator's scene of a spinning hole with powerful jets, seen from the side, under the
   jets' rule B; its `_lab_kerr_jets.json` brought to master's knobs (Magnetic Field MAD, a thick disc) kept

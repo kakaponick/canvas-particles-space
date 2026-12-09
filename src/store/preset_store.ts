@@ -8,6 +8,7 @@ import {
   type SimulationSettings
 } from '../lib/simulation_presets'
 import { SIMULATION_SETTING_SPECS, type SimulationSettingSpec } from '../lib/simulation_specs'
+import { SCENE_PRESETS, type PresetGroup } from '../lib/preset_scenes'
 
 const STORAGE_KEY = 'simulation-presets-v1'
 
@@ -17,7 +18,10 @@ export const DEFAULT_PRESET_NAME = 'Default'
 // The settings the page opens with; captured before anything can change them
 const defaultSettings: SimulationSettings = pickSimulationSettings(useParticleStore.getState())
 
-export const DEFAULT_PRESET: Readonly<SimulationPreset> = { id: DEFAULT_PRESET_ID, name: DEFAULT_PRESET_NAME, settings: defaultSettings }
+// The heading of the presets a scene is measured against: the page's own look and nature's values
+const REFERENCE: PresetGroup = 'Reference'
+
+export const DEFAULT_PRESET: Readonly<SimulationPreset> = { id: DEFAULT_PRESET_ID, name: DEFAULT_PRESET_NAME, group: REFERENCE, settings: defaultSettings }
 
 // Nature's value of every slider whose spec gives one (`real` in simulation_specs.ts)
 const natureValues = Object.fromEntries(Object.entries<SimulationSettingSpec>(SIMULATION_SETTING_SPECS)
@@ -30,6 +34,7 @@ const natureValues = Object.fromEntries(Object.entries<SimulationSettingSpec>(SI
 export const NATURE_PRESET: Readonly<SimulationPreset> = {
   id: 'nature',
   name: 'Nature',
+  group: REFERENCE,
   description: 'Every knob at nature\'s value where it has one',
   settings: pickSimulationSettings({ ...defaultSettings, ...natureValues })
 }
@@ -41,6 +46,7 @@ export const NATURE_PRESET: Readonly<SimulationPreset> = {
 export const SCHWARZSCHILD_PRESET: Readonly<SimulationPreset> = {
   id: 'schwarzschild',
   name: 'Schwarzschild',
+  group: REFERENCE,
   description: 'A real non-rotating black hole: Nature, no spin',
   settings: { ...NATURE_PRESET.settings, blackHoleSpin: 0 }
 }
@@ -51,6 +57,7 @@ export const SCHWARZSCHILD_PRESET: Readonly<SimulationPreset> = {
 export const KERR_PRESET: Readonly<SimulationPreset> = {
   id: 'kerr',
   name: 'Kerr',
+  group: REFERENCE,
   description: 'A real hole spinning fast, seen side-on: Nature',
   settings: { ...NATURE_PRESET.settings, blackHoleSpin: 0.99, spinTilt: 80, spinAxis: 0 }
 }
@@ -64,6 +71,7 @@ export const KERR_PRESET: Readonly<SimulationPreset> = {
 export const WHITE_HOLE_PRESET: Readonly<SimulationPreset> = {
   id: 'white-hole',
   name: 'White Hole',
+  group: REFERENCE,
   description: 'A white hole: its surface lit in the shadow, its grid across it, matter leaving it',
   settings: {
     ...SCHWARZSCHILD_PRESET.settings,
@@ -83,8 +91,20 @@ export const WHITE_HOLE_PRESET: Readonly<SimulationPreset> = {
   }
 }
 
+// The scenes of preset_scenes.ts, one to a thing the engine draws: Default with a scene's own settings over
+// it and the hole held where the scene puts it, so the cursor does not carry a framed picture away
+const SCENE_PRESET_LIST: readonly Readonly<SimulationPreset>[] = SCENE_PRESETS.map(({ id, name, group, description, sets }) => ({
+  id,
+  name,
+  group,
+  description,
+  settings: pickSimulationSettings({ ...defaultSettings, blackHoleFollowing: false, ...sets })
+}))
+
 // Presets that come with the page: they can be applied, never changed or deleted
-export const BUILT_IN_PRESETS: readonly Readonly<SimulationPreset>[] = [DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, WHITE_HOLE_PRESET]
+export const BUILT_IN_PRESETS: readonly Readonly<SimulationPreset>[] = [
+  DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, WHITE_HOLE_PRESET, ...SCENE_PRESET_LIST
+]
 
 export const isBuiltInPreset = (id: string) => BUILT_IN_PRESETS.some(preset => preset.id === id)
 

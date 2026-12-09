@@ -97,8 +97,12 @@ and meaning; `window.space.describe()` reads the same text. The groups:
 
 - **Presets**: **Default** is tuned for the look; **Schwarzschild** is a real non-rotating black hole as far as
   the scene shows one: a ray-traced lens and capture at the edge of the shadow; **Kerr** is the same hole spinning
-  at 0.99, seen side-on. Save your own setups under a name; they stay in this browser. Every length around the
-  hole is in black hole radii, so Black Hole Size alone scales it
+  at 0.99, seen side-on. Twenty-five scenes stand under headings after them, one to a thing the engine draws:
+  Matter (Accretion Ring, Gas Disc, Relativistic Jets, Tidal Disruption, Star Rosette, Traced Disc, Spiral
+  Galaxy), Light (Einstein Ring, Photon Ring, Light Front, Bent Light, Warp Flight), Space (Gravity Well,
+  Curved Space, Space Lattice, Spinning Horizon, Hubble Flow, Observable Universe), Bodies (Magnetar, Earth,
+  Binary, Merger, Supernova) and Show (Title Card, Particle Figure). Save your own setups under a name; they
+  stay in this browser. Every length around the hole is in black hole radii, so Black Hole Size alone scales it
 - **Playback**: Scene Motion (freeze the scene), **FPS Limit** (AUTO follows the display, or a cap of 30-240;
   motion speed does not depend on the frame rate) and FPS Counter
 - **3D View**: the ON/OFF switch at the head of the section. The field becomes a column of particles flowing
@@ -305,6 +309,7 @@ src/
 │   ├── texture_units.ts         # The renderer's texture units, each by name
 │   ├── simulation_specs.ts      # Name, range, unit and meaning of every setting
 │   ├── simulation_presets.ts    # Named snapshots of the settings
+│   ├── preset_scenes.ts         # The twenty-five scenes among the built-in presets, as what each sets
 │   ├── intro_params.ts          # Every tunable number of the opening
 │   ├── intro_timeline.ts        # Choreography of the opening
 │   ├── intro_tracks.ts          # The opening as tracks and layers, for the debugger and films
@@ -334,7 +339,7 @@ src/
 ├── store/
 │   ├── particle_store.ts        # Simulation settings and runtime state
 │   ├── settings_persistence.ts  # Keeps the current settings across reloads
-│   ├── preset_store.ts          # Default, Schwarzschild and saved presets
+│   ├── preset_store.ts          # The built-in presets (Default, Nature's, the scenes) and the saved ones
 │   ├── intro_debug_store.ts     # The intro debugger's state, the opening's numbers and title
 │   ├── film_store.ts            # The film mode: the film in it, how it plays, the films opened before
 │   └── intro_preset_store.ts    # Presets of the opening

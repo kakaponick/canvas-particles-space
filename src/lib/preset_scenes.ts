@@ -1,0 +1,762 @@
+// The scenes that come with the page beside its reference presets (preset_store.ts): twenty-five setups, one
+// to a thing the engine draws, so that the list of presets reads as what the scene can do. Each is the
+// Default preset with the settings written here over it and the hole held at its place (no following of the
+// cursor), so a scene says only what it turns.
+//
+// Where a scene's numbers come from is said over it: a recipe of the film guide (FILM_GUIDE in film.ts), a
+// row of .claude/skills/space-scene/references/films.md or knobs.md, or a film of films/ whose frames an
+// operator saw. A preset holds no track, so what plays on a clock (a blast, a flash on the sheet) stands at
+// one second of it, which the Settings panel scrubs.
+//
+// Written on 09.12.2026 at the operator's word with no browser and no Node: no frame of these scenes was
+// drawn and no check was run on them, so every amount here (a count, a brightness, a size) is the recipe's or
+// reckoned from the laws, and is to be swept on the screen by whoever sees the scene first.
+import type { ParticleColor } from '../store/particle_store'
+import type { SimulationSettings } from './simulation_presets'
+
+// The headings the Presets pane sets the built-in presets under, in their order
+export const PRESET_GROUPS = ['Reference', 'Matter', 'Light', 'Space', 'Bodies', 'Show'] as const
+export type PresetGroup = typeof PRESET_GROUPS[number]
+
+export interface ScenePreset {
+  id: string
+  name: string
+  group: PresetGroup
+  // One line, shown on the pointer over the name
+  description: string
+  // What it sets apart from Default
+  sets: Partial<SimulationSettings>
+}
+
+// A field's colours with their shares
+const palette = (...colors: [r: number, g: number, b: number, percent: number][]): ParticleColor[] =>
+  colors.map(([r, g, b, percent]) => ({ r, g, b, enabled: true, percent }))
+
+// A four-pointed star and a ring, as SVG path data a shape of the field is written in (shape_spec.ts). The
+// ring's inner circle runs the other way round, so it is a hole in the fill
+const STAR_PATH = 'path:M50 0 Q56 44 100 50 Q56 56 50 100 Q44 56 0 50 Q44 44 50 0 Z'
+const RING_PATH = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40 40 0 1 0 90 50 A40 40 0 1 0 10 50 Z'
+
+export const SCENE_PRESETS: readonly ScenePreset[] = [
+  // The field's own gravity: inertia keeps the speed the pull and the swirl give, and near passes close into
+  // a ring three radii from the hole's middle. The guide's recipe "A ring of matter", seen with 3D off
+  {
+    id: 'accretion-ring',
+    name: 'Accretion Ring',
+    group: 'Matter',
+    description: 'A bright ring of matter that inertia and a swirl close round the hole',
+    sets: {
+      threeD: false,
+      gravityInertia: 0.92,
+      orbitalStrength: 90,
+      gravityStrength: 4.5,
+      gravityReach: 8,
+      baseSpeed: 1,
+      trailIntensity: 0.08,
+      lightEnergy: 1.5
+    }
+  },
+  // Matter in orbit as a gas: born on circles five radii out, it takes its neighbours' motion (Collisions),
+  // pushes from dense to thin (Pressure), loses angular momentum (Viscosity) and glows by a thin disc's heat.
+  // The disc of the lab film of 09.12.2026 that showed light adding, seen from the same place
+  {
+    id: 'gas-disc',
+    name: 'Gas Disc',
+    group: 'Matter',
+    description: 'A disc of gas in orbit: it collides, spreads, glows hotter inward and feeds the hole',
+    sets: {
+      baseSpeed: 0,
+      fieldOrbit: 1,
+      fieldOrbitRadius: 5,
+      fieldOrbitSpread: 4,
+      fieldCollisions: 1,
+      fieldPressure: 0.05,
+      fieldOrbitHeat: 0.25,
+      cameraPitch: 62,
+      lightEnergy: 1.2
+    }
+  },
+  // A magnetically arrested disc round a hole near its fastest spin: the simulation's field throws the thick
+  // disc's gas out in two jets along the spin's axis, which lies across the frame, with the field's lines
+  // drawn over them. Jet Length stays under the camera's distance, 89 radii at this size (knobs.md, "Magnetic
+  // field"); the exposure lifts the jets, whose fast matter spreads its light along long strokes
+  {
+    id: 'relativistic-jets',
+    name: 'Relativistic Jets',
+    group: 'Matter',
+    description: 'A fast-spinning hole throws two jets out of a thick disc, along its magnetic field',
+    sets: {
+      blackHoleSize: 1,
+      blackHoleSpin: 0.998,
+      spinTilt: 90,
+      spinAxis: 90,
+      orbitalSpinFollowCurve: 0,
+      baseSpeed: 0,
+      numParticles: 60000,
+      fieldOrbit: 1,
+      fieldOrbitRadius: 2.5,
+      fieldOrbitSpread: 2.5,
+      fieldOrbitThick: 1,
+      fieldViscosity: 0.02,
+      fieldCollisions: 3,
+      fieldOrbitHeat: 1,
+      magnet: 2,
+      jetLength: 80,
+      particleBeam: 2,
+      trailIntensity: 0.08,
+      fieldLines: 1,
+      fieldLineLength: 60,
+      lensingFromCamera: 1,
+      ringSpinFollow: 1,
+      starsBrightness: 0.35,
+      cameraYaw: 0,
+      cameraPitch: 12,
+      gradeExposure: 1
+    }
+  },
+  // Three stars on long ellipses whose passes lie inside the tidal radius: each is torn into a fifth of the
+  // field where it came apart, and the debris, a gas, winds into the disc the hole already holds
+  {
+    id: 'tidal-disruption',
+    name: 'Tidal Disruption',
+    group: 'Matter',
+    description: 'Stars on long ellipses are torn by the tide and their gas winds into the disc',
+    sets: {
+      blackHoleSize: 4,
+      baseSpeed: 0,
+      numParticles: 30000,
+      fieldOrbit: 1,
+      fieldOrbitRadius: 2.5,
+      fieldOrbitSpread: 2,
+      fieldViscosity: 0.05,
+      fieldCollisions: 2,
+      fieldOrbitHeat: 0.5,
+      lightEnergy: 0.8,
+      orbitCount: 3,
+      orbitSize: 9,
+      orbitEccentricity: 0.85,
+      orbitSizeSpread: 0.3,
+      orbitEccentricitySpread: 0.1,
+      orbitClosest: 2,
+      orbitTidal: 12,
+      orbitTidalShare: 0.2,
+      orbitTidalSpread: 0.08,
+      cameraYaw: 0,
+      cameraPitch: 55
+    }
+  },
+  // The orbiting stars alone: eccentric orbits whose ellipses turn a little further on every pass, each
+  // trace kept for a minute, so the passes lay a rosette (films.md, "A rosette of precession")
+  {
+    id: 'star-rosette',
+    name: 'Star Rosette',
+    group: 'Matter',
+    description: 'Stars on precessing ellipses lay a rosette of traces round the hole, as S2 does',
+    sets: {
+      fieldEnabled: false,
+      orbitCount: 16,
+      orbitSize: 5,
+      orbitEccentricity: 0.7,
+      orbitSizeSpread: 0.4,
+      orbitEccentricitySpread: 0.2,
+      orbitTrail: 60,
+      orbitStarSize: 3,
+      cameraYaw: 0,
+      cameraPitch: 25,
+      bloom: 3
+    }
+  },
+  // A flow in the equator read along the paths of light, ten degrees above its plane from far away: the
+  // guide's recipe "A disc as light sees it", with a quarter of a thin disc's heat and a halo
+  {
+    id: 'traced-disc',
+    name: 'Traced Disc',
+    group: 'Matter',
+    description: 'An accretion disc as light sees it: its far side arched over the shadow',
+    sets: {
+      fieldEnabled: false,
+      starsBrightness: 0.4,
+      blackHoleSize: 10,
+      cameraYaw: 0,
+      cameraPitch: -80,
+      lensingRadius: 6,
+      flowA: 1,
+      flowACount: 30000,
+      flowAFrom: 4.5,
+      flowATo: 1.2,
+      flowASpread: 2,
+      flowASwirl: 0.6,
+      flowALife: 40,
+      flowATrail: 3,
+      flowASize: 1,
+      flowAThick: 0,
+      flowTrace: 1,
+      flowTraceHeat: 0.25,
+      bloom: 2,
+      bloomThreshold: 0.5
+    }
+  },
+  // A spiral galaxy as knobs.md, "Flows", builds one: an old disc at a flat rotation curve, young stars born
+  // on two arms that they drift off, and a bulge turning as a wheel, round a hole a hundredth of the frame
+  // with no lens and no ring, since a galaxy's own hole is far too small to see
+  {
+    id: 'spiral-galaxy',
+    name: 'Spiral Galaxy',
+    group: 'Matter',
+    description: 'Three flows as a spiral galaxy: an old disc, young stars on two arms, a bulge',
+    sets: {
+      fieldEnabled: false,
+      lensingEnabled: false,
+      ringEnabled: false,
+      blackHoleSize: 1,
+      starsBrightness: 0.6,
+      cameraYaw: 0,
+      cameraPitch: 50,
+      flowDimmest: 0.15,
+      flowA: 1,
+      flowACount: 4000,
+      flowAFrom: 22,
+      flowATo: 22,
+      flowASpread: 36,
+      flowASwirl: 0.3,
+      flowAFalloff: 1,
+      flowALife: 60,
+      flowATrail: 0.8,
+      flowASize: 1.2,
+      flowAThick: 0.03,
+      flowAColor: '#ffe2b8',
+      flowB: 1.6,
+      flowBCount: 2500,
+      flowBFrom: 24,
+      flowBTo: 24,
+      flowBSpread: 30,
+      flowBSwirl: 0.3,
+      flowBFalloff: 1,
+      flowBArms: 2,
+      flowBArmWidth: 0.15,
+      flowBArmPitch: 13,
+      flowBLife: 8,
+      flowBTrail: 0.4,
+      flowBSize: 1.6,
+      flowBThick: 0.03,
+      flowBColor: '#a8c8ff',
+      flowC: 1.4,
+      flowCCount: 2000,
+      flowCFrom: 2.5,
+      flowCTo: 2.5,
+      flowCSpread: 5,
+      flowCSwirl: 0.05,
+      flowCFalloff: 0,
+      flowCLife: 30,
+      flowCTrail: 0.6,
+      flowCSize: 1.8,
+      flowCThick: 0.5,
+      flowCBell: 1,
+      flowCColor: '#ffd9a0',
+      bloom: 2,
+      bloomThreshold: 0.55
+    }
+  },
+
+  // The lens with something behind it to bend (knobs.md, "The lens"): a nebula in hydrogen's red and
+  // oxygen's teal behind dense, large stars, the camera circling so the sky crosses the frame and wraps
+  // round the hole
+  {
+    id: 'einstein-ring',
+    name: 'Einstein Ring',
+    group: 'Light',
+    description: 'A nebula and its stars drift behind the hole and wrap into an Einstein ring',
+    sets: {
+      fieldEnabled: false,
+      blackHoleSize: 6,
+      lensingRadius: 3,
+      lensingAbsorption: 0,
+      cameraYaw: 0,
+      cameraPitch: 10,
+      cameraSpin: 4,
+      nebula: 0.6,
+      nebulaColor: '#b8433a',
+      nebulaColorDeep: '#1c8c78',
+      nebulaColorCore: '#ffe0b0',
+      nebulaCore: 0.3,
+      nebulaWarp: 5,
+      nebulaDetail: 4.5,
+      starsBrightness: 2.5,
+      starDensity: 0.3,
+      starCell: 14,
+      starsSize: 2,
+      vignette: 0.3
+    }
+  },
+  // The photon ring close up, with 3D off, where the horizon takes more of the flight: a stronger pull feeds
+  // it, the light of what falls in lingers and flows round, and one side is the brighter
+  {
+    id: 'photon-ring',
+    name: 'Photon Ring',
+    group: 'Light',
+    description: 'The photon ring close up: infall lights it in patches that flow round it',
+    sets: {
+      threeD: false,
+      blackHoleSize: 14,
+      cameraZoom: 2,
+      gravityStrength: 6,
+      ringFeed: 2,
+      ringAfterglow: 1.2,
+      ringFlowSpeed: 1.5,
+      ringGlow: 1.2,
+      ringWidth: 0.02,
+      ringDoppler: 0.6,
+      bloom: 3,
+      bloomThreshold: 0.5
+    }
+  },
+  // A train of five flashes from far to the left, stopped as it passes the hole, seen from straight above:
+  // the fronts bend round the hole and lag behind the ring of no hole, and the same light as photons on
+  // their rays. The frame of films/late_echo, in colour; Front Run scrubs the light on
+  {
+    id: 'light-front',
+    name: 'Light Front',
+    group: 'Light',
+    description: 'Flashes of light pass the hole: the fronts bend and lag, their photons wind round',
+    sets: {
+      fieldEnabled: false,
+      starsBrightness: 0.3,
+      blackHoleSize: 3,
+      cameraYaw: 0,
+      cameraPitch: 0,
+      cameraFloat: 0,
+      cameraBank: 0,
+      cameraMoveIn: -6,
+      ringBrightness: 1.4,
+      ringBase: 1,
+      gridSheet: 0.3,
+      gridCell: 2,
+      gridDepth: 4,
+      gridFront: 4,
+      gridFrontWidth: 1,
+      gridFrontX: -60,
+      gridFrontRun: 66,
+      gridFrontColor: '#ffa040',
+      gridFrontPulses: 5,
+      gridFrontPulseGap: 3.5,
+      gridFrontGhost: 0.6,
+      gridFrontPhotons: 1.5,
+      gridPhotonCount: 3008,
+      gridPhotonTrail: 4,
+      bloom: 2.5
+    }
+  },
+  // The frame of films/infographic_style: a neutron star resting in a wide bowl of the sheet, the ray the
+  // scene traces past it beside its straight dashed twin, the spin's axis with the arrow of its turn, and
+  // the rings that frame dragging turns, the inner faster
+  {
+    id: 'bent-light',
+    name: 'Bent Light',
+    group: 'Light',
+    description: 'A ray bent past a neutron star in its well, beside the straight way with no star',
+    sets: {
+      threeD: false,
+      fieldEnabled: false,
+      lensingEnabled: false,
+      ringEnabled: false,
+      blackHoleY: 0.47,
+      blackHoleSize: 8.4,
+      blackHoleSpin: 0.9,
+      spinTilt: 0,
+      neutronStar: 1,
+      neutronSurface: 1.4,
+      gridSheet: 0.4,
+      gridColor: '#8fb0ff',
+      gridCell: 6,
+      gridTilt: 66,
+      gridSpan: 0.8,
+      gridFade: 0.6,
+      gridDepth: 4,
+      gridLift: 0.62,
+      gridWellWidth: 2.5,
+      gridClearing: 1.4,
+      gridClearingEdge: 1.45,
+      gridThroatGlow: 2.5,
+      gridThroatCurve: 1,
+      gridLight: 3,
+      gridLightReach: 3,
+      gridLightColor: '#8fc6ff',
+      lightPath: 1,
+      lightPathSide: -1,
+      lightPathWidth: 5.5,
+      lightPathArrow: 16,
+      lightPathSourceX: -3.75,
+      lightPathSourceY: 1.75,
+      lightPathObserverX: 3.35,
+      lightPathObserverY: -4.2,
+      lightPathStraight: 0.6,
+      lightPathStraightWidth: 1.7,
+      lightPathDash: 0.12,
+      spinAxisLine: 0.85,
+      spinAxisLength: 4.4,
+      spinAxisDash: 0.2,
+      spinAxisWidth: 1.7,
+      spinAxisTurn: 1.06,
+      spinAxisTurnAt: 3.3,
+      spinAxisTurnArc: 0.89,
+      spinAxisHead: 10,
+      dragRings: 0.75,
+      dragRingInner: 1.75,
+      dragRingGap: 1.25,
+      dragRingPace: 900,
+      dragRingArc: 0.45,
+      dragRingHead: 8,
+      bloom: 2,
+      bloomThreshold: 0.55,
+      bloomReach: 0.05
+    }
+  },
+  // A flight just under the field's speed of light, seen down its line: nature's Doppler shift brightens
+  // and blues what comes head on and reddens the sides, and the flight's tint is whole at this speed
+  {
+    id: 'warp-flight',
+    name: 'Warp Flight',
+    group: 'Light',
+    description: 'A flight near the speed of light: blue ahead, red at the edges, the hole dead ahead',
+    sets: {
+      blackHoleSize: 5,
+      baseSpeed: 30,
+      trailIntensity: 0.06,
+      lightEnergy: 1.2,
+      flightTintFull: 30,
+      flightTintLimit: 0.85,
+      flightTintGradient: 1.6,
+      cameraYaw: 0,
+      cameraPitch: 0
+    }
+  },
+
+  // The textbook's rubber sheet with matter living on it: the setup of films.md, "On the sheet", a disc
+  // circling on the flat of the well that Viscosity winds over the rim of the throat
+  {
+    id: 'gravity-well',
+    name: 'Gravity Well',
+    group: 'Space',
+    description: 'A disc of matter on the rubber sheet, wound over the rim and down the throat',
+    sets: {
+      threeD: false,
+      lensingEnabled: false,
+      blackHoleY: 0.7,
+      gravityStrength: 4,
+      fieldViscosity: 0.15,
+      numParticles: 12000,
+      particleSize: 2,
+      particleSizeMin: 2,
+      depthFade: 0,
+      minOpacity: 0.1,
+      baseBrightness: 0.6,
+      lightEnergy: 1.2,
+      gridSheet: 0.85,
+      gridTilt: 66,
+      gridDepth: 6,
+      gridRings: 40,
+      gridSpan: 0.6,
+      gridFade: 0.3,
+      gridRide: 1,
+      gridRideReach: 9
+    }
+  },
+  // The lensed grid as a measuring tool, the frame of films/curved_space: a flat grid on the sky drawn in
+  // toward the mass and bent outward again by the lens, over a nebula and dense stars
+  {
+    id: 'curved-space',
+    name: 'Curved Space',
+    group: 'Space',
+    description: 'Graph paper on the sky, drawn in toward the hole and bent by its lens',
+    sets: {
+      threeD: false,
+      fieldEnabled: false,
+      blackHoleSize: 12,
+      lensingAbsorption: 0,
+      ringBrightness: 0.3,
+      ringGlow: 1,
+      gridSky: 0.8,
+      gridSkyPull: 8,
+      gridCell: 6,
+      starsBrightness: 2.5,
+      starDensity: 0.35,
+      starCell: 14,
+      nebula: 0.6,
+      nebulaColor: '#2fa27c',
+      nebulaColorDeep: '#2448a0',
+      backgroundR: 4,
+      backgroundG: 22,
+      backgroundB: 30
+    }
+  },
+  // The sheet's law in three dimensions: a ball of cells nine across each way, every node drawn in toward
+  // the hole, read through the lens and circled by the camera
+  {
+    id: 'space-lattice',
+    name: 'Space Lattice',
+    group: 'Space',
+    description: 'A lattice of space drawn in toward the hole, circled by the camera',
+    sets: {
+      fieldEnabled: false,
+      gridLattice: 0.8,
+      gridLatticeReach: 9,
+      cameraYaw: 30,
+      cameraSpin: 4
+    }
+  },
+  // The horizon of a hole of spin 0.9 as a camera would see it, the frame of films/tiles: its grid of
+  // latitudes and longitudes twisted by the spin, turning, bluer on the side that comes toward the camera,
+  // and the ring's bright side taken from the spin. No haze, which would light the shadow (knobs.md, "The
+  // horizon grid")
+  {
+    id: 'spinning-horizon',
+    name: 'Spinning Horizon',
+    group: 'Space',
+    description: 'The horizon of a spinning hole as a turning globe, its grid twisted by the spin',
+    sets: {
+      threeD: false,
+      fieldEnabled: false,
+      blackHoleSize: 12,
+      blackHoleSpin: 0.9,
+      spinTilt: 35,
+      cameraZoom: 3,
+      ringSpinFollow: 1,
+      ringDoppler: 0.9,
+      ringBase: 0.9,
+      ringBrightness: 1.1,
+      ringGlow: 0.5,
+      gridHorizon: 0.9,
+      gridHorizonCells: 14,
+      gridHorizonHaze: 0,
+      gridHorizonLine: 2.6,
+      gridHorizonShift: 0.35
+    }
+  },
+  // Expansion alone, the lab film's scene: no hole and no flight, every particle carried from the middle of
+  // the field by a share of its distance a second, its light reddening toward the far end
+  {
+    id: 'hubble-flow',
+    name: 'Hubble Flow',
+    group: 'Space',
+    description: 'Space grows between the matter: the farther a particle, the faster it recedes',
+    sets: {
+      blackHoleSize: 0,
+      baseSpeed: 0,
+      expansion: 0.15,
+      expansionRedshift: 2,
+      numParticles: 30000,
+      trailIntensity: 0.06,
+      lightEnergy: 1,
+      starsBrightness: 0
+    }
+  },
+  // The largest thing the scene draws: the cosmic web inside the wall where the young universe's light was
+  // let go, and the hotter plasma beyond it. Its voids are drawn some fifty times their true size beside
+  // the wall, where the real web would be an even glow
+  {
+    id: 'observable-universe',
+    name: 'Observable Universe',
+    group: 'Space',
+    description: 'The cosmic web inside the glowing wall of the first light, its voids drawn large',
+    sets: {
+      threeD: false,
+      fieldEnabled: false,
+      blackHoleSize: 0,
+      starsBrightness: 0,
+      cosmicWeb: 1.2,
+      cosmicWebCell: 8,
+      plasma: 1.2,
+      plasmaRadius: 44,
+      plasmaDepth: 6
+    }
+  },
+
+  // A magnetar seen whole (knobs.md, "A neutron star in the hole's stead"): a black body with hot magnetic
+  // caps thirty degrees off its spin, a hot spot at its north pole, turning once in five seconds, and three
+  // shells of its dipole's loops twisted by its currents, faintly lit where the field resonates
+  {
+    id: 'magnetar',
+    name: 'Magnetar',
+    group: 'Bodies',
+    description: 'A neutron star with hot magnetic caps and the twisted loops of its field',
+    sets: {
+      fieldEnabled: false,
+      ringEnabled: false,
+      blackHoleSize: 3.5,
+      spinTilt: 70,
+      neutronStar: 1,
+      neutronSurface: 1.6,
+      neutronHeat: 3000000,
+      neutronCaps: 2.5,
+      neutronSpot: 6000000,
+      neutronTwist: 0.9,
+      neutronLoopLight: 0.6,
+      fieldLines: 1,
+      fieldLineFeet: 3,
+      fieldLineCount: 6,
+      fieldLineLength: 16,
+      bloom: 2.5,
+      bloomThreshold: 0.4
+    }
+  },
+  // The scene's planet as films/earth frames it, a little smaller: the Blue Marble on a ball seven tenths
+  // of the frame's short side across, with nature's mass beside a hole (none: no lens, no pull), turning
+  // under a sun at its upper left
+  {
+    id: 'earth',
+    name: 'Earth',
+    group: 'Bodies',
+    description: 'The Earth in the hole\'s stead, turning under its sun and weighing nothing',
+    sets: {
+      fieldEnabled: false,
+      lensingEnabled: false,
+      ringEnabled: false,
+      blackHoleSize: 17.5,
+      planet: 1,
+      planetSurface: 2,
+      planetMass: 0,
+      planetLongitude: 20,
+      planetSpin: 2,
+      planetSunX: -0.55,
+      planetNight: 0.04,
+      planetHaze: 0.35,
+      cameraYaw: 0,
+      cameraPitch: 0,
+      cameraFloat: 0,
+      starsBrightness: 1.4,
+      starDensity: 0.22
+    }
+  },
+  // Two holes four radii apart that circle and never close, their spiral wave rippling the whole sheet: the
+  // shot "small" of films/fourth_dimension_pop/clips/08_ripple.js (knobs.md, "Crests seen while the pair
+  // still circles far apart")
+  {
+    id: 'binary',
+    name: 'Binary',
+    group: 'Bodies',
+    description: 'Two holes circle each other and their spiral wave ripples the whole sheet',
+    sets: {
+      threeD: false,
+      fieldEnabled: false,
+      blackHoleSize: 3.5,
+      companionSize: 0.8,
+      companionDistance: 4,
+      companionSpeed: 3,
+      companionWaves: 28.8,
+      gridSheet: 1,
+      gridCell: 3,
+      gridTilt: 66,
+      gridDepth: 1.5,
+      gridSpan: 1.8,
+      gridLine: 1.5,
+      gridWaveLift: 3.5,
+      gridClearing: 1.6,
+      gridClearingEdge: 4.2,
+      gridThroatGlow: 2
+    }
+  },
+  // A pair that closes by its own waves at twice nature's rate (Peters' law): slowly at first, then the
+  // chirp, the merger and the ringing of the hole it leaves, over the sheet. The gap is the pair's state:
+  // once merged it stays one hole until another preset has been applied
+  {
+    id: 'merger',
+    name: 'Merger',
+    group: 'Bodies',
+    description: 'Two holes close by their own waves, faster and faster, merge and ring down',
+    sets: {
+      threeD: false,
+      fieldEnabled: false,
+      blackHoleSize: 6,
+      companionSize: 0.8,
+      companionDistance: 5,
+      companionInspiral: 2,
+      companionWaves: 13,
+      ringdownAmplitude: 0.1,
+      gridSheet: 0.6,
+      gridCell: 3
+    }
+  },
+  // A star 1.6 seconds after it exploded, by a clock on which light takes four seconds to cross the frame
+  // (the blast of films/rapid): the light front out on the dust, its echo behind it, the matter front and
+  // the field it bears still near the core, no hole yet. Blast Clock scrubs it
+  {
+    id: 'supernova',
+    name: 'Supernova',
+    group: 'Bodies',
+    description: 'A star just exploded: its light front on the dust, the echo behind it, the ember',
+    sets: {
+      blast: 1.6,
+      blastBirth: 1,
+      blackHoleFormed: 0,
+      lensingFormed: 0,
+      ringFormed: 0,
+      skyLight: 0.35,
+      fieldAtHole: 1,
+      starPeakGlow: 3,
+      glarePeak: 10,
+      glareRise: 0.3,
+      glareDecay: 1.6,
+      lightCrossTime: 4,
+      lightPower: 5,
+      lightPowerDecay: 5,
+      lightWidth: 0.02,
+      echoPower: 2.5,
+      echoPowerDecay: 6,
+      echoDecay: 1.6,
+      echoFloor: 0.5,
+      dustThreshold: 0.4,
+      dustScale: 420,
+      matterSpeed: 0.14,
+      waveRefraction: 60,
+      waveWidth: 0.14,
+      remnantAt: 1,
+      remnantDecay: 3,
+      redshiftDuration: 3,
+      colorPalette: palette([255, 244, 230, 30], [255, 190, 110, 35], [255, 120, 60, 25], [190, 60, 40, 10])
+    }
+  },
+
+  // The scene's own title, arrived by fading in, over the default flight: light behind the lens, which the
+  // hole bends, in a film's frame (bars, dark corners, grain, a fringe) under the two-colour grade of the
+  // guide's recipe "A film's own colour". Title Leaving drops the words into the hole
+  {
+    id: 'title-card',
+    name: 'Title Card',
+    group: 'Show',
+    description: 'A film frame: a title the lens bends, bars, grain and a two-colour grade',
+    sets: {
+      title: 1,
+      titleEntrance: 1,
+      titleText: 'EVENT\nHORIZON',
+      titleSize: 0.5,
+      letterbox: 0.11,
+      vignette: 0.4,
+      filmGrain: 0.04,
+      lensFringe: 3,
+      gradeShadows: '#061420',
+      gradeTint: '#ffd9b0'
+    }
+  },
+  // A shape of the field: the matter seen near a four-pointed star falls into it as toward a hole and
+  // circles its place, while the rest flies on past a hole held aside with a short reach (the row "gather
+  // into a word, a figure or a picture" of films.md). Shape Morph melts the star into a ring
+  {
+    id: 'particle-figure',
+    name: 'Particle Figure',
+    group: 'Show',
+    description: 'The field gathers into a star and circles in place; Shape Morph melts it into a ring',
+    sets: {
+      threeD: false,
+      blackHoleX: 0.84,
+      blackHoleY: 0.72,
+      blackHoleSize: 5,
+      gravityReach: 5,
+      numParticles: 40000,
+      shape: 1,
+      shapeShare: 0.6,
+      shapeSize: 0.45,
+      shapeA: STAR_PATH,
+      shapeB: RING_PATH
+    }
+  }
+]

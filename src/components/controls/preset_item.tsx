@@ -109,7 +109,10 @@ function PresetItem ({
             aria-label={`Delete ${name} now`}
             onClick={(event) => {
               const item = event.currentTarget.closest('li')
-              const neighbour = (item?.nextElementSibling ?? item?.previousElementSibling)?.querySelector('button')
+              // The preset after it, or the one before; the last of its group hands the focus to the end
+              // of the group above (preset_control.tsx)
+              const neighbour = (item?.nextElementSibling ?? item?.previousElementSibling ??
+                item?.closest('[data-preset-group]')?.previousElementSibling?.querySelector('li:last-child'))?.querySelector('button')
               neighbour?.focus()
               onDelete()
             }}
