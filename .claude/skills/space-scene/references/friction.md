@@ -377,6 +377,20 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Dropping the worktree a T3 session stands in (2026-12-09)
+- Wanted / got: a task's last step, `node scripts/worktree.mjs drop <its worktree>` run from the main checkout
+  by the agent whose T3 thread was made in that worktree; git forgot the worktree and its files went, then
+  `git worktree remove --force` failed on the folder ("Permission denied") and the drop threw before
+  `git branch -d`, leaving the empty folder and the merged branch.
+- Cause: the agent's own process, started by T3 in the worktree it made for the thread, keeps the folder as
+  its working directory while the session lives, and Windows removes no folder a process stands in; no dev
+  server, browser or shell of the task was left running (the entries of 2026-12-05 and 2026-11-28 below are
+  the same failure with another holder).
+- Now: drop it last, then `git branch -d <branch>` from the main checkout; the empty folder stays until the
+  session ends. Still missing, as below: the drop finishing on a worktree git has already forgotten, the
+  merged branch deleted and the folder named as held.
+- Where: `drop` in `scripts/worktree.mjs`; a T3 thread's worktree under `.t3/worktrees/`.
+
 ### The jets' table scripts run with the machine's Python (2026-12-09)
 - Wanted / got: `scripts/jet_table/build.py` run as its header says, `python -I ...`; the machine's `python`
   (3.12) has no numpy: "No module named 'numpy'".
