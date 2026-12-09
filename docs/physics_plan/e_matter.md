@@ -31,7 +31,9 @@ Sources: bodies 2.4, 2.5, 2.7; step 2.11.
   Clock, though it dims the star's light. Capture, tides and escape are tested once a frame, after the
   substeps; inside r_s the pull is held, so a star that steps over the sphere comes out. Far Clock sets a
   substep's length from where it starts, so the leapfrog no longer runs backwards exactly, which its
-  comment says it does. While a hole forms the field's mass grows with it and the stars' is whole.
+  comment says it does; the field's step takes its clock where a piece's move is halfway since 09.12.2026,
+  which took away the frame its falls ended early by near a horizon (docs/scene.md, "A step is a half kick,
+  the move and a half kick"). While a hole forms the field's mass grows with it and the stars' is whole.
 - **Target.** One function gives a body's pull on a test mass, with the knobs, for either hole (G2 gives
   it its place). The tests run inside the substep loop. Far Clock's pace is taken at both ends of a
   substep, or the comment and the doc stop saying "backwards exactly".
@@ -180,8 +182,62 @@ of the same day (physics_plan.md, "The operator's decisions").
   model at Pull Falloff 2 and 4, by the comparisons of 90bc655: the counts within 2 r_s, the fastest
   particle and the bands of distance, within the counts' own noise. On the page the corner at Pull Falloff
   12 shows its field within seconds. Both hold for a hole that does not spin (Done, above); what is left is
-  a spinning hole's fall, and the other cases' own closed paths or measured bounds, which wait for a
-  choice among the options E13's report of 09.12.2026 brings.
+  E13b to E13h, below, a case each.
+
+### E13b to E13h. A past to each class of matter
+
+Sources: E13's report of 09.12.2026 and the decision on it (physics_plan.md, "The operator's decisions").
+
+Each package takes one case that keeps the newborn's past whole today (`settleSteps` and `flowSpeed` in
+`particle_simulation.ts`, `fallCarries` in `newborn_fall.ts`) and gives its class of matter a past of its
+own: placed on the main thread by a closed path of its law, as E13 placed the fall from rest, or carried on
+the card for a bound that holds over the whole range of the knobs. A case whose bound does not hold over
+that whole range keeps the whole past: nothing is simplified, nothing is cut. The field's past is then the
+longest its classes still ask of the card.
+
+The check of each is the census's four runs (`scripts/gl_calls.mjs`: every slider at a half, in 3D and
+flat, at four fifths and at its top): its class goes up by its own law, or after its own bound, and its
+part of the past is seconds at 24 000 particles. The runs hold every case at once, the flight's matter
+under several of them, so their first frame comes in seconds once the last case they hold has its past;
+till then a package reads its case in the runs with the cases after it at rest. The step's model in Node
+(`scripts/laws/step_model.mjs`) gains what each case needs, and `scripts/laws/birth.mjs` holds the class's
+field against the whole past on it. The packages take turns in `particle_simulation.ts`, `newborn_fall.ts`
+and `field_feedback.ts`, in this order.
+
+- **E13b. The second hole.** Now: a second hole keeps the falls however fast the flight, and stands in all
+  four runs. Law: through the past the pair stands where the frame that began it puts it, so matter moves
+  in a still field of two holes and keeps its energy: a birth carried past both holes' escape is never
+  bound to the pair and leaves within its crossings unless a horizon takes it; a fall from rest toward two
+  holes leaves the line, and under Newton's pull alone separates in elliptic coordinates (Euler's
+  problem), where Far Clock and relativity's term do not. Target: the crossings under both holes'
+  potential, a closed path or a measured bound for the fall from rest, the whole past where neither holds.
+- **E13c. Matter in orbit.** Now: an orbit share above 0 keeps the falls (four runs). Law: matter is born
+  on the orbit the step's own pull holds through its place (`orbitBirth`), and what moves it off is
+  Viscosity, the gas's Collisions and Pressure and the jets' field: born on its orbit it needs no past
+  where they are 0, and its own drift where they are not. Target: its newborn placed on their orbits at
+  their age, and a measured bound for the drift (the viscous time, the gas's spreading) over the knobs'
+  ranges, or the whole past.
+- **E13d. The sheet.** Now: a sheet share above 0 keeps the falls (four runs). Law: matter on the sheet
+  falls in the hole's equator by `sheetFall`, a plane orbit of the energy and angular momentum it was born
+  with, whose far time between radii is a one-dimensional integral round one hole that does not spin, and
+  Kerr's equatorial one round a spin. Target: placed by that orbit, as E13 placed the fall; a second hole's
+  throat by E13b's answer; the whole past where neither holds.
+- **E13e. A spinning hole at Base Speed 0.** Now: `fallCarries` refuses a spin. Law: Kerr's fall from rest
+  separates in r and θ by Carter's constant (Mino's time), each an integral of its own, and the far time
+  adds both. Target: placed by that fall as E13 placed Schwarzschild's, its tables over the heights and the
+  angles from the axis births start at.
+- **E13f. Inertia below 1.** Now: Inertia below 1 keeps the falls. Law: the step draws the kept speed
+  toward the flight's by Inertia a frame, so what a newborn was born with fades as Inertia^t and it moves
+  at the speed the pull and the drag leave. Target: a bound from that fading and the crossings at the speed
+  it leaves, measured over Inertia's range; the whole past where it does not hold.
+- **E13g. Expansion.** Now: Expansion keeps the falls. Law: space carries the flight's matter from the
+  field's middle at Expansion's rate (`expanded`), and what leaves the field is made anew (`expandedOut`):
+  a birth leaves within the time that carry takes it out, with the holes' pull against it. Target: that
+  time as a bound, both signs of Expansion, measured over its range; the whole past where it does not hold.
+- **E13h. Orbital Force, by measurement.** Now: Orbital Force keeps the falls. Law: it is a turn round the
+  swirl's axis the step adds, with no law of nature to hand it a path. Target: the steps after which the
+  field's counts by distance and its fastest stop moving, measured over Orbital Force's range in each of the
+  four runs, as a bound; the whole past where they do not stop.
 
 ### E14. A body is taken at its horizon
 

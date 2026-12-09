@@ -154,6 +154,11 @@ its date, by whoever receives it.
   nothing waits for, compiles a fifth to two fifths longer with the sheet's own copy of Kerr's leapfrog
   (medians 67.4 s against 55.3 and 48.0); the frame's step, which the page waits for, did not grow (13.0 s
   against 12.4 and 11.4). One integrator for the sheet and space, which would take it back, stands under G8.
+- 09.12.2026, on E13's report, taken as recommended under the operator's standing word: the step's clock is
+  taken where a piece's move is halfway, a simplification found with no yes over it (done the same day:
+  `docs/scene.md`, "A step is a half kick, the move and a half kick"); and each class of matter gets a past
+  of its own, a class whose measured bound does not hold over the whole range of the knobs keeping its
+  whole past, nothing simplified: E13b to E13h, in that order.
 
 ## Order
 
@@ -190,7 +195,13 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E12 | The merger rings in its overtones too | | `companion.ts`, `ring_modes.ts`, `scripts/ringdown/` |
-| E13 | A bound field's newborn stand where their fall puts them | | `particle_simulation.ts`, `field_feedback.ts` |
+| E13b | The second hole: a past of its own | | `particle_simulation.ts`, `newborn_fall.ts` |
+| E13c | Matter in orbit: a past of its own | E13b | `particle_simulation.ts`, `newborn_fall.ts` |
+| E13d | The sheet: a past of its own | E13c | `particle_simulation.ts`, `newborn_fall.ts` |
+| E13e | A spinning hole's fall from rest, placed | E13d | `newborn_fall.ts` |
+| E13f | Inertia below 1: a past of its own | E13e | `particle_simulation.ts` |
+| E13g | Expansion: a past of its own | E13f | `particle_simulation.ts` |
+| E13h | Orbital Force's past, by measurement | E13g | `particle_simulation.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
