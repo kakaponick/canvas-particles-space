@@ -1346,3 +1346,66 @@ particle's light laid over the capsule it sweeps. Microseconds a frame, width: t
 node scripts/bench.mjs passes <dbefeee, ranges widened> --readback 8 --readback-passes sheet,photons,marks,orbits,flows --seconds 2 --set '{"gridSheet":0.85,"gridLine":128}' --set '{"gridSheet":0.85,"gridLine":160}' ...
 node scripts/bench.mjs passes <this change on acd252b, ranges widened> --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSize":64}' --set '{"baseSpeed":0.25,"particleSize":96}' ...
 ```
+
+## Kerr's law written out once (2026-12-09)
+
+E5 (`cf64860`) took the step's cold compile from 12.2 to 23.0 s (medians) and its past's from 53.2 to 84.2 s.
+The card's compiler (ANGLE's HLSL, then the D3D compiler, FXC) writes a function out again at each of its
+calls and a loop of a count it knows out again for each of its passes. Counted offline, the same at every
+run: ANGLE's HLSL of each text (`WEBGL_debug_shaders`), its three placeholders for the link filled with the
+step's record, compiled by `D3DCompile` of Chrome's own `d3dcompiler_47.dll` as ANGLE calls it (`vs_5_0`,
+flags `0xC000`, `ANGLE_ENABLE_LOOP_FLATTEN`), and the instruction slots its disassembly counts.
+
+| The step's text | Instruction slots | Loops the compiler kept |
+|---|---|---|
+| Before E5 (`a951333`) | 4 865 | 10 |
+| E5 (`cf64860`) | 5 723 | 11 |
+| E5, its four loops over the holes to a count the compiler is not told | 5 422 | 15 |
+| The same, the secant's miss asked at one call: this change on `cf64860` | 5 369 | 15 |
+| Master (`35ebc31`) | 5 588 | 11 |
+| This change on it | 5 231 | 15 |
+
+- **Where Kerr's law was written out twice.** `stepSpace` runs four loops over the holes, `for (int k = 0; k <
+  2; k++)` with the second pass skipped where there is no second hole: the compiler wrote each out twice, and
+  three of them (the turn that closes a piece, the pull that closes it, and the constants, clock, pull and turn
+  that open the next) each hold a copy of Kerr's law. They now run to `holes`, 1 or 2 as the scene has a second
+  hole, a number the compiler is not told, so it keeps them as loops: 301 slots fewer. The birth's secant
+  (`orbitSpeed`) asked `orbitMiss` once for its guess before its loop and once in it; the guess's is asked in
+  the loop's first pass: 53 fewer.
+- **Every number stays**: `step_pair.mjs same` against master's text writes the same bytes in six scenes of the
+  step, 69.0 M floats in 125 steps at the defaults, 70.1 M round Spin 0.99, 67.9 M of matter born in orbit
+  round Spin 0.9, 71.8 M of a disc 0.2 to 3.0 radii out, 67.9 M round two spinning holes and 70.1 M with matter
+  on the sheet, in orbit and as a gas, in 1.000, 1.080, 1.000, 1.038, 1.040 and 1.087 of master's step; and of
+  the past's text in three, 69.6 M, 68.4 M and 66.8 M floats.
+- **The cold compile**, `step_pair.mjs compile` of the four texts in turn, three rounds, the order turning, on
+  the integrated card while other agents' checks took their turns between the runs, seconds:
+
+| Round | Before E5 (`a951333`) | Master (`35ebc31`) | This change |
+|---|---|---|---|
+| The step, 1 | 14.7 | 25.0 | 9.6 |
+| 2 | 6.6 | 13.0 | 12.7 |
+| 3 | 6.6 | 20.9 | 11.5 |
+| Median | 6.6 | 20.9 | 11.5 |
+| The past, 1 | 42.5 | 50.6 | 42.5 |
+| 2 | 71.4 | 60.1 | 63.4 |
+| 3 | 75.2 | 142.6 | 84.9 |
+| Median | 71.4 | 60.1 | 63.4 |
+
+  The step compiles shorter than master's in every round, 0.38, 0.98 and 0.55 of it. The past shows no
+  difference from master's that every round does; the machine's load doubled one text's seconds from round to
+  round.
+- **The remainder** is Kerr's arithmetic at the places the law asks it, once each: the turn that closes a piece
+  and the one that opens the next (`kerrTurn`), the pull of each kick and of the secant's miss (`kerrPull`,
+  through `spunPull`), the body's constants of the opening kick, of the miss and of the two tests of a bound
+  orbit (`kerrHeld`; the gas's before the loop and the heat's after it, each of a state of its own), the clock
+  (`kerrClock`) and the light's climb (`kerrLapse`): 504 slots over the text before E5 on `cf64860`, 10.4% of
+  it. Taken out of the text one place at a time, the closing turn is 53 slots, the closing pull 73, the
+  opening 195, the two tests of a bound orbit 178 and the secant 125, where the text before E5 had
+  Schwarzschild's term and Lense-Thirring's turn in their stead.
+
+```
+node scripts/step_pair.mjs same <master's text, 35ebc31> --dist <this build> --set '{}' --set '{"blackHoleSpin":0.99}' --set '{"blackHoleSpin":0.9,"fieldOrbit":0.5,"then":{"fieldOrbit":1}}' --set '<the disc 0.2 to 3.0 radii out round Spin 0.9>' --set '{"companionSize":4,"companionOwnSpin":0.9,"blackHoleSpin":0.9,"fieldOrbit":0.5,"then":{"fieldOrbit":1}}' --set '{"gridRide":0.5,"blackHoleSpin":0.9,"fieldCollisions":4,"fieldOrbit":0.5}'
+node scripts/step_pair.mjs same <master's text of the past> --dist <this build> --set '{"blackHoleSpin":0.99}' --set '{"blackHoleSpin":0.9,"fieldOrbit":0.5,"then":{"fieldOrbit":1}}' --set '<the two spinning holes>'
+node scripts/step_pair.mjs compile <a951333's text> <master's> <this> <the next change's, the sheet's Kerr> --rounds 3
+node scripts/step_pair.mjs compile <the same four texts of the past> --rounds 3
+```

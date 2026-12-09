@@ -277,7 +277,9 @@ ${HOLE_GLSL}
   // by the secant method from Kerr's circle in the equator for the spin as the orbit's plane has it
   // (kerrCircle), a few percent off at most, which four rounds bring to what a float holds. Held within half
   // and twice that, where the pull holds nothing on a circle (inside the photon orbit, or a Frame Drag so
-  // strong its push outweighs the pull)
+  // strong its push outweighs the pull). The miss is worked out at one call, the guess's in the loop's first
+  // pass: a card's compiler writes a function out again at each of its calls, and the guess's own call
+  // before the loop wrote Kerr's law out a second time (docs/frame_cost.md, "Kerr's law written out once")
   float orbitSpeed (vec3 from, float away, vec3 round, float pull, float light, vec3 axis, float spin, float schwarzschild, float push) {
     float speed = circularSpeed(away, pull, light);
     if (spin == 0.0 || light <= 0.0) return speed;
@@ -285,10 +287,15 @@ ${HOLE_GLSL}
     float newton = pull / away;
     float guess = speed + s_relativity * light * (kerrCircle(r, spin * dot(axis, cross(from, round)) / away) - kerrCircle(r, 0.0));
     float before = guess;
-    float missBefore = orbitMiss(from, away, round, before, light, axis, spin, schwarzschild, push, newton);
-    float now = guess * 1.01;
-    for (int i = 0; i < 4; i++) {
+    float missBefore = 0.0;
+    float now = guess;
+    for (int i = 0; i <= 4; i++) {
       float miss = orbitMiss(from, away, round, now, light, axis, spin, schwarzschild, push, newton);
+      if (i == 0) {
+        missBefore = miss;
+        now = guess * 1.01;
+        continue;
+      }
       if (miss == missBefore) break;
       float next = clamp(now - miss * (now - before) / (miss - missBefore), 0.5 * guess, 2.0 * guess);
       before = now;

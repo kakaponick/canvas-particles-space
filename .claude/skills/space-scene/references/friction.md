@@ -428,6 +428,25 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Where the step's cold compile goes, which no timing tells (2026-12-09)
+- Wanted / got: which of Kerr's functions the card's compiler wrote out more than once, after E5 took the
+  step's cold compile from 12.2 to 23.0 s. `step_pair.mjs compile` moved one text by 40% from round to round
+  under other agents' load, and waited up to 15 minutes for the turn each time, so a variant a run could not
+  be read.
+- Cause: the driver (ANGLE's HLSL, then the D3D compiler FXC) writes a function out again at each of its
+  calls and a loop of a count it knows out again for each pass, and what that costs shows only as seconds of
+  a processor other agents share.
+- Now: count it offline, the same every run, with no turn but one browser start: ANGLE's HLSL of each text
+  through `WEBGL_debug_shaders` (Chrome with `--enable-privileged-webgl-extensions`), its three placeholders
+  for the link (`@@ VERTEX ATTRIBUTES @@`, `@@ VERTEX OUTPUT @@`, `@@ MAIN PROLOGUE @@`) filled with the
+  step's record, then `D3DCompile` of Chrome's own `d3dcompiler_47.dll`, `vs_5_0`, flags `0xC000` and
+  `ANGLE_ENABLE_LOOP_FLATTEN`, as ANGLE calls it, and its disassembly's "instruction slots used": 4 865 before
+  E5, 5 723 after it, and each variant's own count, which named the copies the seconds could not. A loop the
+  compiler unrolls is the copy to look for.
+  Still missing: that as a command of `step_pair.mjs` or `lab.mjs`; throwaway scripts in the temp folder
+  did it here.
+- Where: `scripts/step_pair.mjs` (`compile`), `docs/frame_cost.md`, "Kerr's law written out once".
+
 ### Three commits' step texts written into one folder (2026-12-09)
 - Wanted / got: the step's text at db15745, at c549d7e and at master, for `step_pair.mjs compile`, each
   written by `node scripts/step_hash.mjs --text` in a checkout of its commit; three runs in a row left the

@@ -65,7 +65,11 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // The holes as a list, the main one first: each pulls from its place as a hole whose shadow, the measure of
     // its mass, is that wide, out to its reach, and spins at its chi about its axis as the axis stands in the
     // scene (its y runs down and its z away from the camera). With no speed of light (gravity off or pushing)
-    // nothing spins
+    // nothing spins. A loop over them runs to "holes", the holes there are, a number the compiler is not told:
+    // a loop of a count it knows it writes out once a pass, and each pass of the four below took a copy of
+    // Kerr's law, which doubled what the card's compiler worked through (docs/frame_cost.md, "Kerr's law
+    // written out once")
+    int holes = hasSecond ? 2 : 1;
     vec3 centres[2] = vec3[2](hole, second);
     float shadows[2] = float[2](heavy, secondRadius);
     float reaches[2] = float[2](reach, secondReach);
@@ -148,7 +152,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       // gave and the half its end gives, with the constants it opened with. A turn about an axis through the
       // hole and the straight move commute, so the turn is taken here, once the move was tested against the
       // horizons, as near the hole as it leaves it
-      for (int k = 0; k < 2; k++) {
+      for (int k = 0; k < holes; k++) {
         if (!opened[k]) continue;
         vec3 from = at - centres[k];
         float schwarzschild = shadows[k] / SHADOW_RADII;
@@ -206,7 +210,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       float sPace = 1.0;
       float nearest = 1.0e18;
       bool by[2] = bool[2](false, false);
-      for (int k = 0; k < 2; k++) {
+      for (int k = 0; k < holes; k++) {
         if (k == 0 ? !hasHole : !hasSecond) continue;
         vec3 from = at - centres[k];
         float distSq = dot(from, from);
@@ -247,7 +251,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       vec3 openForce = vec3(0.0);
       float rates[2] = float[2](0.0, 0.0);
       float turnSpeed = 0.0;
-      for (int k = 0; k < 2; k++) {
+      for (int k = 0; k < holes; k++) {
         opened[k] = by[k] && spins[k] > 0.0;
         if (!opened[k]) continue;
         vec3 from = at - centres[k];
@@ -382,8 +386,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance, and round a
     // spinning hole by its angle from the axis too, as a clock that does not turn against space keeps time there
     if (hasHole && s_redshift > 0.0) {
-      for (int k = 0; k < 2; k++) {
-        if (k == 1 && !hasSecond) break;
+      for (int k = 0; k < holes; k++) {
         vec3 from = at - centres[k];
         float dist = length(from);
         if (spins[k] > 0.0) {
