@@ -68,6 +68,7 @@ import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, 
 import { DISC_MAP_SIZE } from './disc_trace'
 import { CRITICAL_IMPACT } from './units'
 import { RING_TERM_ROWS } from './composite_waves'
+import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
 import { RING_TERM_FLOATS, RING_TONES } from './ring_modes'
 import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
@@ -315,16 +316,22 @@ export interface CompositeSettings {
   remnantWhiteness: number
   remnantDeep: number
   remnantDim: number
-  // Oval of the ringing horizon on the picture, a share of its radius for the direction n there: xx n.x^2 +
-  // xy n.x n.y + yy n.y^2; zeros leave it round
-  holeOvalXX: number
-  holeOvalXY: number
-  holeOvalYY: number
-  // The terms of the hole whose wave is out (ring_modes.ts), a struck hole's or the one two leave,
-  // RING_TERM_FLOATS each: as the sky's wave reads them (ringWaveForms), and as the sheet's does along its two
-  // directions (ringForms)
+  // The ringing horizon's shape on the picture, a share of its radius for the direction n there, as harmonics of
+  // its angle: the mean, then h_1 to h_5 (real, imaginary), mean + sum_k Re(h_k (n.x + i n.y)^k); zeros leave it
+  // round
+  holeOval: Float32Array
+  // The terms of a struck hole whose wave is out (ring_modes.ts), RING_TERM_FLOATS each: as the sky's wave reads
+  // them (ringWaveForms), and as the sheet's does along its two directions (ringForms)
   ringWave: Float32Array
   ringSheet: Float32Array
+  // The wave of the hole two leave instead (merger_ring.ts): its table, MERGER_ROWS rows of MERGER_SAMPLES
+  // texels, the sky's then the sheet's, sent when its version moves; 1 while the waves read it, and the seconds
+  // of its first sample from the merger and of a sample
+  mergerTable: Float32Array
+  mergerVersion: number
+  mergerOn: number
+  mergerStart: number
+  mergerStep: number
   // The gravitational wave carries that wobble outward: pixels the sky is slid at the shadow's edge (0
   // turns it off), seconds since it left the hole, and the shadow radius beyond which it weakens with
   // distance
@@ -1062,6 +1069,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
     gl.uniform1i(gl.getUniformLocation(program, 'u_neutronLean'), TEXTURE_UNITS.neutronLean)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1118,9 +1126,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
   }
-  // The sheet reads the light front's delay field
+  // The sheet reads the light front's delay field; it and the flows laid on it, the merger's table
   gl.useProgram(gridProgram)
   gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_flashDelay'), TEXTURE_UNITS.flashDelay)
+  gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
+  gl.useProgram(flowProgram)
+  gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
 
   // Shared quad at location 0, bound once for every program
   const quadBuffer = gl.createBuffer()
@@ -1211,6 +1222,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, LEAN_CELLS, 1, 0, gl.RG, gl.FLOAT, null)
   const leanSent = new Float32Array(2 * LEAN_CELLS)
   let leanVersion = -1
+  // The merger's wave as it left (merger_ring.ts): a texel a sample of four harmonics of the angle, the sky's
+  // rows and the sheet's, read at their middles with no filtering (the shaders join four samples by a cubic),
+  // as 32-bit floats; sent when its version moves, before the field's step, whose riders go with the sheet's
+  // waves
+  const mergerTexture = createLinearTexture(TEXTURE_UNITS.mergerTable)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MERGER_SAMPLES, MERGER_ROWS, 0, gl.RGBA, gl.FLOAT, null)
+  let mergerVersion = -1
   // A planet's map: a texel of the ocean's deep blue until the page hands the map over (setPlanetMap). It
   // wraps round in longitude and is read through its smaller levels, so a small planet does not shimmer
   const planetTexture = createLinearTexture(TEXTURE_UNITS.planetMap)
@@ -1883,6 +1903,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
   }
 
+  // The merger's table, sent when it moved: before the field's step and the composite pass, which read it
+  function sendMergerTable (settings: CompositeSettings) {
+    if (settings.mergerVersion === mergerVersion) return
+    mergerVersion = settings.mergerVersion
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.mergerTable)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MERGER_SAMPLES, MERGER_ROWS, gl.RGBA, gl.FLOAT, settings.mergerTable)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
+
   // Ray Image's table, sent the first time a step draws matter where the holes' rays show it, before the
   // field's step, which reads it in a frame that is not shown too, or a neutron star's face is drawn bent
   function sendRayImage (wanted: boolean) {
@@ -1996,8 +2025,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.time, settings.time)
     setUniform2f(gl, u.hole, settings.holeX * ratio, settings.holeY * ratio)
     setUniform1f(gl, u.horizon, settings.horizon * ratio)
-    const oval = settings.holeOvalXX !== 0 || settings.holeOvalXY !== 0 || settings.holeOvalYY !== 0
-    put4(gl, u.holeOval, 'xx', settings.holeOvalXX, 'xy', settings.holeOvalXY, 'yy', settings.holeOvalYY, 'on', oval ? 1 : 0)
+    const shape = settings.holeOval
+    let oval = false
+    for (let part = 0; part < shape.length; part++) if (shape[part] !== 0) oval = true
+    put4(gl, u.holeOval, 'mean', shape[0], 'one.x', shape[1], 'one.y', shape[2], 'on', oval ? 1 : 0)
+    if (oval) {
+      put4(gl, u.holeOvalTwo, 'two.x', shape[3], 'two.y', shape[4], 'three.x', shape[5], 'three.y', shape[6])
+      put4(gl, u.holeOvalFour, 'four.x', shape[7], 'four.y', shape[8], 'five.x', shape[9], 'five.y', shape[10])
+    }
     setUniform1f(gl, u.einstein, settings.einstein * ratio)
     setUniform1f(gl, u.absorption, settings.absorption)
     put4(gl, u.trace, 'camera', settings.traceU, 'scale', settings.traceScale * ratio, 'share', settings.traceShare, '', 0)
@@ -2049,6 +2084,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.whiteHole, settings.whiteHole)
     if (settings.whiteHole > 0) setUniform3f(gl, u.whiteColor, settings.whiteColor.r, settings.whiteColor.g, settings.whiteColor.b)
     sendShadows(settings)
+    sendMergerTable(settings)
     setUniform1f(gl, u.ring, settings.ring)
     setUniform1f(gl, u.ringWidth, settings.ringWidth)
     setUniform1f(gl, u.ringGlow, settings.ringGlow)
@@ -2140,7 +2176,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put2(gl, u.gravityWaveFront,
         'speed', Math.max(settings.gravityWaveSpeed * waveRatio, 1),
         'handover', settings.gravityWaveHandover)
-      // The wave is the ringing hole's terms
+      // The wave is the merger's table, or the ringing hole's terms
+      put4(gl, u.mergerWave, 'start', settings.mergerStart, 'step', settings.mergerStep, 'on', settings.mergerOn, '', 0)
       const wave = settings.ringWave
       for (let term = 0; term < RING_TONES; term++) {
         const at = term * RING_TERM_FLOATS
@@ -2463,6 +2500,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function settle (frame: FrameInput) {
     if (frame.fieldBorn >= frame.fieldCount && field.past() === 0) return
     sendShadows(frame.composite)
+    sendMergerTable(frame.composite)
     sendRayImage(frame.step.rayImage > 0)
     field.settle(frame)
   }
@@ -2489,6 +2527,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       // The field is stepped on the graphics card, and what it left lights the photon ring
       sendShadows(frame.composite)
+      sendMergerTable(frame.composite)
       sendRayImage(frame.step.rayImage > 0)
       field.step(frame)
       field.lightRing(frame)
@@ -3058,6 +3097,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(shadowTexture)
     gl.deleteTexture(rayTexture)
     gl.deleteTexture(leanTexture)
+    gl.deleteTexture(mergerTexture)
     gl.deleteTexture(flashTexture)
     gl.deleteBuffer(quadBuffer)
     field.dispose()

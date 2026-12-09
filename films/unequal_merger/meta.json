@@ -1,0 +1,15 @@
+{
+  "title": "Unequal merger",
+  "about": "Two holes of three to one in mass, their spins leaning from the orbit, merge, and the hole they leave rings lopsided in SEOBNRv5HM's seven modes about its own spin.",
+  "kind": "film",
+  "film": "unequal_merger.js",
+  "created": "2026-12-09T19:06:39+03:00",
+  "made": [
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-09",
+      "did": "the film of E12: a merger of unequal masses with tilted spins, its ringing SEOBNRv5HM's"
+    }
+  ]
+}

@@ -303,6 +303,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   gl.activeTexture(gl.TEXTURE0)
   gl.useProgram(program)
   gl.uniform1i(gl.getUniformLocation(program, 'u_table'), TEXTURE_UNITS.photons)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
 
   // The table on the main thread, grown to the most photons asked for so far; the rows the texture holds; what
   // it was traced for (NaN: nothing yet)

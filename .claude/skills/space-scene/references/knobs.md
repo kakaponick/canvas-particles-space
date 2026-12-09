@@ -1272,12 +1272,17 @@ particles alone barely show them. The plane's precession needs a spin on either 
   companion as the shadows merge, and the oval keeps turning the way the pair did while it dies away. Its
   tones are the merged hole's own and run on the pair's clock, so `companionSpeed` scales them while
   `ringdownPitch`, `ringdownLength` and `lightCrossTime` leave them alone.
-- A merged hole whose spin leans from the pair's axis rings in the five modes about that spin, not as one
-  turning oval: the oval wobbles off its turn and the wave on the sky and the sheet goes uneven, as the
-  modes beat. The lean comes of the holes' own spins laid across the orbit (`spinTilt` and
-  `companionSpinTilt` near 90): two equal holes spinning 0.8 the same way in the plane they circle leave a
-  spin of 0.79 leaning 30 degrees, which leaves m = 2 0.87 of the oval; spins along the orbit (`spinTilt`
-  180 with the pair turning the default way) leave one oval turning on.
+- A merged hole rings as SEOBNRv5HM has it: the oval, (2,2), and six modes beside it, (2,1), (3,3),
+  (3,2), (4,4), (4,3) and (5,5), each fading in a tone of its own. Unequal masses bring out the modes of
+  odd m, so the merged hole is no clean oval: one end stands out where the heavier hole was, and its outline
+  carries three-, four- and five-fold ripples a few hundredths of its radius deep at Wobble Size 0.1 (q = 3,
+  `companionSize` 0.33 or 3, shows them; equal holes with equal spins along their axis leave none of odd
+  m). A spin that leans from the pair's axis spreads every mode over the turns about it: the oval wobbles off
+  its turn, its mean radius breathes, and the wave on the sky and the sheet goes uneven as the modes beat.
+  The lean comes of the holes' own spins laid across the orbit (`spinTilt` and `companionSpinTilt` near
+  90): two equal holes spinning 0.8 the same way in the plane they circle leave a spin of 0.79 leaning 30
+  degrees; spins along the orbit (`spinTilt` 180 with the pair turning the default way) leave the oval
+  turning on.
 - What a merger leaves: `ringdownAmplitude` (section 14; it works with the Ringdown Clock at 0) times
   `companionOval` (1 at most, the default) is how far the merged hole is drawn out, less for unequal
   masses. The merged hole keeps both holes' own spins (`blackHoleSpin`, `companionOwnSpin` and their tilts)

@@ -2,6 +2,7 @@
 // picture across their way. composite_shader.ts joins these into the pass's fragment shader; the sheet
 // draws the same waves as height (sheetWave in sheet_glsl.ts)
 
+import { MERGER_GLSL } from './merger_ring'
 import { RING_GLSL, RING_TONES } from './ring_modes'
 import type { UniformRows } from './uniform_rows'
 
@@ -17,9 +18,11 @@ export const RING_TERM_ROWS = [
 
 // The waves' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const WAVES_ROWS = {
-  // The ringing horizon's oval on the picture, a share of its radius for the direction n there: xx n.x^2 +
-  // xy n.x n.y + yy n.y^2 (scene.ts); on, 1 while it is not round
-  holeOval: ['xx', 'xy', 'yy', 'on'],
+  // The ringing horizon's shape on the picture, a share of its radius for the direction n there, as harmonics of
+  // its angle: mean + sum_k Re(h_k (n.x + i n.y)^k) to k = 5 (scene.ts); on, 1 while it is not round
+  holeOval: ['mean', 'one.x', 'one.y', 'on'],
+  holeOvalTwo: ['two.x', 'two.y', 'three.x', 'three.y'],
+  holeOvalFour: ['four.x', 'four.y', 'five.x', 'five.y'],
   ring0: RING_ROW,
   ringForm0: RING_FORM_ROW,
   ring1: RING_ROW,
@@ -36,6 +39,9 @@ export const WAVES_ROWS = {
   gravityWaveFront: ['speed', 'handover'],
   // The share of the nearer hole's bend the waves are read through: the second hole's, then the main one's
   waveLens: ['companion', 'main'],
+  // The wave of the hole two leave, read from its table (merger_ring.ts) instead of the terms: the seconds of
+  // its first sample from the moment they became one and of a sample, and on, 1 while it is out
+  mergerWave: ['start', 'step', 'on', ''],
   // The pair's spiral gravitational wave: pixels of stretch (0 = off), the pair's angle, turn of its arms per
   // pixel, radius beyond which it weakens
   pairWave: ['stretch', 'angle', 'pitch', 'edge'],
@@ -53,6 +59,7 @@ const RING_SUM = RING_TERM_ROWS
   .join('\n          + ')
 
 export const WAVES_GLSL = `${RING_GLSL}
+${MERGER_GLSL}
 
   // How strong a gravitational wave is at a distance from where it left: its strain falls as 1 / r, since
   // the same energy crosses an ever larger sphere. Closer than the edge there is no wave yet, only the
@@ -83,9 +90,12 @@ export const WAVES_MAIN = `    // Gravitational wave: the horizon's wobble carri
     // across it on the picture, what the wave stretches along t is t.M.t + n.M.n / 2, so the slide is
     // -(2 planeQuad(t, c) + planeQuad(n, c)). Straight on that is planeQuad(n, c), the sine of twice the
     // angle between n and the oval's long axis; seen along the plane the wave is twice as strong along the
-    // pair's axis as in its plane, as a binary's is. The oval is a ringing hole's five tones (ring_modes.ts),
-    // a struck hole's or the one two leave, each read so on the main thread (ringWaveForms) and summed here at
-    // the time the wave left
+    // pair's axis as in its plane, as a binary's is. A struck hole's oval is its five tones (ring_modes.ts),
+    // each read so on the main thread (ringWaveForms) and summed here at the time the wave left. The hole two
+    // leave sends the strain of its modes about its spin (merger_ring.ts), -2 h_tt along t for the wave going
+    // out along n, read along the picture's directions turned back an eighth about the pair's plane as the
+    // struck hole's oval is turned: for a quadrupole the same slide, and the higher modes' on it. It is sampled
+    // in time on the main thread and read here from its table at the time the wave left
     vec2 fromCenter = frag - u_center;
     float centerDist = length(fromCenter);
     // A wave of a pair at depth is read where the nearer hole's lens takes the ray, by the share of its bend
@@ -109,8 +119,10 @@ export const WAVES_MAIN = `    // Gravitational wave: the horizon's wobble carri
         vec2 n = fromWave * invDist;
         vec2 t = vec2(-n.y, n.x);
         float strength = u_gravityWaveAmplitude * waveReach(waveDist, u_gravityWaveRadius);
-        // The oval as the wave left, in its tones
-        float across = ${RING_SUM};
+        // The oval as the wave left, in its tones, or the merger's wave from its table
+        float across;
+        if (u_mergerWave_on > 0.0) across = mergerWave((emitted - u_mergerWave_start) / u_mergerWave_step, n, 0.0);
+        else across = ${RING_SUM};
         if (handover > 0.0) across *= smoothstep(-handover, handover, emitted);
         // Reading the scene from further round shows it slid back along the circle
         waveMoved += t * strength * across;

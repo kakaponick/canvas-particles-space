@@ -57,11 +57,12 @@ import flight from './laws/flight.mjs'
 import blast from './laws/blast.mjs'
 import jets from './laws/jets.mjs'
 import ringing from './laws/ringing.mjs'
+import merger from './laws/merger.mjs'
 import kerrMatter from './laws/kerr_matter.mjs'
 import light from './laws/light.mjs'
 import ends from './laws/ends.mjs'
 
-const SUBJECTS = [stars, pair, ringing, rays, kerr, lightFront, measure, sheetMeasure, sheetMatter, mirrors, bodies, heat, field, birth, flight, blast, jets, kerrMatter, light, ends]
+const SUBJECTS = [stars, pair, ringing, merger, rays, kerr, lightFront, measure, sheetMeasure, sheetMatter, mirrors, bodies, heat, field, birth, flight, blast, jets, kerrMatter, light, ends]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
@@ -69,7 +70,7 @@ const MODULES = [
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid',
   'webgl_shaders', 'field_step', 'black_body', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall',
-  'step_laws', 'step_birth'
+  'step_laws', 'step_birth', 'merger_fits', 'merger_ring', 'merger_phases'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'

@@ -13,7 +13,8 @@ const HANDED = /^(?:(?:flat|smooth|centroid)\s+)*(?:in|out|attribute|varying)\s+
 
 const withoutComments = text => text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
 
-// The text with its #ifdef blocks settled, by the names its own #defines give
+// The text with its #ifdef blocks settled, by the names its own #defines give and the version its #version
+// gives (100 with none, as GLSL ES 1.00 has it)
 function settle (text) {
   const defined = new Set()
   // Each open block: whether its lines are kept, and whether one of its branches has been
@@ -34,7 +35,13 @@ function settle (text) {
       const asked = /^(!?)\s*defined\s*\(?\s*(\w+)\s*\)?$/.exec(rest)
       if (asked) return defined.has(asked[2]) !== (asked[1] === '!')
       if (/^[01]$/.test(rest)) return rest === '1'
-      throw new Error(`the cut cannot settle "#${word} ${rest}": it reads #ifdef, #ifndef and #if defined(NAME)`)
+      const versioned = /^__VERSION__\s*(>=|<=|==|!=|>|<)\s*(\d+)$/.exec(rest)
+      if (versioned) {
+        const have = Number.parseInt(version, 10) || 100
+        const want = Number(versioned[2])
+        return { '>=': have >= want, '<=': have <= want, '==': have === want, '!=': have !== want, '>': have > want, '<': have < want }[versioned[1]]
+      }
+      throw new Error(`the cut cannot settle "#${word} ${rest}": it reads #ifdef, #ifndef, #if defined(NAME) and #if __VERSION__ against a number`)
     }
     if (word === 'ifdef' || word === 'ifndef' || word === 'if') {
       const on = kept() && test()

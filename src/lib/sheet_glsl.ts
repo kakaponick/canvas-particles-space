@@ -3,6 +3,7 @@
 // surface (grid_shaders.ts); the field's step, the flows, the photons and Sheet Marks lay things on it;
 // the lattice and the Lensed Grid follow the same well. space_grid.ts sends the numbers (sendSheet)
 
+import { MERGER_GLSL, MERGER_SHEET_ROW } from './merger_ring'
 import { RING_GLSL, RING_TONES } from './ring_modes'
 import { declareRows, type UniformRows } from './uniform_rows'
 
@@ -42,6 +43,9 @@ export const SHEET_ROWS = {
   sheetWave: ['height', 'since', 'handover', ''],
   // The ringing hole's wave: the radius beyond which it weakens, how far it travels a second
   sheetWaveSpread: ['edge', 'speed', '', ''],
+  // The wave of the hole two leave, read from its table (merger_ring.ts) instead of the terms: the seconds of
+  // its first sample from the moment they became one and of a sample, and on, 1 while it is out
+  sheetMerger: ['start', 'step', 'on', ''],
   sheetRing0: SHEET_RING_ROW,
   sheetRingForm0: SHEET_RING_FORM_ROW,
   sheetRing1: SHEET_RING_ROW,
@@ -185,12 +189,15 @@ ${DENT_GLSL}
   }
 
 ${RING_GLSL}
+${MERGER_GLSL}
 
   // How far the sheet's waves lift it at a place of the plane, given from the main hole, along the way
   // the wells go down. The pair's spiral wave is drawn as height: the sheet rises where the wave stretches
-  // space along the line the two stood on as it left, and sinks where it squeezes; the wave of a ringing
-  // hole the same way, in its tones (ring_modes.ts), a struck hole's or the one two leave, its shape as it
-  // left read along the direction from the hole. The composite pass slides the sky by the same waves
+  // space along the line the two stood on as it left, and sinks where it squeezes; the wave of a struck hole
+  // the same way, in its tones (ring_modes.ts), its shape as it left read along the direction from the hole;
+  // the wave of the hole two leave as the strain of its modes, -2 h_tt along the sheet across that direction
+  // (merger_ring.ts), which for a quadrupole in the sheet is its shape there, read from its table. The
+  // composite pass slides the sky by the same waves
   float sheetWave (vec2 fromHole) {
     float depth = 0.0;
     if (u_sheetPairWave_height > 0.0) {
@@ -209,7 +216,9 @@ ${RING_GLSL}
       float handover = u_sheetWave_handover;
       if (emitted > -handover) {
         vec2 n = fromHole / max(r, 0.0001);
-        float along = ${SHEET_RING_SUM};
+        float along;
+        if (u_sheetMerger_on > 0.0) along = mergerWave((emitted - u_sheetMerger_start) / u_sheetMerger_step, n, ${MERGER_SHEET_ROW.toFixed(1)});
+        else along = ${SHEET_RING_SUM};
         if (handover > 0.0) along *= smoothstep(-handover, handover, emitted);
         depth += u_sheetWave_height * sheetReach(r, u_sheetWaveSpread_edge) * along;
       }

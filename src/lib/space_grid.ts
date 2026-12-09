@@ -33,9 +33,11 @@ export const GRID_INSTANCE_COUNT = 2 * (2 * GRID_LINES_PER_SIDE + 1) * GRID_SEGM
 // over the main hole, whose well's bottom is the hole, the y of the picture's centre. Directions and places
 // are in the camera's space (right, down, ahead), in units of the plane
 export const SHEET_POSE_SLOTS = 16
-// The sheet's waves: five slots of four numbers, then the ringing hole's terms (GridSettings.wave)
+// The sheet's waves: five slots of four numbers, then the ringing hole's terms, then the merger's table's first
+// sample and step and whether it is read (GridSettings.wave)
 const SHEET_RING_AT = 20
-const SHEET_WAVE_FLOATS = SHEET_RING_AT + RING_TONES * RING_TERM_FLOATS
+const SHEET_MERGER_AT = SHEET_RING_AT + RING_TONES * RING_TERM_FLOATS
+const SHEET_WAVE_FLOATS = SHEET_MERGER_AT + 4
 
 // Lengths on the plane are its units: CSS pixels seen straight on at the black hole's distance
 export interface GridSettings {
@@ -92,9 +94,10 @@ export interface GridSettings {
   frontGhostColor: SceneColor
   // The share of the sheet behind the holes drawn into the layer the lens reads, the rest over the frame
   lensed: number
-  // The sheet's waves for SHEET_GLSL, five slots of four and the ringing hole's terms (sendSheet): the
-  // ringing hole's wave, how it spreads, the pair's spiral wave, the pair's centre, the merger's front, then
-  // the terms. Heights are already lifted by waveLift; a height of 0 is no wave
+  // The sheet's waves for SHEET_GLSL, five slots of four, the ringing hole's terms and the merger's table's
+  // times (sendSheet): the ringing hole's wave, how it spreads, the pair's spiral wave, the pair's centre, the
+  // merger's front, then the terms, then the table's first sample, its step and whether it is read. Heights
+  // are already lifted by waveLift; a height of 0 is no wave
   wave: Float32Array
   // Particles on Sheet: the share of the slab the ride fades over, the slab's half thickness on the side the
   // well goes down as a multiple of the near side's, the share of the waves the riders go with, and the most
@@ -550,6 +553,11 @@ export interface SheetWaveSource {
   pairFrontSoft: number
   // The ringing hole's terms along the sheet's two directions (ringForms in ring_modes.ts)
   ringSheet: Float32Array
+  // The merger's wave from its table instead of the terms (merger_ring.ts): 1 while it is, and the seconds of
+  // its first sample from the merger and of a sample
+  mergerOn: number
+  mergerStart: number
+  mergerStep: number
 }
 
 /**
@@ -566,8 +574,12 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
     wave[2] = waves.gravityWaveHandover
     wave[4] = Math.max(waves.gravityWaveRadius, 1)
     wave[5] = Math.max(waves.gravityWaveSpeed, 1)
-    // The ringing hole's terms, worked out along the sheet's two directions
+    // The ringing hole's terms, worked out along the sheet's two directions, or the merger's table, whose
+    // rows of the sheet the scene samples along them
     wave.set(waves.ringSheet, SHEET_RING_AT)
+    wave[SHEET_MERGER_AT] = waves.mergerStart
+    wave[SHEET_MERGER_AT + 1] = waves.mergerStep
+    wave[SHEET_MERGER_AT + 2] = waves.mergerOn
   }
   wave[11] = 1
   // The pair's spiral trails the pair on the sheet as it does in its own plane: its arms turn the way the
@@ -623,6 +635,7 @@ export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: Gr
     put(set, u, ring, 'pitch', wave[at], 'fade', wave[at + 1], 'xx.x', wave[at + 2], 'xx.y', wave[at + 3])
     put(set, u, form, 'xy.x', wave[at + 4], 'xy.y', wave[at + 5], 'yy.x', wave[at + 6], 'yy.y', wave[at + 7])
   }
+  put(set, u, 'sheetMerger', 'start', wave[SHEET_MERGER_AT], 'step', wave[SHEET_MERGER_AT + 1], 'on', wave[SHEET_MERGER_AT + 2], '', 0)
   put(set, u, 'sheetPairWave', 'height', wave[8], 'angle', wave[9], 'pitch', wave[10], 'edge', wave[11])
   put(set, u, 'sheetPairAt', 'at.x', wave[12], 'at.y', wave[13], '', wave[14], '', wave[15])
   put(set, u, 'sheetPairFront', 'since', wave[16], 'speed', wave[17], 'soft', wave[18], '', wave[19])

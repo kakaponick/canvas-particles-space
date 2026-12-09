@@ -5,7 +5,7 @@ import { frameOf } from './stand_in.mjs'
 
 export default function ringing ({ law }, m) {
   const { kerrTone, RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
-  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringShape, ringTone, ringWaveForms, shapeForm, strikeRing, turnRing } = m.ring_modes
+  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringShape, ringTone, ringWaveForms, shapeForm, strikeRing } = m.ring_modes
 
   // The fundamental l = 2 modes of a hole of spin a, M omega, as Berti, Cardoso and Starinets (2009) publish
   // them: n1l2m<m>.dat and n1l2mm<-m>.dat of their tables of l = 2 (centra.tecnico.ulisboa.pt/grit,
@@ -40,12 +40,64 @@ export default function ringing ({ law }, m) {
     for (const [source, list] of [['published', PUBLISHED], ['solved', SOLVED]]) {
       for (const [mode, rows] of list) {
         for (const [spin, pitch, fade] of rows) {
-          kerrTone(spin, mode, tone)
+          kerrTone(spin, 2, mode, tone)
           t.within(`m = ${mode}: its pitch M omega at spin ${spin}, ${source}`, tone.pitch, pitch, 1e-7)
           t.within(`m = ${mode}: how fast it fades, M omega's imaginary part, at spin ${spin}, ${source}`, -tone.fade, fade, 1e-7)
         }
       }
     }
+  })
+
+  // The fundamental modes of l = 3, 4 and 5, which a merger's ringing reads (merger_ring.ts), as Berti, Cardoso
+  // and Starinets publish them (n1l<l>m<m>.dat and n1l<l>mm<-m>.dat of l3.tar.gz, l4.tar.gz and l5.tar.gz):
+  // every row of spin 0.3, 0.6, 0.9, 0.95 and 0.99 within 1e-7 of the solver, which leaves out the extremal
+  // rows of m below 0, where they part from Leaver's method run to convergence as at l = 2 (by 4e-7 to 2e-5 at
+  // 0.99), and (5,2) at 0.9 and past, whose fade their table gives 2.3e-7 off a solver that 8 000 terms do not move
+  const PUBLISHED_HIGHER = [
+    [3, 3, [[0.3, 0.6720860938, -0.0912665948], [0.6, 0.7862226687, -0.0863848547], [0.9, 1.0446370930, -0.0654629044], [0.95, 1.1499828840, -0.0533881177], [0.99, 1.3230831160, -0.0294026680]]],
+    [3, 2, [[0.3, 0.6479580761, -0.0915247948], [0.6, 0.7228019691, -0.0872799594], [0.9, 0.8761828189, -0.0689047305], [0.95, 0.9293747380, -0.0582675127], [0.99, 0.9991403542, -0.0371297747]]],
+    [3, 1, [[0.3, 0.6252217513, -0.0917997708], [0.6, 0.6669938340, -0.0884564354], [0.9, 0.7455254794, -0.0757690970], [0.95, 0.7674929706, -0.0698341808], [0.99, 0.7891673831, -0.0618500687]]],
+    [3, 0, [[0.3, 0.6038199676, -0.0920761583], [0.6, 0.6182757462, -0.0896910423], [0.9, 0.6486738425, -0.0825493978], [0.95, 0.6563479672, -0.0800762032], [0.99, 0.6632788704, -0.0774934824]]],
+    [3, -1, [[0.3, 0.5836864831, -0.0923400751], [0.6, 0.5758405696, -0.0907910743], [0.9, 0.5757959252, -0.0872353114], [0.95, 0.5766407887, -0.0862824163]]],
+    [3, -2, [[0.3, 0.5647493640, -0.0925799227], [0.6, 0.5387961177, -0.0916444316], [0.9, 0.5190523175, -0.0899577377], [0.95, 0.5162557011, -0.0895920915]]],
+    [3, -3, [[0.3, 0.5469339888, -0.0927867467], [0.6, 0.5062995447, -0.0922136645], [0.9, 0.4734653251, -0.0912867491], [0.95, 0.4685734705, -0.0911099554]]],
+    [4, 4, [[0.3, 0.9092416540, -0.0928649575], [0.6, 1.0649813800, -0.0879094193], [0.9, 1.4104161200, -0.0661559808], [0.95, 1.5486232690, -0.0537632941], [0.99, 1.7731362940, -0.0294746608]]],
+    [4, 3, [[0.3, 0.8839034153, -0.0930204141], [0.6, 0.9977881029, -0.0885284338], [0.9, 1.2321808550, -0.0684981899], [0.95, 1.3159844620, -0.0568286073], [0.99, 1.4337213070, -0.0332342190]]],
+    [4, 2, [[0.3, 0.8597165337, -0.0931868539], [0.6, 0.9368701174, -0.0893375041], [0.9, 1.0835857810, -0.0733050877], [0.95, 1.1281770530, -0.0648501693], [0.99, 1.1770669800, -0.0511433296]]],
+    [4, 1, [[0.3, 0.8366445478, -0.0933571315], [0.6, 0.8819704503, -0.0902350047], [0.9, 0.9646703084, -0.0790989140], [0.95, 0.9865542754, -0.0743784571], [0.99, 1.0074372220, -0.0686271827]]],
+    [4, 0, [[0.3, 0.8146459136, -0.0935244719], [0.6, 0.8326418054, -0.0911163733], [0.9, 0.8701968417, -0.0841052448], [0.95, 0.8796494269, -0.0817373199], [0.99, 0.8882113117, -0.0792898140]]],
+    [4, -1, [[0.3, 0.7936754778, -0.0936827739], [0.6, 0.7883364079, -0.0918997084], [0.9, 0.7940536541, -0.0877356687], [0.95, 0.7963386952, -0.0865848269]]],
+    [4, -2, [[0.3, 0.7736858236, -0.0938268025], [0.6, 0.7484819011, -0.0925347348], [0.9, 0.7314421982, -0.0901095741], [0.95, 0.7293322119, -0.0895483050]]],
+    [4, -3, [[0.3, 0.7546284404, -0.0939522813], [0.6, 0.7125313093, -0.0929994677], [0.9, 0.6789708546, -0.0915100269], [0.95, 0.6740342200, -0.0912128242]]],
+    [4, -4, [[0.3, 0.7364546979, -0.0940559008], [0.6, 0.6799887606, -0.0932920404], [0.9, 0.6342690980, -0.0921955998], [0.95, 0.6274521506, -0.0919931222]]],
+    [5, 5, [[0.3, 1.1396823530, -0.0936803815], [0.6, 1.3373388480, -0.0887575273], [0.9, 1.7718795950, -0.0666387687], [0.95, 1.9440291930, -0.0540539751], [0.99, 2.2216752010, -0.0295431275]]],
+    [5, 4, [[0.3, 1.1136067550, -0.0937774305], [0.6, 1.2676498960, -0.0891843064], [0.9, 1.5867621350, -0.0682785821], [0.95, 1.7030407850, -0.0560979887], [0.99, 1.8725397720, -0.0316003469]]],
+    [5, 3, [[0.3, 1.0885148530, -0.0938841362], [0.6, 1.2033271770, -0.0897573432], [0.9, 1.4258622060, -0.0716642328], [0.95, 1.4975169340, -0.0615588787]]],
+    [5, 2, [[0.3, 1.0643803890, -0.0939964122], [0.6, 1.1442182140, -0.0904232621]]],
+    [5, 1, [[0.3, 1.0411741710, -0.0941102865], [0.6, 1.0900465880, -0.0911210625], [0.9, 1.1784813620, -0.0809144962], [0.95, 1.2013165000, -0.0768297657], [0.99, 1.2227948270, -0.0720807197]]],
+    [5, 0, [[0.3, 1.0188647920, -0.0942220382], [0.6, 1.0404559710, -0.0917949324], [0.9, 1.0853812700, -0.0848353927], [0.95, 1.0966809710, -0.0825143645], [0.99, 1.1069316880, -0.0801270280]]],
+    [5, -1, [[0.3, 0.9974192936, -0.0943282975], [0.6, 0.9950515270, -0.0924018279], [0.9, 1.0071998320, -0.0878155904], [0.95, 1.0110838590, -0.0865185994], [0.99, 1.0146810310, -0.0852884199]]],
+    [5, -2, [[0.3, 0.9768037572, -0.0944261090], [0.6, 0.9534323917, -0.0929135701], [0.9, 0.9406693311, -0.0899293019], [0.95, 0.9395930414, -0.0892029910], [0.99, 0.9389628257, -0.0885536786]]],
+    [5, -3, [[0.3, 0.9569838284, -0.0945129631], [0.6, 0.9152134681, -0.0933153071], [0.9, 0.8833230696, -0.0913317967], [0.95, 0.8788179191, -0.0909101850]]],
+    [5, -4, [[0.3, 0.9379251562, -0.0945868016], [0.6, 0.8800378307, -0.0936024207], [0.9, 0.8333196221, -0.0921767059], [0.95, 0.8263832781, -0.0919040417]]],
+    [5, -5, [[0.3, 0.9195937569, -0.0946460014], [0.6, 0.8475822409, -0.0937772984], [0.9, 0.7892744089, -0.0925925821], [0.95, 0.7805815764, -0.0923770363]]]
+  ]
+
+  law('A hole of spin a rings in its modes of l = 3, 4 and 5 as Berti, Cardoso and Starinets publish them, every m from -l to l', t => {
+    const tone = { pitch: 0, fade: 0 }
+    let worst = 0
+    let where = ''
+    for (const [l, mode, rows] of PUBLISHED_HIGHER) {
+      for (const [spin, pitch, fade] of rows) {
+        kerrTone(spin, l, mode, tone)
+        const off = Math.max(Math.abs(tone.pitch - pitch) / pitch, Math.abs(-tone.fade - fade) / Math.abs(fade))
+        if (off > worst) {
+          worst = off
+          where = `l = ${l}, m = ${mode} at spin ${spin}`
+        }
+      }
+    }
+    t.below(`the most a pitch or a fade parts from the published one, a share of it (${where}), over ${PUBLISHED_HIGHER.reduce((sum, row) => sum + row[2].length, 0)} rows`, worst, 1e-7)
   })
 
   law('A horizon rings in the l = 2 mode of a hole without spin, omega M = 0.37367 - 0.08896i, its shadow sqrt(27) M wide', t => {
@@ -142,10 +194,10 @@ export default function ringing ({ law }, m) {
     for (const term of [1, 3]) t.below(`the term of m = ${2 - term} of a hole struck along its axis`, norm(along, term), 1e-12)
     t.above('the term of m = 0 there', norm(along, 2), 0.1)
     // Each term's tone is the table's, times what Wobble Pitch and Wobble Length make of a still hole's
-    const still = kerrTone(0, 2, { pitch: 0, fade: 0 })
+    const still = kerrTone(0, 2, 2, { pitch: 0, fade: 0 })
     const tone = { pitch: 0, fade: 0 }
     for (let term = 0; term < RING_TONES; term++) {
-      kerrTone(0.9, 2 - term, tone)
+      kerrTone(0.9, 2, 2 - term, tone)
       t.within(`the pitch of m = ${2 - term} at spin 0.9`, flat.pitch[term], PITCH * tone.pitch / still.pitch, 1e-12)
       t.within('its fade', flat.fade[term], FADE * tone.fade / still.fade, 1e-12)
     }
@@ -197,133 +249,33 @@ export default function ringing ({ law }, m) {
     }
   })
 
-  // The hole two leave: its horizon drawn out along u, at right angles to the axis l the two turned about,
-  // and its spin about k. A frame of three axes turned anyhow in the scene, so no law leans on the scene's own
-  const turned = (tilt, turn, roll) => {
-    const { first, second, normal } = plane(tilt, turn, roll)
-    return v => [0, 1, 2].map(axis => v[0] * first[axis] + v[1] * second[axis] + v[2] * normal[axis])
-  }
-  const FRAMES = [turned(0, 0, 0), turned(1.2, 0.4, 2.1), turned(2.7, -1.9, 0.6)]
-  // The spin axis `angle` from l, leaning toward `toward` (radians round l from u), the line at `along` round l
-  function leftTurning (frame, spin, angle, toward, along = 0.3, pitch = PITCH, fade = FADE) {
-    const l = frame([0, 0, 1])
-    const u = frame([Math.cos(along), Math.sin(along), 0])
-    const k = frame([Math.sin(angle) * Math.cos(along + toward), Math.sin(angle) * Math.sin(along + toward), Math.cos(angle)])
-    const ring = createRing()
-    turnRing(ring, spin, ...k, ...l, ...u, pitch, fade)
-    return { ring, l, u, w: cross(l, u) }
-  }
-  // A term's share of the oval: its tensor's size, the root of the sum of its parts' squares with the parts off
-  // the diagonal counted twice, real and imaginary, against the size of e e (e = u + i w), which is 2
-  const share = (ring, term) => {
-    let sum = 0
-    for (let part = 0; part < 2; part++) {
-      const s = ring.shape.slice(term * 12 + 6 * part, term * 12 + 6 * part + 6)
-      sum += s[0] ** 2 + s[3] ** 2 + s[5] ** 2 + 2 * (s[1] ** 2 + s[2] ** 2 + s[4] ** 2)
-    }
-    return Math.sqrt(sum) / 2
-  }
-  // Wigner's d2_m2 of the angle, m = 2, 1, 0, -1, -2: the part of the m = 2 mode about one axis that turns as
-  // m about another that far from it
-  const wigner = angle => {
-    const c = Math.cos(angle / 2)
-    const s = Math.sin(angle / 2)
-    return [c ** 4, 2 * s * c ** 3, Math.sqrt(6) * s * s * c * c, 2 * s ** 3 * c, s ** 4]
-  }
-  // The oval uu - ww turned on by `turn` radians about l: cos(turn) (uu - ww) + sin(turn) (uw + wu), six parts
-  const turningOval = ({ u, w }, turn) => {
-    const pair = (a, b, c, d) => a * b - c * d
-    const cos = Math.cos(turn)
-    const sin = Math.sin(turn)
-    const at = [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2], [2, 2]]
-    return at.map(([i, j]) => cos * pair(u[i], u[j], w[i], w[j]) + sin * (u[i] * w[j] + w[i] * u[j]))
-  }
-
-  law('The hole two leave rings in the modes about its own spin by Wigner\'s rotation from the axis they turned about: each mode carries d2_m2 of the angle between the two of the turning oval, its square that mode\'s share of the ringing, cos^4 of half the angle for m = 2', t => {
-    for (const degrees of [0, 10, 30, 60, 90, 120, 180]) {
-      const angle = degrees * Math.PI / 180
-      const want = wigner(angle)
-      for (const [at, frame] of FRAMES.entries()) {
-        const { ring } = leftTurning(frame, 0.7, angle, 0.9 + at)
-        let squares = 0
-        for (let term = 0; term < RING_TONES; term++) {
-          const part = share(ring, term)
-          squares += part * part
-          if (at === 0) t.near(`m = ${2 - term} at ${degrees} degrees: its part of the oval, against d2_${2 - term}2 = ${want[term].toFixed(6)}`, part, want[term], 1e-12)
-          else t.near(`the same about frame ${at}`, part, want[term], 1e-12)
-        }
-        t.near(`the shares' sum at ${degrees} degrees, frame ${at}`, squares, 1, 1e-12)
-      }
-    }
-    // The numbers the decision was taken by: m = 2's part of a spin 10, 30 and 60 degrees from the orbit's axis
-    for (const [degrees, part] of [[10, 0.98486], [30, 0.87051], [60, 0.5625]]) {
-      const { ring } = leftTurning(FRAMES[1], 0.7, degrees * Math.PI / 180, 2)
-      t.near(`m = 2's part at ${degrees} degrees, cos^4 of half the angle`, share(ring, 0), part, 1e-5)
-    }
-  })
-
-  law('The hole two leave starts drawn out along the line they met on and turns on as they circled: with no spin as one oval at one tone, however its axis lies; with its spin along their turn in m = 2 alone, against it in m = -2 alone', t => {
-    const shape = new Float64Array(6)
-    for (const frame of FRAMES) {
-      // At the start, uu - ww whatever the spin and its axis: the sum of the five is the oval they left
-      for (const [spin, angle] of [[0.7, 0.4], [0.95, 2.2]]) {
-        const left = leftTurning(frame, spin, angle, 1.3)
-        const start = new Float64Array(6)
-        for (let term = 0; term < RING_TONES; term++) for (let part = 0; part < 6; part++) start[part] += left.ring.shape[term * 12 + part]
-        const want = turningOval(left, 0)
-        t.below(`its shape as it starts at spin ${spin}, its axis ${angle} rad from theirs`, Math.max(...want.map((part, at) => Math.abs(start[at] - part))), 1e-12)
-      }
-      // No spin: the five tones are one, and the oval turns on at it, fading, whatever axis it is split about
-      for (const angle of [0, 0.65, Math.PI / 2, 2.8]) {
-        const left = leftTurning(frame, 0, angle, 0.5)
-        for (const time of [0.05, 0.31, 1.7]) {
-          ringShape(left.ring, time, shape)
-          const want = turningOval(left, PITCH * time).map(part => part * Math.exp(-FADE * time))
-          t.below(`without spin, against the oval turning at its one tone at ${time} s, split ${angle.toFixed(2)} rad from their axis`, Math.max(...want.map((part, at) => Math.abs(shape[at] - part))), 1e-12)
-        }
-      }
-      // Spin along their turn: m = 2 alone, the oval turning on at its tone; against it, m = -2 alone, turning
-      // on the same way in space at that tone
-      const tone = { pitch: 0, fade: 0 }
-      const still = kerrTone(0, 2, { pitch: 0, fade: 0 })
-      for (const [angle, mode] of [[0, 2], [Math.PI, -2]]) {
-        const left = leftTurning(frame, 0.9, angle, 0)
-        kerrTone(0.9, mode, tone)
-        const pitch = PITCH * tone.pitch / still.pitch
-        const fade = FADE * tone.fade / still.fade
-        for (let term = 0; term < RING_TONES; term++) {
-          if (2 - term !== mode) t.below(`spin 0.9 ${mode > 0 ? 'along' : 'against'} their turn: the part m = ${2 - term} carries`, share(left.ring, term), 1e-12)
-        }
-        for (const time of [0.05, 0.31, 1.7]) {
-          ringShape(left.ring, time, shape)
-          const want = turningOval(left, pitch * time).map(part => part * Math.exp(-fade * time))
-          t.below(`spin 0.9 ${mode > 0 ? 'along' : 'against'} their turn: against one oval at the m = ${mode} tone at ${time} s`, Math.max(...want.map((part, at) => Math.abs(shape[at] - part))), 1e-12)
-        }
-      }
-    }
-  })
-
   law('A struck hole\'s oval reaches the composite pass as Wobble Size times its shape on the picture, the bell\'s without spin and its own tones with it', t => {
     // The defaults: a hole 8% of the short side, a 1080p frame, Lone Ring Tilt 0
     const at = 0.4
     const quiet = { fieldEnabled: false, threeD: false, ringing: at, ringdownAmplitude: 0.05 }
-    const still = frameOf(m, { ...quiet, blackHoleSpin: 0 }).composite
+    // The pass reads the horizon's shape as harmonics of the angle round it, the mean, then h_1 to h_5 (re, im),
+    // in 32-bit floats: an oval xx n.x^2 + xy n.x n.y + yy n.y^2 is the mean (xx + yy) / 2 and h_2 = (xx - yy -
+    // i xy) / 2, and no other harmonic
+    const oval = ({ holeOval: h }) => ({ xx: h[0] + h[3], xy: -2 * h[4], yy: h[0] - h[3], rest: Math.max(...[1, 2, 5, 6, 7, 8, 9, 10].map(at => Math.abs(h[at]))) })
+    const still = oval(frameOf(m, { ...quiet, blackHoleSpin: 0 }).composite)
     const timing = getRingdownTiming(0.28, 5.1, 0.08 * 1080, 1080 * 1.15 * Math.hypot(16 / 9, 1) / 2 / 0.8, { frequency: 0, decay: 0 })
     const bell = 0.05 * Math.exp(-at / timing.decay) * Math.sin(2 * Math.PI * timing.frequency * at)
-    t.within('without spin: the oval along the picture\'s right', still.holeOvalXX, bell, 1e-9)
-    t.near('across the two', still.holeOvalXY, 0, 1e-12)
-    t.within('along its down', still.holeOvalYY, -bell, 1e-9)
+    t.within('without spin: the oval along the picture\'s right', still.xx, bell, 1e-6)
+    t.near('across the two', still.xy, 0, 1e-9)
+    t.within('along its down', still.yy, -bell, 1e-6)
+    t.below('a struck hole draws no harmonic but the oval\'s', still.rest, 1e-12)
     // A hole spinning at 0.9 about an axis in the picture's plane rings off the bell
-    const spun = frameOf(m, { ...quiet, blackHoleSpin: 0.9, spinTilt: 90, spinAxis: 0 }).composite
-    t.above('with Spin 0.9 its oval parts from the bell\'s by, as a share of the bell', Math.abs(spun.holeOvalXX - bell) / Math.abs(bell), 0.05)
+    const spun = oval(frameOf(m, { ...quiet, blackHoleSpin: 0.9, spinTilt: 90, spinAxis: 0 }).composite)
+    t.above('with Spin 0.9 its oval parts from the bell\'s by, as a share of the bell', Math.abs(spun.xx - bell) / Math.abs(bell), 0.05)
     // Its own shape, split about its axis, the picture's up (Spin Tilt 90, Spin Axis 0), read along the picture's
     // right and down
     const ring = struck(0.9, [0, -1, 0], { first: [1, 0, 0], second: [0, 1, 0] }, 2 * Math.PI * timing.frequency, 1 / timing.decay)
     const shape = ringShape(ring, at, new Float64Array(6))
     const form = [0, 0, 0]
     shapeForm(shape, 1, 0, 0, 0, 1, 0, form, 0)
-    t.within('with Spin 0.9 along the picture\'s right: the oval along its right, as its tones give it', spun.holeOvalXX, 0.05 * form[0], 1e-6)
-    t.near('across the two', spun.holeOvalXY, 0.05 * form[1], 1e-9)
-    t.within('along its down', spun.holeOvalYY, 0.05 * form[2], 1e-6)
+    t.within('with Spin 0.9 along the picture\'s right: the oval along its right, as its tones give it', spun.xx, 0.05 * form[0], 1e-6)
+    t.near('across the two', spun.xy, 0.05 * form[1], 1e-8)
+    t.within('along its down', spun.yy, 0.05 * form[2], 1e-6)
+    t.below('with spin, no harmonic but the oval\'s', spun.rest, 1e-12)
   })
 }

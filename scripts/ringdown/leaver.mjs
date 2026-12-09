@@ -23,15 +23,27 @@ const re = x => [x, 0]
 /**
  * The continued fraction beta_0 - alpha_0 gamma_1 / (beta_1 - alpha_1 gamma_2 / (beta_2 - ...)) of a three-term
  * recurrence, its terms given as functions of n, cut after `terms`: zero at the recurrence's minimal solution.
+ * Its `inversion`-th inversion (Leaver 1985, eq. 14), beta_N - alpha_{N-1} gamma_N / (beta_{N-1} - ... alpha_0
+ * gamma_1 / beta_0) - alpha_N gamma_{N+1} / (beta_{N+1} - ...), has the same roots, the N-th of them the one Newton's
+ * method finds steadily: the N-th eigenvalue above the lowest.
  */
-function fraction (alpha, beta, gamma, terms) {
+function fraction (alpha, beta, gamma, terms, inversion = 0) {
   let tail = beta(terms)
-  for (let n = terms - 1; n >= 0; n--) tail = sub(beta(n), div(mul(alpha(n), gamma(n + 1)), tail))
-  return tail
+  for (let n = terms - 1; n > inversion; n--) tail = sub(beta(n), div(mul(alpha(n), gamma(n + 1)), tail))
+  if (inversion === 0) return sub(beta(0), div(mul(alpha(0), gamma(1)), tail))
+  // The part above N, alpha_N gamma_{N+1} / (beta_{N+1} - ...), and the finite part below it, from beta_0 up
+  const above = div(mul(alpha(inversion), gamma(inversion + 1)), tail)
+  let below = beta(0)
+  for (let n = 1; n <= inversion; n++) below = sub(beta(n), div(mul(alpha(n - 1), gamma(n)), below))
+  return sub(below, above)
 }
 
-/** The angular fraction of Leaver's eq. 21: zero when A is the separation constant of spin weight s, m and c = a omega. */
-function angular (A, c, s, m, terms) {
+/**
+ * The angular fraction of Leaver's eq. 21: zero when A is the separation constant of spin weight s, m and c = a
+ * omega. Harmonic l is the (l - l_min)-th eigenvalue above the lowest, l_min = max(|m|, |s|), and is found steadily
+ * on that inversion of the fraction.
+ */
+function angular (A, c, s, m, terms, inversion = 0) {
   const k1 = Math.abs(m - s) / 2
   const k2 = Math.abs(m + s) / 2
   const k = k1 + k2
@@ -40,7 +52,7 @@ function angular (A, c, s, m, terms) {
   const fixed = sub(sub(re(k * (k + 1)), scale(c, 2 * (2 * k1 + s + 1))), add(add(mul(c, c), re(s * (s + 1))), A))
   const beta = n => add(sub(re(n * (n - 1) + 2 * n * (k + 1)), scale(c, 4 * n)), fixed)
   const gamma = n => scale(c, 2 * (n + k + s))
-  return fraction(alpha, beta, gamma, terms)
+  return fraction(alpha, beta, gamma, terms, inversion)
 }
 
 /** The radial fraction of Leaver's eq. 25 and 26, in his units (2M = 1): zero at a quasinormal frequency w. */
@@ -80,7 +92,9 @@ function newton (f, start, tolerance = 1e-13, steps = 60) {
  * the same), from a guess; the fraction's terms grow with |c|.
  */
 export function separation (c, s, l, m, guess, terms = 60) {
-  return newton(A => angular(A, c, s, m, terms), guess ?? re(l * (l + 1) - s * (s + 1)))
+  const inversion = l - Math.max(Math.abs(m), Math.abs(s))
+  // To 1e-12 of A: past three inversions the fraction's own rounding keeps a step near 1e-13 of A
+  return newton(A => angular(A, c, s, m, terms, inversion), guess ?? re(l * (l + 1) - s * (s + 1)), 1e-12)
 }
 
 /**
@@ -101,15 +115,26 @@ export function kerrMode (spin, l, m, guess, terms = 4000) {
   return { omega: scale(w, 0.5), A }
 }
 
+// The fundamental mode of a hole without spin for each l, M omega, from which a spin's modes are followed up:
+// Leaver's values (1985, Table 1; Berti, Cardoso and Starinets' n1l<l>m0.dat at a = 0) to seven digits, which
+// Newton's method then solves to the fraction's own precision
+const STILL_MODES = {
+  2: [0.3736717, -0.0889623],
+  3: [0.5994433, -0.0927030],
+  4: [0.8091783, -0.0941640],
+  5: [1.0122953, -0.0948705]
+}
+
 /**
- * The fundamental l = 2 mode of the given m at each spin of `spins`, which rise from 0, each started from the
- * modes before it: Schwarzschild's at spin 0 (Leaver's 0.3736717 - 0.0889623 i, A = 4), then the line through
+ * The fundamental mode of harmonic l and the given m at each spin of `spins`, which rise from 0, each started
+ * from the modes before it: Schwarzschild's at spin 0 (STILL_MODES, A = l (l + 1) - 2), then the line through
  * the last two carried on to the next spin, which keeps Newton's method on this mode where the spin's step is long.
  */
-export function kerrModes (spins, m = 2, terms = 4000) {
-  const l = 2
+export function kerrModes (spins, l = 2, m = 2, terms = 4000) {
+  const still = STILL_MODES[l]
+  if (!still) throw new Error(`No mode of a hole without spin is known here for l = ${l}`)
   const out = []
-  let guess = { omega: [0.3736717, -0.0889623], A: [l * (l + 1) - 2, 0] }
+  let guess = { omega: still, A: [l * (l + 1) - 2, 0] }
   for (let i = 0; i < spins.length; i++) {
     const spin = spins[i]
     if (i > 0 && !(spin > spins[i - 1])) throw new Error('The spins of kerrModes rise')

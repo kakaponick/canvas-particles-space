@@ -1658,3 +1658,61 @@ lab film beside them. A turn is the time from the turn to the picture on the sta
 node tail_lab.mjs <worktree> '[{"port":5200,"film":"three_d","second":20,"look":[5,2,1],"turns":9,"dragSeconds":3,"check":true}, {"port":5203, ...}]'
 ```
 (a scratch driver of `films/_lab_tail.htm` on two dev servers, `node scripts/screen.mjs dev` in each worktree; not kept)
+
+## A merger rings as SEOBNRv5HM rings (2026-12-09)
+
+The hole two leave rings in SEOBNRv5HM's seven modes about its spin (`merger_ring.ts`). The composite's wave
+block and the sheet read its wave from a table of 512 samples on a texture unit of its own (`mergerWave`:
+four samples of three texels each, joined by a cubic, and eleven harmonics of the angle summed along the
+direction), where master's merger summed five `ringTone` terms a pixel; the horizon's outline is its mean and
+five harmonics, where master's was one quadratic form. A struck hole's terms are as they were, and nothing of
+the table is read while no merger's wave is out. The card was the integrated one (AMD Radeon, ANGLE on
+D3D11), whose clock answers no query, so the composite and the sheet alone were timed by reading back, eight
+draws after one, at 1920×1080, master (`9e65cf1`) and this build named three times each in one turn, in the
+last row's merger: two equal holes one from the start (Distance 0), Orbit Speed 0.05, Waves 13, Wobble Size
+0.1, Sheet 0.6, both spinning 0.8 in the plane they circle, no field, in 3D, timed 6 to 11 s after it with
+its wave out over the whole frame. Microseconds a frame, master's three runs → this build's:
+
+| Scene | The composite | The sheet |
+|---|---|---|
+| A merger ringing, 6 to 11 s after it | 6 598, 6 501, 6 557 → 6 642, 6 572, 6 663 | 689, 749, 693 → 689, 784, 706 |
+| The defaults | 2 657, 2 654, 2 657 → 2 233, 2 667, 2 647 | (off) |
+
+- **The composite while a merger rings**: a median of 6 642 µs against 6 557, 1.013 of master's, 85 µs a
+  frame at 1080p for the table's twelve reads and the cubic a pixel in place of five tones; this build's
+  runs lie 1.002 to 1.016 of master's median, master's own 0.991 to 1.006.
+- **The sheet**: a median of 706 µs against 693, 1.018 of master's, within its runs' spread (master's own
+  0.994 to 1.081 of its median).
+- **The defaults**, where nothing rings: 0.996 of master's by the medians (the one run of 2 233 µs the
+  fastest of all six).
+
+The main thread is not the card's, and `bench.mjs page` read it as noise on this machine (0.42 to 7.71 ms a
+frame for master in three runs of the same scene), so `advance` itself was timed in Node 24 on the laws'
+stand-in for the context (`sceneOf` of `scripts/laws/stand_in.mjs`), master's tree and this one in turn, the
+median of seven rounds after the merger (300 frames a round; 20 at Pair Speed 1, whose wave is out for some
+4.7 s), the same merger. Microseconds a frame:
+
+| Scene | master | This build |
+|---|---|---|
+| 3D, the camera swaying (Hand Float 0.3), Pair Speed 0.05, the wave out | 175, 201 | 321, 355 |
+| 3D, the camera swaying, Pair Speed 1, the wave out | 279, 264, 279 | 565, 567, 572 |
+| 3D off, the camera still, Pair Speed 0.05, the wave out | 95, 97 | 193, 181 |
+| Before the sky's rows were laid over the frame's window, 3D, Pair Speed 0.05 | 177, 448 | 876, 1 065 |
+
+- **What a frame lays**: the sky's rows of the table follow the camera, whose sway in 3D moves them every
+  frame, and they are laid over the samples the frame's sky can read alone (`layMergerRows`), 0.96 µs a
+  sample: some 11 at Pair Speed 0.05, 137 at 1, the whole table (0.49 ms) from about 4 up; laid whole every
+  frame they cost 0.6 ms. The sheet's rows are laid once a merger. Every frame after a merger the horizon's
+  shape takes 36 µs (`mergerShape`) and the ring's light 19 µs (`mergerShapeAlong` twice); building the hole
+  takes 2.8 ms once a merger (`fitMerger`, `buildMergerRing`).
+- **The repair if a fast pair ever costs a frame** (Pair Speed 4 and up, where the window is the whole table
+  and a swaying camera lays 0.49 ms a frame): fold on the card. The strain's modes about the spin go up once a
+  merger as a table of their own (512 samples of 32 complex modes), and a pass of 512 × 3 texels writes the
+  sky's rows from them and the plane's 276 weights, handed as uniforms whenever the camera turns: the main
+  thread then lays the weights alone, some 20 µs, and the card's pass is microseconds. It costs a program, a
+  32-bit float target and a draw in a frame the camera moved.
+
+```
+node scripts/bench.mjs passes <9e65cf1> <this> <9e65cf1> <this> <9e65cf1> <this> --readback 8 --readback-passes composite,sheet --set '{"companionSize":1,"companionDistance":0,"companionSpeed":0.05,"companionWaves":13,"ringdownAmplitude":0.1,"gridSheet":0.6,"blackHoleSpin":0.8,"spinTilt":90,"companionOwnSpin":0.8,"companionSpinTilt":90,"companionPrecession":0,"fieldEnabled":false}' --set '{}'
+node scripts/bench.mjs page <9e65cf1> <this> --runs 3 --set '<the same merger, "threeD":true>'
+```

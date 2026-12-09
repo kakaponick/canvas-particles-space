@@ -2,8 +2,8 @@
 
 The particles, the stars, the pair and the bodies. What is real already: the Schwarzschild geodesic's
 term (`wellPull`, and the stars' pull), the far camera's clock (`ownClock`), Peters' law, the merged
-hole's spin and tone. A package that changes the step's work a frame owes `bench.mjs passes` before and
-after and its row in `docs/frame_cost.md`.
+hole's spin and its ringing. A package that changes the step's work a frame owes `bench.mjs passes`
+before and after and its row in `docs/frame_cost.md`.
 
 ### E4. Viscosity carries angular momentum
 
@@ -111,29 +111,42 @@ things. One is the gas's heat and its field's share to the jets' escape test: th
 −0.94. What stays without them, and why, is told under "Left as it is, with the reason" in
 docs/physics_plan.md. The yes over the test in `jetHolds` (`step_jet.ts`) stands.
 
-### E12. The merger rings in its overtones too
+### E12. A merger rings as SEOBNRv5HM rings
 
-Sources: numerical-relativity fits of a merger's ringdown, overtones from the strain's peak (Giesler et
-al. 2019; Cheung et al. 2023; London, Shoemaker and Healy 2014: read each fit in its paper before using
-it); the ringing of 09.12.2026 (`ring_modes.ts`, `mergeSpins` in `companion.ts`).
+Sources: SEOBNRv5HM (Pompili et al. 2023, arXiv:2303.18039): its merger-ringdown (eqs. 50-64) and its fits
+(Appendices C and D) as pyseobnr 0.3.7 evaluates them, and each mode's phase at the peak from the model's own
+runs; the tones of l = 2 to 5 by Leaver's method, held to Berti, Cardoso and Starinets' tables; Berti and
+Klein's mixing (2014); the merged spin of 09.12.2026 (`mergeSpins`, Hofmann, Barausse and Rezzolla 2016).
 
-- **Now.** The hole two leave rings in its five fundamental l = 2 modes about its spin, the turning oval it
-  drew out split among them by the rotation from the orbit's axis to the spin's (`turnRing` in
-  `ring_modes.ts`), each at the tone Leaver's method gives for the spin Hofmann, Barausse and Rezzolla give
-  it; with the spin along the orbit's axis that is m = 2 alone. Near the strain's
-  peak the overtones carry much of a merger's ringing: round a hole without spin n = 1 of l = m = 2 fades
-  by e in 3.65 M and n = 2 in 2.09 M, against the fundamental's 11.24 M. A lone struck hole keeps its
-  fundamental by a yes of 09.12.2026 (the scene has no model of a strike to weigh them; its three facts
-  are over `strikeRing`); a merger has such a model, numerical relativity's.
-- **Law.** Each overtone's amplitude and phase against the fundamental's at the peak, as functions of the
-  mass ratio and the spins, from the fits, and its tone from Leaver's method.
-- **Target.** The overtones' tones, n = 1 and 2 of l = m = 2 by spin, solved by `scripts/ringdown/leaver.mjs`
-  into the table beside the fundamentals; the merger's oval and its wave rung by the fundamental and the
-  overtones with the fits' amplitudes from the moment the two become one, as terms of the kind a struck hole
-  rings in.
-- **Done when.** A law of A2: the overtones' tones are Berti, Cardoso and Starinets' (n2l2m2.dat,
-  n3l2m2.dat) to 1e-7 where their tables hold; the merger's oval at the merger and one fade time of n = 1
-  later is the fits' sum within 2% for two equal holes without spin.
+- **Now.** The hole two leave rings in the model's seven modes, (2,2), (2,1), (3,3), (3,2), (4,4), (4,3) and
+  (5,5), and their mirrors (`merger_ring.ts`, from `merger_fits.ts`): each from its amplitude, rate and
+  frequency at the peak and the phase the model's inspiral leaves it there, carried about the remnant's spin
+  by Wigner's rotation and ending in the fundamental tone of its l and m' about that spin. Its shape (the
+  electric modes) and its wave (every mode) are one tensor a mode: the composite reads the horizon as its
+  mean and five harmonics round the picture, and the wave from a table of 512 samples on a texture unit of
+  its own, which the sky and the sheet read at the time it left. At the peak it is Merger Oval times the
+  pair's strain against two equal holes' without spin, and it fades as the model's does, so the late ringing
+  stands at nature's level against the peak, where it stood 2.5 times too high. The phases at the peak come
+  from a table pyseobnr ran over q 1 to 99 and spins of -0.99 to 0.99 (`merger_phases.ts`, read by the
+  cubic); past its ends the last point is held, where at spins near 1 the phases still turn by up to 1.7 rad
+  between q 50 and 99 and move the strain at the peak by up to 0.56 of (2,2)'s. Its 300 check points ran q 1
+  to 30 alone. A lone struck hole keeps its l = 2 fundamentals (the yes over `strikeRing`), and the modes
+  outside the seven are left out by a yes of 09.12.2026 over `merger_ring.ts`.
+- **Law.** The model's own: each mode's phase at the peak as pyseobnr's run gives it, over the scene's range,
+  q to 1100 (Size's reach) and spins to Thorne's 0.998.
+- **Target.** The table run again, as one command once the operator says yes to its pod (CLAUDE.md,
+  "Working here"; `--dry` and `--rehearse` first): `withsecret RUN_POD -- node <runpod-rent>/pod_job.mjs
+  scripts/ringdown/v5_job.sh <out> --files scripts/ringdown/v5_attach.py --budget 0.20 --rate-cap 0.30
+  --prefix e12-phases`, pod_job.mjs being the runpod-rent skill's runner, then `node
+  scripts/ringdown/v5_table.mjs <out>/v5hm_attach.json`. The script (sha256 of its text as git keeps it
+  begins 086348f7bf138d81) runs pyseobnr 0.3.7 over 23 q from 1 to 1100, denser from 30 to 99, and 19 spins
+  from -0.998 to 0.998, 8 303 points, with 300 check points drawn evenly over the same range in ln q and the
+  spins; some 10 to 40 minutes, at most $0.20. Past q 100 the model runs where its authors' checks do not
+  (pyseobnr's sanity checks run to q 100 and spin 0.998), which the table's header then says.
+- **Done when.** The waiting law of `scripts/laws/merger.mjs` (the table's reach against the scene's, and a
+  check point in every step of its grid) holds and is entered as a law, and the phase law holds at the new
+  check points: each mode's phase leaves at most 0.022 of (2,2)'s strain at the peak, and the ringing from the
+  peak to 50 M after is the model's within 0.006 of (2,2)'s peak, mode by mode.
 
 ### E13. A bound field's newborn stand where their fall puts them
 

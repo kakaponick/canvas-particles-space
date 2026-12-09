@@ -162,6 +162,12 @@ its date, by whoever receives it.
 - 09.12.2026, taken as recommended under the operator's standing word: the check of E13b to E13h. Each
   package checks its own case in the census's four runs with the cases after it off, where the first frame
   comes in seconds; with every case on, the four runs reach a first frame in seconds only once E13h is in.
+- 09.12.2026: E12 widened, as recommended: a merger rings as SEOBNRv5HM's merger-ringdown, in its seven
+  modes about the remnant's spin, in place of the overtones of l = m = 2. Landed in part: what is left is the
+  table of each mode's phase at the peak over the scene's whole range, a pod run of pyseobnr. The operator,
+  the same day: not now; it runs once development has moved to another machine, and it is no yes to the
+  simplification, so the table's edge stands as a finding with its waiting law. The modes outside the seven
+  are left out by a yes of the same day over `merger_ring.ts`.
 
 ## Order
 
@@ -197,7 +203,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E8 | The pair loses what it radiates | | `companion.ts` |
 | E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
-| E12 | The merger rings in its overtones too | | `companion.ts`, `ring_modes.ts`, `scripts/ringdown/` |
+| E12 | A merger rings as SEOBNRv5HM rings: the rest, the phases over the whole range | the operator's yes for its pod, once development has moved to another machine | `scripts/ringdown/v5_attach.py`, `merger_phases.ts`, `merger_fits.ts` |
 | E13b | The second hole: a past of its own | | `particle_simulation.ts`, `newborn_fall.ts` |
 | E13c | Matter in orbit: a past of its own | E13b | `particle_simulation.ts`, `newborn_fall.ts` |
 | E13d | The sheet: a past of its own | E13c | `particle_simulation.ts`, `newborn_fall.ts` |

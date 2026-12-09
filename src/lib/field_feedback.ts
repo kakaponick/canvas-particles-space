@@ -273,6 +273,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.uniform1i(uniform('u_gasMeans'), TEXTURE_UNITS.gasMeans)
     gl.uniform1i(uniform('u_jetField'), TEXTURE_UNITS.jetField)
     gl.uniform1i(uniform('u_jetEnergy'), TEXTURE_UNITS.jetEnergy)
+    gl.uniform1i(uniform('u_mergerTable'), TEXTURE_UNITS.mergerTable)
     return {
       program,
       uniforms: {
@@ -293,6 +294,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         sheetWell2: uniform('u_sheetWell2'),
         sheetWave: uniform('u_sheetWave'),
         sheetWaveSpread: uniform('u_sheetWaveSpread'),
+        sheetMerger: uniform('u_sheetMerger'),
         sheetRing0: uniform('u_sheetRing0'),
         sheetRingForm0: uniform('u_sheetRingForm0'),
         sheetRing1: uniform('u_sheetRing1'),

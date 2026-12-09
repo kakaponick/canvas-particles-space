@@ -81,6 +81,26 @@ export function mirrorRows (m) {
   const { tickAt, tickTime, setClock, createPhotonClock, photonCore, LONGEST_RUN } = m.photons
   const { mediumRadius } = m.light_front
   const { ringTone } = m.ring_modes
+  const { mergerSum } = m.merger_ring
+  // Four samples of the merger's table, eleven harmonics each, by name: as the GLSL's texels hold them, three
+  // to a sample with the last one's fourth float 0, and as mergerSum takes them, 44 in turn
+  const mergerName = (sample, part) => `h${sample}_${part}`
+  const mergerTexels = [0, 1, 2, 3].map(sample => [0, 4, 8].map(first =>
+    `vec4(${[0, 1, 2, 3].map(part => (first + part < 11 ? mergerName(sample, first + part) : '0.0')).join(', ')})`).join(', ')).join(', ')
+  const mergerSamples = input => Array.from({ length: 44 }, (_, at) => input[mergerName(Math.floor(at / 11), at % 11)])
+  // Samples to read: the unit oval's quadrupole turning 0.4 radians a sample, and every harmonic at once, of
+  // sizes from 0.01 to 2 and signs of their own
+  const mergerCases = [0, 1].map(kind => {
+    const samples = {}
+    for (let sample = 0; sample < 4; sample++) {
+      for (let part = 0; part < 11; part++) {
+        samples[mergerName(sample, part)] = kind === 0
+          ? (part === 3 ? Math.cos(0.4 * sample) : part === 4 ? Math.sin(0.4 * sample) : 0) * 2 * Math.sqrt(Math.PI / 5)
+          : Math.sin(1.7 * part + 2.3 * sample + 0.4) * (0.01 + ((part * 7 + sample * 3) % 5) / 2)
+      }
+    }
+    return samples
+  })
   // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as half floats
   let rayTableMade = null
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { half: true }))
@@ -408,15 +428,27 @@ export function mirrorRows (m) {
         ])
       ],
       // The default scene's tone (1.3 wobbles a second, fading by e in 0.7 s) and the fastest the frame rate
-      // allows (30 a second, 188 radians), each a little before it began (a merger's wave, which takes over
-      // from the pair's before the moment they met), soon after the strike, a few wobbles on and half a minute
-      // on, on a shape along one direction, across two and out of both, in five directions
+      // allows (30 a second, 188 radians), each a little before it began, soon after the strike, a few wobbles
+      // on and half a minute on, on a shape along one direction, across two and out of both, in five directions
       inputs: [[8.17, 1.43], [188, 0.05]].flatMap(([pitch, fade]) => [-0.04, 0.03, 1.7, 30].flatMap(t =>
         [[1, 0, 0, 0, -1, 0], [0.3, -0.8, 1.6, 0.2, -0.5, 0.9], [-0.04, 0.07, 0.01, -0.12, 0.09, 0.03]].flatMap(([xxRe, xxIm, xyRe, xyIm, yyRe, yyIm]) =>
           [0, 0.7, 1.9, 3.5, 5.6].map(angle => ({ pitch, fade, xxRe, xxIm, xyRe, xyIm, yyRe, yyIm, angle, t }))))),
       // Forms of order 1: a card's single floats hold the phase, up to 5 600 radians here, to some 3e-4 of a
       // radian, and the tone to as much of its size
       tolerance: 0.001
+    },
+    {
+      name: 'mergerSum',
+      law: 'the wave of the hole two leave between four samples of its table: their eleven harmonics of the angle round it joined by Catmull-Rom\'s cubic at a share of the way between the middle two, read along a direction of the plane',
+      sides: [
+        glsl('composite', 'mergerSum', { gives: [`mergerSum(${mergerTexels}, f, vec2(cos(angle), sin(angle)))`] }),
+        ts('merger_ring.ts', 'mergerSum', input => [mergerSum(mergerSamples(input), input.f, Math.cos(input.angle), Math.sin(input.angle))])
+      ],
+      // On the middle two samples, a quarter, half and nearly all the way between them, in five directions
+      inputs: mergerCases.flatMap(samples => [0, 0.25, 0.5, 0.999].flatMap(f => [0, 0.7, 1.9, 3.5, 5.6].map(angle => ({ ...samples, f, angle })))),
+      // Some forty numbers of order 1 summed in single floats part by a few millionths; a weight of the cubic
+      // changed by a hundredth moves the sum by as much as 0.01
+      tolerance: 0.0001
     },
     {
       name: 'flightKick',

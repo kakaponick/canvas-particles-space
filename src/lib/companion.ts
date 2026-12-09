@@ -10,8 +10,8 @@
 // On the way in the pair sends out gravitational waves: a two-armed spiral that turns with it and
 // strengthens as it tightens, the pattern a binary radiates in the plane of its orbit. The wave is
 // strongest as the two become one, and from then on it is the ringing of the hole they leave: a spinning
-// one, which rings higher and longer than a hole without spin, the oval they drew out turning on the way
-// they circled, split into the modes about its own spin (turnRing in ring_modes.ts).
+// one, which rings higher and longer than a hole without spin, as SEOBNRv5HM's merger-ringdown rings, its
+// modes about the orbit's axis carried about its own spin (merger_ring.ts).
 import { kerrTone } from './ringdown'
 import { LIGHT_SPEED, SHADOW_RADII, THORNE_SPIN } from './units'
 
@@ -47,7 +47,7 @@ const SPIN_SLANT = 0.024
 // about its spin (ringdown.ts), and of a hole of its size without spin, which the scene's ringdown is
 // measured against
 const tone = { pitch: 0, fade: 0 }
-const STILL = kerrTone(0, 2, { pitch: 0, fade: 0 })
+const STILL = kerrTone(0, 2, 2, { pitch: 0, fade: 0 })
 
 // Everything here is in radii of the main black hole before it grows, and relative to the pair's centre,
 // along the two directions of the plane the pair circles in (pairPlane in scene.ts sets it in the scene)
@@ -212,8 +212,8 @@ function slanted (cos: number) {
  * along its own axis, `orbitShare` (Merger Spin) times what nature leaves. Its size is theirs with the spins
  * read at their effective angles, held to Thorne's 0.998; it points the way the two add up. Sets
  * `pair.spin`, its axis, and the tone of the mode that carries the most of its ringing: m = 2 about its spin
- * where it spins the way the pair turned, -2 where it spins against it. It rings in all five (turnRing in
- * ring_modes.ts), the more in the others the more its spin leans from the pair's axis.
+ * where it spins the way the pair turned, -2 where it spins against it. It rings in every mode of l = 2 to 5
+ * about its spin (merger_ring.ts), the more in the others the more its spin leans from the pair's axis.
  */
 export function mergeSpins (
   pair: Pair, size: number, orbitShare: number, mainX: number, mainY: number, mainZ: number,
@@ -251,7 +251,7 @@ export function mergeSpins (
   pair.spinX = length > 0 ? x / length : normalX
   pair.spinY = length > 0 ? y / length : normalY
   pair.spinZ = length > 0 ? z / length : normalZ
-  kerrTone(pair.spin, x * normalX + y * normalY + z * normalZ < 0 ? -2 : 2, tone)
+  kerrTone(pair.spin, 2, x * normalX + y * normalY + z * normalZ < 0 ? -2 : 2, tone)
   pair.ringPitch = tone.pitch / STILL.pitch
   pair.ringLength = STILL.fade / tone.fade
 }

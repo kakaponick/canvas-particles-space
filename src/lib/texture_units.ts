@@ -69,7 +69,10 @@ export const TEXTURE_UNITS = {
   // The light a frame's strokes lay, behind the holes and in front of them, cleared for each frame, which the
   // fade adds into the trails (particle_renderer.ts)
   fresh: 26,
-  freshFront: 27
+  freshFront: 27,
+  // The wave of the hole two leave as it left, sampled in time on the sky's plane and the sheet's
+  // (merger_ring.ts), which the composite reads and every program that reads the sheet's waves (SHEET_GLSL)
+  mergerTable: 28
 } as const
 
 export type TextureUnit = keyof typeof TEXTURE_UNITS

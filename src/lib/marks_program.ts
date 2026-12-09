@@ -263,6 +263,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   gl.activeTexture(gl.TEXTURE0)
   gl.useProgram(program)
   gl.uniform1i(gl.getUniformLocation(program, 'u_points'), TEXTURE_UNITS.marks)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
   // The table's version on the card (NaN: nothing yet)
   let uploaded = NaN
 

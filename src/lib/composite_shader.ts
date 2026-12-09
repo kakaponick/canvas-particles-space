@@ -342,9 +342,10 @@ ${WAVES_GLSL}
     vec2 offset = frag + companionShift * u_pairDepth_throughSecond - u_hole;
     float dist = length(offset);
     // A ringing horizon is an oval: longer along one axis by the share it is shorter along the other, so
-    // it keeps its area, as a quadrupole does. Its outline seen from any side is, to first order, 1 + n.Q.n
-    // for n the direction on the picture and Q the horizon's shape as the camera sees it (the struck hole's
-    // tones and the merger's oval, worked out on the main thread: xx n.x^2 + xy n.x n.y + yy n.y^2). First
+    // it keeps its area, as a quadrupole does, and the hole two leave has the higher modes' shapes on it too.
+    // Its outline seen from any side is, to first order, 1 + S(n) for n the direction on the picture and S
+    // the horizon's shape as the camera sees it (the struck hole's tones and the merger's modes, worked out on
+    // the main thread as harmonics of the angle: mean + sum_k Re(h_k (n.x + i n.y)^k), to k = 5). First
     // order holds to 1% of the radius while the squash is within 0.1 of it (Wobble Size's top).
     // The shadow, the lens and the photon ring all measure their distance in that oval, so they wobble
     // together: a simplification, taken on 09.12.2026 by the operator's standing word (CLAUDE.md, "Working
@@ -361,7 +362,13 @@ ${WAVES_GLSL}
     // and the mode (days of work), and one read of it a pixel while the hole rings
     if (u_holeOval_on > 0.0) {
       vec2 n = offset / max(dist, 0.0001);
-      dist /= 1.0 + u_holeOval_xx * n.x * n.x + u_holeOval_xy * n.x * n.y + u_holeOval_yy * n.y * n.y;
+      vec2 n2 = vec2(n.x * n.x - n.y * n.y, 2.0 * n.x * n.y);
+      vec2 n3 = vec2(n2.x * n.x - n2.y * n.y, n2.x * n.y + n2.y * n.x);
+      vec2 n4 = vec2(n3.x * n.x - n3.y * n.y, n3.x * n.y + n3.y * n.x);
+      vec2 n5 = vec2(n4.x * n.x - n4.y * n.y, n4.x * n.y + n4.y * n.x);
+      float shape = u_holeOval_mean + dot(u_holeOval_one, vec2(n.x, -n.y)) + dot(u_holeOvalTwo_two, vec2(n2.x, -n2.y))
+        + dot(u_holeOvalTwo_three, vec2(n3.x, -n3.y)) + dot(u_holeOvalFour_four, vec2(n4.x, -n4.y)) + dot(u_holeOvalFour_five, vec2(n5.x, -n5.y));
+      dist /= 1.0 + shape;
     }
     // A spinning hole's shadow is not round: its edge in this direction, from the outline the main thread
     // worked out (kerr_shadow.ts), turned with the axis. The shadow, the photon ring and the traced lens's

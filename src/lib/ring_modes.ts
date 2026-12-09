@@ -8,11 +8,9 @@
 // two tones of its m against twice a still hole's. Without spin the five tones are one, and the oval swings
 // along P, e^{-g t} sin(w t), as it always has.
 //
-// The hole two leave as they become one rings in the same five (turnRing): it starts drawn out along the line
-// the two stood on and turning the way they circled, the m = 2 mode about the orbit's axis, and that oval is
-// split into the modes about the hole's own spin by the rotation from the one axis to the other (Wigner's),
-// each part ringing on in its own tone. Its spin leans from the orbit's axis as far as the holes' own spins
-// lay across the orbit, and the more it leans the less of the ringing m = 2 carries: cos^4 of half the angle.
+// The hole two leave as they become one rings as SEOBNRv5HM's merger-ringdown, in the modes of l = 2 to 5
+// about its own spin (merger_ring.ts), and the shape of a mode is held there as here: one tensor of rank l
+// for the horizon and the wave.
 //
 // A term is a tone, w = pitch - i fade, and a complex shape E of the horizon: the oval t seconds after the
 // strike is Re sum E e^{-i w t}, a share of the radius for each unit of Wobble Size. The oval, the sky's wave
@@ -20,10 +18,13 @@
 // ringWaveForms), and the shaders sum them by ringTone (RING_GLSL).
 //
 // The shape of each mode is a hole's without spin: a simplification, taken on 09.12.2026 by the operator's
-// standing word (CLAUDE.md, "Working here": a decision is taken as recommended). What it leaves out: a
-// spinning hole's modes are spin-weighted spheroidal harmonics, which mix the l = 2 shape with l = 3 and higher
-// by a share that grows with a w; here each keeps the spherical l = 2 shape and its tone alone follows the
-// spin. Where it stops holding: the part beyond l = 2 that the strongest mode, l = m = 2, carries is 0.06% of
+// standing word (CLAUDE.md, "Working here": a decision is taken as recommended). It holds for the merger's
+// modes too, but where SEOBNRv5HM mixes them: its (3,2) and (4,3) tones and the leak of (2,2)'s and (3,3)'s into
+// the next l, in their parts that turn as m or -m about the spin (merger_ring.ts); the parts that turn as
+// another m' about a leaning spin keep their spherical shapes, for Berti and Klein fit the mixing of no other
+// m. What it leaves out: a spinning hole's modes are spin-weighted spheroidal harmonics, which mix the l = 2
+// shape with l = 3 and higher by a share that grows with a w; here each keeps the spherical l = 2 shape and
+// its tone alone follows the spin. Where it stops holding: the part beyond l = 2 that the strongest mode, l = m = 2, carries is 0.06% of
 // its power at Spin 0.3, 0.3% at 0.6, 1.3% at 0.9, 2.6% at 0.99 and 3.0% at 0.998 (in amplitude 2.4%, 5.7%,
 // 11%, 16% and 17%), so the shape holds to a percent of the power up to about 0.85. What nature's law would
 // cost: the mixing of each mode at each spin, which the angular series of Leaver's method already solves
@@ -41,7 +42,8 @@
 // 68.8 M (13% after one fade time). What nature's law would cost: a model of what struck the hole, where and
 // how hard, to weigh each overtone, which the scene has none of; with one, the overtones' tones from the
 // same solver as a table, and 10 more terms in the oval and both waves, twice and three times the ringing's
-// work a pixel. The merger's overtones are E12 of docs/physics_plan.md.
+// work a pixel. A merger's ringing (merger_ring.ts) is SEOBNRv5HM's, whose ansatz shapes each mode from the
+// peak to its fundamental tone in place of the overtones, fitted to numerical relativity.
 import { kerrTone } from './ringdown'
 
 // The terms a strike rings in: l = 2, m = 2, 1, 0, -1 and -2 about the spin
@@ -65,7 +67,7 @@ export function createRing (): Ring {
 
 // The tones as the table gives them, and a still hole's
 const tone = { pitch: 0, fade: 0 }
-const STILL = kerrTone(0, 2, { pitch: 0, fade: 0 })
+const STILL = kerrTone(0, 2, 2, { pitch: 0, fade: 0 })
 
 // The frame of a spin axis k, as aboutAxis lays it: two directions across it, e1 and e2, (e1, e2, k) turning
 // the way the hole spins (e1 then e2, three parts each), and the real tensors the five terms are made of
@@ -154,7 +156,7 @@ function setShape (ring: Ring, term: number, re: number, im: number, sign: numbe
 // still hole's
 function tune (ring: Ring, spin: number, pitch: number, fade: number) {
   for (let term = 0; term < RING_TONES; term++) {
-    kerrTone(spin, RING_M[term], tone)
+    kerrTone(spin, 2, RING_M[term], tone)
     ring.pitch[term] = pitch * tone.pitch / STILL.pitch
     ring.fade[term] = fade * tone.fade / STILL.fade
   }
@@ -223,47 +225,6 @@ export function strikeRing (
     setShape(ring, up, aRe, aIm, 1, real, imaginary)
     setShape(ring, down, -aRe, aIm, -1, real, imaginary)
   }
-}
-
-/**
- * Splits into the five terms a hole rings in the ringing of one left turning: the hole two leave as they become
- * one, its horizon drawn out along the unit direction `u` (the line they stood on) and turning about the unit
- * axis `l` at right angles to it (the way they circled), as the m = 2 mode about l turns. `spin` is the hole's
- * a/M about the unit axis `k`; `pitch` and `fade` are strikeRing's. The oval it starts in, uu - ww for w = l x
- * u, is the real part of X = e e for e = u + i w, which turns as m = 2 about l; about k, X is the sum of the
- * five X_m B_m, and each part rings on in its own tone: the rotation from l to k (Wigner's), which leaves m = 2
- * whole where the two axes are one and m = -2 where they are opposed.
- */
-export function turnRing (
-  ring: Ring, spin: number, kx: number, ky: number, kz: number,
-  lx: number, ly: number, lz: number, ux: number, uy: number, uz: number, pitch: number, fade: number
-) {
-  tune(ring, spin, pitch, fade)
-  ring.shape.fill(0)
-  if (!(pitch > 0) || !(fade < Infinity)) return
-  aboutAxis(kx, ky, kz)
-  const wx = ly * uz - lz * uy
-  const wy = lz * ux - lx * uz
-  const wz = lx * uy - ly * ux
-  // e's parts along e1, e2 and k, e_1, e_2 and e_k, each its real (from u) and imaginary (from w) part
-  const firstRe = ux * axes[0] + uy * axes[1] + uz * axes[2]
-  const firstIm = wx * axes[0] + wy * axes[1] + wz * axes[2]
-  const secondRe = ux * axes[3] + uy * axes[4] + uz * axes[5]
-  const secondIm = wx * axes[3] + wy * axes[4] + wz * axes[5]
-  const axisRe = ux * kx + uy * ky + uz * kz
-  const axisIm = wx * kx + wy * ky + wz * kz
-  // X's parts along B2, B1, B0 and the conjugates of B1 and B2, which strikeRing's split of a real P gives for
-  // a complex X, whose m and -m parts are not each other's conjugates: X_2 = p^2 / 4, X_1 = p e_k / 2, X_0 =
-  // e_k^2, X_-1 = q e_k / 2 and X_-2 = q^2 / 4, for p = e_1 - i e_2 and q = e_1 + i e_2
-  const pRe = firstRe + secondIm
-  const pIm = firstIm - secondRe
-  const qRe = firstRe - secondIm
-  const qIm = firstIm + secondRe
-  setShape(ring, 0, 0.25 * (pRe * pRe - pIm * pIm), 0.5 * pRe * pIm, 1, BASIS_B2, BASIS_B2_IM)
-  setShape(ring, 1, 0.5 * (pRe * axisRe - pIm * axisIm), 0.5 * (pRe * axisIm + pIm * axisRe), 1, BASIS_B1, BASIS_B1_IM)
-  setShape(ring, 2, axisRe * axisRe - axisIm * axisIm, 2 * axisRe * axisIm, 0, BASIS_B0, BASIS_B0)
-  setShape(ring, 3, 0.5 * (qRe * axisRe - qIm * axisIm), 0.5 * (qRe * axisIm + qIm * axisRe), -1, BASIS_B1, BASIS_B1_IM)
-  setShape(ring, 4, 0.25 * (qRe * qRe - qIm * qIm), 0.5 * qRe * qIm, -1, BASIS_B2, BASIS_B2_IM)
 }
 
 /**
@@ -375,8 +336,8 @@ export function ringLongest (ring: Ring) {
 /**
  * One term of a ringing read along the direction (nx, ny) `t` seconds after it began: its form there, xx
  * nx^2 + xy nx ny + yy ny^2 (complex), turned by e^{-i pitch t} and faded by e^{-fade t}, its real part; at a
- * time before it began (the wave of a merger as it takes over from the pair's) turned back as far and as
- * strong as it began. The GLSL's twin (RING_GLSL), which the mirror row ringTone holds to it.
+ * time before it began turned back as far and as strong as it began. The GLSL's twin (RING_GLSL), which the
+ * mirror row ringTone holds to it.
  */
 export function ringTone (
   pitch: number, fade: number, xxRe: number, xxIm: number, xyRe: number, xyIm: number, yyRe: number, yyIm: number,
