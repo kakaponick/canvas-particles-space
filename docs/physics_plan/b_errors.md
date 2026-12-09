@@ -72,15 +72,11 @@ Sources: light 2.15, light 3.5.
 
 ### B6. Small disagreements
 
-Sources: step 2.12, step 2.13, bodies 1.4, light 1.2, light 1.8.
+Sources: step 2.12, bodies 1.4, light 1.2, light 1.8.
 
-- `stepSheet` holds the speed under `MOST_BETA * light` while the other loops let the speed a body's own
-  clock counts grow without limit. Find what the hold hides (a piece too long near the hole), fix that,
-  and drop the hold.
 - The flow's Gravity Pace (`scene.ts`, by `stepFlow`'s call) writes `pullAt` again without Pull Falloff
   and Relativity: read the pace from the function the stars' and the field's pull come from.
 - `discHeat` is written in `disc_glsl.ts` and again in `field_step.ts`: one exported GLSL text, as
   `BEHIND_GLSL` is.
 - The comment over `cosmicWeb`'s call says nothing bends it; it is read along the bent ray. Make one true.
-- **Done when.** Each line above is gone from the code, and a mirror of `pnpm test` or a still
-  shows the sheet's matter passing 2 r_s without a jump once the hold is dropped.
+- **Done when.** Each line above is gone from the code.

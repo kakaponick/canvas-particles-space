@@ -460,6 +460,39 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `scripts/laws/ringing.mjs`, `scripts/ringdown/leaver.mjs`, the tables of
   centra.tecnico.ulisboa.pt/grit (`n1l2m*.dat`, `n1l2mm*.dat`).
 
+### A particle the bottom took, read as one flung out (2026-12-09)
+- Wanted / got: master's fall on the card read off `lab.mjs step --sheet --records ... --every 1`; the
+  record after the bottom took it stood 6 r_s out at a speed its energy did not allow, which went into a
+  draft of the docs as a fling.
+- Cause: a particle the step takes is made anew in its own slot, and the lab prints its record as the same
+  particle's; only its alpha (`drift.w`, 1 as it was handed) and its stroke's style changed.
+- Now: a fall read off the records ends at the first record whose alpha is not the one handed. Still
+  missing: the lab saying that a record's particle was made anew.
+- Where: `scripts/lab/step.js`, `--records`.
+
+### The lab's step refused every draw once the jets' table joined the step (2026-12-09)
+- Wanted / got: master's sheet read back on the card (`lab.mjs step --aim 3 --sheet`, `--sheet --records`),
+  before its speed bound was dropped; every run ended in "WebGL said error 1282 while the field was
+  stepped", on master's text and the change's alike, each after five to eight minutes in the queue.
+- Cause: d5833a0 gave the step a 3D sampler (`u_jetField`), and the lab page set only the samplers it knew
+  (units 4, 15, 19, 21): `u_rayImage` and `u_jetField` stayed on unit 0, and WebGL refuses a draw in which
+  samplers of two kinds share a unit (INVALID_OPERATION). The page reads the error once, after the last
+  step, so nothing named the call.
+- Now: `scripts/lab/step.js` puts each of the step's samplers on its unit of `TEXTURE_UNITS`, with a
+  stand-in texture of its kind. Still missing: the page binding every sampler the program declares by
+  itself (`getActiveUniform`), so a new sampler of the step needs no line there: the jets' second table
+  (`u_jetEnergy`, 101f718) landed the same day without one, and needed it.
+- Where: `stepField` in `scripts/lab/step.js`, `src/lib/texture_units.ts`.
+
+### A law of a loop of the step, read in Node (2026-12-09)
+- Wanted / got: a law of `pnpm test` that runs the sheet's loop frame after frame, as `flight.mjs` runs
+  `sheetKick`; the reader stops at `stepSheet`, which takes the `Stepped` struct, and the reader reads none.
+- Now: the loop's motion is a function of plain values the loop calls once (`sheetFall` in
+  `step_sheet.ts`: a place, a speed, which took it), which `cutFunction` cuts out and `readGlsl` runs in
+  doubles and as a card rounds it, 2 000 frames in under a second (`scripts/laws/sheet_matter.mjs`).
+  Still missing: the reader reading a struct, so the space loop's own motion can be held the same way.
+- Where: `scripts/mirrors/glsl_run.mjs`, `scripts/laws/sheet_matter.mjs`.
+
 ### Stills drawn while the screen had refused the film (2026-12-09)
 - Wanted / got: a prototype of the jets' field put on the operator's screen, then four stills of it; the
   screen refused it (the worktree was behind master) and the stills were drawn all the same, before the

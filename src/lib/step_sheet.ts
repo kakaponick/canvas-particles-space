@@ -21,9 +21,10 @@ export function fillRide (out: Float32Array, share: number, slab: number) {
 export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (placeSheet in space_grid.ts): the two directions a place on the
   // sheet runs along, then the way its well goes down
   uniform vec3 u_equator[3];
-  // The most pieces a frame of a particle on the sheet is stepped in (a bound the shader's time holds), and
-  // the share of its distance from the nearer hole a piece may carry it: near the hole an orbit takes a few
-  // frames, and longer pieces cut its curve into a polygon and fling what passes close out of the field
+  // The most pieces a particle on the sheet is stepped in for each 60 Hz frame its step is long (a bound the
+  // shader's time holds: a frame of frameScale 6 takes 144), and the share of its distance from the nearer
+  // hole a piece may carry it in its own time: near the hole an orbit takes a few frames, and longer pieces
+  // cut its curve into a polygon and fling what passes close out of the field
   const int SHEET_STEPS = 24;
   const float SHEET_PIECE = 0.04;
   // A particle on the sheet that flies this many times Disc Reach from the hole is made anew
@@ -129,12 +130,68 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     drift = vec4(along * (circular * s_sheetOrbit * scatter), 0.0, alpha);
   }
 
+  // A frame of a particle on the sheet falling in the holes' pull: its place "at" and its speed in the
+  // equator, in the hole's radii, moved as the space loop moves matter in orbit. Each piece is a half kick,
+  // the move and a half kick with the pull where the move ended, which opens the next piece (a leapfrog:
+  // docs/scene.md, "A step is a half kick, the move and a half kick"), and its own time carries the particle
+  // no farther than SHEET_PIECE of its distance from the nearer hole; a frame takes SHEET_STEPS pieces at
+  // most for each 60 Hz frame it is long, the last what is left of it (rushed: the 60 Hz frames that took
+  // past its bound). Its speed is the one its own clock counts, with no bound: past light's where nature has
+  // it so (matter that plunges from the last stable orbit meets the photon sphere at 1.2 c), while the far
+  // camera, whose clock Far Clock slows the step by, never sees it outrun light. The well's bottom "bottom"
+  // and the second hole's throat take what a move carries within them, as a horizon takes it in space
+  // (horizonMet), and put it where the move met the circle. Which took it: 0 none, 1 the main hole's well, 2
+  // the second hole's throat
+  int sheetFall (inout vec2 at, inout vec2 speed, float bottom, vec2 second, float secondRadius) {
+    float light = lightIn(1.0 / max(s_holeRadius, 0.000001));
+    float left = s_frameScale;
+    int taken = 0;
+    int pieces = int(ceil(float(SHEET_STEPS) * max(s_frameScale, 1.0)));
+    // Where the last move started, and the own time of the half kick that closes it
+    vec2 moveFrom = at;
+    float closing = 0.0;
+    for (int i = 0; i <= pieces; i++) {
+      float metMain = horizonMet(vec3(moveFrom, 0.0), vec3(at, 0.0), vec3(0.0), bottom);
+      float metSecond = secondRadius > 0.0 ? horizonMet(vec3(moveFrom, 0.0), vec3(at, 0.0), vec3(second, 0.0), secondRadius) : -1.0;
+      if (metMain >= 0.0 || metSecond >= 0.0) {
+        bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
+        taken = byFirst ? 1 : 2;
+        at = mix(moveFrom, at, byFirst ? metMain : metSecond);
+        break;
+      }
+      float near = length(at);
+      if (secondRadius > 0.0) near = min(near, length(at - second));
+      vec2 pull = sheetPull(at, speed, second, secondRadius, light);
+      speed += pull * closing;
+      if (left <= 0.0) break;
+      // How fast its own clock runs here beside the far camera's (Far Clock): the piece below is of the far
+      // camera's time, and its own clock counts pace of it
+      float pace = 1.0;
+      if (s_farClock > 0.0) {
+        pace = ownClock(vec3(at, 0.0), length(at), s_holeMass, vec3(speed, 0.0), light);
+        if (secondRadius > 0.0) pace *= ownClock(vec3(at - second, 0.0), length(at - second), secondRadius, vec3(speed, 0.0), light);
+        pace = mix(1.0, pace, s_farClock);
+      }
+      float fast = max(length(speed), sqrt(length(pull) * max(near, 0.000001)));
+      float bound = SHEET_PIECE * near / max(fast * pace, 0.000001);
+      float piece = left;
+      if (i < pieces - 1) piece = min(left, bound);
+      else rushed = max(left - bound, 0.0);
+      float span = piece * pace;
+      speed += pull * (0.5 * span);
+      moveFrom = at;
+      at += speed * span;
+      closing = 0.5 * span;
+      left -= piece;
+    }
+    return taken;
+  }
+
   // The loop on the sheet: the particle takes the push of a change of the flight in its plane (sheetKick),
-  // moves in the equator by the pull of the holes in pieces each short
-  // beside its distance from the nearer hole, in its own time (Far Clock), its speed held under light's,
-  // loses angular momentum to Viscosity, is taken wherever a move reaches the well's bottom (or a second
-  // hole's throat) and made anew, and its stroke is laid on the surface from where the sheet drew it to where
-  // it draws it now. What became of it and that stroke it writes into "did"
+  // falls in the equator by the pull of the holes (sheetFall), loses angular momentum to Viscosity, is taken
+  // wherever a move reaches the well's bottom (or a second hole's throat) and made anew, and its stroke is
+  // laid on the surface from where the sheet drew it to where it draws it now. What became of it and that
+  // stroke it writes into "did"
   void stepSheet (inout Stepped did) {
     vec2 well = sheetWell();
     bool hasHole = s_hasHole > 0.5;
@@ -153,43 +210,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2_depth > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;
     // Which took it: 1 the main hole's well, 2 the second hole's throat
     int taken = 0;
-    if (hasHole && s_gravityStrength > 0.0) {
-      float light = lightIn(1.0 / max(s_holeRadius, 0.000001));
-      float left = s_frameScale;
-      for (int i = 0; i < SHEET_STEPS; i++) {
-        if (left <= 0.0) break;
-        float near = length(at);
-        if (secondRadius > 0.0) near = min(near, length(at - second));
-        vec2 pull = sheetPull(at, speed, second, secondRadius, light);
-        float fast = max(length(speed), sqrt(length(pull) * max(near, 0.000001)));
-        float piece = i == SHEET_STEPS - 1 ? left : min(left, SHEET_PIECE * near / max(fast, 0.000001));
-        // The piece in the particle's own time, by Far Clock
-        float span = piece;
-        if (s_farClock > 0.0) {
-          float pace = ownClock(vec3(at, 0.0), length(at), s_holeMass, vec3(speed, 0.0), light);
-          if (secondRadius > 0.0) pace *= ownClock(vec3(at - second, 0.0), length(at - second), secondRadius, vec3(speed, 0.0), light);
-          span *= mix(1.0, pace, s_farClock);
-        }
-        speed += pull * span;
-        float fastest = length(speed);
-        if (fastest > MOST_BETA * light) speed *= MOST_BETA * light / fastest;
-        vec2 moveFrom = at;
-        at += speed * span;
-        left -= piece;
-        // The well's bottom and the second hole's throat take what the move carried within them, as a horizon
-        // takes it in space (horizonMet), and the particle is put where the move met the circle
-        float metMain = horizonMet(vec3(moveFrom, 0.0), vec3(at, 0.0), vec3(0.0), well.y);
-        float metSecond = secondRadius > 0.0 ? horizonMet(vec3(moveFrom, 0.0), vec3(at, 0.0), vec3(second, 0.0), secondRadius) : -1.0;
-        if (metMain >= 0.0 || metSecond >= 0.0) {
-          bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
-          taken = byFirst ? 1 : 2;
-          at = mix(moveFrom, at, byFirst ? metMain : metSecond);
-          break;
-        }
-      }
-    } else {
-      at += speed * s_frameScale;
-    }
+    if (hasHole && s_gravityStrength > 0.0) taken = sheetFall(at, speed, well.y, second, secondRadius);
+    else at += speed * s_frameScale;
     float r = length(at);
     vec2 hole = vec2(s_holeX, s_holeY);
     if (hasHole && taken > 0) {

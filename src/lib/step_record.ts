@@ -93,7 +93,7 @@ export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the 
   out vec4 v_segment;   // the stroke: where it starts and ends, CSS pixels
   out vec4 v_style;     // its width in CSS pixels, its opacity (0 draws nothing, below 0 its start is in front of the holes), the share of the way along it crosses to the other side (0: it does not), its light's shift (above 0 toward the approaching colour)
   out vec3 v_deposit;   // light for the photon ring: where round the hole it lands, how much
-  out float v_rushed;   // the 60 Hz frames the last of its pieces took past its bound (stepSpace), 0 when the pieces were enough
+  out float v_rushed;   // the 60 Hz frames the last of its pieces took past its bound (stepSpace, sheetFall), 0 when the pieces were enough
 
 ${KINDS_GLSL}
   // The particle as the step works on it: main reads its record in, its loop moves it, stroke writes what it

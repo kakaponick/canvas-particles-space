@@ -824,9 +824,19 @@ Moved there, by the laws of the rest. With Particles on Sheet (`gridRide`) above
 
 ### One law with matter in orbit
 
-The pull is Newton's with relativity's term, as in the other loops (`sheetPull`, `wellPull`), a second hole's added from its well's place on the sheet; Viscosity takes angular momentum as in the other loops; a frame is stepped in pieces no longer than `SHEET_PIECE` of the distance to the nearer hole, each in the particle's own time (Far Clock), its speed held under light's, so a close pass is not flung out of the field.
+The pull is Newton's with relativity's term, as in the other loops (`sheetPull`, `wellPull`), a second hole's added from its well's place on the sheet, and a frame of its fall (`sheetFall`) is stepped as the space loop steps matter in orbit: a leapfrog ("A step is a half kick, the move and a half kick"), in pieces whose own time (Far Clock) carries it no farther than `SHEET_PIECE` of its distance from the nearer hole, `SHEET_STEPS` at most for each 60 Hz frame. Viscosity takes angular momentum as in the other loops.
 
+- Its speed is the one its own clock counts, with no bound: matter that leaves the last stable orbit meets the photon sphere at 1.2 c, the geodesic's sqrt(E^2 - 1 + r_s / r + L^2 r_s / r^3) c with E^2 = 8/9 and L = sqrt(3) r_s c, and the far camera, whose clock Far Clock slows the step by, never sees it outrun light.
 - Base Speed, Inertia and Orbital Force do not move it, but a change of the flight pushes it by the part of the push that lies in its plane (`sheetKick`; "A change of the flight pushes everything at once").
+
+Checked:
+
+- `pnpm test` (`scripts/laws/sheet_matter.mjs`), on `sheetFall` of the step's text as a card rounds it and in doubles, at Far Clock 1 and 0 and frameScale 1 and 6: matter let go at 0.999 of the last stable orbit's circular speed keeps nature's speed for its energy and angular momentum to 9.4e-5 of it at every frame's end of its fall, and a 64th of a frame before the bottom takes it, 1.500 to 1.502 r_s out, moves at 1.1987 to 1.2005 c, nature's to 0.006% (09.12.2026).
+- The same laws, of 30 orbits let go 3 to 13 r_s out at shares of a circular orbit's speed: the bottom takes the 17 nature sends below the photon sphere and no other, and the 13 that turn keep their energy to 9.3e-5 over five seconds, six of them passing 2.1 to 2.8 r_s from the hole.
+- On the step as it was, its speed held under 0.98 of light's and a kick then a whole move in 24 pieces a frame, the fall's speed missed nature's by 14% and 2 of the orbits came back out farther than they were let go; with the hold dropped alone, 0.36% and the same 2. At frameScale 6 its 24 pieces ran out near the hole: with the hold dropped alone, a particle let go at the last stable orbit was flung 25 000 r_s out in Node at Far Clock 0.
+- `node scripts/lab.mjs step --sheet --records '[[1.1547005,0,0,-2,0,0.138669,0,1]]' --frames 120 --every 1`, with `--far-clock 1 --frames 240` and with `--set '{"frameScale":6}' --frames 30`, on the card: let go at the last stable orbit at 0.99 of its circular speed, it keeps nature's speed to 0.0086%, 0.0081% and 0.0086% over the 59 and 91 frames and 9 steps of its fall, the last of them 1.59, 1.53 and 2.11 r_s out at 1.119, 1.165 and 0.818 c (09.12.2026, the integrated card).
+- The bottom takes it 0.9 frames after nature's would, at 59.4 frames of its own clock where the geodesic stepped finely takes 58.5: the leapfrog's error in its phase, a quarter as large at each halving of `SHEET_PIECE` (61.7, 59.4, 58.8 and 58.6 frames at 0.08, 0.04, 0.02 and 0.01, the step's arithmetic in doubles). The step as it was, on the card, took the same particle in 49 and 80 frames, its speed held at 0.98 c from 1.8 r_s in, 11.5% and 13.7% under nature's, and at frameScale 6 missed nature's by 0.98%.
+- `node scripts/lab.mjs step --aim 3 --sheet`, at Far Clock 0 and 1 and at frameScale 1 and 6: of 1 000 particles shot across the well's bottom at 0.9 of light's speed, it takes all 1 000 at each, with no hold on their speed ("Drawn in the sheet's own measure").
 
 ### Drawn in the sheet's own measure
 

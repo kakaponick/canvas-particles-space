@@ -15,6 +15,7 @@
 // A new law of the step gets its option here and its numbers from here.
 import * as step from '../../src/lib/field_step'
 import { createStepSettings } from '../../src/lib/particle_simulation'
+import { TEXTURE_UNITS } from '../../src/lib/texture_units'
 import { PHOTON_SPHERE, SHADOW_RADII } from '../../src/lib/units'
 import { BEHIND_GLSL, RIDE_GLSL } from '../../src/lib/webgl_shaders'
 
@@ -300,10 +301,19 @@ export function stepField (gl, opts = {}) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     return framebuffer
   }
-  const sumsTarget = target(22, SIDE + 2, SIDE)
-  const meansTarget = target(21, SIDE * 2, SIDE)
-  // Stand-ins for the textures the step's other samplers read
-  for (const unit of [4, 15, 19]) target(unit, 1, 1)
+  const units = TEXTURE_UNITS
+  const sumsTarget = target(units.gasSums, SIDE + 2, SIDE)
+  const meansTarget = target(units.gasMeans, SIDE * 2, SIDE)
+  // Stand-ins for the textures the step's other samplers read, each on its own unit: a sampler left at unit 0
+  // beside one of another kind there (the jets' tables are 3D textures) makes WebGL refuse every draw with
+  // INVALID_OPERATION, which the step's last check reads as error 1282
+  for (const unit of [units.shadowShape, units.shapePlaces, units.shapeTally, units.rayImage]) target(unit, 1, 1)
+  for (const unit of [units.jetField, units.jetEnergy]) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  }
   const collisions = opts.collisions ?? (aim ? 0 : 4)
   const pressure = opts.pressure ?? 0
   gl.useProgram(census)
@@ -318,14 +328,17 @@ export function stepField (gl, opts = {}) {
   gl.uniform4fv(gl.getUniformLocation(census, 'u_gas'), gasNumbers(true))
   // The means read Pressure: with none they leave the mass and its change unmade
   gl.useProgram(means)
-  gl.uniform1i(gl.getUniformLocation(means, 'u_gasSums'), 22)
+  gl.uniform1i(gl.getUniformLocation(means, 'u_gasSums'), units.gasSums)
   gl.uniform4fv(gl.getUniformLocation(means, 'u_gas'), gasNumbers(true))
   gl.useProgram(stepProgram)
   const at = name => gl.getUniformLocation(stepProgram, name)
-  gl.uniform1i(at('u_behindShape'), 4)
-  gl.uniform1i(at('u_shapePoints'), 15)
-  gl.uniform1i(at('u_shapeTally'), 19)
-  gl.uniform1i(at('u_gasMeans'), 21)
+  gl.uniform1i(at('u_behindShape'), units.shadowShape)
+  gl.uniform1i(at('u_shapePoints'), units.shapePlaces)
+  gl.uniform1i(at('u_shapeTally'), units.shapeTally)
+  gl.uniform1i(at('u_rayImage'), units.rayImage)
+  gl.uniform1i(at('u_gasMeans'), units.gasMeans)
+  gl.uniform1i(at('u_jetField'), units.jetField)
+  gl.uniform1i(at('u_jetEnergy'), units.jetEnergy)
   gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0))
   // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius; and the
   // equator the sheet's places run along in the scene (--equator), the plane across the line of flight a hole
