@@ -99,35 +99,15 @@ Sources: bodies 2.11, 2.12.
 - **Done when.** A film of the blast: `measure()` shows the field's mean speed outward within the front
   above 0; a flow at Gravity Pace 1 turns at sqrt(GM / r^3) within 1% at three radii.
 
-### E11. The jets' tables in full
+### E11. The jets' tables in full: left
 
-Sources: rule B of the jets' field (09.12.2026), whose yes stands over the test in `jetHolds`
-(`step_jet.ts`); the friction log, "A GRMHD library's snapshots, fetched through the machine's link".
+Left on 09.12.2026 by the operator's word: volumes of that size are not needed.
 
-- **Now.** Below σ 1 the jets' field holds the table's gas that is unbound by its own energy, −u_t at least
-  1, and moves out. The table's energy is −u_t weighed by the mass, worked out from kharma.py's averages of
-  the mass flux ρu^μ round the axis (`energy` in `build.py`). The gas's heat and its field's energy are not
-  in those averages, and the snapshots were deleted once averaged, so the Bernoulli number −h u_t and the
-  field's share of it cannot be worked out: hot gas of the funnel's wall and of the wind that they would
-  carry out is left to the disc's laws (the field's share alone would hold four times as much below σ 1
-  within 20 r_g of MAD 0.94). SANE has no tables at spins 0, −0.5 and −0.94 (56 of SANE 0's 200 snapshots
-  are averaged), so it holds matter only from spin 0.5 up: no table stands in for another, which a law of
-  `scripts/laws/jets.mjs` holds.
-- **Law.** Gas leaves the hole for good where its whole energy at infinity, per its rest mass, is above 1:
-  the energy flux over the mass flux, −T^r_t / (ρu^r) = −(h + b²/ρ) u_t + b^r b_t / (ρu^r), h the gas's
-  enthalpy over its rest mass, weighed by the mass flux round the axis.
-- **Target.**
-  1. kharma.py averages what that needs beside what it keeps: the energy flux T^r_t, or its gas's and its
-     field's terms, cell by cell before the average.
-  2. All ten models, MAD and SANE at five spins each, 200 snapshots a model (some 300 GB), are fetched
-     again on a fast link with no data limit and averaged as they come (`fetch.py`).
-  3. The tables are rebuilt with the full test in the energy channel the step already reads (no frame
-     time), and `check_energy.py` holds the new number against the snapshots cell by cell.
-  4. SANE's spins 0, −0.5 and −0.94 join `public/jets`, and SANE holds matter at every spin, as MAD does.
-- **Waits for.** The operator's word on the link. This machine's internet goes through a phone, which has
-  carried some 220 GB already and slowed from 14 to 1.7 MB/s: nothing is fetched before that word.
-- **Done when.** `public/jets/` holds ten tables; `scripts/laws/jets.mjs` holds each against its first
-  snapshot, the full energy and where it holds the gas among them; the yes over `jetHolds` is gone.
+It would have fetched the GRMHD library's snapshots again (some 300 GB for the ten models) to add two
+things. One is the gas's heat and its field's share to the jets' escape test: the Bernoulli number
+−(h + b²/ρ) u_t + b^r b_t / (ρu^r) in place of −u_t. The other is SANE's tables at spins 0, −0.5 and
+−0.94. What stays without them, and why, is told under "Left as it is, with the reason" in
+docs/physics_plan.md. The yes over the test in `jetHolds` (`step_jet.ts`) stands.
 
 ### E12. The merger rings in its overtones too
 

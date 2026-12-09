@@ -137,6 +137,9 @@ its date, by whoever receives it.
 - 09.12.2026, taken as recommended under the operator's standing word: two simplifications F2 found with
   no yes in the code become packages, E14 (a body is taken at its horizon) first and F10 (a particle's
   light falls as the inverse square of its distance) after it.
+- 09.12.2026, the operator: volumes of that size are not needed. E11, which would have fetched the GRMHD
+  library's snapshots again (some 300 GB), is left: the jets' tables stay as the averages on disk build
+  them. A large download waits for the operator's yes from now on (CLAUDE.md, "Working here").
 
 ## Order
 
@@ -172,7 +175,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E8 | The pair loses what it radiates | | `companion.ts` |
 | E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
-| E11 | The jets' tables in full | the operator's word on the link | `scripts/jet_table/kharma.py`, `build.py`, `public/jets/`, `step_jet.ts` |
 | E12 | The merger rings in its overtones too | | `companion.ts`, `ring_modes.ts`, `scripts/ringdown/` |
 | E13 | A bound field's newborn stand where their fall puts them | | `particle_simulation.ts`, `field_feedback.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
@@ -210,6 +212,11 @@ The audit names these as leaving nature. None is a package: whoever wants one wr
   gas that leaves for good, and the disc's laws the rest. Gas that
   moves its own field is magnetohydrodynamics, a solver the frame has no time for. What the table leaves out,
   with the operator's yes, and what the σ switch does to a jet stand in `docs/scene.md`.
+- **The jets' escape test has no heat and no field's share, and SANE has no tables at spins 0, −0.5 and
+  −0.94.** The averages on disk keep neither, and SANE holds matter only from spin 0.5 up, which a law of
+  `scripts/laws/jets.mjs` holds. Both would need the library's snapshots fetched again, some 300 GB over a
+  link that runs through a phone. The operator's word of 09.12.2026: volumes of that size are not needed
+  (E11, left).
 - **The gas has no height, no heat of its own and no map round the second hole.** Each is one more census
   pass and one more law.
 - **The field's light arrives at once.** A delay needs the records of earlier frames (F4 takes what is
