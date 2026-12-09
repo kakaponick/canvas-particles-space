@@ -29,7 +29,7 @@ film({
     cameraYaw: 10,
     cameraPitch: 8,
     numParticles: 30000,
-    baseSpeed: 0.7,
+    baseSpeed: 0.021,
     trailIntensity: 0.1,
     baseBrightness: 0.8,
     nebula: 1,
@@ -160,9 +160,9 @@ shot('a point', () => {
   // The field of particles says what each step adds. In a point nothing can move, and the field goes dark;
   // along a line everything runs one way, across the frame; the cube has depth, and the camera looks into it
   at(point + 0.3, () => { to({ baseSpeed: 0 }, 1.6) })
-  at(pulls[0].at, () => { to({ baseSpeed: 1.8, cameraYaw: 90, cameraPitch: 0 }, 1.6) })
+  at(pulls[0].at, () => { to({ baseSpeed: 0.053, cameraYaw: 90, cameraPitch: 0 }, 1.6) })
   at(pulls[1].at, () => { to({ cameraYaw: 62, cameraPitch: 32 }, 1.6) })
-  at(pulls[2].at, () => { to({ cameraYaw: 28, cameraPitch: 14, baseSpeed: 1.2 }, 1.6) })
+  at(pulls[2].at, () => { to({ cameraYaw: 28, cameraPitch: 14, baseSpeed: 0.036 }, 1.6) })
   const born = corner => madeBy(corner) < 0 ? point + 0.3 : pulls[madeBy(corner)].at
   // The way of one coordinate of a corner through the pulls that come after it is made
   const path = (corner, part) => {
@@ -290,7 +290,7 @@ shot('every direction is taken', () => {
 
 shot('inward', () => {
   const spoken = say('inward', 7.6)
-  meanwhile(() => { to({ cameraYaw: 24, cameraPitch: 12, baseSpeed: 0.8 }, 3.2) })
+  meanwhile(() => { to({ cameraYaw: 24, cameraPitch: 12, baseSpeed: 0.024 }, 3.2) })
   at(now() + heard('inward', 'inward', 1.9), () => {
     caption('*{inward}', spoken + 0.6 - heard('inward', 'inward', 1.9), { at: [0.58, 0.83], size: 0.05, font: 'unbounded', accent: W })
   })

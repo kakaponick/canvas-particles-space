@@ -54,7 +54,7 @@ film({
     orbitalStrength: 90,
     gravityStrength: 5,
     gravityReach: 8,
-    baseSpeed: 0.7,
+    baseSpeed: 0.021,
     trailIntensity: 0.08,
     baseBrightness: 0.9,
     nebula: 0.7,

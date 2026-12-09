@@ -44,7 +44,7 @@
 // dirty-checked setters let through a frame. Without a frame-rate cap the page draws some two thousand
 // frames a second: the card runs at full clock and the stamp's and the ring's times repeat within a percent
 // (the step's and the composite's within a tenth), but a frame is a thirtieth of one at 60 Hz, so its
-// strokes are that much shorter and the fade runs in one frame of thirty. "baseSpeed":45 in --set, thirty
+// strokes are that much shorter and the fade runs in one frame of thirty. "baseSpeed":1.32 in --set, thirty
 // times the default, makes the strokes as long as a 60 Hz frame's while the card stays at full clock, which
 // is how the stamp's pixels are measured. With "frameRateCap":60 the frames are a display's, and the card
 // clocks down between them, so compare the passes of one run with each other, not with another run's.
@@ -67,7 +67,7 @@
 // waits stall the frame, so the page draws fewer frames a second and the card clocks lower: compare builds
 // named in one turn, not a pass with this file's other numbers. A few frames a second are long ones, which
 // step the field by frameScale (held at 6, frame_pacing.ts), so the strokes are up to six times a 60 Hz
-// frame's already: time the stamp by reading back at the scene's own speed, never with "baseSpeed":45,
+// frame's already: time the stamp by reading back at the scene's own speed, never with "baseSpeed":1.32,
 // which made them 180 times a 60 Hz frame's and their length follow the frame rate they set (Particle Size
 // 3 read 6 ms, 12 less than 3). The step on such a card is step_pair.mjs's.
 // Several --set give passes several scenes, each build run in each in turn (passes a --set x --set y runs

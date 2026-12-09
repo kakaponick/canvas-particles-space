@@ -11,7 +11,7 @@ film({
   seed: 3,
   warmup: 8,
   // A ring of matter (the guide's recipe), as films/breath/breath.js sets it
-  settings: { gravityInertia: 0.92, orbitalStrength: 90, gravityStrength: 5, gravityReach: 8, baseSpeed: 1, trailIntensity: 0.08 }
+  settings: { gravityInertia: 0.92, orbitalStrength: 90, gravityStrength: 5, gravityReach: 8, baseSpeed: 0.03, trailIntensity: 0.08 }
 })
 set({ fade: 1 })
 

@@ -71,7 +71,7 @@ shadow, with the streaks farther out swinging into it:
 ```json
 { "duration": 2, "size": "720p", "warmup": 8,
   "settings": { "gravityInertia": 0.92, "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8,
-                "baseSpeed": 1, "trailIntensity": 0.08 } }
+                "baseSpeed": 0.03, "trailIntensity": 0.08 } }
 ```
 
 - `"warmup"`: seconds for a grown look, the time the field needs to fill (up to 10; 8 gathers a ring); 0
@@ -99,7 +99,7 @@ particle keeps, swept over the ring above:
 
 ```json
 { "duration": 15, "size": "720p", "warmup": 8,
-  "settings": { "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 1,
+  "settings": { "orbitalStrength": 90, "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 0.03,
                 "trailIntensity": 0.08 },
   "tracks": { "gravityInertia": [[0, 0], [5, 0.5, "hold"], [10, 0.9, "hold"]] } }
 ```

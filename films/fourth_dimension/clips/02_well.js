@@ -38,7 +38,7 @@ film({
     orbitalStrength: 90,
     gravityStrength: 5,
     gravityReach: 8,
-    baseSpeed: 1,
+    baseSpeed: 0.03,
     trailIntensity: 0.08,
     baseBrightness: 1.1,
     nebula: 0.8,
@@ -429,7 +429,7 @@ shot('a flat creature', () => {
 // ---- the switch: one dimension up ----
 
 // What falls in space: straight in from every side, with a slow drift of the field that brings new matter
-const FALLING = { orbitalStrength: 0, gravityInertia: 0.5, gravityStrength: 7, gravityReach: 18, baseSpeed: 0.25, baseBrightness: 1.3, trailIntensity: 0.06 }
+const FALLING = { orbitalStrength: 0, gravityInertia: 0.5, gravityStrength: 7, gravityReach: 18, baseSpeed: 0.007, baseBrightness: 1.3, trailIntensity: 0.06 }
 
 shot('we are that creature', () => {
   const spoken = say('we', 4.4)

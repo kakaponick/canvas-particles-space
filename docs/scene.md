@@ -148,12 +148,12 @@ Checked:
 
 ### The flight is a particle's own speed
 
-The flight is a speed of each particle's own, Base Speed times its speed share toward the camera, per 60 Hz frame of its own clock as every speed the step keeps is (`flow` in `stepSpace`): a particle is born with it (`rebirth`; `spawnParticle` for the field's first births), and its angular momentum, relativity's term, its clock (`ownClock`) and its Doppler shift read it.
+The flight is a speed of each particle's own, Base Speed times its speed share toward the camera, per 60 Hz frame of its own clock as every speed the step keeps is (`flow` in `stepSpace`): a particle is born with it (`rebirth`; `spawnParticle` for the field's first births), and its angular momentum, relativity's term, its clock (`ownClock`) and its Doppler shift read it. Base Speed is u in c, the same flight in a frame of any shape and at any depth; `advance` hands the step it in the field's own measure, times the world's light in scene units a 60 Hz frame at the hole's depth (`lightAtDepth`: `world.light` / 60 times the hole's depth over the focal length, half the frame's long side), 33.75 at 16:9 and the default depth. So do Scale Flight (Base Speed a power of ten a second), the wheel's step and Flight Tint's From and Full. The first field is made by the first frame, which has the frame's size, and not by `createScene`.
 
 - At Inertia 1, the default, a particle keeps what it was born with, what the holes give it and the push of every change of the flight ("A change of the flight pushes everything at once", below), so the holes bend and take the flight as they take anything that moves.
-- At the default Base Speed 1.5 the flight is 0.045 c a share of it, 0.058 c for most particles (share 1.3), under the 0.12 c that leaves the hole from the far end, 67 r_s behind it at Gravity 1. So most of what is born there is bound and falls in, some 14 s later; the third whose share is above 2.75 is not, and what of it misses the horizon streams past the hole and on to the camera. The field is born as that stream ("The field is born as the stream", below).
+- At the default Base Speed, 0.044 c a share of it, the flight is 0.057 c for most particles (share 1.3), under the 0.12 c that leaves the hole from the far end, 67 r_s behind it at Gravity 1. So most of what is born there is bound and falls in, some 14 s later; the third whose share is above 2.75 is not, and what of it misses the horizon streams past the hole and on to the camera. The field is born as that stream ("The field is born as the stream", below).
 - Below 1 Inertia draws its speed toward the flight's: what it moves at beside the flight keeps the share Inertia a 60 Hz frame (`inertiaOver`), and at 0 it moves at the flight and the push alone. So Base Speed reaches such a field at once, and the speed a field kept goes on into Inertia 1 with no jump.
-- A speed is the one the particle's clock counts, u, with no limit. Away from every hole's reach that clock is slowed by the speed alone, sqrt(1 + u^2) times (special relativity), as `ownClock` slows it within a reach, so at Far Clock 1 a far camera sees nothing outrun light, and a Base Speed past light's (about 33 scene units a frame at 1080p and Gravity 1) only nears its pace. At Far Clock 0 the particle's clock is the camera's and a speed has no limit.
+- A speed is the one the particle's clock counts, u, with no limit. Away from every hole's reach that clock is slowed by the speed alone, sqrt(1 + u^2) times (special relativity), as `ownClock` slows it within a reach, so at Far Clock 1 a far camera sees nothing outrun light, and a Base Speed past light's (1) only nears its pace. At Far Clock 0 the particle's clock is the camera's and a speed has no limit.
 - What its speed carries out of the field is made anew after the loop's pieces, unless a horizon took it on the way: past the camera, past the far end going away, or out of its side ("What leaves the field is made anew", below).
 - A shape catches a particle with the speed its record holds, the flight's with it (at Inertia 0 the one it was born with), and what it lets go keeps its spring's speed, so at Inertia 1 it does not fly until it is made anew.
 
@@ -171,7 +171,7 @@ Checked:
 
 Changes with it:
 
-- D1 of `docs/physics_plan.md` gives Base Speed's spec in shares of the world's light.
+- Base Speed in the records here and in `docs/frame_cost.md` from before 09.12.2026 (D1), and in their commands, is in scene units a 60 Hz frame: 33.75 of them a c at 16:9 and the default depth, so the default then, 1.5, is 0.044 c. A record's `speed` in a `lab.mjs step --set` is the step's own number, which stays in scene units.
 
 Gated:
 

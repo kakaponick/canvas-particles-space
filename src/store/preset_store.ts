@@ -10,7 +10,10 @@ import {
 import { SIMULATION_SETTING_SPECS, type SimulationSettingSpec } from '../lib/simulation_specs'
 import { SCENE_PRESETS, type PresetGroup } from '../lib/preset_scenes'
 
-const STORAGE_KEY = 'simulation-presets-v1'
+const STORAGE_KEY = 'simulation-presets-v2'
+// Presets saved before 09.12.2026, whose flight is in scene units (readSimulationSettings): read once, in the
+// new units, and saved under STORAGE_KEY
+const SAVED_BEFORE_KEY = 'simulation-presets-v1'
 
 export const DEFAULT_PRESET_ID = 'default'
 export const DEFAULT_PRESET_NAME = 'Default'
@@ -110,7 +113,9 @@ export const isBuiltInPreset = (id: string) => BUILT_IN_PRESETS.some(preset => p
 
 function loadPresets (): SimulationPreset[] {
   try {
-    return parseSimulationPresets(window.localStorage.getItem(STORAGE_KEY), defaultSettings)
+    const stored = window.localStorage.getItem(STORAGE_KEY)
+    if (stored !== null) return parseSimulationPresets(stored, defaultSettings)
+    return parseSimulationPresets(window.localStorage.getItem(SAVED_BEFORE_KEY), defaultSettings, true)
   } catch {
     return []
   }
@@ -120,6 +125,7 @@ function loadPresets (): SimulationPreset[] {
 function storePresets (presets: SimulationPreset[]) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(presets))
+    window.localStorage.removeItem(SAVED_BEFORE_KEY)
     return true
   } catch {
     return false

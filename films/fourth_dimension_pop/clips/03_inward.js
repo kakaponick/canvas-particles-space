@@ -65,7 +65,7 @@ film({
     // A quiet field of starlight behind the drawing: few, short, dim strokes, so the lamp, the ball and the
     // shadow carry the picture
     numParticles: 8000,
-    baseSpeed: 0.6,
+    baseSpeed: 0.018,
     trailIntensity: 0.3,
     baseBrightness: 0.35,
     starsBrightness: 1.2,

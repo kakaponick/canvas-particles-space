@@ -23,7 +23,7 @@
     "numParticles": 16000,
     "baseBrightness": 1.2,
     "particleSize": 1.4,
-    "baseSpeed": 0.1,
+    "baseSpeed": 0.003,
     "orbitalStrength": 90,
     "gravityReach": 3.5,
     "colorPalette": [

@@ -6,7 +6,7 @@
   "settings": {
     "blackHoleSize": 4,
     "baseBrightness": 0.2,
-    "baseSpeed": 0.6,
+    "baseSpeed": 0.018,
     "starsBrightness": 0.5,
     "orbitSize": 7,
     "orbitEccentricity": 0.85,

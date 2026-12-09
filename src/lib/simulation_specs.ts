@@ -231,6 +231,8 @@ const direction = (value: number) => value === 1 ? 'toward you' : value === -1 ?
 const FRAME_REACH = 1100
 // The longest film, an hour (film.ts takes it as MAX_DURATION): a span of time past it never runs through
 export const LONGEST_FILM = 3600
+// The fastest flight there is, in c: Base Speed's top times a blast's burst at Burst Speed's top (1 + 199)
+const FASTEST_FLIGHT = Number((BASE_SPEED_MAX * 200).toFixed(3))
 // A brightness ends at ten times its white point (decided on 09.12.2026): there its own place turns white
 // where it is a tenth of its peak, and past it more of the frame only turns white. The white point is the
 // least value at which the brightest place it lights turns white, every channel full, through the film's knee
@@ -426,16 +428,16 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 500, where the picture stops: 250 and less draw as 500 does; 50 000, where the picture stops:
     // 99 500 moves the frame 5% as much as the default to 50 000 does (1080p stills)
     farZ: curved(spec('Field Depth', 500, 50000, 500, scene, 'How deep the field reaches, in scene units'), 3),
-    // Ends: 0, still; 300, where the picture stops: at 9 c (1080p) the flight is within 0.6% of light's pace
-    // and its light is held at 0.98 c (MOST_BETA in step_light.ts)
-    baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, perFrame(2), 'How fast the field flies'), 3),
+    // A speed in c, u by a particle's own clock. Ends: 0, still; 8.8, where the picture stops: the flight is within
+    // 0.7% of light's pace and its light is held at 0.98 c (MOST_BETA in step_light.ts)
+    baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'How fast the field flies, in c'), 3),
     // Ends: -1 and 1, its own range: away and toward at the whole of Base Speed
     flightDirection: spoken(spec('Direction', -1, 1, 0.01, share(0), 'Way it flies: 1 toward you, -1 away', { words: direction }), 'Flight Direction'),
-    // Ends: 0, off; 600, its own range: Base Speed's whole span (-300 to 300) at a dive of one power of ten a
-    // second
-    scaleFlight: curved(spec('Scale Flight', 0, 600, 0.05, times(2), 'Flies as fast as Frame Size moves; 0 = off'), 3),
-    // Ends: 0, off; 300, its own range: past it one notch already crosses Base Speed's whole range
-    scrollSpeedStep: curved(spec('Scroll Speed Step', 0, 300, 0.1, perFrame(1), 'Speed change per wheel notch; 0 = off'), 3),
+    // Base Speed, in c, a power of ten a second. Ends: 0, off; 17.6, its own range: Base Speed's whole span (-8.8 to
+    // 8.8 c) at a dive of one power of ten a second
+    scaleFlight: curved(spec('Scale Flight', 0, 2 * BASE_SPEED_MAX, BASE_SPEED_STEP, times(3), 'Flies as fast as Frame Size moves; 0 = off'), 3),
+    // Ends: 0, off; 8.8, its own range: past it one notch already crosses Base Speed's whole range
+    scrollSpeedStep: curved(spec('Scroll Speed Step', 0, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'Speed change per wheel notch; 0 = off'), 3),
     // Ends: 0, one speed; 3, where the picture stops: the spread of speeds is 43 times, near its most (50), and
     // more only raises every speed, which Base Speed does
     speedVariance: curved(spec('Speed Variance', 0, 3, 0.05, plain(2), 'Spread of speeds between particles'), 2),
@@ -580,11 +582,11 @@ export const SIMULATION_SETTING_SPECS = {
     // which all is the edges' colour but a spot (to 20 moves the frame by under half a level)
     flightTintGradient: curved(spec('Flight Tint Gradient', 0, 10, 0.05, plain(2), 'Higher: red begins nearer the centre'), 2),
     flightTintLimit: spec('Flight Tint Limit', 0, 1, 0.01, share(0), 'Most of a color the tint replaces'),
-    // Ends: 0, any flight; 4 800, its own range: the fastest flight, Base Speed's top times a blast's burst at
-    // its top (300 × 16)
-    flightTintFrom: curved(spec('Flight Tint From', 0, 4800, 0.1, perFrame(1), 'Flight speed where the tint begins'), 3),
-    // Ends: 0, any flight; 4 800, as Flight Tint From's: the fastest flight there is
-    flightTintFull: curved(spec('Flight Tint Full', 0, 4800, 0.1, perFrame(1), 'Flight speed where the tint is whole'), 3)
+    // In c, as the flight is. Ends: 0, any flight; 1 760, its own range: the fastest flight, Base Speed's top
+    // times a blast's burst at its top (8.8 × (1 + 199), Burst Speed)
+    flightTintFrom: curved(spec('Flight Tint From', 0, FASTEST_FLIGHT, BASE_SPEED_STEP, lightSpeeds(3), 'Flight speed where the tint begins'), 3),
+    // Ends: 0, any flight; 1 760, as Flight Tint From's: the fastest flight there is
+    flightTintFull: curved(spec('Flight Tint Full', 0, FASTEST_FLIGHT, BASE_SPEED_STEP, lightSpeeds(3), 'Flight speed where the tint is whole'), 3)
   }),
   ...within('black-hole', {
     // Ends: 0, none; 102, where the picture stops: the shadow covers a 16:9 frame to its corners

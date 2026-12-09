@@ -51,7 +51,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       orbitalStrength: 90,
       gravityStrength: 4.5,
       gravityReach: 8,
-      baseSpeed: 1,
+      baseSpeed: 0.03,
       trailIntensity: 0.08,
       lightEnergy: 1.5
     }
@@ -420,10 +420,10 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     description: 'A flight near the speed of light: blue ahead, red at the edges, the hole dead ahead',
     sets: {
       blackHoleSize: 5,
-      baseSpeed: 30,
+      baseSpeed: 0.889,
       trailIntensity: 0.06,
       lightEnergy: 1.2,
-      flightTintFull: 30,
+      flightTintFull: 0.889,
       flightTintLimit: 0.85,
       flightTintGradient: 1.6,
       cameraYaw: 0,

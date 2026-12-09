@@ -438,20 +438,30 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const blastCrossing = (state: SimulationSettings, width: number, height: number) => width > 0 && height > 0
     ? blastReach(state, width, height) / lightAcross(Math.min(width, height))
     : blastReach(state, 1, 1) / lightAcross(1)
-  // The flight a field made anew is made at: Base Speed the way Direction says, with a blast's boost and no
-  // pace of the frame through the powers of ten, which the step after a field is made anew does not fly either
-  // (advance)
+  // The point the camera circles, the hole's depth: Black Hole Depth of the field, no nearer than 3D Nearest
+  const pivotOf = (state: SimulationSettings) => Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)
+  // The world's light in the field's own measure, scene units a 60 Hz frame at the hole's depth, in a frame
+  // `width` by `height` whose focal length is half its long side: what a speed in c, the flight's, is in the
+  // numbers the step keeps (s_light times s_holeDepth / s_focal). None in a frame of no size yet
+  const lightAtDepth = (state: SimulationSettings, width: number, height: number) => width > 0 && height > 0
+    ? lightAcross(Math.min(width, height)) / REFERENCE_FPS * pivotOf(state) / (Math.max(width, height) / 2)
+    : 0
+  // The flight a field made anew is made at, scene units a 60 Hz frame: Base Speed, in c, the way Direction
+  // says, with a blast's boost and no pace of the frame through the powers of ten, which the step after a field
+  // is made anew does not fly either (advance)
   const restingFlight = (state: SimulationSettings, width: number, height: number) =>
-    heldFlight(state.baseSpeed * state.flightDirection) * sampleBlast(state, blastCrossing(state, width, height), blast).speedBoost
+    heldFlight(state.baseSpeed * state.flightDirection) * sampleBlast(state, blastCrossing(state, width, height), blast).speedBoost *
+    lightAtDepth(state, width, height)
+  // The field is made by the first frame, which has the frame's size and so the flight's speed in the field's
+  // measure (advance); until then it holds none and flies at nothing
   const spawn: SpawnSettings = {
     random,
     palette: createPaletteSampler(input.settings.colorPalette),
     farZ: input.settings.farZ,
     speedVariance: input.settings.speedVariance,
     radius: input.settings.spawnRadius,
-    speed: restingFlight(input.settings, 0, 0)
+    speed: 0
   }
-  setParticleCount(field, input.settings.fieldEnabled ? input.settings.numParticles : 0, spawn)
 
   const settings = createStepSettings(ringEnergy)
   // The world a frame stands in (units.ts): the main hole's measures in CSS pixels and the one speed of light,
@@ -1304,12 +1314,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // with no time in it, or one the frame jumps in, flies nothing, and the next is measured from where it
     // left. It is the motion of the camera's and the holes' frame through the matter: a change of it pushes
     // every particle and star that keeps its speed at once (flightKick in step_laws.ts, kickOrbiters), and
-    // the newborn are made at it
+    // the newborn are made at it. It is a speed in c, u by a particle's own clock, and the step keeps it in
+    // the field's own measure (lightAtDepth)
     const metresMoved = Number.isFinite(metresWas) ? state.frameMetres - metresWas : 0
     metresWas = state.frameMetres
     const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
     const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
-    const speed = heldFlight(flight) * blast.speedBoost
+    const flightU = heldFlight(flight) * blast.speedBoost
+    const speed = flightU * lightAtDepth(state, viewportWidth, viewportHeight)
     scene.speed = speed
 
     syncSpawn(state)
@@ -1371,7 +1383,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     let moveUp = 0
     let moveIn = 0
     // The point the camera circles, and how much nearer to it than that the camera's move has brought it
-    const pivot = Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)
+    const pivot = pivotOf(state)
     let nearer = 1
     if (state.threeD) {
       view.spin = (view.spin + state.cameraSpin * DEGREE * dt) % FULL_TURN
@@ -2226,9 +2238,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         )
       }
     }
-    // A fast flight tints the particles: from Flight Tint From, growing evenly to its fullest at Flight Tint Full
+    // A fast flight tints the particles: from Flight Tint From, growing evenly to its fullest at Flight Tint Full,
+    // both in c as the flight is
     const tintSpan = Math.max(state.flightTintFull - state.flightTintFrom, MIN_TINT_SPAN)
-    frame.doppler = Math.min(Math.max((speed - state.flightTintFrom) / tintSpan, 0), 1) * (reducedMotion ? 0.5 : 1)
+    frame.doppler = Math.min(Math.max((flightU - state.flightTintFrom) / tintSpan, 0), 1) * (reducedMotion ? 0.5 : 1)
     readSceneColor(frame.tintAhead, state.flightTintAhead)
     readSceneColor(frame.tintEdge, state.flightTintEdge)
     readSceneColor(frame.tintBehind, state.flightTintBehind)

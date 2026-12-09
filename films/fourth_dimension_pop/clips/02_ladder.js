@@ -64,7 +64,7 @@ film({
     cameraYaw: 10,
     cameraPitch: 8,
     numParticles: 12000,
-    baseSpeed: 0.7,
+    baseSpeed: 0.021,
     trailIntensity: 0.25,
     baseBrightness: 0.6,
     // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
@@ -118,9 +118,9 @@ shot('zero', () => {
   // In a point nothing can move: the field goes still and dark
   meanwhile(() => { to({ baseSpeed: 0 }, 1.8) })
   // Along a line everything runs one way across the frame; with a square and a cube the camera looks into the depth
-  at(pulls[0].at, () => { to({ baseSpeed: 1.8, cameraYaw: 90, cameraPitch: 0 }, 1.6) })
+  at(pulls[0].at, () => { to({ baseSpeed: 0.053, cameraYaw: 90, cameraPitch: 0 }, 1.6) })
   at(pulls[1].at, () => { to({ cameraYaw: 62, cameraPitch: 32 }, 1.6) })
-  at(pulls[2].at, () => { to({ cameraYaw: 28, cameraPitch: 14, baseSpeed: 1.2 }, 1.6) })
+  at(pulls[2].at, () => { to({ cameraYaw: 28, cameraPitch: 14, baseSpeed: 0.036 }, 1.6) })
   const pointAt = word('zero', 'point', 0.4)
   const born = corner => madeBy(corner) < 0 ? pointAt : pulls[madeBy(corner)].at
   const path = (corner, part) => {
@@ -210,7 +210,7 @@ shot('fourth', () => {
   const from = word('fourth', 'fourth', 0.3)
   // A fourth arrow that finds nowhere to point: it swings round the cube and settles nowhere, and the field whirls
   // The camera stays inside the field as it swings, so the frame stays full of streaks
-  at(from - 0.3, () => { to({ cameraYaw: 90, cameraPitch: 0, baseSpeed: 1.8 }, 2.5) })
+  at(from - 0.3, () => { to({ cameraYaw: 90, cameraPitch: 0, baseSpeed: 0.053 }, 2.5) })
   const swing = s => 0.7 + 2.4 * s + 0.9 * Math.sin(2.6 * s)
   at(from, () => {
     draw(stroke([middle, ['tipX', 'tipY']], W, {

@@ -144,9 +144,25 @@ function readPalette (value: unknown): ParticleColor[] | null {
   return palette
 }
 
+// The settings whose unit changed on 09.12.2026 (D1 of docs/physics_plan.md), each with what a value saved
+// before then is multiplied by and the digits it is kept to: the flight's, from scene units a 60 Hz frame into c
+// (33.75 of them a c at 16:9 and the default depth); Light Crossing, from seconds for light to run the blast's
+// reach into a multiple of light's own time (16:9, the hole in the middle, the default reach of 1.15); Horizon
+// Pace, from the hole's M a second into a multiple of its real pace (77.9 M a second round the default hole)
+const SAVED_UNITS: Readonly<Record<string, readonly [number, number]>> = {
+  baseSpeed: [1 / 33.75, 3],
+  scaleFlight: [1 / 33.75, 3],
+  scrollSpeedStep: [1 / 33.75, 3],
+  flightTintFrom: [1 / 33.75, 3],
+  flightTintFull: [1 / 33.75, 3],
+  lightCrossTime: [1.2 / (1.15 * Math.hypot(8 / 9, 0.5)), 2],
+  gridHorizonPace: [0.08 / (Math.sqrt(27) * 1.2), 3]
+}
+
 // A stored value is used only if it has the right type; anything missing or broken falls back to the
-// default, so a preset saved by an older version still opens
-export function readSimulationSettings (stored: Record<string, unknown>, defaults: SimulationSettings): SimulationSettings {
+// default, so a preset saved by an older version still opens. `savedBefore` says it was saved before the units
+// of SAVED_UNITS changed, whose values are then written in the new ones
+export function readSimulationSettings (stored: Record<string, unknown>, defaults: SimulationSettings, savedBefore = false): SimulationSettings {
   const settings = pickSimulationSettings(defaults) as unknown as Record<string, unknown>
   for (const key of SIMULATION_SETTING_KEYS) {
     const value = stored[key]
@@ -169,11 +185,17 @@ export function readSimulationSettings (stored: Record<string, unknown>, default
     const size = isNumber(stored.blackHoleSize) ? stored.blackHoleSize : defaults.blackHoleSize
     if (size > 0) settings.horizonScale = Math.min(Math.round(stored.eventHorizon / size * 20) / 20, HORIZON_SCALE_MAX)
   }
+  if (savedBefore) {
+    for (const [key, [times, digits]] of Object.entries(SAVED_UNITS)) {
+      const value = stored[key]
+      if (isNumber(value)) settings[key] = Number((value * times).toFixed(digits))
+    }
+  }
   return settings as unknown as SimulationSettings
 }
 
 // Reads the saved presets; a corrupt entry is skipped and the rest survive
-export function parseSimulationPresets (json: string | null, defaults: SimulationSettings): SimulationPreset[] {
+export function parseSimulationPresets (json: string | null, defaults: SimulationSettings, savedBefore = false): SimulationPreset[] {
   if (!json) return []
   let stored: unknown
   try {
@@ -192,7 +214,7 @@ export function parseSimulationPresets (json: string | null, defaults: Simulatio
     if (!name || seen.has(nameKey) || seen.has(entry.id)) continue
     seen.add(nameKey)
     seen.add(entry.id)
-    presets.push({ id: entry.id, name, settings: readSimulationSettings(entry.settings as unknown as Record<string, unknown>, defaults) })
+    presets.push({ id: entry.id, name, settings: readSimulationSettings(entry.settings as unknown as Record<string, unknown>, defaults, savedBefore) })
   }
   return presets
 }

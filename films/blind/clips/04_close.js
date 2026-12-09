@@ -10,7 +10,7 @@ film({
   calm: true,
   seed: 3,
   warmup: 8,
-  settings: { gravityInertia: 0.92, orbitalStrength: 90, gravityStrength: 5, gravityReach: 8, baseSpeed: 1, trailIntensity: 0.08, blackHoleX: 0.72 }
+  settings: { gravityInertia: 0.92, orbitalStrength: 90, gravityStrength: 5, gravityReach: 8, baseSpeed: 0.03, trailIntensity: 0.08, blackHoleX: 0.72 }
 })
 set({ fade: 1 })
 breathe({ cameraZoom: [1, 1.12], ringBrightness: [1, 1.6] }, { in: 4, hold: 7, out: 8 })

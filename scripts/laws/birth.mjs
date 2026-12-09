@@ -81,7 +81,8 @@ export default function birth ({ law }, m) {
       edgePull: s.gravityStrength * stars * stars / (2 * SHADOW_RADII * shadow), shadow, n: s.gravityFalloff,
       reach: s.gravityReach * shadow, light: stars, relativity: s.gravityRelativity
     }
-    const slowest = s.baseSpeed * (1 + 2 * s.speedVariance)
+    // Base Speed is in c: the step keeps it in scene units a frame, the light's speed there times it
+    const slowest = s.baseSpeed * stars * (1 + 2 * s.speedVariance)
     const edge = Math.hypot(s.spawnRadius, Math.max(hole, s.farZ - hole))
     const energy = slowest * slowest / 2 + potential(s.farZ - hole, (s.spawnRadius * slowest) ** 2, pull)
     if (!(energy >= 0)) return Infinity
@@ -405,10 +406,10 @@ export default function birth ({ law }, m) {
 
   law('Where the flight carries every birth away, the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere at the slowest speed inside it, and never more than the falls', t => {
     const scenes = [
-      { gravityFalloff: 6 }, { gravityFalloff: 12 }, { gravityFalloff: 12, baseSpeed: 0.5 }, { baseSpeed: 5 },
-      { ...CORNER }, { ...CORNER, gravityFalloff: 6 }, { ...CORNER, gravityFalloff: 12 }, { ...CORNER, baseSpeed: 5 },
+      { gravityFalloff: 6 }, { gravityFalloff: 12 }, { gravityFalloff: 12, baseSpeed: 0.015 }, { baseSpeed: 0.148 },
+      { ...CORNER }, { ...CORNER, gravityFalloff: 6 }, { ...CORNER, gravityFalloff: 12 }, { ...CORNER, baseSpeed: 0.148 },
       // The falls the shorter: the slowest share only just carried away from the corner's far end
-      { ...CORNER, baseSpeed: 0.5 }
+      { ...CORNER, baseSpeed: 0.015 }
     ]
     for (const settings of scenes) {
       const { scene, input } = sceneOf(m, settings)
@@ -430,7 +431,7 @@ export default function birth ({ law }, m) {
       { fieldOrbit: 0.1 }, { gridRide: 0.5 }
     ]
     for (const extra of scenes) {
-      const settings = { gravityFalloff: 4, baseSpeed: 5, ...extra }
+      const settings = { gravityFalloff: 4, baseSpeed: 0.148, ...extra }
       const { scene, input } = sceneOf(m, settings)
       scene.advance(0, 0, input, false)
       const want = fallsOf(scene.frame.step, defaults.spawnRadius)
@@ -439,7 +440,7 @@ export default function birth ({ law }, m) {
   })
 
   law('A newborn goes up toward the hole with the energy its fall from its birth at the far end gave it, and with the flight\'s angular momentum about the hole', t => {
-    for (const settings of [{}, { baseSpeed: 5 }, { ...CORNER, gravityFalloff: 3 }]) {
+    for (const settings of [{}, { baseSpeed: 0.148 }, { ...CORNER, gravityFalloff: 3 }]) {
       const calls = []
       const { scene, input } = sceneOf(m, settings, { calls })
       scene.advance(0, 0, input, false)

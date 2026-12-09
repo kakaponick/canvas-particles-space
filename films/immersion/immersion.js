@@ -20,8 +20,8 @@ film({
     // 3D from the first frame, looking straight along the flight
     threeD: true, cameraYaw: 0, cameraPitch: 0, cameraFloat: 0.4, cameraBank: 0.18,
     // The jump: a dense, fast flight tinted by its Doppler shift
-    numParticles: 60000, baseSpeed: 60, trailIntensity: 0.1, baseBrightness: 1.6,
-    flightTintFrom: 4, flightTintFull: 50, flightTintLimit: 0.85, flightTintGradient: 1.6,
+    numParticles: 60000, baseSpeed: 1.778, trailIntensity: 0.1, baseBrightness: 1.6,
+    flightTintFrom: 0.119, flightTintFull: 1.481, flightTintLimit: 0.85, flightTintGradient: 1.6,
     flightTintAhead: '#47d4ff', flightTintEdge: '#ff7a1f', flightTintBehind: '#ff2d55',
     colorPalette: [
       { r: 140, g: 205, b: 255, percent: 25 },
@@ -54,7 +54,7 @@ const away = size => 960 / (size / 100 * 1080)
 // The field as a disc in 3D (films.md, section 16, "circle in a disc"): inertia keeps the orbits, the swirl
 // lays them in the plane across the flight
 const DISC_LOOK = {
-  gravityInertia: 0.95, baseSpeed: 0.6, gravityStrength: 6, gravityReach: 12, orbitalStrength: 80,
+  gravityInertia: 0.95, baseSpeed: 0.018, gravityStrength: 6, gravityReach: 12, orbitalStrength: 80,
   trailIntensity: 0.08
 }
 
@@ -72,7 +72,7 @@ shot('прыжок', () => {
   // The flight at 60 rushes out of the hole's place, blue ahead and red at the edges, and slows out of
   // the jump while the camera sways through two barrel rolls
   meanwhile(() => { to({ fade: 0 }, 2) })
-  meanwhile(() => { wait(7); to({ baseSpeed: 5 }, 7, 'out') })
+  meanwhile(() => { wait(7); to({ baseSpeed: 0.148 }, 7, 'out') })
   drive({ cameraRoll: s => 45 * Math.sin(2 * Math.PI * s / 7) }, 14)
 })
 

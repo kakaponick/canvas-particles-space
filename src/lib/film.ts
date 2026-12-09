@@ -2351,7 +2351,7 @@ Recipes
                            sees the sheet from where it stands: gridTilt does nothing there, which the plan tells;
                            .claude/skills/space-scene/references/knobs.md, "The sheet seen by the 3D camera")
   A ring of matter:        "warmup": 8, "settings": { "gravityInertia": 0.92, "orbitalStrength": 90,
-                             "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 1, "trailIntensity": 0.08 }
+                             "gravityStrength": 4.5, "gravityReach": 8, "baseSpeed": 0.03, "trailIntensity": 0.08 }
                            (a grown look: inertia keeps the speed gravity gives, the swirl turns it, and near passes
                            close into a bright ring three radii from the hole, at any frame size; the warm-up
                            gathers it before the first frame. gravityStrength is a multiple of the gravity the
@@ -2377,7 +2377,7 @@ Recipes
                            stays where it is let go on the way down; shapeB with shapeMorph turns the word into
                            another shape; .claude/skills/space-scene/references/knobs.md, "A shape")
   The flight alone slowed: "settings": { "gravityInertia": 0 },
-                           "tracks": { "baseSpeed": [[0, 6], [4, 6], [5, 0.5], [8, 0.5], [9, 6]] }
+                           "tracks": { "baseSpeed": [[0, 0.178], [4, 0.178], [5, 0.015], [8, 0.015], [9, 0.178]] }
                            (a particle's light is its own speed on the screen, so the slowed field dims; at Inertia
                            0 the field takes a new flight at once, where at 1, the default, only what is born after)
   A wave from the hole:    "settings": { "gridSheet": 0.5 }, "tracks": { "ringing": [[4, 0], [14, 10, "linear"]] }
@@ -2402,7 +2402,7 @@ Recipes
                            (a slow dark gradient shows contours in the video; the encoder keeps grain from 0.04)
   The camera pulls back:   "tracks": { "cameraZoom": [[0, 2], [6, 1]] }   (1 is the whole picture, the widest)
   The field flies away:    "settings": { "flightDirection": -1 }   (the streaks gather at the vanishing point)
-  From the universe to an atom: "warmup": 0, "settings": { "scaleFlight": 1.8, "baseSpeed": 0, "gravityInertia": 0 },
+  From the universe to an atom: "warmup": 0, "settings": { "scaleFlight": 0.053, "baseSpeed": 0, "gravityInertia": 0 },
                              "powers": { "keys": [[0, 27.3], [8, 21], [16, 7.4], [26, -10]] }
                            (every body at its true size on the way, the ruler's counter, the field streaking as
                            fast as the frame shrinks and dark where it stops, which Inertia 0 lets it take at once)

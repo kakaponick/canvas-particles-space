@@ -24,7 +24,15 @@ export default function flight ({ law }, m) {
   const { useParticleStore } = m.particle_store
   const defaults = useParticleStore.getState()
   const PARTICLES = defaults.numParticles
-  const FLIGHT = defaults.baseSpeed * defaults.flightDirection
+  // The speed of light at the defaults, scene units a 60 Hz frame at the hole's depth (1080p, 16:9), which a
+  // speed in c, Base Speed's, is in the step's numbers
+  const LIGHT = 1.2 * 1080 / 60 * (defaults.farZ * defaults.blackHoleDepth / 100) / (1920 / 2)
+  // The default flight and one twice as fast, in c (Base Speed) and in the step's numbers, scene units a frame
+  const FASTER = 2 * defaults.baseSpeed
+  const FLIGHT = defaults.baseSpeed * defaults.flightDirection * LIGHT
+  const FASTER_FLIGHT = FASTER * defaults.flightDirection * LIGHT
+  // A step's numbers are single floats
+  const FLOAT = 1e-6
   // The flight the newborn from `first` to `last` were made at, from the records they went up with (`sent`) and
   // the numbers of the step they went up in: each goes up toward the hole at the speed its fall gave it and round
   // it at the flight's (bornSpeed in particle_simulation.ts), so its angular momentum about the hole is the
@@ -47,8 +55,6 @@ export default function flight ({ law }, m) {
     }
     return { least, most }
   }
-  // The speed of light at the defaults, scene units a 60 Hz frame at the hole's depth (1080p, Gravity 1)
-  const LIGHT = 1.2 * 1080 / 60 * (defaults.farZ * defaults.blackHoleDepth / 100) / (1920 / 2)
 
   // The boost written with rapidities, in doubles: a speed along the line of flight u_z = c a sinh z, a the
   // share its speed across the line gives, goes to c a sinh(z - d), d the change of the flight's rapidity
@@ -91,7 +97,7 @@ export default function flight ({ law }, m) {
   law('Far below light\'s speed the push is the change of the flight, as Newton adds speeds, and with no speed of light it is that exactly', t => {
     const slow = flightKick(0.3, 0, -1.95, 1.5, 3, LIGHT)
     // The boost's first terms past Newton's go as the squares of the speeds over light's
-    t.near('a particle of the default flight, a step of Base Speed from 1.5 to 3, scene units a frame', slow, -1.95 - 1.5, 4 * (3.5 / LIGHT) ** 2 * 1.5)
+    t.near('a particle of the default flight, a step of the flight from 1.5 to 3 scene units a frame', slow, -1.95 - 1.5, 4 * (3.5 / LIGHT) ** 2 * 1.5)
     t.is('the same with no speed of light', flightKick(0.3, 0, -1.95, 1.5, 3, 0), -1.95 - 1.5)
   })
 
@@ -132,14 +138,14 @@ export default function flight ({ law }, m) {
     scene.advance(0, 0, input, false)
     scene.advance(1, 1 / 60, input)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
+    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
     const change = flownOf(stepsIn(calls).at(-1))
-    t.is('the step\'s flight, scene units a frame', change.speed, 3 * defaults.flightDirection)
-    t.is('the flight the field last flew at, which it pushes every particle from', change.before, FLIGHT)
+    t.within('the step\'s flight, scene units a frame', change.speed, FASTER_FLIGHT, FLOAT)
+    t.within('the flight the field last flew at, which it pushes every particle from', change.before, FLIGHT, FLOAT)
     t.is('the first record that is not pushed from it: none, the whole field is', change.newbornFrom, PARTICLES)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
-    t.is('the flight before at the next step, which pushes nothing more', flownOf(stepsIn(calls).at(-1)).before, 3 * defaults.flightDirection)
+    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    t.within('the flight before at the next step, which pushes nothing more', flownOf(stepsIn(calls).at(-1)).before, FASTER_FLIGHT, FLOAT)
   })
 
   law('The newborn of a growth in the frame of a change are made at the new flight and carried through their past at it, and the rest are pushed', t => {
@@ -148,18 +154,18 @@ export default function flight ({ law }, m) {
     scene.advance(0, 0, input, false)
     scene.advance(1, 1 / 60, input)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: 3, numParticles: PARTICLES + 500 }))
+    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER, numParticles: PARTICLES + 500 }))
     const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === 500 * FIELD_FLOATS)[1][2]
     const made = flightsMadeAt(sent, 0, 500, scene.frame.step)
     // A record holds single floats
-    t.near('the least flight the newborn were made at, by their angular momentum, scene units a frame', made.least, 3, 1e-4)
-    t.near('the most', made.most, 3, 1e-4)
+    t.near('the least flight the newborn were made at, by their angular momentum, scene units a frame', made.least, FASTER_FLIGHT, 1e-4)
+    t.near('the most', made.most, FASTER_FLIGHT, 1e-4)
     const steps = stepsIn(calls)
     const past = steps.slice(0, -1).map(flownOf)
     t.above('the steps of their past', past.length, 0)
     t.is('their past pushes nothing: the flight before is the step\'s in each', past.every(step => step.before === step.speed && step.newbornFlight === step.speed), true)
     const own = flownOf(steps.at(-1))
-    t.is('the frame\'s own step pushes the rest from the flight they flew', own.before, FLIGHT)
+    t.within('the frame\'s own step pushes the rest from the flight they flew', own.before, FLIGHT, FLOAT)
     t.is('from the first newborn on, records pushed from the flight they were made at', own.newbornFrom, PARTICLES)
     t.is('which is the step\'s own: they are not pushed', own.newbornFlight, own.speed)
   })
@@ -170,22 +176,22 @@ export default function flight ({ law }, m) {
     scene.advance(0, 0, input, false)
     scene.advance(1, 1 / 60, input)
     const copy = scene.save()
-    scene.advance(0, 0, at(input, { baseSpeed: 3 }))
+    scene.advance(0, 0, at(input, { baseSpeed: FASTER }))
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
-    t.is('the flight before at the step after a frame with no time', flownOf(stepsIn(calls).at(-1)).before, FLIGHT)
+    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    t.within('the flight before at the step after a frame with no time', flownOf(stepsIn(calls).at(-1)).before, FLIGHT, FLOAT)
     scene.load(copy)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
-    t.is('the flight before at the step after the copy is put back', flownOf(stepsIn(calls).at(-1)).before, FLIGHT)
-    scene.restart(at(input, { baseSpeed: 3 }))
+    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    t.within('the flight before at the step after the copy is put back', flownOf(stepsIn(calls).at(-1)).before, FLIGHT, FLOAT)
+    scene.restart(at(input, { baseSpeed: FASTER }))
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
+    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
     const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
     const anew = flightsMadeAt(sent, 0, PARTICLES, scene.frame.step)
     // A record holds single floats
-    t.near('the least flight the field made anew was made at, by its angular momentum, scene units a frame', anew.least, 3, 1e-4)
-    t.near('the most', anew.most, 3, 1e-4)
+    t.near('the least flight the field made anew was made at, by its angular momentum, scene units a frame', anew.least, FASTER_FLIGHT, 1e-4)
+    t.near('the most', anew.most, FASTER_FLIGHT, 1e-4)
     const made = flownOf(stepsIn(calls).at(-1))
     t.is('and its first step pushes it by nothing', made.before === made.speed && made.newbornFrom >= PARTICLES, true)
   })
@@ -223,14 +229,14 @@ export default function flight ({ law }, m) {
   // Speeds on the sheet as shares of light's: at rest, a circular orbit at 4 r_s (0.45 c) either way, one at
   // 13 r_s (0.21 c, Disc Reach's default), a plunge, and a speed past light's by its own clock
   const SHEET_SPEEDS = [[0, 0], [0.447, 0], [0, -0.447], [-0.2085, 0.05], [0.3, -0.6], [0.9, 1.2]]
-  // The step of a change from Base Speed 1.5 to 3 with Particles on Sheet on, its numbers and equator
+  // The step of a change from the default Base Speed to twice it with Particles on Sheet on, its numbers and equator
   const sheetChange = settings => {
     const calls = keptCalls()
     const { scene, input } = sceneOf(m, { gridRide: 0.5, ...settings }, { calls })
     scene.advance(0, 0, input, false)
     scene.advance(1, 1 / 60, input)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
+    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
     return stepsIn(calls).at(-1)
   }
   // The widest gap of flightPush from the law over SHEET_SPEEDS and FLIGHTS, against the larger of the speed
@@ -267,7 +273,7 @@ export default function flight ({ law }, m) {
     t.below('how far its two directions are from two square ones of length 1', square, 1e-6)
     t.below('how far either stands off the plane across the swirl\'s axis, where matter is born in orbit', Math.max(Math.abs(dot(alongX, swirl)), Math.abs(dot(alongY, swirl))), 1e-6)
     t.above('the share of the line of flight lying in that plane', Math.hypot(alongX[2], alongY[2]), 0.5)
-    t.is('the step\'s flight before, scene units a frame', numbers[STEP_SLOTS.flightBefore], FLIGHT)
+    t.within('the step\'s flight before, scene units a frame', numbers[STEP_SLOTS.flightBefore], FLIGHT, FLOAT)
     // Light's speed in the hole's radii a frame, which the sheet's speeds are counted in
     const field = fieldOf(numbers)
     const light = field.light / field.radius
@@ -281,7 +287,7 @@ export default function flight ({ law }, m) {
     still[STEP_SLOTS.gravityStrength] = 0
     const pulled = kickOnSheet('exact', numbers, equator, [0.1, 0], FLIGHT, 3)
     const unpulled = kickOnSheet('exact', still, equator, [0.1, 0], FLIGHT, 3)
-    t.near('with no pull, the first number after a step of Base Speed from 1.5 to 3, against the same with it, radii a frame', unpulled[0], pulled[0], 1e-12)
+    t.near('with no pull, the first number after a step of the flight from the default to 3 scene units a frame, against the same with it, radii a frame', unpulled[0], pulled[0], 1e-12)
     t.near('and the second', unpulled[1], pulled[1], 1e-12)
   })
 

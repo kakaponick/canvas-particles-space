@@ -105,13 +105,13 @@ one that stands still lays it on its disc. The field is a grown look: its trails
 of warm-up, its falls, rings and long exposures after several (section 3 says which).
 
 What a particle does: it is born at the far end of the field, `farZ` deep, in a disc of `spawnRadius`
-round the point `fieldAtHole` sets, and flies straight toward the camera at `baseSpeed`, each at its own
-share of it (`speedVariance`; high values add a few very fast streaks). It is reborn at the far end when it
+round the point `fieldAtHole` sets, and flies straight toward the camera at `baseSpeed`, in c, each at its
+own share of it (`speedVariance`; high values add a few very fast streaks). It is reborn at the far end when it
 passes the camera or crosses a horizon (section 4). `flightDirection` -1 flies it away instead, born just
 in front of the camera and reborn there when it passes the far end: the streaks run in from the edges and
 gather at the point ahead, a camera pulling back; between 1 and -1 the flight slows through 0, so a track
 on it turns the flight round smoothly. `scaleFlight` adds the frame's pace through the powers of ten
-(`frameMetres` a second, times it): in while the frame shrinks, back while it grows, still where it stops.
+(`frameMetres` a second, times it, in c): in while the frame shrinks, back while it grows, still where it stops.
 A particle is born with the flight and, at `gravityInertia` 1 (the default), keeps it. The flight is the
 motion of the camera's and the holes' frame through the matter, so a change of `baseSpeed`,
 `flightDirection` or `scaleFlight` (the wheel's too) is that frame's acceleration: every particle that keeps
@@ -125,8 +125,9 @@ one of the flight it was born at, so a field just slowed or stopped streams on a
 flight for most particles, until it is made anew; `gravityInertia` 0 brings it to the new flight within the
 frame.
 Only the holes bend its path (sections 3 and 4). The flight is the particle's own speed, which its clock
-and its Doppler shift read: past light's speed (about 33 at 1080p) it only nears light's pace, and at 100
-the frame is a bright blue cone ahead in a dark red field, the hole seen through it. Each
+and its Doppler shift read: `baseSpeed` is in c, u by its own clock, the same flight in a frame of any
+shape; past light's speed (1) it only nears light's pace, and at 3 the frame is a bright blue cone ahead in a
+dark red field, the hole seen through it. Each
 frame it draws a stroke, its disc swept from where it was seen last frame to where it is seen now, and lays
 on it the light it gave off over the frame. Seen straight on, the flight streams outward from the point the
 field flies out of, fastest near the camera and toward the frame's edges.
@@ -578,8 +579,8 @@ slide carries across it, however fast; measure() gives the share of the field wh
   `gravityRedshift` takes its light: the frozen fall a far observer sees. 0 moves it by its own clock, and
   it falls through the horizon in its own short time. The flight is a speed of each particle's own and is
   slowed with it; away from the holes a clock is slowed by its speed alone, sqrt(1 + u^2) times (special
-  relativity), so a far camera sees nothing outrun light, and a `baseSpeed` past light's (about 33 at 1080p
-  and Gravity 1) only nears light's pace. Matter on the sheet follows it too.
+  relativity), so a far camera sees nothing outrun light, and a `baseSpeed` past light's (1) only nears
+  light's pace. Matter on the sheet follows it too.
 
 ### Matter in orbit: the field moved by gravity alone
 
@@ -1672,8 +1673,8 @@ setup of films.md, "On the sheet".
   sheet's camera with 3D off is the camera at rest tilted by `gridTilt` one way only: at the defaults'
   `spinAxis` 0 and `spinTilt` 80 with `blackHoleSpin` 0.9, `gridTilt` 65 sees the sheet from the side its
   well hangs on. `spinAxis` 180, `spinTilt` 80 and `gridTilt` 45 see that disc 29° off face-on with its
-  well going away, and 0.96 of the line of flight lies in its plane: there a jump of `baseSpeed` from 1.5
-  to 6 throws its orbits off their circles and spills its outer edge to one side within two seconds
+  well going away, and 0.96 of the line of flight lies in its plane: there a jump of `baseSpeed` from 0.044
+  to 0.178 throws its orbits off their circles and spills its outer edge to one side within two seconds
   (`threeD` false, `gridRide` 0.85, `gridSheet` 0.35, `lensingEnabled` false; 09.12.2026).
 - It is drawn on the surface where the sheet's own measure puts it (docs/scene.md, "Particles on the
   sheet"): as deep as its own clock is slowed. So the last stable orbit, three Schwarzschild radii, is a

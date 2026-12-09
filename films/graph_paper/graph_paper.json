@@ -7,7 +7,7 @@
     "gridSky": 1,
     "gridCell": 4,
     "baseBrightness": 0.3,
-    "baseSpeed": 0.8,
+    "baseSpeed": 0.024,
     "starsBrightness": 2,
     "starDensity": 0.3,
     "blackHoleSize": 5,

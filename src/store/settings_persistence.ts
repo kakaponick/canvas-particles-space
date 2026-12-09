@@ -16,6 +16,8 @@ const SAVE_IDLE_TIMEOUT_MS = 1000
 
 interface StoredSettings {
   settings?: Record<string, unknown>
+  // 'c' once the settings are saved in the units of 09.12.2026 on, the flight in c (readSimulationSettings)
+  units?: unknown
   frameRateCap?: unknown
   fpsCounter?: unknown
   activePresetId?: unknown
@@ -45,7 +47,7 @@ function restoreSettings () {
 
   const { frameRateCap, fpsCounter, activePresetId } = stored
   useParticleStore.setState({
-    ...readSimulationSettings(isRecord(stored.settings) ? stored.settings : {}, DEFAULT_PRESET.settings),
+    ...readSimulationSettings(isRecord(stored.settings) ? stored.settings : {}, DEFAULT_PRESET.settings, stored.units !== 'c'),
     frameRateCap: typeof frameRateCap === 'number' && Number.isFinite(frameRateCap) && frameRateCap >= 0 ? frameRateCap : defaultFrameRateCap,
     fpsCounter: typeof fpsCounter === 'boolean' ? fpsCounter : defaultFpsCounter
   })
@@ -61,7 +63,10 @@ function saveSettings () {
   const settings = changedSimulationSettings(state, DEFAULT_PRESET.settings)
 
   const stored: StoredSettings = {}
-  if (Object.keys(settings).length > 0) stored.settings = settings
+  if (Object.keys(settings).length > 0) {
+    stored.settings = settings
+    stored.units = 'c'
+  }
   if (state.frameRateCap !== defaultFrameRateCap) stored.frameRateCap = state.frameRateCap
   if (state.fpsCounter !== defaultFpsCounter) stored.fpsCounter = state.fpsCounter
   if (activeId !== DEFAULT_PRESET_ID) stored.activePresetId = activeId

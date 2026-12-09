@@ -62,6 +62,19 @@ export default function world ({ law }, m) {
     }
   })
 
+  law('Base Speed is the flight in c, the same in a frame of any shape and at any depth: the step flies it times the world\'s light in scene units a frame at the hole\'s depth', t => {
+    for (const [width, height] of FRAMES) {
+      for (const settings of [{ baseSpeed: 0.3 }, { baseSpeed: 0.3, blackHoleDepth: 70 }, { baseSpeed: 2.5, flightDirection: -1 }]) {
+        const { frame } = frameAt(settings, width, height)
+        const { step } = frame
+        // The field's light at the hole's depth, as the step reads it (lightIn), scene units a 60 Hz frame
+        const light = step.light * step.holeDepth / step.focal
+        t.within(`${width}x${height}, ${JSON.stringify(settings)}: the step's flight over the field's light, c`,
+          step.speed / light, settings.baseSpeed * (settings.flightDirection ?? 1), 1e-12)
+      }
+    }
+  })
+
   law('A horizon turns at Omega_H = a / (2 r+) a unit of the hole\'s own time M, which runs at c / (r_s / 2) of the world\'s light a second: Horizon Pace 1 is the real pace round a hole of any size', t => {
     const spin = 0.998
     const omega = spin / (2 * (1 + Math.sqrt(1 - spin * spin)))

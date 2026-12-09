@@ -30,7 +30,7 @@ film({
     frameDrag: 5,
     // A disc of matter in space: it keeps its speed along all three directions and circles the hole
     gravityInertia: 0.95,
-    baseSpeed: 0.4,
+    baseSpeed: 0.012,
     gravityStrength: 6,
     gravityReach: 12,
     orbitalStrength: 80,

@@ -2,7 +2,9 @@
 
 The numbers a change to the per-frame path is measured against: what each pass of a frame takes on the card,
 by `node scripts/bench.mjs passes` (its header says how to read it). A change that makes a pass cheaper or
-dearer puts its own row here, with the commit, the card and the command, so the next one has a before.
+dearer puts its own row here, with the commit, the card and the command, so the next one has a before. Base
+Speed in a row from before 09.12.2026 is in scene units a frame (docs/scene.md, "The flight is a particle's
+own speed": 1.5 then is 0.044 c).
 
 ## The particles in 3D (2026-11-29)
 
@@ -23,7 +25,7 @@ repeats shows:
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after>
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{"numParticles":200000}'
-node scripts/bench.mjs passes <before> <after> <before> <after> --ratio 2 --set '{"numParticles":200000,"baseSpeed":45}'
+node scripts/bench.mjs passes <before> <after> <before> <after> --ratio 2 --set '{"numParticles":200000,"baseSpeed":1.32}'
 ```
 
 `node scripts/bench.mjs page <before> <after> --runs 3 --set '{"numParticles":200000}'` gave "VERDICT apart:

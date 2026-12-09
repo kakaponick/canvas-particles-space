@@ -20,7 +20,7 @@ film({
     cameraYaw: 10,
     cameraPitch: 8,
     numParticles: 30000,
-    baseSpeed: 0.5,
+    baseSpeed: 0.015,
     trailIntensity: 0.1,
     particleSize: 5,
     baseBrightness: 0.5,
