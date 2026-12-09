@@ -14,8 +14,9 @@
 // end, the drum's speed in the corner, and the word "насос" where the pump stops.
 //
 // The law is the scene's Magnetic Field (knobs.md, "Magnetic field: jets out of a disc's gas"): no jet is told.
-// Nature's: the bead on a turning wire, the hole's lines turning at half its horizon's rate, the Doppler
-// beaming of the jets. The film's: Beaming 2 (a continuous jet's power) so a jet seen from the side stays in sight.
+// Nature's: the field and the gas's speed of a GRMHD simulation of a magnetically arrested disc round a hole of
+// this spin (Dhruv et al. 2025), its lines turning at the field's own rate, the Doppler beaming of the jets.
+// The film's: Beaming 2 (a continuous jet's power) so a jet seen from the side stays in sight.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/spin_cycle/spin_cycle.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/spin_cycle/spin_cycle.js films/spin_cycle/out/spin_cycle.mp4
 /* global film, set, to, wait, shot, caption, meanwhile, at, now */
@@ -40,11 +41,12 @@ film({
   settings: {
     // A disc of matter in orbit in the equator of a hole spinning at 0.9 of the most, seen from just above its plane
     blackHoleSpin: 0.9, spinTilt: 90, spinAxis: 0, orbitalSpinFollowCurve: 0,
-    fieldOrbit: 1, fieldOrbitRadius: 3, fieldOrbitSpread: 3, fieldViscosity: 0.02, fieldOrbitHeat: 0.25,
+    // A hot, thick disc, as the simulation's is: its gas reaches the field above the disc's body
+    fieldOrbit: 1, fieldOrbitRadius: 3, fieldOrbitSpread: 3, fieldOrbitThick: 1, fieldViscosity: 0.02, fieldOrbitHeat: 0.25,
     baseSpeed: 0, gravityReach: 30, numParticles: 60000, trailIntensity: 0.08, speedGlow: 0.2,
     particleBeam: 2, particleLightSpread: 0.8, baseBrightness: 0.9,
     // The field comes on in the second shot
-    magnet: 0, jetLength: 30,
+    magnet: 'none', jetLength: 30,
     // The lens is on and seen from where the camera stands, so the disc's far side is drawn where the hole's
     // rays show it, arched over the shadow (Ray Image)
     blackHoleSize: 2, lensingFromCamera: 1, starsBrightness: 0.35,
@@ -83,7 +85,8 @@ shot('disc', () => {
 // The field takes hold: the jets grow from the disc's inner edge, and the sentence climbs the funnel's wall
 shot('field', () => {
   meanwhile(() => { to({ fieldLines: 1.2 }, 3) })
-  to({ magnet: 30 }, 2)
+  set({ magnet: 'MAD' })
+  wait(2)
   const climb = [
     ['В газ вморожено', [0.56, 0.70]],
     ['магнитное поле.', [0.575, 0.585]],
@@ -123,12 +126,12 @@ shot('barrel', () => {
   wait(5.2)
 })
 
-// The drum slows: below about half of the most the hole's lines turn slower than the gas at their feet
+// The drum stops: round a hole that does not spin the field's lines stand still and the funnel's gas falls in
 shot('slow', () => {
   meanwhile(() => { to({ cameraPitch: 10, cameraLookPitch: 18, cameraMoveIn: 0 }, 5) })
   say('slower', 3)
   wait(2.4)
-  meanwhile(() => { to({ blackHoleSpin: 0.4 }, 4) })
+  meanwhile(() => { to({ blackHoleSpin: 0 }, 4) })
   wait(2.6)
   // Back down to the disc while the jets thin out above it
   meanwhile(() => { to({ cameraMoveIn: 30 }, 9) })

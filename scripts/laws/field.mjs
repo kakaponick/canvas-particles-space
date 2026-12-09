@@ -1,14 +1,17 @@
 // The magnetic field's lines (src/lib/sheet_marks.ts, Field Lines): a neutron star's field, its loops and their
 // light (src/lib/magnetosphere.ts, from its table; the untwisted dipole's closed form in src/lib/star_surface.ts),
-// and the field that throws jets out of a disc's gas, each against the law it is drawn by. A star's twisted
-// field is held against the solver its table was made by (scripts/magnetosphere/solve.mjs), at a depth and a
-// twist off the table's nodes. Lengths are in a star's radii unless a line says otherwise.
+// and the field that throws jets out of a disc's gas (src/lib/jet_table.ts, from the jets' table), each against
+// the law it is drawn by. A star's twisted field is held against the solver its table was made by
+// (scripts/magnetosphere/solve.mjs), at a depth and a twist off the table's nodes. Lengths are in a star's
+// radii unless a line says otherwise.
 import { frameOf, sceneOf } from './stand_in.mjs'
+import { readTable } from './jets.mjs'
 import { createFamily, mostTwisted } from '../magnetosphere/build.mjs'
 import { gauss, lineAt, lineTwist, tlk } from '../magnetosphere/solve.mjs'
 
 export default function field ({ law }, m) {
-  const { MARK_POINTS, MARK_ROWS, MARK_ROW_FIELD_LIGHT, layDipoleLoop, layFieldLine } = m.sheet_marks
+  const { MARK_POINTS, MARK_ROWS, MARK_ROW_FIELD_LIGHT, layDipoleLoop, layJetLines } = m.sheet_marks
+  const { jetField, jetLines, createJetSpinPair } = m.jet_table
   const { dipoleFoot, dipoleLean, dipoleLoop, dipoleRadial, resonantField } = m.star_surface
   const M = m.magnetosphere
   const magnetosphere = M.decodeMagnetosphere(m.magnetosphere_table.MAGNETOSPHERE_TABLE)
@@ -276,34 +279,45 @@ export default function field ({ law }, m) {
     t.is('a plain line\'s, resonance 0', M.loopLight(-3, 0), 1)
   })
 
-  law('A jet\'s field line winds round the axis from nothing at its lever, as the gas\'s angular momentum gives it, so it bends there with no corner', t => {
-    // Past the lever (the Alfven point) the gas keeps the angular momentum it had there, Omega lever^2, so
-    // B_phi / B_p = -(Omega out / v_p) (1 - (lever / out)^2) and the line turns round the axis by
-    // B_phi / (out B_p) = wind (1 - (lever / out)^2) a unit of its length. A line of foot 1.25 and shape 1,
-    // its lever 3 times its foot, winding 0.4 radians a throat radius far out
-    const [foot, lever, wind] = [1.25, 3, 0.4]
-    layFieldLine(table, 0, foot, 1, 1, 40, lever, wind)
-    const half = pointsOf(0).slice(MARK_POINTS / 2)
-    const levered = lever * foot
-    let first = -1
-    let before = 0
+  law('A line of the jets\' field is a level line of the table\'s flux, and winds round the axis by the table\'s B_phi / B_p a unit of its length over its distance from the axis', t => {
+    const tableFile = readTable(m, 'MAD_0.94.jet')
+    if (!tableFile) return
+    const field = jetField([tableFile])
+    const pair = createJetSpinPair()
+    const rates = new Float64Array(4)
+    // Two feet, from 6 r_g (a hole's outline) out to 500 r_g, at the field's own twist, a throat radius an r_g,
+    // the field's north below the sheet and turning the plane's way
+    layJetLines(table, 0, 2, rates, field, pair, 0, 6, 500, 1.7, 1, 1, 1, 1)
+    const half = MARK_POINTS / 2
+    const lines = new Float64Array(3)
+    // The north side is the second half of the row, from the outline out: its psi at each point within the
+    // table's reach, against the level it was laid at (a share of the north side's flux through the horizon)
+    const north = pointsOf(0).slice(half)
+    const psis = []
+    for (const p of north) {
+      if (p.r > 900 || p.r < 6.5) continue
+      jetLines(field, pair, 0, Math.log(p.r), Math.acos(p.z / p.r), lines)
+      psis.push(lines[0])
+    }
+    const mean = psis.reduce((a, b) => a + b, 0) / psis.length
+    t.above('points of the first foot\'s north side read inside the table', psis.length, 50)
+    t.below('the farthest psi strays along it, a share of its own', Math.max(...psis.map(v => Math.abs(v - mean))) / Math.abs(mean), 1e-6)
+    // Its turn round the axis from point to point, against the table's pitch where the piece ends
     let worst = 0
-    for (let i = 1; i < half.length; i++) {
-      const [a, b] = [half[i - 1], half[i]]
-      const middle = 0.5 * (a.out + b.out)
+    for (let i = 1; i < north.length; i++) {
+      const [a, b] = [north[i - 1], north[i]]
+      if (b.r > 900 || a.r < 6.5) continue
       let turned = b.round - a.round
       turned -= 2 * Math.PI * Math.round(turned / (2 * Math.PI))
-      const along = b.along - a.along
-      if (middle <= levered) {
-        before = Math.max(before, Math.abs(turned))
-        continue
-      }
-      if (first < 0) first = turned / along / wind
-      worst = Math.max(worst, Math.abs(turned / along - wind * (1 - (levered / middle) ** 2)) / wind)
+      const piece = Math.hypot(b.out - a.out, b.z - a.z)
+      if (piece < 1e-9) continue
+      jetLines(field, pair, 0, Math.log(b.r), Math.acos(b.z / b.r), lines)
+      let off = turned - lines[2] * piece / Math.max(0.5 * (a.out + b.out), 1e-6)
+      off -= 2 * Math.PI * Math.round(off / (2 * Math.PI))
+      worst = Math.max(worst, Math.abs(off))
     }
-    t.below('the most it turns round the axis in a piece inside the lever, radians', before, 1e-6)
-    t.below('its winding a unit of length in the first piece past the lever, a share of the winding far out', first, 0.1)
-    t.below('the farthest its winding strays from wind (1 - (lever / out)^2), a share of the winding far out', worst, 0.002)
+    t.below('the most its turn round the axis in a piece strays from B_phi / B_p times the piece over R, radians', worst, 1e-4)
+    t.above('the rate the first foot\'s line turns at, c / r_g, a line through a hole of spin 0.94 (half its horizon\'s 0.35 is 0.17)', rates[0], 0.05)
   })
 
   law('Field Kind by body draws a neutron star\'s dipole, about a magnetic axis Magnetic Tilt from the spin\'s axis Sheet Marks draw', t => {

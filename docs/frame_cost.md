@@ -848,4 +848,42 @@ node scripts/measure.mjs <dist> --settle 0 --frames 0   # the first frames on a 
 node scripts/lab.mjs shaders   # twice
 node .claude/skills/space-scene/scripts/space.mjs still <the corner's film at Pull Falloff 4> <out.jpg> 0.5   # on each build
 node scripts/step_pair.mjs same <master's text>   # the loop in the frame's own program
+
+## The jets' field from a GRMHD table (2026-12-09)
+
+The magnetic field that throws the jets became a table of a GRMHD simulation's snapshots (`jetHolds` in
+`step_jet.ts`): where the snapshot's σ is above 1 the step reads two texels of a 3D texture (`u_jetField`,
+the two spins about the hole's) and moves the particle at the table's speed; it left `magnetise`, its six
+step numbers and the orbits' escape, and gained `u_jet` (two vec4). The card was the machine's integrated
+one (AMD Radeon, Chrome on ANGLE's D3D11), whose clock answers no query: `step_pair.mjs same` timed each text
+by the page's clock on the records this build's step wrote, against master's text (`9a1b853`) given this
+build's block of `u_step`, with the numbers that left defined from what the page still hands (master's field
+on at 30 wherever the page's jets are on).
+
+| The step, ms a step by the page's clock, median (least–most) | Master's text | This build | This build of master's |
+|---|---|---|---|
+| The defaults, 24 000 particles, 121 steps | 3.2 (2.2–615.5) | 3.1 (2.2–8.6) | 0.969 |
+| 200 000 asked, 176 000 in the field, 137 steps | 15.3 (12.4–24.8) | 15.5 (12.3–22.7) | 1.013 |
+| The jets on: MAD, spin 0.94, a thick disc, 24 000, 300 steps (master's field at 30) | 4.6 (2.4–9.0) | 4.6 (2.5–6.4) | 1.000 |
+
+- **With the field off the step is master's**: the same bytes, 66.8 M floats in 121 steps; at 200 000 the
+  card did not repeat its own step, so no bytes are compared there.
+- **With it on, the table costs what the old law did**: two reads of a texture and a few square roots for
+  matter in orbit in each piece, against `magnetise`'s flux and turn; the step's work is still the record
+  read and written. The bytes differ there, as the laws do (106 particles held at the last step).
+- **The cold compile**, three rounds of each text in turn (`step_pair.mjs compile`): master's 4.2 to 7.2 s
+  (median 4.9), this one 3.9 to 11.4 s (median 5.4), within each other's ranges; `lab.mjs shaders` built the
+  step in 23.0 s beside the other 22 programs. The step of the newborn's past (`f28adfa`, the same text round
+  a loop), which nothing waits for: master's 22.3 to 32.4 s (median 26.3), this one 20.7 to 43.7 s (median
+  37.6), the longer in two rounds of three, so within each other's ranges.
+- **The data**: `public/jets/`, seven files of 23.7 MB (MAD's five 17.1 MB, SANE's two 6.6 MB; SANE's
+  other three wait for their snapshots), which the page fetches only once Magnetic Field names that kind, and
+  a film's render before its first frame; on the card a kind is a texture of 4 bytes a texel, 96 × 96 × 201
+  a spin: MAD's 37 MB, SANE's 15 MB, one texel while no kind has come.
+
+```
+node scripts/step_pair.mjs same <master's text, this block of u_step> --set '{}' --set '{"numParticles":200000}'
+node scripts/step_pair.mjs same <master's text, this block of u_step> --set '<films/_lab_kerr_jets.json's settings, numParticles 24000>' --steps 300
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
+node scripts/step_pair.mjs compile <master's text of the past> <this text of the past> --rounds 3
 ```

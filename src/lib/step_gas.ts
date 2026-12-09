@@ -5,6 +5,7 @@
 // here once (GAS)
 import { STEP_NUMBERS_GLSL, packed } from './step_numbers'
 import { KINDS_GLSL } from './step_record'
+import { HOLE_GLSL } from './step_laws'
 
 // The cells a side of the map of the gas of matter in orbit (field_feedback.ts), and the distance from the
 // main hole its innermost ring of cells starts at, in the hole's radii. The map is laid over the hole's
@@ -56,6 +57,13 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   // particles: a map laid round the main hole knows nothing of a disc that turns about another centre
   bool gasOfMain (vec3 from, vec3 toSecond) {
     return !(s_companionRadius > 0.0 && dot(from - toSecond, from - toSecond) < dot(from, from));
+  }
+
+  // Whether it is bound to the main hole (boundTo), whose shadow's radius is "shadow" in scene units: the disc's
+  // gas is what the hole holds, and what flies off for good (a jet's gas the field let go, a torn star's that
+  // escapes) is no disc's
+  bool gasBound (vec3 from, vec3 velocity, float shadow) {
+    return boundTo(from, velocity, shadow * s_holeMass, lightIn(s_holeDepth / s_focal), vec3(s_spinRight, -s_spinUp, -s_spinToward));
   }
 
   // Where a particle of the record "at" stands off the main hole and how it moves beside it with the speed
@@ -171,7 +179,7 @@ ${GAS_GLSL}
     vec3 toSecond;
     float shadow;
     gasStand(place, drift.xyz, from, velocity, toSecond, shadow);
-    if (!gasOfMain(from, toSecond)) return gas;
+    if (!gasOfMain(from, toSecond) || !gasBound(from, velocity, shadow)) return gas;
     vec3 right;
     vec3 up;
     gasPlane(right, up);
@@ -226,21 +234,22 @@ export const gasCensusVertexShaderSource = `#version 300 es
   in vec3 a_look;
 ${STEP_NUMBERS_GLSL}
 ${KINDS_GLSL}
+${HOLE_GLSL}
   out vec4 v_sums;   // what it adds to a cell at whose middle it stands
   out vec2 v_at;     // where it stands in the map, in texels from the target's corner
 ${GAS_GLSL}
   void main () {
     gl_PointSize = 2.0;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    // Matter born in orbit and a torn star's debris, which stepSpace moves: not the flight,
-    // what the magnetic field holds on a line, what lives on the sheet or what a shape holds
+    // Matter born in orbit and a torn star's debris, which stepSpace moves, while the main hole holds it
+    // (gasBound): not the flight, what the jets' field holds, what lives on the sheet or what a shape holds
     if (a_place.w > 0.0 || a_place.w <= GAS_LEAST || a_look.y >= CLAIMED) return;
     vec3 from;
     vec3 velocity;
     vec3 toSecond;
     float shadow;
     gasStand(a_place, a_drift.xyz, from, velocity, toSecond, shadow);
-    if (!gasOfMain(from, toSecond)) return;
+    if (!gasOfMain(from, toSecond) || !gasBound(from, velocity, shadow)) return;
     vec3 right;
     vec3 up;
     gasPlane(right, up);

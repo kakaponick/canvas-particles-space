@@ -2,8 +2,8 @@
 // text in a shader is worked out with no graphics card and held against its twin (rows.mjs, the mirrors
 // of `pnpm test`). It reads the text cut.mjs cuts out: functions, constants, uniforms (0 unless handed
 // over), floats, ints, bools, vectors of two to four, arrays of floats, `out` parameters, if, for, while,
-// the arithmetic and the built-in functions, and a 2D sampler a uniform is handed as a table (table below),
-// read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges. What it
+// the arithmetic and the built-in functions, and a 2D or 3D sampler a uniform is handed as a table (table
+// below), read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges. What it
 // does not read (a struct, a matrix, a cube's sampler, a macro with arguments) it says by name and stops: a
 // law that needs one is read once the reader has it.
 //
@@ -24,8 +24,10 @@ export const CARD = { single: true, direct3d: true }
 /**
  * What a sampler of the text is handed: `width` x `height` points of `channels` numbers each (1 to 4), row
  * after row from the texture's first, as texImage2D takes them, and with `half` sent as half floats (R16F).
+ * A 3D sampler's table has `depth` such layers one after another, as texImage3D takes them; bytes of a texture
+ * of normalized bytes (RGBA8) are handed as the numbers the card reads them as, each byte over 255.
  */
-export const table = (width, height, data, { channels = 1, half = false } = {}) => ({ table: true, width, height, data, channels, half })
+export const table = (width, height, data, { channels = 1, half = false, depth = 0 } = {}) => ({ table: true, width, height, depth, data, channels, half })
 
 class Int {
   constructor (value) {
@@ -35,7 +37,7 @@ class Int {
 
 const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4'])
 // A sampler is a uniform's type alone: a table handed over, which only texture2D and texture read
-const SAMPLER = 'sampler2D'
+const SAMPLERS = new Set(['sampler2D', 'sampler3D'])
 const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
 const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'samplerCube', 'ivec2', 'ivec3', 'ivec4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
 const SIZES = { vec2: 2, vec3: 3, vec4: 4 }
@@ -173,7 +175,7 @@ function parser (list) {
     const qualifiers = []
     while (peek() !== undefined && peek().kind === 'word' && QUALIFIERS.has(peek().text)) qualifiers.push(list[at++].text)
     const type = word()
-    if (!TYPES.has(type) && type !== SAMPLER) throw new Error(`the reader does not read the type "${type}"`)
+    if (!TYPES.has(type) && !SAMPLERS.has(type)) throw new Error(`the reader does not read the type "${type}"`)
     return { qualifiers, type }
   }
 
@@ -277,7 +279,7 @@ function parser (list) {
         while (!accept('}')) body.push(statement())
         functions.set(`${name}/${params.length}`, { name, type, params, body })
       } else {
-        if (type === SAMPLER && !qualifiers.includes('uniform')) throw new Error(`the reader takes a ${SAMPLER} as a uniform alone`)
+        if (SAMPLERS.has(type) && !qualifiers.includes('uniform')) throw new Error(`the reader takes a ${type} as a uniform alone`)
         globals.push({ ...declared(type), uniform: qualifiers.includes('uniform') })
       }
     }
@@ -322,27 +324,36 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan }
 
   // A read of a table at the place `at` (0 to 1 across it), as a texture of linear filtering clamped at its
-  // edges is read: the four points round the place, weighed by how near it stands to each
+  // edges is read: the four points round the place, weighed by how near it stands to each, and for a 3D
+  // table the four of the layer below and the four of the layer above, weighed the same way
   const stored = value => (single ? Math.fround(value) : value)
   const weighed = share => (polynomials ? Math.round(share * 256) / 256 : share)
   function sample (given, at) {
     if (!given || !given.table) throw new Error('the text reads a sampler it was handed no table for')
-    const { width, height, data, channels, half } = given
+    const { width, height, depth, data, channels, half } = given
     const x = at[0] * width - 0.5
     const y = at[1] * height - 0.5
     const column = Math.floor(x)
     const row = Math.floor(y)
     const across = weighed(x - column)
     const down = weighed(y - row)
-    const point = (i, j, part) => {
-      const value = data[(Math.min(Math.max(j, 0), height - 1) * width + Math.min(Math.max(i, 0), width - 1)) * channels + part]
+    const z = depth > 0 ? at[2] * depth - 0.5 : 0
+    const layer = Math.floor(z)
+    const deep = depth > 0 ? weighed(z - layer) : 0
+    const point = (i, j, k, part) => {
+      const plane = depth > 0 ? Math.min(Math.max(k, 0), depth - 1) * width * height : 0
+      const value = data[(plane + Math.min(Math.max(j, 0), height - 1) * width + Math.min(Math.max(i, 0), width - 1)) * channels + part]
       return half && single ? Math.f16round(value) : stored(value)
+    }
+    const flat = (k, part) => {
+      const near = round(round(point(column, row, k, part) * (1 - across)) + round(point(column + 1, row, k, part) * across))
+      const far = round(round(point(column, row + 1, k, part) * (1 - across)) + round(point(column + 1, row + 1, k, part) * across))
+      return round(round(near * (1 - down)) + round(far * down))
     }
     return Float64Array.from({ length: 4 }, (_, part) => {
       if (part >= channels) return part === 3 ? 1 : 0
-      const near = round(round(point(column, row, part) * (1 - across)) + round(point(column + 1, row, part) * across))
-      const far = round(round(point(column, row + 1, part) * (1 - across)) + round(point(column + 1, row + 1, part) * across))
-      return round(round(near * (1 - down)) + round(far * down))
+      if (depth === 0) return flat(0, part)
+      return round(round(flat(layer, part) * (1 - deep)) + round(flat(layer + 1, part) * deep))
     })
   }
 
@@ -372,7 +383,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const most = both(Math.max)
   const BUILT = {
     sin: each(Math.sin), cos: each(Math.cos), tan: each(Math.tan), asin: each(inverse.asin), acos: each(inverse.acos),
-    sqrt: each(Math.sqrt), inversesqrt: each(x => round(1 / round(Math.sqrt(x)))), exp: each(Math.exp), exp2: each(x => 2 ** x),
+    sinh: each(Math.sinh), cosh: each(Math.cosh), tanh: each(Math.tanh), sqrt: each(Math.sqrt), inversesqrt: each(x => round(1 / round(Math.sqrt(x)))), exp: each(Math.exp), exp2: each(x => 2 ** x),
     log: each(Math.log), log2: each(Math.log2), abs: each(Math.abs), sign: each(Math.sign), floor: each(Math.floor), ceil: each(Math.ceil),
     fract: each(x => x - Math.floor(x)), radians: each(x => x * Math.PI / 180), degrees: each(x => x * 180 / Math.PI),
     atan: (y, x) => (x === undefined ? each(inverse.atan)(y) : round(Math.atan2(float(y, 'atan'), float(x, 'atan')))),
@@ -564,7 +575,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const declaredUniforms = new Map()
   const hand = (name, given) => {
     const { type, count } = declaredUniforms.get(name)
-    if (type === SAMPLER) return top.set(name, { value: given ?? null })
+    if (SAMPLERS.has(type)) return top.set(name, { value: given ?? null })
     // as many numbers as the uniform holds, or none: a card refuses a vec3 handed four (WebGL's uniform3fv
     // sets nothing and leaves it 0), where a slice would quietly take the first three
     const wants = (SIZES[type] ?? 1) * Math.max(count, 1)

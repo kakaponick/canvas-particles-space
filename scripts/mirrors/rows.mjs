@@ -166,7 +166,94 @@ export function mirrorRows (m) {
       ...face, ...spin, ...pole, ...heat, chi: 1 / 16, lean2: lean * lean, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
     }))))
   }
+  // The jets' field's table, small and made up, as the step's texture holds a kind's tables (field_feedback.ts):
+  // eight cells in ln r from 1 to 1 000 r_g and eight in theta, three snapshots and the first again, for two
+  // spins, each byte a share of 255. Sigma is well above 1 near either end of the axis and well below it about
+  // the equator, the speed's parts waves from 28 to 228 across the cells, the snapshots and the spins, as a
+  // simulation's change from cell to cell, so a read between cells, between snapshots and between the spins
+  // moves every number
+  let jetMade = null
+  const jetTables = () => {
+    if (jetMade) return jetMade
+    const [radii, angles, times] = [8, 8, 3]
+    const cells = radii * angles
+    const tables = [0, 1].map(k => {
+      const motion = new Uint8Array((times + 1) * cells * 4)
+      for (let t = 0; t <= times; t++) {
+        for (let c = 0; c < cells; c++) {
+          const [row, col, at] = [Math.floor(c / radii), c % radii, (t * cells + c) * 4]
+          const tt = t % times
+          motion[at] = row < 3 || row > 4 ? 200 : 60
+          motion[at + 1] = Math.round(128 + 100 * Math.sin(0.7 * col + 0.5 * row + 0.9 * tt + k))
+          motion[at + 2] = Math.round(128 + 80 * Math.sin(0.4 * col - 0.8 * row + 1.3 * tt + 2 * k))
+          motion[at + 3] = Math.round(128 + 90 * Math.sin(-0.6 * col + 0.3 * row + 0.7 * tt + 3 * k))
+        }
+      }
+      return { kind: 2, spin: k ? 0.9 : 0.5, radii, angles, times, inner: 0, outer: Math.log(1000), cadence: 25, start: 0, psiScale: 1, motion, lines: new Uint8Array(3 * times * cells) }
+    })
+    const field = m.jet_table.jetField(tables)
+    const data = new Float64Array(2 * (times + 1) * cells * 4)
+    field.tables.forEach((one, block) => one.motion.forEach((byte, i) => { data[block * (times + 1) * cells * 4 + i] = byte / 255 }))
+    jetMade = { field, texture: table(radii, angles, data, { channels: 4, depth: 2 * (times + 1) }) }
+    return jetMade
+  }
+  // The numbers the step's u_jet holds for an input: on, the two spins' layers at its snapshot, the share
+  // between them, the table's edges in ln r, the most Lorentz factor and the jet's shape
+  const jetNumbers = ({ slice, mix, most, shape }) => {
+    const { field } = jetTables()
+    const { jetLayer } = m.jet_table
+    return [1, jetLayer(field, 0, slice), jetLayer(field, 1, slice), mix, field.inner, field.outer, most, shape]
+  }
+
   return [
+    {
+      name: 'jetHolds',
+      law: 'whether the jets\' field holds matter where it stands, and the speed it moves it at: the table\'s gas speed where sigma is above 1, read between cells, snapshots and spins, and past the table\'s reach its own speed along a line of the jet\'s shape, never past the loading\'s Lorentz factor',
+      // The step reads its texture between cells; its twin reads the same bytes the same way (jetTexel) and
+      // holds by the same law (jetHolds of jet_table.ts)
+      sides: [
+        glsl('step', 'jetHolds', {
+          run: 'vec3 own = vec3(ox, oy, oz); vec3 moving; float holds = float(jetHolds(vec3(x, y, z), vec3(ax, ay, az), gravitational, light, held > 0.5, own, moving));',
+          gives: ['holds', 'own.x', 'own.y', 'own.z', 'moving.x', 'moving.y', 'moving.z'],
+          uniforms: input => ({ u_jet: jetNumbers(input), u_jetField: jetTables().texture })
+        }),
+        ts('jet_table.ts', 'jetHolds', input => {
+          const { field } = jetTables()
+          const { jetTexel, jetHolds } = m.jet_table
+          const [from, axis] = [[input.x, input.y, input.z], [input.ax, input.ay, input.az]]
+          const dist = Math.hypot(...from)
+          const lift = from[0] * axis[0] + from[1] * axis[1] + from[2] * axis[2]
+          const across = Math.hypot(from[0] - axis[0] * lift, from[1] - axis[1] * lift, from[2] - axis[2] * lift)
+          const texel = jetTexel(field, { low: 0, high: 1, mix: input.mix }, input.slice, Math.log(dist / input.gravitational), Math.atan2(across, lift), new Float64Array(4))
+          const step = { on: 1, low: 0, high: 0, mix: input.mix, inner: field.inner, outer: field.outer, most: input.most, shape: input.shape }
+          const own = [input.ox, input.oy, input.oz]
+          const moving = [0, 0, 0]
+          const holds = jetHolds(step, texel, from, axis, input.gravitational, input.light, input.held > 0.5, own, moving)
+          return holds ? [1, ...own, ...moving] : [0, input.ox, input.oy, input.oz, 0, 0, 0]
+        })
+      ],
+      // Places 2 to 900 r_g from the hole and one past the table, near either end of the axis (held) and about
+      // the equator (not), round an axis that leans, at snapshots between the table's and spins between its
+      // two and past them, held before or not, with loadings that bind and that do not
+      inputs: each({
+        r: [2, 7, 40, 300, 900, 2500], theta: [0.2, 0.5, 1.5, 1.65, 2.7, 2.95], round: [0.4, 3.9], slice: [0.3, 2.6], mix: [0.25, 1.1],
+        held: [0, 1], most: [1.5, 30]
+      }).map(({ r, theta, round, slice, mix, held, most }) => {
+        // The axis leans 30 degrees from the scene's z toward its y; e1 and e2 stand square to it
+        const axis = [0, Math.sin(0.52), Math.cos(0.52)]
+        const e1 = [1, 0, 0]
+        const e2 = [0, Math.cos(0.52), -Math.sin(0.52)]
+        const gravitational = 1.7
+        const place = [0, 1, 2].map(i => r * gravitational * (Math.cos(theta) * axis[i] + Math.sin(theta) * (Math.cos(round) * e1[i] + Math.sin(round) * e2[i])))
+        return { x: place[0], y: place[1], z: place[2], ax: axis[0], ay: axis[1], az: axis[2], gravitational, light: 1, held, ox: 0.15, oy: -0.6, oz: 1.25, slice, mix, most, shape: 1.7 }
+      }),
+      // Speeds in light's. In doubles the two read the same bytes the same way. On a card the texture is read
+      // between its points in 256ths, a share of the step between two cells of each number, which the speed's
+      // encoding (a sinh of the byte) grows with the speed: 0.012 of light's at a speed of 1.5 c by the gas's
+      // own clock, read past the two spins (mix 1.1). A constant of the encoding changed by 1% on one side
+      // moves such a speed by 5 to 10% of it
+      tolerance: 0.02
+    },
     {
       name: 'kerrRay',
       law: 'where a ray past a spinning hole came from, and whether it came out of the hole',

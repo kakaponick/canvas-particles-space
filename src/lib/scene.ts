@@ -41,6 +41,7 @@ import { createGrade, readGrade } from './grade'
 import { turnPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
 import { measureScene, type SceneMeasure } from './scene_measure'
+import { JET_KINDS, createJetSpinPair, jetLayer, jetSlice, jetSpinPair, type JetField } from './jet_table'
 export type { SceneMeasure } from './scene_measure'
 
 // The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
@@ -248,6 +249,10 @@ export interface Scene {
   // before a twisted star is shown: the scene reads no network, and its first script carries none of it.
   // Until it comes a twisted star's loops are not drawn; an untwisted star's need none
   setMagnetosphere: (table: Magnetosphere) => void
+  // Takes the jets' tables of a kind (jet_table.ts), every spin of the library, fetched by the page or a film
+  // once Magnetic Field names that kind: the scene reads no network. Until they come the field of that kind
+  // holds nothing. It keeps each kind's last for its life
+  setJetField: (field: JetField) => void
   // Takes the places of a shape of the field as it is written (shape_table.ts), made by the page or a film
   // before the shape shows; null for a text that is no shape, which is the field. A shape the scene has no
   // places for yet keeps the last one its slot showed. The scene keeps the last SHAPE_LIBRARY it was given;
@@ -304,12 +309,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let failed = false
 
   // What the scene is handed, and keeps for a renderer made later (a restored context's too): the title's
-  // words, a planet's map
+  // words, a planet's map, the jets' table
   let titleSprite: TitleSprite | null = null
   let planetMap: TexImageSource | null = null
   // A neutron star's twisted magnetosphere, the main thread's: handed to Sheet Marks each frame, never kept in
   // a copy of the scene (save), so a seek to a frame from before it came does not lose it
   let magnetosphere: Magnetosphere | null = null
+  const jetHeld: (JetField | null)[] = JET_KINDS.map(() => null)
+  // The jets' field's time, in the hole's own r_g / c: the simulation's snapshots run on as the hole's own
+  // clock does, a light crossing of its gravitational radius a unit, and the two spins' tables it is read
+  // between
+  let fieldTime = 0
+  const jetPair = createJetSpinPair()
   // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
   const shapeLibrary = new Map<string, ShapeTable | null>()
   const shapeShown: [ShapeTable | null, ShapeTable | null] = [null, null]
@@ -811,6 +822,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function setMagnetosphere (table: Magnetosphere) {
     magnetosphere = table
     marksView.magnetosphere = table
+  }
+
+  function setJetField (field: JetField) {
+    jetHeld[field.kind] = field
   }
 
   function setShape (written: string, table: ShapeTable | null, kept = false) {
@@ -1352,18 +1367,32 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.swirlX = swirlHeld ? swirlX / swirlLength : 0
     settings.swirlY = swirlHeld ? swirlY / swirlLength : 0
     settings.swirlZ = swirlHeld ? swirlZ / swirlLength : -1
-    // The magnetic field round the hole (magnetise in field_step.ts) stands about the swirl's axis, the
-    // disc's own. Its lines that thread the hole turn at half the rate of the horizon, which for a spin of
-    // chi is chi c / (r_s (1 + sqrt(1 - chi^2))), about the spin's axis: here the share of it about the
-    // swirl's, in c / r_s. No pull, no field
-    const magnetSpin = Math.min(spinLength, SPIN_MAX)
+    // The jets' field round the hole (jetHolds in step_jet.ts) stands about the swirl's axis, the disc's own,
+    // the way the disc turns, and is read from the table of the kind Magnetic Field names at the spin along
+    // that axis, against the disc's turn below 0. Its time runs as the hole's own clock: light crosses r_g
+    // in light / r_g of a 60 Hz frame, light the field's (lightIn in step_laws.ts). No pull, no field
+    const jetSpin = Math.min(spinLength, SPIN_MAX)
     const spinAlongSwirl = spinLength > 0 ? (sceneRight * settings.swirlX - sceneUp * settings.swirlY - sceneToward * settings.swirlZ) / spinLength : 0
-    settings.magnet = gravity > 0 && horizon > 0 ? state.magnet : 0
-    settings.magnetTurn = 0.5 * magnetSpin / (1 + Math.sqrt(1 - magnetSpin * magnetSpin)) * spinAlongSwirl
-    settings.magnetShape = state.magnetShape
-    settings.magnetReach = state.magnetReach
-    settings.magnetLever = state.magnetLever
-    settings.magnetHeight = state.magnetHeight
+    const jet = settings.jet
+    const jetKind = Math.round(state.magnet)
+    const jetLight = Math.sqrt(Math.max(2 * SHADOW_RADII * settings.gravityStrength * horizon, 0))
+    const gravitational = 0.5 * horizon * settings.holeMass / SHADOW_RADII
+    if (jetLight > 0 && gravitational > 0) fieldTime += frameScale * jetLight / gravitational
+    // A spin the kind's tables do not cover (jetSpinPair: one whose table is missing) holds nothing
+    const jetField = jetKind > 0 && jetKind < JET_KINDS.length ? jetHeld[jetKind] : null
+    if (jetField) jetSpinPair(jetField, jetSpin * spinAlongSwirl * (state.orbitalStrength < 0 ? -1 : 1), jetPair)
+    jet.on = gravity > 0 && horizon > 0 && jetField !== null && jetPair.covered ? 1 : 0
+    settings.jetField = jet.on > 0 ? jetField : null
+    if (jetField && jet.on > 0) {
+      const slice = jetSlice(jetField, fieldTime)
+      jet.low = jetLayer(jetField, jetPair.low, slice)
+      jet.high = jetLayer(jetField, jetPair.high, slice)
+      jet.mix = jetPair.mix
+      jet.inner = jetField.inner
+      jet.outer = jetField.outer
+      jet.most = 1 + 1 / Math.max(state.jetLoading, 1e-6)
+      jet.shape = state.jetShape
+    }
     settings.jetLength = state.jetLength
     // The equator faces the way the swirl turns about: down the line of flight while the hole stands still,
     // the spin's axis as far as the swirl follows it. Its two directions are the scene's x and y carried
@@ -1544,8 +1573,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The field has matter in orbit from the first frame a share of it is born there
     if (state.fieldOrbit > 0) settings.gasMatter = 1
     settings.heat = state.fieldOrbitHeat
-    const band = state.fieldOrbitRadius + state.fieldOrbitSpread
-    settings.orbitEscape = Math.max(state.gravityReach, 3 * band, companionRadius > 0 ? 2 * (pair.gap + band) : 0)
     settings.doppler = state.particleDoppler
     settings.beam = state.particleBeam
     settings.shiftTint = state.particleDopplerTint
@@ -2670,14 +2697,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // The body a line behind it hides in: the shadow, a neutron star's surface or a planet's
       marksView.body = Math.max(state.neutronStar > 0 ? Math.max(state.neutronSurface, 1) : 1, planetAt)
       marksView.dt = dt
-      // The magnetic field's lines turn as the step turns them (magnetise): about the swirl's axis, the
-      // hole's own at half its horizon's rate, the disc's with the disc
-      marksView.fieldX = settings.swirlX
-      marksView.fieldY = settings.swirlY
-      marksView.fieldZ = settings.swirlZ
-      marksView.holeTurn = settings.magnetTurn
-      marksView.orbitSense = settings.orbitSense
-      marksView.relativity = settings.relativity
+      // The jets' field's lines, read off the table the step reads, at its snapshot and its spins: about
+      // the swirl's axis, the way the disc turns, in the hole's gravitational radii
+      marksView.fieldX = settings.swirlX * settings.orbitSense
+      marksView.fieldY = settings.swirlY * settings.orbitSense
+      marksView.fieldZ = settings.swirlZ * settings.orbitSense
+      marksView.jet = settings.jetField
+      marksView.jetLow = jetPair.low
+      marksView.jetHigh = jetPair.high
+      marksView.jetMix = jetPair.mix
+      marksView.jetSlice = settings.jetField ? jetSlice(settings.jetField, fieldTime) : 0
+      marksView.gravitational = 0.5 * settings.holeMass / SHADOW_RADII
+      marksView.jetShape = state.jetShape
       // A neutron star's dipole: its magnetic north pole and the meridian that has turned with it, in the
       // scene's coordinates, made as the composite's face makes them (starFrame) from the same axis and a
       // meridian that stood toward the scene's right, so its loops stand on the caps the face draws; how deep
@@ -2765,7 +2796,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     companionShape, spawn, settings, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaSpace, photonTrace, marksView, shapeShown
   ]
-  const HELD = 22
+  const HELD = 23
   const held = (into: Float64Array) => {
     into[0] = anchorX
     into[1] = anchorY
@@ -2789,6 +2820,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     into[19] = scene.holeShiftX
     into[20] = scene.holeShiftY
     into[21] = field.count
+    into[22] = fieldTime
   }
   const putHeld = (from: Float64Array) => {
     anchorX = from[0]
@@ -2815,11 +2847,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Only the count: the particles below it went up to the card when they were born, and a step reads the
     // main thread's copy only for those born in it
     field.count = from[21]
+    fieldTime = from[22]
   }
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
     if (!renderer) return null
-    const byReference = new Set<unknown>([field, spawn.palette, frame.palette, shapeShown[0], shapeShown[1], magnetosphere, ...shapeLibrary.values()])
+    const byReference = new Set<unknown>([field, spawn.palette, frame.palette, shapeShown[0], shapeShown[1], magnetosphere, ...shapeLibrary.values(), ...jetHeld])
     const numbers = copyState(carried, byReference)
     const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, held: new Float64Array(HELD), title: null, gpu: null, bytes: 0 }
     if (into && copy !== into) drop(into)
@@ -2877,6 +2910,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     useTitle,
     setPlanetMap,
     setMagnetosphere,
+    setJetField,
     setShape,
     hasShape: (written) => written.length === 0 || shapeLibrary.has(written),
     restart,

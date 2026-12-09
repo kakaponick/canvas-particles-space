@@ -74,11 +74,15 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // The spins' axes stand in the scene (its y runs down and its z away from the camera)
     vec3 spin = vec3(s_spinRight, -s_spinUp, -s_spinToward);
     vec3 secondSpin = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);
-    // The magnetic field round the main hole works on matter in orbit, in the hole's own frame, and
-    // "tied" is whether it holds this particle on one of its lines (magnetise)
-    bool magnetic = s_magnet > 0.0 && orbiting && hasHole;
+    // The jets' field round the main hole holds matter in orbit where it is stronger than the gas
+    // (jetHolds), in the hole's own frame, about the axis the disc turns about, the way it turns: "tied" is
+    // whether it held this particle at the piece before. Its table counts lengths in the hole's
+    // gravitational radius, G M / c^2, half its Schwarzschild radius
+    bool magnetic = jet_on > 0.0 && orbiting && hasHole;
     bool tied = magnetic && place.w <= LINE_PLACE;
     vec3 holeSpeed = vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
+    vec3 jetAxis = swirl * s_orbitSense;
+    float gravitational = 0.5 * heavy / SHADOW_RADII;
 
     // The frame is stepped in pieces, each a half kick, the move at the speed it leaves, and a half kick with
     // the pull where the move ended, which is the pull the next piece starts from: so each round of the loop
@@ -122,6 +126,36 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         break;
       }
       if (outside || (left <= 0.0 && !inertial)) break;
+
+      // Where the jets' field holds it (sigma above 1, or past the table's reach on a line it held it to),
+      // the field moves it at the gas's speed there, by the far camera's clock, with nothing of its own: the
+      // table's speed holds the pull, the turn of space and the field's push already. A piece carries it no
+      // farther than FIELD_PIECE of its distance from the hole. Matter nearer a second hole is that hole's
+      if (magnetic) {
+        vec3 from = at - hole;
+        vec3 own = kept - holeSpeed;
+        vec3 moving;
+        bool nearerSecond = hasSecond && dot(at - second, at - second) < dot(from, from);
+        if (!nearerSecond && jetHolds(from, jetAxis, gravitational, light, tied, own, moving)) {
+          tied = true;
+          nearMain = true;
+          kept = own + holeSpeed;
+          if (left <= 0.0) break;
+          moving += holeSpeed;
+          float piece = left;
+          float bound = FIELD_PIECE * length(from) / max(length(moving), 0.000001);
+          if (i < pieces - 1) piece = min(left, bound);
+          else rushed = max(left - bound, 0.0);
+          moveFrom = at;
+          at += moving * piece;
+          // What it lets go of keeps the speed it had, with no half kick owed it
+          closing = vec2(1.0, 0.0);
+          lived += piece;
+          left -= piece;
+          continue;
+        }
+        tied = false;
+      }
 
       // What the holes do to it where it stands: the pull along the distance, the orbital force round the
       // swirl's axis, and the push a spinning hole's turning space gives what moves through it, out for what
@@ -181,12 +215,6 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         else rushed = max(left - bound, 0.0);
       }
       float span = piece * pace;
-      // The line of the magnetic field it stands on before the move, for the field to put it back on
-      float fluxBefore = -1.0;
-      if (tied) {
-        float power;
-        fluxBefore = fluxOn(length(at - hole), abs(dot(at - hole, swirl)), power);
-      }
       // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
       // by the flight and the push alone (Inertia 0)
       vec2 kick = inertiaOver(0.5 * span, orbiting);
@@ -195,15 +223,6 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       at += moving * span;
       if (inertial) kept = moving;
       closing = kick;
-
-      // The magnetic field takes hold of gas above the disc, turns it with its lines and holds it to them
-      if (magnetic && byMain) {
-        vec3 from = at - hole;
-        vec3 own = kept - holeSpeed;
-        magnetise(from, own, swirl, radius, worldPerPixel, light, span, fluxBefore, tied);
-        at = hole + from;
-        kept = own + holeSpeed;
-      }
 
       // Space round a spinning hole turns about the spin's axis and carries what is in it round: the place
       // turns, and the speed kept turns with it, so the turn is no force and gives nothing angular momentum
@@ -269,8 +288,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
 
     // Matter in orbit loses angular momentum to Viscosity round the nearer hole: its speed round that hole
     // falls by Viscosity of itself for each radian it turns, so it spirals in over 1 / (2 pi Viscosity)
-    // turns, as gas in a disc does, whose tangled field this is: what the ordered field holds on a line
-    // loses none. Matter that flies off past Orbit Escape is made anew, and a jet past Jet Length
+    // turns, as gas in a disc does, whose tangled field this is: what the jets' field holds loses none.
+    // Matter in orbit and in a jet is made anew past Jet Length, the one boundary of both
     if (orbiting && hasHole) {
       bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);
       if (s_viscosity > 0.0 && !tied) {
@@ -284,7 +303,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           kept = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
         }
       }
-      if (length(at - hole) > (tied ? s_jetLength : s_orbitEscape) * radius) {
+      if (length(at - hole) > s_jetLength * radius) {
         did.reborn = 1;
         return;
       }
@@ -313,11 +332,15 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       shown *= climbed(length(at - hole), heavy, did.shift);
       if (hasSecond) shown *= climbed(length(at - second), secondRadius, did.shift);
     }
-    // Matter in orbit is a disc's gas, as hot as a disc is at its distance from the nearer hole; what the
-    // magnetic field has lifted off the disc shines by its own motion alone
+    // Matter in orbit that the nearer hole holds (boundTo) is a disc's gas, as hot as a disc is at its
+    // distance from that hole; what the jets' field holds, and what flies off for good (a jet's matter the
+    // field let go, a torn star's that escapes), shines by its own motion alone
     if (orbiting && !tied && hasHole && s_heat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
-      shown *= heated(discHeat(cooler ? length(at - second) : length(at - hole), cooler ? secondRadius : heavy), did.shift);
+      vec3 off = at - (cooler ? second : hole);
+      vec3 beside = kept - (cooler ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : holeSpeed);
+      float holder = cooler ? secondRadius : heavy;
+      if (boundTo(off, beside, holder, light, cooler ? secondSpin : spin)) shown *= heated(discHeat(length(off), holder), did.shift);
     }
     // and shifted by its own motion as the camera sees it, the speed it keeps (the flight's with it) and the
     // turn of space that carries it: the side of an orbit coming toward the camera bluer and brighter, the

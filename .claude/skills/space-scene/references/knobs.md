@@ -588,7 +588,7 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 | How fast they take the motion of the matter round them, in the orbit's angular speed: streams merge, a ring spreads both ways | `fieldCollisions` |
 | Their sound speed as a share of a circular orbit's speed: gas pushes from dense to thin | `fieldPressure` |
 | How far they glow by a thin disc's heat at their radius: redder and dimmer outward, 1 the law | `fieldOrbitHeat` |
-| The magnetic field that lifts their gas into jets: how stiff it is (0 none), how far out in the disc it stands, how far from the axis it turns matter, the shape of its lines, the height above the disc where it takes hold, how far a jet flies | `magnet`, `magnetReach`, `magnetLever`, `magnetShape`, `magnetHeight`, `jetLength` |
+| The magnetic field that throws their gas into jets, a GRMHD simulation's: none, SANE or MAD; the matter on it, which caps the jets' speed; the jets' shape past the simulation's reach; where matter in orbit and in the jets is made anew | `magnet`, `jetLoading`, `jetShape`, `jetLength` |
 
 - Born in the main hole's equator (in 3D the plane across the swirl's axis; flat, the screen), at a
   circular orbit's speed in the pull it feels, relativity's term included (a third of the speed of light
@@ -641,12 +641,15 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
   band). Pressure sees what is at least a cell wide: a hairline ring is not pushed apart. The edge of a
   spreading ring is ragged by a cell or two, steps the shear draws out into a spiral: the grain of the
   particles, not an arm of the law. Round the main hole only: what is nearer a second hole, on the sheet,
-  held on a line of the magnetic field, or in the flight is left as it was. In 3D the map counts a column
+  held by the jets' field, flying off for good, or in the flight is left as it was. In 3D the map counts a column
   of the disc as one place and changes only the speed in the equator, so matter keeps its height
   (`fieldOrbitThick`) and a tilted stream its tilt. Collisions go by the frame's time, not by
   `gravityFarClock`.
-- A particle flung past three times the band, `gravityReach` or twice a second hole's orbit is born again.
+- A particle of matter in orbit or in a jet that passes `jetLength` from the main hole is born again.
   Raising `fieldOrbit` moves particles into orbit at once; lowering it sends them back to the flight.
+- Trap: `jetLength` is the one boundary, so the band (`fieldOrbitRadius` plus half `fieldOrbitSpread`) and
+  a second hole's disc (`companionDistance` and its band) stand inside it: matter born past it is born again
+  at once, every frame, and draws nothing.
 - Its light is still its own speed on the screen, and `particleDoppler` turns the side of the disc coming
   toward the camera bluer and brighter (section 2). Seen face on (the camera at rest, or `cameraPitch` 0) an
   orbit crosses the sight and is only dimmed.
@@ -659,53 +662,69 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
   (1.6 radii), the gas farther out redder (toward `ringColorReceding`, by `particleDopplerTint`) and dimmer
   as the fourth power of its heat, 0.65 of the light at 6 Schwarzschild radii and 0.08 at 15. 1 is the law,
   a bright inner ring with a faint skirt; about 0.25 keeps a wide disc in view; 0, the default, leaves it lit
-  by its speed alone. It lights a torn star's debris and matter on the sheet the same way.
+  by its speed alone. It lights a torn star's debris and matter on the sheet the same way, and only what
+  its hole holds: matter that flies off for good, a jet's or a torn star's, shines by its speed alone.
 
 ### Magnetic field: jets out of a disc's gas
 
-Gate: `magnet` above 0, 3D, `gravityStrength` above 0, and matter in orbit that reaches the field standing
-above `magnetHeight`: `fieldOrbit` with `fieldViscosity` above 0 (or `fieldOrbitRadius` inside
-`magnetReach`) and `fieldOrbitThick` above `magnetHeight`. With `magnetReach` at its default the jets are
-the hole's own and also need `blackHoleSpin` above 0.55. A grown look: the jets fill as the disc feeds them,
-some seconds after the gas first reaches the field.
+Gate: `magnet` SANE or MAD, 3D, `gravityStrength` above 0, `blackHoleSize` above 0, and matter in orbit
+where the field is stronger than the gas: a thick disc (`fieldOrbit` with `fieldOrbitThick` about 1) or a
+torn star's gas. The page fetches the kind's tables (MAD's five, 17.1 MB; SANE's two, 6.6 MB) the first
+time `magnet` names it, and the field holds nothing till they come, a second or two on a fresh page; a
+film's render waits for them.
 
-- No jet is told. The field's lines stand about the disc's axis, leave the equator leaning out and close
-  round the axis as they rise; gas above the disc's body on a line whose foot lies within `magnetReach` is
-  held to that line and turned with it, a bead on a turning wire. A line rooted inside the last stable orbit
-  (1.15 radii) threads the hole and turns at half its horizon's rate; one rooted in the disc turns with the
-  disc. A wire that turns faster than an orbit flings its bead out and up into a jet; a slower one brakes
-  it into the hole.
-- `blackHoleSpin` at the default reach: 0.5 and below no jets, all the gas is taken; 0.6 a tenth of what
-  falls in leaves in the jets; 0.7 and above a quarter, all that stands above `magnetHeight`.
-- `magnet` is how stiff the field is, in the orbit's rate at a line's foot. 30: jets at 0.9 c within 15
-  degrees of the axis at 100 Schwarzschild radii (38 hole radii). 100, rigid: 0.95 c, faster with spin
-  (Lorentz factor 2.4 at spin 0.6, 3.5 at 0.998). 10: 0.84 c within 20 degrees. 3: a wind at 0.62 c, 36
-  degrees wide. Raise it over a second or two for a jet that switches on.
-- `magnetLever` sets the speed: 1.5 gives 0.71 c, 3 gives 0.9 c, 6 gives 0.975 c (Lorentz factor 4.5).
-- `magnetShape` sets the width: 0.75 opens the jets to 23 degrees, 1 is 15, 1.25 closes them to 10. A jet
-  is a hollow funnel, its wall the lines rooted at the field's edge: nothing rises along the axis itself.
-- `magnetHeight` against `fieldOrbitThick` sets how much of the disc feeds the jets: at thickness 4%, 2%
-  loads a quarter of the gas, 1% more than half, 4% none.
-- `magnetReach` above about 1.3 puts the field into the disc, whose own lines throw jets at any spin: at
-  1.55 a hole of spin 0 has jets at 0.86 c, at 2 at 0.82 c and wider. These lines need a few turns to lift
-  their gas: at `fieldViscosity` 0.02 a twentieth of the infall leaves in them, at 0.005 a quarter.
+- No jet is told. The field is the one a general-relativistic MHD simulation of a hot, thick disc left round
+  a hole of that spin (Dhruv et al. 2025, CC BY 4.0), averaged round the axis and played as its snapshots
+  run: where the gas's magnetisation σ is above 1 the field moves matter at the simulation's own speed, and
+  below it the gas lives as a disc's (`fieldViscosity`, `fieldCollisions`, `fieldPressure`). The jets rise
+  in a funnel about the disc's axis from both poles, hollow along the axis itself.
+- What a jet looks like: the disc's gas reaches the field at the funnel's wall, where σ flickers about 1
+  from one snapshot to the next, so the field lets most of it go within some 20 r_g and it flies on
+  straight at the speed it had: two wide fans about the axis, as wide as the wall near the hole, and the
+  gas they throw. Of 120 000 particles at MAD 0.94, thickness 1 and `blackHoleSize` 0.5 the field holds
+  700 to 3 800 at a time, nearly all within 10 r_s; gas that gets deeper into the funnel follows the
+  snapshots out to hundreds of r_g.
+- MAD, a magnetically arrested disc, throws wide, strong jets: at spin 0.94 the funnel's edge (σ = 1)
+  stands 57 degrees from the axis 10 r_g out, 34 at 30, 21 at 100, 10 at 300 and 7 at 900 (a hole radius
+  is 5.2 r_g), and the gas there leaves at 0.38 c at 30 r_g, 0.64 c at 100, 0.81 c at 300 and 0.90 c at
+  900. At spin 0.5 the funnel is as wide and the gas slower, 0.48 c at 100 r_g. Round a disc that turns
+  against the spin (-0.5) the funnel is as wide too (53 degrees at 10 r_g, 16 at 100), and its gas still
+  falls in at 10 r_g and leaves at 0.16 c at 30, 0.43 c at 100 and 0.66 c at 300, as fast by 900.
+- SANE, a weak and tangled field, throws narrow jets: at spin 0.94 the funnel's edge stands 29 degrees from
+  the axis 10 r_g out, 15 at 30 and 8 at 100, the gas there leaving at 0.34 c at 30 r_g and 0.54 c at 100;
+  from some 200 r_g out σ stays above 1 on the axis alone, so there the field lets the jet's gas go. At spin
+  0.5 σ is above 1 only inside some 30 r_g, where the gas falls in: no jet leaves.
+- `blackHoleSpin` picks the tables, the library's 0, ±0.5 and ±0.94, mixed between and carried on from
+  0.94 to 0.998; a disc that turns against the spin (`orbitalStrength` below 0) reads the negative ones. At
+  spin 0 no jet leaves: the funnel's gas falls into the hole. A spin whose table, or its neighbour's, is not
+  in `public/jets` holds nothing, and no other table stands in: SANE's tables at 0, -0.5 and -0.94 are not
+  there yet, so SANE holds matter only from spin 0.5 up, the disc turning with the hole.
+- `jetLoading` is the matter on the field over its energy at the jet's base: no jet's Lorentz factor passes
+  1 + 1 / `jetLoading` (11 at the default 0.1, 2 at 1). Inside the table's reach the speed is the
+  simulation's, which stays under that at the default.
+- Past the table's reach, 1 000 r_g (193 hole radii), what the field held goes on along a line of the jet's
+  shape at the speed it had there: `jetShape` 1.7 is the shape M87's jet keeps far out (its length as its
+  width to the power 1.7), 1 a cone, 2 a paraboloid.
+- `jetLength` (hole radii, 2 to 60 000) is where every kind of matter in orbit is made anew, the disc's and
+  the jets'. A long jet narrows as its shape gives: MAD's at 600 radii is some 4 degrees wide each side of
+  its axis, where at 190 it is 7.
 - Their light is their own speed, beamed by `particleDoppler`: seen from the side both jets are dimmed and
-  reddened by the transverse shift (at 0.9 c to 8% of their light at `particleBeam` 3), and one that
-  points within some tens of degrees of the camera outshines its twin, which goes dark. For a side view
-  that shows both, lower `particleBeam` or `particleDoppler`. `fieldOrbitHeat` does not dim them.
-- `fieldLines` draws the field itself, its lines turning and wound past the lever, over the jets or
-  without them (section 9, "Sheet Marks").
-- `jetLength` is how far they fly, in hole radii, before the matter is made anew. A jet is as wide as
-  about a quarter of its length where it ends, so a small hole shows it whole (`blackHoleSize` 2 with
-  `jetLength` 30).
-- Trap: the disc lies across the swirl's axis, which follows the spin's only as far as `orbitalSpinFollow`
-  and `orbitalSpinFollowCurve` turn it: at spin 0.9 and the defaults it is tilted 6 degrees against the
-  hole's equator. `frameDrag` thickens such a disc near the hole, all of its gas then stands above
-  `magnetHeight`, and all of it goes to the jets: the hole takes nothing. `orbitalSpinFollowCurve` 0 lays
-  the disc in the hole's equator, and the share is then `magnetHeight`'s.
+  reddened by the transverse shift, and one that points within some tens of degrees of the camera
+  outshines its twin, which goes dark. For a side view that shows both, lower `particleBeam` or
+  `particleDoppler`. `fieldOrbitHeat` lights only what its hole holds: the jets, and what they let go,
+  shine by their own motion.
+- `fieldLines` draws the field itself, from the same table (section 9, "Sheet Marks").
+- Trap: a thin disc, `fieldOrbitThick` well under 1, lies where the gas outweighs the field and feeds the
+  jets little: the scene's disc carries no gas up its own wind, so matter reaches the field only where its
+  orbit takes it, inside some 15 r_g.
+- Trap: what the jets throw flies on to `jetLength`, and past the camera if that is farther: the camera
+  stands some 89 / `blackHoleSize` hole radii from the hole (11 at the default size, 178 at 0.5), less
+  `cameraMoveIn`, and matter that passes it draws long streaks across the frame and chevrons at its edges.
+  Keep `jetLength` under that distance.
+- Trap: round a small hole (`blackHoleSize` 0.5) the innermost orbits outrun the step's eight pieces a
+  frame: the scene's measure read 5 to 19% of matter in orbit as rushed there.
 - With 3D off the camera at rest looks down the axis of a disc round the flight, so its jets come at it
-  and leave it head on: turn the camera (`threeD`, `cameraPitch`) to see them rise. A second hole has no field.
-  Matter the field holds is not wound in by `fieldViscosity`.
+  head on: turn the camera (`threeD`, `cameraPitch`) to see them rise. A second hole has no field.
 
 ## 4. Capture: the event horizon
 
@@ -1545,23 +1564,22 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
   square root of `gravityStrength` and to the spin about the sheet's up: at the default `spinTilt` 80°
   that is cos 80° of it, so each ring takes 5.8 times as long. `dragRingPace` speeds all rings alike (tens
   for a turn a few seconds long a few radii out), a stand-in that keeps their ratios.
-- The field's lines are the diagram of `magnet` (section 3, "Magnetic field: jets out of a disc's gas"):
-  the level lines of the flux its step holds gas to, so `magnetShape` shapes them, `magnetReach` is the
-  foot of the outermost ring and the jets' gas runs along that ring's lines. Seen in a tracer over the
-  jets at `blackHoleSpin` 0.9: the jets' funnel is the outer lines' envelope. A ring of feet inside the
-  hole's outline is drawn from where its lines leave it. They stand where the field does.
-- A line turns at its line's rate in the step: the hole's lines (feet inside 1.15 radii) at half the
-  horizon's rate, the disc's with the disc. That is tens of turns a second for a small hole, which frames
-  show as spokes: `fieldLinePace` 0.02, the default, is a turn the eye follows; 1 is the law's.
+- The field's lines are the diagram of `magnet` (section 3, "Magnetic field: jets out of a disc's gas"),
+  laid from the same table at the same snapshot and spin: each the level line of the flux that carries an
+  even share of its side's flux through the horizon, `fieldLineFeet` rings of them, the outermost along the
+  funnel's wall. A ring of feet inside the hole's outline is drawn from where its lines leave it. Past the
+  table, 1 000 r_g, a line goes on along the jet's shape (`jetShape`).
+- A foot's lines turn the field's way at its own rate, Ω_F, the table's mean within 10 r_g of the hole: at
+  spin 0.94 some 0.17 c / r_g, a turn in 38 light crossings of r_g. That is tens of turns a second for a
+  small hole, which frames show as spokes: `fieldLinePace` 0.02, the default, is a turn the eye follows; 1
+  is the law's.
 - `fieldKind` picks the field: "by body", the default, draws a neutron star's dipole (section 4, "A
   neutron star in the hole's stead") where `neutronStar` is on and the jets' field elsewhere; "jets" draws
   the jets' field round a star too, "dipole" the star's alone. The dipole needs no `magnet`.
-- Past `magnetLever` times its foot from the axis a line winds round the axis, trailing its turn: at spin
-  0.9 about three turns in 30 radii, less for a slower line, none round a hole that does not spin. The
-  winding grows from nothing at the lever, as (1 - (lever / distance)^2) of its far rate, since the gas
-  keeps the angular momentum it had there: the line bends there smoothly.
-  `fieldLineTwist` 0 unwinds them into nested parabolas, the picture of the field's shape alone. Many
-  wound lines hide each other: 2 rings of 4 lines read, 3 of 6 are a spring.
+- A line winds round the axis by the table's pitch, B_φ / B_p, and past the table by the pitch a line
+  turning at Ω_F gives the gas coasting out along it, so it winds tighter as it widens.
+  `fieldLineTwist` 0 unwinds them into the field's poloidal shape alone. Many wound lines hide each other:
+  2 rings of 4 lines read, 3 of 6 are a spring.
 - A film's words stand at them: { light: share } along the bent path (0 the source, 1 the observer, in
   the light's time), { straight: share } along its twin, { axis: radii } along the axis from the centre.
 - What it costs: the path is traced again only when the source, the observer, the side, the field or the

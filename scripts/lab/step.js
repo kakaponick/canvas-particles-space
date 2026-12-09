@@ -192,7 +192,7 @@ export function stepField (gl, opts = {}) {
     frameScale: 1, time: 0, speed: 0, width: 1280, height: 720, focal: 1000, vanishX: 640, vanishY: 360, holeX: 640, holeY: 360,
     holeRadius: R, captureRadius: R / SHADOW_RADII, gravityReach: 5 * R, holeDepth: 1000, holeWorldX: 0, holeWorldY: 0, holeWorldZ: 1000,
     inertia: 0, farClock: opts.farClock ?? 0, gravityStrength: G0, gravityFalloff: 2, farZ: 2000, relativity: opts.relativity ?? 1,
-    orbitShare: 1, orbitRadius: 4, orbitSpread: 0.3, orbitEscape: 12.9, orbitSense: 1, viscosity: 0, lineWidth: 2, minLineWidth: 1,
+    orbitShare: 1, orbitRadius: 4, orbitSpread: 0.3, jetLength: 12.9, orbitSense: 1, viscosity: 0, lineWidth: 2, minLineWidth: 1,
     baseBrightness: 1, maxOpacity: 1, opacityScale: 1, revealRadius: Infinity, swirlZ: -1
   }, opts.engine
     ? {

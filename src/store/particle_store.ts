@@ -75,15 +75,13 @@ export interface ParticleState extends FlowState {
   frameDrag: number
   // How many powers of the distance faster than the pull the drag falls
   frameDragFalloff: number
-  // The magnetic field that throws jets out of a disc's gas: how firmly it holds gas to its lines (0 is no
-  // field), how far out in the disc it is ordered, in hole radii, how far from the axis it turns matter,
-  // in the line's foot, the power of the lines' shape, the height above the disc where it takes hold, as a
-  // share of the distance from the axis, and how far a jet flies, in hole radii
+  // The magnetic field that throws jets out of a disc's gas: none, a SANE's or a MAD's (JET_KINDS of
+  // jet_table.ts), the jet's loading (its matter over its field's energy, 1 / sigma at its base), the power
+  // its shape goes on by past the table's reach, and the distance past which matter in orbit and in a jet
+  // is made anew, in hole radii
   magnet: number
-  magnetReach: number
-  magnetLever: number
-  magnetShape: number
-  magnetHeight: number
+  jetLoading: number
+  jetShape: number
   jetLength: number
   // Reach of the black hole's gravity, in multiples of its size
   gravityReach: number
@@ -907,11 +905,9 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   frameDrag: 1,
   frameDragFalloff: 0,
   magnet: 0,
-  magnetReach: 1.15,
-  magnetLever: 3,
-  magnetShape: 1,
-  magnetHeight: 0.02,
-  jetLength: 40,
+  jetLoading: 0.1,
+  jetShape: 1.7,
+  jetLength: 200,
   gravityReach: 2100,
   ringEnabled: true,
   ringFeedEnabled: true,

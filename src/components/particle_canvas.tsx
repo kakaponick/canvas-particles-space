@@ -19,6 +19,7 @@ import { useFilmStore } from '../store/film_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
+import { readJetField } from '../lib/jet_load'
 import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
 import { setShapeProblem } from '../store/shape_problem_store'
 import { createPastPace, followPast } from '../lib/past_pace'
@@ -155,6 +156,11 @@ function ParticleCanvas () {
     let frameId = 0
     let planetMapAsked = false
     let magnetosphereAsked = false
+    // The kinds of the jets' field whose tables have been asked for, those that could not be read, and the
+    // kind Magnetic Field named at the last frame
+    const jetsAsked = new Set<number>()
+    const jetsFailed = new Set<number>()
+    let jetKindNamed = 0
     // The shapes whose places are being made, and the title's look (shapeLookKey) each one made was drawn in:
     // words are drawn anew when the look changes, a path or a picture (ANY_LOOK) never
     const shapesAsked = new Map<string, Promise<void>>()
@@ -361,6 +367,19 @@ function ParticleCanvas () {
       if (showsTwistedStar(state) && !magnetosphereAsked) {
         magnetosphereAsked = true
         readMagnetosphereTable().then(table => { if (!disposed) scene.setMagnetosphere(table) }, () => { magnetosphereAsked = false })
+      }
+      // The jets' tables of the kind Magnetic Field names are read the first time it names it (jet_load.ts).
+      // Tables that could not be read are asked for again when Magnetic Field next comes to their kind:
+      // asking every frame would flood the network
+      const jetKind = Math.round(state.magnet)
+      if (jetKind !== jetKindNamed) {
+        jetKindNamed = jetKind
+        for (const kind of jetsFailed) jetsAsked.delete(kind)
+        jetsFailed.clear()
+      }
+      if (jetKind > 0 && !jetsAsked.has(jetKind)) {
+        jetsAsked.add(jetKind)
+        readJetField(jetKind).then(field => { if (!disposed) scene.setJetField(field) }, () => { jetsFailed.add(jetKind) })
       }
       askShape(state.shapeA)
       askShape(state.shapeB)

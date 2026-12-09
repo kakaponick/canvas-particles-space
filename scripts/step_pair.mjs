@@ -249,7 +249,7 @@ function pairInPage () {
         else if (size === 3) gl.uniform3fv(to, numbers)
         else gl.uniform4fv(to, numbers)
       } else if (type === gl.UNSIGNED_INT) gl.uniform1ui(to, value)
-      else if (type === gl.INT || type === gl.BOOL || type === gl.SAMPLER_2D) gl.uniform1i(to, Number(value))
+      else if (type === gl.INT || type === gl.BOOL || type === gl.SAMPLER_2D || type === gl.SAMPLER_3D) gl.uniform1i(to, Number(value))
       else throw new Error('a uniform of a type the pair does not hand over: 0x' + type.toString(16))
     }
   }

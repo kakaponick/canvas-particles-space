@@ -18,7 +18,7 @@ A law written here takes that shape, a list only where it has something to hold,
 
 `src/lib/field_step.ts` is the step's door: it joins the shader from a module to each thought (`src/lib/step_*.ts`) and its header maps every function named in this file to its part.
 
-- What a body's pull, clock and turn of space follow is in `step_laws.ts`; the loops in `step_space.ts`, `step_sheet.ts` and `step_shape.ts`; the gas in `step_gas.ts`, the magnetic field in `step_magnet.ts`, a birth in `step_birth.ts`; light in `step_light.ts`; the stroke in `step_stroke.ts`.
+- What a body's pull, clock and turn of space follow is in `step_laws.ts`; the loops in `step_space.ts`, `step_sheet.ts` and `step_shape.ts`; the gas in `step_gas.ts`, the jets' field in `step_jet.ts` (its table in `jet_table.ts`), a birth in `step_birth.ts`; light in `step_light.ts`; the stroke in `step_stroke.ts`.
 - A loop changes the particle's record and writes the rest into the `Stepped` `main` hands it (`step_record.ts`: what became of the particle and the stroke it is to draw), which `main` hands on to `rebirth` or to `stroke`.
 
 Reads:
@@ -73,7 +73,7 @@ Reads:
 
 ### Matter in orbit is a gas when asked
 
-With Collisions or Pressure above 0, matter born in orbit and a torn star's debris round the main hole (speed shares 0 and -1: not what the magnetic field holds on a line, what lives on the sheet, what a shape holds or what is nearer a second hole, which a map laid round the main hole knows nothing of) meets the matter round it.
+With Collisions or Pressure above 0, matter born in orbit and a torn star's debris round the main hole (speed shares 0 and -1, while the hole holds them, "A disc's gas is what its hole holds": not what the jets' field holds, what lives on the sheet, what a shape holds or what is nearer a second hole, which a map laid round the main hole knows nothing of) meets the matter round it.
 
 - That matter is read from a map made before the step from the records as they stand (`takeGas` in `field_feedback.ts`, as a shape's census is taken): the main hole's equator (`gasPlane`: the plane across the swirl's axis, where matter is born in orbit) by the angle round the hole and the logarithm of the distance, `GAS_SIDE` cells each way, so a cell is a twentieth of its distance from the hole wide and deep, a thin disc's height, from 0.3 to 160 radii.
 - The census draws each particle as a point two cells across over the four cells round its place, each by how near its middle the particle stands, and adds its mass and, weighed by the share of the way to the mean its collisions take it this frame (`gasShare`: 1 - e^(-Collisions Omega t), Omega the orbit's angular speed there, by the frame's time) times its distance squared, its speed along the radius, its speed round the hole over its distance, and one; a spare column at each end of the angle takes the points at the seam.
@@ -95,7 +95,7 @@ Gated:
 
 ### Matter in orbit is lit as a disc's gas
 
-With Orbit Heat above 0 the light of matter born in orbit, a torn star's debris and what lives on the sheet takes the heat a thin disc has at its distance from the nearer hole (`discHeat`, in doublings of the disc's hottest, the same law the traced disc reads in `disc_glsl.ts`): its fourth power in brightness and the heat itself in the doublings of the stroke's shift (`heated`), beside the well's own reddening (`climbed`, which gives the light kept and adds the shift from one climb) and Doppler's.
+With Orbit Heat above 0 the light of matter born in orbit and a torn star's debris while the nearer hole holds them ("A disc's gas is what its hole holds"), and of what lives on the sheet, takes the heat a thin disc has at its distance from the nearer hole (`discHeat`, in doublings of the disc's hottest, the same law the traced disc reads in `disc_glsl.ts`): its fourth power in brightness and the heat itself in the doublings of the stroke's shift (`heated`), beside the well's own reddening (`climbed`, which gives the light kept and adds the shift from one climb) and Doppler's.
 
 - A stroke that lies off the picture past one of its edges (`offPicture`) is dropped before any of this is worked out.
 
@@ -239,20 +239,52 @@ With Expansion away from 0 every particle of the flight is carried from the midd
 - Matter in orbit, on the sheet, in a shape or in a jet is bound and is not carried.
 - Gated: at 0 the step does one comparison and draws no number.
 
-### The magnetic field throws jets out of a disc's gas
+### The jets' field is a GRMHD simulation's
 
-Nothing is made anew for a jet: with Magnetic Field above 0 the step in space moves matter in orbit round the main hole by one more law (`magnetise`).
+With Magnetic Field SANE or MAD the step in space moves matter in orbit round the main hole by the field that a general-relativistic MHD simulation of a hot, thick disc left round a hole of that spin (Dhruv et al. 2025, the KHARMA library; `public/jets/`, `jetHolds` in `step_jet.ts`). Nothing is made anew for a jet: it is the disc's own matter, where the field is stronger than the gas.
 
-- The field's lines stand about the swirl's axis, the disc's own, as the level lines of the flux r^ν − |z| r^(ν−1) (`fluxOn`; ν is Field Shape), ordered out to Field Reach.
-- The field takes hold of gas that stands above the disc's body (Field Height) on one of them and marks it by lowering its speed share by 3 (`LINE_PLACE`), so matter in orbit and a torn star's gas each stay what they were when it lets go.
-- What it holds it turns with the line and holds to it: the speed round the axis goes to the line's and the speed across the line dies, both at Magnetic Field times the rate of an orbit at the line's foot, and the place is put back on the flux it left.
-- A line whose foot lies inside the last stable orbit threads the hole and turns at half the rate of the horizon (`magnetTurn`, which `advance` works out from the spin and its share along the swirl's axis); one rooted in the disc turns at the rate of an orbit at its foot. Past Field Lever times the foot the field turns matter no more and only guides it.
-- The laws this keeps:
-  - a line that turns faster than an orbit flings its gas out along itself and one that turns slower brakes it into the hole, so the jets of a field held within the last stable orbit need a spin above about 0.55;
-  - what the field holds loses nothing to Viscosity (a disc's tangled field, which the ordered one replaces), shines by its own motion and not by Orbit Heat, and is made anew past Jet Length;
-  - it is let go only where it comes back down into the body turning no faster than an orbit, since gas spun up past an orbit and let go flew out across the disc.
-- The disc's axis is the field's, so a disc tilted against the hole's equator (Swirl Follows Spin below the whole way), which Frame Drag thickens near the hole, stands above its own body there and all of it goes to the jets.
-- Gated: at Magnetic Field 0 the step does none of it and lets go of what it held.
+- The table: for each kind (SANE, MAD) and spin (−0.94, −0.5, 0, +0.5, +0.94), 200 snapshots 25 r_g/c apart, each averaged round the axis onto 96 cells of ln r by 96 of θ, one grid for every model from 1.18 r_g, inside every horizon of the library, out to 1000 r_g (`scripts/jet_table/build.py`). `public/jets/` holds MAD's five and SANE's +0.5 and +0.94; SANE's other three wait for their snapshots (56 of SANE 0's 200 are fetched).
+- A cell holds σ = b²/ρ, the gas's speed (its mass flux over its density, as u = γv along r, θ and φ), and for the lines the flux ψ, Ω_F and the field's pitch. A number is a byte, and a model's file 2.3 to 4.4 MB gzipped.
+- `advance` runs the field's clock in r_g/c by the far camera's time (`fieldTime`) and picks the snapshot, and the two tables about the hole's spin along the disc's axis (`jetSpinPair`): between the library's spins it mixes them, and from 0.94 to 0.998 it carries the last two on (the operator's yes of 09.12.2026). No table stands in for another: a spin whose own table or its neighbour's the kind lacks is not covered, and there the field is off (`jet.on` 0). The snapshots run in a loop of 5 000 r_g/c.
+- Where σ > 1 the field holds what stands there and moves it at the table's speed by the far camera's clock, in the hole's frame, about the disc's axis, with no pull, no turn of space and no Far Clock of its own: the simulation's speed has them in it. Its speed share is lowered by 3 (`LINE_PLACE`), so matter in orbit and a torn star's gas each stay what they were when it lets go.
+- Where σ ≤ 1 it holds nothing: the gas lives by the disc's laws (Viscosity, Collisions, Pressure), and what the field let go keeps the speed it had.
+- What it makes of a jet: the disc's gas reaches the field at the funnel's wall, where σ flickers about 1 from one snapshot to the next, so most of it is let go within some 20 r_g and flies on straight at the speed it had: two wide fans about the axis. Gas that gets deeper into the funnel follows the snapshots out to hundreds of r_g.
+- Past the table, 1000 r_g, what the field held goes on along a line of the jet's shape, z ∝ R^Jet Shape (1.7, the shape M87's jet keeps far out), with its speed along the line and round the axis (the operator's yes of 09.12.2026).
+- Jet Loading is the matter on the field over its energy at the jet's base: a jet's Lorentz factor reaches 1 + 1 / Jet Loading at most, and the field holds none faster.
+- Jet Length is where every kind of matter in orbit is made anew, the jets' and the disc's. Its end, 60 000 radii (`JET_LENGTH_MOST`), is where a float of the scene's place stops telling a move at light's speed in one 60 Hz frame at the default size to a hundredth.
+- The simulation's disc is hot and thick (the operator's yes of 09.12.2026): a thin one, Orbit Thickness well under 1, stands where σ is below 1 and feeds no jets. The jet's core stays empty, as the simulation's floors leave it (the operator's yes of 09.12.2026).
+
+Reads:
+
+- `advance` hands the step `u_jet` (`fillJet`: on, the two spins' tables, their mix, the snapshot's layer, the table's reach in ln r, the most Lorentz factor, the jet's shape) and the texture `u_jetField` on its unit (`jetField`): RGBA8, 96 × 96 × the tables × 201 snapshots, the first again after the last, so the loop is read across its seam; σ in red, the three speeds in green, blue and alpha.
+- The page reads a kind's five files in a worker the first time a frame names it (`readJetField` in `jet_load.ts`) and hands them to the scene (`setJetField`), and asks again for a kind it could not read when Magnetic Field next comes to it; a film's render reads them before its first frame (`film_render.ts`). The scene reads no network and the page's first script carries none of it.
+
+Changes with it:
+
+- The step's law is written twice, `jetHolds` in `step_jet.ts` and its twin in `jet_table.ts`, held together by the mirror row `jetHolds` (`pnpm test`).
+- A table built anew is held against its snapshot by `scripts/laws/jets.mjs`, at the points `build.py --points` writes into `jet_points.json`. Sheet Marks lays its lines from the same table ("The field's lines are the step's law").
+
+Checked:
+
+- The table against its first snapshot at 54 points between cells (MAD +0.94): |log10 σ| off by 0.0066 decades at the median and 0.19 at most, the speed's parts by 0.032 c at most, ψ by 0.0056 of its scale.
+- The mean of the first 40 snapshots (MAD, spin 0.9375): σ = 1 lies 57° from the axis at 10 r_g, 34° at 30, 21° at 100, 10° at 300 and 7° at 900, the gas there leaving at 0.38 c at 30 r_g, 0.64 c at 100, 0.81 c at 300 and 0.90 c at 900; the lines turn at Ω_F ≈ 0.17 c/r_g near the hole (`field.mjs`), half the horizon's 0.348.
+- `node scripts/measure.mjs` on 120 000 particles (MAD, spin 0.94, Orbit Thickness 1, Black Hole Size 0.5, 21 s): the field holds 690 to 3 760 at a time, nearly all within 10 r_s, while 20 000 to 25 000 of matter in orbit fly between 100 and 3 000 r_s.
+- Gas followed through the 200 snapshots as the step follows it, in r and θ: from the funnel's wall, 12 r_g out and 50° from the axis, it is let go within 30 r_g in 12 starts of 20; from 20 r_g and 30° it is let go 680 r_g out at the median and reaches the table's edge in 8 of 20.
+
+Gated:
+
+- With Magnetic Field none, or before the kind's tables have come, the step makes one comparison and reads no texture, and nothing is sent. The texture is one texel until a kind's tables first come, and keeps them after (some 37 MB on the card for a kind's five spins).
+
+### A disc's gas is what its hole holds
+
+Matter in orbit and a torn star's debris count as a disc's gas only while the nearer hole holds them (`boundTo` in `step_laws.ts`): while their energy per mass is under 1, what they would have at rest infinitely far. What flies off for good, a jet's matter the field let go or a torn star's that escapes, takes no heat of a disc (Orbit Heat) and is no part of the gas's census or its push.
+
+- The energy is αγ, the lapse times the Lorentz factor beside space as it turns (`energySq`, which Far Clock's rate is worked out from: (αγ)² = (1 − r_s/r)(1 + u_t²) + u_r²), and the turn of space times the angular momentum about the spin, ωL, with ω as the step turns space (`spaceTurn`).
+
+Checked:
+
+- `scripts/laws/jets.mjs` reads `boundTo` out of the step's text: (αγ)² is 8/9 on the last stable orbit, every circular orbit is bound, and straight out the energy is 1 at the escape speed, bound at 0.99 of it and not at 1.01.
+- At 2 r_s, going round at 0.85 c by its own clock, a body is bound round a hole of no spin, bound going against a spin of 0.9 (0.832) and not going with it (1.024); a jet's matter at 0.5 c at 100 r_g is not.
 
 ### One step: 3D off is the camera at rest
 
@@ -675,15 +707,25 @@ Changes with it:
 
 ### The field's lines are the step's law
 
-Field Lines draws the field Field Kind picks: round a neutron star its dipole ("Its dipole's loops", above), elsewhere the magnetic field the step moves gas by (`magnetise` in `step_magnet.ts`), never a shape of its own: a line is laid where the step's flux is one number (`layFieldLine`: r^ν − |z| r^(ν−1) = foot^ν, ν Field Shape), its feet reach to Field Reach, and it turns at the rate the step turns that line at (`lineRate`: half the horizon's rate inside the last stable orbit, an orbit's rate beyond it).
+Field Lines draws the field Field Kind picks: round a neutron star its dipole ("Its dipole's loops", above), elsewhere the jets' field the step moves gas by, laid from the same table at the same snapshot between the same two spins (`layJetLines` in `sheet_marks.ts`), never a shape of its own.
 
-- Past Field Lever times the foot from the axis it is wound round the axis by its rate times the time the gas has flown at the speed the field gave it at the lever, light's at most, and by that less for a line that turns slower than an orbit and flings nothing. The winding grows from nothing at the lever: the gas there keeps the angular momentum the field gave it, Ω lever², so B_φ / B_p = −(Ω ϖ / v_p)(1 − (lever / ϖ)²) and the line turns by its far rate times (1 − (lever / ϖ)²) a unit of its length, with no corner where it bends. The step lets the gas go the same way: `magnetise` holds it to the line's turn up to the lever and lets go over 0.8 to 1.2 of it, and past it the gas keeps the turn it has.
-- The lines stand about the sheet's up, which is the disc's axis, so every line of one foot is one row of the table drawn at another turn (`u_turns`, a turn a copy, which a line in the sheet's space takes as one on its surface does), and all of a foot's lines are one draw, without the piece that would join the row's two halves through the body (`skip`).
-- A row is laid again only when its shape or its winding changes, and the winding is worked out in the hole's own units (its shadow's radius and the time light takes to cross it), so a hole that grows on the screen lays nothing again.
+- A line is a level line of the table's flux ψ on one side of the equator: the one that carries a share of that side's flux through the horizon (`jetLevel`, the middle of each of Line Feet even shares), from the horizon out to Line Length, at points even in ln r. At each radius it stands where ψ first reaches its level from that side's axis, and where ψ never does the line ends. Past the table it goes on from its last point along z ∝ R^Jet Shape.
+- It winds round the axis by B_φ / B_p a unit of its length over the distance from the axis, times Line Twist: the table's pitch inside its reach, and past it the edge's pitch grown with the distance from the axis, as a line turning at Ω_F winds the gas coasting out along it (B_φ / B_p = −Ω_F R / v_p).
+- A foot's lines turn the field's way at the table's Ω_F, its mean within 10 r_g of the hole, times Line Pace.
+- The lines stand about the sheet's up, which is the disc's axis, so every line of one foot is one row of the table drawn at another turn (`u_turns`, a turn a copy), and all of a foot's lines are one draw, without the piece that would join the row's two halves through the body (`skip`).
+- A row is laid again when the snapshot has moved a quarter of the way to the next, or when the field, its spins or a knob of the lines changes.
 
 Changes with it:
 
-- A change to that law in the shader goes into `lineRate` and `layFieldLine`. No check holds that the drawing follows the step's own law yet (G8); `scripts/laws/field.mjs` holds the winding's shape past the lever: nothing inside it, a thirtieth of the far rate in the first piece past it, (1 − (lever / ϖ)²) of it within 1.1e-5 beyond.
+- The lines read the table through `jetLines` of `jet_table.ts`, as the step's texture is read: linear between cells and snapshots, the two spins mixed. A change to how the step reads the table goes there too; `scripts/laws/field.mjs` holds the lines to the table.
+
+Checked:
+
+- `scripts/laws/field.mjs`, on MAD +0.94: a line stays on its level of ψ to 1.9e-7 of its scale, winds by the table's pitch to 5.3e-6 radians a point, and the first foot's line turns at 0.166 c/r_g.
+
+Gated:
+
+- Nothing of it is laid or drawn while Field Lines is 0 or Magnetic Field is none.
 
 ## The cosmic web
 

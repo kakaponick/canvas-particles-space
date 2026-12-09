@@ -177,8 +177,11 @@ The audit names these as leaving nature. None is a package: whoever wants one wr
   anew far away; the hole's mass is Black Hole Size. A disc weighs nothing beside its hole and feeds it
   nothing a film's length could show: to the scene's precision this is nature.
 - **Two holes' gravity is the sum of two.** The true field of a pair has no closed form.
-- **The magnetic field is a bead on a given wire** (`magnetise`). Gas that moves its own field is
-  magnetohydrodynamics, a solver the frame has no time for. Its laws stand in `docs/scene.md`.
+- **The jets' field is read from a simulation, not solved** (`jetHolds`, the operator's option A of
+  09.12.2026): the field, its rate and the gas's speed of a GRMHD library's MAD and SANE runs (Dhruv et al.
+  2025), averaged round the axis, hold the gas where σ is above 1, and the disc's laws the rest. Gas that
+  moves its own field is magnetohydrodynamics, a solver the frame has no time for. What the table leaves out,
+  with the operator's yes, and what the σ switch does to a jet stand in `docs/scene.md`.
 - **The gas has no height, no heat of its own and no map round the second hole.** Each is one more census
   pass and one more law.
 - **The field's light arrives at once.** A delay needs the records of earlier frames (F4 takes what is

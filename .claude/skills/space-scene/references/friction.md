@@ -360,6 +360,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Stills drawn while the screen had refused the film (2026-12-09)
+- Wanted / got: a prototype of the jets' field put on the operator's screen, then four stills of it; the
+  screen refused it (the worktree was behind master) and the stills were drawn all the same, before the
+  operator had seen it.
+- Cause: the screen's call was piped (`screen.mjs live ... 2>&1 | tail -2 && space.mjs preview ...`), so
+  the chain went on by the exit of `tail`, as `live_page.md`, "On the operator's screen", step 3 warns.
+- Now: the screen's call stands unpiped before the `&&`. Still missing: `space.mjs preview` and `still`
+  asking the screen (`screen.mjs status`) whether this worktree's film is what it shows, so no pipe lets a
+  still come first.
+- Where: `scripts/screen.mjs`, `.claude/skills/space-scene/scripts/space.mjs`.
+
 ### A law of a shader's function made to fail once, on the code as it was (2026-12-09)
 - Wanted / got: the dust's new law (`scripts/laws/blast.mjs`) run once with the flare's factor of the dust
   left taken out, as the code lit it before, to see the law fail on a number; the reader stopped instead:
@@ -371,6 +382,35 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   'dustLeft']` there): the text without the factor is then read, and its number shows out (1.2, the whole
   of Matter Lights Dust, on dust that is gone, where the law says 0).
 - Where: `scripts/laws/blast.mjs`, `cutFunction` in `scripts/mirrors/cut.mjs`, `scripts/mirrors/glsl_run.mjs`.
+
+### A step timed beside master's in a scene of more particles than the page's (2026-12-09)
+- Wanted / got: the jets' step with the field on, 120 000 particles, against master's text by `step_pair.mjs
+  same`; the last step held 24 000 of the flight and 72 000 in orbit and none on the jets' lines, after 600
+  steps too, where `measure.mjs` on the same settings read 120 000 in orbit and 870 to 2 400 held.
+- Cause: `same` sets the scene and starts timing three seconds later, while the page still grows the field
+  and carries its newborn through their past; with the pair's two extra steps a frame its frames are slow,
+  so each is a frame of `frameScale` up to 6 and the field never settles in the run.
+- Now: time a scene at the page's own count (`numParticles` 24 000, which needs no growth): there the jets'
+  scene held 106 on the lines at its last step. Still missing: `same` waiting for the page's past
+  (`readout().past`, as `measure.mjs` does) before it times.
+- Where: `scripts/step_pair.mjs` (`same`), `scripts/measure.mjs`.
+
+### A GRMHD library's snapshots, fetched through the machine's link (2026-12-09)
+- Wanted / got: 200 snapshots of each of the ten models of Dhruv et al.'s library, averaged round the
+  axis for the jets' tables. A snapshot is 151 MB and the link gave some 14 MB/s whatever the workers (12.5 s
+  a snapshot with 4, 10.7 to 12 s with 8), and a background shell is stopped after two hours. After some
+  1 450 snapshots, 220 GB, the link fell to 6 MB/s and then to 1.7 MB/s for one connection or twelve: the
+  machine's internet is a phone's (the adapter "Phone", Remote NDIS), so SANE 0 (56 of 200), -0.5 and -0.94
+  were not fetched, some 82 GB and 13 hours at that rate.
+- Cause: the library serves whole HDF5 files, and a cell's eight primitives lie together in them, so no
+  range of a file holds fewer of what the averages read.
+- Now: `scripts/jet_table/fetch.py` keeps each snapshot's averages (2.2 MB) and goes on where it stopped,
+  reading a whole snapshot a stopped run left as it is: start it in the background with `--workers 8`, start
+  it again each time the shell's cap stops it, and build a model's table (`build.py --models`) as soon as its
+  snapshots are in. Before a fetch of tens of GB, ask the operator: the link is a phone's. Still missing: the
+  averages (3.1 GB of 1 456 snapshots in `C:/Users/kakaponick/grmhd_cache`) kept where the next agent can
+  reach them, and SANE's three tables.
+- Where: `scripts/jet_table/fetch.py`, `scripts/jet_table/build.py`, the folder `--cache` names.
 
 ### Finding where a slider's picture stops, slider by slider (2026-12-09)
 - Wanted / got: each of 666 sliders' ends read off stills taken at the end and past it; `space.mjs still`

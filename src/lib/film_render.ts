@@ -19,6 +19,8 @@ import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphic
 import { readPlanetMap } from './planet_map'
 import { readMagnetosphereTable } from './magnetosphere_load'
 import type { Magnetosphere } from './magnetosphere'
+import { filmJetKinds, readJetField } from './jet_load'
+import type { JetField } from './jet_table'
 import { makeShapeTable } from './shape_table'
 import { filmShapes } from './film'
 import { SHAPE_KEYS, type ShapeTable } from './shape_spec'
@@ -212,10 +214,12 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // the planet's map and the places of each shape of the field
   let planetMap: ImageBitmap | null = null
   let magnetosphere: Magnetosphere | null = null
+  const jetFields: JetField[] = []
   const shapeTables = new Map<string, ShapeTable>()
   const handOver = (target: Scene) => {
     if (planetMap) target.setPlanetMap(planetMap)
     if (magnetosphere) target.setMagnetosphere(magnetosphere)
+    for (const field of jetFields) target.setJetField(field)
     for (const [written, table] of shapeTables) target.setShape(written, table, true)
   }
   try {
@@ -234,6 +238,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     const twisted = (key: 'neutronStar' | 'neutronTwist') => plan.settings[key] > 0 ||
       plan.tracks.some(track => track.key === key && track.target === 'settings' && track.values.some(value => value > 0))
     if (twisted('neutronStar') && twisted('neutronTwist')) magnetosphere = await readMagnetosphereTable()
+    // The jets' tables of every kind of field the film names (jet_load.ts)
+    const jetTracked = plan.tracks.filter(track => track.key === 'magnet' && track.target === 'settings').flatMap(track => track.values)
+    for (const kind of filmJetKinds(plan.settings.magnet, jetTracked)) jetFields.push(await readJetField(kind))
     // Every shape the film writes, its words in the film's title look, so no frame waits for one
     // (shape_table.ts); made in turn and kept in the order written, so every render hands them over alike
     for (const [written, where] of filmShapes(plan)) {

@@ -217,8 +217,8 @@ function SettingsBody () {
           {/* The field that lifts gas off that disc and throws it out along the axis in jets */}
           <SettingsGroup label="Magnetic Field" quiet>
             <SettingSlider field="magnet" />
-            <SettingSlider field="magnetReach" />
-            <SettingSlider field="magnetLever" />
+            <SettingSlider field="jetLoading" />
+            <SettingSlider field="jetLength" />
           </SettingsGroup>
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />
@@ -231,9 +231,7 @@ function SettingsBody () {
               <SettingSlider field="fieldOrbitSecond" />
             </SettingsGroup>
             <SettingsGroup label="Magnetic Field">
-              <SettingSlider field="magnetShape" />
-              <SettingSlider field="magnetHeight" />
-              <SettingSlider field="jetLength" />
+              <SettingSlider field="jetShape" />
             </SettingsGroup>
           </SettingsFine>
         </ParticlesSection>

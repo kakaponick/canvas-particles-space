@@ -5,6 +5,7 @@ import type { ParticleColor } from '../store/particle_store'
 import type { RingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
+import { createJetStep, type JetField, type JetStep } from './jet_table'
 import type { ShapeTable } from './shape_spec'
 import { REFERENCE_FPS } from './units'
 
@@ -211,18 +212,11 @@ export interface StepSettings {
   // redshift of light from the far end of the field
   expansion: number
   farRedshift: number
-  // The magnetic field round the main hole (magnetise in field_step.ts): how firmly it holds gas to its
-  // lines, in the rate of an orbit at a line's foot; the rate the lines that thread the hole turn at, half
-  // the horizon's, in the speed of light over the Schwarzschild radius, about the swirl's axis; the power
-  // of the lines' shape; how far out in the disc the field is ordered, in hole radii; how far from the axis
-  // it turns matter, in the line's foot; the height off the equator above which it takes hold, as a share
-  // of the distance from the axis; and how far a jet flies, in hole radii
-  magnet: number
-  magnetTurn: number
-  magnetShape: number
-  magnetReach: number
-  magnetLever: number
-  magnetHeight: number
+  // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
+  // kind's at every spin, on a texture of its own; and the distance from the main hole, in its radii, past
+  // which matter in orbit and in a jet is made anew (Jet Length)
+  jet: JetStep
+  jetField: JetField | null
   jetLength: number
   farZ: number
   depthFade: number
@@ -331,16 +325,15 @@ export interface StepSettings {
   relativity: number
   // Matter in orbit (Orbit Birth): the share of the field born in orbit; the middle of its band and the
   // band's width, in black hole radii; its height off the equator as a share of the radius; the scatter of
-  // its speed round a circular orbit's; the share of it round the second hole; the distance from the main
-  // hole, in its radii, past which it is made anew; the way it goes round (1 as Orbital Force turns, -1
-  // the other); the share of its speed round a hole it loses for each radian it turns (Viscosity)
+  // its speed round a circular orbit's; the share of it round the second hole; the way it goes round (1 as
+  // Orbital Force turns, -1 the other); the share of its speed round a hole it loses for each radian it
+  // turns (Viscosity)
   orbitShare: number
   orbitRadius: number
   orbitSpread: number
   orbitThick: number
   orbitScatter: number
   orbitSecond: number
-  orbitEscape: number
   orbitSense: number
   viscosity: number
   // The gas of matter in orbit (the map of field_feedback.ts): the rate its speed relaxes toward the mean of
@@ -582,13 +575,9 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     heat: 0,
     expansion: 0,
     farRedshift: 0,
-    magnet: 0,
-    magnetTurn: 0,
-    magnetShape: 1,
-    magnetReach: 0,
-    magnetLever: 1,
-    magnetHeight: 0,
-    jetLength: 40,
+    jet: createJetStep(),
+    jetField: null,
+    jetLength: 200,
     farZ: 1,
     depthFade: 0,
     pulseSpeedMultiplier: 0,
@@ -656,7 +645,6 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     orbitThick: 0,
     orbitScatter: 0,
     orbitSecond: 0,
-    orbitEscape: 40,
     orbitSense: 1,
     viscosity: 0,
     gasCollisions: 0,

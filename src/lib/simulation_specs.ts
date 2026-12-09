@@ -11,6 +11,7 @@ import { FLOW_CAPACITY, FLOW_KEYS, FLOW_METRES_OFF, METRES_HIGHEST, METRES_LOWES
 import { LONGEST_TRACE, MAX_ORBITERS } from './orbiters'
 import { MAX_PHOTONS } from './photons'
 import { FIELD_KINDS } from './sheet_marks'
+import { JET_KINDS, JET_LENGTH_MOST } from './jet_table'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
 import { REFERENCE_FPS } from './units'
 
@@ -449,12 +450,18 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none; 10, where the picture stops: the far field's light is shifted out of sight (to 20 moves
     // the frame by 0.3 of a level)
     expansionRedshift: spec('Far Redshift', 0, 10, 0.05, plain(2), 'Redshift z at the far end of the field', { gate: ['expansion'] }),
-    magnet: curved(spec('Magnetic Field', 0, 100, 0.5, times(1), 'How hard the field holds gas to its lines'), 2),
-    magnetReach: curved(spec('Field Reach', 0.5, 10, 0.05, radii(2), 'How far out the field stands, hole radii', { gate: ['magnet'] }), 2),
-    magnetLever: spec('Field Lever', 1, 10, 0.1, times(1), 'Higher: faster jets', { gate: ['magnet'] }),
-    magnetShape: spec('Field Shape', 0.25, 1.5, 0.05, plain(2), 'Higher: narrower jets', { gate: ['magnet'] }),
-    magnetHeight: curved(spec('Field Height', 0, 0.5, 0.005, share(1), 'Lower: more of the disc goes to the jets', { gate: ['magnet'] }), 2),
-    jetLength: spec('Jet Length', 2, 200, 1, radii(0), 'How far a jet flies, in hole radii', { gate: ['magnet'] }),
+    // The jets' field: which simulation's (jet_table.ts)
+    magnet: choice('Magnetic Field', JET_KINDS, 'Field that throws jets: SANE or MAD', { gate: ['gravityStrength', 'blackHoleSize'] }),
+    // Ends: 0.001, where the picture stops: a jet's Lorentz factor may reach 1 001, past any jet measured, and
+    // the table's own speeds are the slower; 1, where the picture stops: a jet held under twice its rest mass
+    // is slower than any jet's sheath
+    jetLoading: curved(spec('Jet Loading', 0.001, 1, 0.001, plain(3), 'Matter on the field; lower: faster jets', { gate: ['magnet'] }), 3),
+    // Ends: 1, a cone; 2, a paraboloid: the shapes jets are measured between far out (M87's keeps 1.7)
+    jetShape: spec('Jet Shape', 1, 2, 0.05, plain(2), 'Far jet\'s length as width^this; 1 = cone', { gate: ['magnet'] }),
+    // Ends: 2, the disc's own: nearer, matter in orbit is made anew among the disc's inner rings (the last stable
+    // orbit is 1.15 radii); 60 000, precision: past it a float, the card's number, stops telling a jet's move
+    // in a 60 Hz frame from its place to a hundredth at the default size (JET_LENGTH_MOST)
+    jetLength: curved(spec('Jet Length', 2, JET_LENGTH_MOST, 1, radii(0), 'Orbits and jets are made anew past this', { gate: ['fieldOrbit|orbitTidal'] }), 3),
     fieldOrbit: spec('Orbit Birth', 0, 1, 0.01, share(0), 'Share of particles born in orbit', { gate: ['gravityStrength', 'blackHoleSize'] }),
     // Ends: 1, the shadow's edge, inside which no orbit holds; 1 100, where the picture stops: past the corner
     // of a 16:9 frame at the smallest hole (1 020 radii at Size 0.1)
@@ -1575,7 +1582,7 @@ export const SIMULATION_SETTING_SPECS = {
     fieldLineCount: spoken(spec('Line Count', 1, 12, 1, count, 'Lines round the axis from each foot', { gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar'] }), 'Field Line Count'),
     fieldLineLength: curved(spoken(spec('Line Length', 1, 200, 0.5, radii(1), 'How far the lines reach, in radii', { gate: ['fieldLines|neutronLoopLight', 'magnet|neutronStar'] }), 'Field Line Length'), 2),
     fieldLinePace: curved(spoken(spec('Line Pace', 0, 1, 0.001, times(3), 'Turn rate, × the lines\' own; 1 = real', { real: 1, gate: ['fieldLines', 'magnet'] }), 'Field Line Pace'), 3),
-    fieldLineTwist: spoken(spec('Line Twist', 0, 1, 0.01, share(0), 'Winding past the lever; 100% = real', { real: 1, gate: ['fieldLines', 'magnet'] }), 'Field Line Twist'),
+    fieldLineTwist: spoken(spec('Line Twist', 0, 1, 0.01, share(0), 'Winding of the lines; 100% = real', { real: 1, gate: ['fieldLines', 'magnet'] }), 'Field Line Twist'),
     fieldLineWidth: curved(spoken(spec('Line Width', 0.25, 12, 0.05, px(2), 'Width of the field lines\' stroke', { gate: ['fieldLines', 'magnet|neutronStar'] }), 'Field Line Width'), 2),
     fieldLineDash: curved(spoken(spec('Line Dash', 0, 4, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { gate: ['fieldLines', 'magnet|neutronStar'] }), 'Field Line Dash'), 2)
   }),

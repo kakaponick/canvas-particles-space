@@ -36,7 +36,7 @@ export const FIELD_CLAIM_FLOAT = 9
 export const FIELD_RUSHED_FLOAT = 22
 
 // What a particle is, which is the loop of the step that moves it: the flight, matter in orbit, a torn
-// star's debris, what lives on the sheet, what the magnetic field holds on one of its lines, what a shape
+// star's debris, what lives on the sheet, what the jets' field holds ('line'), what a shape
 // holds. fieldKind tells which from a record
 export const FIELD_KINDS = ['flight', 'orbit', 'debris', 'sheet', 'line', 'shape'] as const
 export type FieldKind = typeof FIELD_KINDS[number]
@@ -70,12 +70,12 @@ export function fieldKind (share: number, claim: number): FieldKind {
 export const KINDS_GLSL = `  // The speed share that marks a particle living on the sheet (stepSheet): its place is then where it stands
   // in the main hole's equator, in the hole's radii, and its speed is in those radii per 60 Hz frame
   const float SHEET_PLACE = -2.0;
-  // What the speed share of matter in orbit or from a torn star is lowered by while the magnetic field
-  // holds it on one of its lines (magnetise), so each stays what it was when the field lets it go: at or
-  // below this, the field holds it. It is made anew past Jet Length
+  // What the speed share of matter in orbit or from a torn star is lowered by while the jets' field holds
+  // it (jetHolds, where the field is stronger than the gas), so each stays what it was when the field lets
+  // it go: at or below this, the field holds it. It is made anew past Jet Length
   const float LINE_PLACE = -3.0;
   // The speed shares of the gas lie above this and up to 0: 0 is matter born in orbit and -1 a torn star's
-  // debris; below it are what lives on the sheet and what the magnetic field holds on one of its lines
+  // debris; below it are what lives on the sheet and what the jets' field holds
   const float GAS_LEAST = -1.5;
   // A claim a shape has on a particle is this plus its rank along the shape's curve, which lies in [0, 1):
   // the field's particles hold 0 there

@@ -7,9 +7,68 @@
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
-export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radii in the radius of the shadow, as the orbiting stars
-  // count them, and the last stable orbit and the photon sphere in Schwarzschild radii
-  const float SHADOW_RADII = ${SHADOW_RADII};
+// A hole's own measure, which the step and the gas's census both read: Schwarzschild radii in the radius of
+// the shadow (units.ts), the speed of light that follows from the field's gravity, a body's energy, the turn
+// of space round a spinning hole, and whether matter is bound to a hole
+export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
+
+  // The speed of light per 60 Hz frame, in the unit "unitScale" turns CSS pixels into. It follows from the
+  // field's own gravity: the shadow is SHADOW_RADII Schwarzschild radii across and c^2 = 2 GM / r_s. The
+  // scene hands the pull over as Gravity times the one the orbiting stars' speed of light gives a hole
+  // of this size (advance in scene.ts), so at Gravity 1 the field's light and clock are theirs, at any
+  // size of the frame. 0 while gravity is off or pushes
+  float lightIn (float unitScale) {
+    return sqrt(max(2.0 * SHADOW_RADII * s_gravityStrength * s_holeRadius, 0.0)) * unitScale;
+  }
+
+  // The energy per mass of a body "from" a hole whose shadow is "shadow" across, "dist" away, moving at
+  // "velocity" by its own clock beside space as it turns there, with light's speed "light", squared, as one
+  // who turns with space counts it: alpha gamma, the lapse times its Lorentz factor, which round a hole that
+  // does not spin is all of it. On a Schwarzschild hole's geodesic (alpha gamma)^2 = (1 - r_s / r)
+  // (1 + u_t^2) + u_r^2, u_t its speed round the hole and u_r along the radius, in the speed of light;
+  // 1 - r_s / r is held at 0 inside the horizon
+  float energySq (vec3 from, float dist, float shadow, vec3 velocity, float light) {
+    float lapse = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
+    float along = 0.0;
+    float aroundSq = 0.0;
+    if (light > 0.0) {
+      vec3 u = velocity / light;
+      along = dot(u, from) / max(dist, 0.000001);
+      aroundSq = max(dot(u, u) - along * along, 0.0);
+    }
+    return lapse * (1.0 + aroundSq) + along * along;
+  }
+
+  // The turn of space round a spinning hole (Lense-Thirring) at "dist" from one whose shadow is "shadow"
+  // across, in radians per 60 Hz frame for a spin of 1: 2 G J / (c^2 r^3) with J = spin G M^2 / c, which
+  // is c r_s^2 / (2 r^3), and Drag Falloff powers of the distance faster than that (0 is nature's). Held at
+  // the Schwarzschild radius, the most space turns
+  float spaceTurn (float dist, float shadow, float light) {
+    float schwarzschild = shadow / SHADOW_RADII;
+    float held = max(dist, schwarzschild);
+    float turn = light * schwarzschild * schwarzschild / (2.0 * held * held * held);
+    return s_dragFalloff == 0.0 ? turn : turn * pow(shadow / held, s_dragFalloff);
+  }
+
+  // Whether a body "from" a hole whose shadow is "shadow" across, moving at "velocity" by its own clock beside
+  // space as it turns, is bound to the hole: its energy per mass under 1, what it would have at rest
+  // infinitely far. That energy is alpha gamma (energySq) and the turn of space times its angular momentum
+  // about the spin, E = alpha gamma + omega L (Bardeen, Press and Teukolsky 1972), omega the turn spaceTurn
+  // gives a hole of the spin "spin" (its axis times its size, as the step turns space by). What is not bound
+  // flies off for good. With no light (no pull) it is all taken as bound, as matter in orbit was before the
+  // jets' field could throw any out
+  bool boundTo (vec3 from, vec3 velocity, float shadow, float light, vec3 spin) {
+    if (light <= 0.0) return true;
+    float dist = length(from);
+    float turning = dot(spin, spin) > 0.0 ? spaceTurn(dist, shadow, light) * dot(spin, cross(from, velocity)) / (light * light) : 0.0;
+    return sqrt(energySq(from, dist, shadow, velocity, light)) + turning < 1.0;
+  }
+`
+
+export const LAWS_GLSL = `  // Nature's constants (units.ts): the last stable orbit and the photon sphere in Schwarzschild radii, and a
+  // hole's own measure (HOLE_GLSL), Schwarzschild radii in the radius of the shadow as the orbiting stars count
+  // them
+${HOLE_GLSL}
   const float LAST_ORBIT = ${LAST_ORBIT.toFixed(1)};
   const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
   // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
@@ -38,15 +97,6 @@ export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radi
     return s_gravityStrength * unitScale * (s_holeRadius * unitScale / shadow) * pullFall(shadow * shadow / max(dist * dist, 0.000001));
   }
 
-  // The speed of light per 60 Hz frame, in the unit "unitScale" turns CSS pixels into. It follows from the
-  // field's own gravity: the shadow is SHADOW_RADII Schwarzschild radii across and c^2 = 2 GM / r_s. The
-  // scene hands the pull over as Gravity times the one the orbiting stars' speed of light gives a hole
-  // of this size (advance in scene.ts), so at Gravity 1 the field's light and clock are theirs, at any
-  // size of the frame. 0 while gravity is off or pushes
-  float lightIn (float unitScale) {
-    return sqrt(max(2.0 * SHADOW_RADII * s_gravityStrength * s_holeRadius, 0.0)) * unitScale;
-  }
-
   // What Newton's pull is multiplied by for Relativity. By its own clock a body round a Schwarzschild hole
   // moves by -GM / r^2 (1 + 3 L^2 / (c^2 r^2)), L its angular momentum per mass round the hole, and that
   // term is the whole of relativity for it: the last stable orbit at three Schwarzschild radii, the plunge
@@ -69,31 +119,12 @@ export const LAWS_GLSL = `  // Nature's constants (units.ts): Schwarzschild radi
   }
 
   // The rate of a far camera's clock at which a body's own clock runs (Far Clock): d tau / dt =
-  // (1 - r_s / r) / E, with E = sqrt((1 - r_s / r) (1 + u_t^2) + u_r^2) its energy per mass, u_t its speed
-  // round the hole and u_r along the radius, in the speed of light. "from" runs from the hole to the body
-  // and is "dist" long, round a hole whose shadow is "shadow" across. At rest it is sqrt(1 - r_s / r); at
-  // the horizon it is 0, which is why a far camera never sees anything cross it
+  // (1 - r_s / r) / E, with E its energy per mass (energySq). "from" runs from the hole to the body and is
+  // "dist" long, round a hole whose shadow is "shadow" across. At rest it is sqrt(1 - r_s / r); at the
+  // horizon it is 0, which is why a far camera never sees anything cross it
   float ownClock (vec3 from, float dist, float shadow, vec3 velocity, float light) {
     float lapse = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
-    float along = 0.0;
-    float aroundSq = 0.0;
-    if (light > 0.0) {
-      vec3 u = velocity / light;
-      along = dot(u, from) / max(dist, 0.000001);
-      aroundSq = max(dot(u, u) - along * along, 0.0);
-    }
-    return lapse / sqrt(max(lapse * (1.0 + aroundSq) + along * along, 0.000001));
-  }
-
-  // The turn of space round a spinning hole (Lense-Thirring) at "dist" from one whose shadow is "shadow"
-  // across, in radians per 60 Hz frame for a spin of 1: 2 G J / (c^2 r^3) with J = spin G M^2 / c, which
-  // is c r_s^2 / (2 r^3), and Drag Falloff powers of the distance faster than that (0 is nature's). Held at
-  // the Schwarzschild radius, the most space turns
-  float spaceTurn (float dist, float shadow, float light) {
-    float schwarzschild = shadow / SHADOW_RADII;
-    float held = max(dist, schwarzschild);
-    float turn = light * schwarzschild * schwarzschild / (2.0 * held * held * held);
-    return s_dragFalloff == 0.0 ? turn : turn * pow(shadow / held, s_dragFalloff);
+    return lapse / sqrt(max(energySq(from, dist, shadow, velocity, light), 0.000001));
   }
 
   // "v" turned by "angle" about the unit vector "axis"

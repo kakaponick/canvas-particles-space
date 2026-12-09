@@ -57,7 +57,9 @@ export const TEXTURE_UNITS = {
   // The means of the gas of matter in orbit, which the step's collisions and pressure read, and the census
   // they are worked out from (field_feedback.ts)
   gasMeans: 21,
-  gasSums: 22
+  gasSums: 22,
+  // The jets' table (jet_table.ts), a kind's sigma and gas speed at each spin, which the step reads
+  jetField: 23
 } as const
 
 export type TextureUnit = keyof typeof TEXTURE_UNITS

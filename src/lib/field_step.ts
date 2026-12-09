@@ -16,7 +16,7 @@
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, u_ride
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
-//   step_magnet.ts   magnetise, the magnetic field round the main hole
+//   step_jet.ts      jetHolds and jetTexel, the jets' field round the main hole (its table, jet_table.ts), u_jet
 //   step_birth.ts    rebirth, orbitBirth and burstBirth: a particle made anew, and the palette it is coloured from
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit)
 // Light
@@ -49,9 +49,9 @@ import { BIRTH_GLSL } from './step_birth'
 import { CHANCE_GLSL, DRAWN_GLSL } from './step_chance'
 import { CLAIM_GLSL, SHAPE_SPOT_GLSL } from './step_claim'
 import { GAS_STEP_GLSL } from './step_gas'
+import { JET_GLSL } from './step_jet'
 import { LAWS_GLSL } from './step_laws'
 import { LIGHT_GLSL } from './step_light'
-import { MAGNET_GLSL } from './step_magnet'
 import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { RECORD_GLSL } from './step_record'
 import { SHAPE_GLSL } from './step_shape'
@@ -67,6 +67,7 @@ export {
 export {
   GAS_FLOATS, GAS_SIDE, fillGas, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource
 } from './step_gas'
+export { JET_FLOATS, fillJet } from './step_jet'
 export { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 export {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET,
@@ -118,7 +119,7 @@ ${SHAPE_SPOT_GLSL}
 ${CLAIM_GLSL}
 ${SHAPE_GLSL}
 ${SHEET_STEP_GLSL}
-${MAGNET_GLSL}
+${JET_GLSL}
 ${BIRTH_GLSL}
 ${SPACE_GLSL}
 ${steps ? PAST_STEPS_GLSL : ''}  void main () {
@@ -171,7 +172,7 @@ ${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : '
       bool inOrbit = held && s_orbitShare > 0.0 && s_gravityStrength > 0.0 && ownOrbit() < s_orbitShare;
       bool sheetPlace = place.w == SHEET_PLACE;
       // Matter in orbit is a gas while Collisions or Pressure is above 0: what was born in orbit or torn from
-      // a star, unless the magnetic field holds it on a line, meets the matter round it once a frame, before
+      // a star, unless the jets' field holds it, meets the matter round it once a frame, before
       // its loop moves it
       Gas gas = noGas();
       if (gas_on > 0.0 && held && !onSheet && !shaped && place.w <= 0.0 && place.w > GAS_LEAST) gas = gasMeet();
