@@ -415,7 +415,7 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Wanted / got: a shape released into a pull below the frame (Pull Falloff 0, Inertia 0.97) pouring down as
   a waterfall; got the particles browning and going out a third of the way down.
 - Cause: inertia 0.97 keeps 33 times the pull's push as the top speed, near the field's speed of light
-  (sqrt(Gravity) × 1.2 short sides a second, 21.6 px a 60th at 1080 and Gravity 1), where the Doppler
+  (1.2 short sides a second at any Gravity above 0, 21.6 px a 60th at 1080), where the Doppler
   factor (`particleDoppler`) dims and reddens a stroke.
 - Now: hold the top speed to about two thirds of that (Inertia 0.92 at Gravity 1.2: at Pull Falloff 0 the
   top speed is 1.04 Gravity / (1 - Inertia) px a 60th at 1080), and turn `particleDoppler` to 0 for a fall
@@ -471,6 +471,28 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `PAIR`, `WAVES` in `films/fourth_dimension_pop/clips/08_ripple.js`.
 
 ## The tools and the machine
+
+### Stills of a change drawn from the build before it (2026-12-09)
+- Wanted / got: stills of D1's lab film, where a blast's light front, the sheet's photons and a ringing
+  hole's wave cross 10 radii of the hole together at its second 2.0; the front stood at 11.6 radii with the
+  lens off, while the scene on the stand-in (`sceneOf` with the film's settings) handed the composite 10.0.
+- Cause: `space.mjs preview` and `still` draw the `dist/` the checkout last built, an hour older than the
+  change to the blast; that build's law, the front at the frame's far corner in Light Crossing's seconds,
+  puts it at 0.25 s × 1 503 px = 376 px, the 11.6 radii seen. The live screen (`screen.mjs live`, served
+  from the source) showed the new law meanwhile, and nothing tells which build a still was drawn from.
+- Now: `pnpm build` before the first still of a change, and a still that disagrees with a law of
+  `pnpm test` is redrawn from a fresh build before anything else is suspected. Still missing: `space.mjs`
+  printing the time of the `dist/` it draws and saying so when `src/` is newer.
+- Where: `.claude/skills/space-scene/scripts/space.mjs` (`preview`, `still`), `dist/`.
+
+### Every law a change of units moved, seen one a run (2026-12-09)
+- Wanted / got: the laws a change of Base Speed's unit moved, to convert them in one pass; `pnpm test`
+  stops at the first broken law and prints none after it, so each run named one.
+- Cause: `scripts/laws.mjs` ends the run (`process.exit(1)`) at the first BROKEN; a waiting law's tally
+  goes on, a law's does not.
+- Now: a throwaway copy of the runner whose laws' tallies go on (`createTally(true)`), deleted after the
+  run. Still missing: `node scripts/laws.mjs --all`, every law run and the broken listed at the end.
+- Where: `scripts/laws.mjs`.
 
 ### A paused turn held against a reference player drawn in the same page (2026-12-09)
 - Wanted / got: the frame a paused turn draws, byte for byte against a player of the film turned so since
@@ -1198,7 +1220,10 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   each fed through a quoted heredoc, each broken where a `\n` or a path's backslash was halved, each redone
   with Edit or Write: the habit below was known and still not kept under a long task.
   Again the same day (the past as old as the stream): an inline Node splice of `scripts/laws/flight.mjs`,
-  stopped by the halved backslash before it wrote anything and redone with the Edit tool.
+  stopped by the halved backslash before it wrote anything and redone with the Edit tool. And again (D1): a
+  heredoc Python splice of `scripts/laws/measure.mjs`, whose law names hold `\'`, matched nothing and was
+  redone from a file; a splice that worked on the CRLF text without reading its line ends as LF left
+  `scene.ts` with both line ends.
 - Cause: the Bash tool halves `\\` before the shell runs, quoted heredoc included (the global
   instructions say so); a script that writes another script wants its backslashes doubled, which is where
   the rule is forgotten, and a Python or Node script fed through a heredoc is such a script.

@@ -9,7 +9,7 @@
 export default function measure ({ law }, m) {
   const { measureScene, DISTANCE_BINS } = m.scene_measure
   const { FIELD_FLOATS, FIELD_PLACE_FLOAT, FIELD_SHARE_FLOAT, FIELD_DRIFT_FLOAT, FIELD_CLAIM_FLOAT, FIELD_RUSHED_FLOAT, FIELD_KINDS, fieldKind } = m.step_record
-  const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
+  const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS, createWorld, layWorld } = m.units
   const { createStepSettings } = m.particle_simulation
   const { createOrbiters } = m.orbiters
   const { createPair, mergeSpins, stepPair } = m.companion
@@ -56,7 +56,9 @@ export default function measure ({ law }, m) {
     return records
   }
 
-  const measured = (step, records, from, to) => measureScene(0, WIDTH, HEIGHT, step, createPair(), createOrbiters(createRandom(1)), 0, records, from, to)
+  // The world a frame of this view lays round the step's hole (layWorld), which a measure copies
+  const worldOf = step => layWorld(createWorld(), Math.min(WIDTH, HEIGHT), step.holeRadius)
+  const measured = (step, records, from, to) => measureScene(0, worldOf(step), step, createPair(), createOrbiters(createRandom(1)), 0, records, from, to)
   const sum = values => values.reduce((total, value) => total + value, 0)
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
   const unit = v => v.map(x => x / Math.hypot(...v))
@@ -215,7 +217,7 @@ export default function measure ({ law }, m) {
     put(3, [0, 20, 0], [0, 0, 0])
     put(4, [0, 0, 50], [0.5, 0, 0])
     orbiters.count = 5
-    const { stars } = measureScene(0, WIDTH, HEIGHT, stepOf(), createPair(), orbiters, 0, new Float32Array(0))
+    const { stars } = measureScene(0, worldOf(stepOf()), stepOf(), createPair(), orbiters, 0, new Float32Array(0))
     t.is('the stars measured', stars.length, 5)
     stars.slice(0, 2).forEach((star, i) => {
       const where = i === 0 ? 'at its pericentre' : 'on its way out'
@@ -266,7 +268,7 @@ export default function measure ({ law }, m) {
     // At rest 2 r_s out, inside every last stable orbit: it falls in from there
     put(2, [0, 2, 0], [0, 0, 0])
     orbiters.count = 3
-    const { stars } = measureScene(0, WIDTH, HEIGHT, step, createPair(), orbiters, 0, new Float32Array(0))
+    const { stars } = measureScene(0, worldOf(step), step, createPair(), orbiters, 0, new Float32Array(0))
     orbits.forEach(({ near, far }, i) => {
       const [E, L, , Q] = helds[i]
       const which = near === far ? `the spherical orbit at ${near} r_s` : `the orbit between ${near} and ${far} r_s`
@@ -279,20 +281,21 @@ export default function measure ({ law }, m) {
     t.within('a fall from rest at 2 r_s: its farthest', stars[2].farthest, 2, 1e-9)
   })
 
-  law('The world is the shadow\'s radius, r_s and the one speed of light, and the pair is the pair\'s own numbers', t => {
+  law('The world is the shadow\'s radius, r_s, G M and the one speed of light, and the pair is the pair\'s own numbers', t => {
     const pair = createPair()
-    const alone = measureScene(12.5, WIDTH, HEIGHT, stepOf(), pair, createOrbiters(createRandom(1)), 77, new Float32Array(0))
+    const alone = measureScene(12.5, worldOf(stepOf()), stepOf(), pair, createOrbiters(createRandom(1)), 77, new Float32Array(0))
     t.is('the scene\'s seconds', alone.time, 12.5)
     t.is('the field\'s steps', alone.field.steps, 77)
     t.is('the shadow\'s radius, CSS pixels', alone.world.shadow, SHADOW)
     t.within('r_s, CSS pixels', alone.world.rs, SHADOW / (Math.sqrt(27) / 2), 1e-12)
     t.within('light, CSS pixels a second', alone.world.light, 1.2 * HEIGHT, 1e-12)
+    t.within('G M = c^2 r_s / 2, CSS pixels cubed a second squared', alone.world.gm, 0.5 * (1.2 * HEIGHT) ** 2 * SHADOW / (Math.sqrt(27) / 2), 1e-12)
     t.is('a hole alone: the second hole\'s size', alone.pair.size, 0)
     t.is('a hole alone: the spin a merger would leave', alone.pair.spin, 0)
     // A second hole of half the mass, 6 radii away, stepped once
-    stepPair(pair, 0.5, 6, 1, 1, 0.08, 1 / 60, 0, 0.6, 0)
+    stepPair(pair, 0.5, 6, 1, 1, 1.2 * Math.sqrt(27) / 2 / 0.08, 1 / 60, 0, 0.6, 0)
     mergeSpins(pair, 0.5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1)
-    const two = measureScene(0, WIDTH, HEIGHT, stepOf(), pair, createOrbiters(createRandom(1)), 0, new Float32Array(0)).pair
+    const two = measureScene(0, worldOf(stepOf()), stepOf(), pair, createOrbiters(createRandom(1)), 0, new Float32Array(0)).pair
     t.is('a pair: the second hole\'s size', two.size, 0.5)
     t.is('its gap', two.gap, 6)
     t.is('its angle', two.phase, pair.phase)

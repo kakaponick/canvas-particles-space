@@ -13,7 +13,7 @@
 // one, which rings higher and longer than a hole without spin, as SEOBNRv5HM's merger-ringdown rings, its
 // modes about the orbit's axis carried about its own spin (merger_ring.ts).
 import { kerrTone } from './ringdown'
-import { LIGHT_SPEED, SHADOW_RADII, THORNE_SPIN } from './units'
+import { SHADOW_RADII, THORNE_SPIN } from './units'
 
 // How far the pair's wave moves the sky, in main hole radii times the gap in them, for a second hole of
 // the main one's mass: the quadrupole formula's strain h = 4 G^2 m1 m2 / (c^4 a D) of a pair a apart moves
@@ -106,18 +106,19 @@ export function createPair (): Pair {
 
 /**
  * Advances the pair by `dt` seconds. `size` is the companion's radius and `distance` the gap asked for
- * between the centres (the Distance knob), both in main hole radii; `speed` is the rate of the pair's time;
- * `shadowShare` is the main hole's radius as a share of the screen's short side; `time` is the scene's
- * clock. The pair never turns faster than it would `closest` of the way in from touching, so the last
- * moment before the merger does not spin without bound; `inspiral` is how many times faster than nature the
+ * between the centres (the Distance knob), both in main hole radii; `speed` is the rate of the pair's time
+ * (Orbit Speed, 1 the real thing); `perSecond` is the main hole's r_s / c, before it grew, that pass in a
+ * second of the world's light (holeTime in units.ts, halved), 0 with no hole; `time` is the scene's clock.
+ * The pair never turns faster than it would `closest` of the way in from touching, so the last moment
+ * before the merger does not spin without bound; `inspiral` is how many times faster than nature the
  * pair's waves close the gap (0: the gap is `distance`). The gap as it now stands is `pair.gap`, which
  * whatever places the pair reads. The spin the two leave is mergeSpins', once the holes' own spins are known.
  */
 export function stepPair (
-  pair: Pair, size: number, distance: number, speed: number, waves: number, shadowShare: number, dt: number, time: number,
+  pair: Pair, size: number, distance: number, speed: number, waves: number, perSecond: number, dt: number, time: number,
   closest: number, inspiral: number
 ) {
-  if (size <= 0 || shadowShare <= 0) {
+  if (size <= 0 || perSecond <= 0) {
     pair.gap = distance
     pair.asked = -1
     pair.companion = 0
@@ -134,7 +135,7 @@ export function stepPair (
 
   // Seconds of the pair's time in a second of the scene's, in Schwarzschild radii of the main hole over
   // the speed of light; its sign is the way the pair turns
-  const clock = speed * LIGHT_SPEED * SHADOW_RADII / shadowShare
+  const clock = speed * perSecond
   // The gap: Distance itself, or with Inspiral the pair's own, moved by what the knob moved since the last
   // step and, in a step the knob stood still, closed by the waves whichever way the pair turns. The fourth
   // power falls evenly, so a step of any length closes it as many short ones would
@@ -266,11 +267,11 @@ export function mergeSpins (
  * Once the two are one there is no orbit left to turn, and what turned stands where the merger left it.
  */
 export function precessPair (
-  pair: Pair, size: number, distance: number, speed: number, shadowShare: number, dt: number, closest: number, share: number,
+  pair: Pair, size: number, distance: number, speed: number, perSecond: number, dt: number, closest: number, share: number,
   normalX: number, normalY: number, normalZ: number, mainX: number, mainY: number, mainZ: number,
   secondX: number, secondY: number, secondZ: number
 ) {
-  if (pair.companion <= 0 || shadowShare <= 0 || pair.merged >= 1) return
+  if (pair.companion <= 0 || perSecond <= 0 || pair.merged >= 1) return
   // The orbit in the main hole's G M / c^2, as stepPair holds it, and its angular momentum, m1 m2 / M
   // sqrt(M r), the way the pair turns
   const mass = 1 + size
@@ -289,7 +290,7 @@ export function precessPair (
   // Radians per G M / c^3, then per second: stepPair's rate of the pair's time takes a Schwarzschild radius
   // over c, twice that unit
   const rate = (2 + 1.5 * size) * total / (orbit * orbit * orbit)
-  pair.precessed = (pair.precessed + rate * 2 * speed * LIGHT_SPEED * SHADOW_RADII / shadowShare * dt * share) % (2 * Math.PI)
+  pair.precessed = (pair.precessed + rate * 2 * speed * perSecond * dt * share) % (2 * Math.PI)
 }
 
 /**

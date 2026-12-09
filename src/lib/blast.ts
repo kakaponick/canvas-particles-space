@@ -1,12 +1,14 @@
 // A supernova at the black hole's place, read off one number: the Blast Clock (`blast`), seconds since the
-// star exploded. Its light races outward at the on-screen speed of light, lighting dust as it passes, while
-// the ejected matter follows more slowly, bending what lies under its front and, when Births Field is on,
-// leaving the particle field behind it; the core's light reddens away. Nothing here keeps time of its own:
-// the same clock and the same settings give the same frame, so a film moves the clock along a track, the
-// Settings panel scrubs it, and a seek needs nothing kept.
+// star exploded. Its light races outward at the world's speed of light, Light Cross Time times as slow (1 the
+// real thing), lighting dust as it passes, while the ejected matter follows at Matter Speed of it, bending what
+// lies under its front and, when Births Field is on, leaving the particle field behind it, its push spent at
+// the blast's reach (Front Reach); the core's light reddens away. Nothing here keeps time of its own: the same
+// clock, the same settings and the same frame's size give the same frame, so a film moves the clock along a
+// track, the Settings panel scrubs it, and a seek needs nothing kept.
 import type { SimulationSettings } from './simulation_presets'
 
-// Every front is a share of the distance from the explosion to the farthest screen corner
+// Every front is a share of the blast's reach: Front Reach times the distance from the explosion to the farthest
+// screen corner
 export interface BlastFrame {
   starGlow: number
   // Star radius as a share of the viewport's short side
@@ -63,7 +65,8 @@ const FADED = 0.002
 const progress = (t: number, start: number, duration: number) => Math.min(Math.max((t - start) / Math.max(duration, 0.0001), 0), 1)
 const lit = (value: number) => value < FADED ? 0 : value
 
-export function sampleBlast (state: SimulationSettings, frame: BlastFrame) {
+// `crossing` is the seconds the world's light takes to run the blast's reach (blastCrossing in scene.ts)
+export function sampleBlast (state: SimulationSettings, crossing: number, frame: BlastFrame) {
   const since = state.blast
   const exploded = since > 0
 
@@ -76,8 +79,8 @@ export function sampleBlast (state: SimulationSettings, frame: BlastFrame) {
   frame.sourcePower = exploded ? lit(progress(since, 0, state.glareRise) * state.glarePeak * Math.exp(-since / state.glareDecay)) : 0
   frame.exposure = 1 / (1 + state.exposureDip * frame.sourcePower)
 
-  // Light and matter fronts: light at c, matter at a fraction of it
-  frame.lightFront = exploded ? since / state.lightCrossTime : 0
+  // Light and matter fronts: light at the world's c, Light Cross Time times as slow, matter at Matter Speed of it
+  frame.lightFront = exploded ? since / (state.lightCrossTime * crossing) : 0
   frame.lightPower = exploded ? lit(state.lightPower * Math.exp(-since / state.lightPowerDecay)) : 0
   frame.echoPower = exploded ? lit(state.echoPower * Math.exp(-since / state.echoPowerDecay)) : 0
   frame.matterFront = frame.lightFront * state.matterSpeed
@@ -97,7 +100,3 @@ export function sampleBlast (state: SimulationSettings, frame: BlastFrame) {
   frame.shake = exploded ? lit(state.shakeAmount * Math.exp(-since / state.shakeDecay)) : 0
   return frame
 }
-
-// When the matter front, and with it a field the blast bears, reaches the farthest screen corner, in seconds
-// of the Blast Clock
-export const matterOut = (state: SimulationSettings) => state.lightCrossTime / state.matterSpeed

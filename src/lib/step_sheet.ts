@@ -384,7 +384,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
     // camera bluer and brighter, the side going away redder and dimmer; the speed it keeps and the turn of space
     // that carries it
-    if (s_doppler > 0.0 && hasHole && s_gravityStrength > 0.0) {
+    if (s_doppler > 0.0 && hasHole) {
       vec2 moving = lived > 0.0 ? speed + carried / lived : speed;
       vec3 velocity = u_sheetU_to * moving.x + u_sheetV_to * moving.y;
       vec3 place3 = u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at;

@@ -8,7 +8,7 @@
     "blastBirth": 1, "blackHoleFormed": 0, "lensingFormed": 0, "ringFormed": 0, "skyLight": 0.35, "fieldAtHole": 1,
     "title": 1, "titlePush": 0, "titleText": "СВЕТ ИДЁТ\nЧЕТЫРЕ СЕКУНДЫ",
     "starPeakGlow": 3, "starRadiusGrowth": 0.04, "glareRise": 0.3, "glarePeak": 10, "glareDecay": 1.6,
-    "lightCrossTime": 4, "lightPower": 5, "lightPowerDecay": 5, "lightWidth": 0.02,
+    "lightCrossTime": 4.09, "lightPower": 5, "lightPowerDecay": 5, "lightWidth": 0.02,
     "echoPower": 2.5, "echoPowerDecay": 6, "echoDecay": 1.6, "echoFloor": 0.5, "dustThreshold": 0.4, "dustScale": 420,
     "matterSpeed": 0.14, "waveRefraction": 60, "waveWidth": 0.14, "remnantAt": 1, "remnantDecay": 3, "redshiftDuration": 3,
     "ringdownAmplitude": 0.12, "ringdownLength": 20, "gravityWaveGain": 14, "titleCooling": 3, "titleSize": 0.5, "titleSwirl": 3,

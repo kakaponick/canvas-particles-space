@@ -64,7 +64,7 @@ Sources: light 2.9.
   draws its map of the equator at the time each crossing's light left, one map a crossing. For the field
   a delay needs the records of earlier frames, which is memory and a pass: not taken here.
 - **Done when.** A film of a single bright clump in a traced flow: its second image lags its first by 16
-  GM / c^3 within 10%, in the scene's own light (D1).
+  GM / c^3 within 10%, in the scene's own light (`world.light`).
 
 ### F5. The photon ring is the light of what shines
 
@@ -92,7 +92,7 @@ Sources: light 2.12 (the motion along the path is inferred: confirm first).
   merger's wave at `LIGHT_SPEED`. The strain is 4.3 times the quadrupole's (`WAVE_SHARE` is right at 1),
   a lone hole's gain is 5.5, and the front layers are not moved (`threeDFrontWaves` 0).
 - **Do.** Read the wave block of the composite and of `SHEET_GLSL` (they are one law written twice: G8)
-  and settle whether the shift has a part along the path. One speed (D1), the defaults (Q1). The near
+  and settle whether the shift has a part along the path. One speed (`world.light`), the defaults (Q1). The near
   zone becomes a knob or the quadrupole's own near field.
 - **Done when.** A mirror of `pnpm test`: at twenty pixels the shift's part along the line from the source
   is under 1e-4 of the shift; the composite's wave and the sheet's agree at those pixels.

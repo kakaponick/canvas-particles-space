@@ -48,7 +48,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const radius = step.holeRadius * unit
   const heavy = radius * step.holeMass
   const reach = step.gravityReach * unit
-  const light = Math.sqrt(Math.max(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius, 0)) * unit
+  const light = m.particle_simulation.fieldLight(step) * unit
+  const edge = m.particle_simulation.edgePull(step)
   const capture = step.captureRadius * unit
   const n = step.gravityFalloff
   const farZ = step.farZ
@@ -60,7 +61,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // pullAt, wellPull and ownClock of step_laws.ts
   const pullAt = dist => {
     const ratioSq = heavy * heavy / Math.max(dist * dist, 1e-6)
-    return step.gravityStrength * unit * (radius / heavy) * Math.pow(ratioSq, 0.5 * n)
+    return edge * unit * (radius / heavy) * Math.pow(ratioSq, 0.5 * n)
   }
   const wellPull = (momentumSq, dist) => step.relativity <= 0 || light <= 0 ? 1 : 1 + 3 * step.relativity * momentumSq / Math.max(light * light * dist * dist, 1e-6)
   function ownClock (ox, oy, oz, dist, vx, vy, vz) {

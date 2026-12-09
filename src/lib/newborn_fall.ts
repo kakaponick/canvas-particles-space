@@ -24,7 +24,7 @@
 // at Pull Falloff 2 and 4, within the counts' own noise; each fall, in doubles, against a direct quadrature of
 // its time, within 1e-10 of the whole fall's, at its fall's speed within 1e-9.
 import { SHADOW_RADII } from './units'
-import { SETTLE_SCALE, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
+import { SETTLE_SCALE, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
 import { FIELD_PALETTE, RESPAWN_TRIES } from './step_birth'
 import { COLOR_KEPT } from './step_record'
 
@@ -138,7 +138,7 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   // less. So a newborn's past holds at most that many such falls, a first fall of its own and its birth as the
   // past ends besides
   const n = step.gravityFalloff
-  const k = step.gravityStrength * unit / step.holeMass * Math.pow(heavy, n)
+  const k = edgePull(step) * unit / step.holeMass * Math.pow(heavy, n)
   const shortest = CAPTURE_SHARE * fallShare(n) * Math.pow(Math.min(nearest, reach), (n + 1) / 2) / Math.sqrt(2 * k)
   return 2 + steps * SETTLE_SCALE / shortest <= FALL_EVENTS_MOST
 }
@@ -492,11 +492,11 @@ export function prepareFall (step: StepSettings, disc: number, variance: number,
   const heavy = radius * step.holeMass
   const n = step.gravityFalloff
   fall[N] = n
-  fall[K] = step.gravityStrength * unit / step.holeMass * Math.pow(heavy, n)
+  fall[K] = edgePull(step) * unit / step.holeMass * Math.pow(heavy, n)
   fall[HORIZON] = heavy / SHADOW_RADII
   fall[CAPTURE] = step.captureRadius * unit
   fall[REACH] = step.gravityReach * unit
-  fall[LIGHT] = Math.sqrt(Math.max(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius, 0)) * unit
+  fall[LIGHT] = fieldLight(step) * unit
   fall[CLOCK] = step.farClock
   fall[HOLE_X] = step.holeWorldX
   fall[HOLE_Y] = step.holeWorldY

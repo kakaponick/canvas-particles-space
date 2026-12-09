@@ -1,32 +1,9 @@
 # D. One world: one light, one camera, one clock
 
-A hole has one speed of light and is seen by one camera. The scene has six paces of light and a lens
-with a camera of its own, because each subsystem worked its numbers out for itself. These packages make
-`advance` work the world out once and hand it on.
-
-### D1. One speed of light, handed over by name
-
-Sources: bodies 2.1, bodies 1.5, light 3.1, light 2.12.
-
-- **Now.**
-  - The stars: `LIGHT_SPEED * orbitSpeed` short sides a second (`stepOrbiters`).
-  - The pair: `LIGHT_SPEED * companionSpeed` (`stepPair`).
-  - The field: `advance` folds c into `settings.gravityStrength`, and the shader takes it back out as
-    `sqrt(2 SHADOW_RADII s_gravityStrength s_holeRadius)` (`lightIn`), so Gravity moves the field's light.
-    The floor `Math.max(horizon, 1)` is in the script alone.
-  - The blast's fronts and a lone hole's ringdown: `explosionReach / state.lightCrossTime`, which follows
-    the frame's shape and the hole's place (about 1.47 short sides a second at 16:9 against 1.2).
-  - The merger's wave: `LIGHT_SPEED * shortSide`. The Horizon Grid: Horizon Pace. A flow: Swirl and Life.
-- **Target.** `advance` makes one `world` a frame: r_s and the shadow's radius in CSS pixels, GM, `light`
-  in pixels a second. The step reads `s_light` (a name in `STEP_KEYS`) and `s_gravityStrength` is the
-  pull's multiple alone; the stars, the pair, the fronts, both ringdowns and the Horizon Grid read
-  `world.light`. A knob that paces one of them is a multiple, 1 the real thing: Light Cross Time and
-  Horizon Pace become such. Base Speed's spec shows the flight's speed as a share of `world.light`, which
-  E2 left here: the flight is a speed of each particle's own, u by its clock, which a far camera sees carry
-  it u / sqrt(1 + u^2) of light's way (docs/scene.md, "The flight is a particle's own speed").
-- **Done when.** `measure().world.light` (A4) is the one number, and in a film at every pace 1 the blast's
-  light front, a photon on the sheet and the ringdown's wave cross 10 radii of the hole in the same time,
-  within 2%.
+A hole has one speed of light and is seen by one camera. The light is one already, the world's
+(`world.light`, which `advance` lays once a frame and hands on by name); the lens still has a camera of its
+own, and the scene more than one clock, because each subsystem worked its numbers out for itself. These
+packages make `advance` work the rest of the world out once and hand it on.
 
 ### D2. One camera for the lens and the matter
 

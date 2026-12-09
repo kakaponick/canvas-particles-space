@@ -70,7 +70,7 @@ Sources: bodies 2.2, 2.9, 2.10.
   Their kick is 175 km/s at most, under a pixel a second: left out, and said so in `companion.ts`.
 - **Target.** The merged hole's mass, and so its size, is the sum less what was radiated. Its defaults
   (Inspiral, Waves, Wobble Pitch and Length) wait for the operator's word (Q1). The ringing's speed of light
-  is D1's.
+  is the world's (`world.light`).
 - **Done when.** A law of A2: the merged mass is (1 + q) (1 - E / M) within 0.1% for q of 1 and 0.25.
 
 ### E9. Expansion's redshift follows from Expansion
@@ -79,7 +79,7 @@ Sources: step 2.14.
 
 - **Now.** `expanded` carries the flight's matter from the middle of the field at the rate Expansion;
   `stretched` reddens it by Far Redshift times its share of Field Depth, whatever Expansion is.
-- **Law.** z = H d / c for a small z: H is Expansion, d the distance from the camera, c `world.light` (D1).
+- **Law.** z = H d / c for a small z: H is Expansion, d the distance from the camera, c `world.light`.
 - **Target.** Far Redshift is a multiple of that z, 1 the real thing.
 - **Done when.** In `lab.mjs step`, at Far Redshift 1, a particle d away writes a shift of -log2(1 + H d /
   c) doublings within 1%.

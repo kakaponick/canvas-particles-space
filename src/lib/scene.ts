@@ -4,7 +4,9 @@
 // a film (film_render.ts) calls it in a plain loop with a fixed step. Everything a frame depends on arrives
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
 // draws the same frames.
-import { createParticleField, createPaletteSampler, createStepSettings, setParticleCount, settleSteps, type SpawnSettings } from './particle_simulation'
+import {
+  createParticleField, createPaletteSampler, createStepSettings, edgePull, setParticleCount, settleSteps, type SpawnSettings
+} from './particle_simulation'
 import { fallCarries } from './newborn_fall'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
@@ -37,7 +39,7 @@ import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, kickOrbiters, stepOrbiters } from './orbiters'
 import { createPair, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, einsteinRing, shadowAngle } from './lens_trace'
-import { CRITICAL_IMPACT, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, noReturn } from './units'
+import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
 import { lastOrbit } from './kerr_orbit'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
@@ -406,7 +408,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const random = createRandom(seed)
   const ringEnergy = createRingEnergy()
   let ringWasFed = true
-  // Radians the horizon has turned, Omega_H times the hole's own time (Horizon Pace M a second)
+  // Radians the horizon has turned, Omega_H times the hole's own time (holeTime, Horizon Pace times)
   let horizonTurned = 0
   // The radians the second hole's horizon has turned
   let companionTurned = 0
@@ -423,21 +425,38 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // How far a neutron star's field leans from the normal at its surface, which its heat goes by
   // (star_surface.ts), filled from its magnetosphere when it is twisted (updateStarLean)
   const starLean = createStarLean()
+  // How far a blast's fronts run before its matter's push is spent, CSS pixels: Front Reach times the way from
+  // the hole's resting place to the farthest corner of a frame `width` by `height`
+  const blastReach = (state: SimulationSettings, width: number, height: number) => {
+    const x = state.blackHoleX * width
+    const y = state.blackHoleY * height
+    return Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * state.lightReach
+  }
+  // The seconds the world's light takes to run it, which times the blast's fronts (sampleBlast): from the
+  // frame's size alone, so the flight a field is made at has it before a frame is laid. A frame of no size yet,
+  // before its first resize, is taken as a square
+  const blastCrossing = (state: SimulationSettings, width: number, height: number) => width > 0 && height > 0
+    ? blastReach(state, width, height) / lightAcross(Math.min(width, height))
+    : blastReach(state, 1, 1) / lightAcross(1)
   // The flight a field made anew is made at: Base Speed the way Direction says, with a blast's boost and no
   // pace of the frame through the powers of ten, which the step after a field is made anew does not fly either
   // (advance)
-  const restingFlight = (state: SimulationSettings) => heldFlight(state.baseSpeed * state.flightDirection) * sampleBlast(state, blast).speedBoost
+  const restingFlight = (state: SimulationSettings, width: number, height: number) =>
+    heldFlight(state.baseSpeed * state.flightDirection) * sampleBlast(state, blastCrossing(state, width, height), blast).speedBoost
   const spawn: SpawnSettings = {
     random,
     palette: createPaletteSampler(input.settings.colorPalette),
     farZ: input.settings.farZ,
     speedVariance: input.settings.speedVariance,
     radius: input.settings.spawnRadius,
-    speed: restingFlight(input.settings)
+    speed: restingFlight(input.settings, 0, 0)
   }
   setParticleCount(field, input.settings.fieldEnabled ? input.settings.numParticles : 0, spawn)
 
   const settings = createStepSettings(ringEnergy)
+  // The world a frame stands in (units.ts): the main hole's measures in CSS pixels and the one speed of light,
+  // laid once a frame by advance and read by name by every law that keeps time
+  const world = createWorld()
   // The camera: the radians it has turned on its own, the pose the field was last stepped with, and whether
   // the field has been stepped since the scene started
   const view = {
@@ -989,7 +1008,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     pair.precessed = 0
     for (let slot = 0; slot < frame.flows.length; slot++) resetFlow(frame.flows[slot])
     // The field is made anew at the flight its settings give, which its first step flies on at
-    scene.speed = restingFlight(from.settings)
+    scene.speed = restingFlight(from.settings, scene.width, scene.height)
     syncSpawn(from.settings)
     setParticleCount(field, from.settings.fieldEnabled ? from.settings.numParticles : 0, spawn)
     placeHole(from)
@@ -1105,18 +1124,20 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     scene.time += dt
     const animationTime = scene.time
 
-    // The black hole's resting place, where a blast goes off, and how fast its light crosses to the far corner
+    // The world's light first: everything that keeps time reads it (units.ts)
     const shortSide = Math.min(viewportWidth, viewportHeight)
+    layLight(world, shortSide)
+    // The black hole's resting place, where a blast goes off, and how far its fronts run: every front is
+    // measured to the corner farthest from the blast, and a little past it
     locateHole(state)
-    // Every front is measured to the corner farthest from the blast, and a little past it
-    const explosionReach = Math.hypot(Math.max(anchorX, viewportWidth - anchorX), Math.max(anchorY, viewportHeight - anchorY)) * state.lightReach
-    const lightSpeed = explosionReach / state.lightCrossTime
-    // The horizon rings as a real black hole of its size would, scaled by Wobble Pitch and Wobble Length
+    const explosionReach = blastReach(state, viewportWidth, viewportHeight)
     // A second black hole turns with the main one around the place the black hole stands; the main one
-    // grows as it takes the companion in
+    // grows as it takes the companion in. The pair's time is the main hole's r_s / c before it grew, by the
+    // world's light, Orbit Speed times
     const shadowShare = state.blackHoleSize / 100
+    const pairTime = holeTime(world, shadowShare * shortSide) / 2
     stepPair(
-      pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, shadowShare, dt, scene.time,
+      pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, scene.time,
       state.companionClosest, state.companionInspiral
     )
     // The pair circles in a plane of its own, the same in both modes: Orbit Tilt turns it from the plane
@@ -1142,7 +1163,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // which the pair's angle is counted along, keep their places in it; the spins are turned as they are
     if (pair.companion > 0 && state.companionPrecession > 0 && (state.blackHoleSpin > 0 || secondSpin > 0)) {
       precessPair(
-        pair, state.companionSize, pair.gap, state.companionSpeed, shadowShare, dt, state.companionClosest,
+        pair, state.companionSize, pair.gap, state.companionSpeed, pairTime, dt, state.companionClosest,
         state.companionPrecession, pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2], spins[3], spins[4], spins[5]
       )
     }
@@ -1175,9 +1196,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const companionSceneY = pair.companionX * pairPlane[1] + pair.companionY * pairPlane[4]
     const companionSceneZ = pair.companionX * pairPlane[2] + pair.companionY * pairPlane[5]
     const shadowRadius = shadowShare * shortSide * pair.growth
-    getRingdownTiming(state.ringdownPitch, state.ringdownLength, shadowRadius, lightSpeed, ringTiming)
+    // The horizon rings as a real black hole of its size would, by the world's light, scaled by Wobble Pitch
+    // and Wobble Length
+    getRingdownTiming(state.ringdownPitch, state.ringdownLength, shadowRadius, world.light, ringTiming)
 
-    sampleBlast(state, blast)
+    sampleBlast(state, blastCrossing(state, viewportWidth, viewportHeight), blast)
     sampleTitle(state, titleLife)
     // A hole that was struck rings by the Ringdown Clock: its tones follow its spin, so the struck hole's
     // ringing is worked out once the spin is known, with the plane it rings in
@@ -1191,14 +1214,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // pair's own orbit is counted in, so the last turns of the pair, the merger and the ringing are one
     // motion. It starts drawn out along the line the two met on, as the pair drew it, the higher modes on it
     const sinceMerger = pair.mergedAt >= 0 ? scene.time - pair.mergedAt : -1
-    const pairLight = LIGHT_SPEED * shortSide
     const pairRate = Math.max(Math.abs(state.companionSpeed), 0.01)
     const reach = Math.max(shadowRadius, 4)
-    mergerRing.frequency = RINGDOWN_PHYSICAL_FREQUENCY * pair.ringPitch * pairRate * pairLight / reach
-    mergerRing.decay = RINGDOWN_PHYSICAL_DECAY * pair.ringLength * reach / (pairRate * pairLight)
+    mergerRing.frequency = RINGDOWN_PHYSICAL_FREQUENCY * pair.ringPitch * pairRate * world.light / reach
+    mergerRing.decay = RINGDOWN_PHYSICAL_DECAY * pair.ringLength * reach / (pairRate * world.light)
     // Seconds of the scene an M of the pair takes, M the mass of the hole drawn now, whose shadow is
-    // 2 SHADOW_RADII M across at the pair's speed of light
-    const mergerUnit = reach / (2 * SHADOW_RADII * pairRate * pairLight)
+    // 2 SHADOW_RADII M across at the world's light, Orbit Speed its multiple
+    const mergerUnit = 1 / (holeTime(world, reach) * pairRate)
     // The oval in the scene, and how far it is drawn out along the line the two stand on, which the ring's
     // light flickers with: as they close, the line between them; once they are one, the line they met on,
     // and the merger's own shape, Merger Oval times its share of the radius (`mergerMost`)
@@ -1315,6 +1337,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The ringdown does not resize the horizon: it squashes it into an oval (composite.holeOval)
     const holeGrowth = state.blackHoleFormed
     const horizon = shadowRadius * holeGrowth
+    layHole(world, horizon)
     // A planet in the hole's stead (its surface in shadow radii, 0 = none) takes what reaches its surface
     const planetAt = planetRadius(state.planet, state.planetSurface)
     // So does a neutron star's: Star Surface is where its rim is seen, in shadow radii, a star from 1 up (the
@@ -1522,15 +1545,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.lineWidth = state.particleSize
     settings.minLineWidth = state.particleSizeMin
     settings.endFade = state.threeDEndFade
-    // The field's gravity is the stars': GM = c^2 r_s / 2, with c the speed of light the orbiting stars and
-    // the pair count in (LIGHT_SPEED short sides a second) and r_s the shadow's radius over SHADOW_RADII.
-    // So the pull at the shadow's edge is c^2 / (2 SHADOW_RADII R), here in CSS pixels per 60 Hz frame
-    // squared, and Gravity is the multiple of it: at 1 the field's clock is the stars' at Orbit Speed 1,
-    // at any size of the frame, and a larger hole pulls less at its edge, as a heavier one does. The
-    // radius is held at a pixel, a floor against a division by nothing while a hole forms
-    const lightStep = LIGHT_SPEED * shortSide / REFERENCE_FPS
+    // The field's gravity is nature's for a hole this size, the stars' and the pair's: G M = c^2 r_s / 2 with c
+    // the world's speed of light, so the pull at the shadow's edge is c^2 / (2 SHADOW_RADII R), and Gravity is
+    // its multiple alone. The step is handed both, Gravity and the light in CSS pixels per 60 Hz frame, and works
+    // the pull out from them (edgePull in step_laws.ts); its clocks keep the world's light at any Gravity. A
+    // larger hole pulls less at its edge, as a heavier one does. With no hole nothing pulls
     const gravity = state.gravityStrength
-    settings.gravityStrength = horizon > 0 ? gravity * lightStep * lightStep / (2 * SHADOW_RADII * Math.max(horizon, 1)) : 0
+    settings.gravityStrength = horizon > 0 ? gravity : 0
+    settings.light = world.light / REFERENCE_FPS
     // What stands at the main hole pulls and slows clocks by its own mass (a planet's)
     settings.holeMass = stepMass(massShare)
     settings.farClock = state.gravityFarClock
@@ -1557,12 +1579,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The jets' field round the hole (jetHolds in step_jet.ts) stands about the swirl's axis, the disc's own,
     // the way the disc turns, and is read from the table of the kind Magnetic Field names at the spin along
     // that axis, against the disc's turn below 0. Its time runs as the hole's own clock: light crosses r_g
-    // in light / r_g of a 60 Hz frame, light the field's (lightIn in step_laws.ts). No pull, no field
+    // in light / r_g of a 60 Hz frame, light the world's (lightIn in step_laws.ts). No pull, no field
     const jetSpin = Math.min(spinLength, SPIN_MAX)
     const spinAlongSwirl = spinLength > 0 ? (sceneRight * settings.swirlX - sceneUp * settings.swirlY - sceneToward * settings.swirlZ) / spinLength : 0
     const jet = settings.jet
     const jetKind = Math.round(state.magnet)
-    const jetLight = Math.sqrt(Math.max(2 * SHADOW_RADII * settings.gravityStrength * horizon, 0))
+    const jetLight = settings.light
     const gravitational = 0.5 * horizon * settings.holeMass / SHADOW_RADII
     if (jetLight > 0 && gravitational > 0) fieldTime += frameScale * jetLight / gravitational
     // A spin the kind's tables do not cover (jetSpinPair: one whose table is missing) holds nothing
@@ -2066,12 +2088,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // one has not taken of it yet, so the two weigh the same together all the way into one. It takes them
       // at its own surface of no return, which no planet in the main hole's stead moves
       const starUnit = SHADOW_RADII / pair.growth
-      // A change of the flight pushes them as it pushes the field, in their own speed of light, scene units
-      // per 60 Hz frame at the hole's depth
-      kickOrbiters(orbiters, speed, lightStep * settings.holeDepth / settings.focal)
+      // A change of the flight pushes them as it pushes the field, in the world's speed of light, scene units
+      // per 60 Hz frame at the hole's depth; they keep time by it, Orbit Speed times
+      kickOrbiters(orbiters, speed, settings.light * settings.holeDepth / settings.focal)
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
-        shadowRadius, mainTaken, massShare, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, shortSide,
+        shadowRadius, mainTaken, massShare, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
         state.gravityFarClock, state.gravityRedshift, pair.companion * (1 - pair.merged) / pair.growth,
         (companionSceneX - mainSceneX) * starUnit, (companionSceneY - mainSceneY) * starUnit, (companionSceneZ - mainSceneZ) * starUnit,
@@ -2112,7 +2134,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const keys = FLOW_KEYS[slot]
       const flow = frame.flows[slot]
       // Gravity Pace: the flow turns at Kepler's rate for the hole it turns round, with the pull the field
-      // feels: the step's pull at the edge of the main hole's shadow, CSS pixels a 60 Hz frame squared,
+      // feels: the step's pull at the edge of the main hole's shadow (edgePull), CSS pixels a 60 Hz frame squared,
       // falling as the inverse square, and a hole's mass its size, so in the radii of a hole R across
       // GM = that pull times the main hole's radius over R squared, per frame squared.
       // Its turn falls as Kepler's r^-1.5, and a fall or an outflow takes the time a free fall from rest at
@@ -2131,7 +2153,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       if (pace > 0 && !inMetres && settings.gravityStrength > 0 && paceUnit > 0 && (massShare > 0 || paceAround > 0)) {
         // Round the main body it is that body's mass, a planet's own
         const paceMass = paceAround > 0 ? massShare + (1 - massShare) * Math.min(paceAround, 1) : massShare
-        const pull = settings.gravityStrength * paceMass * horizon / (paceUnit * paceUnit) * REFERENCE_FPS * REFERENCE_FPS
+        const pull = edgePull(settings) * paceMass * horizon / (paceUnit * paceUnit) * REFERENCE_FPS * REFERENCE_FPS
         swirl += (Math.sign(swirl) * Math.sqrt(pull) / (2 * Math.PI) - swirl) * pace
         fall += (1.5 - fall) * pace
         falloff += (1.5 - falloff) * pace
@@ -2379,14 +2401,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.spinTilt = spinTilt
     composite.spinAxis = spinAxis
     composite.shadowShape = shadowShape
-    // The grid on the horizon: the same camera and scale as the lens, with the lens off too. The
-    // horizon's generators turn at Omega_H = a / (2 r+) per M (radii in M), Horizon Pace M a second
+    // The grid on the horizon: the same camera and scale as the lens, with the lens off too. The horizon's
+    // generators turn at Omega_H = a / (2 r+) per M (radii in M), the hole's time running by the world's light
+    // (holeTime), Horizon Pace times: 1 the real thing
     composite.horizonGrid = horizon > 0 ? state.gridHorizon : 0
     // The white hole's surface is the shadow itself, so it needs one (its share is 0 without)
     composite.whiteHole = horizon > 0 ? Math.min(Math.max(state.whiteHole, 0), 1) : 0
     if (composite.whiteHole > 0) readSceneColor(composite.whiteColor, state.whiteHoleColor)
     const horizonRate = spin / (2 * (1 + Math.sqrt(1 - spin * spin)))
-    horizonTurned = (horizonTurned + horizonRate * (reducedMotion ? 0 : state.gridHorizonPace) * dt) % (2 * Math.PI)
+    const horizonPace = reducedMotion ? 0 : state.gridHorizonPace
+    horizonTurned = (horizonTurned + horizonRate * holeTime(world, horizon) * horizonPace * dt) % (2 * Math.PI)
     if (composite.horizonGrid > 0) {
       composite.horizonGridU = cameraU
       composite.horizonGridScale = horizon * holeScale / Math.tan(0.5 * shadowAngle(cameraU))
@@ -2408,9 +2432,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.companionY = settings.companionY
     composite.companionRadius = companionRadius * companionScale
     // The second hole's horizon grid: seen from the same place at its own size and mass, about its own spin's
-    // axis, or the main grid's while it does not spin, its horizon turning at its own rate
+    // axis, or the main grid's while it does not spin, its horizon turning at its own rate by its own time
     const companionRate = companionSpin / (2 * (1 + Math.sqrt(1 - companionSpin * companionSpin)))
-    companionTurned = (companionTurned + companionRate * (reducedMotion ? 0 : state.gridHorizonPace) * dt) % FULL_TURN
+    companionTurned = (companionTurned + companionRate * holeTime(world, companionRadius) * horizonPace * dt) % FULL_TURN
     if (composite.horizonGrid > 0 && composite.companionRadius > 0) {
       const companionU = Math.min(cameraU * pair.companion / pair.growth, 1 / CLOSEST_CAMERA)
       composite.companionGridScale = composite.companionRadius / Math.tan(0.5 * shadowAngle(companionU))
@@ -2438,7 +2462,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.pairY = centreY
     composite.pairScale = centreScale
     composite.pairPhase = pair.phase
-    composite.pairPitch = pair.omega / (LIGHT_SPEED * shortSide)
+    composite.pairPitch = pair.omega / world.light
     composite.ring = !state.ringEnabled ? 0 : state.ringBrightness * ringPower
     composite.ringWidth = state.ringWidth
     composite.ringGlow = state.ringGlow
@@ -2560,7 +2584,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.lightRadius = blast.lightFront * explosionReach * frontScale
     composite.lightWidth = state.lightWidth * shortSide
     composite.lightPower = blast.lightPower
-    composite.lightSpeed = lightSpeed * frontScale
+    composite.lightSpeed = world.light / state.lightCrossTime * frontScale
     composite.lightDustContrast = state.lightDustContrast
     composite.echoPower = blast.echoPower
     composite.echoDecay = state.echoDecay
@@ -2610,17 +2634,17 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     for (let part = 0; part < holeShape.length; part++) shaped += Math.abs(holeShape[part])
     const oval = horizon > 0 && shaped > MIN_HOLE_OVAL
     for (let part = 0; part < holeShape.length; part++) composite.holeOval[part] = oval ? holeShape[part] : 0
-    // The gravitational wave is that wobble carried outward at the speed of light: every point shows the
-    // wobble the horizon had when the wave left it. It is off once its last ripples are past the far corner
-    // and its longest tone has faded
-    const waveLife = state.lightCrossTime / state.lightReach + ringLongest(struck) * GRAVITY_WAVE_FADES
-    const ringWave = sinceRing > 0 && sinceRing <= waveLife
-    // Two that became one send the ringing of the hole they leave, from where they met and at the pair's
-    // own speed of light, once a struck hole's wave is gone. It starts as strong as the pair's spiral had
-    // grown, which flies on ahead of it until its last arm is past the far corner
+    // The gravitational wave is that wobble carried outward at the world's speed of light: every point shows
+    // the wobble the horizon had when the wave left it. It is off once its last ripples are past the far
+    // corner and its longest tone has faded
     const farthest = Math.hypot(Math.max(centreX, viewportWidth - centreX), Math.max(centreY, viewportHeight - centreY)) / Math.max(centreScale, 0.01)
+    const waveLife = farthest / world.light + ringLongest(struck) * GRAVITY_WAVE_FADES
+    const ringWave = sinceRing > 0 && sinceRing <= waveLife
+    // Two that became one send the ringing of the hole they leave, from where they met and at the same speed
+    // of light, once a struck hole's wave is gone. It starts as strong as the pair's spiral had grown, which
+    // flies on ahead of it until its last arm is past the far corner
     const pairWave = pair.wave * pairUnit
-    const mergerWave = !ringWave && pairWave > 0 && sinceMerger >= 0 && sinceMerger <= farthest / pairLight + mergerEnd(merged) * mergerUnit
+    const mergerWave = !ringWave && pairWave > 0 && sinceMerger >= 0 && sinceMerger <= farthest / world.light + mergerEnd(merged) * mergerUnit
     // Each tone of a struck hole whose wave is out, as the sky's wave reads it in the plane it rings in, and as
     // the sheet's does along the equator; the wave of the hole two leave from its table, laid on the main thread
     if (ringWave) {
@@ -2639,7 +2663,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         waveLensMain * 2 * composite.einstein * composite.einstein / Math.max(composite.horizon, 1e-6),
         waveLensCompanion * composite.companionEinstein * composite.companionEinstein / Math.max(Math.max(state.companionLensCore, 0.001) * composite.companionRadius, 1e-6)
       ) / Math.max(centreScale, 0.01)
-      const earliest = (sinceMerger - (farthest + push) / pairLight) / mergerUnit
+      const earliest = (sinceMerger - (farthest + push) / world.light) / mergerUnit
       const latest = sinceMerger / mergerUnit
       const first = Math.max(Math.floor((earliest - merged.start) / merged.step) - 1, 0)
       const last = Math.min(Math.floor((latest - merged.start) / merged.step) + 2, MERGER_SAMPLES - 1)
@@ -2648,7 +2672,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.mergerOn = mergerWave ? 1 : 0
     composite.mergerStart = merged.start * mergerUnit
     composite.mergerStep = merged.step * mergerUnit
-    composite.pairWave = sinceMerger >= 0 && sinceMerger * pairLight > farthest + shadowRadius ? 0 : pairWave
+    composite.pairWave = sinceMerger >= 0 && sinceMerger * world.light > farthest + shadowRadius ? 0 : pairWave
     composite.pairFront = mergerWave ? sinceMerger : -1
     composite.pairFrontSoft = state.companionHandover / mergerRing.frequency
     composite.gravityWaveAmplitude = !(ringWave || mergerWave)
@@ -2661,7 +2685,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.gravityWaveRadius = shadowRadius
     // The merger's wave takes over from the pair's over a quarter of a wobble either side of the merger
     composite.gravityWaveHandover = mergerWave ? 0.25 / mergerRing.frequency : 0
-    composite.gravityWaveSpeed = mergerWave ? pairLight : lightSpeed
+    composite.gravityWaveSpeed = world.light
     // The waves are read through the nearer hole's lens only while one is on
     const waveOn = composite.pairWave > 0 || composite.gravityWaveAmplitude > 0
     composite.waveLensCompanion = waveOn ? waveLensCompanion : 0
@@ -2937,10 +2961,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // the magnetic field's lines
     if (marked) {
       marksView.shadow = horizon
-      marksView.light = Math.sqrt(Math.max(gravity, 0)) * LIGHT_SPEED * shortSide
+      marksView.light = world.light
       marksView.wellWidth = wellWidth
-      // The drag: the spin's axis times Frame Drag, and the spin the rings turn at Kerr's rate for
-      const dragAxis = spin > 0 ? state.frameDrag / spinLength : 0
+      // The drag: the spin's axis times Frame Drag, and the spin the rings turn at Kerr's rate for, while the
+      // hole pulls (Frame Drag's gate)
+      const dragAxis = spin > 0 && settings.gravityStrength > 0 ? state.frameDrag / spinLength : 0
       marksView.dragX = sceneRight * dragAxis
       marksView.dragY = -sceneUp * dragAxis
       marksView.dragZ = -sceneToward * dragAxis
@@ -3055,7 +3080,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // reads, by their count alone
   const carried = [
     hole, pointer, blast, titleLife, ringTiming, mergerRing, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
-    companionShape, starLean, spawn, settings, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
+    companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaSpace, photonTrace, marksView, shapeShown
   ]
   const HELD = 22
@@ -3143,7 +3168,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   function measure (from?: number, to?: number, light?: readonly [number, number, number, number]) {
     const measured = measureScene(
-      scene.time, scene.width, scene.height, settings, pair, orbiters, frame.fieldTick, renderer ? renderer.readField() : new Float32Array(0), from, to
+      scene.time, world, settings, pair, orbiters, frame.fieldTick, renderer ? renderer.readField() : new Float32Array(0), from, to
     )
     measured.field.past = past()
     if (light && renderer) measured.light = renderer.readLight(light[0], light[1], light[2], light[3])

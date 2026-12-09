@@ -696,7 +696,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       glarePeak: 10,
       glareRise: 0.3,
       glareDecay: 1.6,
-      lightCrossTime: 4,
+      lightCrossTime: 4.09,
       lightPower: 5,
       lightPowerDecay: 5,
       lightWidth: 0.02,

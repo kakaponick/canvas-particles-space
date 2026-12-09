@@ -185,14 +185,17 @@ export function stepField (gl, opts = {}) {
   const STRIDE = FLOATS * 4
 
   // The scene's numbers: the hole 36 px across its shadow at the middle of a 1280 x 720 frame, at the depth
-  // where a unit of the scene is a CSS pixel, taking matter at its horizon's sphere (Event Horizon 1)
+  // where a unit of the scene is a CSS pixel, taking matter at its horizon's sphere (Event Horizon 1). G0 is
+  // the pull at the shadow's edge, CSS pixels a frame squared, which Gravity 1 gives a world whose light is
+  // LIGHT0 CSS pixels a frame (edgePull in step_laws.ts)
   const R = opts.engine ? 72 : 36
   const G0 = opts.engine ? 0.86605 : (2 * Math.PI / 660) ** 2 * 125 * R
+  const LIGHT0 = Math.sqrt(2 * SHADOW_RADII * G0 * R)
   const settings = createStepSettings()
   Object.assign(settings, {
     frameScale: 1, time: 0, speed: 0, width: 1280, height: 720, focal: 1000, vanishX: 640, vanishY: 360, holeX: 640, holeY: 360,
     holeRadius: R, captureRadius: R / SHADOW_RADII, gravityReach: 5 * R, holeDepth: 1000, holeWorldX: 0, holeWorldY: 0, holeWorldZ: 1000,
-    inertia: 0, farClock: opts.farClock ?? 0, gravityStrength: G0, gravityFalloff: 2, farZ: 2000, relativity: opts.relativity ?? 1,
+    inertia: 0, farClock: opts.farClock ?? 0, gravityStrength: 1, light: LIGHT0, gravityFalloff: 2, farZ: 2000, relativity: opts.relativity ?? 1,
     orbitShare: 1, orbitRadius: 4, orbitSpread: 0.3, jetLength: 12.9, orbitSense: 1, viscosity: 0, lineWidth: 2, minLineWidth: 1,
     baseBrightness: 1, maxOpacity: 1, opacityScale: 1, revealRadius: Infinity, swirlZ: -1
   }, opts.engine
@@ -206,8 +209,8 @@ export function stepField (gl, opts = {}) {
   // camera (Base Speed) at Inertia 0, where the flight is what a particle moves at, born with it as rebirth
   // gives it; none is born in orbit when it is made anew. With --sheet, particles on the sheet shot across the
   // well's bottom in the hole's equator, in the hole's radii (the well's throat one radius out, Well Width 1);
-  // the sheet holds its matter under the field's speed of light, so Gravity is raised until the speed they
-  // are shot at is 0.9 of light's
+  // the sheet holds its matter under the field's speed of light, so the world's light is raised until the
+  // speed they are shot at is 0.9 of it, with the pull it gives the hole at Gravity 1
   const bottom = PHOTON_SPHERE / SHADOW_RADII
   const capture = opts.sheet ? bottom : settings.captureRadius * settings.holeDepth / settings.focal
   const aim = opts.aim > 0
@@ -219,7 +222,7 @@ export function stepField (gl, opts = {}) {
       }
     : null
   if (aim) Object.assign(settings, { inertia: opts.slide ? 0 : 1, orbitShare: 0, speed: opts.slide ? aim.speed : 0 }, opts.settings ?? {})
-  if (aim && opts.sheet) settings.gravityStrength = (aim.speed * R / 0.9) ** 2 / (2 * SHADOW_RADII * R)
+  if (aim && opts.sheet) settings.light = aim.speed * R / 0.9
   const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
   step.fillStepNumbers(numbers, settings, 400, 0)
 
@@ -234,7 +237,7 @@ export function stepField (gl, opts = {}) {
     seed = (seed * 1664525 + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const light = Math.sqrt(2 * (Math.sqrt(27) / 2) * G0 * R)
+  const light = LIGHT0
   for (let i = 0; i < count; i++) {
     if (given) {
       // x, y, z, its share of the flight; the speed it keeps, its alpha; pulse, claim, colour

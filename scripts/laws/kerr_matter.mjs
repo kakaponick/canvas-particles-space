@@ -7,7 +7,7 @@
 const GM = 0.5
 
 export default function kerrMatter ({ law }, m) {
-  const { horizonRadius, noReturn, LEAST_CAPTURE, SHADOW_RADII, LIGHT_SPEED } = m.units
+  const { horizonRadius, noReturn, LEAST_CAPTURE, SHADOW_RADII } = m.units
   const { lastOrbit, spaceTurn, orbitRate, circleSpeed, kerrHeld, kerrClock } = m.kerr_orbit
   const { stepOrbiters, createOrbiters, createOrbitTuning } = m.orbiters
   const { createRandom } = m.random
@@ -149,7 +149,7 @@ export default function kerrMatter ({ law }, m) {
     const orbiters = createOrbiters(createRandom(1))
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity, drag }
     const fly = seconds => stepOrbiters(
-      orbiters, 1, 4, 0, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, 1, 0, 0, spin, EQUATOR, 1 / LIGHT_SPEED,
+      orbiters, 1, 4, 0, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, 1, 0, 0, spin, EQUATOR, 1,
       1, 1, palette, null, tuning, TURN, farClock, 0, 0, 0, 0, 0, 0, 0, 0
     )
     fly(0)
@@ -365,7 +365,7 @@ export default function kerrMatter ({ law }, m) {
       const orbiters = createOrbiters(createRandom(1))
       const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
       const fly = seconds => stepOrbiters(
-        orbiters, 1, 4, 0, 1, seconds, SHADOW_RADII, main, 1, 0, 0, 0, EQUATOR, 1 / LIGHT_SPEED,
+        orbiters, 1, 4, 0, 1, seconds, SHADOW_RADII, main, 1, 0, 0, 0, EQUATOR, 1,
         1, 1, palette, null, tuning, TURN, 0, 0, 0.25, 50, 0, 0, 0.25, 1, second
       )
       fly(0)

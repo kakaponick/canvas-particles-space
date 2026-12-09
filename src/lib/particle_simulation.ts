@@ -200,10 +200,13 @@ export interface StepSettings {
   // drawn this wide
   lineWidth: number
   minLineWidth: number
-  // The pull at the edge of the main hole's shadow, CSS pixels per 60 Hz frame squared (GM / R^2), which
-  // the scene works out from Gravity and the hole's size; the orbital force as a share of it
+  // Gravity: the pull's multiple, of nature's for a hole this size (edgePull), 0 with no hole; the orbital
+  // force as a share of the pull
   gravityStrength: number
   orbitalStrength: number
+  // The speed of light, CSS pixels per 60 Hz frame: the world's (world.light in units.ts), which the field
+  // keeps time by at any Gravity (fieldLight)
+  light: number
   // The power of the distance the pull falls by (2 is Newton's inverse square)
   gravityFalloff: number
   // How many powers of the distance faster than nature's 1 / r^3 the turn of space round a spinning hole
@@ -471,6 +474,20 @@ export const SETTLE_FALLS = 2
 // Gravity 4), never past 0.6 of the span this gives, and the field read as the stream does from then on
 export const SETTLE_CROSSINGS = 4
 
+/**
+ * The field's speed of light, CSS pixels per 60 Hz frame, as the step reads it (lightIn in step_laws.ts): the
+ * world's, at any Gravity and with no hole.
+ */
+export const fieldLight = (step: StepSettings) => step.light
+
+/**
+ * The pull at the edge of the main hole's shadow, CSS pixels per 60 Hz frame squared, as the step works it out
+ * (edgePull in step_laws.ts): Gravity times nature's G M / R^2 for a hole that size, G M = c^2 r_s / 2 and r_s =
+ * R / SHADOW_RADII, so c^2 / (2 SHADOW_RADII R) with c the world's light. The radius is held at a pixel, a floor
+ * against a division by nothing while a hole forms. Below 0 it pushes.
+ */
+export const edgePull = (step: StepSettings) => step.gravityStrength * step.light * step.light / (2 * SHADOW_RADII * Math.max(step.holeRadius, 1))
+
 // The numbers the birth's arithmetic below hands its helpers and gets back, in place. A number handed to a
 // function, or returned by one, that the engine does not fold into its caller is a box made at each call:
 // settleSteps runs each frame (advance) and bornSpeed for each newborn, and they make none (the friction log,
@@ -504,14 +521,14 @@ function pullPotential (step: StepSettings) {
   const reach = step.gravityReach * unit
   const at = Math.min(birth[AT], reach)
   const n = step.gravityFalloff
-  // The pull is s_gravityStrength u / m (heavy / r)^n: this times r^-n
-  const strength = step.gravityStrength * unit / step.holeMass * Math.pow(heavy, n)
+  // The pull is edgePull u / m (heavy / r)^n: this times r^-n
+  const strength = edgePull(step) * unit / step.holeMass * Math.pow(heavy, n)
   let potential = n === 1 ? strength * Math.log(at / reach) : -strength * (Math.pow(at, 1 - n) - Math.pow(reach, 1 - n)) / (n - 1)
-  const light = Math.sqrt(Math.max(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius, 0)) * unit
+  const light = fieldLight(step) * unit
   if (light > 0 && step.relativity > 0) {
     potential -= 3 * step.relativity * birth[MOMENTUM_SQ] * strength * (Math.pow(at, -(n + 1)) - Math.pow(reach, -(n + 1))) / (light * light * (n + 1))
   }
-  if (light > 0 && birth[SPIN_MOMENTUM] !== 0) {
+  if (light > 0 && step.gravityStrength > 0 && birth[SPIN_MOMENTUM] !== 0) {
     // The turn of space for a spin of 1, radians per frame in the unit of `light`, held at the Schwarzschild
     // radius (spaceTurn in step_laws.ts), here and at the reach
     const schwarzschild = heavy / SHADOW_RADII
@@ -603,7 +620,7 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   // The pull there, per 60 Hz frame squared, as the step works it out (pullAt in step_laws.ts): Gravity at the
   // shadow's edge falling by Pull Falloff from what stands at the hole, as heavy as its mass makes it
   const heavy = step.holeRadius * unit * step.holeMass
-  const pull = Math.abs(step.gravityStrength) * unit / step.holeMass * Math.pow(heavy / farthest, step.gravityFalloff)
+  const pull = Math.abs(edgePull(step)) * unit / step.holeMass * Math.pow(heavy / farthest, step.gravityFalloff)
   // The fall from rest under the mass that pulls so there, GM = pull d^2: (pi / 2) sqrt(d^3 / 2GM)
   const fall = Math.PI / 2 * Math.sqrt(farthest / (2 * pull))
   const falls = Math.ceil(SETTLE_FALLS * fall / SETTLE_SCALE)
@@ -632,7 +649,7 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.companionRadius > 0 ||
     step.orbitShare > 0 || step.ride > 0 || step.shape.held > 0) return
   const unit = step.holeDepth / step.focal
-  const light = Math.sqrt(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius) * unit
+  const light = fieldLight(step) * unit
   // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place
   // nearest the hole and the angular momentum of a birth at its edge farthest aside
   const slowest = step.speed * Math.min(1 + 2 * spawn.speedVariance, 1 + 100 * spawn.speedVariance)
@@ -747,6 +764,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     minLineWidth: 0.3,
     gravityStrength: 0,
     orbitalStrength: 0,
+    light: 0,
     gravityFalloff: 2,
     dragFalloff: 0,
     swirlX: 0,

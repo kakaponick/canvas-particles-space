@@ -61,8 +61,9 @@ import merger from './laws/merger.mjs'
 import kerrMatter from './laws/kerr_matter.mjs'
 import light from './laws/light.mjs'
 import ends from './laws/ends.mjs'
+import world from './laws/world.mjs'
 
-const SUBJECTS = [stars, pair, ringing, merger, rays, kerr, lightFront, measure, sheetMeasure, sheetMatter, mirrors, bodies, heat, field, birth, flight, blast, jets, kerrMatter, light, ends]
+const SUBJECTS = [stars, pair, ringing, merger, rays, kerr, lightFront, measure, sheetMeasure, sheetMatter, mirrors, bodies, heat, field, birth, flight, blast, jets, kerrMatter, light, ends, world]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [

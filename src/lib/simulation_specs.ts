@@ -13,7 +13,7 @@ import { LONGEST_RUN, MAX_PHOTONS } from './photons'
 import { FIELD_KINDS } from './sheet_marks'
 import { JET_KINDS, JET_LENGTH_MOST } from './jet_table'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
-import { REFERENCE_FPS } from './units'
+import { LIGHT_SPEED, REFERENCE_FPS } from './units'
 
 // The categories of the Settings panel by id, in the rail's order (settings_categories.ts gives each its name,
 // its icon and its state): the thing of the scene a setting changes, and the pane its row stands in
@@ -734,7 +734,7 @@ export const SIMULATION_SETTING_SPECS = {
     companionInspiral: curved(spoken(spec('Inspiral', 0, 800, 0.1, times(1), 'Waves close the gap; 1 = real · 0 = off', { real: 1, gate: ['companionSize'] }), 'Pair Inspiral'), 4),
     // Ends: ±78, the frame rate: a touching pair of the default size (some 2.6 s a turn at 1) turns half a turn
     // in a 60 Hz frame
-    companionSpeed: curved(spoken(spec('Orbit Speed', -78, 78, 0.05, times(2), 'Rate of the pair\'s time; sign: direction', { gate: ['companionSize'] }), 'Pair Orbit Speed'), 3),
+    companionSpeed: curved(spoken(spec('Orbit Speed', -78, 78, 0.05, times(2), 'Rate of the pair\'s time; sign: direction', { real: 1, gate: ['companionSize'] }), 'Pair Orbit Speed'), 3),
     // Ends: 0, none; 43, where the picture stops: more folds the Lensed Grid's lines over beside two touching
     // holes, a strain past one
     companionWaves: curved(spoken(spec('Waves', 0, 43, 0.05, times(2), 'Strain of the pair\'s waves; 1 = real', { real: 1, gate: ['companionSize'] }), 'Gravitational Wave Strength'), 2),
@@ -898,7 +898,7 @@ export const SIMULATION_SETTING_SPECS = {
     orbitEccentricity: spec('Eccentricity', 0, 0.99, 0.01, plain(2), '0 = circles · higher: longer ellipses', { gate: ['orbitCount'] }),
     // Ends: ±100, the frame rate: the last stable orbit of the default hole (3.4 s a turn at 1) turns half a
     // turn in a 60 Hz frame
-    orbitSpeed: curved(spec('Orbit Speed', -100, 100, 0.05, times(2), 'Rate of the orbits\' time; sign: direction', { gate: ['orbitCount'] }), 3),
+    orbitSpeed: curved(spec('Orbit Speed', -100, 100, 0.05, times(2), 'Rate of the orbits\' time; sign: direction', { real: 1, gate: ['orbitCount'] }), 3),
     // Ends: 0, the star alone; 120, frame time and memory: every lit piece of every star's trace is kept and
     // drawn each frame (LONGEST_TRACE)
     orbitTrail: curved(spoken(spec('Trail', 0, LONGEST_TRACE, 0.5, seconds(1), 'Seconds an orbit\'s trace stays lit', { gate: ['orbitCount'] }), 'Orbit Trail'), 2),
@@ -989,9 +989,10 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none: the camera keeps its exposure; 2, where the picture stops: 4 moves the frame 23% as much
     // as the default to 2 does (a 1080p still)
     exposureDip: spec('Exposure Dip', 0, 2, 0.01, times(2), 'How much the scene darkens under the glare', { gate: ['blast'] }),
-    // Ends: 0.01, where the picture stops: light that crosses within a 60 Hz frame is everywhere at once;
-    // 3 600, the longest film
-    lightCrossTime: curved(spoken(spec('Crossing', 0.01, LONGEST_FILM, 0.01, seconds(2), 'Seconds for light to cross the screen'), 'Light Crossing'), 5),
+    // A multiple of the time the world's light takes, 1 the real thing. Ends: 0.01, where the picture stops:
+    // light that runs the frame's diagonal (2.04 short sides at 16:9) within a 60 Hz frame is everywhere at once;
+    // 4 320, the longest film: light then takes its 3 600 s to run a short side
+    lightCrossTime: curved(spoken(spec('Crossing', 0.01, LONGEST_FILM * LIGHT_SPEED, 0.01, times(2), 'Higher: slower light; 1 = nature\'s', { real: 1, gate: ['blast'] }), 'Light Crossing'), 5),
     // Ends: 0, none; 17, ten times its white point (1.71..1.74, the default supernova at Blast Clock 0.5)
     lightPower: curved(spoken(spec('Brightness', 0, 17, 0.1, times(1), 'Light front brightness on dust', { gate: ['blast'] }), 'Front Brightness'), 2),
     // Ends: 0.003, where the picture stops: the front's light is under a 255th by the next 60 Hz frame; 3 600,
@@ -1001,10 +1002,10 @@ export const SIMULATION_SETTING_SPECS = {
     // the corner of a 16:9 frame is 1.02 short sides from its middle
     lightWidth: curved(spoken(spec('Width', 0, 1.1, 0.001, share(1), 'Front thickness, % of short side', { gate: ['blast'] }), 'Front Width'), 3),
     lightDustContrast: spoken(spec('Needs Dust', 0, 1, 0.01, share(0), '0 = even ring · 1 = only where dust is', { gate: ['blast'] }), 'Front Needs Dust'),
-    // Ends: 0.01, precision: the step above none, under which the fronts stand still and the wave's shader and its
-    // life (Crossing / Reach) divide by none; 3, where the picture stops: the fronts have run out of the frame by
-    // then, and 6 moves the frame 18% as much as the default to 3 does (a 1080p still at Blast Clock 0.5)
-    lightReach: spoken(spec('Reach', 0.01, 3, 0.01, times(2), 'Fronts\' run, × the farthest corner'), 'Front Reach'),
+    // Ends: 0.01, precision: the step above none, under which the matter's push is spent where it starts and the
+    // fronts' shares of the reach divide by none; 3, where the picture stops: the fronts have run out of the
+    // frame by then, and 6 moves the frame 18% as much as the default to 3 does (a 1080p still at Blast Clock 0.5)
+    lightReach: spoken(spec('Reach', 0.01, 3, 0.01, times(2), 'Where the push fades, × farthest corner', { gate: ['blast'] }), 'Front Reach'),
     // Ends: 0, none; 43, ten times its white point (4.22..4.31, the default supernova at Blast Clock 0.5)
     echoPower: curved(spoken(spec('Brightness', 0, 43, 0.05, times(2), 'Dust glow after the light front passes', { gate: ['blast'] }), 'Echo Brightness'), 3),
     // Ends: 0.003, where the picture stops: the echo is under a 255th by the next 60 Hz frame; 3 600, the
@@ -1149,13 +1150,13 @@ export const SIMULATION_SETTING_SPECS = {
     ringdownAmplitude: spec('Wobble Size', 0, 0.1, 0.005, share(1), 'Oval squash, % of shadow radius'),
     // A multiple of the hole's own tones, which follow its spin (ring_modes.ts): 1 is each tone nature's.
     // Ends: 0.01, precision: the step above none, at which nothing swings and the wave's shader divides by
-    // none; 2.1, the frame rate: in the default scene the fastest tone, m = 2 of a hole of Spin 0.998, rings
-    // 14.2 times a second at 1, and at 2.1 nearly reaches half a cycle in a 60 Hz frame
-    ringdownPitch: spec('Wobble Pitch', 0.01, 2.1, 0.01, times(2), 'Higher: faster wobble, closer ripples', { real: 1 }),
+    // none; 2.57, the frame rate: in the default scene the fastest tone, m = 2 of a hole of Spin 0.998, rings
+    // 11.64 times a second at 1 by the world's light, and at 2.57 nearly reaches half a cycle in a 60 Hz frame
+    ringdownPitch: spec('Wobble Pitch', 0.01, 2.57, 0.01, times(2), 'Higher: faster wobble, closer ripples', { real: 1 }),
     // A multiple of how long each of the hole's own tones rings: 1 is nature's. Ends: 0, none: the wobble
-    // dies the moment it is struck; 30 500, the longest film: in the default scene a hole without spin, whose
-    // tones fade soonest, fades by e in 0.118 s at 1, and rings for an hour at 30 500
-    ringdownLength: curved(spec('Wobble Length', 0, 30500, 0.1, times(1), 'Higher: the wobble rings longer', { real: 1 }), 5),
+    // dies the moment it is struck; 25 000, the longest film: in the default scene a hole without spin, whose
+    // tones fade soonest, fades by e in 0.144 s at 1, and rings for an hour at 25 000
+    ringdownLength: curved(spec('Wobble Length', 0, 25000, 0.1, times(1), 'Higher: the wobble rings longer', { real: 1 }), 5),
     // Ends: 0, steady: the ring keeps its light; 1 000, ten times its white point (102..104, the ring at Ringdown
     // Clock 0.1)
     ringFlicker: curved(spec('Ring Flicker', 0, 1000, 0.1, times(1), 'How much the ring flickers with the wobble'), 5),
@@ -1382,10 +1383,13 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 2, its own range: the fewest cells from pole to pole with a latitude between them, the equator; 70,
     // where the picture stops: 138 moves the frame 13% as much as the default to 36 does
     gridHorizonCells: curved(spoken(spec('Horizon Cells', 2, 70, 1, count, 'Cells from pole to pole', { gate: ['gridHorizon'] }), 'Horizon Grid Cells'), 3),
-    // Ends: 0, still; 401.6, the frame rate: the horizon of the fastest spin (0.998) turns 0.469 radians a unit
-    // of the hole's time, so here half a turn in a 60 Hz frame (188.5 radians a second), past which a meridian
-    // reads backward
-    gridHorizonPace: curved(spoken(spec('Horizon Pace', 0, 401.6, 0.1, perSecond(1), 'Hole\'s time (M) a second; 0 = still', { gate: ['gridHorizon'] }), 'Horizon Grid Pace'), 3),
+    // A multiple of the hole's own time, 1 the real thing: 77.9 M a second round the default hole (Black Hole
+    // Size 8%), 6.11 round the largest (102%). Ends: 0, still; 66, the frame rate: from 65.7 the largest hole's
+    // horizon at the fastest spin (0.998, 0.469 radians a unit of its time) turns half a turn in a 60 Hz frame,
+    // as every smaller one's does sooner, past which a meridian reads backward. The default, 0.2, is the fastest
+    // pace at which the default grid still reads at every spin: its 30° meridians turn at most a quarter of their
+    // spacing in a 60 Hz frame at spin 0.998 round the default hole, 7.0° of nature's 34.9°
+    gridHorizonPace: curved(spoken(spec('Horizon Pace', 0, 66, 0.001, times(3), 'Horizon\'s turn × nature\'s; 0 = still', { real: 1, gate: ['gridHorizon'] }), 'Horizon Grid Pace'), 3),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here;
     // 2 400, the frame's reach: wider than a 4K frame is from its middle to its corner at a pixel ratio of 1
     // (2 203 px)

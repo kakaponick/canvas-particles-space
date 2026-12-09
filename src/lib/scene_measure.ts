@@ -1,5 +1,6 @@
 // The scene's state in numbers, for whoever checks a law without reading it off pixels: the world's lengths
-// and its speed of light, the pair, every orbiting star, and the field as the graphics card holds it.
+// and its one speed of light (the frame's world, units.ts), the pair, every orbiting star, and the field as the
+// graphics card holds it.
 // scene.measure makes it on demand from what the last step left, and window.space.measure() hands it to an
 // agent. No frame asks for it, so it allocates, and the field's records it is given were read back from the
 // card for it (`read` in field_feedback.ts). scripts/laws/measure.mjs holds its arithmetic, on records
@@ -7,7 +8,7 @@
 //
 // Lengths round the hole are in Schwarzschild radii of the main hole and speeds in the speed of light, the
 // orbiting stars' own unit (orbiters.ts), so G M is a half; `world` says how many CSS pixels each is.
-import { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, horizonRadius } from './units'
+import { REFERENCE_FPS, SHADOW_RADII, horizonRadius, type World } from './units'
 import { kerrHeld } from './kerr_orbit'
 import type { StepSettings } from './particle_simulation'
 import type { Orbiters } from './orbiters'
@@ -43,8 +44,11 @@ export interface WorldMeasure {
   // radius, in CSS pixels at the hole's distance
   shadow: number
   rs: number
-  // The speed of light, in CSS pixels a second: the one the orbiting stars and the pair count in at a pace
-  // of 1, and the field at Gravity 1
+  // The hole's G M, c^2 r_s / 2, CSS pixels cubed a second squared: the stars' and the pair's, and the field's
+  // at Gravity 1
+  gm: number
+  // The speed of light, in CSS pixels a second: the one everything that keeps time reads (world.light), the
+  // field, the stars, the pair, the blast's fronts, the ringdowns and the horizon's turn, each at a pace of 1
   light: number
 }
 
@@ -342,20 +346,16 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
 }
 
 /**
- * The scene in numbers. `width` and `height` are the view's, in CSS pixels; `step` is what the field's last
- * step was handed, `steps` how many it has made, and `records` what it left on the card, FIELD_FLOATS floats
- * a particle; the field's distances are counted in bins from `from` to `to` Schwarzschild radii. The field's
- * `past` is 0 here, the scene's to set.
+ * The scene in numbers. `world` is the one the last frame was laid in (layWorld in units.ts), copied here;
+ * `step` is what the field's last step was handed, `steps` how many it has made, and `records` what it left on
+ * the card, FIELD_FLOATS floats a particle; the field's distances are counted in bins from `from` to `to`
+ * Schwarzschild radii. The field's `past` is 0 here, the scene's to set.
  */
 export function measureScene (
-  time: number, width: number, height: number, step: StepSettings, pair: Pair, orbiters: Orbiters, steps: number, records: Float32Array,
+  time: number, laid: World, step: StepSettings, pair: Pair, orbiters: Orbiters, steps: number, records: Float32Array,
   from = NEAREST_BIN, to = FARTHEST_BIN
 ): SceneMeasure {
-  const world: WorldMeasure = {
-    shadow: step.holeRadius,
-    rs: step.holeRadius / SHADOW_RADII,
-    light: LIGHT_SPEED * Math.min(width, height)
-  }
+  const world: WorldMeasure = { shadow: laid.shadow, rs: laid.rs, gm: laid.gm, light: laid.light }
   return {
     time,
     world,

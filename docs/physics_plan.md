@@ -168,6 +168,24 @@ its date, by whoever receives it.
   the same day: not now; it runs once development has moved to another machine, and it is no yes to the
   simplification, so the table's edge stands as a finding with its waiting law. The modes outside the seven
   are left out by a yes of the same day over `merger_ring.ts`.
+- 09.12.2026, D1, taken as recommended under the operator's standing word: Light Cross Time is a multiple of
+  the time the world's light takes, its default 1, nature's: the blast's light front runs at `world.light`,
+  18% slower than the 0.8 s it replaces did at 16:9 and as fast at 4:3. It paces the blast alone: a lone
+  hole's ringdown and its wave go by `world.light`, Wobble Pitch and Wobble Length their multiples, and Front
+  Reach says where the matter's push is spent, no speed.
+- 09.12.2026, D1, under the same word: Horizon Pace is a multiple of the hole's own time, 1 the real thing.
+  Its top is 66, by the frame-rate rule: half a turn a 60 Hz frame at spin 0.998 round the largest hole (Black
+  Hole Size 102%). Its default is 0.2, the fastest pace at which the default grid still reads at every spin:
+  its 30° meridians turn at most a quarter of their spacing in a 60 Hz frame at spin 0.998 round the default
+  hole (7.0° of nature's 34.9°). 0.01 would hide the law the grid shows at low spins, a hole spinning 0.3
+  turning its grid some 3° a second; 0.2 keeps every spin's turn readable, five times nearer nature.
+- 09.12.2026, D1, under the same word: Base Speed is the flight's speed in c, u by a particle's own clock, in
+  a commit of its own within D1, and Scroll Speed Step and Flight Tint's From and Full with it. The films',
+  the presets' and the recipes' values are written in it by one conversion, the one at 16:9 and the default
+  depth.
+- 09.12.2026, D1, under the same word: the field keeps the world's light at every Gravity and with no hole,
+  so its clocks, its Doppler shift and the push of a change of flight are Einstein's everywhere; the turn of
+  space round a spin stays gated on Gravity above 0, as Frame Drag's gate says.
 
 ## Order
 
@@ -191,8 +209,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | C5 | Each fact has one home, held by the audit | C1 | `knobs.md`, `SKILL.md`, `film.ts` |
 | C6 | `docs/scene.md` names the check behind each law written twice | G8 | `docs/scene.md` |
 | **`d_one_world.md`** | | | |
-| D1 | One speed of light, handed over by name | A4 | `scene.ts`, `field_step.ts`, `orbiters.ts`, `companion.ts` |
-| D2 | One camera for the lens and the matter | D1 | `lens_trace.ts`, `composite_lens.ts` |
+| D2 | One camera for the lens and the matter | | `lens_trace.ts`, `composite_lens.ts` |
 | D3 | One time; motion that does not know the frame rate | A2 | `scene.ts`, `black_hole_motion.ts` |
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
@@ -201,7 +218,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |
 | E7 | A star is torn where its size and mass say | A2, A4 | `orbiters.ts`, `field_step.ts` |
 | E8 | The pair loses what it radiates | | `companion.ts` |
-| E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
+| E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E12 | A merger rings as SEOBNRv5HM rings: the rest, the phases over the whole range | the operator's yes for its pod, once development has moved to another machine | `scripts/ringdown/v5_attach.py`, `merger_phases.ts`, `merger_fits.ts` |
 | E13b | The second hole: a past of its own | | `particle_simulation.ts`, `newborn_fall.ts` |
@@ -215,9 +232,9 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |
-| F4 | Light takes time, where it is free | D1 | `flows.ts`, `disc_glsl.ts` |
+| F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
-| F6 | A wave moves the picture across its path | D1 | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
+| F6 | A wave moves the picture across its path | | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6 | `disc_glsl.ts`, `disc_trace.ts` |
 | F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
@@ -227,7 +244,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
 | G4 | The step's structs on the card's clock | the discrete card | none: `bench.mjs passes` reads it |
 | G5 | What is a show leaves the laws | G6 | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
-| G6 | `advance` in stages whose order is the code's | D1, C4 | `scene.ts` |
+| G6 | `advance` in stages whose order is the code's | C4 | `scene.ts` |
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |

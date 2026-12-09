@@ -33,12 +33,12 @@ export default function sheetMatter ({ law }, m) {
   const BOTTOM = PHOTON_SPHERE * RS
 
   // The step's numbers at the scene's defaults with Particles on Sheet on, Well Width 1, and `settings` over
-  // them; light's speed in the hole's radii a 60 Hz frame (lightIn)
+  // them; light's speed in the hole's radii a 60 Hz frame, the world's where the hole pulls (lightIn)
   const fieldOf = settings => {
     const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
     fillStepNumbers(numbers, frameOf(m, { gridRide: 1, gridWellWidth: 1, ...settings }).step, 0, 0)
     const at = name => numbers[STEP_SLOTS[name]]
-    return { numbers, light: Math.sqrt(2 * SHADOW_RADII * at('gravityStrength') * at('holeRadius')) / at('holeRadius') }
+    return { numbers, light: at('light') / at('holeRadius') }
   }
   const CLOCKS = [['Far Clock 1', {}], ['Far Clock 0', { gravityFarClock: 0 }]]
   const SCALES = [1, 6]

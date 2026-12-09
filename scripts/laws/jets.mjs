@@ -240,7 +240,7 @@ export default function jets ({ law }, m) {
     const step = frameOf(m, {}).step
     const worldPerPixel = step.holeDepth / step.focal
     const radius = step.holeRadius * worldPerPixel
-    const light = Math.sqrt(2 * m.units.SHADOW_RADII * step.gravityStrength * step.holeRadius) * worldPerPixel
+    const light = m.particle_simulation.fieldLight(step) * worldPerPixel
     // The most a move can lose to the rounding of its end: half the gap between two floats there, a float
     // keeping 24 bits
     const lost = distance => {
@@ -254,12 +254,15 @@ export default function jets ({ law }, m) {
 
   law('A disc\'s gas is what its hole holds: energy per mass under 1, as on every circular orbit and below the escape speed, and not a jet\'s matter the field let go; the disc\'s heat, its census and its push read only that', t => {
     // boundTo and energySq read in Node as the step's text has them, round a hole of r_s 1 with light 1 whose
-    // spin (its axis times its chi) is "spin" along z
+    // spin (its axis times its chi) is "spin" along z, at Gravity `gravity`
     const step = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
     const read = readGlsl(cutFunction(step, 'boundTo', ['energySq']).text)
     const shadow = m.units.SHADOW_RADII
-    const at = (r, radial, around, light = 1, spin = 0) => {
-      const [held, energy] = read({ r, radial, around, shadow, light, spin }, 'vec3 from = vec3(r, 0.0, 0.0); vec3 velocity = vec3(radial, around, 0.0); float held = float(boundTo(from, velocity, shadow, light, vec3(0.0, 0.0, spin))); float energy = energySq(from, r, shadow, velocity, light);', ['held', 'energy'])
+    const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
+    const at = (r, radial, around, light = 1, spin = 0, gravity = 1) => {
+      const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+      numbers[STEP_SLOTS.gravityStrength] = gravity
+      const [held, energy] = read({ r, radial, around, shadow, light, spin }, 'vec3 from = vec3(r, 0.0, 0.0); vec3 velocity = vec3(radial, around, 0.0); float held = float(boundTo(from, velocity, shadow, light, vec3(0.0, 0.0, spin))); float energy = energySq(from, r, shadow, velocity, light);', ['held', 'energy'], { u_step: numbers })
       return { held: held > 0.5, energy }
     }
     // Round a spinning hole the energy is Kerr's (kerrHeld), alpha gamma and the turn of space times the
@@ -268,6 +271,8 @@ export default function jets ({ law }, m) {
     t.is('at 2 r_s, 0.85 c round a hole of no spin, bound', at(2, 0, 0.85).held, true)
     t.is('the same against a spin of 0.9, bound (0.836)', at(2, 0, -0.85, 1, 0.9).held, true)
     t.is('the same with it, not (1.014)', at(2, 0, 0.85, 1, 0.9).held, false)
+    // With no pull the hole holds all of it, as Frame Drag's gate keeps its turn of space to Gravity above 0
+    t.is('the same at Gravity 0, held: no pull throws nothing out', at(2, 0, 0.85, 1, 0.9, 0).held, true)
     // A circular orbit's speed by its own clock, in light's: u^2 = r_s / (2 r - 3 r_s)
     const circular = r => Math.sqrt(1 / (2 * r - 3))
     const last = at(3, 0, circular(3))

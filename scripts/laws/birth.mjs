@@ -18,7 +18,7 @@ import { sceneOf } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
 export default function birth ({ law }, m) {
-  const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS, bornSpeed } = m.particle_simulation
+  const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS, bornSpeed, edgePull, fieldLight } = m.particle_simulation
   const { FIELD_FLOATS } = m.step_record
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
   const { useParticleStore } = m.particle_store
@@ -64,7 +64,8 @@ export default function birth ({ law }, m) {
 
   // The span the crossings give at `settings` over the defaults on a view of 1920 x 1080, where the flight carries
   // every birth away, worked out here in scene units: the pull at the shadow's edge R is Gravity g times the
-  // stars' c^2 / (2 S R) and the field's speed of light sqrt(g) times theirs (pullAt and lightIn in step_laws.ts).
+  // stars' c^2 / (2 S R) and the field's speed of light is theirs, the world's (edgePull and lightIn in
+  // step_laws.ts).
   // The slowest share, 1 + 2 Speed Variance of Base Speed, born where the far end comes nearest the hole and with
   // the angular momentum of the birth disc's edge, has the least energy E (a speed squared over two plus the
   // potential) of any birth: none is bound while E >= 0, and none moves slower inside the field's sphere, out to
@@ -78,7 +79,7 @@ export default function birth ({ law }, m) {
     const stars = LIGHT_SPEED * 1080 / REFERENCE_FPS * perPixel
     const pull = {
       edgePull: s.gravityStrength * stars * stars / (2 * SHADOW_RADII * shadow), shadow, n: s.gravityFalloff,
-      reach: s.gravityReach * shadow, light: Math.sqrt(s.gravityStrength) * stars, relativity: s.gravityRelativity
+      reach: s.gravityReach * shadow, light: stars, relativity: s.gravityRelativity
     }
     const slowest = s.baseSpeed * (1 + 2 * s.speedVariance)
     const edge = Math.hypot(s.spawnRadius, Math.max(hole, s.farZ - hole))
@@ -101,7 +102,7 @@ export default function birth ({ law }, m) {
     const unit = step.holeDepth / step.focal
     const heavy = step.holeRadius * unit * step.holeMass
     const farthest = Math.min(Math.hypot(Math.hypot(step.holeWorldX, step.holeWorldY) + spawnRadius, Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)), step.gravityReach * unit)
-    const pull = Math.abs(step.gravityStrength) * unit / step.holeMass * (heavy / farthest) ** step.gravityFalloff
+    const pull = Math.abs(edgePull(step)) * unit / step.holeMass * (heavy / farthest) ** step.gravityFalloff
     return SETTLE_FALLS * Math.PI / 2 * Math.sqrt(farthest / (2 * pull)) / SETTLE_SCALE
   }
 
@@ -203,7 +204,7 @@ export default function birth ({ law }, m) {
     for (const gravity of [1, 4]) {
       const { scene, input } = sceneOf(m, { gravityStrength: gravity })
       scene.advance(0, 0, input, false)
-      // At Gravity g the field's speed of light is sqrt(g) times the stars' (lightIn in step_laws.ts)
+      // At Gravity g the pull is g times the stars' (edgePull in step_laws.ts), so a fall takes 1 / sqrt(g) as long
       const fall = Math.PI / 2 * Math.sqrt(farthest ** 3) * rs / (light * Math.sqrt(gravity))
       t.near(`the steps of SETTLE_SCALE frames at Gravity ${gravity}, ${(fall / REFERENCE_FPS).toFixed(1)} s a fall from ${farthest.toFixed(1)} r_s`,
         scene.frame.fieldSettle, SETTLE_FALLS * fall / SETTLE_SCALE, 1)
@@ -240,9 +241,9 @@ export default function birth ({ law }, m) {
   })
 
   // A field of the flight at Base Speed 0 in a short column, whose whole past the step's model runs in
-  // seconds: Gravity 4 halves the steps of a fall and leaves every length in r_s and every speed in light's
-  // as they were
-  const SHORT = { farZ: 2000, blackHoleDepth: 50, spawnRadius: 300, baseSpeed: 0, gravityStrength: 4 }
+  // seconds. At Gravity 1: Gravity is the pull's multiple alone, and at 4 a fall from rest would meet the
+  // horizon at twice light's speed, a world no hole's
+  const SHORT = { farZ: 2000, blackHoleDepth: 50, spawnRadius: 300, baseSpeed: 0 }
   // The distances from the hole the two fields are counted by, in r_s, and the particles of each
   const BANDS = [0, 2, 5, 10, 20, 40, 70, 100]
   const COUNTED = 6000
@@ -270,7 +271,7 @@ export default function birth ({ law }, m) {
       stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {}).run(whole, COUNTED, steps, SETTLE_SCALE)
       const unit = step.holeDepth / step.focal
       const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
-      const light = Math.sqrt(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius) * unit
+      const light = fieldLight(step) * unit
       const tally = records => {
         const bands = new Array(BANDS.length).fill(0)
         const speeds = []
@@ -323,9 +324,9 @@ export default function birth ({ law }, m) {
       const heavy = step.holeRadius * unit * step.holeMass
       const n = step.gravityFalloff
       // The pull is k r^-n (pullAt), the lapse 1 - h / r, and light's speed c (lightIn in step_laws.ts)
-      const k = step.gravityStrength * unit / step.holeMass * heavy ** n
+      const k = edgePull(step) * unit / step.holeMass * heavy ** n
       const h = heavy / SHADOW_RADII
-      const c = Math.sqrt(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius) * unit
+      const c = fieldLight(step) * unit
       const capture = step.captureRadius * unit
       const reach = step.gravityReach * unit
       const hole = [step.holeWorldX, step.holeWorldY, step.holeWorldZ]
@@ -447,8 +448,8 @@ export default function birth ({ law }, m) {
       const unit = step.holeDepth / step.focal
       const shadow = step.holeRadius * unit
       const pull = {
-        edgePull: step.gravityStrength * unit / step.holeMass, shadow: shadow * step.holeMass, n: step.gravityFalloff, reach: step.gravityReach * unit,
-        light: Math.sqrt(2 * SHADOW_RADII * step.gravityStrength * step.holeRadius) * unit, relativity: step.relativity
+        edgePull: edgePull(step) * unit / step.holeMass, shadow: shadow * step.holeMass, n: step.gravityFalloff, reach: step.gravityReach * unit,
+        light: fieldLight(step) * unit, relativity: step.relativity
       }
       const capture = step.captureRadius * unit
       let energyOff = 0

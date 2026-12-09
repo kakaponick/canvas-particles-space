@@ -49,7 +49,7 @@ film({
     baseBrightness: 2.6, numParticles: 50000, particleSize: 2.4, particleSizeMin: 1.2,
     // The ring's bright side from the spin, as the camera sees it
     ringSpinFollow: 1, ringDoppler: 0.9, ringBase: 0.9, ringBrightness: 1.1, ringGlow: 0.5,
-    gridHorizon: 0, gridHorizonCells: 14, gridHorizonHaze: 0, gridHorizonLine: 2.6, gridHorizonPace: 1, gridColor: WATER,
+    gridHorizon: 0, gridHorizonCells: 14, gridHorizonHaze: 0, gridHorizonLine: 2.6, gridHorizonPace: 0.013, gridColor: WATER,
     spinAxisColor: WATER, spinAxisLength: 3.2, spinAxisWidth: 2.5, spinAxisTurn: 1.2, spinAxisTurnAt: 1.9,
     // The gas in the water's own colours
     colorPalette: [{ r: 214, g: 242, b: 236, enabled: true, percent: 65 }, { r: 57, g: 201, b: 189, enabled: true, percent: 35 }],

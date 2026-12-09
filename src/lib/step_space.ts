@@ -66,18 +66,19 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     vec3 kept = inertial ? drift.xyz : flow;
     // The holes as a list, the main one first: each pulls from its place as a hole whose shadow, the measure of
     // its mass, is that wide, out to its reach, and spins at its chi about its axis as the axis stands in the
-    // scene (its y runs down and its z away from the camera). With no speed of light (gravity off or pushing)
-    // nothing spins. A loop over them runs to "holes", the holes there are, a number the compiler is not told:
-    // a loop of a count it knows it writes out once a pass, and each pass of the four below took a copy of
-    // Kerr's law, which doubled what the card's compiler worked through (docs/frame_cost.md, "Kerr's law
-    // written out once")
+    // scene (its y runs down and its z away from the camera). With gravity off or pushing nothing spins: the
+    // turn of space is the pull's, as Frame Drag's gate has it. A loop over them runs to "holes", the holes
+    // there are, a number the compiler is not told: a loop of a count it knows it writes out once a pass, and
+    // each pass of the four below took a copy of Kerr's law, which doubled what the card's compiler worked
+    // through (docs/frame_cost.md, "Kerr's law written out once")
     int holes = hasSecond ? 2 : 1;
     vec3 centres[2] = vec3[2](hole, second);
     float shadows[2] = float[2](heavy, secondRadius);
     float reaches[2] = float[2](reach, secondReach);
     vec3 spinFirst = vec3(s_spinRight, -s_spinUp, -s_spinToward);
     vec3 spinSecond = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);
-    float spins[2] = float[2](light > 0.0 ? length(spinFirst) : 0.0, light > 0.0 && hasSecond ? length(spinSecond) : 0.0);
+    bool turns = s_gravityStrength > 0.0 && light > 0.0;
+    float spins[2] = float[2](turns ? length(spinFirst) : 0.0, turns && hasSecond ? length(spinSecond) : 0.0);
     vec3 axes[2] = vec3[2](spins[0] > 0.0 ? spinFirst / spins[0] : vec3(0.0), spins[1] > 0.0 ? spinSecond / spins[1] : vec3(0.0));
     // The jets' field round the main hole holds matter in orbit where the simulation's flow carries it
     // (jetHolds), in the hole's own frame, about the axis the disc turns about, the way it turns: "tied" is

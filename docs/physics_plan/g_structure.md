@@ -100,7 +100,7 @@ Sources: bodies 1.1, 1.7, 3.4, 3.5; registry 10.
   flash and `layMarks`; `stepOrbiters` after `equator`, `settings.ringEnergy` and `seenTurn`; `waveSheet`
   after `composite.pairWave`; the disc's loop after `traceU` and `stepFlow`. Ranges are clamped again
   here and there, apart from the specs.
-- **Target.** Stages as functions of the module: the clocks, the world (D1), the bodies, the camera, the
+- **Target.** Stages as functions of the module: the clocks, the world (`layLight`, `layHole`), the bodies, the camera, the
   step's numbers, the stars and the flows, the sheet and its marks, the composite's numbers. A stage takes
   what the stages before it made, by type, so one cannot be called early. They write into the objects
   made once with the scene and allocate nothing; no closure is made a frame. The plain copies are one

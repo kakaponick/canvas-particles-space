@@ -90,7 +90,7 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   float gasTurnSq (float radii) {
     float ratioSq = 1.0 / max(radii * radii, 0.000001);
     float fall = s_gravityFalloff == 2.0 ? ratioSq : pow(ratioSq, 0.5 * s_gravityFalloff);
-    return max(s_gravityStrength * s_holeMass * fall / max(radii * s_holeRadius, 0.000001), 0.0);
+    return max(edgePull() * s_holeMass * fall / max(radii * s_holeRadius, 0.000001), 0.0);
   }
   float gasTurn (float radii) {
     return sqrt(gasTurnSq(radii));

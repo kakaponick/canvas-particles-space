@@ -8,7 +8,7 @@ const GM = 0.5
 
 export default function stars ({ law, waiting }, m) {
   const { stepOrbiters, createOrbiters, createOrbitTuning } = m.orbiters
-  const { SHADOW_RADII, LIGHT_SPEED } = m.units
+  const { SHADOW_RADII } = m.units
   const { createRandom } = m.random
   const { createPaletteSampler } = m.particle_simulation
 
@@ -29,7 +29,7 @@ export default function stars ({ law, waiting }, m) {
     const star = {
       fly (seconds) {
         stepOrbiters(
-          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, mass, 0, 0, 0, EQUATOR, 1 / LIGHT_SPEED,
+          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, mass, 0, 0, 0, EQUATOR, 1,
           1, 1, palette, null, tuning, TURN, farClock, 0, 0, 0, 0, 0, 0, 0, 0
         )
       },

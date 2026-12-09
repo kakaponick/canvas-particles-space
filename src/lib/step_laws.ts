@@ -1,6 +1,6 @@
 // Motion: the laws the step's loops push a particle by (field_step.ts joins them; stepSpace and stepSheet
-// call them). Newton's pull of a hole and how it falls with distance, the speed of light that
-// follows from it, relativity's term, a circular orbit's speed, the rate of a body's own clock, Kerr's law
+// call them). Newton's pull of a hole and how it falls with distance, the world's speed of light, relativity's
+// term, a circular orbit's speed, the rate of a body's own clock, Kerr's law
 // round a hole that spins (its constants and its turn of space here, its pull, its turn of a body and its
 // clocks in step_kerr.ts, whose text LAWS_GLSL joins where it stands), where a move meets a horizon, Inertia
 // and the push a change of the flight gives; then Expansion, space growing between the flight's matter.
@@ -17,20 +17,27 @@ export const FIELD_STEPS = 8
 export const FIELD_PIECE = 0.1
 
 // A hole's own measure, which the step and the gas's census both read: Schwarzschild radii in the radius of
-// the shadow and the nearest a horizon takes as a share of its radius (units.ts), the speed of light that
-// follows from the field's gravity, a body's energy round a hole that does not spin and its constants round
+// the shadow and the nearest a horizon takes as a share of its radius (units.ts), the speed of light and the
+// pull at the shadow's edge, a body's energy round a hole that does not spin and its constants round
 // one that does (Kerr's, kerrHeld), the turn of space round a spinning hole, and whether matter is bound to a
 // hole
 export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   const float LEAST_CAPTURE = ${LEAST_CAPTURE};
 
-  // The speed of light per 60 Hz frame, in the unit "unitScale" turns CSS pixels into. It follows from the
-  // field's own gravity: the shadow is SHADOW_RADII Schwarzschild radii across and c^2 = 2 GM / r_s. The
-  // scene hands the pull over as Gravity times the one the orbiting stars' speed of light gives a hole
-  // of this size (advance in scene.ts), so at Gravity 1 the field's light and clock are theirs, at any
-  // size of the frame. 0 while gravity is off or pushes
+  // The speed of light per 60 Hz frame, in the unit "unitScale" turns CSS pixels into: the world's (s_light,
+  // world.light in units.ts), the one the orbiting stars, the pair, the blast's fronts and the ringdowns keep
+  // time by, at any Gravity and with no hole: the field's clocks, its Doppler shift and the push of a change of
+  // flight are Einstein's everywhere (fieldLight in particle_simulation.ts is its twin)
   float lightIn (float unitScale) {
-    return sqrt(max(2.0 * SHADOW_RADII * s_gravityStrength * s_holeRadius, 0.0)) * unitScale;
+    return s_light * unitScale;
+  }
+
+  // The pull at the edge of the main hole's shadow, CSS pixels per 60 Hz frame squared: Gravity times nature's
+  // G M / R^2 for a hole that size, G M = c^2 r_s / 2 and r_s = R / SHADOW_RADII, so c^2 / (2 SHADOW_RADII R)
+  // with c the world's light. A hole's mass is its size. The radius is held at a pixel, a floor against a
+  // division by nothing while a hole forms; below 0 it pushes (edgePull in particle_simulation.ts is its twin)
+  float edgePull () {
+    return s_gravityStrength * s_light * s_light / (2.0 * SHADOW_RADII * max(s_holeRadius, 1.0));
   }
 
   // The energy per mass of a body "from" a hole whose shadow is "shadow" across, "dist" away, moving at
@@ -104,10 +111,10 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   // infinitely far. Round a hole that does not spin that energy is alpha gamma (energySq), and round one
   // spinning at "spin" (its axis times its chi) Kerr's E (kerrHeld), which is alpha gamma and the turn of
   // space times its angular momentum about the axis, omega L (Bardeen, Press and Teukolsky 1972). What is not
-  // bound flies off for good. With no light (no pull) it is all taken as bound, as matter in orbit was before
-  // the jets' field could throw any out
+  // bound flies off for good. With no pull (Gravity at 0 or below) it is all taken as bound, as matter in orbit
+  // was before the jets' field could throw any out, and the turn of space is gated on the pull as Frame Drag is
   bool boundTo (vec3 from, vec3 velocity, float shadow, float light, vec3 spin) {
-    if (light <= 0.0) return true;
+    if (s_gravityStrength <= 0.0 || light <= 0.0) return true;
     float size = length(spin);
     if (size > 0.0) return kerrHeld(from * (SHADOW_RADII / shadow), velocity / light, spin / size, size).x < 1.0;
     return energySq(from, length(from), shadow, velocity, light) < 1.0;
@@ -138,10 +145,10 @@ ${HOLE_GLSL}
 
   // Newton's pull at "dist" from a hole whose shadow is "shadow" across, per 60 Hz frame squared, in the
   // unit "unitScale" turns CSS pixels at the hole's distance into: the law the step
-  // pushes by. GM / R^2 at the edge of the main hole's shadow is s_gravityStrength, in CSS pixels, and a
-  // hole's mass is its size, so a second hole half as wide pulls twice as hard at its own edge
+  // pushes by. GM / R^2 at the edge of the main hole's shadow is edgePull, in CSS pixels, and a hole's mass
+  // is its size, so a second hole half as wide pulls twice as hard at its own edge
   float pullAt (float dist, float shadow, float unitScale) {
-    return s_gravityStrength * unitScale * (s_holeRadius * unitScale / shadow) * pullFall(shadow * shadow / max(dist * dist, 0.000001));
+    return edgePull() * unitScale * (s_holeRadius * unitScale / shadow) * pullFall(shadow * shadow / max(dist * dist, 0.000001));
   }
 
   // What Newton's pull is multiplied by for Relativity. By its own clock a body round a Schwarzschild hole
@@ -227,9 +234,9 @@ ${KERR_GLSL}
   // The speeds add as relativity adds them: "u", a speed its own clock counts, is boosted along the line of
   // flight by the change of the flight's rapidity, d, so its own rapidity along the line, z, goes to z - d and
   // the speed across the line stays: u_z = c a sinh z, a = sqrt(1 + u_across^2 / c^2), goes to c a sinh(z -
-  // d). With no speed of light ("light" 0, gravity off) the speeds add as Newton has them. Each sinh of a
-  // difference of rapidities is sinhApart's: so a body at rest in a flight near light's that stops comes to
-  // rest, and not to the difference of two numbers each gamma^2 times its speed.
+  // d). With no speed of light ("light" 0, a frame not yet laid) the speeds add as Newton has them. Each
+  // sinh of a difference of rapidities is sinhApart's: so a body at rest in a flight near light's that stops
+  // comes to rest, and not to the difference of two numbers each gamma^2 times its speed.
   // The push changes speeds and moves no place: a simplification, taken on 09.12.2026 by the operator's
   // standing word (CLAUDE.md, "Working here": a decision is taken as recommended), for now, since the scene
   // draws matter where it stands now and not where its light shows it, and the true picture of a fast flight

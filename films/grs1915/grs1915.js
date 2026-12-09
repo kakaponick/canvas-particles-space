@@ -107,7 +107,7 @@ shot('filling', () => {
 
 shot('the beat', () => {
   // The light of the beat and its echo on the dust, with the camera's jolt: no glare, no matter front
-  set({ lightPower: 2, echoPower: 0.5, cameraKick: 0.06, starFlare: 6, starFlareDecay: 0.8, lightCrossTime: 2.5, glarePeak: 0, waveRefraction: 0, burstPeak: 0 })
+  set({ lightPower: 2, echoPower: 0.5, cameraKick: 0.06, starFlare: 6, starFlareDecay: 0.8, lightCrossTime: 2.56, glarePeak: 0, waveRefraction: 0, burstPeak: 0 })
   blast()
   slow(0.3, () => {
     to({ horizonScale: 2.6, ringBrightness: 4, ringGlow: 1.8 }, 0.5, 'in')

@@ -28,7 +28,7 @@ import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
-import { LEAST_CAPTURE, LIGHT_SPEED, PHOTON_SPHERE, SHADOW_RADII, horizonRadius } from './units'
+import { LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII, horizonRadius } from './units'
 
 // The most stars (the top of the Orbiting Stars' Count): the main thread integrates each every frame
 export const MAX_ORBITERS = 128
@@ -363,7 +363,9 @@ export function clearOrbiters (orbiters: Orbiters) {
 
 /**
  * Advances the stars by `dt` seconds and writes the stretch each is flying into `orbiters.row`. Lengths
- * are CSS pixels; `speed` is the rate of their time, and its sign their direction; (spinX, spinY, spinZ)
+ * are CSS pixels; `lightSpeed` is the world's speed of light in CSS pixels a second (world.light in units.ts),
+ * which their time is counted by, and `speed` the multiple of it they keep time by, its sign their
+ * direction (Orbit Speed: 1 is the real thing); (spinX, spinY, spinZ)
  * is the hole's spin (a/M, at most 0.998) along its axis as it stands in the scene; `equator` is the plane
  * new stars are born near (two directions in it, then the one it faces); `trail` is the seconds a trace stays
  * lit; `tuning` is how the orbits are made and held; `turn` is the camera's turn, row by row, through which a
@@ -390,7 +392,7 @@ export function stepOrbiters (
   spinY: number,
   spinZ: number,
   equator: ArrayLike<number>,
-  shortSide: number,
+  lightSpeed: number,
   opacity: number,
   trail: number,
   palette: PaletteSampler,
@@ -455,7 +457,7 @@ export function stepOrbiters (
   const { x, y, z, vx, vy, vz, drawnX, drawnY, drawnZ, fromX, fromY, fromZ, age, color, row, rowColors } = orbiters
   const radius = shadowRadius / SHADOW_RADII
   const taken = capture
-  const elapsed = dt * speed * LIGHT_SPEED * shortSide / radius
+  const elapsed = dt * speed * lightSpeed / radius
   const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
   const step = elapsed / steps
   // Spin Drag multiplies the turn of space round the spin and the push it gives what moves through it

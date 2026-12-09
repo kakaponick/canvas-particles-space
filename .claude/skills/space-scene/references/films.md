@@ -359,9 +359,10 @@ What `powers` draws, and why, for a body it does not have yet:
   themselves they must close in, so they fade and the real neighbours stand as dots by their distance and
   galactic longitude, with longitude 0 pointing where the Galaxy's centre comes in.
 
-A blast in slow motion: `lightCrossTime` at its top and `matterSpeed` low, so the light takes seconds to
-cross the frame, with whatever forms after it (`blackHoleFormed`, `ringFormed`, the title's leaving) keyed
-later to match; or the clock's own track run slower than a second a second (`films/rapid/rapid.json`).
+A blast in slow motion: `lightCrossTime` a few times the real one (at 4 the light takes 3.4 s from the
+middle of a 16:9 frame to its corner) and `matterSpeed` low, so the light takes seconds to cross the frame,
+with whatever forms after it (`blackHoleFormed`, `ringFormed`, the title's leaving) keyed later to match; or
+the clock's own track run slower than a second a second (`films/rapid/rapid.json`).
 
 ## 10. Films to start from
 

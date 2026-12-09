@@ -43,7 +43,8 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            new field, a grown one); 0 once it is through, as it is before a measure
   measure({ from?, to?, light? })  the scene's state in numbers, as its last frame left it. Lengths round the hole are in
                            Schwarzschild radii (r_s) of the main hole and speeds in the speed of light, so GM is 1/2:
-                           world   shadow and rs, the shadow's radius and r_s in CSS pixels; light, pixels a second
+                           world   shadow and rs, the shadow's radius and r_s in CSS pixels; gm, c^2 r_s / 2; light,
+                                   pixels a second, the one speed of light everything keeps time by
                            pair    size (0: no second hole), gap, phase, omega, merged, growth, spin
                            stars   each star's distance, speed, energy and momentum per mass, and the turning
                                    points of its orbit, nearest and farthest (null where it has none)

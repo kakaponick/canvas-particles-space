@@ -52,9 +52,63 @@ export function noReturn (eventHorizon: number, spin: number, surface = 0) {
 }
 
 // The speed of light on the screen, in short sides of the frame a second: the scene's choice, which says
-// how many seconds of a film one r_s / c is. The stars and the pair count their time by it, and the field's
-// own light is the same at Gravity 1 (lightIn in step_laws.ts)
+// how many seconds of a film one r_s / c is. A frame's world (layWorld) turns it into CSS pixels a second,
+// the one speed of light everything that keeps time reads
 export const LIGHT_SPEED = 1.2
+// The speed of light in CSS pixels a second, in a frame whose short side is `shortSide` CSS pixels: the world's
+// (layWorld), and what reads it before a frame is laid (the blast's crossing, which the flight a field is made
+// at needs) reads it here
+export const lightAcross = (shortSide: number) => LIGHT_SPEED * shortSide
 // The frame rate the scene's motion is counted in: a speed or a force per frame is per 1 / 60 s, and a frame
 // of another length takes its share of that (frameScale)
 export const REFERENCE_FPS = 60
+
+/**
+ * The world a frame stands in, which advance (scene.ts) lays once a frame and hands on by name: the main
+ * hole's shadow as it stands (formed, grown by a merger) and its Schwarzschild radius, in CSS pixels at the
+ * hole's distance; its G M, c^2 r_s / 2, in CSS pixels cubed a second squared; and the speed of light, CSS
+ * pixels a second. One c for all: the field's step (s_light), the orbiting stars, the pair, the blast's
+ * fronts, both ringdowns and the horizon's turn keep time by it, each a multiple of it where a knob paces it.
+ */
+export interface World {
+  shadow: number
+  rs: number
+  gm: number
+  light: number
+}
+
+export function createWorld (): World {
+  return { shadow: 0, rs: 0, gm: 0, light: 0 }
+}
+
+/**
+ * Lays the world's light for a frame whose short side is `shortSide` CSS pixels: the first thing a frame
+ * lays, since the pair it steps before the main hole's measures are known keeps time by it.
+ */
+export function layLight (world: World, shortSide: number) {
+  world.light = lightAcross(shortSide)
+  return world
+}
+
+/**
+ * Lays the main hole's measures round a shadow whose radius is `shadow` CSS pixels at its distance, as it
+ * stands, by the world's light laid before (layLight).
+ */
+export function layHole (world: World, shadow: number) {
+  world.shadow = shadow
+  world.rs = shadow / SHADOW_RADII
+  world.gm = 0.5 * world.light * world.light * world.rs
+  return world
+}
+
+/**
+ * Lays `world` whole for a frame whose short side is `shortSide` CSS pixels, round a main hole whose shadow's
+ * radius is `shadow` CSS pixels at its distance, as it stands.
+ */
+export function layWorld (world: World, shortSide: number, shadow: number) {
+  return layHole(layLight(world, shortSide), shadow)
+}
+
+// The time of a hole whose shadow's radius is `shadow` CSS pixels, in its masses M (G M / c^3) a second of the
+// world: c / (r_s / 2), 0 with no hole
+export const holeTime = (world: World, shadow: number) => shadow > 0 ? 2 * SHADOW_RADII * world.light / shadow : 0

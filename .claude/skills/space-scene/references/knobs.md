@@ -506,8 +506,10 @@ slide carries across it, however fast; measure() gives the share of the field wh
 
 - `gravityStrength` is a multiple of the gravity the orbiting stars and a pair move by: GM = c^2 r_s / 2,
   with c the scene's speed of light, 1.2 short sides of the frame a second, and r_s the shadow's radius
-  over 2.6. At 1, the default, the field's clock is the stars' at `orbitSpeed` 1 and its speed of light is
-  theirs; at G that speed is sqrt(G) times theirs. The pull at the shadow's edge is G c^2 / (5.2 R), R the
+  over 2.6. At 1, the default, the field's clock is the stars' at `orbitSpeed` 1. It multiplies the pull
+  alone: at any G, and with no hole, the field keeps their speed of light, so above 1 matter falls in faster
+  than a hole of that size lets it (past light's speed by its own clock near the horizon); at 0 and below a
+  spinning hole turns no space (`frameDrag`'s gate). The pull at the shadow's edge is G c^2 / (5.2 R), R the
   shadow's radius: 7.70e-5 G S / share CSS pixels a 60 Hz frame squared, S the frame's short side in CSS
   pixels and share the shadow's radius as a share of it (0.08 at the default `blackHoleSize`), which is
   0.69 G at 720p and 1.04 G at 1080p. Three things follow. A picture is the same at any frame size: a 720p
@@ -798,10 +800,10 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   clock of a spinning hole together. Space there turns about the spin's axis at Kerr's rate, which is
   Lense-Thirring's spin × c r_s^2 / (2 r^3) far out and slower near the hole (by 5% one shadow radius from
   the middle, by 15% at 1.5 r_s), and carries the particle's place and the speed it keeps round together:
-  a speed of 0.070 c one shadow radius from the middle at the fastest spin (c the field's speed of light,
-  sqrt(`gravityStrength`) × 1.2 short sides a second) that falls about as the square of the distance, out
-  to `gravityReach`. At `gravityStrength` 1, the default size and the fastest spin a turn there takes
-  6.0 s, and 1.3 s at 1.5 r_s, the photon sphere of a hole that does not spin. It is a transport, not a
+  a speed of 0.070 c one shadow radius from the middle at the fastest spin (c the scene's speed of light,
+  1.2 short sides a second, at any `gravityStrength` above 0) that falls about as the square of the
+  distance, out to `gravityReach`. At the default size and the fastest spin a turn there takes 6.0 s, and
+  1.3 s at 1.5 r_s, the photon sphere of a hole that does not spin. It is a transport, not a
   force: nothing of it is kept as speed, so what leaves the
   turning space flies on as it came. What moves through turning space (a field under `gravityInertia`,
   matter in orbit, a torn star) is also pushed along the radius, out when it goes round with the turn and
@@ -1208,10 +1210,10 @@ above 0, since the debris is particles of the field.
 - A star that comes inside `orbitTidal` is gone and a new one takes its place; on that frame
   `orbitTidalShare` of the particles leave whatever they were doing and are set where it came apart, on
   its velocity scattered by `orbitTidalSpread` of it. One star a frame.
-- The debris lives in the field's gravity, and the field's speed of light is worked out from that
-  gravity as the stars' is (`particleDoppler` says how), so a star's place in Schwarzschild radii and its
-  speed in the speed of light carry over: the debris flies on the star's orbit at the field's pace (the
-  stars' own at `gravityStrength` 1 and `orbitSpeed` 1). What the spread gives more energy leaves the hole, what it gives less
+- The debris lives in the field's gravity, and the field keeps the stars' speed of light (`particleDoppler`
+  says how), so a star's place in Schwarzschild radii and its speed in the speed of light carry over: the
+  debris flies on the star's orbit at the field's pace (the stars' own at `gravityStrength` 1 and `orbitSpeed`
+  1). What the spread gives more energy leaves the hole, what it gives less
   comes back round, falls in and lights the photon ring, as the debris of a tidal disruption event does.
 - The debris does not fly with the field and keeps all its speed whatever `gravityInertia` says, until a
   horizon takes it; then it is born again as the rest of the field is. `gravityRelativity` 1 makes its
@@ -1271,7 +1273,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
 - The last turns, the merger and the ringing are one motion. The main hole is drawn out toward the
   companion as the shadows merge, and the oval keeps turning the way the pair did while it dies away. Its
   tones are the merged hole's own and run on the pair's clock, so `companionSpeed` scales them while
-  `ringdownPitch`, `ringdownLength` and `lightCrossTime` leave them alone.
+  `ringdownPitch` and `ringdownLength` leave them alone.
 - A merged hole rings as SEOBNRv5HM has it: the oval, (2,2), and six modes beside it, (2,1), (3,3),
   (3,2), (4,4), (4,3) and (5,5), each fading in a tone of its own. Unequal masses bring out the modes of
   odd m, so the merged hole is no clean oval: one end stands out where the heavier hole was, and its outline
@@ -1802,7 +1804,7 @@ needs `gridHorizonPace` above 0 and the shift `gridHorizonShift` above 0.
 | What | Keys |
 |---|---|
 | A grid of latitudes and longitudes on the event horizon, seen through the shadow (0 is off), and its cells from pole to pole | `gridHorizon`, `gridHorizonCells` |
-| Its turn, its lines and where crowded lines turn to haze: how much of the hole's own time passes in a second (0 holds it still), the width of its lines, the most light the haze gives | `gridHorizonPace`, `gridHorizonLine`, `gridHorizonHaze` |
+| Its turn, its lines and where crowded lines turn to haze: its turn as a multiple of the real one (0 holds it still), the width of its lines, the most light the haze gives | `gridHorizonPace`, `gridHorizonLine`, `gridHorizonHaze` |
 | The cell sizes on the screen at which its lines start to turn to haze and are wholly haze | `gridHorizonHazeFrom`, `gridHorizonHazeTo` |
 | Its cells round the equator (0 keeps them square), the shift its light takes from the horizon's turn, and its brightness on the second hole | `gridHorizonCellsAround`, `gridHorizonShift`, `gridHorizonCompanion` |
 
@@ -1814,9 +1816,12 @@ needs `gridHorizonPace` above 0 and the shift `gridHorizonShift` above 0.
   circling the hole sees it from all sides. It is seen from the lens's camera (`lensingRadius`,
   `lensingFromCamera`), with the lens off too. It is the nearest picture of the ergosphere the scene draws
   (section 4, Spin).
-- A spinning horizon turns, the way the particles are dragged, at the pace `gridHorizonPace` sets; light
-  from the far side left earlier, which twists the grid at any pace. Caption it as the horizon's own map,
-  since no light leaves a real horizon.
+- A spinning horizon turns, the way the particles are dragged, at `gridHorizonPace` times its real pace,
+  which runs by the hole's own time: the smaller the hole, the faster. At 1 a hole spinning 0.998 at the
+  default size turns its horizon 35° a 60 Hz frame, faster than the eye can follow its meridians; the
+  default 0.2 turns it 7°, a quarter of the default grid's 30° between them, and a slow spin readably too.
+  Light from the far side left earlier, which twists the grid at any pace. Caption it as the horizon's own
+  map, since no light leaves a real horizon.
 - `gridHorizonHazeFrom` and `gridHorizonHazeTo` raised dissolve more of the crowded rim into a glow; brought
   together, the turn is abrupt.
 - Trap: the haze lights the crowded cells, and in a shadow that a grid crowds (`gridHorizonCells` 12 at
@@ -2193,7 +2198,7 @@ every part a track, and a tested start for any of them.
 | The clock, and the star before it | `blast`, `star` |
 | The star: its glow at its brightest, its size and growth, how it brightens | `starPeakGlow`, `starRadiusStart`, `starRadiusGrowth`, `starChargeEase`, `colorFlash` |
 | The glare in the camera: its rise, peak and decline, its size, how far the exposure dips | `glareRise`, `glarePeak`, `glareDecay`, `glareRadius`, `exposureDip` |
-| The light front: the seconds light takes to cross the frame, its brightness and fade, its width, how much it needs dust to show | `lightCrossTime`, `lightReach`, `lightPower`, `lightPowerDecay`, `lightWidth`, `lightDustContrast`, `colorLight` |
+| The light front: how many times as long as light it takes (1 the real thing), where the blast's push is spent, its brightness and fade, its width, how much it needs dust to show | `lightCrossTime`, `lightReach`, `lightPower`, `lightPowerDecay`, `lightWidth`, `lightDustContrast`, `colorLight` |
 | The echo the light leaves on the dust | `echoPower`, `echoPowerDecay`, `echoDecay`, `echoFloor`, `echoHoldThin`, `echoHoldThick`, `echoSwell`, `echoSwellMin`, `echoReach`, `echoTintEase`, `colorDust` |
 | The dust: its size and coverage, what the matter front and the blast do to it | `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
 | The dust's clouds: the noise they are made of | `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize` |
@@ -2208,10 +2213,16 @@ every part a track, and a tested start for any of them.
   the fronts back in, and a hold key back to 0 ends the blast. In a script `blast` is also the word
   that writes that track, with the star before it. The film's own pace of time slows the field, never a clock:
   a slow-motion blast slows both.
-- `lightCrossTime` is the speed of light on screen. The matter front moves at `matterSpeed` of it and a
-  ringdown's gravitational wave at exactly it, so one key sets the pace of the whole explosion.
-  `lightReach` multiplies that speed: the matter front, the birth of the field and the wave quicken with
-  it, and the ringdown, which follows it, rings higher and shorter.
+- `lightCrossTime` paces the blast alone, as a multiple of the time light takes: at 1, the real thing, the
+  light front runs at the world's speed of light, the one the field, the stars and the waves keep time by
+  (1.2 short sides a second, the world's light that measure() gives in pixels); at 4 it takes four times
+  as long, a blast in slow motion. The matter front moves at `matterSpeed` of it, so one key sets the pace
+  of the whole explosion. `lightReach` sets no speed: it is where the matter's push is spent (its bending,
+  the shock on the dust, the flight's burst), a multiple of the distance to the farthest corner.
+- The front shows where it lights the dust, which the lens shows bent as it does the sky behind the hole:
+  near the hole the front is seen farther out than light has run, some 15% at 10 radii round a hole of 3%.
+  A film that sets it beside the sheet, whose lines and photons stand at the hole's depth, turns the lens
+  off (`lensingEnabled` false), and the front stands at 10 radii when the photons do.
 - The blast happens where the hole stands: `blackHoleX` and `blackHoleY` place it. `fieldAtHole` 1 has
   the field fly out of that place too, which a blast that bears the field wants.
 - A hole that forms is three tracks from 0 to 1: `blackHoleFormed` (the shadow, the horizon and
@@ -2243,7 +2254,8 @@ wobble and the wave it carries, `gravityWaveGain` above 0 for the wave in the sk
 
 - The clock is a track like the blast's (`ringing` from 0 to 12 over 12 seconds, linear); in a script the word
   `ringdown` writes it. The wave leaves the hole when the clock starts and crosses the frame at the
-  speed of light (`lightCrossTime`), so the clock runs for as long as the wave should be seen.
+  world's speed of light, 10 radii of the default hole in two thirds of a second, as a blast's light front
+  at `lightCrossTime` 1 does, so the clock runs for as long as the wave should be seen.
 - The pitch and length are multiples of what the struck hole itself does, so a bigger hole rings lower and
   longer by itself, and a spinning one in its own tones. Without spin the oval stands still and squashes one
   way and then the other. A spinning hole rings in five tones about its axis (`blackHoleSpin`, `spinTilt`,

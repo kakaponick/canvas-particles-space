@@ -3,7 +3,8 @@
 // stand_in.mjs). A horizon's ringing itself is ringing.mjs's.
 //
 // The pair's unit is the main hole's Schwarzschild radius and the speed of light, G m1 = 1/2: its gap in
-// them is `pair.gap` times SHADOW_RADII, and a second of the scene is `clock` of r_s / c.
+// them is `pair.gap` times SHADOW_RADII, and a second of the scene is `clock` of r_s / c: the world's light over
+// the main hole's r_s, which the scene hands stepPair (holeTime in units.ts, halved).
 import { frameOf } from './stand_in.mjs'
 
 // The main hole's shadow as a share of the screen's short side, the scene's default
@@ -58,10 +59,10 @@ export default function pair ({ law }, m) {
   // The pair after `seconds` of the scene in frames of `dt`; the step of no length before them sets the gap
   function flown (seconds, dt) {
     const pair = createPair()
-    stepPair(pair, SIZE, DISTANCE, 1, 0, SHADOW_SHARE, 0, 0, CLOSEST, 1)
+    stepPair(pair, SIZE, DISTANCE, 1, 0, clock, 0, 0, CLOSEST, 1)
     const from = pair.gap * SHADOW_RADII
     const frames = Math.round(seconds / dt)
-    for (let frame = 1; frame <= frames; frame++) stepPair(pair, SIZE, DISTANCE, 1, 0, SHADOW_SHARE, dt, frame * dt, CLOSEST, 1)
+    for (let frame = 1; frame <= frames; frame++) stepPair(pair, SIZE, DISTANCE, 1, 0, clock, dt, frame * dt, CLOSEST, 1)
     return { pair, from, to: pair.gap * SHADOW_RADII, time: frames * dt * clock }
   }
 
@@ -270,9 +271,9 @@ export default function pair ({ law }, m) {
 
   law('Once the two are one, nothing is left to precess: the plane and the spins stand where the merger left them', t => {
     const pair = createPair()
-    stepPair(pair, 1, 0, 1, 0, SHADOW_SHARE, 1 / 60, 0, CLOSEST, 0)
+    stepPair(pair, 1, 0, 1, 0, clock, 1 / 60, 0, CLOSEST, 0)
     t.is('how far the two have merged', pair.merged, 1)
-    precessPair(pair, 1, 0, 1, SHADOW_SHARE, 1 / 60, CLOSEST, 1, 0, 0, 1, 0.9, 0, 0, 0, 0.5, 0)
+    precessPair(pair, 1, 0, 1, clock, 1 / 60, CLOSEST, 1, 0, 0, 1, 0.9, 0, 0, 0, 0.5, 0)
     t.is('radians turned in a step after the merger', pair.precessed, 0)
   })
 

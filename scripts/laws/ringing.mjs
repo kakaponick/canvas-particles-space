@@ -250,7 +250,8 @@ export default function ringing ({ law }, m) {
   })
 
   law('A struck hole\'s oval reaches the composite pass as Wobble Size times its shape on the picture, the bell\'s without spin and its own tones with it', t => {
-    // The defaults: a hole 8% of the short side, a 1080p frame, Lone Ring Tilt 0
+    // The defaults: a hole 8% of the short side, a 1080p frame, Lone Ring Tilt 0, the world's light 1.2 short sides
+    // a second
     const at = 0.4
     const quiet = { fieldEnabled: false, threeD: false, ringing: at, ringdownAmplitude: 0.05 }
     // The pass reads the horizon's shape as harmonics of the angle round it, the mean, then h_1 to h_5 (re, im),
@@ -258,7 +259,7 @@ export default function ringing ({ law }, m) {
     // i xy) / 2, and no other harmonic
     const oval = ({ holeOval: h }) => ({ xx: h[0] + h[3], xy: -2 * h[4], yy: h[0] - h[3], rest: Math.max(...[1, 2, 5, 6, 7, 8, 9, 10].map(at => Math.abs(h[at]))) })
     const still = oval(frameOf(m, { ...quiet, blackHoleSpin: 0 }).composite)
-    const timing = getRingdownTiming(0.28, 5.1, 0.08 * 1080, 1080 * 1.15 * Math.hypot(16 / 9, 1) / 2 / 0.8, { frequency: 0, decay: 0 })
+    const timing = getRingdownTiming(0.28, 5.1, 0.08 * 1080, 1.2 * 1080, { frequency: 0, decay: 0 })
     const bell = 0.05 * Math.exp(-at / timing.decay) * Math.sin(2 * Math.PI * timing.frequency * at)
     t.within('without spin: the oval along the picture\'s right', still.xx, bell, 1e-6)
     t.near('across the two', still.xy, 0, 1e-9)

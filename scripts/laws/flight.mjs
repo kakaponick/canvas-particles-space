@@ -200,13 +200,12 @@ export default function flight ({ law }, m) {
     handed[STEP_SLOTS.speed] = to
     return kickers[how]({ sx, sy, from }, 'drift = vec4(sx, sy, 0.0, 0.0); flightPush(true, from);', ['drift.x', 'drift.y'], { u_step: handed, u_equator: equator })
   }
-  const { SHADOW_RADII } = m.units
   // The field's own lengths and light, from the step's numbers: a hole's radius and light's speed in scene
-  // units a frame (lightIn)
+  // units a frame, the world's where the hole pulls (lightIn)
   const fieldOf = numbers => {
     const at = name => numbers[STEP_SLOTS[name]]
     const perPixel = at('holeDepth') / at('focal')
-    return { radius: at('holeRadius') * perPixel, light: Math.sqrt(Math.max(2 * SHADOW_RADII * at('gravityStrength') * at('holeRadius'), 0)) * perPixel }
+    return { radius: at('holeRadius') * perPixel, light: at('light') * perPixel }
   }
   // The sheet's two numbers once the push the boost by rapidities gives a body moving so in the scene has
   // lost its part across the plane of `equator` (its two directions, then the way it faces): the law
@@ -277,13 +276,13 @@ export default function flight ({ law }, m) {
     // As the flightKick mirror holds a card: single floats keep the speeds to a few millionths of themselves
     const card = widestOnSheet('card', numbers, equator, light)
     t.below(`the widest gap from the law as a card rounds it, at ${card.where}`, card.widest, 0.00002)
-    // With no pull the field has no speed of light, and the push is Newton's change of the flight
+    // With no pull the field keeps the world's light, and the push is the one it takes with the pull
     const still = Float32Array.from(numbers)
     still[STEP_SLOTS.gravityStrength] = 0
-    const newton = kickOnSheet('exact', still, equator, [0.1, 0], FLIGHT, 3)
-    const newtonLaw = inPlane(still, equator, [0.1, 0], FLIGHT, 3)
-    t.near('with no pull, the first number after a step of Base Speed from 1.5 to 3, radii a frame', newton[0], newtonLaw[0], 1e-12)
-    t.near('and the second', newton[1], newtonLaw[1], 1e-12)
+    const pulled = kickOnSheet('exact', numbers, equator, [0.1, 0], FLIGHT, 3)
+    const unpulled = kickOnSheet('exact', still, equator, [0.1, 0], FLIGHT, 3)
+    t.near('with no pull, the first number after a step of Base Speed from 1.5 to 3, against the same with it, radii a frame', unpulled[0], pulled[0], 1e-12)
+    t.near('and the second', unpulled[1], pulled[1], 1e-12)
   })
 
   law('A hole with no spin lays its equator across the line of flight, and the push leaves matter on the sheet as it was', t => {
