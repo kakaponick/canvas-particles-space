@@ -1,7 +1,8 @@
 // Particles on Sheet: the matter that lives in the main hole's equator and is drawn on the sheet's
-// surface. Its well, its place on the sheet, its pull, the push a change of the flight gives it, its birth
-// and its loop, stepSheet, which field_step.ts joins, and the equator as it stands in the scene (u_equator),
-// which only it reads. The sheet itself is RIDE_GLSL of sheet_glsl.ts, which declares the sheet's
+// surface. Its well, its place on the sheet, its pull, its fall, its birth and its loop, stepSheet, which
+// field_step.ts joins, and the equator as it stands in the scene (u_equator), which only it reads; and the
+// push a change of the flight gives what keeps its speed (flightPush), in the sheet's plane and in space
+// alike, which main works out once for both loops. The sheet itself is RIDE_GLSL of sheet_glsl.ts, which declares the sheet's
 // uniforms and u_ride's; the step reads them by the names their rows give (SHEET_ROWS, RIDE_ROWS), and
 // fillRide packs u_ride by its row, which the flows' program is sent by too
 import { RIDE_ROWS } from './sheet_glsl'
@@ -82,13 +83,16 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     return pull;
   }
 
-  // A change of the flight from "from" to "to" (scene units a 60 Hz frame, as s_speed) is the acceleration
-  // of the frame the camera and the holes share, and its push on what moves at "speed" on the sheet (the
-  // hole's radii a 60 Hz frame along the equator's two directions) is the one flightKick gives a body moving
-  // so in the scene. Matter on the sheet takes the part of that push that lies in the sheet's plane: the
-  // push stands along the line of flight, the scene's z, so each of the plane's two directions takes the push
-  // times its own z, none while the equator faces the line of flight (a hole with no spin, or Swirl Follows
-  // Spin 0) and nearly all of it while the spin's axis lies across the line of sight.
+  // A change of the flight from "flown" to the step's own (scene units a 60 Hz frame, as s_speed) is the
+  // acceleration of the frame the camera and the holes share, and it pushes what keeps a speed of its own
+  // (flightKick): worked out here, the one place flightKick is written out, for both loops that keep one,
+  // which main calls it for before the loop runs (a card's compiler writes a function out again wherever it
+  // is called). Matter in space takes the push whole, into the speed its record keeps. Matter on the sheet
+  // (its speed in the hole's radii a 60 Hz frame along the equator's two directions) takes the part of the
+  // push flightKick gives a body moving so in the scene that lies in the sheet's plane: the push stands along
+  // the line of flight, the scene's z, so each of the plane's two directions takes the push times its own z,
+  // none while the equator faces the line of flight (a hole with no spin, or Swirl Follows Spin 0) and nearly
+  // all of it while the spin's axis lies across the line of sight.
   // The part across the plane is left out: a simplification, taken on 09.12.2026 by the operator's standing
   // word (CLAUDE.md, "Working here": a decision is taken as recommended). What it leaves out: nature tilts
   // each orbit out of the plane by that part over the orbit's speed and warps the disc, and with no spin it
@@ -97,14 +101,22 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // orbit's speed would scatter the disc. What nature's law would cost: a third coordinate and speed in the
   // sheet's record and places off the sheet's surface, which the sheet, a diagram of the equator alone, has
   // none for: tilted matter would leave the sheet for the space loop
-  vec2 sheetKick (vec2 speed, float from, float to) {
+  void flightPush (bool onSheet, float flown) {
     vec3 alongX = u_equator[0];
     vec3 alongY = u_equator[1];
     // A radius of the hole in scene units: its shadow's radius in CSS pixels at the hole's depth
     float radius = max(s_holeRadius * s_holeDepth / max(s_focal, 0.000001), 0.000001);
-    vec3 moving = alongX * speed.x + alongY * speed.y;
-    vec3 push = flightKick(moving, from / radius, to / radius, lightIn(1.0 / max(s_holeRadius, 0.000001))) - moving;
-    return speed + vec2(dot(push, alongX), dot(push, alongY));
+    // The speed in the scene, the flights and light's speed, on the sheet in the hole's radii
+    vec3 moving = onSheet ? alongX * drift.x + alongY * drift.y : drift.xyz;
+    float from = onSheet ? flown / radius : flown;
+    float to = onSheet ? s_speed / radius : s_speed;
+    vec3 kicked = flightKick(moving, from, to, lightIn(onSheet ? 1.0 / max(s_holeRadius, 0.000001) : s_holeDepth / s_focal));
+    if (onSheet) {
+      vec3 push = kicked - moving;
+      drift.xy += vec2(dot(push, alongX), dot(push, alongY));
+    } else {
+      drift.xyz = kicked;
+    }
   }
 
   // A particle born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc fed from
@@ -187,8 +199,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     return taken;
   }
 
-  // The loop on the sheet: the particle takes the push of a change of the flight in its plane (sheetKick),
-  // falls in the equator by the pull of the holes (sheetFall), loses angular momentum to Viscosity, is taken
+  // The loop on the sheet: the particle, pushed already by a change of the flight in its plane (flightPush,
+  // which main calls), falls in the equator by the pull of the holes (sheetFall), loses angular momentum to Viscosity, is taken
   // wherever a move reaches the well's bottom (or a second hole's throat) and made anew, and its stroke is
   // laid on the surface from where the sheet drew it to where it draws it now. What became of it and that
   // stroke it writes into "did"
@@ -198,13 +210,6 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     vec2 at = place.xy;
     vec2 was = at;
     vec2 speed = drift.xy;
-    // Pushed from the flight its record last flew at, as stepSpace pushes the rest: whether the flight changed
-    // is asked of the step's numbers first, the same for every particle, so a step with no change takes one
-    // branch
-    if (s_flightBefore != s_speed || s_newbornFlight != s_speed) {
-      float flown = float(gl_VertexID) < s_newbornFrom ? s_flightBefore : s_newbornFlight;
-      if (flown != s_speed) speed = sheetKick(speed, flown, s_speed);
-    }
     float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     vec2 second = u_sheetWell2_at * toRadii;
     float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2_depth > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;

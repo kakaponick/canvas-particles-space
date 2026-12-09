@@ -58,19 +58,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     float light = lightIn(worldPerPixel);
     // The flight is the motion of the camera's and the holes' frame through the matter, so a change of it
     // since the field's last step is that frame's acceleration: what keeps its speed feels it at once as the
-    // same push, the flight's matter, matter in orbit, a torn star's and what the magnetic field holds alike
-    // (flightKick), and at Inertia 0 the speed is the new flight's. What was made anew since that step was
-    // made at a flight of its own (s_newbornFlight), the frame's from then on. Whether the flight changed is
-    // asked of the step's numbers first, the same for every particle, so a step with no change takes one
-    // branch: asked of each particle's own flight, it took the step 3 to 4% longer (docs/frame_cost.md)
-    vec3 kept = flow;
-    if (inertial) {
-      kept = drift.xyz;
-      if (s_flightBefore != s_speed || s_newbornFlight != s_speed) {
-        float flown = float(gl_VertexID) < s_newbornFrom ? s_flightBefore : s_newbornFlight;
-        if (flown != s_speed) kept = flightKick(kept, flown, s_speed, light);
-      }
-    }
+    // same push, the flight's matter, matter in orbit, a torn star's and what the magnetic field holds alike,
+    // already in the speed its record keeps (flightPush, which main calls before the loop), and at Inertia 0
+    // the speed is the new flight's
+    vec3 kept = inertial ? drift.xyz : flow;
     // The spins' axes stand in the scene (its y runs down and its z away from the camera)
     vec3 spin = vec3(s_spinRight, -s_spinUp, -s_spinToward);
     vec3 secondSpin = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);

@@ -1093,3 +1093,77 @@ node scripts/step_pair.mjs same <master's text> --set '{"numParticles":24000}' -
 node scripts/measure.mjs <dist> --born --set '{"gravityFalloff":12,"numParticles":200000,"frameRateCap":60}' --settle 1 --frames 0 --from 2 --wait 60   # each row
 node scripts/measure.mjs <dist> --born --set '<a scene of the grid, "numParticles", "frameRateCap":60>' --settle 60 --frames 1800 --every 60 --from 2 --to 20000 --wait 40   # the grid, a build of each span in turn
 ```
+
+## Matter on the sheet keeps nature's speed, and the flight's push is worked out once (2026-12-09)
+
+Two changes to the step. The sheet's fall is a function of its own (`sheetFall`), a leapfrog with no hold on
+its speed, in pieces bounded in the particle's own time, `SHEET_STEPS` of them for each 60 Hz frame its step
+is long (144 at frameScale 6). And the flight's push is worked out once, in `main`, for both loops that keep
+a speed (`flightPush`), where 904c171 wrote `flightKick` in `stepSpace` and, through `sheetKick`, again in
+`stepSheet`. The card was the machine's integrated one (AMD Radeon, Chrome on ANGLE's D3D11), whose clock
+answers no query, beside a dozen other agents' builds and browsers: `step_pair.mjs same` timed each text by
+the page's clock on the records this build's step wrote, this build being the two changes together on the
+master each run was timed against.
+
+| The step, ms a step by the page's clock, median (least–most) | The other text | This build | This build of the other |
+|---|---|---|---|
+| 904c171's text, the defaults, 24 000 particles, 123 steps | 4.2 (2.9–133.7) | 4.2 (2.7–130.8) | 1.000 |
+| 904c171's text, Particles on Sheet 0.5, 24 000, 121 steps | 15.0 (4.2–49.7) | 15.4 (4.1–36.2) | 1.027 |
+| 904c171's text, Particles on Sheet 1, 24 000, 122 steps | 7.05 (2.9–29.7) | 7.3 (2.8–27.9) | 1.035 |
+| ba27e28's text, the defaults, 24 000, 123 steps | 5.1 (4.1–17.8) | 5.2 (4.2–23.6) | 1.020 |
+| ba27e28's text, Particles on Sheet 0.5, 24 000, 123 steps | 3.7 (2.5–24.9) | 3.5 (2.5–22.0) | 0.946 |
+| ba27e28's text, Particles on Sheet 1, 24 000, 122 steps | 22.3 (3.1–54.2) | 21.85 (3.1–273.7) | 0.980 |
+| The fall's text with the push in each loop, the defaults, 24 000, 126 steps | 4.5 (3.4–1463.6) | 4.25 (3.2–21.0) | 0.944 |
+| The same, Particles on Sheet 0.5, spin 0.9, Base Speed 3 from a third of the way, 120 steps | 5.7 (2.7–114.4) | 5.5 (2.8–76.4) | 0.965 |
+| The same, all born in orbit, Collisions 4, Base Speed 3 from a third of the way, 122 steps | 12.8 (2.3–38.8) | 12.15 (2.5–39.9) | 0.949 |
+| The same, Inertia 0.5, Base Speed 0 from a third of the way, 125 steps | 4.9 (2.1–70.9) | 5.0 (2.1–84.8) | 1.020 |
+| The same, Inertia 0, Base Speed 3 from a third of the way, 121 steps | 5.0 (2.5–12.7) | 4.3 (2.3–12.0) | 0.860 |
+
+- **The fall** writes master's bytes where no matter is on the sheet (67.9 M floats in 123 steps) and other
+  bytes where it is, as its law changed. With half and all of the field on the sheet its step took 1.027 and
+  1.035 of 904c171's, and 0.946 and 0.980 of ba27e28's: no cost one run tells from the next. A piece of the
+  fall does what master's did, a pull, the clocks at Far Clock above 0 and the horizon's tests, with one pull
+  more a frame for the closing half kick, and near the hole at Far Clock 1 it takes fewer pieces than
+  master's, whose bound was in the far camera's time.
+- **The push worked out in `main`** wrote the bytes of the push in each loop in all five scenes (69.6 M,
+  66.2 M, 67.3 M, 69.0 M and 66.8 M floats), four of which change the flight a third of the way through: the
+  sheet's push, matter in orbit's, and the field's at Inertia 0.5 and 0. It does at run time what the push in
+  each loop did, and read 0.860 to 1.020 of it: what one run moves a ratio by on this machine.
+- **The cold compile**, each text linked at the same moment as the text before 904c171 (d5833a0's), each in a
+  context of its own, so the GPU process compiled both under the same load, the one linked first taking turns
+  (a throwaway script; `step_pair.mjs compile` links one text after the other): the seconds of the text beside
+  the text before's, and their ratio, six rounds.
+
+| Round | Master (904c171) | Master, no push on the sheet | Master, `sheetKick` without `flightKick` | The fall, the push in each loop | This build |
+|---|---|---|---|---|---|
+| 1 | 14.93 / 13.29: 1.124 | 11.21 / 11.10: 1.010 | 14.00 / 12.97: 1.080 | 15.65 / 15.13: 1.035 | 18.28 / 18.04: 1.013 |
+| 2 | 15.70 / 14.85: 1.057 | 12.27 / 12.39: 0.990 | 14.59 / 14.08: 1.036 | 14.28 / 14.01: 1.019 | 12.52 / 12.45: 1.006 |
+| 3 | 11.66 / 10.58: 1.102 | 10.05 / 9.97: 1.007 | 11.67 / 10.72: 1.089 | 10.35 / 9.79: 1.057 | 11.65 / 11.43: 1.019 |
+| 4 | 12.75 / 11.61: 1.098 | 10.74 / 10.74: 1.000 | 11.09 / 9.74: 1.139 | 10.75 / 10.29: 1.045 | 9.33 / 9.14: 1.021 |
+| 5 | 9.73 / 8.67: 1.123 | 9.92 / 9.79: 1.013 | 9.68 / 8.85: 1.094 | 9.30 / 9.10: 1.023 | 9.08 / 9.03: 1.006 |
+| 6 | 9.69 / 7.79: 1.244 | 9.22 / 9.24: 0.998 | 10.33 / 9.10: 1.135 | 9.30 / 9.42: 0.988 | 8.88 / 8.73: 1.017 |
+| Median | 1.112 | 1.004 | 1.092 | 1.029 | 1.015 |
+
+- **What lengthened 904c171's compile** was the sheet's push in `stepSheet`, its test of the flight and
+  `sheetKick`: master's text with the call taken out compiles as the text before it, 0.990 to 1.013, and with
+  `flightKick` taken out of `sheetKick` alone still 1.036 to 1.139, so the second copy of `flightKick` was
+  some 2 points of master's 11. With the push worked out in `main` the step compiles in 1.006 to 1.021 of the
+  text before 904c171, 0.05 to 0.24 s longer in every round, against master's 1.057 to 1.244.
+- **On ba27e28**, after 101f718 changed the step's part of the jets, the sheet's push in its loop costs the
+  compile some 1%: six rounds each beside master's text with that push taken out, master's own took 1.004,
+  1.009, 1.013, 1.015, 1.022 and 1.023 of its time (median 1.014), this build's 0.991, 1.002, 1.005, 1.020,
+  1.021 and 1.022 (1.012); beside master's own, this build's took 1.001 to 1.017 (1.007). The push worked out
+  in `main` costs there what the push in its loop does.
+- **One text after the other** told them apart in no round. `step_pair.mjs compile --rounds 6`: the text
+  before 6.1, 7.7, 4.5, 7.0, 5.5 and 3.8 s (median 5.8), master's 8.9, 9.3, 7.9, 11.1, 4.0 and 4.0 (8.4),
+  without the sheet's push 7.5, 8.1, 10.4, 4.5, 4.0 and 4.0 (6.0), `sheetKick` without `flightKick` 8.1, 9.0,
+  9.9, 6.9, 5.1 and 4.6 (7.5). By the GPU process's own CPU time, five rounds in turn: the text before 6.67,
+  5.39, 9.05, 10.16 and 11.73 s, master's 9.27, 6.86, 11.06, 10.14 and 9.08, without the push 6.58, 5.84,
+  8.13, 10.42 and 11.78, without `flightKick` 7.47, 5.97, 8.92, 10.13 and 13.53. The machine's load moved
+  one text by a half between rounds, more than the texts differ.
+
+```
+node scripts/step_pair.mjs same <master's text, 904c171 and ba27e28> --set '{}' --set '{"gridRide":0.5}' --set '{"gridRide":1}'
+node scripts/step_pair.mjs same <the fall's text, the push in each loop> --set '{"numParticles":24000}' --set '{"numParticles":24000,"gridRide":0.5,"blackHoleSpin":0.9,"then":{"baseSpeed":3}}' --set '{"numParticles":24000,"fieldOrbit":1,"fieldCollisions":4,"then":{"baseSpeed":3}}' --set '{"numParticles":24000,"gravityInertia":0.5,"then":{"baseSpeed":0}}' --set '{"numParticles":24000,"gravityInertia":0,"then":{"baseSpeed":3}}'
+node scripts/step_pair.mjs compile <d5833a0's text> <904c171's> <904c171's, no push on the sheet> <904c171's, sheetKick without flightKick> --rounds 6
+```

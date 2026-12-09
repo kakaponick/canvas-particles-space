@@ -14,8 +14,9 @@
 //                    crosses a horizon), inertiaOver, flightKick (the push a change of the flight gives);
 //                    expanded
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
-//   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, the push a
-//                    change of the flight gives it in its plane (sheetKick), u_ride and u_equator
+//   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its fall (sheetFall),
+//                    its birth, u_ride and u_equator; flightPush, the push a change of the flight gives what
+//                    keeps its speed on the sheet and in space, which main works out once for both loops
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
 //   step_jet.ts      jetHolds, jetTexel and jetEnergy, the jets' field round the main hole (its table, jet_table.ts), u_jet
 //   step_birth.ts    rebirth, orbitBirth and burstBirth: a particle made anew, and the palette it is coloured from
@@ -179,6 +180,18 @@ ${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : '
       // What became of the particle and the stroke it is to draw, which its loop writes. The loop is handed
       // it to fill: one that returned it took the driver twice as long to compile (docs/frame_cost.md)
       Stepped did = stood();
+      // A change of the flight since the particle's last step pushes what keeps its speed: matter on the sheet,
+      // and in space the field at Inertia above 0 and all it holds in orbit (flightPush). From the flight its
+      // record last flew at: what was made anew since that step, at a flight of its own (s_newbornFlight).
+      // Whether the flight changed is asked of the step's numbers first, the same for every particle, so a step
+      // with no change takes one branch: asked of each particle's own flight, it took the step 3 to 4% longer
+      // (docs/frame_cost.md). Worked out here for both loops, so flightKick is written out once
+      bool toSheet = onSheet && sheetPlace;
+      bool toSpace = !onSheet && !sheetPlace && !shaped && !(place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit));
+      if (s_flightBefore != s_speed || s_newbornFlight != s_speed) {
+        float flown = float(gl_VertexID) < s_newbornFrom ? s_flightBefore : s_newbornFlight;
+        if (flown != s_speed && (toSheet || (toSpace && (s_inertial > 0.5 || place.w <= 0.0)))) flightPush(toSheet, flown);
+      }
       if (onSheet != sheetPlace) did.reborn = 1;
       else if (onSheet) stepSheet(did);
       else if (shaped) stepShape(mine, did);

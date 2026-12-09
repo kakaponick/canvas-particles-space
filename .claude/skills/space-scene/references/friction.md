@@ -460,6 +460,29 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `scripts/laws/ringing.mjs`, `scripts/ringdown/leaver.mjs`, the tables of
   centra.tecnico.ulisboa.pt/grit (`n1l2m*.dat`, `n1l2mm*.dat`).
 
+### Two texts of the step told apart by their cold compile, under a dozen agents' load (2026-12-09)
+- Wanted / got: what in 904c171's text lengthened the step's cold compile, from variants of it.
+  `step_pair.mjs compile --rounds 6`, one text after the other, moved the same text from 3.8 to 7.7 s and
+  master's from 4.0 to 11.1, and no variant differed from another in every round, as CLAUDE.md asks of a
+  difference; the GPU process's own CPU time for each compile moved as much.
+- Cause: the compile is a thread of the browser's GPU process, and the turn holds the graphics card, not the
+  processor: other agents' builds and tests take the cores between one text's compile and the next's.
+- Now: the two texts linked at the same moment, each in a context of its own, the one linked first taking
+  turns, and polled together: the ratio of their seconds held within a few points while the seconds moved
+  from 8 to 18 (master over the text before it 1.057 to 1.244 in six rounds, a variant equal to it 0.990 to
+  1.013). Still missing: that as a mode of `step_pair.mjs compile`; a throwaway script did it here.
+- Where: `scripts/step_pair.mjs` (`compile`); `docs/frame_cost.md`, "Matter on the sheet keeps nature's
+  speed, and the flight's push is worked out once".
+
+### A step timed against master's took the build made while it waited (2026-12-09)
+- Wanted / got: the fall's build timed against master's text (`step_pair.mjs same`); the run waited 48
+  minutes for the turn, the next change was built into `dist/` meanwhile, and the run timed that build.
+- Cause: `same` serves `dist/` from the disk once it has the turn, and prints nothing of which build it
+  loaded.
+- Now: no `pnpm build` in a checkout while its `same` waits; or a copy of `dist/` handed by `--dist`. Still
+  missing: `same` printing the build it timed (its script's hash, or `dist/`'s time).
+- Where: `serve` in `scripts/step_pair.mjs`.
+
 ### A particle the bottom took, read as one flung out (2026-12-09)
 - Wanted / got: master's fall on the card read off `lab.mjs step --sheet --records ... --every 1`; the
   record after the bottom took it stood 6 r_s out at a speed its energy did not allow, which went into a
@@ -486,7 +509,8 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ### A law of a loop of the step, read in Node (2026-12-09)
 - Wanted / got: a law of `pnpm test` that runs the sheet's loop frame after frame, as `flight.mjs` runs
-  `sheetKick`; the reader stops at `stepSheet`, which takes the `Stepped` struct, and the reader reads none.
+  the sheet's push; the reader stops at `stepSheet`, which takes the `Stepped` struct, and the reader reads
+  none.
 - Now: the loop's motion is a function of plain values the loop calls once (`sheetFall` in
   `step_sheet.ts`: a place, a speed, which took it), which `cutFunction` cuts out and `readGlsl` runs in
   doubles and as a card rounds it, 2 000 frames in under a second (`scripts/laws/sheet_matter.mjs`).

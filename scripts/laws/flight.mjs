@@ -6,10 +6,11 @@
 // the mirror flightKick holds together; here its twin is held against the boost written with rapidities,
 // and the main thread against what it hands the card: the flight the field last flew at, beside the step's
 // own, so the step pushes every particle in the frame the flight changes in. Matter on the sheet takes the
-// part of the push in the sheet's plane (sheetKick, step_sheet.ts), which lives on the card alone: it is cut
-// out of the step's text by name (cut.mjs) and worked out in Node (glsl_run.mjs), in doubles and as a card
-// rounds, on the numbers and the equator the scene hands the step. What the step then does with it needs the
-// card: `node scripts/lab.mjs step --before <flight> --records ...` reads it back (docs/scene.md).
+// part of the push in the sheet's plane (flightPush, step_sheet.ts, which pushes the field in space too),
+// which lives on the card alone: it is cut out of the step's text by name (cut.mjs) and worked out in Node
+// (glsl_run.mjs), in doubles and as a card rounds, on the numbers and the equator the scene hands the step.
+// What the step then does with it needs the card: `node scripts/lab.mjs step --before <flight> --records ...`
+// reads it back (docs/scene.md).
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
@@ -189,14 +190,16 @@ export default function flight ({ law }, m) {
     t.is('and its first step pushes it by nothing', made.before === made.speed && made.newbornFrom >= PARTICLES, true)
   })
 
-  // Matter on the sheet: sheetKick of the step's own text, in doubles and as a card rounds it, handed the
-  // step's numbers and the equator as the renderer sends them. A record on the sheet keeps its speed in the
-  // hole's radii a 60 Hz frame, along the equator's two directions
-  const kickText = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'sheetKick').text
+  // Matter on the sheet: flightPush of the step's own text for a record on the sheet, in doubles and as a card
+  // rounds it, handed the step's numbers with its flight `to` and the equator as the renderer sends them. A
+  // record on the sheet keeps its speed in the hole's radii a 60 Hz frame, along the equator's two directions
+  const kickText = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'flightPush').text
   const kickers = { exact: readGlsl(kickText), card: readGlsl(kickText, CARD) }
-  const kickOnSheet = (how, numbers, equator, [sx, sy], from, to) => kickers[how](
-    { sx, sy, from, to }, 'vec2 kicked = sheetKick(vec2(sx, sy), from, to);', ['kicked.x', 'kicked.y'], { u_step: numbers, u_equator: equator }
-  )
+  const kickOnSheet = (how, numbers, equator, [sx, sy], from, to) => {
+    const handed = Float64Array.from(numbers)
+    handed[STEP_SLOTS.speed] = to
+    return kickers[how]({ sx, sy, from }, 'drift = vec4(sx, sy, 0.0, 0.0); flightPush(true, from);', ['drift.x', 'drift.y'], { u_step: handed, u_equator: equator })
+  }
   const { SHADOW_RADII } = m.units
   // The field's own lengths and light, from the step's numbers: a hole's radius and light's speed in scene
   // units a frame (lightIn)
@@ -231,7 +234,7 @@ export default function flight ({ law }, m) {
     scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
     return stepsIn(calls).at(-1)
   }
-  // The widest gap of sheetKick from the law over SHEET_SPEEDS and FLIGHTS, against the larger of the speed
+  // The widest gap of flightPush from the law over SHEET_SPEEDS and FLIGHTS, against the larger of the speed
   // and light's, and where
   const widestOnSheet = (how, numbers, equator, light) => {
     let widest = 0
