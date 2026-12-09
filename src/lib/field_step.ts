@@ -26,6 +26,8 @@
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit)
 // Light
 //   step_light.ts    dopplerShift, climbed, discHeat and heated, stretched
+//   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
+//                    blocks of stepSpace's text joined into step_space.ts's text where they stand
 // Picture
 //   step_stroke.ts   seenStroke, the camera's view of a move, and stroke: width, opacity, the sheet, the layer
 //   step_ring.ts     the pass that adds what a capture leaves to the photon rings' light

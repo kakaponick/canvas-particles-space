@@ -18,7 +18,7 @@ A law written here takes that shape, a list only where it has something to hold,
 
 `src/lib/field_step.ts` is the step's door: it joins the shader from a module to each thought (`src/lib/step_*.ts`) and its header maps every function named in this file to its part.
 
-- What a body's pull, clock and turn of space follow is in `step_laws.ts`, and round a spinning hole in `step_kerr.ts` too; the loops in `step_space.ts`, `step_sheet.ts` and `step_shape.ts`; the gas in `step_gas.ts`, the jets' field in `step_jet.ts` (its table in `jet_table.ts`), a birth in `step_birth.ts`; light in `step_light.ts`; the stroke in `step_stroke.ts`.
+- What a body's pull, clock and turn of space follow is in `step_laws.ts`, and round a spinning hole in `step_kerr.ts` too; the loops in `step_space.ts`, `step_sheet.ts` and `step_shape.ts`, the space loop's light in `step_space_light.ts`, joined into its text where it stands; the gas in `step_gas.ts`, the jets' field in `step_jet.ts` (its table in `jet_table.ts`), a birth in `step_birth.ts`; light in `step_light.ts`; the stroke in `step_stroke.ts`.
 - A loop changes the particle's record and writes the rest into the `Stepped` `main` hands it (`step_record.ts`: what became of the particle and the stroke it is to draw), which `main` hands on to `rebirth` or to `stroke`.
 
 Reads:

@@ -41,7 +41,7 @@ const LAWS = {
   ],
   'the step: its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, the jets\' field and its table, its light': [
     'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_kerr.ts', 'step_space.ts', 'step_sheet.ts',
-    'step_gas.ts', 'step_jet.ts', 'jet_table.ts', 'step_birth.ts', 'step_light.ts', 'step_ring.ts'
+    'step_gas.ts', 'step_jet.ts', 'jet_table.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
   ],
   'the picture of matter: a particle\'s stroke, the lines': ['step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: the lens, the disc, the ring, a black body': [
