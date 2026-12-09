@@ -6,6 +6,42 @@
 // them is `pair.gap` times SHADOW_RADII, and a second of the scene is `clock` of r_s / c.
 import { frameOf } from './stand_in.mjs'
 
+// The main hole's shadow as a share of the screen's short side, the scene's default
+const SHADOW_SHARE = 0.08
+
+// Two equal holes that are one from the first step (Distance 0), seen straight on with 3D off and nothing else
+// on: the plane they circled faces the camera, its two directions the picture's right and down, and the
+// sheet is laid so its equator can be read. Their spins of 0.8 lie along the way they turned (Spin Tilt 180:
+// the scene's z runs away from the camera, the way a pair turning clockwise to the eye turns about) or in
+// the plane they circled, both the same way
+export const MERGED = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 1, companionDistance: 0, gridSheet: 1 }
+export const ALONG = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 180, companionOwnSpin: 0.8, companionSpinTilt: 180 }
+export const ACROSS = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 90, spinAxis: 0, companionOwnSpin: 0.8, companionSpinTilt: 90, companionSpinAxis: 0 }
+// The spins as the scene lays them (its y runs down, its z away from the camera) and the way the pair turned
+export const SPINS = { along: [0, 0, 0.8], across: [0, -0.8, 0] }
+
+/**
+ * The hole two equal holes of the same `spins` leave, as a law builds it from what the scene was given:
+ * SEOBNRv5HM's fits for their spins along the orbit's axis (the scene's z), carried about the spin they leave,
+ * from the line they met on at the angle `met` of the picture, taken from the lighter hole to the heavier (the
+ * main one, which is no lighter: the line runs back from the second). `m` is the laws' bundle
+ */
+export function leftRing (m, spins, met) {
+  const left = m.companion.createPair()
+  m.companion.mergeSpins(left, 1, 1, ...spins, ...spins, 0, 0, 1)
+  const chi = spins[2]
+  const fits = m.merger_fits.createMergerFits()
+  m.merger_fits.fitMerger(1, chi, chi, fits)
+  const ring = m.merger_ring.createMergerRing()
+  m.merger_ring.buildMergerRing(ring, fits, left.spin, left.spinX, left.spinY, left.spinZ, 0, 0, 1, -Math.cos(met), -Math.sin(met), 0)
+  return { left, ring, chi }
+}
+
+// An M of the pair in seconds of the scene: the hole drawn once they are one holds both masses (its growth
+// 1 + size), its shadow SHADOW_SHARE of a 1080p frame's short side twice over, 2 SHADOW_RADII M across, and
+// light crosses LIGHT_SPEED short sides a second at Orbit Speed 1
+export const mergedUnit = m => 2 * SHADOW_SHARE * 1080 / (2 * m.units.SHADOW_RADII * m.units.LIGHT_SPEED * 1080)
+
 export default function pair ({ law }, m) {
   const { createPair, mergeSpins, precessPair, stepPair } = m.companion
   const { SHADOW_RADII, LIGHT_SPEED } = m.units
@@ -14,7 +50,6 @@ export default function pair ({ law }, m) {
   // scene's defaults but for the mass, which is none there. Inspiral 1 is nature's
   const SIZE = 0.5
   const DISTANCE = 8
-  const SHADOW_SHARE = 0.08
   const CLOSEST = 0.6
   const clock = LIGHT_SPEED * SHADOW_RADII / SHADOW_SHARE
   // Peters' law in these units: d(a^4) / dt = -(256 / 5) G^3 m1 m2 (m1 + m2) / c^5 = -6.4 size (1 + size)
@@ -168,40 +203,9 @@ export default function pair ({ law }, m) {
     }
   })
 
-  // Two equal holes that are one from the first step (Distance 0), seen straight on with 3D off and nothing else
-  // on: the plane they circled faces the camera, its two directions the picture's right and down, and the
-  // sheet is laid so its equator can be read. Their spins of 0.8 lie along the way they turned (Spin Tilt 180:
-  // the scene's z runs away from the camera, the way a pair turning clockwise to the eye turns about) or in
-  // the plane they circled, both the same way
-  const MERGED = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 1, companionDistance: 0, gridSheet: 1 }
-  const ALONG = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 180, companionOwnSpin: 0.8, companionSpinTilt: 180 }
-  const ACROSS = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 90, spinAxis: 0, companionOwnSpin: 0.8, companionSpinTilt: 90, companionSpinAxis: 0 }
-  // The spins as the scene lays them (its y runs down, its z away from the camera) and the way the pair turned
-  const SPINS = { along: [0, 0, 0.8], across: [0, -0.8, 0] }
-  // Frames of a sixtieth after the merger at which the hole is read, and what it is read against
+  // Frames of a sixtieth after the merger at which the hole is read, and an M of the pair in seconds
   const AFTER = 30
-  const leftBy = spins => {
-    const left = createPair()
-    mergeSpins(left, 1, 1, ...spins, ...spins, 0, 0, 1)
-    return left
-  }
-  // The hole two equal holes leave as the law builds it from what the scene was given: SEOBNRv5HM's fits for
-  // their spins along the orbit's axis (the scene's z), carried about the spin they leave, from the line they
-  // met on at the angle `met` of the picture, taken from the lighter hole to the heavier (the main one, which
-  // is no lighter: the line runs back from the second)
-  function leftRing (spins, met) {
-    const left = leftBy(spins)
-    const chi = spins[2]
-    const fits = m.merger_fits.createMergerFits()
-    m.merger_fits.fitMerger(1, chi, chi, fits)
-    const ring = m.merger_ring.createMergerRing()
-    m.merger_ring.buildMergerRing(ring, fits, left.spin, left.spinX, left.spinY, left.spinZ, 0, 0, 1, -Math.cos(met), -Math.sin(met), 0)
-    return { left, ring, chi }
-  }
-  // An M of the pair in seconds of the scene: the hole drawn once they are one holds both masses (its growth
-  // 1 + size), its shadow SHADOW_SHARE of a 1080p frame's short side twice over, 2 SHADOW_RADII M across, and
-  // light crosses LIGHT_SPEED short sides a second at Pair Speed 1
-  const MERGED_UNIT = 2 * SHADOW_SHARE * 1080 / (2 * SHADOW_RADII * LIGHT_SPEED * 1080)
+  const MERGED_UNIT = mergedUnit(m)
 
   law('The hole two leave reaches the composite pass as SEOBNRv5HM rings about its own spin, Merger Oval of Wobble Size times its peak against two equal holes\' without spin. Equal holes leave no shape of odd l, so its outline on the picture of their plane has no harmonic of odd order however its spin leans; with their spins along the way they turned it has no mean either, and with them in the plane they circled its spin leans 30 degrees from their axis and the mean it starts without grows as its modes about that spin part', t => {
     const { mergerShape } = m.merger_ring
@@ -213,7 +217,7 @@ export default function pair ({ law }, m) {
     for (const [way, settings] of [['along', ALONG], ['across', ACROSS]]) {
       const met = frameOf(m, settings, { frames: 1 }).composite
       const after = frameOf(m, settings, { frames: 1 + AFTER }).composite
-      const { left, ring, chi } = leftRing(SPINS[way], met.pairPhase)
+      const { left, ring, chi } = leftRing(m, SPINS[way], met.pairPhase)
       const lean = Math.acos(left.spinZ) * 180 / Math.PI
       const most = defaults.ringdownAmplitude * defaults.companionOval * peakStrain(1, chi, chi) / peakStrain(1, 0, 0)
       t.within(`spins ${way}: an M of the pair in seconds, as the composite steps through the table`, after.mergerStep / ring.step, MERGED_UNIT, 1e-12)
@@ -241,54 +245,6 @@ export default function pair ({ law }, m) {
         t.below('spins across, as they meet: its mean, a share of Merger Oval\'s', Math.abs(shapes[0][0]) / most, 1e-9)
         t.above(`spins across, ${time} s on: its mean, a share of Merger Oval's`, Math.abs(shapes[1][0]) / most, 1e-3)
       }
-    }
-  })
-
-  law('The wave of the hole two leave reaches the shaders as its table, its samples timed in the pair\'s M from 12 M before the peak: the sky\'s rows read along the picture\'s right and down turned back an eighth of a turn about the plane they circled, over every sample the frame\'s sky can read, as the camera sways in 3D too, and the sheet\'s along its equator, whole', t => {
-    const { planeRows, MERGER_ROWS, MERGER_SAMPLES, MERGER_SKY_ROW, MERGER_SHEET_ROW } = m.merger_ring
-    // The picture's right and down turned by -45 degrees about the facing of the plane they circled, the
-    // scene's z at Orbit Tilt 0: the shape so turned an eighth of a turn from its first direction to its second
-    const back = ([x, y, z]) => [x * Math.SQRT1_2 + y * Math.SQRT1_2, y * Math.SQRT1_2 - x * Math.SQRT1_2, z]
-    const SWAYING = { ...ALONG, threeD: true, cameraFloat: 0.3 }
-    for (const [name, way, settings, frames] of [
-      ['spins along', 'along', ALONG, 4], ['spins across', 'across', ACROSS, 4], ['spins along, 2 s on', 'along', ALONG, 121],
-      ['spins along, in 3D as the camera sways, 2 s on', 'along', SWAYING, 121]
-    ]) {
-      const met = frameOf(m, settings, { frames: 1 }).composite.pairPhase
-      const frame = frameOf(m, settings, { frames })
-      const seen = frame.composite
-      const { ring } = leftRing(SPINS[way], met)
-      t.is(`${name}: the pass reads the table while the wave is out`, seen.mergerOn, 1)
-      if (!settings.threeD) {
-        t.within('the second of its first sample, from the moment they met', seen.mergerStart, ring.start * MERGED_UNIT, 1e-12)
-        t.within('the seconds from one sample to the next', seen.mergerStep, ring.step * MERGED_UNIT, 1e-12)
-      }
-      // The samples the sky can read: the wave leaves the hole's place at the frame's time and reaches the
-      // far corner's point as long after as light takes to cross to it, no lens reading it from farther here;
-      // the cubic joins the sample before and the two after
-      t.is('no lens reads the wave from farther', seen.waveLensMain + seen.waveLensCompanion, 0)
-      const across = Math.hypot(Math.max(seen.gravityWaveX, 1920 - seen.gravityWaveX), Math.max(seen.gravityWaveY, 1080 - seen.gravityWaveY)) / seen.waveScale
-      const sample = time => (time - seen.mergerStart) / seen.mergerStep
-      const first = Math.max(Math.floor(sample(seen.gravityWaveTime - across / seen.gravityWaveSpeed)) - 1, 0)
-      const last = Math.min(Math.floor(sample(seen.gravityWaveTime)) + 2, MERGER_SAMPLES - 1)
-      const turn = seen.turn
-      const table = new Float32Array(MERGER_ROWS * MERGER_SAMPLES * 4)
-      planeRows(ring, ...back([turn[0], turn[1], turn[2]]), ...back([turn[3], turn[4], turn[5]]), table, MERGER_SKY_ROW)
-      const equator = frame.grid.equator
-      planeRows(ring, equator[0], equator[1], equator[2], equator[3], equator[4], equator[5], table, MERGER_SHEET_ROW)
-      let largest = 0
-      let off = 0
-      for (let row = 0; row < MERGER_ROWS; row++) {
-        for (let at = 0; at < MERGER_SAMPLES; at++) {
-          if (row - MERGER_SKY_ROW < 3 && row >= MERGER_SKY_ROW && (at < first || at > last)) continue
-          for (let part = 0; part < 4; part++) {
-            const index = (row * MERGER_SAMPLES + at) * 4 + part
-            largest = Math.max(largest, Math.abs(table[index]))
-            off = Math.max(off, Math.abs(seen.mergerTable[index] - table[index]))
-          }
-        }
-      }
-      t.below(`${name}: the table against the model's rows along those directions, the sky's samples ${first} to ${last} and the sheet's whole, a share of its largest`, off / largest, 1e-6)
     }
   })
 
