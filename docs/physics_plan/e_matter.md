@@ -73,8 +73,8 @@ Sources: bodies 2.2, 2.9, 2.10.
   source go along. Laws of `scripts/laws/pair.mjs` hold it to the paper's Table VII (4 915 km/s at spin 1 and
   51 degrees), Gonzalez et al.'s 175 km/s without spin, and through `advance` to the fit's velocity. Where in
   the orbit's plane the kick's first part points, and the superkick's phase phi_1 against the line, the fit
-  leaves open: both are taken from the line at the peak, with no yes (`kickPair`'s comment says what
-  NRSur7dq4Remnant would give).
+  leaves open: both are taken from the line at the peak, by the yes of 10.12.2026 under the operator's
+  standing word, over `kickPair`; E15 brings NRSur7dq4Remnant's whole vector where it holds.
 - **Now.** The chirp is held at Orbit Floor, a share of the gap at which the shadows touch (0.6 by default),
   and since E12 the ringing starts at SEOBNRv5HM's (2,2) frequency at its peak, so the jump between the two is
   how far 2 Omega at the floor stands from |omega_22| at the peak: 0.99 for equal holes without spin at the
@@ -294,3 +294,32 @@ Sources: F2's finding of 09.12.2026 (`LEAST_CAPTURE` in `units.ts`, with no yes 
 - **Done when.** A law holds the capture radius against the shift's closed form at spins 0, 0.9 and
   0.998: a body lit white is below one level of the frame when it is taken. The step's time and its
   `rushed` share near the horizon, against master, are in the commit.
+
+### E15. The kick's whole vector where numerical relativity holds it
+
+Sources: E8's kick (`kickPair` in `companion.ts`) and the yes of 10.12.2026 over it.
+
+- **Now.** The kick is Lousto, Zlochower, Dotti and Volonteri's fit (2012), which gives its size and the
+  angles of its parts against one another but not where in the orbit's plane its first part points, nor the
+  superkick's phase phi_1 against the line the holes fall along: both are taken from the line at the peak, by
+  the operator's standing word (10.12.2026). Every merger with spin in the orbit's plane can be kicked along
+  its axis by any share of its largest, either way, and every kick's part in the plane can point any way.
+- **Law.** NRSur7dq4Remnant (Varma et al. 2019, arXiv:1905.09300, surfinBH): the remnant's mass, spin and
+  kick as vectors, each a Gaussian process regression fit over 1 528 precessing runs of numerical relativity,
+  trained to q = 4 and spins of 0.8 (it extrapolates to q = 6 and spins of 1), the spins taken in the
+  coorbital frame 100 M before the peak.
+- **Target.** Within its range the kick is that surrogate's vector, turned from its coorbital frame at
+  -100 M into the scene's, the spins at the merger standing for those at -100 M (precession stops at the
+  merger, `precessPair`); beyond it the fit stays, blended over the extrapolated band, q 4 to 6, so no
+  knob's move makes the kick jump. The fits' numbers are read out of `remnant_fits/fit_7dq4.h5` (131.6 MB,
+  zenodo.org/records/3455886, under the gigabyte a fetch needs the operator's yes for) by a script of
+  `scripts/`, into a table the page hands the scene as it hands a planet's map (the scene reads no network):
+  for each of the seven scalar fits (the mass, the spin's three parts, the kick's three) the training inputs
+  and the regression's weights, some 1 528 x 8 numbers, 0.7 MB as doubles, a third of that as a chunk of
+  floats fetched in idle time. Estimated, not measured: a kernel over 1 528 points in 7 dimensions for each of
+  the seven fits, some 270 000 operations, 0.3 to 1 ms of the main thread once a merger, beside the 2.8 ms
+  building the ringing already takes then; nothing a frame. The mass and spin fits could then replace
+  `finalMass` and `mergeSpins` in the same range, which E12's ringing reads: that is its own question.
+- **Done when.** A law of A2 holds the scene's kick to surfinBH's own evaluation at a dozen points of the
+  range (written once into a file of checks, as `v5_checks.json` holds pyseobnr's), within the fit's error
+  estimate, and the blend with the fit past q 4 moves the kick by no more than the two disagree at q 4.

@@ -240,13 +240,17 @@ const KICK_VC = 1506.52
  * of the in-plane spins the superkick goes as measured from it. The fit holds for any mass ratio, the kick
  * going as the square of the symmetric mass ratio, so a light hole falling in kicks the big one by nothing.
  *
- * Where the fit leaves nature open, with no yes: it gives the kick's size and the angles of its parts against
- * one another, not where in the orbit's plane its first part points, nor the phase phi_1 of the superkick
- * against the line the holes fall along at the merger, which the paper fits family by family (58 to 342
- * degrees, its Table IV) and takes as random. Here both are the line at the peak: e1 along it and phi_1 0.
- * The kick's direction in the plane and the superkick's share of its largest can be wrong by any angle; its
- * size over all phases is the fit's. NRSur7dq4Remnant (Varma et al. 2019) gives the whole vector, to q = 4
- * and spins of 0.8 (6 and 1 extrapolated), from a table of numerical relativity's runs.
+ * Simplified, by the yes of 10.12.2026, taken as recommended under the operator's standing word (09.12.2026).
+ * What it leaves out: the fit gives the kick's size and the angles of its parts against one another, not where
+ * in the orbit's plane its first part points, nor the phase phi_1 of the superkick against the line the holes
+ * fall along at the merger, which the paper fits family by family (58 to 342 degrees, its Table IV) and takes
+ * as random; here both are the line at the peak, e1 along it and phi_1 0. Where it stops holding: every
+ * merger with spin in the orbit's plane, whose kick along the axis can be any share of its largest, up to
+ * 4 915 km/s, either way, and the direction in the plane of every kick (its size over all phases is the
+ * fit's). What nature's would cost: NRSur7dq4Remnant (Varma et al. 2019) gives the whole vector to q = 4 and
+ * spins of 0.8 (6 and 1 extrapolated), seven Gaussian process fits over 1 528 runs of numerical relativity,
+ * read out of a 131.6 MB file into some 0.7 MB the page hands the scene, and some 0.3 to 1 ms of the main
+ * thread once a merger, estimated; the fit beyond. E15 of docs/physics_plan.md.
  */
 export function kickPair (
   pair: Pair, size: number, mainX: number, mainY: number, mainZ: number, secondX: number, secondY: number, secondZ: number,

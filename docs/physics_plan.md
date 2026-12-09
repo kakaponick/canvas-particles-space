@@ -203,6 +203,10 @@ its date, by whoever receives it.
   the default hole: nature's, in place of a distance solved to keep the shadow at Size, which would give the
   lens an r_s of its own. The second hole's ring keeps the far field's law through the main hole's traced
   ring; what it is near a hole stays B1's.
+- 10.12.2026, taken as recommended under the operator's standing word: the merger's kick (E8) takes its direction
+  in the orbit's plane and the superkick's phase from the line at the peak, which Lousto, Zlochower, Dotti and
+  Volonteri's fit leaves open. Its yes, with its three facts, stands over `kickPair`; E15 brings
+  NRSur7dq4Remnant's whole vector where it holds.
 
 ## Order
 
@@ -245,6 +249,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E13g | Expansion: a past of its own | E13f | `particle_simulation.ts` |
 | E13h | Orbital Force's past, by measurement | E13g | `particle_simulation.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
+| E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |
