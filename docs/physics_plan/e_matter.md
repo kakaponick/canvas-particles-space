@@ -152,3 +152,25 @@ Sources: rule B of the jets' field (09.12.2026), whose yes stands over the test 
   carried some 220 GB already and slowed from 14 to 1.7 MB/s: nothing is fetched before that word.
 - **Done when.** `public/jets/` holds ten tables; `scripts/laws/jets.mjs` holds each against its first
   snapshot, the full energy and where it holds the gas among them; the yes over `jetHolds` is gone.
+
+### E12. The merger rings in its overtones too
+
+Sources: numerical-relativity fits of a merger's ringdown, overtones from the strain's peak (Giesler et
+al. 2019; Cheung et al. 2023; London, Shoemaker and Healy 2014: read each fit in its paper before using
+it); the ringing of 09.12.2026 (`ring_modes.ts`, `mergeSpins` in `companion.ts`).
+
+- **Now.** The hole two leave rings in its fundamental l = 2 mode alone, m = 2 or -2 about its spin, at
+  the tone Leaver's method gives for the spin Hofmann, Barausse and Rezzolla give it. Near the strain's
+  peak the overtones carry much of a merger's ringing: round a hole without spin n = 1 of l = m = 2 fades
+  by e in 3.65 M and n = 2 in 2.09 M, against the fundamental's 11.24 M. A lone struck hole keeps its
+  fundamental by a yes of 09.12.2026 (the scene has no model of a strike to weigh them; its three facts
+  are over `strikeRing`); a merger has such a model, numerical relativity's.
+- **Law.** Each overtone's amplitude and phase against the fundamental's at the peak, as functions of the
+  mass ratio and the spins, from the fits, and its tone from Leaver's method.
+- **Target.** The overtones' tones, n = 1 and 2 of l = m = 2 by spin, solved by `scripts/ringdown/leaver.mjs`
+  into the table beside the fundamentals; the merger's oval and its wave rung by the fundamental and the
+  overtones with the fits' amplitudes from the moment the two become one, as terms of the kind a struck hole
+  rings in.
+- **Done when.** A law of A2: the overtones' tones are Berti, Cardoso and Starinets' (n2l2m2.dat,
+  n3l2m2.dat) to 1e-7 where their tables hold; the merger's oval at the merger and one fade time of n = 1
+  later is the fits' sum within 2% for two equal holes without spin.

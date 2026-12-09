@@ -155,6 +155,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E9 | Expansion's redshift follows from Expansion | D1 | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E11 | The jets' tables in full | the operator's word on the link | `scripts/jet_table/kharma.py`, `build.py`, `public/jets/`, `step_jet.ts` |
+| E12 | The merger rings in its overtones too | | `companion.ts`, `ring_modes.ts`, `scripts/ringdown/` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F2 | Light that adds: a lab film of both laws first | the operator's choice on the film, to land | `particle_renderer.ts`, the stroke shaders |
@@ -164,6 +165,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F6 | A wave moves the picture across its path | D1 | `composite_waves.ts`, `sheet_glsl.ts`, `space_grid.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | A2, B6, E5 | `disc_glsl.ts`, `disc_trace.ts` |
 | F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
+| F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

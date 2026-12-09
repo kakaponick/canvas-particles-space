@@ -13,7 +13,8 @@ import { blackBodyLight } from './black_body'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, sampleBlast } from './blast'
-import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, ringdownWobble, type RingdownTiming } from './ringdown'
+import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
+import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, ringWaveForms, shapeForm, strikeRing } from './ring_modes'
 import { createTitleLife, sampleTitle } from './title_life'
 import type { SimulationSettings } from './simulation_presets'
 import { stepSpring, type Spring2D } from './black_hole_motion'
@@ -31,9 +32,9 @@ import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, kickOrbiters, stepOrbiters } from './orbiters'
-import { createPair, precessPair, precessed, stepPair } from './companion'
+import { createPair, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { CLOSEST_CAMERA, cameraFor, einsteinRatioAt, einsteinRing, shadowAngle } from './lens_trace'
-import { CRITICAL_IMPACT, LEAST_CAPTURE, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII } from './units'
+import { CRITICAL_IMPACT, LEAST_CAPTURE, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN } from './units'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
@@ -73,7 +74,7 @@ const DEGREE = Math.PI / 180
 // The screen's numbers are light's to the power 1 / 2.2: what a colour worked out as light is brought to
 const SCREEN_ROOT = 1 / 2.2
 // The most a black hole spins, a/M: the top of the Spin slider
-const SPIN_MAX = 0.998
+const SPIN_MAX = THORNE_SPIN
 // 1 / the camera's distance in Schwarzschild radii with no lens to place it: far enough to be at infinity
 const FAR_CAMERA = 1e-3
 // Nothing of a black hole is drawn nearer the camera than this, in scene units
@@ -361,6 +362,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const ringTiming: RingdownTiming = { frequency: 1, decay: 1 }
   // The ringing of the hole a pair leaves: a real hole's, at the speed of light the pair itself turns by
   const mergerRing: RingdownTiming = { frequency: 1, decay: 1 }
+  // A struck hole's ringing, its five tones about its spin (ring_modes.ts), and its shape now for a strike of
+  // unit squash
+  const struck = createRing()
+  const ringNow = new Float64Array(6)
+  // That shape read along two directions (shapeForm)
+  const ringRead = new Float64Array(3)
 
   const random = createRandom(seed)
   const ringEnergy = createRingEnergy()
@@ -604,8 +611,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       remnantWhiteness: 0.25,
       remnantDeep: 0.6,
       remnantDim: 0.7,
-      holeOvalX: 0,
-      holeOvalY: 0,
+      holeOvalXX: 0,
+      holeOvalXY: 0,
+      holeOvalYY: 0,
+      ringWave: new Float32Array(RING_TONES * RING_TERM_FLOATS),
+      ringSheet: new Float32Array(RING_TONES * RING_TERM_FLOATS),
       gravityWaveAmplitude: 0,
       gravityWaveTime: -1,
       gravityWaveFrequency: 1,
@@ -1005,7 +1015,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const shadowShare = state.blackHoleSize / 100
     stepPair(
       pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, shadowShare, dt, scene.time,
-      state.companionClosest, state.companionSpin, state.companionInspiral
+      state.companionClosest, state.companionInspiral
     )
     // The pair circles in a plane of its own, the same in both modes: Orbit Tilt turns it from the plane
     // across the line of flight about a line of the screen, so that the side Tilt Toward points to (0 up,
@@ -1045,6 +1055,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       precessed(pair, spins[0], spins[1], spins[2], spins, 0)
       precessed(pair, spins[3], spins[4], spins[5], spins, 3)
     }
+    // The spin the two leave as they become one, from their own spins as precession has turned them and the
+    // orbit's angular momentum: a pair turning the way its plane's angles run (clockwise to the eye at no tilt)
+    // turns about the way the plane faces, its third direction
+    if (pair.companion > 0) {
+      const turn = pair.omega > 0 ? 1 : -1
+      mergeSpins(
+        pair, state.companionSize, state.companionSpin, spins[0], spins[1], spins[2], spins[3], spins[4], spins[5],
+        turn * pairPlane[6], turn * pairPlane[7], turn * pairPlane[8]
+      )
+    }
     // Where the two stand from their centre, in the scene's x, y and z, in radii of the main hole before it grew
     const mainSceneX = pair.mainX * pairPlane[0] + pair.mainY * pairPlane[3]
     const mainSceneY = pair.mainX * pairPlane[1] + pair.mainY * pairPlane[4]
@@ -1057,9 +1077,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
     sampleBlast(state, blast)
     sampleTitle(state, titleLife)
-    // A hole that was struck wobbles in place, long sideways and then long upright, by the Ringdown Clock
+    // A hole that was struck rings by the Ringdown Clock: its tones follow its spin, so the struck hole's
+    // ringing is worked out once the spin is known, with the plane it rings in
     const sinceRing = state.ringing
-    const wobble = ringdownWobble(sinceRing, state.ringdownAmplitude, ringTiming)
     // Two black holes becoming one are another matter. As their shadows overlap the main one is drawn out
     // along the line between them, the most as they become one. What they leave is a spinning hole, whose
     // oval keeps turning the way the two circled, half a turn a wobble, while it fades. It rings as a real
@@ -1086,11 +1106,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         ringing = drawnOut * Math.cos(2 * Math.PI * mergerRing.frequency * sinceMerger)
       }
     }
-    const ovalX = wobble + drawnOut * Math.cos(2 * drawnAlong)
+    // The merger's oval in the pair's plane: a share of the radius times the cosine and the sine of twice
+    // the angle of its long axis
+    const ovalX = drawnOut * Math.cos(2 * drawnAlong)
     const ovalY = drawnOut * Math.sin(2 * drawnAlong)
-    const ringdown = wobble + ringing
-    const ringPower = state.ringFormed * Math.max(1 + state.ringFlicker * ringdown, 0)
-    scene.ringdown = ringdown
 
     // The flight: Base Speed the way Direction says, and with Scale Flight the frame's own pace through the
     // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way. A step
@@ -1206,19 +1225,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // about the hole by Sheet Tilt (tiltedPose, laid with the sheet below)
     const sheetSeen = state.threeD ? pose : sheetPose
 
-    // Spin: the hole's own and, as two black holes merge, that of the hole they leave, about the axis of
-    // their orbit, the way their plane faces, which keeps the two holes' own spins by the squares of their
-    // shares of the mass. They add as vectors in the share the merger has come
+    // Spin: the hole's own and, as two black holes merge, that of the hole they leave, which keeps the two
+    // holes' own spins by the squares of their shares of the mass and gains what the orbit leaves along its
+    // axis (mergeSpins). They add as vectors in the share the merger has come
     const keep = 1 - pair.merged
-    // A pair turning the way its plane's angles run (clockwise to the eye at no tilt) spins the way the
-    // plane faces, its third direction; the scene's y runs down and its z away from the camera
-    const mergedSpin = pair.spin * pair.merged * (pair.omega > 0 ? 1 : -1)
-    const pairMass = 1 + pair.companion
-    const mainKept = keep + pair.merged / (pairMass * pairMass)
-    const secondKept = pair.merged * pair.companion * pair.companion / (pairMass * pairMass)
-    const sceneRight = spins[0] * mainKept + spins[3] * secondKept + mergedSpin * pairPlane[6]
-    const sceneUp = -(spins[1] * mainKept + spins[4] * secondKept + mergedSpin * pairPlane[7])
-    const sceneToward = -(spins[2] * mainKept + spins[5] * secondKept + mergedSpin * pairPlane[8])
+    // The spin the two leave (mergeSpins) along its axis; the scene's y runs down and its z away from the camera
+    const mergedSpin = pair.spin * pair.merged
+    const sceneRight = spins[0] * keep + mergedSpin * pair.spinX
+    const sceneUp = -(spins[1] * keep + mergedSpin * pair.spinY)
+    const sceneToward = -(spins[2] * keep + mergedSpin * pair.spinZ)
     // Spin Tilt and Spin Axis are seen by the camera at rest. The axis stands in the scene and the camera
     // circles it, so the shadow, the lens and the ring see it turned by the camera (the scene's y runs down
     // and its z away from the camera); the particles and the orbiting stars feel it as it stands
@@ -1697,6 +1712,35 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       planeTurn[2 * side] = seenTurn[0] * x + seenTurn[1] * y + seenTurn[2] * z
       planeTurn[2 * side + 1] = seenTurn[3] * x + seenTurn[4] * y + seenTurn[5] * z
     }
+    // A struck hole rings in its five tones about its spin as it now stands (ring_modes.ts): the strike pushes
+    // the horizon toward an oval in this plane, long along its first direction, and each tone takes its part.
+    // Without spin the oval swings along the plane's first direction and across, as a bell does
+    const struckAxis = Math.hypot(sceneRight, sceneUp, sceneToward)
+    strikeRing(
+      struck, spin,
+      struckAxis > 0 ? sceneRight / struckAxis : -Math.sin(ownTilt) * Math.sin(ownAxis),
+      struckAxis > 0 ? -sceneUp / struckAxis : -Math.sin(ownTilt) * Math.cos(ownAxis),
+      struckAxis > 0 ? -sceneToward / struckAxis : -Math.cos(ownTilt),
+      ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5],
+      2 * Math.PI * ringTiming.frequency, 1 / ringTiming.decay
+    )
+    ringShape(struck, sinceRing, ringNow)
+    // The ring's light flickers with the oval's swing along the strike's own, and with the merger's
+    shapeForm(ringNow, ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5], ringRead, 0)
+    const ringdown = state.ringdownAmplitude * 0.5 * (ringRead[0] - ringRead[2]) + ringing
+    const ringPower = state.ringFormed * Math.max(1 + state.ringFlicker * ringdown, 0)
+    scene.ringdown = ringdown
+    // The horizon's oval on the picture, Wobble Size times the struck hole's shape and the merger's oval in
+    // the pair's plane, as a form of the direction n there: xx n.x^2 + xy n.x n.y + yy n.y^2
+    shapeForm(ringNow, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], ringRead, 0)
+    const ringFirstRight = planeTurn[0]
+    const ringFirstDown = planeTurn[1]
+    const ringSecondRight = planeTurn[2]
+    const ringSecondDown = planeTurn[3]
+    const ovalXX = state.ringdownAmplitude * ringRead[0] + ovalX * (ringFirstRight * ringFirstRight - ringSecondRight * ringSecondRight) + 2 * ovalY * ringFirstRight * ringSecondRight
+    const ovalXY = state.ringdownAmplitude * ringRead[1] +
+      2 * (ovalX * (ringFirstRight * ringFirstDown - ringSecondRight * ringSecondDown) + ovalY * (ringFirstRight * ringSecondDown + ringSecondRight * ringFirstDown))
+    const ovalYY = state.ringdownAmplitude * ringRead[2] + ovalX * (ringFirstDown * ringFirstDown - ringSecondDown * ringSecondDown) + 2 * ovalY * ringFirstDown * ringSecondDown
 
     // The space sheet is a piece of the main hole's equator. It is laid out here, before the particles are
     // stepped, because Particles on Sheet draws them on it. It is seen through a pose of the scene's camera:
@@ -2376,14 +2420,24 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.remnantWhiteness = state.remnantWhiteness
     composite.remnantDeep = state.remnantDeep
     composite.remnantDim = state.remnantDim
-    // The ringing horizon is an oval, long along the axis the two numbers turn it to
-    const oval = horizon > 0 && Math.abs(ovalX) + Math.abs(ovalY) > MIN_HOLE_OVAL
-    composite.holeOvalX = oval ? ovalX : 0
-    composite.holeOvalY = oval ? ovalY : 0
+    // The ringing horizon is an oval, the forms worked out with the ring's plane
+    const oval = horizon > 0 && Math.abs(ovalXX) + Math.abs(ovalXY) + Math.abs(ovalYY) > MIN_HOLE_OVAL
+    composite.holeOvalXX = oval ? ovalXX : 0
+    composite.holeOvalXY = oval ? ovalXY : 0
+    composite.holeOvalYY = oval ? ovalYY : 0
     // The gravitational wave is that wobble carried outward at the speed of light: every point shows the
     // wobble the horizon had when the wave left it. It is off once its last ripples are past the far corner
-    const waveLife = state.lightCrossTime / state.lightReach + ringTiming.decay * GRAVITY_WAVE_FADES
+    // and its longest tone has faded
+    const waveLife = state.lightCrossTime / state.lightReach + ringLongest(struck) * GRAVITY_WAVE_FADES
     const ringWave = sinceRing > 0 && sinceRing <= waveLife
+    // Each tone of a struck hole as the sky's wave reads it, and as the sheet's does along the equator
+    if (ringWave) {
+      ringWaveForms(
+        struck, ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5],
+        seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], composite.ringWave
+      )
+      ringForms(struck, equator[0], equator[1], equator[2], equator[3], equator[4], equator[5], composite.ringSheet, 0)
+    }
     // Two that became one send the ringing of the hole they leave, from where they met and at the pair's
     // own speed of light, once a struck hole's wave is gone. It starts as strong as the pair's spiral had
     // grown, which flies on ahead of it until its last arm is past the far corner

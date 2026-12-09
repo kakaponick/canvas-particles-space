@@ -10,9 +10,10 @@
 // On the way in the pair sends out gravitational waves: a two-armed spiral that turns with it and
 // strengthens as it tightens, the pattern a binary radiates in the plane of its orbit. The wave is
 // strongest as the two become one, and from then on it is the ringing of the hole they leave: a spinning
-// one, which rings higher and longer than a hole that formed alone, as an oval that keeps turning the way
+// one, which rings higher and longer than a hole without spin, as an oval that keeps turning the way
 // the two circled.
-import { LIGHT_SPEED, SHADOW_RADII } from './units'
+import { kerrTone } from './ringdown'
+import { LIGHT_SPEED, SHADOW_RADII, THORNE_SPIN } from './units'
 
 // How far the pair's wave moves the sky, in main hole radii times the gap in them, for a second hole of
 // the main one's mass: the quadrupole formula's strain h = 4 G^2 m1 m2 / (c^4 a D) of a pair a apart moves
@@ -24,19 +25,28 @@ const WAVE_SHARE = 2 / (4 * SHADOW_RADII * SHADOW_RADII)
 // / c^5, which in Schwarzschild radii of the main hole (G m1 = 1 / 2) is 6.4 size (1 + size) a second of
 // rs / c
 const PETERS = 6.4
-// The spin two black holes without spin leave behind, as a share of the most a hole can have, from their
-// symmetric mass ratio m1 m2 / (m1 + m2)^2 (Buonanno, Kidder and Lehner 2008, as fitted by Barausse and
-// Rezzolla 2009): 0.69 for two equal ones
-const SPIN_FIT = [3.4641, -3.871, 4.028] as const
-// The most spin the hole they leave is given, whatever multiple of that fit is asked for
-const MERGED_SPIN_MAX = 0.95
-// The strongest tone of a spinning hole, its l = m = 2 mode (Berti, Cardoso and Will 2006): pitch
-// f1 + f2 (1 - spin)^f3 in c^3 / GM, and the wobbles it rings for, q1 + q2 (1 - spin)^q3
-const TONE_FIT = [1.5251, -1.1568, 0.1292] as const
-const QUALITY_FIT = [0.7, 1.4187, -0.499] as const
-// The same two for no spin, which is what the scene's ringdown is measured against
-const TONE_STILL = TONE_FIT[0] + TONE_FIT[1]
-const QUALITY_STILL = QUALITY_FIT[0] + QUALITY_FIT[1]
+// The spin two black holes leave, by Hofmann, Barausse and Rezzolla (2016, ApJL 825 L19), their fit with
+// n_M = 1 and n_J = 2, which they found the one that does not overfit the 246 aligned runs of numerical
+// relativity it was fitted to (residuals of 0.002 rms, the runs' own scatter). The orbit leaves in the hole
+// what it holds at the last stable orbit of a test body round a hole of the pair's effective spin, less what
+// the plunge and the ringing carry off: |l| = |L_isco(a_eff) - 2 a_tot (E_isco(a_eff) - 1) + sum k_ij
+// nu^(1 + i) a_eff^j|. k_00 is not fitted but held to two equal holes without spin leaving 0.68646 (Scheel
+// et al. 2009): sqrt(3) / 2 + k_00 / 16 + k_10 / 64 = 0.68646
+const SPIN_K01 = -1.2019
+const SPIN_K02 = -1.20764
+const SPIN_K10 = 3.79245
+const SPIN_K11 = 1.18385
+const SPIN_K12 = 4.90494
+const SPIN_K00 = 16 * (0.68646 - Math.sqrt(3) / 2 - SPIN_K10 / 64)
+// How much of each hole's own spin the effective spin counts once more, times the symmetric mass ratio
+const SPIN_XI = 0.41616
+// Spins at a slant to the orbit are read at their effective angles, Theta + 0.024 sin Theta, which takes the
+// bias off the runs with precessing spins
+const SPIN_SLANT = 0.024
+// The tones of the hole they leave, l = 2 and m = 2 or -2 about its spin (ringdown.ts), and of a hole of
+// its size without spin, which the scene's ringdown is measured against
+const tone = { pitch: 0, fade: 0 }
+const STILL = kerrTone(0, 2, { pitch: 0, fade: 0 })
 
 // Everything here is in radii of the main black hole before it grows, and relative to the pair's centre,
 // along the two directions of the plane the pair circles in (pairPlane in scene.ts sets it in the scene)
@@ -72,8 +82,11 @@ export interface Pair {
   // higher its pitch is, and how many times longer it rings
   ringPitch: number
   ringLength: number
-  // The spin of the hole they leave, a/M, about the axis of their orbit
+  // The spin of the hole they leave, a/M (mergeSpins), and the way its axis points in the scene's x, y and z
   spin: number
+  spinX: number
+  spinY: number
+  spinZ: number
   // Radians the orbit's plane and the holes' spins have turned about their total angular momentum
   // (precessPair), and that axis, in the scene's x, y and z
   precessed: number
@@ -85,7 +98,7 @@ export interface Pair {
 export function createPair (): Pair {
   return {
     phase: 0, gap: 0, asked: -1, mergedAt: -1, companion: 0, growth: 1, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
-    merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0,
+    merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
     precessed: 0, precessX: 0, precessY: 0, precessZ: 1
   }
 }
@@ -95,13 +108,13 @@ export function createPair (): Pair {
  * between the centres (the Distance knob), both in main hole radii; `speed` is the rate of the pair's time;
  * `shadowShare` is the main hole's radius as a share of the screen's short side; `time` is the scene's
  * clock. The pair never turns faster than it would `closest` of the way in from touching, so the last
- * moment before the merger does not spin without bound; `spinShare` multiplies the spin the merger leaves;
- * `inspiral` is how many times faster than nature the pair's waves close the gap (0: the gap is `distance`).
- * The gap as it now stands is `pair.gap`, which whatever places the pair reads.
+ * moment before the merger does not spin without bound; `inspiral` is how many times faster than nature the
+ * pair's waves close the gap (0: the gap is `distance`). The gap as it now stands is `pair.gap`, which
+ * whatever places the pair reads. The spin the two leave is mergeSpins', once the holes' own spins are known.
  */
 export function stepPair (
   pair: Pair, size: number, distance: number, speed: number, waves: number, shadowShare: number, dt: number, time: number,
-  closest: number, spinShare: number, inspiral: number
+  closest: number, inspiral: number
 ) {
   if (size <= 0 || shadowShare <= 0) {
     pair.gap = distance
@@ -174,15 +187,71 @@ export function stepPair (
   const symmetry = 4 * size / ((1 + size) * (1 + size))
   pair.symmetry = symmetry
   pair.wave = waves * WAVE_SHARE * size / Math.max(distance, touching)
+}
 
-  const share = symmetry / 4
-  const spin = Math.min(share * (SPIN_FIT[0] + share * (SPIN_FIT[1] + share * SPIN_FIT[2])) * spinShare, MERGED_SPIN_MAX)
-  pair.spin = spin
-  const tone = TONE_FIT[0] + TONE_FIT[1] * Math.pow(1 - spin, TONE_FIT[2])
-  const quality = QUALITY_FIT[0] + QUALITY_FIT[1] * Math.pow(1 - spin, QUALITY_FIT[2])
-  pair.ringPitch = tone / TONE_STILL
-  // It fades by e in 2 quality / tone
-  pair.ringLength = quality * TONE_STILL / (tone * QUALITY_STILL)
+// A test body's last stable circular orbit round a hole of spin a (a / M, negative against the orbit), in M
+// (Bardeen, Press and Teukolsky 1972), and its energy and angular momentum there, per unit of its mass
+function iscoRadius (a: number) {
+  const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a))
+  const z2 = Math.sqrt(3 * a * a + z1 * z1)
+  return 3 + z2 - Math.sign(a) * Math.sqrt((3 - z1) * (3 + z1 + 2 * z2))
+}
+
+// The cosine of a spin's effective angle to the orbit, from the cosine of its angle
+function slanted (cos: number) {
+  const angle = Math.acos(Math.min(Math.max(cos, -1), 1))
+  return Math.cos(angle + SPIN_SLANT * Math.sin(angle))
+}
+
+/**
+ * The spin of the hole a pair leaves (Hofmann, Barausse and Rezzolla 2016), from the holes' own spins (a/M,
+ * `main` and `second`, along the scene's x, y and z) and the way the orbit's angular momentum points
+ * (`normal`, a unit vector), for a second hole of `size` times the main one's mass. The hole keeps both
+ * spins, each by the square of its share of the mass, and the orbit leaves |l| times the symmetric mass ratio
+ * along its own axis, `orbitShare` (Merger Spin) times what nature leaves. Its size is theirs with the spins
+ * read at their effective angles, held to Thorne's 0.998; it points the way the two add up. Sets
+ * `pair.spin`, its axis, and the tone it rings in: m = 2 about its spin where it spins the way the pair
+ * turned, -2 where it spins against it.
+ */
+export function mergeSpins (
+  pair: Pair, size: number, orbitShare: number, mainX: number, mainY: number, mainZ: number,
+  secondX: number, secondY: number, secondZ: number, normalX: number, normalY: number, normalZ: number
+) {
+  const mass = 1 + size
+  const weight = 1 / (mass * mass)
+  const nu = size * weight
+  const main = Math.hypot(mainX, mainY, mainZ)
+  const second = Math.hypot(secondX, secondY, secondZ)
+  // Each spin along the orbit's axis at its effective angle; a hole without spin has none to read
+  const mainAlong = main > 0 ? main * slanted((mainX * normalX + mainY * normalY + mainZ * normalZ) / main) : 0
+  const secondAlong = second > 0 ? second * slanted((secondX * normalX + secondY * normalY + secondZ * normalZ) / second) : 0
+  const total = (mainAlong + secondAlong * size * size) * weight
+  const effective = Math.min(Math.max(total + SPIN_XI * nu * (mainAlong + secondAlong), -1), 1)
+  const radius = iscoRadius(effective)
+  const energy = Math.sqrt(1 - 2 / (3 * radius))
+  const momentum = 2 / (3 * Math.sqrt(3)) * (1 + 2 * Math.sqrt(3 * radius - 2))
+  const left = Math.abs(
+    momentum - 2 * total * (energy - 1) +
+    nu * (SPIN_K00 + effective * (SPIN_K01 + effective * SPIN_K02)) +
+    nu * nu * (SPIN_K10 + effective * (SPIN_K11 + effective * SPIN_K12))
+  )
+  const orbit = orbitShare * nu * left
+  // The holes' spins as they add, each by the square of its share of the mass, and the orbit's along its axis
+  const keptX = (mainX + secondX * size * size) * weight
+  const keptY = (mainY + secondY * size * size) * weight
+  const keptZ = (mainZ + secondZ * size * size) * weight
+  const kept = keptX * keptX + keptY * keptY + keptZ * keptZ
+  pair.spin = Math.min(Math.sqrt(Math.max(kept + 2 * orbit * total + orbit * orbit, 0)), THORNE_SPIN)
+  const x = keptX + orbit * normalX
+  const y = keptY + orbit * normalY
+  const z = keptZ + orbit * normalZ
+  const length = Math.hypot(x, y, z)
+  pair.spinX = length > 0 ? x / length : normalX
+  pair.spinY = length > 0 ? y / length : normalY
+  pair.spinZ = length > 0 ? z / length : normalZ
+  kerrTone(pair.spin, x * normalX + y * normalY + z * normalZ < 0 ? -2 : 2, tone)
+  pair.ringPitch = tone.pitch / STILL.pitch
+  pair.ringLength = STILL.fade / tone.fade
 }
 
 /**
@@ -192,13 +261,14 @@ export function stepPair (
  * in units of the main hole's mass, which J itself does not change. `normal` is the way the pair's plane
  * faces, `main` and `second` the holes' spins (a/M) along the scene's x, y and z; `distance` is the gap as
  * it stands (`pair.gap`), the other numbers are stepPair's. Sets the axis and adds this step's turn to `pair.precessed`, `share` times the real one.
+ * Once the two are one there is no orbit left to turn, and what turned stands where the merger left it.
  */
 export function precessPair (
   pair: Pair, size: number, distance: number, speed: number, shadowShare: number, dt: number, closest: number, share: number,
   normalX: number, normalY: number, normalZ: number, mainX: number, mainY: number, mainZ: number,
   secondX: number, secondY: number, secondZ: number
 ) {
-  if (pair.companion <= 0 || shadowShare <= 0) return
+  if (pair.companion <= 0 || shadowShare <= 0 || pair.merged >= 1) return
   // The orbit in the main hole's G M / c^2, as stepPair holds it, and its angular momentum, m1 m2 / M
   // sqrt(M r), the way the pair turns
   const mass = 1 + size

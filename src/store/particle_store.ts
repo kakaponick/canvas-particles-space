@@ -1288,7 +1288,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   companionNode: 0,
   companionClosest: 0.6,
   companionSpin: 1,
-  companionOval: 3,
+  companionOval: 1,
   companionHandover: 0.25,
   companionOwnSpin: 0,
   companionSpinTilt: 80,

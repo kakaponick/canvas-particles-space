@@ -12,7 +12,7 @@ export default function measure ({ law }, m) {
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
   const { createStepSettings } = m.particle_simulation
   const { createOrbiters } = m.orbiters
-  const { createPair, stepPair } = m.companion
+  const { createPair, mergeSpins, stepPair } = m.companion
   const { createRandom } = m.random
 
   // A frame of 1920 by 1080 CSS pixels, a main hole whose shadow is 8% of its short side, and the 3D camera
@@ -246,7 +246,8 @@ export default function measure ({ law }, m) {
     t.is('a hole alone: the second hole\'s size', alone.pair.size, 0)
     t.is('a hole alone: the spin a merger would leave', alone.pair.spin, 0)
     // A second hole of half the mass, 6 radii away, stepped once
-    stepPair(pair, 0.5, 6, 1, 1, 0.08, 1 / 60, 0, 0.6, 1, 0)
+    stepPair(pair, 0.5, 6, 1, 1, 0.08, 1 / 60, 0, 0.6, 0)
+    mergeSpins(pair, 0.5, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1)
     const two = measureScene(0, WIDTH, HEIGHT, stepOf(), pair, createOrbiters(createRandom(1)), 0, new Float32Array(0)).pair
     t.is('a pair: the second hole\'s size', two.size, 0.5)
     t.is('its gap', two.gap, 6)

@@ -151,3 +151,26 @@ Sources: light 2.14.
   of the three says so, and each has `real: 1`. Everything else of the sheet is a diagram's look.
 - **Done when.** A mirror of `pnpm test`: at those values the height at 2, 5 and 10 r_s is 2 sqrt(r_s
   (r - r_s)) within 1%, less the height at the edge.
+
+### F9. Light round a ringing horizon is bent at its own distance
+
+Sources: Shadow ringing to first order round a hole without spin (arXiv 2509.24479); the ringing of
+09.12.2026 (`ring_modes.ts`, the yes over the oval in `composite_shader.ts`).
+
+- **Now.** A ringing horizon is drawn by measuring every distance of the composite in its oval
+  (`u_holeOval`): the shadow, the photon ring and the lens are stretched by the oval's share at every
+  distance from the hole. A simplification, taken on 09.12.2026 by the operator's standing word, its three
+  facts over that code: at the Einstein ring, some 1.7 shadow radii out at the default lens, nature's wobble
+  is several times smaller than the one drawn, some 5 px at the default Wobble Size on a 1080p frame and
+  15 px at its top.
+- **Law.** Light that passes a ringing hole is bent by the ringing's own field along its path, to first
+  order in the squash: at the shadow's edge by the oval's share (arXiv 2509.24479), further out by the
+  perturbed metric integrated along the ray, which falls as a quadrupole's field does. No paper gives it
+  past the shadow's edge: it is solved here, from the modes' own radial functions.
+- **Target.** For each of the five l = 2 modes and each spin, the first-order change of a ray's bend at
+  each distance and angle round the hole, solved ahead of time into a table as the magnetar's field is
+  (`magnetosphere_table.ts`), read by the composite a pixel while a hole rings in place of the uniform
+  stretch; the shadow's edge keeps the oval's share.
+- **Done when.** A law of A2: the table's change of the bend at the shadow's edge is the oval's share
+  within 1% at spins 0 and 0.9, and at 3 and 10 shadow radii it is its law's within 1%; a still of a struck
+  hole at Wobble Size 0.1 shows the Einstein ring wobbling by the table's share.

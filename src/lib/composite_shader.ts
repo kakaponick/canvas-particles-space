@@ -62,7 +62,6 @@ export const compositeFragmentShaderSource = `
   // Black hole
   uniform vec2 u_hole;
   uniform float u_horizon;       // shadow radius; 0 before the black hole forms
-  uniform vec2 u_holeOval;       // ringdown wobble: a share of the radius, times the cosine and the sine of twice the angle of its long axis; zero keeps it round
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
   uniform float u_absorption;    // light the lens's pull removes around the shadow
 ${declareRows(LENS_ROWS)}
@@ -342,13 +341,26 @@ ${WAVES_GLSL}
     vec2 offset = frag + companionShift * u_pairDepth_throughSecond - u_hole;
     float dist = length(offset);
     // A ringing horizon is an oval: longer along one axis by the share it is shorter along the other, so
-    // it keeps its area, as a quadrupole does. The shadow, the lens and the photon ring all measure their
-    // distance in that oval, so they wobble together. The oval lies in the plane the pair circled in, and
-    // its outline seen from any side is, to first order, 1 + e ((n.a)^2 - (n.a')^2) for n the direction on
-    // the picture, a its long axis and a' the one across it: planeQuad, which flattens as the plane turns
-    // edge-on
-    if (u_holeOval != vec2(0.0)) {
-      dist /= 1.0 + planeQuad(offset / max(dist, 0.0001), u_holeOval);
+    // it keeps its area, as a quadrupole does. Its outline seen from any side is, to first order, 1 + n.Q.n
+    // for n the direction on the picture and Q the horizon's shape as the camera sees it (the struck hole's
+    // tones and the merger's oval, worked out on the main thread: xx n.x^2 + xy n.x n.y + yy n.y^2). First
+    // order holds to 1% of the radius while the squash is within 0.1 of it (Wobble Size's top).
+    // The shadow, the lens and the photon ring all measure their distance in that oval, so they wobble
+    // together: a simplification, taken on 09.12.2026 by the operator's standing word (CLAUDE.md, "Working
+    // here": a decision is taken as recommended), until F9 of docs/physics_plan.md bends light round a ringing
+    // horizon at every distance. What it leaves out: the bend the ringing adds to light at the light's own
+    // distance. The ringing's field falls off away from the horizon, a quadrupole's faster than the mass's, so
+    // in nature the shadow's edge and the photon ring wobble by the oval's share and the lensed sky further
+    // out by less; here every distance is stretched by the same share. Where it stops holding: away from the
+    // shadow's edge. At the Einstein ring, some 1.7 shadow radii out at the default lens, nature's wobble is
+    // several times smaller than the one drawn, which at the default Wobble Size (0.035) on a 1080p frame is
+    // some 5 px of an oval nature would not draw there, and 15 px at Wobble Size's top. What nature's law would
+    // cost: light's first-order bend under each mode at every distance, from the ringing's own field along a
+    // ray, which no paper gives beyond the shadow's edge, solved ahead into a table over the distance, the spin
+    // and the mode (days of work), and one read of it a pixel while the hole rings
+    if (u_holeOval_on > 0.0) {
+      vec2 n = offset / max(dist, 0.0001);
+      dist /= 1.0 + u_holeOval_xx * n.x * n.x + u_holeOval_xy * n.x * n.y + u_holeOval_yy * n.y * n.y;
     }
     // A spinning hole's shadow is not round: its edge in this direction, from the outline the main thread
     // worked out (kerr_shadow.ts), turned with the axis. The shadow, the photon ring and the traced lens's

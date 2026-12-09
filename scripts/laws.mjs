@@ -53,12 +53,13 @@ import birth from './laws/birth.mjs'
 import flight from './laws/flight.mjs'
 import blast from './laws/blast.mjs'
 import jets from './laws/jets.mjs'
+import ringing from './laws/ringing.mjs'
 
-const SUBJECTS = [stars, pair, rays, kerr, lightFront, measure, sheetMeasure, mirrors, bodies, heat, field, birth, flight, blast, jets]
+const SUBJECTS = [stars, pair, ringing, rays, kerr, lightFront, measure, sheetMeasure, mirrors, bodies, heat, field, birth, flight, blast, jets]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
-  'units', 'orbiters', 'companion', 'ringdown', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'light_front', 'photons',
+  'units', 'orbiters', 'companion', 'ringdown', 'ring_modes', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'light_front', 'photons',
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid',
   'webgl_shaders', 'field_step', 'black_body', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program'

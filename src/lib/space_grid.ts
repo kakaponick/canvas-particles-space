@@ -19,7 +19,8 @@
 // thread a few numbers per frame and nothing while it is off.
 import { cameraTurn, turnOnto } from './camera_pose'
 import { createSceneColor, type SceneColor } from './scene_color'
-import { SHEET_ROWS } from './sheet_glsl'
+import { SHEET_RING_ROWS, SHEET_ROWS } from './sheet_glsl'
+import { RING_TERM_FLOATS, RING_TONES } from './ring_modes'
 
 // Lines on each side of the black hole, in both directions, and the pieces each line is drawn in
 export const GRID_LINES_PER_SIDE = 112
@@ -33,7 +34,7 @@ export const GRID_INSTANCE_COUNT = 2 * (2 * GRID_LINES_PER_SIDE + 1) * GRID_SEGM
 // are in the camera's space (right, down, ahead), in units of the plane
 export const SHEET_POSE_SLOTS = 16
 // The sheet's waves: six slots of four numbers (GridSettings.wave)
-const SHEET_WAVE_FLOATS = 24
+const SHEET_WAVE_FLOATS = 24 + RING_TONES * RING_TERM_FLOATS
 
 // Lengths on the plane are its units: CSS pixels seen straight on at the black hole's distance
 export interface GridSettings {
@@ -547,6 +548,8 @@ export interface SheetWaveSource {
   pairPitch: number
   pairFront: number
   pairFrontSoft: number
+  // A struck hole's terms along the sheet's two directions (ringForms in ring_modes.ts)
+  ringSheet: Float32Array
 }
 
 /**
@@ -568,6 +571,8 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
     wave[8] = Math.cos(2 * grid.ringPhase)
     wave[9] = Math.sin(2 * grid.ringPhase)
     wave[10] = -waves.gravityWaveSpin
+    // A struck hole's terms, worked out along the sheet's two directions
+    if (waves.gravityWaveSpin === 0) wave.set(waves.ringSheet, 24)
   }
   wave[15] = 1
   // The sheet's waves count their angles the other way round, so the pair's turns the other way
@@ -617,6 +622,12 @@ export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: Gr
   put(set, u, 'sheetWave', 'height', wave[0], 'since', wave[1], 'omega', wave[2], 'decay', wave[3])
   put(set, u, 'sheetWaveSpread', 'edge', wave[4], 'speed', wave[5], '', wave[6], '', wave[7])
   put(set, u, 'sheetWaveTurn', 'cos', wave[8], 'sin', wave[9], 'spin', wave[10], '', wave[11])
+  for (let term = 0; term < RING_TONES; term++) {
+    const at = 24 + term * RING_TERM_FLOATS
+    const [ring, form] = SHEET_RING_ROWS[term]
+    put(set, u, ring, 'pitch', wave[at], 'fade', wave[at + 1], 'xx.x', wave[at + 2], 'xx.y', wave[at + 3])
+    put(set, u, form, 'xy.x', wave[at + 4], 'xy.y', wave[at + 5], 'yy.x', wave[at + 6], 'yy.y', wave[at + 7])
+  }
   put(set, u, 'sheetPairWave', 'height', wave[12], 'angle', wave[13], 'pitch', wave[14], 'edge', wave[15])
   put(set, u, 'sheetPairAt', 'at.x', wave[16], 'at.y', wave[17], '', wave[18], '', wave[19])
   put(set, u, 'sheetPairFront', 'since', wave[20], 'speed', wave[21], 'soft', wave[22], '', wave[23])

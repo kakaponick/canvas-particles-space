@@ -24,6 +24,10 @@ export const CRITICAL_IMPACT = SHADOW_RADII
 // climb out of the well, under one step of the 8 bits the picture is drawn in, and by a far camera's clock
 // it would take for ever to come closer
 export const LEAST_CAPTURE = 1.05
+// The most a black hole spins, a / M: matter falling from a thin disc spins it up until the light the disc
+// sends into it against its turn holds it there, at 0.998 (Thorne 1974). Spin and Own Spin end here, and
+// the spin two holes leave as they merge is held to it
+export const THORNE_SPIN = 0.998
 
 // The speed of light on the screen, in short sides of the frame a second: the scene's choice, which says
 // how many seconds of a film one r_s / c is. The stars and the pair count their time by it, and the field's

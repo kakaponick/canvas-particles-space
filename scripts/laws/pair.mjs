@@ -1,14 +1,14 @@
-// The pair of black holes (src/lib/companion.ts), a horizon's ringing (src/lib/ringdown.ts) and the second
-// hole's lens as `advance` hands it to the composite pass (src/lib/scene.ts, read through stand_in.mjs).
+// The pair of black holes (src/lib/companion.ts): its orbit, the spin and the tone of the hole it leaves, and
+// the second hole's lens as `advance` hands it to the composite pass (src/lib/scene.ts, read through
+// stand_in.mjs). A horizon's ringing itself is ringing.mjs's.
 //
 // The pair's unit is the main hole's Schwarzschild radius and the speed of light, G m1 = 1/2: its gap in
 // them is `pair.gap` times SHADOW_RADII, and a second of the scene is `clock` of r_s / c.
 import { frameOf } from './stand_in.mjs'
 
 export default function pair ({ law }, m) {
-  const { createPair, stepPair } = m.companion
+  const { createPair, mergeSpins, precessPair, stepPair } = m.companion
   const { SHADOW_RADII, LIGHT_SPEED } = m.units
-  const { RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
 
   // A second hole of half the main one's mass, 8 radii away, round a hole 8% of the screen's short side: the
   // scene's defaults but for the mass, which is none there. Inspiral 1 is nature's
@@ -23,10 +23,10 @@ export default function pair ({ law }, m) {
   // The pair after `seconds` of the scene in frames of `dt`; the step of no length before them sets the gap
   function flown (seconds, dt) {
     const pair = createPair()
-    stepPair(pair, SIZE, DISTANCE, 1, 0, SHADOW_SHARE, 0, 0, CLOSEST, 1, 1)
+    stepPair(pair, SIZE, DISTANCE, 1, 0, SHADOW_SHARE, 0, 0, CLOSEST, 1)
     const from = pair.gap * SHADOW_RADII
     const frames = Math.round(seconds / dt)
-    for (let frame = 1; frame <= frames; frame++) stepPair(pair, SIZE, DISTANCE, 1, 0, SHADOW_SHARE, dt, frame * dt, CLOSEST, 1, 1)
+    for (let frame = 1; frame <= frames; frame++) stepPair(pair, SIZE, DISTANCE, 1, 0, SHADOW_SHARE, dt, frame * dt, CLOSEST, 1)
     return { pair, from, to: pair.gap * SHADOW_RADII, time: frames * dt * clock }
   }
 
@@ -53,18 +53,127 @@ export default function pair ({ law }, m) {
     }
   })
 
-  law('A horizon rings in the l = 2 mode of a hole without spin, omega M = 0.37367 - 0.08896i, its shadow sqrt(27) M wide', t => {
-    // Leaver's five digits; their rounding is 6e-5 of the smaller, which is the precision of the law
-    const pitch = 0.37367
-    const fade = 0.08896
-    const shadow = Math.sqrt(27)
-    t.within('wobbles in R / c', RINGDOWN_PHYSICAL_FREQUENCY, pitch * shadow / (2 * Math.PI), 1e-4)
-    t.within('R / c for the wobble to fade by e', RINGDOWN_PHYSICAL_DECAY, 1 / (fade * shadow), 1e-4)
-    // On a screen: a shadow of 80 px where light runs 600 px a second rings as many radians in one fading,
-    // whatever the two lengths
-    const timing = getRingdownTiming(1, 1, 80, 600, { frequency: 0, decay: 0 })
-    t.within('radians it rings while it fades by e, at Wobble Pitch 1 and Wobble Length 1', 2 * Math.PI * timing.frequency * timing.decay, pitch / fade, 1e-4)
-    t.within('seconds it fades by e in, for a shadow of 80 px and light at 600 px / s', timing.decay, 80 / 600 / (fade * shadow), 1e-4)
+  // The spin of the hole two leave, signed along the orbit's axis, for a second hole of `size` times the main
+  // one's mass and their own spins `main` and `second` along that axis: the scene's mergeSpins
+  const left = (size, main, second, share = 1) => {
+    const pair = createPair()
+    mergeSpins(pair, size, share, 0, 0, main, 0, 0, second, 0, 0, 1)
+    return { pair, signed: pair.spin * Math.sign(pair.spinZ) }
+  }
+
+  // Healy, Lousto and Zlochower (2014, PRD 90 104004), "The final remnant mass and spin", the remnant's spin
+  // by its isolated horizon: their runs Q<q>_<a small>_<a large> of mass ratio q = m small / m large and the
+  // two spins along the orbit, the large hole's -2/3 and 5/6 at q = 1/3 and 1/6 as their initial data give
+  // them, and the q = 0.1 run (0.261 +- 0.002). Hofmann, Barausse and Rezzolla fitted their law to these among
+  // 246 runs with spins along the orbit, and their fit (n_M = 1, n_J = 2) leaves residuals of mean -0.000215
+  // and rms 0.00198, the runs' own scatter (0.002, the mean difference between twin runs of two groups)
+  const HLZ = [
+    [1, 0, 0, 0.686419], [1, 0, 0.4, 0.745985], [1, 0, 0.6, 0.774671], [1, 0, 0.8, 0.802619], [1, 0.2, 0.8, 0.830671],
+    [1, 0.4, -0.4, 0.685844], [1, 0.4, 0.8, 0.857465], [1, -0.6, 0.6, 0.685258], [1, -0.8, 0.8, 0.684235],
+    [3 / 4, 0, -0.25, 0.621171], [3 / 4, -0.8, 0.45, 0.685173], [3 / 4, 0.8, -0.45, 0.662124], [3 / 4, -0.8, -0.6, 0.451036],
+    [3 / 4, 0.8, 0.6, 0.871698], [3 / 4, 0.8, -0.8, 0.586122],
+    [1 / 2, 0, -0.5, 0.460169], [1 / 2, 0, 0.5, 0.778577], [1 / 2, -0.8, 0.2, 0.638918], [1 / 2, 0.8, -0.2, 0.606313],
+    [1 / 2, -0.8, -0.4, 0.441854], [1 / 2, 0.8, 0.4, 0.790499], [1 / 2, -0.8, -0.8, 0.305299], [1 / 2, -0.8, 0.8, 0.823813],
+    [1 / 2, 0.8, -0.8, 0.410368], [1 / 2, 0.8, 0.8, 0.902719],
+    [1 / 3, 0, -2 / 3, 0.240088], [1 / 3, 0, 2 / 3, 0.823471], [1 / 3, -0.8, 0.8, 0.855825], [1 / 3, 0.8, -0.8, 0.206316],
+    [1 / 4, 0, -0.75, 0.067207], [1 / 4, 0, 0.75, 0.852368], [1 / 4, 0.8, -0.8, 0.057516],
+    [1 / 5, 0, -0.8, -0.067330], [1 / 5, 0, 0.8, 0.872432], [1 / 6, 0, -5 / 6, -0.172301], [1 / 6, 0, 5 / 6, 0.888377],
+    [0.1, 0, 0, 0.261]
+  ]
+  const SCATTER = 0.00198
+
+  law('Two holes leave the spin Hofmann, Barausse and Rezzolla give, within their fit\'s scatter of the runs it was fitted to, against or along the orbit', t => {
+    let sum = 0
+    let squares = 0
+    for (const [q, small, large, spin] of HLZ) {
+      // The main hole is the larger, the second the smaller: the law is the same either way round
+      const { signed } = left(q, large, small)
+      const run = `Q${q.toFixed(3)}_${small.toFixed(2)}_${large.toFixed(2)}`
+      t.below(`|the scene's spin - the run's| for ${run} (the run's ${spin})`, Math.abs(signed - spin), 3 * SCATTER)
+      sum += signed - spin
+      squares += (signed - spin) ** 2
+    }
+    t.below('the mean of the scene\'s spin - the runs\', against the fit\'s scatter', Math.abs(sum / HLZ.length), SCATTER)
+    t.below('the rms of the scene\'s spin - the runs\', against the fit\'s own over its 246 runs', Math.sqrt(squares / HLZ.length), SCATTER)
+    // Its k_00 is held so that two equal holes without spin leave what Scheel et al. (2009) measured
+    t.near('two equal holes without spin: 0.68646 +- 0.00004 (Scheel et al. 2009)', left(1, 0, 0).signed, 0.68646, 0.00004)
+    // Either hole may be the larger
+    t.near('the same pair with the second hole the larger, at q = 1/2', left(2, 0.8, -0.4).signed, left(0.5, -0.4, 0.8).signed, 1e-12)
+  })
+
+  // A test body's last stable orbit round a hole of spin a (Bardeen, Press and Teukolsky 1972): its energy and
+  // angular momentum there, per unit of its mass
+  function isco (a) {
+    const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a))
+    const z2 = Math.sqrt(3 * a * a + z1 * z1)
+    const r = 3 + z2 - Math.sign(a) * Math.sqrt((3 - z1) * (3 + z1 + 2 * z2))
+    return { energy: Math.sqrt(1 - 2 / (3 * r)), momentum: 2 / (3 * Math.sqrt(3)) * (1 + 2 * Math.sqrt(3 * r - 2)) }
+  }
+
+  law('A light second hole falling into a spinning one leaves the test body\'s spin at the last stable orbit: a + nu (L_isco(a) - 2 a E_isco(a)) + O(nu^2)', t => {
+    const size = 1e-4
+    const nu = size / (1 + size) ** 2
+    for (const a of [0, 0.5, 0.9, -0.5, -0.9]) {
+      const { energy, momentum } = isco(a)
+      const { signed } = left(size, a, 0.7)
+      // O(nu^2) over nu leaves a share of some k_00 nu, 4e-4 of it
+      t.within(`what the orbit adds, over nu, round a hole of spin ${a}`, (signed - a) / nu, momentum - 2 * a * energy, 1e-3)
+    }
+  })
+
+  law('Spins at a slant to the orbit add as Hofmann, Barausse and Rezzolla\'s magnitude has them, each at its effective angle, and the hole points the way they add', t => {
+    const slanted = angle => Math.cos(angle + 0.024 * Math.sin(angle))
+    const cases = [
+      // q, the main spin and its angle to the orbit, the second's, and the angle between the two about the orbit
+      [1, 0.8, Math.PI / 2, 0.8, Math.PI / 2, 0], [1, 0.8, Math.PI / 2, 0.8, Math.PI / 2, Math.PI],
+      [0.5, 0.9, Math.PI / 3, 0.6, 2 * Math.PI / 3, Math.PI / 2], [0.25, 0.7, 2.5, 0.3, 0.4, 1]
+    ]
+    for (const [q, a1, beta, a2, gamma, turn] of cases) {
+      const main = [a1 * Math.sin(beta), 0, a1 * Math.cos(beta)]
+      const second = [a2 * Math.sin(gamma) * Math.cos(turn), a2 * Math.sin(gamma) * Math.sin(turn), a2 * Math.cos(gamma)]
+      const pair = createPair()
+      mergeSpins(pair, q, 1, ...main, ...second, 0, 0, 1)
+      // Their law by its own words: l from a_tot and a_eff at the effective angles, |a_fin| from the five terms
+      const nu = q / (1 + q) ** 2
+      const along1 = a1 * slanted(beta)
+      const along2 = a2 * slanted(gamma)
+      const total = (along1 + along2 * q * q) / (1 + q) ** 2
+      const effective = total + 0.41616 * nu * (along1 + along2)
+      const { energy, momentum } = isco(effective)
+      const k00 = 16 * (0.68646 - Math.sqrt(3) / 2 - 3.79245 / 64)
+      const l = Math.abs(momentum - 2 * total * (energy - 1) + nu * (k00 - 1.2019 * effective - 1.20764 * effective ** 2) +
+        nu * nu * (3.79245 + 1.18385 * effective + 4.90494 * effective ** 2))
+      const cosAlpha = (main[0] * second[0] + main[1] * second[1] + main[2] * second[2]) / (a1 * a2)
+      const size = Math.sqrt(a1 ** 2 + a2 ** 2 * q ** 4 + 2 * a1 * a2 * q * q * cosAlpha + 2 * (along1 + along2 * q * q) * l * q + l * l * q * q) / (1 + q) ** 2
+      t.near(`|a_fin| at q = ${q}, spins ${a1} and ${a2} at ${beta.toFixed(2)} and ${gamma.toFixed(2)} rad`, pair.spin, size, 1e-12)
+      // It points the way the spins, each by the square of its share of the mass, and the orbit's l nu add
+      const add = [0, 1, 2].map(axis => (main[axis] + second[axis] * q * q) / (1 + q) ** 2 + (axis === 2 ? l * nu : 0))
+      const length = Math.hypot(...add)
+      t.near('its axis, along the orbit\'s', pair.spinZ, add[2] / length, 1e-12)
+      t.near('its axis, across', pair.spinX, add[0] / length, 1e-12)
+    }
+    // Held to Thorne's 0.998 however much Merger Spin asks of the orbit
+    t.is('the spin of two holes of 0.998 with Merger Spin 28', left(1, 0.998, 0.998, 28).pair.spin, 0.998)
+  })
+
+  law('The hole two leave rings in the l = 2 mode of its own spin, m = 2 where it spins the way the pair turned and m = -2 against it', t => {
+    const tone = { pitch: 0, fade: 0 }
+    const still = m.ringdown.kerrTone(0, 2, { pitch: 0, fade: 0 })
+    for (const [q, small, large, way] of [[1, 0, 0, 2], [1 / 2, 0.8, 0.8, 2], [1 / 5, 0, -0.8, -2], [1 / 6, 0, -5 / 6, -2]]) {
+      const { pair, signed } = left(q, large, small)
+      t.is(`it spins ${way > 0 ? 'with' : 'against'} the orbit at q = ${q.toFixed(3)}, spins ${small} and ${large}`, Math.sign(signed), Math.sign(way))
+      m.ringdown.kerrTone(pair.spin, way, tone)
+      t.within(`how many times higher it rings than a hole without spin, at spin ${pair.spin.toFixed(4)}`, pair.ringPitch, tone.pitch / still.pitch, 1e-12)
+      t.within('how many times longer it rings', pair.ringLength, still.fade / tone.fade, 1e-12)
+    }
+  })
+
+  law('Once the two are one, nothing is left to precess: the plane and the spins stand where the merger left them', t => {
+    const pair = createPair()
+    stepPair(pair, 1, 0, 1, 0, SHADOW_SHARE, 1 / 60, 0, CLOSEST, 0)
+    t.is('how far the two have merged', pair.merged, 1)
+    precessPair(pair, 1, 0, 1, SHADOW_SHARE, 1 / 60, CLOSEST, 1, 0, 0, 1, 0.9, 0, 0, 0, 0.5, 0)
+    t.is('radians turned in a step after the merger', pair.precessed, 0)
   })
 
   // A pair that stands still, a second hole 24 radii from a main one 5% of the short side, with nothing else
@@ -105,7 +214,7 @@ export default function pair ({ law }, m) {
       const seen = frame.composite
       t.is(`the second hole is the nearer from ${yaw} degrees round`, frame.step.companionFront < frame.step.holeFront, secondNearer)
       const ring = secondNearer ? seen.companionEinstein / seen.companionRadius : seen.einstein / seen.horizon
-      t.near(`the reach the step is handed there, against twice the nearer ring in its shadow's radii`, frame.step.frontReach, 2 * ring, 1e-9)
+      t.near('the reach the step is handed there, against twice the nearer ring in its shadow\'s radii', frame.step.frontReach, 2 * ring, 1e-9)
     }
   })
 }

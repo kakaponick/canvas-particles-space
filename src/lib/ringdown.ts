@@ -1,12 +1,67 @@
 // A horizon that has been struck rings down like a bell: the shadow wobbles as an oval, its pitch and length
-// following the hole's size, and the gravitational wave is that same wobble carried outward at the speed of
-// light. A hole alone rings by the Ringdown Clock (`ringing`), seconds since it was struck; two holes that
-// merged ring by the pair's own clock (companion.ts). Both read the wobble here.
+// following the hole's size and spin, and the gravitational wave is that same wobble carried outward at the
+// speed of light. A hole alone rings by the Ringdown Clock (`ringing`), seconds since it was struck, in the
+// five tones of its spin (ring_modes.ts); two holes that merged ring by the pair's own clock (companion.ts).
+// Both read their tones and their timing here.
+//
+// A hole's ringing is its quasinormal modes: the five fundamental modes of l = 2 of a hole of spin a, m from -2
+// to 2, are read from a table solved ahead of time by Leaver's continued fractions (ringdown_table.ts,
+// scripts/ringdown/build.mjs), by barycentric interpolation over its Chebyshev nodes in u = sqrt(1 - a), which
+// holds each solved mode to 6e-8 of itself up to the table's top spin, 0.999. The strongest is l = m = 2, which
+// turns the way the hole does; m = -2 turns against it, lower and, near an extremal hole, far shorter.
+import { KERR_TONES, KERR_TONE_MODES, KERR_TONE_NODES, KERR_TONE_TOP } from './ringdown_table'
+import { SHADOW_RADII } from './units'
 
-// A real black hole's strongest ringdown tone (the l = 2 mode of a non-spinning hole): with its shadow
-// radius R and the speed of light c, it wobbles at 0.309 c / R and its wobble fades by e in 2.163 R / c
-export const RINGDOWN_PHYSICAL_FREQUENCY = 0.30902
-export const RINGDOWN_PHYSICAL_DECAY = 2.1634
+/** A mode of a hole's ringing in its mass: M omega = pitch - i fade, with e^{-i omega t}. */
+export interface KerrTone {
+  pitch: number
+  fade: number
+}
+
+// The table's nodes in u, node k at u0 + (1 - u0) (1 - cos(pi k / (N - 1))) / 2, and their barycentric
+// weights, (-1)^k and half that at the two ends
+const LEAST = Math.sqrt(1 - KERR_TONE_TOP)
+const NODE_U = new Float64Array(KERR_TONE_NODES)
+const NODE_WEIGHT = new Float64Array(KERR_TONE_NODES)
+for (let k = 0; k < KERR_TONE_NODES; k++) {
+  NODE_U[k] = k === KERR_TONE_NODES - 1 ? 1 : LEAST + (1 - LEAST) * 0.5 * (1 - Math.cos(Math.PI * k / (KERR_TONE_NODES - 1)))
+  NODE_WEIGHT[k] = (k % 2 === 0 ? 1 : -1) * (k === 0 || k === KERR_TONE_NODES - 1 ? 0.5 : 1)
+}
+
+/**
+ * The fundamental l = 2 quasinormal mode of azimuthal number `m` (-2 to 2) of a hole of spin `spin` (a / M, 0
+ * to the table's top), into `out`: its pitch and fade in units of 1 / M. m = 2 is the strongest tone.
+ */
+export function kerrTone (spin: number, m: number, out: KerrTone) {
+  const u = Math.sqrt(1 - Math.min(Math.max(spin, 0), KERR_TONE_TOP))
+  const first = 2 * KERR_TONE_NODES * KERR_TONE_MODES.indexOf(m as typeof KERR_TONE_MODES[number])
+  if (first < 0) throw new Error(`No mode of m = ${m} in the table of a hole's ringing`)
+  let pitch = 0
+  let fade = 0
+  let sum = 0
+  for (let k = 0; k < KERR_TONE_NODES; k++) {
+    const gap = u - NODE_U[k]
+    if (gap === 0) {
+      out.pitch = KERR_TONES[first + 2 * k]
+      out.fade = KERR_TONES[first + 2 * k + 1]
+      return out
+    }
+    const weight = NODE_WEIGHT[k] / gap
+    pitch += weight * KERR_TONES[first + 2 * k]
+    fade += weight * KERR_TONES[first + 2 * k + 1]
+    sum += weight
+  }
+  out.pitch = pitch / sum
+  out.fade = fade / sum
+  return out
+}
+
+// A hole that does not spin, which a lone hole's ringing is measured against: its l = 2 mode, Leaver's
+// 0.37367 - 0.08896 i. With its shadow radius R = SHADOW_RADII r_s = 2 SHADOW_RADII M and the speed of light c,
+// it wobbles at 0.309 c / R and its wobble fades by e in 2.163 R / c
+const STILL = kerrTone(0, 2, { pitch: 0, fade: 0 })
+export const RINGDOWN_PHYSICAL_FREQUENCY = STILL.pitch * SHADOW_RADII / Math.PI
+export const RINGDOWN_PHYSICAL_DECAY = 1 / (2 * SHADOW_RADII * STILL.fade)
 
 // How a horizon rings, in absolute units for the current black hole and screen
 export interface RingdownTiming {
@@ -23,10 +78,4 @@ export function getRingdownTiming (pitch: number, length: number, shadowRadius: 
   out.frequency = pitch * RINGDOWN_PHYSICAL_FREQUENCY * lightSpeed / radius
   out.decay = length * RINGDOWN_PHYSICAL_DECAY * radius / Math.max(lightSpeed, 1)
   return out
-}
-
-// The horizon's oval wobble s seconds into the ringdown, as a share of its radius. The gravitational
-// wave reads the same function at the time each point of space was reached
-export function ringdownWobble (s: number, amplitude: number, ring: RingdownTiming) {
-  return s > 0 ? amplitude * Math.exp(-s / ring.decay) * Math.sin(2 * Math.PI * ring.frequency * s) : 0
 }

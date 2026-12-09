@@ -710,13 +710,14 @@ export const SIMULATION_SETTING_SPECS = {
     // 550, where the picture stops: past Distance's top (1 100 radii) over a touching pair's gap (2) every turn
     // runs at one rate
     companionClosest: curved(spoken(spec('Orbit Floor', 0.1, 550, 0.05, times(2), 'Pair turns no faster inside, × touching', { gate: ['companionSize'] }), 'Pair Orbit Floor'), 4),
-    // Ends: 0, none; 28, where the picture stops: past it even the lightest pair (a second hole of Size 0.01)
-    // is spun to the cap of 0.95
-    companionSpin: curved(spoken(spec('Merger Spin', 0, 28, 0.05, times(2), 'Spin a merger leaves; 1 = real', { real: 1, gate: ['companionSize'] }), 'Merger Spin'), 2),
-    // Ends: 0, round; 3.3, where the composite holds: it divides by one plus the oval's quadrupole, which
-    // passes zero once the oval reaches the shadow's radius, at Wobble Size's top (0.3) and equal masses 3.3
-    // times it
-    companionOval: curved(spoken(spec('Merger Oval', 0, 3.3, 0.1, times(1), 'Oval a merger leaves, × a ringdown\'s', { gate: ['companionSize'] }), 'Merger Oval'), 2),
+    // Ends: 0, none: the merged hole keeps the two holes' own spins alone; 29.7, where the picture stops: past
+    // it even the lightest pair (a second hole of Size 0.01, whose orbit leaves 0.0336) is spun to Thorne's
+    // 0.998, where every spin is held
+    companionSpin: curved(spoken(spec('Merger Spin', 0, 29.7, 0.05, times(2), 'Spin a merger leaves; 1 = real', { real: 1, gate: ['companionSize'] }), 'Merger Spin'), 2),
+    // Ends: 0, round; 1, where the law holds: two equal holes leave an oval of Wobble Size times it, and at
+    // Wobble Size's top (0.1) the oval's first order, which the composite draws, holds to within 1% of the
+    // radius
+    companionOval: curved(spoken(spec('Merger Oval', 0, 1, 0.1, times(1), 'Oval a merger leaves, × a ringdown\'s', { gate: ['companionSize'] }), 'Merger Oval'), 2),
     // Ends: 0.01, open: the stills of its scene did not show it; 4, open: the stills of its scene did not show
     // it
     companionHandover: curved(spoken(spec('Wave Handover', 0.01, 4, 0.01, plain(2), 'Wobbles the ringing takes to take over', { gate: ['companionSize'] }), 'Merger Wave Handover'), 3),
@@ -1061,17 +1062,18 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('ringdown', {
     // Ends: 0, a quiet hole; 3 600, the longest film: no film runs the clock past an hour
     ringing: curved(spoken(spec('Clock', 0, LONGEST_FILM, 0.01, seconds(2), 'Seconds since the horizon rang; 0 = none'), 'Ringdown Clock'), 4),
-    // Ends: 0, none; 0.3, kept where it stood: the oval is first order in the squash (composite_shader.ts), a
-    // law simplified without the operator's yes, which a larger squash leaves further behind
-    ringdownAmplitude: spec('Wobble Size', 0, 0.3, 0.005, share(1), 'Oval squash, % of shadow radius'),
+    // Ends: 0, none; 0.1, where the law holds: the oval is the first order of the squash (composite_shader.ts),
+    // which holds there to within 1% of the radius, the second order being the squash squared
+    ringdownAmplitude: spec('Wobble Size', 0, 0.1, 0.005, share(1), 'Oval squash, % of shadow radius'),
+    // A multiple of the hole's own tones, which follow its spin (ring_modes.ts): 1 is each tone nature's.
     // Ends: 0.01, precision: the step above none, at which nothing swings and the wave's shader divides by
-    // none; 2.73, nature's: the strongest tone of a hole spinning at 0.998 (l = m = 2, the fit of Berti,
-    // Cardoso and Will in companion.ts) rings 2.73 times higher than one that does not spin
-    ringdownPitch: spec('Wobble Pitch', 0.01, 2.73, 0.01, times(2), 'Higher: faster wobble, closer ripples', { real: 1 }),
-    // Ends: 0, none: the wobble dies the moment it is struck; 5.6, nature's: a hole spinning at 0.998 rings
-    // 5.56 times as long as one that does not spin (l = m = 2, the fit of Berti, Cardoso and Will in
-    // companion.ts)
-    ringdownLength: spec('Wobble Length', 0, 5.6, 0.1, times(1), 'Higher: the wobble rings longer', { real: 1 }),
+    // none; 2.1, the frame rate: in the default scene the fastest tone, m = 2 of a hole of Spin 0.998, rings
+    // 14.2 times a second at 1, and at 2.1 nearly reaches half a cycle in a 60 Hz frame
+    ringdownPitch: spec('Wobble Pitch', 0.01, 2.1, 0.01, times(2), 'Higher: faster wobble, closer ripples', { real: 1 }),
+    // A multiple of how long each of the hole's own tones rings: 1 is nature's. Ends: 0, none: the wobble
+    // dies the moment it is struck; 30 500, the longest film: in the default scene a hole without spin, whose
+    // tones fade soonest, fades by e in 0.118 s at 1, and rings for an hour at 30 500
+    ringdownLength: curved(spec('Wobble Length', 0, 30500, 0.1, times(1), 'Higher: the wobble rings longer', { real: 1 }), 5),
     // Ends: 0, steady: the ring keeps its light; 10, open: the stills of its scene did not show it
     ringFlicker: spec('Ring Flicker', 0, 10, 0.1, times(1), 'How much the ring flickers with the wobble'),
     // Ends: 0, none; 30, open: the picture still moves at 960, 128% as much as from the default to 30

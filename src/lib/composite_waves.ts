@@ -2,12 +2,36 @@
 // picture across their way. composite_shader.ts joins these into the pass's fragment shader; the sheet
 // draws the same waves as height (sheetWave in sheet_glsl.ts)
 
+import { RING_GLSL, RING_TONES } from './ring_modes'
 import type { UniformRows } from './uniform_rows'
+
+// A term of a struck hole's ringing as the sky's wave reads it (ringWaveForms in ring_modes.ts): its pitch
+// (radians a second) and fade (1 / seconds), then the complex forms of the slide it makes across a direction
+const RING_ROW = ['pitch', 'fade', 'xx.x', 'xx.y'] as const
+const RING_FORM_ROW = ['xy.x', 'xy.y', 'yy.x', 'yy.y'] as const
+
+// The two rows of each term, in the order of the terms
+export const RING_TERM_ROWS = [
+  ['ring0', 'ringForm0'], ['ring1', 'ringForm1'], ['ring2', 'ringForm2'], ['ring3', 'ringForm3'], ['ring4', 'ringForm4']
+] as const satisfies readonly (readonly [string, string])[] & { length: typeof RING_TONES }
 
 // The waves' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const WAVES_ROWS = {
+  // The ringing horizon's oval on the picture, a share of its radius for the direction n there: xx n.x^2 +
+  // xy n.x n.y + yy n.y^2 (scene.ts); on, 1 while it is not round
+  holeOval: ['xx', 'xy', 'yy', 'on'],
+  ring0: RING_ROW,
+  ringForm0: RING_FORM_ROW,
+  ring1: RING_ROW,
+  ringForm1: RING_FORM_ROW,
+  ring2: RING_ROW,
+  ringForm2: RING_FORM_ROW,
+  ring3: RING_ROW,
+  ringForm3: RING_FORM_ROW,
+  ring4: RING_ROW,
+  ringForm4: RING_FORM_ROW,
   // The ringing hole's wave: cosine and sine of twice the angle the oval's long axis had as the ringing began, the way it turns (1,
-  // -1; 0 = it wobbles in place), pixels the wave travels a second
+  // -1; 0 = a struck hole, whose terms are the rows above), pixels the wave travels a second
   gravityWaveTurn: ['cos', 'sin', 'spin', 'speed'],
   // The share of the nearer hole's bend the waves are read through: the second hole's, then the main one's
   waveLens: ['companion', 'main'],
@@ -22,7 +46,14 @@ export const WAVES_ROWS = {
   pairPlane: ['first.x', 'first.y', 'second.x', 'second.y']
 } as const satisfies UniformRows
 
-export const WAVES_GLSL = `  // How strong a gravitational wave is at a distance from where it left: its strain falls as 1 / r, since
+// A struck hole's terms summed along the direction n, t seconds after they left
+const RING_SUM = RING_TERM_ROWS
+  .map(([ring, form]) => `ringTone(u_${ring}_pitch, u_${ring}_fade, u_${ring}_xx, u_${form}_xy, u_${form}_yy, n, emitted)`)
+  .join('\n          + ')
+
+export const WAVES_GLSL = `${RING_GLSL}
+
+  // How strong a gravitational wave is at a distance from where it left: its strain falls as 1 / r, since
   // the same energy crosses an ever larger sphere. Closer than the edge there is no wave yet, only the
   // field of the source itself, which fades to nothing at the centre
   float waveReach (float dist, float edge) {
@@ -51,7 +82,8 @@ export const WAVES_MAIN = `    // Gravitational wave: the horizon's wobble carri
     // across it on the picture, what the wave stretches along t is t.M.t + n.M.n / 2, so the slide is
     // -(2 planeQuad(t, c) + planeQuad(n, c)). Straight on that is planeQuad(n, c), the sine of twice the
     // angle between n and the oval's long axis; seen along the plane the wave is twice as strong along the
-    // pair's axis as in its plane, as a binary's is
+    // pair's axis as in its plane, as a binary's is. A struck hole's oval is its five tones (ring_modes.ts),
+    // each read so on the main thread (ringWaveForms) and summed here at the time the wave left
     vec2 fromCenter = frag - u_center;
     float centerDist = length(fromCenter);
     // A wave of a pair at depth is read where the nearer hole's lens takes the ray, by the share of its bend
@@ -73,20 +105,21 @@ export const WAVES_MAIN = `    // Gravitational wave: the horizon's wobble carri
         float invDist = 1.0 / max(waveDist, 0.0001);
         vec2 n = fromWave * invDist;
         vec2 t = vec2(-n.y, n.x);
-        float phase = u_gravityWaveOmega * emitted;
+        float strength = u_gravityWaveAmplitude * waveReach(waveDist, u_gravityWaveRadius);
         // The oval as the wave left
-        vec2 c;
+        float across;
         if (u_gravityWaveTurn_spin == 0.0) {
-          // A hole that formed alone wobbles in place: long sideways, then long upright
-          c = vec2(0.0, sin(phase));
+          // A struck hole rings in its tones
+          across = ${RING_SUM};
         } else {
           // Two that became one leave an oval that turns the way they circled, half a turn a wobble
-          c = vec2(-u_gravityWaveTurn_sin * cos(phase) - u_gravityWaveTurn_spin * u_gravityWaveTurn_cos * sin(phase),
+          float phase = u_gravityWaveOmega * emitted;
+          vec2 c = vec2(-u_gravityWaveTurn_sin * cos(phase) - u_gravityWaveTurn_spin * u_gravityWaveTurn_cos * sin(phase),
             u_gravityWaveTurn_cos * cos(phase) - u_gravityWaveTurn_spin * u_gravityWaveTurn_sin * sin(phase));
           c *= smoothstep(-quarter, quarter, emitted);
+          across = -(2.0 * planeQuad(t, c) + planeQuad(n, c));
+          strength *= exp(-max(emitted, 0.0) * u_gravityWaveInvDecay);
         }
-        float across = -(2.0 * planeQuad(t, c) + planeQuad(n, c));
-        float strength = u_gravityWaveAmplitude * exp(-max(emitted, 0.0) * u_gravityWaveInvDecay) * waveReach(waveDist, u_gravityWaveRadius);
         // Reading the scene from further round shows it slid back along the circle
         waveMoved += t * strength * across;
         samplePx += t * strength * across;

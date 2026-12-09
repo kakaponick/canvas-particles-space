@@ -3,7 +3,19 @@
 // surface (grid_shaders.ts); the field's step, the flows, the photons and Sheet Marks lay things on it;
 // the lattice and the Lensed Grid follow the same well. space_grid.ts sends the numbers (sendSheet)
 
+import { RING_GLSL, RING_TONES } from './ring_modes'
 import { declareRows, type UniformRows } from './uniform_rows'
+
+// A term of a struck hole's ringing as the sheet reads it (ringForms in ring_modes.ts): its pitch (radians a
+// second) and fade (1 / seconds), then the complex forms of its shape along the sheet's two directions
+const SHEET_RING_ROW = ['pitch', 'fade', 'xx.x', 'xx.y'] as const
+const SHEET_RING_FORM_ROW = ['xy.x', 'xy.y', 'yy.x', 'yy.y'] as const
+
+// The two rows of each term, in the order of the terms
+export const SHEET_RING_ROWS = [
+  ['sheetRing0', 'sheetRingForm0'], ['sheetRing1', 'sheetRingForm1'], ['sheetRing2', 'sheetRingForm2'],
+  ['sheetRing3', 'sheetRingForm3'], ['sheetRing4', 'sheetRingForm4']
+] as const satisfies readonly (readonly [string, string])[] & { length: typeof RING_TONES }
 
 // How deep the sheet lies, how far a node of the lattice is pulled in and how far the Lensed Grid is drawn in,
 // at a distance from a black hole; one text, so the three follow the same law
@@ -30,8 +42,18 @@ export const SHEET_ROWS = {
   // The ringing hole's wave: the radius beyond which it weakens, how far it travels a second
   sheetWaveSpread: ['edge', 'speed', '', ''],
   // The ringing hole's oval: cosine and sine of twice the angle on the sheet the oval's long axis had as the ringing began, the way it
-  // turns there (1, -1; 0 = it wobbles in place)
+  // turns there (1, -1; 0 = a struck hole, whose terms are the rows below)
   sheetWaveTurn: ['cos', 'sin', 'spin', ''],
+  sheetRing0: SHEET_RING_ROW,
+  sheetRingForm0: SHEET_RING_FORM_ROW,
+  sheetRing1: SHEET_RING_ROW,
+  sheetRingForm1: SHEET_RING_FORM_ROW,
+  sheetRing2: SHEET_RING_ROW,
+  sheetRingForm2: SHEET_RING_FORM_ROW,
+  sheetRing3: SHEET_RING_ROW,
+  sheetRingForm3: SHEET_RING_FORM_ROW,
+  sheetRing4: SHEET_RING_ROW,
+  sheetRingForm4: SHEET_RING_FORM_ROW,
   // The pair's spiral wave: height (0 = none), the pair's angle on the sheet, turn of its arms per unit of
   // distance, radius beyond which it weakens
   sheetPairWave: ['height', 'angle', 'pitch', 'edge'],
@@ -81,6 +103,11 @@ export const DENT_GLSL = `  // How deep the sheet lies at a distance from a blac
 // in the plane's units, along its two directions; the surface lies that deep in the wells along the way the
 // plane faces; the pose takes it into the space of the camera that sees the sheet (right, down, ahead) and
 // draws it there. Lengths are in the plane's units (space_grid.ts), screen places in CSS pixels
+// A struck hole's terms summed along the direction n on the sheet, t seconds after they left
+const SHEET_RING_SUM = SHEET_RING_ROWS
+  .map(([ring, form]) => `ringTone(u_${ring}_pitch, u_${ring}_fade, u_${ring}_xx, u_${form}_xy, u_${form}_yy, n, emitted)`)
+  .join('\n            + ')
+
 export const SHEET_GLSL = `${declareRows(SHEET_ROWS)}
 
 ${DENT_GLSL}
@@ -159,11 +186,14 @@ ${DENT_GLSL}
     return share < 1.0 ? share * share : 1.0 / share;
   }
 
+${RING_GLSL}
+
   // How far the sheet's waves lift it at a place of the plane, given from the main hole, along the way
   // the wells go down. The pair's spiral wave is drawn as height: the sheet rises where the wave stretches
   // space along the line the two stood on as it left, and sinks where it squeezes; the wave of a ringing
-  // hole the same way, a hole that formed alone wobbling in place, two that became one leaving an oval that
-  // turns. The composite pass slides the sky by the same waves
+  // hole the same way, a struck hole in its tones (ring_modes.ts), its shape as it left read along the
+  // direction from the hole, two that became one leaving an oval that turns. The composite pass slides the
+  // sky by the same waves
   float sheetWave (vec2 fromHole) {
     float depth = 0.0;
     if (u_sheetPairWave_height > 0.0) {
@@ -180,17 +210,20 @@ ${DENT_GLSL}
       float emitted = u_sheetWave_since - r / u_sheetWaveSpread_speed;
       float quarter = 1.5707963 / u_sheetWave_omega;
       if (emitted > (u_sheetWaveTurn_spin == 0.0 ? 0.0 : -quarter)) {
-        float cos2 = (fromHole.x * fromHole.x - fromHole.y * fromHole.y) / max(r * r, 0.0001);
-        float sin2 = 2.0 * fromHole.x * fromHole.y / max(r * r, 0.0001);
-        float phase = u_sheetWave_omega * emitted;
+        float height = u_sheetWave_height * sheetReach(r, u_sheetWaveSpread_edge);
         float along;
         if (u_sheetWaveTurn_spin == 0.0) {
-          along = sin(phase) * cos2;
+          vec2 n = fromHole / max(r, 0.0001);
+          along = ${SHEET_RING_SUM};
         } else {
+          float cos2 = (fromHole.x * fromHole.x - fromHole.y * fromHole.y) / max(r * r, 0.0001);
+          float sin2 = 2.0 * fromHole.x * fromHole.y / max(r * r, 0.0001);
+          float phase = u_sheetWave_omega * emitted;
           along = (cos2 * u_sheetWaveTurn_cos + sin2 * u_sheetWaveTurn_sin) * cos(phase) + u_sheetWaveTurn_spin * (sin2 * u_sheetWaveTurn_cos - cos2 * u_sheetWaveTurn_sin) * sin(phase);
           along *= smoothstep(-quarter, quarter, emitted);
+          height *= exp(-max(emitted, 0.0) * u_sheetWave_decay);
         }
-        depth += u_sheetWave_height * exp(-max(emitted, 0.0) * u_sheetWave_decay) * sheetReach(r, u_sheetWaveSpread_edge) * along;
+        depth += height * along;
       }
     }
     return depth;

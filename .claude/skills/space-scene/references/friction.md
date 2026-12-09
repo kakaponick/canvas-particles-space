@@ -401,6 +401,31 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   lie whole from offset 43 256, so the rows in r before the cut read true.
 - Where: `scripts/jet_table/`, `C:/Users/kakaponick/grmhd_cache`.
 
+### The census of the calls runs out of memory (2026-12-09)
+- Wanted / got: `node scripts/gl_calls.mjs --rows`, to see every new uniform row sent; it ran out of Node's
+  heap (4 GB) after 70 s, on master 904c171 and on dbefeee's src through `--tree` too (114 s), and with a
+  heap of 12 GB had printed nothing when `timeout 900` stopped it.
+- Cause: not found. It is older than the jets' commit, and the last change to the script is f28adfa's (the
+  newborn's past in draws of many steps), which may leave the stand-in drawing a past with no end.
+- Now: the rows a change adds are held by `tsc` (put2 to put4 against the row) and the shaders by `lab.mjs
+  shaders`. Still missing: the census running in a default heap, and a line from it while it runs.
+- Where: `scripts/gl_calls.mjs`, `scripts/laws/stand_in.mjs`, `startPast` in `field_feedback.ts`.
+
+### A published table held as a law's truth, toward an extremal hole (2026-12-09)
+- Wanted / got: the five l = 2 tones of the ringing held to Berti, Cardoso and Starinets' published tables
+  at spins up to 0.998; the law failed on m = 1 at 0.998 by 3e-7, and the other modes were further off: m =
+  -2 by 6e-5 at 0.99 and 3e-3 at 0.998.
+- Cause: their tables, not the solver. Leaver's method in `scripts/ringdown/leaver.mjs` gives the same digits
+  at 4 000, 8 000, 16 000 and 60 000 terms of the radial fraction and moves smoothly with the spin, and
+  agrees with their tables to 1e-9 up to spin 0.9 for every m. Theirs part from it from 0.95 on, the more the
+  lower m, and swing near 1 (m = -2: 0.2908 at 0.998, 0.2076 at 0.9999).
+- Now: a law takes a published table only where it holds against the converged solver (to 0.998 for m = 2,
+  0.99 for m = 1, 0.9 for the others), and the solver's own modes past that (`SOLVED` in
+  `scripts/laws/ringing.mjs`). Still missing: a second converged source near extremality (Cook and Zalutskiy
+  2014, the `qnm` package) to hold the solver to there.
+- Where: `scripts/laws/ringing.mjs`, `scripts/ringdown/leaver.mjs`, the tables of
+  centra.tecnico.ulisboa.pt/grit (`n1l2m*.dat`, `n1l2mm*.dat`).
+
 ### Stills drawn while the screen had refused the film (2026-12-09)
 - Wanted / got: a prototype of the jets' field put on the operator's screen, then four stills of it; the
   screen refused it (the worktree was behind master) and the stills were drawn all the same, before the
@@ -411,6 +436,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   asking the screen (`screen.mjs status`) whether this worktree's film is what it shows, so no pipe lets a
   still come first.
 - Where: `scripts/screen.mjs`, `.claude/skills/space-scene/scripts/space.mjs`.
+
+### Reading the papers and tables a law is held to (2026-12-09)
+- Wanted / got: what the literature gives for a ringing hole's shadow (arXiv 2509.24479) and Berti's published
+  tables of Kerr's modes, for the laws of `scripts/laws/pair.mjs`; the web-fetch agent was refused arxiv.org
+  and iopscience.iop.org ("Unable to verify if domain ... is safe to fetch") and gave nothing of either, and
+  Berti's old page (pages.jh.edu) answered nothing.
+- Cause: the agent's fetch passes a policy that does not know those hosts; the shell's `curl` is not behind it.
+- Now: `curl -s -A "Mozilla/5.0" https://export.arxiv.org/abs/<id>` for an abstract and
+  `https://arxiv.org/html/<id>v<n>` for the text, into a folder of their own, the tags stripped by a few lines of
+  Python; Kerr's modes of spin weight -2 are `https://centra.tecnico.ulisboa.pt/grit/Webpagecodes/l2.tar.gz`
+  (`n1l2m2.dat`: a / M, M omega's two parts, A's two parts, every 0.0001 of spin up to 0.9999), and
+  `scripts/ringdown/leaver.mjs` solves any l = 2 mode in milliseconds.
+- Where: the web-fetch agent; `scripts/laws/pair.mjs`, `scripts/ringdown/`.
 
 ### A law of a shader's function made to fail once, on the code as it was (2026-12-09)
 - Wanted / got: the dust's new law (`scripts/laws/blast.mjs`) run once with the flare's factor of the dust

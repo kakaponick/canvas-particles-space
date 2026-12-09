@@ -1252,9 +1252,12 @@ particles alone barely show them. The plane's precession needs a spin on either 
   tone is the merged hole's own and runs on the pair's clock, so `companionSpeed` scales it while
   `ringdownPitch`, `ringdownLength` and `lightCrossTime` leave it alone.
 - What a merger leaves: `ringdownAmplitude` (section 14; it works with the Ringdown Clock at 0) times
-  `companionOval` is how far the merged hole is drawn out, less for unequal masses. `companionSpin` scales
-  the spin it leaves: higher flattens the merged shadow and raises and lengthens its tone; 0 leaves a still
-  hole that rings lowest. `companionHandover` low leaves a seam between the spiral wave and the ringing,
+  `companionOval` (1 at most, the default) is how far the merged hole is drawn out, less for unequal
+  masses. The merged hole keeps both holes' own spins (`blackHoleSpin`, `companionOwnSpin` and their tilts)
+  and gains what the orbit leaves; `companionSpin` scales the orbit's part: higher flattens the merged
+  shadow and raises and lengthens its tone; 0 leaves the holes' own spins alone. A hole left spinning
+  against the way the pair turned (a heavy hole spinning against the orbit, a light one falling in) rings in
+  its lower m = -2 tone. `companionHandover` low leaves a seam between the spiral wave and the ringing,
   high a long blend.
 - Merger strengths: `companionWaves` alone sets the wave, the spiral rising to its peak at the merger and
   the ringing after it at the same strength. 1 is nature's size, too small to see in most frames; on
@@ -2206,15 +2209,20 @@ wobble and the wave it carries, `gravityWaveGain` above 0 for the wave in the sk
 | What it changes | Keys |
 |---|---|
 | The clock | `ringing` |
-| The wobble: how far the shadow squashes, its pitch and its length × a real hole's | `ringdownAmplitude`, `ringdownPitch`, `ringdownLength` |
+| The wobble: how far the shadow squashes, its pitch and its length × the hole's own | `ringdownAmplitude`, `ringdownPitch`, `ringdownLength` |
 | How much the photon ring flickers with it, and how far the wave stretches the sky | `ringFlicker`, `gravityWaveGain` |
 
 - The clock is a track like the blast's (`ringing` from 0 to 12 over 12 seconds, linear); in a script the word
   `ringdown` writes it. The wave leaves the hole when the clock starts and crosses the frame at the
   speed of light (`lightCrossTime`), so the clock runs for as long as the wave should be seen.
-- The pitch and length are multiples of what a real hole of that size does, so a bigger hole rings lower
-  and longer by itself. The oval stands still and squashes one way and then the other; a merger rings by
-  its own clock, turning (section 8).
+- The pitch and length are multiples of what the struck hole itself does, so a bigger hole rings lower and
+  longer by itself, and a spinning one in its own tones. Without spin the oval stands still and squashes one
+  way and then the other. A spinning hole rings in five tones about its axis (`blackHoleSpin`, `spinTilt`,
+  `spinAxis`): struck in its equator (the axis toward the camera, `spinTilt` 0, with Lone Ring Tilt 0)
+  the oval turns with the hole as it fades, its tone turning with the spin ringing higher and longer than
+  the one against it, which dies sooner; struck with the axis in the ring's plane it swings and turns by
+  turns. A merger rings by its own clock, turning (section 8).
+- `ringdownAmplitude` ends at 0.1: the oval is drawn to first order, which holds to 1% of the radius there.
 - A wave comes from something that moved: start the clock where a hole has just formed
   (`blackHoleFormed` reaching 1), and let a ripple in a film come from a pair closing in (section 8).
 - A hole alone rings in the plane `loneTilt` and `loneNode` set (section 8).
