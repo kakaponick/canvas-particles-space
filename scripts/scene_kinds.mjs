@@ -77,7 +77,7 @@ const JOINTS = {
 
 // A law's import the rules refuse, let through until the cut that ends it, which deletes its line here
 const WAITING = [
-  ['particle_simulation.ts', 'shape_spec.ts', 'G5, after G4: the shape\'s numbers leave the step\'s (ShapeStep in StepSettings)']
+  ['particle_simulation.ts', 'shape_spec.ts', 'G5: the shape\'s numbers leave the step\'s (ShapeStep in StepSettings)']
 ]
 
 // What a frame is handed, read by its type alone: the settings

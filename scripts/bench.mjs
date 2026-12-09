@@ -56,7 +56,11 @@
 // that started on a software renderer, which has no clock to read, is told from a page that drew nothing.
 // A card's clock may answer no query: the integrated AMD Radeon under ANGLE on D3D11 does not, and passes
 // then stops at "every pass read 0.0" (it answered once, in frames a readback stalled: the friction log,
-// "The pass bench read 0.0 for every pass"). Chrome's --force_high_performance_gpu finds no other card where
+// "The pass bench read 0.0 for every pass"). The RTX 3070's answers while the page draws freely only as long
+// as its frames are light: Sheet Line 140 read 1.8 ms at 427 frames a second, and 200 read 0.0 for every pass
+// at 246; stepped by --rate 60 it answered for a flow's 267 ms draw. A wide line on it is timed by --rate 60 or
+// --readback 8, which agreed with its clock within 0.2 ms at Sheet Line 140 (docs/frame_cost.md, "Where a
+// width's frame time ends it, on the RTX 3070"). Chrome's --force_high_performance_gpu finds no other card where
 // Windows lists that one alone, and gl.finish does not wait for the card in Chrome, so a timer built on it
 // reads ten microseconds for a pass over every pixel. What times a pass there is a readback, --readback 8:
 // readPixels of one pixel of the frame buffer bound, the pass drawn once, readPixels, the pass drawn eight
@@ -82,10 +86,13 @@
 // so every build draws the same strokes; the timer's readback still stalls each step, and only the steps' own
 // length is fixed. Then as many steps more go in one call, no draw timed, the card waited for by a fence
 // before and after (pass_timer.js, wholeSteps): "a whole step" is that by the page's clock, the card's work
-// and the main thread's together, which the verdict adds. It is what the frame costs where the passes' reads
-// mislead: a pass drawn again reads what it costs over what its first draw left, so on the integrated card a
-// fade over the screen read 160 to 400 us a draw, while a whole step without three fades of four was 1.7 to
-// 3.1 ms shorter (docs/frame_cost.md, "The stamp's time, part by part").
+// and the main thread's together, which the verdict adds. It is what the frame's step, stamp and fade cost
+// where the passes' reads mislead: a pass drawn again reads what it costs over what its first draw left, so on
+// the integrated card a fade over the screen read 160 to 400 us a draw, while a whole step without three fades
+// of four was 1.7 to 3.1 ms shorter (docs/frame_cost.md, "The stamp's time, part by part"). space.step shows
+// only its last frame, and a frame not shown skips what is drawn only to be seen (the composite, the flows), so
+// a whole step leaves those out: a flow of 6 000 at Size 384 read 0.8 ms a whole step and 72 ms a draw by the
+// RTX 3070's clock. Time them by their draws.
 //
 // advance times the main thread's part of a frame, which the page's count cannot tell on a busy machine (it
 // read 0.42 to 7.71 ms a frame for one build in one scene): `advance` itself, in Node, on the laws' stand-in

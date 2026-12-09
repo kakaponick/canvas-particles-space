@@ -252,7 +252,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
-| G4 | The step's structs on the card's clock | the discrete card | none: `bench.mjs passes` reads it |
 | G5 | What is a show leaves the laws | G6 | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G6 | `advance` in stages whose order is the code's | C4 | `scene.ts` |
 | G8 | One text for a law | | many |

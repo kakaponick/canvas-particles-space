@@ -1303,9 +1303,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   (CLAUDE.md, "Checking a change"). On 2026-12-07 a change to the step owed its pass before and after and
   got 0.0 again: Chrome's `--force_high_performance_gpu` (and `--force-high-performance-gpu`) left the
   bench's browser on the integrated card, and Windows listed that card alone (`Get-CimInstance
-  Win32_VideoController`), so no flag could have found the RTX 3070. Still missing: the discrete card back
-  in the machine, then Windows' graphics preference for the Chrome the bench starts (not tried: it is the
-  operator's setting). On a card with no clock the stamp's and the fade's times are read back as the
+  Win32_VideoController`), so no flag could have found the RTX 3070. On 10.12.2026 the RTX 3070 was back and
+  the bench's browser drew on it, its clock answering while the page's frames are light (bench.mjs's header
+  says when). On a card with no clock the stamp's and the fade's times are read back as the
   composite's, the sheet's and the photons' are (`bench.mjs passes --readback 8 --readback-passes
   composite,stamp,fade`); this line, which said nothing gives the stamp's, sent F2's lab toward building a
   timer master already had. On 2026-12-08 Windows still

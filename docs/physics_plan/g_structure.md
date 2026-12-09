@@ -54,19 +54,6 @@ Sources: step 1.4, light 1.5.
 - **Done when.** `grep -n "place\.w" src/lib/field_step.ts src/lib/step_*.ts` finds that block alone, and
   the same holds for `CLAIMED` and for the two signs.
 
-### G4. The step's structs on the card's clock
-
-Sources: step 1.6; registry 10. What is left of "The step in parts": its cut, its structs and the names
-of its packed uniforms are in, the sheet's and `u_ride`'s read by their rows (`SHEET_ROWS`, `RIDE_ROWS`
-in `sheet_glsl.ts`).
-
-- **Not measured on this machine.** What the step's structs cost its pass by the card's clock, `node
-  scripts/bench.mjs passes <the cut's build> <this build>` twice each on a disc in orbit: it needs the
-  discrete card, and on 08.12.2026 Windows listed the integrated one alone, whose clock answers no query
-  (`Get-PnpDevice -Class Display` names the RTX 3070 not present). By the page's clock the two texts' steps
-  stand inside each other's spread, and the rest of what the structs landed without is measured
-  (`docs/frame_cost.md`, "The step in parts").
-
 ### G5. What is a show leaves the laws
 
 Sources: step 1.5, bodies 1.8, light 1.1, 1.4. What is left waits for the title's layout for G6. The

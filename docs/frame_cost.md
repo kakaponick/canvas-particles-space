@@ -121,9 +121,12 @@ gas takes it first.
 A review of that code for what it costs a frame, on master `ed71ada`. No pass's time on the card was read
 for it: the bench's browser drew on the machine's integrated card, whose clock answers no query (every pass
 0.0; friction.md, "The pass bench read 0.0 for every pass"). What is below was counted or timed without that
-clock, and the shader's arithmetic that changed is named with no number: the next change to the step that
-has the discrete card takes `node scripts/bench.mjs passes <before> <after> <before> <after>` on a disc in
-orbit (`--set '{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}'`) first.
+clock. The step's arithmetic that changed was timed on 10.12.2026 on the RTX 3070, back in the machine
+(`node scripts/bench.mjs passes <ed71ada> <c5acb01b> <ed71ada> <c5acb01b> --set
+'{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}'`, a disc in orbit, 1920x1080, other
+agents at work beside it): the step's pass read 177.0 and 129.2 µs a frame before the review and 131.8 and
+170.5 after, each build one quiet run and one in which the card was busy; the ring's deposit 66.7 to 66.9 in
+all four. So the review cost the step nothing the card's clock tells.
 
 What a frame draws, counted:
 
@@ -201,9 +204,8 @@ The numbers below were taken on 2026-12-07 and 2026-12-08, before the operator's
 drives a browser, but for the last session of the compile, taken once that word was lifted. The card was
 the machine's integrated one (AMD Radeon, Chrome on ANGLE's D3D11), beside up to ten other agents' builds.
 `node scripts/bench.mjs passes` read 0.0 for every pass there (friction.md, "The pass bench read 0.0 for
-every pass"), so the step's microseconds on the card's clock are not here, and cannot be read on this
-machine: on 2026-12-08 Windows listed the AMD card alone, the RTX 3070 not present (`Get-PnpDevice -Class
-Display`). The step's time by the page's clock below stands in for them.
+every pass"), so the step's time there is the page's clock's; the card's clock read the step's pass once
+the RTX 3070 was back, at the end of this section.
 
 The step by the page's clock instead, both texts run in turn on the page's own records and each step
 waited for; milliseconds a step, the median of 200 steps and their least and most:
@@ -249,8 +251,29 @@ least and the most of a session's rounds and their median:
   10.3, where the handed text read 9.0), and `stroke` taking plain values instead of the struct (12.0–17.2
   s, median 14.0, where it read 16.0).
 
-Not measured, and not to be on this machine while Windows lists no discrete card: `bench.mjs passes <the
-cut's build> <this build>` twice each on a disc in orbit, the step's microseconds by the card's clock.
+The step's pass by the card's clock, on 10.12.2026, the RTX 3070 back in the machine (Chrome on ANGLE's
+D3D11, 1920x1080, a fresh profile each run, other agents at work beside it): the cut's build (`c62055e`),
+the last before the structs (`5f6d5c2`, nature's constants named in the step) and the landed one
+(`e80a0e8`), in turn twice, then the landed one and the cut's twice more in the other order. Microseconds a
+frame of the step's pass, in the order run:
+
+| Scene | The cut's | Before the structs | The structs |
+|---|---|---|---|
+| A disc in orbit: 200 000 particles, Orbit Heat 1, Base Speed 0 | 131.6, 206.2†, 114.3, 130.9 | 129.3, 206.1† | 231.0†, 203.6†, 123.2, 122.3 |
+| The defaults, 24 000 particles | 44.2, 105.0†, 34.5, 45.5 | 39.9, 90.8† | 101.7†, 102.7†, 32.8, 77.4† |
+
+† A run the machine was busy in: from the landed build's first run of the first turn every build read
+about twice its time, as `bench.mjs`'s header warns, and a run of the second turn at the defaults again.
+
+- **The structs cost the step's pass nothing the card's clock tells.** In orbit the landed text read 122.3
+  and 123.2 µs on a quiet card, inside the cut's 114.3 to 131.6, and 203.6 against the cut's 206.2 and
+  its parent's 206.1 in the busy turn; at the defaults 32.8 against 34.5 to 45.5. So the step is its
+  record read and written here too, and G4 is closed.
+
+```
+node scripts/bench.mjs passes <c62055e> <5f6d5c2> <e80a0e8> <c62055e> <5f6d5c2> <e80a0e8> --seconds 5 --set '{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}' --set '{}'
+node scripts/bench.mjs passes <e80a0e8> <c62055e> <e80a0e8> <c62055e> --seconds 5 --set '<the same two>'
+```
 
 ## Names for the packed uniforms (2026-12-08)
 
@@ -630,7 +653,22 @@ So a step of the past costs the card 0.32 ms at 24 000 particles and 2.7 at 200 
 growth's step of 500 newborn some 35 us, mostly the draw's own: 459 draws with transform feedback a frame
 while a slider adds particles. The span grows with the field's longest fall: 750 steps at Black Hole Size 3,
 1 194 at 1, 1 688 at 1 and Gravity 0.5 (the stand-in's `frame.fieldSettle`), and past `SETTLE_MOST`, 2 000
-steps, nothing is settled. Not timed: an RTX card, where a frame's step at 24 000 particles takes 28 us.
+steps, nothing is settled.
+
+On the RTX 3070, on 10.12.2026, master (`696304c`) then carried its past in draws of many steps ("The past
+in draws of many steps" below), so these are a later past's numbers: `node scripts/measure.mjs <dist> --born
+--set '<the scene, "frameRateCap":60>' --settle 1 --frames 0 --wait 60`, the page's whole wait from the call:
+
+| What goes up | Steps still to run when first asked | The page waits | Main thread busy |
+|---|---|---|---|
+| The defaults, 24 000 particles | 210 | 0.13 s | 0.03 s |
+| The defaults, 200 000 | 341 | 0.39 s | 0.19 s |
+| Size 44, Depth 0, 24 000 | 3 989 | 0.23 s | 0.03 s |
+| Size 44, Depth 0, 200 000 | 4 250 | 0.84 s | 0.12 s |
+
+In the corner a step of the past took the card 0.053 ms at 24 000 particles and 0.18 ms at 200 000, where
+the integrated card took 0.11 and 0.58 on the same command (the later table below), and the page drew 150
+frames a second meanwhile.
 
 The times came from throwaway lines run in the page through `window.space` (a read of `measure()`, then
 `opening.replay()`, `opening.skip()` and `measure()` again; `set({ numParticles })` and one frame), not a
@@ -1327,6 +1365,8 @@ cleared for the frame ("The stamp's time, part by part"). Microseconds a frame, 
 
 - **A discrete card holds wider**: the passes are the pixels the quads cover, so a card with more of them
   draws the same widths in a fraction of the time, and every other pass of a frame comes on top of these.
+  On the RTX 3070 the lines take a fifth to an eighth of this card's time and the stamp a tenth, and the
+  ends were measured again there ("Where a width's frame time ends it, on the RTX 3070").
 - **A read back is good to about a millisecond**: the sheet at its default lines read 216 to 1 412 µs across
   the runs that timed another pass beside it (once −1 519), so a time of 10 ms and more, where the tops were
   read, carries a few percent of it.
@@ -1606,6 +1646,25 @@ tells: the record read and written is still the step's work. Round a spinning ho
 the longer arithmetic, a step read 1.154 of master's, and 1.048 in a run on the base before (92282f2): up
 to a sixth more there, on a busy card.
 
+On the card's clock, on 10.12.2026 on the RTX 3070, back in the machine: `bench.mjs passes` with the build
+before (`e5c9f3a`, whose step is af4e4334's text cut into one more part) and this one (`6d557a8`), in turn
+twice, then twice more in the other order, other agents at work beside them. Microseconds a frame of the
+step's pass, in the order run:
+
+| Scene | Before | The middle clock |
+|---|---|---|
+| Spin 0.9, 24 000 particles | 42.6, 42.7, 41.3, 44.8 | 46.7, 47.8, 44.9, 45.5 |
+| The defaults, 24 000 | 34.6, 186.1, 177.4, 191.7 | 138.1, 233.1, 179.8, 204.6 |
+| Particles on Sheet 0.5, 24 000 | 135.0, 149.7, 275.3, 189.7 | 119.9, 251.1, 151.4, 165.9 |
+| 200 000 particles | 134.7, 297.8, 268.5, 364.8 | 273.7, 279.1, 257.8, 268.9 |
+
+- **Round a spinning hole the middle clock costs the step's pass 1.08 of what it cost**, by the medians,
+  46.1 µs against 42.65: some 3.5 µs a frame at 24 000 particles, and the runs of the two builds never
+  overlap but once (44.8 against 44.9). Those runs, at some 780 frames a second, read within 4 µs of each
+  other throughout.
+- **The other three scenes tell nothing**: the card was busy beside them, the defaults reading 35 to 233 µs
+  in one build, so the two builds stand inside each other's spread there.
+
 ```
 node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{}' --set '{"blackHoleSpin":0.9}' --set '{"gridRide":0.5}' --steps 120
 node scripts/step_pair.mjs same <master's text> --dist <this build> --set '{"frameRateCap":10}' --steps 400
@@ -1773,4 +1832,62 @@ spinning 0.8 in the plane they circle, Waves 13, Wobble Size 0.1, Sheet 0.6, no 
 
 ```
 node scripts/bench.mjs advance ba91981f . --set '{"companionSize":1,"companionDistance":0,"companionWaves":13,"ringdownAmplitude":0.1,"gridSheet":0.6,"blackHoleSpin":0.8,"spinTilt":90,"companionOwnSpin":0.8,"companionSpinTilt":90,"companionPrecession":0,"fieldEnabled":false,"companionSpeed":0.05,"threeD":true}' --set '<the same, "threeD":false>' --set '<the same, "companionSpeed":1,"threeD":true>' --frames 300-2400
+```
+
+## Where a width's frame time ends it, on the RTX 3070 (2026-12-10)
+
+The ends "Where a width's frame time ends it" set on the integrated card, measured again by the same rule once
+the RTX 3070 was back in the machine: a width ends where the pass that draws it takes a 60 Hz frame (16.7 ms)
+by itself, at the width between the two measured round it where a straight line between them reaches 16.7
+ms, rounded down; or earlier, where its picture or its own range stops it, or at the frame's reach (2 400 CSS
+px) where the card draws it that wide in less. NVIDIA GeForce RTX 3070, Chrome on ANGLE's D3D11, 1920x1080 at
+a pixel ratio of 1, each knob's scene with its effect on and the rest at the defaults, a build of master
+(`696304c`) with the sliders' ranges widened, other agents at work beside it. The pass was read back, eight
+draws after one, as there: the card's clock reads 0.0 for every pass once the page's free frames are heavy
+(Sheet Line 200 px at 246 frames a second; 140 px read 1 766 and 1 991 µs by the clock and 2 002 read back).
+The strokes (the stamp, the flows) were stepped by `--rate 60` from one seed, so a stroke is a 60 Hz frame
+long at the scene's own speed, where the integrated card's were timed at Base Speed 0.25 under frameScale 6.
+Microseconds a frame, width: time:
+
+| Knob | Its scene | Pass | Widths in CSS px: µs | The end (before) |
+|---|---|---|---|---|
+| Sheet Line | Sheet 0.85 | sheet | 140: 2 002; 256: 6 084; 384: 11 992; 448: 15 849 and 16 362; 480: 20 123; 512: 21 852 and 22 826 | 454 (140) |
+| Photon Width | Front Photons 1, Front Run 12 | photons | 192: 3 081; 384: 11 650; 448: 15 805; 480: 18 054; 512: 20 579; 768: 45 323; 1 024: 78 295 | 460 (192) |
+| Field Line Width | Sheet 0.85, Front Field 6 and its line | photons | 630: 3 473; 1 200: 10 328; 1 600: 15 357; 2 400: 23 376 | 1 733 (630) |
+| Axis Width | Spin Axis, spin 0.9 | marks | 710: 2 964; 1 200: 7 190; 1 600: 10 785; 2 400: 13 100 | 2 400, the frame's reach (710) |
+| Ring Width | Drag Rings, spin 0.9 | marks | 770: 2 609; 1 200: 5 510; 1 600: 7 729; 2 400: 9 681 | 2 400, the frame's reach (770) |
+| Path Width | Light Path | marks | 2 140: 3 356; 2 400: 3 528 | 2 400, the frame's reach (2 140) |
+| Straight Width | Straight Path | marks | 2 070: 2 491; 2 400: 2 746 | 2 400, the frame's reach (2 070) |
+| a flow's Size | Flow A 1.8, 6 000 particles | flows | 87: 4 204 (by its clock 4 154); 160: 13 110; 176: 15 780; 192: 18 685 and 18 691; 384: 72 019 (by its clock 71 987); 768: 266 804 by its clock | 181 (87) |
+| Particle Size | 3D, the default | stamp | 76: 851; 105: 1 473; 160: 3 223; 256: 7 796 | 76, the picture's; frame time's past 256 |
+| Particle Size | flat | stamp | 128: 1 529; 256: 5 516 | 3D's |
+| Min Size | 3D | stamp | 45: 1 515; 59: 2 467; 96: 5 984 | 59, the picture's; frame time's past 96 (45) |
+| Min Size | flat | stamp | 59: 2 370; 96: 5 864 | 3D's |
+| Size Spread | 3D, the default | stamp | 7: 864; 7.51: 1 608; 7.99: 2 776 | 7.99, its own range (7.51) |
+| Beam Width | Beams, Beam Run 6 | photons | 2 400: 298 | 2 400, the frame's reach |
+| Path Arrow, Ring Head | their lines | marks | 2 400: under the clock (-4) | 2 400, the frame's reach |
+| Orbiting Star Size | 8 stars | orbits | 2 400: 13 308 | 2 400, the frame's reach |
+
+- **The lines take a fifth to an eighth of the integrated card's time, the stamp a tenth**: Photon Width 192
+  read 15.6 ms there and 3.1 here, Ring Width 1 200 45.6 and 5.5, Particle Size 96 to 105 in 3D 14.1 and 1.5.
+  So four ends that frame time set there reach the frame's reach here, and four move out by 2.1 to 3.2 times.
+- **Where the picture stops first, it holds**: Particle Size at 76, where a disc lays light as its area and
+  half the frame is white (152 moves the frame 24% as much as the default to 76 does), and Min Size at 59,
+  where 118 moves the frame 22% as much as the default to 59 does (`c842a6f`'s 1080p stills): the stamp
+  takes 0.85 and 2.5 ms there. Size Spread reaches its own range, 7.99, where its widths reach Size's whole
+  range from any Size (log2(76 / 0.3) = 7.985), at 2.8 ms.
+- **A width of a line was not looked at for its picture**, as on the integrated card: where the card draws
+  it in less than a frame at 2 400 px, the frame's reach ends it.
+- **Orbiting Star Size 2 400 read 13.3 ms here and 7.5 on the integrated card**, which timed `dbefeee`'s
+  orbits; its pass now draws two targets, the traces in front of the holes too. Why it reads dearer on the
+  faster card was not looked for; it stays under a frame.
+- **A whole step leaves the flows out**: `space.step` shows only its last frame, and a frame not shown skips
+  what is drawn only to be seen, so `--rate 60` read a whole step of 0.30 ms beside a flow's draw of 4.2 ms
+  at Size 87, and 0.83 ms beside 72 ms at 384, read back and by the card's clock alike (bench.mjs's header
+  now says so).
+
+```
+node scripts/bench.mjs passes <696304c, ranges widened> --seconds 2 --readback 8 --readback-passes sheet,photons,marks,orbits --set '{"gridSheet":0.85,"gridLine":384}' --set '{"gridSheet":0.85,"gridLine":448}' ... --set '{"dragRings":1,"blackHoleSpin":0.9,"dragRingHead":2400}'
+node scripts/bench.mjs passes <696304c, ranges widened> --rate 60 --seconds 2 --readback 8 --readback-passes stamp,flows --set '{"particleSize":76}' ... --set '{"flowA":1.8,"flowACount":6000,"flowASize":384}'
+node scripts/bench.mjs passes <696304c, ranges widened> --rate 60 --seconds 2 --set '{"flowA":1.8,"flowACount":6000,"flowASize":87}' --set '<at 384>' --set '<at 768>'   # the card's clock
 ```

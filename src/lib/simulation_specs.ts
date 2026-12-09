@@ -276,11 +276,11 @@ const FLOW_SPECS = Object.fromEntries(FLOW_KEYS.flatMap(keys => {
     [keys.life, curved(spoken(spec('Life', 0.02, LONGEST_FILM, 0.01, seconds(1), 'Seconds a particle takes from From to To', { gate: own }), `${name} Life`), 5)],
     // Ends: 0, no trail: the particle alone; 80, where the picture stops: 160 draws as 80 does
     [keys.trail, curved(spoken(spec('Trail', 0, 80, 0.01, seconds(2), 'Seconds of path drawn behind a particle', { gate: own }), `${name} Trail`), 5)],
-    // Ends: 0.3, where the picture stops: 0.075 moves the frame 18% as much as the default to 0.3 does; 87,
-    // frame time: past it a flow's pass alone takes longer than a 60 Hz frame (16.7 ms), 13.0 ms at 80 px and
-    // 16.8 at 88, a flow of 6 000 particles (bench.mjs passes at 1080p, on an integrated Radeon 680M;
+    // Ends: 0.3, where the picture stops: 0.075 moves the frame 18% as much as the default to 0.3 does; 181,
+    // frame time: past it a flow's pass alone takes longer than a 60 Hz frame (16.7 ms), 15.8 ms at 176 px and
+    // 18.7 at 192, a flow of 6 000 particles (bench.mjs passes --rate 60 at 1080p, read back on an RTX 3070;
     // docs/frame_cost.md)
-    [keys.size, curved(spoken(spec('Size', 0.3, 87, 0.1, px(1), 'Width of a stroke of the flow', { gate: own }), `${name} Size`), 3)],
+    [keys.size, curved(spoken(spec('Size', 0.3, 181, 0.1, px(1), 'Width of a stroke of the flow', { gate: own }), `${name} Size`), 3)],
     // Ends: -1 and 1, its own range: one hole and the other
     [keys.pair, spoken(spec('Around', -1, 1, 0.01, plain(2), 'It circles: -1 main, 0 centre, 1 second', { gate: [...own, 'companionSize'] }), `${name} Around`)],
     // Ends: 0° and 180°, its own range: the equator and turned over
@@ -444,24 +444,22 @@ export const SIMULATION_SETTING_SPECS = {
     trailIntensity: curved(spec('Trail Fade', 0, 1, 0.01, share(0), 'Higher: shorter trails'), 2),
     // Ends: 0.3, where the picture stops: 0.075 draws as 0.3 does; 76, where the picture stops: each disc lays
     // light as its area, so discs this wide draw half the frame white, and 152 moves it 24% as much as the
-    // default to 76 does (1080p stills). Frame time stops it later, at 105: past it, in 3D, the default, the
-    // strokes' stamp alone takes longer than a 60 Hz frame (16.7 ms), 14.1 ms at 96 px and 22.9 at 128,
-    // strokes a 60 Hz frame long at the default count, laid into a layer cleared for the frame (flat: 14.1 at
-    // 128, 28.9 at 192; bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md)
+    // default to 76 does (1080p stills). Frame time stops it later, past 256: there, in 3D, the default, the
+    // strokes' stamp alone takes 7.8 ms, strokes a 60 Hz frame long at the default count, laid into a layer
+    // cleared for the frame (1.5 at 105, 3.2 at 160; flat: 1.5 at 128, 5.5 at 256; bench.mjs passes --rate 60
+    // at 1080p, read back on an RTX 3070; docs/frame_cost.md)
     particleSize: curved(spoken(spec('Size', 0.3, 76, 0.1, px(1), 'Width of the nearest particles'), 'Particle Size'), 3),
-    // Ends: 0, its own range: the farthest particles thin away to nothing; 45, frame time: past it, in 3D, the
-    // default, where the far particles take it, the strokes' stamp alone takes longer than a 60 Hz frame (16.7
-    // ms), 10.9 ms at 32 px and 17.5 at 48, strokes a 60 Hz frame long at the default count, laid into a layer
-    // cleared for the frame (flat: 11.9 at 48, 19.0 at 64; bench.mjs passes at 1080p, on an integrated Radeon
-    // 680M; docs/frame_cost.md); the picture stops later, 118 moving the frame 22% as much as the default to 59
-    // does (1080p stills)
-    particleSizeMin: curved(spoken(spec('Min Size', 0, 45, 0.05, px(2), 'Width of the farthest particles'), 'Particle Min Size'), 3),
-    // Ends: 0, alike; 7.51, frame time: past it, at the defaults (3D, Size 3), the strokes' stamp alone takes
-    // longer than a 60 Hz frame (16.7 ms), 7.2 ms at 7 and 25.5 at 7.99, strokes a 60 Hz frame long at the
-    // default count (bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md). Its own
-    // range ends it later, at 7.99, where the widths it spreads reach Size's whole range (0.3 to 76 px) from
-    // any Size, log2(76 / 0.3) = 7.985
-    particleSizeSpread: curved(spoken(spec('Size Spread', 0, 7.51, 0.01, plain(2), 'How much the particles differ in width'), 'Particle Size Spread'), 2),
+    // Ends: 0, its own range: the farthest particles thin away to nothing; 59, where the picture stops: 118 moves
+    // the frame 22% as much as the default to 59 does (1080p stills). Frame time stops it later, past 96: there,
+    // in 3D, the default, where the far particles take it, the strokes' stamp alone takes 6.0 ms, strokes a 60
+    // Hz frame long at the default count, laid into a layer cleared for the frame (2.5 at 59; flat: 2.4 at 59,
+    // 5.9 at 96; bench.mjs passes --rate 60 at 1080p, read back on an RTX 3070; docs/frame_cost.md)
+    particleSizeMin: curved(spoken(spec('Min Size', 0, 59, 0.05, px(2), 'Width of the farthest particles'), 'Particle Min Size'), 3),
+    // Ends: 0, alike; 7.99, its own range: the widths it spreads reach Size's whole range (0.3 to 76 px) from
+    // any Size, log2(76 / 0.3) = 7.985. Frame time comes later: there, at the defaults (3D, Size 3), the
+    // strokes' stamp alone takes 2.8 ms, 0.9 at 7, strokes a 60 Hz frame long at the default count (bench.mjs
+    // passes --rate 60 at 1080p, read back on an RTX 3070; docs/frame_cost.md)
+    particleSizeSpread: curved(spoken(spec('Size Spread', 0, 7.99, 0.01, plain(2), 'How much the particles differ in width'), 'Particle Size Spread'), 2),
     // Ends: 50, where the picture stops: 12.5 moves the frame 14% as much as the default to 50 does; 10 000,
     // where the picture stops: 20 000 moves the frame 5% as much as the default to 5 000 does
     spawnRadius: curved(spec('Spawn Radius', 50, 10000, 50, scene, 'Birth disc radius, in scene units'), 3),
@@ -906,8 +904,8 @@ export const SIMULATION_SETTING_SPECS = {
     orbitTrail: curved(spoken(spec('Trail', 0, LONGEST_TRACE, 0.5, seconds(1), 'Seconds an orbit\'s trace stays lit', { gate: ['orbitCount'] }), 'Orbit Trail'), 2),
     // Ends: 0.5, where the picture stops: 0.125 moves the frame 11% as much as the default to 0.5 does; 2 400, the
     // frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle, and the card
-    // stamps eight stars and their traces this wide in 7.5 ms (bench.mjs passes at 1080p, on an integrated Radeon
-    // 680M; docs/frame_cost.md)
+    // stamps eight stars and their traces this wide in 13.3 ms (bench.mjs passes at 1080p, read back on an RTX
+    // 3070; docs/frame_cost.md)
     orbitStarSize: curved(spoken(spec('Star Size', 0.5, 2400, 0.5, px(1), 'Width of a star and its trace', { gate: ['orbitCount'] }), 'Orbiting Star Size'), 4),
     // Ends: 0, hidden: the stars orbit unseen; 4, where the picture stops: 8 moves the frame 5% as much as the
     // default to 4 does (a 1080p still)
@@ -1431,9 +1429,9 @@ export const SIMULATION_SETTING_SPECS = {
     gridHorizonShift: spoken(spec('Horizon Shift', 0, 1, 0.01, share(0), 'Lines blue/red by the horizon\'s turn', { gate: ['gridHorizon', 'blackHoleSpin|companionSize'] }), 'Horizon Grid Shift'),
     gridHorizonCompanion: spoken(spec('Second Hole Grid', 0, 1, 0.01, share(0), 'Horizon grid on the second hole too', { gate: ['gridHorizon', 'companionSize'] }), 'Horizon Grid on Second Hole'),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here;
-    // 140, frame time: past it the sheet's pass alone takes longer than a 60 Hz frame (16.7 ms), 15.2 ms at 128 px
-    // and 18.3 at 160 (bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md)
-    gridLine: curved(spoken(spec('Sheet Line', 0.25, 140, 0.05, px(2), 'Width of the sheet\'s lines', { gate: ['gridSheet'] }), 'Sheet Line Width'), 3),
+    // 454, frame time: past it the sheet's pass alone takes longer than a 60 Hz frame (16.7 ms), 15.8 ms at 448 px
+    // and 20.1 at 480 (bench.mjs passes at 1080p, read back on an RTX 3070; docs/frame_cost.md)
+    gridLine: curved(spoken(spec('Sheet Line', 0.25, 454, 0.05, px(2), 'Width of the sheet\'s lines', { gate: ['gridSheet'] }), 'Sheet Line Width'), 3),
     // Ends: 1, its own range: no widening, every line held to Sheet Line or thinner; 12, where the picture stops:
     // 24 moves the frame 6% as much as the default to 12 does, and nothing past 24 (1080p stills of the sheet seen
     // from Orbit Angle 80°; at 88° and Elevation 0° it stops at 6)
@@ -1558,7 +1556,7 @@ export const SIMULATION_SETTING_SPECS = {
     gridBeamTrail: curved(spoken(spec('Beam Trail', 0, 32, 0.05, radii(2), 'Trail behind each beam, in radii', { gate: ['gridBeams'] }), 'Sheet Beam Trail'), 2),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here; 2
     // 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle, and the
-    // card draws six beams this wide in 2.0 ms (bench.mjs passes at 1080p, on an integrated Radeon 680M;
+    // card draws six beams this wide in 0.3 ms (bench.mjs passes at 1080p, read back on an RTX 3070;
     // docs/frame_cost.md)
     gridBeamWidth: curved(spoken(spec('Beam Width', 0.25, 2400, 0.05, px(2), 'Width of a beam\'s stroke', { gate: ['gridBeams'] }), 'Sheet Beam Width'), 4),
     // Ends: 0, its own range: gone the moment the throat takes it; 2 200, the frame's reach: past the longest
@@ -1571,10 +1569,10 @@ export const SIMULATION_SETTING_SPECS = {
     // a radius each at most here, which follow a ray passing two radii off within a pixel at the default Size
     gridPhotonTrail: curved(spoken(spec('Photon Trail', 0, 32, 0.05, radii(2), 'Trail behind each photon, in radii', { gate: ['gridFrontPhotons'] }), 'Sheet Photon Trail'), 2),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here;
-    // 192, frame time: past it the photons' pass alone takes longer than a 60 Hz frame (16.7 ms), 15.6 ms at 192
-    // px and 23.8 at 224, at Front Run 12 (bench.mjs passes at 1080p, on an integrated Radeon 680M;
+    // 460, frame time: past it the photons' pass alone takes longer than a 60 Hz frame (16.7 ms), 15.8 ms at 448
+    // px and 18.1 at 480, at Front Run 12 (bench.mjs passes at 1080p, read back on an RTX 3070;
     // docs/frame_cost.md)
-    gridPhotonWidth: curved(spoken(spec('Photon Width', 0.25, 192, 0.05, px(2), 'Width of a photon\'s stroke', { gate: ['gridFrontPhotons'] }), 'Sheet Photon Width'), 3),
+    gridPhotonWidth: curved(spoken(spec('Photon Width', 0.25, 460, 0.05, px(2), 'Width of a photon\'s stroke', { gate: ['gridFrontPhotons'] }), 'Sheet Photon Width'), 3),
     // Ends: 0, its own range: gone the moment the hole takes it; 2 600, the frame's reach: past the longest run
     // (Front Run's 2 600) a taken photon never fades out
     gridPhotonFade: curved(spoken(spec('Photon Fade', 0, LONGEST_RUN, 0.05, radii(2), 'Run a fallen photon fades over', { gate: ['gridFrontPhotons'] }), 'Sheet Photon Fade'), 4),
@@ -1599,10 +1597,10 @@ export const SIMULATION_SETTING_SPECS = {
     // 1080p still)
     gridFrontFieldLine: curved(spoken(spec('Front Field Line', 0, 4, 0.05, times(2), 'Dashed circle at the field\'s edge; 0 = off', { gate: ['gridFrontField'] }), 'Sheet Front Field Line'), 2),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here;
-    // 630, frame time: past it the field's dashed circles alone take longer than a 60 Hz frame (16.7 ms), 13.5 ms
-    // at 576 px and 20.3 at 704, at Front Field 6 (bench.mjs passes at 1080p, on an integrated Radeon 680M;
+    // 1 733, frame time: past it the field's dashed circles alone take longer than a 60 Hz frame (16.7 ms), 15.4
+    // ms at 1 600 px and 23.4 at 2 400, at Front Field 6 (bench.mjs passes at 1080p, read back on an RTX 3070;
     // docs/frame_cost.md)
-    gridFrontFieldWidth: curved(spoken(spec('Field Line Width', 0.25, 630, 0.05, px(2), 'Width of the field\'s dashed circle', { gate: ['gridFrontField', 'gridFrontFieldLine'] }), 'Sheet Front Field Line Width'), 4)
+    gridFrontFieldWidth: curved(spoken(spec('Field Line Width', 0.25, 1733, 0.05, px(2), 'Width of the field\'s dashed circle', { gate: ['gridFrontField', 'gridFrontFieldLine'] }), 'Sheet Front Field Line Width'), 4)
   }),
   ...within('sheet-marks', {
     // Ends: 0, none: nothing traced or drawn; 8, where the picture stops: 16 moves the frame 13% as much as the
@@ -1630,17 +1628,19 @@ export const SIMULATION_SETTING_SPECS = {
     // ms at any field up to 2 560)
     lightPathStrength: curved(spoken(spec('Path Field', 1, 50, 0.05, times(2), 'Pull on the light, × the real one', { real: 1, gate: ['lightPath'] }), 'Light Path Field'), 2),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here; 2
-    // 140, frame time: past it the light path alone takes longer than a 60 Hz frame (16.7 ms), 14.3 ms at 2 048 px
-    // and 23.0 at 2 400 (bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md)
-    lightPathWidth: curved(spoken(spec('Path Width', 0.25, 2140, 0.05, px(2), 'Width of the light path\'s stroke', { gate: ['lightPath'] }), 'Light Path Width'), 4),
+    // 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle, and the
+    // card draws the path this wide in 3.5 ms (bench.mjs passes at 1080p, read back on an RTX 3070;
+    // docs/frame_cost.md)
+    lightPathWidth: curved(spoken(spec('Path Width', 0.25, 2400, 0.05, px(2), 'Width of the light path\'s stroke', { gate: ['lightPath'] }), 'Light Path Width'), 4),
     // Ends: 0, none: no arrowhead; 2 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2
     // 203 px from its middle, and the card draws barbs this long in no time its clock can tell (bench.mjs passes;
     // docs/frame_cost.md)
     lightPathArrow: curved(spoken(spec('Path Arrow', 0, 2400, 0.5, px(1), 'Arrowhead at the light\'s head; 0 = none', { gate: ['lightPath'] }), 'Light Path Arrow'), 4),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here; 2
-    // 070, frame time: past it the straight path alone takes longer than a 60 Hz frame (16.7 ms), 12.8 ms at 1 920
-    // px and 25.1 at 2 400 (bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md)
-    lightPathStraightWidth: curved(spoken(spec('Straight Width', 0.25, 2070, 0.05, px(2), 'Width of the straight path\'s stroke', { gate: ['lightPathStraight'] }), 'Straight Path Width'), 4),
+    // 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle, and the
+    // card draws the straight path this wide in 2.7 ms (bench.mjs passes at 1080p, read back on an RTX 3070;
+    // docs/frame_cost.md)
+    lightPathStraightWidth: curved(spoken(spec('Straight Width', 0.25, 2400, 0.05, px(2), 'Width of the straight path\'s stroke', { gate: ['lightPathStraight'] }), 'Straight Path Width'), 4),
     // Ends: 0, its own range: solid; 1 100, the frame's reach: a dash and its gap past 1 020 radii are longer
     // than every frame round the smallest hole is from its middle to its corner
     lightPathDash: curved(spoken(spec('Straight Dash', 0, 1100, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { gate: ['lightPathStraight'] }), 'Straight Path Dash'), 4),
@@ -1661,9 +1661,10 @@ export const SIMULATION_SETTING_SPECS = {
     // 1, its own range: a whole turn
     spinAxisTurnArc: spoken(spec('Turn Arrow Arc', 0.01, 1, 0.01, share(0), 'Share of a turn the arrow spans', { gate: ['spinAxisLine', 'spinAxisTurn'] }), 'Spin Axis Turn Arrow Arc'),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here;
-    // 710, frame time: past it the axis and its arrows alone take longer than a 60 Hz frame (16.7 ms), 16.1 ms at
-    // 704 px and 39.5 at 1 200 (bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md)
-    spinAxisWidth: curved(spoken(spec('Axis Width', 0.25, 710, 0.05, px(2), 'Width of the axis and its arrow', { gate: ['spinAxisLine'] }), 'Spin Axis Width'), 4),
+    // 2 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle, and
+    // the card draws the axis and its arrows this wide in 13.1 ms (bench.mjs passes at 1080p, read back on an RTX
+    // 3070; docs/frame_cost.md)
+    spinAxisWidth: curved(spoken(spec('Axis Width', 0.25, 2400, 0.05, px(2), 'Width of the axis and its arrow', { gate: ['spinAxisLine'] }), 'Spin Axis Width'), 4),
     // Ends: 0, its own range: solid; 1 100, the frame's reach: a dash and its gap past 1 020 radii are longer
     // than every frame round the smallest hole is from its middle to its corner
     spinAxisDash: curved(spoken(spec('Axis Dash', 0, 1100, 0.01, radii(2), 'Its dash and gap, in radii; 0 = solid', { gate: ['spinAxisLine'] }), 'Spin Axis Dash'), 4),
@@ -1692,9 +1693,10 @@ export const SIMULATION_SETTING_SPECS = {
     dragRingArcs: spoken(spec('Ring Arcs', 1, 6, 1, count, 'Arrowed arcs on each ring', { gate: ['dragRings'] }), 'Drag Ring Arcs'),
     dragRingArc: spoken(spec('Ring Arc', 0, 1, 0.01, share(0), 'Share of its slot each arc spans', { gate: ['dragRings'] }), 'Drag Ring Arc'),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here;
-    // 770, frame time: past it the rings' arcs alone take longer than a 60 Hz frame (16.7 ms), 16.5 ms at 768 px
-    // and 45.6 at 1 200 (bench.mjs passes at 1080p, on an integrated Radeon 680M; docs/frame_cost.md)
-    dragRingWidth: curved(spoken(spec('Ring Width', 0.25, 770, 0.05, px(2), 'Width of the rings\' arcs', { gate: ['dragRings'] }), 'Drag Ring Width'), 4),
+    // 2 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle, and
+    // the card draws six rings' arcs this wide in 9.7 ms (bench.mjs passes at 1080p, read back on an RTX 3070;
+    // docs/frame_cost.md)
+    dragRingWidth: curved(spoken(spec('Ring Width', 0.25, 2400, 0.05, px(2), 'Width of the rings\' arcs', { gate: ['dragRings'] }), 'Drag Ring Width'), 4),
     // Ends: 0, none: no arrowhead; 2 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2
     // 203 px from its middle, and the card draws barbs this long in no time its clock can tell (bench.mjs passes;
     // docs/frame_cost.md)
