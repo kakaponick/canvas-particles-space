@@ -207,6 +207,15 @@ its date, by whoever receives it.
   in the orbit's plane and the superkick's phase from the line at the peak, which Lousto, Zlochower, Dotti and
   Volonteri's fit leaves open. Its yes, with its three facts, stands over `kickPair`; E15 brings
   NRSur7dq4Remnant's whole vector where it holds.
+- 09.12.2026, on E13b's finding, taken as recommended under the operator's standing word: the check of E13b to
+  E13h runs on the census's four runs with every horizon held where it clears the field's births (Event Horizon
+  1, no planet, no neutron star, Star Surface 0, Companion Size 5), since the census's runs hold their whole
+  field inside a horizon, where the past stays whole and the plan reports them so; this replaces the check of
+  the same day. A law for births a horizon holds waits, with its reasons in E13's text.
+- 09.12.2026, on E13b's measurement, taken as recommended under the operator's standing word: round two holes
+  the crossings stand where the step keeps the energy, at Relativity 0 with neither hole spinning; the step's
+  two holes' relativity, which keeps no energy, gets no yes and is repaired by E15, taken before E13c, after
+  which E13b reaches Relativity above 0.
 
 ## Order
 
@@ -241,7 +250,8 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E12 | A merger rings as SEOBNRv5HM rings: the rest, the phases over the whole range | the operator's yes for its pod, once development has moved to another machine | `scripts/ringdown/v5_attach.py`, `merger_phases.ts`, `merger_fits.ts` |
-| E13b | The second hole: a past of its own | | `particle_simulation.ts`, `newborn_fall.ts` |
+| E15 | Two holes' relativity keeps the energy | | `step_space.ts`, `step_laws.ts`, `step_kerr.ts` |
+| E13b | The second hole at Relativity above 0: a past of its own | E15 | `particle_simulation.ts` |
 | E13c | Matter in orbit: a past of its own | E13b | `particle_simulation.ts`, `newborn_fall.ts` |
 | E13d | The sheet: a past of its own | E13c | `particle_simulation.ts`, `newborn_fall.ts` |
 | E13e | A spinning hole's fall from rest, placed | E13d | `newborn_fall.ts` |

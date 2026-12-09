@@ -17,7 +17,7 @@
 import { sceneOf } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
-export default function birth ({ law }, m) {
+export default function birth ({ law, waiting }, m) {
   const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS, bornSpeed, edgePull, fieldLight } = m.particle_simulation
   const { FIELD_FLOATS } = m.step_record
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
@@ -424,10 +424,10 @@ export default function birth ({ law }, m) {
     t.is('the crossings at the defaults, the slowest share bound at the far end', crossings({}), Infinity)
   })
 
-  law('Where the step does not keep a body\'s speed whole, a second hole pulls or the flight does not carry the field toward the camera, the newborn\'s past is the falls however fast it flies', t => {
+  law('Where the step does not keep a body\'s speed whole or the flight does not carry the field toward the camera, the newborn\'s past is the falls however fast it flies', t => {
     // At Pull Falloff 4 the crossings would be a tenth of the falls
     const scenes = [
-      { gravityInertia: 0.5 }, { expansion: 0.01 }, { companionSize: 0.5 }, { gravityStrength: -1 }, { flightDirection: -1 },
+      { gravityInertia: 0.5 }, { expansion: 0.01 }, { gravityStrength: -1 }, { flightDirection: -1 },
       { fieldOrbit: 0.1 }, { gridRide: 0.5 }
     ]
     for (const extra of scenes) {
@@ -436,6 +436,187 @@ export default function birth ({ law }, m) {
       scene.advance(0, 0, input, false)
       const want = fallsOf(scene.frame.step, defaults.spawnRadius)
       t.near(`the steps of their past with ${JSON.stringify(extra)}`, scene.frame.fieldSettle, want, 1)
+    }
+  })
+
+  // The holes as the step has them (stepSpace): each one's place, the shadow of a hole as heavy as what stands
+  // there, its reach (a second hole's the main one's in the ratio of their shadows), and its pull for potential
+  function holesOf (step) {
+    const unit = step.holeDepth / step.focal
+    const main = { at: [step.holeWorldX, step.holeWorldY, step.holeWorldZ], shadow: step.holeRadius * unit * step.holeMass, reach: step.gravityReach * unit }
+    const holes = [main]
+    if (step.companionRadius > 0) {
+      holes.push({
+        at: [step.companionWorldX, step.companionWorldY, step.companionWorldZ], shadow: step.companionRadius * unit,
+        reach: step.gravityReach * unit * step.companionRadius / step.holeRadius
+      })
+    }
+    // pullAt: edgePull u (R / S) (S / r)^n for a hole of shadow S, R the main hole's shadow
+    for (const hole of holes) {
+      hole.pull = {
+        edgePull: edgePull(step) * unit * step.holeRadius * unit / hole.shadow, shadow: hole.shadow, n: step.gravityFalloff, reach: hole.reach,
+        light: fieldLight(step) * unit, relativity: step.relativity
+      }
+    }
+    return holes
+  }
+
+  // The crossings round two holes at Relativity 0, from the numbers a step was handed: the slowest share's least
+  // energy over the births, each hole's potential nearest it with the most angular momentum about it, and inside
+  // the field's sphere about the main hole each hole's potential where the sphere lies farthest from it
+  function pairCrossings (step, spawnRadius, speedVariance) {
+    const holes = holesOf(step)
+    const slowest = step.speed * (1 + 2 * speedVariance)
+    let energy = slowest * slowest / 2
+    for (const { at, pull } of holes) {
+      const aside = Math.hypot(at[0], at[1])
+      energy += potential(Math.hypot(Math.max(aside - spawnRadius, 0), step.farZ - at[2]), ((aside + spawnRadius) * slowest) ** 2, pull)
+    }
+    if (!(energy >= 0)) return Infinity
+    const [main, second] = holes
+    const edge = Math.hypot(Math.hypot(main.at[0], main.at[1]) + spawnRadius, Math.max(main.at[2], step.farZ - main.at[2]))
+    const apart = Math.hypot(second.at[0] - main.at[0], second.at[1] - main.at[1], second.at[2] - main.at[2])
+    const inside = Math.sqrt(2 * (energy - potential(edge, 0, main.pull) - potential(apart + edge, 0, second.pull)))
+    const light = main.pull.light
+    const seen = inside * (1 + (1 / Math.sqrt(1 + inside * inside / (light * light)) - 1) * step.farClock)
+    return SETTLE_CROSSINGS * edge / seen / SETTLE_SCALE
+  }
+
+  // The first particles of `settings`, `particles` of them, carried on the step's model under the numbers of
+  // `stepping` over them, a step at a time for `spans` of the newborn's past at `settings` at most: the step at
+  // which the last of them was made anew, how many were not, and the span
+  function firstGone (settings, stepping, particles, spans) {
+    const born = sceneOf(m, { ...settings, numParticles: particles })
+    born.scene.advance(0, 0, born.input, false)
+    const frame = born.scene.frame
+    const numbers = sceneOf(m, { ...settings, ...stepping, numParticles: particles, fieldEnabled: false })
+    numbers.scene.advance(0, 0, numbers.input, false)
+    const step = numbers.scene.frame.step
+    const field = frame.field
+    const records = new Float64Array(particles * RECORD)
+    const speed = new Float32Array(3)
+    for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+      bornSpeed(frame.step, field, i, speed, 0)
+      records.set([field.x[i], field.y[i], field.z[i], field.speedMultiplier[i], speed[0], speed[1], speed[2], field.alpha[i]], o)
+    }
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
+    const first = new Uint8Array(particles).fill(1)
+    let left = particles
+    let last = 0
+    const most = spans * frame.fieldSettle
+    for (let s = 0; s < most && left > 0; s++) {
+      model.run(records, particles, 1, SETTLE_SCALE, s)
+      // Made anew at the far end, at rest beside the flight
+      for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+        if (first[i] && records[o + 2] === step.farZ && records[o + 4] === 0 && records[o + 5] === 0) {
+          first[i] = 0
+          left--
+          last = s + 1
+        }
+      }
+    }
+    return { last, left, span: frame.fieldSettle }
+  }
+
+  // Two holes where the step keeps the energy, at Relativity 0 and neither spinning: a second hole beside the
+  // line of flight, one near the main hole, a big pair in the corner, one tilted off the flight's plane at Pull
+  // Falloff 12, and a close pair
+  const PAIRS = [
+    { companionSize: 0.5, baseSpeed: 0.148, gravityFalloff: 4 }, { companionSize: 1, companionDistance: 4, baseSpeed: 0.5, gravityFalloff: 4 },
+    { ...CORNER, companionSize: 1, baseSpeed: 0.3 }, { companionSize: 0.3, companionTilt: 60, baseSpeed: 1, gravityFalloff: 12 },
+    { companionSize: 1, companionDistance: 2.2, baseSpeed: 0.148, gravityFalloff: 2 }
+  ].map(settings => ({ ...settings, gravityRelativity: 0 }))
+
+  law('With a second hole, where the step keeps the energy (Relativity 0, neither hole spinning), the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere under both holes\' potential, and never more than the falls; where it does not, the falls', t => {
+    for (const settings of PAIRS) {
+      const { scene, input } = sceneOf(m, settings)
+      scene.advance(0, 0, input, false)
+      const step = scene.frame.step
+      const falls = fallsOf(step, scene.frame.spawnRadius)
+      const across = pairCrossings(step, scene.frame.spawnRadius, scene.frame.speedVariance)
+      t.below(`${JSON.stringify(settings)}: the crossings under both holes' potential, steps, against the falls' ${falls.toPrecision(4)}`, across, falls)
+      t.near(`${JSON.stringify(settings)}: the steps of their past, ${across.toFixed(0)} by the crossings`, scene.frame.fieldSettle, across, 1)
+    }
+    // Relativity's term and a spin's push, each with the angular momentum about its own hole, add to no
+    // potential round two (E15)
+    for (const extra of [{ gravityRelativity: 1 }, { companionOwnSpin: 0.5 }, { blackHoleSpin: 0.5 }]) {
+      const settings = { ...PAIRS[0], ...extra }
+      const { scene, input } = sceneOf(m, settings)
+      scene.advance(0, 0, input, false)
+      t.near(`the steps of their past with ${JSON.stringify(extra)}, the falls`, scene.frame.fieldSettle, fallsOf(scene.frame.step, scene.frame.spawnRadius), 1)
+    }
+  })
+
+  law('With a second hole where the step keeps the energy, every first particle is made anew within the crossings\' span, on the step\'s model at its own pieces, 1 500 particles of each scene', t => {
+    for (const settings of PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize)) {
+      const { last, left, span } = firstGone(settings, {}, 1500, 1)
+      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
+      t.below('the share of the span at which the last was made anew', last / span, 1)
+    }
+  })
+
+  waiting('E15', 'Round two holes at Relativity 1 the step keeps the energy: a close pair\'s first particles, unbound at birth, are made anew within the span the crossings give at Relativity 0, on the step\'s model', t => {
+    const { last, left, span } = firstGone(PAIRS.at(-1), { gravityRelativity: 1 }, 1500, 3)
+    t.is(`the first particles left after three spans of ${span} steps`, left, 0)
+    t.below('the share of the span at which the last was made anew', last / span, 1)
+  })
+
+  law('With a second hole a newborn goes up along the two holes\' pull with its birth\'s energy in both, and across it at the flight\'s speed: at Relativity 0, where the step keeps that energy', t => {
+    for (const settings of PAIRS.slice(0, 2)) {
+      const calls = []
+      const { scene, input } = sceneOf(m, settings, { calls })
+      scene.advance(0, 0, input, false)
+      const step = scene.frame.step
+      const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
+      const holes = holesOf(step)
+      const unit = step.holeDepth / step.focal
+      const capture = [step.captureRadius * unit, step.companionCapture * unit]
+      const energyAt = (x, y, z, vx, vy, vz) => (vx * vx + vy * vy + vz * vz) / 2 +
+        holes.reduce((sum, { at, pull }) => sum + potential(Math.hypot(x - at[0], y - at[1], z - at[2]), 0, pull), 0)
+      let energyOff = 0
+      let against = 0
+      let acrossOff = 0
+      let bound = 0
+      let checked = 0
+      for (let i = 0; i < PARTICLES; i++) {
+        const o = i * FIELD_FLOATS
+        const [x, y, z, share, vx, vy, vz] = sent.subarray(o, o + 7)
+        if (holes.some(({ at }, k) => !(Math.hypot(x - at[0], y - at[1], z - at[2]) > capture[k]))) continue
+        // The pull's way where it stands, each hole's Newton's pull out to its reach
+        const g = [0, 0, 0]
+        for (const { at, pull } of holes) {
+          const from = [x - at[0], y - at[1], z - at[2]]
+          const r = Math.hypot(...from)
+          if (!(r < pull.reach)) continue
+          const size = pull.edgePull * (pull.shadow / r) ** pull.n / r
+          for (let a = 0; a < 3; a++) g[a] -= from[a] * size
+        }
+        const gSize = Math.hypot(...g)
+        if (!(gSize > 0)) continue
+        checked++
+        const flight = -step.speed * share
+        const birth = energyAt(x, y, step.farZ, 0, 0, flight)
+        const energy = energyAt(x, y, z, vx, vy, vz)
+        const depth = flight * flight / 2 + holes.reduce((sum, { at, pull }) => sum + Math.abs(potential(Math.hypot(x - at[0], y - at[1], z - at[2]), 0, pull)), 0)
+        // Its speed along the pull, and across it, against the flight's across it
+        const along = (vx * g[0] + vy * g[1] + vz * g[2]) / gSize
+        const flightAlong = flight * g[2] / gSize
+        const across = [vx - along * g[0] / gSize, vy - along * g[1] / gSize, vz - along * g[2] / gSize]
+        const flightAcross = [-flightAlong * g[0] / gSize, -flightAlong * g[1] / gSize, flight - flightAlong * g[2] / gSize]
+        acrossOff = Math.max(acrossOff, Math.hypot(across[0] - flightAcross[0], across[1] - flightAcross[1], across[2] - flightAcross[2]) / Math.max(Math.abs(flight), 1e-9))
+        if (along < -1e-5 * Math.sqrt(2 * depth)) against++
+        // At its birth's energy, or past the turning point of it with no less
+        const off = (energy - birth) / depth
+        if (Math.abs(along) > 1e-4 * Math.sqrt(2 * depth)) energyOff = Math.max(energyOff, Math.abs(off))
+        else if (off < -1e-5) energyOff = Infinity
+        if (birth >= 0 && energy < -1e-5 * depth) bound++
+      }
+      const name = JSON.stringify(settings)
+      t.above(`${name}: the newborn checked, outside both horizons and within a reach`, checked, 0)
+      t.below(`${name}: how far a newborn's energy in both holes' pull is from its birth's, as a share of its speed squared over two and the potentials' depth`, energyOff, 1e-5)
+      t.below(`${name}: how far its speed across the pull is from the flight's, as a share of the flight`, acrossOff, 1e-5)
+      t.is(`${name}: the newborn going against the pull`, against, 0)
+      t.is(`${name}: the newborn bound to the pair whose birth was not`, bound, 0)
     }
   })
 

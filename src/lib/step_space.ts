@@ -221,6 +221,11 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         float away = sqrt(max(distSq, 1.0));
         by[k] = true;
         nearest = min(nearest, away);
+        // Relativity's term is each hole's Schwarzschild term with the angular momentum about that hole, and a
+        // spin's push likewise: with a second hole pulling, the other hole's pull turns that angular momentum and
+        // the terms add to no potential, so the step does not keep the energy a still field of two holes keeps
+        // (a close pair held a body that came in unbound for good). Not a simplification with a yes: it waits
+        // for its repair, E15 of docs/physics_plan/e_matter.md
         vec3 momentum = cross(from, kept);
         float pull = pullAt(away, shadows[k], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
         force += cross(swirl, from) * (pull * orbitScale);
@@ -298,6 +303,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           }
         }
         if (s_farClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
+        // Each hole's clock counts the slowing its speed alone gives as well (ownClock, kerrClock), which is
+        // one: where both holes pull it, it is taken once. Taken twice, a body at 15 c moved a fifteenth of
+        // light's way a frame between the two holes and stayed in the field three crossings and more (E13b)
+        else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x /= mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
         if (k == 0 && inertial && nearest < 1.0e17) {
           float fast = max(max(length(kept), sqrt(length(force + openForce) * nearest)), turnSpeed);
           float bound = FIELD_PIECE * nearest / max(fast * clock.x / clock.y, 0.000001);

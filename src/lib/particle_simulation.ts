@@ -492,7 +492,7 @@ export const edgePull = (step: StepSettings) => step.gravityStrength * step.ligh
 // function, or returned by one, that the engine does not fold into its caller is a box made at each call:
 // settleSteps runs each frame (advance) and bornSpeed for each newborn, and they make none (the friction log,
 // "Main-thread arithmetic that allocates nothing in the source and still fills the heap")
-const birth = new Float64Array(7)
+const birth = new Float64Array(16)
 // pullPotential's: how far from the hole, the angular momentum's square and its part along the spin, and the
 // potential there
 const AT = 0
@@ -504,25 +504,36 @@ const POTENTIAL = 3
 const ASIDE = 4
 const EDGE = 5
 const FLOW = 6
+// pairEnergy's: a place and a speed, from x on, and what it gives back
+const PLACE_X = 7
+const SPEED_X = 10
+const ENERGY = 13
+
+// The holes pullPotential and pairEnergy take: the main one, and a second one
+const MAIN = 0
+const SECOND = 1
 
 /**
- * The potential the main hole's pull gives the flight's matter `birth[AT]` from it, into `birth[POTENTIAL]`,
- * scene units per 60 Hz frame squared, 0 at Gravity Reach and beyond, where the pull ends: Newton's pull falling
- * by Pull Falloff (pullAt in step_laws.ts), relativity's term for a body whose angular momentum about the hole,
- * per mass, has the square `birth[MOMENTUM_SQ]` (wellPull), and the push the turn of space gives one whose
- * angular momentum along the spin is `birth[SPIN_MOMENTUM]` (stepSpace; the spin as the step is handed it, times
- * Frame Drag), both in scene units squared per frame. Each is a force along the radius for a body whose angular
- * momentum the step keeps, so a body's speed squared over two plus this is the same wherever it goes inside the
- * reach.
+ * The potential hole `hole` (MAIN or SECOND) gives the flight's matter `birth[AT]` from it, into
+ * `birth[POTENTIAL]`, scene units per 60 Hz frame squared, 0 at its Gravity Reach and beyond, where its pull
+ * ends (a second hole's reach is the main one's in the ratio of their shadows, as stepSpace has it): Newton's
+ * pull falling by Pull Falloff (pullAt in step_laws.ts), relativity's term for a body whose angular momentum
+ * about the hole, per mass, has the square `birth[MOMENTUM_SQ]` (wellPull), and the push the turn of space gives
+ * one whose angular momentum along the spin is `birth[SPIN_MOMENTUM]` (stepSpace; the spin as the step is
+ * handed it, times Frame Drag), both in scene units squared per frame. Each is a force along the radius for a
+ * body whose angular momentum about that hole the step keeps, so round one hole a body's speed squared over two
+ * plus this is the same wherever it goes inside the reach.
  */
-function pullPotential (step: StepSettings) {
+function pullPotential (step: StepSettings, hole: number) {
   const unit = step.holeDepth / step.focal
-  const heavy = step.holeRadius * unit * step.holeMass
-  const reach = step.gravityReach * unit
+  const second = hole === SECOND
+  // The shadow of a hole as heavy as what stands there, and its reach (stepSpace's shadows and reaches)
+  const heavy = (second ? step.companionRadius : step.holeRadius * step.holeMass) * unit
+  const reach = step.gravityReach * unit * (second ? step.companionRadius / Math.max(step.holeRadius, 0.000001) : 1)
   const at = Math.min(birth[AT], reach)
   const n = step.gravityFalloff
-  // The pull is edgePull u / m (heavy / r)^n: this times r^-n
-  const strength = edgePull(step) * unit / step.holeMass * Math.pow(heavy, n)
+  // The pull is edgePull u (R / heavy) (heavy / r)^n, R the main hole's shadow (pullAt): this times r^-n
+  const strength = edgePull(step) * unit * (step.holeRadius * unit / heavy) * Math.pow(heavy, n)
   let potential = n === 1 ? strength * Math.log(at / reach) : -strength * (Math.pow(at, 1 - n) - Math.pow(reach, 1 - n)) / (n - 1)
   const light = fieldLight(step) * unit
   if (light > 0 && step.relativity > 0) {
@@ -540,6 +551,43 @@ function pullPotential (step: StepSettings) {
   birth[POTENTIAL] = potential
 }
 
+// Whether the step has a second hole to pull with, standing somewhere
+const hasSecond = (step: StepSettings) => step.companionRadius > 0 &&
+  Number.isFinite(step.companionWorldX) && Number.isFinite(step.companionWorldY) && Number.isFinite(step.companionWorldZ)
+
+/**
+ * A body's energy per mass in the pull of both holes, into `birth[ENERGY]`: its speed squared over two and each
+ * hole's potential (pullPotential) for the angular momentum it has about that hole, at the place `birth[PLACE_X]`
+ * on and moving at `birth[SPEED_X]` on, scene units and scene units per 60 Hz frame. Round one hole the step keeps
+ * it. Round two, each hole's pull turns the angular momentum about the other, and relativity's term and the turn
+ * of space, which ask that angular momentum, no longer add to a potential: there Newton's pull alone keeps it
+ */
+function pairEnergy (step: StepSettings) {
+  const vx = birth[SPEED_X]
+  const vy = birth[SPEED_X + 1]
+  const vz = birth[SPEED_X + 2]
+  let energy = 0.5 * (vx * vx + vy * vy + vz * vz)
+  const holes = hasSecond(step) ? 2 : 1
+  for (let hole = MAIN; hole < holes; hole++) {
+    const second = hole === SECOND
+    const ox = birth[PLACE_X] - (second ? step.companionWorldX : step.holeWorldX)
+    const oy = birth[PLACE_X + 1] - (second ? step.companionWorldY : step.holeWorldY)
+    const oz = birth[PLACE_X + 2] - (second ? step.companionWorldZ : step.holeWorldZ)
+    const momentumX = oy * vz - oz * vy
+    const momentumY = oz * vx - ox * vz
+    const momentumZ = ox * vy - oy * vx
+    birth[AT] = Math.sqrt(ox * ox + oy * oy + oz * oz)
+    birth[MOMENTUM_SQ] = momentumX * momentumX + momentumY * momentumY + momentumZ * momentumZ
+    // Along the spin as the step stands it there (stepSpace: x right, y down, z away from the camera)
+    birth[SPIN_MOMENTUM] = second
+      ? step.companionSpinRight * momentumX - step.companionSpinUp * momentumY - step.companionSpinToward * momentumZ
+      : step.spinRight * momentumX - step.spinUp * momentumY - step.spinToward * momentumZ
+    pullPotential(step, hole)
+    energy += birth[POTENTIAL]
+  }
+  birth[ENERGY] = energy
+}
+
 /**
  * The speed newborn `i` of `field` goes up with (send in field_feedback.ts), into `out` from `at` on, scene units
  * per 60 Hz frame. spawnParticle gave it a place and the flight's speed; matter that flew so from the far end
@@ -550,10 +598,13 @@ function pullPotential (step: StepSettings) {
  * (09.12.2026) 280 particles of the default field within 60 r_s, 1 280 at Base Speed 5, on orbits no birth at
  * the far end has. It goes toward the hole, never out from it: going out from near the hole it would have come
  * out of a periapsis, which matter with so little angular momentum never leaves, and with the fall's speed it
- * flew out of the horizon's reach as nothing of the stream does. The step's pull keeps a speed squared over two
- * plus the potential only where it keeps the speed whole: at Inertia below 1, under Expansion, with a second
- * hole (whose pull turns the angular momentum about the first) and with no pull, it goes up with the flight's
- * own, and inside the horizon's sphere, which takes it before it moves.
+ * flew out of the horizon's reach as nothing of the stream does.
+ * With a second hole it goes up moving along the two holes' pull where it stands at the speed that leaves it its
+ * birth's energy in the pull of both (pairEnergy), and across that pull at the flight's: the pull of two holes
+ * points at neither, and a speed along it is what a fall gives (E13b, 09.12.2026). Round one hole that is the
+ * radius, and the two are one law. The step's pull keeps a speed squared over two plus the potential only where
+ * it keeps the speed whole: at Inertia below 1, under Expansion and with no pull it goes up with the flight's
+ * own, and inside a horizon's sphere, which takes it before it moves.
  */
 export function bornSpeed (step: StepSettings, field: ParticleField, i: number, out: Float32Array, at: number) {
   const vx = field.vx[i]
@@ -564,13 +615,17 @@ export function bornSpeed (step: StepSettings, field: ParticleField, i: number, 
   out[at + 2] = vz
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
-  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || step.expansion !== 0 || step.companionRadius > 0 ||
+  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || step.expansion !== 0 ||
     !(step.holeRadius > 0) || !placed || !(unit > 0)) return
   const ox = field.x[i] - step.holeWorldX
   const oy = field.y[i] - step.holeWorldY
   const oz = field.z[i] - step.holeWorldZ
   const away = Math.sqrt(ox * ox + oy * oy + oz * oz)
   if (!(away > step.captureRadius * unit)) return
+  if (hasSecond(step)) {
+    pairBorn(step, field, i, out, at)
+    return
+  }
   // Its angular momentum about the hole, the straight flight's, in the scene's axes, and along the spin as the
   // step stands it there (stepSpace: x right, y down, z away from the camera)
   const momentumX = oy * vz - oz * vy
@@ -582,10 +637,10 @@ export function bornSpeed (step: StepSettings, field: ParticleField, i: number, 
   // step_birth.ts), and where it stands
   const bornZ = (vz > 0 ? 0 : step.farZ) - step.holeWorldZ
   birth[AT] = Math.sqrt(ox * ox + oy * oy + bornZ * bornZ)
-  pullPotential(step)
+  pullPotential(step, MAIN)
   const atBirth = birth[POTENTIAL]
   birth[AT] = away
-  pullPotential(step)
+  pullPotential(step, MAIN)
   // Its speed along the radius, and the one its fall from its birth leaves it, toward the hole
   const radial = (vx * ox + vy * oy + vz * oz) / away
   const fallen = radial * radial + 2 * (atBirth - birth[POTENTIAL])
@@ -593,6 +648,109 @@ export function bornSpeed (step: StepSettings, field: ParticleField, i: number, 
   out[at] = vx + change * ox
   out[at + 1] = vy + change * oy
   out[at + 2] = vz + change * oz
+}
+
+/**
+ * bornSpeed with a second hole: newborn `i`, outside the main hole's sphere, goes up with its birth's energy in
+ * the pull of both (pairEnergy), its speed along the two holes' pull where it stands changed by what that asks,
+ * into `out` from `at` on. The energy is a quadratic in that change, its speed's square and the squares of its
+ * angular momenta about the holes being one each, so three energies give it whole. Of its two roots it takes the
+ * one that moves it the more along the pull; where its place lies beyond the turning point of its birth's energy,
+ * none, and it goes up at that point, with no less energy than its birth's
+ */
+function pairBorn (step: StepSettings, field: ParticleField, i: number, out: Float32Array, at: number) {
+  const unit = step.holeDepth / step.focal
+  const x = field.x[i]
+  const y = field.y[i]
+  const z = field.z[i]
+  const vx = field.vx[i]
+  const vy = field.vy[i]
+  const vz = field.vz[i]
+  const sx = x - step.companionWorldX
+  const sy = y - step.companionWorldY
+  const sz = z - step.companionWorldZ
+  if (!((sx * sx + sy * sy + sz * sz) > (step.companionCapture * unit) ** 2)) return
+  // The way the two holes pull it where it stands, each by Newton's pull out to its reach (pullAt)
+  let gx = 0
+  let gy = 0
+  let gz = 0
+  const n = step.gravityFalloff
+  for (let hole = MAIN; hole <= SECOND; hole++) {
+    const second = hole === SECOND
+    const hx = x - (second ? step.companionWorldX : step.holeWorldX)
+    const hy = y - (second ? step.companionWorldY : step.holeWorldY)
+    const hz = z - (second ? step.companionWorldZ : step.holeWorldZ)
+    const dist = Math.sqrt(hx * hx + hy * hy + hz * hz)
+    const heavy = (second ? step.companionRadius : step.holeRadius * step.holeMass) * unit
+    const reach = step.gravityReach * unit * (second ? step.companionRadius / Math.max(step.holeRadius, 0.000001) : 1)
+    if (!(dist < reach)) continue
+    const pull = (step.holeRadius * unit / heavy) * Math.pow(heavy / dist, n) / dist
+    gx -= hx * pull
+    gy -= hy * pull
+    gz -= hz * pull
+  }
+  const size = Math.sqrt(gx * gx + gy * gy + gz * gz)
+  // Beyond both reaches: no fall, and its potential there is none, no less than its birth's
+  if (!(size > 0)) return
+  gx /= size
+  gy /= size
+  gz /= size
+  // Its energy at its birth, the far end or by the camera for a flight away from it (rebirth in step_birth.ts),
+  // with the flight's speed
+  birth[PLACE_X] = x
+  birth[PLACE_X + 1] = y
+  birth[PLACE_X + 2] = vz > 0 ? 0 : step.farZ
+  birth[SPEED_X] = vx
+  birth[SPEED_X + 1] = vy
+  birth[SPEED_X + 2] = vz
+  pairEnergy(step)
+  const atBirth = birth[ENERGY]
+  // Where it stands, by how much its speed along the pull is changed: none, and as much as its speed or its
+  // fall's either way
+  birth[PLACE_X + 2] = z
+  pairEnergy(step)
+  const still = birth[ENERGY] - atBirth
+  const scale = Math.sqrt(vx * vx + vy * vy + vz * vz) + Math.sqrt(2 * Math.abs(still))
+  if (!(scale > 0)) return
+  birth[SPEED_X] = vx + scale * gx
+  birth[SPEED_X + 1] = vy + scale * gy
+  birth[SPEED_X + 2] = vz + scale * gz
+  pairEnergy(step)
+  const ahead = birth[ENERGY] - atBirth
+  birth[SPEED_X] = vx - scale * gx
+  birth[SPEED_X + 1] = vy - scale * gy
+  birth[SPEED_X + 2] = vz - scale * gz
+  pairEnergy(step)
+  const behind = birth[ENERGY] - atBirth
+  // The energy over its birth's is a t^2 + b t + c, t the change along the pull
+  const a = (ahead + behind - 2 * still) / (2 * scale * scale)
+  const b = (ahead - behind) / (2 * scale)
+  const c = still
+  const along = vx * gx + vy * gy + vz * gz
+  const ask = b * b - 4 * a * c
+  let change = 0
+  if (a > 0) {
+    if (ask >= 0) {
+      // The larger root, taken without the difference of two near numbers
+      const root = Math.sqrt(ask)
+      const q = b >= 0 ? -b - root : -b + root
+      change = b >= 0 ? (q !== 0 ? 2 * c / q : 0) : q / (2 * a)
+    } else change = -b / (2 * a)
+  } else if (a < 0 ? ask >= 0 : b !== 0) {
+    // Where relativity's term outgrows the speed's square: the root that moves it along the pull and changes
+    // its speed the least
+    const root = a < 0 ? Math.sqrt(ask) : 0
+    const first = a < 0 ? (-b + root) / (2 * a) : -c / b
+    const second = a < 0 ? (-b - root) / (2 * a) : first
+    const firstFits = along + first >= 0
+    const secondFits = along + second >= 0
+    if (firstFits && (!secondFits || Math.abs(first) <= Math.abs(second))) change = first
+    else if (secondFits) change = second
+  }
+  if (!Number.isFinite(change)) return
+  out[at] = vx + change * gx
+  out[at + 1] = vy + change * gy
+  out[at + 2] = vz + change * gz
 }
 
 /**
@@ -640,13 +798,18 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
  * from the line through the hole, whose relativity's term and turn of space draw it in the most; its speed
  * squared over two and the potential then add to no less than at its birth wherever it goes, and since the
  * potential grows outward no newborn is slower inside the sphere than at its edge (each goes up with its fall's
- * speed, bornSpeed). It holds where the step keeps a body's speed whole, with one hole pulling (Inertia 1, no
- * Expansion, no second hole, Gravity above 0), for a flight toward the camera of the flight's matter alone:
- * matter in orbit, on the sheet and in a shape follows laws of its own.
+ * speed, bornSpeed). It holds where the step keeps a body's speed whole (Inertia 1, no Expansion, Gravity above
+ * 0), for a flight toward the camera of the flight's matter alone: matter in orbit, on the sheet and in a shape
+ * follows laws of its own.
+ * A second hole adds its potential: each hole's least over the births, nearest it and with the most angular
+ * momentum about it, and inside the sphere each hole's most, where the sphere lies farthest from it (E13b,
+ * 09.12.2026). Round two holes the step keeps the energy where Newton's pull alone acts, at Relativity 0 with
+ * neither hole spinning (pairEnergy); there, on the step's model, every first particle was made anew within
+ * the span (scripts/laws/birth.mjs). Elsewhere the past is the falls (E15)
  */
 function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   birth[FLOW] = 0
-  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.companionRadius > 0 ||
+  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 ||
     step.orbitShare > 0 || step.ride > 0 || step.shape.held > 0) return
   const unit = step.holeDepth / step.focal
   const light = fieldLight(step) * unit
@@ -660,14 +823,46 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   birth[AT] = Math.sqrt(nearestAside * nearestAside + nearestAlong * nearestAlong)
   birth[MOMENTUM_SQ] = most * most
   birth[SPIN_MOMENTUM] = -spin * most
-  pullPotential(step)
-  const energy = 0.5 * slowest * slowest + birth[POTENTIAL]
+  pullPotential(step, MAIN)
+  let energy = 0.5 * slowest * slowest + birth[POTENTIAL]
+  const second = hasSecond(step)
+  // Round two holes the step keeps the energy only by Newton's pull: relativity's term and a spin's push, each
+  // taken with the angular momentum about its own hole, which the other's pull turns, add to no potential, and
+  // on the step's model a close pair (Companion Size 1, Companion Distance 2.2, Base Speed 0.148) held a first
+  // particle 2.1 to 2.7 spans where at Relativity 0 the last left within 0.39 of it. There the past stays the
+  // falls until E15 gives two holes a relativity that keeps the energy
+  if (second && ((step.relativity > 0 && light > 0) || step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0 ||
+    step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0)) return
+  // The second hole's least potential over the births: nearest it, and with the most angular momentum about it
+  const secondAside = second ? Math.sqrt(step.companionWorldX * step.companionWorldX + step.companionWorldY * step.companionWorldY) : 0
+  if (second) {
+    const secondNearest = Math.max(secondAside - spawn.radius, 0)
+    const secondAlong = step.farZ - step.companionWorldZ
+    const secondMost = (secondAside + spawn.radius) * slowest
+    const secondSpin = Math.sqrt(step.companionSpinRight * step.companionSpinRight + step.companionSpinUp * step.companionSpinUp +
+      step.companionSpinToward * step.companionSpinToward)
+    birth[AT] = Math.sqrt(secondNearest * secondNearest + secondAlong * secondAlong)
+    birth[MOMENTUM_SQ] = secondMost * secondMost
+    birth[SPIN_MOMENTUM] = -secondSpin * secondMost
+    pullPotential(step, SECOND)
+    energy += birth[POTENTIAL]
+  }
   if (!(energy >= 0)) return
   birth[AT] = birth[EDGE]
   birth[MOMENTUM_SQ] = 0
   birth[SPIN_MOMENTUM] = 0
-  pullPotential(step)
-  const inside = Math.sqrt(2 * (energy - birth[POTENTIAL]))
+  pullPotential(step, MAIN)
+  let left = energy - birth[POTENTIAL]
+  if (second) {
+    // The sphere's place farthest from the second hole: its radius beyond the second hole's distance from the main
+    const apartX = step.companionWorldX - step.holeWorldX
+    const apartY = step.companionWorldY - step.holeWorldY
+    const apartZ = step.companionWorldZ - step.holeWorldZ
+    birth[AT] = Math.sqrt(apartX * apartX + apartY * apartY + apartZ * apartZ) + birth[EDGE]
+    pullPotential(step, SECOND)
+    left -= birth[POTENTIAL]
+  }
+  const inside = Math.sqrt(2 * left)
   // As the far camera sees it away from the hole, its clock slowed by its speed alone (Far Clock, stepSpace)
   birth[FLOW] = inside * (1 + (1 / Math.sqrt(1 + inside * inside / (light * light)) - 1) * step.farClock)
 }

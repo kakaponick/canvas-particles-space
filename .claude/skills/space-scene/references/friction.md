@@ -207,6 +207,23 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `BLAST_FRONT_MAIN` in `src/lib/composite_show.ts`, `LENS_MAIN` in `composite_lens.ts`,
   `cameraFor` in `lens_trace.ts`; docs/physics_plan/f_light.md, F11.
 
+### The census's sweeps hold the whole field inside the second hole (2026-12-09)
+- Wanted / got: E13b's check, a second hole's past in the census's four runs (`scripts/gl_calls.mjs`, every
+  slider at a half, flat, four fifths, its top) with the cases after it off. In all four the second hole
+  (Companion Size 550, 880 and 1 100 main radii) takes everything within 7.7e5 to 1.4e7 scene units of it at
+  Event Horizon 1, and 1e9 to 3.5e10 at the runs' own Event Horizon, where the field's farthest place is 1.6e4
+  to 8.4e4 from it: every birth of the disc is taken in its first step, and the step's rebirth puts it on the
+  far end's plane in the ring from that capture radius to twice it about the hole's axis (`rebirth` in
+  `step_birth.ts`). The runs' field is that ring, far outside the column, at rest (a half) or grazing the hole
+  at 2 800 and 11 600 c (four fifths, the top).
+- Cause: the sweeps lay every slider at a share of its range for the uniforms' sake; a second hole a half of
+  Companion Size's range across is a hole 550 times the main one's, and the sweeps were not read for where
+  the field stands.
+- Now: before taking a census run as a scene's check, read where its holes' spheres stand against the field
+  (`companionCapture`, `captureRadius` times the step's scene units a pixel, against the column's farthest
+  place). Still missing: a set of runs for the field's past whose field stands outside every horizon.
+- Where: `scripts/gl_calls.mjs` (`scenesOf`), docs/physics_plan/e_matter.md, E13b to E13h.
+
 ### The traced disc drew nothing, on the page and in films (2026-12-09)
 - Wanted / got: the ends of Disc Doppler, Disc Beaming and Disc Tint, swept on the Traced Disc preset. Every
   still was black but the ring, at every value and with the lens's reach cut, and the preset drew the same

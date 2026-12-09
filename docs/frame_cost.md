@@ -1916,3 +1916,24 @@ node scripts/bench.mjs passes <696304c, ranges widened> --seconds 2 --readback 8
 node scripts/bench.mjs passes <696304c, ranges widened> --rate 60 --seconds 2 --readback 8 --readback-passes stamp,flows --set '{"particleSize":76}' ... --set '{"flowA":1.8,"flowACount":6000,"flowASize":384}'
 node scripts/bench.mjs passes <696304c, ranges widened> --rate 60 --seconds 2 --set '{"flowA":1.8,"flowACount":6000,"flowASize":87}' --set '<at 384>' --set '<at 768>'   # the card's clock
 ```
+
+## A body's clock slowed by its speed once where two holes pull (2026-12-10)
+
+Where both holes pull a body, the step divides out the slowing its speed gives, which each hole's clock counts
+(E13b; docs/scene.md, "The field is born as the stream"): one branch of the clock's round, gated on two holes
+within reach and Far Clock above 0. The card was the RTX 3070 (Chrome on ANGLE's D3D11), master's text
+696304cd's; other agents' work came and went between runs.
+
+| The step | Master's text | This text | Of master's |
+|---|---|---|---|
+| The defaults, 24 000 particles, ms a step by the page's clock, median (least–most) | 2.20 (1.7–4.1) | 2.25 (1.6–4.4) | 1.023, the same bytes |
+| Companion Size 1 | 1.60 (1.3–2.9) | 1.60 (1.3–2.8) | 1.000 |
+| Companion Size 1, Base Speed 1, Pull Falloff 4 | 1.80 (1.3–3.5) | 1.80 (1.3–3.2) | 1.000 |
+| `passes`, Companion Size 1, the step's µs a frame, two runs of each | 80.6, 45.3 | 81.3, 59.9 | within master's own spread |
+| The step's cold compile | 7.8–8.6 s, median 8.0 | 7.6–8.8 s, median 8.2 | within each other's ranges |
+
+```
+node scripts/step_pair.mjs same <master's text> --set '{}' --set '{"companionSize":1}' --set '{"companionSize":1,"baseSpeed":1,"gravityFalloff":4}' --steps 120
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
+node scripts/bench.mjs passes <master> <this> <master> <this> --set '{"companionSize":1}'
+```

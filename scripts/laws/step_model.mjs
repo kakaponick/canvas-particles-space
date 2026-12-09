@@ -1,4 +1,4 @@
-// A model of the field's step in Node, for the flight's matter round one hole that does not spin: stepSpace
+// A model of the field's step in Node, for the flight's matter round one hole or two that do not spin: stepSpace
 // (src/lib/step_space.ts) and the birth at the far end (rebirth, src/lib/step_birth.ts) written out again in
 // doubles, for a law that holds what the step makes of a field over many steps against what the main thread
 // makes of it at once (birth.mjs: the newborn's past carried by their fall, newborn_fall.ts).
@@ -7,8 +7,10 @@
 // Clock's pace where a piece starts and at its middle (ownClock, and the speed's alone beyond the reach),
 // Inertia and the flight, the pieces and their leapfrog, the horizon that takes what a move carries within
 // its sphere (horizonMet), and what leaves past the camera, past the far end going away or out of the
-// column's side going away, made anew at the far end with the step's tries outside the horizon's sphere and
-// a look of its own. Not here, and refused: a spin, a second hole, Expansion, Orbital Force; matter in
+// column's side going away, made anew at the far end with the step's tries outside the sphere of the horizon
+// that took it and a look of its own. A second hole pulls, slows clocks and takes as the main one does, from
+// its own place, its shadow its mass and its reach the main one's in the ratio of their shadows (E13b). Not
+// here, and refused: a spin, Expansion, Orbital Force; matter in
 // orbit, on the sheet, in a shape or from a torn star, which a field of the flight alone never holds; and
 // the light a particle leaves, which moves nothing.
 //
@@ -37,8 +39,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const { FIELD_PIECE, FIELD_STEPS } = m.step_laws
   const { RESPAWN_TRIES } = m.step_birth
   if (step.orbitalStrength !== 0) throw new Error('the step\'s model has no Orbital Force')
-  if (step.expansion !== 0 || step.companionRadius > 0) throw new Error('the step\'s model has no Expansion and no second hole')
-  if (Math.hypot(step.spinRight, step.spinUp, step.spinToward) > 0) throw new Error('the step\'s model has no spin')
+  if (step.expansion !== 0) throw new Error('the step\'s model has no Expansion')
+  if (Math.hypot(step.spinRight, step.spinUp, step.spinToward, step.companionSpinRight, step.companionSpinUp, step.companionSpinToward) > 0) {
+    throw new Error('the step\'s model has no spin')
+  }
   if (step.orbitShare > 0 || step.ride > 0 || step.shape.held > 0) throw new Error('the step\'s model holds the flight\'s matter alone')
   const piece = FIELD_PIECE / fine
   const most = FIELD_STEPS * fine
@@ -51,6 +55,16 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const light = m.particle_simulation.fieldLight(step) * unit
   const edge = m.particle_simulation.edgePull(step)
   const capture = step.captureRadius * unit
+  // The holes, the main one first: each one's place, the shadow of a hole as heavy as what stands there, its
+  // reach and the sphere it takes what reaches (stepSpace's centres, shadows, reaches and captures)
+  const second = [step.companionWorldX, step.companionWorldY, step.companionWorldZ]
+  const holes = [{ at: hole, shadow: heavy, reach, capture }]
+  if (hasHole && step.companionRadius > 0 && second.every(Number.isFinite)) {
+    holes.push({
+      at: second, shadow: step.companionRadius * unit, reach: reach * step.companionRadius / Math.max(step.holeRadius, 1e-6),
+      capture: step.companionCapture * unit
+    })
+  }
   const n = step.gravityFalloff
   const farZ = step.farZ
   const flight = step.speed
@@ -58,14 +72,14 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The column's farthest place from the hole, past which what goes away leaves
   const edgeSq = (Math.hypot(hole[0], hole[1]) + spawnRadius) ** 2 + Math.max(hole[2], farZ - hole[2]) ** 2
 
-  // pullAt, wellPull and ownClock of step_laws.ts
-  const pullAt = dist => {
-    const ratioSq = heavy * heavy / Math.max(dist * dist, 1e-6)
-    return edge * unit * (radius / heavy) * Math.pow(ratioSq, 0.5 * n)
+  // pullAt, wellPull and ownClock of step_laws.ts, for a hole whose shadow is `shadow` across
+  const pullAt = (dist, shadow) => {
+    const ratioSq = shadow * shadow / Math.max(dist * dist, 1e-6)
+    return edge * unit * (radius / shadow) * Math.pow(ratioSq, 0.5 * n)
   }
   const wellPull = (momentumSq, dist) => step.relativity <= 0 || light <= 0 ? 1 : 1 + 3 * step.relativity * momentumSq / Math.max(light * light * dist * dist, 1e-6)
-  function ownClock (ox, oy, oz, dist, vx, vy, vz) {
-    const lapse = Math.max(1 - heavy / (SHADOW_RADII * Math.max(dist, 1e-6)), 0)
+  function ownClock (ox, oy, oz, dist, vx, vy, vz, shadow) {
+    const lapse = Math.max(1 - shadow / (SHADOW_RADII * Math.max(dist, 1e-6)), 0)
     let along = 0
     let aroundSq = 0
     if (light > 0) {
@@ -77,28 +91,36 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     }
     return lapse / Math.sqrt(Math.max(lapse * (1 + aroundSq) + along * along, 1e-6))
   }
-  // The pace of its clock at x, y, z moving at vx, vy, vz (Far Clock's share of it): the hole's where the hole
-  // pulls the piece (`by`), taken no nearer than the sphere that takes what reaches it, and the speed's alone
-  // beyond the hole's reach
+  // The pace of its clock at x, y, z moving at vx, vy, vz (Far Clock's share of it): each hole's that pulls the
+  // piece (`by`, a flag to a hole), taken no nearer than the sphere that takes what reaches it, and the speed's
+  // alone beyond every hole's reach
   function paceAt (x, y, z, vx, vy, vz, by) {
     if (step.farClock <= 0) return 1
-    if (by) {
-      const ox = x - hole[0]
-      const oy = y - hole[1]
-      const oz = z - hole[2]
-      const away = Math.max(Math.sqrt(Math.max(ox * ox + oy * oy + oz * oz, 1)), capture)
-      return 1 + (ownClock(ox, oy, oz, away, vx, vy, vz) - 1) * step.farClock
+    let pace = 1
+    let pulled = false
+    for (let k = 0; k < holes.length; k++) {
+      if (!by[k]) continue
+      pulled = true
+      const ox = x - holes[k].at[0]
+      const oy = y - holes[k].at[1]
+      const oz = z - holes[k].at[2]
+      const away = Math.max(Math.sqrt(Math.max(ox * ox + oy * oy + oz * oz, 1)), holes[k].capture)
+      pace *= 1 + (ownClock(ox, oy, oz, away, vx, vy, vz, holes[k].shadow) - 1) * step.farClock
     }
-    return light > 0 ? 1 + (1 / Math.sqrt(1 + (vx * vx + vy * vy + vz * vz) / (light * light)) - 1) * step.farClock : 1
+    const moving = light > 0 ? 1 + (1 / Math.sqrt(1 + (vx * vx + vy * vy + vz * vz) / (light * light)) - 1) * step.farClock : 1
+    // Each hole's clock counts the slowing the speed alone gives: where both pull, it is taken once
+    if (pulled) return by[0] && by[1] && light > 0 ? pace / moving : pace
+    return moving
   }
-  // How far along the move from a to b it first comes within the capture radius, or -1 (horizonMet)
-  function horizonMet (ax, ay, az, bx, by, bz) {
+  // How far along the move from a to b it first comes within hole k's capture radius, or -1 (horizonMet)
+  function horizonMet (ax, ay, az, bx, by, bz, k) {
+    const { at: centre, capture } = holes[k]
     const mx = bx - ax
     const my = by - ay
     const mz = bz - az
-    const ox = hole[0] - ax
-    const oy = hole[1] - ay
-    const oz = hole[2] - az
+    const ox = centre[0] - ax
+    const oy = centre[1] - ay
+    const oz = centre[2] - az
     const moveSq = mx * mx + my * my + mz * mz
     const along = moveSq > 0 ? Math.min(Math.max((ox * mx + oy * my + oz * mz) / moveSq, 0), 1) : 0
     const inside = capture * capture - ((ox - mx * along) ** 2 + (oy - my * along) ** 2 + (oz - mz * along) ** 2)
@@ -109,7 +131,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const keptOver = span => inertia >= 1 ? 1 : inertia <= 0 ? 0 : Math.pow(inertia, span)
   const pushOver = span => inertia >= 1 ? span : inertia <= 0 ? 1 : (1 - Math.pow(inertia, span)) / (1 - inertia)
 
+  // The hole that took the record last stepped, for its rebirth
+  let takenBy = 0
+  const byHole = [false, false]
   // Steps the record at `o` by a frame of `scale`: 0, or 1 where it left the field, 2 where a horizon took it
+  // (the one takenBy names)
   function stepOne (records, o, scale) {
     const flowZ = -flight * Math.max(records[o + 3], 0)
     const inertial = inertia > 0
@@ -127,27 +153,38 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     let left = scale
     const pieces = Math.ceil(most * Math.max(scale, 1))
     for (let i = 0; i <= pieces; i++) {
-      if (hasHole && horizonMet(fromX, fromY, fromZ, x, y, z) >= 0) return 2
+      if (hasHole) {
+        // The horizon the move met first takes it
+        let met = -1
+        for (let k = 0; k < holes.length; k++) {
+          const along = horizonMet(fromX, fromY, fromZ, x, y, z, k)
+          if (along >= 0 && (met < 0 || along < met)) {
+            met = along
+            takenBy = k
+          }
+        }
+        if (met >= 0) return 2
+      }
       let fx = 0
       let fy = 0
       let fz = 0
       let nearest = 1e18
-      let by = false
-      if (hasHole) {
-        const ox = x - hole[0]
-        const oy = y - hole[1]
-        const oz = z - hole[2]
+      byHole[0] = false
+      byHole[1] = false
+      for (let k = 0; hasHole && k < holes.length; k++) {
+        const ox = x - holes[k].at[0]
+        const oy = y - holes[k].at[1]
+        const oz = z - holes[k].at[2]
         const distSq = ox * ox + oy * oy + oz * oz
-        if (distSq < reach * reach) {
-          const away = Math.sqrt(Math.max(distSq, 1))
-          by = true
-          nearest = away
-          const momentumSq = (oy * kz - oz * ky) ** 2 + (oz * kx - ox * kz) ** 2 + (ox * ky - oy * kx) ** 2
-          const pull = pullAt(away) * wellPull(momentumSq, away) / away
-          fx = -ox * pull
-          fy = -oy * pull
-          fz = -oz * pull
-        }
+        if (distSq >= holes[k].reach * holes[k].reach) continue
+        const away = Math.sqrt(Math.max(distSq, 1))
+        byHole[k] = true
+        nearest = Math.min(nearest, away)
+        const momentumSq = (oy * kz - oz * ky) ** 2 + (oz * kx - ox * kz) ** 2 + (ox * ky - oy * kx) ** 2
+        const pull = pullAt(away, holes[k].shadow) * wellPull(momentumSq, away) / away
+        fx -= ox * pull
+        fy -= oy * pull
+        fz -= oz * pull
       }
       if (left <= 0 && !inertial) break
       kx = kx * closeKeep + fx * closePush
@@ -166,7 +203,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const mx = kx * keep + fx * push
         const my = ky * keep + fy * push
         const mz = kz * keep + flowZ * (1 - keep) + fz * push
-        const pace = paceAt(x + mx * 0.5 * lived, y + my * 0.5 * lived, z + mz * 0.5 * lived, mx, my, mz, by)
+        const pace = paceAt(x + mx * 0.5 * lived, y + my * 0.5 * lived, z + mz * 0.5 * lived, mx, my, mz, byHole)
         if (round === 0 && inertial && nearest < 1e17) {
           const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(fx, fy, fz) * nearest))
           const bound = piece * nearest / Math.max(fast * pace, 1e-6)
@@ -213,16 +250,17 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     return 0
   }
 
-  // Makes the record at `o` anew at the far end (rebirth), `how` 2 where a horizon took it, with the chances
-  // of particle `i` at step `tick`
-  function rebirth (records, o, how, i, tick) {
+  // Makes the record at `o` anew at the far end (rebirth), `how` 2 where a horizon took it (hole `k`'s), with the
+  // chances of particle `i` at step `tick`
+  function rebirth (records, o, how, i, tick, k) {
+    const { at: centre, capture } = holes[k]
     let word = (Math.imul(i + 1, 2654435761) ^ (Math.imul(tick + 1, 2246822519) + 3266489917 + seed)) >>> 0
     const chance = () => {
       word = (Math.imul(word, 747796405) + 2891336453) >>> 0
       return drawn(word)
     }
     const bornZ = flight < 0 ? Math.max(chance() * -flight * 6, 1) : farZ
-    const deep = bornZ - hole[2]
+    const deep = bornZ - centre[2]
     let ax = 0
     let ay = 0
     let placed = false
@@ -231,7 +269,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const r = spawnRadius * Math.sqrt(chance())
       ax = Math.cos(angle) * r
       ay = Math.sin(angle) * r
-      if (how < 2 || (ax - hole[0]) ** 2 + (ay - hole[1]) ** 2 + deep * deep >= capture * capture) {
+      if (how < 2 || (ax - centre[0]) ** 2 + (ay - centre[1]) ** 2 + deep * deep >= capture * capture) {
         placed = true
         break
       }
@@ -240,8 +278,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const angle = chance() * 2 * Math.PI
       const outer = Math.max(spawnRadius, capture * 2)
       const r = Math.sqrt(capture * capture + (outer * outer - capture * capture) * chance())
-      ax = hole[0] + Math.cos(angle) * r
-      ay = hole[1] + Math.sin(angle) * r
+      ax = centre[0] + Math.cos(angle) * r
+      ay = centre[1] + Math.sin(angle) * r
     }
     // its colour
     chance()
@@ -266,7 +304,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
           const how = stepOne(records, o, scale)
-          if (how > 0) rebirth(records, o, how, i, tick + s)
+          if (how > 0) rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
         }
       }
     }
