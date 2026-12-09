@@ -249,7 +249,7 @@ shot('the textbook well', () => {
   // The lens belongs to the picture we have; the textbook's has none, and its matter comes to live on the
   // sheet, particle by particle
   set({ orbitCount: 0 })
-  meanwhile(() => { to({ lensingRadius: 0, cameraZoom: 1, gridRide: 1, ...WHIRL }, 1.5) })
+  meanwhile(() => { to({ lensingFormed: 0, cameraZoom: 1, gridRide: 1, ...WHIRL }, 1.5) })
   at(SHEET + 1.5, () => { set({ lensingEnabled: false }) })
   at(tipAt + 0.3, () => { to({ gridSheet: 0.85 }, 1.8) })
   wait(spoken + 1.3)
@@ -467,7 +467,7 @@ shot('inward, everywhere', () => {
   const start = now()
   const spoken = say('everywhere', 10.5)
   set({ lensingEnabled: true })
-  meanwhile(() => { to({ lensingRadius: 1.7 }, 2) })
+  meanwhile(() => { to({ lensingFormed: 1 }, 2) })
   meanwhile(() => { to({ cameraYaw: 128, cameraPitch: 26, cameraMoveIn: 3.5 }, spoken + 1) })
   at(start + heard('everywhere', 'inward', 4.4), () => {
     cap('it points *{inward}', 2.2, { at: [0.5, 0.84], size: 0.05, font: 'unbounded', accent: W })

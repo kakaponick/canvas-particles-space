@@ -10,6 +10,7 @@ import { BODY_SHAPES, MAX_PIECES, type BodyShape } from './film_body'
 import { DEFAULT_PRESET, BUILT_IN_PRESETS, usePresetStore } from '../store/preset_store'
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
 import { LONGEST_FILM } from './simulation_specs'
+import { einsteinRadius } from './lens_trace'
 import { readShapeSpec, shapePictures } from './shape_spec'
 import { colorToCss, cssToColor } from './scene_color'
 import { EASES, trackValue, type Ease, type FilmTrack } from './film_track'
@@ -706,9 +707,14 @@ export interface CaptionScope {
   numbers: readonly string[]
 }
 
+// Numbers a film reads off the frame the scene drew, at each second, which no setting holds: the Einstein ring
+// the lens draws, in the shadow's radii (measure()'s lens.einstein), which the camera's distance gives
+export const SCENE_READINGS = ['einsteinRadius'] as const
+
 // Whether a name can be read as a number at a second of the film: one of the caption's or shape's own, the
-// film's second, or a number of the scene
-const isValueKey = (key: string, values: Record<string, FilmTrack>) => key in values || key === 'seconds' || (key in SLIDERS && !SLIDERS[key].options) || BACKGROUND_KEYS.includes(key)
+// film's second, a number of the scene or one read off its frame
+const isValueKey = (key: string, values: Record<string, FilmTrack>) => key in values || key === 'seconds' || (key in SLIDERS && !SLIDERS[key].options) || BACKGROUND_KEYS.includes(key) ||
+  (SCENE_READINGS as readonly string[]).includes(key)
 
 function readValues (where: string, source: unknown, duration: number) {
   const values: Record<string, FilmTrack> = {}
@@ -725,7 +731,7 @@ function readNumber (where: string, value: unknown, values: Record<string, FilmT
   if (typeof value !== 'string' || (value.trim() !== '' && Number.isFinite(Number(value)))) return asNumber(where, value)
   if (!isValueKey(value, values)) {
     try {
-      unknownKey(value, [...Object.keys(values), 'seconds', ...Object.keys(SLIDERS)])
+      unknownKey(value, [...Object.keys(values), 'seconds', ...SCENE_READINGS, ...Object.keys(SLIDERS)])
     } catch (error) {
       // Said with the place the name was written at
       fail(`${where}: ${error instanceof Error ? error.message : String(error)}`)
@@ -854,7 +860,7 @@ export function readCaptions (source: unknown, duration: number, notes: string[]
         if (!(key in values) && key !== 'seconds' && !scope.numbers.includes(key)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...scope.numbers])
         continue
       }
-      if (!isValueKey(key, values)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...Object.keys(SLIDERS)])
+      if (!isValueKey(key, values)) unknownKey(`${where}.text #{${key}}`, [...Object.keys(values), 'seconds', ...SCENE_READINGS, ...Object.keys(SLIDERS)])
     }
     const reveal = oneOf('reveal', entry.reveal, CAPTION_REVEALS)
     const life = to - from
@@ -1261,7 +1267,7 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       graphic.arrow = readArrow()
     } else if (kind === 'circle') {
       graphic.center = place('center')
-      if (entry.radius === undefined) fail(`${where}.radius takes a number, or the name of a value such as "lensingRadius"`)
+      if (entry.radius === undefined) fail(`${where}.radius takes a number, or the name of a value such as "einsteinRadius"`)
       graphic.radius = number('radius', 1)
       if (entry.radiusY !== undefined) graphic.radiusY = number('radiusY', 1)
       if (entry.arc !== undefined) {
@@ -2062,10 +2068,11 @@ export interface CaptionNumbers {
 }
 
 // The number a caption's #{key} shows at this second: its own, the film's second, or the scene's as the tracks left it
-export function captionValue (plan: CaptionNumbers, caption: { values: Record<string, FilmTrack> }, key: string, time: number): number {
+export function captionValue (plan: CaptionNumbers, caption: { values: Record<string, FilmTrack> }, key: string, time: number, frame?: { einstein: number, horizon: number }): number {
   const own = caption.values[key]
   if (own) return trackValue(own, time)
   if (key === 'seconds') return time
+  if (key === 'einsteinRadius') return frame ? einsteinRadius(frame) : 0
   return (plan.settings as unknown as Record<string, number>)[key]
 }
 
@@ -2169,7 +2176,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              corner, over a caption there; a still and the render have no label); the last three point a line at the shadow's edge, the Einstein ring
                              or the second black hole, from "angle" degrees (0 right, 90 up); "radius" starts
                              the line that many black hole radii out instead, the unit of orbitSize and
-                             lensingRadius (the shadow's edge is 1, which is 2.6 Schwarzschild radii).
+                             einsteinRadius (the shadow's edge is 1, 2.6 Schwarzschild radii seen from afar).
                              Marks in the text: r_{s} is lowered, c^{2} raised, *{a term} drawn in the
                              "accent" colour, and #{cameraZoom:1} is the scene's own number as it stands at
                              that second, with one digit after the point (#{key:1,} writes a comma,
@@ -2226,7 +2233,7 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              caption drawn under it is named among the Crowded lines of a preview and a render.
                              A frame of another shape stands whole in their 9:16 screen between bars, and their
                              places count where they fall on it
-  "graphics": [{ "kind": "circle", "center": { "hole": [0, 0] }, "radius": "lensingRadius", "from": 2, "to": 9 }]
+  "graphics": [{ "kind": "circle", "center": { "hole": [0, 0] }, "radius": "einsteinRadius", "from": 2, "to": 9 }]
                              shapes over the picture and under the captions, in the order written.
                              kind: ${GRAPHIC_KINDS.join(' | ')}.
                              A place is [x, y] in shares of the frame, or { "hole": [dx, dy] } and
@@ -2246,8 +2253,9 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              place at a hole is in its radii, to a place in metres in metres, to a place on
                              the frame in shares of the frame's short side. A number is a number or the name of a value read at each
                              second: one of the shape's own "values" (keyframes, as a caption's), "seconds",
-                             or any number of the scene, so "radius": "lensingRadius" follows that setting
-                             along its track.
+                             any number of the scene, or "einsteinRadius", the Einstein ring the lens draws
+                             in the shadow's radii, which the hole's size and the camera's distance give: so
+                             "radius": "einsteinRadius" follows the ring wherever the camera takes it.
                              line: "points" (two or more places), "smooth" (a curve through them), "close",
                                "arrow": ${GRAPHIC_ARROWS.join(' | ')} (middle: one head halfway along, the way it runs)
                              circle: "center", "radius", "radiusY" (an ellipse), "arc": [from, to] in degrees,
@@ -2457,8 +2465,8 @@ Recipes
                            (a flow, a said look: a ring round the shadow and its mirrored copy inside the lens; flowB and flowC are two more at once, a fall or an outflow by their From and To:
                            describe "flow")
   A disc as light sees it: "warmup": 0, "settings": { "fieldEnabled": false, "starsBrightness": 0, "nebula": 0,
-                             "blackHoleSize": 10, "threeD": true, "cameraYaw": 0, "cameraPitch": -80,
-                             "lensingFromCamera": 0, "lensingRadius": 6, "flowA": 1, "flowACount": 30000,
+                             "blackHoleSize": 2.5, "cameraZoom": 4, "threeD": true, "cameraYaw": 0, "cameraPitch": -80,
+                             "flowA": 1, "flowACount": 30000,
                              "flowAFrom": 4.5, "flowATo": 1.2, "flowASpread": 2, "flowASwirl": 0.6, "flowALife": 40,
                              "flowATrail": 3, "flowASize": 1, "flowAThick": 0, "flowTrace": 1 }
                            (the accretion disc of NASA's picture, 10 degrees above its plane: the far side arched over

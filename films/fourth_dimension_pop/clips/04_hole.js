@@ -81,7 +81,7 @@ film({
     flowATrail: 0.5,
     flowASize: 1.2,
     flowTrace: 1,
-    lensingRadius: 0,
+    lensingFormed: 0,
     ringBrightness: 0,
     // Before the hole the matter falling to the centre from every side is flow B, turned to face the camera:
     // born from 4 to 116 radii of the speck (past the frame's corners, so no edge of the band shows), falling
@@ -160,7 +160,7 @@ shot('strongest', () => {
   // The hole arrives where everything was falling to, on "where it is strongest", and is grown by "A black hole"
   at(arrives, () => {
     together(
-      () => { to({ blackHoleSize: 8, gravityReach: 30, gravityStrength: 5, lensingRadius: 2.5, ringBrightness: 1.5, orbitalStrength: 20, gravityInertia: 0.6, starsBrightness: 2.2 }, 2.4, 'ease') },
+      () => { to({ blackHoleSize: 8, gravityReach: 30, gravityStrength: 5, lensingFormed: 1, ringBrightness: 1.5, orbitalStrength: 20, gravityInertia: 0.6, starsBrightness: 2.2 }, 2.4, 'ease') },
       // The field's long trails are cut short before the camera moves, or the move smears them into rain
       () => { to({ trailIntensity: 0.6, baseBrightness: 0.4 }, 0.6); to({ baseBrightness: 0.12 }, 1.4) },
       // The disc lights as the field it grew out of dims, so the shadow reads black

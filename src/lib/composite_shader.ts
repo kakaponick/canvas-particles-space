@@ -12,7 +12,7 @@ import { FILM_ROWS, FRINGE_GLSL, KNEE_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
-import { LENS_ROWS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
+import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { WAVES_ROWS, WAVES_GLSL, WAVES_MAIN } from './composite_waves'
 import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE } from './units'
 
@@ -61,6 +61,13 @@ export const compositeFragmentShaderSource = `
 
   // Black hole
   uniform vec2 u_hole;
+  // The main hole's direction from the scene's camera (the sky's, skyRay), and two that stand square to it,
+  // along the picture's right and down where the hole stands in the middle: the plane they span is where a
+  // direction theta from the hole lies F tan(theta) from it (gnomonic), F the focal length in device pixels,
+  // the measure the shadow, its lens and its ring take
+  uniform vec3 u_holeAhead;
+  uniform vec3 u_holeRight;
+  uniform vec3 u_holeDown;
   uniform float u_horizon;       // shadow radius; 0 before the black hole forms
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
   uniform float u_absorption;    // light the lens's pull removes around the shadow
@@ -239,8 +246,8 @@ ${declareRows(FILM_ROWS)}
   const float CRITICAL_IMPACT = ${CRITICAL_IMPACT};
   const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
   const float LAST_ORBIT = ${LAST_ORBIT.toFixed(1)};
-  // Farthest a traced ray reads the scene, in units of the projection: near the direction straight behind
-  // the camera the stereographic plane runs off to infinity
+  // Farthest a traced ray reads the scene, in focal lengths across the picture: a ray that comes from 90
+  // degrees or more off the camera's axis has no place on it (cameraPoint in composite_lens.ts)
   const float TRACE_FAR = 64.0;
   const float SHADOW_SAMPLES = ${SHADOW_SAMPLES}.0;
 
@@ -261,6 +268,8 @@ ${declareRows(FILM_ROWS)}
       u.y
     );
   }
+
+${LENS_GLOBALS}
 
 ${DUST_GLSL}
 
@@ -339,7 +348,9 @@ ${WAVES_GLSL}
     // shadow, its lens and its ring are seen where that share of the bend takes the ray
     vec2 companionShift = vec2(0.0);
     if (u_companion_radius > 0.0 && u_companion_einstein > 0.0 && u_pairDepth_throughSecond > 0.0) companionShift = companionBend(frag - u_companion_centre);
-    vec2 offset = frag + companionShift * u_pairDepth_throughSecond - u_hole;
+    lensLook = vec3(0.0, 0.0, 1.0);
+    lensBehind = 0.0;
+    vec2 offset = seenFromHole(frag + companionShift * u_pairDepth_throughSecond);
     float dist = length(offset);
     // A ringing horizon is an oval: longer along one axis by the share it is shorter along the other, so
     // it keeps its area, as a quadrupole does, and the hole two leave has the higher modes' shapes on it too.
@@ -427,9 +438,9 @@ ${DISC_MAIN}
     // slide it by Front Waves of what they slide the rest. The camera's own lens splits its colours and its
     // exposure scales it as they do the rest, and the film below acts on it
 #ifdef NEUTRON_STAR
-    if (u_neutron_light > 0.0) color = neutronStar(color, frag - u_hole, px);
+    if (u_neutron_light > 0.0) color = neutronStar(color, seenFromHole(frag), px);
 #endif
-    if (u_planet_light > 0.0) color = planetBody(color, frag - u_hole, px);
+    if (u_planet_light > 0.0) color = planetBody(color, seenFromHole(frag), px);
     if (u_front_on > 0.0) {
       vec2 frontPx = layerPoint(u_front_waves > 0.0 ? frag + waveMoved * u_front_waves : frag);
       vec3 front = drawnInFront(frontPx);

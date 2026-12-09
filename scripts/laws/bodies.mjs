@@ -15,7 +15,7 @@ export default function bodies ({ law }, m) {
     LEAST_MASS, LEAST_WELL, bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim,
     stepMass
   } = m.hole_stead
-  const { traceSweep, ringRatio, shadowAngle, cameraFor } = m.lens_trace
+  const { traceSweep, ringRatio, shadowAngle, cameraAt } = m.lens_trace
   const { sheetDent } = m.space_grid
 
   // How far a ray is bent on its whole way past a body: what it sweeps round it beyond the straight line's
@@ -52,11 +52,13 @@ export default function bodies ({ law }, m) {
   })
 
   law('The Einstein radius of a lighter planet is where its own rays close: the ray aimed there comes out straight behind it', t => {
-    // The camera's picture is in tan(angle / 2), and its scale is the hole's: the shadow a hole casts from
-    // there stands 1 shadow radius from the middle. So a radius on the picture, in shadow radii, is this angle
-    const angleAt = (radius, camera) => 2 * Math.atan(radius * Math.tan(0.5 * shadowAngle(camera)))
-    // From where Einstein Radius 1.7 puts the camera, the default, which is near, and from far away
-    for (const [camera, name] of [[cameraFor(1.7), 'the default camera'], [1e-3, 'a camera 1000 r_s away']]) {
+    // The camera's picture is in tan(angle), and its scale is the hole's: the shadow a hole casts from there
+    // stands 1 shadow radius from the middle. So a radius on the picture, in shadow radii, is this angle
+    const angleAt = (radius, camera) => Math.atan(radius * Math.tan(shadowAngle(camera)))
+    // From where the scene's camera stands round the default hole (Size 8% on a 1920 x 1080 frame, 28.9 r_s
+    // away), from 2 r_s, the nearest, and from far away
+    const defaultCamera = cameraAt(0.08 * 1080 / SHADOW_RADII, 960)
+    for (const [camera, name] of [[defaultCamera, 'the default camera'], [0.5, 'the nearest camera'], [1e-3, 'a camera 1000 r_s away']]) {
       const ring = ringRatio(camera)
       for (const share of [0.5, 0.25, 0.04]) {
         const theta = angleAt(massEinstein(ring, share, camera), camera)
@@ -160,8 +162,9 @@ export default function bodies ({ law }, m) {
       const seen = frameOf(m, { ...PLANET, planetMass: share }).composite
       t.within(`the lens's camera at Planet Mass ${share}, in the one a hole has`, seen.traceU / hole.traceU, share, 1e-12)
       t.is(`the picture's scale at Planet Mass ${share} is the one a hole has`, seen.traceScale, hole.traceScale)
-      // A place einstein pixels from the middle is seen this far from the direction of the planet (u_trace.y)
-      const theta = 2 * Math.atan(seen.einstein / seen.traceScale)
+      // A place einstein pixels from the middle is seen this far from the direction of the planet, through the
+      // camera's focal length (u_trace.y)
+      const theta = Math.atan(seen.einstein / seen.traceScale)
       t.near(`radians swept by the ray aimed at the ring handed at Planet Mass ${share}`, traceSweep(theta, seen.traceU), Math.PI, 1e-6)
       t.below(`that ring, in the ring a hole has`, seen.einstein / hole.einstein, 1)
     }

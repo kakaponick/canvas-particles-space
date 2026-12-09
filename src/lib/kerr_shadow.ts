@@ -56,13 +56,13 @@ export function updateShadowShape (shape: ShadowShape, spin: number, inclination
   shape.inclination = inclination
   shape.u = u
   shadowCurve(spin, inclination, u, SHADOW_SAMPLES, edge)
-  const round = Math.tan(0.5 * shadowAngle(u))
+  const round = Math.tan(shadowAngle(u))
   let left = 0
   let right = 0
   let top = 0
   let bottom = 0
   for (let k = 0; k < SHADOW_SAMPLES; k++) {
-    const radius = Math.tan(0.5 * edge[k]) / round
+    const radius = Math.tan(edge[k]) / round
     shape.table[k] = radius
     const chi = 2 * Math.PI * k / SHADOW_SAMPLES
     const x = radius * Math.cos(chi)

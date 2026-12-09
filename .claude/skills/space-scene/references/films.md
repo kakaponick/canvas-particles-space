@@ -101,7 +101,7 @@ long as it takes to read twice.
   steps), `in` for something that accelerates (two holes closing), `hold` for a count and for the keys
   knobs.md says restart when they change (the orbits, section 7).
 - A switch (`lensingEnabled`, `ringEnabled`, `ringFeedEnabled`, `threeD`) flips at its second. To fade,
-  keyframe the number behind it (`lensingRadius`, `ringBrightness`, `ringFeed`). `threeD` cuts the camera
+  keyframe the number behind it (`lensingFormed`, `ringBrightness`, `ringFeed`). `threeD` cuts the camera
   from rest to its place in 3D, or back; key the camera to 0 round the switch to swing instead (knobs.md
   section 11).
 - A curved path of the hole is many short `linear` keys on `blackHoleX` and `blackHoleY`, a few tenths of
@@ -265,9 +265,10 @@ and the turned ellipses lay a rosette. A smaller or more eccentric orbit turns f
 Stars swallowed one by one, each lighting the ring: grow `horizonScale` from 1 to 5 over the last seconds,
 past the stars' closest passes.
 
-The lens explained: `gridSky` on, `baseBrightness` down to about 0.3, then keyframe `lensingRadius`: the
-camera comes nearer as it falls and the ring, its mirrored image and the photon rings show as a hole that
-does not spin makes them; a cut of `lensingEnabled` shows the sky unbent beside it.
+The lens explained: `gridSky` on, `baseBrightness` down to about 0.3, then keyframe `cameraMoveIn` in 3D:
+the camera comes nearer and the ring, its mirrored image and the photon rings show as a hole that does not
+spin makes them (a film reads the ring as `einsteinRadius`); a cut of `lensingEnabled` shows the sky
+unbent beside it.
 
 A merger: the keys, the ease and the wave strengths are knobs.md section 8; show it on the sheet. Look at
 the frames half a second either side of the merger: that is where the hole is an oval and the wave is at
@@ -441,7 +442,8 @@ One law each, told as popular science in Russian, each with a frame of its own (
 
 The Ray Traced lens and spin:
 
-- `ray_closer.js`: the camera from 190 to 2 Schwarzschild radii by `lensingRadius` alone, a dolly zoom.
+- `ray_closer.js`: the camera from 190 to 2.5 Schwarzschild radii by `blackHoleSize` alone, the hole growing
+  as it nears.
 - `ray_deeper.js`: a dive to the photon rings at the shadow's edge, in a tall frame, lit by orbiting stars.
 - `kerr_around.js`: over a spinning hole from pole to pole, `ringSide` and `ringDoppler` following the spin.
 
@@ -656,8 +658,8 @@ kind.
   between two mirrors bounces between them.
 - `shift: [dx, dy]` on a scene place moves it by that many of the place's own units (y up) without leaving
   it, for a label held off its mark.
-- Let a shape read the number it shows. `radius: 'lensingRadius'` keeps a ring on the Einstein ring while
-  a track moves it; `radius: 'companionDistance'` around the main hole is the second hole's orbit seen
+- Let a shape read the number it shows. `radius: 'einsteinRadius'` keeps a ring on the Einstein ring
+  wherever the camera stands; `radius: 'companionDistance'` around the main hole is the second hole's orbit seen
   from it. A plot's `marker` and a caption's `#{...}` given the same value move together, which is what
   ties a chart to the picture.
 - A label for a shape is a caption with the same kind of place: `at: { hole: [dx, dy] }` centres the
@@ -813,9 +815,9 @@ with the field off, as `films/flows/flows.json` films them:
 - The traced disc (`flowTrace`; its law and what it takes, knobs.md section 2) is framed by the equator,
   which faces the line of flight while the hole does not spin: the camera is 10 degrees above it at
   `cameraPitch` -80 (80 puts it below, the arch under the shadow)
-  and `cameraYaw` 0 lays it level. `lensingFromCamera` 0 with `lensingRadius` 6 sees it from far, as the
-  picture does; from the scene's own camera (about 29 Schwarzschild radii) the near side spreads over the
-  whole lower half and hides the underside's arc. A fall to `flowATo` 1.2 (just outside the innermost stable
+  and `cameraYaw` 0 lays it level. A small hole is seen from far, as the picture is: at `blackHoleSize` 2.5
+  the camera stands 92 Schwarzschild radii off, and `cameraZoom` 4, a longer lens, frames it; at Size 10 (23
+  r_s) the near side spreads over the whole lower half and hides the underside's arc. A fall to `flowATo` 1.2 (just outside the innermost stable
   orbit, 1.15 radii) gathers the matter inward. `flowTraceHide` 0 lets the near side through, which shows
   the underside's whole picture and the photon ring behind it; `flowTraceDoppler` 0 makes the two sides
   alike.

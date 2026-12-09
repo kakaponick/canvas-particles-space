@@ -192,10 +192,11 @@ with no yes over them); `.claude/skills/space-scene/references/knobs.md`, the bl
   depth: it lies at infinity with the sky, and nothing counts the time its light takes to the camera. Near
   the hole the sky reads short of the screen, so the front at 10 radii round a hole of Size 3% shows some
   15% beyond the distance light has gone, and D1's film draws it with the lens off.
-- **Why it waits for D2.** A depth along the ray needs the camera to stand where the frame's picture
-  stands. The lens's camera stands where Einstein Radius puts it, 5.24 r_s from the hole at the default
-  1.7: a pixel 10 radii out looks 134° away from the hole there, and its ray never crosses the hole's plane.
-  A camera at the frame's own distance (77 r_s for a hole of 3% on a 1920 × 1080 frame, From Camera's) sees
+- **Why it waited for D2.** A depth along the ray needs the camera to stand where the frame's picture
+  stands. Before D2 the lens's camera stood where Einstein Radius put it, 5.24 r_s from the hole at the
+  default 1.7: a pixel 10 radii out looked 134° away from the hole there, and its ray never crossed the hole's
+  plane. Since D2 it is the scene's camera, as far off as the frame draws the hole.
+  A camera at the frame's own distance (77 r_s for a hole of 3% on a 1920 × 1080 frame) sees
   that pixel 19° off, and its ray crosses the hole's plane 9.93 radii out, where the sky reads 7.50.
 - **Law.** Light leaves the blast in every direction and lights a grain of dust when it gets there; the
   camera sees that grain lit once the grain's own light has come to it along its bent path. The grains a

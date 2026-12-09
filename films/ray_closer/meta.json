@@ -1,6 +1,6 @@
 {
   "title": "Ray traced: closer",
-  "about": "The camera from 190 to 2 Schwarzschild radii by the Einstein Radius alone, a dolly zoom.",
+  "about": "The camera from 190 to 2.5 Schwarzschild radii by Black Hole Size alone, the lens seeing from it.",
   "kind": "film",
   "film": "ray_closer.js",
   "created": "2026-11-25T20:31:30+03:00",
@@ -11,6 +11,12 @@
       "did": "Add three 30-second films of the Ray Traced lens and the spinning hole, each moving the observer along one axis the new renderer made exact",
       "commits": 1,
       "from": "git"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-10",
+      "did": "D2: Einstein Radius and From Camera left the engine; the lens sees from the scene's camera, a radius of 0 now the lens off or Lens Formed 0, the ring read as einsteinRadius, a flight of the lens's camera now one of Black Hole Size"
     }
   ]
 }

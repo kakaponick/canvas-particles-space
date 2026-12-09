@@ -26,7 +26,7 @@ export const TOGGLES: Record<string, string> = {
   blackHoleFollowing: 'The black hole follows the cursor; false anchors it at blackHoleX, blackHoleY.',
   ringEnabled: 'Photon ring around the shadow.',
   ringFeedEnabled: 'Matter falling in or skimming past brightens the photon ring.',
-  lensingEnabled: 'Gravitational lensing around the black hole: every pixel follows the exact path of light past it (a Kerr hole when blackHoleSpin is above 0, which drags the light round and leans the rings), so the Einstein ring, the mirrored image inside it and the thin rings of light that circled the hole come from the physics. lensingRadius sets how far the lens\'s camera stands.',
+  lensingEnabled: 'Gravitational lensing around the black hole: every pixel follows the exact path of light past it (a Kerr hole when blackHoleSpin is above 0, which drags the light round and leans the rings), so the Einstein ring, the mirrored image inside it and the thin rings of light that circled the hole come from the physics. The lens sees the hole from where the scene\'s camera stands: a smaller Size, or a 3D camera farther off, stands it farther away and widens the ring, which measure() reports (einsteinRadius).',
   threeD: 'The camera that circles the black hole (cameraYaw, cameraPitch, cameraSpin; dragging the scene turns it). The field is a volume in space, stepped with gravity along the true distance, either way: false holds the camera at rest, looking down the line of flight, and shows the space sheet turned about the hole by gridTilt. A switch cuts at once.',
   fpsCounter: 'Shows the measured frame rate in the scene toolbar at the top right (per device, not in presets).'
 }

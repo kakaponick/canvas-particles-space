@@ -116,7 +116,7 @@ film({
     flowASize: 1,
     flowAColor: '#ffe9c8',
     lensingEnabled: false,
-    lensingRadius: 0,
+    lensingFormed: 0,
     // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
     starsBrightness: 1.2,
     starDensity: 0.22,

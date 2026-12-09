@@ -28,7 +28,7 @@ export const DISC_ROWS = {
 // The bodies' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const BODIES_ROWS = {
   // The grid on the horizon: its brightness (0 turns it off), 1 / the camera's distance in Schwarzschild
-  // radii, pixels of tan(angle / 2) from the hole, half the width of a line in pixels of the screen
+  // radii, pixels of tan(angle) from the hole, half the width of a line in pixels of the screen
   horizonGrid: ['light', 'camera', 'scale', 'line'],
   // The axis the Horizon Grid is drawn about: cosine and sine of its angle to the line to the camera, its turn on screen
   // from up toward the left; and the most light lines too dense to draw give
@@ -40,7 +40,7 @@ export const BODIES_ROWS = {
   // haze is whole, the share of the shift the horizon's turn gives its light, the share of its brightness the
   // second hole's grid has
   horizonLook: ['hazeFrom', 'hazeTo', 'shift', 'companion'],
-  // The second hole's grid, as horizonCells's look: pixels of tan(angle / 2) from it, its axis's turn on
+  // The second hole's grid, as horizonCells's look: pixels of tan(angle) from it, its axis's turn on
   // screen, the camera's meridian less its horizon's turn, its rate of turn per M
   companionGrid: ['scale', 'turn', 'meridian', 'rate'],
   // The second hole as horizonCells's hole: its spin, the cosine and sine of its axis's angle to the line to the camera, 1 / the
@@ -236,11 +236,14 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
   // colours by u_discLook_tint for each doubling of g, and by the heat a thin disc has there (discHeat) to the
   // power u_discLook_heat
   vec4 discLight (vec2 offset, float dist) {
-    float slope = dist / u_trace_scale;
+    // The pixel's angle from the hole is atan(dist / F) through the scene's camera; the crossings take its
+    // half angle's tangent
+    float seen = dist / u_trace_scale;
+    float slope = seen / (1.0 + sqrt(1.0 + seen * seen));
     // A ray never comes nearer the hole than its impact parameter less one Schwarzschild radius, so one that
     // passes the map's reach by more than that crosses nothing on it. Its neighbours that do read the map
     // read it at its edge, where nothing is
-    float aim = 2.0 * slope / ((1.0 + slope * slope) * u_trace_camera * sqrt(1.0 - u_trace_camera));
+    float aim = seen / (sqrt(1.0 + seen * seen) * u_trace_camera * sqrt(1.0 - u_trace_camera));
     if (aim > 0.5 / u_disc_mapScale + 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
     vec2 across = offset / max(length(offset), 0.0001);
     // Where the plane is crossed: cos(phi) toward + sin(phi) side = 0, first in (0, pi]
@@ -286,11 +289,11 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
 #endif`
 
 export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset from its hole and dist from it in the shadow's own measure,
-  // seen at scale pixels of tan(angle / 2) from the hole about an axis turned axisTurn on the screen: psi
+  // seen at scale pixels of tan(angle) from the hole about an axis turned axisTurn on the screen: psi
   // from the line to the hole and chi round it from the axis, each as (sine, cosine)
   void horizonAim (vec2 offset, float dist, float scale, float axisTurn, out vec2 psi, out vec2 chi) {
     float slope = dist / scale;
-    psi = vec2(2.0 * slope, 1.0 - slope * slope) / (1.0 + slope * slope);
+    psi = vec2(slope, 1.0) / sqrt(1.0 + slope * slope);
     vec2 across = vec2(offset.x, -offset.y) / max(length(offset), 0.0001);
     vec2 axis = vec2(cos(axisTurn), sin(axisTurn));
     chi = vec2(across.y * axis.x - across.x * axis.y, across.x * axis.x + across.y * axis.y);
@@ -302,7 +305,7 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   // is the horizon's own: the camera's meridian's, plus how far round the ray took it, less how far the
   // horizon has turned by the time the light left it, Omega_H times the camera's time less the light's
   // delay. hole = (spin, cosine and sine of the axis's angle to the line to the camera, 1 / the camera's
-  // distance in Schwarzschild radii); look = (pixels of tan(angle / 2) from the hole, the axis's turn on
+  // distance in Schwarzschild radii); look = (pixels of tan(angle) from the hole, the axis's turn on
   // screen, the camera's meridian less the horizon's turn, Omega_H)
   vec2 horizonCells (vec2 offset, float dist, vec4 hole, vec4 look) {
     vec2 psi;

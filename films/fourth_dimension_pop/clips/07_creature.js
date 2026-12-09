@@ -103,7 +103,7 @@ film({
     blackHoleSize: 8,
     fieldEnabled: false,
     lensingEnabled: false,
-    lensingRadius: 0,
+    lensingFormed: 0,
     starsBrightness: 1.2,
     starDensity: 0.2,
     gridColor: '#4de3ff',

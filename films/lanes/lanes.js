@@ -205,11 +205,10 @@ shot('the outer lane', () => {
 
 shot('into the middle lane', () => {
   // A swerve inward: lean left, then right to straighten. The middle lane is faster and brighter, gold
-  // turning to yellow-white, the hole larger and the lens (now taken from the camera's own place) bending
-  // the far side of the lanes higher over the shadow
+  // turning to yellow-white, the hole larger and the lens bending the far side of the lanes higher over the
+  // shadow
   meanwhile(() => { to({ flowBColor: '#ffd66b' }, 28) })
   meanwhile(() => { to({ cameraSpin: 15 }, 4) })
-  meanwhile(() => { to({ lensingFromCamera: 1 }, 24) })
   meanwhile(() => { to({ flowCCount: 15000, flowCColor: '#9fd8ff' }, 20) })
   meanwhile(() => { to({ bloom: 1.4 }, 15) })
   to({ cameraPitch: 4 }, 16)
@@ -239,7 +238,7 @@ shot('from above', () => {
   // each turning at its own rate, the outflow's fan sweeping round the pole; the camera backs away
   // slowly, tilts down to a third of the way up the sky and circles
   meanwhile(() => { to({ cameraMoveIn: AWAY - 34, cameraSpin: 4 }, 14.5) })
-  meanwhile(() => { to({ flowBThick: 0.1, lensingRadius: 2.4 }, 12) })
+  meanwhile(() => { to({ flowBThick: 0.1 }, 12) })
   to({ cameraPitch: 58 }, 14.5)
 })
 

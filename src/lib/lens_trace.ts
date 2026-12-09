@@ -2,16 +2,16 @@
 // keeps to the plane of the camera, the hole and its own direction, so all that bends it is its impact
 // parameter b, and how far round the hole it travels is an elliptic integral, written here in Carlson's
 // form R_F. The composite shader carries the same sweep in GLSL (traceSweep in composite_lens.ts) and runs it
-// for every pixel; this copy runs on the main thread only to place the camera for an Einstein Radius.
+// for every pixel; this copy runs on the main thread for the ring and the shadow the camera sees.
 //
-// Lengths are in Schwarzschild radii and u is 1 / the camera's distance. The picture is a stereographic
-// projection around the hole: a direction theta from the hole lies 2F tan(theta / 2) from it on the screen,
-// which keeps stars round and puts every direction but the one straight behind the camera on the plane.
+// Lengths are in Schwarzschild radii and u is 1 / the camera's distance. The camera is the scene's own
+// (cameraAt): the hole stands as far from it as the frame draws it, and the picture is its perspective, so
+// a direction theta from the hole lies F tan(theta) from it on the plane square to the hole's direction, F
+// the camera's focal length (gnomonic: the plane of the screen itself, for a hole in the frame's middle).
 import { CRITICAL_IMPACT } from './units'
 
 // The nearest the camera may stand, outside the photon sphere at 1.5
 export const CLOSEST_CAMERA = 2
-const FARTHEST_CAMERA = 1e5
 
 export function carlsonRF (x: number, y: number, z: number) {
   for (let i = 0; i < 7; i++) {
@@ -85,9 +85,24 @@ function ringAngle (u: number) {
   return 0.5 * (lo + hi)
 }
 
-// The Einstein ring's radius on the screen in shadow radii, for a camera at 1 / u
+// The Einstein ring's radius on the picture in the shadow's, for a camera at 1 / u
 export function ringRatio (u: number) {
-  return Math.tan(0.5 * ringAngle(u)) / Math.tan(0.5 * shadowAngle(u))
+  return Math.tan(ringAngle(u)) / Math.tan(shadowAngle(u))
+}
+
+// The shadow's radius on the picture over the focal length, for a camera at 1 / u: where a static camera
+// there sees the photon sphere's rays, sin(angle) = CRITICAL_IMPACT u sqrt(1 - u). Far away it goes over into
+// the projection of CRITICAL_IMPACT r_s at the hole's distance, CRITICAL_IMPACT u, and nearer it is smaller,
+// by 1.4% 28.9 r_s out (a hole of Size 8% on a 1920 x 1080 frame) and 1.7% at 7.7 r_s (Size 30%)
+export function shadowSeen (u: number) {
+  return Math.tan(shadowAngle(u))
+}
+
+// 1 / the camera's distance from a hole whose Schwarzschild radius the frame draws `rs` pixels long at the
+// hole's distance, seen through a focal length of `focal` pixels: the scene's camera, which the lens's is.
+// Held outside CLOSEST_CAMERA, where a hole as large as the frame puts it nearer
+export function cameraAt (rs: number, focal: number) {
+  return Math.min(rs / Math.max(focal, 1e-9), 1 / CLOSEST_CAMERA)
 }
 
 // The Einstein ring in shadow radii for a camera at 1 / u, as ringRatio, worked out again only when u
@@ -102,6 +117,12 @@ export function einsteinRatioAt (u: number) {
   return ratioAtU
 }
 
+// The Einstein ring a frame's lens draws, in its shadow's radii: what a film reads as "einsteinRadius" and
+// measure() as lens.einstein. 0 while there is no shadow
+export function einsteinRadius (frame: { einstein: number, horizon: number }) {
+  return frame.horizon > 0 ? frame.einstein / frame.horizon : 0
+}
+
 // A point mass's Einstein ring on the screen, in pixels, from its shadow's radius there. A ray passing b from
 // a mass is bent by 2 r_s / b, so from D away its ring's angle is sqrt(2 r_s / D) and its shadow's
 // CRITICAL_IMPACT r_s / D: both come of the mass over the distance, and on one screen the ring's radius
@@ -110,24 +131,4 @@ export function einsteinRatioAt (u: number) {
 // at the same depth has a ring half as wide
 export function einsteinRing (shadow: number, lens: number) {
   return Math.sqrt(shadow * lens)
-}
-
-// 1 / the distance the camera stands at for an Einstein ring of this many shadow radii. The ring grows as the
-// camera backs away, so the distance is found by halving; below what the nearest camera sees it stays there.
-// Worked out again only when the Einstein Radius changes
-let lastRatio = NaN
-let lastU = 1 / CLOSEST_CAMERA
-export function cameraFor (einsteinRatio: number) {
-  if (einsteinRatio === lastRatio) return lastU
-  let near = Math.log(CLOSEST_CAMERA)
-  let far = Math.log(FARTHEST_CAMERA)
-  if (einsteinRatio <= ringRatio(1 / CLOSEST_CAMERA)) far = near
-  for (let i = 0; i < 36 && far - near > 1e-6; i++) {
-    const mid = 0.5 * (near + far)
-    if (ringRatio(Math.exp(-mid)) < einsteinRatio) near = mid
-    else far = mid
-  }
-  lastRatio = einsteinRatio
-  lastU = Math.exp(-0.5 * (near + far))
-  return lastU
 }

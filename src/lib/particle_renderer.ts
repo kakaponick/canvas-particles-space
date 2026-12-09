@@ -147,15 +147,19 @@ export interface CompositeSettings {
   time: number
   holeX: number
   holeY: number
+  // The main hole's shadow where the scene's camera sees it, CSS pixels on the plane square to its direction,
+  // and the projection of CRITICAL_IMPACT r_s at its distance, its mass over that distance (the far field's
+  // measure, which the Einstein rings go by)
   horizon: number
+  holeProjected: number
   einstein: number
   absorption: number
   // 3D: the share of the waves' and the matter front's slide the light in front of the holes takes (Front
   // Waves)
   frontWaves: number
-  // The Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), the
-  // stereographic scale (a direction theta from the hole lies traceScale * tan(theta / 2) from it) and the
-  // share of the bend shown
+  // The Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), the camera's
+  // focal length (a direction theta from the hole lies traceScale * tan(theta) from it, on the plane square to
+  // the hole's direction) and the share of the bend shown
   traceU: number
   traceScale: number
   traceShare: number
@@ -195,7 +199,7 @@ export interface CompositeSettings {
   horizonHaze: number
   // The cell size in CSS pixels below which its lines start to turn to haze and that at which the haze is
   // whole; its cells round the equator; the share of the shift the horizon's turn gives its light; the share
-  // of its brightness the second hole's grid has, seen at companionGridScale pixels of tan(angle / 2) from
+  // of its brightness the second hole's grid has, seen at companionGridScale pixels of tan(angle) from
   // that hole (CSS pixels) by a camera 1 / companionGridU of its Schwarzschild radii away, about an axis tilted
   // companionGridTilt from the line to the camera and turned companionGridAxis on the screen, with the
   // camera's meridian at companionGridTurn less the turn its horizon has made, its spin companionGridSpin and
@@ -993,7 +997,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, orbitProgram, SIDE_ROWS)
   }
   const COMPOSITE_UNIFORMS = [
-    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
     'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
@@ -2213,11 +2217,23 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const skyMiddleY = 0.5 * height / ratio
     const skyFocal = Math.max(skyMiddleX, skyMiddleY)
     const skyRadius = settings.skySize > 0 ? settings.skySize : skyFocal
-    put4(gl, u.skyLens,
-      'centre.x', skyMiddleX + (settings.skyVanishX - skyMiddleX) * settings.skyCenter,
-      'centre.y', skyMiddleY + (settings.skyVanishY - skyMiddleY) * settings.skyCenter,
-      'focal', skyFocal,
-      'radius', skyRadius)
+    const skyCentreX = skyMiddleX + (settings.skyVanishX - skyMiddleX) * settings.skyCenter
+    const skyCentreY = skyMiddleY + (settings.skyVanishY - skyMiddleY) * settings.skyCenter
+    put4(gl, u.skyLens, 'centre.x', skyCentreX, 'centre.y', skyCentreY, 'focal', skyFocal, 'radius', skyRadius)
+    // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts)
+    const aheadX = settings.holeX - skyCentreX
+    const aheadY = settings.holeY - skyCentreY
+    const aheadLength = Math.hypot(aheadX, aheadY, skyFocal)
+    const ahead0 = aheadX / aheadLength
+    const ahead1 = aheadY / aheadLength
+    const ahead2 = skyFocal / aheadLength
+    const rightLength = Math.hypot(1 - ahead0 * ahead0, ahead0 * ahead1, ahead0 * ahead2)
+    const right0 = (1 - ahead0 * ahead0) / rightLength
+    const right1 = -ahead0 * ahead1 / rightLength
+    const right2 = -ahead0 * ahead2 / rightLength
+    setUniform3f(gl, u.holeAhead, ahead0, ahead1, ahead2)
+    setUniform3f(gl, u.holeRight, right0, right1, right2)
+    setUniform3f(gl, u.holeDown, ahead1 * right2 - ahead2 * right1, ahead2 * right0 - ahead0 * right2, ahead0 * right1 - ahead1 * right0)
     if (settings.pairWave > 0) {
       const pairRatio = Math.max(ratio * settings.pairScale, 0.0001)
       put4(gl, u.pairWave,

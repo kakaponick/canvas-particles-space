@@ -164,7 +164,6 @@ through(() => {
   // its plane, its Doppler sides blue-white and red
   set({
     companionSize: 0, gridSky: 0, nebula: 0.35, starsBrightness: 1.6, blackHoleSize: 10, ringBrightness: 1.5,
-    lensingFromCamera: 0, lensingRadius: 6,
     flowTrace: 1, flowTraceTint: 1, ringColorApproaching: '#bfe6ff', ringColorReceding: '#ff5a1f',
     flowA: 1, flowACount: 30000, flowAFrom: 4.5, flowATo: 1.2, flowASpread: 2, flowASwirl: 0.6, flowALife: 40,
     flowATrail: 3, flowASize: 1, flowAThick: 0, flowAPair: -1, flowB: 0,
@@ -173,14 +172,13 @@ through(() => {
 })
 
 shot('погружение', () => {
-  // The camera comes up to the disc, then falls: faster and faster, rolling, the lens taken from where
-  // the camera really is, until the shadow fills the frame
+  // The camera comes up to the disc, then falls: faster and faster, rolling, until the shadow fills the
+  // frame
   to({ cameraMoveIn: 0 }, 4)
   const NEAR = away(10) - 0.7
   meanwhile(() => { wait(12); to({ fade: 1 }, 2) })
   drive({
     cameraMoveIn: (s, u) => NEAR * u * u,
-    lensingFromCamera: (s, u) => smooth(u),
     cameraRoll: (s, u) => 170 * u * u * u,
     cameraPitch: (s, u) => -80 + 12 * smooth(u)
   }, 14)

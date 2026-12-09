@@ -484,11 +484,11 @@ function layOut (ctx: CanvasRenderingContext2D, caption: FilmCaption, size: numb
 // The widest a caption with live numbers comes to be, so its block keeps one place while the digits change
 const steady = new WeakMap<FilmCaption, { room: number, width: number }>()
 
-function fitCaption (ctx: CanvasRenderingContext2D, plan: CaptionPlan, caption: FilmCaption, time: number, size: number, room: number): Fit {
+function fitCaption (ctx: CanvasRenderingContext2D, plan: CaptionPlan, caption: FilmCaption, time: number, size: number, room: number, frame: CaptionFrame): Fit {
   // The words as they read at this second: a live number is written out
   const live = caption.lines.some(line => line.some(run => run.value))
   const write = (run: CaptionRun, value: number) => run.value ? writeNumber(value, run.value.digits, run.value.comma) : run.text
-  const read = (run: CaptionRun) => run.value ? write(run, captionValue(plan, caption, run.value.key, time)) : run.text
+  const read = (run: CaptionRun) => run.value ? write(run, captionValue(plan, caption, run.value.key, time, frame)) : run.text
   const key = live ? `${room}|${size}|${caption.lines.map(line => line.map(read).join('')).join('\n')}` : `${room}|${size}`
   const kept = fitted.get(caption)
   if (kept && kept.key === key) return kept
@@ -502,7 +502,7 @@ function fitCaption (ctx: CanvasRenderingContext2D, plan: CaptionPlan, caption: 
         if (!run.value) return run.text
         const name = run.value.key
         const track = caption.values[name] ?? plan.tracks.find(entry => entry.key === name)
-        const seen = name === 'seconds' ? [plan.duration] : [captionValue(plan, caption, name, time), ...(track ? track.values : [])]
+        const seen = name === 'seconds' ? [plan.duration] : [captionValue(plan, caption, name, time, frame), ...(track ? track.values : [])]
         return seen.map(value => write(run, value)).reduce((long, written) => written.length > long.length ? written : long)
       }
       widest = { room, width: layOut(ctx, caption, size, room, longest).width }
@@ -550,7 +550,7 @@ export function drawCaptions (
   const shortSide = Math.min(width, height)
   const margin = Math.max(SAFE_MARGIN * shortSide, composite.letterbox * pixel + 0.02 * shortSide)
   const alphaOf = (caption: FilmCaption) => captionAlpha(caption, time) *
-    Math.min(Math.max(typeof caption.opacity === 'number' ? caption.opacity : captionValue(plan, caption, caption.opacity, time), 0), 1)
+    Math.min(Math.max(typeof caption.opacity === 'number' ? caption.opacity : captionValue(plan, caption, caption.opacity, time, composite), 0), 1)
 
   // The light of the picture under the words, measured before any caption is drawn, on a frame where a
   // caption's plate follows it, or a caption is due to be checked for being faint
@@ -564,7 +564,7 @@ export function drawCaptions (
     const alpha = alphaOf(caption)
     if (alpha <= 0) continue
 
-    const { size, lines, width: widest, words, letters } = fitCaption(ctx, plan, caption, time, caption.subtitle ? Math.max(caption.size * shortSide, least) : caption.size * shortSide, (width - 2 * margin) * caption.width)
+    const { size, lines, width: widest, words, letters } = fitCaption(ctx, plan, caption, time, caption.subtitle ? Math.max(caption.size * shortSide, least) : caption.size * shortSide, (width - 2 * margin) * caption.width, composite)
     const lineHeight = size * LINE_HEIGHT
     const blockHeight = lineHeight * lines.length
     const whole = captionFont(caption, size)
@@ -584,7 +584,7 @@ export function drawCaptions (
 
     if (typeof caption.at === 'object' && 'anchor' in caption.at) {
       // The words are centred on a point of the scene and ride with it
-      const read = (value: FilmNumber) => typeof value === 'number' ? value : captionValue(plan, caption, value, time)
+      const read = (value: FilmNumber) => typeof value === 'number' ? value : captionValue(plan, caption, value, time, composite)
       const point = placeOnFrame(caption.at, read, composite, pixel, width, height, true, sheet, marks)
       // A place on the sheet while none is laid, or behind its camera, shows nothing
       if (!point) {

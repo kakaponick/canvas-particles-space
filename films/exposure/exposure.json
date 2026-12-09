@@ -15,7 +15,7 @@
     "starsBrightness": 0,
     "ringBrightness": 0.6,
     "ringGlow": 0,
-    "lensingRadius": 0,
+    "lensingEnabled": false,
     "numParticles": 60000,
     "baseBrightness": 6,
     "minOpacity": 0.1,

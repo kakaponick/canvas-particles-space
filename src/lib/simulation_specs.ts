@@ -874,8 +874,6 @@ export const SIMULATION_SETTING_SPECS = {
   ...within('lensing', {
     // Ends: 0, no lens; 30, precision: a camera 3 000 Schwarzschild radii out, past which the graphics card's
     // floats no longer trace a hole that does not spin cleanly
-    lensingRadius: curved(spec('Einstein Radius', 0, 30, 0.05, radii(2), 'Lens ring size, in hole radii; 0 = no lens'), 2),
-    lensingFromCamera: spoken(spec('From Camera', 0, 1, 0.01, share(0), 'Lens seen from where the camera stands', { real: 1 }), 'Lens From Camera'),
     // Ends: 0, nature's: a lens moves light and keeps its surface brightness; 10, where the picture stops: 20
     // moves the frame 17% as much as the default to 5 does
     lensingAbsorption: curved(spec('Light Absorption', 0, 10, 0.05, plain(2), 'Dark zone around the shadow; 0 = none', { real: 0, gate: ['lensingEnabled'] }), 4),

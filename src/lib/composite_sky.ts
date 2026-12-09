@@ -249,6 +249,14 @@ export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the
     return ray.x * u_turnRight + ray.y * u_turnDown + ray.z * u_turnAhead;
   }
 
+  // The direction in the scene the bent ray through a pixel comes from, where the lens has taken it to a point
+  // of the picture, CSS pixels: that point's, or the ray's own where it comes from 90 degrees or more off the
+  // camera's axis, which the picture cannot hold (lensBehind, cameraPoint in composite_lens.ts)
+  vec3 bentRay (vec2 cssPx) {
+    if (lensBehind > 0.0) return lensLook.x * u_turnRight + lensLook.y * u_turnDown + lensLook.z * u_turnAhead;
+    return skyRay(cssPx);
+  }
+
   // The face of the box a direction meets and the place on it, CSS pixels from its middle: (x, y, face).
   // Faces 0 and 1 lie across z, 2 and 3 across x, 4 and 5 across y, the odd one on the negative side. Two
   // faces that meet share the coordinate along their edge, so a line of the grid runs on across it
@@ -307,12 +315,14 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     // point of light: the zoom moves the stars apart and leaves each the size it was
     vec3 star = faceRay(place, face, 1.0);
     vec3 seen = vec3(dot(u_turnRight, star), dot(u_turnDown, star), dot(u_turnAhead, star));
+    // Read along a bent ray the picture cannot hold, a star is as far from it as the angle between them
+    if (lensBehind > 0.0) return starShade(key, presence, u_skyLens_focal * length(normalize(lensLook) - normalize(seen)) * u_cameraZoom, flare);
     if (seen.z <= 0.0) return vec3(0.0);
     return starShade(key, presence, length(cssPx - u_skyLens_centre - seen.xy * (u_skyLens_focal / seen.z)) * u_cameraZoom, flare);
   }
 
   vec3 sphereStar (vec2 cssPx, float flare) {
-    vec3 onFace = skyFace(skyRay(cssPx), 1.0);
+    vec3 onFace = skyFace(bentRay(cssPx), 1.0);
     float cells = max(floor(2.0 * u_starSphere_angle * u_skyLens_radius / (u_starSphere_tangent * u_starCell) + 0.5), 1.0);
     vec2 home = min(floor((atan(onFace.xy * u_starSphere_tangent) / u_starSphere_angle * 0.5 + 0.5) * cells), cells - 1.0);
     if (u_starGrid_perCell < 1.5 && u_starGrid_rings < 0.5) return sphereCellStar(cssPx, home, onFace.z, cells, 0.0, flare);
@@ -343,7 +353,7 @@ export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
       // Behind the stars and read where the bent ray comes from, like them, on the sky's sphere, and drifting
       // on its own through space (u_nebulaSpace, which the main thread moves along the scene's right and down,
       // or the camera's by Drift Follows Camera)
-      emitted += nebulaSphere(normalize(skyRay(cssPx)) * u_skyLens_radius + u_nebulaSpace) * u_nebula;
+      emitted += nebulaSphere(normalize(bentRay(cssPx)) * u_skyLens_radius + u_nebulaSpace) * u_nebula;
     }
     if (u_web > 0.0) {
       // On the screen round the sky's centre, under the grid; nothing at these scales bends it

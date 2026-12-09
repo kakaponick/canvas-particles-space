@@ -103,7 +103,7 @@ film({
     flowBSize: 1.4,
     flowBColor: '#ffe9c8',
     lensingEnabled: false,
-    lensingRadius: 0,
+    lensingFormed: 0,
     orbitCount: 0,
     // Stars on black, no nebula: its violet and pink read as stock space, and its dust muddied the frame
     starsBrightness: 1.6,
@@ -465,7 +465,7 @@ shot('round', () => {
   })
   at(lit, () => {
     set({ lensingEnabled: true, ringFormed: 1 })
-    to({ lensingRadius: 2.5, ringBrightness: 2 }, 1.5)
+    to({ lensingFormed: 1, ringBrightness: 2 }, 1.5)
   })
   // and the camera goes round it in 3D, straight on at first, where it is the camera at rest: over and
   // past the side and under, the shadow and its ring stay round

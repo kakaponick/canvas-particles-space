@@ -11,7 +11,7 @@ const SIZE = 18
 film({
   size: 'vertical', fps: 60, seed: 5, preset: 'Schwarzschild', warmup: 8,
   settings: {
-    blackHoleSize: SIZE, lensingRadius: 2.85, ringEnabled: false, baseBrightness: 0.3, starsBrightness: 1,
+    blackHoleSize: SIZE, ringEnabled: false, baseBrightness: 0.3, starsBrightness: 1,
     orbitCount: 40, orbitSize: 2.5, orbitEccentricity: 0.4, orbitTrail: 20, orbitStarSize: 3
   }
 })

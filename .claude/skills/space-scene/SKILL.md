@@ -76,7 +76,7 @@ shadow, with the streaks farther out swinging into it:
 
 - `"warmup"`: seconds for a grown look, the time the field needs to fill (up to 10; 8 gathers a ring); 0
   for a said one. A said tracer, the lens made visible: `"warmup": 0, "settings": { "gridSky": 0.5,
-  "lensingRadius": 3 }`.
+  "blackHoleSize": 3 }`.
 - `settings`: the law's knobs and its gate, the rest at the page's defaults: the scene in 3D (`threeD`,
   the camera 40° round the hole and 20° above it; `cameraYaw` and `cameraPitch` 0 see it straight on, as
   `threeD` false, the camera at rest, does) with every other thing off, `fieldEnabled` on, and the field's
@@ -107,8 +107,8 @@ particle keeps, swept over the ring above:
 `space_preview` with `"at": [4.9, 9.9, 14.9]`: streaks flying outward that curl only near the hole at 0, a
 loose swirl at 0.5, a closed bright ring at 0.9. Start from 0 or the default, so the first frame is the picture without
 the effect. A grown knob steps every 5 seconds, since the field regrows after each step and the warm-up
-runs only before the first; a said knob steps every second (`lensingRadius` over 0, 1.5, 3, 4.5, 6 at
-`gridSky` 0.5 widens the bent circle of the grid step by step). Choose the value whose frame shows the
+runs only before the first; a said knob steps every second (`lensingFormed` over 0, 0.25, 0.5, 0.75, 1 at
+`gridSky` 0.5 bends the circle of the grid step by step). Choose the value whose frame shows the
 shot's sentence.
 
 ## A film

@@ -45,7 +45,7 @@ Gate: `blackHoleSize` above 0. At 0 there is no black hole: no shadow, lens, rin
 the lattice and the flows measure their cells and radii in `gridLatticeUnit` instead.
 
 `blackHoleSize` is the radius of the shadow, as a percent of the frame's short side. Every other length
-around the hole is in **radii**, black hole radii: `gravityReach`, `lensingRadius`,
+around the hole is in **radii**, black hole radii: `gravityReach`, the Einstein ring (`einsteinRadius`),
 `orbitSize`, `companionSize`, `companionDistance`, `gridDepth`, `ringWidth`, a flow's radii, the
 lattice's cell, the 3D camera's moves (`horizonScale` too, but for the field in 3D and the orbiting
 stars, section 4). So one key scales the whole black hole and nothing has to be kept in step. The size is
@@ -1043,7 +1043,7 @@ grows the planet with it). A said look: no warm-up.
 
 ## 5. The lens: how light bends
 
-Gate: `lensingEnabled` on and `lensingRadius` above 0, with something behind the hole to bend: `gridSky`,
+Gate: `lensingEnabled` on and `blackHoleSize` above 0, with something behind the hole to bend: `gridSky`,
 the stars, the nebula, the field.
 
 The lens bends the finished picture (particles, stars, grids), not the particles' paths.
@@ -1057,27 +1057,26 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
 | What | Keys |
 |---|---|
 | On or off | `lensingEnabled` |
-| Size of the Einstein ring, in radii, or how much of it the scene's own camera sets | `lensingRadius`, `lensingFromCamera` |
 | Dark zone around the shadow | `lensingAbsorption` |
 
-- The lens follows every pixel's ray round the hole (a Kerr one when it spins): the Einstein ring, the
-  mirrored image inside it and the thin photon rings come from the physics, and `lensingRadius` (where the
-  camera stands) and `lensingAbsorption` are its knobs.
+- The lens follows every pixel's ray round the hole (a Kerr one when it spins) from the scene's own camera:
+  the Einstein ring, the mirrored image inside it and the thin photon rings come from the physics, and
+  `lensingAbsorption` is its one knob.
 - The physically faithful setup is the `Nature` preset, or `Schwarzschild`, the same with no spin (section
   17). `Default` traces the lens too and tunes the rest for the look.
-- For a real hole `lensingRadius` says how far away the camera is (describe gives the conversion): a near
-  camera sees a small ring and a very wide field around the hole, a far one a wide ring. Its top, 30, is
-  about 3 000 Schwarzschild radii, the farthest the traced lens of a hole that does not spin draws cleanly;
-  farther, the graphics card's precision breaks the sky's lines far from the hole into dots.
-- A ring wider than the frame puts the whole frame inside it, where the sky is seen shrunk and mirrored:
-  with a large `lensingRadius` keep `blackHoleSize` small (the ring is `lensingRadius` times it), or the
-  lensed grid and the stars go dark across the frame.
-- `lensingRadius` 0 turns the lens off as `lensingEnabled` false does, so a film fades the lens in with
-  the number and cuts it with the switch.
-- `lensingRadius` and the camera of the particles are two cameras. `lensingFromCamera` 1 makes them one:
-  the lens stands where the 3D camera circles (section 11) and comes nearer as `cameraMoveIn` brings the
-  camera in. A larger hole is then seen from nearer, with a smaller ring and a wider warp of the sky;
-  `cameraZoom` is a longer lens and leaves the lens as it is. `lensingRadius` stays the switch.
+- The ring is not set: it is where the camera stands, and the camera stands as far from the hole as the
+  frame draws it. `blackHoleSize` sets it (28.9 Schwarzschild radii at the default 8% on a 16:9 frame, a
+  ring of 3.34 shadow radii; 7.7 r_s and 2.09 at 30%; 115 r_s and 6.19 at 2%), and in 3D `cameraMoveIn`
+  brings it nearer (a smaller ring, a wider warp of the sky). `cameraZoom` is a longer lens and leaves the
+  lens as it is. measure() reports the ring (lens.einstein) and the camera's distance (lens.camera); a
+  film reads the ring as `einsteinRadius`, a circle's radius or a caption's number.
+- A wide ring needs a small hole: a ring wider than the frame puts the whole frame inside it, where the sky
+  is seen shrunk and mirrored. From some 3 000 Schwarzschild radii (`blackHoleSize` about 0.08%) the
+  graphics card's precision breaks the sky's lines far from the hole into dots.
+- The shadow is the one a camera there sees, a little inside `blackHoleSize` near the hole (1.4% at the
+  default, 1.7% at 30%), and a hole off the frame's middle is drawn as an ellipse stretched away from it,
+  as a perspective camera draws a sphere.
+- `lensingEnabled` cuts the lens; `lensingFormed` fades it in.
 - On a dark sky the lens shows little, and a sky of point stars alone reads as a swirled field round the
   hole. `gridSky` (section 9) shows exactly what the lens does; for the Einstein ring and its mirrored
   image in the sky itself, a nebula (`nebula` about 0.6) behind denser, larger stars (`starCell` about 14,
@@ -1348,8 +1347,8 @@ particles alone barely show them. The plane's precession needs a spin on either 
   the turn where it stands.
 - The second hole's lens is as strong as its mass, a point mass's: at the main hole's depth its Einstein
   ring is the main one's times the square root of `companionSize` (half at 0.25, 1.41 times at 2), so in
-  its own shadow's radii it is `lensingRadius` over that root: a small second hole has a wide ring for its
-  shadow (3.4 of its radii at Size 0.25 and the default 1.7), a heavy one a ring near its shadow's edge.
+  its own shadow's radii it is the main ring over that root: a small second hole has a wide ring for its
+  shadow (6.6 of its radii at Size 0.25 round the default hole), a heavy one a ring near its shadow's edge.
 - `companionLensCore` lower folds the sky tighter round the second shadow.
 - Two horizons take more of the flight than one, so over a long approach the field thins. Lower
   `gravityStrength`, or `horizonScale`, when the picture needs the particles.
@@ -1735,10 +1734,9 @@ Gate: `gridSky` above 0, with the lens on to see it bent; `gridSkyPull` above 0 
   the radius to a fifth of a pixel. Stand each hole in the middle of a cell (the lines across are 40% of
   the short side apart, one through the frame's middle): a line across that passes beside a hole draws a
   second loop on its ring.
-- The lens at the default `lensingRadius` 1.7 sees its hole from 5.2 Schwarzschild radii, and
-  from there it magnifies the whole sky round the hole, 1.12 times even a frame's width away: the grid's
-  cells, and a second hole's ring with them (1.06 times). `lensingRadius` 6 stands the lens's camera 109
-  away, where each hole's ring is its own.
+- The lens sees the default hole from 28.9 Schwarzschild radii, the scene's own camera; a hole as large
+  as the frame from as near as 2, where it magnifies the whole sky round the hole, and a second hole's
+  ring with it (B1 of docs/physics_plan.md has not read that picture since).
 - `gridSkyPull` draws the grid in towards the hole, the classic picture of space pulled in by a mass:
   lines above the hole sag to it, lines beside it bow in, cells crowd into a haze round the shadow. The lens
   bends the grid outward on top of it, so with `lensingEnabled` false the pull shows alone, the picture of
@@ -1817,8 +1815,8 @@ needs `gridHorizonPace` above 0 and the shift `gridHorizonShift` above 0.
   side in the middle and its far side wrapped round toward the edge, where the cells crowd into a haze.
   Without spin it is a globe seen through its own lens; a spinning hole drags the rays and twists the grid
   into spirals round the pole that faces the camera. Its longitudes stand in the scene, so a 3D camera
-  circling the hole sees it from all sides. It is seen from the lens's camera (`lensingRadius`,
-  `lensingFromCamera`), with the lens off too. It is the nearest picture of the ergosphere the scene draws
+  circling the hole sees it from all sides. It is seen from the scene's camera, as the lens is, with the
+  lens off too. It is the nearest picture of the ergosphere the scene draws
   (section 4, Spin).
 - A spinning horizon turns, the way the particles are dragged, at `gridHorizonPace` times its real pace,
   which runs by the hole's own time: the smaller the hole, the faster. At 1 a hole spinning 0.998 at the
@@ -2092,9 +2090,8 @@ matter within `threeDImageReach` of a hole.
   beside the hole half a Schwarzschild radius farther out, what stands in front left where it is. It is the
   particles', the flows' and the orbiting stars' traces' counterpart of `flowTrace`: a thin ring of matter
   in orbit 4 radii out (`fieldOrbit` 1, `fieldOrbitRadius` 4, `fieldOrbitSpread` 0), seen 10° above its
-  plane, stands within 0.03 radii of the traced disc's over the shadow with the lens's camera where the 3D
-  camera is (`lensingFromCamera` 1). Its camera is the 3D camera's own, so with `lensingFromCamera` 0 the
-  lens and the matter are seen from two distances and a traced disc and the particles part. At 0 matter is
+  plane, stands within 0.03 radii of the traced disc's over the shadow: the lens's camera is the 3D camera. At 0
+  matter is
   drawn at its straight projection, in front unbent and behind through the lens as if it were sky: a disc's
   far side is then thrown out to the sky's Einstein ring, far too high. A track from 0 to 1 lifts the far
   side into place.
@@ -2335,7 +2332,7 @@ Gate: each above 0: `letterbox`, `vignette`, `filmGrain`, `lensFringe`.
   picture's own measures (`.claude/skills/space-scene/scripts/audit.mjs` run with --nature lists what it changes
   and the stand-ins that still draw in it). `Schwarzschild` is `Nature` with `blackHoleSpin` 0, and `Kerr` `Nature` with
   `blackHoleSpin` 0.99 seen side-on (`spinTilt` 80, `spinAxis` 0). Their lens sees the hole from the scene's
-  camera (`lensingFromCamera` 1), so `lensingRadius` is only its switch, and Follow Spin takes the ring's
+  camera, as every lens does, and Follow Spin takes the ring's
   bright side from the spin, so `ringSide` does nothing. `White Hole` is `Schwarzschild` with `whiteHole` 1 (the shadow lit
   as its surface, `whiteHoleColor` its light), `gridHorizon` 0.8 with 12 `gridHorizonCells`, `gridSky` 0.5 (the
   sky's grid, bent round it), the field off and the outflow of section 4 (`flowC`).

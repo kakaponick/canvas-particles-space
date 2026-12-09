@@ -2,7 +2,7 @@
 // 55 million light years away. Seen from Earth its spin axis is 17° off the line of sight and points away
 // (spinTilt 163); the jet runs to the right on the sky, so the spin's projection points left (spinAxis 108)
 // and the approaching limb, the bright one in the EHT image, is at the bottom (ringSide 288°, 5.05 on its slider). The camera
-// flies in from afar (the traced lens places it by lensingRadius), circles the hole in 3D with the spin
+// flies in from afar (the hole grows as it nears, the lens seeing it from the camera), circles the hole in 3D with the spin
 // axis standing in space, and comes back to where Earth sees it from.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/m87/m87.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/m87/m87.js films/m87/out/m87.mp4
@@ -10,8 +10,8 @@
 film({
   size: '1080p', fps: 60, seed: 87, preset: 'Kerr', warmup: 4,
   settings: {
-    blackHoleSize: 12, blackHoleSpin: 0.9, spinTilt: 163, spinAxis: 108, ringSide: 5.05,
-    ringDoppler: 0.55, ringColor: '#ffb070', ringGlow: 0.9, ringBrightness: 1.6, lensingRadius: 5,
+    blackHoleSize: 2.5, blackHoleSpin: 0.9, spinTilt: 163, spinAxis: 108, ringSide: 5.05,
+    ringDoppler: 0.55, ringColor: '#ffb070', ringGlow: 0.9, ringBrightness: 1.6,
     orbitCount: 28, orbitSize: 2.8, orbitEccentricity: 0.2, orbitTrail: 5, orbitStarSize: 2,
     orbitSizeSpread: 0.15, orbitEccentricitySpread: 0.2,
     starDensity: 0.35, starsBrightness: 2.2, starsColorWarm: '#ffc890', baseBrightness: 0.6,
@@ -31,7 +31,7 @@ shot('approach', () => {
     wait(4)
     caption('Тень этой дыры в 11 раз шире\nорбиты Нептуна', 7, note)
   })
-  to({ lensingRadius: 1.7, cameraZoom: 1.25 }, 18, 'ease')
+  to({ blackHoleSize: 12, cameraZoom: 1.25 }, 18, 'ease')
 })
 
 shot('around', () => {

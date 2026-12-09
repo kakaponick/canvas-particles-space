@@ -896,7 +896,7 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
   caption('*{#{years:1}} billion years', 8, { at: 'top', values: { years: [0, 13.8] } })
                              a number of the caption's own, the short way: two ends to run between over its
                              life, or a function of its seconds, s => 13.8 * (1 - Math.exp(-s))
-  draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'lensingRadius', dash: true }, 6)
+  draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'einsteinRadius', dash: true }, 6)
                              a shape over the picture, as "graphics" takes it, for 6 s from now; with no
                              seconds it lasts as long as the shot it is in, with a function as long as that plays
   draw({ kind: 'line', arrow: 'end', points: [{ hole: ['r', 0] }, { hole: [1, 0] }], values: { r: [9, 4] } }, 5)
@@ -938,7 +938,7 @@ seconds) count from its own start, not from the film's.
 
   meanwhile(() => { to({ cameraYaw: 70 }, 30) })   starts now and does not hold what follows: a slow move
                              under the whole film
-  together(() => { to({ cameraZoom: 4 }, 6) }, () => { wait(2); to({ lensingRadius: 6 }, 3) })
+  together(() => { to({ cameraZoom: 4 }, 6) }, () => { wait(2); to({ blackHoleSize: 3 }, 3) })
                              several lines of play from the same second; time moves to the end of the longest
   mark('merger'); at('merger', () => { ... }); at(12.5, () => { ... })
                              a second remembered by name, and a function played from a second already past
@@ -961,7 +961,7 @@ Example
   })
   shot('approach', () => {
     caption('The shadow', { at: 'hole' })
-    draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'lensingRadius', dash: true, draw: 1.5 })
+    draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'einsteinRadius', dash: true, draw: 1.5 })
     to({ cameraZoom: 3 }, 5, 'spring')
     slow(0.15, () => { wait(3) })
   })

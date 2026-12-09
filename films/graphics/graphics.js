@@ -36,11 +36,11 @@ shot('anatomy', () => {
 shot('einstein', () => {
   set({ gridSky: 0.35 })
   to({ cameraZoom: 1.3 }, 1.5)
-  // The ring reads the setting itself, so it stays on the Einstein ring while the track moves it
-  draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'lensingRadius', color: GOLD, dash: [0.02, 0.012], width: 0.003 })
-  caption('Кольцо Эйнштейна:\n*{#{lensingRadius:1,}} радиуса тени', column(0.36))
+  // The ring reads the one the lens draws, so it stays on the Einstein ring while the hole grows
+  draw({ kind: 'circle', center: { hole: [0, 0] }, radius: 'einsteinRadius', color: GOLD, dash: [0.02, 0.012], width: 0.003 })
+  caption('Кольцо Эйнштейна:\n*{#{einsteinRadius:1,}} радиуса тени', column(0.36))
   caption('Чем тяжелее линза,\nтем шире кольцо', column(0.56, { size: 0.034, color: '#b8c4d6' }))
-  to({ lensingRadius: 3.4 }, 3.5)
+  to({ blackHoleSize: 12 }, 3.5)
   wait(1)
 })
 

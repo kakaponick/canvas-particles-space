@@ -280,12 +280,12 @@ export default function pair ({ law }, m) {
 
   law('The hole two leave weighs what they weighed less what their waves carried away, (1 + q) (1 - E / M) of the main hole: one mass for its shadow, its lens, the field\'s pull and its ringing', t => {
     const { finalMass } = m.merger_fits
-    // Each hole as advance hands it: its shadow's radius to the composite and to the field's step, whose pull
-    // goes as it (G M = c^2 r_s / 2), and the main lens's ring, which Einstein Radius sets in the shadow's radii
-    // of the hole where it is drawn, so it goes as the mass
+    // Each hole as advance hands it: its shadow as the frame projects it (SHADOW_RADII r_s at its distance) to
+    // the composite, and its radius to the field's step, whose pull goes as it (G M = c^2 r_s / 2), and the
+    // lens's camera, r_s over its distance, which the lens traces the hole's rays from: each goes as the mass
     const seen = settings => {
       const frame = frameOf(m, settings)
-      return { shadow: frame.composite.horizon, step: frame.step.holeRadius, ring: frame.composite.einstein }
+      return { shadow: frame.composite.holeProjected, step: frame.step.holeRadius, lens: frame.composite.traceU }
     }
     for (const [name, settings, size, chi] of [
       ['two equal holes without spin', MERGED, 1, 0],
@@ -301,7 +301,7 @@ export default function pair ({ law }, m) {
       if (chi === 0) t.within(`${name}: its mass in the main hole's, against (1 + q) (1 - E / M) by Barausse, Morozova and Rezzolla`, mass, (1 + size) * (1 - radiated(size)), 1e-3)
       t.within(`${name}: its shadow's mass, against the mass its ringing is worked out for`, mass, ringing, 1e-9)
       t.within(`${name}: the mass the field's step pulls by`, left.step / alone.step, ringing, 1e-9)
-      t.within(`${name}: its Einstein ring, against the lone main hole's`, left.ring / alone.ring, ringing, 1e-9)
+      t.within(`${name}: the r_s its lens is traced in, over its distance, against the lone main hole's`, left.lens / alone.lens, ringing, 1e-9)
       t.below(`${name}: its mass against the two holes' whole`, mass, 1 + size)
     }
   })
@@ -448,12 +448,14 @@ export default function pair ({ law }, m) {
       const seen = rings({ ...STRAIGHT, companionSize: size })
       t.near(`the second ring over the first at Size ${size}`, seen.companionEinstein / seen.einstein, root, 1e-9)
     }
+    // Each in its own projected shadow's radii (CRITICAL_IMPACT r_s at its distance), the lighter hole's ring
+    // the wider by the root of the mass: twice the first's at Size 0.25
     const quarter = rings({ ...STRAIGHT, companionSize: 0.25 })
-    t.near('the first ring at Size 0.25, in its shadow\'s radii: Einstein Radius, 1.7', quarter.einstein / quarter.horizon, 1.7, 1e-9)
-    t.near('the second ring there, in its own shadow\'s radii: 1.7 over the root of 0.25', quarter.companionEinstein / quarter.companionRadius, 3.4, 1e-9)
+    t.near('the second ring at Size 0.25 in its own projected shadow\'s radii, over the first ring in the first\'s',
+      (quarter.companionEinstein / quarter.companionRadius) / (quarter.einstein / quarter.holeProjected), 2, 1e-9)
     const ways = [
       ['with 3D off', { threeD: false }], ['with the camera 10 radii nearer', { cameraMoveIn: 10 }],
-      ['with the lens half formed', { lensingFormed: 0.5 }], ['at Einstein Radius 6', { lensingRadius: 6 }]
+      ['with the lens half formed', { lensingFormed: 0.5 }], ['round a hole of Size 2, its camera farther off', { blackHoleSize: 2 }]
     ]
     for (const [way, over] of ways) {
       const seen = rings({ ...STRAIGHT, companionSize: 0.25, ...over })
@@ -463,13 +465,13 @@ export default function pair ({ law }, m) {
     // distance: from either side of an orbit 8 radii wide one hole stands well before the other
     for (const yaw of [90, -90]) {
       const seen = rings({ ...STILL, cameraYaw: yaw, cameraPitch: 0, companionSize: 0.25, companionDistance: 8 })
-      t.near(`the square of the second ring over the first, against the second shadow over the first (${(seen.companionRadius / seen.horizon).toFixed(3)}), from ${yaw} degrees round`, (seen.companionEinstein / seen.einstein) ** 2, seen.companionRadius / seen.horizon, 1e-9)
+      t.near(`the square of the second ring over the first, against the second shadow over the first as the frame projects them (${(seen.companionRadius / seen.holeProjected).toFixed(3)}), from ${yaw} degrees round`, (seen.companionEinstein / seen.einstein) ** 2, seen.companionRadius / seen.holeProjected, 1e-9)
     }
   })
 
   law('Front Reach counts the nearer hole\'s own Einstein rings, in its shadow\'s radii', t => {
-    // Front Reach 2: twice the ring. The main hole's is Einstein Radius of its shadow's radii; the second
-    // hole's, the wider for its shadow by the law above
+    // Front Reach 2: twice the ring. The main hole's is the ring its camera sees, in its shadow's radii; the
+    // second hole's, the wider for its shadow by the law above
     for (const [yaw, secondNearer] of [[90, false], [-90, true]]) {
       const frame = frameOf(m, { ...STILL, cameraYaw: yaw, cameraPitch: 0, companionSize: 0.25, companionDistance: 8, threeDFrontReach: 2 })
       const seen = frame.composite

@@ -11,7 +11,6 @@
     "starsBrightness": 2,
     "starDensity": 0.3,
     "blackHoleSize": 5,
-    "lensingRadius": 3,
     "lensingAbsorption": 0,
     "ringGlow": 0,
     "companionDistance": 7,
@@ -32,12 +31,6 @@
       [14, 0.5],
       [20, 0.36],
       [26, 0.5]
-    ],
-    "lensingRadius": [
-      [0, 3],
-      [8, 3],
-      [12, 6],
-      [14, 3]
     ],
     "cameraZoom": [
       [8, 1],

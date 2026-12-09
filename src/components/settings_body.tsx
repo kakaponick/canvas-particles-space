@@ -518,10 +518,8 @@ function SettingsBody () {
         </PhotonRingSection>
 
         <LensingSection>
-          {/* Where the lens's camera stands, the light it takes round the shadow, then matter near a hole drawn
-            where the hole's rays show it */}
-          <SettingSlider field="lensingRadius" />
-          <SettingSlider field="lensingFromCamera" />
+          {/* The light the lens takes round the shadow, then matter near a hole drawn where the hole's rays
+            show it; the lens's camera is the scene's own */}
           <SettingSlider field="lensingAbsorption" />
           <SettingSlider field="threeDImage" />
           <SettingsFine>

@@ -224,7 +224,7 @@ export function drawGraphics (
   const shortSide = Math.min(width, height)
 
   for (const [index, graphic] of plan.graphics.entries()) {
-    const read = (value: FilmNumber) => typeof value === 'number' ? value : captionValue(plan, graphic, value, time)
+    const read = (value: FilmNumber) => typeof value === 'number' ? value : captionValue(plan, graphic, value, time, composite)
     let alpha = captionAlpha(graphic, time) * clamp(read(graphic.opacity), 0, 1)
     if (alpha <= 0) continue
     const at = (place: FilmPlace) => placeOnFrame(place, read, composite, pixel, width, height, false, sheet, marks)

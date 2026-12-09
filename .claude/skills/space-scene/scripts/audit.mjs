@@ -46,7 +46,7 @@ export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_setting
 export { FLOW_KEYS } from ${source('lib/flows.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
 export { TITLE_DRAWN_KEYS } from ${source('lib/title_life.ts')}
-export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED } from ${source('lib/film.ts')}
+export { planFilm, applyTracks, trackValue, filmPictures, CALM_LIGHT_KEYS, CALM_REFUSED_KEYS, MAX_DURATION, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, CAPTION_EMPHASES, CAPTION_KEYS, SUBTITLE_KEYS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED } from ${source('lib/film.ts')}
 export { PLATFORMS, PLATFORM_NAMES, freeMiddle } from ${source('lib/platform_zones.ts')}
 export { writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE, writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE } from ${source('lib/film_script.ts')}
 export { planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS, FRACTAL_NUMBERS, FRACTAL_CAPTION_PLACES, FRACTAL_HEAD_KEYS } from ${source('lib/fractal.ts')}
@@ -87,7 +87,7 @@ const attempt = (what, work) => {
 const registries = await loadRegistries()
 const {
   SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings,
-  TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, CALM_REFUSED_KEYS,
+  TITLE_FONTS, TITLE_DRAWN_KEYS, planFilm, FILM_SIZES, CAPTION_PLACES, SCENE_READINGS, CALM_REFUSED_KEYS,
   CAPTION_FONTS, CAPTION_REVEALS, CAPTION_ALIGNS, FILM_GUIDE, GRAPHIC_KINDS, GRAPHIC_KEYS, GRAPHIC_COMMON, BODY_REFUSED,
   useParticleStore, BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET, writeFilm, SCRIPT_WORDS, SCRIPT_GUIDE,
   writeFractal, FRACTAL_SCRIPT_WORDS, FRACTAL_SCRIPT_GUIDE, planFractal, fractalView, FRACTAL_GUIDE, FRACTAL_KEYS, FRACTAL_TRACK_KEYS,
@@ -972,7 +972,7 @@ for (const place of [[0.5, 0.5], { hole: [1, 0] }, { companion: [0, 1] }, { metr
   attempt(`a shape at ${JSON.stringify(place)}`, () => planFilm(shapeFilm({ kind: 'circle', center: place, radius: 1 })))
   attempt(`a caption at ${JSON.stringify(place)}`, () => planFilm({ duration: 4, settings: { companionSize: 0.5 }, captions: [{ text: 'x', at: place }] }))
 }
-for (const name of ['own', 'seconds', 'lensingRadius', 'gravityWaveGain']) {
+for (const name of ['own', 'seconds', 'einsteinRadius', 'gravityWaveGain']) {
   attempt(`a shape whose radius reads "${name}"`, () => planFilm(shapeFilm({ kind: 'circle', center: [0.5, 0.5], radius: name, values: { own: [[0, 0.1], [4, 0.2]] } })))
 }
 refused('a shape whose radius reads a name nothing has', shapeFilm({ kind: 'circle', center: [0.5, 0.5], radius: 'nope' }))
@@ -989,7 +989,7 @@ const told = (what, film, word) => {
 }
 told('a shape riding with a second black hole the film does not have', { duration: 4, graphics: [{ kind: 'circle', center: { companion: [0, 0] }, radius: 1 }] }, 'second black hole')
 told('a plot whose points are all outside its ranges', shapeFilm({ kind: 'plot', box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], points: [[5, 5], [6, 6]] }), 'plot')
-told('a plot whose marker reads a number that stands still', shapeFilm({ kind: 'plot', box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], points: [[0, 0], [1, 1]], marker: 'lensingRadius' }), 'never changes')
+told('a plot whose marker reads a number that stands still', shapeFilm({ kind: 'plot', box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], points: [[0, 0], [1, 1]], marker: 'gravityReach' }), 'never changes')
 const bare = attempt('a film that draws nothing', () => planFilm({ duration: 4 }))
 if (bare && bare.graphics.length !== 0) problem('a film that draws nothing has shapes in its plan')
 
@@ -1053,7 +1053,8 @@ if (several && !(several.includes('clips[0].') && several.includes('clips[1].'))
 if (!isReel({ clips: [] }) || isReel({ duration: 4 })) problem('a description is not told from a reel by its clips')
 
 // 9. The map names every knob, and names nothing that is gone. In references/knobs.md a name in
-// backticks is a key, a choice's option, a preset, a font, a size or a caption place, and nothing else
+// backticks is a key, a choice's option, a preset, a font, a size, a caption place or a number a film reads
+// off the frame, and nothing else
 const mapPath = path.join(here, '..', 'references', 'knobs.md')
 const known = {
   setting: ALL_SETTING_KEYS,
@@ -1062,7 +1063,8 @@ const known = {
   'caption font': [...CAPTION_FONTS],
   'way a caption arrives': [...CAPTION_REVEALS],
   'film size': Object.keys(FILM_SIZES),
-  'caption place': [...CAPTION_PLACES]
+  'caption place': [...CAPTION_PLACES],
+  'reading off the frame': [...SCENE_READINGS]
 }
 if (!fs.existsSync(mapPath)) {
   problem(`the map is missing: ${mapPath}`)

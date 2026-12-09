@@ -213,10 +213,6 @@ export interface ParticleState extends FlowState {
   backgroundR: number
   backgroundG: number
   backgroundB: number
-  // Einstein ring radius, in multiples of the black hole radius
-  lensingRadius: number
-  // Share of the lens's camera taken from where the scene's camera stands, in place of Einstein Radius
-  lensingFromCamera: number
   lensingEnabled: boolean
   farZ: number
   baseBrightness: number
@@ -1001,8 +997,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   backgroundR: 0,
   backgroundG: 0,
   backgroundB: 0,
-  lensingRadius: 1.7,
-  lensingFromCamera: 0,
   lensingEnabled: true,
   farZ: 5000,
   baseBrightness: 1.0,

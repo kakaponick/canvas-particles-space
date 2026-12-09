@@ -74,7 +74,7 @@ film({
       { r: 255, g: 205, b: 120, percent: 15 }
     ],
     // The lens, the rings, the halo
-    lensingRadius: 1.7, ringBrightness: 2, ringGlow: 0.8, ringDoppler: 0.2,
+    ringBrightness: 2, ringGlow: 0.8, ringDoppler: 0.2,
     bloom: 1.1, bloomThreshold: 0.5, bloomReach: 0.05,
     // The sky: hydrogen red and oxygen teal over bright stars, the lensed grid a box of blue lines
     starsBrightness: 2, nebula: 0.5, nebulaScale: 420, nebulaColor: '#a8281a', nebulaColorDeep: '#127a7a',
@@ -159,7 +159,6 @@ let pull = 3.5
 let inertia = 0.88
 let ringLight = 2
 let waves = 1.5
-let lens = 1.7
 let colourA = FIRE
 let colourB = ICE
 const pairLane = [[0, 0]]
@@ -173,7 +172,6 @@ BEATS.forEach(([t, takes], i) => {
   inertia += 0.0033
   ringLight += 0.08
   waves += 0.12
-  lens += 0.04
   const share = (i + 1) / BEATS.length * 0.8
   const before = { A: colourA, B: colourB }
   colourA = mix(FIRE, FIRE_PALE, share)
@@ -185,7 +183,7 @@ BEATS.forEach(([t, takes], i) => {
     flowAFrom: hole.A.ring, flowATo: hole.A.ring, flowBFrom: hole.B.ring, flowBTo: hole.B.ring,
     flowASwirl: hole.A.swirl, flowBSwirl: hole.B.swirl, flowAColor: colourA, flowBColor: colourB,
     blackHoleSize: massA, companionSize: massB / massA, blackHoleSpin: spinA, companionOwnSpin: spinB,
-    gravityStrength: pull, gravityInertia: inertia, ringBrightness: ringLight, companionWaves: waves, lensingRadius: lens
+    gravityStrength: pull, gravityInertia: inertia, ringBrightness: ringLight, companionWaves: waves
   }
   const bloomRest = 1.1 + 0.03 * i
   pairLane.push([t + 0.8, around(takes)])
@@ -245,7 +243,7 @@ at(PLUNGE_AT, () => {
   })
   meanwhile(() => {
     to({
-      gravityStrength: 12, gravityInertia: 0.95, companionWaves: 7, lensingRadius: 2.8, ringBrightness: 4.5,
+      gravityStrength: 12, gravityInertia: 0.95, companionWaves: 7, ringBrightness: 4.5,
       blackHoleSpin: 0.9, companionOwnSpin: 0.9, frameDrag: 8, flowA: 3, flowB: 3, flowACount: 9000,
       flowBCount: 9000, bloom: 2.4, gridSky: 0.6
     }, MERGED_AT - PLUNGE_AT, 'in')

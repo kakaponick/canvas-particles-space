@@ -195,6 +195,14 @@ its date, by whoever receives it.
   sky, and the lens's camera stands 5.24 r_s from the hole at the default Einstein Radius, where a pixel 10
   radii out looks 134° away from the hole: a depth along that ray would draw the default scene from inside
   the blast, and a camera of the dust's own beside the lens's would stand in for D2.
+- 09.12.2026, D2, taken as recommended under the same word: the lens sees through the scene's camera, the
+  sky's, in its perspective; Einstein Radius and From Camera leave the settings, the ring is worked out and
+  reported (`measure()`'s `lens.einstein`, a film's `einsteinRadius`), and Lens on/off stays the switch. The
+  hole's distance is the field's r_s (the flat shadow over `SHADOW_RADII`) at the frame's distance, and the
+  shadow is drawn where a static camera there sees it, 1.4% inside the projection of `SHADOW_RADII` r_s round
+  the default hole: nature's, in place of a distance solved to keep the shadow at Size, which would give the
+  lens an r_s of its own. The second hole's ring keeps the far field's law through the main hole's traced
+  ring; what it is near a hole stays B1's.
 
 ## Order
 
@@ -209,7 +217,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`b_errors.md`** | | | |
-| B1 | The second hole's ring on the picture, under the default lens | D2 | `scene.ts`, `lens_trace.ts` |
+| B1 | The second hole's ring on the picture, under the default lens | | `scene.ts`, `lens_trace.ts` |
 | B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | **`c_registry.md`** | | | |
@@ -218,7 +226,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | C5 | Each fact has one home, held by the audit | C1 | `knobs.md`, `SKILL.md`, `film.ts` |
 | C6 | `docs/scene.md` names the check behind each law written twice | G8 | `docs/scene.md` |
 | **`d_one_world.md`** | | | |
-| D2 | One camera for the lens and the matter | | `lens_trace.ts`, `composite_lens.ts` |
 | D3 | One time; motion that does not know the frame rate | A2 | `scene.ts`, `black_hole_motion.ts` |
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
@@ -248,7 +255,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F8 | The sheet is a true embedding at one setting | | `sheet_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
-| F11 | A blast lights the dust when its light gets there, through the lens too | D2 | `composite_show.ts`, `composite_lens.ts` |
+| F11 | A blast lights the dust when its light gets there, through the lens too | | `composite_show.ts`, `composite_lens.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

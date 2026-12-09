@@ -1,32 +1,9 @@
 # D. One world: one light, one camera, one clock
 
 A hole has one speed of light and is seen by one camera. The light is one already, the world's
-(`world.light`, which `advance` lays once a frame and hands on by name); the lens still has a camera of its
-own, and the scene more than one clock, because each subsystem worked its numbers out for itself. These
+(`world.light`, which `advance` lays once a frame and hands on by name), and so is the camera, which the lens
+sees through (D2, 09.12.2026); the scene still has more than one clock, because each subsystem worked its numbers out for itself. These
 packages make `advance` work the rest of the world out once and hand it on.
-
-### D2. One camera for the lens and the matter
-
-Sources: light 2.2. The camera's distance for a given Einstein Radius is the audit's inference.
-
-- **Now.** `einstein = horizon * einsteinRatio`: Einstein Radius (1.7 radii of the shadow by default) is a
-  free knob, and `cameraFor` (`lens_trace.ts`) finds the distance of a camera that would see it. The
-  traced lens turns a pixel into a ray stereographically; the sky and the particles are seen in
-  perspective (`skyRay`); Ray Image uses the 3D camera itself. From Camera (`lensingFromCamera`) is 0 by
-  default; at 1 the distances agree and the projections still do not.
-- **Law.** Seen from D_l with the sky far behind, a point mass's Einstein angle is sqrt(2 r_s / D_l), and
-  the shadow's is `SHADOW_RADII` r_s / D_l: one distance gives both.
-- **Target.** In 3D the lens's camera is the 3D camera: its distance from the hole in r_s, its
-  perspective. Einstein Radius is then worked out and shown, not set. The traced disc (`discLight`) and
-  Ray Image read the same camera, as their sections of `docs/scene.md` already ask. `einsteinRing`
-  (`lens_trace.ts`) already gives both holes' rings by this law from one length, which Einstein Radius
-  sets through the main hole (`lensLength` in `advance`): here that length becomes the camera's own,
-  2 F / `CRITICAL_IMPACT` at a focal length of F pixels.
-- **Keep.** `einsteinRing` is a point mass's law, true far from a hole. What the default lens's camera
-  makes of the second hole's ring from 5.2 r_s is what is left of B1, which waits for this package.
-- **Done when.** On tracer stills at three distances of the camera the traced shadow's radius is the
-  projection of `SHADOW_RADII` r_s at the hole's distance, within a pixel, and a ring of matter drawn by
-  Ray Image lies on the traced disc's image of the same ring.
 
 ### D3. One time, and motion that does not know the frame rate
 

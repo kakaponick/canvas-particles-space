@@ -106,7 +106,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       trailIntensity: 0.08,
       fieldLines: 1,
       fieldLineLength: 60,
-      lensingFromCamera: 1,
       ringSpinFollow: 1,
       starsBrightness: 0.35,
       cameraYaw: 0,
@@ -176,10 +175,10 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     sets: {
       fieldEnabled: false,
       starsBrightness: 0.4,
-      blackHoleSize: 10,
+      blackHoleSize: 2.5,
+      cameraZoom: 4,
       cameraYaw: 0,
       cameraPitch: -80,
-      lensingRadius: 6,
       flowA: 1,
       flowACount: 30000,
       flowAFrom: 4.5,
@@ -269,7 +268,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     sets: {
       fieldEnabled: false,
       blackHoleSize: 6,
-      lensingRadius: 3,
       lensingAbsorption: 0,
       cameraYaw: 0,
       cameraPitch: 10,

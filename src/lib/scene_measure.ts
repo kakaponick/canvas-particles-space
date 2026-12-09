@@ -52,6 +52,21 @@ export interface WorldMeasure {
   light: number
 }
 
+export interface LensMeasure {
+  // Where the scene's camera, which the lens sees through, stands from the main hole, in its Schwarzschild
+  // radii: as far as the frame draws the hole, 0 while there is none or it is behind the camera
+  camera: number
+  // The shadow's radius where that camera sees it, in CSS pixels on the plane square to the hole's
+  // direction: F tan(asin(CRITICAL_IMPACT u sqrt(1 - u))) at a focal length of F, u = 1 / camera
+  shadow: number
+  // The Einstein ring the lens draws, in that shadow's radii (a film's "einsteinRadius"): 0 while the lens is
+  // off, and Lens Formed's share of it while it forms
+  einstein: number
+}
+
+// What measure() says of the lens while there is no scene to read it from
+export const NO_LENS: LensMeasure = { camera: 0, shadow: 0, einstein: 0 }
+
 export interface PairMeasure {
   // The second hole's radius, in the main hole's radii before it grew: 0 while there is none
   size: number
@@ -130,6 +145,7 @@ export interface SceneMeasure {
   // Seconds the scene has run
   time: number
   world: WorldMeasure
+  lens: LensMeasure
   pair: PairMeasure
   stars: StarMeasure[]
   field: FieldMeasure
@@ -353,12 +369,13 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
  */
 export function measureScene (
   time: number, laid: World, step: StepSettings, pair: Pair, orbiters: Orbiters, steps: number, records: Float32Array,
-  from = NEAREST_BIN, to = FARTHEST_BIN
+  from = NEAREST_BIN, to = FARTHEST_BIN, lens: LensMeasure = NO_LENS
 ): SceneMeasure {
   const world: WorldMeasure = { shadow: laid.shadow, rs: laid.rs, gm: laid.gm, light: laid.light }
   return {
     time,
     world,
+    lens: { camera: lens.camera, shadow: lens.shadow, einstein: lens.einstein },
     // A hole alone keeps the spin the last pair would have left, which is no spin of anything
     pair: { size: pair.companion, gap: pair.gap, phase: pair.phase, omega: pair.omega, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
     stars: measureStars(orbiters, step),

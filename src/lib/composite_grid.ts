@@ -68,7 +68,7 @@ export const GRID_MAIN = `    if (u_skyGrid > 0.0) {
         // their width against the tighter one
         squeeze = max(slope, node / seen);
       }
-      vec3 ray = skyRay(gridAt);
+      vec3 ray = bentRay(gridAt);
       // The screen's stretch at this point over the middle's (gnomonic): its radial way 1 + m^2, the way
       // across its root. Raised to Grid Slant, 0.75 the geometric mean of the two, it keeps the lines' width
       vec2 fromMiddle = (gridAt - u_skyLens_centre) / u_skyLens_focal;

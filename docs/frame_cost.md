@@ -1832,6 +1832,31 @@ spinning 0.8 in the plane they circle, Waves 13, Wobble Size 0.1, Sheet 0.6, no 
 
 ```
 node scripts/bench.mjs advance ba91981f . --set '{"companionSize":1,"companionDistance":0,"companionWaves":13,"ringdownAmplitude":0.1,"gridSheet":0.6,"blackHoleSpin":0.8,"spinTilt":90,"companionOwnSpin":0.8,"companionSpinTilt":90,"companionPrecession":0,"fieldEnabled":false,"companionSpeed":0.05,"threeD":true}' --set '<the same, "threeD":false>' --set '<the same, "companionSpeed":1,"threeD":true>' --frames 300-2400
+
+## The lens sees through the scene's camera (D2, 2026-12-10)
+
+The composite measures each pixel from the hole on the plane square to the hole's direction (`seenFromHole`)
+and reads the bent ray back through the sky's camera (`cameraPoint`), the stars, the nebula and the grid
+along the ray where the picture cannot hold it (`bentRay`). The card was the RTX 3070 (ANGLE on D3D11), its
+clock read by `bench.mjs passes` at 1920×1080, master (`8795512e`) and this change named twice each in one
+turn, in the default scene (a) and with a blast running (b, Blast Clock 3 s). Microseconds a frame of the
+composite:
+
+| Build | (a) default | (b) a blast |
+|---|---|---|
+| master | 347.4, 356.6 | 366.6, 364.5 |
+| the hole's frame worked out a pixel (`normalize`, `cross` in `main`) | 377.6, 393.0, 351.6, 378.4 | 381.6, 384.3, 391.6, 397.2 |
+| its master in those turns | 378.5, 369.6, 323.5, 356.1 | 340.1, 364.8, 353.1, 363.3 |
+| this build: the frame sent once a frame (`u_holeAhead`, `u_holeRight`, `u_holeDown`) | 334.8, 376.7 | 357.1, 375.1 |
+
+- The frame worked out a pixel cost +15 µs a frame by the medians in the default scene and +30 with a blast,
+  dearer in every pair. Sent as three uniforms the renderer works out once a frame, the composite reads as
+  master's: the pairs go either way, the means 4 and 0.5 µs apart.
+- The rest of the change is the same arithmetic in another measure (atan in place of 2 atan, a sine and a
+  cosine where a tangent was), which reads nothing new.
+
+```
+node scripts/bench.mjs passes <8795512e> <this> <8795512e> <this> --set '{}' --set '{"blast":3}'
 ```
 
 ## Where a width's frame time ends it, on the RTX 3070 (2026-12-10)

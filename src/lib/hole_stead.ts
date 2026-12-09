@@ -81,7 +81,7 @@ let ringShare = 1
  * The Einstein radius of a body of `mass` (a share of the hole's) where the hole's is `ratio`, in the
  * hole's shadow radii, for the lens's camera at 1 / `cameraU` from the hole: the ring the rays of that mass
  * draw through that camera, where the ray aimed at it comes out straight behind the body. The camera's
- * picture is in tan(angle / 2), so it is the hole's ring by the two rings' own tangents: narrower by the
+ * picture is in tan(angle), so it is the hole's ring by the two rings' own tangents: narrower by the
  * root of the mass from far away, as a point mass's is. 0 with no mass, and the hole's own at 1.
  */
 export function massEinstein (ratio: number, mass: number, cameraU: number) {
@@ -91,7 +91,7 @@ export function massEinstein (ratio: number, mass: number, cameraU: number) {
     ringCamera = cameraU
     ringMass = mass
     const own = massCamera(cameraU, mass)
-    ringShare = ringRatio(own) * Math.tan(0.5 * shadowAngle(own)) / (ringRatio(cameraU) * Math.tan(0.5 * shadowAngle(cameraU)))
+    ringShare = ringRatio(own) * Math.tan(shadowAngle(own)) / (ringRatio(cameraU) * Math.tan(shadowAngle(cameraU)))
   }
   return ratio * ringShare
 }

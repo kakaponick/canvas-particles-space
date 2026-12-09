@@ -315,7 +315,7 @@ shot('noodle', () => {
   // turns 3D and the lens off
   meanwhile(() => {
     until(start + SWING)
-    meanwhile(() => { until(released + 3); set({ lensingEnabled: true, lensingFromCamera: 1 }); to({ gridSheet: 0, blackHoleY: 0.52 }, 4) })
+    meanwhile(() => { until(released + 3); set({ lensingEnabled: true }); to({ gridSheet: 0, blackHoleY: 0.52 }, 4) })
     for (const [after, pose] of CAMERA.slice(1)) to(pose, released + (after === 'end' ? falls : after) - now(), 'ease')
   })
   // "your feet are pulled harder than your head": the two pulls in gold, the nearest solid's the longer
@@ -431,7 +431,7 @@ const grow = []
 dip(() => {
   // the camera back at the film's own framing after the fall's close shots
   set({ threeD: false })
-  set({ fieldAtHole: 0, cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, lensingEnabled: false, lensingFromCamera: 0, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4, ringFormed: 0 })
+  set({ fieldAtHole: 0, cameraZoom: 1, cameraX: 0, cameraY: 0, cameraYaw: 0, cameraPitch: 0, cameraMoveIn: 0, lensingEnabled: false, flowA: 0, gridRings: 0, gridDepth: 0, gridTilt: FLAT_TILT, blackHoleY: 0.5, blackHoleSize: SPECK, gridCell: CELL, gridSheet: 0.45, gridSpan: 1.6, gridFade: 0.4, ringFormed: 0 })
 })
 
 shot('grows', () => {
