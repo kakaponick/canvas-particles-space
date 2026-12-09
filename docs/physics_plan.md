@@ -116,6 +116,10 @@ its date, by whoever receives it.
   table is built) and moving out. Its simplification, the gas's own energy without its heat and its
   field's share, has its yes over `jetHolds`; E11 brings nature's law and waits for the operator's word on
   the link it is fetched over.
+- 09.12.2026, taken as recommended under the operator's standing word: a field the flight does not carry
+  away keeps its whole past, two falls from rest, nature's law, however long it runs; no past is cut. At
+  Pull Falloff 2 (Newton's, the default) that is seconds; past 4 it grows to minutes, days and years. E13
+  brings it to seconds at every Pull Falloff without leaving the law.
 
 ## Order
 
@@ -156,6 +160,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E11 | The jets' tables in full | the operator's word on the link | `scripts/jet_table/kharma.py`, `build.py`, `public/jets/`, `step_jet.ts` |
 | E12 | The merger rings in its overtones too | | `companion.ts`, `ring_modes.ts`, `scripts/ringdown/` |
+| E13 | A bound field's newborn stand where their fall puts them | | `particle_simulation.ts`, `field_feedback.ts` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F2 | Light that adds: a lab film of both laws first | the operator's choice on the film, to land | `particle_renderer.ts`, the stroke shaders |

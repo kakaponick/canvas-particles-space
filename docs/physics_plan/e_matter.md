@@ -174,3 +174,41 @@ it); the ringing of 09.12.2026 (`ring_modes.ts`, `mergeSpins` in `companion.ts`)
 - **Done when.** A law of A2: the overtones' tones are Berti, Cardoso and Starinets' (n2l2m2.dat,
   n3l2m2.dat) to 1e-7 where their tables hold; the merger's oval at the merger and one fade time of n = 1
   later is the fits' sum within 2% for two equal holes without spin.
+
+### E13. A bound field's newborn stand where their fall puts them
+
+Sources: the newborn's past of 09.12.2026 (`settleSteps`, `flowSpeed` and `bornSpeed` in
+`particle_simulation.ts`; docs/scene.md, "The field is born as the stream"); the operator's standing word
+of the same day (physics_plan.md, "The operator's decisions").
+
+- **Now.** Where the flight carries every birth away, the past is four crossings of the field at the
+  slowest speed in it: no particle of a stream is older. That is 1 223 steps by default and 1 738 in the
+  corner (Size 44, Depth 0). Where it does not, the past is two falls from rest from the farthest place
+  within Gravity Reach, run whole by the step. That holds at Base Speed 0, under a flight slower than
+  escape at the far edge, a flight away from the camera, Inertia below 1, Expansion, a second hole,
+  Gravity below 0, and for matter in orbit, on the sheet or in a shape. At Pull Falloff 2, Newton's and the
+  default, that takes seconds. It grows with the power:
+
+  | The corner at Pull Falloff | Steps | 24 000 particles | 200 000 particles |
+  |---|---|---|---|
+  | 4 | 174 094 | 11 s | 94 s |
+  | 6 | 6.75 million | 7.3 min | ~1 h |
+  | 12 | 3.9·10^11 | ~0.8 years | ~6.8 years |
+
+  The default scene at 12 takes 5.9·10^9 steps (~4.5 days, ~37 days), and the knobs' far ends more than
+  10^26. The page stays live and its line tells the past's progress, but the field does not show before the
+  past is over.
+- **Law.** A field nothing carries away is what has fallen since the hole began to pull. Each particle
+  stands along its fall from its birth, as old as the time since, so the field piles up near the births at
+  the far edge and thins toward the hole. Far from the hole, the fall is the pull's alone, by Pull
+  Falloff's power. Near it, the spin, Far Clock and the relativistic term the step carries act as well.
+- **Target.** Where each newborn falls from rest toward one hole, it is placed at its age where its fall
+  puts it, with its fall's speed. The fall under the pull alone is a one-dimensional integral, worked out
+  ahead in the main thread or a table. It is placed up to the last stretch of the fall that the spin, Far
+  Clock or the relativistic term would move by more than a law's precision, and that stretch runs in the
+  step as the past does now. The other cases keep the whole past unless the package finds their own
+  closed path. Nothing here may leave the law: a cut of the past stays out.
+- **Done when.** `scripts/laws/birth.mjs` holds the placed field against the whole past's in the step's
+  model at Pull Falloff 2 and 4, by the comparisons of 90bc655: the counts within 2 r_s, the fastest
+  particle and the bands of distance, within the counts' own noise. On the page the corner at Pull Falloff
+  12 shows its field within seconds.
