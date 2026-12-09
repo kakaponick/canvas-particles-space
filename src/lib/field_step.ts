@@ -14,7 +14,8 @@
 //                    crosses a horizon), inertiaOver, flightKick (the push a change of the flight gives);
 //                    expanded
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
-//   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, u_ride
+//   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its birth, the push a
+//                    change of the flight gives it in its plane (sheetKick), u_ride and u_equator
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
 //   step_jet.ts      jetHolds and jetTexel, the jets' field round the main hole (its table, jet_table.ts), u_jet
 //   step_birth.ts    rebirth, orbitBirth and burstBirth: a particle made anew, and the palette it is coloured from
@@ -105,7 +106,6 @@ ${RECORD_GLSL}
 ${STEP_NUMBERS_GLSL}
   uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset (3D off: no turn)
   uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
-  uniform vec3 u_equator[3];    // Particles on Sheet in space: the main hole's equator, its two directions and the way it faces
 ${ride}${behind}
   const float TWO_PI = 6.2831853;
 

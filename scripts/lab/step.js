@@ -327,8 +327,11 @@ export function stepField (gl, opts = {}) {
   gl.uniform1i(at('u_shapeTally'), 19)
   gl.uniform1i(at('u_gasMeans'), 21)
   gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0))
-  // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius
+  // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius; and the
+  // equator the sheet's places run along in the scene (--equator), the plane across the line of flight a hole
+  // with no spin lays otherwise, which a change of the flight pushes nothing of
   if (opts.sheet) gl.uniform4fv(at('u_sheetWell'), new Float32Array([R, 1, 0, 0]))
+  if (opts.sheet) gl.uniform3fv(at('u_equator'), new Float32Array(opts.equator ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]))
   // The camera at rest, this step and the one before: no turn, the pivot at the hole's depth where it stands
   const atRest = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, settings.holeDepth])
   gl.uniform4fv(at('u_pose'), atRest)

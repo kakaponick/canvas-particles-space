@@ -1,6 +1,7 @@
 // Particles on Sheet: the matter that lives in the main hole's equator and is drawn on the sheet's
-// surface. Its well, its place on the sheet, its pull, its birth and its loop, stepSheet, which
-// field_step.ts joins. The sheet itself is RIDE_GLSL of sheet_glsl.ts, which declares the sheet's
+// surface. Its well, its place on the sheet, its pull, the push a change of the flight gives it, its birth
+// and its loop, stepSheet, which field_step.ts joins, and the equator as it stands in the scene (u_equator),
+// which only it reads. The sheet itself is RIDE_GLSL of sheet_glsl.ts, which declares the sheet's
 // uniforms and u_ride's; the step reads them by the names their rows give (SHEET_ROWS, RIDE_ROWS), and
 // fillRide packs u_ride by its row, which the flows' program is sent by too
 import { RIDE_ROWS } from './sheet_glsl'
@@ -17,7 +18,10 @@ export function fillRide (out: Float32Array, share: number, slab: number) {
   fill4(out, RIDE_ROWS.ride, 'share', share, 'slab', slab, '', 0, '', 0)
 }
 
-export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on the sheet is stepped in (a bound the shader's time holds), and
+export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (placeSheet in space_grid.ts): the two directions a place on the
+  // sheet runs along, then the way its well goes down
+  uniform vec3 u_equator[3];
+  // The most pieces a frame of a particle on the sheet is stepped in (a bound the shader's time holds), and
   // the share of its distance from the nearer hole a piece may carry it: near the hole an orbit takes a few
   // frames, and longer pieces cut its curve into a polygon and fling what passes close out of the field
   const int SHEET_STEPS = 24;
@@ -77,6 +81,31 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     return pull;
   }
 
+  // A change of the flight from "from" to "to" (scene units a 60 Hz frame, as s_speed) is the acceleration
+  // of the frame the camera and the holes share, and its push on what moves at "speed" on the sheet (the
+  // hole's radii a 60 Hz frame along the equator's two directions) is the one flightKick gives a body moving
+  // so in the scene. Matter on the sheet takes the part of that push that lies in the sheet's plane: the
+  // push stands along the line of flight, the scene's z, so each of the plane's two directions takes the push
+  // times its own z, none while the equator faces the line of flight (a hole with no spin, or Swirl Follows
+  // Spin 0) and nearly all of it while the spin's axis lies across the line of sight.
+  // The part across the plane is left out: a simplification, taken on 09.12.2026 by the operator's standing
+  // word (CLAUDE.md, "Working here": a decision is taken as recommended). What it leaves out: nature tilts
+  // each orbit out of the plane by that part over the orbit's speed and warps the disc, and with no spin it
+  // is the whole push. Where it stops holding: a step of Base Speed from 1.5 to 3 (0.044 c) would tilt an
+  // orbit at 4 r_s (0.45 c) by 6 degrees and one at 13 r_s, Disc Reach's default, by 12, and a push past an
+  // orbit's speed would scatter the disc. What nature's law would cost: a third coordinate and speed in the
+  // sheet's record and places off the sheet's surface, which the sheet, a diagram of the equator alone, has
+  // none for: tilted matter would leave the sheet for the space loop
+  vec2 sheetKick (vec2 speed, float from, float to) {
+    vec3 alongX = u_equator[0];
+    vec3 alongY = u_equator[1];
+    // A radius of the hole in scene units: its shadow's radius in CSS pixels at the hole's depth
+    float radius = max(s_holeRadius * s_holeDepth / max(s_focal, 0.000001), 0.000001);
+    vec3 moving = alongX * speed.x + alongY * speed.y;
+    vec3 push = flightKick(moving, from / radius, to / radius, lightIn(1.0 / max(s_holeRadius, 0.000001))) - moving;
+    return speed + vec2(dot(push, alongX), dot(push, alongY));
+  }
+
   // A particle born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc fed from
   // outside is, between the last stable orbit (or just outside the well's
   // bottom, if that is wider) and Disc Reach, moving round the hole the way Orbital Force turns at Sheet
@@ -100,7 +129,8 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     drift = vec4(along * (circular * s_sheetOrbit * scatter), 0.0, alpha);
   }
 
-  // The loop on the sheet: the particle moves in the equator by the pull of the holes in pieces each short
+  // The loop on the sheet: the particle takes the push of a change of the flight in its plane (sheetKick),
+  // moves in the equator by the pull of the holes in pieces each short
   // beside its distance from the nearer hole, in its own time (Far Clock), its speed held under light's,
   // loses angular momentum to Viscosity, is taken wherever a move reaches the well's bottom (or a second
   // hole's throat) and made anew, and its stroke is laid on the surface from where the sheet drew it to where
@@ -111,6 +141,13 @@ export const SHEET_STEP_GLSL = `  // The most pieces a frame of a particle on th
     vec2 at = place.xy;
     vec2 was = at;
     vec2 speed = drift.xy;
+    // Pushed from the flight its record last flew at, as stepSpace pushes the rest: whether the flight changed
+    // is asked of the step's numbers first, the same for every particle, so a step with no change takes one
+    // branch
+    if (s_flightBefore != s_speed || s_newbornFlight != s_speed) {
+      float flown = float(gl_VertexID) < s_newbornFrom ? s_flightBefore : s_newbornFlight;
+      if (flown != s_speed) speed = sheetKick(speed, flown, s_speed);
+    }
     float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     vec2 second = u_sheetWell2_at * toRadii;
     float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2_depth > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;

@@ -74,7 +74,10 @@ Sources: light 2.9.
 
 - **Now.** Every image reads the scene as it stands this frame. A ray that goes half round the photon
   sphere arrives about 16 GM / c^3 later than the direct one; only the Horizon Grid and the light on the
-  sheet count a delay.
+  sheet count a delay. A change of the flight moves no place: the tilt of the camera's present that a
+  change of frame gives (relativity of simultaneity) waits for light that takes its time, by the
+  operator's standing word of 09.12.2026 (docs/scene.md, "A change of the flight pushes everything at
+  once", which gives its three facts).
 - **Target.** The flows have no state: `placeAt` gives a particle's place at any time. The traced disc
   draws its map of the equator at the time each crossing's light left, one map a crossing. For the field
   a delay needs the records of earlier frames, which is memory and a pass: not taken here.

@@ -13,7 +13,8 @@ export const heldFlight = (flight: number) => Math.max(-BASE_SPEED_MAX, Math.min
  * the matter, and its change that frame's acceleration, the same push for every body in it, added as
  * relativity adds speeds (a boost along the line of flight by the change of the flight's rapidity). Speeds
  * are as a body's own clock counts them, in any unit `light`, the speed of light, is given in; with none (0)
- * they add as Newton has them. The step's own law is flightKick in step_laws.ts, which this twins.
+ * they add as Newton has them. The step's own law is flightKick in step_laws.ts, which this twins, and like
+ * it the push moves no place: the comment there gives that simplification's three facts and its yes.
  */
 export function flightKick (ux: number, uy: number, uz: number, from: number, to: number, light: number) {
   if (!(light > 0)) return uz - (to - from)

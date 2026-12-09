@@ -116,10 +116,14 @@ A particle is born with the flight and, at `gravityInertia` 1 (the default), kee
 motion of the camera's and the holes' frame through the matter, so a change of `baseSpeed`,
 `flightDirection` or `scaleFlight` (the wheel's too) is that frame's acceleration: every particle that keeps
 its speed, matter in orbit, debris and the orbiting stars as well, feels it at once as the same push, so a
-track on the flight moves the whole field in the frame it moves. A slow change is ridden out by what a hole
-holds; a sudden one kicks it. A particle born at its share of the flight keeps that share less one of the
-flight it was born at, so a field just slowed or stopped streams on a little, about 0.3 of the old flight
-for most particles, until it is made anew; `gravityInertia` 0 brings it to the new flight within the frame.
+track on the flight moves the whole field in the frame it moves. Matter on the sheet takes the part of the
+push that lies in its plane: none while the hole does not spin (its equator faces the line of flight), nearly
+all with a fast `blackHoleSpin` and a `spinTilt` near 90°, whose equator, turned by `orbitalSpinFollow`,
+lies along the line of flight (0.96 of it at spin 0.9 and the default 80°). A slow change is ridden out by
+what a hole holds; a sudden one kicks it. A particle born at its share of the flight keeps that share less
+one of the flight it was born at, so a field just slowed or stopped streams on a little, about 0.3 of the old
+flight for most particles, until it is made anew; `gravityInertia` 0 brings it to the new flight within the
+frame.
 Only the holes bend its path (sections 3 and 4). The flight is the particle's own speed, which its clock
 and its Doppler shift read: past light's speed (about 33 at 1080p) it only nears light's pace, and at 100
 the frame is a bright blue cone ahead in a dark red field, the hole seen through it. Each
@@ -1606,8 +1610,16 @@ setup of films.md, "On the sheet".
   term (section 3), a second hole's pull, the clock `gravityFarClock` sets, and `fieldViscosity`, which
   takes its angular momentum. A spinning hole's turning space does not carry it. It is born evenly in radius
   between the last stable orbit and `gridRideReach` (5 radii by default), so the disc is denser toward the
-  hole, and made anew past 1.6 times it; `gravityReach` does not reach it. Base Speed,
-  a change of it included, Inertia and Orbital Force do not move it; the sign of `orbitalStrength` says which way round it goes.
+  hole, and made anew past 1.6 times it; `gravityReach` does not reach it. Base Speed, Inertia and Orbital
+  Force do not move it, but a change of the flight pushes it by the part of the push in its plane (section
+  1), none with no spin; the sign of `orbitalStrength` says which way round it goes.
+- A spinning hole turns its equator, and the sheet with it, toward its axis (`orbitalSpinFollow`), and the
+  sheet's camera with 3D off is the camera at rest tilted by `gridTilt` one way only: at the defaults'
+  `spinAxis` 0 and `spinTilt` 80 with `blackHoleSpin` 0.9, `gridTilt` 65 sees the sheet from the side its
+  well hangs on. `spinAxis` 180, `spinTilt` 80 and `gridTilt` 45 see that disc 29° off face-on with its
+  well going away, and 0.96 of the line of flight lies in its plane: there a jump of `baseSpeed` from 1.5
+  to 6 throws its orbits off their circles and spills its outer edge to one side within two seconds
+  (`threeD` false, `gridRide` 0.85, `gridSheet` 0.35, `lensingEnabled` false; 09.12.2026).
 - It is drawn on the surface where the sheet's own measure puts it (docs/scene.md, "Particles on the
   sheet"): as deep as its own clock is slowed. So the last stable orbit, three Schwarzschild radii, is a
   ring on the throat's wall about two fifths of the way down, and inside it the plunge runs down the wall

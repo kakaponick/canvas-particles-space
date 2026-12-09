@@ -55,7 +55,12 @@
 //   --slide                 aimed by the flight itself toward the camera (Base Speed) at Inertia 0 instead,
 //                           born moving with it; --set '{"inertia":0.5}' takes it below 1 elsewhere
 //   --sheet                 particles on the sheet aimed across the well's bottom in the hole's equator instead
-//                           (Particles on Sheet 1, Well Width 1), Gravity raised till they move at 0.9 of light
+//                           (Particles on Sheet 1, Well Width 1), Gravity raised till they move at 0.9 of light;
+//                           with --records, every particle given lives on the sheet, its place and speed in the
+//                           hole's radii, and one whose share is not the sheet's mark (-2) is born there anew;
+//                           its segment reads NaN, since no pose of the sheet's camera is sent here
+//   --equator '<json>'      with --sheet, the equator in the scene, its two directions and the way it faces row
+//                           by row, nine numbers (u_equator); the plane across the line of flight otherwise
 //   --set '<json>'          any other step settings by their names: {"frameScale":6,"viscosity":0}
 //   --before <flight>       the flight the field last flew at, scene units a frame: the first step is the frame
 //                           the flight changes in, from this to the step's own (speed), and pushes every
@@ -94,7 +99,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
 // step's options: those that take a number, those that are said or not, those that take JSON
 const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
 const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide', 'sheet']
-const STEP_JSON = { set: 'settings', records: 'records' }
+const STEP_JSON = { set: 'settings', records: 'records', equator: 'equator' }
 
 function stepOptions (args) {
   const opts = {}
@@ -118,6 +123,7 @@ function stepOptions (args) {
     }
   }
   if (opts.records && !(Array.isArray(opts.records) && opts.records.every(Array.isArray))) throw new Error('--records takes a list of particles, each a list of numbers')
+  if (opts.equator && !(Array.isArray(opts.equator) && opts.equator.length === 9 && opts.equator.every(Number.isFinite))) throw new Error('--equator takes nine numbers')
   return opts
 }
 

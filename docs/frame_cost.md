@@ -887,3 +887,40 @@ node scripts/step_pair.mjs same <master's text, this block of u_step> --set '<fi
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
 node scripts/step_pair.mjs compile <master's text of the past> <this text of the past> --rounds 3
 ```
+
+## Matter on the sheet takes the flight's push in its plane (2026-12-09)
+
+A change of the flight now pushes matter on the sheet too, by the part of the push in the sheet's plane
+(`sheetKick` in `stepSheet`), asked of the step's numbers first as `stepSpace` asks it, so a step with no
+change takes one uniform branch more for each particle on the sheet. The card was the machine's integrated
+one (AMD Radeon, Chrome on ANGLE's D3D11), whose clock answers no query: `step_pair.mjs same` timed each
+text by the page's clock on the records this build's step wrote, against master's text (`dbefeee`) and
+against this build's text with the sheet's push forced on every particle on the sheet at every step.
+
+| The step, ms a step by the page's clock, median (least–most) | The other text | This build | This build of the other |
+|---|---|---|---|
+| Master's text, the defaults, 24 000 particles, 120 steps | 2.6 (2.0–10.2) | 2.6 (2.2–4.8) | 1.000 |
+| Master's text, half the field on the sheet, spin 0.9, 24 000, 124 steps | 3.6 (2.6–8.0) | 3.55 (2.5–11.1) | 0.986 |
+| Master's text, the same at 200 000, 122 steps | 15.4 (13.5–23.0) | 15.7 (14.4–44.5) | 1.019 |
+| Master's text, the same at 24 000, Base Speed 1.5 then 3, 121 steps | 2.5 (2.0–4.2) | 2.5 (1.8–13.4) | 1.000 |
+| The sheet's push forced on, 24 000, 122 steps | 2.7 (2.0–413.9) | 2.7 (2.0–4.2) | 1.000 |
+| The sheet's push forced on, 200 000, 123 steps | 15.5 (14.7–23.5) | 15.5 (14.6–30.8) | 1.000 |
+
+- **A step with no change costs what master's did**: with no particle on the sheet and with half the field on
+  it, the step writes master's bytes (66 M and 68 M floats) in 1.000 and 0.986 of master's time. At 200 000
+  the page's own program, run again, wrote other bytes in 21 of 122 steps, those the growth's past fell in, so
+  that scene's bytes say nothing; its time read 1.019.
+- **The step of a change** wrote other bytes in that step alone (44 of 121), on the sheet's records: the first,
+  a place on the sheet, moved by 0.0008 radii.
+- **The push on every particle on the sheet**, a few square roots each, took 1.000 of the step without it at
+  24 000 and at 200 000: the record read and written is still the step's work.
+- **The cold compile**, three rounds of each text in turn (`step_pair.mjs compile`): master's 9.1, 5.6 and
+  4.6 s (median 5.6), this one 10.3, 7.8 and 7.8 s (median 7.8), longer in every round, by 1.2 to 3.2 s. What
+  in the text makes it longer was not looked for. The step is among the programs a first frame waits for
+  (`lab.mjs shaders`: 11.4 s for this build's, beside the composite's 14.9 s).
+
+```
+node scripts/step_pair.mjs same <master's text> --set '{"numParticles":24000}' --set '{"numParticles":24000,"gridRide":0.5,"blackHoleSpin":0.9}' --set '{"numParticles":200000,"gridRide":0.5,"blackHoleSpin":0.9}' --set '{"numParticles":24000,"gridRide":0.5,"blackHoleSpin":0.9,"then":{"baseSpeed":3}}'
+node scripts/step_pair.mjs same <this text, the sheet's push forced on> --set '{"numParticles":24000,"gridRide":0.5,"blackHoleSpin":0.9}' --set '{"numParticles":200000,"gridRide":0.5,"blackHoleSpin":0.9}'
+node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
+```

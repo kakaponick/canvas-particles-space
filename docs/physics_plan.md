@@ -186,6 +186,9 @@ The audit names these as leaving nature. None is a package: whoever wants one wr
   pass and one more law.
 - **The field's light arrives at once.** A delay needs the records of earlier frames (F4 takes what is
   free).
+- **Matter on the sheet takes a change of the flight's push in its plane alone.** The sheet is a diagram
+  of the equator, with no third coordinate for an orbit the push tilts out of it (the operator's standing
+  word, 09.12.2026; docs/scene.md, "A change of the flight pushes everything at once").
 - **A merger gives no kick**: 175 km/s at most, under a pixel a second.
 - **The page's time slows when a frame takes longer than a tenth of a second** (`frameScale`'s cap of 6).
   A film is rendered in a plain loop and never meets it.

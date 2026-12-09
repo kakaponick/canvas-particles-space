@@ -163,6 +163,15 @@ ${HOLE_GLSL}
     return vec2(keep, (1.0 - keep) / (1.0 - s_inertia));
   }
 
+  // sinh(p - q) of two rapidities given by their sinh, p and q: sinh p cosh q - cosh p sinh q, worked out as
+  // (p - q) (p + q) / sinh(p + q) where p and q have one sign, so two near ones give their small difference
+  // and not that of two near large numbers
+  float sinhApart (float p, float q) {
+    float pCosh = sqrt(1.0 + p * p);
+    float qCosh = sqrt(1.0 + q * q);
+    return p * q > 0.0 ? (p - q) * (p + q) / (p * qCosh + pCosh * q) : p * qCosh - pCosh * q;
+  }
+
   // The flight is the motion of the frame the camera and the holes share through the matter, and a change of
   // it from "from" to "to" (the speed toward the camera matter at rest in the flight's frame had and has, as
   // a body's own clock counts it) is that frame speeding up or slowing: everything that moves in it and is
@@ -171,14 +180,23 @@ ${HOLE_GLSL}
   // flight by the change of the flight's rapidity, d, so its own rapidity along the line, z, goes to z - d and
   // the speed across the line stays: u_z = c a sinh z, a = sqrt(1 + u_across^2 / c^2), goes to c a sinh(z -
   // d). With no speed of light ("light" 0, gravity off) the speeds add as Newton has them. Each sinh of a
-  // difference of rapidities, sinh(p - q) = sinh p cosh q - cosh p sinh q, is worked out as (sinh p - sinh q)
-  // (sinh p + sinh q) / sinh(p + q) where sinh p and sinh q have one sign: so a body at rest in a flight near
-  // light's that stops comes to rest, and not to the difference of two numbers each gamma^2 times its speed
-  float sinhApart (float p, float q) {
-    float pCosh = sqrt(1.0 + p * p);
-    float qCosh = sqrt(1.0 + q * q);
-    return p * q > 0.0 ? (p - q) * (p + q) / (p * qCosh + pCosh * q) : p * qCosh - pCosh * q;
-  }
+  // difference of rapidities is sinhApart's: so a body at rest in a flight near light's that stops comes to
+  // rest, and not to the difference of two numbers each gamma^2 times its speed.
+  // The push changes speeds and moves no place: a simplification, taken on 09.12.2026 by the operator's
+  // standing word (CLAUDE.md, "Working here": a decision is taken as recommended), for now, since the scene
+  // draws matter where it stands now and not where its light shows it, and the true picture of a fast flight
+  // (light that takes its time, and aberration) is F4 of docs/physics_plan.md, after D1. What it leaves out:
+  // relativity of simultaneity. The new frame's present is the old one tilted, so a body at depth z would be
+  // found where it stands the change of the flight's speed, in light's, times z / c later (sooner on a
+  // slow-down), and the field would be shortened along the flight by the change's gamma. Where it stops
+  // holding: the hole stands 44 light-frames from the camera at 16:9 and the far end of the default field
+  // 148, so a step of Base Speed from 1.5 to 3 (0.044 c) would move the far end's present by 6.6 frames
+  // (gamma 1.001), and a step toward light's speed by up to 147 frames with a shortening of 8.5 (1.5 to
+  // 300). What nature's law would cost: in the frame of a change each particle stepped through that much more
+  // of its own time, up to 150 steps at once (some 0.45 s of the integrated card at 24 000 particles), and on
+  // a slow-down back in time, which a forward step cannot do without the field's history, 23 floats a
+  // particle a frame (330 MB for 150 frames at 24 000 particles, 2.8 GB at 200 000), to undo what a horizon
+  // took; the stars, the pair and the clocks at the hole's depth would move by the hole's own shift
   vec3 flightKick (vec3 u, float from, float to, float light) {
     if (light <= 0.0) return vec3(u.xy, u.z - (to - from));
     float turn = sinhApart(to / light, from / light);

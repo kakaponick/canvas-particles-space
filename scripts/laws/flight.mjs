@@ -5,8 +5,13 @@
 // The law itself is flightKick, written for the step (step_laws.ts) and for the stars (base_speed.ts), which
 // the mirror flightKick holds together; here its twin is held against the boost written with rapidities,
 // and the main thread against what it hands the card: the flight the field last flew at, beside the step's
-// own, so the step pushes every particle in the frame the flight changes in. What the step then does with
-// it needs the card: `node scripts/lab.mjs step --before <flight> --records ...` reads it back (docs/scene.md).
+// own, so the step pushes every particle in the frame the flight changes in. Matter on the sheet takes the
+// part of the push in the sheet's plane (sheetKick, step_sheet.ts), which lives on the card alone: it is cut
+// out of the step's text by name (cut.mjs) and worked out in Node (glsl_run.mjs), in doubles and as a card
+// rounds, on the numbers and the equator the scene hands the step. What the step then does with it needs the
+// card: `node scripts/lab.mjs step --before <flight> --records ...` reads it back (docs/scene.md).
+import { cutFunction } from '../mirrors/cut.mjs'
+import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
 
 export default function flight ({ law }, m) {
@@ -67,18 +72,21 @@ export default function flight ({ law }, m) {
     t.is('the same with no speed of light', flightKick(0.3, 0, -1.95, 1.5, 3, 0), -1.95 - 1.5)
   })
 
-  // The steps of the field a run of calls holds, each with the numbers its u_step was sent last: a draw with
-  // transform feedback, its first particle and how many it moves. The stand-in keeps a copy of every array it
-  // is handed (keptCalls), since the renderer fills one array of numbers anew for every step
+  // The steps of the field a run of calls holds, each with the numbers its u_step was sent last and the
+  // equator its u_equator was (null before any): a draw with transform feedback, its first particle and how
+  // many it moves. The stand-in keeps a copy of every array it is handed (keptCalls), since the renderer fills
+  // one array of numbers anew for every step
   function stepsIn (calls) {
     const steps = []
     let numbers = null
+    let equator = null
     let feeding = false
     for (const [name, args] of calls) {
       if (name === 'uniform4fv' && args[1]?.length === STEP_VECTOR_COUNT * 4) numbers = args[1]
+      if (name === 'uniform3fv' && args[0]?.name === 'u_equator') equator = args[1]
       if (name === 'beginTransformFeedback') feeding = true
       if (name === 'endTransformFeedback') feeding = false
-      if (name === 'drawArrays' && feeding) steps.push({ first: args[1], count: args[2], numbers })
+      if (name === 'drawArrays' && feeding) steps.push({ first: args[1], count: args[2], numbers, equator })
     }
     return steps
   }
@@ -154,6 +162,118 @@ export default function flight ({ law }, m) {
     t.near('the field made anew, its first record\'s speed toward the camera over its share', sent[FIELD_DRIFT_FLOAT + 2] / sent[FIELD_SHARE_FLOAT], -3, 1e-5)
     const made = flownOf(stepsIn(calls).at(-1))
     t.is('and its first step pushes it by nothing', made.before === made.speed && made.newbornFrom >= PARTICLES, true)
+  })
+
+  // Matter on the sheet: sheetKick of the step's own text, in doubles and as a card rounds it, handed the
+  // step's numbers and the equator as the renderer sends them. A record on the sheet keeps its speed in the
+  // hole's radii a 60 Hz frame, along the equator's two directions
+  const kickText = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'sheetKick').text
+  const kickers = { exact: readGlsl(kickText), card: readGlsl(kickText, CARD) }
+  const kickOnSheet = (how, numbers, equator, [sx, sy], from, to) => kickers[how](
+    { sx, sy, from, to }, 'vec2 kicked = sheetKick(vec2(sx, sy), from, to);', ['kicked.x', 'kicked.y'], { u_step: numbers, u_equator: equator }
+  )
+  const { SHADOW_RADII } = m.units
+  // The field's own lengths and light, from the step's numbers: a hole's radius and light's speed in scene
+  // units a frame (lightIn)
+  const fieldOf = numbers => {
+    const at = name => numbers[STEP_SLOTS[name]]
+    const perPixel = at('holeDepth') / at('focal')
+    return { radius: at('holeRadius') * perPixel, light: Math.sqrt(Math.max(2 * SHADOW_RADII * at('gravityStrength') * at('holeRadius'), 0)) * perPixel }
+  }
+  // The sheet's two numbers once the push the boost by rapidities gives a body moving so in the scene has
+  // lost its part across the plane of `equator` (its two directions, then the way it faces): the law
+  const inPlane = (numbers, equator, [sx, sy], from, to) => {
+    const { radius, light } = fieldOf(numbers)
+    const [ax, ay, az, bx, by, bz] = equator
+    const [ux, uy, uz] = [(ax * sx + bx * sy) * radius, (ay * sx + by * sy) * radius, (az * sx + bz * sy) * radius]
+    // The push stands along the line of flight, the scene's z
+    const push = (light > 0 ? boosted(ux, uy, uz, from, to, light) : uz - (to - from)) - uz
+    const [nx, ny, nz] = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]
+    const across = push * nz
+    const kept = [-across * nx, -across * ny, push - across * nz]
+    return [sx + (kept[0] * ax + kept[1] * ay + kept[2] * az) / radius, sy + (kept[0] * bx + kept[1] * by + kept[2] * bz) / radius]
+  }
+  // Speeds on the sheet as shares of light's: at rest, a circular orbit at 4 r_s (0.45 c) either way, one at
+  // 13 r_s (0.21 c, Disc Reach's default), a plunge, and a speed past light's by its own clock
+  const SHEET_SPEEDS = [[0, 0], [0.447, 0], [0, -0.447], [-0.2085, 0.05], [0.3, -0.6], [0.9, 1.2]]
+  // The step of a change from Base Speed 1.5 to 3 with Particles on Sheet on, its numbers and equator
+  const sheetChange = settings => {
+    const calls = keptCalls()
+    const { scene, input } = sceneOf(m, { gridRide: 0.5, ...settings }, { calls })
+    scene.advance(0, 0, input, false)
+    scene.advance(1, 1 / 60, input)
+    calls.length = 0
+    scene.advance(1, 1 / 60, at(input, { baseSpeed: 3 }))
+    return stepsIn(calls).at(-1)
+  }
+  // The widest gap of sheetKick from the law over SHEET_SPEEDS and FLIGHTS, against the larger of the speed
+  // and light's, and where
+  const widestOnSheet = (how, numbers, equator, light) => {
+    let widest = 0
+    let where = ''
+    for (const [from, to] of FLIGHTS) {
+      for (const share of SHEET_SPEEDS) {
+        const speed = share.map(part => part * light)
+        const got = kickOnSheet(how, numbers, equator, speed, from, to)
+        const law = inPlane(numbers, equator, speed, from, to)
+        const gap = Math.max(...[0, 1].map(k => Math.abs(got[k] - law[k]) / Math.max(Math.abs(law[k]), light)))
+        if (gap > widest) {
+          widest = gap
+          where = `${from} to ${to}, a speed (${share.join(', ')}) of light's`
+        }
+      }
+    }
+    return { widest, where }
+  }
+
+  law('Matter on the sheet takes the part of a change of the flight\'s push that lies in the sheet\'s plane, in the equator the scene hands the step of the change', t => {
+    // A spinning hole seen near side-on (Spin Tilt 80, the default) lays its equator, which the swirl
+    // follows, nearly along the line of flight
+    const change = sheetChange({ blackHoleSpin: 0.9 })
+    t.is('the step of the change is handed the equator the sheet lies in', change.equator !== null, true)
+    const { numbers, equator } = change
+    const row = k => Array.from(equator.slice(3 * k, 3 * k + 3))
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    const swirl = [numbers[STEP_SLOTS.swirlX], numbers[STEP_SLOTS.swirlY], numbers[STEP_SLOTS.swirlZ]]
+    const [alongX, alongY] = [row(0), row(1)]
+    const square = Math.max(Math.abs(dot(alongX, alongX) - 1), Math.abs(dot(alongY, alongY) - 1), Math.abs(dot(alongX, alongY)))
+    t.below('how far its two directions are from two square ones of length 1', square, 1e-6)
+    t.below('how far either stands off the plane across the swirl\'s axis, where matter is born in orbit', Math.max(Math.abs(dot(alongX, swirl)), Math.abs(dot(alongY, swirl))), 1e-6)
+    t.above('the share of the line of flight lying in that plane', Math.hypot(alongX[2], alongY[2]), 0.5)
+    t.is('the step\'s flight before, scene units a frame', numbers[STEP_SLOTS.flightBefore], FLIGHT)
+    // Light's speed in the hole's radii a frame, which the sheet's speeds are counted in
+    const field = fieldOf(numbers)
+    const light = field.light / field.radius
+    const exact = widestOnSheet('exact', numbers, equator, light)
+    t.below(`the widest gap from the law in doubles, at ${exact.where}`, exact.widest, 1e-9)
+    // As the flightKick mirror holds a card: single floats keep the speeds to a few millionths of themselves
+    const card = widestOnSheet('card', numbers, equator, light)
+    t.below(`the widest gap from the law as a card rounds it, at ${card.where}`, card.widest, 0.00002)
+    // With no pull the field has no speed of light, and the push is Newton's change of the flight
+    const still = Float32Array.from(numbers)
+    still[STEP_SLOTS.gravityStrength] = 0
+    const newton = kickOnSheet('exact', still, equator, [0.1, 0], FLIGHT, 3)
+    const newtonLaw = inPlane(still, equator, [0.1, 0], FLIGHT, 3)
+    t.near('with no pull, the first number after a step of Base Speed from 1.5 to 3, radii a frame', newton[0], newtonLaw[0], 1e-12)
+    t.near('and the second', newton[1], newtonLaw[1], 1e-12)
+  })
+
+  law('A hole with no spin lays its equator across the line of flight, and the push leaves matter on the sheet as it was', t => {
+    const { numbers, equator } = sheetChange({})
+    t.is('the step of the change is handed the equator', equator !== null, true)
+    const field = fieldOf(numbers)
+    const light = field.light / field.radius
+    let moved = 0
+    for (const how of ['exact', 'card']) {
+      for (const [from, to] of FLIGHTS) {
+        for (const share of SHEET_SPEEDS) {
+          const speed = share.map(part => Math.fround(part * light))
+          const got = kickOnSheet(how, numbers, equator, speed, from, to)
+          moved = Math.max(moved, Math.abs(got[0] - speed[0]), Math.abs(got[1] - speed[1]))
+        }
+      }
+    }
+    t.is('the most any speed moved, in doubles and as a card rounds it, radii a frame', moved, 0)
   })
 
   law('The orbiting stars are pushed by a change of the flight as the field is, in their own speed of light', t => {
