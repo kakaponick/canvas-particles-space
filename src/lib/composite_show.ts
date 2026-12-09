@@ -184,8 +184,9 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
       }
       if ((abs(local.x) <= 1.0 && abs(local.y) <= 1.0) || trail > 0.0) {
         // A lens splits colours towards the edge of the frame: red is read a little closer to the
-        // title's centre and blue a little further out
-        float fringe = u_titleFringe / max(u_titleHalfSize.x, 1.0);
+        // title's centre and blue a little further out; at a split as wide as the title's half red is read
+        // at its centre, and a wider one would turn red's copy over, so it is held there
+        float fringe = min(u_titleFringe / max(u_titleHalfSize.x, 1.0), 1.0);
         vec3 mask = max(vec3(titleMask(local * (1.0 - fringe)), titleMask(local), titleMask(local * (1.0 + fringe))), vec3(trail));
         float grain = u_titleDustShape_clumps * valueNoise(cssPx / u_titleDustShape_size) + u_titleDustShape_rest * hash12(grainCell + 7.0);
         // Fire eats the letters from the ends of the title inwards along a ragged edge, which glows

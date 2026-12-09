@@ -464,6 +464,22 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   draws the stamp and the fade on the card and refuses a NaN or an infinity in what they leave.
 - Where: `discArea` in `src/lib/stroke_shaders.ts`; `readLight` in `src/lib/particle_renderer.ts`.
 
+### A width's frame time read off thin widths (2026-12-09)
+- Wanted / got: the width at which a line's or a particle's pass alone takes a 60 Hz frame, from `bench.mjs
+  passes` at a knob's old top and four times it (12 and 48 px). A straight line through the two put Sheet
+  Line's at 460 px, Photon Width's at 640 and Particle Size's at 200; the climb then read the sheet at 79.5 ms
+  at 384 px, the photons at 101 ms at 512, and the stamp at 10 ms at 224, each run after most of an hour in
+  the machine's queue.
+- Cause: a quad's pixels grow with the square of its width once it is wider than the piece it covers, and the
+  stamp's work with the few near particles a width reaches, so neither time is a straight line in the width;
+  and a pass read back on the integrated card is good to about a millisecond, so a time under a few is noise.
+- Now: climb in measured steps to widths where the pass reads 10 to 25 ms, and put the end between the two
+  round 16.7; every knob at one width before any at the next, in one bench, so a lost context stops the climb
+  at its first width. A shell command left running in the background is stopped at two hours: a probe of
+  more sweeps than that goes in parts.
+- Where: `node scripts/bench.mjs passes --readback 8 --readback-passes <pass>`; `docs/frame_cost.md`, "Where
+  a width's frame time ends it".
+
 ### Dropping the worktree a T3 session stands in (2026-12-09)
 - Wanted / got: a task's last step, `node scripts/worktree.mjs drop <its worktree>` run from the main checkout
   by the agent whose T3 thread was made in that worktree; git forgot the worktree and its files went, then
@@ -580,6 +596,23 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   WIP commit rebased as soon as one lands, while the conflict is a few hunks.
 - Where: `src/lib/step_laws.ts` (`HOLE_GLSL`), `src/lib/step_space.ts`.
 
+### Ends of sliders whose stills never stop moving (2026-12-09)
+- Wanted / got: ends for the knobs 65a1f3e left open because their stills still moved at 32 times the
+  range. Doubling on, the measure never stopped for a knob that draws its pattern anew by chance at each
+  value (Flow Arms, Nebula Curl, Wave Strength past the fold, the nebula's cells under a pixel, Sky Size):
+  every doubling moved the frame as much as the default to it did, up to 1 000 times the range. And the
+  white point of a brightness, bisected on its brightest place, came out at or under the default for the
+  ring's six terms, Title Glow, Title Halo and Front Brightness, whose defaults already draw white.
+- Cause: the mean difference of two stills counts a pattern moved by chance as changed through, however
+  alike the two look; a thin line moved by more than its width counts the same as one moved across the
+  frame; and a place already white stays white.
+- Now: where stills cannot stop, find the end in the code's arithmetic (a cell under a pixel, a turn of half
+  a turn a frame, a stretch of a whole length, a search that misses by half a pixel) and hold it as a law in
+  `scripts/laws/ends.mjs`; time what runs on the main thread in Node (the light path's tracer). A probe
+  that takes the machine's turn once a sweep, not once a still, gets through while other agents measure.
+  Still missing: a rule for a brightness whose default is already white.
+- Where: `scripts/laws/ends.mjs`, the `Ends:` comments in `src/lib/simulation_specs.ts`, `scripts/turn.mjs`.
+
 ### Stills drawn while the screen had refused the film (2026-12-09)
 - Wanted / got: a prototype of the jets' field put on the operator's screen, then four stills of it; the
   screen refused it (the worktree was behind master) and the stills were drawn all the same, before the
@@ -659,9 +692,9 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   the build), load its page once outside the turn (`getReady`), take the turn per still, race each preview
   against a timeout, stop at the first lost context, and keep out of a sweep any width or size that a quad
   per particle or per piece of a line stamps: there frame time ends the range, which `bench.mjs passes`
-  measures, not a still. A still shows nothing of a title (`title` 1 with words drew none in a preview
-  still) or of the blast's dust at a second and a half: those knobs need a clip or another scene, which no
-  tool gives yet.
+  measures, not a still. A still shows the title once it has come in (`title` 1 and `titleEntrance` 1, 2 s
+  into the film; `titleLeave` 0.5 with an exit for its leaving) and the blast's dust and echo at Blast Clock
+  0.5, while the fronts cross the frame; by 3 the matter front has swept the dust away.
 - Where: `film.preview(..., { still: true })` on `window.space`, `scripts/turn.mjs`, the slider specs in
   `src/lib/simulation_specs.ts`.
 

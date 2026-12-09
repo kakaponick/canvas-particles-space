@@ -65,7 +65,11 @@
 // work each time it is drawn again, one drawn over what is there (the composite, the sheet, the photons),
 // and not for the step, which moves the field; every other pass is counted and printed "untimed". The
 // waits stall the frame, so the page draws fewer frames a second and the card clocks lower: compare builds
-// named in one turn, not a pass with this file's other numbers. The step on such a card is step_pair.mjs's.
+// named in one turn, not a pass with this file's other numbers. A few frames a second are long ones, which
+// step the field by frameScale (held at 6, frame_pacing.ts), so the strokes are up to six times a 60 Hz
+// frame's already: time the stamp by reading back at the scene's own speed, never with "baseSpeed":45,
+// which made them 180 times a 60 Hz frame's and their length follow the frame rate they set (Particle Size
+// 3 read 6 ms, 12 less than 3). The step on such a card is step_pair.mjs's.
 // Several --set give passes several scenes, each build run in each in turn (passes a --set x --set y runs
 // a in x, then a in y, each run named by its scene's letter), so two scenes are timed in one turn.
 import fs from 'node:fs'

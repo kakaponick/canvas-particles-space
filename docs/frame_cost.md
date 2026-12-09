@@ -1196,7 +1196,6 @@ Microseconds a frame, master's three runs → this build's:
 ```
 node scripts/bench.mjs passes <db15745> <this> <db15745> <this> <db15745> <this> --readback 8 --readback-passes composite,stamp,fade
 node scripts/bench.mjs passes <db15745> <this> <db15745> <this> <db15745> <this> --readback 8 --readback-passes composite,stamp,fade --set '{"numParticles":100000}'
-```
 
 ## Kerr's law for matter (2026-12-09)
 
@@ -1291,4 +1290,59 @@ node scripts/bench.mjs passes <acd252b> <this> <acd252b> <this> <acd252b> <this>
 node scripts/step_pair.mjs compile <db15745's text> <c549d7e's> <90bc655's> --rounds 3
 node scripts/step_pair.mjs compile <db15745's text> <c549d7e's> <90bc655's> <this on 90bc655> --rounds 4
 node scripts/step_pair.mjs compile <acd252b's text> <this on acd252b> <acd252b's text again> --rounds 4
+
+## Where a width's frame time ends it (2026-12-09)
+
+The widths `65a1f3e` left open for frame time, a quad the card stamps for every particle or piece of a line,
+end where the pass that draws them takes a 60 Hz frame (16.7 ms) by itself: the width between the two measured
+round it at which a straight line between them reaches 16.7 ms, rounded down. The card was the machine's
+integrated one (AMD Radeon(TM) Graphics, 0x1681, Chrome on ANGLE's D3D11), whose clock answers no query, so the
+pass that draws each width was timed alone by reading back, eight draws after one, at 1920×1080 and a pixel
+ratio of 1, each knob's scene with its effect on and the rest at the defaults; the build had the sliders'
+ranges widened, since a value past a top is held at it: `dbefeee` for the lines, the marks, the flows and the
+orbits, which F2 left as they were, and this change on `acd252b` (F2) for the strokes' stamp, which F2 made a
+particle's light laid over the capsule it sweeps. Microseconds a frame, width: time:
+
+| Knob | Its scene | Pass | Widths in CSS px: µs | The top |
+|---|---|---|---|---|
+| Sheet Line | Sheet 0.85 | sheet | 1.25: 672; 12: 820; 48: 2 084; 128: 15 190; 160: 18 331; 192: 21 034; 384: 79 524; 512: 196 407 | 140 |
+| Photon Width | Front Photons, Front Run 12 | photons | 8: 181; 32: 807; 160: 12 699; 192: 15 616; 224: 23 789; 512: 101 164; 768: 351 143 | 192 |
+| Field Line Width | Front Field 6 and its line | photons | 12: 1.4; 48: 109; 576: 13 491; 704: 20 309; 1 200: 54 725; 2 400: 276 100 | 630 |
+| Axis Width | Spin Axis, spin 0.9 | marks | 48: 68; 576: 11 391; 704: 16 148; 1 200: 39 545; 2 400: 96 438 | 710 |
+| Ring Width | Drag Rings, spin 0.9 | marks | 48: 48; 640: 15 170; 768: 16 492; 1 200: 45 643; 2 400: 86 100 | 770 |
+| Path Width | Light Path | marks | 48: 30; 1 200: 8 621; 1 792: 13 089; 2 048: 14 341; 2 400: 22 979 | 2 140 |
+| Straight Width | Straight Path | marks | 48: 26; 1 200: 9 493; 1 664: 11 589; 1 920: 12 785; 2 400: 25 095 | 2 070 |
+| a flow's Size | Flow A 1.8, 6 000 particles | flows | 20: 1 894; 80: 12 961; 88: 16 762; 96: 18 391 | 87 |
+| Particle Size | 3D, the default; Base Speed 0.25 | stamp | 64: 12 631; 96: 23 443; 128: 35 533 | 76 |
+| Particle Size | flat; Base Speed 0.25 | stamp | 64: 6 869; 128: 24 756; 192: 45 940 | 3D's |
+| Min Size | 3D; Base Speed 0.25 | stamp | 32: 14 091; 48: 25 116; 64: 36 467 | 35 |
+| Min Size | flat; Base Speed 0.25 | stamp | 32: 9 247; 64: 29 527 | 3D's |
+| Beam Width | Beams, Beam Run 6 | photons | 12 and 48: under the clock; 1 200: 196; 2 400: 1 963 | 2 400, the frame's reach |
+| Path Arrow, Turn Arrow Head, Ring Head | their lines | marks | 40 to 2 400: under the clock | 2 400, the frame's reach |
+| Orbiting Star Size | 8 stars | orbits | 80: 88; 1 200: 402; 2 400: 7 495 | 2 400, the frame's reach |
+
+- **A discrete card holds wider**: the passes are the pixels the quads cover, so a card with more of them
+  draws the same widths in a fraction of the time, and every other pass of a frame comes on top of these.
+- **A read back is good to about a millisecond**: the sheet at its default lines read 216 to 1 412 µs across
+  the runs that timed another pass beside it (once −1 519), so a time of 10 ms and more, where the tops were
+  read, carries a few percent of it.
+- **Reading back stretches the strokes**: the page draws a handful of frames a second, so its frames are long
+  (Frame Pacing's frameScale, held at 6) and so are its strokes, six times a 60 Hz frame's. F2's stamp covers
+  the whole capsule a stroke sweeps, so it was timed at Base Speed 0.25, a sixth of the default, where a frame
+  read back draws a stroke as long as a 60 Hz frame draws at the default speed: at the default speed it read a
+  fifth more (16 032 µs at 64 px in 3D against 12 631); `baseSpeed` 45 made the strokes 180 times a 60 Hz
+  frame's (bench.mjs's header).
+- **F2's stamp takes five times the brighter-of-two's** at the same widths: at the default speed Particle Size
+  64 in 3D took 2 952 µs on `dbefeee` and 16 032 on `acd252b`, Min Size 32 3 371 and 16 152, so the tops moved
+  from 199 and 118, read on `dbefeee`, to 76 and 35. Particle Size's picture stops at 76 too: a disc lays
+  light as its area, half the frame is white there, and 152 moves the frame 24% as much as the default to 76
+  does.
+- **No context was lost** climbing to 2 400 px a line and 640 px a particle, where `65a1f3e`'s stills lost it
+  twice (1 590 px particles, 2 400 px lines), each width drawn for every knob before the next.
+- **The light path's tracer is no frame cost since B8**: it takes 2 to 4 ms at any Path Field up to 2 560,
+  where it took 15 ms at 160 and 39 at 240 before, so Path Field's top is where its picture stops (50).
+
+```
+node scripts/bench.mjs passes <dbefeee, ranges widened> --readback 8 --readback-passes sheet,photons,marks,orbits,flows --seconds 2 --set '{"gridSheet":0.85,"gridLine":128}' --set '{"gridSheet":0.85,"gridLine":160}' ...
+node scripts/bench.mjs passes <this change on acd252b, ranges widened> --readback 8 --readback-passes stamp --seconds 2 --set '{"baseSpeed":0.25,"particleSize":64}' --set '{"baseSpeed":0.25,"particleSize":96}' ...
 ```
