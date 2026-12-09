@@ -48,7 +48,8 @@ export const shaderTexts = m => ({
   'composite with the neutron star': m.webgl_shaders.compositeStarFragmentShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
-  'line program': m.marks_program.marksVertexShaderSource
+  'line program': m.marks_program.marksVertexShaderSource,
+  'photon program': m.photon_program.photonVertexShaderSource
 })
 
 const glsl = (shader, name, { run = '', gives, uniforms }) => ({ glsl: true, of: shader, function: name, run, gives, uniforms })
@@ -77,6 +78,8 @@ export function mirrorRows (m) {
   const { blackBodyLight } = m.black_body
   const { LEAN_CELLS, surfaceHeat, surfaceLight } = m.star_surface
   const { createMagnetoField, decodeMagnetosphere, fillDipole, fillSurfaceLean, fillTwisted, loopLight } = m.magnetosphere
+  const { tickAt, tickTime, setClock, createPhotonClock, photonCore, LONGEST_RUN } = m.photons
+  const { mediumRadius } = m.light_front
   // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as half floats
   let rayTableMade = null
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { half: true }))
@@ -536,6 +539,40 @@ export function mirrorRows (m) {
       // A card's log and exp are good to their single floats: the logarithm to some 1e-7, and the bell, at most
       // 0.6 a unit of it, to less than that
       tolerance: 0.00001
+    },
+    {
+      name: 'photonTick',
+      law: 'the sample of a photon table that a run stands at, and the runs of the samples round it: the table\'s clock',
+      // The photon program reads every photon between the two samples round its run, weighed by the run between
+      // them; its twin is the clock the table was traced on
+      sides: [
+        glsl('photon program', 'tickAt', {
+          run: 'float tick = tickAt(t); float before = tickTime(floor(tick)); float after = tickTime(floor(tick) + 1.0);',
+          gives: ['tick', 'before', 'after'],
+          uniforms: ({ core, first, spread }) => ({ u_ticks: [core, first, spread, 0] })
+        }),
+        ts('photons.ts', 'tickAt, tickTime', ({ t, core, first, spread }) => {
+          const clock = { core, first, spread }
+          const tick = tickAt(t, clock)
+          return [tick, tickTime(Math.floor(tick), clock), tickTime(Math.floor(tick) + 1, clock)]
+        })
+      ],
+      // The clocks of flashes from the rim to the corner of Front Place's reach, and of a beam set off there,
+      // read from the start of the run through the core to the end of Front Run
+      inputs: [1.05, 3, 10, 100, 1000, 1556].flatMap(seen => {
+        const clock = createPhotonClock()
+        setClock(clock, photonCore(mediumRadius(seen)), LONGEST_RUN)
+        return [0.1, 0.5, 0.9].map(share => share * clock.core)
+          .concat([-7.9, -3, -0.13, 0, 0.6, 5, 23.9, 24.1, 40, 300].map(off => clock.core + off))
+          .concat([0.5, 0.9, 0.999].map(share => clock.core + share * (LONGEST_RUN - clock.core)))
+          .filter(t => t >= 0 && t < LONGEST_RUN)
+          .map(t => ({ t, core: clock.core, first: clock.first, spread: clock.spread }))
+      }),
+      // A run in single floats: its last digit is 0.00024 radii at 2 600, and the run at a sample before the
+      // core is the core less the run back from it, which loses a few of those (0.00013 radii at worst over these
+      // inputs). A photon read there stands that much off, a ten-thousandth of a radius; a constant of the
+      // clock changed on one side moves a sample by a tick, a quarter radius, or more
+      tolerance: 0.001
     }
   ]
 }

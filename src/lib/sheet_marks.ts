@@ -44,7 +44,8 @@ import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 // on the plane in throat radii (x along the plane's first direction, y along its second), its depth below the
 // hole's own in throat radii (lines in the sheet's space; a line on the surface takes the surface's), and how
 // far along the line it lies, in throat radii, which dashes are counted by. What memory and the vertex work
-// hold them to: 256 points follow the lensed path's bend at a quarter radius of run apart
+// hold them to: 256 points follow the lensed path's bend a twentieth of a radius of run apart where it passes
+// the hole, however far apart its ends stand (traceLightPath lays them on a clock warped round that place)
 export const MARK_POINTS = 256
 export const MAX_DRAG_RINGS = 6
 // Arcs a ring is drawn in, at most
@@ -115,6 +116,9 @@ export interface SheetMarks {
   lit: boolean
   lightTime: number
   straightTime: number
+  // The clock the lensed path's points stand on (traceLightPath): the time of its nearest approach to the hole,
+  // the clock's scale there, and the warped clock at the source and at the observer
+  lightClock: Float64Array
   // The spin's axis in the sheet's frame (its first and second directions and the way its wells go down), a
   // unit vector along the spin, and throat radii in one radius of the hole; false while no axis is drawn
   axis: boolean
@@ -170,6 +174,7 @@ export function createSheetMarks (): SheetMarks {
     lit: false,
     lightTime: 0,
     straightTime: 0,
+    lightClock: new Float64Array(4),
     axis: false,
     axisX: 0,
     axisY: 0,
@@ -221,12 +226,12 @@ export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e
 
 // The horizon's isotropic radius
 const HORIZON = FRONT_RS / 4
-// A step's length as a share of the ray's height above the horizon, and its longest, in coordinate time: what
-// the arithmetic's precision asks for near the hole, and chords short enough that the path drawn through them
-// shows no corner
+// A step's length as a share of the ray's height above the horizon, in coordinate time: what the arithmetic's
+// precision asks for near the hole. Far from it the chord of a step bows from the path by r_s (0.02 ρ)² /
+// (8 ρ²), 2e-5 radii (4e-4 at Path Field 20), so the path drawn through its steps shows no corner
 const STEP_SHARE = 0.02
-const LONGEST_STEP = 0.2
-// The most steps a ray takes: a ray that winds round the photon sphere is stopped there and counted as taken
+// The most steps a ray takes: a ray between two ends at the corner of their reach takes some 800, and one
+// that winds round the photon sphere is stopped there and counted as taken
 const MOST_STEPS = 20000
 // Halvings of the aim the shooting takes: the ray then lands on the observer to far below a pixel
 const AIM_HALVINGS = 40
@@ -282,7 +287,7 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
   }
   for (let step = 0; step < MOST_STEPS; step++) {
     index(rho, strength)
-    const h = Math.min(LONGEST_STEP, Math.max(indexN * STEP_SHARE * (rho - HORIZON), 1e-5))
+    const h = Math.max(indexN * STEP_SHARE * (rho - HORIZON), 1e-5)
     slope(x, y, px, py, 0, strength)
     slope(x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4, strength)
     slope(x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8, strength)
@@ -340,9 +345,16 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
  * observer (mediumRadius), and each of its points is laid back on the sheet (sheetRadius); the well's
  * bottom, the photon sphere or the star's surface, takes a ray that meets it, and a source or an observer
  * at the throat or within it has no path. Shoots the aim from straight at the hole (taken) to straight away
- * (flies off) by halves, so it costs some forty rays: a few milliseconds, run only when one of these changes
+ * (flies off) by halves, so it costs some forty rays: a few milliseconds, run only when one of these changes.
+ * The points stand evenly on a clock warped round the path's nearest approach to the hole, so they crowd where
+ * the light bends and spread out where it runs straight: at time t = near + scale sinh(w), w even from the
+ * source to the observer, `scale` the path's impact parameter on the sheet (at least the throat's radius).
+ * `clock` gets near, scale and w at both ends (lightPoint reads a time of the path by them). From ends 8
+ * radii out to ends at the corner of their reach (1 556 radii), the path's nearest point stands within 0.03%
+ * of its impact parameter, and its place at half its time within 0.001 radii of the ray followed directly
+ * (scripts/laws/sheet_measure.mjs)
  */
-export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, strength: number, star: number): number {
+export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, strength: number, star: number, clock: Float64Array): number {
   const seenS = Math.hypot(sheetSX, sheetSY)
   const seenO = Math.hypot(sheetOX, sheetOY)
   const rhoS = mediumRadius(seenS)
@@ -379,15 +391,33 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   raw[3 * (rawCount - 1)] = ox
   raw[3 * (rawCount - 1) + 1] = oy
   const total = raw[3 * (rawCount - 1) + 2]
-  // Evenly in coordinate time: the light's own pace, slow near the hole. Each point is laid on the sheet
-  // where the sheet shows its place of the medium, and the line's length is counted there
+  // The clock: warped round the nearest approach, at the scale of its distance from the hole on the sheet
+  let nearest = 0
+  let least = Infinity
+  for (let step = 0; step < rawCount; step++) {
+    const rho = Math.hypot(raw[3 * step], raw[3 * step + 1])
+    if (rho < least) {
+      least = rho
+      nearest = step
+    }
+  }
+  const near = raw[3 * nearest + 2]
+  const scale = Math.max(sheetRadius(least), 1)
+  clock[0] = near
+  clock[1] = scale
+  clock[2] = Math.asinh(-near / scale)
+  clock[3] = Math.asinh((total - near) / scale)
+  // On that clock in coordinate time: the light's own pace, slow near the hole, at points that crowd where it
+  // bends. Each point is laid on the sheet where the sheet shows its place of the medium, and the line's
+  // length is counted there
   const base = row * MARK_POINTS * 4
   let at = 0
   let along = 0
   let lastX = sheetSX
   let lastY = sheetSY
   for (let point = 0; point < MARK_POINTS; point++) {
-    const time = total * point / (MARK_POINTS - 1)
+    const warped = clock[2] + (clock[3] - clock[2]) * point / (MARK_POINTS - 1)
+    const time = Math.min(Math.max(near + scale * Math.sinh(warped), 0), total)
     while (at < rawCount - 2 && raw[3 * (at + 1) + 2] < time) at++
     const t0 = raw[3 * at + 2]
     const t1 = raw[3 * (at + 1) + 2]
@@ -408,6 +438,24 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
     table[base + 4 * point + 3] = along
   }
   return total
+}
+
+/**
+ * The point, fractional, of the lensed path at `share` (0 to 1) of the light's time along it, on the clock
+ * traceLightPath laid its points by: between the two points round that time, the share of the time between
+ * them (the clock's own measure is no even one of time where the points spread out)
+ */
+export function lightPoint (marks: SheetMarks, share: number): number {
+  const clock = marks.lightClock
+  const span = clock[3] - clock[2]
+  if (!(span > 0)) return 0
+  const time = Math.min(Math.max(share, 0), 1) * marks.lightTime
+  const step = span / (MARK_POINTS - 1)
+  const point = Math.min(Math.max((Math.asinh((time - clock[0]) / clock[1]) - clock[2]) / step, 0), MARK_POINTS - 1)
+  const before = Math.min(Math.floor(point), MARK_POINTS - 2)
+  const from = clock[0] + clock[1] * Math.sinh(clock[2] + before * step)
+  const to = clock[0] + clock[1] * Math.sinh(clock[2] + (before + 1) * step)
+  return before + Math.min(Math.max((time - from) / (to - from), 0), 1)
 }
 
 /** A straight line from (ax, ay, az) to (bx, by, bz) into `table` at `row`, evenly; returns its length */
@@ -892,7 +940,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     const star = grid.star >= 1 ? grid.star : 0
     const traced = state.lightPath > 0 ? 1 : 0
     if (keyChanged(marks.lightKey, sx, sy, ox, oy, side, state.lightPathStrength, star, traced)) {
-      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, Math.max(state.lightPathStrength, 0), star) : -1
+      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, Math.max(state.lightPathStrength, 0), star, marks.lightClock) : -1
       marks.straightTime = layStraight(table, MARK_ROW_STRAIGHT, sx, sy, 0, ox, oy, 0)
       marks.version++
     }
@@ -907,7 +955,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     }
     if (marks.lit && state.lightPath > 0) {
       readSceneColor(marks.lightColor, state.lightPathColor)
-      addDraw(marks, MARK_ROW_LIGHT, 0, run * last, state.lightPathWidth, state.lightPathArrow, 0, 0, 0, marks.lightColor, state.lightPath)
+      addDraw(marks, MARK_ROW_LIGHT, 0, lightPoint(marks, run), state.lightPathWidth, state.lightPathArrow, 0, 0, 0, marks.lightColor, state.lightPath)
     }
   }
 

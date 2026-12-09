@@ -4,7 +4,7 @@
 // program draws it on the sheet's surface as it draws photons, hidden behind the hole's shadow; it is filled
 // once when the circle's radius changes, never per frame
 
-import { PHOTON_COLUMNS, PHOTON_SAMPLES, PHOTON_TICK } from './photons'
+import { PHOTON_COLUMNS, PHOTON_SAMPLES, layTicks, setClock, type PhotonClock } from './photons'
 import { createPhotonSettings, type PhotonSettings } from './photon_program'
 
 // How many dashes go round the circle, and the share of each dash's place they fill
@@ -20,14 +20,22 @@ export function createFieldRingSettings (): FieldRingSettings {
   return { ...createPhotonSettings(), radius: 0 }
 }
 
-/** Every dash into the table: row i starts at its own angle and runs along the circle, a sample a tick of arc */
-export function traceFieldRing (table: Float32Array, count: number, ring: FieldRingSettings) {
+// The arc's length at each sample of the table being filled
+const ticks = new Float64Array(PHOTON_SAMPLES)
+
+/**
+ * Every dash into the table: row i starts at its own angle and runs along the circle, a sample at each run of
+ * a clock that reaches the dash's length (the run it is drawn at), which it sets in `clock`
+ */
+export function traceFieldRing (table: Float32Array, count: number, ring: FieldRingSettings, clock: PhotonClock) {
   const radius = Math.max(ring.radius, 0.01)
+  setClock(clock, 0, Math.max(ring.run, 0.01))
+  layTicks(clock, ticks)
   for (let row = 0; row < count; row++) {
     const base = row * PHOTON_COLUMNS * 2
     const start = row / count * 2 * Math.PI
     for (let s = 0; s < PHOTON_SAMPLES; s++) {
-      const angle = start + s * PHOTON_TICK / radius
+      const angle = start + ticks[s] / radius
       table[base + 2 * s] = radius * Math.cos(angle)
       table[base + 2 * s + 1] = radius * Math.sin(angle)
     }

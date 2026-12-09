@@ -16,8 +16,16 @@
 // flash's side, 0 to π, and radii evenly spaced in their logarithm, closest where the light bends. In
 // (u = ln ρ, θ) the plane's metric is ρ² (du² + dθ²), conformal, so the equation stays isotropic there,
 // T_u² + T_θ² = (ρ n)², and the march is the plain one on an even grid, second order where two known nodes
-// stand in a row (Sethian 1999). The nodes round the flash are set by the straight way, along which the index
-// is averaged. scripts/light_front_check.mjs checks the field against rays traced through the medium.
+// stand in a row (Sethian 1999). What it marches is the delay: T is the straight way from the flash in the
+// flash's own index, worked out exactly with its slopes, plus τ, and the upwind differences are τ's alone
+// (the factored eikonal, Fomel, Luo and Zhao 2009). The straight way is light's whole path in an even
+// medium, so the cone round the flash and the run across a far sheet carry no error of the grid's, which
+// on T itself grew with the run (a flash 1 556 radii out came 5 radii early beside it and a radius late past
+// the hole), and what the march gets wrong is the hole's part only: along rays of every impact parameter, on
+// their way in and out, the first light stands within 0.003 radii of the ray followed directly for a flash
+// 60 radii out or nearer and within 0.04 for one as far as Front Place sets it (scripts/laws/light_front.mjs
+// holds 0.05). The nodes round the flash are set by the straight way, along which the index is averaged.
+// scripts/light_front_check.mjs checks the field against rays traced through the medium.
 // What it hands the renderer is the delay, T less the straight distance in the medium, in throat radii: small
 // and smooth, so a half float holds it and linear filtering reads it between the nodes; the grid vertex
 // shader finds a place of the sheet in the medium (mediumRadius) and adds the straight distance back,
@@ -53,6 +61,20 @@ export const FRONT_UNREACHED = 10000
 export function frontIndex (rho: number): number {
   const q = HORIZON / rho
   return (1 + q) * (1 + q) * (1 + q) / (1 - q)
+}
+
+/**
+ * The time light takes straight along a radius of the hole's medium from `near` out to `far`, both in throat
+ * radii outside the horizon: ∫ n dρ. With q = rs / 4ρ, n = -q² + 4q + 1 + 8q² / (1 - q), so n dρ is the
+ * change of rs / 4 (q - 4 ln q + 1 / q + 8 ln(1 - q)); far from the hole that is the way plus rs ln(far / near),
+ * Shapiro's delay
+ */
+export function radialRun (near: number, far: number): number {
+  const at = (rho: number) => {
+    const q = HORIZON / rho
+    return HORIZON * (q - 4 * Math.log(q) + 1 / q + 8 * Math.log(1 - q))
+  }
+  return at(far) - at(near)
 }
 
 // The sheet's measure. The sheet stands where light that passes the hole is seen: what lies a distance r
@@ -157,6 +179,11 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
   const heap = new Int32Array(count)
   const place = new Int32Array(count)
   let heapSize = 0
+  // The straight way from the flash at each node in the flash's own index, and its slopes along u and θ:
+  // the part of T worked out exactly, so that only τ = T less it is differenced
+  const way = new Float64Array(count)
+  const wayU = new Float64Array(count)
+  const wayT = new Float64Array(count)
   // Per radius: the radius and ρ n there; per angle: its cosine and sine
   const radius = new Float64Array(radii)
   const slowness = new Float64Array(radii)
@@ -168,13 +195,6 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
     sine[j] = Math.sin(j * angleStep)
   }
   let logStep = 1
-  // One axis's contribution to an update: the neighbour's time as the derivative sees it and the step it is
-  // taken over (a second-order derivative (3T - 4T1 + T2) / 2h is a first-order one toward (4T1 - T2) / 3
-  // over 2h / 3); a time of Infinity is no known neighbour that way
-  let reachU = 0
-  let stepU = 0
-  let reachT = 0
-  let stepT = 0
 
   function rise (at: number) {
     const node = heap[at]
@@ -214,80 +234,94 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
     return top
   }
 
-  // A row of nodes along one axis from the node: the nearer and the farther, -1 where there is none or it is
-  // not known. The angles are mirrored at 0 and π, so a node past either is the one as far inside
+  // An angle's row, mirrored at 0 and π: a row past either is the one as far inside
   function mirrored (j: number): number {
     if (j < 0) return -j
     if (j > angles - 1) return 2 * (angles - 1) - j
     return j
   }
 
-  // The best known neighbour along u from node (i, j): its time as the derivative takes it, and the step
-  function alongU (i: number, j: number) {
-    reachU = Infinity
-    stepU = logStep
+  // The arrival time at node (i, j) from its known neighbours. Along each axis the upwind neighbour is the
+  // known one with the earlier arrival (between equals, the one with a second known node beyond it, which
+  // gives a second-order difference: (3τ - 4τ1 + τ2) / 2h is a first-order one toward (4τ1 - τ2) / 3 over
+  // 2h / 3). With T = way + τ and τ differenced toward that neighbour on each axis, T_u = p - s (τ - a) / h and
+  // T_θ = q - s' (τ - b) / k, where p and q are the straight way's slopes and s, s' the neighbours' sides (-1
+  // below, 1 above): T_u² + T_θ² = m² with both axes when the root's slopes run away from both neighbours.
+  // Else one axis, T's slope across it nothing (T_u = -s m), as the plain march takes it, whichever gives the
+  // earlier time: light then runs along that axis, and a time so found is never earlier than light's, so a
+  // later update from both axes can only lower it. Taking the straight way's slope across instead is no such
+  // bound where light has bent from the straight way (behind the hole, beside the flash), and the march kept
+  // those early times: 0.2 to 1 radius early round a flash 10 radii out, at any grid. The angles are mirrored
+  // at 0 and π, so a node past either is the one as far inside
+  function update (i: number, j: number) {
+    const node = j * radii + i
     const row = j * radii
+    let nearU = Infinity
+    let tauU = 0
+    let stepU = logStep
+    let sideU = 0
     for (let side = -1; side <= 1; side += 2) {
       const one = i + side
       if (one < 0 || one > radii - 1 || state[row + one] !== 2) continue
       const t1 = time[row + one]
       const two = i + 2 * side
-      let value = t1
+      let tau = t1 - way[row + one]
       let step = logStep
       if (two >= 0 && two <= radii - 1 && state[row + two] === 2 && time[row + two] <= t1) {
-        value = (4 * t1 - time[row + two]) / 3
+        tau = (4 * tau - (time[row + two] - way[row + two])) / 3
         step = logStep * 2 / 3
       }
-      // The nearer arrival is the upwind one; between equals the second-order one
-      if (t1 < reachU || (t1 === reachU && step < stepU)) {
-        reachU = value
+      if (t1 < nearU || (t1 === nearU && step < stepU)) {
+        nearU = t1
+        tauU = tau
         stepU = step
+        sideU = side
       }
     }
-  }
-
-  function alongT (i: number, j: number) {
-    reachT = Infinity
-    stepT = angleStep
+    let nearT = Infinity
+    let tauT = 0
+    let stepT = angleStep
+    let sideT = 0
     for (let side = -1; side <= 1; side += 2) {
       const one = mirrored(j + side) * radii + i
       if (state[one] !== 2) continue
       const t1 = time[one]
       const two = mirrored(j + 2 * side) * radii + i
-      let value = t1
+      let tau = t1 - way[one]
       let step = angleStep
       if (state[two] === 2 && time[two] <= t1) {
-        value = (4 * t1 - time[two]) / 3
+        tau = (4 * tau - (time[two] - way[two])) / 3
         step = angleStep * 2 / 3
       }
-      if (t1 < reachT || (t1 === reachT && step < stepT)) {
-        reachT = value
+      if (t1 < nearT || (t1 === nearT && step < stepT)) {
+        nearT = t1
+        tauT = tau
         stepT = step
+        sideT = side
       }
     }
-  }
-
-  // The arrival time at node (i, j) from its known neighbours: ((T - a) / h)² + ((T - b) / k)² = m² with
-  // both axes when the root comes after both, else the one axis that gives the earlier time
-  function update (i: number, j: number) {
-    const node = j * radii + i
     const m = slowness[i]
-    alongU(i, j)
-    alongT(i, j)
+    const p = wayU[node]
+    const q = wayT[node]
     let arrival = Infinity
-    if (reachU < Infinity && reachT < Infinity) {
-      const wu = 1 / (stepU * stepU)
-      const wt = 1 / (stepT * stepT)
-      const a = wu + wt
-      const b = reachU * wu + reachT * wt
-      const c = reachU * reachU * wu + reachT * reachT * wt - m * m
+    if (nearU < Infinity && nearT < Infinity) {
+      const au = -sideU / stepU
+      const at = -sideT / stepT
+      const pu = p - au * tauU
+      const pt = q - at * tauT
+      const a = au * au + at * at
+      const b = au * pu + at * pt
+      const c = pu * pu + pt * pt - m * m
       const square = b * b - a * c
       if (square >= 0) {
-        const both = (b + Math.sqrt(square)) / a
-        if (both >= reachU && both >= reachT) arrival = both
+        const tau = (-b + Math.sqrt(square)) / a
+        if ((pu + au * tau) * sideU <= 0 && (pt + at * tau) * sideT <= 0) arrival = way[node] + tau
       }
     }
-    if (arrival === Infinity) arrival = Math.min(reachU + m * stepU, reachT + m * stepT)
+    if (arrival === Infinity) {
+      if (nearU < Infinity) arrival = way[node] + tauU + stepU * (m + sideU * p)
+      if (nearT < Infinity) arrival = Math.min(arrival, way[node] + tauT + stepT * (m + sideT * q))
+    }
     if (!(arrival < time[node])) return
     time[node] = arrival
     if (state[node] === 0) {
@@ -338,6 +372,11 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
           const node = j * radii + i
           const rho = radius[i]
           const straight = Math.sqrt(Math.max(rho * rho + flash * flash - 2 * rho * flash * cosine[j], 0))
+          // The straight way in the flash's index and its slopes: ρ ∂/∂ρ and ∂/∂θ of it
+          const along = straight > 0 ? flashIndex * rho / straight : 0
+          way[node] = flashIndex * straight
+          wayU[node] = along * (rho - flash * cosine[j])
+          wayT[node] = along * flash * sine[j]
           place[node] = -1
           if (straight <= near) {
             const middle = Math.hypot(0.5 * (rho * cosine[j] + flash), 0.5 * rho * sine[j])

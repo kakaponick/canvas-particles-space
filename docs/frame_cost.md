@@ -1002,3 +1002,24 @@ master's text (`904c171`'s, which `step_hash.mjs` finds the same on `9b5e89d`, t
 node scripts/step_pair.mjs same <master's text> --set '{}' --set '<films/_lab_kerr_jets_b.json's settings, numParticles 24000>' --steps 300
 node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
 ```
+
+## The photons' table on a clock (2026-12-09)
+
+The photon program reads a photon by its table's clock (`tickAt` in `photon_program.ts`: an arcsine of the
+hyperbola for the sample, a sine of it for each of the two samples' runs) where it read the run's index
+straight, so every read of a trail's 32 pieces takes three of them more. The card was the integrated one (AMD
+Radeon, ANGLE on D3D11), whose clock answers no query, so the photons' pass alone was timed by reading back,
+eight draws after one, at 1920×1080 with 4 096 photons on a trail of 6 radii, the flash at (-10, 1.5) and
+run 20. Microseconds a frame, the builds in turn:
+
+| The builds | The photons (quads) |
+|---|---|
+| `904c171`, before | 372.0, 333.2 (131 072) |
+| this commit | 359.3, 362.7 (131 072) |
+
+- **The clock costs nothing the card tells**: the two builds' runs lie within one build's own spread of
+  39 µs.
+
+```
+node scripts/bench.mjs passes <904c171> <this> <904c171> <this> --readback 8 --readback-passes photons --set '{"gridFrontPhotons":2,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":20,"gridPhotonCount":4096,"gridPhotonTrail":6}'
+```

@@ -16,7 +16,7 @@ export type CaptionFrame = Pick<CompositeSettings, 'letterbox' | 'cameraZoom' | 
   'companionRadius' | 'companionX' | 'companionY' | 'shakeX' | 'shakeY' | 'zoomX' | 'zoomY' | 'shadowShape' | 'spinAxis'>
 import { captionLetters, writeNumber, type CaptionRun } from './caption_text'
 import { sheetAroundPoint, sheetPoint, sheetSpacePoint, type GridSettings } from './space_grid'
-import { MARK_ROW_LIGHT, MARK_ROW_STRAIGHT, markPoint, type SheetMarks } from './sheet_marks'
+import { MARK_POINTS, MARK_ROW_LIGHT, MARK_ROW_STRAIGHT, lightPoint, markPoint, type SheetMarks } from './sheet_marks'
 import { PLATFORMS, zonesOnFrame, type PlatformName, type PlatformZone } from './platform_zones'
 
 // The frame of a picture with no black hole: a caption that points aims at a round spot of `radius` pixels
@@ -320,7 +320,10 @@ function markOrSheetPoint (anchor: 'sheet' | 'light' | 'straight' | 'axis', x: n
   }
   if (anchor === 'light' && !marks.lit) return null
   if (anchor === 'straight' && !(marks.straightTime > 0)) return null
-  markPoint(marks.table, anchor === 'light' ? MARK_ROW_LIGHT : MARK_ROW_STRAIGHT, x, along)
+  // A share of the lensed path is one of the light's time, whose points crowd where it bends (lightPoint); the
+  // straight path's are even
+  if (anchor === 'light') markPoint(marks.table, MARK_ROW_LIGHT, lightPoint(marks, x) / (MARK_POINTS - 1), along)
+  else markPoint(marks.table, MARK_ROW_STRAIGHT, x, along)
   // The marks' plane runs along its second direction, a sheet place's y against it
   return sheetPoint(sheet, along[0], -along[1])
 }

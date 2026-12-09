@@ -9,8 +9,11 @@
 // numbers for any flash and ray.
 import { mediumLeg, mediumTurn } from './direct.mjs'
 
-export default function lightFront ({ law, waiting }, m) {
-  const { createFrontField, frontIndex, FRONT_RS } = m.light_front
+export default function lightFront ({ law }, m) {
+  const { createFrontField, frontIndex, mediumRadius, FRONT_RS } = m.light_front
+  const { SIMULATION_SETTING_SPECS: specs } = m.simulation_specs
+  // The farthest Front Place sets the flash from the hole, in the medium: x and y at their ends
+  const corner = mediumRadius(Math.hypot(specs.gridFrontX.max, specs.gridFrontY.max))
   // The photon sphere's radius in the medium's own measure: no ray turns inside it
   const SPHERE = FRONT_RS * (2 + Math.sqrt(3)) / 4
 
@@ -23,7 +26,7 @@ export default function lightFront ({ law, waiting }, m) {
     const angle = from.sweep + to.sweep
     const x = out * Math.cos(angle)
     const y = out * Math.sin(angle)
-    return { x, y, time: from.time + to.time, straight: Math.hypot(x - flash, y) }
+    return { x, y, angle, time: from.time + to.time, straight: Math.hypot(x - flash, y) }
   }
   const shapiro = (flash, out, straight) => FRONT_RS * Math.log((flash + out + straight) / (flash + out - straight))
 
@@ -49,16 +52,48 @@ export default function lightFront ({ law, waiting }, m) {
     return { ray, held: field.arrival(ray.x, ray.y) - ray.straight, traced: ray.time - ray.straight }
   }
 
-  law('Light Front\'s first light reaches a place past the hole as late as the ray through the medium does, where the ray passes near the hole', t => {
-    // A flash 10 radii from the hole, as the lag is shown: rays that pass 1.5 and 3 radii from the hole, each
-    // read short of the line through the hole, past which the ray from the other side is the first
-    for (const [impact, out] of [[1.5, 1.2], [1.5, 1.9], [3, 3.3], [3, 10], [3, 20]]) {
-      const { held, traced: delay } = delays(10, 60, impact, out)
-      t.within(`the field's delay ${out} radii past the hole on the ray ${impact} radii from it, against the ray's`, held, delay, 0.02)
+  law('Light Front\'s first light reaches a place past the hole as late as the ray through the medium does, where the ray passes near the hole, from a flash near it or as far as Front Place sets it', t => {
+    // A flash 10 radii from the hole, as the lag is shown, and 100, 1 000 and the corner of Front Place's reach
+    // away: rays that pass 1.5 and 3 radii from the hole, each read short of the line through the hole, past
+    // which the ray from the other side is the first (the farther the flash, the nearer the hole a ray
+    // crosses that line: from 1 556 radii out the ray 3 radii off crosses it 12 radii behind the hole)
+    for (const flash of [10, 100, 1000, corner]) {
+      for (const [impact, out] of [[1.5, 1.2], [1.5, 1.9], [3, 3.3], [3, 10], [3, 20]]) {
+        const { ray, held, traced: delay } = delays(flash, 60, impact, out)
+        if (ray.angle >= Math.PI) continue
+        t.within(`from a flash ${flash.toFixed(0)} radii out, the field's delay ${out} radii past the hole on the ray ${impact} radii from it, against the ray's`, held, delay, 0.02)
+      }
     }
   })
 
-  waiting('B8', 'Light Front\'s first light is as late as Shapiro\'s delay where the ray passes far from the hole', t => {
+  law('Light Front\'s first light is the ray\'s on its way in and out, from a flash as far as Front Place sets it: the march differences only the delay over the straight way', t => {
+    // Within 0.05 radii (light_front.ts), along rays of every impact parameter from 1.1 radii to the flash's own
+    // distance, read on the way from the flash to the hole and out past it, short of the line through the hole
+    for (const flash of [100, 1000, corner]) {
+      field.solve(flash, 60, 0)
+      let worst = 0
+      let where = ''
+      for (let impact = 1.1; impact < flash * 0.95; impact *= 2.2) {
+        const turn = mediumTurn(frontIndex, impact, SPHERE)
+        const inward = mediumLeg(frontIndex, impact, turn, flash, 3000)
+        const places = [0.1, 0.5, 0.9].map(share => [turn + (flash - turn) * share, -1]).concat([1.5, 4, 12].map(k => [turn * k, 1]))
+        for (const [radius, way] of places) {
+          if (radius > flash * 1.2) continue
+          const leg = mediumLeg(frontIndex, impact, turn, radius, 3000)
+          const angle = inward.sweep + way * leg.sweep
+          if (angle > Math.PI) continue
+          const gap = Math.abs(field.arrival(radius * Math.cos(angle), radius * Math.sin(angle)) - (inward.time + way * leg.time))
+          if (gap > worst) {
+            worst = gap
+            where = `the ray ${impact.toFixed(1)} radii from the hole, ${radius.toFixed(0)} out on its way ${way < 0 ? 'in' : 'out'}`
+          }
+        }
+      }
+      t.below(`from a flash ${flash.toFixed(0)} radii out, the farthest the field's arrival stands from the ray's, radii (${where})`, worst, 0.05)
+    }
+  })
+
+  law('Light Front\'s first light is as late as Shapiro\'s delay where the ray passes far from the hole', t => {
     // A flash 30 radii from the hole and a ray 20 radii from it
     for (const out of [30, 60]) {
       const { ray, held } = delays(30, 60, 20, out)

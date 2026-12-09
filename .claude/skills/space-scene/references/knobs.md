@@ -1420,7 +1420,7 @@ straight-on (section 11).
   for its strength): the hole is a medium for light, n = (1 + rs/4ρ)³ / (1 − rs/4ρ) in isotropic
   coordinates, its rs fixed by the shadow (the throat, `gridWellWidth` times the shadow, is the critical
   impact parameter, 3√3/2 rs), and the arrival time is the eikonal |∇T| = n, solved on the main thread by
-  fast marching round the main hole (`src/lib/light_front.ts`, about 5 ms) whenever the flash's distance
+  fast marching round the main hole (`src/lib/light_front.ts`, about 6 ms) whenever the flash's distance
   from the hole changes. The sheet shows a place of that medium where it shows matter as far from the
   hole (n times farther out, where light whose nearest approach is that place is seen), so the photon
   sphere is the throat's rim for light and for matter, the band stops at the rim, and it never leads
@@ -1471,7 +1471,7 @@ straight-on (section 11).
   a little; `gridFrontFieldEven` 1 spreads it evenly over the zone, light slowing as soon as it enters,
   and the front inside then follows just within the dashed edge while the front outside runs on, the
   drawings' key frame (strength about 12, zone 3.5, flash 8 radii off).
-  `gridFrontPulses` (1 to 4 401) sends that many flashes from the same place, `gridFrontPulseGap` radii of run
+  `gridFrontPulses` (1 to 10 401) sends that many flashes from the same place, `gridFrontPulseGap` radii of run
   apart, the first leading: a train of fronts like waves, each bending round the hole and kinking behind
   it, so the delay is shown again on every front. The most legible: the flash far off (`gridFrontX` -40,
   `gridFrontRun` 26 to 60), so the fronts come in as straight walls; 5 pulses 3 apart, `gridFront` 5 with
@@ -1605,7 +1605,8 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
 - A film's words stand at them: { light: share } along the bent path (0 the source, 1 the observer, in
   the light's time), { straight: share } along its twin, { axis: radii } along the axis from the centre.
 - What it costs: the path is traced again only when the source, the observer, the side, the field or the
-  star change, about 3 ms; a track that moves the source traces every frame it moves.
+  star change, about 3 ms (6 from ends a thousand radii out); a track that moves the source traces every
+  frame it moves.
 
 ### Particles on the sheet: matter that lives in the equator
 

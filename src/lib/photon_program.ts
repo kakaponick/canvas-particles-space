@@ -15,7 +15,7 @@ import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from 
 import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { TEXTURE_UNITS } from './texture_units'
-import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_SAMPLES, PHOTON_TICK, tracePhotons } from './photons'
+import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_CORE_AFTER, PHOTON_CORE_BEFORE, PHOTON_SAMPLES, PHOTON_TICK, createPhotonClock, tickTime, tracePhotons, type PhotonClock } from './photons'
 import { MEASURE_GLSL, mediumRadius } from './light_front'
 import { createSceneColor, type SceneColor } from './scene_color'
 
@@ -40,7 +40,10 @@ export const PHOTON_ROWS = {
   hole: ['front', 'even', '', ''],
   // The throat's radius in the plane's units, how far the flash stands on the sheet from where it was
   // traced, in throat radii
-  place: ['throat', 'shift.x', 'shift.y', '']
+  place: ['throat', 'shift.x', 'shift.y', ''],
+  // The table's clock (photons.ts, PhotonClock): the run its core is centred at, the sample it stands at,
+  // the ticks' spread past it, and the run at its last sample
+  ticks: ['core', 'first', 'spread', 'last']
 } as const satisfies UniformRows
 
 // Those its fragment shader reads: the photons' colour, the frame's height, and the main hole's shadow with
@@ -51,13 +54,46 @@ export const PHOTON_LIGHT_ROWS = {
   shadow: OVER_FRAME_ROWS.shadow
 } as const satisfies UniformRows
 
-const photonVertexShaderSource = MODERN_VERTEX + `
+// The table's clock, the text of tickAt and tickTime in photons.ts: the sample a run stands at and the run at
+// a sample, PHOTON_TICK apart round the core and spreading past it. A mirror of pnpm test holds the two texts
+// together (photonTick in scripts/mirrors/rows.mjs)
+const PHOTON_CLOCK_GLSL = `
+  const float TICK = ${PHOTON_TICK};
+  const float CORE_BEFORE = ${PHOTON_CORE_BEFORE.toFixed(1)};
+  const float CORE_AFTER = ${PHOTON_CORE_AFTER.toFixed(1)};
+
+  // The samples a run v from the core's centre stands from it, on a side whose core reaches "edge" radii of run
+  float ticksFrom (float v, float edge) {
+    return v <= edge ? v / TICK : edge / TICK + asinh(u_ticks_spread * (v - edge) / TICK) / u_ticks_spread;
+  }
+
+  // ticksFrom the other way: the run from the core's centre k samples from it
+  float runFrom (float k, float edge) {
+    float inCore = edge / TICK;
+    return k <= inCore ? k * TICK : edge + TICK * sinh(u_ticks_spread * (k - inCore)) / u_ticks_spread;
+  }
+
+  // The sample, fractional, that run t stands at in the table
+  float tickAt (float t) {
+    float u = t - u_ticks_core;
+    return u < 0.0 ? u_ticks_first - ticksFrom(-u, CORE_BEFORE) : u_ticks_first + ticksFrom(u, CORE_AFTER);
+  }
+
+  // The run at sample k of the table
+  float tickTime (float k) {
+    float off = k - u_ticks_first;
+    return off < 0.0 ? u_ticks_core - runFrom(-off, CORE_BEFORE) : u_ticks_core + runFrom(off, CORE_AFTER);
+  }
+`
+
+export const photonVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
-  uniform highp sampler2D u_table; // each photon's places every tick (x, y, throat radii), its velocity past the table, the time it was taken (-1 = never) and whether its places are the medium's (1) or the sheet's plane's (0)
+  uniform highp sampler2D u_table; // each photon's places at the runs of its clock (x, y, throat radii), its velocity past the table, the time it was taken (-1 = never) and whether its places are the medium's (1) or the sheet's plane's (0)
 ${declareRows(PHOTON_ROWS)}
 ${SHEET_GLSL}
 ${MEASURE_GLSL}
+${PHOTON_CLOCK_GLSL}
   out vec2 v_ends;            // distance along the piece from its start and from its end
   out float v_across;         // signed distance from its axis
   out float v_halfWidth;
@@ -67,20 +103,22 @@ ${MEASURE_GLSL}
   const int PIECES = ${PHOTON_PIECES};
   const float PIECES_F = ${PHOTON_PIECES}.0;
   const int SAMPLES = ${PHOTON_SAMPLES};
-  const float TICK = ${PHOTON_TICK};
 
   // Where photon "row" is at coordinate time t, in throat radii from the hole: between the table's two samples
-  // round it, or past the table flying on straight at its last velocity
+  // round it, weighed by the run (the sample's index is no even measure of it where the ticks grow), or past
+  // the table flying on straight at its last velocity
   vec2 photonAt (int row, float t) {
-    float tick = t / TICK;
+    float tick = tickAt(t);
     if (tick >= float(SAMPLES - 1)) {
       vec2 last = texelFetch(u_table, ivec2(SAMPLES - 1, row), 0).xy;
-      return last + texelFetch(u_table, ivec2(SAMPLES, row), 0).xy * (t - float(SAMPLES - 1) * TICK);
+      return last + texelFetch(u_table, ivec2(SAMPLES, row), 0).xy * (t - u_ticks_last);
     }
-    int i = int(floor(tick));
-    vec2 a = texelFetch(u_table, ivec2(i, row), 0).xy;
-    vec2 b = texelFetch(u_table, ivec2(i + 1, row), 0).xy;
-    return mix(a, b, tick - float(i));
+    // At run 0 a card's floats may put the tick a hair below the first sample
+    float i = max(floor(tick), 0.0);
+    float from = tickTime(i);
+    vec2 a = texelFetch(u_table, ivec2(int(i), row), 0).xy;
+    vec2 b = texelFetch(u_table, ivec2(int(i) + 1, row), 0).xy;
+    return mix(a, b, (t - from) / (tickTime(i + 1.0) - from));
   }
 
   // A traced place, in throat radii from the hole, in the sheet camera's space. A place of the medium
@@ -223,10 +261,10 @@ export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
 
 // The flash's photons fill the table by tracing them from the flash's place: the place of the medium the
 // sheet shows there. A flash at the throat or within it stands at the well's bottom, which takes its light
-function traceFlash (table: Float32Array, count: number, photons: PhotonSettings) {
+function traceFlash (table: Float32Array, count: number, photons: PhotonSettings, clock: PhotonClock) {
   const seen = Math.hypot(photons.traceX, photons.traceY)
   const share = seen > 0 ? mediumRadius(seen) / seen : 0
-  tracePhotons(table, count, photons.traceX * share, photons.traceY * share)
+  tracePhotons(table, count, photons.traceX * share, photons.traceY * share, clock)
 }
 
 // Hands the photons' program to the driver ahead of the first drawer, which takes it (createPhotonDrawer)
@@ -236,11 +274,12 @@ export function startPhotonProgram (gl: WebGL2RenderingContext) {
 
 /**
  * The photon program and its table; null when it does not build. Made inside createParticleRenderer. `fill`
- * fills the table for the settings it is drawn with: the flash's photons by default, Sheet Beams' walk along the
- * surface for the beams, the field's dashes for its circle; `even` draws each trail at one brightness (dashes)
+ * fills the table for the settings it is drawn with, on the clock it sets: the flash's photons by default,
+ * Sheet Beams' walk along the surface for the beams, the field's dashes for its circle; `even` draws each
+ * trail at one brightness (dashes)
  */
 export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (gl: WebGL2RenderingContext,
-  fill: (table: Float32Array, count: number, settings: S) => void = traceFlash, even = false,
+  fill: (table: Float32Array, count: number, settings: S, clock: PhotonClock) => void = traceFlash, even = false,
   // The program, if startPhotonProgram already handed it to the driver
   started: ProgramBuild | null = null): PhotonDrawer<S> | null {
   const program = started ? finishProgram(gl, started) : createProgram(gl, photonVertexShaderSource, photonFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
@@ -273,6 +312,9 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   let tracedY = NaN
   let tracedCount = 0
   let tracedVersion = NaN
+  // The table's clock, and the run at its last sample
+  const clock = createPhotonClock()
+  let lastRun = 0
 
   function draw (photons: S, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
     width: number, height: number, pixelRatio: number, shadow: readonly [number, number, number, number], front: number) {
@@ -287,7 +329,8 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     gl.activeTexture(gl.TEXTURE0)
     if (x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion) {
       if (table.length < count * PHOTON_COLUMNS * 2) table = new Float32Array(count * PHOTON_COLUMNS * 2)
-      fill(table, count, photons)
+      fill(table, count, photons, clock)
+      lastRun = tickTime(PHOTON_SAMPLES - 1, clock)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
       if (count !== rows) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, PHOTON_COLUMNS, count, 0, gl.RG, gl.FLOAT, table, 0)
@@ -311,6 +354,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     put4(gl, u.hole, 'front', front, 'even', even ? 1 : 0, '', 0, '', 0)
     put4(gl, u.run, 'length', photons.run, 'trail', Math.max(photons.trail, 0), 'fade', photons.fade, 'width', Math.max(photons.width, 0))
     put4(gl, u.place, 'throat', grid.throat, 'shift.x', photons.x - x, 'shift.y', photons.y - y, '', 0)
+    put4(gl, u.ticks, 'core', clock.core, 'first', clock.first, 'spread', clock.spread, 'last', lastRun)
     const light = photons.brightness
     put4(gl, u.color, 'light.r', photons.color.r * light, 'light.g', photons.color.g * light, 'light.b', photons.color.b * light, '', 0)
     // Brighter of the stroke and the frame, so the pieces of a trail and crossing trails do not add up

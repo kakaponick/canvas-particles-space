@@ -9,7 +9,7 @@ import { GRID_LINES_PER_SIDE } from './space_grid'
 import { LATTICE_LINES_PER_SIDE } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_KEYS, FLOW_METRES_OFF, METRES_HIGHEST, METRES_LOWEST, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
 import { LONGEST_TRACE, MAX_ORBITERS } from './orbiters'
-import { MAX_PHOTONS } from './photons'
+import { LONGEST_RUN, MAX_PHOTONS } from './photons'
 import { FIELD_KINDS } from './sheet_marks'
 import { JET_KINDS, JET_LENGTH_MOST } from './jet_table'
 import { TITLE_ENTRANCES, TITLE_EXITS, TITLE_FONT_NAMES, TITLE_TEXT_MAX_LENGTH } from './title_life'
@@ -1407,15 +1407,17 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none: nothing solved or drawn; 8, where the picture stops: 16 moves the frame 22% as much as the
     // default to 8 does
     gridFront: curved(spoken(spec('Light Front', 0, 8, 0.05, times(2), 'Flash over the sheet\'s lines; 0 = none', { gate: ['gridSheet'] }), 'Sheet Light Front'), 2),
-    // Ends: ±60, memory: the photons' table holds 64 radii of run (PHOTON_SAMPLES × PHOTON_TICK), and from a
-    // flash farther out they pass the hole past the table's end, flying on unbent
-    gridFrontX: spoken(spec('Front Place X', -60, 60, 0.1, radii(1), 'Where the flash is, right of the well', { gate: ['gridFront|gridFrontPhotons'] }), 'Sheet Front Place X'),
-    // Ends: ±60, memory: as Front Place X's, the photons' table holds 64 radii of run
-    gridFrontY: spoken(spec('Front Place Y', -60, 60, 0.1, radii(1), 'Where the flash is, away from the camera', { gate: ['gridFront|gridFrontPhotons'] }), 'Sheet Front Place Y'),
-    // Ends: 0, its own range: the flash has not gone off; 1 100, the frame's reach: from a flash at the end of
-    // its place (60 radii out) the light has crossed the far corner of every frame round the smallest hole
-    // (1 020 radii)
-    gridFrontRun: curved(spoken(spec('Front Run', 0, 1100, 0.05, radii(2), 'How far the flash has run, in radii', { gate: ['gridFront|gridFrontPhotons'] }), 'Sheet Front Run'), 3),
+    // Ends: ±1 100, the frame's reach: a flash past 1 020 radii goes off outside every frame round the smallest
+    // hole. Its light bends by nature's law all the way: the photons' table holds Front Run from any flash
+    // here (LONGEST_RUN), and Light Front's field is solved for it (light_front.ts)
+    gridFrontX: spoken(spec('Front Place X', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Where the flash is, right of the well', { gate: ['gridFront|gridFrontPhotons'] }), 'Sheet Front Place X'),
+    // Ends: ±1 100, the frame's reach: as Front Place X's
+    gridFrontY: spoken(spec('Front Place Y', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Where the flash is, away from the camera', { gate: ['gridFront|gridFrontPhotons'] }), 'Sheet Front Place Y'),
+    // Ends: 0, its own range: the flash has not gone off; 2 600, the frame's reach: from a flash at the corner
+    // of its place (1 100 radii along each way, 1 556 out) the light has crossed the far corner of every frame
+    // round the smallest hole (1 020 radii past the hole), with its delay; the photons' table holds it
+    // (LONGEST_RUN, photons.ts)
+    gridFrontRun: curved(spoken(spec('Front Run', 0, LONGEST_RUN, 0.05, radii(2), 'How far the flash has run, in radii', { gate: ['gridFront|gridFrontPhotons'] }), 'Sheet Front Run'), 3),
     // Ends: 0.25, precision: the band is read at the ends of a line's pieces (192 a line), a quarter radius
     // apart where it passes the hole at the default Span, and a narrower band falls between them; 2 200, the
     // frame's reach: a band longer than any frame is across, corner to corner (2 040 radii round the smallest
@@ -1427,18 +1429,19 @@ export const SIMULATION_SETTING_SPECS = {
     gridFrontPhotons: curved(spoken(spec('Photons', 0, 8, 0.05, times(2), 'Light of the flash as photons; 0 = none'), 'Sheet Light Front Photons'), 2),
     // Ends: 0, none: nothing laid or drawn; 8, open: the stills of its scene did not show it
     gridBeams: curved(spoken(spec('Sheet Beams', 0, 8, 0.05, times(2), 'Two beams along the dented sheet; 0 = none'), 'Sheet Beams'), 2),
-    // Ends: ±60, memory: the beams' table holds 64 radii of run, and beams set off farther out pass the hole
-    // past its end, unbent
-    gridBeamX: spoken(spec('Beam Start', -60, 60, 0.1, radii(1), 'Where both beams start, right of the well', { gate: ['gridBeams'] }), 'Sheet Beam Start'),
+    // Ends: ±1 100, the frame's reach: beams set off past 1 020 radii start outside every frame round the
+    // smallest hole; the beams' table holds Beam Run from any start here (LONGEST_RUN, photons.ts)
+    gridBeamX: spoken(spec('Beam Start', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Where both beams start, right of the well', { gate: ['gridBeams'] }), 'Sheet Beam Start'),
     // Ends: 0, its own range: along the line through the well's middle, into the throat; 1 100, the frame's
     // reach: a lane past 1 020 radii runs outside every frame round the smallest hole
     gridBeamNear: curved(spoken(spec('Beam Near', 0, 1100, 0.05, radii(2), 'How close the near beam passes the well', { gate: ['gridBeams'] }), 'Sheet Beam Near'), 4),
     // Ends: 0, its own range: along the line through the well's middle, into the throat; 1 100, the frame's
     // reach: a lane past 1 020 radii runs outside every frame round the smallest hole
     gridBeamFar: curved(spoken(spec('Beam Far', 0, 1100, 0.1, radii(1), 'How far the far beam passes the well', { gate: ['gridBeams'] }), 'Sheet Beam Far'), 3),
-    // Ends: 0, its own range: not yet set off; 1 100, the frame's reach: from a start at the end of its place
-    // (60 radii out) the beams have crossed the far corner of every frame round the smallest hole (1 020 radii)
-    gridBeamRun: curved(spoken(spec('Beam Run', 0, 1100, 0.05, radii(2), 'How far both beams have run, in radii', { gate: ['gridBeams'] }), 'Sheet Beam Run'), 3),
+    // Ends: 0, its own range: not yet set off; 2 200, the frame's reach: from a start at the end of its place
+    // (1 100 radii out) the beams have crossed the far corner of every frame round the smallest hole (1 020
+    // radii past the hole), with what the well adds to the near one's way
+    gridBeamRun: curved(spoken(spec('Beam Run', 0, 2200, 0.05, radii(2), 'How far both beams have run, in radii', { gate: ['gridBeams'] }), 'Sheet Beam Run'), 3),
     // Ends: 0, none: the beam alone; 32, precision: the trail is drawn in 32 straight pieces (PHOTON_PIECES), a
     // radius each at most here, short beside the few radii the near beam's dip spans
     gridBeamTrail: curved(spoken(spec('Beam Trail', 0, 32, 0.05, radii(2), 'Trail behind each beam, in radii', { gate: ['gridBeams'] }), 'Sheet Beam Trail'), 2),
@@ -1446,10 +1449,10 @@ export const SIMULATION_SETTING_SPECS = {
     // 12, open: frame time sets it, the card stamping a quad this wide for every particle or piece of a line,
     // which a still cannot read and `bench.mjs passes` is to measure
     gridBeamWidth: curved(spoken(spec('Beam Width', 0.25, 12, 0.05, px(2), 'Width of a beam\'s stroke', { gate: ['gridBeams'] }), 'Sheet Beam Width'), 2),
-    // Ends: 0, its own range: gone the moment the throat takes it; 1 100, the frame's reach: past the longest
-    // run (Beam Run's 1 100) a beam never fades out
-    gridBeamFade: curved(spoken(spec('Beam Fade', 0, 1100, 0.05, radii(2), 'Run a beam at the throat fades over', { gate: ['gridBeams'] }), 'Sheet Beam Fade'), 4),
-    // Ends: 64, a step of the count (Photons 0 is none); 4 096, memory and frame time: the table is 4 MB at the
+    // Ends: 0, its own range: gone the moment the throat takes it; 2 200, the frame's reach: past the longest
+    // run (Beam Run's 2 200) a beam never fades out
+    gridBeamFade: curved(spoken(spec('Beam Fade', 0, 2200, 0.05, radii(2), 'Run a beam at the throat fades over', { gate: ['gridBeams'] }), 'Sheet Beam Fade'), 4),
+    // Ends: 64, a step of the count (Photons 0 is none); 4 096, memory and frame time: the table is 8.5 MB at the
     // most photons, traced on the main thread at about 0.05 ms a photon, 0.2 s a trace
     gridPhotonCount: curved(spoken(spec('Photon Count', 64, MAX_PHOTONS, 64, count, 'How many photons the flash sends', { gate: ['gridFrontPhotons'] }), 'Sheet Photon Count'), 2),
     // Ends: 0, none: the photon alone; 32, precision: the trail is drawn in 32 straight pieces (PHOTON_PIECES),
@@ -1459,14 +1462,14 @@ export const SIMULATION_SETTING_SPECS = {
     // 8, open: frame time sets it, the card stamping a quad this wide for every particle or piece of a line,
     // which a still cannot read and `bench.mjs passes` is to measure
     gridPhotonWidth: curved(spoken(spec('Photon Width', 0.25, 8, 0.05, px(2), 'Width of a photon\'s stroke', { gate: ['gridFrontPhotons'] }), 'Sheet Photon Width'), 2),
-    // Ends: 0, its own range: gone the moment the hole takes it; 1 100, the frame's reach: past the longest run
-    // (Front Run's 1 100) a taken photon never fades out
-    gridPhotonFade: curved(spoken(spec('Photon Fade', 0, 1100, 0.05, radii(2), 'Run a fallen photon fades over', { gate: ['gridFrontPhotons'] }), 'Sheet Photon Fade'), 4),
+    // Ends: 0, its own range: gone the moment the hole takes it; 2 600, the frame's reach: past the longest run
+    // (Front Run's 2 600) a taken photon never fades out
+    gridPhotonFade: curved(spoken(spec('Photon Fade', 0, LONGEST_RUN, 0.05, radii(2), 'Run a fallen photon fades over', { gate: ['gridFrontPhotons'] }), 'Sheet Photon Fade'), 4),
     gridFrontGhost: spoken(spec('Front Ghost', 0, 1, 0.01, share(0), 'Ring where the light would be with no hole', { gate: ['gridSheet', 'gridFront'] }), 'Sheet Front Ghost'),
-    // Ends: 1, its own range: the one flash; 4 401, where the picture stops: a flash goes off each Pulse Gap of
-    // run, so no more than Front Run over Pulse Gap, and the first, have gone off: 1 100 over 0.25 at their
+    // Ends: 1, its own range: the one flash; 10 401, where the picture stops: a flash goes off each Pulse Gap
+    // of run, so no more than Front Run over Pulse Gap, and the first, have gone off: 2 600 over 0.25 at their
     // ends
-    gridFrontPulses: curved(spoken(spec('Front Pulses', 1, 4401, 1, count, 'Flashes one after another; 1 = one', { gate: ['gridSheet', 'gridFront'] }), 'Sheet Front Pulses'), 4),
+    gridFrontPulses: curved(spoken(spec('Front Pulses', 1, 10401, 1, count, 'Flashes one after another; 1 = one', { gate: ['gridSheet', 'gridFront'] }), 'Sheet Front Pulses'), 4),
     // Ends: 0.25, precision: as Front Width's, the train is read at the ends of a line's pieces, a quarter
     // radius apart where it passes the hole; 2 200, the frame's reach: a gap longer than any frame is across
     // (2 040 radii round the smallest hole) leaves one front in it
@@ -1474,10 +1477,10 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 1, nature's: the hole's own field for light, which the code holds it no weaker than; 153, where the
     // picture stops: 305 moves the frame 5% as much as the default to 20 does
     gridFrontStrength: curved(spoken(spec('Front Strength', 1, 153, 0.05, times(2), 'Hole\'s pull on light, × the real one', { real: 1, gate: ['gridSheet', 'gridFront'] }), 'Sheet Front Strength'), 5),
-    // Ends: 0, its own range: no zone, the hole's field reaching everywhere; 1 030, memory: a dash of the
-    // zone's circle is a row of the photons' table, which holds one out to 1 037 radii, past every frame's
-    // corner round the smallest hole
-    gridFrontField: curved(spoken(spec('Front Field', 0, 1030, 0.1, radii(1), 'Where the field for light ends; 0 = none', { gate: ['gridFront|gridFrontFieldLine'] }), 'Sheet Front Field'), 3),
+    // Ends: 0, its own range: no zone, the hole's field reaching everywhere; 1 100, the frame's reach: a zone
+    // past 1 020 radii ends outside every frame round the smallest hole (a dash of its circle is a row of a
+    // photon table on a clock that reaches the dash, field_ring.ts)
+    gridFrontField: curved(spoken(spec('Front Field', 0, FRAME_REACH, 0.1, radii(1), 'Where the field for light ends; 0 = none', { gate: ['gridFront|gridFrontFieldLine'] }), 'Sheet Front Field'), 3),
     gridFrontFieldEven: spoken(spec('Front Field Even', 0, 1, 0.01, share(0), 'Slowing even across the field; 0 = hole\'s', { gate: ['gridSheet', 'gridFront', 'gridFrontField'] }), 'Sheet Front Field Even'),
     // Ends: 0, none; 4, where the picture stops: 8 moves the frame 14% as much as the default to 4 does (a
     // 1080p still)
@@ -1492,15 +1495,16 @@ export const SIMULATION_SETTING_SPECS = {
     // default to 8 does (a 1080p still)
     lightPath: curved(spec('Light Path', 0, 8, 0.05, times(2), 'Traced light, source to observer; 0 = none'), 2),
     lightPathRun: spec('Path Drawn', 0, 1, 0.005, share(1), 'Share of the light\'s trip drawn; 1 = all', { gate: ['lightPath'] }),
-    // Ends: ±60, precision: the path is 256 points even in light's time (MARK_POINTS), half a radius apart over
-    // the 128 radii it runs between two ends this far out, and farther ends corner its bend round the hole
-    lightPathSourceX: spoken(spec('Source X', -60, 60, 0.01, radii(2), 'Light\'s source, right of the well', { gate: ['lightPath|lightPathStraight'] }), 'Light Path Source X'),
-    // Ends: ±60, precision: as Source X's, the path's 256 points
-    lightPathSourceY: spoken(spec('Source Y', -60, 60, 0.01, radii(2), 'Light\'s source, away from the camera', { gate: ['lightPath|lightPathStraight'] }), 'Light Path Source Y'),
-    // Ends: ±60, precision: as Source X's, the path's 256 points
-    lightPathObserverX: spoken(spec('Observer X', -60, 60, 0.01, radii(2), 'Where the light ends, right of the well', { gate: ['lightPath|lightPathStraight'] }), 'Light Path Observer X'),
-    // Ends: ±60, precision: as Source X's, the path's 256 points
-    lightPathObserverY: spoken(spec('Observer Y', -60, 60, 0.01, radii(2), 'Where it ends, away from the camera', { gate: ['lightPath|lightPathStraight'] }), 'Light Path Observer Y'),
+    // Ends: ±1 100, the frame's reach: a source past 1 020 radii stands outside every frame round the smallest
+    // hole. The path's 256 points crowd where the light passes the hole, however far apart its ends (MARK_POINTS,
+    // traceLightPath), so its bend is drawn as finely from here as from near
+    lightPathSourceX: spoken(spec('Source X', -FRAME_REACH, FRAME_REACH, 0.01, radii(2), 'Light\'s source, right of the well', { gate: ['lightPath|lightPathStraight'] }), 'Light Path Source X'),
+    // Ends: ±1 100, the frame's reach: as Source X's
+    lightPathSourceY: spoken(spec('Source Y', -FRAME_REACH, FRAME_REACH, 0.01, radii(2), 'Light\'s source, away from the camera', { gate: ['lightPath|lightPathStraight'] }), 'Light Path Source Y'),
+    // Ends: ±1 100, the frame's reach: as Source X's, for where the light ends
+    lightPathObserverX: spoken(spec('Observer X', -FRAME_REACH, FRAME_REACH, 0.01, radii(2), 'Where the light ends, right of the well', { gate: ['lightPath|lightPathStraight'] }), 'Light Path Observer X'),
+    // Ends: ±1 100, the frame's reach: as Observer X's
+    lightPathObserverY: spoken(spec('Observer Y', -FRAME_REACH, FRAME_REACH, 0.01, radii(2), 'Where it ends, away from the camera', { gate: ['lightPath|lightPathStraight'] }), 'Light Path Observer Y'),
     // Ends: 0, none; 8, where the picture stops: 16 moves the frame 9% as much as the default to 8 does (a
     // 1080p still)
     lightPathStraight: curved(spec('Straight Path', 0, 8, 0.05, times(2), 'Its way with no body; 0 = none'), 2),

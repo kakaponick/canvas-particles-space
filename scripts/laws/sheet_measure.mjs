@@ -6,16 +6,20 @@
 // light runs in it far from the hole.
 //
 // The photons (photons.ts) and the light's path (sheet_marks.ts) are held against the ray followed directly
-// through the medium (mediumLeg in direct.mjs), whose impact parameter is its nearest approach to the hole
-// on the sheet. Light Front's field is read as the grid's shader reads it, at the place of the medium a
-// place of the sheet stands for; the shader's own lines run on the card and are not held here.
-import { mediumLeg, mediumTurn } from './direct.mjs'
+// through the medium (mediumLeg and mediumAt in direct.mjs), whose impact parameter is its nearest approach to
+// the hole on the sheet: near the hole, and from as far as their knobs set them, read as far as their runs
+// reach. Light Front's field is read as the grid's shader reads it, at the place of the medium a place of the
+// sheet stands for; the shader's own lines run on the card and are not held here.
+import { mediumAt, mediumLeg, mediumTurn } from './direct.mjs'
 
 export default function sheetMeasure ({ law }, m) {
   const { PHOTON_SPHERE } = m.units
   const { createFrontField, frontIndex, sheetRadius, mediumRadius, FRONT_RS, SPHERE_RHO } = m.light_front
-  const { tracePhoton, PHOTON_SAMPLES, PHOTON_TICK, PHOTON_COLUMNS, PHOTON_MEDIUM } = m.photons
-  const { traceLightPath, sheetDistance, MARK_POINTS } = m.sheet_marks
+  const { tracePhoton, photonAt, photonCore, setClock, layTicks, tickTime, createPhotonClock, LONGEST_RUN, PHOTON_SAMPLES, PHOTON_COLUMNS, PHOTON_MEDIUM } = m.photons
+  const { traceLightPath, lightPoint, createSheetMarks, sheetDistance, MARK_POINTS } = m.sheet_marks
+  const { SIMULATION_SETTING_SPECS: specs } = m.simulation_specs
+  // The farthest a knob sets a place on the sheet from the hole: the corner of its reach, x and y at their ends
+  const corner = Math.hypot(specs.gridFrontX.max, specs.gridFrontY.max)
 
   // The areal radius of a place of the medium, r = rho (1 + r_s / 4 rho)^2, and where the sheet draws matter
   // there, in throat radii
@@ -36,54 +40,180 @@ export default function sheetMeasure ({ law }, m) {
     }
   })
 
+  // A table of one row on the clock tracePhotons sets for a flash `rho` from the hole in the medium, and the
+  // runs of its samples
+  const table = new Float32Array(PHOTON_COLUMNS * 2)
+  const clock = createPhotonClock()
+  const ticks = new Float64Array(PHOTON_SAMPLES)
+  const place = new Float64Array(2)
+  const clockFor = rho => {
+    setClock(clock, photonCore(rho), LONGEST_RUN)
+    layTicks(clock, ticks)
+  }
+  // Where the sheet shows a place of the medium
+  const laid = (x, y) => {
+    const rho = Math.hypot(x, y)
+    return [x * sheetRadius(rho) / rho, y * sheetRadius(rho) / rho]
+  }
+
   law('A photon sent at the critical impact parameter circles on the throat\'s rim, and one aimed inside it is taken there', t => {
     // A flash 5 radii out on the sheet sends 3136 photons evenly: number 1668 leaves at the critical impact
     // parameter to three parts in a million and winds round the photon sphere from 9 to 15 radii of run
-    const table = new Float32Array(PHOTON_COLUMNS * 2)
     const flash = mediumRadius(5)
+    clockFor(flash)
     const aim = row => (row + 0.5) / 3136 * 2 * Math.PI
-    const laidAt = sample => sheetRadius(Math.hypot(table[2 * sample], table[2 * sample + 1]))
-    t.is('the photon at the critical impact parameter is not taken', tracePhoton(table, 0, flash, 0, aim(1668)), -1)
+    const laidAt = run => {
+      photonAt(table, 0, run, clock, place)
+      return sheetRadius(Math.hypot(place[0], place[1]))
+    }
+    t.is('the photon at the critical impact parameter is not taken', tracePhoton(table, 0, flash, 0, aim(1668), ticks), -1)
     for (const run of [9, 10.5, 12, 13.5, 15]) {
-      t.within(`where the sheet shows it after ${run} radii of run, against the rim`, laidAt(run / PHOTON_TICK), 1, 1e-3)
+      t.within(`where the sheet shows it after ${run} radii of run, read as the photon program reads it, against the rim`, laidAt(run), 1, 1e-3)
     }
     t.is('its row says its places are the medium\'s', table[2 * PHOTON_SAMPLES + 3], PHOTON_MEDIUM)
     // The photon sent one step nearer the hole passes inside the photon sphere
-    const taken = tracePhoton(table, 0, flash, 0, aim(1667))
+    const taken = tracePhoton(table, 0, flash, 0, aim(1667), ticks)
     t.above('the photon aimed a step inside it is taken, radii of run', taken, 0)
     const last = Math.hypot(table[2 * (PHOTON_SAMPLES - 1)], table[2 * (PHOTON_SAMPLES - 1) + 1])
     t.within('where it was taken in the medium, against the photon sphere', last, SPHERE_RHO, 0.02)
-    t.within('where the sheet shows it from then on, against the rim', laidAt(PHOTON_SAMPLES - 1), 1, 1e-12)
+    t.within('where the sheet shows it from then on, against the rim', laidAt(LONGEST_RUN), 1, 1e-12)
   })
 
-  law('The light\'s path passes the hole on the sheet at its impact parameter and takes the time of the ray followed directly', t => {
-    const table = new Float32Array(MARK_POINTS * 4)
-    // A ray of each impact parameter from a source 8 radii out in the medium to an observer 10 out, followed
-    // directly: the angle it sweeps round the hole and the time it takes
-    for (const impact of [1.2, 2, 4]) {
-      const turn = mediumTurn(frontIndex, impact, SPHERE_RHO)
-      const from = mediumLeg(frontIndex, impact, turn, 8)
-      const to = mediumLeg(frontIndex, impact, turn, 10)
-      const swept = from.sweep + to.sweep
-      // On the sheet the source stands on the first axis and the observer that angle round, the hole on the
-      // light's left
-      const source = sheetRadius(8)
-      const observer = sheetRadius(10)
-      const ox = observer * Math.cos(-swept)
-      const oy = observer * Math.sin(-swept)
-      const time = traceLightPath(table, 0, source, 0, ox, oy, 1, 1, 0)
-      let nearest = Infinity
-      for (let point = 0; point < MARK_POINTS; point++) nearest = Math.min(nearest, Math.hypot(table[4 * point], table[4 * point + 1]))
-      const length = table[4 * (MARK_POINTS - 1) + 3]
-      t.within(`the time of the path whose ray passes ${impact} radii from the hole, against the ray's`, time, from.time + to.time, 1e-3)
-      t.within('its nearest to the hole on the sheet, against its impact parameter', nearest, impact, 2e-3)
-      t.above('its time, against its length across the sheet', time, length)
-      t.above('its length across the sheet, against the straight way', length, Math.hypot(ox - source, oy))
-      t.is('it starts at the source', Math.fround(source) === table[0] && table[1] === 0, true)
-      t.is('and ends at the observer', Math.fround(ox) === table[4 * (MARK_POINTS - 1)] && Math.fround(oy) === table[4 * (MARK_POINTS - 1) + 1], true)
+  law('The photons\' table holds a flash\'s light to the end of Front Run from any place Front Place sets, and from the far corner of that reach the light has crossed every frame round the smallest hole', t => {
+    t.is('Front Run\'s end, against the run a table reaches (LONGEST_RUN)', specs.gridFrontRun.max, LONGEST_RUN)
+    // A frame round the smallest hole reaches 1 020 radii from it; a run that crosses its far corner from the
+    // corner of Front Place's reach is the way there and its delay
+    t.above(`the run from a flash ${corner.toFixed(0)} radii out across the hole to 1 020 radii past it, against Front Run's end`, LONGEST_RUN, corner + 1020 + 10)
+    for (const seen of [1.02, 2, 5, 10, 60, 100, 300, 1000, corner]) {
+      clockFor(mediumRadius(seen))
+      t.within(`the run at the last sample of a table for a flash ${seen.toFixed(0)} radii out, against Front Run's end`, ticks[PHOTON_SAMPLES - 1], LONGEST_RUN, 1e-9)
+    }
+  })
+
+  law('A photon read from its table as the photon program reads it stands where the ray followed directly does, from a flash 100, 1 000 and 1 556 radii out to the end of Front Run', t => {
+    // Within 0.004 radii on the sheet (photons.ts: the chords between samples bow from the path by under 0.002
+    // radii, 0.003 round the photon sphere). Each photon passes the hole at its impact parameter, read before
+    // it gets there, as it passes, as it leaves and at the end of the run
+    const index = frontIndex
+    for (const seen of [100, 1000, corner]) {
+      const flash = mediumRadius(seen)
+      clockFor(flash)
+      const core = clock.core
+      for (const impact of [1.2, 3, 30, 300].filter(impact => impact < 0.9 * flash)) {
+        // Sent at the angle off the hole whose sine is b / (rho n): the ray keeps rho n sin of its angle to the radius
+        const aim = Math.PI - Math.asin(impact / (flash * index(flash)))
+        t.is(`the photon from ${seen.toFixed(0)} radii out passing the hole at ${impact} is not taken`, tracePhoton(table, 0, flash, 0, aim, ticks), -1)
+        const turn = mediumTurn(index, impact, SPHERE_RHO)
+        let worst = 0
+        let where = 0
+        for (const run of [core * 0.5, core - impact, core + impact, core + 5 * impact, core + 0.5 * (LONGEST_RUN - core), LONGEST_RUN]) {
+          if (!(run > 0 && run <= LONGEST_RUN)) continue
+          const [radius, angle] = mediumAt(index, impact, turn, flash, run)
+          photonAt(table, 0, run, clock, place)
+          const [x, y] = laid(place[0], place[1])
+          const [rx, ry] = laid(radius * Math.cos(angle), radius * Math.sin(angle))
+          const gap = Math.hypot(x - rx, y - ry)
+          if (gap > worst) {
+            worst = gap
+            where = run
+          }
+        }
+        t.below(`the farthest it stands on the sheet from the ray's place, radii (at a run of ${where.toFixed(0)})`, worst, 0.004)
+      }
+    }
+  })
+
+  law('The light\'s path passes the hole on the sheet at its impact parameter and takes the time of the ray followed directly, between ends near the hole and at the corner of their reach', t => {
+    const marks = createSheetMarks()
+    const path = new Float32Array(MARK_POINTS * 4)
+    // A ray of each impact parameter from a source to an observer, followed directly: the angle it sweeps round
+    // the hole and the time it takes. The ends 8 and 10 radii out in the medium, and as far as Source and
+    // Observer reach (the corner of their places)
+    const far = mediumRadius(Math.hypot(specs.lightPathSourceX.max, specs.lightPathSourceY.max))
+    for (const [near, out] of [[8, 10], [100, 1000], [far, far]]) {
+      for (const impact of [1.2, 2, 4]) {
+        const turn = mediumTurn(frontIndex, impact, SPHERE_RHO)
+        const from = mediumLeg(frontIndex, impact, turn, near)
+        const to = mediumLeg(frontIndex, impact, turn, out)
+        const swept = from.sweep + to.sweep
+        // On the sheet the source stands on the first axis and the observer that angle round, the hole on the
+        // light's left
+        const source = sheetRadius(near)
+        const observer = sheetRadius(out)
+        const ox = observer * Math.cos(-swept)
+        const oy = observer * Math.sin(-swept)
+        const time = traceLightPath(path, 0, source, 0, ox, oy, 1, 1, 0, marks.lightClock)
+        let nearest = Infinity
+        for (let point = 0; point < MARK_POINTS; point++) nearest = Math.min(nearest, Math.hypot(path[4 * point], path[4 * point + 1]))
+        const length = path[4 * (MARK_POINTS - 1) + 3]
+        const ends = `from ${source.toFixed(0)} to ${observer.toFixed(0)} radii out`
+        t.within(`the time of the path ${ends} whose ray passes ${impact} radii from the hole, against the ray's`, time, from.time + to.time, 1e-3)
+        t.within('its nearest to the hole on the sheet, against its impact parameter', nearest, impact, 2e-3)
+        t.above('its time, against its length across the sheet', time, length)
+        t.above('its length across the sheet, against the straight way', length, Math.hypot(ox - source, oy))
+        t.is('it starts at the source', Math.fround(source) === path[0] && path[1] === 0, true)
+        t.is('and ends at the observer', Math.fround(ox) === path[4 * (MARK_POINTS - 1)] && Math.fround(oy) === path[4 * (MARK_POINTS - 1) + 1], true)
+        // Halfway in the light's time it stands where the ray does: the clock the points stand on read back
+        marks.lightTime = time
+        const half = lightPoint(marks, 0.5)
+        const i = Math.min(Math.floor(half), MARK_POINTS - 2)
+        const share = half - i
+        const hx = path[4 * i] + (path[4 * i + 4] - path[4 * i]) * share
+        const hy = path[4 * i + 1] + (path[4 * i + 5] - path[4 * i + 1]) * share
+        const [radius, angle] = mediumAt(frontIndex, impact, turn, near, 0.5 * time)
+        const rx = sheetRadius(radius) * Math.cos(-angle)
+        const ry = sheetRadius(radius) * Math.sin(-angle)
+        t.below('where the path stands at half its time, from where the ray does on the sheet, radii', Math.hypot(hx - rx, hy - ry), 0.001)
+      }
     }
     // The throat has no place for light: a path to an observer within it is none
-    t.is('a path to an observer half a radius from the middle', traceLightPath(table, 0, -8, 0, 0.5, 0, 1, 1, 0), -1)
+    t.is('a path to an observer half a radius from the middle', traceLightPath(path, 0, -8, 0, 0.5, 0, 1, 1, 0, marks.lightClock), -1)
+  })
+
+  law('A beam of Sheet Beams has run the surface\'s own length along its lane, as far as Beam Run reaches from any start Beam Start sets', t => {
+    // The textbook's picture (beams.ts): a beam's run is the length of the dented surface along its lane, here
+    // summed by Simpson's rule over the plane, finely where the surface bends, and read back where it has run
+    // as far as the table's place, within 0.002 radii. The well 4 radii deep at the throat, its shape slowed
+    // time and curved space cut 200 radii out, the near beam 1.3 radii off the hole's line
+    const { traceBeams, createBeamSettings } = m.beams
+    const { sheetDent } = m.space_grid
+    t.is('Beam Run\'s end, against the run a table reaches (LONGEST_RUN)', specs.gridBeamRun.max <= LONGEST_RUN, true)
+    const beams = createBeamSettings()
+    const rows = new Float32Array(2 * PHOTON_COLUMNS * 2)
+    for (const shape of [0, 1]) {
+      for (const start of [-12, specs.gridBeamX.min]) {
+        Object.assign(beams, { start, near: 1.3, far: 8, depth: 4, star: 0, shape, rim: 200 })
+        traceBeams(rows, 2, beams, clock)
+        const lane = beams.near
+        const depth = x => beams.depth * sheetDent(Math.hypot(x, lane), 1, 0, shape, 200)
+        // The surface's length from the start to x, by Simpson's rule over steps a thousandth of the distance
+        // from the hole, a thousandth of a radius at least
+        const lengthTo = x => {
+          let length = 0
+          let at = start
+          while (at < x) {
+            const h = Math.min(Math.max(1e-3 * Math.hypot(at, lane), 1e-3), x - at)
+            const slope = u => (depth(u + 1e-6) - depth(u - 1e-6)) / 2e-6
+            const arc = u => Math.sqrt(1 + slope(u) ** 2)
+            length += h / 6 * (arc(at) + 4 * arc(at + 0.5 * h) + arc(at + h))
+            at += h
+          }
+          return length
+        }
+        let worst = 0
+        let where = 0
+        for (const run of [-start - 2, -start, -start + 2, -start + 40, specs.gridBeamRun.max]) {
+          if (!(run > 0)) continue
+          photonAt(rows, 0, run, clock, place)
+          const gap = Math.abs(lengthTo(place[0]) - run)
+          if (gap > worst) {
+            worst = gap
+            where = run
+          }
+        }
+        t.below(`from a start ${start} radii along, the well of ${shape ? 'curved space' : 'slowed time'}: the farthest a beam's run stands from the surface's length to its place, radii (at a run of ${where.toFixed(0)})`, worst, 0.002)
+      }
+    }
   })
 
   // Light Front's field as the grid's shader reads it (flashAt in grid_shaders.ts): a place of the sheet,

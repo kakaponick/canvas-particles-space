@@ -221,3 +221,29 @@ export function mediumTurn (index, impact, sphere) {
   }
   return 0.5 * (lo + hi)
 }
+
+/**
+ * Where light sent from `from` (the radius it starts at, on the first axis) past the hole at the impact
+ * parameter `impact`, turning at `turn` (mediumTurn), stands `time` after it was sent: [radius, angle swept
+ * round the hole], on the way in while `time` is short of the leg from the start to the turn, and out after.
+ * The radius is found by halving, each guess's leg summed by mediumLeg in `steps`.
+ */
+export function mediumAt (index, impact, turn, from, time, steps = 4000) {
+  const inward = mediumLeg(index, impact, turn, from, steps)
+  const left = time <= inward.time ? inward.time - time : time - inward.time
+  let lo = turn
+  let hi = time <= inward.time ? from : turn + left * 2 + 1
+  // A leg too short to sum (within a rounding of the turn, where rho n - b is lost) is none
+  const legOf = radius => {
+    const leg = mediumLeg(index, impact, turn, radius, steps)
+    return Number.isFinite(leg.time) && Number.isFinite(leg.sweep) ? leg : { sweep: 0, time: 0 }
+  }
+  for (let k = 0; k < 60; k++) {
+    const mid = 0.5 * (lo + hi)
+    if (legOf(mid).time < left) lo = mid
+    else hi = mid
+  }
+  const radius = 0.5 * (lo + hi)
+  const leg = legOf(radius)
+  return [radius, time <= inward.time ? inward.sweep - leg.sweep : inward.sweep + leg.sweep]
+}

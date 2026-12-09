@@ -620,7 +620,10 @@ The Sheet (`src/lib/space_grid.ts`) is a static buffer of line pieces that the g
 
 ### Light Front
 
-The first is Light Front's arrival-time field (`src/lib/light_front.ts`): a fast march of the eikonal round the hole on the main thread, about 5 ms, run by `layFlash` in the renderer only when the flash's distance from the hole, the sheet's reach or a star's surface changes, and uploaded as a half-float texture the grid vertex shader reads.
+The first is Light Front's arrival-time field (`src/lib/light_front.ts`): a fast march of the eikonal round the hole on the main thread, about 6 ms, run by `layFlash` in the renderer only when the flash's distance from the hole, the sheet's reach or a star's surface changes, and uploaded as a half-float texture the grid vertex shader reads.
+
+- The march is factored: the arrival is the straight way in the flash's own index plus a delay, and only the delay is differenced, so the cone round the flash, which a plain march gets wrong by a share of a node's spacing whatever the hole does, is exact, and what is left is the hole's part.
+- A node takes the root of both axes only where its slopes run away from both neighbours. Otherwise it takes the one-axis value with the arrival's slope across that axis taken as zero, never the straight way's: that value is an upper bound, so keeping the least a node has had never keeps one too early. The straight way's slope across is not one, and a march that took it kept places 0.2 to 1 radius early, at any number of nodes.
 
 Changes with it:
 
@@ -628,9 +631,9 @@ Changes with it:
 
 Checked:
 
-- `pnpm test` holds the medium to Shapiro's delay, one way: a ray traced through `frontIndex` 20 radii from the hole lags the straight way D between its ends by r_s ln((rF + rP + D) / (rF + rP - D)) within 2%, which is r_s ln(4 rF rP / b^2) far beyond b, the straight way's nearest to the hole.
-- The march converges at the first order, and what it gets wrong is the cone round the flash. For a flash 10 radii from the hole its first light is within 0.04 radii of the traced ray's, and the delay of a ray that passes within 3 radii of the hole is held to 0.7%, which `pnpm test` holds to 2%.
-- For a flash 30 radii away it is up to 0.11 radii early, a tenth to a quarter of the Shapiro delay of a ray that passes 20 radii out: `pnpm test` prints that as a law that waits (B8).
+- `pnpm test` holds the medium to Shapiro's delay, one way: a ray traced through `frontIndex` 20 radii from the hole lags the straight way D between its ends by r_s ln((rF + rP + D) / (rF + rP - D)) within 2%, which is r_s ln(4 rF rP / b^2) far beyond b, the straight way's nearest to the hole; the field's delay along that ray from a flash 30 radii away holds the same 2% (0.46% and 0.16%, 30 and 60 radii past the hole).
+- The field's first light against the ray followed directly through the medium, the farthest apart over rays of every impact parameter on their way in and out, short of the line through the hole past which the other side's ray comes first: 0.0006 radii for a flash 10 radii away, 0.0017 at 30, 0.0024 at 60, 0.012 at 300, 0.033 at 1 000 and 0.038 at 1 556, the corner of Front Place's reach. `pnpm test` holds it to 0.05 radii at 100, 1 000 and the corner, and the delay of rays that pass 1.5 and 3 radii from the hole to 2% from 10, 100, 1 000 radii and the corner. The march it replaced was off by 0.033, 0.11, 0.18, 1.07, 3.29 and 5.04 radii there.
+- `node scripts/light_front_check.mjs` times a solve: 5.9 ms, where the march it replaced took 7.8 in turn with it.
 
 Gated:
 
@@ -640,7 +643,10 @@ Gated:
 
 The flash's photons (Photons, `src/lib/photons.ts`, `src/lib/photon_program.ts`) are the second: every photon's ray through the same medium, traced on the main thread into a table of places by coordinate time (about 0.05 ms a photon), which goes up as a float texture once.
 
+- The table holds light as far as Front Run reaches (`LONGEST_RUN`, 2 600 radii) from any place Front Place sets, on a clock of its own (`setClock`): 256 samples a quarter radius apart round the run at which the flash's light reaches the hole (`photonCore`), and past that each a little longer than the one before, as far as light then is from the hole, the spread solved for each table so that its last sample stands at the end of the run. Light there bends little, so a straight chord between two samples bows from its path by under 0.002 radii.
+- A photon is read between two samples by the run, the same in TypeScript (`photonAt`) and in the photon program (`tickAt`, a row of `scripts/mirrors/rows.mjs`): read by the sample's index, which is no even measure of time where the ticks grow, it stood 5.7 radii from its place.
 - Each frame the photon program reads every photon at the run's time and draws its trail on the sheet's surface in one instanced draw over the frame, after the sheet.
+- The beams of Sheet Beams and Field Ring's light ride clocks of the same kind (`traceBeams` from Beam Start to the end of Front Run, `traceFieldRing` over its own run), so no light on the sheet flies on straight past its table.
 - `advance` decides where they are traced from (`followFlash`): never while the light has not run, again only once the flash's place from the hole stands still after it moved, and in between the last trace is drawn moved with the flash, so a hole dragged or 3D easing in does not trace every frame. The renderer only follows what `advance` says.
 
 Gated:
@@ -664,7 +670,8 @@ Changes with it:
 
 Checked:
 
-- `pnpm test` (`scripts/laws/sheet_measure.mjs`): `sheetRadius` is r / sqrt(1 - r_s / r) to 1e-12 and `mediumRadius` its inverse to 1e-9; a photon sent at the critical impact parameter stays within 0.03% of the rim over 6 radii of run; the path's time is the directly followed ray's to 0.0001%, and its nearest to the hole on the sheet is its impact parameter to 0.013%.
+- `pnpm test` (`scripts/laws/sheet_measure.mjs`): `sheetRadius` is r / sqrt(1 - r_s / r) to 1e-12 and `mediumRadius` its inverse to 1e-9; a photon sent at the critical impact parameter stays within 0.03% of the rim over 6 radii of run; the path's time is the directly followed ray's to 0.0005%, its nearest to the hole on the sheet its impact parameter to 0.021%, and its place at half its time the ray's to 0.0005 radii, between ends 8 and 10 radii out, 100 and 1 000, and both at the corner of their reach, 1 556.
+- The same laws follow a photon directly from flashes 100, 1 000 and 1 556 radii out, on rays that pass the hole at 1.2, 3, 30 and 300 radii, to the end of Front Run: read from its table as the photon program reads it, it stands on the sheet within 0.0016 radii of the ray's place, which they hold to 0.004; every table's last sample stands at the end of Front Run, from a flash 1 to 1 556 radii out. A beam of Sheet Beams has run the surface's own length to within 0.0018 radii, from Beam Start -12 and -1 100 to the end of Beam Run, on both shapes of the well.
 - The same laws read the front's field as the shader reads it: over 3355 places from the rim to 40 radii its light is never sooner than the straight way across the sheet (0.003 radii later at the least), and a field in a zone is the plane's own within 0.009 radii.
 - On a still of the flat sheet from above (Well Width 4, the throat 172.8 px at 720p) matter falling to 1.5 r_s ends at 172.0 px. The circle of a photon held at the photon sphere stood at 61.0 px, 0.35 of the throat, before the measure, and stands at 170.1 px with it.
 - A trail is 32 straight pieces (`PHOTON_PIECES`). On the same sheet at Black Hole Size 8 (the throat 230.4 px), a photon wound round the rim with a trail of 6.5 radii, a whole turn: the middle of its stroke, read every 5 degrees, stands at 229.5 px with 32 pieces, between 229.0 and 230.1, and matter ends at 230.9 px; with 16 it stood at 227.1 px, between 225.7 and 228.9, its corners plain.
@@ -696,6 +703,7 @@ The path of light from a source to an observer is a ray of the medium the flash'
 - It runs between the places of the medium the sheet shows at the source and at the observer, and each of its points is laid back on the sheet by `sheetRadius` (The space grid, "Light stands on the sheet where matter does").
 - The well's bottom, the throat's rim or a star's surface, takes a ray that meets it.
 - Its straight twin is the way across the sheet with no body. Both are drawn in on light's coordinate time, so the delay is the law's, not a pace of the film's.
+- Its 256 points stand on a clock of their own (`lightClock`): even in w where the time is near + scale sinh(w), near the time of the path's nearest approach and scale its distance there on the sheet, so the points crowd where the path bends and thin out far from the hole, and a path between ends a thousand radii out keeps the bend within 0.001 radii. A share of the light's time is a point read by that clock, between two points by the time (`lightPoint`), which Path Drawn and a caption at `{ light }` both take.
 
 Changes with it:
 
@@ -703,7 +711,7 @@ Changes with it:
 
 ### Traced when its inputs change, never per frame
 
-The path is traced again only when the source, the observer, the side, the field or the star change (about 3 ms, `keyChanged` on what it was made from); the axis, its turn and the rings' circles are laid again only when the spin, the sheet's frame or their knobs change.
+The path is traced again only when the source, the observer, the side, the field or the star change (about 3 ms, 6 from ends a thousand radii out, `keyChanged` on what it was made from); the axis, its turn and the rings' circles are laid again only when the spin, the sheet's frame or their knobs change.
 
 - A frame moves the rings' turn on by the scene's clock and hands the renderer one draw per line, and one for all the copies of a line turned round the hole (a ring's arcs, the lines of one foot of the field: `copies` and `turns` of a `MarkDraw`, the instances the copies' pieces): the table (`MARK_ROWS` rows of `MARK_POINTS` points) goes up to unit 14 only when its version moves.
 

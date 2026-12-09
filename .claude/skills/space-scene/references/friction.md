@@ -787,12 +787,17 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   Again on 2026-12-09 (E1): a Node splice of knobs.md through `cat > file <<'EOF'`, whose texts were plain
   prose with a `\n` at each line's end and a `\'` in "frame's"; node stopped at "missing ) after argument
   list". Prose that holds no backslash of its own still gets them in a JS string: `\n` and `\'` are both.
+  Again on 2026-12-09, four times in one task (the light's tables reaching the frame): splices of
+  `scripts/laws/light_front.mjs` and `scripts/lab/mirrors.js`, a scratch timing script and a Python splice,
+  each fed through a quoted heredoc, each broken where a `\n` or a path's backslash was halved, each redone
+  with Edit or Write: the habit below was known and still not kept under a long task.
 - Cause: the Bash tool halves `\\` before the shell runs, quoted heredoc included (the global
   instructions say so); a script that writes another script wants its backslashes doubled, which is where
   the rule is forgotten, and a Python or Node script fed through a heredoc is such a script.
 - Now: any text with a backslash goes to disk with the Write tool, a script that writes a script included,
   and a splice in Python or Node is a file the Write tool made, run by its path; a heredoc is for text with
-  none.
+  none. Still missing: a hook that sends back a Bash command whose heredoc or inline script holds a
+  backslash, since the habit alone lost a task four splices.
 - Where: the Bash tool of this machine; `scripts/gl_calls.mjs`, `src/lib/simulation_specs.ts` and
   `src/lib/composite_shader.ts` were the files.
 

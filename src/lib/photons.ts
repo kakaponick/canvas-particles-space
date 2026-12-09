@@ -20,7 +20,7 @@
 // frame integrates anything, and the same run draws the same picture. A second hole is not traced: its well
 // neither bends nor takes the photons.
 
-import { FRONT_RS, SPHERE_RHO, frontIndex } from './light_front'
+import { FRONT_RS, SPHERE_RHO, frontIndex, radialRun } from './light_front'
 
 // The horizon's radius in isotropic coordinates, rs / 4
 const HORIZON = FRONT_RS / 4
@@ -29,30 +29,161 @@ const HORIZON = FRONT_RS / 4
 // would never take it on to the horizon: the index there grows without end
 const TAKEN_AT = SPHERE_RHO
 
-// The table: samples of each photon's place every PHOTON_TICK of coordinate time (throat radii of light
-// travel), PHOTON_SAMPLES of them, so it spans PHOTON_SAMPLES * PHOTON_TICK = 64 radii of run. Two columns
-// follow: the photon's velocity at the last sample, along which it flies on straight beyond the table (64
-// radii out the index is 1 to a hundredth), and the time it was taken (or -1) with PHOTON_MEDIUM, which says
-// the row's places are the medium's and the photon program lays them by the sheet's measure. What memory
-// and the trace's time hold it to: the table is (PHOTON_SAMPLES + 2) × count × two floats, 4 MB at the most
-// photons, and far from the hole a photon takes a step a tick. A tick of a quarter radius follows even the
-// photon sphere's orbit (0.36 radii round, crossed at a third of light's far speed) in chords whose bow is
-// 0.003 radii, all of it within the sphere, which the sheet draws at the throat
+// The table: each photon's place at PHOTON_SAMPLES runs of coordinate time (throat radii of light's travel),
+// the same runs for every row of a table, then two columns: the photon's velocity at the last sample, along
+// which it would fly on straight past the table, and the time it was taken (or -1) with PHOTON_MEDIUM, which
+// says the row's places are the medium's and the photon program lays them by the sheet's measure.
+//
+// The runs are the table's clock (a PhotonClock; `tickAt`, and the photon program's text of it): PHOTON_TICK
+// apart round its core, the run at which the flash's light reaches the hole (`photonCore`), from
+// PHOTON_CORE_BEFORE radii of run before it to PHOTON_CORE_AFTER after, and past the core each a little longer
+// than the one before, as far as light then is from the hole: at a run v past the core's edge they stand
+// sqrt(TICK² + (spread v)²) apart, the spread solved for each table so that its last sample stands at the
+// run it reaches (`setClock`): Front Run's end for the flash's photons (LONGEST_RUN). Between two samples
+// a photon is read by the run, (t - t1) / (t2 - t1) of the way: the sample's index is no even measure of
+// time where the ticks grow, and read by it a photon stood 5.7 radii from its place. Light at a run u from
+// the core is at least |u| / √2 from the hole (it has come straight from the flash, or gone on from the hole),
+// where its path bends by r_s / r² a radius at most, so a straight chord between two samples bows from it by
+// r_s (spread |u|)² / (8 r²), under 0.002 radii at the largest spread, that of the farthest flash, and the
+// photon's pace changes as little across it. A tick of a quarter radius follows even the photon sphere's
+// orbit (0.36 radii round, crossed at a third of light's far speed) in chords whose bow is 0.003 radii, all
+// of it within the sphere, which the sheet draws at the throat; the core holds a photon wound round it for
+// four turns after the flash's light reaches the hole, which the photons a flash sends evenly never come near
+// (photon 1668 of 3136 from 5 radii out, the nearest found, leaves after one). So one table holds light as far
+// as Front Run reaches from any flash Front Place sets, with no step of its own: read so, a photon stands on
+// the sheet within 0.004 radii of the ray followed directly (0.003 at worst, round the photon sphere; under
+// 0.002 from flashes 100, 1 000 and 1 556 radii out, read to the end of Front Run, which scripts/laws/
+// sheet_measure.mjs holds). What memory and the trace's time hold it to: the table is PHOTON_COLUMNS × count
+// × two floats, 8.5 MB at the most photons, and a trace of 4 096 takes some 0.2 s, as it did when a table
+// held 64 radii of run, its steps a fiftieth of the height above the horizon near the hole and a twentieth
+// far out (STEP_SHARE, FAR_SHARE)
 export const PHOTON_SAMPLES = 256
 export const PHOTON_TICK = 0.25
+export const PHOTON_CORE_BEFORE = 8
+export const PHOTON_CORE_AFTER = 24
 export const PHOTON_COLUMNS = PHOTON_SAMPLES + 2
+// The longest run a table holds, in throat radii: the end of Front Run (simulation_specs.ts), where light from
+// a flash at the corner of Front Place's reach (1 100 radii along each way, 1 556 out) has crossed the far
+// corner of every frame round the smallest hole (1 020 radii past it), with its delay. Beam Run ends short of
+// it, and the beams' table on a clock of its own reaches it as well (beams.ts)
+export const LONGEST_RUN = 2600
+// The spreads a clock is solved between: a share of the run past the core so small that the ticks barely grow
+// and one so large that the core alone fills the table, for a reach within the core
+const LEAST_SPREAD = 0.0001
+const MOST_SPREAD = 8
+
+/** A table's clock: the run its core is centred at, the sample it stands at, and how fast the ticks spread past it */
+export interface PhotonClock {
+  core: number
+  first: number
+  spread: number
+}
+
+export function createPhotonClock (): PhotonClock {
+  return { core: 0, first: 0, spread: 1 }
+}
+
+// The samples a run `v` from the core's centre stands from it, on a side whose core reaches `edge` radii of
+// run, at a spread
+function ticksFrom (v: number, edge: number, spread: number): number {
+  return v <= edge ? v / PHOTON_TICK : edge / PHOTON_TICK + Math.asinh(spread * (v - edge) / PHOTON_TICK) / spread
+}
+
+// ticksFrom the other way: the run from the core's centre `k` samples from it
+function runFrom (k: number, edge: number, spread: number): number {
+  const inCore = edge / PHOTON_TICK
+  return k <= inCore ? k * PHOTON_TICK : edge + PHOTON_TICK * Math.sinh(spread * (k - inCore)) / spread
+}
+
+/**
+ * Sets `clock` for a table whose core is centred at `core` radii of run and whose last sample stands at the
+ * run `reach`: the spread solved by halving, the samples from run 0 to the reach falling as it grows. A reach
+ * within the core leaves the ticks no spread to solve, and the table reaches past it
+ */
+export function setClock (clock: PhotonClock, core: number, reach: number) {
+  clock.core = Math.min(Math.max(core, 0), reach)
+  const last = PHOTON_SAMPLES - 1
+  const count = (spread: number) => ticksFrom(clock.core, PHOTON_CORE_BEFORE, spread) + ticksFrom(reach - clock.core, PHOTON_CORE_AFTER, spread)
+  let low = LEAST_SPREAD
+  let high = MOST_SPREAD
+  if (count(low) <= last) {
+    high = low
+  } else {
+    for (let halving = 0; halving < 60; halving++) {
+      const middle = Math.sqrt(low * high)
+      if (count(middle) > last) low = middle
+      else high = middle
+    }
+  }
+  clock.spread = high
+  clock.first = ticksFrom(clock.core, PHOTON_CORE_BEFORE, high)
+}
+
+/** The sample, fractional, that run `t` stands at in a table on `clock`: what the photon program reads the table by */
+export function tickAt (t: number, clock: PhotonClock): number {
+  const u = t - clock.core
+  return u < 0 ? clock.first - ticksFrom(-u, PHOTON_CORE_BEFORE, clock.spread) : clock.first + ticksFrom(u, PHOTON_CORE_AFTER, clock.spread)
+}
+
+/** The run at sample `k` of a table on `clock`: tickAt the other way */
+export function tickTime (k: number, clock: PhotonClock): number {
+  const off = k - clock.first
+  return off < 0 ? clock.core - runFrom(-off, PHOTON_CORE_BEFORE, clock.spread) : clock.core + runFrom(off, PHOTON_CORE_AFTER, clock.spread)
+}
+
+/** The run at each sample of a table on `clock`, into `out` (PHOTON_SAMPLES of them), the first 0 */
+export function layTicks (clock: PhotonClock, out: Float64Array) {
+  out[0] = 0
+  for (let k = 1; k < PHOTON_SAMPLES; k++) out[k] = tickTime(k, clock)
+}
+
+/**
+ * Where row `row` of a table on `clock` is at run `t`, into `out` (x, y), as the photon program reads it:
+ * between the two samples round the run, weighed by the run, or past the last flying on at its velocity there
+ */
+export function photonAt (table: Float32Array, row: number, t: number, clock: PhotonClock, out: Float64Array) {
+  const base = row * PHOTON_COLUMNS * 2
+  const tick = tickAt(t, clock)
+  if (tick >= PHOTON_SAMPLES - 1) {
+    const since = t - tickTime(PHOTON_SAMPLES - 1, clock)
+    out[0] = table[base + 2 * (PHOTON_SAMPLES - 1)] + table[base + 2 * PHOTON_SAMPLES] * since
+    out[1] = table[base + 2 * (PHOTON_SAMPLES - 1) + 1] + table[base + 2 * PHOTON_SAMPLES + 1] * since
+    return
+  }
+  // At run 0 rounding may put the tick a hair below the first sample
+  const i = Math.max(Math.floor(tick), 0)
+  const from = tickTime(i, clock)
+  const share = (t - from) / (tickTime(i + 1, clock) - from)
+  out[0] = table[base + 2 * i] + (table[base + 2 * i + 2] - table[base + 2 * i]) * share
+  out[1] = table[base + 2 * i + 1] + (table[base + 2 * i + 3] - table[base + 2 * i + 1]) * share
+}
+
+/**
+ * The run at which the light of a flash `rho` throat radii from the hole in the medium reaches the photon
+ * sphere straight down the radius: the core of the photons' table, round which they pass the hole
+ */
+export function photonCore (rho: number): number {
+  return rho > SPHERE_RHO ? radialRun(SPHERE_RHO, rho) : 0
+}
+
 // The most photons a flash sends, the top of Photon Count
 export const MAX_PHOTONS = 4096
 // What a row's last float holds when its places are the medium's (the flash's photons), to be laid on the
 // sheet by its measure; 0 for places of the sheet's own plane (Sheet Beams, the field's circle)
 export const PHOTON_MEDIUM = 1
 
-// The longest step of the integration, as a share of the photon's height above the horizon: what the arithmetic's
-// precision asks for near the hole (an orbit of the photon sphere takes some 300 steps), far away the tick
+// The longest step of the integration, as a share of the photon's height above the horizon: what the
+// arithmetic's precision asks for near the hole (an orbit of the photon sphere takes some 300 steps), rising
+// to FAR_SHARE past some FAR_FROM radii, where the field's pull falls as the square of the distance and a
+// step's error with its fifth power: over a run of 2 600 radii out from the hole the steps' errors add to
+// some 2e-4 radii at a twentieth
 const STEP_SHARE = 0.02
-// The most steps a photon takes in one tick, so that no photon can stall the trace: outside the photon
-// sphere, where every photon is, a tick takes 18 at most
-const MAX_STEPS_PER_TICK = 4000
+const FAR_SHARE = 0.05
+const FAR_FROM = 10
+// The most steps a photon takes between two samples, so that no photon can stall the trace: outside the photon
+// sphere, where every photon is, a tick of the core takes 18 at most, and a photon held at the sphere past the
+// core some 70 a radius of run
+const MOST_STEPS = 4000
 
 // n(ρ) and n'(ρ) / n(ρ) at ρ, into a two-slot array
 function index (rho: number, out: Float64Array) {
@@ -79,11 +210,11 @@ function slope (x: number, y: number, px: number, py: number, slot: number) {
 }
 
 /**
- * One photon from (x, y), throat radii from the hole in the medium, heading at `angle`: its places every tick
- * into `table` at row `row` (x, y pairs), then its velocity at the last sample, the time it was taken (-1 if
- * never) and PHOTON_MEDIUM. Returns the time it was taken, or -1
+ * One photon from (x, y), throat radii from the hole in the medium, heading at `angle`: its place at each run
+ * of `ticks` (layTicks) into `table` at row `row` (x, y pairs), then its velocity at the last sample, the time
+ * it was taken (-1 if never) and PHOTON_MEDIUM. Returns the time it was taken, or -1
  */
-export function tracePhoton (table: Float32Array, row: number, x: number, y: number, angle: number): number {
+export function tracePhoton (table: Float32Array, row: number, x: number, y: number, angle: number, ticks: Float64Array): number {
   const base = row * PHOTON_COLUMNS * 2
   let rho = Math.sqrt(x * x + y * y)
   if (rho <= TAKEN_AT) {
@@ -105,13 +236,15 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
   let taken = -1
   let s = 1
   for (; s < PHOTON_SAMPLES; s++) {
-    let left = PHOTON_TICK
+    let left = ticks[s] - ticks[s - 1]
+    const least = left / MOST_STEPS
     let steps = 0
     while (left > 0 && taken < 0) {
       index(rho, at)
       // A step of length STEP_SHARE of the height above the horizon, in coordinate time n ds, at most the rest
-      // of the tick
-      const h = Math.min(left, Math.max(at[0] * STEP_SHARE * (rho - HORIZON), PHOTON_TICK / MAX_STEPS_PER_TICK))
+      // of the way to the sample
+      const share = STEP_SHARE + (FAR_SHARE - STEP_SHARE) * rho / (rho + FAR_FROM)
+      const h = Math.min(left, Math.max(at[0] * share * (rho - HORIZON), least))
       slope(x, y, px, py, 0)
       slope(x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4)
       slope(x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8)
@@ -128,10 +261,10 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
         px *= fix
         py *= fix
       } else {
-        taken = s * PHOTON_TICK - left + h
+        taken = ticks[s] - left + h
       }
       left -= h
-      if (++steps >= MAX_STEPS_PER_TICK) left = 0
+      if (++steps >= MOST_STEPS) left = 0
     }
     table[base + 2 * s] = x
     table[base + 2 * s + 1] = y
@@ -156,12 +289,18 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
   return taken
 }
 
+// The runs of the table being traced
+const ticks = new Float64Array(PHOTON_SAMPLES)
+
 /**
  * Every photon of a flash at (x, y), throat radii from the hole in the medium (the isotropic plane), `count`
- * of them sent evenly in angle: the table `tracePhoton` fills row by row
+ * of them sent evenly in angle: the table `tracePhoton` fills row by row, on a clock centred where the flash's
+ * light reaches the hole (photonCore) and reaching LONGEST_RUN, which it sets in `clock`
  */
-export function tracePhotons (table: Float32Array, count: number, x: number, y: number) {
-  for (let row = 0; row < count; row++) tracePhoton(table, row, x, y, (row + 0.5) / count * 2 * Math.PI)
+export function tracePhotons (table: Float32Array, count: number, x: number, y: number, clock: PhotonClock) {
+  setClock(clock, photonCore(Math.sqrt(x * x + y * y)), LONGEST_RUN)
+  layTicks(clock, ticks)
+  for (let row = 0; row < count; row++) tracePhoton(table, row, x, y, (row + 0.5) / count * 2 * Math.PI, ticks)
 }
 
 // How far the flash may stand from where its photons were traced, in throat radii, before they are traced

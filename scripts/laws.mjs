@@ -16,7 +16,7 @@
 // two words below and the bundle, `m.<module>.<its export>`:
 //
 //   law('what holds, as a sentence', t => { ... })       fails the run when a number is out
-//   waiting('B8', 'what will hold', t => { ... })        a law the engine does not keep yet, and the package
+//   waiting('D2', 'what will hold', t => { ... })        a law the engine does not keep yet, and the package
 //                                                        of docs/physics_plan.md that will make it keep it:
 //                                                        printed at every run with its numbers, failing
 //                                                        nothing. The package's change enters it as a law
@@ -61,7 +61,7 @@ const MODULES = [
   'units', 'orbiters', 'companion', 'ringdown', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'light_front', 'photons',
   'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid',
   'webgl_shaders', 'field_step', 'black_body', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
-  'field_feedback', 'jet_table', 'step_jet'
+  'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'
