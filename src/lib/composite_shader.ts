@@ -124,8 +124,6 @@ ${declareRows(SHOW_ROWS)}
   uniform float u_remnantRadius;
   uniform float u_gravityWaveAmplitude; // pixels of stretch at the shadow's edge; 0 turns the wave off
   uniform float u_gravityWaveTime;      // seconds since the wave left the hole, with the ringdown
-  uniform float u_gravityWaveOmega;     // the wobble's angular frequency
-  uniform float u_gravityWaveInvDecay;  // 1 / the wobble's decay time
   uniform float u_gravityWaveRadius;    // shadow radius; the wave weakens with distance beyond it
   uniform vec2 u_gravityWaveCenter;     // where the wave left from
 ${declareRows(WAVES_ROWS)}

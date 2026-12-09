@@ -33,8 +33,9 @@ export const GRID_INSTANCE_COUNT = 2 * (2 * GRID_LINES_PER_SIDE + 1) * GRID_SEGM
 // over the main hole, whose well's bottom is the hole, the y of the picture's centre. Directions and places
 // are in the camera's space (right, down, ahead), in units of the plane
 export const SHEET_POSE_SLOTS = 16
-// The sheet's waves: six slots of four numbers (GridSettings.wave)
-const SHEET_WAVE_FLOATS = 24 + RING_TONES * RING_TERM_FLOATS
+// The sheet's waves: five slots of four numbers, then the ringing hole's terms (GridSettings.wave)
+const SHEET_RING_AT = 20
+const SHEET_WAVE_FLOATS = SHEET_RING_AT + RING_TONES * RING_TERM_FLOATS
 
 // Lengths on the plane are its units: CSS pixels seen straight on at the black hole's distance
 export interface GridSettings {
@@ -91,9 +92,9 @@ export interface GridSettings {
   frontGhostColor: SceneColor
   // The share of the sheet behind the holes drawn into the layer the lens reads, the rest over the frame
   lensed: number
-  // The sheet's waves for SHEET_GLSL, six slots of four (sendSheet): the ringing hole's wave, how it
-  // spreads, how its oval turns, the pair's spiral wave, the pair's centre, the merger's front. Heights are
-  // already lifted by waveLift; a height of 0 is no wave
+  // The sheet's waves for SHEET_GLSL, five slots of four and the ringing hole's terms (sendSheet): the
+  // ringing hole's wave, how it spreads, the pair's spiral wave, the pair's centre, the merger's front, then
+  // the terms. Heights are already lifted by waveLift; a height of 0 is no wave
   wave: Float32Array
   // Particles on Sheet: the share of the slab the ride fades over, the slab's half thickness on the side the
   // well goes down as a multiple of the near side's, the share of the waves the riders go with, and the most
@@ -124,12 +125,12 @@ export interface GridSettings {
   well2Y: number
   throat2: number
   depth2: number
-  // The centre the two turn around, on the plane from the main hole, and the angle of the second well
+  // The centre the two turn around, on the plane from the main hole, and the angle of the second well; 1 where
+  // that angle runs the way the pair turns in its own plane, -1 where the plane faces the other side
   pairX: number
   pairY: number
   pairPhase: number
-  // The angle on the sheet of the line the two stood on as they became one
-  ringPhase: number
+  pairTurn: number
   // A place the lines are counted from, which stays put in the scene while the hole moves across the sheet
   anchorX: number
   anchorY: number
@@ -193,7 +194,7 @@ export function createGridSettings (): GridSettings {
     pairX: 0,
     pairY: 0,
     pairPhase: 0,
-    ringPhase: 0,
+    pairTurn: 1,
     anchorX: 0,
     anchorY: 0,
     equator: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
@@ -263,10 +264,11 @@ export function tiltedPose (tiltDegrees: number, pivot: number, holeX: number, h
  * of them is drawn; `equator` is the plane's two directions and the way it faces, row by row. The main hole
  * stands at `holeX`..`holeZ` with its shadow `horizon` pixels at the pivot, its well `depthInRadii` of its
  * radii deep; a second one (radius above 0) at `companionX`..`companionZ`, the two turning round
- * `pairX`..`pairZ`, and `ringX`..`ringZ` the direction they stood in as they became one. The pair's spiral
- * wave turns with the line between the two wells, or `orbitShare` of the way toward the orbit itself laid
- * flat onto the plane (`orbitX`, `orbitY`, orbitOnSheet). The plane is lifted toward a camera looking down
- * the flight by `lift` of the main well's depth, and the second well is deep enough to reach its hole
+ * `pairX`..`pairZ` in a plane facing `facingX`..`facingZ`, the way about which a pair turning the way that
+ * plane's angles run turns. The pair's spiral wave turns with the line between the two wells, or `orbitShare`
+ * of the way toward the orbit itself laid flat onto the plane (`orbitX`, `orbitY`, orbitOnSheet). The plane is
+ * lifted toward a camera looking down the flight by `lift` of the main well's depth, and the second well is
+ * deep enough to reach its hole
  * `bottom` of the way from its own depth (0); `star` is a star's surface in the main well's stead.
  */
 export function laySheet (
@@ -291,9 +293,9 @@ export function laySheet (
   pairX: number,
   pairY: number,
   pairZ: number,
-  ringX: number,
-  ringY: number,
-  ringZ: number,
+  facingX: number,
+  facingY: number,
+  facingZ: number,
   orbitX: number,
   orbitY: number,
   orbitShare: number,
@@ -347,6 +349,9 @@ export function laySheet (
     grid.pairX = onPlane(equator, 0, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
     grid.pairY = onPlane(equator, 3, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
   }
+  // The pair's angle on the plane runs the way it turns in its own where the two face the same side, else the
+  // other way
+  grid.pairTurn = onPlane(equator, 6, facingX, facingY, facingZ) < 0 ? -1 : 1
   grid.pairPhase = Math.atan2(grid.well2Y, grid.well2X)
   if (orbitShare > 0) {
     const wells = Math.hypot(grid.well2X, grid.well2Y)
@@ -355,9 +360,6 @@ export function laySheet (
       grid.pairPhase = Math.atan2(mix(grid.well2Y / wells, orbitY / orbit, orbitShare), mix(grid.well2X / wells, orbitX / orbit, orbitShare))
     }
   }
-  // The line the pair stood on, as it falls on the plane; the sheet's waves count their angles the other
-  // way round, as a camera at rest looking down the well sees them
-  grid.ringPhase = Math.atan2(-onPlane(equator, 3, ringX, ringY, ringZ), onPlane(equator, 0, ringX, ringY, ringZ))
 }
 
 /**
@@ -539,16 +541,14 @@ function mix (a: number, b: number, share: number) {
 export interface SheetWaveSource {
   gravityWaveAmplitude: number
   gravityWaveTime: number
-  gravityWaveFrequency: number
-  gravityWaveDecay: number
   gravityWaveRadius: number
   gravityWaveSpeed: number
-  gravityWaveSpin: number
+  gravityWaveHandover: number
   pairWave: number
   pairPitch: number
   pairFront: number
   pairFrontSoft: number
-  // A struck hole's terms along the sheet's two directions (ringForms in ring_modes.ts)
+  // The ringing hole's terms along the sheet's two directions (ringForms in ring_modes.ts)
   ringSheet: Float32Array
 }
 
@@ -563,29 +563,25 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
   if (waves.gravityWaveAmplitude > 0 && grid.waveLift > 0) {
     wave[0] = waves.gravityWaveAmplitude * grid.waveLift
     wave[1] = waves.gravityWaveTime
-    wave[2] = 2 * Math.PI * waves.gravityWaveFrequency
-    wave[3] = 1 / Math.max(waves.gravityWaveDecay, 0.001)
+    wave[2] = waves.gravityWaveHandover
     wave[4] = Math.max(waves.gravityWaveRadius, 1)
     wave[5] = Math.max(waves.gravityWaveSpeed, 1)
-    // The sheet's waves count their angles the other way round, so the oval turns the other way
-    wave[8] = Math.cos(2 * grid.ringPhase)
-    wave[9] = Math.sin(2 * grid.ringPhase)
-    wave[10] = -waves.gravityWaveSpin
-    // A struck hole's terms, worked out along the sheet's two directions
-    if (waves.gravityWaveSpin === 0) wave.set(waves.ringSheet, 24)
+    // The ringing hole's terms, worked out along the sheet's two directions
+    wave.set(waves.ringSheet, SHEET_RING_AT)
   }
-  wave[15] = 1
-  // The sheet's waves count their angles the other way round, so the pair's turns the other way
+  wave[11] = 1
+  // The pair's spiral trails the pair on the sheet as it does in its own plane: its arms turn the way the
+  // pair's angle runs on the sheet
   if (waves.pairWave > 0 && grid.throat2 > 0 && grid.waveLift > 0) {
-    wave[12] = waves.pairWave * grid.waveLift
-    wave[13] = grid.pairPhase
-    wave[14] = -waves.pairPitch
-    wave[15] = Math.max(waves.gravityWaveRadius, 1)
-    wave[16] = grid.pairX
-    wave[17] = grid.pairY
-    wave[20] = waves.pairFront
-    wave[21] = Math.max(waves.gravityWaveSpeed, 1)
-    wave[22] = Math.max(waves.pairFrontSoft, 0.001)
+    wave[8] = waves.pairWave * grid.waveLift
+    wave[9] = grid.pairPhase
+    wave[10] = grid.pairTurn * waves.pairPitch
+    wave[11] = Math.max(waves.gravityWaveRadius, 1)
+    wave[12] = grid.pairX
+    wave[13] = grid.pairY
+    wave[16] = waves.pairFront
+    wave[17] = Math.max(waves.gravityWaveSpeed, 1)
+    wave[18] = Math.max(waves.pairFrontSoft, 0.001)
   }
 }
 
@@ -619,17 +615,16 @@ export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: Gr
   put(set, u, 'sheetWell', 'throat', grid.throat, 'depth', grid.depth, 'stands', grid.holeDepth, 'star', grid.star)
   put(set, u, 'sheetWell2', 'at.x', grid.well2X, 'at.y', grid.well2Y, 'radius', grid.throat2, 'depth', grid.depth2)
   const wave = grid.wave
-  put(set, u, 'sheetWave', 'height', wave[0], 'since', wave[1], 'omega', wave[2], 'decay', wave[3])
+  put(set, u, 'sheetWave', 'height', wave[0], 'since', wave[1], 'handover', wave[2], '', wave[3])
   put(set, u, 'sheetWaveSpread', 'edge', wave[4], 'speed', wave[5], '', wave[6], '', wave[7])
-  put(set, u, 'sheetWaveTurn', 'cos', wave[8], 'sin', wave[9], 'spin', wave[10], '', wave[11])
   for (let term = 0; term < RING_TONES; term++) {
-    const at = 24 + term * RING_TERM_FLOATS
+    const at = SHEET_RING_AT + term * RING_TERM_FLOATS
     const [ring, form] = SHEET_RING_ROWS[term]
     put(set, u, ring, 'pitch', wave[at], 'fade', wave[at + 1], 'xx.x', wave[at + 2], 'xx.y', wave[at + 3])
     put(set, u, form, 'xy.x', wave[at + 4], 'xy.y', wave[at + 5], 'yy.x', wave[at + 6], 'yy.y', wave[at + 7])
   }
-  put(set, u, 'sheetPairWave', 'height', wave[12], 'angle', wave[13], 'pitch', wave[14], 'edge', wave[15])
-  put(set, u, 'sheetPairAt', 'at.x', wave[16], 'at.y', wave[17], '', wave[18], '', wave[19])
-  put(set, u, 'sheetPairFront', 'since', wave[20], 'speed', wave[21], 'soft', wave[22], '', wave[23])
+  put(set, u, 'sheetPairWave', 'height', wave[8], 'angle', wave[9], 'pitch', wave[10], 'edge', wave[11])
+  put(set, u, 'sheetPairAt', 'at.x', wave[12], 'at.y', wave[13], '', wave[14], '', wave[15])
+  put(set, u, 'sheetPairFront', 'since', wave[16], 'speed', wave[17], 'soft', wave[18], '', wave[19])
   put(set, u, 'sheetShape', 'space', grid.shape, 'rim', grid.span, '', 0, '', 0)
 }

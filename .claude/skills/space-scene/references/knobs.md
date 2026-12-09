@@ -1270,16 +1270,22 @@ particles alone barely show them. The plane's precession needs a spin on either 
   frame (a key with the hold ease at the film's start) puts the gap back at Distance.
 - The last turns, the merger and the ringing are one motion. The main hole is drawn out toward the
   companion as the shadows merge, and the oval keeps turning the way the pair did while it dies away. Its
-  tone is the merged hole's own and runs on the pair's clock, so `companionSpeed` scales it while
-  `ringdownPitch`, `ringdownLength` and `lightCrossTime` leave it alone.
+  tones are the merged hole's own and run on the pair's clock, so `companionSpeed` scales them while
+  `ringdownPitch`, `ringdownLength` and `lightCrossTime` leave them alone.
+- A merged hole whose spin leans from the pair's axis rings in the five modes about that spin, not as one
+  turning oval: the oval wobbles off its turn and the wave on the sky and the sheet goes uneven, as the
+  modes beat. The lean comes of the holes' own spins laid across the orbit (`spinTilt` and
+  `companionSpinTilt` near 90): two equal holes spinning 0.8 the same way in the plane they circle leave a
+  spin of 0.79 leaning 30 degrees, which leaves m = 2 0.87 of the oval; spins along the orbit (`spinTilt`
+  180 with the pair turning the default way) leave one oval turning on.
 - What a merger leaves: `ringdownAmplitude` (section 14; it works with the Ringdown Clock at 0) times
   `companionOval` (1 at most, the default) is how far the merged hole is drawn out, less for unequal
   masses. The merged hole keeps both holes' own spins (`blackHoleSpin`, `companionOwnSpin` and their tilts)
   and gains what the orbit leaves; `companionSpin` scales the orbit's part: higher flattens the merged
   shadow and raises and lengthens its tone; 0 leaves the holes' own spins alone. A hole left spinning
-  against the way the pair turned (a heavy hole spinning against the orbit, a light one falling in) rings in
-  its lower m = -2 tone. `companionHandover` low leaves a seam between the spiral wave and the ringing,
-  high a long blend.
+  against the way the pair turned (a heavy hole spinning against the orbit, a light one falling in) rings
+  mostly in its lower m = -2 tone. `companionHandover` low leaves a seam between the spiral wave and the
+  ringing, high a long blend.
 - Merger strengths: `companionWaves` alone sets the wave, the spiral rising to its peak at the merger and
   the ringing after it at the same strength. 1 is nature's size, too small to see in most frames; on
   the sheet 4.3, the default, sways it through a merger of equal holes and 13 folds it into steep spiral

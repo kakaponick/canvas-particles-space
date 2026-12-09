@@ -5,7 +5,7 @@ import { frameOf } from './stand_in.mjs'
 
 export default function ringing ({ law }, m) {
   const { kerrTone, RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
-  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringShape, ringTone, ringWaveForms, shapeForm, strikeRing } = m.ring_modes
+  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringShape, ringTone, ringWaveForms, shapeForm, strikeRing, turnRing } = m.ring_modes
 
   // The fundamental l = 2 modes of a hole of spin a, M omega, as Berti, Cardoso and Starinets (2009) publish
   // them: n1l2m<m>.dat and n1l2mm<-m>.dat of their tables of l = 2 (centra.tecnico.ulisboa.pt/grit,
@@ -194,6 +194,112 @@ export default function ringing ({ law }, m) {
       const time = 0.37
       t.near(`the sheet's rise at ${angle} rad`, sum([Math.cos(angle), Math.sin(angle)], time),
         Math.sin(PITCH * time) * Math.exp(-FADE * time) * Math.cos(2 * angle), 1e-6)
+    }
+  })
+
+  // The hole two leave: its horizon drawn out along u, at right angles to the axis l the two turned about,
+  // and its spin about k. A frame of three axes turned anyhow in the scene, so no law leans on the scene's own
+  const turned = (tilt, turn, roll) => {
+    const { first, second, normal } = plane(tilt, turn, roll)
+    return v => [0, 1, 2].map(axis => v[0] * first[axis] + v[1] * second[axis] + v[2] * normal[axis])
+  }
+  const FRAMES = [turned(0, 0, 0), turned(1.2, 0.4, 2.1), turned(2.7, -1.9, 0.6)]
+  // The spin axis `angle` from l, leaning toward `toward` (radians round l from u), the line at `along` round l
+  function leftTurning (frame, spin, angle, toward, along = 0.3, pitch = PITCH, fade = FADE) {
+    const l = frame([0, 0, 1])
+    const u = frame([Math.cos(along), Math.sin(along), 0])
+    const k = frame([Math.sin(angle) * Math.cos(along + toward), Math.sin(angle) * Math.sin(along + toward), Math.cos(angle)])
+    const ring = createRing()
+    turnRing(ring, spin, ...k, ...l, ...u, pitch, fade)
+    return { ring, l, u, w: cross(l, u) }
+  }
+  // A term's share of the oval: its tensor's size, the root of the sum of its parts' squares with the parts off
+  // the diagonal counted twice, real and imaginary, against the size of e e (e = u + i w), which is 2
+  const share = (ring, term) => {
+    let sum = 0
+    for (let part = 0; part < 2; part++) {
+      const s = ring.shape.slice(term * 12 + 6 * part, term * 12 + 6 * part + 6)
+      sum += s[0] ** 2 + s[3] ** 2 + s[5] ** 2 + 2 * (s[1] ** 2 + s[2] ** 2 + s[4] ** 2)
+    }
+    return Math.sqrt(sum) / 2
+  }
+  // Wigner's d2_m2 of the angle, m = 2, 1, 0, -1, -2: the part of the m = 2 mode about one axis that turns as
+  // m about another that far from it
+  const wigner = angle => {
+    const c = Math.cos(angle / 2)
+    const s = Math.sin(angle / 2)
+    return [c ** 4, 2 * s * c ** 3, Math.sqrt(6) * s * s * c * c, 2 * s ** 3 * c, s ** 4]
+  }
+  // The oval uu - ww turned on by `turn` radians about l: cos(turn) (uu - ww) + sin(turn) (uw + wu), six parts
+  const turningOval = ({ u, w }, turn) => {
+    const pair = (a, b, c, d) => a * b - c * d
+    const cos = Math.cos(turn)
+    const sin = Math.sin(turn)
+    const at = [[0, 0], [0, 1], [0, 2], [1, 1], [1, 2], [2, 2]]
+    return at.map(([i, j]) => cos * pair(u[i], u[j], w[i], w[j]) + sin * (u[i] * w[j] + w[i] * u[j]))
+  }
+
+  law('The hole two leave rings in the modes about its own spin by Wigner\'s rotation from the axis they turned about: each mode carries d2_m2 of the angle between the two of the turning oval, its square that mode\'s share of the ringing, cos^4 of half the angle for m = 2', t => {
+    for (const degrees of [0, 10, 30, 60, 90, 120, 180]) {
+      const angle = degrees * Math.PI / 180
+      const want = wigner(angle)
+      for (const [at, frame] of FRAMES.entries()) {
+        const { ring } = leftTurning(frame, 0.7, angle, 0.9 + at)
+        let squares = 0
+        for (let term = 0; term < RING_TONES; term++) {
+          const part = share(ring, term)
+          squares += part * part
+          if (at === 0) t.near(`m = ${2 - term} at ${degrees} degrees: its part of the oval, against d2_${2 - term}2 = ${want[term].toFixed(6)}`, part, want[term], 1e-12)
+          else t.near(`the same about frame ${at}`, part, want[term], 1e-12)
+        }
+        t.near(`the shares' sum at ${degrees} degrees, frame ${at}`, squares, 1, 1e-12)
+      }
+    }
+    // The numbers the decision was taken by: m = 2's part of a spin 10, 30 and 60 degrees from the orbit's axis
+    for (const [degrees, part] of [[10, 0.98486], [30, 0.87051], [60, 0.5625]]) {
+      const { ring } = leftTurning(FRAMES[1], 0.7, degrees * Math.PI / 180, 2)
+      t.near(`m = 2's part at ${degrees} degrees, cos^4 of half the angle`, share(ring, 0), part, 1e-5)
+    }
+  })
+
+  law('The hole two leave starts drawn out along the line they met on and turns on as they circled: with no spin as one oval at one tone, however its axis lies; with its spin along their turn in m = 2 alone, against it in m = -2 alone', t => {
+    const shape = new Float64Array(6)
+    for (const frame of FRAMES) {
+      // At the start, uu - ww whatever the spin and its axis: the sum of the five is the oval they left
+      for (const [spin, angle] of [[0.7, 0.4], [0.95, 2.2]]) {
+        const left = leftTurning(frame, spin, angle, 1.3)
+        const start = new Float64Array(6)
+        for (let term = 0; term < RING_TONES; term++) for (let part = 0; part < 6; part++) start[part] += left.ring.shape[term * 12 + part]
+        const want = turningOval(left, 0)
+        t.below(`its shape as it starts at spin ${spin}, its axis ${angle} rad from theirs`, Math.max(...want.map((part, at) => Math.abs(start[at] - part))), 1e-12)
+      }
+      // No spin: the five tones are one, and the oval turns on at it, fading, whatever axis it is split about
+      for (const angle of [0, 0.65, Math.PI / 2, 2.8]) {
+        const left = leftTurning(frame, 0, angle, 0.5)
+        for (const time of [0.05, 0.31, 1.7]) {
+          ringShape(left.ring, time, shape)
+          const want = turningOval(left, PITCH * time).map(part => part * Math.exp(-FADE * time))
+          t.below(`without spin, against the oval turning at its one tone at ${time} s, split ${angle.toFixed(2)} rad from their axis`, Math.max(...want.map((part, at) => Math.abs(shape[at] - part))), 1e-12)
+        }
+      }
+      // Spin along their turn: m = 2 alone, the oval turning on at its tone; against it, m = -2 alone, turning
+      // on the same way in space at that tone
+      const tone = { pitch: 0, fade: 0 }
+      const still = kerrTone(0, 2, { pitch: 0, fade: 0 })
+      for (const [angle, mode] of [[0, 2], [Math.PI, -2]]) {
+        const left = leftTurning(frame, 0.9, angle, 0)
+        kerrTone(0.9, mode, tone)
+        const pitch = PITCH * tone.pitch / still.pitch
+        const fade = FADE * tone.fade / still.fade
+        for (let term = 0; term < RING_TONES; term++) {
+          if (2 - term !== mode) t.below(`spin 0.9 ${mode > 0 ? 'along' : 'against'} their turn: the part m = ${2 - term} carries`, share(left.ring, term), 1e-12)
+        }
+        for (const time of [0.05, 0.31, 1.7]) {
+          ringShape(left.ring, time, shape)
+          const want = turningOval(left, pitch * time).map(part => part * Math.exp(-fade * time))
+          t.below(`spin 0.9 ${mode > 0 ? 'along' : 'against'} their turn: against one oval at the m = ${mode} tone at ${time} s`, Math.max(...want.map((part, at) => Math.abs(shape[at] - part))), 1e-12)
+        }
+      }
     }
   })
 

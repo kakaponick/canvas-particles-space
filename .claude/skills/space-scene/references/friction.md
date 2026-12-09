@@ -415,6 +415,16 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Three commits' step texts written into one folder (2026-12-09)
+- Wanted / got: the step's text at db15745, at c549d7e and at master, for `step_pair.mjs compile`, each
+  written by `node scripts/step_hash.mjs --text` in a checkout of its commit; three runs in a row left the
+  last commit's text alone, since every checkout writes into the same `step_hash/` of the temporary folder,
+  and all three were run again.
+- Now: copy `step_hash/` aside after each run, before the next checkout writes. A commit's text needs a
+  checkout of it (`git worktree add --detach`, `pnpm install --offline`); one spare worktree moved with
+  `git checkout --detach <commit>` serves every commit after. Still missing: `step_hash.mjs --text <folder>`.
+- Where: `scripts/step_hash.mjs`.
+
 ### A compile pair whose every round read a difference the next pair did not (2026-12-09)
 - Wanted / got: whether the field's side, a test of twelve lines in `stepSpace`, costs the step's cold
   compile. `node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3` read this text slower

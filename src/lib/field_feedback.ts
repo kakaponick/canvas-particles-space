@@ -289,7 +289,6 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         sheetWell2: uniform('u_sheetWell2'),
         sheetWave: uniform('u_sheetWave'),
         sheetWaveSpread: uniform('u_sheetWaveSpread'),
-        sheetWaveTurn: uniform('u_sheetWaveTurn'),
         sheetRing0: uniform('u_sheetRing0'),
         sheetRingForm0: uniform('u_sheetRingForm0'),
         sheetRing1: uniform('u_sheetRing1'),

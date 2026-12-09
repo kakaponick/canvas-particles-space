@@ -156,7 +156,7 @@ export default function pair ({ law }, m) {
     t.is('the spin of two holes of 0.998 with Merger Spin 28', left(1, 0.998, 0.998, 28).pair.spin, 0.998)
   })
 
-  law('The hole two leave rings in the l = 2 mode of its own spin, m = 2 where it spins the way the pair turned and m = -2 against it', t => {
+  law('The mode that carries the most of the ringing of the hole two leave rings in its own spin\'s tone, m = 2 where it spins the way the pair turned and m = -2 against it', t => {
     const tone = { pitch: 0, fade: 0 }
     const still = m.ringdown.kerrTone(0, 2, { pitch: 0, fade: 0 })
     for (const [q, small, large, way] of [[1, 0, 0, 2], [1 / 2, 0.8, 0.8, 2], [1 / 5, 0, -0.8, -2], [1 / 6, 0, -5 / 6, -2]]) {
@@ -165,6 +165,159 @@ export default function pair ({ law }, m) {
       m.ringdown.kerrTone(pair.spin, way, tone)
       t.within(`how many times higher it rings than a hole without spin, at spin ${pair.spin.toFixed(4)}`, pair.ringPitch, tone.pitch / still.pitch, 1e-12)
       t.within('how many times longer it rings', pair.ringLength, still.fade / tone.fade, 1e-12)
+    }
+  })
+
+  // Two equal holes that are one from the first step (Distance 0), seen straight on with 3D off and nothing else
+  // on: the plane they circled faces the camera, its two directions the picture's right and down, and the
+  // sheet is laid so its equator can be read. Their spins of 0.8 lie along the way they turned (Spin Tilt 180:
+  // the scene's z runs away from the camera, the way a pair turning clockwise to the eye turns about) or in
+  // the plane they circled, both the same way
+  const MERGED = { fieldEnabled: false, threeD: false, cameraFloat: 0, companionSize: 1, companionDistance: 0, gridSheet: 1 }
+  const ALONG = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 180, companionOwnSpin: 0.8, companionSpinTilt: 180 }
+  const ACROSS = { ...MERGED, blackHoleSpin: 0.8, spinTilt: 90, spinAxis: 0, companionOwnSpin: 0.8, companionSpinTilt: 90, companionSpinAxis: 0 }
+  // The spins as the scene lays them (its y runs down, its z away from the camera) and the way the pair turned
+  const SPINS = { along: [0, 0, 0.8], across: [0, -0.8, 0] }
+  // Frames of a sixtieth after the merger at which the hole is read, and what it is read against
+  const AFTER = 30
+  const leftBy = spins => {
+    const left = createPair()
+    mergeSpins(left, 1, 1, ...spins, ...spins, 0, 0, 1)
+    return left
+  }
+  // The oval of a hole drawn out `size` of its radius along the angle `along` of the plane facing the camera, as
+  // the composite reads it on the picture: xx, xy, yy
+  const ovalSeen = (size, along) => [size * Math.cos(2 * along), 2 * size * Math.sin(2 * along), -size * Math.cos(2 * along)]
+
+  law('The hole two leave reaches the composite pass ringing in the tones of its own spin: with their spins along the way they turned the oval they drew out turns on at its m = 2 tone, fading at its rate; with equal holes spinning 0.8 in the plane they circled its spin leans 30 degrees from their axis and the oval is the sum of the five about it', t => {
+    const { kerrTone } = m.ringdown
+    const { RING_TONES, RING_TERM_FLOATS, createRing, turnRing, ringShape, shapeForm } = m.ring_modes
+    const defaults = m.particle_store.useParticleStore.getState()
+    const most = defaults.ringdownAmplitude * defaults.companionOval
+    const still = kerrTone(0, 2, { pitch: 0, fade: 0 })
+    const tone = { pitch: 0, fade: 0 }
+    const time = AFTER / 60
+    for (const [way, settings] of [['along', ALONG], ['across', ACROSS]]) {
+      const left = leftBy(SPINS[way])
+      const lean = Math.acos(left.spinZ) * 180 / Math.PI
+      const met = frameOf(m, settings, { frames: 1 }).composite
+      const after = frameOf(m, settings, { frames: 1 + AFTER }).composite
+      // As they meet the oval is drawn out along the line they met on, Merger Oval of Wobble Size long
+      const drawn = ovalSeen(most, met.pairPhase)
+      t.near(`spins ${way} their plane's axis (the hole they leave spins ${left.spin.toFixed(4)}, ${lean.toFixed(2)} degrees from it): the oval as they meet, xx`, met.holeOvalXX, drawn[0], 1e-12)
+      t.near('its xy', met.holeOvalXY, drawn[1], 1e-12)
+      t.near('its yy', met.holeOvalYY, drawn[2], 1e-12)
+      // Its five tones, as the composite is handed them: the table's at its spin, in one measure. The rows are
+      // 32-bit floats
+      kerrTone(left.spin, 2, tone)
+      const pitch = after.ringWave[0]
+      const fade = after.ringWave[1]
+      const stillPitch = pitch * still.pitch / tone.pitch
+      const stillFade = fade * still.fade / tone.fade
+      for (let term = 1; term < RING_TONES; term++) {
+        kerrTone(left.spin, 2 - term, tone)
+        t.within(`the pitch of m = ${2 - term} against m = 2's, as the table's`, after.ringWave[term * RING_TERM_FLOATS] / pitch, tone.pitch / kerrTone(left.spin, 2, { pitch: 0, fade: 0 }).pitch, 1e-6)
+      }
+      // The hole as the law splits it: the oval drawn out along the line they met on, turning about the way
+      // they turned (the scene's z), about the spin they left
+      const ring = createRing()
+      turnRing(ring, left.spin, left.spinX, left.spinY, left.spinZ, 0, 0, 1, Math.cos(met.pairPhase), Math.sin(met.pairPhase), 0, stillPitch, stillFade)
+      const shape = ringShape(ring, time, new Float64Array(6))
+      const seen = [0, 0, 0]
+      shapeForm(shape, 1, 0, 0, 0, 1, 0, seen, 0)
+      t.near(`${time} s on, the oval along the picture's right, against the five tones of its spin`, after.holeOvalXX, most * seen[0], 1e-6 * most)
+      t.near('across the two', after.holeOvalXY, most * seen[1], 1e-6 * most)
+      t.near('along its down', after.holeOvalYY, most * seen[2], 1e-6 * most)
+      if (way === 'along') {
+        // One oval turning on: as long as it was, faded at the m = 2 rate, turned by its pitch, as one tone rang
+        const turning = ovalSeen(most * Math.exp(-fade * time), met.pairPhase + pitch * time / 2)
+        t.near(`spins along: ${time} s on, against one oval turning at m = 2's tone, xx`, after.holeOvalXX, turning[0], 1e-6 * most)
+        t.near('its xy', after.holeOvalXY, turning[1], 1e-6 * most)
+        t.near('its yy', after.holeOvalYY, turning[2], 1e-6 * most)
+        for (let term = 1; term < RING_TONES; term++) {
+          const at = term * RING_TERM_FLOATS
+          t.below(`spins along: the size of m = ${2 - term} on the sky`, Math.max(...Array.from(after.ringWave.slice(at + 2, at + 8), Math.abs)), 1e-9)
+        }
+      } else {
+        // The lean is Hofmann, Barausse and Rezzolla's sum of the spins and the orbit (held above), some 30
+        // degrees; m = 2 carries cos^4 of half of it, the rest rings in the other four
+        t.near('spins across: its lean from their axis, degrees', lean, 30, 0.5)
+        const part = term => {
+          const parts = ring.shape.slice(term * 12, term * 12 + 12)
+          const squares = [0, 3, 5, 6, 9, 11].reduce((sum, at) => sum + parts[at] ** 2, 0) + 2 * [1, 2, 4, 7, 8, 10].reduce((sum, at) => sum + parts[at] ** 2, 0)
+          return Math.sqrt(squares) / 2
+        }
+        t.near('spins across: the part of the oval m = 2 carries, against cos^4 of half the lean', part(0), Math.cos(lean * Math.PI / 360) ** 4, 1e-12)
+        for (let term = 1; term < RING_TONES; term++) {
+          const at = term * RING_TERM_FLOATS
+          t.above(`spins across: the size of m = ${2 - term} on the sky`, Math.max(...Array.from(after.ringWave.slice(at + 2, at + 8), Math.abs)), 1e-3)
+        }
+      }
+    }
+  })
+
+  law('With their spins along the way they turned, the merger\'s wave is the one turning oval it was, on the sky and through the quarter wobble it takes over from the pair\'s; on the sheet it rises along the oval\'s long axis as it stands in the scene', t => {
+    const { RING_TONES, RING_TERM_FLOATS, ringTone } = m.ring_modes
+    const smooth = (from, to, x) => {
+      const s = Math.min(Math.max((x - from) / (to - from), 0), 1)
+      return s * s * (3 - 2 * s)
+    }
+    const sum = (terms, n, emitted) => {
+      let total = 0
+      for (let term = 0; term < RING_TONES; term++) {
+        const at = term * RING_TERM_FLOATS
+        total += ringTone(terms[at], terms[at + 1], terms[at + 2], terms[at + 3], terms[at + 4], terms[at + 5], terms[at + 6], terms[at + 7], n[0], n[1], emitted)
+      }
+      return total
+    }
+    const met = frameOf(m, ALONG, { frames: 1 }).composite.pairPhase
+    const frame = frameOf(m, ALONG, { frames: 4 })
+    const seen = frame.composite
+    const pitch = seen.ringWave[0]
+    const fade = seen.ringWave[1]
+    const handover = seen.gravityWaveHandover
+    t.within('the seconds the wave takes over in: a quarter of its wobble', handover, Math.PI / (2 * pitch), 1e-6)
+    // The slide as the composite drew the merger before its tones (composite_waves.ts): the oval turned an eighth
+    // c = (-sin, cos) of twice its angle as the wave left, the pair's plane facing the camera
+    const planeQuad = (v, c) => c[0] * (v[0] * v[0] - v[1] * v[1]) + c[1] * 2 * v[0] * v[1]
+    const equator = frame.grid.equator
+    for (const angle of [0, 0.7, 1.9, 3.5, 5.6]) {
+      const n = [Math.cos(angle), Math.sin(angle)]
+      const across = [-n[1], n[0]]
+      for (const share of [-0.8, -0.3, 0.2, 1, 3]) {
+        const emitted = share * handover
+        const turn = 2 * met + pitch * emitted
+        const weight = smooth(-handover, handover, emitted)
+        const c = [-Math.sin(turn) * weight, Math.cos(turn) * weight]
+        const was = -(2 * planeQuad(across, c) + planeQuad(n, c)) * Math.exp(-Math.max(emitted, 0) * fade)
+        t.near(`the sky's slide at ${angle} rad, ${share} of the handover after the wave left`, sum(seen.ringWave, n, emitted) * weight, was, 1e-6)
+        // The sheet: n there is the scene's direction along its two directions; the oval stands at the line they
+        // met on turned by half the pitch as it left
+        const scene = [0, 1, 2].map(axis => n[0] * equator[axis] + n[1] * equator[3 + axis])
+        const long = met + pitch * emitted / 2
+        const rise = (Math.cos(2 * long) * (scene[0] ** 2 - scene[1] ** 2) + Math.sin(2 * long) * 2 * scene[0] * scene[1]) * Math.exp(-Math.max(emitted, 0) * fade)
+        t.near('the sheet\'s rise there, against the oval in the scene', sum(seen.ringSheet, n, emitted) * weight, rise * weight, 1e-6)
+      }
+    }
+  })
+
+  law('The pair\'s spiral wave trails the pair on the sheet as on the sky: a crest farther out stands where the line between the two stood when it left, behind it as the pair turns', t => {
+    for (const [name, settings] of [
+      ['straight on', { companionSize: 0.5, companionDistance: 8 }],
+      ['turning the other way', { companionSize: 0.5, companionDistance: 8, companionSpeed: -1 }],
+      ['in 3D, its orbit tilted 30 degrees', { threeD: true, cameraYaw: 30, cameraPitch: 40, companionSize: 0.5, companionDistance: 8, companionTilt: 30 }],
+      ['in 3D, its orbit tilted past the sheet, 150 degrees', { threeD: true, cameraYaw: 30, cameraPitch: 40, companionSize: 0.5, companionDistance: 8, companionTilt: 150 }]
+    ]) {
+      const on = { fieldEnabled: false, cameraFloat: 0, gridSheet: 1, ...settings }
+      const before = frameOf(m, on, { frames: 20 })
+      const now = frameOf(m, on, { frames: 21 })
+      // The angle each draws the pair at, and the way it runs from one frame to the next; a crest at the distance
+      // d from the middle stands at that angle less the pitch times d (sheetWave, composite_waves.ts)
+      const runs = (a, b) => Math.sign(Math.atan2(Math.sin(b - a), Math.cos(b - a)))
+      const sheetRuns = runs(before.grid.wave[9], now.grid.wave[9])
+      const skyRuns = runs(before.composite.pairPhase, now.composite.pairPhase)
+      t.is(`${name}: on the sheet the crest farther out stands back against the way the pair runs`, Math.sign(now.grid.wave[10]), sheetRuns)
+      t.is('on the sky', Math.sign(now.composite.pairPitch), skyRuns)
     }
   })
 

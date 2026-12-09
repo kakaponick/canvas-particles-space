@@ -1255,3 +1255,40 @@ node scripts/step_pair.mjs compile <master's text> <this text> --rounds 3
 node scripts/step_pair.mjs compile <master's text of the past> <this text of the past> --rounds 3
 node scripts/lab.mjs shaders   (here and in a worktree of master)
 ```
+
+## The merger rings in five modes (2026-12-09)
+
+The hole two leave rings in its five l = 2 modes about its spin (`turnRing`), and the composite's wave block
+and the sheet read it as they read a struck hole's: five terms of `ringTone` a pixel, each an exponential, a
+cosine and a sine of the time the wave left, where master's merger read one turning oval (one exponential, a
+cosine and a sine of one phase). A struck hole's five terms are as they were, and nothing of it runs while
+no hole rings. The card was the integrated one (AMD Radeon, ANGLE on D3D11), whose clock answers no query,
+so the composite and the sheet alone were timed by reading back, eight draws after one, at 1920×1080,
+master (`acd252b`) and this build named three times each in one turn. The merger: two equal holes one from
+the start (Distance 0), Orbit Speed 0.05, Waves 13, Wobble Size 0.1, Sheet 0.6, both spinning 0.8 in the
+plane they circle, no field, timed 6 to 11 s after it, its wave out over the whole frame (fading by e in
+6.7 s). Microseconds a frame, master's three runs → this build's:
+
+| Scene | The composite | The sheet |
+|---|---|---|
+| A merger ringing, 6 to 11 s after it | 6 514, 6 444, 6 526 → 7 128, 6 502, 6 815 | 356, 370, 372 → 496, 400, 409 |
+| The defaults | 2 498, 2 579, 2 541 → 2 523, 2 537, 2 666 | (off) |
+
+- **The composite while a merger rings**: a median of 6 815 µs against 6 514, 1.046 of master's, some
+  300 µs a frame at 1080p for the four tones more a pixel; the runs lie 0.996 to 1.106 of master's.
+- **The sheet**: a median of 409 µs against 370, 1.106 of master's, 39 µs.
+- **The defaults**, where no hole rings: 0.999 of master's by the medians, within each other's spread.
+- **The step's cold compile**: its text loses the sheet's merger branch, 696 characters, and gains a
+  `max` in `ringTone`. Against master's text in two runs of four rounds each (`step_pair.mjs compile`), it
+  was the slower in five rounds and the faster in three, medians 13.0 s against 11.6 and 26.4 s against
+  26.2, where master's text, named twice in the second run, lay 0.4 to 6.0 s from itself in a round. The
+  ring modes of c549d7e had made the step slower than db15745's in two rounds of seven.
+- The runs drew 11 to 14 frames a second while the merger rang and 27 to 30 at the defaults, the reads'
+  waits stalling the frames.
+
+```
+node scripts/bench.mjs passes <acd252b> <this> <acd252b> <this> <acd252b> <this> --readback 8 --readback-passes composite,sheet --set '{"companionSize":1,"companionDistance":0,"companionSpeed":0.05,"companionWaves":13,"ringdownAmplitude":0.1,"gridSheet":0.6,"blackHoleSpin":0.8,"spinTilt":90,"companionOwnSpin":0.8,"companionSpinTilt":90,"companionPrecession":0,"fieldEnabled":false}' --set '{}'
+node scripts/step_pair.mjs compile <db15745's text> <c549d7e's> <90bc655's> --rounds 3
+node scripts/step_pair.mjs compile <db15745's text> <c549d7e's> <90bc655's> <this on 90bc655> --rounds 4
+node scripts/step_pair.mjs compile <acd252b's text> <this on acd252b> <acd252b's text again> --rounds 4
+```

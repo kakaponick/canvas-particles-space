@@ -400,7 +400,7 @@ export function mirrorRows (m) {
     },
     {
       name: 'ringTone',
-      law: 'one tone of a struck hole read along a direction of the picture or the sheet, some seconds after it rang: its complex form there turned by its pitch and faded by its fade',
+      law: 'one tone of a ringing hole read along a direction of the picture or the sheet, some seconds after it rang: its complex form there turned by its pitch and faded by its fade, and before it rang turned back at the strength it began with',
       sides: [
         glsl('composite', 'ringTone', { gives: ['ringTone(pitch, fade, vec2(xxRe, xxIm), vec2(xyRe, xyIm), vec2(yyRe, yyIm), vec2(cos(angle), sin(angle)), t)'] }),
         ts('ring_modes.ts', 'ringTone', ({ pitch, fade, xxRe, xxIm, xyRe, xyIm, yyRe, yyIm, angle, t }) => [
@@ -408,9 +408,10 @@ export function mirrorRows (m) {
         ])
       ],
       // The default scene's tone (1.3 wobbles a second, fading by e in 0.7 s) and the fastest the frame rate
-      // allows (30 a second, 188 radians), each soon after the strike, a few wobbles on and half a minute on,
-      // on a shape along one direction, across two and out of both, in five directions
-      inputs: [[8.17, 1.43], [188, 0.05]].flatMap(([pitch, fade]) => [0.03, 1.7, 30].flatMap(t =>
+      // allows (30 a second, 188 radians), each a little before it began (a merger's wave, which takes over
+      // from the pair's before the moment they met), soon after the strike, a few wobbles on and half a minute
+      // on, on a shape along one direction, across two and out of both, in five directions
+      inputs: [[8.17, 1.43], [188, 0.05]].flatMap(([pitch, fade]) => [-0.04, 0.03, 1.7, 30].flatMap(t =>
         [[1, 0, 0, 0, -1, 0], [0.3, -0.8, 1.6, 0.2, -0.5, 0.9], [-0.04, 0.07, 0.01, -0.12, 0.09, 0.03]].flatMap(([xxRe, xxIm, xyRe, xyIm, yyRe, yyIm]) =>
           [0, 0.7, 1.9, 3.5, 5.6].map(angle => ({ pitch, fade, xxRe, xxIm, xyRe, xyIm, yyRe, yyIm, angle, t }))))),
       // Forms of order 1: a card's single floats hold the phase, up to 5 600 radians here, to some 3e-4 of a

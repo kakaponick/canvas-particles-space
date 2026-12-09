@@ -305,22 +305,21 @@ export interface CompositeSettings {
   holeOvalXX: number
   holeOvalXY: number
   holeOvalYY: number
-  // A struck hole's terms (ring_modes.ts), RING_TERM_FLOATS each: as the sky's wave reads them
-  // (ringWaveForms), and as the sheet's does along its two directions (ringForms)
+  // The terms of the hole whose wave is out (ring_modes.ts), a struck hole's or the one two leave,
+  // RING_TERM_FLOATS each: as the sky's wave reads them (ringWaveForms), and as the sheet's does along its two
+  // directions (ringForms)
   ringWave: Float32Array
   ringSheet: Float32Array
   // The gravitational wave carries that wobble outward: pixels the sky is slid at the shadow's edge (0
-  // turns it off), seconds since it left the hole, the wobble's frequency in Hz and decay in seconds, and
-  // the shadow radius beyond which it weakens with distance
+  // turns it off), seconds since it left the hole, and the shadow radius beyond which it weakens with
+  // distance
   gravityWaveAmplitude: number
   gravityWaveTime: number
-  gravityWaveFrequency: number
-  gravityWaveDecay: number
   gravityWaveRadius: number
-  // The way the oval turns as it rings (1 or -1; 0 = it wobbles in place), the angle its long axis had as
-  // the ringing began, and the pixels the wave travels a second
-  gravityWaveSpin: number
-  gravityWaveAngle: number
+  // The seconds either side of the moment two became one over which the wave of the hole they leave takes
+  // over from the pair's, a quarter of its wobble (0 = a struck hole's), and the pixels the wave travels a
+  // second
+  gravityWaveHandover: number
   gravityWaveSpeed: number
   // Where that wave left from
   gravityWaveX: number
@@ -971,7 +970,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
-    'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveOmega', 'gravityWaveInvDecay', 'gravityWaveRadius', 'gravityWaveCenter', 'pair', 'turnRight', 'turnDown', 'turnAhead', 'backgroundStars',
+    'gravityWaveAmplitude', 'gravityWaveTime', 'gravityWaveRadius', 'gravityWaveCenter', 'pair', 'turnRight', 'turnDown', 'turnAhead', 'backgroundStars',
     'starCell', 'starDensity', 'starFlare', 'dustScale', 'dustThreshold', 'lightDustContrast',
     'titleCenter', 'titleHalfSize', 'titleAlpha', 'titleReveal', 'titleDissolve', 'titleDrift', 'titleGlow',
     'titleFlash', 'titleCooling', 'titleDust', 'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
@@ -2081,24 +2080,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.gravityWaveAmplitude, settings.gravityWaveAmplitude * waveRatio)
     if (settings.gravityWaveAmplitude > 0) {
       setUniform1f(gl, u.gravityWaveTime, settings.gravityWaveTime)
-      setUniform1f(gl, u.gravityWaveOmega, 2 * Math.PI * settings.gravityWaveFrequency)
-      setUniform1f(gl, u.gravityWaveInvDecay, 1 / Math.max(settings.gravityWaveDecay, 0.001))
       setUniform1f(gl, u.gravityWaveRadius, Math.max(settings.gravityWaveRadius * waveRatio, 1))
       setUniform2f(gl, u.gravityWaveCenter, settings.gravityWaveX * ratio, settings.gravityWaveY * ratio)
-      put4(gl, u.gravityWaveTurn,
-        'cos', Math.cos(2 * settings.gravityWaveAngle),
-        'sin', Math.sin(2 * settings.gravityWaveAngle),
-        'spin', settings.gravityWaveSpin,
-        'speed', Math.max(settings.gravityWaveSpeed * waveRatio, 1))
-      // A struck hole's wave is its terms
-      if (settings.gravityWaveSpin === 0) {
-        const wave = settings.ringWave
-        for (let term = 0; term < RING_TONES; term++) {
-          const at = term * RING_TERM_FLOATS
-          const [ring, form] = RING_TERM_ROWS[term]
-          put4(gl, u[ring], 'pitch', wave[at], 'fade', wave[at + 1], 'xx.x', wave[at + 2], 'xx.y', wave[at + 3])
-          put4(gl, u[form], 'xy.x', wave[at + 4], 'xy.y', wave[at + 5], 'yy.x', wave[at + 6], 'yy.y', wave[at + 7])
-        }
+      put2(gl, u.gravityWaveFront,
+        'speed', Math.max(settings.gravityWaveSpeed * waveRatio, 1),
+        'handover', settings.gravityWaveHandover)
+      // The wave is the ringing hole's terms
+      const wave = settings.ringWave
+      for (let term = 0; term < RING_TONES; term++) {
+        const at = term * RING_TERM_FLOATS
+        const [ring, form] = RING_TERM_ROWS[term]
+        put4(gl, u[ring], 'pitch', wave[at], 'fade', wave[at + 1], 'xx.x', wave[at + 2], 'xx.y', wave[at + 3])
+        put4(gl, u[form], 'xy.x', wave[at + 4], 'xy.y', wave[at + 5], 'yy.x', wave[at + 6], 'yy.y', wave[at + 7])
       }
     }
     put4(gl, u.companion,

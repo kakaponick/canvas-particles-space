@@ -14,7 +14,7 @@ import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, sta
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
-import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, ringWaveForms, shapeForm, strikeRing } from './ring_modes'
+import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, ringWaveForms, shapeForm, strikeRing, turnRing } from './ring_modes'
 import { createTitleLife, sampleTitle } from './title_life'
 import type { SimulationSettings } from './simulation_presets'
 import { stepSpring, type Spring2D } from './black_hole_motion'
@@ -361,13 +361,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const blast = createBlastFrame()
   const titleLife = createTitleLife()
   const ringTiming: RingdownTiming = { frequency: 1, decay: 1 }
-  // The ringing of the hole a pair leaves: a real hole's, at the speed of light the pair itself turns by
+  // The ringing of the hole a pair leaves: a real hole's, at the speed of light the pair itself turns by, in
+  // the tone of the mode that carries the most of it (m = 2 about its spin, or -2 where it spins against the
+  // pair's turn)
   const mergerRing: RingdownTiming = { frequency: 1, decay: 1 }
   // A struck hole's ringing, its five tones about its spin (ring_modes.ts), and its shape now for a strike of
   // unit squash
   const struck = createRing()
   const ringNow = new Float64Array(6)
-  // That shape read along two directions (shapeForm)
+  // The ringing of the hole a pair leaves, in the same five (turnRing), and its oval in the scene now, a share
+  // of its radius: drawn out along the line between the two as they close, then ringing
+  const merged = createRing()
+  const pairOval = new Float64Array(6)
+  // A shape read along two directions (shapeForm)
   const ringRead = new Float64Array(3)
 
   const random = createRandom(seed)
@@ -620,11 +626,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       ringSheet: new Float32Array(RING_TONES * RING_TERM_FLOATS),
       gravityWaveAmplitude: 0,
       gravityWaveTime: -1,
-      gravityWaveFrequency: 1,
-      gravityWaveDecay: 1,
       gravityWaveRadius: 1,
-      gravityWaveSpin: 0,
-      gravityWaveAngle: 0,
+      gravityWaveHandover: 0,
       gravityWaveSpeed: 1,
       pairFront: -1,
       pairFrontSoft: 1,
@@ -1082,35 +1085,62 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // ringing is worked out once the spin is known, with the plane it rings in
     const sinceRing = state.ringing
     // Two black holes becoming one are another matter. As their shadows overlap the main one is drawn out
-    // along the line between them, the most as they become one. What they leave is a spinning hole, whose
-    // oval keeps turning the way the two circled, half a turn a wobble, while it fades. It rings as a real
-    // hole of its size and spin does, at the speed of light the pair's own orbit is counted in, so the
-    // last turns of the pair, the merger and the ringing are one motion. Two equal holes leave an oval Merger
-    // Oval times longer than a hole struck alone
+    // along the line between them, the most as they become one. What they leave is a spinning hole that rings
+    // in its five tones about its own spin (turnRing): it starts drawn out along the line the two met on and
+    // turning the way they circled, half a turn a wobble, and each part of that oval rings on in the tone of
+    // its m about the spin, as a real hole of its size and spin does, at the speed of light the pair's own
+    // orbit is counted in, so the last turns of the pair, the merger and the ringing are one motion. Where its
+    // spin lies along the pair's turn the oval turns on as it began; the more the spin leans, the more of it
+    // rings in the other modes. Two equal holes leave an oval Merger Oval times longer than a hole struck alone
     const sinceMerger = pair.mergedAt >= 0 ? scene.time - pair.mergedAt : -1
     const pairLight = LIGHT_SPEED * shortSide
     const pairRate = Math.max(Math.abs(state.companionSpeed), 0.01)
     mergerRing.frequency = RINGDOWN_PHYSICAL_FREQUENCY * pair.ringPitch * pairRate * pairLight / Math.max(shadowRadius, 4)
     mergerRing.decay = RINGDOWN_PHYSICAL_DECAY * pair.ringLength * Math.max(shadowRadius, 4) / (pairRate * pairLight)
-    let drawnOut = 0
-    let drawnAlong = 0
+    // The oval in the scene, and how far it is drawn out along the line the two stand on, which the ring's
+    // light flickers with: as they close, the line between them; once they are one, the line they met on
     let ringing = 0
+    pairOval.fill(0)
     if (pair.companion > 0) {
       const most = state.ringdownAmplitude * state.companionOval * pair.symmetry
-      if (sinceMerger < 0) {
-        drawnOut = most * pair.merged
-        drawnAlong = pair.phase
-        ringing = drawnOut
-      } else {
-        drawnOut = most * Math.exp(-sinceMerger / mergerRing.decay)
-        drawnAlong = pair.mergedPhase + pair.mergedTurn * Math.PI * mergerRing.frequency * sinceMerger
-        ringing = drawnOut * Math.cos(2 * Math.PI * mergerRing.frequency * sinceMerger)
+      const along = sinceMerger > 0 ? pair.mergedPhase : pair.phase
+      const cos = Math.cos(along)
+      const sin = Math.sin(along)
+      // The line in the scene, and the direction across it in the pair's plane
+      const lineX = cos * pairPlane[0] + sin * pairPlane[3]
+      const lineY = cos * pairPlane[1] + sin * pairPlane[4]
+      const lineZ = cos * pairPlane[2] + sin * pairPlane[5]
+      const acrossX = cos * pairPlane[3] - sin * pairPlane[0]
+      const acrossY = cos * pairPlane[4] - sin * pairPlane[1]
+      const acrossZ = cos * pairPlane[5] - sin * pairPlane[2]
+      if (sinceMerger >= 0) {
+        // The hole they leave, turning about the axis the pair turned about, split about its own spin; a hole
+        // of its size without spin rings at this pitch and fades at this rate (getRingdownTiming's law at the
+        // pair's speed of light)
+        const turn = pair.mergedTurn
+        const reach = Math.max(shadowRadius, 4)
+        turnRing(
+          merged, pair.spin, pair.spinX, pair.spinY, pair.spinZ, turn * pairPlane[6], turn * pairPlane[7], turn * pairPlane[8],
+          lineX, lineY, lineZ,
+          2 * Math.PI * RINGDOWN_PHYSICAL_FREQUENCY * pairRate * pairLight / reach, pairRate * pairLight / (RINGDOWN_PHYSICAL_DECAY * reach)
+        )
       }
+      if (sinceMerger > 0) {
+        ringShape(merged, sinceMerger, pairOval)
+        for (let part = 0; part < 6; part++) pairOval[part] *= most
+      } else {
+        // Drawn out along the line: uu - ww times its share of the radius
+        const drawnOut = most * pair.merged
+        pairOval[0] = drawnOut * (lineX * lineX - acrossX * acrossX)
+        pairOval[1] = drawnOut * (lineX * lineY - acrossX * acrossY)
+        pairOval[2] = drawnOut * (lineX * lineZ - acrossX * acrossZ)
+        pairOval[3] = drawnOut * (lineY * lineY - acrossY * acrossY)
+        pairOval[4] = drawnOut * (lineY * lineZ - acrossY * acrossZ)
+        pairOval[5] = drawnOut * (lineZ * lineZ - acrossZ * acrossZ)
+      }
+      shapeForm(pairOval, lineX, lineY, lineZ, acrossX, acrossY, acrossZ, ringRead, 0)
+      ringing = 0.5 * (ringRead[0] - ringRead[2])
     }
-    // The merger's oval in the pair's plane: a share of the radius times the cosine and the sine of twice
-    // the angle of its long axis
-    const ovalX = drawnOut * Math.cos(2 * drawnAlong)
-    const ovalY = drawnOut * Math.sin(2 * drawnAlong)
 
     // The flight: Base Speed the way Direction says, and with Scale Flight the frame's own pace through the
     // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way. A step
@@ -1738,17 +1768,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const ringdown = state.ringdownAmplitude * 0.5 * (ringRead[0] - ringRead[2]) + ringing
     const ringPower = state.ringFormed * Math.max(1 + state.ringFlicker * ringdown, 0)
     scene.ringdown = ringdown
-    // The horizon's oval on the picture, Wobble Size times the struck hole's shape and the merger's oval in
-    // the pair's plane, as a form of the direction n there: xx n.x^2 + xy n.x n.y + yy n.y^2
+    // The horizon's oval on the picture, Wobble Size times the struck hole's shape and the merger's oval, as a
+    // form of the direction n there: xx n.x^2 + xy n.x n.y + yy n.y^2
     shapeForm(ringNow, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], ringRead, 0)
-    const ringFirstRight = planeTurn[0]
-    const ringFirstDown = planeTurn[1]
-    const ringSecondRight = planeTurn[2]
-    const ringSecondDown = planeTurn[3]
-    const ovalXX = state.ringdownAmplitude * ringRead[0] + ovalX * (ringFirstRight * ringFirstRight - ringSecondRight * ringSecondRight) + 2 * ovalY * ringFirstRight * ringSecondRight
-    const ovalXY = state.ringdownAmplitude * ringRead[1] +
-      2 * (ovalX * (ringFirstRight * ringFirstDown - ringSecondRight * ringSecondDown) + ovalY * (ringFirstRight * ringSecondDown + ringSecondRight * ringFirstDown))
-    const ovalYY = state.ringdownAmplitude * ringRead[2] + ovalX * (ringFirstDown * ringFirstDown - ringSecondDown * ringSecondDown) + 2 * ovalY * ringFirstDown * ringSecondDown
+    const struckXX = state.ringdownAmplitude * ringRead[0]
+    const struckXY = state.ringdownAmplitude * ringRead[1]
+    const struckYY = state.ringdownAmplitude * ringRead[2]
+    shapeForm(pairOval, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], ringRead, 0)
+    const ovalXX = struckXX + ringRead[0]
+    const ovalXY = struckXY + ringRead[1]
+    const ovalYY = struckYY + ringRead[2]
 
     // The space sheet is a piece of the main hole's equator. It is laid out here, before the particles are
     // stepped, because Particles on Sheet draws them on it. It is seen through a pose of the scene's camera:
@@ -1781,9 +1810,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         orbitX = turned[0] * equator[0] + turned[1] * equator[1] + turned[2] * equator[2]
         orbitY = turned[0] * equator[3] + turned[1] * equator[4] + turned[2] * equator[5]
       }
-      // The line the two stood on as they became one, in the scene
-      const ringCos = Math.cos(pair.mergedPhase)
-      const ringSin = Math.sin(pair.mergedPhase)
       tiltedPose(state.gridTilt, pivot, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, sheetPose)
       // Well Width draws the main well as a hole that many times larger would dent it, its depth still in the
       // hole's own radii
@@ -1792,8 +1818,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth / wellWidth,
         settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
         (hole.x - settings.vanishX) * worldPerPixel, (hole.y - settings.vanishY) * worldPerPixel, pivot,
-        pairPlane[0] * ringCos + pairPlane[3] * ringSin, pairPlane[1] * ringCos + pairPlane[4] * ringSin,
-        pairPlane[2] * ringCos + pairPlane[5] * ringSin, orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar
+        pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar
       )
       placeSheet(grid, equator, state.gridCell / 100 * shortSide, viewportWidth, viewportHeight, state.gridSpan, state.gridFade)
       grid.waveLift = state.gridWaveLift
@@ -2436,20 +2461,22 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // and its longest tone has faded
     const waveLife = state.lightCrossTime / state.lightReach + ringLongest(struck) * GRAVITY_WAVE_FADES
     const ringWave = sinceRing > 0 && sinceRing <= waveLife
-    // Each tone of a struck hole as the sky's wave reads it, and as the sheet's does along the equator
-    if (ringWave) {
-      ringWaveForms(
-        struck, ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5],
-        seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], composite.ringWave
-      )
-      ringForms(struck, equator[0], equator[1], equator[2], equator[3], equator[4], equator[5], composite.ringSheet, 0)
-    }
     // Two that became one send the ringing of the hole they leave, from where they met and at the pair's
     // own speed of light, once a struck hole's wave is gone. It starts as strong as the pair's spiral had
     // grown, which flies on ahead of it until its last arm is past the far corner
     const farthest = Math.hypot(Math.max(centreX, viewportWidth - centreX), Math.max(centreY, viewportHeight - centreY)) / Math.max(centreScale, 0.01)
     const pairWave = pair.wave * pairUnit
     const mergerWave = !ringWave && pairWave > 0 && sinceMerger >= 0 && sinceMerger <= farthest / pairLight + mergerRing.decay * GRAVITY_WAVE_FADES
+    // Each tone of the hole whose wave is out, a struck hole's or the one two leave, as the sky's wave reads
+    // it in the plane it rings in (the pair's while there is one), and as the sheet's does along the equator
+    if (ringWave || mergerWave) {
+      const sounding = ringWave ? struck : merged
+      ringWaveForms(
+        sounding, ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5],
+        seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], composite.ringWave
+      )
+      ringForms(sounding, equator[0], equator[1], equator[2], equator[3], equator[4], equator[5], composite.ringSheet, 0)
+    }
     composite.pairWave = sinceMerger >= 0 && sinceMerger * pairLight > farthest + shadowRadius ? 0 : pairWave
     composite.pairFront = mergerWave ? sinceMerger : -1
     composite.pairFrontSoft = state.companionHandover / mergerRing.frequency
@@ -2460,11 +2487,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.gravityWaveX = centreX
     composite.gravityWaveY = centreY
     composite.waveScale = centreScale
-    composite.gravityWaveFrequency = mergerWave ? mergerRing.frequency : ringTiming.frequency
-    composite.gravityWaveDecay = mergerWave ? mergerRing.decay : ringTiming.decay
     composite.gravityWaveRadius = shadowRadius
-    composite.gravityWaveSpin = mergerWave ? pair.mergedTurn : 0
-    composite.gravityWaveAngle = mergerWave ? pair.mergedPhase : 0
+    // The merger's wave takes over from the pair's over a quarter of a wobble either side of the merger
+    composite.gravityWaveHandover = mergerWave ? 0.25 / mergerRing.frequency : 0
     composite.gravityWaveSpeed = mergerWave ? pairLight : lightSpeed
     // The waves are read through the nearer hole's lens only while one is on
     const waveOn = composite.pairWave > 0 || composite.gravityWaveAmplitude > 0

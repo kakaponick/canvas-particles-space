@@ -115,8 +115,10 @@ Sources: numerical-relativity fits of a merger's ringdown, overtones from the st
 al. 2019; Cheung et al. 2023; London, Shoemaker and Healy 2014: read each fit in its paper before using
 it); the ringing of 09.12.2026 (`ring_modes.ts`, `mergeSpins` in `companion.ts`).
 
-- **Now.** The hole two leave rings in its fundamental l = 2 mode alone, m = 2 or -2 about its spin, at
-  the tone Leaver's method gives for the spin Hofmann, Barausse and Rezzolla give it. Near the strain's
+- **Now.** The hole two leave rings in its five fundamental l = 2 modes about its spin, the turning oval it
+  drew out split among them by the rotation from the orbit's axis to the spin's (`turnRing` in
+  `ring_modes.ts`), each at the tone Leaver's method gives for the spin Hofmann, Barausse and Rezzolla give
+  it; with the spin along the orbit's axis that is m = 2 alone. Near the strain's
   peak the overtones carry much of a merger's ringing: round a hole without spin n = 1 of l = m = 2 fades
   by e in 3.65 M and n = 2 in 2.09 M, against the fundamental's 11.24 M. A lone struck hole keeps its
   fundamental by a yes of 09.12.2026 (the scene has no model of a strike to weigh them; its three facts

@@ -1052,21 +1052,27 @@ Checked:
 
 ### The merger
 
-The merger is the pair's own motion: `stepPair` gives the pair's last angle and `mergeSpins` the merged hole's spin and tone, and `advance` turns them into `u_holeOval` and a wave that the composite's wave block draws through `u_gravityWaveCenter`, `u_gravityWaveTurn` and `u_pairFront`; a lone hole's ringdown (the Ringdown Clock, `ringing`) stands still.
+The merger is the pair's own motion: `stepPair` gives the pair's last angle and `mergeSpins` the merged hole's spin, and `advance` turns them into the horizon's oval (`u_holeOval`) and a wave that the composite's wave block and the sheet draw from the ringing's rows (`u_ring0` to `u_ringForm4`, `u_sheetRing0` to `u_sheetRingForm4`), which the merger's wave shares with a struck hole's, as the two are never out at once; a lone hole's ringdown (the Ringdown Clock, `ringing`) stands still.
 
 - The hole a merger leaves has the spin Hofmann, Barausse and Rezzolla (2016) give (`mergeSpins` in `src/lib/companion.ts`, their fit with n_M = 1 and n_J = 2): it keeps both holes' own spins, each by the square of its share of the mass, read at their effective angles to the orbit, and gains what the orbit leaves along its axis, which Merger Spin multiplies. It points the way the two add, and is held to Thorne's 0.998 (`THORNE_SPIN` in `src/lib/units.ts`).
-- It rings in the l = 2 mode of its spin that turns with the pair: m = 2 where it spins the way the pair turned, m = -2 against it. `kerrTone` (`src/lib/ringdown.ts`) reads the five l = 2 modes from a table solved ahead of time by Leaver's continued fractions (`src/lib/ringdown_table.ts`, written by `node scripts/ringdown/build.mjs`): 40 Chebyshev nodes in sqrt(1 - spin) up to a spin of 0.999, read by barycentric interpolation, which holds each solved mode to 6e-8 of itself.
+- It rings in the five l = 2 modes about its own spin (`turnRing` in `src/lib/ring_modes.ts`). As they meet the horizon is drawn out along the line they met on and turning the way they circled, which is m = 2 about the axis they turned about; about the hole's own spin that oval is the sum of the five, by the rotation from the one axis to the other (Wigner's), and each part rings on in the tone of its m. A mode's part of the oval is d2_m2 of the angle between the two axes and its square that mode's share of the ringing: m = 2 carries cos^4 of half the angle, 0.985 at 10 degrees, 0.871 at 30 and 0.563 at 60. Two equal holes spinning 0.8 in the plane they circle leave a spin of 0.79 leaning 30 degrees from their axis, m = 2 0.870 of the oval. Spins along the orbit leave m = 2 alone, the oval turning on at its tone, half a turn a wobble; a hole spinning against the way they turned rings in m = -2 alone.
+- `kerrTone` (`src/lib/ringdown.ts`) reads the five l = 2 modes from a table solved ahead of time by Leaver's continued fractions (`src/lib/ringdown_table.ts`, written by `node scripts/ringdown/build.mjs`): 40 Chebyshev nodes in sqrt(1 - spin) up to a spin of 0.999, read by barycentric interpolation, which holds each solved mode to 6e-8 of itself. The merger's wave takes over from the pair's over a quarter of a wobble either side of the moment they met, from its tones turned back as far at their first strength; its life is the tone of the mode that carries the most, m = 2 or m = -2 (`mergerRing`).
 - Once the two are one, nothing precesses: the plane and the spins stand where the merger left them (`precessPair`).
+
+Reads:
+
+- The sky's wave reads the merged hole's terms in the plane the pair circled (`ringWaveForms`), the sheet along the equator (`ringForms`), the horizon's oval along the picture (`shapeForm`), and the ring's light flickers with the oval's part along the line they met on.
 
 Changes with it:
 
-- The merger's oval stays in the orbit's plane at its one tone even where the merged hole's spin leans from the orbit's axis; nature splits it among the five modes about that spin. No yes covers this yet (reported on 09.12.2026).
 - The merger's overtones are E12 of `docs/physics_plan.md`.
+- The oval they leave is l = 2, m = 2 about the axis they turned about and nothing else. Left out are the parts of their last orbit's wave that turn as m = 1 about that axis or as l = 3 and 4: m = 1 and the odd m of l = 3 grow with the difference of the masses and of the spins and vanish for two equal holes whose equal spins lie along that axis, while l = 3, m = 2 and l = 4, m = 4 are weaker and ring even then. No yes covers this yet (reported on 09.12.2026). Nature's law there is the fits E12 reads, each part's amplitude by the mass ratio and the spins: m = 1 about the orbit's axis splits into the same five terms about the spin and costs no term a pixel, l = 3 costs seven terms a pixel more and l = 4 nine, each with its tones in the table.
 
 Checked:
 
 - `pnpm test` holds the merged spin to Healy, Lousto and Zlochower's 37 runs with spins along the orbit (2014), among those the fit was made from: none further than 0.0040 from its run, the mean 0.00048 and the rms 0.00158 against the fit's 0.00198; two equal holes without spin leave 0.68646, Scheel et al.'s; a second hole of 1e-4 of the mass leaves what a test body's last stable orbit holds within 0.06% at spins -0.9 to 0.9; spins at a slant add as the paper's magnitude has them (`scripts/laws/pair.mjs`).
-- It holds the merged hole's pitch and length over a still hole's to the mode of its spin, m = 2 with the orbit and m = -2 against it.
+- It holds the split to Wigner's d2_m2 at seven angles from 0 to 180 degrees about three frames, to 1e-12, the shares' squares summing to 1; the oval as they meet to the line they met on; without spin the oval turning on at its one tone about any axis; spins along the orbit to m = 2 alone and against it to m = -2 alone (`scripts/laws/ringing.mjs`).
+- Through `advance` (the scene on a stand-in): spins along the orbit ring as one oval turning at m = 2's tone, the sky's wave is the one turning oval the composite drew before the tones, through the handover, to 1e-6, and the sheet rises along the oval as it stands in the scene; equal holes spinning 0.8 in their plane hand the composite the five tones' oval of a spin leaning 30.1 degrees (`scripts/laws/pair.mjs`).
 
 ### A struck hole rings in its tones
 
@@ -1078,7 +1084,7 @@ A hole struck by the Ringdown Clock rings in the five l = 2 modes about its spin
 
 Changes with it:
 
-- A new thing that rings joins its terms, or reads them as `ringShape` with `shapeForm`, `ringForms` and `ringWaveForms` do.
+- A new thing that rings joins its terms, or reads them as `ringShape` with `shapeForm`, `ringForms` and `ringWaveForms` do. The hole two leave is one (`turnRing`, "The merger" above): its wave goes out in the same rows.
 - `ringTone` is written twice, in `RING_GLSL` and in TypeScript: the mirror row `ringTone` holds the two together.
 
 Checked:
@@ -1091,9 +1097,11 @@ Checked:
 
 The spiral wave's size is the quadrupole formula's at Waves 1: a pair a apart moves a point at the distance D by h D / 2, (2 / 27) Size over the gap in main hole radii (`WAVE_SHARE`), 1 / 27 of a radius as two equal holes touch.
 
+- It trails the pair on the sky and on the sheet alike: a crest at a distance stands where the line between the two stood when it left. The sheet counts its angles along the equator's two directions, so where the equator faces the other side from the pair's plane the pair runs the other way round on it (`pairTurn` in `space_grid.ts`), and its arms with it. `pnpm test` holds it straight on, turning either way, and in 3D with the orbit tilted 30 and 150 degrees from the sheet (`scripts/laws/pair.mjs`).
+
 ### Every gravitational wave
 
-Every gravitational wave moves the picture across its path, never along it, weakens as 1 over the distance (`waveReach`), and is seen as the slice through its source that faces the camera (`planeQuad` in the plane `u_pairPlane` gives, the pair's orbit while there is one, else the plane across the line of flight; a struck hole's tones are read so on the main thread, `ringWaveForms`).
+Every gravitational wave moves the picture across its path, never along it, weakens as 1 over the distance (`waveReach`), and is seen as the slice through its source that faces the camera (`planeQuad` in the plane `u_pairPlane` gives, the pair's orbit while there is one, else the plane across the line of flight; a ringing hole's tones, a struck hole's or the one two leave, are read so on the main thread, `ringWaveForms`).
 
 Changes with it:
 
