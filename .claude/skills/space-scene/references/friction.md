@@ -20,6 +20,21 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## Telling the film
 
+### A guide's table kept Base Speed in the unit D1 replaced (2026-12-10)
+- Wanted / got: every value the guides give beside a key held to its slider (C5 of the physics plan).
+  films.md's table of field looks gave `baseSpeed` 1 for the ring the film guide's recipe gives 0.03, and
+  four rows more at the same scale: the unit before D1, 33.75 times the share of light, and every value
+  still on the slider. The same table gave `frameDrag` 6 and 20 over its top of 5.4, a zoom below the
+  whole picture the slider no longer reaches, and the jets of a field the GRMHD tables replaced.
+- Cause: D1's one conversion wrote the films, the presets and the recipes in c, and the table's rows,
+  written the day before, were not among them; nothing read a value in the skill's prose against its slider.
+- Now: the audit holds a value beside its key to the slider's range, and a default, nature's value or an
+  end to the spec, so a moved end or default fails where a guide quotes it. A change of a knob's unit greps
+  the skill's prose and the guides for the key and converts them with the rest. Still missing: anything that
+  tells a value in an old unit that the slider still takes, and the jets' row seen on a tracer.
+- Where: films.md, "The particle field: a look for every shot"; section 12 of
+  `.claude/skills/space-scene/scripts/audit.mjs`.
+
 ### Field looks told by the light of speed, after light began to add (2026-12-09)
 - Wanted / got: looks for the twenty-five scene presets from the rows of films.md, "The particle field: a
   look for every shot", with no browser to draw a tracer. The rows with `baseSpeed` 0 (fall straight in,

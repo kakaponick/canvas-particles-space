@@ -2073,8 +2073,18 @@ export const SIMULATION_TEXT_SPECS = {
 
 export type SimulationTextKey = keyof typeof SIMULATION_TEXT_SPECS
 
-// The category of each setting that has no spec above: the switches (agent_values.ts tells what each does),
-// the particles' palette, the background and the frame rate's cap
+// The switches: each takes true or false and cuts at a key's second. What each does is told under its key in
+// SIMULATION_SWITCH_DESCRIPTIONS (setting_descriptions.ts)
+export const SIMULATION_SWITCH_KEYS = ['fieldEnabled', 'blackHoleFollowing', 'ringEnabled', 'ringFeedEnabled', 'lensingEnabled', 'threeD', 'fpsCounter'] as const
+export type SimulationSwitchKey = typeof SIMULATION_SWITCH_KEYS[number]
+
+// The settings that are neither a spec's nor a switch, as describe tells them (the background's red tells its
+// green and blue as well). What each is is told under its key in SIMULATION_PLAIN_DESCRIPTIONS
+export const SIMULATION_PLAIN_KEYS = ['colorPalette', 'backgroundR', 'frameRateCap'] as const
+export type SimulationPlainKey = typeof SIMULATION_PLAIN_KEYS[number]
+
+// The category of each setting that has no spec above: the switches, the particles' palette, the background
+// and the frame rate's cap
 export const PLAIN_SETTING_CATEGORIES: Record<string, SettingsCategoryId> = {
   fieldEnabled: 'particles',
   colorPalette: 'particles',

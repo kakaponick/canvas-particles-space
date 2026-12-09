@@ -254,7 +254,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | **`c_registry.md`** | | | |
 | C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/` |
 | C4 | One declaration for a setting | C1 | `particle_store.ts`, `scene.ts`, `field_step.ts` |
-| C5 | Each fact has one home, held by the audit | C1 | `knobs.md`, `SKILL.md`, `film.ts` |
+| C5 | Each fact has one home, held by the audit: the ring's recipe and the `Gate:` lines | C1 | `knobs.md`, `simulation_specs.ts`, `SKILL.md` |
 | C6 | `docs/scene.md` names the check behind each law written twice | G8 | `docs/scene.md` |
 | **`d_one_world.md`** | | | |
 | D3 | One time; motion that does not know the frame rate | A2 | `scene.ts`, `black_hole_motion.ts` |

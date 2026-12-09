@@ -4,7 +4,10 @@
 // loaded with ?agent) imports it, so the page's first script does not carry some 180 KB of text. A new setting
 // gets its description here: each table is typed by the specs' keys, so tsc refuses one that has none
 import { FLOW_KEYS, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
-import type { SimulationColorKey, SimulationShapeKey, SimulationSliderKey, SimulationTextKey } from './simulation_specs'
+import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
+import type {
+  SimulationColorKey, SimulationPlainKey, SimulationShapeKey, SimulationSliderKey, SimulationSwitchKey, SimulationTextKey
+} from './simulation_specs'
 
 // The settings of the flows (flows.ts): the same ones for each slot, told once
 const FLOW_DESCRIPTIONS = Object.fromEntries(FLOW_KEYS.flatMap(keys => {
@@ -685,4 +688,20 @@ export const SIMULATION_SHAPE_DESCRIPTIONS: Record<SimulationShapeKey, string> =
 
 export const SIMULATION_TEXT_DESCRIPTIONS: Record<SimulationTextKey, string> = {
   titleText: 'The title\'s words, lines split by \\n, up to 1000 letters: "ACT TWO", "Experience\\nthe speed of light". They are drawn in the title\'s look (titleFont, titleUppercase, titleSize, titleWeight, titleTracking, titleLineHeight) and shown while Title is above 0. Along a film\'s track the words switch at a key\'s second, each drawn before the film\'s first frame; a script\'s title() writes that key with the title\'s arrival and leaving.'
+}
+
+export const SIMULATION_SWITCH_DESCRIPTIONS: Record<SimulationSwitchKey, string> = {
+  fieldEnabled: 'The particle field: the flight through space and everything gravity does with it. false steps and draws no particle of it, so the flows, the grids and the lens are the whole scene and a step costs almost nothing; turned on again the field is made anew at every depth.',
+  blackHoleFollowing: 'The black hole follows the cursor; false anchors it at blackHoleX, blackHoleY.',
+  ringEnabled: 'Photon ring around the shadow.',
+  ringFeedEnabled: 'Matter falling in or skimming past brightens the photon ring.',
+  lensingEnabled: 'Gravitational lensing around the black hole: every pixel follows the exact path of light past it (a Kerr hole when blackHoleSpin is above 0, which drags the light round and leans the rings), so the Einstein ring, the mirrored image inside it and the thin rings of light that circled the hole come from the physics. The lens sees the hole from where the scene\'s camera stands: a smaller Size, or a 3D camera farther off, stands it farther away and widens the ring, which measure() reports (einsteinRadius).',
+  threeD: 'The camera that circles the black hole (cameraYaw, cameraPitch, cameraSpin; dragging the scene turns it). The field is a volume in space, stepped with gravity along the true distance, either way: false holds the camera at rest, looking down the line of flight, and shows the space sheet turned about the hole by gridTilt. A switch cuts at once.',
+  fpsCounter: 'Shows the measured frame rate in the scene toolbar at the top right (per device, not in presets).'
+}
+
+export const SIMULATION_PLAIN_DESCRIPTIONS: Record<SimulationPlainKey, string> = {
+  colorPalette: 'Star colours: array of { r, g, b (0-255), enabled, percent }.',
+  backgroundR: 'Background red, 0-255 (also backgroundG, backgroundB).',
+  frameRateCap: `Frame rate limit in FPS, ${FRAME_RATE_CAP_MIN}-${FRAME_RATE_CAP_MAX}; 0 is no limit (per device, not in presets).`
 }

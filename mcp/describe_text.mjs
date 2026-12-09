@@ -4,6 +4,10 @@
 
 const round = (value) => typeof value === 'number' ? Number(value.toFixed(4)) : value
 
+// What a film cannot set, so space_describe leaves it out: a film has no cursor and no device of its own.
+// The audit reads the list from here
+export const FILMLESS = ['blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'scrollSpeedStep']
+
 // What a slider's spec knows beside its range: its unit and nature's value always, and with `whole` what it
 // needs to act
 function facts (entry, whole) {
@@ -22,8 +26,7 @@ export function describeText (settings, presets, filter, category) {
   const whole = full || Boolean(category)
   const lines = []
   const about = entry => full ? entry.description : entry.hint ?? entry.description
-  // What a film cannot set: it has no cursor and no device of its own
-  const filmless = ['blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'scrollSpeedStep']
+  const filmless = FILMLESS
 
   const sliders = settings.sliders.filter(entry => !filmless.includes(entry.key))
   if (sliders.length > 0) {

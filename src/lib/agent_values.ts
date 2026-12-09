@@ -4,8 +4,8 @@
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
 import {
-  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_TEXT_SPECS,
-  type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec, type SimulationTextSpec
+  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS,
+  type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec, type SimulationSwitchKey, type SimulationTextSpec
 } from './simulation_specs'
 import { readShapeSpec, shapeOrField } from './shape_spec'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
@@ -21,15 +21,9 @@ export const COLORS = SIMULATION_COLOR_SPECS as Record<string, SimulationColorSp
 export const SHAPES = SIMULATION_SHAPE_SPECS as Record<string, SimulationShapeSpec>
 // The settings that are plain words (the title's): each takes its text and switches at a key's second
 export const TEXTS = SIMULATION_TEXT_SPECS as Record<string, SimulationTextSpec>
-export const TOGGLES: Record<string, string> = {
-  fieldEnabled: 'The particle field: the flight through space and everything gravity does with it. false steps and draws no particle of it, so the flows, the grids and the lens are the whole scene and a step costs almost nothing; turned on again the field is made anew at every depth.',
-  blackHoleFollowing: 'The black hole follows the cursor; false anchors it at blackHoleX, blackHoleY.',
-  ringEnabled: 'Photon ring around the shadow.',
-  ringFeedEnabled: 'Matter falling in or skimming past brightens the photon ring.',
-  lensingEnabled: 'Gravitational lensing around the black hole: every pixel follows the exact path of light past it (a Kerr hole when blackHoleSpin is above 0, which drags the light round and leans the rings), so the Einstein ring, the mirrored image inside it and the thin rings of light that circled the hole come from the physics. The lens sees the hole from where the scene\'s camera stands: a smaller Size, or a 3D camera farther off, stands it farther away and widens the ring, which measure() reports (einsteinRadius).',
-  threeD: 'The camera that circles the black hole (cameraYaw, cameraPitch, cameraSpin; dragging the scene turns it). The field is a volume in space, stepped with gravity along the true distance, either way: false holds the camera at rest, looking down the line of flight, and shows the space sheet turned about the hole by gridTilt. A switch cuts at once.',
-  fpsCounter: 'Shows the measured frame rate in the scene toolbar at the top right (per device, not in presets).'
-}
+// The switches, by their keys (SIMULATION_SWITCH_KEYS): what each does is told in setting_descriptions.ts,
+// which only the agent API loads
+export const TOGGLES = Object.fromEntries(SIMULATION_SWITCH_KEYS.map(key => [key, true])) as Record<SimulationSwitchKey, true>
 export const SETTING_KEYS: readonly string[] = SIMULATION_SETTING_KEYS
 // Kept per device, so they are in no preset and no film
 export const DEVICE_KEYS = ['frameRateCap', 'fpsCounter']

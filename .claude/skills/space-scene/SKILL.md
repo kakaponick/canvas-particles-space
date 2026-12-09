@@ -78,11 +78,12 @@ shadow, with the streaks farther out swinging into it:
   for a said one. A said tracer, the lens made visible: `"warmup": 0, "settings": { "gridSky": 0.5,
   "blackHoleSize": 3 }`.
 - `settings`: the law's knobs and its gate, the rest at the page's defaults: the scene in 3D (`threeD`,
-  the camera 40° round the hole and 20° above it; `cameraYaw` and `cameraPitch` 0 see it straight on, as
+  the camera round the hole and above it; `cameraYaw` and `cameraPitch` 0 see it straight on, as
   `threeD` false, the camera at rest, does) with every other thing off, `fieldEnabled` on, and the field's
-  gravity at nature's values: `gravityInertia` 1 (a particle keeps the flight it was born with, the push of
-  every change of it and what the holes give it), `orbitalStrength` 0 (no swirl), `gravityReach` 200 (the hole pulls the whole field). A particle look
-  keeps the particles moving (a flight, or gravity that moves them), since what stands still draws nothing.
+  gravity at nature's values, describe's `real`: a particle keeps the flight it was born with, the push of
+  every change of it and what the holes give it (`gravityInertia`), nothing swirls it (`orbitalStrength`),
+  and the hole pulls the whole field (`gravityReach`). A particle look keeps the particles moving (a
+  flight, or gravity that moves them), since what stands still draws nothing.
 - Draw it as one still at second 1: `space_preview` with `"at": [1], "still": true`, or
   `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape, and the orbits too: the
   field's gravity draws the same picture at any frame size (knobs.md, section 3). A dim look (a slow fall, the far

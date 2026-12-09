@@ -1,12 +1,14 @@
 // What window.space.describe gives: every simulation setting with what the registry knows of it, the whole
 // list or the part of it asked for. It reads the settings it is handed and nothing of the page, so the audit
 // (.claude/skills/space-scene/scripts/audit.mjs) runs it in Node and holds its answers to their size.
-import { ALL_SETTING_KEYS, COLORS, SHAPES, SLIDERS, TEXTS, TOGGLES, fail, pickKeys, sliderName } from './agent_values'
-import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from './particle_simulation'
+import { ALL_SETTING_KEYS, COLORS, SHAPES, SLIDERS, TEXTS, fail, pickKeys, sliderName } from './agent_values'
 import {
-  SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS
+  SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_PLAIN_DESCRIPTIONS, SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_SHAPE_DESCRIPTIONS,
+  SIMULATION_SWITCH_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS
 } from './setting_descriptions'
-import { PLAIN_SETTING_CATEGORIES, SETTINGS_CATEGORY_IDS, SETTING_UNITS, type SettingUnit } from './simulation_specs'
+import {
+  PLAIN_SETTING_CATEGORIES, SETTINGS_CATEGORY_IDS, SETTING_UNITS, SIMULATION_PLAIN_KEYS, SIMULATION_SWITCH_KEYS, type SettingUnit
+} from './simulation_specs'
 
 // What to describe. Each part narrows the answer and they add up; a string is the text alone
 export interface DescribeQuery {
@@ -84,9 +86,9 @@ export function describeSettings (query: string | DescribeQuery | undefined, sta
       hint: spec.hint,
       description: settingText[key]
     }))
-  const toggles = Object.entries(TOGGLES)
-    .filter(([key, description]) => wanted(key, PLAIN_SETTING_CATEGORIES[key], description))
-    .map(([key, description]) => only({ key, value: state[key], default: defaults[key] ?? DEVICE_TOGGLE_DEFAULTS[key], category: PLAIN_SETTING_CATEGORIES[key], description }))
+  const toggles = SIMULATION_SWITCH_KEYS
+    .filter(key => wanted(key, PLAIN_SETTING_CATEGORIES[key], SIMULATION_SWITCH_DESCRIPTIONS[key]))
+    .map(key => only({ key, value: state[key], default: defaults[key] ?? DEVICE_TOGGLE_DEFAULTS[key], category: PLAIN_SETTING_CATEGORIES[key], description: SIMULATION_SWITCH_DESCRIPTIONS[key] }))
   const colors = Object.entries(COLORS)
     .filter(([key, spec]) => wanted(key, spec.category, sliderName(spec), colorText[key]))
     .map(([key, spec]) => only({ key, label: sliderName(spec), value: state[key], default: defaults[key], category: spec.category, type: 'colour', hint: spec.hint, description: colorText[key] }))
@@ -96,13 +98,9 @@ export function describeSettings (query: string | DescribeQuery | undefined, sta
   const texts = Object.entries(TEXTS)
     .filter(([key, spec]) => wanted(key, spec.category, spec.label, wordsText[key]))
     .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], category: spec.category, type: 'text', hint: spec.hint, description: wordsText[key] }))
-  const other = [
-    { key: 'colorPalette', value: state.colorPalette, description: 'Star colours: array of { r, g, b (0-255), enabled, percent }.' },
-    { key: 'backgroundR', value: state.backgroundR, description: 'Background red, 0-255 (also backgroundG, backgroundB).' },
-    { key: 'frameRateCap', value: state.frameRateCap, description: `Frame rate limit in FPS, ${FRAME_RATE_CAP_MIN}-${FRAME_RATE_CAP_MAX}; 0 is no limit (per device, not in presets).` }
-  ]
-    .filter(entry => wanted(entry.key, PLAIN_SETTING_CATEGORIES[entry.key], entry.description))
-    .map(entry => only({ key: entry.key, value: entry.value, category: PLAIN_SETTING_CATEGORIES[entry.key], description: entry.description }))
+  const other = SIMULATION_PLAIN_KEYS
+    .filter(key => wanted(key, PLAIN_SETTING_CATEGORIES[key], SIMULATION_PLAIN_DESCRIPTIONS[key]))
+    .map(key => only({ key, value: state[key], category: PLAIN_SETTING_CATEGORIES[key], description: SIMULATION_PLAIN_DESCRIPTIONS[key] }))
 
   const described = { sliders, toggles, colors, shapes, texts, other }
   if (fields !== undefined && !fields.includes('unit')) return described

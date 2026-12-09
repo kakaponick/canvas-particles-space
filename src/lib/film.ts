@@ -1867,7 +1867,7 @@ function noteSeam (plan: FilmPlan, own: Patch) {
   const threeD = ever('threeD', value => value === 1)
   const clock = 'on the scene\'s own clock, which the scene the end dissolves into reads a film-length behind, so it shows twice through the blend'
   if (threeD && ever('cameraFloat', value => value > 0)) {
-    notes.push(`loop: cameraFloat ${most('cameraFloat')}: the camera's sway runs ${clock}; set cameraFloat 0${'cameraFloat' in own ? '' : ' (it is 0.3 unless set)'}`)
+    notes.push(`loop: cameraFloat ${most('cameraFloat')}: the camera's sway runs ${clock}; set cameraFloat 0${'cameraFloat' in own ? '' : ' (its default sways it)'}`)
   }
   if (threeD && ever('cameraSpin', value => value !== 0)) {
     const spin = settings.cameraSpin
@@ -2338,8 +2338,8 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              the film's own; the timeline names each body with the seconds it shows, and
                              words stand at a body with { "metres": [dx, dy] }. The field flies with the
                              frame's pace by scaleFlight, in as it shrinks and back as it grows, once
-                             gravityInertia is below 1 (at 1, the default, a particle keeps the flight it was
-                             born with)
+                             gravityInertia is below 1 (at gravityInertia 1, the default, a particle keeps the
+                             flight it was born with)
 }
 
 Everything but duration is optional. Start from describe to find setting keys.
@@ -2387,7 +2387,8 @@ Recipes
   The flight alone slowed: "settings": { "gravityInertia": 0 },
                            "tracks": { "baseSpeed": [[0, 0.178], [4, 0.178], [5, 0.015], [8, 0.015], [9, 0.178]] }
                            (a particle's light is its own speed on the screen, so the slowed field dims; at Inertia
-                           0 the field takes a new flight at once, where at 1, the default, only what is born after)
+                           0 the field takes a new flight at once, where at gravityInertia 1, the default, only what
+                           is born after)
   A wave from the hole:    "settings": { "gridSheet": 0.5 }, "tracks": { "ringing": [[4, 0], [14, 10, "linear"]] }
   A star explodes:         "tracks": { "star": [[13.5, 0], [14, 1, "linear"], [14, 0, "hold"]],
                              "blast": [[14, 0], [44, 30, "linear"]] }

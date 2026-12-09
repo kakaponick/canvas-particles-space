@@ -17,7 +17,9 @@ stand-ins").
 
 A name in backticks in this file is always a key, an option of a choice, a word of a film's script, a preset,
 a font, a film size, a caption place or a file. The audit script reads the file by that rule and fails when a name is missing or no longer
-exists.
+exists. A number this file gives a key stands right after the key, and the audit holds it to the slider: on
+its range, and its default, nature's value or its end where the words call it that (`trailIntensity` 0.15,
+the default); a default told with no key beside it fails, so write the key or leave the number to describe.
 
 ## Contents
 
@@ -74,7 +76,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 
 | Law | Nature's value | Stand-in, and what it replaces |
 |---|---|---|
-| The pull | `gravityStrength` 1 (the gravity the orbiting stars move by, GM = c^2 r_s / 2), `gravityFalloff` 2 (Newton), `gravityRelativity` 1 (the Schwarzschild geodesic's term), the true distance, with 3D on or off | `gravityReach` ends gravity, which has no edge (2 100, its most and the default, holds the field's far end round the smallest hole; round the default hole the wake behind it stops changing from about 200) |
+| The pull | `gravityStrength` 1 (the gravity the orbiting stars move by, GM = c^2 r_s / 2), `gravityFalloff` 2 (Newton), `gravityRelativity` 1 (the Schwarzschild geodesic's term), the true distance, with 3D on or off | `gravityReach` ends gravity, which has no edge (its most, which is its real value and its default, holds the field's far end round the smallest hole; round the default hole the wake behind it stops changing from about 200) |
 | Keeping speed | `gravityInertia` 1 (Newton's first law) | below 1 a share of the speed is lost every 60th of a second; 0 moves a particle only while it is pushed |
 | The swirl | none: `orbitalStrength` 0 | Orbital Force, for the angular momentum infalling gas brings with it |
 | The clock near a hole | `gravityFarClock` 1, a far camera's: matter slows toward the horizon and never crosses it | 0, the falling matter's own clock: it crosses the horizon in its own short time, which no far camera sees |
@@ -82,16 +84,16 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | Capture | `horizonScale` 1: the horizon's own sphere (held at 1.05 Schwarzschild radii, where matter has faded from sight) | |
 | The lens | every pixel's ray followed round the hole, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |
-| A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, 4.3 by default); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
+| A pair | `companionInspiral` 1 (the gap closed by the pair's own waves), `companionWaves` 1 (the quadrupole formula's strain), `companionSpin` 1, `companionPrecession` 1, `companionLensDepth` 1, `companionWaveLens` 1 | a gap moved by a track (`companionDistance`); waves made to be seen (`companionWaves` above 1, as Default has it); an inspiral sped up to a film's seconds (`companionInspiral` above 1) |
 | Curved space | the sheet's well as the curving of space itself, Flamm's paraboloid: `gridWellShape` 1, `gridDepth` 1, `gridWellWidth` 1, its height at the sheet's edge taken off; the shape of the grid's pull | the well as the slowing of time (`gridWellShape` 0), which nature gives no depth: 2.5 radii at the shadow's edge for each `gridDepth`, the scene's unit; the grid's pull's size (`gridSkyPull`), a diagram's |
 | The path of light on the sheet | `lightPath`'s ray at `lightPathStrength` 1, its delay against `lightPathStraight` | the scale it bends in (`gridWellWidth` widens the well and its field with it), a stronger field (`lightPathStrength` above 1) |
 | The drag's rings | their sense, and their ratios as the field's own law of the drag gives them (`dragRings`) | their pace (`dragRingPace`) |
 | A particle's light | | its speed on the screen: a drawing rule, so the eye reads motion |
-| A planet's mass | `planetMass` 0: beside a hole its own size a planet weighs nothing (the Earth a billionth), so it bends no light, pulls nothing and dents no sheet | `planetMass` above 0, 1 by default: the hole's own mass under the map, a body as compact as a neutron star, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
+| A planet's mass | `planetMass` 0: beside a hole its own size a planet weighs nothing (the Earth a billionth), so it bends no light, pulls nothing and dents no sheet | `planetMass` above 0, as Default has it: the hole's own mass under the map, a body as compact as a neutron star, for a lens, a pull or a well that shows; `gridDepth` for a dish under a light planet |
 | A neutron star's face | a black body at the heat its crust has under its field (`neutronHeat`, `neutronCaps`, `neutronTilt`; a twist's, `neutronTwist`, too); `neutronBend` 1: its own gravity bends and reddens the light of its face, and more than half of it is seen; `neutronShade` 0.6, an atmosphere's limb; `neutronDoppler` 1 | `neutronBend` 0, a flat ball |
 
-The default field stands on nature's values (as in the `Nature` preset): `threeD`, `gravityInertia` 1,
-`gravityFalloff` 2, `orbitalStrength` 0, `gravityReach` 2 100 and a flight. It shows what gravity does to a stream of matter flying past a hole: the
+The default field stands on nature's values (as in the `Nature` preset): `threeD`, `gravityInertia`,
+`gravityFalloff`, `orbitalStrength` and `gravityReach` at their real values, and a flight. It shows what gravity does to a stream of matter flying past a hole: the
 streams bend toward it, the near ones swing round it, and behind it they cross into a narrow wake,
 gravitational focusing (seen in a tracer at `gravityStrength` 5, 8 s of warm-up). No disc forms, as none
 would in nature: a disc needs angular momentum, and a straight flight brings none. A disc in this scene is
@@ -119,7 +121,7 @@ its speed, matter in orbit, debris and the orbiting stars as well, feels it at o
 track on the flight moves the whole field in the frame it moves. Matter on the sheet takes the part of the
 push that lies in its plane: none while the hole does not spin (its equator faces the line of flight), nearly
 all with a fast `blackHoleSpin` and a `spinTilt` near 90°, whose equator, turned by `orbitalSpinFollow`,
-lies along the line of flight (0.96 of it at spin 0.9 and the default 80°). A slow change is ridden out by
+lies along the line of flight (0.96 of it at spin 0.9 and the default `spinTilt` 80°). A slow change is ridden out by
 what a hole holds; a sudden one kicks it. A particle born at its share of the flight keeps that share less
 one of the flight it was born at, so a field just slowed or stopped streams on a little, about 0.3 of the old
 flight for most particles, until it is made anew; `gravityInertia` 0 brings it to the new flight within the
@@ -141,7 +143,7 @@ missed:
 - A particle that moves spreads the same light along its stroke, so a fast streak is faint and a slow one
   bright: one that crosses its own width ten times in a frame lays about a tenth of its light on each pixel
   of its path. One that stands still lays it on its disc frame after frame, and the trails hold
-  1 / -ln(1 - `trailIntensity`) frames of it, 6 at the default 0.15: a still disc at full opacity is white
+  1 / -ln(1 - `trailIntensity`) frames of it, 6 at `trailIntensity` 0.15, the default: a still disc at full opacity is white
   from `lightEnergy` 0.17, so a field slowed or stopped stands in bright dots.
 - Light adds: n particles in one place are n times as bright, so a crowd, the knot of a stream, the far
   field gathered toward the point ahead or a disc's dense inner edge shows how much matter it holds, and
@@ -398,7 +400,7 @@ the core, worked out exactly over each frame. One the shape came to hold beyond 
 while the shape holds: the flight runs on through it. Held, it is matter told where to go: the flight,
 gravity, the spin's drag and the horizon leave it alone. Let go, it goes back to the field's laws where it
 stands, with its flight speed share and, under `gravityInertia`, the speed the spring gave it. The field it
-does not hold is the field's: a hole pulls it out to `gravityReach`, the whole field at the default 2 100, so
+does not hold is the field's: a hole pulls it out to `gravityReach`, the whole field at its default, so
 at `baseSpeed` 0 the field round a shape stands dark only with no hole (`blackHoleSize` 0) or a reach that
 ends short of the shape.
 
@@ -507,7 +509,7 @@ slide carries across it, however fast; measure() gives the share of the field wh
 
 - `gravityStrength` is a multiple of the gravity the orbiting stars and a pair move by: GM = c^2 r_s / 2,
   with c the scene's speed of light, 1.2 short sides of the frame a second, and r_s the shadow's radius
-  over 2.6. At 1, the default, the field's clock is the stars' at `orbitSpeed` 1. It multiplies the pull
+  over 2.6. At `gravityStrength` 1, the default, the field's clock is the stars' at `orbitSpeed` 1. It multiplies the pull
   alone: at any G, and with no hole, the field keeps their speed of light, so above 1 matter falls in faster
   than a hole of that size lets it (past light's speed by its own clock near the horizon); at 0 and below a
   spinning hole turns no space (`frameDrag`'s gate). The pull at the shadow's edge is G c^2 / (5.2 R), R the
@@ -564,7 +566,7 @@ slide carries across it, however fast; measure() gives the share of the field wh
   that axis, so they tip with it.
 - `gravityRelativity` is the share of general relativity's term in the pull: by its own clock a body round
   a Schwarzschild hole moves by Newton's pull times 1 + 3 L^2 / (c^2 r^2), L its angular momentum per mass
-  round the hole, and at 1, the default, the particles move so, on the geodesics the orbiting stars
+  round the hole, and at `gravityRelativity` 1, the default, the particles move so, on the geodesics the orbiting stars
   follow. Far out nothing changes; near the hole no orbit lasts inside 1.15 radii (three Schwarzschild
   radii, the last stable orbit), none stays bound inside 0.77 (two), and an ellipse turns
   6 pi GM / (c^2 a (1 - e^2)) further round each pass. What keeps no speed (`gravityInertia` 0) has no
@@ -680,7 +682,7 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
   for a disc going round with it, the gas farther out redder (toward `ringColorReceding`, by
   `particleDopplerTint`) and dimmer as the fourth power of its heat, 0.65 of the light at 6 Schwarzschild
   radii and 0.08 at 15 round a hole that does not spin. 1 is the law,
-  a bright inner ring with a faint skirt; about 0.25 keeps a wide disc in view; 0, the default, leaves it lit
+  a bright inner ring with a faint skirt; about 0.25 keeps a wide disc in view; `fieldOrbitHeat` 0, the default, leaves it lit
   by its speed alone. It lights a torn star's debris and matter on the sheet the same way, and only what
   its hole holds: matter that flies off for good, a jet's or a torn star's, shines by its speed alone.
 
@@ -727,7 +729,7 @@ film's render waits for them.
   in `public/jets` holds nothing, and no other table stands in: SANE's tables at 0, -0.5 and -0.94 are not
   there yet, so SANE holds matter only from spin 0.5 up, the disc turning with the hole.
 - `jetLoading` is the matter on the field over its energy at the jet's base: no jet's Lorentz factor passes
-  1 + 1 / `jetLoading` (11 at the default 0.1, 2 at 1). Inside the table's reach the speed is the
+  1 + 1 / `jetLoading` (11 at `jetLoading` 0.1, the default, 2 at 1). Inside the table's reach the speed is the
   simulation's, which stays under that at the default.
 - Past the table's reach, 1 000 r_g (193 hole radii), what the field held goes on along a line of the jet's
   shape at the speed it had there: `jetShape` 1.7 is the shape M87's jet keeps far out (its length as its
@@ -836,10 +838,10 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   the mass (section 8).
 - The ring's bright side: `ringSpinFollow` 1 takes the side and the contrast from the spin as the camera
   sees it, so the tilt, the axis, every move of the 3D camera and a merger's spin keep the ring right with
-  no track for it. At 0, the default, `ringSide` and `ringDoppler` are what is set, and a film drives them
+  no track for it. At `ringSpinFollow` 0, the default, `ringSide` and `ringDoppler` are what is set, and a film drives them
   along the tilt (films.md, "Films to start from", kerr_around): the approaching side lies at 180° plus
   `spinAxis`, and the contrast a real hole shows grows as the sine of `spinTilt`. A hole without spin keeps the settings.
-  Under Follow Spin the contrast is still `ringDoppler` times that sine: at the default 0.2 the ring of a
+  Under Follow Spin the contrast is still `ringDoppler` times that sine: at `ringDoppler` 0.2, the default, the ring of a
   fast-spinning hole stays nearly even, and about 0.9 shows a bright and a dim side. Raised from the start
   of a film it lights the sides of holes that do not spin yet, so a merger raises it along a track.
 - The `Kerr` preset is the `Nature` preset (section 17) spinning near its fastest, seen nearly side-on;
@@ -868,7 +870,7 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   pale blue), and above it the heat's ratios across the face are what shows.
 - The heat (`docs/scene.md`, "Its surface is as hot as its field lets heat out"): heat leaves the crust
   along the field, so the magnetic poles are hot caps and the magnetic equator `neutronCaps` times cooler
-  (Greenstein and Hartke; 2 by default, a field of 10^12 to 10^13 gauss; a magnetar's more). Above 100 000 K
+  (Greenstein and Hartke; `neutronCaps` 2 by default, a field of 10^12 to 10^13 gauss; a magnetar's more). Above 100 000 K
   the caps are that many times brighter: 2 is a soft cap, 4 a bright one on a dim star. The caps stand
   `neutronTilt` degrees from the spin's axis, so they sweep round it as the star turns and the star brightens
   and dims as a pulsar pulses: 0 keeps them on the axis, steady; 30 to 60 pulses; 90 lays them on the
@@ -880,7 +882,7 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
   that saturates; twice is a bright cap within the cap.
 - `neutronTurn` turns the star about the spin's axis, `spinTilt` and `spinAxis` (and `blackHoleSpin`'s
   vector), the axis Sheet Marks draw: positive the spin's way. A magnetar turns once in 2 to 12 s (0.08 to
-  0.5), which the frame shows as it is: 0.2, the default, is once in 5 s. A pulsar's hundreds a second
+  0.5), which the frame shows as it is: `neutronTurn` 0.2, the default, is once in 5 s. A pulsar's hundreds a second
   would blur, so slow it to read it. The camera sees the turn about the axis it sees: `spinTilt` 80, the
   default, stands the axis up with the camera 10 degrees above the equator; 0 looks down the axis, where the
   caps circle the middle.
@@ -1003,7 +1005,7 @@ grows the planet with it). A said look: no warm-up.
   length of section 1 keeps its meaning with the planet there; a circle of radius `planetSurface` at the hole
   lies on its rim.
 - Its mass is `planetMass` of the mass of a hole that size, and outside its surface the pull, the lens and
-  the sheet's well are that mass's. At 1, the default, it is the hole's own: at `planetSurface` 2.5 the
+  the sheet's well are that mass's. At `planetMass` 1, the default, it is the hole's own: at `planetSurface` 2.5 the
   Lensed Grid bends hard round it (light grazing it turns by 15 degrees), at 40 it barely bends, and the
   field falls to it as to a hole. At 0 it is a planet, which weighs nothing beside a hole its size: the
   Lensed Grid stands straight behind it, the field flies straight past and ends only where it meets the
@@ -1031,7 +1033,7 @@ grows the planet with it). A said look: no warm-up.
   planet: at `planetSurface` 2.5 it is 0.2 of the throat's depth at the surface, so a dish that reads takes
   `gridDepth` near 4 and a tipped sheet (`gridTilt` 70 or so).
 - In 3D it stands in the scene as the rest camera (`cameraYaw` 0, `cameraPitch` 0) sees it: Facing Latitude and
-  Longitude, Roll and the sun are told for that camera, and the default 3D camera (40 degrees round, 20 up) shows
+  Longitude, Roll and the sun are told for that camera, and the default 3D camera shows
   it from there; the camera circles it, its sun staying put, so its night side comes round. A film that wants it as
   set gives `cameraYaw` 0, `cameraPitch` 0 and `cameraFloat` 0.
 - `planetSpin` positive turns it as the Earth turns, west to east, so the longitude at its middle falls: 0.5 is a
@@ -1065,7 +1067,7 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
 - The physically faithful setup is the `Nature` preset, or `Schwarzschild`, the same with no spin (section
   17). `Default` traces the lens too and tunes the rest for the look.
 - The ring is not set: it is where the camera stands, and the camera stands as far from the hole as the
-  frame draws it. `blackHoleSize` sets it (28.9 Schwarzschild radii at the default 8% on a 16:9 frame, a
+  frame draws it. `blackHoleSize` sets it (28.9 Schwarzschild radii at `blackHoleSize` 8%, the default, on a 16:9 frame, a
   ring of 3.34 shadow radii; 7.7 r_s and 2.09 at 30%; 115 r_s and 6.19 at 2%), and in 3D `cameraMoveIn`
   brings it nearer (a smaller ring, a wider warp of the sky). `cameraZoom` is a longer lens and leaves the
   lens as it is. measure() reports the ring (lens.einstein) and the camera's distance (lens.camera), and a
@@ -1298,7 +1300,7 @@ particles alone barely show them. The plane's precession needs a spin on either 
   ringing, high a long blend.
 - Merger strengths: `companionWaves` alone sets the wave, the spiral rising to its peak at the merger and
   the ringing after it at the same strength. 1 is nature's size, too small to see in most frames; on
-  the sheet 4.3, the default, sways it through a merger of equal holes and 13 folds it into steep spiral
+  the sheet `companionWaves` 4.3, the default, sways it through a merger of equal holes and 13 folds it into steep spiral
   arms. The wave grows with the second hole's mass, as Size over the gap. A value copied from a clip of
   `films/` (3 in `films/fourth_dimension/clips/03_ripple.js`, 6 in
   `films/fourth_dimension_pop/clips/08_ripple.js`) is of the scale whose 1 was 0.16 radii as equal
@@ -1540,7 +1542,7 @@ straight-on (section 11).
   times as deep at its pieces' middles. No setting sends a single photon at a chosen impact
   parameter: a flash 5 radii out with `gridPhotonCount` 3136 holds one on the rim from 9 to 15 radii of
   run. The paths are traced on the main thread when the flash's place from the hole
-  or `gridPhotonCount` changes, about 0.05 ms a photon (0.1 s at the default 2048), and only while the light
+  or `gridPhotonCount` changes, about 0.05 ms a photon (0.1 s at `gridPhotonCount` 2048, the default), and only while the light
   has run; while the place keeps moving (a hole moved after the flash, 3D easing in) they are drawn moved
   with the flash as last traced and traced again on the first frame it stands still, so a moving place
   bends them round where the hole stood at the last trace. A second hole is not traced: its well
@@ -1615,7 +1617,7 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
   3D off, light going right that passes the body on the side toward the camera, under it on the screen, is
   -1.
 - The axis is Spin Tilt and Spin Axis (and a merger's spin) in the sheet's frame, where the scene's axis
-  stands: `spinTilt` 0 stands it square to the sheet and the default 80° lays it nearly along the sheet. It starts at the body's outline; the arrow
+  stands: `spinTilt` 0 stands it square to the sheet and the default `spinTilt` 80° lays it nearly along the sheet. It starts at the body's outline; the arrow
   turns the way the spin turns (anticlockwise seen from the axis's tip).
 - The rings turn at the scene's frame dragging (section 4, "Spin"): the field's own law at the distance the
   sheet draws that ring for, by the share of the spin about the sheet's up, so inner rings turn faster by the
@@ -1687,7 +1689,7 @@ setup of films.md, "On the sheet".
   ring on the throat's wall about two fifths of the way down, and inside it the plunge runs down the wall
   to the throat's bottom, where the shadow takes it and it is born again.
 - `gridRideOrbit` is the sentence of the shot: 1 is a disc, circling, that `fieldViscosity` winds in (at
-  its default 0.01 so slowly that the wall below the disc's inner edge stays nearly bare; 0.15 to 0.2
+  `fieldViscosity` 0.01, the default, so slowly that the wall below the disc's inner edge stays nearly bare; 0.15 to 0.2
   crowds the matter bright at the throat's mouth and pours a stream over its rim); 0.8 a disc of ellipses
   whose low ends dip in; 0.4 matter swinging in from every side and pouring into the throat; 0 a fall from
   rest straight down the spokes. The disc turns by `gravityStrength`'s clock: at 1 an orbit five radii out
@@ -1833,8 +1835,8 @@ needs `gridHorizonPace` above 0 and the shift `gridHorizonShift` above 0.
   (section 4, Spin).
 - A spinning horizon turns, the way the particles are dragged, at `gridHorizonPace` times its real pace,
   which runs by the hole's own time: the smaller the hole, the faster. At 1 a hole spinning 0.998 at the
-  default size turns its horizon 35° a 60 Hz frame, faster than the eye can follow its meridians; the
-  default 0.2 turns it 7°, a quarter of the default grid's 30° between them, and a slow spin readably too.
+  default size turns its horizon 35° a 60 Hz frame, faster than the eye can follow its meridians; `gridHorizonPace`
+  0.2, the default, turns it 7°, a quarter of the default grid's 30° between them, and a slow spin readably too.
   Light from the far side left earlier, which twists the grid at any pace. Caption it as the horizon's own
   map, since no light leaves a real horizon.
 - `gridHorizonHazeFrom` and `gridHorizonHazeTo` raised dissolve more of the crowded rim into a glow; brought
@@ -1998,8 +2000,7 @@ camera"):
   two things that soften when magnified. It magnifies a stroke's width with the rest, a longer lens and
   not a nearer camera: at `cameraZoom` 4.5 every stroke is 4.5 times as wide and a disc close up is one
   pale mass. A close 3D shot whose strokes stay as thin as they are from there is `cameraMoveIn`.
-- Below 1 the picture is shown smaller and repeats, mirrored, beyond its own edges: a tunnel of the scene.
-  For a wider sky, use the 3D camera's moves.
+- The zoom goes no lower than the whole picture: for a wider sky, use the 3D camera's moves.
 - A pan works inside a zoom: the camera is a window into the picture the scene draws, the zoom its size,
   the pan where it looks, and it stops at the picture's edge. Its reach each way is (1 - 1 / zoom) / 2 of
   the frame: a quarter at 2, nothing at 1. To move the picture at a zoom of 1, move the hole (`blackHoleX`,

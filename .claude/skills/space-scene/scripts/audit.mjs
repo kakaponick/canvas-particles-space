@@ -3,9 +3,11 @@
 // unit, nature's value where its hint speaks of one, a gate of settings that exist, the category of its
 // row) and describe gives it in parts of a size an agent can read, that every preset stands on the sliders'
 // grids and Nature at every real value, that the map in references/knobs.md names each knob, that a fractal
-// film reaches every target, palette and value it has, and that every film of films/ still plans. Run it
-// from anywhere inside the repository after a setting, a preset, a key of the film format, a word of a
-// script, or anything of a fractal film is added, renamed or removed:
+// film reaches every target, palette and value it has, that every film of films/ still plans, and that a
+// value the guides give beside a key is one its slider takes, and its default, nature's value or its end
+// where the words call it that. Run it from anywhere inside the repository after a setting, a preset, a key
+// of the film format, a word of a script, or anything of a fractal film is added, renamed or removed, after a
+// default or a slider's end moves, and after a guide's text changes:
 //
 //   node .claude/skills/space-scene/scripts/audit.mjs          the checks, a line per failure
 //   node .claude/skills/space-scene/scripts/audit.mjs --keys   also prints every key by kind
@@ -55,7 +57,7 @@ export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSIT
 export { useParticleStore } from ${source('store/particle_store.ts')}
 export { BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET } from ${source('store/preset_store.ts')}
 export { FLAT_ONLY_KEYS, SPACE_ONLY_KEYS } from ${source('lib/film.ts')}
-export { SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
+export { SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SWITCH_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 `
 
 async function loadRegistries () {
@@ -247,10 +249,9 @@ if (pictured) {
   }
 }
 // space_describe tells every key of every group describe() gives (mcp/describe_text.mjs)
-const { describeText } = await import(pathToFileURL(path.join(root, 'mcp', 'describe_text.mjs')).href)
+const { describeText, FILMLESS: filmless } = await import(pathToFileURL(path.join(root, 'mcp', 'describe_text.mjs')).href)
 const described = describeSettings(undefined, state, defaults)
 const describedText = describeText(described, [])
-const filmless = ['blackHoleFollowing', 'fpsCounter', 'frameRateCap', 'scrollSpeedStep']
 for (const key of [...sliderKeys, ...switchKeys, ...settingColorKeys, ...shapeKeys, ...textKeys]) {
   if (!filmless.includes(key) && !describedText.includes(`  ${key}  `)) problem(`space_describe (mcp/describe_text.mjs) does not tell "${key}"`)
 }
@@ -1236,7 +1237,7 @@ let recipesPlanned = 0
   ].filter(Boolean))
   if (labels.size < 500) problem(`only ${labels.size} labels of the registry were read; update this check`)
   const described = {
-    ...registries.SIMULATION_SETTING_DESCRIPTIONS, ...registries.SIMULATION_COLOR_DESCRIPTIONS, ...SIMULATION_SHAPE_DESCRIPTIONS, ...SIMULATION_TEXT_DESCRIPTIONS, ...TOGGLES
+    ...registries.SIMULATION_SETTING_DESCRIPTIONS, ...registries.SIMULATION_COLOR_DESCRIPTIONS, ...SIMULATION_SHAPE_DESCRIPTIONS, ...SIMULATION_TEXT_DESCRIPTIONS, ...registries.SIMULATION_SWITCH_DESCRIPTIONS
   }
   for (const [key, text] of Object.entries(described)) {
     for (const match of text.matchAll(/\b[A-Z][A-Za-z0-9]*(?: [A-Z0-9][A-Za-z0-9]*)+\b/g)) {
@@ -1252,6 +1253,122 @@ let recipesPlanned = 0
   }
 }
 
+// 12. Each fact has one home (CLAUDE.md, "Driving the scene as an agent"): a slider's range and nature's
+// value are its spec's, its default the Default preset's, and describe gives them. The skill's prose
+// (SKILL.md and references/, but the friction log, which keeps what was true then) and the guides
+// (FILM_GUIDE, SCRIPT_GUIDE, REEL_GUIDE) quote one only beside its key, where this check holds it to its home:
+//   `key` N                                          a value the slider takes, within its range
+//   `key` N (the default), `key` (N by default),
+//   the default `key` N                              the Default preset's value
+//   `key` N (Newton | nature's value | the real thing)  the spec's real
+//   `key` N, its least | its most | at most          the slider's end
+// A number the words call a default with no key beside it fails, since nothing holds it: write the key
+// beside it, or leave the number to describe. The guides write a key bare, so there a key is a word. A
+// hint's "N = real" (or nature, Newton) is the spec's real too
+let factsHeld = 0
+const claimsHeld = { default: 0, real: 0, end: 0 }
+{
+  const NUMBER = String.raw`-?\d{1,3}(?: \d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?`
+  const UNIT = String.raw`°|%|×| radii| degrees`
+  const numberOf = text => Number(text.replace(/ /g, ''))
+  // A value written as a percent of a slider that counts a share of one is read as that share
+  const same = (written, percent, value) => Math.abs(written - value) < 1e-9 || (percent && Math.abs(written / 100 - value) < 1e-9)
+  const within = (written, percent, spec) => [written, ...(percent ? [written / 100] : [])].some(value => value >= spec.min - 1e-9 && value <= spec.max + 1e-9)
+  // "the default" that names a value and not a thing ("the default size", "the default 3D camera")
+  const DEFAULT_WORD = String.raw`(?:\bby default\b|(?:\bthe |\bits |\()default\b(?=[,;:.)]|$| and\b))`
+  const sliderNames = Object.keys(SLIDERS).sort((a, b) => b.length - a.length).join('|')
+  const skillDir = path.join(here, '..')
+  const blanked = text => text.replace(/\r\n/g, '\n').replace(/```[\s\S]*?```/g, block => block.replace(/[^\n]/g, ' '))
+  const texts = [
+    { name: 'SKILL.md', text: fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8') },
+    ...fs.readdirSync(path.join(skillDir, 'references')).filter(file => file.endsWith('.md') && file !== 'friction.md')
+      .map(file => ({ name: `references/${file}`, text: fs.readFileSync(path.join(skillDir, 'references', file), 'utf8') })),
+    { name: 'FILM_GUIDE', text: FILM_GUIDE, bare: true },
+    { name: 'SCRIPT_GUIDE', text: SCRIPT_GUIDE, bare: true },
+    { name: 'REEL_GUIDE', text: REEL_GUIDE, bare: true }
+  ]
+  for (const { name, text: raw, bare } of texts) {
+    const text = blanked(raw)
+    const lineOf = index => text.slice(0, index).split('\n').length
+    const key = bare ? String.raw`\b(${sliderNames})\b` : String.raw`\`(${sliderNames})\``
+    const told = new Set()
+    // A table whose second column is headed "Nature's value" (knobs.md, "Nature and its stand-ins") says
+    // nature's value of every key it gives a number there
+    const natureCells = []
+    for (const table of text.matchAll(/^\| *[^|\n]+\| *Nature's value *\|.*\n\|[-| ]+\|\n((?:\|.*\n?)+)/gm)) {
+      let at = table.index + table[0].length - table[1].length
+      for (const row of table[1].split('\n')) {
+        const cells = row.split('|')
+        if (cells.length > 3) natureCells.push([at + cells[0].length + cells[1].length + 2, at + cells[0].length + cells[1].length + 2 + cells[2].length])
+        at += row.length + 1
+      }
+    }
+    const inNatureCell = index => natureCells.some(([from, to]) => index >= from && index < to)
+    // A key with a number beside it: "`key` N", "`key` = N", or with what is said of the number at once,
+    // "`key`, N by default", "`key` (N at most, the default)"
+    const beside = new RegExp(String.raw`(\bthe default\s+)?${key}( = |: |, | \(|\s+)(${NUMBER})(${UNIT})?(?![\w.]*[\w])`, 'g')
+    for (const match of text.matchAll(beside)) {
+      const [whole, theDefault, setting, link, written, unit] = match
+      const spec = SLIDERS[setting]
+      const at = match.index + whole.length
+      // What is said of the number: the words after it up to the clause's end or the next key
+      const rest = text.slice(at, at + 60)
+      const end = rest.search(/[);|\n`]|\. /)
+      const said = end < 0 ? rest : rest.slice(0, end)
+      const isDefault = Boolean(theDefault) || new RegExp(DEFAULT_WORD).test(said)
+      const isReal = inNatureCell(match.index) || /\b(?:Newton|nature's value|the real thing)\b|\(nature\b|= (?:real|nature)\b/.test(said)
+      const isLeast = /\b(?:its least|its lowest|the least)\b/.test(said)
+      const isMost = /\b(?:its most|its top|at most|the top|its highest)\b/.test(said)
+      // A comma or a bracket between a key and a number is a list or an aside unless the words say the number
+      if ((link === ', ' || link === ' (') && !isDefault && !isReal && !isLeast && !isMost) continue
+      const value = numberOf(written)
+      const percent = unit === '%'
+      const where = `${name}:${lineOf(match.index)} "${whole.trim()}${said.trimEnd()}"`
+      told.add(match.index + whole.length - written.length - (unit ?? '').length)
+      factsHeld++
+      if (isDefault) claimsHeld.default++
+      if (isReal) claimsHeld.real++
+      if (isLeast || isMost) claimsHeld.end++
+      if (!within(value, percent, spec)) problem(`${where}: ${setting} runs from ${spec.min} to ${spec.max}, so the guide gives a value it cannot take`)
+      if (isDefault && !same(value, percent, defaults[setting])) problem(`${where}: the default of ${setting} is ${defaults[setting]}`)
+      if (isReal && !same(value, percent, spec.real)) problem(`${where}: nature's value of ${setting} is ${spec.real === undefined ? 'not in its spec' : spec.real}`)
+      if (isLeast && !same(value, percent, spec.min)) problem(`${where}: the least of ${setting} is ${spec.min}`)
+      if (isMost && !same(value, percent, spec.max)) problem(`${where}: the most of ${setting} is ${spec.max}`)
+    }
+    // A choice's option written beside its key is one of its options, and the default where the words say so
+    const choiceNames = choiceKeys.join('|')
+    const chose = new RegExp(String.raw`${bare ? String.raw`\b(${choiceNames})\b` : String.raw`\`(${choiceNames})\``}( = |: |, | is |\s+)"([^"\n]+)"`, 'g')
+    for (const match of text.matchAll(chose)) {
+      const [whole, setting, , option] = match
+      const { options } = SLIDERS[setting]
+      const said = text.slice(match.index + whole.length, match.index + whole.length + 40).split(/[);|\n`]|\. /)[0]
+      const where = `${name}:${lineOf(match.index)} "${whole}${said.trimEnd()}"`
+      factsHeld++
+      if (!options.includes(option)) problem(`${where}: "${option}" is no option of ${setting} (${options.join(', ')})`)
+      else if ((new RegExp(DEFAULT_WORD).test(said) || /\bunless set\b/.test(said)) && options[defaults[setting]] !== option) problem(`${where}: the default of ${setting} is "${options[defaults[setting]]}"`)
+    }
+    // A number called a default with no key beside it
+    const loose = [
+      new RegExp(String.raw`\bdefault (?:\`\w+\` )?(${NUMBER})(?!D\b)`, 'g'),
+      new RegExp(String.raw`(${NUMBER})(?:${UNIT})?,? \(?${DEFAULT_WORD}`, 'g')
+    ]
+    for (const pattern of loose) {
+      for (const match of text.matchAll(pattern)) {
+        const start = match.index + match[0].indexOf(match[1])
+        if (told.has(start)) continue
+        problem(`${name}:${lineOf(match.index)} "${match[0]}" tells a default with no key beside it, which nothing holds: write it beside its key (\`key\` N, the default) or leave the number to describe`)
+      }
+    }
+  }
+  for (const [setting, spec] of Object.entries(SLIDERS)) {
+    for (const match of spec.hint.matchAll(/(-?\d+(?:\.\d+)?)%? = (?:real|nature|Newton)\b/g)) {
+      factsHeld++
+      claimsHeld.real++
+      if (!same(Number(match[1]), match[0].includes('%'), spec.real)) problem(`the hint of ${setting} says "${match[0]}", and its spec's real value is ${spec.real}`)
+    }
+  }
+  if (factsHeld < 300) problem(`only ${factsHeld} numbers beside a key were read in the guides; update this check`)
+}
 
 if (process.argv.includes('--keys')) {
   const list = (title, names) => console.log(`${title} (${names.length}): ${names.join(' ')}\n`)
@@ -1310,3 +1427,4 @@ console.log(`Every knob is within reach: ${sliderKeys.length} sliders (${choiceK
   `A fractal film falls into ${Object.keys(FRACTAL_TARGETS).length} targets in ${Object.keys(FRACTAL_PALETTES).length} palettes, ` +
   `moves ${FRACTAL_TRACK_KEYS.length} values along keyframes, and its script has ${FRACTAL_SCRIPT_WORDS.length} words.`)
 console.log(`The guides say what the code does: their ${recipesPlanned} recipes plan without a note, and every name a description gives a setting by is a label.`)
+console.log(`Each fact has one home: the ${factsHeld} values the guides and the hints give beside a key stand on its slider, and the ${claimsHeld.default} they call its default, the ${claimsHeld.real} nature's value and the ${claimsHeld.end} its end are that.`)

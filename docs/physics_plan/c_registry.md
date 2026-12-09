@@ -50,18 +50,22 @@ Sources: registry 5, 7; bodies 3.4, 3.5. Waits for C1.
 
 ### C5. Each fact has one home, and the audit holds it
 
-Sources: registry 8.
+Sources: registry 8. Landed in part on 10.12.2026: the audit holds every value the skill's prose and the
+three guides give beside a key (its section 12; CLAUDE.md, "Each fact has one home"), the switches and the
+plain settings are described in `setting_descriptions.ts`, and `filmless` is one list. Two things are left.
 
-- **Now.** `knobs.md` repeats 67 defaults and `SKILL.md` two more; the ring's recipe stands word for word
-  in `SKILL.md` and in `FILM_GUIDE`; the eight switches are described in `agent_values.ts` and three more
-  settings in `scene_api.ts`, outside `setting_descriptions.ts`; a gate is told in three places (a
-  category's `on`, `Gate:` in `knobs.md`, the planner's notes); the list `filmless` is written twice
-  (`mcp/describe_text.mjs`, `audit.mjs`).
-- **Do.** A number beside a key in `knobs.md`, `SKILL.md` or a guide is checked by the audit against the
-  spec; a recipe has one home and the other place points at it; the switches' descriptions move to
-  `setting_descriptions.ts`; `Gate:` lines give way to the specs' `gate` (C1).
-- **Done when.** The audit fails on a default in `knobs.md` that differs from its spec, and `grep -c
-  "Gate:" knobs.md` is 0.
+- **Now.** The ring's recipe stands in four places: `SKILL.md`'s tracer and its sweep, `FILM_GUIDE`'s "A
+  ring of matter", the `Accretion Ring` preset, which adds 3D off and Light Energy 1.5 and names the recipe
+  in its comment, and films.md's row "gather into a ring". And 38 laws of `knobs.md` open with a `Gate:`
+  line whose keys the specs' `gate` holds in part: of the keys the sections' tables name, about 250 lack the
+  key the line opens with, many by design (a table that names another law's keys), and among the rest the
+  field's 29 lack `fieldEnabled`, Sheet Marks' 39 `blackHoleSize` and the ringdown's 5 `ringing`. A gate
+  read off words was wrong ten times in C1 (the friction log, "What a spec says a knob needs was read off
+  its description").
+- **Do.** One home for the ring's recipe, the other places naming it. Each gate a `Gate:` line tells goes
+  into the specs of the keys it holds back, read in the code first; the line then keeps only what no setting
+  says (something behind the hole to bend, matter that reaches the horizon).
+- **Done when.** The ring's settings stand in one place, and `grep -c "Gate:" knobs.md` is 0.
 
 ### C6. `docs/scene.md` names the check behind each law written twice
 
