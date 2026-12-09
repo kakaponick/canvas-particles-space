@@ -24,8 +24,8 @@ interface SliderControlProps {
   // The value a double-click returns to, marked on the track. A slider whose range crosses zero
   // returns to zero without it
   resetValue?: number
-  // How the range spreads along the track: the value at a share p of it is min + (max - min) * p^curve
-  // (SimulationSettingSpec.curve); absent or 1, evenly
+  // How the range spreads along the track: the value at a share p of it is min + (max - min) * p^curve, and
+  // a range that crosses zero is spread so from zero each way (SimulationSettingSpec.curve); absent or 1, evenly
   curve?: number
 }
 
@@ -66,13 +66,25 @@ function isDark (hex: string) {
 
 const decimalsOf = (step: number) => Math.max(0, Math.min(6, Math.ceil(-Math.log10(step) - 1e-9)))
 
-// Where a value sits along the track, as a share of it, and the value at a share; both even at curve 1
+// Where a value sits along the track, as a share of it, and the value at a share; both even at curve 1. A
+// curved range that crosses zero keeps zero where an even track has it and spreads each side from there, so
+// either way keeps room for the values near zero
 function shareOf (value: number, min: number, max: number, curve: number) {
   const even = Math.min(Math.max((value - min) / (max - min), 0), 1)
-  return curve === 1 ? even : even ** (1 / curve)
+  if (curve === 1) return even
+  if (min >= 0 || max <= 0) return even ** (1 / curve)
+  const zero = -min / (max - min)
+  return value >= 0
+    ? zero + (1 - zero) * Math.min(value / max, 1) ** (1 / curve)
+    : zero - zero * Math.min(value / min, 1) ** (1 / curve)
 }
 function valueAtShare (share: number, min: number, max: number, curve: number) {
-  return min + (max - min) * Math.min(Math.max(share, 0), 1) ** curve
+  const along = Math.min(Math.max(share, 0), 1)
+  if (curve === 1 || min >= 0 || max <= 0) return min + (max - min) * along ** curve
+  const zero = -min / (max - min)
+  return along >= zero
+    ? max * ((along - zero) / (1 - zero)) ** curve
+    : min * ((zero - along) / zero) ** curve
 }
 
 // A value moved onto the slider's step, counted from its minimum, and into its range

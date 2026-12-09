@@ -74,7 +74,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 
 | Law | Nature's value | Stand-in, and what it replaces |
 |---|---|---|
-| The pull | `gravityStrength` 1 (the gravity the orbiting stars move by, GM = c^2 r_s / 2), `gravityFalloff` 2 (Newton), `gravityRelativity` 1 (the Schwarzschild geodesic's term), the true distance, with 3D on or off | `gravityReach` ends gravity, which has no edge (200, its most, comes nearest: the wake behind the hole stops changing from about there) |
+| The pull | `gravityStrength` 1 (the gravity the orbiting stars move by, GM = c^2 r_s / 2), `gravityFalloff` 2 (Newton), `gravityRelativity` 1 (the Schwarzschild geodesic's term), the true distance, with 3D on or off | `gravityReach` ends gravity, which has no edge (2 100, its most and the default, holds the field's far end round the smallest hole; round the default hole the wake behind it stops changing from about 200) |
 | Keeping speed | `gravityInertia` 1 (Newton's first law) | below 1 a share of the speed is lost every 60th of a second; 0 moves a particle only while it is pushed |
 | The swirl | none: `orbitalStrength` 0 | Orbital Force, for the angular momentum infalling gas brings with it |
 | The clock near a hole | `gravityFarClock` 1, a far camera's: matter slows toward the horizon and never crosses it | 0, the falling matter's own clock: it crosses the horizon in its own short time, which no far camera sees |
@@ -91,7 +91,7 @@ stand-in shows is a picture of the idea. Know which of the two a shot is made of
 | A neutron star's face | a black body at the heat its crust has under its dipole (`neutronHeat`, `neutronCaps`, `neutronTilt`); `neutronBend` 1: its own gravity bends and reddens the light of its face, and more than half of it is seen; `neutronShade` 0.6, an atmosphere's limb; `neutronDoppler` 1 | `neutronBend` 0, a flat ball |
 
 The default field stands on nature's values (as in the `Nature` preset): `threeD`, `gravityInertia` 1,
-`gravityFalloff` 2, `orbitalStrength` 0, `gravityReach` 200 and a flight. It shows what gravity does to a stream of matter flying past a hole: the
+`gravityFalloff` 2, `orbitalStrength` 0, `gravityReach` 2 100 and a flight. It shows what gravity does to a stream of matter flying past a hole: the
 streams bend toward it, the near ones swing round it, and behind it they cross into a narrow wake,
 gravitational focusing (seen in a tracer at `gravityStrength` 5, 8 s of warm-up). No disc forms, as none
 would in nature: a disc needs angular momentum, and a straight flight brings none. A disc in this scene is
@@ -389,7 +389,7 @@ the core, worked out exactly over each frame. One the shape came to hold beyond 
 while the shape holds: the flight runs on through it. Held, it is matter told where to go: the flight,
 gravity, the spin's drag and the horizon leave it alone. Let go, it goes back to the field's laws where it
 stands, with its flight speed share and, under `gravityInertia`, the speed the spring gave it. The field it
-does not hold is the field's: a hole pulls it out to `gravityReach`, the whole field at the default 200, so
+does not hold is the field's: a hole pulls it out to `gravityReach`, the whole field at the default 2 100, so
 at `baseSpeed` 0 the field round a shape stands dark only with no hole (`blackHoleSize` 0) or a reach that
 ends short of the shape.
 
@@ -727,7 +727,7 @@ orbiting stars, in black hole radii for a flow's end.
 - Growing it over a film swallows the orbiting stars one by one, each with a flare on the ring.
 - What the hole takes comes back at the far end of the field, where gravity may not reach it and the
   default size floor draws it as a hairline. So at `baseSpeed` 0 the hole uses its surroundings up over the
-  warm-up: the well and the ring dim as the field drains. A `gravityReach` that holds the whole field (200,
+  warm-up: the well and the ring dim as the field drains. A `gravityReach` that holds the whole field (2 100,
   the default) with `particleSizeMin` raised to `particleSize` keeps the whole field pulled and visible.
 
 ### Spin: a hole that turns (Kerr)
@@ -1415,7 +1415,7 @@ straight-on (section 11).
   (the index is above 1 at any distance), about 1.5 radii behind the hole for a flash 6 to 10 radii away.
   0.5 to 0.7 under a warm band at 2 to 3 reads as a reference, not a second flash. With a train it rings the
   first flash alone.
-  `gridFrontStrength` (1 to 20) makes the hole's pull on light that many times the real one (the index's
+  `gridFrontStrength` (1 to 153) makes the hole's pull on light that many times the real one (the index's
   excess over 1, same shape), and `gridFrontField` (radii, 0 = everywhere) ends it at a zone, easing out over
   its outer tenth; `gridFrontFieldLine` draws the zone's edge as a dashed circle on the sheet (white and 2 px wide unless
   `gridFrontFieldColor` and `gridFrontFieldWidth` set it). Together
@@ -1428,7 +1428,7 @@ straight-on (section 11).
   a little; `gridFrontFieldEven` 1 spreads it evenly over the zone, light slowing as soon as it enters,
   and the front inside then follows just within the dashed edge while the front outside runs on, the
   drawings' key frame (strength about 12, zone 3.5, flash 8 radii off).
-  `gridFrontPulses` (1 to 16) sends that many flashes from the same place, `gridFrontPulseGap` radii of run
+  `gridFrontPulses` (1 to 4 401) sends that many flashes from the same place, `gridFrontPulseGap` radii of run
   apart, the first leading: a train of fronts like waves, each bending round the hole and kinking behind
   it, so the delay is shown again on every front. The most legible: the flash far off (`gridFrontX` -40,
   `gridFrontRun` 26 to 60), so the fronts come in as straight walls; 5 pulses 3 apart, `gridFront` 5 with
@@ -1682,7 +1682,7 @@ flight).
 - The lattice is the sheet's law in three dimensions: lines along the scene's three axes, each node drawn
   in towards the hole by the slowing of time, never folding over. It stands still while the hole moves
   through it, and a second hole pulls it too. At the default cell the whole ball fits the default camera's
-  frame; a larger cell reaches farther and passes the camera, and toward the top of `gridLatticeCell` (20)
+  frame; a larger cell reaches farther and passes the camera, and toward 20 of `gridLatticeCell`
   only a few lines cross the frame. To fill the frame with fine cells, raise `gridLatticeReach` (up to 12
   cells) rather than the cell: 12 at the default cell fills the default 3D frame, 12 at 0.5 is a fine ball
   as wide as the default one. Below a cell of 0.5 the ball shrinks into the photon ring.

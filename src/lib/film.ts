@@ -9,6 +9,7 @@
 import { BODY_SHAPES, MAX_PIECES, type BodyShape } from './film_body'
 import { DEFAULT_PRESET, BUILT_IN_PRESETS, usePresetStore } from '../store/preset_store'
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
+import { LONGEST_FILM } from './simulation_specs'
 import { readShapeSpec, shapePictures } from './shape_spec'
 import { colorToCss, cssToColor } from './scene_color'
 import { EASES, trackValue, type Ease, type FilmTrack } from './film_track'
@@ -33,7 +34,7 @@ export const FILM_SIZES: Record<string, readonly [number, number]> = {
 const FILM_SCALES = [0.5, 1, 1.5, 2]
 export const MIN_DURATION = 0.5
 // An hour: long enough for a meditation, whose motion repeats ("every") rather than baking an hour of keys
-export const MAX_DURATION = 3600
+export const MAX_DURATION = LONGEST_FILM
 // Reading a caption: seconds for the eye to find it, then letters a second at a quick reader's pace (about
 // 200 words a minute)
 export const READ_FIND = 0.8
@@ -2399,7 +2400,7 @@ Recipes
                            white it stands under in kelvin, the colours of its light and its black; describe "grade")
   Grain against bands:     "settings": { "filmGrain": 0.04 }
                            (a slow dark gradient shows contours in the video; the encoder keeps grain from 0.04)
-  The camera pulls back:   "tracks": { "cameraZoom": [[0, 1], [6, 0.5]] }
+  The camera pulls back:   "tracks": { "cameraZoom": [[0, 2], [6, 1]] }   (1 is the whole picture, the widest)
   The field flies away:    "settings": { "flightDirection": -1 }   (the streaks gather at the vanishing point)
   From the universe to an atom: "warmup": 0, "settings": { "scaleFlight": 1.8, "baseSpeed": 0, "gravityInertia": 0 },
                              "powers": { "keys": [[0, 27.3], [8, 21], [16, 7.4], [26, -10]] }

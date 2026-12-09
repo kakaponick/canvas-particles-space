@@ -912,7 +912,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   magnetShape: 1,
   magnetHeight: 0.02,
   jetLength: 40,
-  gravityReach: 200,
+  gravityReach: 2100,
   ringEnabled: true,
   ringFeedEnabled: true,
   ringBrightness: 1,

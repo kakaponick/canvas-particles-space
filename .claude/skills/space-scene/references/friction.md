@@ -360,6 +360,23 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Finding where a slider's picture stops, slider by slider (2026-12-09)
+- Wanted / got: each of 666 sliders' ends read off stills taken at the end and past it; `space.mjs still`
+  costs a browser and a page a still, and `film.preview` clamps a value to its slider, so a value past an
+  end draws as the end. One probe page that took the turn for each still waited on other agents' long
+  `measure.mjs` runs and once hung on a preview for twenty minutes with nothing printed. Twice a still lost
+  the card's context, and every page on the card with it: Particle Size 1 590 px (24 000 quads of 2.5 M px)
+  and Lattice Line 2 400 px (the lattice's lines are quads too).
+- Now: build a copy of `dist` whose `spec()` widens every range 64 times (a throwaway patch, restored after
+  the build), load its page once outside the turn (`getReady`), take the turn per still, race each preview
+  against a timeout, stop at the first lost context, and keep out of a sweep any width or size that a quad
+  per particle or per piece of a line stamps: there frame time ends the range, which `bench.mjs passes`
+  measures, not a still. A still shows nothing of a title (`title` 1 with words drew none in a preview
+  still) or of the blast's dust at a second and a half: those knobs need a clip or another scene, which no
+  tool gives yet.
+- Where: `film.preview(..., { still: true })` on `window.space`, `scripts/turn.mjs`, the slider specs in
+  `src/lib/simulation_specs.ts`.
+
 ### A field born in a corner, for the operator's screen (2026-12-09)
 - Wanted / got: master beside a change in a corner (Black Hole Size 44, Depth 0), each page's first field
   born there; `?live=` writes a film's settings into the store only once the film is read, and the page's

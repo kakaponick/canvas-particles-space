@@ -1802,7 +1802,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform1f(gl, u.titleDrift, title.drift * ratio)
       setUniform1f(gl, u.titleGlow, title.glow)
       setUniform1f(gl, u.titleFlash, title.flash)
-      setUniform1f(gl, u.titleCooling, Math.max(title.cooling, 0.01))
+      setUniform1f(gl, u.titleCooling, Math.max(title.cooling, 0.003))
       setUniform1f(gl, u.titleDust, title.dust)
       setUniform1f(gl, u.titlePull, title.pull)
       setUniform1f(gl, u.titleSwirl, title.swirl)
@@ -2091,7 +2091,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform3f(gl, u.nebulaSpace, settings.nebulaSpaceX, settings.nebulaSpaceY, settings.nebulaSpaceZ)
       // Its layers, and what brings their sum to the 0.875 of three halving ones, the span Sparseness is cut in
       const layers = Math.min(Math.max(settings.nebulaDetail, 1), NEBULA_LAYERS)
-      const roughness = Math.min(Math.max(settings.nebulaRoughness, 0.05), 0.95)
+      const roughness = Math.min(Math.max(settings.nebulaRoughness, 0), 1)
       let sum = 0
       let amplitude = 0.5
       for (let layer = 0; layer < NEBULA_LAYERS && layers > layer; layer++) {
