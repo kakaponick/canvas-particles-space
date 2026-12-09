@@ -12,11 +12,14 @@
 //   readGlsl(text, CARD)           as a card under Direct3D does: every result rounded to a 32-bit float,
 //                                  and asin, acos and atan the short polynomials the shader compiler writes
 //                                  out in their stead (Abramowitz and Stegun 4.4.45 and 4.4.47), good to
-//                                  0.00007 and 0.00001, so that asin(0) is 0.0000675; a table sent as half
-//                                  floats holds each number to a half float's 11 bits, and a read between
-//                                  its points weighs them in 256ths, the least Direct3D 11 filters with
-// The second is a model of the card, not the card: its sine, logarithm and power are JavaScript's rounded
-// to a float, where a card's own differ in the last digit. `node scripts/lab.mjs mirrors` runs the rows on
+//                                  0.00007 and 0.00001, so that asin(0) is 0.0000675; sin and cos good to
+//                                  an absolute 2^-23, not to a share of the number, cut toward 0 (sinCos
+//                                  below), so that sin(1e-7) is 0; a table sent as half floats holds each
+//                                  number to a half float's 11 bits, and a read between its points weighs
+//                                  them in 256ths, the least Direct3D 11 filters with
+// The second is a model of the card, not the card: its logarithm and power are JavaScript's rounded to a
+// float, where a card's own differ in the last digit, and its sine and cosine part from a card's by as much
+// as they part from nature's, by a different number. `node scripts/lab.mjs mirrors` runs the rows on
 // the card itself.
 
 export const CARD = { single: true, direct3d: true }
@@ -289,6 +292,14 @@ function parser (list) {
   return { program, statement, expression, done: () => at >= list.length }
 }
 
+// A card's sine and cosine (the RTX 3070's under Direct3D, read by lab.mjs mirrors): good to some 1e-7
+// whatever the angle, 2.1e-7 at worst from 0 to 3, and not to a share of the number, so that sin(1e-7) is 0,
+// sin(1e-6) 9.36e-7 and sin(2.65e-5) 0.36% short. The model cuts the number toward 0 to a whole 2^-23, which
+// parts from nature's by as much and the same way, though not by the card's own number: a law that takes the
+// sine of a small angle on the card, and keeps it as a share, fails here as there
+const SINE_STEP = 2 ** -23
+const sinCos = fn => x => Math.trunc(fn(x) / SINE_STEP) * SINE_STEP
+
 // Direct3D's arcsine, arccosine and arctangent, as its shader compiler writes them out
 const direct3d = round => {
   const sweep = x => {
@@ -315,13 +326,15 @@ const direct3d = round => {
  * of the float expressions `gives` once the GLSL `lines` have run, with each of `inputs` a float of that
  * name and each of `handed` a uniform's numbers for this run. `uniforms` gives a uniform its numbers by
  * name, and a sampler its table (table above); `single` rounds every result to a 32-bit float and
- * `direct3d` takes that compiler's asin, acos and atan and its weights between a table's points (CARD is
- * both).
+ * `direct3d` takes that compiler's asin, acos and atan, a card's sin and cos and its weights between a
+ * table's points (CARD is both).
  */
 export function readGlsl (text, { single = false, direct3d: polynomials = false, uniforms = {} } = {}) {
   const round = single ? Math.fround : value => value
   const { functions, globals } = parser(tokens(text)).program()
   const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan }
+  const sine = polynomials ? sinCos(Math.sin) : Math.sin
+  const cosine = polynomials ? sinCos(Math.cos) : Math.cos
 
   // A read of a table at the place `at` (0 to 1 across it), as a texture of linear filtering clamped at its
   // edges is read: the four points round the place, weighed by how near it stands to each, and for a 3D
@@ -382,7 +395,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const least = both(Math.min)
   const most = both(Math.max)
   const BUILT = {
-    sin: each(Math.sin), cos: each(Math.cos), tan: each(Math.tan), asin: each(inverse.asin), acos: each(inverse.acos),
+    sin: each(sine), cos: each(cosine), tan: each(Math.tan), asin: each(inverse.asin), acos: each(inverse.acos),
     sinh: each(Math.sinh), cosh: each(Math.cosh), tanh: each(Math.tanh), sqrt: each(Math.sqrt), inversesqrt: each(x => round(1 / round(Math.sqrt(x)))), exp: each(Math.exp), exp2: each(x => 2 ** x),
     log: each(Math.log), log2: each(Math.log2), abs: each(Math.abs), sign: each(Math.sign), floor: each(Math.floor), ceil: each(Math.ceil),
     sinh: each(Math.sinh), asinh: each(Math.asinh),

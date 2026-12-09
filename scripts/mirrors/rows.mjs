@@ -114,9 +114,9 @@ export function mirrorRows (m) {
     }
     return samples
   })
-  // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as half floats
+  // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as 32-bit floats
   let rayTableMade = null
-  const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { half: true }))
+  const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable()))
   // The table of a neutron star's field's lean at its surface (fillSurfaceLean), the star 3 r_s deep, at a
   // twist: the untwisted dipole's at 0, its magnetosphere's twisted field otherwise. As the scene holds it, in
   // doubles, and as the renderer sends it (sendNeutronLean): two 32-bit floats a texel, each read at its
@@ -428,14 +428,19 @@ export function mirrorRows (m) {
       name: 'traceSweep',
       law: 'how far round a hole that does not spin a ray travels before it is off to infinity',
       sides: [
-        glsl('composite', 'traceSweep', { gives: ['traceSweep(theta, u)'] }),
+        // The composite hands the angle as its sine and cosine, worked out from the pixel's lengths
+        glsl('composite', 'traceSweep', { gives: ['traceSweep(vec2(sine, cosine), u)'] }),
         ts('lens_trace.ts', 'traceSweep', ({ theta, u }) => [traceSweep(theta, u)])
       ],
       // The camera from the nearest it stands, 2 Schwarzschild radii (a hole as large as the frame), to 100 000
-      // (a speck): 28.9 round the default hole
-      inputs: sweptRays([0.5, 0.3, 0.1, 0.03, 0.01, 0.003, 0.001, 0.0001, 0.00001]),
+      // (a speck): 28.9 round the default hole. The sine and cosine are the float angle's, as the TypeScript
+      // side takes it
+      inputs: sweptRays([0.5, 0.3, 0.1, 0.03, 0.01, 0.003, 0.001, 0.0001, 0.00001])
+        .map(({ theta, u }) => ({ theta, u, sine: Math.sin(Math.fround(theta)), cosine: Math.cos(Math.fround(theta)) })),
       // Radians. The roots take no arcsine of the card (traceRoots), whose 0.00007 was the whole of a far
-      // ray's angle and left the sweep about 0.00001 / u off: half a radian at 100 000 radii
+      // ray's angle and left the sweep about 0.00001 / u off: half a radian at 100 000 radii; the angle no sine
+      // of the card, whose 1e-7 radians were 0.36% of a ray's 2.65e-5 just outside the shadow from 100 000
+      // radii and left the sweep 0.03 off
       tolerance: 0.0001
     },
     {
@@ -591,7 +596,7 @@ export function mirrorRows (m) {
       name: 'neutronSeen',
       law: 'where on a neutron star the ray through a pixel left its surface: the place whose image is seen there',
       // The composite halves the angle round the star, reading Ray Image's table between its points (sent as
-      // half floats); its twin is the image itself, rayImpact, which the table is made of. Each place is a
+      // 32-bit floats); its twin is the image itself, rayImpact, which the table is made of. Each place is a
       // share of the way round to where the rim's ray leaves the surface, and the pixel the share of the
       // way to the rim at which rayImpact shows that place
       sides: [
@@ -614,10 +619,11 @@ export function mirrorRows (m) {
       }),
       // The sine and cosine of the place. In doubles: the halving stops within a thousandth of a radian of
       // the place its last read gives, and the table's points read between leave a few ten-thousandths more
-      // (0.0013 at worst), so a halving less, or a table read wrong, shows here. On a card the table is half
-      // floats, five ten-thousandths of each number, and near the rim, where the image barely moves as the
-      // place goes round (the rim is the farthest any place is seen), that moves the place found by up to
-      // 0.0055 at 0.999 of the rim: a fiftieth of a pixel of a star 200 pixels across
+      // (0.0013 at worst), so a halving less, or a table read wrong, shows here. Near the rim the image barely
+      // moves as the place goes round (the rim is the farthest any place is seen), so what the card rounds
+      // moves the place found most there: the table in half floats, five ten-thousandths of each number, left
+      // it 0.0129 off at 0.9997 of the rim on the RTX 3070 (0.0054 in the model of the card), a fiftieth of a
+      // pixel of a star 200 pixels across, and the renderer sends it as 32-bit floats
       said: 0.002,
       tolerance: 0.01
     },

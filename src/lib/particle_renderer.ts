@@ -1229,7 +1229,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flashTexture = createLinearTexture(TEXTURE_UNITS.flashDelay)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, 0, gl.RED, gl.FLOAT, null)
   // Ray Image's table (ray_image.ts): a texel stands in until matter is first drawn where a hole's rays show
-  // it, so the samplers always read a whole texture; then half floats, read between the table's points. Its
+  // it, so the samplers always read a whole texture; then 32-bit floats, read between the table's points
+  // (OES_texture_float_linear): in half floats a neutron star's face near its rim, where the image barely
+  // moves as the place goes round, was found 0.013 off its place on the RTX 3070 (the mirror neutronSeen). Its
   // sums (some 20 ms, once a page) are done before the first frame, so the frame in which a hole first stands
   // in 3D does not wait for them: by the scene while the driver compiles (build in scene.ts), and here only
   // for a renderer made without that wait (a film's render, a restored context)
@@ -1267,6 +1269,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // Drawing into half floats (the trails, the finished frame, the bloom's levels) takes EXT_color_buffer_float,
   // which every desktop WebGL2 has (Devices)
   gl.getExtension('EXT_color_buffer_float')
+  // Reading 32-bit floats between their points (Ray Image's table) takes OES_texture_float_linear, which every
+  // desktop WebGL2 has too
+  gl.getExtension('OES_texture_float_linear')
 
   // A layer the scene draws into besides the scene texture: a texture on its own unit and the frame buffer
   // that draws into it, in 8 bits, or in half floats for the trails in front of the holes, which hold light
@@ -1942,7 +1947,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (raySent || !wanted) return
     raySent = true
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.rayImage)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, 0, gl.RED, gl.FLOAT, rayImageTable())
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, 0, gl.RED, gl.FLOAT, rayImageTable())
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 

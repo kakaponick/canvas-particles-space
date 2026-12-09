@@ -538,6 +538,24 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### Two mirrors the model of the card held and the card did not (2026-12-10)
+- Wanted / got: `lab.mjs mirrors` on the RTX 3070 failed `traceSweep` (0.0295 rad at a ray just outside
+  the shadow from 100 000 r_s) and `neutronSeen` (0.0129 at 0.9997 of the star's rim), both of which
+  `pnpm test` held; docs/scene.md said the card gave the model's 0.0054 for the second.
+- Cause: the model took the card's `sin` and `cos` as JavaScript's rounded to a float, good to a share of
+  the number; a card's are good to some 1e-7 whatever the angle (`sin(1e-7)` is 0, `sin(2.65e-5)` 0.36%
+  short), which the sweep took the impact parameter from. D2's far camera brought the small angle into
+  use, but the row's inputs had it before. The neutron star's place failed at 5bec84b3 too, the commit
+  that wrote the card's number down: near the rim, where the place moves the image least, the half-float
+  table's rounding moved it more on the card than in the model, which rounds a half float to nearest.
+- Now: the model cuts `sin` and `cos` toward 0 to a whole 2^-23 (`sinCos` in `glsl_run.mjs`) and fails the
+  old sweep there (0.010); the shader takes a ray's angle as its sine and cosine from lengths, and Ray
+  Image's table is 32-bit floats. A number said of the card is read off `lab.mjs mirrors` in the commit that
+  says it. Still missing: what the card does to a half float (`table(.., { half })`), which the model does
+  not reproduce; a row whose function inverts a flat stretch of a half-float table is read on the card.
+- Where: `scripts/mirrors/glsl_run.mjs`, rows `traceSweep` and `neutronSeen`, `traceSweep` in
+  `composite_lens.ts`, `sendRayImage` in `particle_renderer.ts`.
+
 ### Stills of a change drawn from the build before it (2026-12-09)
 - Wanted / got: stills of D1's lab film, where a blast's light front, the sheet's photons and a ringing
   hole's wave cross 10 radii of the hole together at its second 2.0; the front stood at 11.6 radii with the

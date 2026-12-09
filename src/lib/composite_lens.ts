@@ -112,14 +112,17 @@ export const LENS_GLSL = `  // The scene's camera, which the lens sees through (
   }
 
   // Radians a ray travels round a black hole that does not spin, from the camera at 1 / u Schwarzschild radii
-  // until it is off to infinity, for a ray that leaves the camera theta from the direction of the hole. Its
-  // orbit obeys (du/dphi)^2 = 1/b^2 - u^2 + u^3; the roots u1 < 0 < u2 <= u3 are written so that none is the
-  // small difference of two large numbers (traceRoots), and u2 is the closest the ray comes. The same sweep,
-  // explained, is traceSweep in lens_trace.ts. A ray aimed inside the photon sphere is taken just outside it:
-  // the shadow covers it
-  float traceSweep (float theta, float u) {
-    float b = sin(theta) / (u * sqrt(1.0 - u));
-    bool inward = theta < 0.5 * PI;
+  // until it is off to infinity, for a ray that leaves the camera theta from the direction of the hole,
+  // handed as psi = (sin theta, cos theta). Its orbit obeys (du/dphi)^2 = 1/b^2 - u^2 + u^3; the roots
+  // u1 < 0 < u2 <= u3 are written so that none is the small difference of two large numbers (traceRoots), and
+  // u2 is the closest the ray comes. The same sweep, explained, is traceSweep in lens_trace.ts. A ray aimed
+  // inside the photon sphere is taken just outside it: the shadow covers it. The angle comes as its sine and
+  // cosine worked out from lengths, never through the GPU's sin and cos, which are good to some 1e-7 radians
+  // whatever the angle: of the 2.65e-5 a ray just outside the shadow leaves at from a camera 100 000 r_s away,
+  // 0.36%, which near the photon sphere's b moved the sweep by 0.2 radians
+  float traceSweep (vec2 psi, float u) {
+    float b = psi.x / (u * sqrt(1.0 - u));
+    bool inward = psi.y > 0.0;
     if (inward) b = max(b, CRITICAL_IMPACT * 1.00001);
     if (b > CRITICAL_IMPACT) {
       float u1;
@@ -131,7 +134,7 @@ export const LENS_GLSL = `  // The scene's camera, which the lens sees through (
       // How far the ray still has to fall, u2 - u, from the orbit's equation at the camera rather than as a
       // difference: a ray leaving square to the hole is at its closest already, and the difference is lost
       // there in the rounding of floats
-      float cotangent = cos(theta) / sin(theta);
+      float cotangent = psi.y / psi.x;
       float left = u * u * (1.0 - u) * cotangent * cotangent / ((u - u1) * (u2 + gap - u));
       float near = 2.0 * sqrt(left) * carlsonRF(vec3((u - u1) * gap, spread * gap, (gap + left) * spread));
       return away + (inward ? near : -near);
@@ -160,6 +163,8 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
         // The pixel's angle from the hole: its place on the plane square to the hole's direction is F tan(theta)
         float slope = dist / u_trace_scale;
         float theta = atan(slope);
+        // Its sine and cosine worked out from lengths, never through the GPU's own sin and cos (traceSweep)
+        vec2 psi = vec2(slope, 1.0) / sqrt(1.0 + slope * slope);
         vec2 side = offset / max(length(offset), 0.0001);
         vec3 look;
         if (u_spin_a > 0.0) {
@@ -168,7 +173,6 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
           // the direction it escapes to (kerrRayFrom). The angles go in and come out as sines and cosines
           // worked out from lengths, never through the GPU's own atan, sin and cos, which cost the ray a
           // hundred times its precision
-          vec2 psi = vec2(slope, 1.0) / sqrt(1.0 + slope * slope);
           vec2 across = vec2(side.x, -side.y);
           vec2 axis = vec2(cos(u_spin_turn), sin(u_spin_turn));
           vec2 chi = vec2(across.y * axis.x - across.x * axis.y, across.x * axis.x + across.y * axis.y);
@@ -186,7 +190,7 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
           samplePx = cameraPoint(mix(own, look, u_trace_share));
         } else {
           // The angle from the hole's direction the ray comes from, shown by Lens Formed's share of the bend
-          float cameFrom = mix(theta, PI - traceSweep(theta, u_trace_camera), u_trace_share);
+          float cameFrom = mix(theta, PI - traceSweep(psi, u_trace_camera), u_trace_share);
           look = cos(cameFrom) * u_holeAhead + sin(cameFrom) * (side.x * u_holeRight + side.y * u_holeDown);
           samplePx = cameraPoint(look);
         }

@@ -2022,3 +2022,22 @@ a blast running (b, Blast Clock 3 s, Dust Depth 0, the lens on). Microseconds a 
 ```
 node scripts/bench.mjs passes <07fcef4b> <this> <07fcef4b> <this> --set '{}' --set '{"blast":3}'
 ```
+
+## The lens's sweep from lengths, Ray Image's table in 32-bit floats (2026-12-10)
+
+The sweep takes the ray's angle as its sine and cosine from the pixel's lengths (`traceSweep(vec2 psi, u)`)
+instead of the card's sin and cos of it, and Ray Image's table is R32F. The card was the RTX 3070 (ANGLE on
+D3D11), master (`b1bb62e8`) and this change named twice each in one turn, at 1920×1080, in the default scene
+(a) and with a second hole of Size 0.25 (b). Microseconds a frame of the composite:
+
+| Build | (a) no second hole | (b) a second hole |
+|---|---|---|
+| master | 367.5, 375.8 | 371.5, 394.4 |
+| this change | 340.4, 369.1 | 384.5, 367.4 |
+
+- The pairs go either way: a sine and a cosine traded for a square root and a division, which the composite
+  reads as master's.
+
+```
+node scripts/bench.mjs passes <b1bb62e8> <this> <b1bb62e8> <this> --set '{}' --set '{"companionSize":0.25}'
+```
