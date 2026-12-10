@@ -157,7 +157,8 @@ export function mirrorRows (m) {
   }
   const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
   const { SHADOW_RADII } = m.units
-  const { flightKick } = m.base_speed
+  const { flightKick, hubbleDrag } = m.base_speed
+  const dragged = new Float64Array(3)
   const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
   const { blackBodyLight } = m.black_body
   const { LEAN_CELLS, surfaceHeat, surfaceLight } = m.star_surface
@@ -772,6 +773,26 @@ export function mirrorRows (m) {
           .map(([ux, uy, uz]) => ({ ux, uy, uz, from, to, light })))),
       // Scene units a frame up to some 2 700 (a body at rest in a flight of 300 by its own clock, gamma 9):
       // a card's single floats keep them to a few millionths of themselves
+      tolerance: 0.00002
+    },
+    {
+      name: 'hubbleDrag',
+      law: 'the speed a body keeps beside its own flight as space grows or shrinks: its momentum against space falls as 1 / a, so in the frame its flight is at rest in that speed is scaled by e^-(Expansion t), and taken back',
+      sides: [
+        glsl('step', 'hubbleDrag', { run: 'vec3 dragged = hubbleDrag(vec3(ux, uy, uz), flight, fade, light);', gives: ['dragged.x', 'dragged.y', 'dragged.z'] }),
+        ts('base_speed.ts', 'hubbleDrag', ({ ux, uy, uz, flight, fade, light }) => {
+          hubbleDrag(ux, uy, uz, flight, fade, light, dragged)
+          return [dragged[0], dragged[1], dragged[2]]
+        })
+      ],
+      // The default flight, 1.5 scene units a frame, a share 16 of it and the slider's end, 300, where light is
+      // 33.75; a step of Expansion's least (0.01 a second, six frames) and its ends, growing and shrinking; for
+      // matter at rest in its flight, a body crossing the line of flight and one going round the hole faster
+      // than light by its own clock; and with no speed of light
+      inputs: [33.75, 0].flatMap(light => [1.5, 24, 300].flatMap(flight => [Math.exp(-0.001), Math.exp(-12.8), Math.exp(21.5)]
+        .flatMap(fade => [[0, 0, -flight], [10, -5, -flight], [0, 13, 0], [-60, 30, -80]]
+          .map(([ux, uy, uz]) => ({ ux, uy, uz, flight, fade, light }))))),
+      // Grown by e^21.5 a speed of 80 is 1.7e11: a card's single floats keep it to a few millionths of itself
       tolerance: 0.00002
     },
     {

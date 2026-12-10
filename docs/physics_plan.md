@@ -55,8 +55,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E8 | The pair's chirp meets the ringing: the rest | | `companion.ts`, `scene.ts` |
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |
-| E13g | Expansion: a past of its own | | `particle_simulation.ts` |
-| E13h | Orbital Force's past, by measurement | E13g | `particle_simulation.ts` |
+| E13h | Orbital Force's past, by measurement | | `particle_simulation.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
 | E17 | A moving pair's own field at first post-Newtonian order | | `step_pair.ts`, `step_space.ts` |

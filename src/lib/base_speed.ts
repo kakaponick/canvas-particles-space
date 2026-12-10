@@ -26,6 +26,19 @@ export function flightKick (ux: number, uy: number, uz: number, from: number, to
   return light * across * sinhApart(uz / (light * across), turn)
 }
 
+/**
+ * Hubble's drag (hubbleDrag in step_laws.ts, which this twins): the speed (ux, uy, uz) a body keeps by its own
+ * clock, its own flight `flight` along z (Base Speed times its share), after space grew by 1 / `fade`: its speed
+ * beside the flight, in the frame the flight is at rest in, times `fade`, at any speed (its momentum falls as
+ * 1 / a). Into `out` from `at`.
+ */
+export function hubbleDrag (ux: number, uy: number, uz: number, flight: number, fade: number, light: number, out: Float64Array, at = 0) {
+  const restZ = flightKick(ux, uy, uz, flight, 0, light)
+  out[at] = ux * fade
+  out[at + 1] = uy * fade
+  out[at + 2] = flightKick(ux * fade, uy * fade, restZ * fade, 0, flight, light)
+}
+
 // sinh(p - q) of two rapidities given by their sinh, p and q: as (p - q) (p + q) / sinh(p + q) where they
 // have one sign, so two near ones give their small difference and not that of two near large numbers
 function sinhApart (p: number, q: number) {

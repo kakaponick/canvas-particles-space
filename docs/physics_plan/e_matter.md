@@ -138,10 +138,6 @@ nature's knobs keeps its whole past (10.12.2026: no stand-in there): a second ho
 12 and Relativity 0.5, 0.8 and 1 keeps it whatever the later packages bring, and a spinning pair waits for
 E18.
 
-- **E13g. Expansion.** Now: Expansion keeps the falls. Law: space carries the flight's matter from the
-  field's middle at Expansion's rate (`expanded`), and what leaves the field is made anew (`expandedOut`):
-  a birth leaves within the time that carry takes it out, with the holes' pull against it. Target: that
-  time as a bound, both signs of Expansion, measured over its range; the whole past where it does not hold.
 - **E13h. Orbital Force, by measurement.** Now: Orbital Force keeps the falls. Law: it is a turn round the
   swirl's axis the step adds, with no law of nature to hand it a path. Target: the steps after which the
   field's counts by distance and its fastest stop moving, measured over Orbital Force's range in each of the

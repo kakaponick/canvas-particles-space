@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### Bodies the step's model holds on a balance the card's rounding leaves (2026-12-10)
+- Wanted / got: every first particle made anew within E13g's span on the step's model, shrinking space with
+  no pull; 4 of 1 500 stayed for 30 000 steps, on the axis where the shrinking balances the flight.
+- Cause: born at rest beside the flight, their own speed is 0 and the drag's boosts give back exactly 0 in
+  doubles; the shrinking grows any other speed as e^(|H| t), and the rest left on their rounding's residue.
+- Missing: a float mode of the model (`Math.fround` where the step writes a record) that rounds as the card.
+- Where: `scripts/laws/step_model.mjs` (its header, Expansion); `scripts/laws/birth.mjs`, "Where space grows or
+  shrinks".
+
 ### A gate's open side that no scene of the gate check shows (2026-12-10)
 - Wanted / got: every gate held both ways by `scripts/gates.mjs` (C3); the open side showed nothing for over
   a hundred keys: the title's, the jets' and the field lines', matter on the sheet, the companion's slow

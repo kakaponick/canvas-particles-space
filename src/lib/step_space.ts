@@ -32,13 +32,11 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // Inertia a frame, and at 0 it moves at the flight and the push alone. Either way the flight is in the
     // speed the loop reads: its angular momentum, relativity's term, its clock and its Doppler shift
     vec3 flow = vec3(0.0, 0.0, -s_speed * max(place.w, 0.0));
-    // Space grows between the flight's matter (Expansion), which carries it before the loop: what it carried
-    // out of the field is made anew, unless it crossed a horizon on the way, which the loop's first round asks
+    // Space grows between the flight's matter (Expansion), which carries it and drags its speed before the loop
+    // (expand): what it carried out of the field is made anew, unless it crossed a horizon on the way, which the
+    // loop's first round asks
     bool outside = false;
-    if (s_expansion != 0.0 && !orbiting) {
-      at = expanded(at);
-      outside = expandedOut(at);
-    }
+    if (s_expansion != 0.0 && !orbiting) outside = expand(at, drift.xyz, s_speed * max(place.w, 0.0));
 
     bool inertial = s_inertial > 0.5 || orbiting;
 
@@ -343,7 +341,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // where the flight's matter a hole flung aside leaves the field for good. Nothing brings it back, and kept, it
     // left the stream ever thinner: past the column, 2 064 particles of the default field at its birth and 3 242
     // two minutes on (docs/scene.md, "What leaves the field is made anew"). Under Expansion its own law says what
-    // has left (expandedOut): a space that shrinks brings back what goes away
+    // has left (expand)
     if (hasHole && !orbiting && s_expansion == 0.0) {
       vec3 fromHole = at - hole;
       // The column's farthest place from the hole: aside of it by the birth disc and the hole's own offset, along it

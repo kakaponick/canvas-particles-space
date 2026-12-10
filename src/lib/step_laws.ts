@@ -16,6 +16,11 @@ import { LAST_ORBIT, LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII } from './units'
 // the step in Node reads too: scripts/laws/step_model.mjs)
 export const FIELD_STEPS = 8
 export const FIELD_PIECE = 0.1
+// Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side, and,
+// while space shrinks, within this share of Field Depth of the middle it shrinks toward (expand; the step's
+// model reads them too)
+export const EXPANSE_SIDE = 1
+export const EXPANSE_MIDDLE = 0.02
 
 // A hole's own measure, which the step and the gas's census both read: Schwarzschild radii in the radius of
 // the shadow and the nearest a horizon takes as a share of its radius (units.ts), the speed of light and the
@@ -135,8 +140,8 @@ ${HOLE_GLSL}
   const float FIELD_PIECE = ${FIELD_PIECE};
   // Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side,
   // and, while space shrinks, within this share of Field Depth of the middle it shrinks toward
-  const float EXPANSE_SIDE = 1.0;
-  const float EXPANSE_MIDDLE = 0.02;
+  const float EXPANSE_SIDE = ${EXPANSE_SIDE.toFixed(1)};
+  const float EXPANSE_MIDDLE = ${EXPANSE_MIDDLE};
 
   // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
   // Falloff 2, Newton's law, and the power the knob names otherwise
@@ -272,12 +277,32 @@ ${PAIR_GLSL}
     return middle + (p - middle) * exp(s_expansion * s_frameScale);
   }
 
-  // Whether Expansion has carried a particle out of the field: past its far end or its side while space
-  // grows, into the middle while it shrinks. It is then made anew anywhere in the field (rebirth): matter
-  // made evenly everywhere in a space that grows evenly keeps the field as full at every place
-  bool expandedOut (vec3 p) {
-    if (s_expansion > 0.0) return p.z > s_farZ || dot(p.xy, p.xy) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
+  // Hubble's drag: as space grows a body's own momentum against it falls as 1 / a, a the share every distance
+  // grew by, e^(Expansion t). The speed the step keeps is by the body's own clock, u = gamma v, its momentum
+  // over its mass, so that speed beside its flight falls as e^-(Expansion t) whole, at any speed: taken into
+  // the frame its flight is at rest in (the boost flightKick gives, its flight to none), scaled by "fade", and
+  // taken back. While space shrinks it grows as much. "flight" is the body's own (Base Speed times its share);
+  // base_speed.ts's hubbleDrag is its twin
+  vec3 hubbleDrag (vec3 u, float flight, float fade, float light) {
+    return flightKick(flightKick(u, flight, 0.0, light) * fade, 0.0, flight, light);
+  }
+
+  // Expansion before the step's loop, for the flight's matter at "p" keeping the speed "u" (at Inertia above
+  // 0) with its own flight "flight": space carries the place from the middle (expanded) and drags the speed
+  // beside the flight (hubbleDrag), and whether that leaves it out of the field: past its far end or its side
+  // while space grows; while it shrinks, into the middle, or past the far end or the side with its own speed
+  // carrying it on away from the middle, which a shrinking space no longer brings back once its own speed
+  // grows as fast as space shrinks under it. It is then made anew anywhere in the field (rebirth): matter made
+  // evenly everywhere in a space that grows evenly keeps the field as full at every place
+  bool expand (inout vec3 p, inout vec3 u, float flight) {
+    p = expanded(p);
+    float light = lightIn(s_holeDepth / s_focal);
+    // Its speed beside the flight, in the frame the flight is at rest in
+    vec3 own = flightKick(u, flight, 0.0, light);
+    if (s_inertial > 0.5) u = hubbleDrag(u, flight, exp(-s_expansion * s_frameScale), light);
+    bool side = p.z > s_farZ || dot(p.xy, p.xy) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
     vec3 from = p - vec3(0.0, 0.0, s_holeDepth);
-    return dot(from, from) < EXPANSE_MIDDLE * EXPANSE_MIDDLE * s_farZ * s_farZ;
+    if (s_expansion > 0.0) return side;
+    return dot(from, from) < EXPANSE_MIDDLE * EXPANSE_MIDDLE * s_farZ * s_farZ || (side && s_inertial > 0.5 && dot(from, own) > 0.0);
   }
 `

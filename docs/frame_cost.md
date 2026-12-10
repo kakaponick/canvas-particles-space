@@ -21,7 +21,8 @@ otherwise.
 ## The field's step
 
 **Now.** RTX by its clock, µs a frame (10.12.2026): the defaults at 24 000 particles 32.8 to 45.5 on a quiet card
-(`e80a0e8`); Spin 0.9, 44.9 to 47.8 (`6d557a8`); a disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0), 114 to
+(`e80a0e8`), 45.5 to 45.6 (E13g); Expansion 1 and −1, Hubble's drag on, 45.8 to 47.2 (44.9 to 46.4 before it), and
+Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2); Spin 0.9, 44.9 to 47.8 (`6d557a8`); a disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0), 114 to
 132 (`e80a0e8`); Companion Size 1, 45 to 82. A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
@@ -123,9 +124,12 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Size 44, Depth 0, Base Speed 0, Inertia 0.99, Pull Falloff 4, placed (master: 174 094 on the card) | 1.47 × 10^8 | 0.90 s (7.16) | |
 | | Inertia 0.5, Spin 0.5, the damped falls on the card | 85 374 | 6.58 s | |
 | | Base Speed 0, Inertia 0.9, Spin 0.5, on the card | 17 126 | | 4.64 s |
+| **Expansion** (E13g, master: the falls, 459, cut) | Expansion 0.01 | 66 694 | 3.07 s (0.12) | 19.5 s (0.47) |
+| | Expansion −0.01 | 82 342 | 3.97 s (0.12) | 24.2 s (0.46) |
+| | Expansion 1, −1 | 667, 824 | 0.12 s (0.12) | |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
-a spin; 150 at the defaults with no matter).
+a spin; 138 to 149 while the card carries Expansion's past; 150 at the defaults with no matter).
 
 ```
 node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --settle 1 --frames 0 --from 2 --wait 60

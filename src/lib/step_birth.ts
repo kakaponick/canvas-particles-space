@@ -12,6 +12,9 @@ export const FIELD_PALETTE = 16
 // instead (a loop bound the shader's time holds), which the newborn's past on the main thread tries too
 // (newborn_fall.ts)
 export const RESPAWN_TRIES = 4
+// The nearest the camera a particle flying away from it, or born at every depth under Expansion, is made anew,
+// in scene units: a place at depth 0 has no picture
+export const NEAREST_BIRTH = 1
 
 /**
  * Writes the palette for the shader: for each colour its three bytes and the weight summed up to it.
@@ -46,7 +49,7 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
   const int RESPAWN_TRIES = ${RESPAWN_TRIES};
   // The nearest the camera a particle flying away from it is made anew, in scene units: a place at depth 0
   // has no picture
-  const float NEAREST_BIRTH = 1.0;
+  const float NEAREST_BIRTH = ${NEAREST_BIRTH.toFixed(1)};
 
   // The births in orbit of a past are spread over its steps, as a stream gives birth all along: each matter in
   // orbit waits, standing as it was made, until its own step among the u_orbitSpan steps from the one numbered

@@ -16,7 +16,7 @@ import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
 
 export default function flight ({ law }, m) {
-  const { flightKick } = m.base_speed
+  const { flightKick, hubbleDrag } = m.base_speed
   const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
   const { FIELD_FLOATS, FIELD_DRIFT_FLOAT, FIELD_SHARE_FLOAT } = m.step_record
   const { createOrbiters, kickOrbiters } = m.orbiters
@@ -131,6 +131,54 @@ export default function flight ({ law }, m) {
     newbornFlight: step.numbers[STEP_SLOTS.newbornFlight]
   })
   const at = (input, settings) => ({ ...input, settings: { ...input.settings, ...settings } })
+
+  // Hubble's drag (hubbleDrag, the step's and its twin's, which the mirror hubbleDrag holds together): what a body
+  // keeps beside its flight, by its own clock, after space grew by a, worked out here on four-velocities: boosted
+  // by its flight's rapidity into the frame the flight is at rest in, its momentum there times 1 / a, its energy
+  // from that, and boosted back
+  const dragOut = new Float64Array(3)
+  function dragByRapidity (ux, uy, uz, flight, a, light) {
+    const eta = Math.asinh(flight / light)
+    const energy = Math.sqrt(1 + (ux * ux + uy * uy + uz * uz) / (light * light))
+    const restZ = Math.cosh(eta) * uz / light + Math.sinh(eta) * energy
+    const [x, y, z] = [ux / light / a, uy / light / a, restZ / a]
+    const restEnergy = Math.sqrt(1 + x * x + y * y + z * z)
+    return [x * light, y * light, (Math.cosh(eta) * z - Math.sinh(eta) * restEnergy) * light]
+  }
+  // Bodies of the flight at rest in it, a fast streak, one crossing the line of flight and one going round the
+  // hole faster than light by its own clock, at the default flight, a share 16 of it and the slider's end
+  const DRAGGED = [1.5, 24, 300].flatMap(flight => [[0, 0, -flight], [0, 0, -16 * flight], [10, -5, -flight], [-60, 30, -80]].map(u => ({ u, flight })))
+
+  law('As space grows by a, what a body keeps beside its flight falls as 1 / a, its momentum against space (Hubble\'s drag), at any speed: as the drag written with rapidities on its four-velocity, growing and shrinking', t => {
+    for (const { u: [ux, uy, uz], flight } of DRAGGED) {
+      for (const a of [Math.exp(0.001), Math.exp(1), Math.exp(12.8), Math.exp(-0.001), Math.exp(-3)]) {
+        hubbleDrag(ux, uy, uz, flight, 1 / a, LIGHT, dragOut)
+        const want = dragByRapidity(ux, uy, uz, flight, a, LIGHT)
+        const most = Math.max(...want.map(Math.abs), 1)
+        t.below(`u (${ux}, ${uy}, ${uz}) flying ${flight}, space grown by e^${Math.log(a).toFixed(3)}: the widest gap over the speed`, Math.max(...want.map((w, k) => Math.abs(dragOut[k] - w))) / most, 1e-9)
+      }
+    }
+  })
+
+  law('Space grown in steps drags a body as space grown once by all of them; matter at rest in its flight stays at rest in it; and with no speed of light the drag is Newton\'s, the speed beside the flight times 1 / a', t => {
+    for (const { u: [ux, uy, uz], flight } of DRAGGED) {
+      let [x, y, z] = [ux, uy, uz]
+      for (let k = 0; k < 100; k++) {
+        hubbleDrag(x, y, z, flight, Math.exp(-0.05), LIGHT, dragOut)
+        ;[x, y, z] = dragOut
+      }
+      hubbleDrag(ux, uy, uz, flight, Math.exp(-5), LIGHT, dragOut)
+      const most = Math.max(Math.abs(dragOut[0]), Math.abs(dragOut[1]), Math.abs(dragOut[2]), 1)
+      t.below(`u (${ux}, ${uy}, ${uz}) flying ${flight}: a hundred steps of e^-0.05 against one of e^-5, the widest gap over the speed`, Math.max(Math.abs(x - dragOut[0]), Math.abs(y - dragOut[1]), Math.abs(z - dragOut[2])) / most, 1e-9)
+      hubbleDrag(ux, uy, uz, flight, Math.exp(-2), 0, dragOut)
+      t.near(`with no speed of light, along the flight`, dragOut[2], -flight + (uz + flight) * Math.exp(-2), 1e-9 * Math.max(1, Math.abs(uz)))
+      t.near('and across it', dragOut[0], ux * Math.exp(-2), 1e-12)
+    }
+    for (const flight of [1.5, 300]) {
+      hubbleDrag(0, 0, -flight, flight, Math.exp(-7), LIGHT, dragOut)
+      t.near(`matter at rest in a flight of ${flight}, space grown by e^7`, dragOut[2], -flight, 1e-9 * flight)
+    }
+  })
 
   law('A step of Base Speed hands the step of the frame it happens in the flight the field last flew at, so every particle is pushed in that frame', t => {
     const calls = keptCalls()

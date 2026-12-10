@@ -488,10 +488,10 @@ export default function birth ({ law }, m) {
     t.is('the crossings at the defaults, the slowest share bound at the far end', crossings({}), Infinity)
   })
 
-  law('Where Expansion carries the field or the flight does not carry it toward the camera, the newborn\'s past is the falls however fast it flies', t => {
+  law('Where the flight does not carry the field toward the camera, or pushes, the newborn\'s past is the falls however fast it flies', t => {
     // At Pull Falloff 4 the crossings would be a tenth of the falls
     const scenes = [
-      { expansion: 0.01 }, { gravityStrength: -1 }, { flightDirection: -1 }
+      { gravityStrength: -1 }, { flightDirection: -1 }
     ]
     for (const extra of scenes) {
       const settings = { gravityFalloff: 4, baseSpeed: 0.148, ...extra }
@@ -512,7 +512,7 @@ export default function birth ({ law }, m) {
     { gravityInertia: 0.9, gravityFarClock: 0, gravityRelativity: 0 }
   ]
 
-  law('Below Inertia 1 the newborn\'s past is the fade of what it was born with, SETTLE_CROSSINGS crossings of the field\'s sphere at the slowest share of the flight and the way along the line through the hole from the capture\'s sphere to the camera at the speed the pull and Inertia leave, where one hole pulls a flight toward the camera; elsewhere the falls Inertia drags, from the main thread where every newborn falls from rest toward one hole and on the card with a spin, a second hole, Gravity below 0 or Expansion', t => {
+  law('Below Inertia 1 the newborn\'s past is the fade of what it was born with, SETTLE_CROSSINGS crossings of the field\'s sphere at the slowest share of the flight and the way along the line through the hole from the capture\'s sphere to the camera at the speed the pull and Inertia leave, where one hole pulls a flight toward the camera; elsewhere the falls Inertia drags, from the main thread where every newborn falls from rest toward one hole and on the card with a spin, a second hole or Gravity below 0', t => {
     for (const settings of DRAGGED) {
       const { scene, input } = sceneOf(m, settings)
       scene.advance(0, 0, input, false)
@@ -527,7 +527,7 @@ export default function birth ({ law }, m) {
       t.near(`the steps their damped fall carries them through with ${JSON.stringify(settings)}`, scene.frame.fieldPlaced, falls, 1)
       t.is('the steps the card carries', scene.frame.fieldSettle, 0)
     }
-    for (const extra of [{ blackHoleSpin: 0.5 }, { blackHoleSpin: 0.5, baseSpeed: 0 }, { companionSize: 0.5 }, { gravityStrength: -1 }, { expansion: 0.01 }]) {
+    for (const extra of [{ blackHoleSpin: 0.5 }, { blackHoleSpin: 0.5, baseSpeed: 0 }, { companionSize: 0.5 }, { gravityStrength: -1 }]) {
       const settings = { gravityInertia: 0.5, ...extra }
       const { scene, input } = sceneOf(m, settings)
       scene.advance(0, 0, input, false)
@@ -676,6 +676,109 @@ export default function birth ({ law }, m) {
       t.below(`${name}: how far the time since its birth is from a whole number of steps, as a share of the whole fall's from the far end`, timeOff, 1e-5)
       t.below(`${name}: how far its speed is from its fall's at its place, as a share of it (at Inertia 0 the speed it keeps, none)`, speedOff, 1e-4)
       t.below(`${name}: how far it moves off the line to the hole`, aimOff, 1e-6)
+    }
+  })
+
+  // Space that grows or shrinks (Expansion, expansionSpan in particle_simulation.ts): the span worked out here from
+  // the numbers a step was handed, EXPANSE_SPANS spans of the e-folds of Expansion's rate a frame that take a body
+  // from a float's rounding, 24 ln 2, and from the least the field is measured from (Field Depth growing, the
+  // middle's sphere of EXPANSE_MIDDLE of it shrinking) to its size, the far end's depth across the birth disc
+  function expansionSpanOf (step, spawnRadius) {
+    const { EXPANSE_SIDE, EXPANSE_MIDDLE } = m.step_laws
+    const size = Math.hypot(step.farZ, 2 * EXPANSE_SIDE * spawnRadius)
+    const least = step.expansion > 0 ? step.farZ : EXPANSE_MIDDLE * step.farZ
+    return m.particle_simulation.EXPANSE_SPANS * (24 * Math.LN2 + Math.log(size / least)) / Math.abs(step.expansion) / SETTLE_SCALE
+  }
+  // Growing and shrinking, fast and slow, with no flight, Pull Falloff 4 and 12, a push, a second hole and no pull, where every
+  // first particle leaves the field. Shrinking with no pull, a body born at rest beside the flight keeps its own
+  // speed 0, Hubble's drag scaling nothing, and comes to rest where the shrinking carries it back as fast as the
+  // flight carries it on, on the axis at F / |H| before the middle; only a rounding the shrinking grows sends it on,
+  // so that scene is read by its field
+  const EXPANDING = [
+    { expansion: 0.03 }, { expansion: 1 }, { expansion: 0.3, baseSpeed: 0 }, { expansion: -0.3 }, { expansion: -3 },
+    { expansion: -1, gravityFalloff: 4 }, { expansion: -1, gravityFalloff: 12 }, { expansion: -1, gravityStrength: -5 },
+    { expansion: 0.3, companionSize: 0.5 }, { expansion: 0.3, gravityStrength: 0 }
+  ].map(settings => ({ ...settings, fieldOrbit: 0 }))
+
+  law('Where space grows or shrinks, the newborn\'s past is EXPANSE_SPANS spans of the e-folds of Expansion that take a body from a float\'s rounding of its place to the field\'s size, with a pull and with none, at every Inertia, out to the slider\'s ends', t => {
+    for (const settings of [...EXPANDING, { expansion: 0.01 }, { expansion: -0.01 }, { expansion: 128 }, { expansion: -215 },
+      { expansion: -1, gravityInertia: 0.5 }, { expansion: 0.3, blackHoleSize: 0 }]) {
+      const { scene, input } = sceneOf(m, settings)
+      scene.advance(0, 0, input, false)
+      const want = expansionSpanOf(scene.frame.step, scene.frame.spawnRadius)
+      t.near(`the steps of their past with ${JSON.stringify(settings)}, ${want.toFixed(1)} by the e-folds`, scene.frame.fieldSettle, want, 1)
+    }
+  })
+
+  law('Where space grows or shrinks round a spin, with Orbital Force, or round a second hole off nature\'s knobs, the newborn\'s past is the falls: the step\'s model carries none of the first two for the flight\'s matter, and the third keeps its whole past', t => {
+    const pastAt = settings => {
+      const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0 })
+      scene.advance(0, 0, input, false)
+      return scene.frame.fieldSettle
+    }
+    for (const settings of [{ expansion: -0.3, blackHoleSpin: 0.5 }, { expansion: 1, orbitalStrength: 100 }]) {
+      const want = span(settings).steps
+      t.near(`the steps of their past with ${JSON.stringify(settings)}, ${want.toPrecision(4)} by the falls`, pastAt(settings), want, 1)
+    }
+    const pair = { companionSize: 1, companionDistance: 2.2, gravityFalloff: 6, gravityRelativity: 0.5 }
+    for (const expansion of [-1, 0.3]) {
+      t.is(`the steps of their past round a close pair at Pull Falloff 6, Relativity 0.5, Expansion ${expansion}, as with none`, pastAt({ ...pair, expansion }), pastAt(pair))
+    }
+  })
+
+  law('Where space grows or shrinks, every first particle is made anew within the newborn\'s past, on the step\'s model at its own pieces with Hubble\'s drag, 1 500 particles of each scene: growing and shrinking, with no flight, Pull Falloff 4 and 12, a push, a second hole, and growing with no pull', t => {
+    for (const settings of EXPANDING) {
+      const { last, left, span } = firstGone(settings, {}, 1500, 1)
+      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
+      t.below('the share of the span at which the last was made anew', last / span, 1)
+    }
+  })
+
+  law('Where space grows or shrinks, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model with Hubble\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations of the two counts\' noise, where the drag and the pull hold bodies at the places they balance, and shrinking with no pull, where bodies at rest beside the flight stay where the shrinking balances it', t => {
+    const particles = 3000
+    for (const settings of [{ expansion: -1 }, { expansion: 0.3 }, { expansion: -1, gravityInertia: 0.5 }, { expansion: -1, companionSize: 0.5 }, { expansion: -0.3, gravityStrength: 0 }]) {
+      const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
+      scene.advance(0, 0, input, false)
+      const { frame } = scene
+      const step = frame.step
+      const records = new Float64Array(particles * RECORD)
+      const speed = new Float32Array(3)
+      for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+        bornSpeed(step, frame.field, i, speed, 0)
+        records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+      }
+      const steps = frame.fieldSettle
+      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
+      const unit = step.holeDepth / step.focal
+      const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
+      const reading = () => {
+        const counts = { hole: new Array(24).fill(0), middle: new Array(12).fill(0), speed: new Array(10).fill(0), way: [0, 0] }
+        for (let o = 0; o < records.length; o += RECORD) {
+          const x = records[o] - step.holeWorldX
+          const y = records[o + 1] - step.holeWorldY
+          const z = records[o + 2] - step.holeWorldZ
+          const d = Math.hypot(x, y, z)
+          counts.hole[Math.min(23, Math.max(0, Math.floor(Math.log10(Math.max(d, 1e-9) / rs) * 6)))]++
+          counts.middle[Math.min(11, Math.floor(Math.hypot(records[o], records[o + 1], records[o + 2] - step.holeDepth) / step.farZ * 12))]++
+          const v = Math.hypot(records[o + 4], records[o + 5], records[o + 6])
+          counts.speed[Math.min(9, Math.max(0, Math.floor(Math.log10(Math.max(v, 1e-9) / step.speed) * 3 + 5)))]++
+          const radial = (x * records[o + 4] + y * records[o + 5] + z * records[o + 6]) / Math.max(d, 1e-9)
+          if (Math.abs(radial) > WAY_LEAST * v) counts.way[radial > 0 ? 0 : 1]++
+        }
+        return counts
+      }
+      model.run(records, particles, steps, SETTLE_SCALE, 0)
+      const own = reading()
+      model.run(records, particles, 3 * steps, SETTLE_SCALE, steps)
+      const long = reading()
+      let most = 0
+      for (const key of Object.keys(own)) {
+        own[key].forEach((count, k) => {
+          const both = count + long[key][k]
+          if (both > 0) most = Math.max(most, Math.abs(count - long[key][k]) / Math.sqrt(both))
+        })
+      }
+      t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
     }
   })
 
@@ -951,15 +1054,14 @@ export default function birth ({ law }, m) {
     let last = 0
     const most = spans * frame.fieldSettle
     for (let s = 0; s < most && left > 0; s++) {
-      model.run(records, particles, 1, SETTLE_SCALE, s)
-      // Made anew at the far end, at rest beside the flight
-      for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
-        if (first[i] && records[o + 2] === step.farZ && records[o + 4] === 0 && records[o + 5] === 0) {
+      model.run(records, particles, 1, SETTLE_SCALE, s, {
+        born: i => {
+          if (!first[i]) return
           first[i] = 0
           left--
           last = s + 1
         }
-      }
+      })
     }
     return { last, left, span: frame.fieldSettle }
   }

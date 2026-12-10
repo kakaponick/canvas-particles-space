@@ -11,9 +11,14 @@
 // that took it and a look of its own. A second hole pulls, slows clocks and takes as the main one does, from
 // its own place, its shadow its mass and its reach the main one's in the ratio of their shadows (E13b); where
 // both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their static metric's geodesic. Not
-// here, and refused: a spin for the flight's matter (below), Expansion, Orbital Force; matter in a shape or
-// from a torn star, which a field of the flight alone never holds; and the light a particle leaves, which moves
-// nothing.
+// here, and refused: a spin for the flight's matter (below), Orbital Force; matter in a shape or from a torn
+// star, which a field of the flight alone never holds; and the light a particle leaves, which moves nothing.
+//
+// Expansion is here (E13g): the flight's matter carried from the field's middle and its own speed dragged as
+// 1 / a (hubbleDrag), leaving and made anew as the step's expand has it. Its numbers are doubles, and a body on
+// a balance the shrinking makes it leave stays on it while its own speed is exactly 0 (shrinking, no pull, born
+// at rest beside the flight), where the card's rounding of the drag's boosts sends it on: read such a scene by
+// its field, not by its first particles leaving.
 //
 // Matter in orbit round one hole (Orbit Birth, E13c) is here: born in its band by orbitBirth (step_birth.ts) at
 // the speed of the circle through its place (circularSpeed of step_laws.ts), it keeps all its speed, feels
@@ -58,7 +63,6 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const { FIELD_PIECE, FIELD_STEPS } = m.step_laws
   const { RESPAWN_TRIES } = m.step_birth
   if (step.orbitalStrength !== 0) throw new Error('the step\'s model has no Orbital Force')
-  if (step.expansion !== 0) throw new Error('the step\'s model has no Expansion')
   // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e);
   // the flight's matter and matter in orbit round a spin are not here
   const spinning = Math.hypot(step.spinRight, step.spinUp, step.spinToward, step.companionSpinRight, step.companionSpinUp, step.companionSpinToward) > 0
@@ -110,6 +114,16 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const farZ = step.farZ
   const flight = step.speed
   const inertia = step.inertia
+  // Expansion (expanded, hubbleDrag and expand of step_laws.ts): the flight's matter carried from the field's
+  // middle, on the camera's line at the hole's depth, by e^(Expansion frames) a step before its loop, the speed it
+  // keeps beside its flight scaled by the inverse; out past the far end or the birth disc's side while space
+  // grows, and within EXPANSE_MIDDLE of Field Depth of the middle, or past the far end or the side going from the
+  // middle, while it shrinks; made anew then at every depth alike (rebirth)
+  const expansion = step.expansion
+  const { EXPANSE_SIDE, EXPANSE_MIDDLE } = m.step_laws
+  const { NEAREST_BIRTH } = m.step_birth
+  const { flightKick, hubbleDrag } = m.base_speed
+  const dragged = new Float64Array(3)
   // The column's farthest place from the hole, past which what goes away leaves
   const edgeSq = (Math.hypot(hole[0], hole[1]) + spawnRadius) ** 2 + Math.max(hole[2], farZ - hole[2]) ** 2
 
@@ -394,6 +408,26 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     let fromX = x
     let fromY = y
     let fromZ = z
+    // Expansion carries it and drags its speed beside its flight before the loop (expand of step_laws.ts), whose
+    // first round asks whether that carry crossed a horizon
+    let carriedOut = false
+    if (expansion !== 0 && !orbiting) {
+      const grow = Math.exp(expansion * scale)
+      x *= grow
+      y *= grow
+      z = step.holeDepth + (z - step.holeDepth) * grow
+      const own = flightKick(kx, ky, kz, -flowZ, 0, light)
+      const away = kx * x + ky * y + own * (z - step.holeDepth)
+      if (inertial) {
+        hubbleDrag(kx, ky, kz, -flowZ, 1 / grow, light, dragged)
+        kx = dragged[0]
+        ky = dragged[1]
+        kz = dragged[2]
+      }
+      const side = z > farZ || x * x + y * y > (EXPANSE_SIDE * spawnRadius) ** 2
+      if (expansion > 0) carriedOut = side
+      else carriedOut = x * x + y * y + (z - step.holeDepth) ** 2 < (EXPANSE_MIDDLE * farZ) ** 2 || (side && inertial && away > 0)
+    }
     let closeKeep = 1
     let closePush = 0
     let left = scale
@@ -411,6 +445,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         }
         if (met >= 0) return 2
       }
+      if (carriedOut) return 1
       let fx = 0
       let fy = 0
       let fz = 0
@@ -513,7 +548,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       }
       if (away > jetReach) outside = true
     }
-    if (hasHole && !orbiting) {
+    if (hasHole && !orbiting && expansion === 0) {
       const ox = x - hole[0]
       const oy = y - hole[1]
       const oz = z - hole[2]
@@ -540,7 +575,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       word = (Math.imul(word, 747796405) + 2891336453) >>> 0
       return drawn(word)
     }
-    const bornZ = flight < 0 ? Math.max(chance() * -flight * 6, 1) : farZ
+    let bornZ = flight < 0 ? Math.max(chance() * -flight * 6, 1) : farZ
+    if (expansion !== 0) bornZ = NEAREST_BIRTH + (farZ - NEAREST_BIRTH) * chance()
     const deep = bornZ - centre[2]
     let ax = 0
     let ay = 0
@@ -872,15 +908,19 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   return {
     // Runs `steps` steps of `scale` frames over the first `count` records, their numbers from `tick` on. With
     // `spread`, as in a past: matter of the flight in a slot of orbit stands until its own step of the `spread`
-    // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts)
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0 } = {}) {
+    // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts). `born`, when given, is told the number of
+    // each particle made anew
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null } = {}) {
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
           if (spread > 0 && records[o + 3] > 0 && (onSheet(i) || inOrbit(i)) && tick + s - spreadFrom + 1 < ownBirth(i) * spread) continue
           // A slot of the sheet is the sheet's before it is in orbit; what its slot is not is made anew
           const sheetPlace = records[o + 3] === SHEET_SHARE
           const how = onSheet(i) !== sheetPlace ? 1 : sheetPlace ? stepSheet(records, o, scale) : stepOne(records, o, scale, i)
-          if (how > 0) rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
+          if (how > 0) {
+            rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
+            if (born) born(i)
+          }
         }
       }
     }

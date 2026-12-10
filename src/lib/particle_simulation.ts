@@ -7,6 +7,7 @@ import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
 import { createJetStep, type JetField, type JetStep } from './jet_table'
 import type { ShapeTable } from './shape_spec'
+import { EXPANSE_MIDDLE, EXPANSE_SIDE } from './step_laws'
 import { REFERENCE_FPS, SHADOW_RADII } from './units'
 
 // A shape the field gathers into (Shape, stepShape in field_step.ts), as a step reads it. The step takes it
@@ -476,6 +477,14 @@ export const SETTLE_CROSSINGS = 4
 // The e-folds of a speed's fading, or of a body's going off a place it would stand at for ever, that take it
 // from a single float's rounding, 2^-24 of it, to its own size: ln 2^24
 export const ROUNDING = 24 * Math.LN2
+// The span where space grows or shrinks (Expansion), in spans of the e-folds that take a body from a float's
+// rounding of the place it would stand at to the field's size (expansionSpan). On the step's model, Hubble's
+// drag on, the last first particle was made anew within 2.4 of one in nineteen scenes (Expansion -10 to 100,
+// with and without the pull, Base Speed 0, Inertia 0.5, Pull Falloff 4, the corner, a second hole), where the
+// drag and the pull hold a body at a place they balance, neither drawing it in nor letting it go, for tens of
+// e-folds; and at 4 the field read as at 16 within 2.8 standard deviations by distance, speed and the way it
+// goes, both signs (10.12.2026; scripts/laws/birth.mjs, "Where space grows or shrinks")
+export const EXPANSE_SPANS = 4
 
 /**
  * The field's speed of light, CSS pixels per 60 Hz frame, as the step reads it (lightIn in step_laws.ts): the
@@ -781,7 +790,11 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   // Scene units in a CSS pixel at the hole's depth, as the step has them
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
-  if (!(step.holeRadius > 0) || step.gravityStrength === 0 || !placed || !(unit > 0)) return 0
+  const pulls = step.holeRadius > 0 && step.gravityStrength !== 0 && placed && unit > 0
+  // Where space grows or shrinks its own span, with no pull, and with one where the step's model measured it
+  // (expansionHolds); elsewhere the falls
+  const expanding = step.expansion !== 0 && (!pulls || expansionHolds(step)) ? expansionSpan(step, spawn) : 0
+  if (!pulls) return expanding
   // The field's farthest place from the hole: its column of the birth disc's radius about the line of flight,
   // from the camera to the far end; within Gravity Reach for the falls
   const aside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) + spawn.radius
@@ -801,6 +814,7 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   birth[FALLS] = Number.isFinite(falls) ? falls : 0
   birth[ASIDE] = aside
   birth[EDGE] = edge
+  if (expanding > 0) return expanding
   if (damped) {
     // Below Inertia 1 the flight's crossings at the speed Inertia leaves, where they hold, and elsewhere the falls
     const across = Math.ceil(dampedCrossings(step, spawn) / SETTLE_SCALE)
@@ -811,6 +825,43 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   const crossings = Math.ceil(SETTLE_CROSSINGS * edge / birth[FLOW] / SETTLE_SCALE)
   const steps = Math.min(falls, crossings)
   return Number.isFinite(steps) ? steps : 0
+}
+
+/**
+ * Where the pull leaves Expansion's span measured on the step's model (scripts/laws/birth.mjs, "Where space grows
+ * or shrinks"): a pull or a push at any Pull Falloff, any Inertia, a second hole where the step keeps the two
+ * holes' energy (flowSpeed). Not round a spin or with Orbital Force, which the model does not carry for the
+ * flight's matter, nor with matter in a shape; nor round a second hole off nature's knobs, which keeps its whole
+ * past (the decision of 10.12.2026: no stand-in where the knobs leave nature), though on the model at Pull
+ * Falloff 6, Relativity 0.5, a close pair, the last first particle went within 0.60 of the span
+ */
+function expansionHolds (step: StepSettings) {
+  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0 ||
+    step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0
+  if (spinning || step.orbitalStrength !== 0 || step.shape.held > 0) return false
+  if (!hasSecond(step)) return true
+  const light = fieldLight(step) * step.holeDepth / step.focal
+  const exact = step.gravityFalloff === 2 && step.relativity === 1 && step.gravityStrength === 1
+  return !(step.relativity > 0 && light > 0) || exact
+}
+
+/**
+ * The past where space grows or shrinks (Expansion, E13g), steps of SETTLE_SCALE frames. Space carries the
+ * flight's matter from the field's middle at H a frame (expanded in step_laws.ts) and drags the speed it keeps
+ * beside its flight as 1 / a (hubbleDrag), so a body's place from the middle goes as y' = u + H y: with no pull
+ * the one place it would stand at, -u / H, holds none nearer it than a float's rounding while space grows, and
+ * draws all in while it shrinks, so ROUNDING e-folds of H and the log of the field's size over the least it is
+ * measured from (Field Depth growing, the middle's sphere shrinking) take every body out of the field or onto
+ * that place. The pull adds places where it and the drag balance, which neither draw a body in nor let it go
+ * (their rates are sqrt(H^2 + mu), mu the pull's tidal rates, and across the radius those are below 0): there
+ * the span is EXPANSE_SPANS of those e-folds, measured. Every Inertia, every pull, and none.
+ */
+function expansionSpan (step: StepSettings, spawn: SpawnSettings) {
+  const rate = Math.abs(step.expansion)
+  const size = Math.sqrt(step.farZ * step.farZ + 4 * EXPANSE_SIDE * EXPANSE_SIDE * spawn.radius * spawn.radius)
+  const least = step.expansion > 0 ? step.farZ : EXPANSE_MIDDLE * step.farZ
+  const steps = Math.ceil(EXPANSE_SPANS * (ROUNDING + Math.log(size / least)) / rate / SETTLE_SCALE)
+  return Number.isFinite(steps) && steps > 0 ? steps : 0
 }
 
 /**

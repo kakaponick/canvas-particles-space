@@ -71,7 +71,10 @@ The flight's speed is Base Speed times Flight Direction less Scale Flight times 
 
 ## Space grows between the flight's matter
 
-With Expansion away from 0 every particle of the flight is carried from the field's middle, the point the camera circles, by the share space grew in the step (`expanded`), so its speed goes as its distance and from any particle the rest recede alike. What leaves (`expandedOut`) is made anew at every depth alike (`rebirth`), so a growing space stays evenly full, and its light is stretched by its share of Far Redshift (`stretched`).
+With Expansion away from 0 every particle of the flight is carried from the field's middle, the point the camera circles, by the share space grew in the step (`expanded`), so its speed goes as its distance and from any particle the rest recede alike. What leaves is made anew at every depth alike (`expand`, `rebirth`), so a growing space stays evenly full, and its light is stretched by its share of Far Redshift (`stretched`).
+
+- Hubble's drag: the speed a body keeps beside its flight falls as space grows, as 1 / a, e^(−H) a frame at H Expansion's rate (`hubbleDrag`), and shrinking space raises it alike. It is taken in the flight's frame by rapidities, boosted there, scaled and boosted back, so it holds at any speed below light's; at Inertia 0 the step keeps no speed and there is none to drag. `scripts/laws/flight.mjs` holds it against 1 / a and space grown in steps against space grown once, the GLSL against its twin in `base_speed.ts` (`scripts/mirrors/rows.mjs`, `hubbleDrag`).
+- What leaves: growing, what passes the far end or the side, `EXPANSE_SIDE` birth radii from the line of flight; shrinking, what falls within the middle's sphere, `EXPANSE_MIDDLE` of Field Depth, or stands past the far end or the side while its own speed carries it from the middle: the shrinking grows that speed as e^(|H| t) and draws the body back at |H| y, which stays below it, so it never comes back.
 
 - Matter in orbit, on the sheet, in a shape or in a jet is bound and is not carried.
 - Gated: at 0 one comparison and no number drawn.
