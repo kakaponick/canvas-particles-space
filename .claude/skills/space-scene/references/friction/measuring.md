@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A pass that drew nothing timed as a cheap one (2026-12-10)
+- Wanted / got: Ray Image's pass of points without `gl_PointSize`, to see what ANGLE's geometry shader for
+  points cost; `bench.mjs passes` read 7 µs at 200 000 against 218, and the pass had written nothing.
+- Cause: ANGLE draws no point whose shader leaves `gl_PointSize` unwritten; the timer times a draw however
+  many pixels it writes.
+- Missing: `bench.mjs passes` counting what a draw wrote (an occlusion query beside its timer), so a draw
+  that wrote nothing says so.
+- Where: `scripts/pass_timer.js`; `docs/render.md` ("The field is the graphics card's", the habit: a still
+  beside each timed variant).
+
 ### A step's tens of microseconds timed by the page's clock (2026-12-10)
 - Wanted / got: F3's step against a control of master's text on the new record; `step_pair.mjs same` read
   0.98 to 1.03 of it while `bench.mjs passes` read 1.5 at 200 000 particles, 80 µs a frame.

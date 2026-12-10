@@ -70,10 +70,16 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   images' arithmetic itself, on the new record, 0.98 to 1.03 of master's text (`step_pair.mjs same`, a control
   of master with the two varyings written 0). The images' code is one call of `imageShift` in one loop of a
   count the compiler is not told, and a place beside one solved starts from its b: neither moved the step.
+- **A pass of its own over the field costs what the registers did** (F3, RTX, 200 000, against master
+  `bd295b4c`'s step of 232 to 276 µs in flight and 237 to 256 for a disc). The step took 141 to 190 without the
+  images' code, and the pass: points into a texture, a particle the images take its texel, 214 to 282, since
+  ANGLE on Direct3D draws a point whose shader writes `gl_PointSize` through a geometry shader of its own, and
+  one that does not write it is not drawn; instanced lines one pixel long, 323 to 332; a transform feedback of
+  every particle 107 to 110, and the same with the images' arithmetic compiled out 107.5: the cost is a second
+  read of the records (108 bytes a particle) and the write, not the arithmetic. The images stay in the step.
 
 **Open.** The gas on RTX at 24 000, the census and the means timed as passes of their own: the next change to the
-gas takes it first. Ray Image in a pass of its own, which would hold its registers to the particles it images
-(F3's step 2 images the whole field, and measures it first).
+gas takes it first. Both censuses draw points two pixels wide (above: a geometry shader of ANGLE's for each).
 
 ## The step's cold compile
 
@@ -228,9 +234,8 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --rate 60 --read
   particle's second image (`drawParticles`), most with no light, whose vertex shader drops the quad: it doubles the
   stamp at 24 000 and 200 000 alike (above), the vertices' work, since the second images' pixels are few. A list of
   the imaged alone would need a pass to make it (the step writes every record, and WebGL2 has no draw of a count
-  the card found).
-
-**Open.** A stamp of the imaged particles alone.
+  the card found), which costs more than the quads (**A pass of its own over the field**, above); the second
+  draw read from a buffer of the images alone, 16 bytes a particle and its colour, cost what it did.
 
 ## The ring's light
 

@@ -74,7 +74,12 @@ texture, program or per-particle value joins it.
     (`fillShape`, `fillGas`), which `field_feedback.ts` sends; one another program reads too is a row instead
     (`u_ride` of `RIDE_ROWS`, filled by `fillRide` through `fill4`). Each component is read by its name;
   - what a particle leaves for the rest of the scene: a value of its record that a pass adds into a texture,
-    as the ring's light does (`lightRing`).
+    as the ring's light does (`lightRing`);
+  - work only some particles need stays in the step: a pass of its own over the records costs some 107 µs at
+    200 000 on RTX whatever it does, and points into a texture, which ANGLE on Direct3D draws through a
+    geometry shader once the shader writes `gl_PointSize`, more (`docs/frame_cost.md`, "A pass of its own
+    over the field"). A variant timed is drawn too, a still against the build before: a draw that writes
+    nothing times as a cheap one.
 - **The step is its parts.** `field_step.ts`'s header says what a part holds and maps each function to its
   part; `main` there picks the loop a particle takes, and the parts' texts are joined in the order of what
   each reads of those before it. A text two shaders read (the step and a census) is one exported text of its
