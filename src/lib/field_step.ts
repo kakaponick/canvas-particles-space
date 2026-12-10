@@ -202,7 +202,10 @@ ${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : '
         float flown = float(gl_VertexID) < s_newbornFrom ? s_flightBefore : s_newbornFlight;
         if (flown != s_speed && (toSheet || (toSpace && (s_inertial > 0.5 || place.w <= 0.0)))) flightPush(toSheet, flown);
       }
-      if (onSheet != sheetPlace) did.reborn = 1;
+      // In a past, matter of the flight in a slot of the sheet stands until its step of birth (orbitWaits)
+      if (onSheet != sheetPlace) {
+        if (!(onSheet && place.w > 0.0 && orbitWaits(tick))) did.reborn = 1;
+      }
       else if (onSheet) stepSheet(did);
       else if (shaped) stepShape(mine, did);
       // In a past, matter of the flight in a slot of orbit stands until its step of birth (orbitWaits)

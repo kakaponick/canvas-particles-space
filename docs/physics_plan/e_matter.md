@@ -262,7 +262,7 @@ and `field_feedback.ts`, in this order.
   0.5 still 14 to 18 apart after the defaults' 459 steps; at Viscosity 0.001, 2.5 to 5 times the falls to
   settle). Where gravity alone moves it round one hole that neither spins nor moves, with no gas and no jets'
   field and every orbit within the field (Viscosity 0), the main thread places it at its age from the step's
-  own law (`orbit_age.ts`), held on the model within 1.1 to 1.7 standard deviations of a long past in four
+  own law (`orbit_age.ts`), held on the model within 1.5 to 2.8 standard deviations of a long past in four
   classes, orbits that stay and orbits that each last their while. Elsewhere the card carries it with its
   births spread over the past (`orbitWaits`) for its longest time (`ORBIT_SPANS` 1, the least on the model
   that held in each of twelve scenes, within 2.5), taken where it passes the falls; with a spin, a second
@@ -272,15 +272,30 @@ and `field_feedback.ts`, in this order.
   Orbit Scatter 0.5 7 240, Orbit Radius 20 19 019, Pull Falloff 4 5 110 and Pull Falloff 12 1.3 million
   (minutes of the card, which the model could not run to check); the page's wait on the RTX 3070 is in
   docs/frame_cost.md, "Matter in orbit is born at its age".
-- **E13d. The sheet.** Now: a sheet share above 0 keeps the falls (four runs). Law: matter on the sheet
-  falls in the hole's equator by `sheetFall`, a plane orbit of the energy and angular momentum it was born
-  with, whose far time between radii is a one-dimensional integral round one hole that does not spin, and
-  Kerr's equatorial one round a spin. Target: placed by that orbit, as E13 placed the fall; a second hole's
-  throat by E13b's answer; the whole past where neither holds.
-- **E13e. A spinning hole at Base Speed 0.** Now: `fallCarries` refuses a spin. Law: Kerr's fall from rest
-  separates in r and θ by Carter's constant (Mino's time), each an integral of its own, and the far time
-  adds both. Target: placed by that fall as E13 placed Schwarzschild's, its tables over the heights and the
-  angles from the axis births start at.
+- **E13d. The sheet** (done 10.12.2026, docs/scene.md, "Matter in orbit is born at its age"). Matter on the
+  sheet is born in orbit in the main hole's equator (`sheetBorn`), so born all at once it was not the stream,
+  as matter in orbit was not; it kept the falls. It now asks a past of its own by E13c's law in the plane, in
+  the hole's radii (`orbit_age.ts`, a second class of it): where nothing but the pull moves it, Viscosity 0
+  round one hole that neither spins nor moves and no star's surface in its stead, the main thread places it at
+  its age, held on the model within 1.64, 1.83 and 1.67 standard deviations of a long past on circles, on
+  ellipses at Sheet Orbit 0.5 and at Pull Falloff 4, where none stays; elsewhere the card carries it with its
+  births spread over `ORBIT_SPANS` of its longest time (1 699 steps at the defaults, 16 990 at Viscosity
+  0.001, 8 829 at Pull Falloff 4), held within 1.49 and 0.96 of four times that span. With a spin it keeps
+  the falls until E13e, whose Kerr integrals take its equatorial orbit as their Q = 0 case; a second hole's pull
+  moves it too, its orbit is no integral of one dimension and E13b's crossings do not bound what is bound, so
+  there it keeps the falls, the whole past. No past is cut either way (the decision of
+  10.12.2026). Two defects of E13c were found and repaired with it: a class some of whose orbits stay, in a
+  share below what 1 024 sampled births find, was placed as if none stayed (the share is now found over a grid
+  of what a birth is drawn from, and a class below `STAY_LEAST` 0.05 is carried); and the law's count of what
+  goes out and in read a birth of the last step, with no radial speed, as going out. The page's wait on the RTX
+  3070 is in docs/frame_cost.md, "Matter on the sheet is born at its age".
+- **E13e. A spinning hole: the fall from rest and the sheet's orbit.** Now: `fallCarries` refuses a spin, and
+  so do `orbitKind` and `sheetKind`. Law: Kerr's geodesic separates in r and θ by Carter's constant (Mino's
+  time), each an integral of its own, and the far time adds both; the fall from rest is its case of no angular
+  momentum about the axis, and the sheet's orbit in the equator its case Q = 0, a one-dimensional integral in r
+  as Schwarzschild's is. Target: Kerr's integrals and the step's model's spin built once: the fall placed as
+  E13 placed Schwarzschild's, its tables over the heights and the angles from the axis births start at, and the
+  sheet's matter placed at its age round a spin as E13d placed it round none, each held on the model.
 - **E13f. Inertia below 1.** Now: Inertia below 1 keeps the falls. Law: the step draws the kept speed
   toward the flight's by Inertia a frame, so what a newborn was born with fades as Inertia^t and it moves
   at the speed the pull and the drag leave. Target: a bound from that fading and the crossings at the speed

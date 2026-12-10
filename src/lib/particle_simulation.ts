@@ -807,8 +807,8 @@ export const settleFalls = () => birth[FALLS]
  * squared over two and the potential then add to no less than at its birth wherever it goes, and since the
  * potential grows outward no newborn is slower inside the sphere than at its edge (each goes up with its fall's
  * speed, bornSpeed). It holds where the step keeps a body's speed whole (Inertia 1, no Expansion, Gravity above
- * 0), for a flight toward the camera of the flight's matter, whatever share of the field is born in orbit, which
- * neither moves nor meets it: matter on the sheet and in a shape follows laws of its own.
+ * 0), for a flight toward the camera of the flight's matter, whatever share of the field is born in orbit or lives
+ * on the sheet, which neither moves nor meets it: matter in a shape follows laws of its own.
  * A second hole adds its potential: each hole's least over the births, nearest it and with the most angular
  * momentum about it, and inside the sphere each hole's most, where the sphere lies farthest from it (E13b,
  * 09.12.2026). Round two holes the step keeps the energy where Newton's pull alone acts, at Relativity 0, and on
@@ -818,8 +818,7 @@ export const settleFalls = () => birth[FALLS]
  */
 function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   birth[FLOW] = 0
-  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 ||
-    step.ride > 0 || step.shape.held > 0) return
+  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shape.held > 0) return
   const unit = step.holeDepth / step.focal
   const light = fieldLight(step) * unit
   // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place

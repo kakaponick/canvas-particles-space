@@ -38,7 +38,7 @@ node scripts/step_pair.mjs same <the text before> --set '{}' --set '{"numParticl
   the flight pushes everything at once** (a push on every particle 1.045 and 0.997 of none); **Matter on the sheet
   takes the flight's push in its plane** (1.000); the side's test of **The past as old as the stream** (0.994 to
   1.012); the jets' GRMHD table and its rule B (0.969 to 1.041); the pair's static metric and E13b's clock (1.000);
-  E13c's birth test (0.944 to 0.973); the structs of **The step in parts** (122 µs on RTX, inside the cut's 114 to
+  E13c's birth test (0.944 to 0.973); E13d's for the sheet (1.000 to 1.026, the same bytes, `2d341fb6`); the structs of **The step in parts** (122 µs on RTX, inside the cut's 114 to
   132). A test the whole field shares (the flight's push) asks the step's numbers before any particle's own: asked
   of each particle first it took 1.03 to 1.04 of master's.
 - **Matter held near a hole takes more pieces**: up to `FIELD_STEPS` a 60 Hz frame, each a tenth of its distance
@@ -107,6 +107,16 @@ Orbit Birth 0.3, every program cold):
 | Viscosity 0.001 | 12 172 | 0.91 s | 4.87 s |
 | Orbit Scatter 0.5 | 7 240 | 0.59 s | 2.90 s |
 
+**Matter on the sheet is born at its age** (E13d, RTX, Particles on Sheet at a share of 0.3, every program cold;
+master's, where the sheet kept the falls, 0.12 to 0.23 s at 24 000 and 0.35 to 0.59 s at 200 000):
+
+| Scene | Steps of the past | 24 000 | 200 000 |
+|---|---|---|---|
+| The defaults (Viscosity 0.01) | 1 699 | 0.26 s | |
+| Viscosity 0, circles placed on the main thread | the flight's | 0.26 s | 1.56 s, the main thread 1.13 s of it |
+| Viscosity 0.001 | 16 990 | 1.66 s | 8.79 s |
+| Viscosity 0, Sheet Orbit 0.5, placed, each orbit held for as long as it lasts | the flight's | 0.53 s | 3.31 s, 2.69 s of it the placing, one task: 5 frames a second |
+
 ```
 node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --settle 1 --frames 0 --from 2 --wait 60
 ```
@@ -129,12 +139,14 @@ node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --
   integrated card, where the falls took minutes to years.
 - **The main thread's share** is a draw handed over: 0.46 µs of scripts a step of the past; the span worked out in
   0.15 to 0.33 µs a frame; a newborn's speed 0.2 µs (109 µs for a growth of 500, 43 to 48 ms for a field of 200
-  000); a newborn of orbit placed in some 10 µs; no collection of the young heap over 60 000 frames.
+  000); a newborn of orbit placed in some 10 µs, and of the sheet some 45 µs where an orbit's lifetime weighs its draw (`drawHeld`); no collection of the young heap over 60 000 frames.
 - A film's first frame waits for the same past in slices (`carryPast` in `film_render.ts`); the `space` server keeps
   the programs, so a render after the first has the past's program at once.
 
 **Open.** Pull Falloff 12 at the defaults with matter in orbit, 1.3 million steps, was not timed (some 100 s at 24
-000 by the rates above).
+000 by the rates above). Placing matter on the sheet where a lifetime weighs its draw is one task of the main
+thread, 2.7 s at 200 000 particles and a share of 0.3: placed in pieces over frames, or drawn by lifetime more
+cheaply, it would not hold the page.
 
 ## The strokes' stamp and the trails' fade
 

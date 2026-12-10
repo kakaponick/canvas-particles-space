@@ -223,6 +223,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `src/lib/blast_echo.ts`, `scripts/mirrors/rows.mjs` ("echoGrain, round a hole"),
   `BLAST_ECHO_MAIN` in `composite_show.ts`.
 
+### A class's share that stays, missed by a sample, and a reference past too short (2026-12-10)
+- Wanted / got: the sheet's matter placed at its age (E13d), held against a long past on the step's model.
+  E13c's law passed while a class some of whose orbits stay (a share below 1 / 1 024) was placed as if none
+  stayed; and Pull Falloff 4 on the sheet read 3.7 standard deviations from the model's past, where the
+  placing was right and the past was not.
+- Cause: 1 024 sampled births cannot see a share under 1 / 1 024; the law's count of what goes out and in read
+  a birth of the last step, with no radial speed, as going out; and the model's own past at 1 000 particles
+  and 3 000 steps had not settled at Pull Falloff 4 (two of its seeds stood 1.56 apart, against 2.08 for the
+  placing at 3 000 particles and 6 000 steps).
+- Now: a class's staying share is found over a grid of what a birth is drawn from (`stayShare`); a law that
+  holds a placing against the model first reads the model against itself, two seeds, at the length it uses.
+- Where: `src/lib/orbit_age.ts`, `scripts/laws/birth.mjs`, `scripts/laws/step_model.mjs`.
+
 ### A past's class read as settled from births all at one step (2026-12-10)
 - Wanted / got: a bound for matter in orbit's past (E13c), read as the steps after which its counts stop
   moving. Born all at the past's first step, a ring of tilted circles never stopped: it went round in step
@@ -234,7 +247,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   time integral then crossed a forbidden band.
 - Now: a class's past spreads its births over the past's steps (`orbitWaits`), its span is the longest of a
   sample of its births' own times, and the search steps a hundredth of the radius at most (`orbit_age.ts`).
-  A class still born at one step (the sheet, E13d) wants the same before its bound is measured.
 - Where: `src/lib/orbit_age.ts`, `step_birth.ts`, `scripts/laws/step_model.mjs`; docs/scene.md, "Matter in
   orbit is born at its age".
 

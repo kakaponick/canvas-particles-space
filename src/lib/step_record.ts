@@ -44,7 +44,7 @@ export type FieldKind = typeof FIELD_KINDS[number]
 // The marks the step's shader tells a kind by, as it writes them into the record: the speed share of what
 // lives on the sheet and the most of what the magnetic field holds, and the least claim of a shape
 // (SHEET_PLACE, LINE_PLACE and CLAIMED of KINDS_GLSL below)
-const SHEET_SHARE = -2
+export const SHEET_SHARE = -2
 const LINE_SHARE = -3
 const CLAIMED = 1
 

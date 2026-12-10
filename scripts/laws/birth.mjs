@@ -427,7 +427,7 @@ export default function birth ({ law }, m) {
   law('Where the step does not keep a body\'s speed whole or the flight does not carry the field toward the camera, the newborn\'s past is the falls however fast it flies', t => {
     // At Pull Falloff 4 the crossings would be a tenth of the falls
     const scenes = [
-      { gravityInertia: 0.5 }, { expansion: 0.01 }, { gravityStrength: -1 }, { flightDirection: -1 }, { gridRide: 0.5 }
+      { gravityInertia: 0.5 }, { expansion: 0.01 }, { gravityStrength: -1 }, { flightDirection: -1 }
     ]
     for (const extra of scenes) {
       const settings = { gravityFalloff: 4, baseSpeed: 0.148, ...extra }
@@ -458,6 +458,11 @@ export default function birth ({ law }, m) {
   }
   // What a field of matter in orbit reads: its counts by distance from the hole, six bins to a decade of r_s, by
   // height off the swirl's equator in tenths of the distance, and how many go out and how many in
+  // The least share of its speed a record's speed from the radius is for the reading to count it going out or
+  // in: a birth of the past's last step stands at its turning point with none, a circle placed at its age has
+  // none, and the model's pieces give a circle up to 0.0027 of its speed either way (the ring of tilted circles,
+  // 10.12.2026), which a count by sign read as going out or in at random
+  const WAY_LEAST = 0.005
   function orbitReading ({ step, records }) {
     const unit = step.holeDepth / step.focal
     const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
@@ -472,7 +477,24 @@ export default function birth ({ law }, m) {
       const d = Math.hypot(x, y, z)
       dist[Math.min(23, Math.max(0, Math.floor(Math.log10(d / rs) * 6)))]++
       height[Math.min(9, Math.floor(Math.abs(x * step.swirlX + y * step.swirlY + z * step.swirlZ) / d * 10))]++
-      way[x * records[o + 4] + y * records[o + 5] + z * records[o + 6] > 0 ? 0 : 1]++
+      // What has no speed from the radius worth the name goes neither way (WAY_LEAST)
+      const radial = (x * records[o + 4] + y * records[o + 5] + z * records[o + 6]) / d
+      if (Math.abs(radial) > WAY_LEAST * Math.hypot(records[o + 4], records[o + 5], records[o + 6])) way[radial > 0 ? 0 : 1]++
+    }
+    return { dist, height, way }
+  }
+  // What a field on the sheet reads: its counts by distance from the hole, eight bins to a decade of its radii
+  // from a tenth, and how many go out and how many in
+  function sheetReading ({ records }) {
+    const dist = new Array(24).fill(0)
+    const height = [0]
+    const way = [0, 0]
+    for (let o = 0; o < records.length; o += RECORD) {
+      if (records[o + 3] !== -2) continue
+      const d = Math.hypot(records[o], records[o + 1])
+      dist[Math.min(23, Math.max(0, Math.floor(Math.log10(d / 0.1) * 8)))]++
+      const radial = (records[o] * records[o + 4] + records[o + 1] * records[o + 5]) / d
+      if (Math.abs(radial) > WAY_LEAST * Math.hypot(records[o + 4], records[o + 5])) way[radial > 0 ? 0 : 1]++
     }
     return { dist, height, way }
   }
@@ -539,6 +561,50 @@ export default function birth ({ law }, m) {
     }
   })
 
+  law('Matter on the sheet asks a past of its own as matter in orbit does: none where it is placed at its age (Viscosity 0, one hole that does not spin, the well\'s bottom at the photon sphere), its span where the card carries it, and the falls with a spin or a second hole', t => {
+    const { ORBIT_PLACED, ORBIT_CARRIED, ORBIT_WHOLE, sheetKind, sheetSpan } = m.orbit_age
+    const flight = { gravityFalloff: 4, baseSpeed: 0.148, gridSheet: 1 }
+    const scenes = [
+      [{ fieldViscosity: 0 }, ORBIT_PLACED], [{ fieldViscosity: 0, gridRideOrbit: 0.5 }, ORBIT_PLACED], [{ fieldViscosity: 0.01 }, ORBIT_CARRIED],
+      [{ blackHoleSpin: 0.5 }, ORBIT_WHOLE], [{ companionSize: 0.3 }, ORBIT_WHOLE]
+    ]
+    for (const [extra, kind] of scenes) {
+      const bare = sceneOf(m, { ...flight, ...extra })
+      bare.scene.advance(0, 0, bare.input, false)
+      const own = bare.scene.frame.fieldSettle
+      const { scene, input } = sceneOf(m, { ...flight, ...extra, gridRide: 0.3 })
+      scene.advance(0, 0, input, false)
+      const step = scene.frame.step
+      t.is(`the kind of the sheet's past with ${JSON.stringify(extra)}`, sheetKind(step), kind)
+      const asked = kind === ORBIT_PLACED ? 0 : kind === ORBIT_CARRIED ? Math.ceil(sheetSpan() / SETTLE_SCALE) : Math.ceil(fallsOf(step, defaults.spawnRadius))
+      t.near(`the steps of the field's past with ${JSON.stringify(extra)}, the flight's ${own}`, scene.frame.fieldSettle, Math.max(own, asked), 1)
+      t.is(`whether its newborn go up placed at their age with ${JSON.stringify(extra)}`, scene.frame.fieldSheetPlaced, kind === ORBIT_PLACED)
+    }
+  })
+
+  law('Placed at its age, matter on the sheet stands as the step\'s long past leaves it with its births spread over the past, on the step\'s model at its own pieces: by distance and by how many go out and in, every count within 3.5 standard deviations of the two counts\' noise; on circles, on ellipses half a circle\'s speed whose births a horizon takes until one stays, and at Pull Falloff 4, where none stays', t => {
+    const { placeSheet, sheetKind, ORBIT_PLACED } = m.orbit_age
+    const scenes = [
+      [{ fieldViscosity: 0 }, 1000, 3000],
+      [{ fieldViscosity: 0, gridRideOrbit: 0.5 }, 1000, 3000],
+      [{ fieldViscosity: 0, gravityFalloff: 4, fieldOrbitScatter: 0.1 }, 2000, 6000]
+    ]
+    const out = new Float32Array(16)
+    const bits = new Uint32Array(out.buffer)
+    for (const [settings, particles, steps] of scenes) {
+      const sheet = { gridSheet: 1, gridRide: 1, fieldOrbit: 0, ...settings }
+      const past = orbitCarried(sheet, particles, steps)
+      t.is(`the kind of its past at ${JSON.stringify(settings)}`, sheetKind(past.step), ORBIT_PLACED)
+      const stub = { alpha: new Float32Array(particles).fill(1), pulsePhase: new Float32Array(particles), color: new Uint32Array(particles) }
+      const placed = new Float64Array(particles * RECORD)
+      for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+        placeSheet(stub, i, 7, out, bits, 0)
+        placed.set([out[0], out[1], 0, out[3], out[4], out[5], 0, 1], o)
+      }
+      t.below(`placed against ${steps} steps of the model at ${JSON.stringify(settings)}, ${particles} particles, standard deviations at the widest`, orbitApart(sheetReading({ records: placed }), sheetReading(past)), 3.5)
+    }
+  })
+
   law('Carried by the card with its births spread over the past, matter in orbit has settled within ORBIT_SPANS of its longest time: on the step\'s model at its own pieces it reads then as over four times that span, every count within 3.5 standard deviations of the two counts\' noise', t => {
     const { orbitKind, orbitSpan, ORBIT_CARRIED } = m.orbit_age
     const particles = 1000
@@ -550,6 +616,20 @@ export default function birth ({ law }, m) {
       const own = orbitCarried(settings, particles, steps, 1)
       const long = orbitCarried(settings, particles, 4 * steps, 2)
       t.below(`${steps} steps against ${4 * steps} at ${JSON.stringify(settings)}, standard deviations at the widest`, orbitApart(orbitReading(own), orbitReading(long)), 3.5)
+    }
+  })
+
+  law('Carried by the card with its births spread over the past, matter on the sheet has settled within ORBIT_SPANS of its longest time: on the step\'s model it reads then as over four times that span, every count within 3.5 standard deviations of the two counts\' noise', t => {
+    const { sheetKind, sheetSpan, ORBIT_CARRIED } = m.orbit_age
+    const particles = 1000
+    for (const settings of [{ fieldViscosity: 1 }, { gridRideOrbit: 0.5 }]) {
+      const sheet = { gridSheet: 1, gridRide: 1, fieldOrbit: 0, ...settings }
+      const { step } = orbitField(sheet, 1)
+      t.is(`the kind of its past at ${JSON.stringify(settings)}`, sheetKind(step), ORBIT_CARRIED)
+      const steps = Math.ceil(sheetSpan() / SETTLE_SCALE)
+      const own = orbitCarried(sheet, particles, steps, 1)
+      const long = orbitCarried(sheet, particles, 4 * steps, 2)
+      t.below(`${steps} steps against ${4 * steps} at ${JSON.stringify(settings)}, standard deviations at the widest`, orbitApart(sheetReading(own), sheetReading(long)), 3.5)
     }
   })
 

@@ -249,6 +249,11 @@ its date, by whoever receives it.
   and no jets' field (Viscosity 0), the main thread places it at its age from the step's own law; elsewhere the
   card carries it with its births spread over the past, for a span measured on the step's model, taken where it
   passes the falls too; with a spin, a second hole, the gas or the jets' field it keeps the falls.
+- 10.12.2026, E13d, taken as recommended under the operator's standing word, no past cut either way: matter on
+  the sheet asks a past of its own by E13c's law in the hole's equator, placed at its age on the main thread at
+  Viscosity 0 round one hole that neither spins nor moves, carried by the card over its own span elsewhere, the
+  falls with a spin or a second hole. Kerr's integrals and the step's model's spin are built once, in E13e,
+  which places the fall from rest and the sheet's equatorial orbit (its Q = 0 case) round a spin.
 
 ## Order
 
@@ -280,8 +285,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E12 | A merger rings as SEOBNRv5HM rings: the rest, the phases over the whole range | the operator's yes for its pod, once development has moved to another machine | `scripts/ringdown/v5_attach.py`, `merger_phases.ts`, `merger_fits.ts` |
-| E13d | The sheet: a past of its own | | `particle_simulation.ts`, `newborn_fall.ts` |
-| E13e | A spinning hole's fall from rest, placed | E13d | `newborn_fall.ts` |
+| E13e | A spinning hole's fall from rest and the sheet's orbit round it, placed | | `newborn_fall.ts`, `orbit_age.ts` |
 | E13f | Inertia below 1: a past of its own | E13e | `particle_simulation.ts` |
 | E13g | Expansion: a past of its own | E13f | `particle_simulation.ts` |
 | E13h | Orbital Force's past, by measurement | E13g | `particle_simulation.ts` |

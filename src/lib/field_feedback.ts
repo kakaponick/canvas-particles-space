@@ -16,7 +16,7 @@ import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
 import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
 import { placeNewborn, prepareFall } from './newborn_fall'
-import { ORBIT_PLACED, orbitKind, ownOrbit, placeOrbit } from './orbit_age'
+import { ORBIT_PLACED, orbitKind, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
@@ -122,6 +122,8 @@ export interface FieldInput {
   // Where matter in orbit is placed at its age on the main thread (orbitKind in orbit_age.ts gave
   // ORBIT_PLACED), each of its newborn goes up so, by placeOrbit
   fieldOrbitPlaced: boolean
+  // The same for the sheet's matter (sheetKind), each of its newborn placed by placeSheet
+  fieldSheetPlaced: boolean
   // The scene's seed and how many steps the field has made since it was last made anew: together they are
   // where this step's random numbers come from
   fieldSeed: number
@@ -618,8 +620,11 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     }
     // The numbers placeOrbit reads, laid again where another scene's laid others since (orbitKind keeps them)
     const orbits = input.fieldOrbitPlaced && orbitKind(step) === ORBIT_PLACED ? step.orbitShare : 0
+    // A slot of the sheet is the sheet's before it is in orbit, as the step has it
+    const sheets = input.fieldSheetPlaced && sheetKind(step) === ORBIT_PLACED ? step.ride : 0
     for (let i = from, o = 0; i < to; i++, o += FIELD_FLOATS) {
-      if (orbits > 0 && ownOrbit(i, orbits)) placeOrbit(field, i, input.fieldSeed, staging, stagingBits, o)
+      if (sheets > 0 && ownSheet(i, sheets)) placeSheet(field, i, input.fieldSeed, staging, stagingBits, o)
+      else if (orbits > 0 && !(step.ride > 0 && ownSheet(i, step.ride)) && ownOrbit(i, orbits)) placeOrbit(field, i, input.fieldSeed, staging, stagingBits, o)
       else if (placed) placeNewborn(field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
       else {
         staging[o] = field.x[i]
