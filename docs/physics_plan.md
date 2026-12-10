@@ -313,10 +313,9 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |
-| G11 | What an agent reads is read in one call | a file no other worktree has changed | `CLAUDE.md`, `docs/`, the `space-scene` skill, `scripts/doc_sizes.mjs` |
 | G12 | The merger's tables come with the first merger | | `merger_fits.ts`, `scene.ts`, the page's chunks |
-| G13 | A habit stands beside its tool, not in the friction log | G11 | `references/friction/`, the scripts' headers, the knobs map |
-| G14 | A paragraph of the rules holds one rule | G11 | `docs/scene/`, `docs/film_rules/`, `scripts/doc_sizes.mjs` |
+| G13 | A habit stands beside its tool, not in the friction log | | `references/friction/`, the scripts' headers, the knobs map |
+| G14 | A paragraph of the rules holds one rule | | `docs/scene/`, `docs/film_rules/`, `scripts/doc_sizes.mjs` |
 
 ## Left as it is, with the reason
 

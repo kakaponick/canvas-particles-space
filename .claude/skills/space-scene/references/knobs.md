@@ -111,6 +111,7 @@ The default field stands on nature's values (as in the `Nature` preset): `threeD
 streams bend toward it, the near ones swing round it, and behind it they cross into a narrow wake,
 gravitational focusing (seen in a tracer at `gravityStrength` 5, 8 s of warm-up). No disc forms, as none
 would in nature: a disc needs angular momentum, and a straight flight brings none. A disc in this scene is
-Orbital Force (the stand-in), a flow (matter told where to go) or the orbiting stars, which keep their own
-speed and angular momentum as bodies do.
+matter in orbit (born circling, moved by gravity alone: knobs/particles.md), Orbital Force (the stand-in), a
+flow (matter told where to go) or the orbiting stars, which keep their own speed and angular momentum as
+bodies do.
 

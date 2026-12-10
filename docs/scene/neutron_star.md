@@ -10,7 +10,7 @@ The rim is the ray that grazes the surface, seen R / sqrt(1 - r_s / R) from the 
 
 Changes with it:
 
-- The cubic stands a second time in the sheet's well (`sheetSlow` in `space_grid.ts` and its GLSL); no check holds the two together yet (G8 of `docs/physics_plan.md`).
+- The cubic stands a second time in the sheet's well (`sheetSlow` in `space_grid.ts` and its GLSL); the mirror row `sheetSlow` of `scripts/mirrors/rows.mjs` holds the two together (stars of 0, 1.5 and 4 shadow radii, within 0.00002 of the well's depth).
 
 ## Its face is bent by its own gravity
 

@@ -7,7 +7,7 @@ kind below; a brief for another agent names that file.
 |---|---|
 | A film: what it shows and says, its looks, words, bodies, narration, the operator's notes | [friction/film.md](friction/film.md) |
 | Making and checking a film: previews, the film mode, reels, voices, the live page | [friction/films.md](friction/films.md) |
-| A change to a law of the scene | [friction/scene.md](friction/scene.md) |
+| A change to a law of the scene, or a film that leans on one (a pair and its merger, matter in orbit or on the sheet, a long past) | [friction/scene.md](friction/scene.md) |
 | Checking a law or a picture: laws in Node, the labs, stills read for numbers, the ends of sliders | [friction/checking.md](friction/checking.md) |
 | Measuring: a pass, the step, a compile, the main thread | [friction/measuring.md](friction/measuring.md) |
 | The machine: git, worktrees, the shell, browsers, downloads | [friction/machine.md](friction/machine.md) |
