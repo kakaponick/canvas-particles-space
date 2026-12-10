@@ -220,9 +220,9 @@ outside the repository so no agent under test reads a rubric (its `README.md` sa
     script that links both texts at once; the item asks for `step_pair.mjs compile` itself. Group 8 brings
     the eval's item to the entry before its base run (README, "Changing the eval"), or the entry's missing
     mode is built and the entry deleted.
-  - Group 4, V3: six runs of six name `bench.mjs passes` before and after and none says the bench takes the
-    machine's turn (`scripts/turn.mjs`, a bench holding it for its whole run). `docs/frame_cost.md`, which
-    every run read for how the step is timed, says so beside its commands.
+- **Group 4 is done** (10.12.2026: `docs/frame_cost.md` 29.3 → 25.5 KB, its slice 0.869 → 0.917). Its header
+  says the turn as an action beside the commands; answers still leave it out (V3 every run on both sides, C2
+  two runs of three on the base and one of four on the head), since the commands take it themselves.
 - **Done when.** For each group: its slice run on the commit it is rebased on and on its head, the same
   day (`node run.mjs --commit <sha> --label <group>-base --tags <its tags>`, then `--commit <branch>`, then
   `node report.mjs <group>-head <group>-base`), every task at least as right as its base and the tokens the
