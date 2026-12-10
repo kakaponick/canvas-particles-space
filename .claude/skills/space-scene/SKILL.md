@@ -120,12 +120,12 @@ films in one video.
    scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`); a throwaway goes to a
    temp folder. Before a film of more than one shot, read
    [references/films.md](references/films.md): cut it into shots, give each shot's particles a look.
-5. **Preview.** `space_preview` with no seconds draws one frame of every shot (the storyboard) and prints
+5. **Preview the storyboard.** `space_preview` with no seconds draws one frame of every shot and prints
    the timeline the film was understood as; ask also for the seconds where something changes. Done when
    every shot's frame shows its sentence with the captions covered, the frames in order show the turn and
    the climax without a word, and no `Crowded:` line is printed. `space_check` reads the timeline without
    drawing: for a script's JSON, or a film too long to draw yet.
-6. `space_render` writes the mp4 once, at the default quality.
+6. **Render once, at the default quality**: `space_render` writes the mp4.
 7. **A review, on the operator's word.** The film is reported after the render; a review happens when the
    operator asks for one:
    - `node .claude/skills/space-scene/scripts/review.mjs sheets <film or reel>` draws contact sheets (a
@@ -151,7 +151,7 @@ keys. Films, scripts and docs are read as they are.
 | A law's knobs, how they act on each other, its gate and traps; how units and nature's values go together | the law's section in its pane's file of `references/knobs/`, which [references/knobs.md](references/knobs.md) names |
 | A film's craft: shots, the camera, checking; captions, shapes, clocks and scripts, particle looks, recipes, films to start from | [references/films.md](references/films.md), whose table names the `craft/` file of each |
 | A YouTube film's poster, planned before the timeline | [references/poster.md](references/poster.md) |
-| A reel: several films joined into one video | [references/reels.md](references/reels.md) |
+| A reel: several films (or a fractal zoom) in one video, its clips, cuts and dissolves | [references/reels.md](references/reels.md) |
 | A film above 60 fps | [references/high_frame_rates.md](references/high_frame_rates.md) |
 | A film's narration: voices, Drama 3 on Runpod, mixing | the `film-voice` skill |
 | What the scene and its tools still lack, by kind of task; logging a new friction | [references/friction.md](references/friction.md) |
