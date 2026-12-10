@@ -6,8 +6,8 @@ texture, program or per-particle value joins it.
 ## Frame pipeline
 
 1. `renderFrame` reads both stores with `getState()`, applies the frame-rate cap (`nextFrameSlot`), derives
-   `frameScale` from the real elapsed time and hands the stores to the scene as its `SceneInput`, from which
-   alone `advance` assembles the frame.
+   the frame's seconds from the real elapsed time (`frameSeconds`) and hands them and the stores to the scene
+   as its `SceneInput`, from which alone `advance(dt, input)` assembles the frame.
 2. `render` steps the field on the card: the step's vertex shader reads each particle's record
    (`step_record.ts`) from one buffer and transform feedback writes the next into a second. The main thread
    sends the step's numbers as uniforms and, when the field grows, the newborn alone, which the step first
@@ -24,7 +24,7 @@ texture, program or per-particle value joins it.
 ## Invariants
 
 - **The scene reads no store, no window and no clock.** `scripts/scene_kinds.mjs` holds its imports. A frame
-  depends on its `SceneInput` (settings, reduced motion, the device's tilt) with `frameScale` and `dt`; the
+  depends on its `SceneInput` (settings, reduced motion, the device's tilt) with `dt`, its seconds; the
   page keeps the loop, the cap, input and every store write. What the scene cannot make without the page, its
   maker (the page or a film's render) hands it, and it keeps that for a renderer made later: the title's
   sprite (`useTitle`, drawn by `title_draw.ts`), a planet's map (`setPlanetMap`), a shape's places
@@ -93,8 +93,13 @@ texture, program or per-particle value joins it.
   `main`: the compiler writes a function out again at each call, and a loop of a count it knows once a pass,
   so a loop over the holes runs to `holes`, a number it is not told (`docs/frame_cost.md`, "Kerr's law written
   out once"). The page and the labs import what they read of the step from `field_step.ts`.
-- **Motion is frame-rate independent.** Per-frame motion is scaled by `frameScale` (1 at 60 Hz, capped at 6),
-  seconds-based motion by `dt`; `frame_pacing.ts` treats a one-off stall as a normal frame. Trails keep
+- **Motion is frame-rate independent.** The scene keeps one time: `advance` takes the frame's seconds, `dt`,
+  and works out `frameScale` (60 Hz frames, capped at 6 on the page) for what the step reads a frame at a
+  time; `frame_pacing.ts` treats a one-off stall as a normal frame. What `advance` moves itself is solved
+  over the step, so a second in 60 frames ends where it does in 240 (`scripts/laws/world.mjs`, "One time"):
+  the hole's spring in closed form, a lag as 1 - e^(-dt / lag), the pair's phase and precession integrated
+  over Peters' closing. The holes' speeds and Scale Flight's pace are the means over the step, which carry
+  what moves with them by exactly the step's move. Trails keep
   e^(-rate frameScale) of their light a frame, the rate Trail Fade's for a 60 Hz frame (`trailRate`), the
   fade owed taken in one draw once it comes to a halving (`trailCarried`). A particle is a disc sweeping a
   capsule over the frame and lays on it the light it gives off over the frame, whatever its speed: Light

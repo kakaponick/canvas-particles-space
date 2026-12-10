@@ -49,8 +49,8 @@ export default function ends ({ law }, m) {
   const defaults = m.particle_store.useParticleStore.getState()
 
   law('Follow Damping\'s top is where the hole\'s place 2 s after a step of the cursor moves by under a quarter as the damping doubles, at the default stiffness', t => {
-    // The page's spring at 60 Hz frames; a still 2 s in is the picture's measure, as for the knobs read off
-    // stills (simulation_specs.ts), and the page's own frames gave the same (the comment over the spec)
+    // The page's spring at 60 Hz frames, solved in closed form, so any frame rate gives the same; a still 2 s
+    // in is the picture's measure, as for the knobs read off stills (simulation_specs.ts)
     const placeAt = ratio => {
       const spring = { x: 0, y: 0, vx: 0, vy: 0 }
       for (let frame = 0; frame < 120; frame++) stepSpring(spring, 1, 0, 1 / 60, defaults.followFrequency, ratio)

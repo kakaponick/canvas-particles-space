@@ -1,6 +1,6 @@
 # A second black hole
 
-`stepPair` (`src/lib/companion.ts`) moves the pair in its own plane on the pair's clock (the main hole's r_s / c in a second of the world's light, `holeTime`, halved, times Orbit Speed). Its state is the gap (`pair.gap`): Distance itself at Inspiral 0, else the pair's own, which follows every change of the knob and, while the knob stands still, closes by Peters' law (the gap's fourth power falls evenly, so any step length closes it alike).
+`stepPair` (`src/lib/companion.ts`) moves the pair in its own plane on the pair's clock (the main hole's r_s / c in a second of the world's light, `holeTime`, halved, times Orbit Speed). Its state is the gap (`pair.gap`): Distance itself at Inspiral 0, else the pair's own, which follows every change of the knob and closes by Peters' law over every step (the gap's fourth power falls evenly, so any step length closes it alike). The phase a step turns is Kepler's omega integrated over that closing (`closedPhase`), and the merger falls at the moment within the step the fourth power is spent, at the phase turned by then, so the pair's place and its merger are the same at any frame rate.
 
 - `advance` sets the two in the scene by that plane's directions (`pairPlane` in `scene.ts`, from Orbit Tilt and Tilt Toward).
 
@@ -11,6 +11,7 @@ Changes with it:
 Checked:
 
 - `pnpm test` (`scripts/laws/pair.mjs`): the gap closes by Peters' law alike at 1/30 and 1/240 s frames, and the pair turns at omega^2 a^3 = (1 + Size) / 2.
+- `pnpm test` (`scripts/laws/world.mjs`): `closedPhase` against omega summed in a million steps, within 1e-9, through Orbit Floor; a second of a scene with a closing, precessing pair in 60 and 240 frames leaves both holes in the same place, within 1e-6 of their distance; a merger within a second falls at the same moment and phase in one step as in 10 000.
 
 Gated:
 

@@ -292,7 +292,6 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // Motion is stepped at about the page's 60 Hz whatever the film's frame rate, so gravity and trails
   // behave as they do live; only the last step of a frame is shown, and the tracks move at every step
   const steps = Math.max(1, Math.round(REFERENCE_FPS / plan.fps))
-  const frameScale = REFERENCE_FPS / (plan.fps * steps)
   const dt = 1 / (plan.fps * steps)
   let drawn = -1
 
@@ -364,18 +363,17 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     if ((index === 0 && !loops) || (plan.speed && pace === 0)) {
       // The first frame is the film at second 0: nothing has moved yet, unless the film loops and its first
       // frame follows its last. A still frame moves nothing either
-      target.advance(0, 0, input, show)
+      target.advance(0, input, show)
     } else {
       // With a speed, still stepped at about 60 Hz of the scene's time: slow motion takes finer steps,
       // time-lapse more of them. The tracks move at every step, each at its own second of the film: moved
       // once a frame, a fast one (a turning camera) jumps at the frame's first step and stands still for the
       // rest, and the strokes zigzag
       const count = plan.speed ? Math.max(1, Math.round(pace * REFERENCE_FPS)) : steps
-      const scale = plan.speed ? pace * REFERENCE_FPS / count : frameScale
       const seconds = plan.speed ? pace / count : dt
       for (let step = 1; step <= count; step++) {
         if (count > 1) track((index - 1 + step / count) / plan.fps)
-        target.advance(scale, seconds, input, show && step === count)
+        target.advance(seconds, input, show && step === count)
       }
     }
   }
@@ -390,7 +388,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
   const warmStep = (target: Scene, step: number) => {
     track(warmStart + (step + 1) / REFERENCE_FPS)
-    target.advance(1, 1 / REFERENCE_FPS, input, false)
+    target.advance(1 / REFERENCE_FPS, input, false)
   }
   // The second scene's share of frame `index`'s work: its warm-up spread over the frames before the blend, and
   // in the blend the lead-in frame laid over this one. Returns whether it drew a frame
@@ -523,7 +521,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     scene.restart(input)
     await carryPast()
     for (let step = 0; step < warmSteps; step++) {
-      scene.advance(1, 1 / REFERENCE_FPS, input, false)
+      scene.advance(1 / REFERENCE_FPS, input, false)
     }
   }
 

@@ -307,12 +307,12 @@ export default function field ({ law }, m) {
     // Twisted, before the table comes: the untwisted dipole's still; then the twisted field's, swollen by its
     // currents, which leaves the surface nearer upright than the dipole's on the magnetic equator
     const { scene, input } = sceneOf(m, { ...STAR, neutronTwist: 0.5 })
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     const waiting = Float64Array.from(scene.frame.composite.neutronLean.table)
     t.is('the cells of a twisted star\'s lean that are not the dipole\'s before the table comes', waiting.filter((value, i) => i % 2 === 0 ? value !== lean * lean : value !== 0).length, 0)
     const before = scene.save()
     scene.setMagnetosphere(magnetosphere)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     const twisted = Float64Array.from(scene.frame.composite.neutronLean.table)
     M.fillTwisted(field, magnetosphere, deep, 0.5)
     const own = M.fillSurfaceLean(field, new Float64Array(2 * LEAN_CELLS))
@@ -320,7 +320,7 @@ export default function field ({ law }, m) {
     t.below('its lean on the magnetic equator, a share of the dipole\'s', twisted[0] / (lean * lean), 1)
     // A seek back to a copy from before the table came takes the twisted field again at the next frame
     t.is('a copy of the scene keeps no table of its own', before !== null && scene.load(before), true)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     t.is('after a seek back to a frame from before it came, the cells not the twisted field\'s', scene.frame.composite.neutronLean.table.filter((value, i) => value !== own[i]).length, 0)
   })
 
@@ -336,15 +336,15 @@ export default function field ({ law }, m) {
   law('A twisted star\'s loops wait for the magnetosphere\'s table, which the page and a film hand over, and are drawn from it', t => {
     const STAR = { neutronStar: 1, neutronSurface: 1.6, blackHoleSpin: 0, fieldLines: 1, fieldLineFeet: 2, neutronTwist: 0.5 }
     const { scene, input } = sceneOf(m, STAR)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     t.is('the draws of a twisted star\'s field before the table comes', scene.frame.marks.count, 0)
     // a copy of the scene from before the table came, which a film's seek may put back (save, load)
     const before = scene.save()
     scene.setMagnetosphere(magnetosphere)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     t.is('after, a shell each', scene.frame.marks.count, 2)
     t.is('a copy of the scene keeps no table of its own', before !== null && scene.load(before), true)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     t.is('after a seek back to a frame from before it came, a shell each still', scene.frame.marks.count, 2)
     t.is('an untwisted star\'s, which need none', frameOf(m, { ...STAR, neutronTwist: 0 }).marks.count, 2)
   })

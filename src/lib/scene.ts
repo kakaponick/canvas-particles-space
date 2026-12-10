@@ -280,10 +280,10 @@ export interface Scene {
   placeHole: (input: SceneInput) => void
   // Makes every later random draw repeat for this seed
   reseed: (seed: number) => void
-  // Advances by `frameScale` reference frames, `dt` seconds, and draws. With `present` false the step
-  // goes into the scene's trails only and nothing is shown: a film's extra step between two frames. Newborn
-  // the frame finds are carried through the whole of their past first (settleSteps in particle_simulation.ts)
-  advance: (frameScale: number, dt: number, input: SceneInput, present?: boolean) => void
+  // Advances by `dt` seconds of the scene's time, and draws. With `present` false the step goes into the
+  // scene's trails only and nothing is shown: a film's extra step between two frames. Newborn the frame
+  // finds are carried through the whole of their past first (settleSteps in particle_simulation.ts)
+  advance: (dt: number, input: SceneInput, present?: boolean) => void
   // The steps of the newborn's past still to run before the field may move on: those of a past begun, or,
   // while newborn wait to go up (the field made, grown or sent again to a restored context, by `settings`
   // when given), at least 1, and while they are placed on the main thread one more for each still to place. 0
@@ -1111,14 +1111,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.fieldWork = work
     const under = renderer.fieldPast() > 0
     if (under) renderer.settle(frame)
-    if (!under || (renderer.fieldPast() === 0 && newbornWait(fieldAsked(from.settings)))) advance(0, 0, from, false)
+    if (!under || (renderer.fieldPast() === 0 && newbornWait(fieldAsked(from.settings)))) advance(0, from, false)
     frame.fieldPaced = false
     frame.fieldWork = Infinity
     return past(from.settings)
   }
 
-  function advance (frameScale: number, dt: number, from: SceneInput, present = true) {
+  function advance (dt: number, from: SceneInput, present = true) {
     if (!build(true) || !renderer) return
+    // One time, in seconds; the field's step and the laws written a 60 Hz frame at a time read it as frames
+    const frameScale = dt * REFERENCE_FPS
     const { settings: state, reducedMotion } = from
     const viewportWidth = scene.width
     const viewportHeight = scene.height
@@ -1335,7 +1337,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // left. It is the motion of the camera's and the holes' frame through the matter: a change of it pushes
     // every particle and star that keeps its speed at once (flightKick in step_laws.ts, kickOrbiters), and
     // the newborn are made at it. It is a speed in c, u by a particle's own clock, and the step keeps it in
-    // the field's own measure (lightAtDepth)
+    // the field's own measure (lightAtDepth). Scale Flight's pace is the mean over the step, so the flight
+    // over a film's second is the metres its track moved, at any frame rate
     const metresMoved = Number.isFinite(metresWas) ? state.frameMetres - metresWas : 0
     metresWas = state.frameMetres
     const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
@@ -1420,12 +1423,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // Camera Bank: the camera leans into a swing round the hole, by degrees for each degree a second it
       // swings, the swing smoothed over Bank Lag seconds and counted up to Bank Limit degrees a second, so a
       // whip leans no further than a fast turn; a turn of more than Cut at Turn in one frame is a cut and
-      // leans nothing
+      // leans nothing. The smoothing is a lag's own, 1 - e^(-dt / lag) of the way a step, so a swing held
+      // steady leans the same after a second at any frame rate; the first step, with no circle before it,
+      // swings at Auto Orbit's own pace, and a turn is read the short way round, so Auto Orbit's spin coming
+      // round past a whole turn is no cut
       const circle = state.cameraYaw + view.spin / DEGREE
-      if (dt > 0 && view.circle > -1e8) {
-        const turn = circle - view.circle
+      if (dt > 0) {
+        const turn = view.circle > -1e8 ? ((circle - view.circle) % 360 + 540) % 360 - 180 : state.cameraSpin * dt
         const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-state.cameraBankMax, Math.min(turn / dt, state.cameraBankMax))
-        view.swing += (swing - view.swing) * Math.min(dt / Math.max(state.cameraBankLag, 1e-3), 1)
+        view.swing += (swing - view.swing) * -Math.expm1(-dt / Math.max(state.cameraBankLag, 1e-3))
       }
       view.circle = circle
       // Camera Float: a hand on the camera, a slow sway of its roll and head of about this many degrees that
@@ -1846,8 +1852,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.beam = state.particleBeam
     settings.shiftTint = state.particleDopplerTint
     settings.burst = 0
-    // How fast each hole moves, per 60 Hz frame, from where it stood at the last step; a jump of more than
-    // half its radius in a frame (a cut, an anchor moved) is no motion
+    // How fast each hole moves, per 60 Hz frame, from where it stood at the last step: the mean over the step,
+    // which carries what moves with the hole (a newborn, the pair's turn of the field) the hole's own way at
+    // any frame rate; a jump of more than half its radius in a frame (a cut, an anchor moved) is no motion
     {
       const worldPerPixel = pivot / settings.focal
       const nowX = settings.holeWorldX

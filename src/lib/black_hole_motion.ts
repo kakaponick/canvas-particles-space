@@ -8,29 +8,62 @@ export interface Spring2D {
   vy: number
 }
 
-const MAX_SPRING_STEP = 1 / 120
+// Below this many radians of the spring's root over a step, cosh and sinh are taken by their series: their
+// next terms are under 1e-13 of the first
+const SERIES_ROOT = 1e-3
 
-// The longest sub-step a spring of this frequency and damping ratio takes. The kick-then-move step below holds
-// only while frequency × step × (ratio + sqrt(ratio^2 + 1)) stays under 2 (the step's matrix has its
-// determinant 1 - 2 ratio frequency step and its trace 2 - (frequency step)^2 - 2 ratio frequency step); past
-// it the hole flies off, which a 120th of a second let happen within the sliders (Follow Stiffness 40 at
-// Follow Damping 3). Half of that bound is kept
-function springStep (frequency: number, ratio: number) {
-  const reach = frequency * (ratio + Math.sqrt(ratio * ratio + 1))
-  return reach > 0 ? Math.min(MAX_SPRING_STEP, 1 / reach) : MAX_SPRING_STEP
+// The step's two numbers along the spring's motion, written by springStep, cos then sine: u(t) = u0 cos + (v0
+// + zeta w u0) sine, v(t) = v0 cos - (zeta w v0 + w^2 u0) sine, the decay folded into both. A typed array,
+// which V8 writes a number into without boxing it
+const along = new Float64Array(2)
+
+// The damped oscillator u'' = -w^2 u - 2 zeta w u' solved over `dt`: with s^2 = zeta^2 - 1, cos is e^(-zeta w
+// t) cosh(w s t) and sine e^(-zeta w t) sinh(w s t) / (w s), their trigonometric twins below critical damping
+// and 1 and t at it. Above it the two exponentials are taken apart, the slower as e^(-w t / (zeta + s)), so a
+// stiff, heavily damped spring neither overflows nor loses its slow root to cancellation
+function springStep (w: number, zeta: number, t: number) {
+  const square = zeta * zeta - 1
+  const s = Math.sqrt(Math.abs(square))
+  const root = w * s * t
+  if (root < SERIES_ROOT) {
+    const decay = Math.exp(-zeta * w * t)
+    const sign = square < 0 ? -1 : 1
+    along[0] = decay * (1 + sign * root * root / 2)
+    along[1] = decay * t * (1 + sign * root * root / 6)
+  } else if (square < 0) {
+    const decay = Math.exp(-zeta * w * t)
+    along[0] = decay * Math.cos(root)
+    along[1] = decay * Math.sin(root) / (w * s)
+  } else {
+    const slow = Math.exp(-w * t / (zeta + s))
+    const fast = Math.exp(-w * (zeta + s) * t)
+    along[0] = (slow + fast) / 2
+    along[1] = (slow - fast) / (2 * w * s)
+  }
 }
 
 // `frequency` in radians per second; `damping` is the damping ratio: 1 is critically damped and reaches the
-// target without overshoot, below it the spring swings past and rings, above it creeps up
+// target without overshoot, below it the spring swings past and rings, above it creeps up. Solved in closed
+// form toward a target that stands still over the step, so the hole's place after a second is the same in 60
+// steps as in 240 (scripts/laws/world.mjs)
 export function stepSpring (spring: Spring2D, targetX: number, targetY: number, dt: number, frequency: number, ratio = 1) {
-  const steps = Math.max(1, Math.ceil(dt / springStep(frequency, ratio)))
-  const h = dt / steps
-  const stiffness = frequency * frequency
-  const damping = 2 * ratio * frequency
-  for (let i = 0; i < steps; i++) {
-    spring.vx += (stiffness * (targetX - spring.x) - damping * spring.vx) * h
-    spring.vy += (stiffness * (targetY - spring.y) - damping * spring.vy) * h
-    spring.x += spring.vx * h
-    spring.y += spring.vy * h
+  if (!(dt > 0)) return
+  if (!(frequency > 0)) {
+    spring.x += spring.vx * dt
+    spring.y += spring.vy * dt
+    return
   }
+  springStep(frequency, ratio, dt)
+  const cos = along[0]
+  const sine = along[1]
+  const ux = spring.x - targetX
+  const uy = spring.y - targetY
+  const vx = spring.vx
+  const vy = spring.vy
+  const lean = ratio * frequency
+  const stiffness = frequency * frequency
+  spring.x = targetX + cos * ux + sine * (vx + lean * ux)
+  spring.y = targetY + cos * uy + sine * (vy + lean * uy)
+  spring.vx = cos * vx - sine * (lean * vx + stiffness * ux)
+  spring.vy = cos * vy - sine * (lean * vy + stiffness * uy)
 }

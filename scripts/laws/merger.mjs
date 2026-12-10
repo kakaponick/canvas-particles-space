@@ -450,7 +450,7 @@ export default function merger ({ law, waiting }, m) {
       let sent = 0
       let ended = false
       for (let frame = 1; frame <= limit && !ended; frame++) {
-        scene.advance(1, 1 / 60, input)
+        scene.advance(1 / 60, input)
         for (const [key, args] of calls) {
           if (key === 'texSubImage2D' && args[8] === seen.mergerTable) {
             card.set(seen.mergerTable)

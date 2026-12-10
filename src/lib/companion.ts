@@ -27,6 +27,9 @@ const WAVE_SHARE = 2 / (4 * SHADOW_RADII * SHADOW_RADII)
 // / c^5, which in Schwarzschild radii of the main hole (G m1 = 1 / 2) is 6.4 size (1 + size) a second of
 // rs / c
 const PETERS = 6.4
+// Gauss and Legendre's five points on -1 to 1 and their weights (precessPair)
+const LEGENDRE_NODES = new Float64Array([-0.906179845938664, -0.5384693101056831, 0, 0.5384693101056831, 0.906179845938664])
+const LEGENDRE_WEIGHTS = new Float64Array([0.2369268850561891, 0.4786286704993665, 0.5688888888888889, 0.4786286704993665, 0.2369268850561891])
 // The spin two black holes leave, by Hofmann, Barausse and Rezzolla (2016, ApJL 825 L19), their fit with
 // n_M = 1 and n_J = 2, which they found the one that does not overfit the 246 aligned runs of numerical
 // relativity it was fitted to (residuals of 0.002 rms, the runs' own scatter). The orbit leaves in the hole
@@ -105,14 +108,34 @@ export interface Pair {
   precessX: number
   precessY: number
   precessZ: number
+  // The last step's gap at its start, in Schwarzschild radii of the main hole, and how fast its fourth power
+  // fell over it a second (0 without Inspiral): what precessPair integrates its turn over
+  stepFrom: number
+  closing: number
 }
 
 export function createPair (): Pair {
   return {
     phase: 0, gap: 0, asked: -1, mergedAt: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
-    precessed: 0, precessX: 0, precessY: 0, precessZ: 1
+    precessed: 0, precessX: 0, precessY: 0, precessZ: 1, stepFrom: 0, closing: 0
   }
+}
+
+/**
+ * The phase a pair turns over `dt` seconds while Peters' law closes its orbit from `span`, its fourth power
+ * falling by `closing` a second, omega = `kepler` / max(a, `floor`)^1.5 (stepPair's lengths). Above the floor
+ * a^4 = span^4 - closing t, so dt = -4 a^3 da / closing and the integral is 8 kepler / (5 closing) (span^2.5 -
+ * a^2.5), the difference taken as span^2.5 (1 - (1 - fall / span^4)^(5/8)) so a step that closes little loses
+ * no digits; the time past the floor turns at the floor's omega.
+ */
+export function closedPhase (kepler: number, span: number, closing: number, floor: number, dt: number) {
+  if (span <= floor) return kepler / (floor * Math.sqrt(floor)) * dt
+  if (!(closing > 0)) return kepler / (span * Math.sqrt(span)) * dt
+  const span4 = span * span * span * span
+  const within = Math.min(dt, (span4 - floor * floor * floor * floor) / closing)
+  const shrink = -Math.expm1(0.625 * Math.log1p(-closing * within / span4))
+  return 1.6 * kepler / closing * span * span * Math.sqrt(span) * shrink + kepler / (floor * Math.sqrt(floor)) * (dt - within)
 }
 
 /**
@@ -143,44 +166,58 @@ export function stepPair (
     pair.mergedAt = -1
     pair.merged = 0
     pair.precessed = 0
+    pair.closing = 0
     return
   }
 
   // Seconds of the pair's time in a second of the scene's, in Schwarzschild radii of the main hole over
   // the speed of light; its sign is the way the pair turns
   const clock = speed * perSecond
-  // The gap: Distance itself, or with Inspiral the pair's own, moved by what the knob moved since the last
-  // step and, in a step the knob stood still, closed by the waves whichever way the pair turns. The fourth
-  // power falls evenly, so a step of any length closes it as many short ones would
-  if (inspiral > 0 && pair.asked >= 0) {
-    if (distance !== pair.asked) {
-      pair.gap = Math.max(pair.gap + distance - pair.asked, 0)
-    } else {
-      const span = pair.gap * SHADOW_RADII
-      const fourth = span * span * span * span - PETERS * inspiral * size * (1 + size) * Math.abs(clock) * dt
-      pair.gap = fourth > 0 ? Math.sqrt(Math.sqrt(fourth)) / SHADOW_RADII : 0
-    }
+  // Kepler's third law for the two masses, in Schwarzschild radii of the main hole and the speed of light:
+  // omega = kepler / a^1.5, the orbit a held at Orbit Floor times touching
+  const touching = 1 + size
+  const kepler = clock * Math.sqrt((1 + size) / 2)
+  const floor = touching * closest * SHADOW_RADII
+  // The gap: Distance itself, or with Inspiral the pair's own, Distance at its first step, moved by what the
+  // knob moved since the last, and closed by the waves over every step whichever way the pair turns. The
+  // fourth power falls evenly, so a step of any length closes it as many short ones would; and the phase the
+  // step turns is the integral of omega over it, the same at any frame rate (closedPhase)
+  let turned = 0
+  if (inspiral > 0) {
+    pair.gap = pair.asked >= 0 ? Math.max(pair.gap + distance - pair.asked, 0) : distance
+    const span = pair.gap * SHADOW_RADII
+    const closing = PETERS * inspiral * size * (1 + size) * Math.abs(clock)
+    const fourth = span * span * span * span - closing * dt
+    pair.gap = fourth > 0 ? Math.sqrt(Math.sqrt(fourth)) / SHADOW_RADII : 0
+    turned = closedPhase(kepler, span, closing, floor, dt)
+    pair.stepFrom = span
+    pair.closing = closing
   } else {
     pair.gap = distance
+    pair.stepFrom = distance * SHADOW_RADII
+    pair.closing = 0
   }
   pair.asked = distance
   distance = pair.gap
 
   // The shadows overlap from here on in
-  const touching = 1 + size
   const merge = distance < touching ? 1 - Math.max(distance, 0) / touching : 0
   const merged = merge * merge * (3 - 2 * merge)
   pair.companion = size
   pair.merged = merged
 
-  // Kepler's third law for the two masses, in Schwarzschild radii of the main hole and the speed of light
-  const orbit = Math.max(distance, touching * closest) * SHADOW_RADII
-  pair.omega = clock * Math.sqrt((1 + size) / (2 * orbit * orbit * orbit))
-  pair.phase += pair.omega * dt
+  const orbit = Math.max(distance * SHADOW_RADII, floor)
+  pair.omega = kepler / (orbit * Math.sqrt(orbit))
+  // A gap Inspiral leaves alone turns at its omega through the step
+  pair.phase += inspiral > 0 ? turned : pair.omega * dt
   if (merge >= 1) {
     if (pair.mergedAt < 0) {
-      pair.mergedAt = time
-      pair.mergedPhase = pair.phase
+      // With Inspiral the waves spent the gap's fourth power at a moment within the step: the merger is then,
+      // at the phase turned by then, the same at any frame rate
+      const from = pair.stepFrom
+      const ending = inspiral > 0 && pair.closing > 0 ? Math.min(dt, from * from * from * from / pair.closing) : dt
+      pair.mergedAt = ending < dt ? time - (dt - ending) : time
+      pair.mergedPhase = ending < dt ? pair.phase - turned + closedPhase(kepler, from, pair.closing, floor, ending) : pair.phase
       pair.mergedTurn = pair.omega < 0 ? -1 : 1
     }
   } else {
@@ -363,15 +400,19 @@ export function mergeSpins (
  * orbit's angular momentum L and the spins S1, S2 circle J = L + S1 + S2 at (2 + 1.5 m2 / m1) |J| / r^3,
  * in units of the main hole's mass, which J itself does not change. `normal` is the way the pair's plane
  * faces, `main` and `second` the holes' spins (a/M) along the scene's x, y and z; `distance` is the gap as
- * it stands (`pair.gap`), the other numbers are stepPair's. Sets the axis and adds this step's turn to `pair.precessed`, `share` times the real one.
- * Once the two are one there is no orbit left to turn, and what turned stands where the merger left it.
+ * it stands (`pair.gap`), the other numbers are stepPair's. Sets the axis and adds this step's turn to
+ * `pair.precessed`, `share` times the real one: the rate's integral over the step while Peters' law closes the
+ * orbit (stepPair's `stepFrom` and `closing`), so the turn after a second is the same at any frame rate.
+ * Once the two are one (the gap's fourth power spent) there is no orbit left to turn, and what turned stands
+ * where the merger left it.
  */
 export function precessPair (
   pair: Pair, size: number, distance: number, speed: number, perSecond: number, dt: number, closest: number, share: number,
   normalX: number, normalY: number, normalZ: number, mainX: number, mainY: number, mainZ: number,
   secondX: number, secondY: number, secondZ: number
 ) {
-  if (pair.companion <= 0 || perSecond <= 0 || pair.merged >= 1) return
+  // A pair one at the step's start has no orbit to turn; one that becomes one within it turns until then
+  if (pair.companion <= 0 || perSecond <= 0 || !(pair.stepFrom > 0)) return
   // The orbit in the main hole's G M / c^2, as stepPair holds it, and its angular momentum, m1 m2 / M
   // sqrt(M r), the way the pair turns
   const mass = 1 + size
@@ -389,8 +430,44 @@ export function precessPair (
   pair.precessZ = z / total
   // Radians per G M / c^3, then per second: stepPair's rate of the pair's time takes a Schwarzschild radius
   // over c, twice that unit
-  const rate = (2 + 1.5 * size) * total / (orbit * orbit * orbit)
-  pair.precessed = (pair.precessed + rate * 2 * speed * perSecond * dt * share) % (2 * Math.PI)
+  const perUnit = (2 + 1.5 * size) * 2 * speed * perSecond * share
+  // |J| at an orbit o: L = lean sqrt(o) along the normal, the spins S beside it, which the turn leaves at
+  // the same angle to it
+  const lean = turn * size / Math.sqrt(mass)
+  const spinX = mainX + secondX * secondShare
+  const spinY = mainY + secondY * secondShare
+  const spinZ = mainZ + secondZ * secondShare
+  const facing = normalX * normalX + normalY * normalY + normalZ * normalZ
+  const along = 2 * lean * (normalX * spinX + normalY * spinY + normalZ * spinZ)
+  const spinSquare = spinX * spinX + spinY * spinY + spinZ * spinZ
+  // Above the floor the gap's fourth power falls evenly, a^4 = from^4 - closing t, so dt = -4 a^3 da / closing
+  // and the orbit's r^3 = 8 a^3 leaves the turn perUnit / (2 closing) times the integral of |J| over the
+  // gap; in s = sqrt(a) that is the integral of 2 s |J|, |J| the root of a quadratic in s, which Gauss and
+  // Legendre's five points take within 1e-9 of it even for a step from 3.3 times the floor down to it
+  // (scripts/laws/world.mjs). The time past the floor turns at the floor's rate, up to the merger
+  const floor = (1 + size) * closest * SHADOW_RADII
+  const from = pair.stepFrom
+  const closing = pair.closing
+  const from4 = from * from * from * from
+  const lasting = closing > 0 ? Math.min(dt, from4 / closing) : dt
+  let turned = perUnit * total / (orbit * orbit * orbit) * lasting
+  if (closing > 0 && from > floor && lasting > 0) {
+    const within = Math.min(lasting, (from4 - floor * floor * floor * floor) / closing)
+    const root = Math.sqrt(from)
+    const width = -root * Math.expm1(0.125 * Math.log1p(-closing * within / from4))
+    const middle = root - width / 2
+    const square = 2 * lean * lean * facing
+    const linear = along * Math.SQRT2
+    let summed = 0
+    for (let node = 0; node < LEGENDRE_NODES.length; node++) {
+      const s = middle + LEGENDRE_NODES[node] * width / 2
+      summed += LEGENDRE_WEIGHTS[node] * 2 * s * Math.sqrt(square * s * s + linear * s + spinSquare)
+    }
+    const atFloor = 2 * floor
+    const floorTotal = Math.sqrt(lean * lean * facing * atFloor + along * Math.sqrt(atFloor) + spinSquare)
+    turned = perUnit / (2 * closing) * summed * width / 2 + perUnit * floorTotal / (atFloor * atFloor * atFloor) * (lasting - within)
+  }
+  pair.precessed = (pair.precessed + turned) % (2 * Math.PI)
 }
 
 /**

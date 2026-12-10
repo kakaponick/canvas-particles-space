@@ -185,26 +185,26 @@ export default function flight ({ law }, m) {
   law('A step of Base Speed hands the step of the frame it happens in the flight the field last flew at, so every particle is pushed in that frame', t => {
     const calls = keptCalls()
     const { scene, input } = sceneOf(m, {}, { calls })
-    scene.advance(0, 0, input, false)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(0, input, false)
+    scene.advance(1 / 60, input)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    scene.advance(1 / 60, at(input, { baseSpeed: FASTER }))
     const change = flownOf(stepsIn(calls).at(-1))
     t.within('the step\'s flight, scene units a frame', change.speed, FASTER_FLIGHT, FLOAT)
     t.within('the flight the field last flew at, which it pushes every particle from', change.before, FLIGHT, FLOAT)
     t.is('the first record that is not pushed from it: none, the whole field is', change.newbornFrom, PARTICLES)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    scene.advance(1 / 60, at(input, { baseSpeed: FASTER }))
     t.within('the flight before at the next step, which pushes nothing more', flownOf(stepsIn(calls).at(-1)).before, FASTER_FLIGHT, FLOAT)
   })
 
   law('The newborn of a growth in the frame of a change are made at the new flight and carried through their past at it, and the rest are pushed', t => {
     const calls = keptCalls()
     const { scene, input } = sceneOf(m, {}, { calls })
-    scene.advance(0, 0, input, false)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(0, input, false)
+    scene.advance(1 / 60, input)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER, numParticles: PARTICLES + 500 }))
+    scene.advance(1 / 60, at(input, { baseSpeed: FASTER, numParticles: PARTICLES + 500 }))
     const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === 500 * FIELD_FLOATS)[1][2]
     const made = flightsMadeAt(sent, 0, 500, scene.frame.step)
     // A record holds single floats
@@ -223,20 +223,20 @@ export default function flight ({ law }, m) {
   law('A change in a frame that does not step waits for the next step, a copy of the scene keeps the flight its field flew, and a field made anew is pushed by nothing', t => {
     const calls = keptCalls()
     const { scene, input } = sceneOf(m, {}, { calls })
-    scene.advance(0, 0, input, false)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(0, input, false)
+    scene.advance(1 / 60, input)
     const copy = scene.save()
-    scene.advance(0, 0, at(input, { baseSpeed: FASTER }))
+    scene.advance(0, at(input, { baseSpeed: FASTER }))
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    scene.advance(1 / 60, at(input, { baseSpeed: FASTER }))
     t.within('the flight before at the step after a frame with no time', flownOf(stepsIn(calls).at(-1)).before, FLIGHT, FLOAT)
     scene.load(copy)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    scene.advance(1 / 60, at(input, { baseSpeed: FASTER }))
     t.within('the flight before at the step after the copy is put back', flownOf(stepsIn(calls).at(-1)).before, FLIGHT, FLOAT)
     scene.restart(at(input, { baseSpeed: FASTER }))
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    scene.advance(1 / 60, at(input, { baseSpeed: FASTER }))
     const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
     const anew = flightsMadeAt(sent, 0, PARTICLES, scene.frame.step)
     // A record holds single floats
@@ -283,10 +283,10 @@ export default function flight ({ law }, m) {
   const sheetChange = settings => {
     const calls = keptCalls()
     const { scene, input } = sceneOf(m, { gridRide: 0.5, ...settings }, { calls })
-    scene.advance(0, 0, input, false)
-    scene.advance(1, 1 / 60, input)
+    scene.advance(0, input, false)
+    scene.advance(1 / 60, input)
     calls.length = 0
-    scene.advance(1, 1 / 60, at(input, { baseSpeed: FASTER }))
+    scene.advance(1 / 60, at(input, { baseSpeed: FASTER }))
     return stepsIn(calls).at(-1)
   }
   // The widest gap of flightPush from the law over SHEET_SPEEDS and FLIGHTS, against the larger of the speed
@@ -381,7 +381,7 @@ export default function flight ({ law }, m) {
   // `spans` spans of `span` steps from its birth
   function fastestOver (settings, span, spans, particles) {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     const { frame } = scene
     const step = frame.step
     const records = new Float64Array(particles * RECORD)

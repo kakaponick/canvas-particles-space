@@ -89,7 +89,7 @@ export default function light ({ law }, m) {
     const seen = []
     const shares = []
     for (let frame = 0; frame < frames; frame++) {
-      scene.advance(frameScale, frameScale / 60, input)
+      scene.advance(frameScale / 60, input)
       for (; next < calls.length; next++) {
         const [name, args] = calls[next]
         if (name === 'useProgram') {

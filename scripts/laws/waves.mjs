@@ -120,7 +120,7 @@ export default function waves ({ law }, m) {
   law('A struck hole sends the strain its tones make: h D / 2 = Q S r_s / 4 for Wobble Size S, Q each tone\'s own ratio of strain to shape in the forms the sheet reads, from a source the size of its horizon; a pair sends the quadrupole formula\'s from the orbit of the farther of the two', t => {
     for (const [amplitude, spin] of [[0.035, 0], [0.1, 0.9]]) {
       const { scene, input } = sceneOf(m, { ringing: 1, ringdownAmplitude: amplitude, blackHoleSpin: spin, fieldEnabled: false, threeD: false, cameraFloat: 0 })
-      scene.advance(1, 1 / 60, input)
+      scene.advance(1 / 60, input)
       const { composite } = scene.frame
       const { shadow, rs } = scene.measure().world
       t.within(`Wobble Size ${amplitude}: the source's size, r_s in CSS pixels`, composite.gravityWaveRadius, rs, 1e-12)
@@ -137,7 +137,7 @@ export default function waves ({ law }, m) {
     }
     for (const [size, gap] of [[0.5, 8], [1, 6], [2, 9]]) {
       const { scene, input } = sceneOf(m, { companionSize: size, companionDistance: gap, companionSpeed: 0, fieldEnabled: false, threeD: false, cameraFloat: 0 })
-      scene.advance(1, 1 / 60, input)
+      scene.advance(1 / 60, input)
       const { composite } = scene.frame
       const { shadow } = scene.measure().world
       const pair = scene.measure().pair

@@ -646,13 +646,13 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0.1, the step above none: at 0 the hole stands where it is, which Follow off gives; 60, where the
     // picture stops: the hole trails a moving cursor by 2 / this seconds (critically damped), so 120 takes off
     // 6% as much of the trail as the default to 60 does. The page's alone: a film does not follow the cursor
-    // (stepSpring keeps every corner of the two sliders steady, scripts/laws/ends.mjs)
+    // (stepSpring, solved in closed form, settles at every corner of the two sliders, scripts/laws/ends.mjs)
     followFrequency: curved(spec('Follow Stiffness', 0.1, 60, 0.1, radPerSecond(1), 'Lower: the hole trails the cursor more'), 2),
-    // Ends: 0.05, the step above none: at 0 the hole rings about the cursor for ever; 13.5, where the picture
+    // Ends: 0.05, the step above none: at 0 the hole rings about the cursor for ever; 13.45, where the picture
     // stops, on the page, where alone it acts: 2 s after the cursor steps, the hole's place moves by under a
-    // quarter as much from 13.5 to 27 as from the default to 13.5, at the default stiffness (stepSpring at 60 Hz,
-    // scripts/laws/ends.mjs; on the page in Chrome a doubling moved it 0.261 as much at 12 and 0.182 at 18)
-    followDamping: curved(spec('Follow Damping', 0.05, 13.5, 0.05, plain(2), 'Below 1: the hole swings past its place'), 2),
+    // quarter as much from 13.45 to 26.9 as from the default to 13.45 (0.249, and 0.250 a step under), at the
+    // default stiffness (stepSpring, the spring solved in closed form, scripts/laws/ends.mjs)
+    followDamping: curved(spec('Follow Damping', 0.05, 13.45, 0.05, plain(2), 'Below 1: the hole swings past its place'), 2),
     blackHoleX: spec('Position X', 0, 1, 0.01, share(0), 'Anchor, left to right; turns Follow off'),
     blackHoleY: spec('Position Y', 0, 1, 0.01, share(0), 'Anchor, top to bottom; turns Follow off'),
     whiteHole: spoken(spec('White Hole', 0, 1, 0.01, share(0), 'Shadow lit as a white hole; 0 = black', { gate: ['blackHoleSize'] }), 'White Hole Share'),

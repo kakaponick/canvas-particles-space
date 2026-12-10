@@ -219,7 +219,7 @@ export default function pair ({ law }, m) {
     const odd = shape => Math.max(...[1, 2, 5, 6, 9, 10].map(at => Math.abs(shape[at])))
     for (const [way, settings] of [['along', ALONG], ['across', ACROSS]]) {
       const meeting = sceneOf(m, settings)
-      meeting.scene.advance(1, 1 / 60, meeting.input)
+      meeting.scene.advance(1 / 60, meeting.input)
       const met = meeting.scene.frame.composite
       const after = frameOf(m, settings, { frames: 1 + AFTER }).composite
       const { left, ring, chi } = leftRing(m, SPINS[way], meeting.scene.measure().pair.phase)
@@ -399,7 +399,7 @@ export default function pair ({ law }, m) {
     const laid = (a, tilt, around) => [-a * Math.sin(tilt * DEG) * Math.sin(around * DEG), -a * Math.sin(tilt * DEG) * Math.cos(around * DEG), -a * Math.cos(tilt * DEG)]
     for (const [name, settings] of [['the superkick', SUPER], ['a second hole of 0.4 without spin', UNEQUAL]]) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(1, 1 / 60, input)
+      scene.advance(1 / 60, input)
       const met = scene.measure().pair.phase
       const read = () => {
         const { step, composite } = scene.frame
@@ -410,7 +410,7 @@ export default function pair ({ law }, m) {
         }
       }
       const before = read()
-      for (let frame = 0; frame < 120; frame++) scene.advance(1, 1 / 60, input)
+      for (let frame = 0; frame < 120; frame++) scene.advance(1 / 60, input)
       const after = read()
       const main = laid(settings.blackHoleSpin, settings.spinTilt ?? 0, settings.spinAxis ?? 0)
       const second = laid(settings.companionOwnSpin, settings.companionSpinTilt ?? 0, settings.companionSpinAxis ?? 0)

@@ -349,7 +349,7 @@ export default function measure ({ law }, m) {
     const { CRITICAL_IMPACT } = m.units
     const measured = settings => {
       const { scene, input } = sceneOf(m, { cameraFloat: 0, companionSpeed: 0, companionWaves: 0, fieldEnabled: false, ...settings })
-      for (let frame = 0; frame < 2; frame++) scene.advance(1, 1 / REFERENCE_FPS, input)
+      for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
       return { lens: scene.measure().lens, composite: scene.frame.composite }
     }
     // A hole's camera, 1 / r_s from it: the r_s the frame draws at its depth, farther by the slant of its

@@ -406,9 +406,9 @@ export function packColor (r: number, g: number, b: number): number {
 
 const WHITE = packColor(255, 255, 255)
 
-// Elapsed milliseconds expressed in reference frames, capped against stalls
-export function toFrameScale (elapsedMs: number): number {
-  return Math.min(Math.max(elapsedMs, 0) * REFERENCE_FPS / 1000, MAX_FRAME_SCALE)
+// Elapsed milliseconds as the scene's seconds, capped against stalls at MAX_FRAME_SCALE 60 Hz frames
+export function frameSeconds (elapsedMs: number): number {
+  return Math.min(Math.max(elapsedMs, 0) / 1000, MAX_FRAME_SCALE / REFERENCE_FPS)
 }
 
 export function createPaletteSampler (palette: ParticleColor[]): PaletteSampler {

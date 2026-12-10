@@ -221,7 +221,7 @@ export default function birth ({ law, waiting }, m) {
     // page's own scene in a step with no time in it (particle_canvas.tsx)
     scene.drawIdle()
     t.is('the newborn sent up by a frame of no particles', sendsOf(calls, PARTICLES), 0)
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     const settled = scene.frame.fieldSettle
     t.is('the first births sent up by the step with no time in it, all of them at once', sendsOf(calls, PARTICLES), 1)
     const past = stepsIn(calls)
@@ -235,7 +235,7 @@ export default function birth ({ law, waiting }, m) {
     t.is('the records a copy taken then holds, the whole field\'s',
       calls.filter(([name, args]) => name === 'copyBufferSubData' && args[4] === PARTICLES * FIELD_FLOATS * 4).length, 1)
     calls.length = 0
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     const first = stepsIn(calls)
     t.is('the steps the first frame that moves draws: its own alone, the newborn being settled', first.length, 1)
     t.is('its step number, none of their past\'s', past.some(step => step.tick === first[0].tick), false)
@@ -244,10 +244,10 @@ export default function birth ({ law, waiting }, m) {
   law('A field that grows carries only its newborn through their past, the rest standing as they stood', t => {
     const calls = []
     const { scene, input } = sceneOf(m, {}, { calls })
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     calls.length = 0
     const grown = { ...input, settings: { ...input.settings, numParticles: PARTICLES + 500 } }
-    scene.advance(1, 1 / 60, grown)
+    scene.advance(1 / 60, grown)
     const steps = stepsIn(calls)
     const past = steps.slice(0, -1)
     t.is('the newborn sent up, and none of the rest', sendsOf(calls, 500), 1)
@@ -266,7 +266,7 @@ export default function birth ({ law, waiting }, m) {
     const farthest = Math.hypot(defaults.spawnRadius, Math.max(hole, defaults.farZ - hole)) / rs
     for (const gravity of [1, 4]) {
       const { scene, input } = sceneOf(m, { gravityStrength: gravity })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       // At Gravity g the pull is g times the stars' (edgePull in step_laws.ts), so a fall takes 1 / sqrt(g) as long
       const fall = Math.PI / 2 * Math.sqrt(farthest ** 3) * rs / (light * Math.sqrt(gravity))
       t.near(`the steps of SETTLE_SCALE frames at Gravity ${gravity}, ${(fall / REFERENCE_FPS).toFixed(1)} s a fall from ${farthest.toFixed(1)} r_s`,
@@ -274,7 +274,7 @@ export default function birth ({ law, waiting }, m) {
     }
     for (const settings of [{ gravityStrength: 0 }, { blackHoleSize: 0 }]) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       t.is(`the steps with ${JSON.stringify(settings)}, the flight alone moving them`, scene.frame.fieldSettle, 0)
     }
   })
@@ -285,7 +285,7 @@ export default function birth ({ law, waiting }, m) {
       const want = span(settings)
       const calls = []
       const placed = sceneOf(m, settings, { calls })
-      placed.scene.advance(0, 0, placed.input, false)
+      placed.scene.advance(0, placed.input, false)
       t.near(`the steps of their past at Pull Falloff ${gravityFalloff}, ${(want.fall / REFERENCE_FPS / 60).toFixed(1)} min a fall from ${want.r.toFixed(1)} r_s, which their fall carries them through`,
         placed.scene.frame.fieldPlaced, want.steps, 1)
       t.is('the steps of it the card is handed', stepsIn(calls).length, 0)
@@ -293,7 +293,7 @@ export default function birth ({ law, waiting }, m) {
       t.is('a past still to run after them', placed.scene.past(), 0)
       const dragged = []
       const { scene, input } = sceneOf(m, { ...DRAGGED_CORNER, gravityFalloff }, { calls: dragged })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const falls = dampedFallsOf(scene.frame.step, scene.frame.spawnRadius)
       t.near(`at Inertia 99%, the steps of their past their damped fall carries them through, ${falls.toPrecision(4)} by the fall at the pull's pace`,
         scene.frame.fieldPlaced, falls, 1)
@@ -317,7 +317,7 @@ export default function birth ({ law, waiting }, m) {
       const gravityFalloff = JSON.stringify(extra)
       const calls = []
       const { scene, input } = sceneOf(m, { ...SHORT, ...extra, numParticles: COUNTED }, { calls })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const frame = scene.frame
       const step = frame.step
       const steps = frame.fieldPlaced
@@ -381,7 +381,7 @@ export default function birth ({ law, waiting }, m) {
     ]
     for (const settings of scenes) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const frame = scene.frame
       const step = frame.step
       const past = frame.fieldPlaced * SETTLE_SCALE
@@ -477,7 +477,7 @@ export default function birth ({ law, waiting }, m) {
     ]
     for (const settings of scenes) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const falls = span(settings).steps
       const across = crossings(settings)
       t.near(`the steps of their past with ${JSON.stringify(settings)}: ${across.toFixed(0)} by the crossings, ${falls.toPrecision(4)} by the falls`,
@@ -496,7 +496,7 @@ export default function birth ({ law, waiting }, m) {
     for (const extra of scenes) {
       const settings = { gravityFalloff: 4, baseSpeed: 0.148, ...extra }
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const want = fallsOf(scene.frame.step, defaults.spawnRadius)
       t.near(`the steps of their past with ${JSON.stringify(extra)}`, scene.frame.fieldSettle, want, 1)
     }
@@ -515,14 +515,14 @@ export default function birth ({ law, waiting }, m) {
   law('Below Inertia 1 the newborn\'s past is the fade of what it was born with, SETTLE_CROSSINGS crossings of the field\'s sphere at the slowest share of the flight and the way along the line through the hole from the capture\'s sphere to the camera at the speed the pull and Inertia leave, where one hole pulls a flight toward the camera; elsewhere the falls Inertia drags, from the main thread where every newborn falls from rest toward one hole and on the card with a spin, a second hole or Gravity below 0', t => {
     for (const settings of DRAGGED) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const frame = scene.frame
       const want = dampedCrossingsOf(frame.step, frame.spawnRadius, frame.speedVariance)
       t.near(`the steps of their past with ${JSON.stringify(settings)}, ${want.toFixed(1)} by the crossings at the speed Inertia leaves`, frame.fieldSettle, want, 1)
     }
     for (const settings of [{ gravityInertia: 0.5, baseSpeed: 0 }, { gravityInertia: 0, baseSpeed: 0, gravityFalloff: 4 }]) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const falls = dampedFallsOf(scene.frame.step, scene.frame.spawnRadius)
       t.near(`the steps their damped fall carries them through with ${JSON.stringify(settings)}`, scene.frame.fieldPlaced, falls, 1)
       t.is('the steps the card carries', scene.frame.fieldSettle, 0)
@@ -530,7 +530,7 @@ export default function birth ({ law, waiting }, m) {
     for (const extra of [{ blackHoleSpin: 0.5 }, { blackHoleSpin: 0.5, baseSpeed: 0 }, { companionSize: 0.5 }, { gravityStrength: -1 }]) {
       const settings = { gravityInertia: 0.5, ...extra }
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       t.near(`the steps of their past with ${JSON.stringify(settings)}, the damped falls on the card`, scene.frame.fieldSettle, dampedFallsOf(scene.frame.step, scene.frame.spawnRadius), 1)
     }
   })
@@ -547,7 +547,7 @@ export default function birth ({ law, waiting }, m) {
     const { prepareFall, placeNewborn } = m.newborn_fall
     for (const extra of [{ gravityInertia: 0.9 }, { gravityInertia: 0.5 }, { gravityInertia: 0, gravityFalloff: 3 }]) {
       const { scene, input } = sceneOf(m, { ...SHORT, ...extra })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const frame = scene.frame
       const step = frame.step
       const past = frame.fieldPlaced * SETTLE_SCALE
@@ -704,7 +704,7 @@ export default function birth ({ law, waiting }, m) {
     for (const settings of [...EXPANDING, { expansion: 0.01 }, { expansion: -0.01 }, { expansion: 128 }, { expansion: -215 },
       { expansion: -1, gravityInertia: 0.5 }, { expansion: 0.3, blackHoleSize: 0 }]) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const want = expansionSpanOf(scene.frame.step, scene.frame.spawnRadius)
       t.near(`the steps of their past with ${JSON.stringify(settings)}, ${want.toFixed(1)} by the e-folds`, scene.frame.fieldSettle, want, 1)
     }
@@ -713,7 +713,7 @@ export default function birth ({ law, waiting }, m) {
   law('Where space grows or shrinks round a spin, with Orbital Force, or round a second hole off nature\'s knobs, the newborn\'s past is the falls: the step\'s model carries none of the first two for the flight\'s matter, and the third keeps its whole past', t => {
     const pastAt = settings => {
       const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0 })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       return scene.frame.fieldSettle
     }
     for (const settings of [{ expansion: -0.3, blackHoleSpin: 0.5 }, { expansion: 1, orbitalStrength: 100 }]) {
@@ -740,7 +740,7 @@ export default function birth ({ law, waiting }, m) {
   // counts' noise
   function againstOlder (settings, particles) {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     const { frame } = scene
     const step = frame.step
     const records = new Float64Array(particles * RECORD)
@@ -794,7 +794,7 @@ export default function birth ({ law, waiting }, m) {
   // The newborn's past at `settings` over the defaults as the scene works it out
   const pastAt = settings => {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0 })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     return scene.frame.fieldSettle
   }
 
@@ -802,7 +802,7 @@ export default function birth ({ law, waiting }, m) {
   // steps: a hundred of them, whose placing the stand-in's frame carries out
   const placingAt = settings => {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     return { placed: scene.frame.fieldPlaced > 0, past: scene.frame.fieldSettle }
   }
 
@@ -850,7 +850,7 @@ export default function birth ({ law, waiting }, m) {
   // The stream's own state (E22, newborn_swirl.ts). The scene at `settings` with the stream's nodes laid
   function swirlScene (settings, particles = 100) {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     const { frame } = scene
     m.newborn_swirl.prepareSwirl(frame.step, frame.spawnRadius, frame.speedVariance)
     const model = fine => stepModel(m, frame.step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine })
@@ -1026,7 +1026,7 @@ export default function birth ({ law, waiting }, m) {
   // the slot's own step of a past) makes anew in orbit
   function orbitField (settings, particles) {
     const { scene, input } = sceneOf(m, { fieldOrbit: 1, ...settings, numParticles: particles, fieldEnabled: false })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     const { frame } = scene
     const records = new Float64Array(particles * RECORD)
     for (let i = 0, o = 0; i < particles; i++, o += RECORD) records.set([0, 0, frame.step.farZ, 1, 0, 0, 0, 1], o)
@@ -1106,10 +1106,10 @@ export default function birth ({ law, waiting }, m) {
     ]
     for (const [extra, kind] of scenes) {
       const bare = sceneOf(m, { ...flight, ...extra })
-      bare.scene.advance(0, 0, bare.input, false)
+      bare.scene.advance(0, bare.input, false)
       const own = bare.scene.frame.fieldSettle
       const { scene, input } = sceneOf(m, { ...flight, ...extra, fieldOrbit: 0.2 })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const step = scene.frame.step
       t.is(`the kind of matter in orbit's past with ${JSON.stringify(extra)}`, orbitKind(step), kind)
       const asked = kind === ORBIT_PLACED ? 0 : kind === ORBIT_CARRIED ? Math.ceil(orbitSpan() / SETTLE_SCALE) : Math.ceil(fallsOf(step, defaults.spawnRadius))
@@ -1161,10 +1161,10 @@ export default function birth ({ law, waiting }, m) {
     ]
     for (const [extra, kind] of scenes) {
       const bare = sceneOf(m, { ...flight, ...extra })
-      bare.scene.advance(0, 0, bare.input, false)
+      bare.scene.advance(0, bare.input, false)
       const own = bare.scene.frame.fieldSettle
       const { scene, input } = sceneOf(m, { ...flight, ...extra, gridRide: 0.3 })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const step = scene.frame.step
       t.is(`the kind of the sheet's past with ${JSON.stringify(extra)}`, sheetKind(step), kind)
       const asked = kind === ORBIT_PLACED ? 0 : kind === ORBIT_CARRIED ? Math.ceil(sheetSpan() / SETTLE_SCALE) : Math.ceil(fallsOf(step, defaults.spawnRadius))
@@ -1285,10 +1285,10 @@ export default function birth ({ law, waiting }, m) {
   // which the last of them was made anew, how many were not, and the span
   function firstGone (settings, stepping, particles, spans) {
     const born = sceneOf(m, { ...settings, numParticles: particles })
-    born.scene.advance(0, 0, born.input, false)
+    born.scene.advance(0, born.input, false)
     const frame = born.scene.frame
     const numbers = sceneOf(m, { ...settings, ...stepping, numParticles: particles, fieldEnabled: false })
-    numbers.scene.advance(0, 0, numbers.input, false)
+    numbers.scene.advance(0, numbers.input, false)
     const step = numbers.scene.frame.step
     const field = frame.field
     const records = new Float64Array(particles * RECORD)
@@ -1340,7 +1340,7 @@ export default function birth ({ law, waiting }, m) {
   law('With a second hole, where the step keeps the energy (Relativity 0, or the two holes\' metric at Pull Falloff 2 and Relativity 1, where a hole spins at Frame Drag 1 and Drag Falloff 0 too), the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere under both holes\' potential, and never more than the falls; where it does not, the falls', t => {
     for (const settings of [...PAIRS, ...METRIC_PAIRS, ...SPUN_PAIRS]) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const step = scene.frame.step
       const falls = fallsOf(step, scene.frame.spawnRadius)
       const across = pairCrossings(step, scene.frame.spawnRadius, scene.frame.speedVariance)
@@ -1354,7 +1354,7 @@ export default function birth ({ law, waiting }, m) {
       [SPUN_PAIRS[0], { frameDrag: 2 }], [SPUN_PAIRS[1], { frameDragFalloff: 1 }], [PAIRS[4], { blackHoleSpin: 0.5 }]]) {
       const settings = { ...base, ...extra }
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       t.near(`the steps of their past with ${JSON.stringify(extra)}, the falls`, scene.frame.fieldSettle, fallsOf(scene.frame.step, scene.frame.spawnRadius), 1)
     }
   })
@@ -1404,7 +1404,7 @@ export default function birth ({ law, waiting }, m) {
   function stillEnergy (pairSettings) {
     const settings = { ...pairSettings, numParticles: 1500 }
     const { scene, input } = sceneOf(m, settings)
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     const frame = scene.frame
     const step = frame.step
     const unit = step.holeDepth / step.focal
@@ -1447,7 +1447,7 @@ export default function birth ({ law, waiting }, m) {
   // bound is ten, a number no read inside r_s stays under
   law('Round a close pair at Pull Falloff 2 and Relativity 1 with Event Horizon 0, where no horizon takes, the step reads each hole\'s metric no nearer than LEAST_CAPTURE of its size: on the step\'s model a body let go at rest 4 r_s from either hole, through it and 0.3 and 1 r_s aside, keeps every number of its record finite and its own speed under 10 c over 120 frames', t => {
     const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[0], horizonScale: 0, numParticles: 100 })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     const { frame } = scene
     const step = frame.step
     const unit = step.holeDepth / step.focal
@@ -1478,7 +1478,7 @@ export default function birth ({ law, waiting }, m) {
     const moved = []
     for (const fine of [1, 4]) {
       const { scene, input } = sceneOf(m, settings)
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const frame = scene.frame
       const speed = new Float32Array(3)
       const records = new Float64Array(1500 * RECORD)
@@ -1493,7 +1493,7 @@ export default function birth ({ law, waiting }, m) {
       // The frames step the field as the page's longest do; the first of them hands no speed of the holes, which
       // the scene works out from where they stood the frame before, so what is held is read from the second on
       for (let f = 0; f <= 40; f++) {
-        scene.advance(SETTLE_SCALE, SETTLE_SCALE / 60, input)
+        scene.advance(SETTLE_SCALE / 60, input)
         const step = scene.frame.step
         stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine }).run(records, 1500, 1, step.frameScale, f, { born: i => { alive[i] = 0 } })
         if (f === 0) continue
@@ -1532,7 +1532,7 @@ export default function birth ({ law, waiting }, m) {
     for (const settings of PAIRS.slice(0, 2)) {
       const calls = []
       const { scene, input } = sceneOf(m, settings, { calls })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const step = scene.frame.step
       const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
       const holes = holesOf(step)
@@ -1591,7 +1591,7 @@ export default function birth ({ law, waiting }, m) {
     for (const settings of [{}, { baseSpeed: 0.148 }, { ...CORNER, gravityFalloff: 3 }]) {
       const calls = []
       const { scene, input } = sceneOf(m, settings, { calls })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const step = scene.frame.step
       const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
       const unit = step.holeDepth / step.focal
@@ -1638,7 +1638,7 @@ export default function birth ({ law, waiting }, m) {
     // Where the step does not keep a body's speed whole the newborn goes up with the flight's own
     const calls = []
     const { scene, input } = sceneOf(m, { gravityInertia: 0.5 }, { calls })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === PARTICLES * FIELD_FLOATS)[1][2]
     let off = 0
     for (let i = 0; i < PARTICLES; i++) {
@@ -1654,7 +1654,7 @@ export default function birth ({ law, waiting }, m) {
       const sink = stepSink()
       // A past long enough for its own program at both counts (PAST_PROGRAM_FROM particle-steps)
       const { scene, input } = sceneOf(m, { ...DRAGGED_FLIGHT, numParticles: particles }, { calls: sink })
-      scene.advance(0, 0, input, false)
+      scene.advance(0, input, false)
       const asked = scene.frame.fieldSettle
       const most = Math.floor(PAST_DRAW_MOST / particles)
       t.is(`the steps the card is handed at ${particles} particles, every one`, sink.steps.length, asked)
@@ -1666,7 +1666,7 @@ export default function birth ({ law, waiting }, m) {
     // Matter in orbit is a gas whose map is made from the records before every step (takeGas)
     const sink = stepSink()
     const { scene, input } = sceneOf(m, { ...CORNER, fieldOrbit: 0.2, fieldCollisions: 1 }, { calls: sink })
-    scene.advance(0, 0, input, false)
+    scene.advance(0, input, false)
     t.above('the steps of a past whose gas is mapped before every step', scene.frame.fieldSettle, 1)
     t.is('the draws it comes in, one a step', sink.draws.length, scene.frame.fieldSettle)
   })
@@ -1674,7 +1674,7 @@ export default function birth ({ law, waiting }, m) {
   law('Carried a slice a frame (scene.settle), the newborn\'s past is the steps one call takes, in their order, each slice that carries some leaving less of it, and no frame moves the field before its last', t => {
     const whole = stepSink()
     const one = sceneOf(m, CORNER, { calls: whole })
-    one.scene.advance(0, 0, one.input, false)
+    one.scene.advance(0, one.input, false)
     const sliced = stepSink()
     const { scene, input } = sceneOf(m, CORNER, { calls: sliced })
     let slices = 0
@@ -1697,7 +1697,7 @@ export default function birth ({ law, waiting }, m) {
     t.is('the particles and step numbers of each, those of one call in its order', sliced.steps.every((step, index) =>
       step.first === whole.steps[index].first && step.count === whole.steps[index].count && step.tick === whole.steps[index].tick), true)
     sliced.length = 0
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     t.is('the steps the first frame that moves draws: its own alone', sliced.steps.length, 1)
     t.is('its step number, none of the past\'s', whole.steps.some(step => step.tick === sliced.steps[0].tick), false)
     // A field that grows: its newborn alone, a slice a frame, the rest standing
@@ -1725,7 +1725,7 @@ export default function birth ({ law, waiting }, m) {
     }
       const wholeCalls = []
       const one = sceneOf(m, settings, { calls: wholeCalls })
-      one.scene.advance(0, 0, one.input, false)
+      one.scene.advance(0, one.input, false)
       if (dragged) t.above('the steps the damped fall carries the newborn through', one.scene.frame.fieldPlaced, 0)
       else {
         t.is('the sheet\'s matter placed at its age', one.scene.frame.fieldSheetPlaced, true)
@@ -1757,7 +1757,7 @@ export default function birth ({ law, waiting }, m) {
     const settings = { numParticles: particles }
     const wholeCalls = []
     const one = sceneOf(m, settings, { calls: wholeCalls })
-    one.scene.advance(0, 0, one.input, false)
+    one.scene.advance(0, one.input, false)
     const sendsIn = calls => calls.filter(([name, args]) => name === 'bufferSubData' && args[2] instanceof Float32Array && args[4] % FIELD_FLOATS === 0)
     const wholeSends = sendsIn(wholeCalls)
     t.is('the sends of a past carried whole', wholeSends.length, 1)
@@ -1816,7 +1816,7 @@ export default function birth ({ law, waiting }, m) {
     t.above('the past left after two slices', scene.past(input.settings), 0)
     const off = { ...input, settings: { ...input.settings, fieldEnabled: false } }
     t.is('the past the page waits for with the field off', scene.past(off.settings), 0)
-    scene.advance(1, 1 / 60, off)
+    scene.advance(1 / 60, off)
     sink.length = 0
     let slices = 0
     while (scene.settle(input) > 0 && slices++ < 100000);

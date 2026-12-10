@@ -510,7 +510,7 @@ function run (m, dump, dumped) {
       if (frame > 0 && name !== 'the defaults') {
         for (const key of CLOCKS) if (key in specs) settings[key] = Math.min(specs[key].max, settings[key] + specs[key].step * 3)
       }
-      scene.advance(1, 1 / 60, input)
+      scene.advance(1 / 60, input)
     }
     scene.dispose()
     const looked = [...unknown].sort()

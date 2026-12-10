@@ -23,7 +23,7 @@ export default function world ({ law }, m) {
   // The scene after two 60 Hz frames, and what it measures
   function frameAt (settings, width, height) {
     const { scene, input } = sceneOf(m, { ...STILL, ...settings }, { width, height })
-    for (let frame = 0; frame < 2; frame++) scene.advance(1, 1 / REFERENCE_FPS, input)
+    for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
     return { scene, input, frame: scene.frame, measured: scene.measure() }
   }
 
@@ -84,7 +84,7 @@ export default function world ({ law }, m) {
       for (const pace of [1, 0.2]) {
         const { scene, input, frame, measured } = frameAt({ gridHorizon: 1, blackHoleSpin: spin, blackHoleSize: size, gridHorizonPace: pace }, 1920, 1080)
         const before = frame.composite.horizonTurn
-        scene.advance(1, 1 / REFERENCE_FPS, input)
+        scene.advance(1 / REFERENCE_FPS, input)
         // The meridian's longitude falls as the horizon turns; a turn past half the circle is read the short way
         const turned = ((before - frame.composite.horizonTurn) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI
         const time = 2 * measured.world.light / measured.world.rs
@@ -120,6 +120,95 @@ export default function world ({ law }, m) {
       t.within(`${shape}: seconds the light front takes, against the photon's`, front, photon, 0.02)
       t.within(`${shape}: seconds the wave takes, against the photon's`, wave, photon, 0.02)
       t.within(`${shape}: seconds the photon takes, against 10 radii at the world's light`, photon, RADII * shadow / light, 0.02)
+    }
+  })
+
+  // A scene whose hole follows a cursor 300 pixels off, whose camera circles and leans into the turn, and
+  // whose pair of spinning holes closes by its waves and precesses fast enough to be seen within the second
+  const MOVING = {
+    threeD: true, cameraSpin: 24, cameraBank: 0.6, cameraBankLag: 0.4, blackHoleFollowing: true,
+    followFrequency: 6, followDamping: 0.3, companionSize: 0.5, companionDistance: 8, companionInspiral: 800, companionSpeed: 1,
+    blackHoleSpin: 0.9, spinTilt: 50, companionOwnSpin: 0.7, companionSpinTilt: 120, companionPrecession: 1
+  }
+
+  // The scene after one second in `frames` steps
+  function secondIn (frames) {
+    const { scene, input } = sceneOf(m, MOVING, { width: 1920, height: 1080 })
+    const fromX = scene.hole.x
+    const fromY = scene.hole.y
+    scene.pointer.x += 300
+    scene.pointer.y -= 120
+    for (let frame = 0; frame < frames; frame++) scene.advance(1 / frames, input)
+    const step = scene.frame.step
+    return {
+      x: scene.hole.x, y: scene.hole.y, moved: Math.hypot(scene.hole.x - fromX, scene.hole.y - fromY), world: [step.holeWorldX, step.holeWorldY, step.holeWorldZ],
+      second: [step.companionWorldX, step.companionWorldY, step.companionWorldZ], roll: step.cameraRoll,
+      yaw: step.cameraYaw, pair: scene.measure().pair, time: scene.time
+    }
+  }
+
+  law('One time: a second stepped as 60 frames and as 240 leaves the hole\'s place, the camera and the pair\'s phase the same within 1e-6 of their size', t => {
+    const slow = secondIn(REFERENCE_FPS)
+    const fast = secondIn(4 * REFERENCE_FPS)
+    t.near('the scene\'s seconds, 240 steps against 60', fast.time, slow.time, 1e-12)
+    // The hole has moved on its spring, the camera leans, the pair has turned and closed: what is held moves
+    t.above('pixels the hole moved toward the cursor in the second', slow.moved, 100)
+    t.above('the camera\'s lean into its turn, radians', Math.abs(slow.roll), 1e-3)
+    t.above('r_s the pair\'s gap closed in the second', (8 - slow.pair.gap) * SHADOW_RADII, 0.1)
+    t.near('the hole on the screen, x, of the view\'s width', fast.x / 1920, slow.x / 1920, 1e-6)
+    t.near('the hole on the screen, y, of the view\'s width', fast.y / 1920, slow.y / 1920, 1e-6)
+    const reach = Math.hypot(...slow.world)
+    for (let axis = 0; axis < 3; axis++) t.near(`the hole in the scene, ${'xyz'[axis]}, of its distance`, fast.world[axis] / reach, slow.world[axis] / reach, 1e-6)
+    // The second hole stands where the pair's phase and the precession of its plane put it
+    for (let axis = 0; axis < 3; axis++) t.near(`the second hole in the scene, ${'xyz'[axis]}, of the main one's distance`, fast.second[axis] / reach, slow.second[axis] / reach, 1e-6)
+    t.within('the camera\'s roll, radians', fast.roll, slow.roll, 1e-6)
+    t.within('the camera\'s turn round the hole, radians', fast.yaw, slow.yaw, 1e-6)
+    t.within('the pair\'s phase, radians', fast.pair.phase, slow.pair.phase, 1e-6)
+    t.within('the pair\'s gap, main radii', fast.pair.gap, slow.pair.gap, 1e-6)
+  })
+
+  law('The pair\'s phase over a step is the integral of Kepler\'s omega while Peters\' law closes the orbit, through Orbit Floor too', t => {
+    const { closedPhase } = m.companion
+    const kepler = 1.3
+    // The integral by the midpoint rule in a million steps, a^4 falling evenly and the orbit held at the floor
+    const summed = (span, closing, floor, dt) => {
+      const count = 1e6
+      const h = dt / count
+      let sum = 0
+      for (let i = 0; i < count; i++) {
+        const a = Math.max(Math.sqrt(Math.sqrt(Math.max(span ** 4 - closing * (i + 0.5) * h, 0))), floor)
+        sum += kepler / (a * Math.sqrt(a)) * h
+      }
+      return sum
+    }
+    for (const [what, span, closing, floor, dt] of [
+      ['far from the floor', 20, 1e4, 3, 1], ['reaching the floor within the step', 6, 2e3, 5, 1],
+      ['at the floor', 4, 2e3, 5, 1], ['closing by a hair', 20, 1e-6, 3, 1 / 60]
+    ]) {
+      t.within(`${what}: radians`, closedPhase(kepler, span, closing, floor, dt), summed(span, closing, floor, dt), 1e-9)
+    }
+  })
+
+  law('A closing pair\'s precession over a second, and the moment and phase of its merger, are the same in one step as in 10 000, through Orbit Floor too', t => {
+    const { createPair, stepPair, precessPair } = m.companion
+    const turnedIn = (steps, distance, inspiral) => {
+      const pair = createPair()
+      stepPair(pair, 0.5, distance, 1, 0, 40, 0, 0, 0.6, inspiral)
+      for (let step = 0; step < steps; step++) {
+        stepPair(pair, 0.5, distance, 1, 0, 40, 1 / steps, (step + 1) / steps, 0.6, inspiral)
+        precessPair(pair, 0.5, pair.gap, 1, 40, 1 / steps, 0.6, 1, 0, 0.6, 0.8, 0.9, 0, 0, 0, 0.35, 0.2)
+      }
+      return { turned: pair.precessed, gap: pair.gap, mergedAt: pair.mergedAt, mergedPhase: pair.mergedPhase }
+    }
+    for (const [what, distance, inspiral] of [['closing a tenth of its gap', 8, 330], ['closing to Orbit Floor within the second', 3, 30]]) {
+      const one = turnedIn(1, distance, inspiral)
+      const many = turnedIn(10000, distance, inspiral)
+      t.above(`${what}: main radii the gap closed`, distance - one.gap, 0.05 * distance)
+      t.within(`${what}: radians the plane turned`, one.turned, many.turned, 1e-9)
+      if (one.gap > 0) continue
+      t.below(`${what}: the second of the merger`, one.mergedAt, 1)
+      t.within(`${what}: the second of the merger, in one step against 10 000`, one.mergedAt, many.mergedAt, 1e-9)
+      t.within(`${what}: the pair's phase at the merger, radians`, one.mergedPhase, many.mergedPhase, 1e-9)
     }
   })
 }

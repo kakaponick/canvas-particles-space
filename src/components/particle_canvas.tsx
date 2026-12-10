@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useParticleStore } from '../store/particle_store'
-import { toFrameScale } from '../lib/particle_simulation'
+import { frameSeconds } from '../lib/particle_simulation'
 import { REFERENCE_FPS } from '../lib/units'
 import { getRenderingContext } from '../lib/particle_renderer'
 import { createScene, type Scene, type SceneInput } from '../lib/scene'
@@ -431,8 +431,7 @@ function ParticleCanvas () {
       reportFps(now)
 
       const motionMs = pacedFrameMs(framePacer, elapsedMs)
-      const frameScale = toFrameScale(motionMs)
-      const dt = frameScale / REFERENCE_FPS
+      const dt = frameSeconds(motionMs)
 
       sceneHooks.before?.()
       const from = readInput(dt)
@@ -445,7 +444,7 @@ function ParticleCanvas () {
         scene.useTitle(titleMade)
         titleMade = null
       }
-      scene.advance(frameScale, dt, from)
+      scene.advance(dt, from)
       sceneHooks.after?.(scene)
 
       // The scene is the viewer's once the opening says so: the hints show
@@ -730,7 +729,7 @@ function ParticleCanvas () {
     sceneHooks.past = pastHook
     // The agent API's steps at a fixed frame rate (scene_hooks.ts): the page paused, so its loop steps nothing
     // between, and the scene stepped here, the last step drawn
-    const stepHook = (count: number, frameScale: number, seed?: number) => {
+    const stepHook = (count: number, dt: number, seed?: number) => {
       if (!scene.ready()) return 0
       if (!useParticleStore.getState().isPaused) useParticleStore.setState({ isPaused: true })
       if (seed !== undefined) {
@@ -738,8 +737,7 @@ function ParticleCanvas () {
         scene.time = 0
         scene.restart(readInput())
       }
-      const dt = frameScale / REFERENCE_FPS
-      for (let step = 0; step < count; step++) scene.advance(frameScale, dt, readInput(dt), step === count - 1)
+      for (let step = 0; step < count; step++) scene.advance(dt, readInput(dt), step === count - 1)
       return count
     }
     sceneHooks.step = stepHook

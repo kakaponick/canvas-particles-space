@@ -142,7 +142,7 @@ export default function jets ({ law }, m) {
     for (const [spin, on] of [[0.9, 1], [0.2, 0]]) {
       const { scene, input } = sceneOf(m, { magnet: 2, blackHoleSpin: spin, orbitalSpinFollow: 1, orbitalSpinFollowCurve: 0 })
       scene.setJetField(field)
-      scene.advance(1, 1 / 60, input)
+      scene.advance(1 / 60, input)
       t.is(`the step told at spin ${spin}, the field on`, scene.frame.step.jet.on, on)
     }
   })

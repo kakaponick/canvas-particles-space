@@ -71,6 +71,6 @@ export function sceneOf (m, settings, { width = 1920, height = 1080, calls = nul
  */
 export function frameOf (m, settings, { frames = 2, width = 1920, height = 1080 } = {}) {
   const { scene, input } = sceneOf(m, settings, { width, height })
-  for (let frame = 0; frame < frames; frame++) scene.advance(1, 1 / 60, input)
+  for (let frame = 0; frame < frames; frame++) scene.advance(1 / 60, input)
   return scene.frame
 }

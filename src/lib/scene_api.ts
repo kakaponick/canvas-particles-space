@@ -240,7 +240,7 @@ export const sceneApi = {
     if (!(rate >= 10 && rate <= 1000)) fail('step: "rate" is frames a second, from 10 to 1000')
     const seed = options?.seed
     if (seed !== undefined && !Number.isInteger(seed)) fail('step: "seed" is a whole number')
-    return { steps: sceneHooks.step(count, REFERENCE_FPS / rate, seed), rate }
+    return { steps: sceneHooks.step(count, 1 / rate, seed), rate }
   },
   film: {
     guide: () => `${FILM_GUIDE}\n\n${SCRIPT_GUIDE}\n\n${REEL_GUIDE}`,

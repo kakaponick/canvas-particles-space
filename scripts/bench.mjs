@@ -435,13 +435,16 @@ async function advanceTimes (trees) {
   const [from, to] = frameWindow
   const settingsOf = text => text === undefined ? {} : JSON.parse(text)
   // A round: a scene of its own from the page's defaults with the scene's settings over them, stepped a 60 Hz
-  // frame at a time, the frames of the window timed one by one; its microseconds a frame are their mean
+  // frame at a time, the frames of the window timed one by one; its microseconds a frame are their mean. A
+  // tree before D3 (11.12.2026) takes the frame's 60 Hz frames and its seconds, advance(1, 1 / 60, input)
+  const stepOf = made => made.advance.length >= 3 ? input => made.advance(1, 1 / 60, input) : input => made.advance(1 / 60, input)
   const round = (m, settings) => {
     const { scene: made, input } = sceneOf(m, settings)
+    const step = stepOf(made)
     let spent = 0n
     for (let frame = 0; frame < to; frame++) {
       const began = process.hrtime.bigint()
-      made.advance(1, 1 / 60, input)
+      step(input)
       if (frame >= from) spent += process.hrtime.bigint() - began
     }
     return Number(spent) / 1000 / (to - from)
@@ -452,7 +455,8 @@ async function advanceTimes (trees) {
     // The JIT warmed on each tree's code before any run counts
     for (const m of bundles) {
       const { scene: made, input } = sceneOf(m, settings)
-      for (let frame = 0; frame < warmFrames; frame++) made.advance(1, 1 / 60, input)
+      const step = stepOf(made)
+      for (let frame = 0; frame < warmFrames; frame++) step(input)
     }
     const found = trees.map(() => [])
     for (let run = 0; run < advanceRuns; run++) {

@@ -3,26 +3,13 @@
 The light is one (`world.light`, laid once a frame by `advance`), and so is the camera the lens sees through;
 the scene still has more than one clock. These packages make `advance` work the rest out once and hand it on.
 
-### D3. One time, and motion that does not know the frame rate
-
-Sources: bodies 1.10, 1.11, 3.8.
-
-- **Now.** `advance(frameScale, dt)` is called everywhere with `dt = frameScale / 60`, so the code keeps two
-  units of time and divides by `REFERENCE_FPS` in passing. `stepSpring` (`black_hole_motion.ts`) is Euler in
-  steps of at most 1/120 s; `view.swing` is a filter by a share a frame; the holes' speeds (`holeVelX`..)
-  and `metresPace` are differences of two frames.
-- **Target.** `advance(dt)` in seconds, the 60 Hz frames worked out inside. The spring in closed form, as
-  `stepShape` has its own; a filter as `1 - exp(-dt / lag)`.
-- **Done when.** A law: one second stepped as 60 frames and as 240 leaves the hole's place, `view` and the
-  pair's phase equal within 1e-6 of their size.
-
 ### D4. The merger on a clock a film moves
 
 Sources: bodies 3.2.
 
-- **Now.** `stepPair` writes `pair.mergedAt = time` when the two become one, and `advance` rings the merged
-  hole by `scene.time - pair.mergedAt`, against CLAUDE.md's "what happens over time is a setting on a clock"
-  (the Blast Clock, the Ringdown Clock). The pair's phase, its gap under Inspiral and the stars' places are
+- **Now.** `stepPair` writes `pair.mergedAt`, the moment within the step the gap is spent, when the two become
+  one, and `advance` rings the merged hole by `scene.time - pair.mergedAt`, against CLAUDE.md's "what happens
+  over time is a setting on a clock" (the Blast Clock, the Ringdown Clock). The pair's phase, its gap under Inspiral and the stars' places are
   state no knob sets and nothing reads.
 - **Target.** The merged hole rings by a clock that is a setting, started by the merger and moved by a film
   like the Ringdown Clock. The pair's phase at the film's start is a knob. What stays state is in `carried`

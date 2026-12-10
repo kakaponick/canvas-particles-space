@@ -63,7 +63,7 @@ export function readDisc (gl, { frames = 60, settings = {} } = {}) {
   scene.placeHole(input)
   let traced = 0
   for (let i = 0; i < frames; i++) {
-    scene.advance(1, 1 / 60, input)
+    scene.advance(1 / 60, input)
     if (scene.frame.composite.discShare > 0) traced++
   }
   const composite = scene.frame.composite
