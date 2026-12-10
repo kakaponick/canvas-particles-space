@@ -106,8 +106,8 @@ export const SIDE_ROWS = {
   // The camera as the layer has it: its vanishing point and its focal length, device pixels at the camera's
   // zoom; Ray Image (0: matter is drawn at its straight projection)
   sideEye: ['vanish.x', 'vanish.y', 'focal', 'rayImage'],
-  // Front Curve; 1 while the main hole spins, its axis's turn on the picture; Image Reach, in a hole's radii
-  sideShape: ['curve', 'spins', 'spinTurn', 'imageReach']
+  // Front Curve; 1 while the main hole spins, its axis's turn on the picture
+  sideShape: ['curve', 'spins', 'spinTurn']
 } as const satisfies UniformRows
 
 // The line shaders take the side of each end of a piece: the composite pass lays the front layer over the
@@ -125,7 +125,7 @@ ${BEHIND_GLSL}
     if (u_side_on <= 0.0) return vec3(0.0);
     float behind = behindShare(away, at, u_sideMain, u_sideSecond, vec4(u_side_depth, u_side_reach, u_side_letGo, u_sideShape_curve), vec2(u_sideShape_spins, u_sideShape_spinTurn));
     if (u_sideEye_rayImage * imaged <= 0.0) return vec3(1.0 - behind, 0.0, 0.0);
-    vec3 moved = rayMove(at, away, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), vec3(u_sideEye_rayImage * imaged, u_sideShape_imageReach, u_side_letGo), vec2(u_sideShape_spins, u_sideShape_spinTurn));
+    vec3 moved = rayMove(at, away, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), u_sideEye_rayImage * imaged, vec2(u_sideShape_spins, u_sideShape_spinTurn));
     return vec3(1.0 - behind * (1.0 - moved.z), moved.xy);
   }
 

@@ -889,10 +889,7 @@ export const SIMULATION_SETTING_SPECS = {
     // moves the frame 17% as much as the default to 5 does
     lensingAbsorption: curved(spec('Light Absorption', 0, 10, 0.05, plain(2), 'Dark zone around the shadow; 0 = none', { real: 0, gate: ['lensingEnabled'] }), 4),
     lensingFormed: spoken(spec('Formed', 0, 1, 0.01, share(0), 'Share of its strength the lens has', { gate: ['lensingEnabled'] }), 'Lens Formed'),
-    threeDImage: spoken(spec('Ray Image', 0, 1, 0.01, share(0), 'Matter seen where a hole\'s rays show it', { real: 1, gate: ['lensingEnabled'] }), 'Lens Ray Image'),
-    // Ends: 0, none: no matter drawn at its image; 20, where the picture stops: 40 moves the frame 5% as much
-    // as the default to 20 does (a 1080p still)
-    threeDImageReach: curved(spoken(spec('Image Reach', 0, 20, 0.1, radii(1), 'How far from a hole, in its radii', { gate: ['threeDImage', 'lensingEnabled'] }), 'Lens Image Reach'), 2)
+    threeDImage: spoken(spec('Ray Image', 0, 1, 0.01, share(0), 'Matter seen where a hole\'s rays show it', { real: 1, gate: ['lensingEnabled'] }), 'Lens Ray Image')
   }),
   ...within('orbiting-stars', {
     // Ends: 0, none; 128, frame time: the main thread steps every star each frame (MAX_ORBITERS)

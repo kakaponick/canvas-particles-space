@@ -67,7 +67,7 @@ export default function rays ({ law }, m) {
   law('Ray Image\'s table, read as the card reads it, gives the second image\'s impact parameter to 0.05% within 60 r_s and 0.25% out to 10 000 r_s, over 20 000 points', t => {
     const read = tableRead(rayImageTable(), RAY_IMAGE_SIDE, 1)
     const random = createRandom(20001)
-    // Within 60 r_s, past Image Reach's farthest (20 radii, 52 r_s), and beyond, where straight behind the
+    // Within 60 r_s, and beyond, where straight behind the
     // hole the Einstein ring's second image turns within a column of the table (1.4 degrees at 6 000 r_s)
     const worst = [0, 0]
     const worstAt = ['', '']

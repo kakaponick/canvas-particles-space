@@ -35,10 +35,9 @@ Keys: `lensingEnabled` on; `lensingAbsorption`, its one knob (the dark zone roun
 
 ## Matter where the rays show it
 
-Needs matter within `threeDImageReach` of a hole, with 3D on or off. Keys: `threeDImage` (Ray Image, 1 the
-real thing), `threeDImageReach`, `threeDFrontLetGo`. What stands in front and the band behind: black-hole.md,
-"What stands in front of the holes".
+Takes matter at any distance from a hole, with 3D on or off. Key: `threeDImage` (Ray Image, 1 the real
+thing). What stands in front and the band behind, which decides for Ray Image's share below 1, the lattice, the
+sheet and what a Shape holds: black-hole.md, "What stands in front of the holes".
 
 - At 1 a disc's far side arches over the shadow as the traced disc's does (its camera is the 3D camera). At 0
   it is thrown out to the sky's Einstein ring, far too high; a track from 0 to 1 lifts it into place.
-- `threeDImageReach` 6 holds a disc and what falls into it.

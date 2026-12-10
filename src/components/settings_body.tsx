@@ -524,7 +524,6 @@ function SettingsBody () {
           <SettingSlider field="threeDImage" />
           <SettingsFine>
             <SettingSlider field="lensingFormed" />
-            <SettingSlider field="threeDImageReach" />
           </SettingsFine>
         </LensingSection>
 

@@ -645,14 +645,11 @@ export interface ParticleState extends FlowState {
   threeDFrontDepth: number
   // The power the thin lens's share across Front Depth is raised to (1: the thin lens's d / (D + d))
   threeDFrontCurve: number
-  // Ray Image: the share of the way to its primary image, where a hole's rays show it, that matter near a
-  // hole is drawn at in 3D (1: the real thing; 0: its straight projection), and how far from a hole, in the
-  // hole's radii, matter is drawn so
+  // Ray Image: the share of the way to its primary image, where a hole's rays show it, that matter at any
+  // distance from a hole is drawn at in 3D (1: the real thing; 0: its straight projection)
   threeDImage: number
-  threeDImageReach: number
   // How far the nearer of two holes takes what stands between them on the picture: Einstein rings, shadow
   // radii while there is no lens (the wider of the two), and the multiple of a reach by which it lets go
-  // (that one, and Image Reach)
   threeDFrontReach: number
   threeDFrontReachBare: number
   threeDFrontLetGo: number
@@ -1263,7 +1260,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   threeDFrontDepth: 2,
   threeDFrontCurve: 1,
   threeDImage: 1,
-  threeDImageReach: 6,
   threeDFrontReach: 2,
   threeDFrontReachBare: 1.5,
   threeDFrontLetGo: 2,

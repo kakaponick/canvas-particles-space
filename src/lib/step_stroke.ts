@@ -84,8 +84,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
   // within Front Depth behind that it stays in front while the share seen through the lens there is below
   // the particle's own (ownShare). The renderer draws what is in front into the layer the lens does not
   // bend: the light is written below 0 when the start is in front, and a stroke whose two ends are on two
-  // sides crosses to the other layer where the boundary passes between them. With Ray Image an end within
-  // Image Reach of a hole is drawn in front whatever its depth, where the hole's rays show it: its primary
+  // sides crosses to the other layer where the boundary passes between them. With Ray Image every end is
+  // drawn in front whatever its depth, where the holes' rays show it: its primary
   // image (rayMove in BEHIND_GLSL; ray_image.ts holds the law), and a particle's second image as a stroke
   // of its own (secondStroke, secondLight), each with the light its area holds. What a shape holds is laid
   // on the screen where the shape has it, and what lives on the sheet on a diagram's surface: the rays move
@@ -182,10 +182,9 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // share of it that is theirs, which is drawn in front
       bool imaged = s_rayImage > 0.0 && !did.sheetLaid && look.y < CLAIMED;
       vec3 eye = vec3(s_vanishX, s_vanishY, s_focal);
-      vec3 ray = vec3(s_rayImage, s_rayReach, s_frontLetGo);
-      // The share of each end's place that is the image's (rayNear), the end's where the particle stands now
+      // The share of each end's place that is the image's (rayNear), Ray Image's own for both
       vec2 near = vec2(0.0);
-      if (imaged) near = vec2(rayNear(start, away.x, mainHole, secondHole, eye, ray), rayNear(end, away.y, mainHole, secondHole, eye, ray));
+      if (imaged) near = vec2(rayNear(mainHole, secondHole, s_rayImage));
       // The hole whose second image the particle has, and the place a step farther out from its centre at
       // which the images' stretch is taken (imageGain)
       int which = imagedBy(end, away.y, mainHole, secondHole, eye);

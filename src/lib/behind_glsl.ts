@@ -13,12 +13,12 @@ import { SHADOW_RADII } from './units'
 // hole's outline for the main one, is the lens's whole, which the shadow covers.
 // Ray Image: matter near a hole is seen where the hole's rays show it, its primary image and its second, and
 // that is nowhere the lens's layer can draw it (the lens reads that layer as sky infinitely far behind). So
-// what stands within Image Reach of a hole, by the true distance, is drawn in front whole, each end of a
-// stroke moved along the line on the picture from the hole's centre through its straight projection to
-// where the hole's rays show it (ray_image.ts): the far side of a disc lifted over the shadow, what stands
-// beside the hole pushed half a Schwarzschild radius out, what stands in front left where it is; and a
-// particle's second image, on the far side of the centre. Past the reach the matter is let go smoothly to
-// the sides it has without it. The field's step and the line shaders read this one text
+// matter at any distance from a hole is drawn in front whole, each end of a stroke moved along the line on
+// the picture from the hole's centre through its straight projection to where the hole's rays show it
+// (ray_image.ts): the far side of a disc lifted over the shadow, what stands beside the hole pushed half a
+// Schwarzschild radius out, what stands in front left where it is, what stands far behind on the Einstein
+// ring; and a particle's second image, on the far side of the centre. The field's step and the line
+// shaders read this one text
 export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning main hole's shadow (kerr_shadow.ts): its radius all the way round, in round-shadow radii
   uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, and its second image's b, as a multiple of sqrt(b2w^2 + b_c^2) (ray_image.ts): rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
 
@@ -224,31 +224,18 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return dot(fromSecond.xyz, fromSecond.xyz) * fromMain.w * fromMain.w < dot(fromMain.xyz, fromMain.xyz) * fromSecond.w * fromSecond.w ? 1 : 0;
   }
 
-  // The share of an end seen at "at", "away" from the camera, that is Ray Image's, drawn in front whatever
-  // its depth. ray: Ray Image, Image Reach in a hole's radii, the multiple of that by which the image lets go
-  float rayNear (vec2 at, float away, vec4 main, vec4 second, vec3 eye, vec3 ray) {
-    float near = 0.0;
-    // The holes there are, a count the compiler is not told: it writes a loop of a count it knows out once a
-    // pass, and the table's reads with it (docs/frame_cost.md, "Kerr's law written out once")
-    int holes = second.z > 0.0 ? 2 : 1;
-    for (int i = 0; i < holes; i++) {
-      vec4 hole = i == 0 ? main : second;
-      if (hole.z <= 0.0) continue;
-      vec4 from = fromHole(at, away, hole, eye);
-      // Past where the image lets go, which nearly every end is, by the squares: no root is taken
-      float gone = ray.y * ray.z * from.w;
-      float apartSq = dot(from.xyz, from.xyz);
-      if (apartSq < gone * gone) near = max(near, 1.0 - smoothstep(ray.y, ray.y * ray.z, sqrt(apartSq) / from.w));
-    }
-    return near * ray.x;
+  // The share of an end that is Ray Image's, drawn in front whatever its depth: Ray Image's own ("image")
+  // wherever there is a hole, since every hole's rays show everything at any distance
+  float rayNear (vec4 main, vec4 second, float image) {
+    return main.z > 0.0 || second.z > 0.0 ? image : 0.0;
   }
 
   // Ray Image for an end seen at "at", "away" from the camera: the way the holes' rays move it to its primary
-  // image on the picture, and in z the share of it that is the image's (rayNear). An end within reach of
-  // either hole is moved by both, each in its own Schwarzschild radius: the table has no far edge. The
-  // field's step finds its moves in one loop of its own (stroke)
-  vec3 rayMove (vec2 at, float away, vec4 main, vec4 second, vec3 eye, vec3 ray, vec2 spin) {
-    float near = rayNear(at, away, main, second, eye, ray);
+  // image on the picture, and in z the share of it that is the image's (rayNear, of Ray Image's "image").
+  // Each hole moves it, each in its own Schwarzschild radius: the table has no far edge. The field's step
+  // finds its moves in one loop of its own (stroke)
+  vec3 rayMove (vec2 at, float away, vec4 main, vec4 second, vec3 eye, float image, vec2 spin) {
+    float near = rayNear(main, second, image);
     if (near <= 0.0) return vec3(0.0);
     vec2 moved = vec2(0.0);
     int holes = second.z > 0.0 ? 2 : 1;

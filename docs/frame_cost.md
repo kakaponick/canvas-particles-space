@@ -41,7 +41,9 @@ runs each against master `3dd4be20`): the defaults 66.5 and 74.2 (master 65.7 an
 build drew no frame in 180 s, so that scene was not timed.
 With the images solved from the camera's own leg (F3, two runs each against master `fe76e113`): the defaults at
 24 000 88.8 to 100.2 (68.6 to 71.3); 200 000 in flight 353.9 to 357.1 (231.8 to 233.9); the disc 363.0 to 364.0
-(240.7 to 241.3).
+(240.7 to 241.3). With every particle of the field imaged (F3, against master `079feb98`, two runs each): 93.7 to
+112.7 (91.6 to 105.3); 200 000 in flight 368.2 to 425.1 (370.0 to 388.6); the disc 373.5 to 412.0 (384.5 to 398.5):
+the imaged already lay in nearly every group of threads.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}'
@@ -230,7 +232,9 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
 **Now.** RTX, stepped by `--rate 60` and read back (F3 against master `fd7e4313`, 10.12.2026, two runs each), the
 defaults in 3D at 24 000 particles: the stamp 34.6 to 35.0 µs (master 16.8 to 20.6), the fade 42.5 to 44.8 (37.8 to
 41.8), a whole step by the page's clock 195 to 217 µs (184 to 241); at 200 000, the stamp 343 to 367 (187 to 190),
-the fade 41.5 to 41.9 (41.3 to 42.6), a whole step 684 to 736 (543 to 546). The integrated card the same way (`26d837e` and the change on it, 09.12.2026), at 24 000 and
+the fade 41.5 to 41.9 (41.3 to 42.6), a whole step 684 to 736 (543 to 546). With every particle imaged, by its clock
+(two runs each against master `079feb98`): 33.9 to 34.2 at 24 000 (29.3 to 29.4), 330.0 to 335.7 at 200 000 in
+flight (281.9 to 284.9), and the disc, all of it imaged before too, 382.5 to 383.1 (381.4 to 384.2). The integrated card the same way (`26d837e` and the change on it, 09.12.2026), at 24 000 and
 100 000 particles: the stamp 918 to 979 and 4 644 to 4 697 µs, the fade 107 to 121 and 164 to 181, a whole step
 2 284 to 2 510 and 8 598 to 9 277.
 
@@ -256,10 +260,10 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --rate 60 --read
   78% at a 240 Hz display. The trails stay half floats; a frame's light alone rounds within 1.3%.
 - Past these, the stamp's time is its quads' pixels: "Where a width's frame time ends it", below.
 - **The second images are a stamp of the whole field.** While Ray Image draws, a second instanced draw stamps every
-  particle's second image (`drawParticles`), most with no light, whose vertex shader drops the quad: it doubles the
-  stamp at 24 000 and 200 000 alike (above), the vertices' work, since the second images' pixels are few. A list of
-  the imaged alone would need a pass to make it (the step writes every record, and WebGL2 has no draw of a count
-  the card found), which costs more than the quads (**A pass of its own over the field**, above); the second
+  particle's second image (`drawParticles`), a quad each but where the rays tear it: it doubles the stamp, the
+  vertices' work, since the second images' pixels are few, and the field imaged whole added a sixth at 200 000.
+  A list of the imaged alone would need a pass to make it (the step writes every record, and WebGL2 has no draw of
+  a count the card found), which costs more than the quads (**A pass of its own over the field**, above); the second
   draw read from a buffer of the images alone, 16 bytes a particle and its colour, cost what it did.
 
 ## The ring's light

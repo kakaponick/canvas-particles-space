@@ -29,25 +29,6 @@ Sources: light 3.2, 2.16, 2.10; step 2.12.
 - **Done when.** A mirror: at the defaults every caller's brightness is g^4 at g = 0.5, 1 and 2; `grep` finds
   one place that turns a shift into a colour.
 
-### F3. Matter behind a hole at any distance
-
-Sources: light 2.3; `docs/scene/front.md`, "The image".
-
-- **Now.** Ray Image draws a particle within Image Reach (6 radii) at both its images, by the Schwarzschild
-  ray from the scene's own camera, each with the light its area holds; a spinning hole borrows that table.
-  Past the reach the layer behind the holes is read along the bent ray as sky infinitely far away, and the
-  band behind the holes (`behindShare`, `frontDepth`, `ownShare`) decides what goes there. The lines (the
-  orbits' traces, the flows) are moved to their primary image alone, with their light unchanged. A stroke
-  the rays tear is dropped by two numbers written in (`rayTorn`).
-- **Target.** Image Reach as far as the field: the table goes over into the thin lens by itself (its second
-  image within 0.25% out to 10 000 r_s). Matter is then never read as sky, and the band has nothing left to
-  decide for the field's particles; this removes code from `stroke` (`step_stroke.ts`). The lines draw their
-  second image and carry the light their area holds, as the particles do. The step's cost at 200 000 with
-  every particle imaged is measured first: within the reach a particle reads the table 28 times round one
-  hole (four a place, for its two images' two ends and their light).
-- **Done when.** A still of the default flight with Image Reach at the field's edge: matter far behind the
-  hole shows both images round the Einstein ring and nothing of it is read through the lens as sky.
-
 ### F4. Light takes time, where it is free
 
 Sources: light 2.9.
@@ -162,3 +143,22 @@ Sources: E17 (10.12.2026, `docs/scene/companion.md`, "The field of two holes"); 
   geodesic followed finely; the composite's time while a blast runs round a moving pair, against master, is in
   the commit.
 
+### F19. The lines' second image, and the light of both their images
+
+Sources: F3 (10.12.2026); `docs/scene/front.md`, "The image".
+
+- **Now.** The field's particles are drawn at both their images, each with the light its area holds (F3). The
+  lines (the orbits' traces, the flows) are moved to their primary image alone (`sideOf`, `rayMove` in
+  `line_shaders.ts`) and keep their light: a trace that passes behind the hole has no arc under the shadow,
+  and its arch over the shadow is no brighter than the line.
+- **Law.** Every image of a point carries the light its area holds, b / b0 times |db / db0| (`imageGain`); the
+  second image stands on the far side of the centre, where the camera sees the ray that goes the other way
+  round (`imageShift` of `BEHIND_GLSL`, "other").
+- **Target.** Each line program that Ray Image moves (the orbits, the flows) draws its second image in a draw
+  of its own, as the field's stamp does (`drawParticles`): its ends solved by `imageShift`, a piece the rays
+  tear dropped (`rayTorn`), and both images' light by `imageGain`. Its cost: a solve is the step's unit, 0.6
+  ns a particle at 200 000 for a particle's six (`docs/frame_cost.md`, "The camera's leg is the images'
+  arithmetic"); a line's vertex solves its ends at each of its four corners, some sixteen solves a piece for
+  both images and their light. The lines' passes are timed first: `docs/frame_cost.md` has no Now for them.
+- **Done when.** A still of a flow round the hole: its second image under the shadow and its arch over it
+  brighter, as the traced disc's map of the same flow shows them.

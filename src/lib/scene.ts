@@ -1920,14 +1920,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Front Curve bends the thin lens's share across Front Depth; a spinning hole's outline is what hides
     // the band behind it
     settings.frontPower = Math.max(state.threeDFrontCurve, 0.01)
-    // Ray Image: matter within Image Reach of a hole is drawn where the hole's rays show it. It is light bent
+    // Ray Image: matter at any distance from a hole is drawn where the hole's rays show it. It is light bent
     // by the hole, so it comes and goes with the lens, and grows in with it (Lens Formed)
     // A planet lighter than the hole moves the image by its share of the mass, which is the weak field's law
     // beside it, where a planet's matter is seen. The share is one number for both holes, so beside a second
     // hole, whose image is its own mass's, it stays whole
     const imageShare = companionRadius > 0 ? 1 : massShare
-    settings.rayImage = frontAway > 0 && lensOn && state.threeDImageReach > 0 ? Math.min(Math.max(state.threeDImage, 0), 1) * Math.min(Math.max(state.lensingFormed, 0), 1) * imageShare : 0
-    settings.rayReach = state.threeDImageReach
+    settings.rayImage = frontAway > 0 && lensOn ? Math.min(Math.max(state.threeDImage, 0), 1) * Math.min(Math.max(state.lensingFormed, 0), 1) * imageShare : 0
     settings.spinShape = frontAway > 0 && spin > 0 ? 1 : 0
     settings.spinTurn = spinAxis
     // The plane the ringing oval lies in: the pair's while there is one. A hole alone has no orbit, and its

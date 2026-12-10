@@ -97,8 +97,7 @@ Keys: `blackHoleX`, `blackHoleY`; `blackHoleFollowing`, `followFrequency`, `foll
 Needs something nearer the camera than a hole, with 3D on or off.
 
 Keys: `threeDFrontDepth`, `threeDFrontCurve`, `threeDFrontReach`, `threeDFrontReachBare`, `threeDFrontLetGo`,
-`threeDFrontWaves`; near a hole `threeDImage`, `threeDImageReach` (lensing.md, "Matter where the rays show
-it").
+`threeDFrontWaves`; near a hole `threeDImage` (lensing.md, "Matter where the rays show it").
 
 - What lies between the camera and a hole is drawn over the shadow, the lens and the ring, unbent; what lies
   far beyond is seen through the lens, as sky is. A circled camera sees the column pass in front of the hole

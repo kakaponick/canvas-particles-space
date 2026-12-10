@@ -1725,7 +1725,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // them is bound beside the layer of lines, Front Depth, the nearer hole's reach and how it lets go, and the
   // two shadows where the layers of lines hold them, at the camera's zoom, with Front Curve and a spinning
   // hole's outline, and for Ray Image (`image` of it: 0 for the lattice, a diagram the rays do not move)
-  // the camera as the layer has it and Image Reach (BEHIND_GLSL). `depth` turns the step's measure of a
+  // the camera as the layer has it (BEHIND_GLSL). `depth` turns the step's measure of a
   // hole's distance from the camera into the shader's own
   function sendSides (u: SideUniforms, front: number, step: StepSettings, depth: number, image = 1) {
     const scale = ratio * layerZoom
@@ -1737,7 +1737,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'vanish.y', y + (step.vanishY * ratio - y) * layerZoom,
       'focal', step.focal * scale,
       'rayImage', step.rayImage * image)
-    put4(gl, u.sideShape, 'curve', step.frontPower, 'spins', step.spinShape, 'spinTurn', step.spinTurn, 'imageReach', step.rayReach)
+    put3(gl, u.sideShape, 'curve', step.frontPower, 'spins', step.spinShape, 'spinTurn', step.spinTurn)
     if (step.holeSeen > 0) {
       put4(gl, u.sideMain,
         'centre.x', x + (step.holeX * ratio - x) * layerZoom,

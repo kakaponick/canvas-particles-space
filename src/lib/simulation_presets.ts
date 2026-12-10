@@ -22,7 +22,7 @@ export const SIMULATION_SETTING_KEYS = [
   'blackHoleFollowing', 'blackHoleX', 'blackHoleY', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'cameraCutZoom', 'cameraCutShift',
   'threeD', 'cameraYaw', 'cameraPitch', 'cameraSpin', 'cameraFloat', 'cameraBank', 'cameraFloatRate', 'cameraBankLag', 'cameraBankMax', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch',
   'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'threeDEndFade', 'threeDFrontDepth', 'threeDFrontCurve', 'threeDImage',
-  'threeDImageReach', 'threeDFrontReach', 'threeDFrontReachBare', 'threeDFrontLetGo', 'threeDFrontWaves', 'threeDNearest', 'cameraCutTurn',
+  'threeDFrontReach', 'threeDFrontReachBare', 'threeDFrontLetGo', 'threeDFrontWaves', 'threeDNearest', 'cameraCutTurn',
   'companionSize', 'companionDistance', 'companionInspiral', 'companionSpeed', 'companionWaves', 'companionTilt', 'companionNode', 'companionClosest', 'companionSpin', 'companionOval', 'companionHandover',
   'companionOwnSpin', 'companionSpinTilt', 'companionSpinAxis', 'companionPrecession', 'companionRingFeed', 'companionRingSides', 'companionLensCore',
   'companionLensDepth', 'companionHideDepth', 'loneTilt', 'loneNode',
