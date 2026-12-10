@@ -54,10 +54,9 @@ universe.
 
 A said look in where it is born, a grown one in what gravity makes of it: give it a few seconds.
 
-The default field forms no disc: a straight flight brings no angular momentum, so gravity takes it
-straight in, and Orbital Force (`orbitalStrength`) is the stand-in that gives it some. Matter in orbit is
-the gravity-only way: born on circular orbits, then moved by the holes' pull alone (both holes, a spin's
-turning space, `gravityRelativity`).
+Matter in orbit is the gravity-only way to a disc, which the default field never forms (why, and the other
+ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then moved by the holes' pull alone
+(both holes, a spin's turning space, `gravityRelativity`).
 
 | What | Keys |
 |---|---|
