@@ -195,26 +195,6 @@ of `scripts/laws/birth.mjs` under E23; `stepSpace` (`step_space.ts`), `kickOver`
 - **Done when.** E23's waiting law holds and is entered as a law, every law of the step and `node scripts/lab.mjs
   step` against the model still holding, and the step's microseconds in `docs/frame_cost.md`.
 
-### E24. The stars round a pair on the pair's own metric
-
-Sources: E6's change (`bodyPull` in `orbiters.ts`).
-
-- **Now.** Round two holes a star adds each hole's pull about itself (`bodyPull`), the step's law off nature's
-  knobs. Where both pull at Gravity 1, Pull Falloff 2 and Relativity 1 and neither spins, the field moves on the
-  pair's own metric (`pairPull`, `pairClosed`, `pairPace` in `step_pair.ts`; E17 moves its holes), which keeps a
-  body's energy round a still pair where the sum turns the angular momentum each term is taken with and keeps
-  none. The stars leave out what the two holes share at first post-Newtonian order, with no yes: it holds far
-  from a pair and parts from it where a star passes near both, a close pair (Distance under some 10 of its
-  sizes) most.
-- **Law.** A test body round two holes moves on the geodesic of their metric: round a still pair it keeps E^2 =
-  lapse^2 (1 + v h v / c^2), round a circular one E - Omega J.
-- **Target.** At those knobs a star's kick and pace are the pair's (`pairMotion` of `pair_metric.ts`, written
-  so the main thread allocates nothing), in the main hole's frame less its own motion, the second hole moving
-  through the frame as `stepOrbiters` moves it; the main thread's cost with 128 stars round a pair measured
-  (`bench.mjs advance`).
-- **Done when.** A law: a star round a still close pair keeps E^2 to the leapfrog's own order over 1 000 frames,
-  where the sum of the two pulls moves it by more, and its pace is `pairPace`.
-
 ### E25. A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says
 
 Sources: E7's change (`tear` in `orbiters.ts`, `tidal_debris.ts`).

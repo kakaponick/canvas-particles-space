@@ -43,9 +43,10 @@ texture, program or per-particle value joins it.
   preallocated typed array, and no closure is made a frame. A number allocates too: V8 boxes one written to a
   module-level `let`, and one handed to or returned by a function it does not fold into its caller. So scratch
   numbers live in a module's `Float64Array` (`sums`, `place` in `magnetosphere.ts`) and reach hot helpers and
-  come back through it; a hot loop's body is written inside its function, never at a module's top level (run
-  once, in the interpreter); `Math.hypot` of three numbers allocates their list; an index is never a negated
-  number (`-0` throws the function's compiled code away). The heap's counts miss this: count the young heap's
+  come back through it, even to a function small enough to be folded in, which V8 folds in one scene and not
+  another (the stars' `sphereMet` round two holes); a hot loop's body is written inside its function, never at
+  a module's top level (run once, in the interpreter); `Math.hypot` of three numbers allocates their list; an
+  index is never a negated number (`-0` throws the function's compiled code away). The heap's counts miss this: count the young heap's
   collections over the frames with a `PerformanceObserver` of `gc` entries
   (`scripts/magnetosphere/lay_bench.mjs`), and `node --trace-deopt` names a function compiled and thrown away.
 - **React never renders per frame.** The loop reads stores by `getState()` and writes one only when a value

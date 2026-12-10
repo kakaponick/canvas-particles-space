@@ -31,12 +31,26 @@ Checked (`pnpm test`, `scripts/laws/kerr_matter.mjs`): a circle in the equator g
 
 ## The second hole
 
-The second hole pulls by `bodyPull` about itself, its own spin and all (`StarSecond`), from where it stands as it moves through the frame: from where it stood at the frame before to where `advance` places it now, at the speed that takes it there in the stars' time, beside which its laws read the star's speed. A move that would outrun light (a cut, or a pair kept by a clock of its own) stands it where it is now. The pull it gives the main hole, whose frame the stars ride, is taken away, reckoned from no nearer than Orbit Floor. Its mass is what the main hole has not taken of it yet (`pair.merged`), in the main hole's grown mass (`pair.growth`), so the two weigh the pair less what its waves carried away, all the way into one (`leaveMass`).
+The second hole pulls by `bodyPull` about itself, its own spin and all (`StarSecond`), from where it stands as it moves through the frame: from where it stood at the frame before to where `advance` places it now, at the speed that takes it there in the stars' time, beside which its laws read the star's speed. A move that would outrun light (a cut, or a pair kept by a clock of its own) stands it where it is now. Its mass is what the main hole has not taken of it yet (`pair.merged`), in the main hole's grown mass (`pair.growth`), so the two weigh the pair less what its waves carried away, all the way into one (`leaveMass`).
 
+- The stars ride the main hole, whose own motion is taken away: the two turn about their centre of mass at the rate the line between them turned over the frame (`pairTurn`, pairTurned's), so the frame's acceleration is the second's share of the mass times rate² times that line across the turn's axis, whatever turns the pair (Kepler's rate, Pair Orbit Speed apart from the stars' Orbit Speed, a clock of its own), and none while the pair stands still.
 - It takes a star at its own surface of no return, Event Horizon of its own horizon (`noReturn`), which a planet in the main hole's stead does not move (`pnpm test`).
-- The two pulls are added, each hole's term about itself: where both pull at nature's knobs the field moves on the pair's own metric (`pairPull`), which the stars do not yet (E24 of docs/physics_plan.md).
+- Off nature's knobs, or with a spin, the two pulls are added, each hole's term about itself, which keeps no energy round two: the other's pull turns the angular momentum each term is taken with.
 
 Checked (`pnpm test`, `scripts/laws/stars.mjs`): a star round a second hole of a quarter of the main one's mass turns its orbit at Schwarzschild's rate for that mass, to the geodesic's next order within 0.01%.
+
+## Round a pair, the pair's own metric
+
+Where both holes pull at Gravity 1, Pull Falloff 2 and Relativity 1 and neither spins, a star moves on the geodesic of the pair's own metric, the one the field moves on there (`pairMotion` of `pair_metric.ts`, the twin of the step's `pairPull` and `pairPace`, which the mirror rows `pairPull` and `pairPace` hold to it): one law for the field and the stars.
+
+- In the main hole's frame (`layPair`): the holes about their centre of mass, each moving and accelerated at its share of a circle's motion at the frame's rate, as the field's `pairHoleAt` moves them, the second placed where the frame moves it; the star's velocity in the coordinates is its own plus the main hole's times dt / dτ, and its acceleration the geodesic's less the main hole's times (dt / dτ)² and its velocity times d²t / dτ².
+- Each hole is 2 G M / c² across by its pull (its mass in the stars' unit) and taken no nearer than its surface, or `LEAST_CAPTURE` of that size where Event Horizon takes nothing, inside which the metric's space has no meaning.
+- The kick that closes a substep is taken at the speed it leaves, found by one round from the speed the opening kick's acceleration would leave; the opening acceleration is the one the pace there was worked out with. Far Clock's pace is the metric's, 1 / (dt / dτ).
+- `pairMotion` allocates nothing: a pair is a row of numbers (`PAIR_ROW`), a body another, what a point of the field is lives in the module's arrays.
+
+Checked (`pnpm test`, `scripts/laws/stars.mjs`): a star round a still pair 10 r_s apart, passing 4.1 r_s from a hole, keeps E² over 1 000 frames to 1.1e-6, 4.00 times closer at substeps half as long, where the two pulls added move it 6 900 times as far, and its clock's pace is `pairPace` to 1e-5; round the pair on its circle, by the far camera's clock, a star in the main hole's frame lies within 2e-5 r_s of the geodesic followed directly about the centre over 1 000 frames (1.3e-5), where the two pulls added part from it by more than 1 r_s.
+
+Gated: the pair's metric behind both holes pulling at nature's knobs (`onPair`); a still pair's motion terms are zeros.
 
 ## Far Clock
 

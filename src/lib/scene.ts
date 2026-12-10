@@ -2148,7 +2148,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       starSecond.y = (companionSceneY - mainSceneY) * starUnit
       starSecond.z = (companionSceneZ - mainSceneZ) * starUnit
       starSecond.radius = pair.companion / pair.growth
-      starSecond.nearest = (1 + pair.companion) * state.companionClosest * starUnit
       starSecond.capture = secondTaken
       starSecond.spinX = settings.companionSpinRight
       starSecond.spinY = -settings.companionSpinUp

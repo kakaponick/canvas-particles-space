@@ -415,9 +415,10 @@ drew one target.
 
 ## The main thread's part, `advance`
 
-**Now.** `bench.mjs advance` on the laws' stand-in, Node 24 on the AMD Ryzen 7 5700X3D (E7, 10.12.2026, against
-master `3dd4be20`, medians of three runs, a busy machine), µs a frame: the defaults 82 (master 90); 128 orbiting
-stars 233 (244); 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
+**Now.** `bench.mjs advance` on the laws' stand-in, Node 24 on the AMD Ryzen 7 5700X3D (E24, 11.12.2026, against
+master `f292879d`, medians of three runs, a busy machine), µs a frame: the defaults 102 (master 117); 128 orbiting
+stars 323 (332); 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8), on the pair's own metric, 1 567
+(764 by the two pulls added). E7's (10.12.2026): 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
 1) 260 to 288; a struck hole's wave out 47 to 66.
 
 ```
@@ -448,6 +449,12 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   of a substep costs 1.2 rounds of it (`PACE_AGREED`). A star's state stays in the loop's own names and
   `bodyPull` is small enough for the loop to take into its code: handed through helpers in arrays the same
   arithmetic took five times longer, and with its numbers as arguments it boxed 80 KB a frame.
+- **The stars round a pair on its own metric** (E24, 11.12.2026): 1 567 µs a frame for 128 round a close pair
+  against 764 by the two pulls added. `pairMotion` allocates nothing and costs 340 ns a call (its allocating form
+  1 390); a substep takes two at Far Clock 1, the closing kick's and the pace's, which the next substep opens with:
+  the opening taken anew and the closing in two rounds took 1.7 and 1.3 times as long in a scratch scene. Beside a
+  second hole the stars had collected their young heap once in 12 frames, `sphereMet` not folded into the loop and
+  boxing its seven numbers; handed through an array it collects none, and the two pulls added ran 0.89 of their time.
 - The second hole's ring (`ringRatio`) is worked out again on each frame its distance moves: 16.6 µs.
 - **Light on the sheet round a spin** (F18, `sheet_light.ts`), run when its inputs change; the field is held while
   the flash's distance moves and solved the first frame it stands still, as the photons' trace is (`fieldTrace`).

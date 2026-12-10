@@ -512,7 +512,7 @@ export default function pair ({ law }, m) {
     }
     const out = new Float64Array(10)
     const metric = X => {
-      m.pair_metric.pairMetric(holesAt(X[0] / light), X[1], X[2], X[3], light, out)
+      m.pair_metric.pairMetric(m.pair_metric.pairRow(holesAt(X[0] / light), light), [X[1], X[2], X[3]], out)
       return [[out[0], out[1], out[2], out[3]], [out[1], out[4], out[5], out[6]], [out[2], out[5], out[7], out[8]], [out[3], out[6], out[8], out[9]]]
     }
     return { holesAt, metric }
@@ -584,7 +584,7 @@ export default function pair ({ law }, m) {
         const u0 = (along + Math.sqrt(along * along - g[0][0] * (light * light + stretched))) / -g[0][0]
         const U = [u0, ...u]
         const geodesic = [1, 2, 3].map(i => -FOUR.reduce((sum, a) => sum + FOUR.reduce((inner, b) => inner + G[i][a][b] * U[a] * U[b], 0), 0))
-        m.pair_metric.pairMotion(holesAt(time), x, y, z, u[0], u[1], u[2], light, out)
+        m.pair_metric.pairMotion(m.pair_metric.pairRow(holesAt(time), light), [x, y, z, u[0], u[1], u[2]], out)
         off = Math.max(off, Math.hypot(out[0] - geodesic[0], out[1] - geodesic[1], out[2] - geodesic[2]) / Math.hypot(...geodesic))
         clockOff = Math.max(clockOff, Math.abs(out[3] * u0 / light - 1))
       }
@@ -601,7 +601,7 @@ export default function pair ({ law }, m) {
     t.is('the second hole where it stands', placed.second.every((c, i) => c === second[i]), true)
     t.is('no speed, acceleration or rate of it', [...placed.speeds, ...placed.falls, ...placed.jerks].every(v => v.every(c => c === 0)), true)
     const out = new Float64Array(10)
-    m.pair_metric.pairMetric({ ...placed, sizes: [2, 1], floors: [2.1, 1.05] }, 20, 30, 1490, 20, out)
+    m.pair_metric.pairMetric(m.pair_metric.pairRow({ ...placed, sizes: [2, 1], floors: [2.1, 1.05] }, 20), [20, 30, 1490], out)
     t.is('the shift there', out[1] === 0 && out[2] === 0 && out[3] === 0, true)
   })
 }

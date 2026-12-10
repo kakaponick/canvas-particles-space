@@ -1348,16 +1348,16 @@ export default function birth ({ law, waiting }, m) {
   })
 
   law('Near either hole alone the two holes\' static metric is the step\'s own law there, Schwarzschild\'s geodesic by the body\'s own clock: -G M / r^2 (1 + 3 L^2 / (c^2 r^2)) along the radius, within a millionth', t => {
-    const { pairMotion } = m.pair_metric
+    const { pairMotion, pairRow } = m.pair_metric
     const light = 20
     const size = 2
     // The second hole a billion away and a billionth across
-    const holes = { first: [0, 0, 0], second: [1e9, 0, 0], sizes: [size, 1e-9], floors: [2.1, 1e-9] }
+    const holes = pairRow({ first: [0, 0, 0], second: [1e9, 0, 0], sizes: [size, 1e-9], floors: [2.1, 1e-9] }, light)
     const out = [0, 0, 0, 0]
     let off = 0
     for (const [x, y, z] of [[3, 0, 0], [0, 5, 1], [-7, 2, -4], [20, -30, 9]]) {
       for (const [vx, vy, vz] of [[0, 0, 0], [4, 1, 0], [0, 9, -3], [-25, 6, 11]]) {
-        pairMotion(holes, x, y, z, vx, vy, vz, light, out)
+        pairMotion(holes, [x, y, z, vx, vy, vz], out)
         const r = Math.hypot(x, y, z)
         const momentumSq = (y * vz - z * vy) ** 2 + (z * vx - x * vz) ** 2 + (x * vy - y * vx) ** 2
         const pull = light * light * size / 2 / (r * r) * (1 + 3 * momentumSq / (light * light * r * r)) / r
@@ -1388,7 +1388,8 @@ export default function birth ({ law, waiting }, m) {
         bornSpeed(step, frame.field, i, speed, 0)
         records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
       }
-      const energy = o => m.pair_metric.pairEnergySq(pair, records[o], records[o + 1], records[o + 2], records[o + 4], records[o + 5], records[o + 6], light)
+      const row = m.pair_metric.pairRow(pair, light)
+      const energy = o => m.pair_metric.pairEnergySq(row, [records[o], records[o + 1], records[o + 2], records[o + 4], records[o + 5], records[o + 6]])
       const first = Array.from({ length: 1500 }, (_, i) => energy(i * RECORD))
       const alive = new Uint8Array(1500).fill(1)
       const moved = new Float64Array(1500)
@@ -1437,13 +1438,13 @@ export default function birth ({ law, waiting }, m) {
         const V = [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
         const masses = [main.shadow, second.shadow]
         const placed = m.pair_metric.pairAt(H[0], H[1], V[0], V[1], masses, step.frameScale, 0)
-        const pair = { ...placed, sizes: [main, second].map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)), floors: [step.captureRadius * unit, step.companionCapture * unit] }
+        const pair = m.pair_metric.pairRow({ ...placed, sizes: [main, second].map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)), floors: [step.captureRadius * unit, step.companionCapture * unit] }, light)
         const centre = [0, 1, 2].map(c => (masses[0] * H[0][c] + masses[1] * H[1][c]) / (masses[0] + masses[1]))
         const turned = m.pair_metric.pairTurned(H[0], H[1], V[0], V[1], step.frameScale)
         const omega = [0, 1, 2].map(c => turned[c] * turned[3])
         for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
           if (!alive[i]) continue
-          m.pair_metric.pairMomenta(pair, records[o], records[o + 1], records[o + 2], records[o + 4], records[o + 5], records[o + 6], light, out)
+          m.pair_metric.pairMomenta(pair, [records[o], records[o + 1], records[o + 2], records[o + 4], records[o + 5], records[o + 6]], out)
           const r = [0, 1, 2].map(c => records[o + c] - centre[c])
           const turning = omega[0] * (r[1] * out[3] - r[2] * out[2]) + omega[1] * (r[2] * out[1] - r[0] * out[3]) + omega[2] * (r[0] * out[2] - r[1] * out[1])
           const held = [out[0] - turning / (light * light), out[0]]

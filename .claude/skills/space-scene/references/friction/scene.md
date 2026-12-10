@@ -64,10 +64,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### Main-thread arithmetic that allocates nothing in the source and still fills the heap (2026-12-09)
 - Wanted / got: a magnetar's loops laid each frame with no object made, yet its young heap was collected
   every few dozen frames and it ran three times slower than its arithmetic; the same in `settleSteps`,
-  `bornSpeed` and `foldWeights`.
+  `bornSpeed` and `foldWeights`; and the orbiting stars beside a second hole (E24, 2026-12-11): 128 of them
+  were collected once in 12 frames, `sphereMet`, "small, so the loop takes it into its own code", taken in
+  round one hole and not round two.
 - Cause: V8 boxes numbers (docs/render.md, "The per-frame path allocates nothing", says how to count it).
 - Missing: a check in `pnpm test` counting the young heap's collections over a scene's frames.
-- Where: `src/lib/magnetosphere.ts`, `settleSteps` and `bornSpeed` in `src/lib/particle_simulation.ts`.
+- Where: `src/lib/magnetosphere.ts`, `settleSteps` and `bornSpeed` in `src/lib/particle_simulation.ts`,
+  `sphereMet` in `src/lib/orbiters.ts`.
 
 ### A law of birth given to the card's rebirth alone (2026-12-08)
 - Wanted / got: E2's flight written into `rebirth` as a newborn's speed; `measure()` then read the whole

@@ -112,6 +112,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     first: holes[0].at, second: holes[holes.length - 1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)),
     floors: holes.map(h => h.capture), speeds: [[0, 0, 0], [0, 0, 0]], falls: [[0, 0, 0], [0, 0, 0]], jerks: [[0, 0, 0], [0, 0, 0]]
   }
+  // The row pairMotion reads, laid again whenever the pair moves
+  pair.row = m.pair_metric.pairRow(pair, light)
   const pairOut = new Float64Array(4)
   // A pair moves through the frame (pairTurn and pairAt of step_pair.ts): each round of a particle's step takes
   // the holes where they stand then, from the frame's start, and the exact pair's field their speeds there;
@@ -128,6 +130,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     into.speeds = placed.speeds
     into.falls = placed.falls
     into.jerks = placed.jerks
+    into.row = m.pair_metric.pairRow(into, light)
   }
   // Matter in orbit: whether particle i is (ownOrbit of step_chance.ts), the swirl's axis its band lies across,
   // and the distance past which it is made anew (Jet Length)
@@ -176,7 +179,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   function paceAt (x, y, z, vx, vy, vz, by, there = pair) {
     if (step.farClock <= 0) return 1
     if (exactPair && by[0] && by[1]) {
-      pairMotion(there, x, y, z, vx, vy, vz, light, pairOut)
+      pairMotion(there.row, [x, y, z, vx, vy, vz], pairOut)
       return 1 + (pairOut[3] - 1) * step.farClock
     }
     let pace = 1
@@ -562,7 +565,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           const gx = round === 0 ? kx : kx * shut[0] + (rx + px) * shut[2]
           const gy = round === 0 ? ky : ky * shut[0] + (ry + py) * shut[2]
           const gz = round === 0 ? kz : kz * shut[0] + flowZ * shut[1] + (rz + pz) * shut[2]
-          pairMotion(pair, x, y, z, gx, gy, gz, light, pairOut)
+          pairMotion(pair.row, [x, y, z, gx, gy, gz], pairOut)
           px = pairOut[0]
           py = pairOut[1]
           pz = pairOut[2]

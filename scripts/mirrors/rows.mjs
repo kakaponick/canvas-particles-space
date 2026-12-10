@@ -87,7 +87,7 @@ export function mirrorRows (m) {
   const pairOf = input => {
     const { x, y, z, vx, vy, vz, s1, s2, f1, f2, light } = input
     const out = [0, 0, 0, 0]
-    m.pair_metric.pairMotion({ ...pairHolesOf(input), sizes: [s1, s2], floors: [f1, f2] }, x, y, z, vx, vy, vz, light, out)
+    m.pair_metric.pairMotion(m.pair_metric.pairRow({ ...pairHolesOf(input), sizes: [s1, s2], floors: [f1, f2] }, light), [x, y, z, vx, vy, vz], out)
     return out
   }
   // The same pair in GLSL, for a row's run
@@ -1296,7 +1296,11 @@ export function mirrorRows (m) {
       law: 'where a straight move first comes within a sphere, as a share of the move (-1 never): the field\'s horizons on the card and the orbiting stars\' surfaces and tides on the main thread',
       sides: [
         glsl('step', 'horizonMet', { gives: ['horizonMet(vec3(fx, fy, fz), vec3(tx, ty, tz), vec3(0.0), reach)'] }),
-        ts('orbiters.ts', 'sphereMet', ({ fx, fy, fz, tx, ty, tz, reach }) => [m.orbiters.sphereMet(fx, fy, fz, tx, ty, tz, reach)])
+        ts('orbiters.ts', 'sphereMet', ({ fx, fy, fz, tx, ty, tz, reach }) => {
+          const move = [fx, fy, fz, tx, ty, tz, reach, 0]
+          m.orbiters.sphereMet(move)
+          return [move[7]]
+        })
       ],
       // A sphere of 5: moves straight in that end inside it, short and long, past its centre and through it
       // aslant, that graze it, miss it, start inside it and leave it
