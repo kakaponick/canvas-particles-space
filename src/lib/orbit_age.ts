@@ -14,9 +14,18 @@
 // stays (Pull Falloff 3 and up, where no circle is stable), a slot holds each orbit as long as it lasts, at an
 // age even over that span. Elsewhere the card carries it (orbitSpan): its births spread over the past's steps
 // (orbitWaits in step_birth.ts), for ORBIT_SPANS of its own longest time.
+//
+// Round a spin (E13e), at nature's knobs (kerrExact), the step moves it on Kerr's geodesic, whose radial and
+// polar motions separate in Mino's time by Carter's constant: its turning points are trace's on Carter's R, its
+// polar swing a closed form, and it is placed on its torus at an even far time (kerrPlaced) where every birth
+// of its class stays, and carried for its longest time otherwise (kerrOrbitTime), the turn of its plane about
+// the spin's axis among them; matter on the sheet the same in the equator of the spin's part along its normal
+// (Q = 0), by the one-dimensional integrals above with Kerr's R, turn and clock. Off nature's knobs the step
+// mixes Kerr's terms in by shares, which keep no such constant, and both keep the falls.
 import { edgePull, fieldLight, type ParticleField, type StepSettings } from './particle_simulation'
 import { COLOR_KEPT, SHEET_SHARE } from './step_record'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
+import { circleSpeed, kerrHeld, orbitMotion, orbitRate } from './kerr_orbit'
 
 // What matter in orbit's past is (orbitKind): none in the field, placed at its age on the main thread, carried
 // by the card for its own span, or the whole of the field's past
@@ -66,7 +75,7 @@ export const ownOrbit = (i: number, share: number) => drawn(Math.imul(i, 2246822
 
 // The numbers the class's kind and span were last worked out from, which a field grown at the same numbers
 // finds again without working them out (a count dragged up adds newborn frame after frame)
-const KEYS = 27
+const KEYS = 32
 const asked = new Float64Array(KEYS).fill(NaN)
 let kind = ORBIT_NONE
 let span = 0
@@ -79,13 +88,16 @@ let span = 0
 export function orbitKind (step: StepSettings, work = Infinity) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.orbitShare > 0) || !(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed) return ORBIT_NONE
-  // A spin, a second hole, the gas and the jets' field each move it by a law the step alone holds
+  // A second hole, the gas and the jets' field each move it by a law the step alone holds, and so does a spin
+  // off nature's knobs; at them Kerr's integrals place it (E13e)
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (spinning || step.companionRadius > 0 || step.jetField !== null || step.gasCollisions > 0 || step.gasPressure > 0) return ORBIT_WHOLE
+  if (step.companionRadius > 0 || step.jetField !== null || step.gasCollisions > 0 || step.gasPressure > 0) return ORBIT_WHOLE
+  if (spinning && !kerrExact(step)) return ORBIT_WHOLE
   const now = [step.holeDepth, step.focal, step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light,
     step.relativity, step.farClock, step.captureRadius, step.jetLength, step.orbitRadius, step.orbitSpread, step.orbitThick,
     step.orbitScatter, step.orbitSense, step.orbitShare, step.holeWorldX, step.holeWorldY, step.holeWorldZ, step.swirlX,
-    step.swirlY, step.swirlZ, step.farZ, step.viscosity, Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ), edgePull(step)]
+    step.swirlY, step.swirlZ, step.farZ, step.viscosity, Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ), edgePull(step),
+    step.spinRight, step.spinUp, step.spinToward, step.frameDrag, step.dragFalloff]
   let same = true
   for (let k = 0; k < KEYS; k++) {
     if (asked[k] !== now[k]) same = false
@@ -106,8 +118,8 @@ export function orbitKind (step: StepSettings, work = Infinity) {
 function * orbitJob (step: StepSettings): Generator<void, void, void> {
   const viscosity = step.viscosity
   prepareOrbits(step)
-  const placed = yield * orbitPlaced(step)
-  const longest = placed ? 0 : yield * orbitTime(viscosity)
+  const placed = ka > 0 ? yield * kerrOrbitPlaced(step) : yield * orbitPlaced(step)
+  const longest = placed ? 0 : ka > 0 ? yield * kerrOrbitTime(viscosity) : yield * orbitTime(viscosity)
   kind = placed ? ORBIT_PLACED : ORBIT_CARRIED
   span = placed ? 0 : ORBIT_SPANS * longest
 }
@@ -184,10 +196,10 @@ const MOMENTUM = 4
 
 // A class's law, kept while the other's is laid: n, A, light, rel, clockShare, rs, capture, jetReach, closed,
 // staying, longest
-const LAW = 11
+const LAW = 14
 const laws = [new Float64Array(LAW), new Float64Array(LAW)]
 function keep () {
-  laws[cls].set([n, A, light, rel, clockShare, rs, capture, jetReach, closed ? 1 : 0, staying, longest])
+  laws[cls].set([n, A, light, rel, clockShare, rs, capture, jetReach, closed ? 1 : 0, staying, longest, ka, kRs, kAxis])
 }
 function use (c: number) {
   if (c === cls) return
@@ -204,6 +216,63 @@ function use (c: number) {
   closed = law[8] === 1
   staying = law[9]
   longest = law[10]
+  ka = law[11]
+  kRs = law[12]
+  kAxis = law[13]
+}
+
+// Round a hole that spins (E13e), at nature's knobs (Pull Falloff 2, Relativity 1, Gravity 1, Frame Drag 1, Drag
+// Falloff 0), the step moves matter on Kerr's geodesic (step_kerr.ts, kerr_orbit.ts), and the sheet's in the
+// equator of the spin's part along its normal: Carter's R in the Schwarzschild radius r_s = kRs of the class's
+// unit, a = ka, half that spin (0: no spin, the law above), about the normal's way kAxis. There s, ds = (r^2 /
+// Sigma) dtau, is a body's own time in its equator, and (dr/ds)^2 = R(r) / r^4, R = P^2 - Delta (r^2 + K), P = E
+// (r^2 + a^2) - a L, Delta = r^2 - r + a^2; it turns about the axis at (a P / Delta - a E + L) / r^2; its clock
+// runs at r^2 Delta / (A E - a r L) of a far camera's, A = (r^2 + a^2)^2 - a^2 Delta (kerrClock), at Far Clock's
+// share. A birth's constants (kerrHeld) are kE, kL and kK, with Carter's R where it was born kR0 (0 but for the
+// rounding of E), and kSign the way it goes round the axis
+let ka = 0
+let kRs = 1
+let kAxis = 1
+let kE = 1
+let kL = 0
+let kK = 0
+let kR0 = 0
+let kSign = 1
+const kHeld = new Float64Array(4)
+function carter (g: number) {
+  const P = kE * (g * g + ka * ka) - ka * kL
+  return P * P - (g * g - g + ka * ka) * (g * g + kK)
+}
+// The constants of a birth r0 out in the class's plane, going round at v0 the way the class's births go. The
+// plane is round about the hole, so the way is born[]'s, whatever radius it was drawn at, or a scan's (stayShare)
+// before any: out along the plane's first direction, round the way Orbit Sense turns (sheetBorn)
+function kerrBirth (r0: number, v0: number) {
+  spent++
+  if (cls === 0) {
+    // In space, from the birth's own place and way round (bornFrom), about the spin's axis
+    const w = light > 0 ? v0 / light : 0
+    kerrHeld(born[0] / kRs, born[1] / kRs, born[2] / kRs, born[3] * w, born[4] * w, born[5] * w, kAxis3[0], kAxis3[1], kAxis3[2], 2 * ka, kHeld)
+    kE = kHeld[0]
+    kL = kHeld[1]
+    kK = kHeld[2]
+    kQ = kHeld[3]
+    kSign = 1
+    kR0 = carter(r0 / kRs)
+    return
+  }
+  const g = r0 / kRs
+  const reach = Math.hypot(born[0], born[1])
+  const ux = reach > 0 ? born[0] / reach : 1
+  const uy = reach > 0 ? born[1] / reach : 0
+  const wx = reach > 0 ? born[3] : 0
+  const wy = reach > 0 ? born[4] : -sense
+  const w = light > 0 ? v0 / light : 0
+  kerrHeld(ux * g, uy * g, 0, wx * w, wy * w, 0, 0, 0, kAxis, 2 * ka, kHeld)
+  kE = kHeld[0]
+  kL = kHeld[1]
+  kK = kHeld[2]
+  kSign = kL < 0 ? -1 : 1
+  kR0 = carter(g)
 }
 
 /** Lays the numbers of `step` its births in orbit are drawn and placed by. */
@@ -227,7 +296,16 @@ export function prepareOrbits (step: StepSettings) {
   thick = step.orbitThick
   scatter = step.orbitScatter
   sense = step.orbitSense
-  closed = n === 2 && rel === 0
+  // Round a spin at nature's knobs (orbitKind asks), Kerr's law about its axis as the step lays it in the scene
+  const size = Math.hypot(step.spinRight, step.spinUp, step.spinToward)
+  ka = size > 0 ? 0.5 * size : 0
+  kRs = rs
+  if (size > 0) {
+    kAxis3[0] = step.spinRight / size
+    kAxis3[1] = -step.spinUp / size
+    kAxis3[2] = -step.spinToward / size
+  }
+  closed = n === 2 && rel === 0 && ka === 0
   hole[0] = step.holeWorldX
   hole[1] = step.holeWorldY
   hole[2] = step.holeWorldZ
@@ -269,7 +347,376 @@ export function circularSpeed (dist: number, pull: number, light: number, relati
 }
 
 // The speed of the circle through r in the scene's pull
-const circleAt = (r: number) => circularSpeed(r, A * Math.pow(r, -n), light, rel)
+const circleAt = (r: number) => ka > 0 ? light * circleSpeed(r / kRs, 2 * ka * kPrograde) : circularSpeed(r, A * Math.pow(r, -n), light, rel)
+// Whether the class's births go round the way the spin turns (+1) or against it (-1)
+let kPrograde = 1
+
+// ---- Matter in orbit round a spin (E13e): Kerr's geodesic in space, at nature's knobs ----
+// Off the equator r keeps its law in the step's time s (ds = r^2 dlambda, Mino's lambda): (dr/ds)^2 = R / r^4,
+// so trace finds its turning points as on the sheet. u = cos theta, from the spin's axis kAxis3, swings
+// between -umax and umax by Carter's Theta, (du/dlambda)^2 = (1 - u^2) Q - u^2 (beta (1 - u^2) + L^2), beta =
+// a^2 (1 - E^2): with u = umax sin chi, chi runs on as dlambda = dchi / sqrt(C - B sin^2 chi), umax^2 = z, the
+// lesser root of beta z^2 - (Q + L^2 + beta) z + Q, C = Q + L^2 + beta - beta z and B = beta z. Round the axis
+// it turns at a P / Delta - a E + L / (1 - u^2) a lambda, and a far camera's clock runs dt / dlambda = Sigma /
+// mix(1, Sigma Delta / (A E - a r L), Far Clock), the step's (kerrClock, the s of its pieces). A birth's Q is kQ
+const kAxis3 = new Float64Array([0, 0, 1])
+let kQ = 0
+
+// The speed matter born in orbit at born[]'s place starts at round a spin, along its way round (orbitSpeed of
+// step_kerr.ts at nature's knobs): the speed whose constants hold Carter's R still at its birth, R'(r0) = 0, a
+// circle, or off the equator a spherical orbit, by the secant method from Kerr's circle for the spin as the
+// orbit's plane has it, to the doubles' precision (the step's four rounds, to a float's)
+function kerrSpeed () {
+  spent += 8
+  return kerrOrbitSpeed(born[0], born[1], born[2], born[3], born[4], born[5], kAxis3[0], kAxis3[1], kAxis3[2], 2 * ka, kRs, light)
+}
+
+const speedHeld = new Float64Array(4)
+/**
+ * The speed matter born in orbit at `x`..`z` from a hole spinning at `spin` about the unit axis `ax`..`az`,
+ * going round along the unit `rx`..`rz` across the radius, starts at, in the units of the place and of light
+ * `light`, the hole's Schwarzschild radius `rs` (orbitSpeed of step_kerr.ts at nature's knobs, its twin): the
+ * speed whose constants hold Carter's R still at the birth, R'(r) = 4 E r P - (2 r - 1)(r^2 + K) - 2 r Delta = 0,
+ * which is a circle, or off the equator a spherical orbit; by the secant method from Kerr's circle for the spin
+ * as the orbit's plane has it, to the doubles' precision.
+ */
+export function kerrOrbitSpeed (x: number, y: number, z: number, rx: number, ry: number, rz: number, ax: number, ay: number, az: number, spin: number, rs: number, light: number) {
+  const r0 = Math.hypot(x, y, z)
+  const g = r0 / rs
+  const a = 0.5 * spin
+  const slope = (v: number) => {
+    const w = v / light
+    kerrHeld(x / rs, y / rs, z / rs, rx * w, ry * w, rz * w, ax, ay, az, spin, speedHeld)
+    const E = speedHeld[0]
+    const P = E * (g * g + a * a) - a * speedHeld[1]
+    return 4 * E * g * P - (2 * g - 1) * (g * g + speedHeld[2]) - 2 * g * (g * g - g + a * a)
+  }
+  const tilt = ((y * rz - z * ry) * ax + (z * rx - x * rz) * ay + (x * ry - y * rx) * az) / r0
+  const guess = light * circleSpeed(g, spin * tilt)
+  let before = guess
+  let now = guess * 1.01
+  let missBefore = slope(before)
+  for (let round = 0; round < 40; round++) {
+    const miss = slope(now)
+    if (miss === missBefore) break
+    const next = Math.min(Math.max(now - miss * (now - before) / (miss - missBefore), 0.5 * guess), 2 * guess)
+    before = now
+    missBefore = miss
+    now = next
+    if (Math.abs(now - before) <= 1e-14 * now) break
+  }
+  return now
+}
+
+// A far camera's dt / dlambda at g out and u = cos theta, the birth's constants
+function farRate (g: number, u: number) {
+  const g2 = g * g
+  const a2 = ka * ka
+  const u2 = u * u
+  const sigma = g2 + a2 * u2
+  const delta = g2 - g + a2
+  const big = (g2 + a2) * (g2 + a2) - a2 * delta * (1 - u2)
+  return sigma / (1 + (sigma * delta / (big * kE - ka * g * kL) - 1) * clockShare)
+}
+
+// Mino's lambda from path's inner radius out to each node (tanh-sinh, as sweep), into times, the nodes' radii
+// into radii: half the radial period is times[CELLS]. Carter's R is held off 0 by a billionth of what the turn
+// asks, as sweep holds a turning point it stepped over
+function kerrRadial () {
+  const lo = path[LO]
+  const half = 0.5 * (path[HI] - lo)
+  const h = 2 * NODE_REACH / CELLS
+  let lam = 0
+  for (let k = 0; k < NODES; k++) {
+    const t = -NODE_REACH + k * h
+    const s = 0.5 * Math.PI * Math.sinh(t)
+    const x = Math.tanh(s)
+    const ch = Math.cosh(s)
+    const gap = 1 / (ch * ch * (1 + Math.abs(x)))
+    const rr = x < 0 ? lo + half * gap : path[HI] - half * gap
+    radii[k] = rr
+    const g = rr / kRs
+    spent++
+    const R = Math.max(carter(g) - kR0, 1e-9 * (kL * kL + kQ) * g * g, 1e-300)
+    times[k] = lam
+    lam += half * h * 0.5 * Math.PI * Math.cosh(t) / (ch * ch) / kRs / Math.sqrt(R)
+  }
+  times[CELLS] = lam
+}
+
+// The radius at Mino's lambda `lam` from the inner turning point (kerrRadial's table)
+function radiusAt (lam: number) {
+  let lo = 0
+  let hi = CELLS
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (times[mid] <= lam) lo = mid
+    else hi = mid
+  }
+  const span = times[hi] - times[lo]
+  const f = span > 0 ? Math.min(Math.max((lam - times[lo]) / span, 0), 1) : 0
+  const from = lo === 0 ? path[LO] : radii[lo]
+  const to = hi === CELLS ? path[HI] : radii[hi]
+  return from + (to - from) * f
+}
+
+// Its polar motion: umax^2 (zPolar), C and B, and Mino's lambda over chi from 0 to each of POLAR cells of a
+// whole turn (the midpoint's rule, which over a whole period of a smooth integrand is exact to the doubles)
+const POLAR = 64
+const polarLam = new Float64Array(POLAR + 1)
+let zPolar = 0
+let cPolar = 1
+let bPolar = 0
+function kerrPolar () {
+  const beta = ka * ka * (1 - kE * kE)
+  const s = kQ + kL * kL + beta
+  zPolar = kQ > 0 ? Math.min(2 * kQ / (s + Math.sqrt(Math.max(s * s - 4 * beta * kQ, 0))), 1) : 0
+  bPolar = beta * zPolar
+  cPolar = s - bPolar
+  const h = 2 * Math.PI / POLAR
+  let lam = 0
+  for (let j = 0; j < POLAR; j++) {
+    polarLam[j] = lam
+    const sin = Math.sin((j + 0.5) * h)
+    lam += h / Math.sqrt(Math.max(cPolar - bPolar * sin * sin, 1e-300))
+  }
+  polarLam[POLAR] = lam
+}
+// chi at Mino's lambda `lam` into the polar turn
+function chiAt (lam: number) {
+  let lo = 0
+  let hi = POLAR
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (polarLam[mid] <= lam) lo = mid
+    else hi = mid
+  }
+  const span = polarLam[hi] - polarLam[lo]
+  const f = span > 0 ? Math.min(Math.max((lam - polarLam[lo]) / span, 0), 1) : 0
+  return (lo + f) * 2 * Math.PI / POLAR
+}
+
+// Places slot `i` of matter in orbit round a spin at its age, into kerrState (its place from the hole and its
+// speed, the scene's units): a birth of the class, every one of which stays (kerrOrbitPlaced), on its torus at an
+// even far time: its radial and polar phases even in Mino's lambda and kept at dt / dlambda of their most, and
+// its turn about the spin's axis even, which the turn of its plane about that axis (Lense-Thirring's, and the
+// rest of Kerr's) evens over the ages
+const kerrState = new Float64Array(6)
+const motion = new Float64Array(3)
+function kerrPlaced (i: number, seed: number) {
+  word = (Math.imul(i + 1, 3266489917) ^ (Math.imul(seed | 0, 668265263) + 374761393 + cls)) >>> 0
+  let r0 = 0
+  for (let tries = 0; tries < TRIES; tries++) {
+    drawBirth()
+    r0 = Math.hypot(born[0], born[1], born[2])
+    trace(r0, born[6])
+    if (path[STAYS] === 1) break
+  }
+  kerrPolar()
+  const circle = path[LO] === path[HI]
+  if (!circle) kerrRadial()
+  const halfR = circle ? 0 : times[CELLS]
+  const umax = Math.sqrt(zPolar)
+  let most = 0
+  for (let k = 0; k <= CELLS; k += 8) {
+    const g = (circle ? r0 : k === CELLS ? path[HI] : radii[k]) / kRs
+    for (let q = 0; q <= 4; q++) most = Math.max(most, farRate(g, umax * q / 4))
+  }
+  most *= 1.05
+  let r = r0
+  let going = true
+  let chi = 0
+  for (let tries = 0; tries < TRIES; tries++) {
+    if (!circle) {
+      const lam = chance() * 2 * halfR
+      going = lam < halfR
+      r = radiusAt(going ? lam : 2 * halfR - lam)
+    }
+    chi = chiAt(chance() * polarLam[POLAR])
+    if (chance() * most <= farRate(r / kRs, umax * Math.sin(chi))) break
+  }
+  const u = umax * Math.sin(chi)
+  const phi = chance() * 2 * Math.PI
+  // The plane across the axis: e1 = normalize(axis x (x or y)), e2 = axis x e1
+  const ax = kAxis3[0]
+  const ay = kAxis3[1]
+  const az = kAxis3[2]
+  const px = Math.abs(ax) < 0.9 ? 1 : 0
+  const py = 1 - px
+  let e1x = -az * py
+  let e1y = az * px
+  let e1z = ax * py - ay * px
+  const e1l = Math.hypot(e1x, e1y, e1z)
+  e1x /= e1l
+  e1y /= e1l
+  e1z /= e1l
+  const e2x = ay * e1z - az * e1y
+  const e2y = az * e1x - ax * e1z
+  const e2z = ax * e1y - ay * e1x
+  const across = Math.sqrt(Math.max(1 - u * u, 0))
+  const c = Math.cos(phi) * across
+  const s = Math.sin(phi) * across
+  const x = (e1x * c + e2x * s + ax * u) * r
+  const y = (e1y * c + e2y * s + ay * u) * r
+  const z = (e1z * c + e2z * s + az * u) * r
+  kHeld[0] = kE
+  kHeld[1] = kL
+  kHeld[2] = kK
+  kHeld[3] = kQ
+  // Out along the radius on the way from the inner turning point; away from the axis while u falls
+  orbitMotion(x / kRs, y / kRs, z / kRs, ax, ay, az, 2 * ka, kHeld, going ? 1 : -1, Math.cos(chi) > 0 ? -1 : 1, motion)
+  kerrState[0] = x
+  kerrState[1] = y
+  kerrState[2] = z
+  kerrState[3] = motion[0] * light
+  kerrState[4] = motion[1] * light
+  kerrState[5] = motion[2] * light
+}
+
+// Whether matter in orbit round a spin can be placed (kerrPlaced): Viscosity 0, a hole that does not move, every
+// birth of its band on an orbit that stays (traced over its band's radii, lifts, scatter's ends and middle and
+// sixteen angles round it, and SAMPLES births drawn), and every orbit within the field: no farther from the hole
+// than the camera's plane or the far end, as its plane turns about the spin's axis
+function * kerrOrbitPlaced (step: StepSettings): Generator<void, boolean, void> {
+  if (step.viscosity !== 0) return false
+  if (step.holeVelX !== 0 || step.holeVelY !== 0 || step.holeVelZ !== 0) return false
+  let reach = 0
+  for (let k = 0; k <= 32; k++) {
+    for (const lift of [-1, 0, 1]) {
+      for (const us of scatter > 0 ? [0, 0.5, 1] : [0.5]) {
+        for (let q = 0; q < 16; q++) {
+          bornFrom(k / 32, q * Math.PI / 8, lift, us)
+          trace(Math.hypot(born[0], born[1], born[2]), born[6])
+          if (path[STAYS] !== 1) return false
+          reach = Math.max(reach, path[HI])
+          yield
+        }
+      }
+    }
+  }
+  word = 0x9e3779b9
+  for (let k = 0; k < SAMPLES; k++) {
+    drawBirth()
+    trace(Math.hypot(born[0], born[1], born[2]), born[6])
+    if (path[STAYS] !== 1) return false
+    reach = Math.max(reach, path[HI])
+    yield
+  }
+  if (!(hole[2] - reach > 0) || !(hole[2] + reach < step.farZ)) return false
+  staying = 1
+  keep()
+  return true
+}
+
+// The far times of the birth path holds that stays, 60 Hz frames, into periods: its radial turn, its polar turn
+// and the turn of its plane about the spin's axis, 2 pi / ||Omega_phi| - Omega_theta|, each from Mino's
+// frequencies and the far clock's mean over its torus (Gamma)
+const periods = new Float64Array(3)
+function kerrPeriods (r0: number) {
+  kerrPolar()
+  const circle = path[LO] === path[HI]
+  if (!circle) kerrRadial()
+  const halfR = circle ? 0 : times[CELLS]
+  const umax = Math.sqrt(zPolar)
+  // Gamma and the radial part of the turn about the axis, over the radial nodes by lambda and the polar cells
+  let gamma = 0
+  let weight = 0
+  let phiR = 0
+  for (let k = 0; k < (circle ? 1 : CELLS); k++) {
+    const g = (circle ? r0 : radii[k]) / kRs
+    const dl = circle ? 1 : times[k + 1] - times[k]
+    const P = kE * (g * g + ka * ka) - ka * kL
+    phiR += (ka * P / (g * g - g + ka * ka) - ka * kE) * dl
+    for (let j = 0; j < POLAR; j += 4) {
+      const w = dl * (polarLam[j + 1] - polarLam[j])
+      gamma += farRate(g, umax * Math.sin((j + 0.5) * 2 * Math.PI / POLAR)) * w
+      weight += w
+    }
+  }
+  gamma /= weight
+  phiR /= circle ? 1 : halfR
+  // The polar part, L / (1 - u^2) over the polar turn, chi taken through tan chi = tan psi / sqrt(1 - z), on
+  // which it is smooth however near the axis the orbit passes
+  let phiT = 0
+  const lamT = polarLam[POLAR]
+  if (kL !== 0 && zPolar < 1) {
+    const root = Math.sqrt(1 - zPolar)
+    let sum = 0
+    for (let j = 0; j < 32; j++) {
+      const chi = Math.atan(Math.tan((j + 0.5) * Math.PI / 64) / root)
+      const sin = Math.sin(chi)
+      sum += 1 / Math.sqrt(Math.max(cPolar - bPolar * sin * sin, 1e-300))
+    }
+    phiT = 4 * kL / root * sum * (Math.PI / 64) / lamT
+  }
+  const unit = kRs / Math.max(light, 1e-12)
+  const omegaPhi = (phiR + phiT) / gamma
+  const omegaTheta = 2 * Math.PI / (lamT * gamma)
+  periods[0] = circle ? 0 : 2 * halfR * gamma * unit
+  periods[1] = lamT * gamma * unit
+  periods[2] = 2 * Math.PI / Math.max(Math.abs(Math.abs(omegaPhi) - omegaTheta), 1e-300) * unit
+}
+
+/**
+ * The longest time of matter in orbit round a spin (kerrPeriods), 60 Hz frames: over SAMPLES births each one's
+ * radial and polar turn where it stays and the turn of its plane about the spin's axis where nothing winds it in
+ * first (Viscosity 0, or 1 / (2 pi Viscosity) turns), or how long it lasts where it does not; a circle that does
+ * not stay, ROUNDING e-folds of its going off; the turn of the circle going with the spin at the band's outer
+ * edge, and Viscosity's winding; and where some stay and some do not, the births a slot takes to come on one that
+ * stays, ln SAMPLES over the share that stays of the longest that does not.
+ */
+function * kerrOrbitTime (viscosity: number): Generator<void, number, void> {
+  const edge = Math.max(outer * radiusPx, lowest) * unit * Math.sqrt(1 + thick * thick)
+  const unitTime = kRs / Math.max(light, 1e-12)
+  const turn = 2 * Math.PI / orbitRate(edge / kRs, 2 * ka) * unitTime
+  const wound = viscosity > 0 ? turn / (2 * Math.PI * viscosity) : Infinity
+  let longest = Math.max(turn, Number.isFinite(wound) ? wound : 0)
+  let lasts = 0
+  let stays = 0
+  word = 0x7f4a7c15
+  for (let k = 0; k < SAMPLES; k++) {
+    drawBirth()
+    const r0 = Math.hypot(born[0], born[1], born[2])
+    trace(r0, born[6])
+    let own = 0
+    if (path[STAYS] === GONE) own = 0
+    else if (path[STAYS] === 1) {
+      stays++
+      kerrPeriods(r0)
+      own = Math.max(periods[0], periods[1], Math.min(periods[2], wound))
+    } else if (path[LO] === path[HI]) {
+      // R grows as kappa^2 (r - r0)^2 off a circle that does not stay, kappa^2 half R'' a lambda
+      const g = r0 / kRs
+      const h = 1e-3 * g
+      const curve = (carter(g + h) + carter(g - h) - 2 * carter(g)) / (h * h)
+      own = ROUNDING / Math.sqrt(Math.max(0.5 * curve, 1e-300)) * farRate(g, 0) * unitTime
+      lasts = Math.max(lasts, own)
+    } else {
+      // How long it lasts, its lambda to the end at the most of the far clock's rate along it
+      kerrPolar()
+      kerrRadial()
+      let most = 0
+      for (let q = 0; q <= CELLS; q += 8) most = Math.max(most, farRate(radii[q] / kRs, 0), farRate(radii[q] / kRs, Math.sqrt(zPolar)))
+      own = times[CELLS] * most * unitTime
+      lasts = Math.max(lasts, own)
+    }
+    if (own > longest) longest = own
+    yield
+  }
+  const share = stays / SAMPLES
+  if (viscosity === 0 && share > 0 && share < 1) longest = Math.max(longest, lasts * Math.log(SAMPLES) / share)
+  return longest
+}
+
+// How fast a birth's place turns about the hole along the way it goes round, radians a frame of its time s, at r
+// on its orbit with angular momentum L: L / r^2, and round a spin Kerr's (aP / Delta - aE + L) / r^2
+function turnRate (r: number, L: number) {
+  if (!(ka > 0)) return L / (r * r)
+  const g = r / kRs
+  const P = kE * (g * g + ka * ka) - ka * kL
+  const delta = g * g - g + ka * ka
+  return kSign * (light / kRs) * (ka * P / delta - ka * kE + kL) / (g * g)
+}
 
 // How many times the law has been asked for a speed (radialSq) since the module was loaded: the work of placing,
 // which a frame's slice of it is counted in (orbitSpent; send in field_feedback.ts)
@@ -280,12 +727,22 @@ export const orbitSpent = () => spent
 // Its speed squared from the radius at r, on the orbit that turns at r0 with angular momentum squared L2
 function radialSq (r: number, r0: number, L2: number) {
   spent++
+  if (ka > 0) {
+    const g = r / kRs
+    return light * light * (carter(g) - kR0) / (g * g * g * g)
+  }
   return 2 * (potential(r0) - potential(r)) + 2 * (termPotential(r0, L2) - termPotential(r, L2)) + L2 * (1 / (r0 * r0) - 1 / (r * r))
 }
 
 // Far Clock's pace at r for a speed from the radius squared ur2 and round it ut2, in light's (ownClock)
 function pace (r: number, ur2: number, ut2: number) {
   if (!(clockShare > 0)) return 1
+  if (ka > 0) {
+    const g = Math.max(r, capture) / kRs
+    const delta = g * g - g + ka * ka
+    const big = (g * g + ka * ka) * (g * g + ka * ka) - ka * ka * delta
+    return 1 + (g * g * delta / (big * kE - ka * g * kL) - 1) * clockShare
+  }
   const lapse = Math.max(1 - rs / Math.max(r, capture), 0)
   return 1 + (lapse / Math.sqrt(Math.max(lapse * (1 + ut2) + ur2, 1e-6)) - 1) * clockShare
 }
@@ -293,6 +750,11 @@ function pace (r: number, ur2: number, ut2: number) {
 // The circle's turn at r by the far camera's clock, 60 Hz frames
 function circleTime (r: number) {
   const v = circleAt(r)
+  if (ka > 0) {
+    // Round a spin, the circle's own constants (born[] says the way round, as the class's births go)
+    kerrBirth(r, v)
+    return 2 * Math.PI / Math.abs(turnRate(r, 0)) / pace(r, 0, 0)
+  }
   return 2 * Math.PI * r / v / pace(r, 0, light > 0 ? v * v / (light * light) : 0)
 }
 
@@ -340,7 +802,7 @@ function bornFrom (ua: number, angle: number, height: number, us: number) {
   born[3] = rx
   born[4] = ry
   born[5] = rz
-  born[6] = circleAt(Math.hypot(x, y, z)) * spread
+  born[6] = (ka > 0 ? kerrSpeed() : circleAt(Math.hypot(x, y, z))) * spread
 }
 
 // The orbit from a turning point at r0 moving round at v0 into `path`: the other end it reaches, the capture
@@ -354,13 +816,25 @@ function trace (r0: number, v0: number) {
     path[STAYS] = GONE
     return
   }
-  // Which way it first goes: out where the pull and the term pull less than the turn needs
-  const pulled = A * Math.pow(r0, -n) * (1 + (rel > 0 ? 3 * rel * L2 / (light * light * r0 * r0) : 0))
-  const slope = L2 / (r0 * r0 * r0) - pulled
-  const out = slope > 0 ? 1 : -1
+  let out = 1
+  let circle = false
+  if (ka > 0) {
+    // Round a spin: its constants, and Carter's R either side of its birth, which is a turning point of it
+    kerrBirth(r0, v0)
+    const up = radialSq(r0 * (1 + 1e-7), r0, L2)
+    const down = radialSq(r0 * (1 - 1e-7), r0, L2)
+    out = up > down ? 1 : -1
+    circle = Math.abs(up - down) <= 1e-3 * Math.abs(up + down)
+  } else {
+    // Which way it first goes: out where the pull and the term pull less than the turn needs
+    const pulled = A * Math.pow(r0, -n) * (1 + (rel > 0 ? 3 * rel * L2 / (light * light * r0 * r0) : 0))
+    const slope = L2 / (r0 * r0 * r0) - pulled
+    out = slope > 0 ? 1 : -1
+    circle = Math.abs(slope) <= 1e-12 * pulled
+  }
   path[OUT] = out
   // A circle: the turn's two radii are one, where it stays if its neighbours are turning points on either side
-  if (Math.abs(slope) <= 1e-12 * pulled) {
+  if (circle) {
     path[LO] = r0
     path[HI] = r0
     path[STAYS] = radialSq(r0 * (1 + 1e-4), r0, L2) < 0 && radialSq(r0 * (1 - 1e-4), r0, L2) < 0 ? 1 : 0
@@ -425,7 +899,7 @@ function sweep (r0: number) {
     times[k] = time
     angles[k] = angle
     time += own / clock
-    angle += L / (rr * rr) * own
+    angle += turnRate(rr, L) * own
   }
   // The whole, on the last node
   times[CELLS] = time
@@ -562,6 +1036,21 @@ export function sheetBottom (step: StepSettings) {
   return bottom * width
 }
 
+/** The part of the main hole's spin along the sheet's normal, which moves matter on the sheet (sheetSpin in step_sheet.ts). */
+export function sheetSpinOf (step: StepSettings) {
+  const normal = step.sheet.equator
+  return step.spinRight * normal[6] - step.spinUp * normal[7] - step.spinToward * normal[8]
+}
+
+/**
+ * Whether a spinning hole moves matter by Kerr's geodesic itself: at nature's knobs, Pull Falloff 2, Relativity 1,
+ * Gravity 1, Frame Drag 1 and Drag Falloff 0 (spunPull, kerrTurn in step_kerr.ts), with light to measure it by.
+ * Off them the step mixes Kerr's terms in by shares, which keep no Carter's constant, and no integral places it.
+ */
+export function kerrExact (step: StepSettings) {
+  return step.gravityFalloff === 2 && step.relativity === 1 && step.gravityStrength === 1 && step.frameDrag === 1 && step.dragFalloff === 0 && fieldLight(step) > 0
+}
+
 /** Lays the numbers of `step` its births on the sheet are drawn and placed by, in the hole's radii. */
 export function prepareSheet (step: StepSettings) {
   cls = 1
@@ -574,7 +1063,14 @@ export function prepareSheet (step: StepSettings) {
   rs = step.holeMass / SHADOW_RADII
   capture = sheetBottom(step)
   jetReach = SHEET_ESCAPE * Math.max(step.sheetReach, 3)
-  closed = n === 2 && rel === 0
+  // Round the spin's part along the sheet's normal, Kerr's law in its equator (sheetFall), whose births go round
+  // the way Orbital Force turns: about the normal's other way at Orbit Sense 1 (sheetBorn)
+  const spin = sheetSpinOf(step)
+  ka = 0.5 * Math.abs(spin)
+  kRs = rs
+  kAxis = spin < 0 ? -1 : 1
+  kPrograde = -step.orbitSense * kAxis > 0 ? 1 : -1
+  closed = n === 2 && rel === 0 && ka === 0
   sheetInner = Math.max(step.sheetLastOrbit / SHADOW_RADII, capture * 1.2)
   sheetOuter = Math.max(step.sheetReach, sheetInner * 1.5)
   sheetOrbit = step.sheetOrbit
@@ -629,11 +1125,13 @@ let sheetSpanWas = 0
  */
 export function sheetKind (step: StepSettings, work = Infinity) {
   if (!(step.ride > 0) || !(step.holeRadius > 0) || !(step.gravityStrength > 0)) return ORBIT_NONE
-  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (spinning || step.companionRadius > 0) return ORBIT_WHOLE
+  // A second hole's pull moves it too; round a spin's part along its normal, Kerr's law at nature's knobs alone
+  // has the integrals that place it (E13e)
+  const spin = sheetSpinOf(step)
+  if (step.companionRadius > 0 || (spin !== 0 && !kerrExact(step))) return ORBIT_WHOLE
   const now = [step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light, step.relativity, step.farClock,
     step.sheet.throat, step.sheet.star, step.sheetReach, step.sheetLastOrbit, step.sheetOrbit, step.orbitScatter, step.orbitSense,
-    step.ride, step.viscosity, edgePull(step), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    step.ride, step.viscosity, edgePull(step), spin, step.frameDrag, step.dragFalloff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   let same = true
   for (let k = 0; k < KEYS; k++) {
     if (sheetAsked[k] !== now[k]) same = false
@@ -835,6 +1333,19 @@ function chance () {
  */
 export function placeOrbit (field: ParticleField, i: number, seed: number, out: Float32Array, bits: Uint32Array, o: number) {
   use(0)
+  if (ka > 0) {
+    kerrPlaced(i, seed)
+    for (let k = 0; k < 3; k++) {
+      out[o + k] = hole[k] + kerrState[k]
+      out[o + 4 + k] = kerrState[3 + k]
+    }
+    out[o + 3] = 0
+    out[o + 7] = field.alpha[i]
+    out[o + 8] = field.pulsePhase[i]
+    out[o + 9] = 0
+    bits[o + 10] = (field.color[i] & 0xffffff) | COLOR_KEPT
+    return
+  }
   aged(i, seed)
   const r = at[0]
   const angle = at[1]

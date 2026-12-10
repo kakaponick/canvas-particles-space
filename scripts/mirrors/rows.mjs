@@ -942,8 +942,36 @@ export function mirrorRows (m) {
       inputs: each({ dist: [2, 40, 600, 5000], pull: [0.000001, 0.01, 0.5, 10], light: [33.75, 0], relativity: [0, 0.5, 1] }),
       // Speeds up to some 220 units a frame: a float's last digits of a square root
       tolerance: 0.00001
+    },
+    {
+      name: 'orbitSpeed',
+      law: 'the speed matter born in orbit round a spin starts at, which holds Carter\'s R still at its birth (R\' = 0: Kerr\'s circle in the equator, off it the spherical orbit), at nature\'s knobs (Relativity 1, Frame Drag\'s push 1): the step\'s secant on its pull\'s miss and the main thread\'s on R\', which places it at its age',
+      sides: [
+        glsl('step', 'orbitSpeed', {
+          gives: ['orbitSpeed(vec3(x, y, z), length(vec3(x, y, z)), normalize(vec3(rx, ry, rz)), 0.5 / dot(vec3(x, y, z), vec3(x, y, z)), 1.0, normalize(vec3(ax, ay, az)), spin, 1.0, 1.0)'],
+          uniforms: () => ({ u_step: relativityOne(m) })
+        }),
+        ts('orbit_age.ts', 'kerrOrbitSpeed', ({ x, y, z, rx, ry, rz, ax, ay, az, spin }) => {
+          const round = Math.hypot(rx, ry, rz)
+          const axis = Math.hypot(ax, ay, az)
+          return [m.orbit_age.kerrOrbitSpeed(x, y, z, rx / round, ry / round, rz / round, ax / axis, ay / axis, az / axis, spin, 1, 1)]
+        })
+      ],
+      // In Schwarzschild radii and light's speed (G M = 1/2): births 3 to 40 out in the equator and lifted off
+      // it, going round along it, against it and across it, round spins of 0.3, 0.9 and 0.998, the way round
+      // across the radius
+      inputs: each({ x: [3, 8, 40], y: [0], z: [0, 2], rx: [0], ry: [1, -1], rz: [0, 0.5], ax: [0, 0.5], ay: [0], az: [1], spin: [0.3, 0.9, 0.998] }).filter(({ z, rz }) => z === 0 || rz === 0),
+      // Speeds up to some 0.5 c, a float's four secant rounds from a guess within a few percent
+      tolerance: 0.0001
     }
   ]
+}
+
+// The step's numbers at Relativity 1, the rest 0, as u_step holds them (fillStepNumbers): what orbitSpeed reads
+function relativityOne (m) {
+  const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+  numbers[m.field_step.STEP_SLOTS.relativity] = 1
+  return numbers
 }
 
 /**

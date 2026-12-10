@@ -252,13 +252,24 @@ and `field_feedback.ts`, in this order.
   of what a birth is drawn from, and a class below `STAY_LEAST` 0.05 is carried); and the law's count of what
   goes out and in read a birth of the last step, with no radial speed, as going out. The page's wait on the RTX
   3070 is in docs/frame_cost.md, "Matter on the sheet is born at its age".
-- **E13e. A spinning hole: the fall from rest and the sheet's orbit.** Now: `fallCarries` refuses a spin, and
-  so do `orbitKind` and `sheetKind`. Law: Kerr's geodesic separates in r and θ by Carter's constant (Mino's
-  time), each an integral of its own, and the far time adds both; the fall from rest is its case of no angular
-  momentum about the axis, and the sheet's orbit in the equator its case Q = 0, a one-dimensional integral in r
-  as Schwarzschild's is. Target: Kerr's integrals and the step's model's spin built once: the fall placed as
-  E13 placed Schwarzschild's, its tables over the heights and the angles from the axis births start at, and the
-  sheet's matter placed at its age round a spin as E13d placed it round none, each held on the model.
+- **E13e. A spinning hole** (done 10.12.2026, docs/scene/orbit.md, "Matter in orbit is born at its age"). Kerr's
+  geodesic separates in r and θ by Carter's constant in Mino's time, and the step follows it itself at nature's
+  knobs (Pull Falloff 2, Relativity 1, Gravity 1, Frame Drag 1, Drag Falloff 0, `kerrExact`); off them it mixes
+  Kerr's terms in by shares, which keep no such constant. Built once in `orbit_age.ts`: in the step's time s the
+  radius keeps (dr/ds)^2 = R / r^4 off the equator too, the polar swing is a closed form in χ, and the far clock
+  is the step's. Matter in orbit round a spin is placed on its torus at an even far time where every birth of its
+  class stays (Viscosity 0), within 2.14 and 1.41 standard deviations of the model's long past in the spin's
+  equator and 80 degrees off it, and carried for its longest time elsewhere, the turn of its plane about the
+  spin's axis among it (1.44 at Viscosity 1); matter on the sheet in the equator of the spin's part along its
+  normal, the Q = 0 case, placed within 1.09 and 1.73 going with the spin and against it and carried within 0.97.
+  The step's model gained the spinning branches of `stepSpace` and `sheetFall` from the twins in
+  `kerr_orbit.ts`. The fall from rest round a spin keeps its falls, by the decision of 10.12.2026: Kerr's
+  integrals hold only at Pull Falloff 2, where the falls are short, the page's wait round Spin 0.9 at Base Speed 0
+  on the RTX 3070 0.23 s at 24 000 particles and 0.55 s at 200 000, and 0.23 s and 1.67 s at Black Hole Size 44
+  and Depth 0 (4 488 steps); off nature's knobs no integral places it. Two defects of its own were found on the
+  way: a scan of a class's births read a stale birth's place for its orbit's plane, which made the sheet's share
+  that stays wrong against the spin (16.6 standard deviations), and the span came out NaN before any birth
+  was drawn.
 - **E13f. Inertia below 1.** Now: Inertia below 1 keeps the falls. Law: the step draws the kept speed
   toward the flight's by Inertia a frame, so what a newborn was born with fades as Inertia^t and it moves
   at the speed the pull and the drag leave. Target: a bound from that fading and the crossings at the speed

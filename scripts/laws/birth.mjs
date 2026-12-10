@@ -510,13 +510,16 @@ export default function birth ({ law }, m) {
     return most
   }
 
-  law('Matter in orbit asks a past of its own, and the field\'s is the longer of its two classes\': none where it is placed at its age (Viscosity 0, one hole that neither spins nor moves, no gas or jets\' field, every orbit within the field), ORBIT_SPANS of its longest time where the card carries it, and the falls with a spin, a second hole, the gas or the jets\' field', t => {
+  law('Matter in orbit asks a past of its own, and the field\'s is the longer of its two classes\': none where it is placed at its age (Viscosity 0, one hole that does not move, no gas or jets\' field, every orbit within the field, a spin at nature\'s knobs alone), ORBIT_SPANS of its longest time where the card carries it, and the falls with a spin off nature\'s knobs, a second hole, the gas or the jets\' field', t => {
     const { ORBIT_PLACED, ORBIT_CARRIED, ORBIT_WHOLE, ORBIT_SPANS, orbitKind, orbitSpan } = m.orbit_age
     // At Pull Falloff 4 and Base Speed 0.148 the flight's crossings are a tenth of the falls
     const flight = { gravityFalloff: 4, baseSpeed: 0.148, jetLength: 10 }
     const scenes = [
       [{ fieldViscosity: 0 }, ORBIT_PLACED], [{ fieldViscosity: 0.01 }, ORBIT_CARRIED], [{ fieldViscosity: 0, fieldOrbitScatter: 0 }, ORBIT_CARRIED],
-      [{ blackHoleSpin: 0.5 }, ORBIT_WHOLE], [{ fieldCollisions: 1 }, ORBIT_WHOLE], [{ companionSize: 0.3 }, ORBIT_WHOLE]
+      [{ blackHoleSpin: 0.5 }, ORBIT_WHOLE], [{ fieldCollisions: 1 }, ORBIT_WHOLE], [{ companionSize: 0.3 }, ORBIT_WHOLE],
+      // Round a spin at nature's knobs Kerr's integrals place it or span it (E13e); off them, the falls
+      [{ gravityFalloff: 2, blackHoleSpin: 0.9, fieldViscosity: 0 }, ORBIT_PLACED], [{ gravityFalloff: 2, blackHoleSpin: 0.9 }, ORBIT_CARRIED],
+      [{ gravityFalloff: 2, blackHoleSpin: 0.9, gravityRelativity: 0.5 }, ORBIT_WHOLE]
     ]
     for (const [extra, kind] of scenes) {
       const bare = sceneOf(m, { ...flight, ...extra })
@@ -544,7 +547,11 @@ export default function birth ({ law }, m) {
       [{ fieldViscosity: 0 }, 3000],
       [{ fieldViscosity: 0, fieldOrbitSpread: 0, fieldOrbitThick: 0.5, fieldOrbitScatter: 0 }, 1900],
       [{ fieldViscosity: 0, fieldOrbitRadius: 1.3, fieldOrbitSpread: 1, fieldOrbitScatter: 0.1 }, 2300],
-      [{ fieldViscosity: 0, gravityFalloff: 4, jetLength: 4, fieldOrbitScatter: 0.1 }, 2600]
+      [{ fieldViscosity: 0, gravityFalloff: 4, jetLength: 4, fieldOrbitScatter: 0.1 }, 2600],
+      // Round Spin 0.9 (E13e): in the spin's equator, where the swirl follows the spin, and on orbits some 80 degrees
+      // off it, whose planes turn about the spin's axis, where it does not
+      [{ fieldViscosity: 0, blackHoleSpin: 0.9 }, 3000],
+      [{ fieldViscosity: 0, blackHoleSpin: 0.9, orbitalSpinFollow: 0 }, 3000]
     ]
     const out = new Float32Array(16)
     const bits = new Uint32Array(out.buffer)
@@ -561,12 +568,13 @@ export default function birth ({ law }, m) {
     }
   })
 
-  law('Matter on the sheet asks a past of its own as matter in orbit does: none where it is placed at its age (Viscosity 0, one hole that does not spin, the well\'s bottom at the photon sphere), its span where the card carries it, and the falls with a spin or a second hole', t => {
+  law('Matter on the sheet asks a past of its own as matter in orbit does: none where it is placed at its age (Viscosity 0, one hole, the well\'s bottom at the photon sphere, a spin at nature\'s knobs alone), its span where the card carries it, and the falls with a spin off nature\'s knobs or a second hole', t => {
     const { ORBIT_PLACED, ORBIT_CARRIED, ORBIT_WHOLE, sheetKind, sheetSpan } = m.orbit_age
     const flight = { gravityFalloff: 4, baseSpeed: 0.148, gridSheet: 1 }
     const scenes = [
       [{ fieldViscosity: 0 }, ORBIT_PLACED], [{ fieldViscosity: 0, gridRideOrbit: 0.5 }, ORBIT_PLACED], [{ fieldViscosity: 0.01 }, ORBIT_CARRIED],
-      [{ blackHoleSpin: 0.5 }, ORBIT_WHOLE], [{ companionSize: 0.3 }, ORBIT_WHOLE]
+      [{ blackHoleSpin: 0.5 }, ORBIT_WHOLE], [{ companionSize: 0.3 }, ORBIT_WHOLE],
+      [{ gravityFalloff: 2, blackHoleSpin: 0.9, fieldViscosity: 0 }, ORBIT_PLACED], [{ gravityFalloff: 2, blackHoleSpin: 0.9, frameDrag: 0.5 }, ORBIT_WHOLE]
     ]
     for (const [extra, kind] of scenes) {
       const bare = sceneOf(m, { ...flight, ...extra })
@@ -587,7 +595,10 @@ export default function birth ({ law }, m) {
     const scenes = [
       [{ fieldViscosity: 0 }, 1000, 3000],
       [{ fieldViscosity: 0, gridRideOrbit: 0.5 }, 1000, 3000],
-      [{ fieldViscosity: 0, gravityFalloff: 4, fieldOrbitScatter: 0.1 }, 2000, 6000]
+      [{ fieldViscosity: 0, gravityFalloff: 4, fieldOrbitScatter: 0.1 }, 2000, 6000],
+      // Round Spin 0.9 (E13e), going with it and, at Spin Tilt 180, against it
+      [{ fieldViscosity: 0, blackHoleSpin: 0.9 }, 1000, 3000],
+      [{ fieldViscosity: 0, blackHoleSpin: 0.9, spinTilt: 180 }, 1000, 3000]
     ]
     const out = new Float32Array(16)
     const bits = new Uint32Array(out.buffer)
@@ -608,7 +619,7 @@ export default function birth ({ law }, m) {
   law('Carried by the card with its births spread over the past, matter in orbit has settled within ORBIT_SPANS of its longest time: on the step\'s model at its own pieces it reads then as over four times that span, every count within 3.5 standard deviations of the two counts\' noise', t => {
     const { orbitKind, orbitSpan, ORBIT_CARRIED } = m.orbit_age
     const particles = 1000
-    const scenes = [{ fieldViscosity: 1 }, {}, { fieldOrbitSpread: 0, fieldOrbitThick: 0.5, fieldOrbitScatter: 0 }]
+    const scenes = [{ fieldViscosity: 1 }, {}, { fieldOrbitSpread: 0, fieldOrbitThick: 0.5, fieldOrbitScatter: 0 }, { fieldViscosity: 1, blackHoleSpin: 0.9 }]
     for (const settings of scenes) {
       const { step } = orbitField(settings, 1)
       t.is(`the kind of its past at ${JSON.stringify(settings)}`, orbitKind(step), ORBIT_CARRIED)
@@ -622,7 +633,7 @@ export default function birth ({ law }, m) {
   law('Carried by the card with its births spread over the past, matter on the sheet has settled within ORBIT_SPANS of its longest time: on the step\'s model it reads then as over four times that span, every count within 3.5 standard deviations of the two counts\' noise', t => {
     const { sheetKind, sheetSpan, ORBIT_CARRIED } = m.orbit_age
     const particles = 1000
-    for (const settings of [{ fieldViscosity: 1 }, { gridRideOrbit: 0.5 }]) {
+    for (const settings of [{ fieldViscosity: 1 }, { gridRideOrbit: 0.5 }, { fieldViscosity: 1, blackHoleSpin: 0.9 }]) {
       const sheet = { gridSheet: 1, gridRide: 1, fieldOrbit: 0, ...settings }
       const { step } = orbitField(sheet, 1)
       t.is(`the kind of its past at ${JSON.stringify(settings)}`, sheetKind(step), ORBIT_CARRIED)

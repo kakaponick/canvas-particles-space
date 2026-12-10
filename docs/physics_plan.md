@@ -255,6 +255,10 @@ its date, by whoever receives it.
   Viscosity 0 round one hole that neither spins nor moves, carried by the card over its own span elsewhere, the
   falls with a spin or a second hole. Kerr's integrals and the step's model's spin are built once, in E13e,
   which places the fall from rest and the sheet's equatorial orbit (its Q = 0 case) round a spin.
+- 10.12.2026, E13e, taken as recommended under the operator's standing word, nothing cut: Kerr's integrals once in
+  their general form, used at nature's knobs to place matter on the sheet and in orbit round a spin at Viscosity 0
+  and to spread their births over their own span elsewhere. The fall from rest round a spin keeps its falls:
+  Kerr's integrals hold only at Pull Falloff 2, where the falls take 0.23 to 1.67 s of the page's wait.
 
 ## Order
 
@@ -289,8 +293,7 @@ looked at again after the rebase.
 | E8 | The pair's chirp meets the ringing: the rest | | `companion.ts`, `scene.ts` |
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
-| E13e | A spinning hole's fall from rest and the sheet's orbit round it, placed | | `newborn_fall.ts`, `orbit_age.ts` |
-| E13f | Inertia below 1: a past of its own | E13e | `particle_simulation.ts` |
+| E13f | Inertia below 1: a past of its own | | `particle_simulation.ts` |
 | E13g | Expansion: a past of its own | E13f | `particle_simulation.ts` |
 | E13h | Orbital Force's past, by measurement | E13g | `particle_simulation.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |

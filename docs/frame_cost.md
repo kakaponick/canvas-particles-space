@@ -117,6 +117,13 @@ master's, where the sheet kept the falls, 0.12 to 0.23 s at 24 000 and 0.35 to 0
 | Viscosity 0.001 | 16 990 | 1.66 s | 8.79 s |
 | Viscosity 0, Sheet Orbit 0.5, placed, each orbit held for as long as it lasts | the flight's | 0.57 s | 2.59 s, 2.19 s of it the placing |
 
+**Round a spin** (E13e, RTX, Spin 0.9, Orbit Birth or a sheet share of 0.3, every program cold; master's, where a
+spin kept the falls, in brackets): matter in orbit at Viscosity 0, placed, 0.23 s (0.13) at 24 000 and 1.57 s (0.46)
+at 200 000, 1.03 s of it the placing in slices; carried at the defaults 0.26 s (0.13) and 1.05 s (0.49); the sheet
+placed 0.22 s (0.13) and 1.35 s (1.12), carried at the defaults 1.66 s (0.55) at 24 000. No task of 50 ms or more,
+the page drawing 121 to 138 frames a second over the long ones. Placing round a spin takes some 16 µs a newborn
+(Node), and a class's kind 19 to 62 ms of the law's work, both in slices.
+
 **Placed a slice a frame** (RTX, `measure.mjs --born`, which now names the page's longest task from the call): the
 placing on the main thread and the working out of its classes' kinds come in slices of about 8 ms, and no task
 of 50 ms or more is left, the page drawing 114 to 146 frames a second meanwhile. Before, at Sheet Orbit 0.5 its
