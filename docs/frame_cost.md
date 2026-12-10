@@ -21,7 +21,9 @@ otherwise.
 ## The field's step
 
 **Now.** RTX by its clock, µs a frame (10.12.2026): the defaults at 24 000 particles 32.8 to 45.5 on a quiet card
-(`e80a0e8`), 45.5 to 45.6 (E13g); Expansion 1 and −1, Hubble's drag on, 45.8 to 47.2 (44.9 to 46.4 before it), and
+(`e80a0e8`), 45.5 to 45.6 (E13g), 47.3 to 47.8 with Orbital Force's medium in the text (E21; 45.5 to 45.7 before,
+the same bytes, a step by the page's clock 1.000 of it); the Accretion Ring, 46.6 to 47.3 (44.2 to 45.0 before
+it), and at 200 000, 150.6 to 150.7 (139.1 to 141.9); Expansion 1 and −1, Hubble's drag on, 45.8 to 47.2 (44.9 to 46.4 before it), and
 Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2); Spin 0.9, 44.9 to 47.8 (`6d557a8`); a disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0), 114 to
 132 (`e80a0e8`); Companion Size 1, 45 to 82. A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the

@@ -50,15 +50,15 @@ export const PAIR_GLSL = `  // The acceleration of a body "at" moving at "veloci
   }
 
   // The pull a body "at" is given where a piece closes, beside the rest of what pushes it ("rest"): it asks
-  // the speed the closing kick leaves ("kept" carried by "closing", as stepSpace's kick carries it, the flight
-  // "flow" making up what Inertia lets go), so it is taken at that speed, found by one round from the speed
+  // the speed the closing kick leaves ("kept" carried by "closing", as stepSpace's kick carries it, kickOver:
+  // the flight "flow" making up what Inertia lets go), so it is taken at that speed, found by one round from the speed
   // before the kick. Taken at the speed before it, the step's energy E^2 moved as its pieces did, 4 times less
   // at pieces 4 times finer, a close pair's by up to 0.5 in 40 steps; one round more moves it as their square,
   // 13 times less, by 0.04 at the step's own pieces, as one hole's does (0.05)
-  vec3 pairClosed (vec3 at, vec3 kept, vec2 closing, vec3 flow, vec3 rest, vec3 first, vec3 second, vec4 sizes, float light) {
+  vec3 pairClosed (vec3 at, vec3 kept, vec3 closing, vec3 flow, vec3 rest, vec3 first, vec3 second, vec4 sizes, float light) {
     vec3 pull = vec3(0.0);
     for (int turn = 0; turn < 2; turn++) {
-      vec3 speed = turn == 0 ? kept : kept * closing.x + flow * (1.0 - closing.x) + (rest + pull) * closing.y;
+      vec3 speed = turn == 0 ? kept : kept * closing.x + flow * closing.y + (rest + pull) * closing.z;
       pull = pairPull(at, speed, first, second, sizes, light);
     }
     return pull;

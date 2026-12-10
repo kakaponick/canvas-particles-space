@@ -791,7 +791,7 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  waiting('E13h', 'Under Orbital Force the field the newborn\'s past leaves reads as one four times as old, on the step\'s model: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations, at Base Speed 0 and at Base Speed 1 (the falls and the crossings now, short of it: E13h\'s bound waits for E21, which rewrites the swirl it would be measured on)', t => {
+  waiting('E13h', 'Under Orbital Force the field the newborn\'s past leaves reads as one four times as old, on the step\'s model: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations, at Base Speed 0 and at Base Speed 1 (the falls and the crossings now, short of it, until E13h\'s bound)', t => {
     for (const settings of [{ orbitalStrength: 40, baseSpeed: 0 }, { orbitalStrength: 5, baseSpeed: 0 }, { orbitalStrength: 40, baseSpeed: 1 }, { orbitalStrength: 200, baseSpeed: 1 }]) {
       const { steps, most } = againstOlder(settings, 1500)
       t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)

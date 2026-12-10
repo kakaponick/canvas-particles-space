@@ -29,6 +29,8 @@ export interface ParticleState extends FlowState {
   scaleFlight: number
   gravityStrength: number
   orbitalStrength: number
+  // The speed Orbital Force's medium turns at, a share of the pull's circular speed where it stands
+  orbitalSwirlSpeed: number
   // 3D: how far the orbital force's axis turns from the line of flight to the spin's axis as it stands in
   // the scene, the more the faster the hole spins; 0 keeps the line of flight
   orbitalSpinFollow: number
@@ -870,6 +872,7 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   scaleFlight: 0,
   gravityStrength: 1,
   orbitalStrength: 0,
+  orbitalSwirlSpeed: 1,
   orbitalSpinFollow: 1,
   orbitalSpinFollowCurve: 1,
   gravityFalloff: 2,

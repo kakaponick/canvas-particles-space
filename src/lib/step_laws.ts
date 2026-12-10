@@ -226,6 +226,27 @@ ${PAIR_GLSL}
     return vec2(keep, (1.0 - keep) / (1.0 - s_inertia));
   }
 
+  // A kick of "span" frames under Inertia and Orbital Force's medium (E21): the stream the flight's matter
+  // falls in, moving with the flight and turning round the swirl's axis at w beside it, which draws a body
+  // toward its own speed at "rate" a 60 Hz frame, as gas drags a grain. By its own clock d v / d tau =
+  // a (flow - v) + b (F + rate (flow + w - v)), a = -ln Inertia the flight's draw and b = a / (1 - Inertia) the
+  // push's share (1 at Inertia 1). Exact for a pull and a medium held over the kick: v keeps exp(-g span),
+  // g = a + b rate, the flight makes up the rest, and it gains b (F + rate w) (1 - exp(-g span)) / g; so x is
+  // the share kept, y the flight's and z the push's, rate w with it. At rate 0 it is inertiaOver; at Inertia 0
+  // a step taken once, flow + (F + rate w) / (1 + rate). Since it draws toward the medium's
+  // speed, it does work on a body only while the body is slower: no energy without end
+  vec3 kickOver (float span, bool whole, float rate) {
+    vec2 plain = inertiaOver(span, whole);
+    if (rate <= 0.0) return vec3(plain.x, 1.0 - plain.x, plain.y);
+    if (!whole && s_inertia <= 0.0) return vec3(0.0, 1.0, 1.0 / (1.0 + rate));
+    float a = whole || s_inertia >= 1.0 ? 0.0 : -log(s_inertia);
+    float b = a > 0.0 ? a / (1.0 - s_inertia) : 1.0;
+    float g = a + b * rate;
+    float keep = exp(-g * span);
+    float gained = g * span < 0.001 ? span * (1.0 - 0.5 * g * span) : (1.0 - keep) / g;
+    return vec3(keep, 1.0 - keep, b * gained);
+  }
+
   // sinh(p - q) of two rapidities given by their sinh, p and q: sinh p cosh q - cosh p sinh q, worked out as
   // (p - q) (p + q) / sinh(p + q) where p and q have one sign, so two near ones give their small difference
   // and not that of two near large numbers
@@ -294,6 +315,18 @@ ${PAIR_GLSL}
   // carrying it on away from the middle, which a shrinking space no longer brings back once its own speed
   // grows as fast as space shrinks under it. It is then made anew anywhere in the field (rebirth): matter made
   // evenly everywhere in a space that grows evenly keeps the field as full at every place
+  // Whether the flight's matter at "at", keeping "kept", has left the field out of its side: farther from the main
+  // hole than any place of the column and going on away from it, where what a hole flung aside leaves for good.
+  // Nothing brings it back, and kept, it left the stream ever thinner: past the column, 2 064 particles of the
+  // default field at its birth and 3 242 two minutes on (docs/scene/birth.md, "What leaves the field is made
+  // anew"). The column's farthest place from the hole: aside of it by the birth disc and the hole's own offset,
+  // along it to the farther of its two ends
+  bool leftAside (vec3 at, vec3 hole, vec3 kept) {
+    vec3 fromHole = at - hole;
+    vec2 farthest = vec2(length(hole.xy) + s_spawnRadius, max(hole.z, s_farZ - hole.z));
+    return dot(fromHole, fromHole) > dot(farthest, farthest) && dot(fromHole, kept) > 0.0;
+  }
+
   bool expand (inout vec3 p, inout vec3 u, float flight) {
     p = expanded(p);
     float light = lightIn(s_holeDepth / s_focal);

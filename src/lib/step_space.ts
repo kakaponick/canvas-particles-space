@@ -136,7 +136,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     float left = s_frameScale;
     // Where the last move started, Expansion's carry in the first round, and the half kick that closes it
     vec3 moveFrom = was;
-    vec2 closing = vec2(1.0, 0.0);
+    float closeSpan = -1.0;
     // Per spinning hole while a piece is open: whether the hole opened it, the body's constants it opened with,
     // and the half of the piece's turn about the hole's axis its start gave; and the piece's length in s
     bool opened[2] = bool[2](false, false);
@@ -196,7 +196,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           at += moving * piece;
           // What it lets go of keeps the speed it had, with no half kick owed it, and no piece of a spinning
           // hole is open
-          closing = vec2(1.0, 0.0);
+          closeSpan = -1.0;
           opened[0] = false;
           opened[1] = false;
           lived += piece;
@@ -206,13 +206,16 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         tied = false;
       }
 
-      // What the holes do to it where it stands: the pull along the distance and the orbital force round the
-      // swirl's axis, the same at both kicks; a spinning hole's pull with the constants the piece opened with,
+      // What the holes do to it where it stands: the pull along the distance and Orbital Force's medium, moving
+      // with the flight and turning round the swirl's axis at s_swirlSpeed of the pull's circular rate, drawing a
+      // body toward it at Orbital Force / 50 of that rate (kickOver), the same at both kicks; a spinning hole's pull with the constants the piece opened with,
       // which closes it, and with it the push its turning space gives what moves through it, out for what goes
       // round with the turn and in for what goes against it; and round a spinning hole how fast s runs against
       // its own clock, Sigma / r^2 (sPace), which what is no pull of a spinning hole ("force") is counted in,
       // being per the particle's own time
       vec3 force = vec3(0.0);
+      float swirlRate = 0.0;
+      vec3 swirlAim = vec3(0.0);
       vec3 closeForce = vec3(0.0);
       float sPace = 1.0;
       float nearest = 1.0e18;
@@ -231,7 +234,11 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         // nature's knobs keeps it, and a spinning pair (docs/physics_plan/e_matter.md, E18)
         vec3 momentum = cross(from, kept);
         float pull = pullAt(away, shadows[k], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
-        force += cross(swirl, from) * (pull * orbitScale);
+        if (orbitScale != 0.0) {
+          float circling = pullAt(away, shadows[k], worldPerPixel) / away;
+          swirlRate += abs(orbitScale) * sqrt(circling);
+          swirlAim += cross(swirl, from) * (orbitScale * s_swirlSpeed * circling);
+        }
         if (spins[k] > 0.0) {
           float lean = 0.5 * spins[k] * (shadows[k] / SHADOW_RADII) * dot(from, axes[k]) / (away * away);
           sPace *= 1.0 + s_relativity * lean * lean;
@@ -239,7 +246,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           if (opened[k]) closeForce += spunPull(from, away, axes[k], spins[k], held[k], shadows[k] / SHADOW_RADII, push, pullAt(away, shadows[k], worldPerPixel) / away);
         } else if (!paired) force -= from * pull;
       }
-      if (paired) force += pairClosed(at, kept, closing, flow, force, hole, second, pairSizes, light);
+      swirlRate *= sPace;
+      swirlAim *= sPace;
+      vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
+      if (paired) force += pairClosed(at, kept, shut, flow, force + swirlAim, hole, second, pairSizes, light);
       bool byMain = by[0];
       bool bySecond = by[1];
       if (outside || (left <= 0.0 && !inertial)) break;
@@ -251,7 +261,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
 
       // The half kick that closes the piece before, with the pull where it ended; what it keeps of its speed
       // beside the flight's, the flight makes up (Inertia below 1)
-      kept = kept * closing.x + flow * (1.0 - closing.x) + (force * sPace + closeForce) * closing.y;
+      kept = kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z;
       if (left <= 0.0) break;
 
       // A spinning hole opens the next piece with the body's constants as the kick left it: its pull and the
@@ -290,8 +300,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       vec2 clock = vec2(1.0);
       int rounds = s_farClock > 0.0 || (s_relativity > 0.0 && (opened[0] || opened[1])) ? 2 : 0;
       for (int k = 0; k <= rounds; k++) {
-        vec2 kick = inertiaOver(0.5 * guess, orbiting);
-        vec3 moving = kept * kick.x + flow * (1.0 - kick.x) + (force * sPace + openForce) * kick.y;
+        vec3 kick = kickOver(0.5 * guess, orbiting, swirlRate);
+        vec3 moving = kept * kick.x + flow * kick.y + (force * sPace + openForce + swirlAim) * kick.z;
         vec3 there = at + moving * (0.5 * guess);
         clock = vec2(1.0);
         for (int h = 0; h < holes; h++) {
@@ -323,12 +333,12 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       spanS = guess;
       // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
       // by the flight and the push alone (Inertia 0)
-      vec2 kick = inertiaOver(0.5 * spanS, orbiting);
-      vec3 moving = kept * kick.x + flow * (1.0 - kick.x) + (force * sPace + openForce) * kick.y;
+      vec3 kick = kickOver(0.5 * spanS, orbiting, swirlRate);
+      vec3 moving = kept * kick.x + flow * kick.y + (force * sPace + openForce + swirlAim) * kick.z;
       moveFrom = at;
       at += moving * spanS;
       if (inertial) kept = moving;
-      closing = kick;
+      closeSpan = 0.5 * spanS;
       turning[0] = rates[0] * 0.5 * spanS;
       turning[1] = rates[1] * 0.5 * spanS;
       lived += span;
@@ -337,18 +347,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
-    // and out of its side: farther from the main hole than any place of the column and going on away from it,
-    // where the flight's matter a hole flung aside leaves the field for good. Nothing brings it back, and kept, it
-    // left the stream ever thinner: past the column, 2 064 particles of the default field at its birth and 3 242
-    // two minutes on (docs/scene.md, "What leaves the field is made anew"). Under Expansion its own law says what
-    // has left (expand)
-    if (hasHole && !orbiting && s_expansion == 0.0) {
-      vec3 fromHole = at - hole;
-      // The column's farthest place from the hole: aside of it by the birth disc and the hole's own offset, along it
-      // to the farther of its two ends
-      vec2 farthest = vec2(length(hole.xy) + s_spawnRadius, max(hole.z, s_farZ - hole.z));
-      if (dot(fromHole, fromHole) > dot(farthest, farthest) && dot(fromHole, kept) > 0.0) outside = true;
-    }
+    // and out of its side (leftAside); under Expansion its own law says what has left (expand)
+    if (hasHole && !orbiting && s_expansion == 0.0 && leftAside(at, hole, kept)) outside = true;
     if (outside && taken == 0) {
       did.reborn = 1;
       return;

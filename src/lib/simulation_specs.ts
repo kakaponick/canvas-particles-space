@@ -620,9 +620,12 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, the pull even at every distance; 12, where the picture stops: from 12 on a doubling moves the
     // frame under a quarter of what the default to 4 does (10 to 12: 14%, 16 to 32: 8%)
     gravityFalloff: curved(spec('Pull Falloff', 0, 12, 0.05, plain(2), 'Power the pull fades by; 2 = Newton', { real: 2, gate: ['gravityStrength'] }), 2),
-    // Ends: ±1 000, where the picture stops: past it the ring the push holds out runs into the reach's edge (at
-    // Gravity 4.5, Reach 8 and Inertia 0)
+    // Ends: ±1 000, where the picture stops: the stream's draw is then 20 times the circular orbit's rate, so
+    // matter turns with the stream within a twentieth of an orbit, as it does at any draw past it (E21)
     orbitalStrength: spec('Orbital Force', -1000, 1000, 5, plain(0), 'Swirl around the hole; sign sets direction', { real: 0 }),
+    // Ends: 0, a medium at rest, which only brakes; 1.4, where nature puts its range: just short of the escape
+    // speed, sqrt(2) of the circular, past which a medium would hold nothing bound
+    orbitalSwirlSpeed: spec('Swirl Speed', 0, 1.4, 0.01, times(2), 'Speed the swirl drags toward, × circular', { real: 1, gate: ['orbitalStrength'] }),
     orbitalSpinFollow: spec('Swirl Follows Spin', 0, 1, 0.01, share(0), 'Swirl turns about the spin\'s axis', { gate: ['blackHoleSpin|companionSize'] }),
     // Ends: 0, any spin turns the swirl; 16, where the picture stops: 32 moves the frame 7% as much as the
     // default to 4 does

@@ -49,14 +49,13 @@ Packages that edit one file take turns; the rest run side by side.
 | D4 | The merger on a clock a film moves | | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
-| E21 | Orbital Force gives no body an energy without end | | `step_space.ts`, `simulation_specs.ts` |
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |
 | E6 | The stars under the field's law | | `orbiters.ts`, `scene.ts` |
 | E7 | A star is torn where its size and mass say | | `orbiters.ts`, `field_step.ts` |
 | E8 | The pair's chirp meets the ringing: the rest | | `companion.ts`, `scene.ts` |
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |
-| E13h | Orbital Force's past, by measurement | E21 | `particle_simulation.ts` |
+| E13h | Orbital Force's past, by measurement | | `particle_simulation.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
 | E17 | A moving pair's own field at first post-Newtonian order | | `step_pair.ts`, `step_space.ts` |

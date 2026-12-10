@@ -11,8 +11,9 @@
 //
 // Motion
 //   step_laws.ts     pullAt, lightIn, wellPull, circularSpeed, ownClock, spaceTurn, kerrHeld, horizonMet (whether
-//                    a move crosses a horizon), inertiaOver, flightKick (the push a change of the flight gives);
-//                    expanded
+//                    a move crosses a horizon), inertiaOver, kickOver (Inertia and Orbital Force's medium over a
+//                    kick), flightKick (the push a change of the flight gives); expanded, expand, hubbleDrag,
+//                    leftAside (what left the field out of its side)
 //   step_kerr.ts     kerrPull, spunPull, kerrTurn, kerrClock, kerrLapse, kerrCircle, dragAt, orbitSpeed: Kerr's
 //                    law round a spinning hole, joined into step_laws.ts's text where it stands
 //   step_pair.ts     pairPull, pairPace: the static field of two holes that do not spin, joined into

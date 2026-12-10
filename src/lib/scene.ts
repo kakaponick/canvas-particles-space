@@ -1558,6 +1558,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.holeMass = stepMass(massShare)
     settings.farClock = state.gravityFarClock
     settings.orbitalStrength = state.orbitalStrength
+    settings.swirlSpeed = state.orbitalSwirlSpeed
     settings.gravityFalloff = state.gravityFalloff
     settings.dragFalloff = state.frameDragFalloff
     // In space the orbital force turns about the line of flight, toward the camera, and the more the hole

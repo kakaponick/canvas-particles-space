@@ -10,23 +10,25 @@ one: Orbital Force (`orbitalStrength`, the stand-in for the angular momentum inf
 (orbiting-stars.md).
 
 Keys: the pull `gravityStrength`, `gravityFalloff`, `gravityReach`, `gravityRelativity`; the swirl
-`orbitalStrength`, `orbitalSpinFollow`, `orbitalSpinFollowCurve`; the speed kept `gravityInertia`; the clock
+`orbitalStrength`, `orbitalSwirlSpeed`, `orbitalSpinFollow`, `orbitalSpinFollowCurve`; the speed kept `gravityInertia`; the clock
 `gravityFarClock`; the hole's depth in the field `blackHoleDepth`.
 
 - One law with 3D on or off: 3D off is the 3D camera at rest, looking down the line of flight.
 - The picture is the same at any frame size, so a 720p tracer shows the 1080p film's orbits. The size is the
   mass: an orbit n radii out takes as many times longer as the hole is larger.
-- The ring Orbital Force and Inertia close stands where gravityInertia's description puts it. At
-  `gravityStrength` 4.5 and `orbitalStrength` 90 the law gives 2.2, 3.2 and 4.3 radii at inertia 0.85, 0.92
-  and 0.95, and flat tracers peaked at 2.1, 3.1 and 4.4. It widens as the cube root of the pull and as
-  (1/(1-i))^(2/3), and stands closer, in radii, round a larger hole. Particles off the hole's depth circle a
-  little closer in, so the ring is a band reaching inward.
-- Measure a ring with `lensingEnabled` false: the default lens shows each about a radius farther out (3.1,
-  4.1, 5.4 above). Read it off the still's pixels, not by eye: the mean brightness of rings a quarter of a
-  radius wide round the hole's centre, good to half a radius at 720p.
-- Traps of the ring: inside the last stable orbit it spirals in (`gravityStrength` 1 and `orbitalStrength` 40
-  put it there up to inertia 0.93); inside `horizonScale` it is taken; beyond `gravityReach` it never forms; a
-  strong pull with high inertia drains the field into the horizon; `fieldViscosity` drains matter in orbit.
+- Orbital Force is the infalling stream's drag: it draws a particle toward the stream's speed, turning at
+  `orbitalSwirlSpeed` of the circular speed, so near the hole matter comes to turn with it and a disc gathers
+  out to where gravityInertia's description puts its edge. At `gravityStrength` 4.5, `orbitalStrength` 90 and
+  `gravityReach` 8 (the `Accretion Ring`), seen straight on with `lensingEnabled` false, the band reaches 3.1
+  to 3.2 radii at inertia 0.85 to 0.95, where the law's edge moves from 2.0 to 4.1: the band's edge there is
+  not Inertia's (10.12.2026, the mean brightness of rings of the still falling to half of the band's).
+- Measure a band with `lensingEnabled` false: the default lens shows it about a radius farther out. Read it
+  off the still's pixels, not by eye: the mean brightness of rings a quarter of a radius wide round the
+  hole's centre, good to half a radius at 720p.
+- Traps of the disc: inside the last stable orbit it spirals in; inside `horizonScale` it is taken; beyond
+  `gravityReach` it never forms; a strong pull with high inertia drains the field into the horizon;
+  `fieldViscosity` drains matter in orbit; `orbitalSwirlSpeed` below 1 lets what turns with the stream
+  spiral in.
 - `gravityFalloff` below 2 shows the reach as an edge where a still strong pull stops (a long exposure draws
   wide, open knots); above 2 digs a tight funnel that feeds the ring hard.
 

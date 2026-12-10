@@ -353,6 +353,7 @@ function SettingsBody () {
             </SettingsGroup>
             <SettingsGroup label="Gravity">
               <SettingSlider field="gravityFalloff" />
+              <SettingSlider field="orbitalSwirlSpeed" />
               <SettingSlider field="gravityRelativity" />
               <SettingSlider field="gravityFarClock" />
             </SettingsGroup>

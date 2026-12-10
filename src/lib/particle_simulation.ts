@@ -201,10 +201,12 @@ export interface StepSettings {
   // drawn this wide
   lineWidth: number
   minLineWidth: number
-  // Gravity: the pull's multiple, of nature's for a hole this size (edgePull), 0 with no hole; the orbital
-  // force as a share of the pull
+  // Gravity: the pull's multiple, of nature's for a hole this size (edgePull), 0 with no hole; Orbital Force,
+  // the rate its medium draws a body at, 50 times the pull's circular rate; the speed that medium turns at, a
+  // share of the pull's circular speed (kickOver in step_laws.ts)
   gravityStrength: number
   orbitalStrength: number
+  swirlSpeed: number
   // The speed of light, CSS pixels per 60 Hz frame: the world's (world.light in units.ts), which the field
   // keeps time by at any Gravity (fieldLight)
   light: number
@@ -1156,6 +1158,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     minLineWidth: 0.3,
     gravityStrength: 0,
     orbitalStrength: 0,
+    swirlSpeed: 1,
     light: 0,
     gravityFalloff: 2,
     dragFalloff: 0,

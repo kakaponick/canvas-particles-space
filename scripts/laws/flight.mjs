@@ -14,8 +14,10 @@
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
+import { RECORD, stepModel } from './step_model.mjs'
 
 export default function flight ({ law }, m) {
+  const { SETTLE_SCALE, bornSpeed, fieldLight } = m.particle_simulation
   const { flightKick, hubbleDrag } = m.base_speed
   const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
   const { FIELD_FLOATS, FIELD_DRIFT_FLOAT, FIELD_SHARE_FLOAT } = m.step_record
@@ -373,5 +375,48 @@ export default function flight ({ law }, m) {
       t.near(`star ${i}'s speed along the line of flight, c`, orbiters.vz[i], boosted(x, y, z, FLIGHT / LIGHT, 30 / LIGHT, 1), 1e-12)
       t.is(`and across it`, orbiters.vx[i] === x && orbiters.vy[i] === y, true)
     })
+  })
+
+  // The field's fastest at `settings` on the step's model, its speed by its own clock in c, after 1, 2, 4 ...
+  // `spans` spans of `span` steps from its birth
+  function fastestOver (settings, span, spans, particles) {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
+    scene.advance(0, 0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const records = new Float64Array(particles * RECORD)
+    const speed = new Float32Array(3)
+    for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+      bornSpeed(step, frame.field, i, speed, 0)
+      records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+    }
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
+    const light = fieldLight(step) * step.holeDepth / step.focal
+    const fastest = []
+    let done = 0
+    for (let to = 1; to <= spans; to *= 2) {
+      model.run(records, particles, to * span - done, SETTLE_SCALE, done)
+      done = to * span
+      let most = 0
+      for (let o = 0; o < records.length; o += RECORD) most = Math.max(most, Math.hypot(records[o + 4], records[o + 5], records[o + 6]))
+      fastest.push(most / light)
+    }
+    return { fastest, settle: frame.fieldSettle }
+  }
+
+  law('Orbital Force\'s medium gives no body an energy without end: the stream the flight\'s matter falls in, turning round the hole, draws a body toward its own speed and does work on it only while it is slower, so on the step\'s model over 128 spans of the newborn\'s past the field\'s fastest, by its own clock, stays under twice what the same field reaches with no swirl, at Orbital Force 5 to 1 000, Relativity 0 and 1, with a flight and with none (E21: a push, it ran that speed to 2e16 c)', t => {
+    const particles = 100
+    const scenes = [
+      ...[5, 40, 200, 1000].flatMap(orbitalStrength => [0, 1].map(gravityRelativity => ({ orbitalStrength, gravityRelativity, baseSpeed: 1 }))),
+      { orbitalStrength: 40, gravityRelativity: 1, baseSpeed: 0 }, { orbitalStrength: -1000, gravityRelativity: 0, baseSpeed: 0 }
+    ]
+    for (const settings of scenes) {
+      const { settle } = fastestOver(settings, 1, 1, 1)
+      const span = Math.max(settle, 1)
+      const swirled = fastestOver(settings, span, 128, particles).fastest
+      const still = fastestOver({ ...settings, orbitalStrength: 0 }, span, 128, particles).fastest
+      const most = Math.max(...still)
+      t.below(`${JSON.stringify(settings)}: the fastest over 128 spans of ${span} steps, c (with no swirl ${most.toPrecision(3)} c), under`, Math.max(...swirled), 2 * most)
+    }
   })
 }

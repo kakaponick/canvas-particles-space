@@ -13,9 +13,10 @@
 // both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their static metric's geodesic. Not
 // here, and refused: a spin for the flight's matter (below); matter in a shape or from a torn star, which a
 // field of the flight alone never holds; and the light a particle leaves, which moves nothing. Orbital Force is
-// here (E13h): its share of each hole's pull about the swirl's axis, on the flight's matter, beside the pair's
-// pull as pairClosed takes it; at 0, 100 and -300 the model stepped two particles ten frames as the card's step
-// did (`node scripts/lab.mjs step --records`) within 1e-6.
+// here (E21): a medium moving with the flight and turning about the swirl's axis, which draws the flight's
+// matter toward its speed (kickOver), beside the pair's pull as pairClosed takes it; at 0, 100 and -300 and
+// Inertia 1, 0.5 and 0 the model stepped two particles ten frames as the card's step did (`node scripts/lab.mjs
+// step --records`) within 7e-6.
 //
 // Expansion is here (E13g): the flight's matter carried from the field's middle and its own speed dragged as
 // 1 / a (hubbleDrag), leaving and made anew as the step's expand has it. Its numbers are doubles, and a body on
@@ -389,6 +390,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The hole that took the record last stepped, for its rebirth
   let takenBy = 0
   const byHole = [false, false]
+  // The kick that closes a piece and the one that opens the next: the shares kickOver gives
+  const shut = new Float64Array(3)
+  const open = new Float64Array(3)
   // Steps the record at `o` by a frame of `scale`: 0, or 1 where it left the field, 2 where a horizon took it
   // (the one takenBy names)
   function stepOne (records, o, scale, slot) {
@@ -398,11 +402,29 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     if (orbiting && spinSize > 0) return stepOrbitKerr(records, o, scale)
     const flowZ = orbiting ? 0 : -flight * Math.max(records[o + 3], 0)
     const inertial = inertia > 0 || orbiting
-    // Orbital Force: a turn about the swirl's axis through each hole, its share of that hole's pull, on the
-    // flight's matter alone (stepSpace)
+    // Orbital Force: a medium moving with the flight and turning about the swirl's axis through each hole at
+    // Swirl Speed of the pull's circular rate there, drawing the flight's matter toward its speed at Orbital
+    // Force / 50 of that rate (stepSpace)
     const orbitScale = orbiting ? 0 : step.orbitalStrength * 0.02
-    const kept = span => orbiting ? 1 : keptOver(span)
-    const pushed = span => orbiting ? span : pushOver(span)
+    // A kick of `span` frames under Inertia and that medium at `rate` (kickOver of step_laws.ts): the share of the
+    // speed kept, the flight's, and the push's, the medium's rate times its speed with it
+    const kick = (span, rate, out) => {
+      if (rate <= 0) {
+        out[0] = orbiting ? 1 : keptOver(span)
+        out[1] = 1 - out[0]
+        out[2] = orbiting ? span : pushOver(span)
+        return out
+      }
+      if (!orbiting && inertia <= 0) return out.fill(1 / (1 + rate)).fill(0, 0, 1).fill(1, 1, 2)
+      const a = orbiting || inertia >= 1 ? 0 : -Math.log(inertia)
+      const b = a > 0 ? a / (1 - inertia) : 1
+      const g = a + b * rate
+      out[0] = Math.exp(-g * span)
+      const gained = g * span < 1e-3 ? span * (1 - 0.5 * g * span) : (1 - out[0]) / g
+      out[1] = 1 - out[0]
+      out[2] = b * gained
+      return out
+    }
     let livedAll = 0
     let x = records[o]
     let y = records[o + 1]
@@ -433,8 +455,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       if (expansion > 0) carriedOut = side
       else carriedOut = x * x + y * y + (z - step.holeDepth) ** 2 < (EXPANSE_MIDDLE * farZ) ** 2 || (side && inertial && away > 0)
     }
-    let closeKeep = 1
-    let closePush = 0
+    // No piece is open before the first: its closing kick leaves the speed as it is
+    let closeSpan = -1
     let left = scale
     const pieces = Math.ceil(most * Math.max(scale, 1))
     for (let i = 0; i <= pieces; i++) {
@@ -454,6 +476,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let fx = 0
       let fy = 0
       let fz = 0
+      let rate = 0
+      let ax = 0
+      let ay = 0
+      let az = 0
       let nearest = 1e18
       byHole[0] = false
       byHole[1] = false
@@ -470,42 +496,46 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const momentumSq = (oy * kz - oz * ky) ** 2 + (oz * kx - ox * kz) ** 2 + (ox * ky - oy * kx) ** 2
         const pull = pullAt(away, holes[k].shadow) * wellPull(momentumSq, away) / away
         if (orbitScale !== 0) {
-          const turn = pull * orbitScale
-          fx += (swirl[1] * oz - swirl[2] * oy) * turn
-          fy += (swirl[2] * ox - swirl[0] * oz) * turn
-          fz += (swirl[0] * oy - swirl[1] * ox) * turn
+          const circling = pullAt(away, holes[k].shadow) / away
+          rate += Math.abs(orbitScale) * Math.sqrt(circling)
+          const turn = orbitScale * step.swirlSpeed * circling
+          ax += (swirl[1] * oz - swirl[2] * oy) * turn
+          ay += (swirl[2] * ox - swirl[0] * oz) * turn
+          az += (swirl[0] * oy - swirl[1] * ox) * turn
         }
         if (paired) continue
         fx -= ox * pull
         fy -= oy * pull
         fz -= oz * pull
       }
+      if (closeSpan < 0) shut.fill(0).fill(1, 0, 1)
+      else kick(closeSpan, rate, shut)
       if (paired) {
         // The pull asks the speed the closing kick leaves: taken at that speed, found by one round from the speed
         // before it, beside the rest of the force (pairClosed of step_pair.ts)
-        const rx = fx
-        const ry = fy
-        const rz = fz
+        const rx = fx + ax
+        const ry = fy + ay
+        const rz = fz + az
         let px = 0
         let py = 0
         let pz = 0
         for (let round = 0; round < 2; round++) {
-          const gx = round === 0 ? kx : kx * closeKeep + (rx + px) * closePush
-          const gy = round === 0 ? ky : ky * closeKeep + (ry + py) * closePush
-          const gz = round === 0 ? kz : kz * closeKeep + flowZ * (1 - closeKeep) + (rz + pz) * closePush
+          const gx = round === 0 ? kx : kx * shut[0] + (rx + px) * shut[2]
+          const gy = round === 0 ? ky : ky * shut[0] + (ry + py) * shut[2]
+          const gz = round === 0 ? kz : kz * shut[0] + flowZ * shut[1] + (rz + pz) * shut[2]
           pairMotion(pair, x, y, z, gx, gy, gz, light, pairOut)
           px = pairOut[0]
           py = pairOut[1]
           pz = pairOut[2]
         }
-        fx = rx + px
-        fy = ry + py
-        fz = rz + pz
+        fx += px
+        fy += py
+        fz += pz
       }
       if (left <= 0 && !inertial) break
-      kx = kx * closeKeep + fx * closePush
-      ky = ky * closeKeep + fy * closePush
-      kz = kz * closeKeep + flowZ * (1 - closeKeep) + fz * closePush
+      kx = kx * shut[0] + (fx + ax) * shut[2]
+      ky = ky * shut[0] + (fy + ay) * shut[2]
+      kz = kz * shut[0] + flowZ * shut[1] + (fz + az) * shut[2]
       if (left <= 0) break
       // The piece's far time, and its own time in it at the pace of its clock where the move at the speed the
       // opening kick leaves is halfway, found in rounds as the step finds it: where the piece starts, whose pace
@@ -514,11 +544,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let span = left
       let lived = 0
       for (let round = 0; round <= (step.farClock > 0 ? 2 : 0); round++) {
-        const keep = kept(0.5 * lived)
-        const push = pushed(0.5 * lived)
-        const mx = kx * keep + fx * push
-        const my = ky * keep + fy * push
-        const mz = kz * keep + flowZ * (1 - keep) + fz * push
+        kick(0.5 * lived, rate, open)
+        const mx = kx * open[0] + (fx + ax) * open[2]
+        const my = ky * open[0] + (fy + ay) * open[2]
+        const mz = kz * open[0] + flowZ * open[1] + (fz + az) * open[2]
         const pace = paceAt(x + mx * 0.5 * lived, y + my * 0.5 * lived, z + mz * 0.5 * lived, mx, my, mz, byHole)
         if (round === 0 && inertial && nearest < 1e17) {
           const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(fx, fy, fz) * nearest))
@@ -527,11 +556,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         }
         lived = span * pace
       }
-      const keep = kept(0.5 * lived)
-      const push = pushed(0.5 * lived)
-      const mx = kx * keep + fx * push
-      const my = ky * keep + fy * push
-      const mz = kz * keep + flowZ * (1 - keep) + fz * push
+      kick(0.5 * lived, rate, open)
+      const mx = kx * open[0] + (fx + ax) * open[2]
+      const my = ky * open[0] + (fy + ay) * open[2]
+      const mz = kz * open[0] + flowZ * open[1] + (fz + az) * open[2]
       fromX = x
       fromY = y
       fromZ = z
@@ -543,8 +571,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         ky = my
         kz = mz
       }
-      closeKeep = keep
-      closePush = push
+      closeSpan = 0.5 * lived
       livedAll += lived
       left -= span
     }

@@ -131,6 +131,7 @@ const SCENES = {
   fieldAtHole: { blackHoleX: 0.3 },
   fieldOrbitRadius: { fieldOrbit: 0.6 },
   fieldOrbitSpread: { fieldOrbit: 0.6 },
+  orbitalSwirlSpeed: { orbitalStrength: 200, gravityInertia: 0.9 },
   orbitalSpinFollow: { orbitalStrength: 200, spinTilt: 60 },
   orbitalSpinFollowCurve: { orbitalStrength: 200, spinTilt: 60 },
   skyCenter: { blackHoleX: 0.3, fieldAtHole: 1 },
