@@ -298,7 +298,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F12 | The sheet round a spinning hole is Kerr's equator | | `step_sheet.ts`, `sheet_glsl.ts`, `light_front.ts` |
-| F13 | A blast between two holes lights its dust when its light gets there | | `blast_echo.ts`, `composite_show.ts` |
+| F13 | A blast between two holes lights its dust when its light gets there | D6 | `blast_echo.ts`, `composite_show.ts`, `composite_lens.ts` |
 | F14 | A struck hole's wave is as strong as its tones make it | | `ring_modes.ts`, a table as `scripts/ringdown/build.mjs` makes |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
