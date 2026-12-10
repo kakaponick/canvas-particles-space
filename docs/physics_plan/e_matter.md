@@ -200,30 +200,31 @@ Sources: as E17.
   pieces, and its close pairs' first particles are made anew within the crossings' span; the step's pass and
   cold compile against master's are in `docs/frame_cost.md`.
 
-### E20. The merger's phases and attachment where E19's tables still miss the model
+### E20. (4,3) and the attachment's place where the model's dynamics change the stop that ends them
 
-Sources: the runs of E19 (10.12.2026, `scripts/ringdown/v5_attach.py`, its 2324 check points in
-`v5_checks.json`); the waiting laws of `scripts/laws/merger.mjs` under E20.
+Sources: E20's run (10.12.2026, `scripts/ringdown/v5_attach.py`, the dynamics solved to convergence, at the 2324
+check points of `v5_checks.json`); the waiting laws of `scripts/laws/merger.mjs` under E20; `v5_table.mjs --thin`.
 
-- **Now.** `attachModel` reads the phases by the cubic in ln q and the two spins, through the model's rule of
-  attachment where it changes within the cubic's reach. Three misses remain at the run's check points:
-  - (5,5)'s strain: at q 15.65, 0.968, -0.479 the model's own (5,5) moves by up to 0.39 rad for 0.001 of the
-    heavier's spin, while (4,3)'s phase and (5,5)'s amplitude stay smooth, and (5,5) holds 8% of (2,2). The
-    cubic through the main table's points, 0.01 apart in that spin, misses it by 0.329 rad, within the 0.45
-    `attachModel` claims, but leaves 0.026 of (2,2)'s strain at the peak against 0.022 (E12's tables left
-    0.037). Denser points in that spin do not help: the jumps stand 0.001 apart.
-  - (4,3)'s phase: 0.100 rad against 0.08 at q 50.3, 0.9956, -0.227, the same read with the rule or without
-    it, so not a kink: between the near table's points in q (0.164 in ln q) and its seven lighter spins.
-  - The attachment's place from q 30 to 150, where the near table's points move to the query's branch:
-    `attachPlace` misses the model's by up to 0.305 M at q 44.5, 0.471, 0.379, against 0.1 (from q 150 it
-    holds, 0.045).
-- **Law.** The model's: its phases at t_match from its inspiral with the NQC corrections solved there, and its
-  attachment u = max(0, min(D, 249.9) + NR_deltaT) before the end of its dynamics.
-- **Target.** Where (5,5)'s jumps come from first: its NQC solve, the spline its modes are read with, or the
-  dynamics' fine grid, by runs of pyseobnr on this machine across 0.001 of the spin; then (5,5) read by what
-  moves smoothly beside them, if the model itself is smooth in it. (4,3) and the place by where the near
-  table's steps are too long: drop every other node and read the dropped points back (v5_table.mjs's header),
-  then the steps or the lighter spins that point gives.
+- **Now.** (5,5) holds: its jumps between neighbouring spins were the model's integrator steps, which the tables
+  no longer carry. Left at the check points:
+  - (4,3)'s phase: 0.102 rad against 0.08 at q 50.3, 0.9956, -0.227. At q 46.8 for those spins the end of the
+    model's dynamics jumps from the orbital frequency's peak (r 1.367) to the radial momentum's (r 1.443, its first
+    dp_r/dt > 0 appears); the ISCO is never reached, so the model attaches from that end, and (4,3) jumps by 0.3
+    rad, which the cubic in ln q reads across. And 0.085 at q 179.5, 0.676, 0.161, where (4,3) turns by 1.0 rad
+    between the near table's heavier spins 0.625 and 0.7 as the attachment moves 11 M (`--thin near.chi1` misses
+    by up to 0.27 rad there).
+  - The attachment's place from q 30 to 150: 0.303 M against 0.1 at q 44.5, 0.471, 0.379, and 0.198, 0.133 and
+    0.116 at three more from q 30 to 50 with spins below 0.5. There the end passes from the frequency's peak to
+    the radial momentum's along the lighter's spin and q, a kink in the plunge D, which the cubic reads across the
+    near table's seven lighter spins.
+- **Law.** The model's: its dynamics end at the first of the frequency's peak and the radial momentum's
+  (`compute_dynamics_opt`), and it attaches u = max(0, min(D, 249.9) + NR_deltaT) before that end.
+- **Target.** The reading knows the end's change as it knows the rule's: at each near point within reach of one
+  that ends by the other stop, the time between its two ends (runs of `v5_attach.py` with the other stop held off),
+  each point moved to where it would attach from the query's end, the query's end read by the sign of that time
+  where both ends exist; and the near table's heavier spins between 0.625 and 0.7 where `--thin` says. Within the
+  bytes: E19 left 217 603, E20's tables take 216 712; no axis gives room whole (every one misses somewhere at
+  twice its steps), so the room is found by `--thin` over parts of an axis.
 - **Done when.** The waiting laws of E20 hold and are entered in the laws over the phases and the place, every
   other law of `scripts/laws/merger.mjs` still holding, and the tables take no more bytes than E19 left them.
 

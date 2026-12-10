@@ -2,10 +2,16 @@
 // Writes the scene's tables of SEOBNRv5HM at the merger (src/lib/merger_phases.ts) and the points the laws hold
 // the merger's ringing against (scripts/ringdown/v5_checks.json) from the tables v5_attach.py writes on a Linux
 // machine with pyseobnr (some 100 MB, kept outside the repository), one run or several whose points together make
-// both grids (the run of 10.12.2026 came in two: the grid of v5_attach.py with the near table's q every other
-// step, then the steps between with --q and --chi2):
+// both grids (E20's of 10.12.2026 came whole, its dynamics solved to convergence; runs whose dynamics differ are
+// not mixed), and prints what the tables leave at the check points, read through the scene's own attachModel:
 //
 //   node scripts/ringdown/v5_table.mjs <v5hm_attach.json> [<more runs>...]
+//   node scripts/ringdown/v5_table.mjs <runs>... --scratch <folder> [--thin <main|near>.<q|chi1|chi2>,...]
+//   node scripts/ringdown/v5_table.mjs --read <merger_phases.ts> <v5_checks.json>
+//
+// --scratch writes both files into a folder of their own instead, for a trial; --thin drops every other node of
+// the axes it names (their ends kept) and makes the dropped points the check points, where a step too long shows;
+// --read prints what written tables leave at their check points, as the laws read them.
 //
 // The check points are the first run's. What the scene reads (merger_fits.ts, attachModel), in two tables, the main
 // one below NEAR_FROM and the near one from it on, at each point of a grid (q, then the heavier's spin, then the
@@ -23,12 +29,13 @@
 // remnant the model takes, how far before the end it attached, and at the first of them the model's whole modes at
 // times from the peak (scripts/laws/merger.mjs).
 // A grid's steps are sized before a run, by check points where the table will be read, over the scene's whole
-// range: drop every other node of the last run and read the dropped points back by the cubic (minutes, no pod).
-// E12's 0.08 rad was measured at q 1 to 30 alone; past q 100 the model attaches by another rule (branch in
-// v5_attach.py), which puts kinks in every phase, and (2,1) missed by 0.108. A trial of another reading takes
-// every number the scene would from the scene itself (its fits dumped at the trial's points, signed), and is held
-// to the scene's own reading at a few points before its designs are compared; a quantity is drawn along a row of
-// the grid before a cubic reads it (the end of the dynamics, and u from it, jump at small q).
+// range: --thin on the last run (minutes, no pod). E12's 0.08 rad was measured at q 1 to 30 alone; past q 100 the
+// model attaches by another rule (branch in v5_attach.py), which puts kinks in every phase, and (2,1) missed by
+// 0.108. A trial of another reading is a change to attachModel judged by --scratch's or --read's numbers, never by
+// a copy of the reading (E19 judged a day of designs on one that weighed the points otherwise); a quantity is
+// drawn along a row of the grid before a cubic reads it (the end of the dynamics jumps between its stop conditions
+// at small q), and a jump between neighbouring points is run again across 0.001 of the axis, the model's steps
+// and the converged ones side by side, before it is taken for the model's (E20: (5,5)'s 0.39 rad were its steps).
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -39,8 +46,6 @@ import os from 'node:os'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(here, '../..')
-const MODULE = path.resolve(ROOT, 'src/lib/merger_phases.ts')
-const CHECKS = path.resolve(here, 'v5_checks.json')
 // The modes of the table, in merger_fits.ts's order; (2,2) stands at pi and is not kept
 const MODES = ['2,2', '2,1', '3,3', '3,2', '4,4', '4,3', '5,5']
 const KEPT = MODES.slice(1)
@@ -62,11 +67,29 @@ const SPAN = 249.9
 // 4e5 at points that attach 8 to 19 M before the end, made to solve the corrections in the strip
 const STRIP_TAME = 0.02
 
-const sources = process.argv.slice(2)
-if (!sources.length) {
-  console.error('usage: node scripts/ringdown/v5_table.mjs <v5hm_attach.json> [<more runs>...]')
+const sources = []
+let scratch = null
+const thin = []
+let reading = null
+for (let i = 2; i < process.argv.length; i++) {
+  const word = process.argv[i]
+  if (word === '--scratch') scratch = path.resolve(process.argv[++i])
+  else if (word === '--thin') thin.push(...process.argv[++i].split(','))
+  else if (word === '--read') reading = [process.argv[++i], process.argv[++i]]
+  else sources.push(word)
+}
+if (reading) {
+  await readOut(reading[0], JSON.parse(fs.readFileSync(reading[1], 'utf8')).checks)
+  process.exit(0)
+}
+if (!sources.length || thin.some(name => !/^(main|near)\.(q|chi1|chi2)$/.test(name)) || (thin.length && !scratch)) {
+  console.error('usage: node scripts/ringdown/v5_table.mjs <v5hm_attach.json> [<more runs>...] [--scratch <folder> [--thin <main|near>.<q|chi1|chi2>,...]]\n' +
+    '       node scripts/ringdown/v5_table.mjs --read <merger_phases.ts> <v5_checks.json>')
   process.exit(1)
 }
+if (scratch) fs.mkdirSync(scratch, { recursive: true })
+const MODULE = scratch ? path.join(scratch, 'merger_phases.ts') : path.resolve(ROOT, 'src/lib/merger_phases.ts')
+const CHECKS = scratch ? path.join(scratch, 'v5_checks.json') : path.resolve(here, 'v5_checks.json')
 const runs = sources.map(source => {
   const run = JSON.parse(fs.readFileSync(source, 'utf8'))
   if (run.part !== 'e19') throw new Error(`${source} is not a run of v5_attach.py with the moved attachments`)
@@ -78,6 +101,12 @@ const runs = sources.map(source => {
 })
 const [run] = runs
 if (!run.near?.q) throw new Error(`${sources[0]} holds no near grid`)
+// Every run's dynamics the same: solved to convergence (v5_attach.py's densify), or the model's own (--stock), whose
+// steps put up to 0.39 rad of noise into (5,5) between neighbouring spins
+const dynamicsOf = each => JSON.stringify(each.dynamics ?? 'stock')
+const mixed = runs.find(each => dynamicsOf(each) !== dynamicsOf(run))
+if (mixed) throw new Error(`the runs' dynamics differ: ${dynamicsOf(run)} and ${dynamicsOf(mixed)}`)
+if (dynamicsOf(run) === '"stock"') console.warn('these runs took the model\'s dynamics as it solves them (--stock), not to convergence')
 const key = (q, chi1, chi2) => `${q},${chi1},${chi2}`
 const rows = new Map(runs.flatMap(each => each.points.map(row => [key(row.q, row.chi1, row.chi2), row])))
 const wrap = x => x - 2 * Math.PI * Math.round(x / (2 * Math.PI))
@@ -199,8 +228,11 @@ function tableOf (name, Q, C1, C2, kindOf, moves) {
 }
 const near = run.near
 const nearFrom = near.q[0]
-const MAIN = tableOf('main', run.grid.q, run.grid.chi1, run.grid.chi2, node => node.strips, false)
-const NEAR = tableOf('near', near.q, near.chi1, near.chi2, node => node.branch, true)
+// A trial's grids (--thin): every other node of an axis dropped, its ends kept
+const thinned = (name, axis, nodes) => thin.includes(`${name}.${axis}`) ? nodes.filter((_, i) => i % 2 === 0 || i === nodes.length - 1) : nodes
+const gridOf = (name, grid) => ['q', 'chi1', 'chi2'].map(axis => thinned(name, axis, grid[axis]))
+const MAIN = tableOf('main', ...gridOf('main', run.grid), node => node.strips, false)
+const NEAR = tableOf('near', ...gridOf('near', near), node => node.branch, true)
 if (worstPi > 1e-9) throw new Error(`(2,2) stands ${worstPi} rad from pi`)
 // The rule read from the plunge and the transcribed delay gives the model's own prediction (the delay is the
 // model's to the last bits; the plunge was read off its dynamics, where the model looks for t_ISCO on a grid of
@@ -267,7 +299,8 @@ export const ${name}_EXTENSION = '${base64(bytes.extra)}'
 export const ${name}_STRIPPED = '${base64(bytes.stripBits)}'
 export const ${name}_STRIP = '${base64(bytes.strip)}'`
 fs.writeFileSync(MODULE, `// SEOBNRv5HM at each mode's t_match, written by scripts/ringdown/v5_table.mjs from the tables of v5_attach.py's
-// run (${run.model}, pyseobnr ${run.pyseobnr}, Python ${run.python}, made ${run.made}): never edited by hand
+// run (${run.model}, pyseobnr ${run.pyseobnr}, Python ${run.python}, made ${run.made}; its dynamics ${run.dynamics && run.dynamics !== 'stock' ? `solved to convergence,
+// steps of ${run.dynamics.step} M over the fine dynamics and ${run.dynamics.end_step} M over their last ${run.dynamics.end_span}` : 'as the model solves them'}): never edited by hand
 // (merger_fits.ts reads it, attachModel). Two tables, the main one below NEAR_FROM and the near one from it on. At
 // each point of a table's grid, q slowest, then the heavier's spin, then the lighter's, its TABLE: the phase of
 // (2,1), (3,3), (3,2), (4,4), (4,3) and (5,5) at its t_match where the model attaches there, in the frame where
@@ -296,12 +329,26 @@ ${exported('NEAR', NEAR, nearBytes)}
 
 // The check points: every one of the run's. A law held at a few of them hides what the rest find (the run of
 // 10.12.2026: at E12's 324, (4,3) missed by 0.054 rad and the place by 0.062 M; at all 2324, by 0.100 and 0.305)
-const chosen = run.checks
+// A trial's (--thin) are the points its grids dropped, where the table is read back
+const droppedOf = (name, grid, read) => {
+  const kept = gridOf(name, grid)
+  const points = []
+  for (const q of grid.q) {
+    for (const chi1 of grid.chi1) {
+      for (const chi2 of grid.chi2) {
+        const at = [q, chi1, chi2]
+        if (read(q) && at.some((value, axis) => !kept[axis].includes(value))) points.push(rows.get(key(q, chi1, chi2)))
+      }
+    }
+  }
+  return points
+}
+const chosen = thin.length ? [...droppedOf('main', run.grid, q => q < nearFrom), ...droppedOf('near', near, () => true)] : run.checks
 const unchecked = (nodes, values) => nodes.slice(1).map((top, at) => [nodes[at], top]).filter(([low, top]) => !values.some(value => value > low && value < top))
 for (const [table, read] of [[MAIN, row => row.q < nearFrom], [NEAR, row => row.q >= nearFrom]]) {
   for (const [axis, nodes] of [['q', table.Q], ['chi1', table.C1], ['chi2', table.C2]]) {
     const empty = unchecked(nodes, chosen.filter(read).map(row => row[axis])).filter(([low]) => axis !== 'q' || table === NEAR || low < nearFrom)
-    if (empty.length) throw new Error(`no check point in the ${table.name} table's step of ${axis} from ${empty[0][0]} to ${empty[0][1]}`)
+    if (empty.length && !thin.length) throw new Error(`no check point in the ${table.name} table's step of ${axis} from ${empty[0][0]} to ${empty[0][1]}`)
   }
 }
 const round = value => Number(value.toPrecision(DIGITS))
@@ -321,7 +368,7 @@ const checks = chosen.map((row, index) => {
   // How far before the end of its dynamics the model's prediction of the attachment stood, where its delay is
   // negative and its dynamics run whole (where it is positive it stops them short of the end the table counts from)
   if (row.branch.NR_deltaT < 0) point.before = round(row.branch.t_end - row.branch.t_predicted)
-  if (index < SAMPLED) {
+  if (index < SAMPLED && row.ringdown) {
     point.ringdown = MODES.map(name => row.ringdown[name].map(sample => sample.map(round)))
   }
   return point
@@ -329,7 +376,7 @@ const checks = chosen.map((row, index) => {
 // The table keeps ten digits: m times the turn misses by some 1e-9
 if (worstTurn > 1e-7) throw new Error(`the modes turn apart from the frame by ${worstTurn} rad`)
 fs.writeFileSync(CHECKS, JSON.stringify({
-  model: run.model, pyseobnr: run.pyseobnr, made: run.made,
+  model: run.model, pyseobnr: run.pyseobnr, made: run.made, dynamics: run.dynamics ?? 'stock',
   about: 'Check points between the grids of merger_phases.ts, from v5_attach.py\'s run: each mode\'s phase against ' +
     '(2,2) (rel) and |h_lm| (amp) at its t_match, in merger_fits.ts\'s order of modes; the remnant the model takes; ' +
     'how far before the end of the dynamics the model predicted the attachment (before), where they run whole; ' +
@@ -345,3 +392,59 @@ console.log(`wrote ${path.relative(process.cwd(), MODULE)}: the main table ${MAI
 console.log(`(5,5) in its strip: AMPLITUDE_STEP ${AMPLITUDE_STEP}, SLOPE_STEP ${SLOPE_STEP}; at most ${mostInStrip.toFixed(4)} of (2,2) off the fits where the model attaches in it, ${wild} extended points past ${STRIP_TAME} keep no strip`)
 console.log(`the rule from the plunge and the transcribed delay misses the model's prediction by ${worstPredicted.toExponential(1)} M at most`)
 console.log(`${path.relative(process.cwd(), CHECKS)}: ${checks.length} check points, ${SAMPLED} with the whole modes`)
+
+await readOut(MODULE, checks)
+
+// What tables leave at check points, read through the scene's own attachModel and attachPlace (merger_fits.ts bundled
+// with them), as scripts/laws/merger.mjs reads them: each mode's largest miss where it holds a tenth of its largest,
+// the most strain a miss leaves against (2,2)'s, and the attachment's place against the model's from NEAR_FROM to 150
+// and from 150. A trial's tables are judged by these, never by a copy of the reading
+async function readOut (module, checks) {
+  const nearFrom = Number(/export const NEAR_FROM = ([\d.]+)/.exec(fs.readFileSync(module, 'utf8'))[1])
+  const esbuild = createRequire(createRequire(path.join(ROOT, 'package.json')).resolve('vite'))('esbuild')
+  const read = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v5-read-')), 'read.mjs')
+  await esbuild.build({
+    entryPoints: [path.join(ROOT, 'src/lib/merger_fits.ts')], bundle: true, format: 'esm', platform: 'node', outfile: read, logLevel: 'error',
+    plugins: [{ name: 'written-table', setup (build) { build.onResolve({ filter: /merger_phases$/ }, () => ({ path: path.resolve(module) })) } }]
+  })
+  const scene = await import(pathToFileURL(read).href)
+  const sceneFits = scene.createMergerFits()
+  const wrapped = x => x - 2 * Math.PI * Math.round(x / (2 * Math.PI))
+  const names = ['2,2', '2,1', '3,3', '3,2', '4,4', '4,3', '5,5']
+  const largest = new Float64Array(names.length)
+  for (const point of checks) names.forEach((_, mode) => { largest[mode] = Math.max(largest[mode], point.amp[mode] / point.amp[0]) })
+  const misses = names.map(() => ({ miss: 0, missAt: null, strain: 0, strainAt: null }))
+  for (const point of checks) {
+    scene.fitMerger(point.q, point.chi1, point.chi2, sceneFits)
+    for (let mode = 1; mode < names.length; mode++) {
+      const off = Math.abs(wrapped(sceneFits.phase[mode] - point.rel[mode]))
+      const share = point.amp[mode] / point.amp[0]
+      const strain = 2 * share * Math.sin(off / 2)
+      const entry = misses[mode]
+      if (strain > entry.strain) Object.assign(entry, { strain, strainAt: point })
+      if (share >= 0.1 * largest[mode] && off > entry.miss) Object.assign(entry, { miss: off, missAt: point })
+    }
+  }
+  const at = point => point ? `q ${point.q}, ${point.chi1}, ${point.chi2}` : 'nowhere'
+  for (let mode = 1; mode < names.length; mode++) {
+    const entry = misses[mode]
+    console.log(`(${names[mode]}): misses the model by ${entry.miss.toFixed(3)} rad at most where it holds a tenth of its largest (${at(entry.missAt)}); ` +
+      `leaves ${entry.strain.toFixed(4)} of (2,2)'s strain at most (${at(entry.strainAt)})`)
+  }
+  for (const [from, to] of [[nearFrom, 150], [150, Infinity]]) {
+    let worst = 0
+    let where = null
+    let counted = 0
+    for (const point of checks) {
+      if (point.before === undefined || point.q < from || point.q >= to) continue
+      const place = scene.attachPlace(point.q, point.chi1, point.chi2)
+      if (Number.isNaN(place)) continue
+      counted++
+      if (Math.abs(place - point.before) > worst) {
+        worst = Math.abs(place - point.before)
+        where = point
+      }
+    }
+    console.log(`the place from q ${from} to ${to}: misses the model's by ${worst.toFixed(3)} M at most (${at(where)}), at ${counted} check points where the rule is read`)
+  }
+}

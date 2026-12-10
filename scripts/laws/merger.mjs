@@ -113,34 +113,35 @@ export default function merger ({ law, waiting }, m) {
   })()
   const MODE_43 = 5
   const MODE_55 = 6
-  // E20: (5,5)'s strain where the model's own (5,5) jumps between neighbouring spins, (4,3)'s phase at q some 50
-  // with the heavier near 0.998, and the attachment's place below U_FROM
+  // E20: (4,3)'s phase where the end of the model's dynamics jumps between its stop conditions (q some 50, the
+  // heavier near 0.998) and between the near table's heavier spins 0.625 and 0.7 at q some 180, and the attachment's
+  // place below U_FROM
   const WAITS_MISS = [MODE_43]
-  const WAITS_STRAIN = [MODE_55]
   const bound = mode => mode === MODE_55 ? 0.45 : 0.08
 
-  law(`Each mode of a merger starts its ringing at the phase SEOBNRv5HM's inspiral gives it against (2,2)'s, read between the points of the model's tables by the model's rule of attachment: at the ${CHECKS.checks.length} check points of its run, q 1 to 1100, every mode's phase but (4,3)'s holds the model's, and every mode's but (5,5)'s leaves at most 0.022 of (2,2)'s strain at the peak`, t => {
+  law(`Each mode of a merger starts its ringing at the phase SEOBNRv5HM's inspiral gives it against (2,2)'s, read between the points of the model's tables by the model's rule of attachment: at the ${CHECKS.checks.length} check points of its run, q 1 to 1100, every mode's phase but (4,3)'s holds the model's, and every mode leaves at most 0.022 of (2,2)'s strain at the peak`, t => {
     // merger_fits.ts, attachModel: 0.08 rad at most where a mode holds a tenth of its largest, 0.45 for (5,5),
     // whose phase 10 M before the peak against (2,2)'s at it turns fastest over the plane; through the kinks of
     // the attachment too (past q 100 with the heavier spinning against the orbit, and corners at small q), where
-    // the cubic alone rounded (4,3)'s by 0.155 rad and (5,5)'s by 0.851 and 0.037 of the strain (E12's tables)
+    // the cubic alone rounded (4,3)'s by 0.155 rad and (5,5)'s by 0.851 and 0.037 of the strain (E12's tables).
+    // The model's dynamics solved to convergence (v5_attach.py, densify): as the model solves them its steps put
+    // up to 0.39 rad into (5,5) between spins 0.001 apart, 0.026 of the strain at q 15.65 (E19's tables)
     const { strain, miss, pinned } = phaseMisses()
     t.near('(2,2) at the peak, its phase', pinned, 0, 1e-12)
     for (let mode = 1; mode < MERGER_MODES; mode++) {
       const name = `(${MERGER_L[mode]},${MERGER_M[mode]})`
       if (!WAITS_MISS.includes(mode)) t.below(`${name}: the most it misses the model's phase by where it holds a tenth of its largest, in rad`, miss[mode], bound(mode))
-      if (!WAITS_STRAIN.includes(mode)) t.below(`${name}: the most strain its phase leaves, a share of (2,2)'s at the peak`, strain[mode], 0.022)
+      t.below(`${name}: the most strain its phase leaves, a share of (2,2)'s at the peak`, strain[mode], 0.022)
     }
   })
 
-  waiting('E20', '(4,3) starts its ringing within 0.08 rad of the model\'s phase where it holds a tenth of its largest, and (5,5) leaves at most 0.022 of (2,2)\'s strain at the peak, at every check point: where the model\'s own (5,5) jumps between neighbouring spins (q some 15, the heavier spinning at some 0.97 along the orbit) and (4,3) at q some 50 with the heavier near 0.998 too', t => {
-    // At q 15.65, 0.968, -0.479 the model's (5,5) moves by up to 0.39 rad for 0.001 of the heavier's spin while
-    // (4,3)'s phase and (5,5)'s amplitude stay smooth, and it holds 8% of (2,2) there: the cubic through the table's
-    // points, 0.01 apart in that spin, misses it by 0.329 rad, 0.026 of the strain. (4,3) misses by 0.100 rad at
-    // q 50.3, 0.9956, -0.227, read with the rule or without it alike (the run of 10.12.2026)
-    const { strain, miss } = phaseMisses()
+  waiting('E20', '(4,3) starts its ringing within 0.08 rad of the model\'s phase where it holds a tenth of its largest at every check point: where the end of the model\'s dynamics jumps between its stop conditions (q some 47, the heavier near 0.998) and between the near table\'s heavier spins 0.625 and 0.7 at q some 180 too', t => {
+    // 0.102 rad at q 50.3, 0.9956, -0.227, a step of q past where the dynamics' end jumps from the frequency's
+    // peak to the radial momentum's (q 46.8: (4,3) jumps by 0.3 rad, the cubic reads across it), and 0.085 at
+    // q 179.5, 0.676, 0.161, where (4,3) turns by 1.0 rad between the near table's heavier spins 0.625 and 0.7
+    // as the attachment moves 11 M (the run of 10.12.2026, its dynamics converged)
+    const { miss } = phaseMisses()
     for (const mode of WAITS_MISS) t.below(`(${MERGER_L[mode]},${MERGER_M[mode]}): the most it misses the model's phase by where it holds a tenth of its largest, in rad`, miss[mode], bound(mode))
-    for (const mode of WAITS_STRAIN) t.below(`(${MERGER_L[mode]},${MERGER_M[mode]}): the most strain its phase leaves, a share of (2,2)'s at the peak`, strain[mode], 0.022)
   })
 
   // The attachment's place by the rule against the model's own, at the check points from `from` to `to` whose
@@ -175,7 +176,9 @@ export default function merger ({ law, waiting }, m) {
   law('The merger-ringdown attaches where SEOBNRv5HM attaches it: from q 150, its distance before the end of the dynamics, by the model\'s rule from the plunge the table holds and the delay of its fit, is the model\'s own at every check point whose dynamics run whole and where the rule is read, within a tenth of an M', t => placeMisses(t, U_FROM, Infinity))
 
   waiting('E20', 'The merger-ringdown attaches where SEOBNRv5HM attaches it from q 30 to 150 too: within a tenth of an M of the model\'s own at every check point whose dynamics run whole and where the rule is read', t => {
-    // 0.305 M at q 44.5, 0.471, 0.379 (the run of 10.12.2026), where the plunge the cubic reads leaves the model's
+    // 0.303 M at q 44.5, 0.471, 0.379, and 0.198, 0.133 and 0.116 at three more from q 30 to 50 with moderate
+    // spins (the run of 10.12.2026, its dynamics converged): there the end of the model's dynamics passes from the
+    // frequency's peak to the radial momentum's, and the plunge to it bends, which the cubic reads across
     const { NEAR_FROM } = m.merger_phases
     placeMisses(t, NEAR_FROM, U_FROM)
   })

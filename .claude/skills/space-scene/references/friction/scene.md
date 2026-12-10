@@ -2,18 +2,6 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
-### A design trial outside the scene read other numbers than the scene (2026-12-10)
-- Wanted / got: E19, the merger's phases read through the model's rule of attachment. A Python trial of the
-  reading weighed each point's phasor by the model's |h_lm|, the scene by its signed fits: the two parted by
-  0.114 against 0.054 rad on (4,3), and a day of designs was judged on the wrong one. Moving the points to the
-  query's u held from q 150 and failed below it, where the end of the dynamics jumps between its stop
-  conditions (5.5 M at q 1.43) and u, counted from it, with it.
-- Cause: the trial copied the reading, not the numbers it reads; and the quantity a cubic was to read was
-  taken as smooth without a look along the grid.
-- Missing: a way to read a trial table through the scene's own `attachModel` (`v5_table.mjs` writing a scratch
-  module and printing each mode's misses at the check points), so no design is judged by a copy of the reading.
-- Where: `scripts/ringdown/v5_table.mjs` (the habit, in its header), `merger_fits.ts` (`attachModel`).
-
 ### A light echo's delay counted the grain's distance twice (2026-12-10)
 - Wanted / got: F13 reading F11's fronts; the composite showed the light front at a grain while its radius
   was r + tau, where tau already holds r: dust in the blast's plane lit when the front had run twice its

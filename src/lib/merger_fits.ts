@@ -374,10 +374,15 @@ const NEAR = phaseTable(NEAR_Q, NEAR_CHI1, NEAR_CHI2, NEAR_TABLE, NEAR_EXTENDED,
 // model would attach it (the run of 10.12.2026: (4,3) missed by 0.21 rad at q 50 moved to u, 0.05 by the branch,
 // and the other way past q 150)
 const U_FROM = 150
-// A point's phase in u is read through its runs no nearer each other than this (but its own and the one at the
-// end): a cubic through two runs 0.5 M apart swings by radians between them (the run of 10.12.2026: (4,3) missed by
-// 0.16 rad at q 50, 0.10 with the gap)
+// A point's phase in u is read through its runs no nearer each other than GAP (but its own and the one at the end),
+// the run at the end only where its own stands END_GAP or more before it: the phases are a byte of pi / 128, and a
+// polynomial through two runs 0.03 M apart turns its rounding into 0.4 rad a M (E20's tables: (3,3) missed by 0.50
+// rad at q 293, where a point weighing 0.57 attaches 0.03 M before the end; 0.059 with END_GAP). It runs through
+// the three runs nearest where the point is taken: within a M or two of the end every mode bends fast ((4,4) from
+// -0.87 rad a M before it to +1.90 at it, at q 214, 0.625, 0), which a cubic through the run at the end carries 15 M
+// away ((4,4) missed by 0.085 rad at q 227; 0.068 through the nearest three)
 const GAP = 4
+const END_GAP = 1
 
 // Scratch, laid once: each coordinate's four points and their weights, a point's amplitudes, the sums, the table
 // the last query read and whether it reads the rule, and a point's runs in u
@@ -428,8 +433,16 @@ function quadraticAt (x0: number, y0: number, x1: number, y1: number, x2: number
     y2 * (x - x0) * (x - x1) / ((x2 - x0) * (x2 - x1))
 }
 
-// Lagrange's polynomial through the first `count` of sampleU and samplePhase, at u
+// Lagrange's polynomial through the first `count` of sampleU and samplePhase, at u, the three nearest u where there
+// are four
 function samplesAt (count: number, u: number) {
+  if (count > 3) {
+    let far = 0
+    for (let i = 1; i < count; i++) if (Math.abs(sampleU[i] - u) > Math.abs(sampleU[far] - u)) far = i
+    count--
+    sampleU[far] = sampleU[count]
+    samplePhase[far] = samplePhase[count]
+  }
   let total = 0
   for (let i = 0; i < count; i++) {
     let weight = 1
@@ -503,7 +516,9 @@ export function attachPlace (q: number, chi1: number, chi2: number) {
  * The model starts each mode's ringing at the phase its inspiral has at t_match, which no paper gives in closed
  * form, and from its inspiral's amplitude and slope there, which its NQC corrections hold to the fits wherever
  * they are solved where the mode is matched. scripts/ringdown/v5_attach.py ran pyseobnr 0.3.7 over the scene's
- * whole range, q 1 to 1100 and both spins along the orbit's axis from -0.998 to 0.998 (10.12.2026), following
+ * whole range, q 1 to 1100 and both spins along the orbit's axis from -0.998 to 0.998 (10.12.2026), its dynamics
+ * solved to convergence (as the model solves them, its integrator's steps put up to 0.39 rad of noise into (5,5)
+ * between spins 0.001 apart, through its NQC corrections, E20), following
  * (2,2)'s phase from the inspiral's start to the peak, where it has fallen up to 15 rad behind the orbit's (so
  * the end of its axis is told by following it, not by the orbit there), and v5_table.mjs keeps each mode's
  * phase against (2,2)'s (merger_phases.ts).
@@ -515,15 +530,16 @@ export function attachPlace (q: number, chi1: number, chi2: number) {
  * rounds. So where every point the cubic reads stands within its reach of such a change (attachPlace), the
  * attachment is read by the rule, the plunge D by the cubic and the delay from the model's fit, and each point of
  * the near table is moved in u to where the model would attach it by the query's branch of the rule (from U_FROM
- * on, to the query's u), by Lagrange's polynomial through the model's runs at its own attachment, at the end, STEP
- * M earlier and STEP later. (5,5) is matched 10 M before the end where the model clips its attachment, and its NQC
+ * on, to the query's u), by Lagrange's polynomial through the three nearest of the model's runs at its own
+ * attachment, at the end, STEP M earlier and STEP later (GAP and END_GAP say which). (5,5) is matched 10 M before the end where the model clips its attachment, and its NQC
  * corrections are solved at the prediction less 10 M, held to 10 M before the end: where the prediction overshoots
  * the end by less than 10 M (its strip) they stand b = p + 10 before the end while the mode is matched 10 M before
  * it, which moves its phase by up to 0.75 rad and its amplitude and slope off the fits; there each point that
  * keeps it gives (5,5) by its quadratic in b, through the model's runs with its corrections 0.5, 5 and 10 M before
  * the end. At the run's 2324 check points, q 1 to 1100, every mode's phase holds the model's within the bounds
- * scripts/laws/merger.mjs gives but (4,3)'s, 0.100 rad at q 50.3, and (5,5)'s strain, 0.026 at q 15.65, which
- * wait for E20 of docs/physics_plan.md. Between the points each mode is read as its phasor, its amplitude from the fits
+ * scripts/laws/merger.mjs gives but (4,3)'s, 0.102 rad at q 50.3 where the end of the model's dynamics jumps
+ * between its stop conditions and 0.085 at q 179.5 between the near table's heavier spins, which waits for E20 of
+ * docs/physics_plan.md. Between the points each mode is read as its phasor, its amplitude from the fits
  * (amplitudeFits) times e^{i phase}, by the cubic in ln q and the spins, which passes through a mode's zero where
  * its phase turns half a turn.
  */
@@ -589,7 +605,7 @@ export function attachModel (fits: MergerFits) {
             sampleU[0] = own
             samplePhase[0] = phase
             let count = 1
-            if (own > 0) {
+            if (own >= END_GAP) {
               sampleU[1] = 0
               samplePhase[1] = phase + wrapAngle(byteAngle(table.extension[extra + 2 + mode - 1]) - phase)
               count = 2

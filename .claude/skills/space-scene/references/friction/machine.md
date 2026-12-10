@@ -2,6 +2,18 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A long run under WSL started from a call that returns (2026-12-10)
+- Wanted / got: E20's run of `v5_attach.py`, some hours, started by `nohup ... &` from `wsl -d Ubuntu -- bash
+  -c '...'`; the log stayed empty and no process was left once the call returned. A variable of a loop written
+  into that quoted command (`for h in ...; do E20_HMAX=$h ...`) also reached the run empty.
+- Cause: WSL ends a session's processes, nohup's too, when its `wsl.exe` exits; the command's text passes
+  through Git Bash and `wsl.exe` before Linux's bash reads it.
+- Missing: a runner in `scripts/` that starts a job of the Linux home detached and follows its log to its end.
+  Meanwhile the job is a script file in the foreground of its session, started from Windows by
+  `Start-Process wsl.exe -ArgumentList '-d','Ubuntu','--','bash','<script>' -WindowStyle Hidden`, and a loop
+  lives in such a file, not in the quoted command.
+- Where: `scripts/ringdown/v5_attach.py` (the habit, in its header), the WSL of this machine.
+
 ### A package's number held in a worktree not yet landed (2026-12-10)
 - Wanted / got: F14's new package named after master's last, F16; the e17 worktree had entered F16 for
   its own package, not yet landed, and master showed nothing of it.

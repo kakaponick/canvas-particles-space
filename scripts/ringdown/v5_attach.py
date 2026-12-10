@@ -12,14 +12,17 @@ Runs unattended on Linux with the internet from a clean Python 3.10 or newer: pi
 the script fetches micromamba, makes an environment of conda-forge's prebuilt pyseobnr 0.3.7 in ./env and runs
 again in it; downloads the qnm package's mode data; runs the model at every point of the grid and at the check
 points, on every core; and writes one JSON table into the working directory, and every 500 points the points so
-far beside it. A line per stage with its time, and last `DONE <path>`. The run of 10.12.2026 (E19) went on 15
-workers of a desktop's 16 threads, under WSL, in a folder of the Linux home (not /mnt/c), in two parts: the main
-grid with the near table's every other q at all 19 lighter spins and 2000 more check points (--extra 2000), 95
-minutes; then the near table's q between them at its seven lighter spins (--q, --chi2, --no-checks), 27.
-v5_table.mjs merges the parts by point.
+far beside it. A line per stage with its time, and last `DONE <path>`. The model's dynamics are solved to
+convergence (densify; --stock runs them as the model does). The run of 10.12.2026 (E20) went on 15 workers of a
+desktop's 16 threads, under WSL, in a folder of the Linux home (not /mnt/c), whole, at E19's check points
+(--checks v5_checks.json): 158 minutes, 0.86 s a waveform (median); then the whole and moved runs of the 363 points
+whose whole runs had stopped above the model's own end, again with WHOLE_STOP's rule, 7. Under WSL a run lives only while a wsl.exe holds its session: it is
+a script running it in the foreground, started from Windows as a hidden process (PowerShell: Start-Process wsl.exe
+-ArgumentList '-d','Ubuntu','--','bash','<script>' -WindowStyle Hidden); one started by nohup from a
+`wsl -- bash -c` that returns dies with that call. Runs in parts are merged by point (v5_table.mjs).
 
     python v5_attach.py [--out v5hm_attach.json] [--workers N] [--quick] [--skip-install] [--checks v5_checks.json]
-                        [--extra N] [--q Q,...] [--chi2 C,...] [--no-checks]
+                        [--extra N] [--q Q,...] [--chi2 C,...] [--no-checks] [--stock]
 
 The environment made by hand instead, and the script run in it:
 
@@ -45,7 +48,8 @@ the model's own dTpeak, which moves its prediction earlier by itself:
   - in (5,5)'s strip, its corrections b = 0.5 M and 5 M before the end: its phase, amplitude and slope there.
 These runs take the whole dynamics (r_stop = -1, the model's own where its delay is negative): where NR_deltaT > 0
 the model stops them at 0.98 of the ISCO's radius, which a later attachment would overshoot, and every u is taken
-from the end of the whole dynamics, the orbital frequency's peak.
+from the end of the whole dynamics, the orbital frequency's peak, or the integrator's stop at r = 1.4 (WHOLE_STOP)
+where they reach that first; where the model's own stop lies below 1.4 its dynamics are whole already.
 
 What it writes, for each point (q = m1 / m2 >= 1, chi1 and chi2 the z spins of the heavier and the lighter):
   - t_attach, the model's attachment time (the peak of |h22|), and the orbital phase Phi of its dynamics there
@@ -126,6 +130,15 @@ SAMPLES = [-10.0, 0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0, 50.0]
 INSPIRAL = 4000.0
 # Seconds one point may take before it is given up
 POINT_LIMIT = 300
+# The dynamics solved to convergence (densify): the integrator's longest step over the fine dynamics, in M, and over
+# their last END_SPAN M, where the stop conditions are met at a step (E20's runs of 10.12.2026: against steps of
+# 0.005 M throughout, every mode's phase within 0.0007 rad and the attachment's place within 0.004 M at 60 points
+# over the range, for 2.4 times the model's own time a point)
+# Where the dynamics stop when handed r_stop < 0 (compute_dynamics_opt)
+WHOLE_STOP = 1.4
+DENSE_STEP = 0.1
+END_STEP = 0.005
+END_SPAN = 5.0
 
 START = time.time()
 
@@ -165,11 +178,81 @@ CAPTURED = {}
 TOOLS = {}
 # Whether the dynamics run whole (r_stop = -1) in the next run
 WHOLE = {'on': False}
+# The radius from which the dense pass takes END_STEP, set for each run (densify)
+DENSE = {'r': 0.0}
 
 
-def setup ():
-    """Imports pyseobnr, wraps compute_IMR_modes where the v5HM model calls it, to keep its arguments, and the
-    dynamics' integrators, to run them whole when WHOLE asks."""
+def densify ():
+    """The model's dynamics solved to convergence in place of its own (SEOBNRv5HM's compute_dynamics_opt, pyseobnr
+    0.3.7), as the model's equations give them: the model splines its fine dynamics through the steps of its
+    adaptive integrator (RK8PD at rtol 1e-11), several M long, and solves the NQC corrections of its frequency from
+    their second derivatives, by a system whose condition reaches 1e4: (5,5)'s NQC phase at t_match, some -24 rad at
+    q 15.65, 0.968, -0.479, then moves by up to 0.39 rad for 0.001 of a spin as the steps fall elsewhere, and (4,3)'s
+    by 0.02 (E20's runs of 10.12.2026; the spline that reads the modes, over 10 samples or 80, moved nothing). Its
+    fine grid is laid from the start by np.arange, so its last sample, the end of the dynamics where the model
+    attaches when the ISCO is never reached, stands 0 or 0.1 M before the frequency's peak by the rounding of the
+    grid's length; and a stop condition met at a step ends the dynamics where that step falls. So: the dynamics run
+    as the model runs them, then again from the raw state where its fine dynamics begin, the step held to
+    DENSE_STEP and, over their last END_SPAN M (from the radius the first run had there), to END_STEP; the peak of
+    the frequency is the root of the splined frequency's derivative within the last two steps (the model seeks the
+    first local least of its size over the whole stretch, which through dense steps finds its ripples first); and
+    the fine grid of 0.1 M is laid back from the end of the dynamics, as many samples as the model's own."""
+    import inspect
+    import numpy as np
+    from scipy.interpolate import CubicSpline
+    from scipy.optimize import brentq
+    import pyseobnr.eob.dynamics.integrate_ode as integrate
+    import pyseobnr.models.SEOBNRv5HM as v5
+
+    def aligned (dyn_fine, dt=0.1, peak_omega=None, step_back=250.0):
+        end = peak_omega if peak_omega else dyn_fine[-1, 0]
+        first = max(end - step_back, dyn_fine[0, 0]) if peak_omega else dyn_fine[0, 0]
+        count = max(2, int(np.ceil((end - first) / dt - 1e-9)))
+        t_new = end - dt * np.arange(count - 1, -1, -1)
+        return np.c_[t_new, CubicSpline(dyn_fine[:, 0], dyn_fine[:, 1:])(t_new)]
+
+    def peak_of (slope, left, right):
+        if slope(left) > 0 > slope(right):
+            return brentq(lambda t: float(slope(t)), left, right, xtol=1e-12)
+        grid = np.linspace(left, right, max(3, int((right - left) / 1e-4)))
+        return float(grid[np.argmax(slope.antiderivative()(grid))])
+
+    source = inspect.getsource(integrate.compute_dynamics_opt).replace('def compute_dynamics_opt(', 'def dense_dynamics(', 1)
+    for old, new in (
+        ('        status, t, h, y = e.apply(c, s, sys, t, t1, h, y)\n',
+         '        status, t, h, y = e.apply(c, s, sys, t, t1, h, y)\n'
+         '        h = min(h, max_step if y[0] > DENSE["r"] else DENSE["end"])\n'),
+        ('        left = dyn_fine[0, 0]\n', '        left = dyn_fine[-3, 0]\n'),
+        ('        t_peak = iterative_refinement(intrp.derivative(), [left, right])\n',
+         '        t_peak = peak_of(intrp.derivative(), left, right)\n')):
+        if source.count(old) != 1:
+            raise RuntimeError(f'compute_dynamics_opt is not pyseobnr 0.3.7\'s: no single {old.strip()!r}')
+        source = source.replace(old, new)
+    space = dict(integrate.__dict__, DENSE=DENSE, peak_of=peak_of, interpolate_dynamics=aligned)
+    exec(compile(source, integrate.__file__, 'exec'), space)
+    dense = space['dense_dynamics']
+    stock = v5.compute_dynamics_opt
+    DENSE['end'] = END_STEP
+
+    def converged (omega0, H, RR, chi_1, chi_2, m_1, m_2, **kwargs):
+        coarse, fine = stock(omega0, H, RR, chi_1, chi_2, m_1, m_2, **kwargs)
+        DENSE['r'] = float(np.interp(fine[-1, 0] - END_SPAN, fine[:, 0], fine[:, 1]))
+        t0 = float(coarse[-1, 0])
+        again = dict(kwargs, y_init=np.array(coarse[-1, 1:5]), max_step=DENSE_STEP)
+        coarse2, fine2 = dense(omega0, H, RR, chi_1, chi_2, m_1, m_2, **again)
+        coarse2 = coarse2.copy()
+        fine2 = fine2.copy()
+        coarse2[:, 0] += t0
+        fine2[:, 0] += t0
+        return np.vstack((coarse, coarse2[1:])), fine2
+
+    v5.compute_dynamics_opt = converged
+
+
+def setup (stock=False):
+    """Imports pyseobnr, puts in the dynamics solved to convergence unless `stock` (densify), and wraps
+    compute_IMR_modes where the v5HM model calls it, to keep its arguments, and the dynamics' integrators, to run
+    them whole when WHOLE asks."""
     import numpy as np
     from scipy.interpolate import InterpolatedUnivariateSpline
     import pyseobnr
@@ -177,6 +260,8 @@ def setup ():
     from pyseobnr.generate_waveform import generate_modes_opt
     from pyseobnr.eob.waveform import compute_hlms
 
+    if not stock:
+        densify()
     original = v5.compute_IMR_modes
 
     def keep (*args, **kwargs):
@@ -190,7 +275,11 @@ def setup ():
         integrate = getattr(v5, name)
 
         def whole (*args, _integrate=integrate, **kwargs):
-            if WHOLE['on']:
+            # The integrator stops at WHOLE_STOP where it is handed r_stop < 0, so a model's own stop below it (0.98
+            # of the ISCO's radius round a remnant spinning faster than 0.97) is already whole: there a run handed -1
+            # ended up to 0.9 M before the model's own, attached by another end, and its (4,3) parted from the
+            # point's by 0.17 rad at q 49 (E20's runs of 10.12.2026)
+            if WHOLE['on'] and not 0 < (kwargs.get('r_stop') or -1) < WHOLE_STOP:
                 kwargs['r_stop'] = -1
             return _integrate(*args, **kwargs)
 
@@ -425,6 +514,7 @@ def main ():
     parser.add_argument('--q', help='the grid\'s q, comma-separated, in place of GRID_Q')
     parser.add_argument('--chi2', help='the grid\'s lighter spins, comma-separated, in place of GRID_SPIN')
     parser.add_argument('--no-checks', action='store_true', help='the grid alone')
+    parser.add_argument('--stock', action='store_true', help='the dynamics as the model solves them, not to convergence')
     parser.add_argument('--skip-install', action='store_true')
     argv = sys.argv[1:]
     if argv[:1] == ['--']:
@@ -447,7 +537,7 @@ def main ():
             qnm.modes_cache(s=-2, l=l, m=each, n=0)
     stage('qnm modes loaded: l, m and l, -m of every mode')
 
-    setup()
+    setup(options.stock)
     stage(f'pyseobnr {TOOLS["version"]} imported, compute_IMR_modes and the integrators wrapped')
     first = guarded((3.0, 0.5, 0.3, True))
     if not first['ok']:
@@ -584,6 +674,7 @@ def main ():
                   'pi - 2 Phi there; lag = a22 + 2 Phi - pi at t_attach; t_match = t_attach, and t_attach - 10 M '
                   'for (5,5); moved: [rel, |h_lm|, d|h_lm|/dt] of each mode',
         'part': 'e19', 'step': STEP, 'deep': DEEP, 'strip': STRIP,
+        'dynamics': 'stock' if options.stock else {'step': DENSE_STEP, 'end_step': END_STEP, 'end_span': END_SPAN},
         'grid': {'q': qs, 'chi1': chi1s, 'chi2': chi2s}, 'near': near, 'modes': [list(mode) for mode in MODES],
         'samples': SAMPLES, 'inspiral': INSPIRAL,
         'start_check': {'q': 3.0, 'chi1': 0.5, 'chi2': 0.3, 'moved': moved_by},
