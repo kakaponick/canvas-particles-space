@@ -259,6 +259,10 @@ its date, by whoever receives it.
   their general form, used at nature's knobs to place matter on the sheet and in orbit round a spin at Viscosity 0
   and to spread their births over their own span elsewhere. The fall from rest round a spin keeps its falls:
   Kerr's integrals hold only at Pull Falloff 2, where the falls take 0.23 to 1.67 s of the page's wait.
+- 10.12.2026, E13f, taken as recommended under the operator's standing word, nothing cut: below Inertia 1 the
+  flight's crossings at the speed Inertia leaves, and elsewhere the fall Inertia drags, placed on the main thread
+  where every newborn falls from rest toward one hole and carried by the card, however long, with a spin, a
+  second hole, Gravity below 0, Expansion or a shape.
 
 ## Order
 
@@ -293,8 +297,7 @@ looked at again after the rebase.
 | E8 | The pair's chirp meets the ringing: the rest | | `companion.ts`, `scene.ts` |
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
-| E13f | Inertia below 1: a past of its own | | `particle_simulation.ts` |
-| E13g | Expansion: a past of its own | E13f | `particle_simulation.ts` |
+| E13g | Expansion: a past of its own | | `particle_simulation.ts` |
 | E13h | Orbital Force's past, by measurement | E13g | `particle_simulation.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |

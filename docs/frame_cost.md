@@ -116,6 +116,13 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | in orbit | the defaults | | 0.26 s | 1.05 s |
 | on the sheet | Viscosity 0, placed | | 0.22 s | 1.35 s |
 | on the sheet | the defaults | | 1.66 s | |
+| **Below Inertia 1** (E13f) | Inertia 0.92, the crossings at the speed it leaves (master: the falls, 459, cut) | 1 966 | 0.22 s (0.15) | 0.81 s (0.29) |
+| | Base Speed 0, Inertia 0.92, placed by the damped fall (master: 459, cut) | 13 725 | 0.57 s (0.12) | 1.22 s |
+| | Base Speed 0, Inertia 0, placed | 170 731 | 0.56 s (0.16) | 1.24 s (0.14) |
+| | Base Speed 0, Inertia 0.5, placed | 85 374 | 0.68 s (0.12) | |
+| | Size 44, Depth 0, Base Speed 0, Inertia 0.99, Pull Falloff 4, placed (master: 174 094 on the card) | 1.47 × 10^8 | 0.90 s (7.16) | |
+| | Inertia 0.5, Spin 0.5, the damped falls on the card | 85 374 | 6.58 s | |
+| | Base Speed 0, Inertia 0.9, Spin 0.5, on the card | 17 126 | | 4.64 s |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
 a spin; 150 at the defaults with no matter).
@@ -124,7 +131,9 @@ a spin; 150 at the defaults with no matter).
 node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --settle 1 --frames 0 --from 2 --wait 60
 ```
 
-`--born` names the page's longest task from the call.
+`--born` names the page's longest task from the call. The newborn go up a MiB a frame (`SEND_FLOATS_MOST`): in
+one send of 18 MiB at 200 000 particles they held the main thread 56 to 102 ms in 5 of 7 runs at Pull Falloff 4
+while the driver compiled the past's program, and a MiB a frame none of 50 ms in 8 runs.
 
 **What sets it.**
 - **The past in draws of many steps.** A step of the past costs the card what a frame's step does, a record read

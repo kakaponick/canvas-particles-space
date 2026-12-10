@@ -43,6 +43,9 @@
 // Reading it:
 // - A wait --born reads gives the main thread's busy seconds and its longest task: main-thread work the past
 //   waits for (a placing, a kind worked out) is judged by that task, a frame's jump, never by its seconds.
+//   It names no part of the frame: to find one, time the parts (renderFrame, settleSlice, begin, carry, the
+//   send) with performance.now() into a global of a scratch build and read it back by an evaluate added here,
+//   both undone after; a task that comes in some runs and not others is read over five or more.
 // - A first field's distances are read at its first measure (--from 1 --to 200 --json) before it is
 //   modelled: a field born at one place shows only in bins from 1 r_s.
 // - A birth is held to a stream born at the far end alone, over three times the past's span, read past the

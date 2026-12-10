@@ -270,10 +270,20 @@ and `field_feedback.ts`, in this order.
   way: a scan of a class's births read a stale birth's place for its orbit's plane, which made the sheet's share
   that stays wrong against the spin (16.6 standard deviations), and the span came out NaN before any birth
   was drawn.
-- **E13f. Inertia below 1.** Now: Inertia below 1 keeps the falls. Law: the step draws the kept speed
-  toward the flight's by Inertia a frame, so what a newborn was born with fades as Inertia^t and it moves
-  at the speed the pull and the drag leave. Target: a bound from that fading and the crossings at the speed
-  it leaves, measured over Inertia's range; the whole past where it does not hold.
+- **E13f. Inertia below 1** (done 10.12.2026, docs/scene/birth.md, "The field is born as the stream"). The step
+  draws a body's speed toward the flight's by Inertia a frame, so what it was born with fades as Inertia^t and it
+  moves at flow + F / (1 − I), the slope of a potential: one place stands still, on the line through the hole to
+  the camera. Where one hole pulls a flight toward the camera the past is the fade, 4 crossings at the slowest
+  share as the far camera sees it and the way along that line at the speed Inertia leaves, its still place left
+  by a float's rounding: the last first particle was made anew at 0.10 to 0.39 of it on the step's model in eleven
+  scenes over Inertia 0 to 0.99. Elsewhere the falls Inertia drags, the fade and (1 − I) ∫ dr / F, which Inertia
+  1's free fall had cut up to a hundredfold (42 369 steps at Inertia 0.5 against 459): where every newborn falls
+  from rest toward one hole the main thread places each by its damped fall, from tables laid a slice at a time
+  (0.56 s of the page's wait at Inertia 0 and 0.90 s for the 1.47 × 10^8 steps of Inertia 0.99 at Pull Falloff 4
+  in the corner, where the card had carried 174 094 of them in 7.16 s); with a spin, a second hole, Gravity
+  below 0, Expansion or a shape the card carries them, however long. A defect found on the way: the newborn went
+  up in one send of 18 MiB at 200 000 particles, which held the main thread 56 to 102 ms while the driver compiled
+  the past's program; they go up a MiB a frame now.
 - **E13g. Expansion.** Now: Expansion keeps the falls. Law: space carries the flight's matter from the
   field's middle at Expansion's rate (`expanded`), and what leaves the field is made anew (`expandedOut`):
   a birth leaves within the time that carry takes it out, with the holes' pull against it. Target: that

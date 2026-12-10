@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A long task during a past at 200 000 particles (2026-12-10)
+- Wanted / got: the page's longest task while the newborn's past ran, against master's; `--born` read 56 to
+  102 ms in five runs of seven and none in two, and said nothing of where.
+- Cause: the newborn went up in one send of 18 MiB, which waited on the driver while it compiled the past's
+  program; four scratch builds timing the frame's parts found it.
+- Missing: `--born` naming the part of the frame its longest task sat in (the page timing settleSlice's
+  placing, its send and its carry into `readout()`), and the share of runs that had one.
+- Where: `scripts/measure.mjs` (its header says how the parts are timed meanwhile), `settleSlice` in
+  `src/components/particle_canvas.tsx`.
+
 ### A step timed against master's took the build made while it waited (2026-12-09)
 - Wanted / got: the fall's build timed by `step_pair.mjs same`; the run waited 48 minutes for the turn, and
   timed the next change's build, made into `dist/` meanwhile.

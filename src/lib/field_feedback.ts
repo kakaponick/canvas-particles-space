@@ -15,7 +15,7 @@ import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
 import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
-import { fallLaid, placeNewborn, prepareFall } from './newborn_fall'
+import { fallLaid, fallSpent, layFall, placeNewborn, prepareFall } from './newborn_fall'
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
@@ -197,6 +197,9 @@ export interface FieldFeedback {
 // third, half: so a slice keeps the card one to two frames, it never waits for the page, and the page's own
 // frames come. Frame time sets these numbers, and none of them changes what the past does
 export const PAST_DRAW_MOST = 4_000_000
+// The most floats of newborn a paced frame sends up to the card, a MiB: the card takes them at some 4 ms a MiB
+// on the RTX machine, and 200 000 newborn in one send, 18 MiB, held the main thread 80 to 90 ms
+export const SEND_FLOATS_MOST = 262_144
 const PAST_DRAW = 2_700
 // A past of more particle-steps than this starts the past's program at once (startPast): the frame's step
 // takes some 0.6 s over them on the integrated card. A shorter one is through before a cold compile of the
@@ -437,6 +440,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let placeSettle = 0
   let placeSpent = 0
   let placeLaid = -1
+  // Whether the fall's tables of the placing are still being laid, a slice at a time
+  let fallLaying = false
+  // The newborn of the placing sent up to the card so far: up to here
+  let sentTo = 0
   // A past carried a slice a frame (fieldPaced): the fences after the two slices the card may hold at once,
   // the older first, so it has the next while it does one; the asks that found it still on the older; and
   // how much the next slice holds, in particle-steps
@@ -641,16 +648,23 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   //
   // They are placed into `staging` from `at` on, the newborn from `from` on in order, for `work` at most (in the
   // law's evaluations, SEND_WORK a newborn besides, and one newborn at least), and go up once the last is
-  // placed: returns the next to place. Each is placed by its own number and the scene's seed, so the field
+  // placed (sendUp): returns the next to place. Each is placed by its own number and the scene's seed, so the field
   // they go up as is the same however many calls place it
   function send (input: FieldInput, from: number, to: number, at = from, work = Infinity) {
     const field = input.field
     const step = input.step
     const placed = input.fieldPlaced > 0
-    // The fall's tables, laid again where another scene has laid its own since this placing began
-    if (placed && (at === from || fallLaid() !== placeLaid)) {
-      prepareFall(step, input.spawnRadius, input.speedVariance, field, from, to, input.fieldPlaced)
+    // The fall's tables, laid again where another scene has laid its own since this placing began, and laid a
+    // slice of work at a time: no newborn is placed until they all are
+    const fallBefore = fallSpent()
+    if (placed && ((at === from && !fallLaying) || fallLaid() !== placeLaid)) {
+      prepareFall(step, input.spawnRadius, input.speedVariance, field, from, to, input.fieldPlaced, 0)
       placeLaid = fallLaid()
+    }
+    fallLaying = placed && !layFall(work)
+    if (fallLaying) {
+      placeSpent += fallSpent() - fallBefore
+      return at
     }
     const floats = (to - from) * FIELD_FLOATS
     if (staging.length < floats) {
@@ -684,14 +698,22 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       // A newborn has drawn nothing yet
       staging.fill(0, o + 11, o + FIELD_FLOATS)
       i++
-      if (orbitSpent() - spentBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK) >= work) break
+      if (orbitSpent() - spentBefore + fallSpent() - fallBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK) >= work) break
     }
-    placeSpent += orbitSpent() - spentBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK)
-    if (i < to) return i
+    placeSpent += orbitSpent() - spentBefore + fallSpent() - fallBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK)
+    return i
+  }
+
+  // Sends the newborn placed into `staging` up to the card, from `placeFrom` to `placeTo`, from where the last
+  // call left off: all of them, or with `paced` SEND_FLOATS_MOST floats at most. Whether all are up
+  function sendUp (paced: boolean) {
+    const most = paced ? Math.max(Math.floor(SEND_FLOATS_MOST / FIELD_FLOATS), 1) : Infinity
+    const upTo = Math.min(placeTo, sentTo + most)
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
-    gl.bufferSubData(gl.ARRAY_BUFFER, from * FIELD_STRIDE, staging, 0, floats)
+    gl.bufferSubData(gl.ARRAY_BUFFER, sentTo * FIELD_STRIDE, staging, (sentTo - placeFrom) * FIELD_FLOATS, (upTo - sentTo) * FIELD_FLOATS)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
-    return to
+    sentTo = upTo
+    return sentTo >= placeTo
   }
 
   // A shape's places into its half of the texture, bound on its unit, when they are not there yet
@@ -889,10 +911,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       placeAt = placeFrom
       placeInput = input
       placeSettle = input.fieldSettle
+      fallLaying = false
+      sentTo = placeFrom
       input.fieldBorn = Number.MAX_SAFE_INTEGER
     }
     placeAt = send(input, placeFrom, placeTo, placeAt, paced ? input.fieldWork : Infinity)
-    if (placeAt < placeTo) return false
+    if (placeAt < placeTo || !sendUp(paced)) return false
     placing = false
     placeInput = null
     const from = placeFrom

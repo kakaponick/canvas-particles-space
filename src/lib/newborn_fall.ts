@@ -1,5 +1,5 @@
-// The newborn's past where every newborn falls from rest toward one hole that does not spin: Base Speed 0 at
-// Inertia 1, the flight's matter alone, no Expansion, no second hole, no Orbital Force (E13,
+// The newborn's past where every newborn falls from rest toward one hole that does not spin: Base Speed 0, the
+// flight's matter alone, no Expansion, no second hole, no Orbital Force (E13, E13f,
 // docs/physics_plan/e_matter.md; docs/scene.md, "The field is born as the stream"). There the past is SETTLE_FALLS falls
 // from the field's farthest place, which past Pull Falloff 4 runs for days to years on the card. Each newborn
 // is carried through it here instead, event by event, by the law the step follows, and goes up where its
@@ -13,6 +13,14 @@
 // r0 to r is the one-dimensional integral of dr / (v pace). The step takes the same law in pieces; this takes
 // it whole, from tables of that integral laid once a past over the heights falls begin from.
 //
+// Below Inertia 1 the step keeps the share I a 60 Hz frame of a body's speed and the pull makes up the rest
+// (inertiaOver in step_laws.ts): by its own clock dv / dtau = gamma (F / (1 - I) - v), gamma = -ln I, so from
+// rest it gains speed toward the pull's pace F / (1 - I) and falls at it once what it was born with has faded;
+// at Inertia 0 it moves at F itself. Its speed is no closed form of its height there, so each node's fall is
+// worked out step by step (layDamped), by exponential steps exact for the pull they hold, however hard Inertia
+// drags, and the tables hold its speed as they hold its time. The newborn goes up at rest there (bornSpeed),
+// and its fall begins where it stands.
+//
 // A fall's events are the step's: a horizon takes what reaches the capture radius, and the step makes it anew
 // at the far end, at rest, outside the horizon's sphere, with a look of its own, at the end of the step it was
 // taken in (rebirth in step_birth.ts); what crosses the camera's plane, or the far end going away, toward a
@@ -22,7 +30,8 @@
 //
 // Checked (scripts/laws/birth.mjs): the field placed so against the whole past on a model of the step in Node,
 // at Pull Falloff 2 and 4, within the counts' own noise; each fall, in doubles, against a direct quadrature of
-// its time, within 1e-10 of the whole fall's, at its fall's speed within 1e-9.
+// its time, within 1e-10 of the whole fall's, at its fall's speed within 1e-9; below Inertia 1, against the
+// whole past on the model, at Inertia 0, 0.5 and 0.9.
 import { SHADOW_RADII } from './units'
 import { SETTLE_SCALE, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
 import { FIELD_PALETTE, RESPAWN_TRIES } from './step_birth'
@@ -60,10 +69,19 @@ const GAUSS_WEIGHT = [0.3478548451374538, 0.6521451548625461, 0.6521451548625461
 // radius to half its height
 const NEAREST_CAPTURES = 2.5
 
+// The share of its distance from the radius whose lapse is 0 a step of a damped fall moves it at most
+// (layDamped). Its steps are of the second order: against the fall worked out anew by Runge and Kutta's fourth
+// order (scripts/laws/birth.mjs), the time since a newborn's birth was read within 5e-7 of the whole fall's and
+// its speed within 2e-6 of itself at Inertia 0, 0.5 and 0.9; at 1e-3, 2e-6 and 1.4e-5
+const DAMPED_MOVE = 5e-4
+// The work a step of a damped fall costs, in the law's evaluations (orbitSpent in orbit_age.ts): two
+// exponentials, a power and a square root
+const DAMPED_WORK = 3
+
 // The past's numbers, in place: a number handed to a function or returned by one that the engine does not
 // fold into its caller is a box made at each call (docs/render.md, "The per-frame path allocates
 // nothing")
-const fall = new Float64Array(17)
+const fall = new Float64Array(19)
 // The law's: the pull's constant k (the pull is k r^-n), its power n, the radius whose lapse is 0 (the mass's
 // Schwarzschild radius), the capture radius, Gravity Reach, the speed of light, Far Clock
 const K = 0
@@ -85,19 +103,45 @@ const PAST = 13
 const TIME = 14
 const RADIUS = 15
 const SPEED = 16
+// Inertia, and the rate its share a frame fades what a body keeps, -ln I (Infinity at 0)
+const INERTIA = 17
+const GAMMA = 18
 
-// The tables: for each node a height a fall begins from, and four rows of CELLS + 1, the far half's time from
-// the start over the Newtonian scale and its slope, the near half's time left to the capture radius and its
-// slope; grown when a past needs more nodes, then kept
+// The tables: for each node a height a fall begins from, and eight rows of CELLS + 1, the far half's time from
+// the start over the fall's scale and its slope, the near half's time left to the capture radius and its
+// slope, and below Inertia 1 the far half's speed and its slope and the near half's and its slope; grown when
+// a past needs more nodes, then kept
 let nodeHeights = new Float64Array(0)
 let tables = new Float64Array(0)
 const ROW = CELLS + 1
-const NODE = 4 * ROW
+const NODE = 8 * ROW
 // The pieces: the first node of each and how many it has, and their ends
 let pieceFirst = new Int32Array(0)
 let pieceNodes = new Int32Array(0)
 let pieceTop = new Float64Array(0)
 let pieces = 0
+// The nodes laid so far and how many the tables want: a past's tables are laid a slice of work at a time
+// (layFall), and none is read until all are
+let nodesLaid = 0
+let nodesWanted = 0
+// The lowest height the tables are laid from: a damped newborn standing below it falls by dampedRun
+let tablesLow = 0
+// The nodes of a piece, and the share of its ratio each piece spans
+let nodeEach = 1
+let pieceLow = 0
+let pieceRatio = 1
+// The node a damped fall is being laid for (layDamped), -1 none, and where its fall stands: radius, speed, the
+// far camera's time, and the next edges of its far and near halves
+let dampedNode = -1
+let dampedR = 0
+let dampedV = 0
+let dampedT = 0
+let dampedFar = 0
+let dampedNear = 0
+// The work laying the tables has taken, in the law's evaluations: a count that only grows
+let spent = 0
+/** The work the fall's tables have taken to lay, in the law's evaluations, a count that only grows. */
+export const fallSpent = () => spent
 // A fall's barycentric weights over its piece's nodes, and which piece
 const weights = new Float64Array(NODES)
 let weighed = 0
@@ -119,7 +163,7 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0)) return false
-  if (!(step.gravityStrength > 0) || step.speed !== 0 || !(step.inertia >= 1) || step.expansion !== 0) return false
+  if (!(step.gravityStrength > 0) || step.speed !== 0 || !(step.inertia >= 0) || step.expansion !== 0) return false
   if (step.companionRadius > 0 || step.orbitalStrength !== 0) return false
   if (step.shape.held > 0) return false
   if (step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0) return false
@@ -144,7 +188,16 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   // past ends besides
   const n = step.gravityFalloff
   const k = edgePull(step) * unit / step.holeMass * Math.pow(heavy, n)
-  const shortest = CAPTURE_SHARE * fallShare(n) * Math.pow(Math.min(nearest, reach), (n + 1) / 2) / Math.sqrt(2 * k)
+  const from = Math.min(nearest, reach)
+  let shortest = CAPTURE_SHARE * fallShare(n) * Math.pow(from, (n + 1) / 2) / Math.sqrt(2 * k)
+  if (step.inertia < 1) {
+    // Dragged, a body never outruns the pull's pace F / (1 - I), toward which it gains speed from below, and its
+    // speed's square over two gains at most gamma / (1 - I) times what the pull gives it, gamma = -ln I: so
+    // the fall takes no less than the fall at that pace, nor than sqrt((1 - I) / gamma) of the free fall
+    const share = step.inertia > 0 ? Math.sqrt((1 - step.inertia) / -Math.log(step.inertia)) : 0
+    const paced = (1 - step.inertia) * (Math.pow(from, n + 1) - Math.pow(capture, n + 1)) / ((n + 1) * k)
+    shortest = Math.max(shortest * share, paced)
+  }
   return 2 + steps * SETTLE_SCALE / shortest <= FALL_EVENTS_MOST
 }
 
@@ -228,9 +281,224 @@ function nearRate (r0: number, mu: number) {
   fall[TIME] = (r - h) * span / (v * fall[TIME])
 }
 
-// The Newtonian scale of the fall from rest at r0, r0^((n + 1) / 2) / sqrt(k): the far half's table is over it
+// The scale of the fall from rest at r0, the far half's table is over it: the Newtonian, r0^((n + 1) / 2) /
+// sqrt(k), and below Inertia 1 with the fall at the pull's pace besides, (1 - I) r0^(n + 1) / ((n + 1) k)
 function scaleOf (r0: number) {
-  return Math.pow(r0, (fall[N] + 1) / 2) / Math.sqrt(fall[K])
+  const n = fall[N]
+  const newton = Math.pow(r0, (n + 1) / 2) / Math.sqrt(fall[K])
+  return fall[INERTIA] < 1 ? newton + (1 - fall[INERTIA]) * Math.pow(r0, n + 1) / ((n + 1) * fall[K]) : newton
+}
+
+// The pull's pace at r, F / (1 - I), the speed a body dragged by Inertia below 1 falls at once what it was
+// born with has faded (F itself at Inertia 0)
+function paceOfPull (r: number) {
+  return fall[K] * Math.pow(r, -fall[N]) / (1 - fall[INERTIA])
+}
+
+// The slope of a damped fall's speed over its radius, dv / dr, at r moving at v: gamma (v - P) / v, P the
+// pull's pace, and at Inertia 0, where v is P, P's own
+function speedSlope (r: number, v: number) {
+  const pace = paceOfPull(r)
+  return fall[GAMMA] === Infinity ? -fall[N] * pace / r : fall[GAMMA] * (v - pace) / v
+}
+
+// A cubic of Hermite's through (0, a) and (1, b) with slopes da and db over a width w, at u
+function hermite (a: number, da: number, b: number, db: number, w: number, u: number) {
+  const u2 = u * u
+  const u3 = u2 * u
+  return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * w * da + (-2 * u3 + 3 * u2) * b + (u3 - u2) * w * db
+}
+
+// The two ends of a damped fall's step: radius, speed, the far camera's time from the start, and for each end
+// its far half's sigma and its near half's mu with the slopes of time and speed over each
+const ends = new Float64Array(20)
+const E_R = 0
+const E_V = 1
+const E_T = 2
+const E_SIGMA = 3
+const E_DT_SIGMA = 4
+const E_DV_SIGMA = 5
+const E_MU = 6
+const E_DT_MU = 7
+const E_DV_MU = 8
+const END = 10
+
+// Fills end `e` (0 or END) of `ends` for a damped fall from rest at r0 standing at r with speed v at time t
+function endAt (e: number, r0: number, r: number, v: number, t: number, start: boolean) {
+  const h = fall[HORIZON]
+  const span = Math.log((r0 / 2 - h) / (fall[CAPTURE] - h))
+  ends[e + E_R] = r
+  ends[e + E_V] = v
+  ends[e + E_T] = t
+  paceAt(r, v)
+  const pace = fall[TIME]
+  const sigma = Math.sqrt(Math.max(1 - r / r0, 0))
+  ends[e + E_SIGMA] = sigma
+  if (start && fall[GAMMA] !== Infinity) {
+    // From rest a body gains gamma P a frame, so its speed goes as sigma sqrt(2 gamma P r0) and its time as sigma
+    // over half that
+    const gain = Math.sqrt(2 * fall[GAMMA] * paceOfPull(r0) * r0)
+    ends[e + E_DT_SIGMA] = 2 * r0 / (gain * pace)
+    ends[e + E_DV_SIGMA] = gain
+  } else {
+    ends[e + E_DT_SIGMA] = 2 * r0 * sigma / (v * pace)
+    ends[e + E_DV_SIGMA] = -2 * r0 * sigma * speedSlope(r, v)
+  }
+  ends[e + E_MU] = Math.log((r - h) / (fall[CAPTURE] - h)) / span
+  // As mu falls the body goes in and its time grows
+  ends[e + E_DT_MU] = -(r - h) * span / (v * pace)
+  ends[e + E_DV_MU] = (r - h) * span * speedSlope(r, v)
+}
+
+// Lays node j's tables for a damped fall from rest at r0 (Inertia below 1): its steps by its own clock, each
+// moving it DAMPED_MOVE of its distance from the radius whose lapse is 0 at most (dampedStep). Each cell's edge it passes is read off the step's cubic of Hermite's in
+// sigma or mu, the time and the speed with their slopes: the far half from the start, the near half's time as
+// the time left to the capture radius once that is known. Laid for `work` of the law's evaluations at a time,
+// from where the last call left it: whether the node is laid
+function layDamped (j: number, r0: number, work: number) {
+  if (dampedNode !== j) {
+    nodeHeights[j] = r0
+    dampedNode = j
+    dampedR = r0
+    dampedV = fall[GAMMA] === Infinity ? paceOfPull(r0) : 0
+    dampedT = 0
+    dampedFar = 0
+    dampedNear = CELLS
+    endAt(0, r0, r0, dampedV, 0, true)
+  }
+  const base = j * NODE
+  const scale = scaleOf(r0)
+  const farWidth = SIGMA_HALF / CELLS
+  const nearWidth = 1 / CELLS
+  let steps = 0
+  while (dampedNear >= 0) {
+    if (steps * DAMPED_WORK >= work) {
+      spent += steps * DAMPED_WORK
+      return false
+    }
+    dampedStep(r0, dampedR, dampedV, farWidth)
+    const r1 = stepped[0]
+    const v1 = stepped[1]
+    const t1 = dampedT + stepped[2]
+    endAt(END, r0, r1, v1, t1, false)
+    steps++
+    // The far half's edges this step passed
+    while (dampedFar <= CELLS && ends[END + E_SIGMA] >= dampedFar * farWidth) {
+      const w = ends[END + E_SIGMA] - ends[E_SIGMA]
+      const u = w > 0 ? (dampedFar * farWidth - ends[E_SIGMA]) / w : 0
+      const at = base + dampedFar
+      tables[at] = hermite(ends[E_T], ends[E_DT_SIGMA], ends[END + E_T], ends[END + E_DT_SIGMA], w, u) / scale
+      tables[at + ROW] = hermiteSlope(ends[E_T], ends[E_DT_SIGMA], ends[END + E_T], ends[END + E_DT_SIGMA], w, u) / scale
+      tables[at + 4 * ROW] = hermite(ends[E_V], ends[E_DV_SIGMA], ends[END + E_V], ends[END + E_DV_SIGMA], w, u)
+      tables[at + 5 * ROW] = hermiteSlope(ends[E_V], ends[E_DV_SIGMA], ends[END + E_V], ends[END + E_DV_SIGMA], w, u)
+      dampedFar++
+    }
+    // The near half's edges, mu falling as it goes in: their times from the start for now
+    while (dampedNear >= 0 && ends[END + E_MU] <= dampedNear * nearWidth) {
+      const w = ends[END + E_MU] - ends[E_MU]
+      const u = w < 0 ? (dampedNear * nearWidth - ends[E_MU]) / w : 0
+      const at = base + 2 * ROW + dampedNear
+      tables[at] = hermite(ends[E_T], ends[E_DT_MU], ends[END + E_T], ends[END + E_DT_MU], w, u)
+      tables[at + ROW] = -hermiteSlope(ends[E_T], ends[E_DT_MU], ends[END + E_T], ends[END + E_DT_MU], w, u)
+      tables[at + 4 * ROW] = hermite(ends[E_V], ends[E_DV_MU], ends[END + E_V], ends[END + E_DV_MU], w, u)
+      tables[at + 5 * ROW] = hermiteSlope(ends[E_V], ends[E_DV_MU], ends[END + E_V], ends[END + E_DV_MU], w, u)
+      dampedNear--
+    }
+    ends.copyWithin(0, END, 2 * END)
+    dampedR = r1
+    dampedV = v1
+    dampedT = t1
+  }
+  // The time left to the capture radius, from the time from the start at mu 0, the capture radius
+  const whole = tables[base + 2 * ROW]
+  for (let i = 0; i <= CELLS; i++) tables[base + 2 * ROW + i] = whole - tables[base + 2 * ROW + i]
+  spent += steps * DAMPED_WORK
+  dampedNode = -1
+  return true
+}
+
+// A step of a damped fall from rest at r0 standing at r with speed v: by its own clock, moving it DAMPED_MOVE of
+// its distance from the radius whose lapse is 0 at most, and near its start a tenth of its way from r0 (no
+// less than a sliver of `sliver`^2 of r0, sliver the far half's cell), with the pull where the step's middle
+// stands: an exponential step, whose speed's fading is exact for a pull that changes at a steady rate over it,
+// the rate its start and middle give. Into `stepped` the
+// radius and speed it ends at and the far camera's time it took, at the pace where its middle stands
+const stepped = new Float64Array(3)
+function dampedStep (r0: number, r: number, v: number, sliver: number) {
+  const gamma = fall[GAMMA]
+  const move = Math.min(DAMPED_MOVE * (r - fall[HORIZON]), 0.1 * Math.max(r0 - r, r0 * sliver * sliver))
+  const pull = paceOfPull(r)
+  let tau: number
+  let mid: number
+  let midSpeed: number
+  if (gamma === Infinity) {
+    tau = move / pull
+    mid = r - 0.5 * pull * tau
+    midSpeed = paceOfPull(mid)
+    stepped[0] = r - midSpeed * tau
+    stepped[1] = paceOfPull(stepped[0])
+  } else {
+    const gain = gamma * (pull - v)
+    tau = Math.min(v > 0 ? move / v : Infinity, gain > 0 ? Math.sqrt(2 * move / gain) : Infinity)
+    const half = Math.exp(-0.5 * gamma * tau)
+    midSpeed = pull + (v - pull) * half
+    mid = r - (0.5 * pull * tau + (v - pull) * (1 - half) / gamma)
+    // The pull's pace changing at the rate the step's start and middle give it, a frame: the speed's fading
+    // toward a pace that moves so, exact, ends the step on the lag behind it the drag leaves, P - rate / gamma
+    const rate = (paceOfPull(mid) - pull) / (0.5 * tau)
+    const whole = Math.exp(-gamma * tau)
+    const lead = v - pull + rate / gamma
+    stepped[0] = r - (pull * tau + 0.5 * rate * tau * tau - rate * tau / gamma + lead * (1 - whole) / gamma)
+    stepped[1] = pull + rate * tau - rate / gamma + lead * whole
+  }
+  paceAt(mid, midSpeed)
+  stepped[2] = tau / fall[TIME]
+}
+
+// A damped fall from rest at r0 below the tables' heights (a newborn within NEAREST_CAPTURES capture radii of
+// the hole), worked out step by step: into fall[TIME] the far camera's time it reaches the capture radius, and
+// into `run` the time it reaches `leaving` on the way (Infinity where it does not), and where it stands and its
+// speed at `until` where the capture radius has not taken it by then (fall[TIME] then Infinity)
+const run = new Float64Array(3)
+const RUN_LEAVES = 0
+function dampedRun (r0: number, leaving: number, until: number) {
+  let r = r0
+  let v = fall[GAMMA] === Infinity ? paceOfPull(r0) : 0
+  let t = 0
+  let steps = 0
+  run[RUN_LEAVES] = Infinity
+  fall[TIME] = Infinity
+  for (;;) {
+    dampedStep(r0, r, v, SIGMA_HALF / CELLS)
+    steps++
+    const t1 = t + stepped[2]
+    // Read on the straight line between the step's ends, a step being a thousandth of its way
+    if (run[RUN_LEAVES] === Infinity && stepped[0] <= leaving) run[RUN_LEAVES] = t + stepped[2] * (r - leaving) / (r - stepped[0])
+    if (stepped[0] <= fall[CAPTURE]) {
+      const at = t + stepped[2] * (r - fall[CAPTURE]) / (r - stepped[0])
+      if (at <= until) {
+        fall[TIME] = at
+        break
+      }
+    }
+    if (t1 >= until) {
+      const u = (until - t) / stepped[2]
+      fall[RADIUS] = r + (stepped[0] - r) * u
+      fall[SPEED] = v + (stepped[1] - v) * u
+      break
+    }
+    r = stepped[0]
+    v = stepped[1]
+    t = t1
+  }
+  spent += steps * DAMPED_WORK
+}
+
+// The slope over the share u of hermite's cubic, over the width (d/dx, x = u w)
+function hermiteSlope (a: number, da: number, b: number, db: number, w: number, u: number) {
+  if (!(w !== 0)) return da
+  const u2 = u * u
+  return ((6 * u2 - 6 * u) * a + (3 * u2 - 4 * u + 1) * w * da + (-6 * u2 + 6 * u) * b + (3 * u2 - 2 * u) * w * db) / w
 }
 
 // Lays node j's tables for a fall from rest at r0: each cell's integral by Gauss-Legendre, summed with Kahan's
@@ -259,6 +527,7 @@ function layNode (j: number, r0: number) {
     farRate(r0, (i + 1) * far)
     tables[base + ROW + i + 1] = fall[TIME] / scale
   }
+  spent += 10 * CELLS
   const near = 1 / CELLS
   sum = 0
   carry = 0
@@ -281,7 +550,7 @@ function layNode (j: number, r0: number) {
   }
 }
 
-// Lays the tables over the heights [low, high], in pieces
+// Readies the tables over the heights [low, high], in pieces, for layFall to lay
 function layTables (low: number, high: number) {
   const wide = high > low * (1 + 1e-12)
   const widest = Math.log(PIECE_RATIO) / Math.max(1, (fall[N] - 1) / 2)
@@ -299,16 +568,38 @@ function layTables (low: number, high: number) {
     pieceTop = new Float64Array(count)
   }
   pieces = count
+  nodeEach = each
+  pieceLow = low
+  pieceRatio = ratio
   for (let p = 0; p < count; p++) {
-    const a = low * Math.pow(ratio, p)
-    const b = p === count - 1 ? high : low * Math.pow(ratio, p + 1)
     pieceFirst[p] = p * each
     pieceNodes[p] = each
-    pieceTop[p] = b
-    for (let j = 0; j < each; j++) {
-      layNode(p * each + j, each === 1 ? a : 0.5 * (a + b) + 0.5 * (b - a) * Math.cos(Math.PI * j / (each - 1)))
-    }
+    pieceTop[p] = p === count - 1 ? high : low * Math.pow(ratio, p + 1)
   }
+  nodesLaid = 0
+  nodesWanted = total
+  dampedNode = -1
+}
+
+/**
+ * Lays the fall's tables prepareFall readied, node by node, until `work` of the law's evaluations is spent (a
+ * node at Inertia 1 whole, below it a share of its fall): whether all are laid. A past placed a slice a frame
+ * lays them over several.
+ */
+export function layFall (work = Infinity) {
+  const before = spent
+  while (nodesLaid < nodesWanted && spent - before < work) {
+    const j = nodesLaid
+    const p = Math.floor(j / nodeEach)
+    const a = pieceLow * Math.pow(pieceRatio, p)
+    const b = pieceTop[p]
+    const height = nodeEach === 1 ? a : 0.5 * (a + b) + 0.5 * (b - a) * Math.cos(Math.PI * (j - p * nodeEach) / (nodeEach - 1))
+    if (fall[INERTIA] < 1) {
+      if (!layDamped(j, height, work - (spent - before))) break
+    } else layNode(j, height)
+    nodesLaid++
+  }
+  return nodesLaid >= nodesWanted
 }
 
 // Weighs the nodes of the piece that holds r0 for the fall from rest there (barycentric, of Chebyshev's nodes
@@ -476,6 +767,24 @@ function radiusAt (r0: number, age: number) {
   nearRadius(r0, fall[RADIUS] * width)
 }
 
+// The speed of the weighed damped fall from rest at r0 where it stands at r, into fall[SPEED]
+function dampedSpeed (r0: number, r: number) {
+  if (r >= r0 / 2) {
+    const width = SIGMA_HALF / CELLS
+    const x = Math.min(Math.sqrt(Math.max(1 - r / r0, 0)) / width, CELLS - 1e-9)
+    const i = Math.floor(x)
+    rowAt(4, i, x - i, width)
+  } else {
+    const h = fall[HORIZON]
+    const width = 1 / CELLS
+    const mu = Math.log((r - h) / (fall[CAPTURE] - h)) / Math.log((r0 / 2 - h) / (fall[CAPTURE] - h))
+    const x = Math.min(Math.max(mu, 0) / width, CELLS - 1e-9)
+    const i = Math.floor(x)
+    rowAt(6, i, x - i, width)
+  }
+  fall[SPEED] = fall[TIME]
+}
+
 // The next of the newborn's chances, in [0, 1): drawn as the step draws its own (drawn and nextOf in
 // step_chance.ts)
 function chance () {
@@ -487,12 +796,15 @@ function chance () {
 }
 
 /**
- * Lays the fall's tables for the past of `steps` steps the newborn `from` to `to` of `field` go through under
+ * Readies the fall's tables for the past of `steps` steps the newborn `from` to `to` of `field` go through under
  * `step`, the frame's numbers, with a birth disc of `disc` scene units and Speed Variance `variance`: over
- * every height a fall of theirs begins from, their own and the far end's. Only where fallCarries says so.
+ * every height a fall of theirs begins from, their own and the far end's. Only where fallCarries says so. Lays
+ * them for `work` of the law's evaluations (layFall), all of them where none is given: whether all are laid.
  */
-export function prepareFall (step: StepSettings, disc: number, variance: number, field: ParticleField, from: number, to: number, steps: number) {
+export function prepareFall (step: StepSettings, disc: number, variance: number, field: ParticleField, from: number, to: number, steps: number, work = Infinity) {
   laid++
+  fall[INERTIA] = Math.min(Math.max(step.inertia, 0), 1)
+  fall[GAMMA] = fall[INERTIA] > 0 ? -Math.log(fall[INERTIA]) : Infinity
   const unit = step.holeDepth / step.focal
   const radius = step.holeRadius * unit
   const heavy = radius * step.holeMass
@@ -525,15 +837,18 @@ export function prepareFall (step: StepSettings, disc: number, variance: number,
     const r = Math.sqrt(ox * ox + oy * oy + oz * oz)
     if (!(r > capture) || !(r < reach)) continue
     // A newborn goes up at the speed of its fall from its birth at the far end, or at rest where that is
-    // above it (bornSpeed): its fall begins at the nearer of that birth and Gravity Reach
-    const born = Math.min(Math.sqrt(ox * ox + oy * oy + deep * deep), reach)
+    // above it (bornSpeed): its fall begins at the nearer of that birth and Gravity Reach. Below Inertia 1 it
+    // goes up at rest, and its fall begins where it stands
+    const born = fall[INERTIA] < 1 ? r : Math.min(Math.sqrt(ox * ox + oy * oy + deep * deep), reach)
     const height = Math.max(born, r)
     low = Math.min(low, height)
     high = Math.max(high, height)
   }
   low = Math.max(Math.min(low, reach), NEAREST_CAPTURES * capture)
   high = Math.max(Math.min(high, reach), low)
+  tablesLow = low
   layTables(low, high)
+  return layFall(work)
 }
 
 // Writes the record of a body at the far end, freshly born at (x, y): at rest, with a look of its own drawn
@@ -633,13 +948,42 @@ export function placeNewborn (field: ParticleField, i: number, palette: PaletteS
   let taken = true
   if (r > capture) {
     if (!(r < reach)) return
-    height = Math.max(Math.min(Math.sqrt(ox * ox + oy * oy + (farZ - hz) * (farZ - hz)), reach), r)
-    weigh(height)
-    timeFrom(height, r)
-    began = -fall[TIME]
-    nextEvent(height, r, oz / r, began, 0)
-    next = fall[TIME]
-    taken = fall[RADIUS] > 0
+    height = fall[INERTIA] < 1 ? r : Math.max(Math.min(Math.sqrt(ox * ox + oy * oy + (farZ - hz) * (farZ - hz)), reach), r)
+    if (fall[INERTIA] < 1 && height < tablesLow) {
+      // Below the tables, dragged from rest where it stands: its own fall, step by step
+      const rz = oz / r
+      let leaving = Infinity
+      if (hz <= 0 && rz > 0) leaving = -hz / rz
+      else if (hz > farZ && rz < 0) leaving = (hz - farZ) / -rz
+      if (!(leaving > capture && leaving < r)) leaving = -Infinity
+      dampedRun(r, leaving, fall[PAST])
+      const leftStep = Math.max(Math.ceil(run[RUN_LEAVES] / SETTLE_SCALE), 1)
+      if (run[RUN_LEAVES] < Infinity && !(fall[TIME] <= leftStep * SETTLE_SCALE)) {
+        next = leftStep
+        taken = false
+      } else if (fall[TIME] < Infinity) {
+        next = Math.floor(fall[TIME] / SETTLE_SCALE) + 1
+        taken = true
+      } else {
+        // Still falling as the past ends
+        const end = fall[RADIUS]
+        const speed = fall[GAMMA] === Infinity ? 0 : fall[SPEED]
+        out[at] = hx + ox * end / r
+        out[at + 1] = hy + oy * end / r
+        out[at + 2] = hz + oz * end / r
+        out[at + 4] = -ox / r * speed
+        out[at + 5] = -oy / r * speed
+        out[at + 6] = -oz / r * speed
+        return
+      }
+    } else {
+      weigh(height)
+      timeFrom(height, r)
+      began = -fall[TIME]
+      nextEvent(height, r, oz / r, began, 0)
+      next = fall[TIME]
+      taken = fall[RADIUS] > 0
+    }
   }
   // Each event is a step or more after the one before, and fallCarries holds their count to FALL_EVENTS_MOST
   while (next <= pastSteps) {
@@ -687,11 +1031,13 @@ export function placeNewborn (field: ParticleField, i: number, palette: PaletteS
     next = fall[TIME]
     taken = fall[RADIUS] > 0
   }
-  // Where its fall stands as the past ends, and its fall's speed there, toward the hole
+  // Where its fall stands as the past ends, and its fall's speed there, toward the hole: below Inertia 1 the
+  // speed it keeps, none at Inertia 0, where the step keeps none
   radiusAt(height, fall[PAST] - began)
   const end = Math.min(fall[RADIUS], height)
-  speedAt(height, Math.log(end / height))
-  const speed = fall[SPEED]
+  if (fall[INERTIA] < 1) dampedSpeed(height, end)
+  else speedAt(height, Math.log(end / height))
+  const speed = fall[GAMMA] === Infinity ? 0 : fall[SPEED]
   out[at] = hx + ox * end / r
   out[at + 1] = hy + oy * end / r
   out[at + 2] = hz + oz * end / r

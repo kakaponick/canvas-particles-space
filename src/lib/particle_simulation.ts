@@ -473,6 +473,9 @@ export const SETTLE_FALLS = 2
 // 0.9 upright and tilted 60 degrees, a planet of Planet Mass 0.01, the hole aside, Far Clock and Relativity 0,
 // Gravity 4), never past 0.6 of the span this gives, and the field read as the stream does from then on
 export const SETTLE_CROSSINGS = 4
+// The e-folds of a speed's fading, or of a body's going off a place it would stand at for ever, that take it
+// from a single float's rounding, 2^-24 of it, to its own size: ln 2^24
+export const ROUNDING = 24 * Math.LN2
 
 /**
  * The field's speed of light, CSS pixels per 60 Hz frame, as the step reads it (lightIn in step_laws.ts): the
@@ -510,6 +513,11 @@ const SPEED_X = 10
 const ENERGY = 13
 // The falls settleSteps last worked out, the field's whole past where it is bound
 const FALLS = 14
+
+// The way along the line through the hole from the capture's sphere to the camera at the speed Inertia below 1
+// leaves (dampedCrossings), frames, and the numbers it was worked out from: worked out again only when one
+// of them moves, for it takes some hundred powers
+const axisKept = new Float64Array(10)
 
 // The holes pullPotential and pairEnergy take: the main one, and a second one
 const MAIN = 0
@@ -762,7 +770,9 @@ function pairBorn (step: StepSettings, field: ParticleField, i: number, out: Flo
  * longer of the two (scene.ts); the falls this works out are settleFalls'. Where the flight carries every birth away it is SETTLE_CROSSINGS crossings of the field's
  * sphere at the slowest speed inside it (flowSpeed), and the lesser of that and the falls; elsewhere
  * SETTLE_FALLS falls into the main hole from the field's farthest place within Gravity Reach, however many
- * steps that takes: no past is cut (the operator, 09.12.2026: the whole of it, whatever it costs). `step` is
+ * steps that takes: no past is cut (the operator, 09.12.2026: the whole of it, whatever it costs). Below Inertia 1
+ * the crossings at the speed Inertia leaves (dampedCrossings) where one hole pulls a flight toward the camera,
+ * and elsewhere the falls Inertia drags (dampedFall), E13f. `step` is
  * the frame's step numbers and `spawn` the birth's, its disc's radius in scene units and Speed Variance. 0 with
  * no pull, which leaves the flight alone.
  */
@@ -783,16 +793,141 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   // shadow's edge falling by Pull Falloff from what stands at the hole, as heavy as its mass makes it
   const heavy = step.holeRadius * unit * step.holeMass
   const pull = Math.abs(edgePull(step)) * unit / step.holeMass * Math.pow(heavy / farthest, step.gravityFalloff)
-  // The fall from rest under the mass that pulls so there, GM = pull d^2: (pi / 2) sqrt(d^3 / 2GM)
-  const fall = Math.PI / 2 * Math.sqrt(farthest / (2 * pull))
+  // The fall from rest under the mass that pulls so there, GM = pull d^2: (pi / 2) sqrt(d^3 / 2GM); where the
+  // step keeps less than a body's whole speed, the fall Inertia drags (dampedFall)
+  const damped = step.inertia < 1
+  const fall = damped ? dampedFall(step, farthest) : Math.PI / 2 * Math.sqrt(farthest / (2 * pull))
   const falls = Math.ceil(SETTLE_FALLS * fall / SETTLE_SCALE)
   birth[FALLS] = Number.isFinite(falls) ? falls : 0
   birth[ASIDE] = aside
   birth[EDGE] = edge
+  if (damped) {
+    // Below Inertia 1 the flight's crossings at the speed Inertia leaves, where they hold, and elsewhere the falls
+    const across = Math.ceil(dampedCrossings(step, spawn) / SETTLE_SCALE)
+    const steps = Number.isFinite(across) ? across : falls
+    return Number.isFinite(steps) ? steps : 0
+  }
   flowSpeed(step, spawn)
   const crossings = Math.ceil(SETTLE_CROSSINGS * edge / birth[FLOW] / SETTLE_SCALE)
   const steps = Math.min(falls, crossings)
   return Number.isFinite(steps) ? steps : 0
+}
+
+/**
+ * The frames a speed a body was born with takes to fade into the one Inertia below 1 leaves it: the step keeps
+ * the share Inertia a 60 Hz frame of what it moves at beside that speed (inertiaOver in step_laws.ts), so what
+ * it was born with is a float's rounding of itself after ROUNDING e-folds of Inertia^t. 0 at Inertia 0, where
+ * nothing is kept.
+ */
+function fadeOf (step: StepSettings) {
+  return step.inertia > 0 ? ROUNDING / -Math.log(step.inertia) : 0
+}
+
+/**
+ * A body's fall from rest at `farthest` scene units from the main hole into its capture's sphere where the step
+ * keeps the share Inertia below 1 of its speed a 60 Hz frame, frames: its speed fades into the pull's over 1 -
+ * Inertia (fadeOf), and it falls at that, so the fall is the fade and (1 - I) the integral of dr / F(r), the
+ * pull F falling by Pull Falloff n from what stands at the hole (pullAt in step_laws.ts): (1 - I) (d^(n + 1) -
+ * c^(n + 1)) / ((n + 1) F(R) R^n), R the shadow of a hole as heavy. On the step's model at Base Speed 0 the last
+ * of 500 first particles fell in at 0.99 of it at Inertia 0.5 and 0.9, and at 0.81 at 0.99, where a near pass
+ * swings round the hole before Inertia takes it (10.12.2026)
+ */
+function dampedFall (step: StepSettings, farthest: number) {
+  const unit = step.holeDepth / step.focal
+  const heavy = step.holeRadius * unit * step.holeMass
+  const edge = Math.abs(edgePull(step)) * unit / step.holeMass
+  const capture = Math.min(step.captureRadius * unit, farthest)
+  const n = step.gravityFalloff
+  const fall = (1 - step.inertia) * (farthest ** (n + 1) - capture ** (n + 1)) / ((n + 1) * edge * heavy ** n)
+  return fadeOf(step) + fall
+}
+
+/**
+ * The span the flight's matter takes to leave the field where the step keeps the share Inertia below 1 of its
+ * speed a 60 Hz frame, frames; NaN where it does not hold. Once what it was born with has faded (fadeOf), a
+ * body moves at the speed the pull and Inertia leave, u = flow + F / (1 - Inertia): the flight's and the pull's
+ * own pace. That is the slope of s z + U / (1 - I), U the pull's potential, so nothing goes round for ever, and
+ * only one place stands still: on the line through the hole toward the camera, where the pull's pace meets the
+ * flight's, d* out, whence what lies nearer falls in and what lies farther goes on. So the span is the fade,
+ * SETTLE_CROSSINGS crossings of the field's sphere at the slowest share of the flight s, and the way along that
+ * line from the capture's sphere to the camera at the speed it leaves, |s - F(r) / (1 - I)|, which the place
+ * that stands still slows to nothing: a body is off it by a float's rounding at least, and ROUNDING e-folds of
+ * its going off at n s / d* a frame take it from there (axisTime). It holds for one hole that pulls (Gravity
+ * above 0), a flight toward the camera, no Expansion and no shape
+ */
+function dampedCrossings (step: StepSettings, spawn: SpawnSettings) {
+  const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
+  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
+  if (!(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shape.held > 0 || hasSecond(step) ||
+    spinning || !placed) return NaN
+  const unit = step.holeDepth / step.focal
+  const slowest = step.speed * Math.min(1 + 2 * spawn.speedVariance, 1 + 100 * spawn.speedVariance)
+  const heavy = step.holeRadius * unit * step.holeMass
+  const light = fieldLight(step) * unit
+  // The pull's pace at the shadow's edge of a hole as heavy, scene units a frame
+  const pace = Math.abs(edgePull(step)) * unit / step.holeMass / (1 - step.inertia)
+  const way = axisTime(slowest, pace, heavy, step.gravityFalloff, step.captureRadius * unit, step.gravityReach * unit, step.holeWorldZ, light, step.farClock)
+  return fadeOf(step) + SETTLE_CROSSINGS * birth[EDGE] / seenSpeed(slowest, light, step.farClock) + way
+}
+
+/**
+ * A speed `v` as the far camera sees it away from the holes, its clock slowed by its speed alone at Far Clock
+ * `clock` (stepSpace): v (1 + (1 / sqrt(1 + v^2 / c^2) - 1) clock).
+ */
+function seenSpeed (v: number, light: number, clock: number) {
+  return light > 0 ? v * (1 + (1 / Math.sqrt(1 + v * v / (light * light)) - 1) * clock) : v
+}
+
+/**
+ * The frames a body takes along the line through the hole from the capture's sphere `capture` out to `far`
+ * moving at |s - P(r)|, P(r) = `pace` (`heavy` / r)^n the pull's pace within `reach` and 0 past it, as the far
+ * camera sees it (seenSpeed, light `light` and Far Clock `clock`): the time of dr / |s - P| (dampedCrossings). Where P meets s, at d* = heavy (pace / s)^(1 / n), what stands within a
+ * float's rounding of d* is taken as the rounding off it, and the time there is ROUNDING e-folds at n s / d*.
+ * Infinity where P is s all along (Pull Falloff 0, the pace the flight's). Kept until a number moves.
+ */
+function axisTime (s: number, pace: number, heavy: number, n: number, capture: number, reach: number, far: number, light: number, clock: number) {
+  const k = axisKept
+  if (k[1] === s && k[2] === pace && k[3] === heavy && k[4] === n && k[5] === capture && k[6] === reach && k[7] === far &&
+    k[8] === light && k[9] === clock) return k[0]
+  k[1] = s; k[2] = pace; k[3] = heavy; k[4] = n; k[5] = capture; k[6] = reach; k[7] = far; k[8] = light; k[9] = clock
+  axisLight = light
+  axisClock = clock
+  const end = Math.min(far, reach)
+  let time = far > reach && reach > capture ? (far - Math.max(reach, capture)) / seenSpeed(s, light, clock) : 0
+  if (end > capture) {
+    if (n === 0) time = pace === s ? Infinity : time + (end - capture) / seenSpeed(Math.abs(s - pace), light, clock)
+    else {
+      const still = heavy * Math.pow(pace / s, 1 / n)
+      const off = Math.pow(2, -24)
+      if (still > capture && still < end) {
+        // Either side of d*, by the log of the distance from it, which the speed grows with near it
+        time += axisPiece(s, pace, heavy, n, still, -1, Math.log(off * still), Math.log(still - capture))
+        time += axisPiece(s, pace, heavy, n, still, 1, Math.log(off * still), Math.log(end - still))
+      } else time += axisPiece(s, pace, heavy, n, 0, 1, Math.log(capture), Math.log(end))
+    }
+  }
+  k[0] = time
+  return time
+}
+
+// The time of dr / |s - P(r)| over r = from + side e^y, y from `low` to `high` (Simpson's rule on 128 pieces):
+// by the log of the radius where `from` is 0, by the log of the distance from d* on either side of it
+const AXIS_PIECES = 128
+// The light and Far Clock axisTime hands axisPiece
+let axisLight = 0
+let axisClock = 0
+function axisPiece (s: number, pace: number, heavy: number, n: number, from: number, side: number, low: number, high: number) {
+  if (!(high > low)) return 0
+  const h = (high - low) / AXIS_PIECES
+  let sum = 0
+  for (let i = 0; i <= AXIS_PIECES; i++) {
+    const y = low + i * h
+    const step = Math.exp(y)
+    const r = from + side * step
+    const f = step / seenSpeed(Math.abs(s - pace * Math.pow(heavy / r, n)), axisLight, axisClock)
+    sum += (i === 0 || i === AXIS_PIECES ? 1 : i % 2 === 1 ? 4 : 2) * f
+  }
+  return sum * h / 3
 }
 
 /** The falls settleSteps last worked out, steps of SETTLE_SCALE frames: 0 where it gave none. */

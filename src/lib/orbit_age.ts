@@ -22,7 +22,7 @@
 // the spin's axis among them; matter on the sheet the same in the equator of the spin's part along its normal
 // (Q = 0), by the one-dimensional integrals above with Kerr's R, turn and clock. Off nature's knobs the step
 // mixes Kerr's terms in by shares, which keep no such constant, and both keep the falls.
-import { edgePull, fieldLight, type ParticleField, type StepSettings } from './particle_simulation'
+import { edgePull, fieldLight, ROUNDING, type ParticleField, type StepSettings } from './particle_simulation'
 import { COLOR_KEPT, SHEET_SHARE } from './step_record'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 import { circleSpeed, kerrHeld, orbitMotion, orbitRate } from './kerr_orbit'
@@ -54,9 +54,6 @@ const SAMPLES = 1024
 const GRID = 32
 const LIFTS = 5
 const STAY_LEAST = 0.05
-// The e-folds of its going off a circle that does not stay take a birth from a single float's rounding of its
-// place, 2^-24 of it, to its own size: ln 2^24
-const ROUNDING = 24 * Math.LN2
 // The widest step in the log of the radius a search for an orbit's turning point takes: a barrier narrower
 // than a hundredth of its radius, where a birth's energy lies within some 1e-4 of the barrier's top, is
 // stepped over
