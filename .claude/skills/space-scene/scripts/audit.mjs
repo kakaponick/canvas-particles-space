@@ -1256,7 +1256,7 @@ let recipesPlanned = 0
   // capitalised words in it (the numbers after them left off, and the word a sentence opens on, which is
   // the sentence's own) is a label of a setting, an option, a group, a category or a preset, or one of the
   // few names of the world below. A label of one word cannot be told from a word, and is not held
-  const WORLD = ['Milky Way', 'Big Bang', 'Blue Marble']
+  const WORLD = ['Milky Way', 'Big Bang', 'Blue Marble', 'Sagittarius A']
   const labels = new Set([
     ...[...Object.values(SLIDERS), ...Object.values(COLORS), ...Object.values(SHAPES), ...Object.values(TEXTS)].flatMap(spec => [spec.label, spec.spokenName, ...(spec.options ?? [])]),
     ...presetNames,

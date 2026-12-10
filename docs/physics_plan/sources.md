@@ -46,8 +46,6 @@ numbers or on a still.
 - **2.14 Expansion's redshift is its own knob.** `expanded` carries a particle from the field's middle by
   `exp(s_expansion * s_frameScale)`; `stretched` takes 1 + z = 1 + Far Redshift times the share of Field
   Depth, whatever `s_expansion` is.
-- **2.17 A torn star's debris is scattered by free numbers**: `0.05` of its distance and Debris Spread of its
-  speed (`burstBirth`), not by the tide's energy.
 
 ## light
 
@@ -133,9 +131,6 @@ numbers or on a still.
   (`frame`, `settings`, `blast`, `titleLife`).
 - **1.10 Two arguments of time** and **1.11 Euler on the main thread** (D3's Now): `stepSpring`'s result hangs
   on the frame rate, where the shape's spring in the step has a closed form.
-- **2.6 A tidal disruption is a fixed radius**: `torn = r < tuning.tidal && r >= taken`. Nature: r_t = R⋆
-  (M_bh / M⋆)^(1/3), and a star has neither mass nor radius. The debris is `orbitTidalShare` (10%) of the
-  whole field, its mass not kept, one star's a frame (`!orbiters.torn`).
 - **2.7 The stars' pull is a third text of each hole's**: since E6 one function for either hole (`bodyPull` in
   `orbiters.ts`, held to the step's by its mirror row), beside the step's two blocks of each law.
 - **2.10 The merger.** The chirp stops at Orbit Floor: 2 f_orb ≈ 0.058 c/r_s against the ringing's ≈ 0.086, a

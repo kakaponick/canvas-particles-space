@@ -51,7 +51,6 @@ Packages that edit one file take turns; the rest run side by side.
 | D5 | A stream of random numbers for each subsystem | | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |
-| E7 | A star is torn where its size and mass say | | `orbiters.ts`, `field_step.ts` |
 | E8 | The pair's chirp meets the ringing: the rest | | `companion.ts`, `scene.ts` |
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |

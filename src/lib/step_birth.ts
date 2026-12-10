@@ -5,6 +5,7 @@
 import type { PaletteSampler } from './particle_simulation'
 import { packed } from './step_numbers'
 import { COLOR_KEPT } from './step_record'
+import { STAR_INDEX_MOST, STAR_TABLE } from './tidal_debris'
 
 // The most colours of the palette the card samples from
 export const FIELD_PALETTE = 16
@@ -44,7 +45,11 @@ export function fillPaletteSize (out: Float32Array, count: number, weight: numbe
 }
 
 export const BIRTH_GLSL = `  uniform vec4 u_palette[${FIELD_PALETTE}];  // a colour's bytes (rgb) and the weight summed up to it (w), as fillPalette writes them
-${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle before it comes back across what is seen
+${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris.ts): a star's radius cubed at even steps along
+  // its mass, four to a vec4, which a torn star's debris is placed by; and the most a star's index may be
+  uniform vec4 u_starTable[${STAR_TABLE / 4}];
+  const int STAR_TABLE = ${STAR_TABLE};
+  const float STAR_INDEX_MOST = ${STAR_INDEX_MOST.toFixed(1)};  // Random spawns at the far end tried for a captured particle before it comes back across what is seen
   // instead (a loop bound the shader's time holds)
   const int RESPAWN_TRIES = ${RESPAWN_TRIES};
   // The nearest the camera a particle flying away from it is made anew, in scene units: a place at depth 0
@@ -160,25 +165,55 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
     }
   }
 
+  // The star's radius cubed at the point of its table of mass (u_starTable), 0 before the first: the centre
+  float starCube (int point) {
+    if (point < 0) return 0.0;
+    vec4 four = u_starTable[point / 4];
+    int at = point - 4 * (point / 4);
+    return at == 0 ? four.x : at == 1 ? four.y : at == 2 ? four.z : four.w;
+  }
+
+  // Where a piece of a torn star stands from its centre, in the unit of the star's radius: drawn by its
+  // mass from the star's table for the polytropic index given, by three numbers of [0, 1), the share of the mass
+  // inside it and two for its direction, evenly over the sphere (debrisOffset in tidal_debris.ts, its twin)
+  vec3 debrisOffset (float radius, float index, vec3 draws) {
+    float along = (1.0 - pow(max(1.0 - draws.x, 0.0), 1.0 / (clamp(index, 0.0, STAR_INDEX_MOST) + 1.0))) * float(STAR_TABLE);
+    float point = min(floor(along), float(STAR_TABLE - 1));
+    float below = starCube(int(point) - 1);
+    float cube = below + (starCube(int(point)) - below) * (along - point);
+    float reach = radius * pow(max(cube, 0.0), 1.0 / 3.0);
+    float up = 2.0 * draws.y - 1.0;
+    float across = sqrt(max(1.0 - up * up, 0.0));
+    float turn = TWO_PI * draws.z;
+    return reach * vec3(across * cos(turn), across * sin(turn), up);
+  }
+
+  // The velocity of a piece of a torn star offset from its centre: the star's velocity, its speed beside the
+  // hole that tore it (moving at body) sped or slowed so the piece has 2 kick . offset more of its square, none
+  // left past rest (debrisSpeed in tidal_debris.ts, its twin)
+  vec3 debrisSpeed (vec3 velocity, vec3 body, vec3 kick, vec3 offset) {
+    return body + (velocity - body) * sqrt(max(1.0 + 2.0 * dot(kick, offset), 0.0));
+  }
+
   // Matter torn from a star (Tidal Radius): a share of the field, chosen afresh for each star, is set where
-  // the star came apart, each piece scattered round its place by a twentieth of its distance and round its
-  // velocity by Debris Spread of it, plus the main hole's own speed. The star's place comes in
-  // Schwarzschild radii from the hole and its velocity in the speed of light, and the field's own speed of
-  // light carries them over, so the debris flies on the star's orbit in the field's gravity: what the spread
-  // gives more energy leaves the hole, what it gives less comes back round and falls in. Like matter in
-  // orbit it does not fly and keeps all its speed (its speed share below 0) until a horizon takes it
+  // the star came apart, each piece a tracer of the star's mass, at a place of the star drawn by its mass and
+  // moving at the star's velocity, sped or slowed by Debris Spread less 1 of the tide across its place
+  // (tidal_debris.ts), plus the main hole's own speed. The star's place and radius come in Schwarzschild radii
+  // from the hole and its velocity in the speed of light, and the field's own speed of light carries them over,
+  // so the debris flies on the star's orbit in the field's gravity with the hole's potential across the star
+  // as the spread of its energy: what lay on the far side of the star leaves the hole, what lay on the near side
+  // comes back round. Like matter in orbit it does not fly and keeps all its speed (its speed share below 0)
+  // until a horizon takes it
   void burstBirth () {
     float worldPerPixel = s_holeDepth / s_focal;
-    float shadow = s_holeRadius * worldPerPixel;
+    float unit = s_holeRadius * worldPerPixel / SHADOW_RADII;
     float light = lightIn(worldPerPixel);
-    vec3 star = vec3(s_burstX, s_burstY, s_burstZ) * (shadow / SHADOW_RADII);
-    vec3 velocity = vec3(s_burstVX, s_burstVY, s_burstVZ) * light;
-    vec3 shake = vec3(chance(), chance(), chance()) * 2.0 - 1.0;
-    vec3 kick = vec3(chance() + chance(), chance() + chance(), chance() + chance()) - 1.0;
-    vec3 offset = star + shake * (0.05 * length(star));
-    vec3 speed = velocity + kick * (s_burstSpread * length(velocity));
-    place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + offset, -1.0);
-    drift = vec4(speed + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), drift.w);
+    vec3 offset = debrisOffset(s_burstRadius, s_burstIndex, vec3(chance(), chance(), chance()));
+    vec3 velocity = debrisSpeed(
+      vec3(s_burstVX, s_burstVY, s_burstVZ), vec3(s_burstBodyVX, s_burstBodyVY, s_burstBodyVZ), vec3(s_burstKickX, s_burstKickY, s_burstKickZ), offset
+    );
+    place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + (vec3(s_burstX, s_burstY, s_burstZ) + offset) * unit, -1.0);
+    drift = vec4(velocity * light + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), drift.w);
   }
 
   // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette

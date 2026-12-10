@@ -27,7 +27,7 @@ The holes' pull is worked out where a particle stands and half of it changes its
 - Both rates are taken where a piece's move is halfway, at the speed the opening kick leaves: from the span the round before gave, first where the piece starts (whose rate bounds the piece), then twice at its middle while a clock changes (Far Clock above 0, or a spinning hole's s under Relativity), no nearer a still hole than the sphere that takes what reaches it. Near a horizon the rate falls two or three times over a piece; so found, a fall ends within 0.3 of a frame of the geodesic's.
 - **A frame is cut in pieces** whose own time carries what keeps its speed no farther than `FIELD_PIECE` of its distance from the nearer hole, so a close pass is a curve; what keeps none takes the frame whole. The bound is on the own time: on the far camera's, which Far Clock slows a thousandfold near a horizon, it would cut a frame there into pieces a thousandth as long.
 - A frame takes `FIELD_STEPS` pieces at most per 60 Hz frame it is long (`pieces`, 48 at frameScale 6), so a long frame is stepped as finely as a short one. The last takes what is left: the 60 Hz frames past its bound go into the record (`rushed`), and `measure().field.rushed` is the share of the field whose step ran out so. At the defaults none runs out.
-- **A horizon takes what a move carries within it**: the nearest the straight move of a piece comes to the hole's centre (`horizonMet`, one dot product and a clamp a hole), and the same for Expansion's carry before the loop, so nothing steps over a horizon however fast. The particle is put where the move met the sphere, where the ring sees it taken; what leaves the field is made anew only if it crossed no horizon on the way.
+- **A horizon takes what a move carries within it**: the nearest the straight move of a piece comes to the hole's centre (`horizonMet`, one dot product and a clamp a hole), and the same for Expansion's carry before the loop, so nothing steps over a horizon however fast. The particle is put where the move met the sphere, where the ring sees it taken: back along the move's line from where the line comes nearest the centre, so a move that ends inside while still closing in meets the sphere itself (the orbiting stars' `sphereMet` is its twin, the mirror row `horizonMet`); what leaves the field is made anew only if it crossed no horizon on the way.
 
 Checked:
 
@@ -59,7 +59,7 @@ Changes with it:
 
 Reads:
 
-- A torn star is one frame's numbers (`burst`..`burstSeed`), which set a share of the field, chosen by the tearing's own number, where the star came apart.
+- A torn star is one frame's numbers (`burst`..`burstSeed`), which set a share of the field, chosen by the tearing's own number, through the star's body where it came apart (docs/scene/orbiting_stars.md, "A star is torn where its size and mass say"), and the star's table of mass (`u_starTable`), sent again when Star Index changes.
 - The holes' own speeds (`holeVelX`..`companionVelZ`) come from where they stood at the last step.
 
 ## One step: 3D off is the camera at rest

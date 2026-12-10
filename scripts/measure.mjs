@@ -16,8 +16,9 @@
 // of the field whose step ran out of pieces with time left (rushed, docs/scene.md), how many particles stand
 // nearer the main hole than --from Schwarzschild radii, the fastest speed a particle keeps by its own clock,
 // in the speed of light (`fastest` of measure(), which says how a far camera sees it), and the mean speed
-// toward the camera of the flight's matter in it (`flight`). It ends with what the kinds add up to beside
-// Particles (exit 1 when they differ) and how far the momentum left its first value.
+// toward the camera of the flight's matter in it (`flight`), and a torn star's debris's energy about the main hole
+// (`debris`): its mean, standard deviation and half-width in c^2 and the share of it bound. It ends with what
+// the kinds add up to beside Particles (exit 1 when they differ) and how far the momentum left its first value.
 // --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes every measure
 // whole. --then sets these settings in the same breath as the first measure is read, so the next measures
 // read the change from the step it happens in (with --every 1, step by step).
@@ -184,7 +185,10 @@ const line = measure => [
   `${(measure.field.rushed * 100).toFixed(3)}%`.padStart(9),
   nearer(measure).padStart(9),
   (measure.field.fastest === null ? 'no hole' : measure.field.fastest.toFixed(3)).padStart(9),
-  (measure.field.flight == null ? 'none' : measure.field.flight.toFixed(4)).padStart(9)
+  (measure.field.flight == null ? 'none' : measure.field.flight.toFixed(4)).padStart(9),
+  measure.field.debris == null
+    ? 'none'
+    : `${measure.field.debris.mean.toExponential(3)} ${measure.field.debris.deviation.toExponential(3)} ${measure.field.debris.halfWidth.toExponential(3)} ${(measure.field.debris.bound * 100).toFixed(1)}%`
 ].join(' ')
 
 async function run () {
@@ -255,7 +259,7 @@ async function run () {
     console.log(`world: the shadow's radius ${first.world.shadow.toFixed(2)} px, r_s ${first.world.rs.toFixed(2)} px, light ${first.world.light.toFixed(1)} px a second`)
     console.log(`pair: ${JSON.stringify(first.pair)}; stars: ${first.stars.length}`)
     const near = `< ${first.field.distances?.from ?? 1} r_s`
-    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)} ${'rushed'.padStart(9)} ${near.padStart(9)} ${'fastest c'.padStart(9)} ${'flight c'.padStart(9)}`)
+    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)} ${'rushed'.padStart(9)} ${near.padStart(9)} ${'fastest c'.padStart(9)} ${'flight c'.padStart(9)} debris: mean, deviation, half-width c^2, bound`)
     console.log(line(first))
     if (then !== undefined) console.log(`then set ${then}`)
     // The page's frames are waited for, and under a frame-rate cap not every one steps the field: `pace` is

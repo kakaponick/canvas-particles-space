@@ -33,6 +33,7 @@ import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
 import { LEAST_CAPTURE, SHADOW_RADII, horizonRadius } from './units'
+import { tidalRadius } from './tidal_debris'
 
 // The most stars (the top of the Orbiting Stars' Count): the main thread integrates each every frame
 export const MAX_ORBITERS = 128
@@ -49,6 +50,9 @@ const SHORTEST_TRACE = 0.05
 // of a star is a known number of them. A hair under one sixtieth: a 60 Hz frame that ran a moment short
 // still closes its stretch
 export const STRETCH_SECONDS = 0.016
+// What a torn star leaves (Orbiters.tornAt): its place, its velocity, the velocity of the hole that tore it and
+// the kick of its pieces, three numbers each
+export const TORN_FLOATS = 12
 
 // Longest step of the integrator, in rs / c; a frame is split into as many as it takes, up to the cap
 const MAX_STEP = 0.12
@@ -98,15 +102,22 @@ export interface OrbitTuning {
   flare: number
   flareSpread: number
   flareSides: number
-  // The distance a star is torn apart at by the hole's tides, in Schwarzschild radii (0: never)
+  // Tidal Radius: the multiple of a hole's r_t = R (M_hole / M_star)^(1/3) a star is torn apart at by its tides
+  // (tidalRadius in tidal_debris.ts), 1 nature's, 0 never; the star's radius R and mass, in the stars' unit and
+  // the main hole's mass as it has grown (0: a point, never torn); and Debris Spread, the multiple of nature's
+  // spread of the debris's energy (debrisSpeed)
   tidal: number
+  starRadius: number
+  starMass: number
+  debrisSpread: number
 }
 
 // The values the code had before they were settings; the field's knobs at nature's
 export function createOrbitTuning (): OrbitTuning {
   return {
     sizeSpread: 0.8, eccentricitySpread: 0.4, inclination: 20, tiltSky: 0, nodeSpread: 360, retrograde: 0, closest: 1.3, escape: 400, fadeIn: 0.6,
-    gravity: 1, falloff: 2, relativity: 1, drag: 1, dragFalloff: 0, flare: 6, flareSpread: 0.2, flareSides: 0.5, tidal: 0
+    gravity: 1, falloff: 2, relativity: 1, drag: 1, dragFalloff: 0, flare: 6, flareSpread: 0.2, flareSides: 0.5, tidal: 1, starRadius: 0, starMass: 0,
+    debrisSpread: 1
   }
 }
 
@@ -164,8 +175,10 @@ export interface Orbiters {
   // Seconds since the star appeared
   age: Float32Array
   color: Uint32Array
-  // Whether a star was torn apart by the tides this frame, and where: its place in Schwarzschild radii and
-  // its velocity in the speed of light, from the hole, in the direction its time runs
+  // Whether a star was torn apart by the tides this frame, and what its debris is made from (TORN_FLOATS): its
+  // place in Schwarzschild radii and its velocity in the speed of light, from the main hole, the velocity of
+  // the hole that tore it, and the kick debrisSpeed (tidal_debris.ts) gives its pieces, per Schwarzschild
+  // radius of their place in the star; velocities in the direction its time runs
   torn: boolean
   tornAt: Float64Array
   // Where the second hole stood at the last frame, in the stars' unit, while `secondKnown`: the frame moves it
@@ -194,7 +207,7 @@ export function createOrbiters (random: Random): Orbiters {
     random,
     count: 0,
     torn: false,
-    tornAt: new Float64Array(6),
+    tornAt: new Float64Array(TORN_FLOATS),
     secondWas: new Float64Array(3),
     secondKnown: false,
     fromX: new Float64Array(MAX_ORBITERS),
@@ -371,9 +384,13 @@ function spawnOrbiter (
   const pericentre = Math.max(semiMajor * (1 - e), orbiters.closest)
   const apocentre = Math.max(semiMajor * (1 + e), pericentre)
 
+  // A star is born outside the main hole's tidal sphere where its orbit reaches past it: one that stood inside
+  // would have been torn coming in, so it comes in from where it can live and is torn at r_t
+  const tidal = tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, mass)
+  const nearest = tidal > pericentre && tidal < apocentre ? tidal : pericentre
   let r = apocentre
   const circle = apocentre - pericentre < 1e-3 * apocentre
-  if (!circle) r = pericentre + (apocentre - pericentre) * nextRandom(random)
+  if (!circle) r = nearest + (apocentre - nearest) * nextRandom(random)
   // Newton's pull of the main body is strength r^-power (newtonAt's)
   const power = tuning.falloff
   const relativity = Math.max(tuning.relativity, 0)
@@ -484,17 +501,63 @@ function placeBodies (bodies: number, at: number) {
 // How far along the move from `fx`..`fz` to `tx`..`tz` it first comes within `reach` of the origin, as a share of
 // the move, or -1 when it does not (horizonMet in step_laws.ts): what reaches a surface anywhere along a move is
 // taken there. Small, so the loop takes it into its own code
-function sphereMet (fx: number, fy: number, fz: number, tx: number, ty: number, tz: number, reach: number) {
+export function sphereMet (fx: number, fy: number, fz: number, tx: number, ty: number, tz: number, reach: number) {
   const mx = tx - fx
   const my = ty - fy
   const mz = tz - fz
   const moveSq = mx * mx + my * my + mz * mz
-  const along = moveSq > 0 ? Math.min(Math.max(-(fx * mx + fy * my + fz * mz) / moveSq, 0), 1) : 0
+  const line = moveSq > 0 ? -(fx * mx + fy * my + fz * mz) / moveSq : 0
+  const along = Math.min(Math.max(line, 0), 1)
   const missX = fx + mx * along
   const missY = fy + my * along
   const missZ = fz + mz * along
-  const inside = reach * reach - (missX * missX + missY * missY + missZ * missZ)
-  return inside <= 0 ? -1 : moveSq > 0 ? Math.max(along - Math.sqrt(inside / moveSq), 0) : 0
+  if (missX * missX + missY * missY + missZ * missZ >= reach * reach) return -1
+  // Back along the move's line from where the line, not the move, comes nearest
+  const passX = fx + mx * line
+  const passY = fy + my * line
+  const passZ = fz + mz * line
+  return moveSq > 0 ? Math.max(line - Math.sqrt(Math.max(reach * reach - (passX * passX + passY * passY + passZ * passZ), 0) / moveSq), 0) : 0
+}
+
+/**
+ * Writes what the debris of a star torn by body `k` is made from into orbiters.tornAt: the star's place and
+ * velocity, the body's velocity and the kick of the star's pieces (debrisSpeed in tidal_debris.ts), Debris
+ * Spread less 1 times the tide's energy across a unit of place over the square of the star's speed beside the
+ * body. The tide's energy is the body's pull the other way, by the field's law and knobs (bodyPull), whose
+ * difference across the star is the spread of its pieces' energy at nature's (`way`, -1 where time runs
+ * backwards, turns the velocities to the way it runs; a kick does not turn).
+ */
+function tear (orbiters: Orbiters, k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, way: number, tuning: OrbitTuning) {
+  const at = orbiters.tornAt
+  const law = bodyLaw[k]
+  const o = 3 * k
+  const rx = px - bodyAt[o]
+  const ry = py - bodyAt[o + 1]
+  const rz = pz - bodyAt[o + 2]
+  const wx = ux - bodySpeed[o]
+  const wy = uy - bodySpeed[o + 1]
+  const wz = uz - bodySpeed[o + 2]
+  const spinning = law[2] > 0
+  if (spinning) {
+    const inSize = 1 / law[1]
+    kerrHeld(rx * inSize, ry * inSize, rz * inSize, wx, wy, wz, law[3], law[4], law[5], law[2], bodyHeld[k])
+  }
+  bodyPull(rx, ry, rz, spinning ? 0 : wx, spinning ? 0 : wy, spinning ? 0 : wz, law, bodyHeld[k], tuning, pulled)
+  const besideSq = wx * wx + wy * wy + wz * wz
+  const kick = besideSq > 0 ? -(tuning.debrisSpread - 1) / besideSq : 0
+  at[0] = px
+  at[1] = py
+  at[2] = pz
+  at[3] = ux * way
+  at[4] = uy * way
+  at[5] = uz * way
+  at[6] = bodySpeed[o] * way
+  at[7] = bodySpeed[o + 1] * way
+  at[8] = bodySpeed[o + 2] * way
+  at[9] = pulled[0] * kick
+  at[10] = pulled[1] * kick
+  at[11] = pulled[2] * kick
+  orbiters.torn = true
 }
 
 // The star in `state` from body `k` and beside it, into `beside`
@@ -707,7 +770,10 @@ export function stepOrbiters (
   const elapsed = dt * speed * lightSpeed / radius
   const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
   const step = elapsed / steps
-  const { escape, fadeIn, flare, flareSpread, tidal } = tuning
+  const { escape, fadeIn, flare, flareSpread } = tuning
+  // Where the main hole's tides tear a star, by the mass it has so far (tidalRadius): only outside the surface
+  // it takes a star at, inside which it swallows the star whole
+  const tidal = tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, mass)
   const flareSide = flare * tuning.flareSides
 
   // The bodies: the main one at the stars' origin, and the second hole where it stands, none once the main one
@@ -777,6 +843,8 @@ export function stepOrbiters (
   const givenZ = secondPull * second.z
   const secondTaken = paired ? bodyTaken[1] : 0
   const secondRadius = second.radius
+  // And where the second hole's tear one, by its own mass, outside its own surface
+  const secondTidal = paired ? tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, second.mass) : 0
   // The pace is the same everywhere with no far camera's clock and nothing spinning: each substep is its own
   // time
   const spinning = spun || secondSpun
@@ -800,12 +868,18 @@ export function stepOrbiters (
     let ux = svx
     let uy = svy
     let uz = svz
-    // What a substep met (0 nothing, 1 the main body's surface, 2 the second hole's, 3 the main hole's tides),
-    // and where
+    // What a substep met (0 nothing, 1 the main body's surface, 2 the second hole's, 3 the main hole's tides, 4
+    // the second hole's), and where
     let meeting = 0
     let metX = 0
     let metY = 0
     let metZ = 0
+    // How far along its substep's move it met it, and the velocity the substep started at: the velocity at the
+    // meeting is the substep's two ends' in that share, as its place is the move's
+    let metShare = 0
+    let metVX = 0
+    let metVY = 0
+    let metVZ = 0
     let escaped = false
     // Leapfrog: half a kick, a drift, half a kick. It keeps an orbit's energy over thousands of turns and runs
     // backwards as well as forwards, which is how a negative speed reverses the orbits. Its substep is the
@@ -911,8 +985,8 @@ export function stepOrbiters (
             uz += pulled[2] * share
           }
           if (side === 1) break
-          // The straight move, tested against each body's surface, in the body's own frame as it moves through the
-          // frame, and against the main hole's tides outside its own: what it met first, where
+          // The straight move, tested against each body's surface and each hole's tides outside it, in the body's own
+          // frame as it moves through the frame: what it met first, where
           const fx = px
           const fy = py
           const fz = pz
@@ -947,10 +1021,26 @@ export function stepOrbiters (
               meeting = 3
             }
           }
+          if (secondTidal > secondTaken) {
+            const from = flight[FROM]
+            const to = flight[TO]
+            const share = sphereMet(
+              fx - bodyFrom[3] - bodyMove[3] * from, fy - bodyFrom[4] - bodyMove[4] * from, fz - bodyFrom[5] - bodyMove[5] * from,
+              px - bodyFrom[3] - bodyMove[3] * to, py - bodyFrom[4] - bodyMove[4] * to, pz - bodyFrom[5] - bodyMove[5] * to, secondTidal
+            )
+            if (share >= 0 && share < first) {
+              first = share
+              meeting = 4
+            }
+          }
           if (meeting > 0) {
             metX = fx + (px - fx) * first
             metY = fy + (py - fy) * first
             metZ = fz + (pz - fz) * first
+            metShare = first
+            metVX = svx
+            metVY = svy
+            metVZ = svz
           }
           if (secondMoves) placeBodies(bodies, TO)
           if (!spinning) continue
@@ -1020,25 +1110,18 @@ export function stepOrbiters (
         break
       }
     }
-    // A star that met a surface or the tides stands where it met it
+    // A star that met a surface or the tides stands where it met it, moving as it moved there
     if (meeting > 0) {
       px = metX
       py = metY
       pz = metZ
+      ux = metVX + (ux - metVX) * metShare
+      uy = metVY + (uy - metVY) * metShare
+      uz = metVZ + (uz - metVZ) * metShare
     }
-    // Inside Tidal Radius the hole's tides tear the star apart: it is gone, one star a frame becomes the
-    // field's debris (scene.ts), and a new star takes its place
-    if (meeting === 3 && !orbiters.torn) {
-      const way = speed < 0 ? -1 : 1
-      const at = orbiters.tornAt
-      at[0] = px
-      at[1] = py
-      at[2] = pz
-      at[3] = ux * way
-      at[4] = uy * way
-      at[5] = uz * way
-      orbiters.torn = true
-    }
+    // Inside Tidal Radius a hole's tides tear the star apart: it is gone, one star a frame becomes the field's
+    // debris (scene.ts), and a new star takes its place
+    if (meeting >= 3 && !orbiters.torn) tear(orbiters, meeting - 3, px, py, pz, ux, uy, uz, speed < 0 ? -1 : 1, tuning)
 
     if (meeting > 0 || escaped) {
       // What crosses the main hole's radius of no return lights the photon ring where the camera sees it go

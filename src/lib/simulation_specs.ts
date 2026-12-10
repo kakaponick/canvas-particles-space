@@ -9,6 +9,7 @@ import { GRID_LINES_PER_SIDE } from './space_grid'
 import { LATTICE_LINES_PER_SIDE } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_KEYS, FLOW_METRES_OFF, METRES_HIGHEST, METRES_LOWEST, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
 import { LONGEST_TRACE, MAX_ORBITERS } from './orbiters'
+import { STAR_INDEX_MOST } from './tidal_debris'
 import { LONGEST_RUN, MAX_PHOTONS } from './photons'
 import { FIELD_KINDS } from './sheet_marks'
 import { JET_KINDS, JET_LENGTH_MOST } from './jet_table'
@@ -49,6 +50,8 @@ export const SETTING_UNITS = {
   metres: 'a length in metres, as the power of ten it is',
   kelvin: 'kelvin',
   gauss: 'a magnetic field in gauss, as the power of ten it is',
+  rsPower: 'a length in Schwarzschild radii of the main black hole, as the power of ten it is',
+  massPower: 'a mass in the main black hole\'s masses, as the power of ten it is',
   lightSpeeds: 'a share of the speed of light',
   em: 'ems of the title\'s type',
   cells: 'cells of the lattice',
@@ -143,6 +146,9 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   kelvin: (value, digits) => `${fix(value, digits)} K`,
   // Shown with a caret, and said in words (gaussSaid)
   gauss: (value, digits) => `10^${value.toFixed(digits)} G`,
+  // Shown with a caret, and said in words (rsSaid, massSaid)
+  rsPower: (value, digits) => `10^${value.toFixed(digits)} rs`,
+  massPower: (value, digits) => `10^${value.toFixed(digits)} M`,
   lightSpeeds: (value, digits) => `${fix(value, digits)} c`,
   em: (value, digits) => `${fix(value, digits)} em`,
   cells: (value, digits) => `${fix(value, digits)} cells`,
@@ -179,6 +185,8 @@ const scene: Measure = ['scene', 0]
 const stops: Measure = ['stops', 2]
 const metres: Measure = ['metres', 2]
 const gauss: Measure = ['gauss', 1]
+const rsPower: Measure = ['rsPower', 2]
+const massPower: Measure = ['massPower', 2]
 const onOff: Measure = ['switch', 0]
 
 // A spec before its category, which the run it is written in gives it (within)
@@ -220,6 +228,8 @@ const within = <Key extends string>(category: SettingsCategoryId, specs: Record<
 // A length given as the power of ten of metres it is, said in words
 const metresSaid = (value: number) => `10 to the ${+value.toFixed(2)} metres`
 const gaussSaid = (value: number) => `10 to the ${+value.toFixed(1)} gauss`
+const rsSaid = (value: number) => `10 to the ${+value.toFixed(2)} Schwarzschild radii`
+const massSaid = (value: number) => `10 to the ${+value.toFixed(2)} hole masses`
 const flowMetresOff = (value: number) => value <= FLOW_METRES_OFF ? 'off' : undefined
 const flowMetresSaid = (value: number) => flowMetresOff(value) ?? metresSaid(value)
 // Base Speed's way: toward the camera, away, or a share of either
@@ -934,12 +944,27 @@ export const SIMULATION_SETTING_SPECS = {
     orbitEscape: curved(spoken(spec('Escape Radius', 0, 11000, 5, rs(0), 'A star this far out is replaced', { gate: ['orbitCount'] }), 'Orbit Escape Radius'), 4),
     // Ends: 0, at once; 3 600, the longest film: a fade past an hour never ends in one
     orbitFadeIn: curved(spoken(spec('Fade In', 0, LONGEST_FILM, 0.05, seconds(2), 'Seconds a new star takes to light up', { gate: ['orbitCount'] }), 'Orbit Fade In'), 5),
-    // Ends: 0, never; 2 900, where the picture stops: past the widest orbit (2 860 Schwarzschild radii) every
-    // star is torn
-    orbitTidal: curved(spoken(spec('Tidal Radius', 0, 2900, 0.5, rs(1), 'Stars torn apart inside this; 0 = never', { gate: ['orbitCount'] }), 'Orbit Tidal Radius'), 4),
+    // Ends: 0, never; 21 400, where the picture stops for the default star: its r_t (0.134 r_s, Star Radius and
+    // Star Mass) that many times over lies past the widest orbit (2 860 Schwarzschild radii), and every star is
+    // torn as it is born
+    orbitTidal: curved(spoken(spec('Tidal Radius', 0, 21400, 0.01, times(2), 'Where stars tear, × their r_t; 1 = real', { real: 1, gate: ['orbitCount'] }), 'Orbit Tidal Radius'), 5),
+    // Ends: -4.3, where the picture stops: at Tidal Radius 1 the lightest star (Star Mass's end, 10^-11.7) this
+    // small is torn 0.40 Schwarzschild radii out at most, inside the nearest horizon there is (0.558, the top
+    // spin's), and swallowed whole; 3.46, where the picture stops: a star as wide as the widest orbit (2 860
+    // Schwarzschild radii) is torn wherever it is born, its r_t never less than its radius
+    orbitStarRadius: said(spoken(spec('Star Radius', -4.3, 3.46, 0.01, rsPower, 'A star\'s radius, 10^x of the hole\'s rs', { gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Radius'), rsSaid),
+    // Ends: -11.7, nature's: a red dwarf of 0.08 Suns round the heaviest hole known (TON 618, some 4e10 Suns);
+    // 0, nature's: a star as heavy as the hole, past which its r_t lies inside it and the hole falls into the
+    // star rather than tear it
+    orbitStarMass: said(spoken(spec('Star Mass', -11.7, 0, 0.01, massPower, 'A star\'s mass, 10^x of the hole\'s', { gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Mass'), massSaid),
+    // Ends: 0, a star of even density; 4.9, its own range: at 5 a polytrope has no surface (STAR_INDEX_MOST)
+    orbitStarIndex: spoken(spec('Star Index', 0, STAR_INDEX_MOST, 0.1, plain(1), 'How its mass gathers in: 0 even, 3 the Sun', { gate: ['orbitCount', 'orbitTidal', 'orbitTidalShare'] }), 'Orbiting Star Polytropic Index'),
     // Ends: 0, none; 100%, its own range: the whole field
     orbitTidalShare: spoken(spec('Debris Share', 0, 1, 0.005, share(1), 'Share of particles a torn star becomes', { gate: ['orbitCount', 'orbitTidal'] }), 'Orbit Debris Share'),
-    orbitTidalSpread: spoken(spec('Debris Spread', 0, 1, 0.01, share(0), 'Spread of the debris\'s speeds', { gate: ['orbitCount', 'orbitTidal'] }), 'Orbit Debris Spread')
+    // Ends: 0, none: every piece keeps the star's own energy; 200, where the picture stops: past (M_hole /
+    // M_star)^(1/3) times nature's spread (194 for the default star) the spread outgrows the energy a star on a
+    // parabola moves with at r_t, and the pieces it slows most stand still
+    orbitTidalSpread: curved(spoken(spec('Debris Spread', 0, 200, 0.01, times(2), 'Spread of the debris\'s energy; 1 = real', { real: 1, gate: ['orbitCount', 'orbitTidal', 'orbitTidalShare'] }), 'Orbit Debris Spread'), 4)
   }),
   ...within('flows', {
     ...FLOW_SPECS,

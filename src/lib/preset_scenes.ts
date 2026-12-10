@@ -140,9 +140,13 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       orbitSizeSpread: 0.3,
       orbitEccentricitySpread: 0.1,
       orbitClosest: 2,
-      orbitTidal: 12,
+      // The Sun round Sagittarius A*, torn 8.9 r_s out
+      orbitTidal: 1,
+      orbitStarRadius: -1.26,
+      orbitStarMass: -6.63,
+      orbitStarIndex: 3,
       orbitTidalShare: 0.2,
-      orbitTidalSpread: 0.08,
+      orbitTidalSpread: 1,
       cameraYaw: 0,
       cameraPitch: 55
     }

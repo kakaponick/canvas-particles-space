@@ -20,8 +20,8 @@
 // star is gone where it crosses the tidal radius, 24 r_s for a Sun round a hole of a million Suns
 // (R (M / m)^(1/3) over r_s), and its debris flies on in the field's gravity, the Schwarzschild geodesic's,
 // at the stars' own clock (Gravity 1). The film's, and said on screen: the star's orbit is a long ellipse
-// where nature's is nearly a parabola, and the debris's speeds are spread 15%, far more than a real star's
-// width gives, so both tails stand in one frame.
+// where nature's is nearly a parabola, and the debris's energy is spread 30 times what a real star's width
+// gives (orbitTidalSpread), so both tails stand in one frame.
 //   node .claude/skills/space-scene/scripts/space.mjs preview films/flyby/flyby.js out.jpg
 //   node .claude/skills/space-scene/scripts/space.mjs render films/flyby/flyby.js films/flyby/out/flyby.mp4
 /* global film, set, to, wait, shot, caption, draw, meanwhile, at, now */
@@ -40,8 +40,9 @@ const LINES = {
 // Okra green for the instrument's type; the heat runs from palm oil through pepper and plantain to yam
 const OKRA = '#8fbf4a'
 const HEAT = ['#7a1f0a', '#b3300f', '#e2581c', '#f6c544', '#f4ecd8']
-// The tidal radius: 24 Schwarzschild radii, in the hole's radii (the shadow is 2.6 r_s)
-const TIDAL = 24
+// The tidal radius: 23.4 Schwarzschild radii, the scene's for the Sun round a hole of a million Suns, in the
+// hole's radii (the shadow is 2.6 r_s)
+const TIDAL = 23.4
 const RADII = TIDAL / 2.6
 
 film({
@@ -52,7 +53,8 @@ film({
     // One star on a long ellipse that dips to 6 r_s
     orbitCount: 1, orbitSize: 30, orbitEccentricity: 0.92, orbitSizeSpread: 0, orbitEccentricitySpread: 0,
     orbitInclination: 0, orbitClosest: 4, orbitTrail: 4, orbitStarSize: 6, orbitFadeIn: 0,
-    orbitTidal: TIDAL, orbitTidalShare: 0.5, orbitTidalSpread: 0.15,
+    // The Sun round a hole of a million Suns, torn at its tidal radius
+    orbitTidal: 1, orbitStarRadius: -0.63, orbitStarMass: -6, orbitStarIndex: 3, orbitTidalShare: 0.5, orbitTidalSpread: 30,
     // Its debris in the field's gravity alone: no flight, no swirl, every speed kept
     baseSpeed: 0, gravityReach: 200, gravityInertia: 1, orbitalStrength: 0,
     numParticles: 40000, trailIntensity: 0.04, baseBrightness: 2.6, fieldOrbitHeat: 0.1,

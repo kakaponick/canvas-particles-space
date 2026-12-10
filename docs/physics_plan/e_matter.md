@@ -19,21 +19,6 @@ Sources: step 2.9, 2.10.
 - **Done when.** `lab.mjs step` at the new defaults: the ring spreads both ways and its angular momentum holds
   within 0.1% over 3 000 steps.
 
-### E7. A star is torn where its size and mass say
-
-Sources: bodies 2.6, step 2.17.
-
-- **Now.** A star is torn where a substep's move meets the sphere of Tidal Radius (`stepOrbiters`): a free distance, 0 (never) by default. A torn star
-  becomes Debris Share (10%) of the whole field, scattered by `0.05` of its distance and Debris Spread of its
-  speed.
-- **Law.** r_t = R (M_hole / M_star)^(1/3); the debris's energy is spread by about G M_hole R / r_t² each way,
-  so half of it is bound and comes back.
-- **Target.** Star Radius and Star Mass, in the main hole's r_s and mass. Tidal Radius is a multiple of r_t,
-  1 the real thing, and Debris Spread a multiple of that energy's spread. Debris Share stays a look: the
-  particles are tracers.
-- **Done when.** A law for r_t; in `measure()` the debris's energy has the half-width the law gives within
-  10%, and half of it is bound within 5%.
-
 ### E8. The pair's chirp meets the ringing: the rest
 
 Sources: bodies 2.10.

@@ -1263,6 +1263,61 @@ export function mirrorRows (m) {
       tolerance: 0.00002
     },
     {
+      name: 'horizonMet',
+      law: 'where a straight move first comes within a sphere, as a share of the move (-1 never): the field\'s horizons on the card and the orbiting stars\' surfaces and tides on the main thread',
+      sides: [
+        glsl('step', 'horizonMet', { gives: ['horizonMet(vec3(fx, fy, fz), vec3(tx, ty, tz), vec3(0.0), reach)'] }),
+        ts('orbiters.ts', 'sphereMet', ({ fx, fy, fz, tx, ty, tz, reach }) => [m.orbiters.sphereMet(fx, fy, fz, tx, ty, tz, reach)])
+      ],
+      // A sphere of 5: moves straight in that end inside it, short and long, past its centre and through it
+      // aslant, that graze it, miss it, start inside it and leave it
+      inputs: [
+        [60, 0, 0, 4, 0, 0], [5.2, 0, 0, 4.9, 0, 0], [30, 0, 0, -30, 0, 0], [40, 3, 1, -10, 2, -1], [8, 4.99, 0, -8, 4.99, 0], [8, 5.01, 0, -8, 5.01, 0],
+        [3, 1, 0, 9, 2, 0], [4, 0, 0, 4, 0, 0], [7, 0, 0, 7.1, 0, 0], [5.01, 0, 0, 4.99, 0.02, 0]
+      ].map(([fx, fy, fz, tx, ty, tz]) => ({ fx, fy, fz, tx, ty, tz, reach: 5 })),
+      // Shares of moves of up to 60: a float's millionths of the move, its root at a graze a few more
+      tolerance: 0.0001
+    },
+    {
+      name: 'debrisOffset',
+      law: 'where a piece of a torn star stands in it, drawn by its mass from the star\'s table of mass (Lane and Emden\'s polytrope) and evenly over the sphere',
+      sides: [
+        glsl('step', 'debrisOffset', {
+          run: 'vec3 o = debrisOffset(radius, index, vec3(mass, up, turn));',
+          gives: ['o.x', 'o.y', 'o.z'],
+          uniforms: ({ index }) => ({ u_starTable: starTableOf(m, index) })
+        }),
+        ts('tidal_debris.ts', 'debrisOffset', ({ radius, index, mass, up, turn }) => {
+          m.tidal_debris.debrisOffset(radius, index, mass, up, turn, starTableOf(m, index), offset)
+          return [...offset]
+        })
+      ],
+      // A star of 1 r_s and one of 0.05, of even density, a convective one, the Sun's and the most gathered: pieces
+      // at its centre, through its mass and at its surface, in three directions
+      inputs: each({ radius: [1, 0.05], index: [0, 1.5, 3, 4.9], mass: [0, 0.003, 0.3, 0.77, 0.9999], up: [0.1, 0.5, 0.93], turn: [0.2, 0.6] }),
+      // Places within the star's radius: a float's millionths of it, a power and a cosine's on a card a few more
+      tolerance: 0.00002
+    },
+    {
+      name: 'debrisSpeed',
+      law: 'the velocity of a piece of a torn star: the star\'s, sped or slowed beside the hole that tore it by Debris Spread less 1 of the tide across its place',
+      sides: [
+        glsl('step', 'debrisSpeed', {
+          run: 'vec3 v = debrisSpeed(vec3(vx, vy, vz), vec3(bx, by, bz), vec3(kx, ky, kz), vec3(ox, oy, oz));',
+          gives: ['v.x', 'v.y', 'v.z']
+        }),
+        ts('tidal_debris.ts', 'debrisSpeed', ({ vx, vy, vz, bx, by, bz, kx, ky, kz, ox, oy, oz }) => {
+          m.tidal_debris.debrisSpeed(vx, vy, vz, bx, by, bz, kx, ky, kz, ox, oy, oz, offset)
+          return [...offset]
+        })
+      ],
+      // A star at a parabola's speed 10 to 100 r_s out round a hole at rest and a moving one, its pieces' kicks
+      // none, nature's half again, and one that stops the piece
+      inputs: each({ vx: [-0.1, 0.02], vy: [0.3], vz: [0], bx: [0, 0.05], by: [0], bz: [0.02], kx: [0, 0.4, -30], ky: [0.1], kz: [0], ox: [0.5, -0.5], oy: [0.2], oz: [0] }),
+      // Speeds up to 0.4 c: a float's millionths of them
+      tolerance: 0.00001
+    },
+    {
       name: 'circularSpeed',
       law: 'the speed of a circular orbit by the step\'s own pull and relativity\'s term, v^2 = r g / (1 - 3 r g / c^2) held near the photon sphere, which matter born in orbit is given on the card and placed at its age by on the main thread',
       sides: [
@@ -1309,6 +1364,19 @@ const PULL_KNOBS = [
 // The step's numbers as u_step holds them for a row of the field's pull in the stars' unit: a Schwarzschild
 // radius of the main hole is a pixel and light a pixel a frame, the main hole's shadow SHADOW_RADII of them, and
 // the knobs of `input`
+// A star's table of mass for a polytropic index, as the step is sent it (starTable in tidal_debris.ts), made
+// once for each index; and the three numbers the debris's rows land in
+const starTables = new Map()
+function starTableOf (m, index) {
+  if (!starTables.has(index)) {
+    const table = new Float32Array(m.tidal_debris.STAR_TABLE)
+    m.tidal_debris.starTable(index, table)
+    starTables.set(index, table)
+  }
+  return starTables.get(index)
+}
+const offset = new Float64Array(3)
+
 function pullKnobs (m, { gravity, falloff, relativity, drag, dragFalloff }) {
   const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
   const slots = m.field_step.STEP_SLOTS

@@ -33,6 +33,9 @@ integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
 With both of Ray Image's images (F3, 10.12.2026, two runs each against master `fd7e4313`): the defaults at 24 000
 81.5 to 83.1 (master 73.0 to 91.0); 200 000 in flight 242.4 to 247.4 (159.9 to 161.4); a disc of 200 000 in orbit
 within Image Reach 251.1 to 270.1 (169.1 to 172.9).
+With a horizon met back along the move's line and a torn star's debris laid through its body (E7, 10.12.2026, two
+runs each against master `3dd4be20`): the defaults 66.5 and 74.2 (master 65.7 and 89.8); at 200 000 master's own
+build drew no frame in 180 s, so that scene was not timed.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}'
@@ -384,8 +387,9 @@ drew one target.
 
 ## The main thread's part, `advance`
 
-**Now.** `bench.mjs advance` on the laws' stand-in, Node 24 on the AMD Ryzen 7 5700X3D (F6, 10.12.2026, a busy
-machine), µs a frame: the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
+**Now.** `bench.mjs advance` on the laws' stand-in, Node 24 on the AMD Ryzen 7 5700X3D (E7, 10.12.2026, against
+master `3dd4be20`, medians of three runs, a busy machine), µs a frame: the defaults 82 (master 90); 128 orbiting
+stars 233 (244); 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
 1) 260 to 288; a struck hole's wave out 47 to 66.
 
 ```

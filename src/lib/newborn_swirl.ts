@@ -339,10 +339,11 @@ function paced (r: number, h: number) {
 function captured (r: number, h: number, mr: number, mh: number) {
   const capture = law[CAPTURE]
   const moveSq = mr * mr + mh * mh
-  const along = moveSq > 0 ? Math.min(Math.max(-(r * mr + h * mh) / moveSq, 0), 1) : 0
-  const inside = capture * capture - ((r + mr * along) ** 2 + (h + mh * along) ** 2)
-  if (inside <= 0) return -1
-  return moveSq > 0 ? Math.max(along - Math.sqrt(inside / moveSq), 0) : 0
+  const line = moveSq > 0 ? -(r * mr + h * mh) / moveSq : 0
+  const along = Math.min(Math.max(line, 0), 1)
+  if ((r + mr * along) ** 2 + (h + mh * along) ** 2 >= capture * capture) return -1
+  const passes = (r + mr * line) ** 2 + (h + mh * line) ** 2
+  return moveSq > 0 ? Math.max(line - Math.sqrt(Math.max(capture * capture - passes, 0) / moveSq), 0) : 0
 }
 
 // How far along the move from (r, h) by (mr, mh) it has left the field, or -1: past the camera's plane, past

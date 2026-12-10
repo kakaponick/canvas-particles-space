@@ -541,7 +541,7 @@ function SettingsBody () {
             <SettingSlider field="orbitBrightness" />
           </SettingsGroup>
           <SettingsFine>
-            {/* How the orbits are made and swung, how a star lights up, then what a torn star leaves */}
+            {/* How the orbits are made and swung, how a star lights up, then the star the tides tear and what it leaves */}
             <SettingsGroup label="Orbits">
               <SettingSlider field="orbitSizeSpread" />
               <SettingSlider field="orbitEccentricitySpread" />
@@ -555,7 +555,10 @@ function SettingsBody () {
             <SettingsGroup label="Look">
               <SettingSlider field="orbitFadeIn" />
             </SettingsGroup>
-            <SettingsGroup label="Tidal Debris">
+            <SettingsGroup label="Tides">
+              <SettingSlider field="orbitStarRadius" />
+              <SettingSlider field="orbitStarMass" />
+              <SettingSlider field="orbitStarIndex" />
               <SettingSlider field="orbitTidalShare" />
               <SettingSlider field="orbitTidalSpread" />
             </SettingsGroup>

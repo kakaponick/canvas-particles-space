@@ -318,6 +318,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         poseFrom: uniform('u_poseFrom'),
         palette: uniform('u_palette'),
         paletteSize: uniform('u_paletteSize'),
+        starTable: uniform('u_starTable'),
         tick: uniform('u_tick'),
         steps: past ? uniform('u_steps') : null,
         orbitFrom: uniform('u_orbitFrom'),
@@ -354,6 +355,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       },
       past,
       paletteSent: null as PaletteSampler | null,
+      // The writing of the stars' table of mass it was last sent (StepSettings.starTableMade), -1 before any
+      starTableSent: -1,
       // Whether it has been told that nothing rides the sheet, which is said once
       rideOff: false,
       shapeHeldSent: -1,
@@ -809,6 +812,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gl.uniform4fv(u.palette, paletteNumbers)
       fillPaletteSize(paletteSize, colors, input.palette.totalWeight)
       gl.uniform4fv(u.paletteSize, paletteSize)
+    }
+    if (settings.starTableMade !== target.starTableSent) {
+      target.starTableSent = settings.starTableMade
+      gl.uniform4fv(u.starTable, settings.starTable)
     }
     // Particles on Sheet: the surface and the pose it is seen through, which the matter on it is drawn on
     const sheet = settings.sheet

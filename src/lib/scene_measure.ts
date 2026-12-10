@@ -115,6 +115,17 @@ export interface DistanceMeasure {
   farther: Record<FieldKind, number>
 }
 
+export interface DebrisMeasure {
+  // The particles a torn star's debris is (Debris Share's, of every star torn while they live)
+  particles: number
+  // Their energy about the main hole, each a unit of mass, as an orbiting star's (StarMeasure.energy): the mean,
+  // the standard deviation, half the distance between the least and the most, and the share of them bound (below 0)
+  mean: number
+  deviation: number
+  halfWidth: number
+  bound: number
+}
+
 export interface FieldMeasure {
   // The particles the card holds, which the last step moved, and the steps the field has made since it was
   // made anew
@@ -145,6 +156,8 @@ export interface FieldMeasure {
   // Inertia 1 the flight each was born at times its share, with the push of every change of the flight
   // since (flightKick in step_laws.ts) and what the holes gave it. Null while nothing flies
   flight: number | null
+  // The energy of a torn star's debris (tidal_debris.ts): null while there is no hole or no debris
+  debris: DebrisMeasure | null
 }
 
 export interface SceneMeasure {
@@ -269,15 +282,40 @@ function kerrTurningPoints (r: number, spin: number, E: number, L: number, Q: nu
   return [nearest, farthest]
 }
 
+// The main hole's spin as the stars and the field feel it (as scene.ts hands it to stepOrbiters): its chi, then
+// the unit axis
+function spinOf (step: StepSettings) {
+  const spin = Math.hypot(step.spinRight, step.spinUp, step.spinToward)
+  return spin > 0 ? [spin, step.spinRight / spin, -step.spinUp / spin, -step.spinToward / spin] : [0, 0, 0, 0]
+}
+
+/**
+ * The energy of a unit of mass at `x`..`z` Schwarzschild radii from the main hole, moving at `vx`..`vz` (its
+ * proper velocity, Kerr's w round a spin, in c), as an orbiting star's is reckoned: round a hole that does not
+ * spin (`spin` 0) the energy in the potential of orbiters.ts, (E^2 - 1) / 2 of Schwarzschild's E, G M a half;
+ * round one that spins (E^2 - 1) / 2 of Kerr's E about the unit axis `ax`..`az`. Kerr's constants land in
+ * `held`. NaN at the centre.
+ */
+export function energyAt (
+  x: number, y: number, z: number, vx: number, vy: number, vz: number, spin: number, ax: number, ay: number, az: number, held: Float64Array
+) {
+  const distance = Math.hypot(x, y, z)
+  if (!(distance > 0)) return NaN
+  if (spin > 0) {
+    kerrHeld(x, y, z, vx, vy, vz, ax, ay, az, spin, held)
+    return 0.5 * (held[0] * held[0] - 1)
+  }
+  const momentumSq = (y * vz - z * vy) ** 2 + (z * vx - x * vz) ** 2 + (x * vy - y * vx) ** 2
+  const along = (x * vx + y * vy + z * vz) / distance
+  return 0.5 * along * along - 0.5 / distance + momentumSq * (distance - 1) / (2 * distance * distance * distance)
+}
+
 // The stars as the step moves them: round a spinning main hole by Kerr's law about its spin as the stars are
 // stepped (stepOrbiters, handed the step's spin as scene.ts hands it), and otherwise by the geodesic of a hole
 // that does not spin
 function measureStars (orbiters: Orbiters, step: StepSettings): StarMeasure[] {
   const stars: StarMeasure[] = []
-  const spin = Math.hypot(step.spinRight, step.spinUp, step.spinToward)
-  const ax = spin > 0 ? step.spinRight / spin : 0
-  const ay = spin > 0 ? -step.spinUp / spin : 0
-  const az = spin > 0 ? -step.spinToward / spin : 0
+  const [spin, ax, ay, az] = spinOf(step)
   const held = new Float64Array(4)
   for (let i = 0; i < orbiters.count; i++) {
     const x = orbiters.x[i]
@@ -287,21 +325,42 @@ function measureStars (orbiters: Orbiters, step: StepSettings): StarMeasure[] {
     const vy = orbiters.vy[i]
     const vz = orbiters.vz[i]
     const distance = Math.hypot(x, y, z)
+    const energy = energyAt(x, y, z, vx, vy, vz, spin, ax, ay, az, held)
     if (spin > 0 && distance > 0) {
-      kerrHeld(x, y, z, vx, vy, vz, ax, ay, az, spin, held)
       const [E, L, , Q] = held
       const [nearest, farthest] = kerrTurningPoints(distance, spin, E, L, Q)
-      stars.push({ distance, speed: Math.hypot(vx, vy, vz), energy: 0.5 * (E * E - 1), momentum: Math.sqrt(Math.max(L * L + Q, 0)), nearest, farthest })
+      stars.push({ distance, speed: Math.hypot(vx, vy, vz), energy, momentum: Math.sqrt(Math.max(L * L + Q, 0)), nearest, farthest })
       continue
     }
     const momentumSq = (y * vz - z * vy) ** 2 + (z * vx - x * vz) ** 2 + (x * vy - y * vx) ** 2
-    const along = distance > 0 ? (x * vx + y * vy + z * vz) / distance : 0
-    // The potential of orbiters.ts, with G M a half
-    const energy = 0.5 * along * along - 0.5 / distance + momentumSq * (distance - 1) / (2 * distance * distance * distance)
     const [nearest, farthest] = turningPoints(distance, energy, momentumSq)
     stars.push({ distance, speed: Math.hypot(vx, vy, vz), energy, momentum: Math.sqrt(momentumSq), nearest, farthest })
   }
   return stars
+}
+
+/**
+ * The debris's energy from each of its particles' (energyAt): their count, mean, standard deviation, half the
+ * distance between the least and the most, and the share below 0. Null for none.
+ */
+export function debrisOf (energies: ArrayLike<number>): DebrisMeasure | null {
+  const particles = energies.length
+  if (particles === 0) return null
+  let sum = 0
+  let least = Infinity
+  let most = -Infinity
+  let bound = 0
+  for (let i = 0; i < particles; i++) {
+    const energy = energies[i]
+    sum += energy
+    least = Math.min(least, energy)
+    most = Math.max(most, energy)
+    if (energy < 0) bound++
+  }
+  const mean = sum / particles
+  let squares = 0
+  for (let i = 0; i < particles; i++) squares += (energies[i] - mean) ** 2
+  return { particles, mean, deviation: Math.sqrt(squares / particles), halfWidth: 0.5 * (most - least), bound: bound / particles }
 }
 
 const byKind = <T> (make: () => T) => Object.fromEntries(FIELD_KINDS.map(kind => [kind, make()])) as Record<FieldKind, T>
@@ -324,6 +383,9 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
   const worldPerPixel = step.holeDepth / step.focal
   const radius = world.rs * worldPerPixel
   const lightStep = world.light / REFERENCE_FPS
+  const [spin, ax, ay, az] = spinOf(step)
+  const constants = new Float64Array(4)
+  const energies: number[] = []
   let momentum = 0
   let fastest = 0
   let rushed = 0
@@ -356,6 +418,10 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
       // What a shape holds keeps its spring's speed, not one of its own
       if (kind !== 'shape') fastest = Math.max(fastest, Math.hypot(ownX, ownY, ownZ))
       if (kind === 'orbit') momentum += (fromY * ownZ - fromZ * ownY) * step.swirlX + (fromZ * ownX - fromX * ownZ) * step.swirlY + (fromX * ownY - fromY * ownX) * step.swirlZ
+      if (kind === 'debris') {
+        const energy = energyAt(fromX, fromY, fromZ, ownX, ownY, ownZ, spin, ax, ay, az, constants)
+        if (Number.isFinite(energy)) energies.push(energy)
+      }
     }
     if (!(distance >= near)) distances.nearer[kind]++
     else if (!(distance < far)) distances.farther[kind]++
@@ -363,7 +429,8 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
   }
   return {
     particles, steps, past: 0, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null,
-    flight: kinds.flight > 0 ? toward / kinds.flight : null
+    flight: kinds.flight > 0 ? toward / kinds.flight : null,
+    debris: distances ? debrisOf(energies) : null
   }
 }
 

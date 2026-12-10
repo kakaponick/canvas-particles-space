@@ -40,6 +40,7 @@ import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
+import { starTable } from './tidal_debris'
 import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
@@ -501,6 +502,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // hole moves with it; a tearing's own number, so each torn star takes another share of the field
   const holeMotion = { stepped: false, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0 }
   let tearings = 0
+  // The Star Index the stars' table of mass was last written for (settings.starTable), NaN before it was
+  let starIndexMade = NaN
   // Frame Size at the last step, which Scale Flight reads the frame's pace from (NaN before the first)
   let metresWas = NaN
   // A flow's own plane before its tilt: the equator leaned toward the pair's orbit, then toward the camera
@@ -2114,7 +2117,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.flare = state.ringStarFlare
       orbitTuning.flareSpread = state.ringStarSpread
       orbitTuning.flareSides = state.ringStarSides
+      // A star is torn where its size and mass say (tidal_debris.ts): Tidal Radius times its r_t round each hole,
+      // the star's radius and mass a power of ten of the main hole's Schwarzschild radius and mass, carried
+      // into the stars' unit, the hole as it has grown; Debris Spread times nature's spread of its debris's
+      // energy. Its table of mass is solved anew when Star Index changes
       orbitTuning.tidal = state.orbitTidal
+      orbitTuning.starRadius = Math.pow(10, state.orbitStarRadius) / pair.growth
+      orbitTuning.starMass = Math.pow(10, state.orbitStarMass) / pair.growth
+      orbitTuning.debrisSpread = state.orbitTidalSpread
+      if (state.orbitStarIndex !== starIndexMade && state.orbitTidal > 0 && state.orbitCount > 0) {
+        starIndexMade = state.orbitStarIndex
+        starTable(state.orbitStarIndex, settings.starTable)
+        settings.starTableMade++
+      }
       // They move by Kerr's law round the spin the field feels, about its axis as it stands in the scene (x
       // right, y down, z away), and are born near the equator. They are taken at the surface of no return
       // the field is taken at (noReturn in units.ts), pulled by the mass of what stands there (a planet's
@@ -2146,14 +2161,22 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       )
       // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
       if (orbiters.torn && state.orbitTidalShare > 0) {
+        const torn = orbiters.tornAt
         settings.burst = state.orbitTidalShare
-        settings.burstX = orbiters.tornAt[0]
-        settings.burstY = orbiters.tornAt[1]
-        settings.burstZ = orbiters.tornAt[2]
-        settings.burstVX = orbiters.tornAt[3]
-        settings.burstVY = orbiters.tornAt[4]
-        settings.burstVZ = orbiters.tornAt[5]
-        settings.burstSpread = state.orbitTidalSpread
+        settings.burstX = torn[0]
+        settings.burstY = torn[1]
+        settings.burstZ = torn[2]
+        settings.burstVX = torn[3]
+        settings.burstVY = torn[4]
+        settings.burstVZ = torn[5]
+        settings.burstRadius = orbitTuning.starRadius
+        settings.burstIndex = state.orbitStarIndex
+        settings.burstBodyVX = torn[6]
+        settings.burstBodyVY = torn[7]
+        settings.burstBodyVZ = torn[8]
+        settings.burstKickX = torn[9]
+        settings.burstKickY = torn[10]
+        settings.burstKickZ = torn[11]
         settings.burstSeed = ++tearings % 65536
         settings.gasMatter = 1
       }

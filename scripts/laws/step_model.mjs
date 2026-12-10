@@ -187,10 +187,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     const oy = centre[1] - ay
     const oz = centre[2] - az
     const moveSq = mx * mx + my * my + mz * mz
-    const along = moveSq > 0 ? Math.min(Math.max((ox * mx + oy * my + oz * mz) / moveSq, 0), 1) : 0
-    const inside = capture * capture - ((ox - mx * along) ** 2 + (oy - my * along) ** 2 + (oz - mz * along) ** 2)
-    if (inside <= 0) return -1
-    return moveSq > 0 ? Math.max(along - Math.sqrt(inside / moveSq), 0) : 0
+    const line = moveSq > 0 ? (ox * mx + oy * my + oz * mz) / moveSq : 0
+    const along = Math.min(Math.max(line, 0), 1)
+    if ((ox - mx * along) ** 2 + (oy - my * along) ** 2 + (oz - mz * along) ** 2 >= capture * capture) return -1
+    const passes = (ox - mx * line) ** 2 + (oy - my * line) ** 2 + (oz - mz * line) ** 2
+    return moveSq > 0 ? Math.max(line - Math.sqrt(Math.max(capture * capture - passes, 0) / moveSq), 0) : 0
   }
   // inertiaOver of step_laws.ts: the share of its own speed a kick of `span` frames keeps, and the push's
   const keptOver = span => inertia >= 1 ? 1 : inertia <= 0 ? 0 : Math.pow(inertia, span)

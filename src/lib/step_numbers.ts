@@ -49,7 +49,8 @@ const STEP_KEYS = [
   'frontLetGo', 'frontPower', 'rayImage', 'rayReach', 'spinShape', 'spinTurn', 'redshift', 'lightSpread', 'sizeSpread', 'sheetOrbit', 'sheetReach',
   'relativity', 'orbitShare', 'orbitRadius', 'orbitSpread', 'orbitThick', 'orbitScatter', 'orbitSecond', 'orbitSense', 'viscosity',
   'holeVelX', 'holeVelY', 'holeVelZ', 'companionVelX', 'companionVelY', 'companionVelZ', 'doppler', 'beam', 'shiftTint',
-  'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstSpread', 'burstSeed', 'sheetLastOrbit',
+  'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstRadius', 'burstIndex', 'burstBodyVX', 'burstBodyVY',
+  'burstBodyVZ', 'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed', 'sheetLastOrbit',
   'companionSheetLastOrbit'
 ] as const satisfies readonly (keyof StepSettings)[]
 const DERIVED_KEYS = [

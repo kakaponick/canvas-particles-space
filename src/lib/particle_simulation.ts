@@ -9,6 +9,7 @@ import { createJetStep, type JetField, type JetStep } from './jet_table'
 import type { ShapeTable } from './shape_spec'
 import { EXPANSE_MIDDLE, EXPANSE_SIDE } from './step_laws'
 import { REFERENCE_FPS, SHADOW_RADII } from './units'
+import { STAR_TABLE } from './tidal_debris'
 
 // A shape the field gathers into (Shape, stepShape in field_step.ts), as a step reads it. The step takes it
 // in vec4s of its own (u_shape) rather than in its numbers, which a card keeps a whole vec4 apiece
@@ -372,7 +373,9 @@ export interface StepSettings {
   shiftTint: number
   // A star torn apart this step (Tidal Radius): the share of the field set where it came apart (0 none),
   // its place in Schwarzschild radii and velocity in the speed of light, from the main hole in the scene's
-  // axes, the spread of the debris's speed as a share of it, and a number of this tearing's own
+  // axes, its radius and polytropic index, the velocity of the hole that tore it, the kick its pieces are
+  // given per Schwarzschild radius of their place in it (tornAt in orbiters.ts), and a number of this tearing's
+  // own
   burst: number
   burstX: number
   burstY: number
@@ -380,8 +383,19 @@ export interface StepSettings {
   burstVX: number
   burstVY: number
   burstVZ: number
-  burstSpread: number
+  burstRadius: number
+  burstIndex: number
+  burstBodyVX: number
+  burstBodyVY: number
+  burstBodyVZ: number
+  burstKickX: number
+  burstKickY: number
+  burstKickZ: number
   burstSeed: number
+  // The orbiting stars' table of mass (starTable in tidal_debris.ts), the step's u_starTable, and how many
+  // times it has been written: a program is sent it again when that changes
+  starTable: Float32Array
+  starTableMade: number
 }
 
 const isLittleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1
@@ -1293,7 +1307,16 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     burstVX: 0,
     burstVY: 0,
     burstVZ: 0,
-    burstSpread: 0,
-    burstSeed: 0
+    burstRadius: 0,
+    burstIndex: 0,
+    burstBodyVX: 0,
+    burstBodyVY: 0,
+    burstBodyVZ: 0,
+    burstKickX: 0,
+    burstKickY: 0,
+    burstKickZ: 0,
+    burstSeed: 0,
+    starTable: new Float32Array(STAR_TABLE),
+    starTableMade: 0
   }
 }

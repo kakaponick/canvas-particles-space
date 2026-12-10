@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A table read by bitwise operators in a mirrored GLSL function (2026-12-10)
+- Wanted / got: E7's row `debrisOffset`, a vec4 of the star's table picked by `point >> 2` and `point & 3` and the
+  point by an int's `min`; the reader stopped on each, "does not read & 3]" and "a built-in function takes a float".
+- Missing: the reader reading the bitwise operators and the built-ins' int overloads (its header names them
+  among what it does not read, and how to write around them meanwhile).
+- Where: `scripts/mirrors/glsl_run.mjs`, `starCube` and `debrisOffset` in `src/lib/step_birth.ts`.
+
 ### A law run that stops at the first broken law hid the next one (2026-12-10)
 - Wanted / got: every law F12's change to the sheet's fall broke; `node scripts/laws.mjs sheet` printed the
   first broken law and stopped, and a later one, a plunge's energy, read as holding until the first was fixed.

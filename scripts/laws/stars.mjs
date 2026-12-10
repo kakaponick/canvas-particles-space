@@ -9,7 +9,7 @@ const GM = 0.5
 export default function stars ({ law }, m) {
   const { stepOrbiters, createOrbiters, createOrbitTuning, createStarSecond } = m.orbiters
   const { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, noReturn } = m.units
-  const { createRandom } = m.random
+  const { createRandom, nextRandom } = m.random
   const { createPaletteSampler } = m.particle_simulation
 
   // The scene's plane of the equator, and the camera looking straight on: what a star is born near and seen through
@@ -49,6 +49,8 @@ export default function stars ({ law }, m) {
       get r () { return Math.hypot(orbiters.x[0], orbiters.y[0], orbiters.z[0]) },
       // Seconds since it was made: 0 again on the frame a surface takes it and a new star takes its place
       get age () { return orbiters.age[0] },
+      // The stars themselves, what a tear left among them
+      orbiters,
       // Its speed along the radius from a point `cx` along x (the main hole at 0), its angular momentum per mass
       // and the geodesic's energy, u_r^2 / 2 - GM / r + L^2 / (2 r^2) - GM L^2 / r^3, which is u^2 / 2 - GM / r -
       // GM L^2 / r^3
@@ -322,5 +324,136 @@ export default function stars ({ law }, m) {
     t.within('its period, in the period it has at Gravity 1', (times[2] - times[0]) / 2 / (2 * Math.PI * Math.sqrt(near * near * near / GM)), 0.5, 1e-3)
     t.within('its pericentre, r_s', nearest, near * (1 - e), 1e-3)
     t.within('its apocentre, r_s', farthest, near * (1 + e), 1e-3)
+  })
+
+  // ---- The tides (tidal_debris.ts) ----
+
+  // A star aimed at a hole from `from` r_s out at `speed` c straight in, flown a frame of `frame` r_s / c at a
+  // time until a surface or the tides take it; what it left (orbiters.tornAt) and where, null if none tore it
+  function tornWhere ({ from = 60, speed = 0.05, frame = 1, mass = 1, capture = 0, second = {}, knobs = {}, at = [0, 0] } = {}) {
+    const star = createStar({ mass, capture, second, knobs })
+    star.put(at[0] + from, at[1], -speed, 0)
+    for (let step = 0; step < 100000; step++) {
+      star.fly(frame)
+      if (star.orbiters.torn) return Array.from(star.orbiters.tornAt)
+      if (star.age === 0) return null
+    }
+    return null
+  }
+
+  law('A star is torn at Tidal Radius times R (M_hole / M_star)^(1/3) round either hole, wherever along a move it meets it, and one whose r_t lies inside a horizon is swallowed whole', t => {
+    // R 0.5 r_s and a thousandth of the hole's mass: r_t 5 r_s; moves of up to 5 r_s a frame
+    const star = { starRadius: 0.5, starMass: 1e-3 }
+    for (const frame of [0.3, 1, 100]) {
+      const torn = tornWhere({ frame, knobs: star })
+      t.within(`torn at r_t, frames of ${frame} r_s / c, r_s`, Math.hypot(torn[0], torn[1], torn[2]), 5, 1e-9)
+    }
+    t.within('at Tidal Radius 2, r_s', Math.hypot(...tornWhere({ knobs: { ...star, tidal: 2 } }).slice(0, 3)), 10, 1e-9)
+    t.within('round a planet of a quarter of the hole\'s mass, 0.5 (250)^(1/3) r_s', Math.hypot(...tornWhere({ mass: 0.25, knobs: star }).slice(0, 3)), 0.5 * Math.cbrt(250), 1e-9)
+    // The second hole, a quarter of the main one's mass, 300 r_s out: its r_t is 0.5 (250)^(1/3) r_s
+    const second = { mass: 0.25, x: 300, radius: 0.25, nearest: 1 }
+    const bySecond = tornWhere({ second, at: [300, 0], knobs: star })
+    t.within('round a second hole of a quarter of the mass, 0.5 (250)^(1/3) of the main hole\'s r_s', Math.hypot(bySecond[0] - 300, bySecond[1], bySecond[2]), 0.5 * Math.cbrt(250), 1e-9)
+    // R 0.05: r_t 0.5 r_s, inside the surface 1.05 r_s out that takes it, round either hole
+    t.is('torn where r_t lies inside the horizon', tornWhere({ capture: 1.05, knobs: { starRadius: 0.05, starMass: 1e-3 } }), null)
+    t.is('torn at Tidal Radius 0', tornWhere({ knobs: { ...star, tidal: 0 } }), null)
+  })
+
+  const { STAR_TABLE, debrisOffset, debrisSpeed, starTable } = m.tidal_debris
+  const { energyAt, debrisOf } = m.scene_measure
+
+  law('A star\'s table of mass places a piece within 0.2% of its radius of where Lane and Emden\'s solution has its share of the mass, and gives its mean square radius', t => {
+    const table = new Float64Array(STAR_TABLE)
+    const place = new Float64Array(3)
+    // The radius inside which a share of the mass lies: R u^(1/3) at index 0, and at index 1, whose density goes
+    // as sin(pi r) / (pi r), where sin(pi r) - pi r cos(pi r) = pi u
+    const exact = [
+      [0, u => Math.cbrt(u), 3 / 5],
+      [1, u => {
+        let low = 0
+        let high = 1
+        for (let i = 0; i < 60; i++) {
+          const middle = 0.5 * (low + high)
+          if (Math.sin(Math.PI * middle) - Math.PI * middle * Math.cos(Math.PI * middle) < Math.PI * u) low = middle
+          else high = middle
+        }
+        return low
+      }, 1 - 6 / (Math.PI * Math.PI)]
+    ]
+    for (const [index, radiusAt, moment] of exact) {
+      t.within(`index ${index}: <r^2> / R^2`, starTable(index, table), moment, 1e-5)
+      let most = 0
+      for (let i = 0; i <= 2000; i++) {
+        const u = i / 2000 * (1 - 1e-9)
+        debrisOffset(1, index, u, 0.3, 0.7, table, place)
+        most = Math.max(most, Math.abs(Math.hypot(place[0], place[1], place[2]) - radiusAt(u)))
+      }
+      t.below(`index ${index}: the farthest a piece stands from its place, in the star's radii`, most, 0.002)
+    }
+  })
+
+  // A star on a parabola whose pericentre (`pericentre` r_s) lies inside its r_t, torn on its way in, and `pieces`
+  // of its debris drawn as the card draws them, their energy measured as measure() measures it
+  function debrisFrom ({ knobs, pericentre, pieces = 20000 }) {
+    const star = createStar({ knobs })
+    const r = 400
+    // The geodesic's energy 0: L of a Newtonian parabola, the speed whatever makes the energy 0
+    const L = Math.sqrt(2 * GM * pericentre)
+    const speedSq = 2 * (GM / r + GM * L * L / (r * r * r))
+    star.put(r, 0, -Math.sqrt(speedSq - (L / r) ** 2), L / r)
+    for (let step = 0; step < 100000; step++) {
+      star.fly(1)
+      if (star.orbiters.torn) break
+    }
+    const torn = star.orbiters.tornAt
+    const table = new Float64Array(STAR_TABLE)
+    starTable(knobs.index, table)
+    const random = createRandom(7)
+    const offset = new Float64Array(3)
+    const velocity = new Float64Array(3)
+    const held = new Float64Array(4)
+    const energies = []
+    for (let i = 0; i < pieces; i++) {
+      debrisOffset(knobs.starRadius, knobs.index, nextRandom(random), nextRandom(random), nextRandom(random), table, offset)
+      debrisSpeed(torn[3], torn[4], torn[5], torn[6], torn[7], torn[8], torn[9], torn[10], torn[11], offset[0], offset[1], offset[2], velocity)
+      energies.push(energyAt(torn[0] + offset[0], torn[1] + offset[1], torn[2] + offset[2], velocity[0], velocity[1], velocity[2], 0, 0, 0, 0, held))
+    }
+    return { at: Math.hypot(torn[0], torn[1], torn[2]), debris: debrisOf(energies) }
+  }
+
+  law('A star torn on a parabola leaves debris whose energy spreads by G M R / r_t^2 each way, half of it bound; Debris Spread multiplies the spread', t => {
+    // R 1 r_s and a millionth of the hole's mass: r_t 100 r_s, where the spread is 5e-5 c^2 and relativity's
+    // part of it some 1 / r_t
+    const sun = { starRadius: 1, starMass: 1e-6, index: 0 }
+    const spread = GM * 1 / (100 * 100)
+    const even = debrisFrom({ knobs: sun, pericentre: 50 })
+    t.within('torn at r_t, r_s', even.at, 100, 1e-9)
+    t.within('a star of even density: half the width of its debris\'s energy, in G M R / r_t^2', even.debris.halfWidth / spread, 1, 0.1)
+    t.near('its share bound', even.debris.bound, 0.5, 0.025)
+    // Of a polytrope the spread's edges stay and its mass gathers toward the middle: its deviation is G M R /
+    // r_t^2 times the root of a third of <r^2> / R^2
+    for (const index of [1.5, 3]) {
+      const moment = starTable(index, new Float64Array(STAR_TABLE))
+      const gathered = debrisFrom({ knobs: { ...sun, index }, pericentre: 50 })
+      t.within(`index ${index}: the deviation of its energy, in G M R / r_t^2 (<r^2> / 3 R^2)^(1/2)`, gathered.debris.deviation / (spread * Math.sqrt(moment / 3)), 1, 0.1)
+      t.near(`index ${index}: its share bound`, gathered.debris.bound, 0.5, 0.025)
+    }
+    const doubled = debrisFrom({ knobs: { ...sun, debrisSpread: 2 }, pericentre: 50 })
+    t.within('at Debris Spread 2: half its width, in G M R / r_t^2', doubled.debris.halfWidth / spread, 2, 0.1)
+    const none = debrisFrom({ knobs: { ...sun, debrisSpread: 0 }, pericentre: 50 })
+    t.below('at Debris Spread 0: half its width, in G M R / r_t^2', none.debris.halfWidth / spread, 0.05)
+  })
+
+  law('A star whose orbit reaches past the hole\'s r_t is born outside it, so it is torn coming in at r_t', t => {
+    // Orbits of a = 52 r_s, e = 0.9: from 5.2 to 99 r_s, and a star of r_t 20 r_s
+    const orbiters = createOrbiters(createRandom(3))
+    const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, closest: 1.3, escape: Infinity, starRadius: 0.2, starMass: 1e-6 }
+    stepOrbiters(
+      orbiters, 128, 20, 0.9, 1, 0, SHADOW_RADII, 0, 1, 0, 0, 0, EQUATOR, 1, 1, 1, palette, null, tuning, TURN, 0, 0, createStarSecond()
+    )
+    let nearest = Infinity
+    for (let i = 0; i < orbiters.count; i++) nearest = Math.min(nearest, Math.hypot(orbiters.x[i], orbiters.y[i], orbiters.z[i]))
+    t.is('stars born', orbiters.count, 128)
+    t.above('the nearest born, r_s', nearest, 20)
   })
 }

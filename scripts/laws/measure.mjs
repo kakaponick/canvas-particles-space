@@ -242,6 +242,42 @@ export default function measure ({ law }, m) {
     t.above('a pass that leaves: its energy', stars[4].energy, 0)
   })
 
+  law('A torn star\'s debris is measured by its energy about the main hole, as a star\'s: its mean, deviation, half-width and the share of it bound', t => {
+    const hole = [100, -50, DEPTH]
+    const moving = [0.4, -0.3, 0.2]
+    // The geodesic's energy, with GM a half, of a body `place` r_s from the hole moving at `velocity` c
+    const energyOf = (place, velocity) => {
+      const r = Math.hypot(...place)
+      const along = place.reduce((sum, x, axis) => sum + x * velocity[axis], 0) / r
+      const momentumSq = cross(place, velocity).reduce((sum, x) => sum + x * x, 0)
+      return 0.5 * along * along - 0.5 / r + momentumSq * (r - 1) / (2 * r * r * r)
+    }
+    // Pieces of a star torn 20 r_s out on a parabola's speed, one of them slowed and one sped well past it
+    const pieces = [
+      [[20, 0, 0], [0, 0.2236, 0]], [[20.3, 0.1, 0], [0, 0.2236, 0]], [[19.7, -0.1, 0.05], [0.01, 0.2236, 0]], [[20, 0, 0], [0, 0.1, 0]], [[20, 0, 0], [0, 0.4, 0.1]]
+    ]
+    const records = pieces.map(([place, velocity]) => ({
+      share: -1,
+      place: place.map((x, axis) => hole[axis] + x * RS * PER_PIXEL),
+      speed: velocity.map((v, axis) => v * LIGHT * PER_PIXEL + moving[axis])
+    }))
+    // Matter in orbit, the flight and a line's beside them are not the debris
+    const others = [{ share: 0, place: records[0].place, speed: records[4].speed }, { share: 1.2, place: records[0].place }, { share: -3, place: records[0].place }]
+    const step = stepOf({ at: hole, moving })
+    const { debris } = measured(step, recordsOf([...records, ...others])).field
+    const energies = pieces.map(([place, velocity]) => energyOf(place, velocity))
+    const mean = sum(energies) / energies.length
+    // Single floats round a hole 1500 units away: a place's millionth of 20 r_s is some 1e-6 of the energy
+    const margin = 2e-6
+    t.is('the particles measured', debris.particles, 5)
+    t.near('their mean energy, c^2', debris.mean, mean, margin)
+    t.near('its standard deviation, c^2', debris.deviation, Math.sqrt(sum(energies.map(e => (e - mean) ** 2)) / energies.length), margin)
+    t.near('half the distance from the least to the most, c^2', debris.halfWidth, 0.5 * (Math.max(...energies) - Math.min(...energies)), margin)
+    t.is('the share bound', debris.bound, energies.filter(e => e < 0).length / energies.length)
+    t.is('with no debris', measured(step, recordsOf(others)).field.debris, null)
+    t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(records)).field.debris, null)
+  })
+
   law('Round a spinning hole a star\'s measure is Kerr\'s: the turning points, the energy and the angular momentum of the orbit it was laid on', t => {
     const { orbitHeld, orbitMotion } = m.kerr_orbit
     const SPIN = 0.9

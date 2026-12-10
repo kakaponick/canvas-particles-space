@@ -200,17 +200,19 @@ ${PAIR_GLSL}
   // How far along the straight move from "from" to "to" it first comes within "reach" of "centre", as a share
   // of the move, or -1 when it does not: a horizon takes what a move carries within it, wherever along the
   // move, so nothing steps over one. The nearest the move comes to the centre is one dot product and a clamp,
-  // and only a move that comes that near takes a root, to go back to where it met the sphere. Every loop
-  // that a horizon takes from tests its moves by it (stepSpace, stepSheet)
+  // and only a move that comes that near takes a root, to go back along its line from where the line comes
+  // nearest to where it meets the sphere: from the line's nearest point, not the move's, which for a move that
+  // ends inside while still closing in is its end, and put the meeting outside the sphere. Every loop that a
+  // horizon takes from tests its moves by it (stepSpace, stepSheet)
   float horizonMet (vec3 from, vec3 to, vec3 centre, float reach) {
     vec3 move = to - from;
     vec3 off = centre - from;
     float moveSq = dot(move, move);
-    float along = moveSq > 0.0 ? clamp(dot(off, move) / moveSq, 0.0, 1.0) : 0.0;
-    vec3 miss = off - move * along;
-    float inside = reach * reach - dot(miss, miss);
-    if (inside <= 0.0) return -1.0;
-    return moveSq > 0.0 ? max(along - sqrt(inside / moveSq), 0.0) : 0.0;
+    float line = moveSq > 0.0 ? dot(off, move) / moveSq : 0.0;
+    vec3 miss = off - move * clamp(line, 0.0, 1.0);
+    if (dot(miss, miss) >= reach * reach) return -1.0;
+    vec3 passes = off - move * line;
+    return moveSq > 0.0 ? max(line - sqrt(max(reach * reach - dot(passes, passes), 0.0) / moveSq), 0.0) : 0.0;
   }
 
   // Inertia over a kick of "span" frames (half a piece, which Far Clock may shorten): the share of its speed

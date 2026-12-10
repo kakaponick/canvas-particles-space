@@ -546,9 +546,13 @@ export interface ParticleState extends FlowState {
   orbitClosest: number
   orbitEscape: number
   orbitFadeIn: number
-  // Tidal disruption: the distance a star is torn apart at (Schwarzschild radii, 0 none), the share of the
-  // field its debris takes, the spread of the debris's speed as a share of the star's
+  // Tidal disruption: the multiple of r_t a star is torn apart at (0 none), the star's radius and mass (powers
+  // of ten of the main hole's Schwarzschild radius and mass) and polytropic index, the share of the field its
+  // debris takes, the spread of the debris's energy as a multiple of nature's
   orbitTidal: number
+  orbitStarRadius: number
+  orbitStarMass: number
+  orbitStarIndex: number
   orbitTidalShare: number
   orbitTidalSpread: number
   // The traced disc (disc_trace.ts): the share of the flows in the main hole's equator seen along the Ray
@@ -1306,9 +1310,12 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   orbitClosest: 1.3,
   orbitEscape: 400,
   orbitFadeIn: 0.6,
-  orbitTidal: 0,
+  orbitTidal: 1,
+  orbitStarRadius: -3.16,
+  orbitStarMass: -6.86,
+  orbitStarIndex: 1.5,
   orbitTidalShare: 0.1,
-  orbitTidalSpread: 0.1,
+  orbitTidalSpread: 1,
   flowTrace: 0,
   flowTraceHide: 1,
   flowTraceDoppler: 1,

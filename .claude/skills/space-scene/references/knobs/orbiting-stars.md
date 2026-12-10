@@ -27,15 +27,25 @@ by the same law about it (companion.md). A `frameDrag` that swings their planes 
 
 ## Tidal disruption: a star torn into the field
 
-A star is torn only where its pericentre lies inside `orbitTidal` (`orbitClosest` below it, with
-`orbitEccentricity` high enough); the debris is particles of the field, so it needs the field on and
-`gravityStrength` above 0. Keys: `orbitTidal`, `orbitTidalShare`, `orbitTidalSpread`.
+A star is torn where it comes within `orbitTidal` times its tidal radius r_t = R (M_hole / M_star)^(1/3) of a
+hole, R and M_star its `orbitStarRadius` and `orbitStarMass` (powers of ten of the main hole's r_s and mass);
+the debris is particles of the field, so it needs the field on and `gravityStrength` above 0. Keys:
+`orbitTidal`, `orbitStarRadius`, `orbitStarMass`, `orbitStarIndex`, `orbitTidalShare`, `orbitTidalSpread`.
 
-- One star a frame is torn. The debris keeps the star's place and speed and flies on its orbit at the
-  field's pace (the stars' own at `gravityStrength` 1 and `orbitSpeed` 1), keeping all its speed whatever
-  `gravityInertia` says, until a horizon takes it; `gravityRelativity` 1 makes its orbits precess.
+- At the default star, a white dwarf round Sagittarius A* (`orbitStarRadius` -3.16, `orbitStarMass` -6.86),
+  r_t is 0.13 r_s, inside the horizon: every star is swallowed whole. The Sun round Sagittarius A*
+  (`orbitStarRadius` -1.26, `orbitStarMass` -6.63, `orbitStarIndex` 3) is torn 8.9 r_s out, so an orbit
+  must dip inside that (`orbitClosest` below it, `orbitEccentricity` high enough); round a hole of a million
+  Suns (`orbitStarRadius` -0.63, `orbitStarMass` -6) 24 r_s out.
+- One star a frame is torn. The debris stands through the star's body, as its mass lies (`orbitStarIndex`),
+  with the star's velocity: its energy spreads by G M R / r_t^2 each way at `orbitTidalSpread` 1, nature's,
+  and keeps the star's own on average, so of a star on a parabola half comes back and half leaves, while of
+  one on a tight ellipse all of it comes back in a thin stream. It flies at the field's pace (the stars' own
+  at `gravityStrength` 1 and `orbitSpeed` 1), keeping all its speed whatever `gravityInertia` says, until a
+  horizon takes it; `gravityRelativity` 1 makes its orbits precess.
 - One star torn once, settling into a disc: `orbitCount` 1, `orbitSize` 5, `orbitEccentricity` 0.6, both
-  spreads and `orbitInclination` 0, `orbitTidalShare` 0.5, `orbitTidalSpread` 0.03, and `orbitTidal` 60 for
-  a tenth of a second, then 0, so no second star is torn. At `fieldCollisions` 0 the debris draws a rosette
-  of loops that pass through each other; at 2 it is one compact eccentric disc within 15 s (particles.md,
-  "Matter in orbit").
+  spreads and `orbitInclination` 0, the Sun round Sagittarius A* as above, `orbitTidalShare` 0.5, and
+  `orbitTidal` 7 (62 r_s, past the orbit's far end) for a tenth of a second, then 0, so the star is torn
+  where it stands and no second star is. At `fieldCollisions` 0 the debris draws a rosette of loops that
+  pass through each other; at 2 it is one compact eccentric disc within 15 s (particles.md, "Matter in
+  orbit").

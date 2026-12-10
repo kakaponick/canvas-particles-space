@@ -79,7 +79,7 @@ const OPEN = {
   flowTrace: 1,
   orbitCount: 8,
   orbitTrail: 2,
-  orbitTidal: 30,
+  orbitTidal: 1,
   blackHoleSpin: 0.9,
   gridSheet: 0.6,
   gridSky: 0.6,
@@ -143,6 +143,9 @@ const SCENES = {
   ...Object.fromEntries(['spinAxisTurn', 'spinAxisTurnAt', 'spinAxisTurnArc', 'spinAxisHead', 'dragRingPace'].map(key => [key, { blackHoleSpin: 0.9, cameraPitch: 50 }])),
   ...Object.fromEntries(['gridRideDepth', 'gridRideSoft', 'gridRideFar', 'gridRideWave', 'gridRideCut'].map(key => [key, { lensingEnabled: false, ...SHEET_SEEN }])),
   gravityWaveGain: { gridSky: 0.6, ringing: 0.5, ringdownAmplitude: 0.1 },
+  // A star torn as it is born, the Sun round a hole of a million Suns (r_t 23 r_s, past the default orbits): the
+  // default star, a white dwarf, is swallowed whole and leaves no debris
+  ...Object.fromEntries(['orbitTidalShare', 'orbitStarIndex', 'orbitTidalSpread'].map(key => [key, { orbitStarRadius: -0.63, orbitStarMass: -6 }])),
   ...Object.fromEntries(['gridBeams', 'gridBeamX', 'gridBeamNear', 'gridBeamFar', 'gridBeamRun', 'gridBeamTrail', 'gridBeamWidth', 'gridBeamFade', 'gridBeamColor',
     'gridFrontX', 'gridFrontY', 'gridFrontRun', 'gridFrontPulseGap', 'gridFrontField', 'gridFrontFieldLine', 'gridFrontFieldWidth', 'gridFrontFieldColor'].map(key => [key, { ...SHEET_SEEN, gridBeams: 4, cameraPitch: 70 }]))
 }
