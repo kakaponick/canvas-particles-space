@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """
 SEOBNRv5HM's own phase of each mode at its attachment, against the (2,2)'s, over a grid of mass ratios and
-aligned spins: the numbers the scene's merger ringing reads where the paper gives no closed form (Pompili et
-al. 2023, arXiv:2303.18039: the merger-ringdown ansatz, eqs. 50-58, starts each mode at the phase its EOB
-inspiral has at t_match, and for (3,2) and (4,3) that phase against (2,2)'s and (3,3)'s also sets the
-spheroidal mode's amplitude, eqs. 73-84). The scene's tables are made from what it writes by
-scripts/ringdown/v5_table.mjs.
+aligned spins, and how each changes as the attachment moves: the numbers the scene's merger ringing reads where
+the paper gives no closed form (Pompili et al. 2023, arXiv:2303.18039: the merger-ringdown ansatz, eqs. 50-58,
+starts each mode at the phase its EOB inspiral has at t_match, and for (3,2) and (4,3) that phase against (2,2)'s
+and (3,3)'s also sets the spheroidal mode's amplitude, eqs. 73-84). The scene's tables are made from what it
+writes by scripts/ringdown/v5_table.mjs.
 
-Runs unattended on Linux with the internet from a clean Python 3.10 or newer (the python:3.11 image): pip
-cannot install pyseobnr there (it builds pygsl_lite from source, which wants GSL's headers and SWIG and fails
-under setuptools 84 and newer), so the script fetches micromamba, makes an environment of conda-forge's
-prebuilt pyseobnr 0.3.7 in ./env and runs again in it; downloads the qnm package's mode data; runs the model at
-every point of the grid and at some points between, on every core; and writes one JSON table into the working
-directory, and every 100 points the points so far beside it. A line per stage with its time, and last
-`DONE <path>`.
+Runs unattended on Linux with the internet from a clean Python 3.10 or newer: pip cannot install pyseobnr there
+(it builds pygsl_lite from source, which wants GSL's headers and SWIG and fails under setuptools 84 and newer), so
+the script fetches micromamba, makes an environment of conda-forge's prebuilt pyseobnr 0.3.7 in ./env and runs
+again in it; downloads the qnm package's mode data; runs the model at every point of the grid and at the check
+points, on every core; and writes one JSON table into the working directory, and every 500 points the points so
+far beside it. A line per stage with its time, and last `DONE <path>`. The run of 10.12.2026 (E19) went on 15
+workers of a desktop's 16 threads, under WSL, in a folder of the Linux home (not /mnt/c), in two parts: the main
+grid with the near table's every other q at all 19 lighter spins and 2000 more check points (--extra 2000), 95
+minutes; then the near table's q between them at its seven lighter spins (--q, --chi2, --no-checks), 27.
+v5_table.mjs merges the parts by point.
 
-    python v5_attach.py [--out v5hm_attach.json] [--workers N] [--quick] [--skip-install]
+    python v5_attach.py [--out v5hm_attach.json] [--workers N] [--quick] [--skip-install] [--checks v5_checks.json]
+                        [--extra N] [--q Q,...] [--chi2 C,...] [--no-checks]
 
 The environment made by hand instead, and the script run in it:
 
@@ -23,30 +27,48 @@ The environment made by hand instead, and the script run in it:
     bin/micromamba create -y -p ./env -c conda-forge python=3.11 pyseobnr=0.3.7
     ./env/bin/python v5_attach.py --skip-install
 
+How the model attaches (SEOBNRv5HM._evaluate_model): it predicts t_attach = t_ISCO - NR_deltaT, t_ISCO where the
+dynamics reach the remnant's ISCO and NR_deltaT its fit of the delay, which grows as nu^(-1/5). It looks for the
+ISCO only in the fine dynamics, the last W = step_back = 250 M (less the 0.1 M of the fine grid's last step), so
+where the plunge from the ISCO to the end of the dynamics, D, is longer, its t_ISCO is held at the fine dynamics'
+start; and where the prediction overshoots the end it attaches at the end ("careful!"). Its distance before the
+end is u = max(0, p), p = min(D, W) + NR_deltaT. (5,5) is matched 10 M earlier, and its NQC corrections are
+solved at the prediction less 10 M, held to 10 M before the end where the prediction is more than 10 M past it:
+where -10 <= p < 0 they stand b = p + 10 before the end while it is matched 10 M before it. The phases at the
+attachment are smooth functions of q, the spins and u, but u has a kink at each change of the rule, which a cubic
+in q and the spins alone rounds; so each point of the grid is run again at other places of the attachment, by
+the model's own dTpeak, which moves its prediction earlier by itself:
+
+  - u + 8 M and u - 8 M (u + 16 M where u < 8 M): each mode's phase as a quadratic in u about the point's own;
+  - deep in the clip (p = -15): (5,5) at u = 0, matched and corrected 10 M before the end (where p >= 0, its own
+    phase at u = 0, which the quadratic would reach only by extrapolating);
+  - in (5,5)'s strip, its corrections b = 0.5 M and 5 M before the end: its phase, amplitude and slope there.
+These runs take the whole dynamics (r_stop = -1, the model's own where its delay is negative): where NR_deltaT > 0
+the model stops them at 0.98 of the ISCO's radius, which a later attachment would overshoot, and every u is taken
+from the end of the whole dynamics, the orbital frequency's peak.
+
 What it writes, for each point (q = m1 / m2 >= 1, chi1 and chi2 the z spins of the heavier and the lighter):
   - t_attach, the model's attachment time (the peak of |h22|), and the orbital phase Phi of its dynamics there
     and 10 M before (where (5,5) attaches): Phi is the angle of the vector from the lighter body to the
     heavier, and the modes of a circular inspiral go as e^{-i m Phi};
   - lag: how far the (2,2)'s phase at t_attach has fallen from pi - 2 Phi, followed continuously from the
-    waveform's start, where it is near 0. Near the merger the dynamics' orbit runs on while the wave slows to
-    its tones, and the lag reaches past half a turn at high spins, where a phase read against the orbit at
-    t_attach alone takes either end of the (2,2)'s axis;
+    waveform's start, where it is near 0;
   - for each mode at its t_match, from the inspiral modes with their NQC corrections on the fine dynamics, as
     compute_IMR_modes reads them (a spline over five samples either side): |h_lm|, its time derivative, the
-    phase of h_lm and its time derivative (the frequency); psi = phase + m Phi wrapped to (-pi, pi], the
-    mode's phase against the orbit there; and rel, its phase in the frame turned with the (2,2)'s axis, in
-    which (2,2) stands at pi at t_attach and the end of its axis that was the heavier body's while the orbit
-    led the wave stays the heavier's: rel = phase - (m / 2) a22 + (m / 2) pi, wrapped, a22 the (2,2)'s phase at
-    t_attach followed continuously from the start; the strain in pyseobnr's units, r h / M with the nu it
-    carries;
-  - at the points between the grid's (the check points), the model's whole modes h_lm at some times from
-    t_attach (the samples nearest, their exact times), for holding the scene's merger-ringdown against the
-    model itself, there and between the grid's points;
+    phase of h_lm and its time derivative (the frequency); psi = phase + m Phi wrapped to (-pi, pi]; and rel,
+    its phase in the frame turned with the (2,2)'s axis, in which (2,2) stands at pi at t_attach and the end of
+    its axis that was the heavier body's while the orbit led the wave stays the heavier's: rel = phase - (m / 2)
+    a22 + (m / 2) pi, wrapped, a22 the (2,2)'s phase at t_attach followed continuously from the start; the strain
+    in pyseobnr's units, r h / M with the nu it carries;
+  - at the check points, the model's whole modes h_lm at some times from t_attach (the samples nearest, their
+    exact times), for holding the scene's merger-ringdown against the model itself between the grid's points;
   - the remnant's mass and spin the model uses (UIB2016 and HBR2016);
   - how the model found its attachment (branch): t_ISCO, the attachment its fit of the delay predicts, whether
-    that overshot the end of its dynamics and the end was taken instead, and the end itself.
-And the fronts: each step of q between two of the grid's points where the model's way of attaching changes,
-halved in ln q to FRONT_WIDTH, with the points either side of the jump and every point run on the way.
+    that overshot the end of its dynamics and the end was taken instead, the end itself, the fine dynamics'
+    start, and when the whole dynamics reach the ISCO's radius (D_ext, the plunge, extended past 0 by the
+    radial speed at the end where they never do);
+  - at the grid's points, the other attachments above (`moved`), each its kind, its dTpeak, its u and p, and each
+    mode's rel, |h_lm| and its slope.
 Times are in M, the total mass.
 """
 
@@ -67,44 +89,37 @@ for name in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMB
 VERSION = '0.3.7'
 ENVIRONMENT = 'env'
 MODES = [(2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3), (5, 5)]
-# The grid, out to the scene's reach (a second hole's Size runs to 1100 main hole radii, and 0.01 is q 100;
-# spins run to Thorne's 0.998): q denser where the odd modes rise from 0 and the phases turn fastest, the spins
-# denser towards 1, where the plunge lengthens and the phases against (2,2) turn by up to a radian between 0.75
-# and 0.99, and at spins near 1 still by up to 1.7 radians from q 50 to 99
-GRID_Q = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.5, 8.0, 10.0, 13.0, 19.0, 30.0, 40.0, 50.0, 70.0, 99.0,
-          150.0, 250.0, 400.0, 700.0, 1100.0]
+# The main table's grid, to the first q past NEAR_FROM: q denser where the odd modes rise from 0 and the phases
+# turn fastest, the spins denser towards 1, where the plunge lengthens and the phases against (2,2) turn by up to
+# a radian between 0.75 and 0.99
+GRID_Q = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.5, 8.0, 10.0, 13.0, 19.0, 30.0, 41.6]
 GRID_SPIN = [-0.998, -0.99, -0.9, -0.75, -0.5, -0.25, 0.0, 0.2, 0.4, 0.55, 0.7, 0.8, 0.87, 0.92, 0.95, 0.97, 0.98,
              0.99, 0.998]
 # The heavier's spin, on twice as many points: the phases turn with it most (the run of 09.12.2026 on the grid
 # above: halving its steps alone moved (3,3)'s strain at the peak from 0.020 to 0.061 of (2,2)'s and (4,3)'s
 # phase by 0.50 rad, the lighter's alone by 0.020 and 0.05), so each step of GRID_SPIN is halved for it
 GRID_CHI1 = sorted(set(GRID_SPIN + [round((a + b) / 2, 4) for a, b in zip(GRID_SPIN, GRID_SPIN[1:])]))
-QUICK_Q = [1.0, 3.0]
+# The near table's, from NEAR_FROM to the scene's reach (a second hole's Size runs to 1100 main hole radii):
+# even steps of 0.164 in ln q, the heavier's spins of the main table and seven of the lighter's, whose phases turn
+# little where it holds a thirtieth of the mass or less (E19's trials of 10.12.2026: reading the near table on
+# 7, 10 and 19 of them moved no mode's largest miss at the check points by more than 0.02 rad)
+NEAR_FROM = 30.0
+GRID_NEAR_Q = [30.0, 35.3, 41.6, 49.0, 57.7, 68.0, 80.1, 94.4, 111.2, 130.9, 154.2, 181.7, 214.0, 252.0, 296.9, 349.7,
+               411.9, 485.2, 571.5, 673.1, 792.8, 933.9, 1100.0]
+NEAR_SPIN = [-0.998, -0.75, 0.0, 0.55, 0.87, 0.97, 0.998]
+QUICK_Q = [1.0, 3.0, 400.0, 700.0]
 QUICK_SPIN = [-0.5, 0.0, 0.8]
-# Points between the grid's, drawn once from a fixed seed: q from 1 to 1100 evenly in log q, the spins evenly
-# over the grid's; then, for each step of the grid's q or either spin that holds none of them, one more inside
-# that step (the others drawn as before), so that every step's cubic is held by some point
+# Check points of the main run's kind, drawn once from a fixed seed, where no file of them is given: q from 1 to
+# 1100 evenly in log q, the spins evenly over the grid's; then one more inside each step of the grid that holds
+# none of them
 CHECKS = 300
 QUICK_CHECKS = 3
 CHECK_SEED = 20261209
-# Where the model attaches in a way of its own: past q 100 with the heavier's spin against the orbit, its fit of
-# the attachment's delay (NR_deltaT, which grows as nu^(-1/5)) overshoots the end of its dynamics and it attaches
-# at their last point instead ("careful!", SEOBNRv5HM.py), and the phases jump there by up to two radians. A step
-# of q between two of the grid's points whose way of attaching differs (that clip, or the lag jumping by more
-# than FRONT_LAG rad) is halved in ln q until it is narrower than FRONT_WIDTH, the points on both sides kept
-FRONT_LAG = 1.0
-FRONT_WIDTH = 0.004
-FRONT_ROUNDS = 12
-# The near table, read from q 30 on (--near): the kinks of the model's attachment there (its t_ISCO held at the
-# start of its last 250 M of fine dynamics once the plunge from the ISCO is longer, then its attachment held at
-# the dynamics' end) lie on a slant in ln q and the heavier's spin, some 2.15 in ln q to a unit of spin, and the
-# cubic misses some 0.35 (dq + 2.15 dchi1) rad of (4,3) across one (the run of 10.12.2026): steps of 0.2 in ln
-# q, and the heavier's spin twice as fine again from -0.75 to 0.475, where the kinks lie past q 30
-NEAR_FROM = 30.0
-NEAR_STEPS = 18
-GRID_NEAR_Q = [round(NEAR_FROM * (GRID_Q[-1] / NEAR_FROM) ** (k / NEAR_STEPS), 3) for k in range(NEAR_STEPS + 1)]
-GRID_NEAR_CHI1 = sorted(set(GRID_CHI1 + [round((a + b) / 2, 5) for a, b in zip(GRID_CHI1, GRID_CHI1[1:])
-                                         if -0.75 <= a and b <= 0.475 and b - a > 0.09]))
+# The other places of the attachment each point of the grid is run at (above): a step of u, in M; the clip's
+# depth; (5,5)'s corrections in its strip, b before the end
+STEP = 8.0
+DEEP = -15.0
+STRIP = [0.5, 5.0]
 # Times after t_attach at which the whole modes are sampled at the check points, in M
 SAMPLES = [-10.0, 0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0, 50.0]
 # The inspiral before the attachment, in M, from which the starting frequency follows
@@ -148,10 +163,13 @@ def wrap (angle):
 # Filled by setup(): what compute_IMR_modes was handed and gave back in the last run
 CAPTURED = {}
 TOOLS = {}
+# Whether the dynamics run whole (r_stop = -1) in the next run
+WHOLE = {'on': False}
 
 
 def setup ():
-    """Imports pyseobnr and wraps compute_IMR_modes where the v5HM model calls it, to keep its arguments."""
+    """Imports pyseobnr, wraps compute_IMR_modes where the v5HM model calls it, to keep its arguments, and the
+    dynamics' integrators, to run them whole when WHOLE asks."""
     import numpy as np
     from scipy.interpolate import InterpolatedUnivariateSpline
     import pyseobnr
@@ -168,6 +186,15 @@ def setup ():
         return result
 
     v5.compute_IMR_modes = keep
+    for name in ('compute_dynamics_opt', 'compute_combined_dynamics', 'compute_combined_dynamics_fast'):
+        integrate = getattr(v5, name)
+
+        def whole (*args, _integrate=integrate, **kwargs):
+            if WHOLE['on']:
+                kwargs['r_stop'] = -1
+            return _integrate(*args, **kwargs)
+
+        setattr(v5, name, whole)
     TOOLS.update(
         np=np, spline=InterpolatedUnivariateSpline, generate=generate_modes_opt,
         final_mass=compute_hlms.bbh_final_mass_non_precessing_UIB2016,
@@ -188,17 +215,41 @@ def at (times, values, when, phase):
     return float(spline(when)), float(spline.derivative()(when))
 
 
-def point (q, chi1, chi2, samples):
+def crossing (times, radii, radius):
+    """The time the whole dynamics (coarse and fine) first reach `radius`, by a cubic spline of r over the samples
+    either side, or nan where they never do (the remnant's ISCO inside the dynamics' last r)."""
+    np = TOOLS['np']
+    below = np.nonzero(radii <= radius)[0]
+    if not len(below) or below[0] == 0:
+        return float('nan')
+    index = int(below[0])
+    left = max(0, index - 4)
+    right = min(len(times), index + 4)
+    spline = TOOLS['spline'](times[left:right], radii[left:right] - radius)
+    roots = [float(t) for t in spline.roots() if times[index - 1] <= t <= times[index]]
+    return roots[0] if roots else float(np.interp(0.0, (radii[index] - radius, radii[index - 1] - radius),
+                                                  (times[index], times[index - 1])))
+
+
+def point (q, chi1, chi2, samples, shift=0.0, whole=False):
+    """The model at one point, its prediction of the attachment moved `shift` M earlier (dTpeak), its dynamics
+    whole if `whole`."""
     np = TOOLS['np']
     began = time.time()
     m1 = q / (1 + q)
     m2 = 1 / (1 + q)
     settings = {'return_modes': MODES}
+    if shift:
+        settings['dTpeak'] = shift
     w0 = omega_start(q)
-    _, _, model = TOOLS['generate'](q, chi1, chi2, w0, settings=settings, debug=True)
+    WHOLE['on'] = whole
+    try:
+        _, _, model = TOOLS['generate'](q, chi1, chi2, w0, settings=settings, debug=True)
+    finally:
+        WHOLE['on'] = False
     args = CAPTURED['args']
     t_new, t_fine, fine, t_attach = args[0], args[2], args[3], float(args[8])
-    _, whole = CAPTURED['result']
+    _, whole_modes = CAPTURED['result']
     dynamics = model.dynamics
     # The orbital phase, on strictly rising times (the coarse and fine dynamics meet at a sample)
     times, first = np.unique(dynamics[:, 0], return_index=True)
@@ -213,7 +264,7 @@ def point (q, chi1, chi2, samples):
         orbit[key.replace('phi', 'omega')] = rate
     # The whole modes stand on a grid from t_new[0] by dt; sample i at t_new[0] + i dt
     dt = float(t_new[1] - t_new[0])
-    count = len(whole[(2, 2)])
+    count = len(whole_modes[(2, 2)])
     t_whole = t_new[0] + dt * np.arange(count)
     attach = {}
     for (l, m) in MODES:
@@ -228,7 +279,7 @@ def point (q, chi1, chi2, samples):
     # a turn of pi - 2 Phi at the start: the branch of its half, which end of its axis is the heavier's. It gives
     # the turn alone; the phase is the one the model attaches to, read off the fine modes
     upto = min(count, int(np.searchsorted(t_whole, t_attach)) + 6)
-    a22_series = np.unwrap(np.angle(whole[(2, 2)][:upto]))
+    a22_series = np.unwrap(np.angle(whole_modes[(2, 2)][:upto]))
     phi0 = float(np.interp(t_whole[0], times, phases))
     a22_series -= 2 * math.pi * round((a22_series[0] + 2 * phi0 - math.pi) / (2 * math.pi))
     a22_near = float(np.interp(t_attach, t_whole[:upto], a22_series))
@@ -238,24 +289,35 @@ def point (q, chi1, chi2, samples):
     for (l, m) in MODES:
         entry = attach[f'{l},{m}']
         entry['rel'] = wrap(entry['phase'] - m / 2 * a22 + m / 2 * math.pi)
+    # The plunge from the ISCO's radius to the end of the dynamics; where they never reach it, the radius they
+    # still lack at the end over their radial speed there, below 0
+    r_isco = float(getattr(model, 'r_ISCO', float('nan')))
+    t_end = float(dynamics[-1, 0])
+    t_cross = crossing(times, dynamics[first, 1], r_isco)
+    tail = slice(max(0, len(t_fine) - 8), len(t_fine))
+    r_dot = float(TOOLS['spline'](t_fine[tail], model.dynamics[-len(t_fine):, 1][tail]).derivative()(t_end))
+    plunge = t_end - t_cross if t_cross == t_cross else (r_isco - float(dynamics[-1, 1])) / -r_dot
     row = {
         'q': q, 'chi1': chi1, 'chi2': chi2, 'ok': True, 'seconds': time.time() - began, 'omega_start': w0,
-        't_attach': t_attach, 'peak_after_attach': float(t_whole[int(np.argmax(np.abs(whole[(2, 2)])))] - t_attach),
+        't_attach': t_attach,
+        'peak_after_attach': float(t_whole[int(np.argmax(np.abs(whole_modes[(2, 2)])))] - t_attach),
         'lag': lag, 'final_mass': float(TOOLS['final_mass'](m1, m2, chi1, chi2)),
         'final_spin': float(TOOLS['final_spin'](m1, m2, chi1, chi2, version='M3J4')),
         'orbit': orbit, 'attach': attach,
         # How the model found its attachment (SEOBNRv5HM._evaluate_model): t_ISCO where r = r_ISCO of the
-        # remnant, the attachment it predicts from it (t_ISCO - NR_deltaT), whether that overshot the dynamics'
-        # end and the end was taken instead (clipped), and the end itself: its time, r and orbital frequency,
-        # and the most that frequency reached
+        # remnant, the attachment it predicts from it (t_ISCO - NR_deltaT, with dTpeak), whether that overshot
+        # the dynamics' end and the end was taken instead (clipped), and the end itself: its time, r and orbital
+        # frequency, and the most that frequency reached; the fine dynamics' start; the plunge D_ext
         'branch': {
             'clipped': bool(getattr(model, 'attachment_check', 0.0)),
             't_predicted': float(getattr(model, 't_attach_predicted', float('nan'))),
             't_ISCO': float(getattr(model, 't_ISCO', float('nan'))),
-            'r_ISCO': float(getattr(model, 'r_ISCO', float('nan'))),
-            'NR_deltaT': float(getattr(model, 'NR_deltaT', float('nan'))),
-            't_end': float(dynamics[-1, 0]), 'r_end': float(dynamics[-1, 1]), 'omega_end': float(dynamics[-1, -2]),
-            'omega_most': float(np.max(dynamics[:, -2]))
+            'r_ISCO': r_isco,
+            'NR_deltaT': float(getattr(model, 'NR_deltaT', float('nan'))) - shift,
+            'dTpeak': shift, 'whole': whole,
+            't_end': t_end, 'r_end': float(dynamics[-1, 1]), 'omega_end': float(dynamics[-1, -2]),
+            'omega_most': float(np.max(dynamics[:, -2])), 'r_dot_end': r_dot,
+            't_fine': float(t_fine[0]), 't_cross': t_cross, 'D_ext': plunge
         }
     }
     if samples:
@@ -265,7 +327,7 @@ def point (q, chi1, chi2, samples):
             for after in SAMPLES:
                 index = int(round((t_attach + after - t_new[0]) / dt))
                 if 0 <= index < count:
-                    value = complex(whole[(l, m)][index])
+                    value = complex(whole_modes[(l, m)][index])
                     rows.append([float(t_whole[index] - t_attach), value.real, value.imag])
             ringdown[f'{l},{m}'] = rows
         row['ringdown'] = ringdown
@@ -274,7 +336,8 @@ def point (q, chi1, chi2, samples):
 
 def guarded (job):
     """One point, its failure kept as a row, and given up after POINT_LIMIT seconds (Linux's alarm)."""
-    q, chi1, chi2, samples = job
+    q, chi1, chi2, samples = job[:4]
+    shift, whole = (job[4], job[5]) if len(job) > 4 else (0.0, False)
     alarm = hasattr(__import__('signal'), 'SIGALRM')
     if alarm:
         import signal
@@ -285,18 +348,43 @@ def guarded (job):
         signal.signal(signal.SIGALRM, give_up)
         signal.alarm(POINT_LIMIT)
     try:
-        return point(q, chi1, chi2, samples)
+        return point(q, chi1, chi2, samples, shift, whole)
     except Exception as error:  # noqa: BLE001 - a point that fails is a row of the table, not the end of the run
-        return {'q': q, 'chi1': chi1, 'chi2': chi2, 'ok': False, 'error': f'{type(error).__name__}: {error}'}
+        return {'q': q, 'chi1': chi1, 'chi2': chi2, 'ok': False, 'shift': shift, 'error': f'{type(error).__name__}: {error}'}
     finally:
         if alarm:
             signal.alarm(0)
 
 
+def predicted (row):
+    """p: how far before the end of the dynamics the model's prediction of the attachment stands."""
+    return row['branch']['t_end'] - row['branch']['t_predicted']
+
+
+def moves (row):
+    """The other attachments a point of the grid is run at, from its run with the whole dynamics: (kind, dTpeak)."""
+    p = predicted(row)
+    u = max(0.0, p)
+    down = u - STEP if u >= STEP else u + 2 * STEP
+    # dTpeak moves the prediction earlier by itself: p' = p + dTpeak
+    return ([('up', u + STEP - p), ('down', down - p), ('deep', DEEP - p)] +
+            [(f'strip{b:g}', b - 10 - p) for b in STRIP])
+
+
+def moved (row, kind):
+    """What the laws and the tables keep of a moved run: where it attached, and each mode there."""
+    if not row['ok']:
+        return {'kind': kind, 'ok': False, 'error': row['error']}
+    b = row['branch']
+    return {'kind': kind, 'ok': True, 'dTpeak': b['dTpeak'], 'u': b['t_end'] - row['t_attach'], 'p': predicted(row),
+            't_end': b['t_end'], 'D_ext': b['D_ext'],
+            'modes': {key: [value['rel'], value['amp'], value['damp']] for key, value in row['attach'].items()}}
+
+
 def shrink (value):
-    """Floats to ten significant digits, for a table a third the size."""
+    """Floats to ten significant digits, for a table a third the size; nan as null, which JSON has."""
     if isinstance(value, float):
-        return float(f'{value:.10g}')
+        return float(f'{value:.10g}') if value == value else None
     if isinstance(value, dict):
         return {key: shrink(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
@@ -304,10 +392,9 @@ def shrink (value):
     return value
 
 
-def checks (count, qs=None, chi1s=None, chi2s=None):
+def checks (count, qs, chi1s, chi2s):
     """Points between the grid's, the same every run: `count` drawn evenly, then one inside each step of the
     grid's q, chi1 or chi2 that none of them is in."""
-    qs, chi1s, chi2s = qs or GRID_Q, chi1s or GRID_CHI1, chi2s or GRID_SPIN
     draw = random.Random(CHECK_SEED)
     log_q = lambda low, high: round(math.exp(draw.uniform(math.log(low), math.log(high))), 4)
     spin = lambda low, high: round(draw.uniform(low, high), 4)
@@ -328,86 +415,16 @@ def checks (count, qs=None, chi1s=None, chi2s=None):
     return points
 
 
-def near_checks (count, fill=False):
-    """Points inside the steps of a table's grid that none of the main run's check points (`count` drawn evenly
-    and their fill) in the range of q where that table is read is in: one each, drawn as checks() draws. The
-    near table's, from q NEAR_FROM on; with `fill`, the main table's below it, which it is read in."""
-    if fill:
-        base = [point for point in checks(count) if point[0] < NEAR_FROM]
-        draw = random.Random(CHECK_SEED + 2)
-        qs, chi1s, chi2s = [q for q in GRID_Q if q <= NEAR_FROM], GRID_CHI1, GRID_SPIN
-    else:
-        base = [point for point in checks(count) if point[0] >= NEAR_FROM]
-        draw = random.Random(CHECK_SEED + 1)
-        qs, chi1s, chi2s = GRID_NEAR_Q, GRID_NEAR_CHI1, GRID_SPIN
-    log_q = lambda low, high: round(math.exp(draw.uniform(math.log(low), math.log(high))), 4)
-    spin = lambda low, high: round(draw.uniform(low, high), 4)
-    added = []
-    for axis, nodes in ((0, qs), (1, chi1s), (2, chi2s)):
-        for low, high in zip(nodes, nodes[1:]):
-            if any(low < point[axis] < high for point in base + added):
-                continue
-            point = [log_q(qs[0], qs[-1]), spin(chi1s[0], chi1s[-1]), spin(chi2s[0], chi2s[-1])]
-            point[axis] = log_q(low, high) if axis == 0 else spin(low, high)
-            if not low < point[axis] < high:
-                point[axis] = round(math.sqrt(low * high), 4) if axis == 0 else round((low + high) / 2, 6)
-            added.append(tuple(point))
-    return added
-
-
-def attaches_apart (a, b):
-    """Whether the model attaches in different ways at two points: one clipped to the dynamics' end and the
-    other not, or the lag of (2,2) behind the orbit apart by more than FRONT_LAG."""
-    if not (a['ok'] and b['ok']):
-        return False
-    return a['branch']['clipped'] != b['branch']['clipped'] or abs(a['lag'] - b['lag']) > FRONT_LAG
-
-
-def fronts (rows, run):
-    """The steps of q where the model's way of attaching changes, each halved in ln q until it is narrower than
-    FRONT_WIDTH: `rows` the grid's points, `run` a function of a list of jobs to their rows. Gives the fronts,
-    each its two last points either side, and every point run on the way."""
-    by_spins = {}
-    for row in rows:
-        by_spins.setdefault((row['chi1'], row['chi2']), []).append(row)
-    pending = []
-    for line in by_spins.values():
-        line.sort(key=lambda row: row['q'])
-        pending += [(low, high) for low, high in zip(line, line[1:]) if attaches_apart(low, high)]
-    found = []
-    walked = []
-    for _ in range(FRONT_ROUNDS):
-        if not pending:
-            break
-        middles = run([(math.sqrt(low['q'] * high['q']), low['chi1'], low['chi2'], False) for low, high in pending])
-        walked += middles
-        following = []
-        for (low, high), middle in zip(pending, middles):
-            if not middle['ok']:
-                found.append({'low': low, 'high': high, 'failed': middle['error']})
-                continue
-            halves = [(low, middle), (middle, high)]
-            apart = [half for half in halves if attaches_apart(*half)]
-            if not apart:
-                # The change was a steep stretch, not a jump: it spreads over the step
-                found.append({'low': low, 'high': high, 'smooth': True})
-            for half in apart:
-                if math.log(half[1]['q'] / half[0]['q']) < FRONT_WIDTH:
-                    found.append({'low': half[0], 'high': half[1]})
-                else:
-                    following.append(half)
-        pending = following
-    found += [{'low': low, 'high': high, 'unfinished': True} for low, high in pending]
-    return found, walked
-
-
 def main ():
     parser = argparse.ArgumentParser(description='SEOBNRv5HM attachment phases over a grid')
     parser.add_argument('--out', default='v5hm_attach.json')
     parser.add_argument('--workers', type=int, default=os.cpu_count() or 1)
-    parser.add_argument('--quick', action='store_true', help='a grid of 18 points and 3 check points, to try the run')
-    parser.add_argument('--near', action='store_true', help='the near table from q 30 on, and check points for its steps')
-    parser.add_argument('--fill', action='store_true', help='no grid: check points for the main table\'s steps below q 30 alone')
+    parser.add_argument('--quick', action='store_true', help='a grid of 36 points and 3 check points, to try the run')
+    parser.add_argument('--checks', help='a v5_checks.json whose points to check at, in its order, instead of drawing them')
+    parser.add_argument('--extra', type=int, default=0, help='this many more check points, drawn from another seed')
+    parser.add_argument('--q', help='the grid\'s q, comma-separated, in place of GRID_Q')
+    parser.add_argument('--chi2', help='the grid\'s lighter spins, comma-separated, in place of GRID_SPIN')
+    parser.add_argument('--no-checks', action='store_true', help='the grid alone')
     parser.add_argument('--skip-install', action='store_true')
     argv = sys.argv[1:]
     if argv[:1] == ['--']:
@@ -431,7 +448,7 @@ def main ():
     stage('qnm modes loaded: l, m and l, -m of every mode')
 
     setup()
-    stage(f'pyseobnr {TOOLS["version"]} imported, compute_IMR_modes wrapped')
+    stage(f'pyseobnr {TOOLS["version"]} imported, compute_IMR_modes and the integrators wrapped')
     first = guarded((3.0, 0.5, 0.3, True))
     if not first['ok']:
         stage(f'the first point failed: {first["error"]}')
@@ -445,76 +462,118 @@ def main ():
     longer = guarded((3.0, 0.5, 0.3, False))
     INSPIRAL /= 2
     if longer['ok']:
-        moved = max(abs(wrap(longer['attach'][key]['rel'] - first['attach'][key]['rel'])) for key in first['attach'])
-        stage(f'from twice as long an inspiral the phases against (2,2) move {moved:.2e} rad at most, '
+        moved_by = max(abs(wrap(longer['attach'][key]['rel'] - first['attach'][key]['rel'])) for key in first['attach'])
+        stage(f'from twice as long an inspiral the phases against (2,2) move {moved_by:.2e} rad at most, '
               f'the lag {longer["lag"] - first["lag"]:+.2e}, in {longer["seconds"]:.2f} s')
     else:
-        moved = None
+        moved_by = None
         stage(f'the longer inspiral failed: {longer["error"]}')
 
-    qs = QUICK_Q if options.quick else GRID_NEAR_Q if options.near else GRID_Q
-    chi1s = QUICK_SPIN if options.quick else GRID_NEAR_CHI1 if options.near else GRID_CHI1
-    chi2s = QUICK_SPIN if options.quick else GRID_SPIN
-    if options.fill:
-        qs, chi1s, chi2s = [], GRID_CHI1, GRID_SPIN
-    jobs = [(q, chi1, chi2, False) for q in qs for chi1 in chi1s for chi2 in chi2s]
-    extra = near_checks(CHECKS, fill=True) if options.fill else near_checks(CHECKS) if options.near else checks(QUICK_CHECKS if options.quick else CHECKS, qs, chi1s, chi2s)
-    jobs += [(q, chi1, chi2, True) for (q, chi1, chi2) in extra]
-    stage(f'{len(jobs)} points on {options.workers} workers')
+    qs = QUICK_Q if options.quick else [float(x) for x in options.q.split(',')] if options.q else GRID_Q
+    chi1s = QUICK_SPIN if options.quick else GRID_CHI1
+    chi2s = QUICK_SPIN if options.quick else [float(x) for x in options.chi2.split(',')] if options.chi2 else GRID_SPIN
+    grid = [(q, chi1, chi2, False) for q in qs for chi1 in chi1s for chi2 in chi2s]
+    near = {}
+    if not (options.quick or options.q or options.chi2):
+        # The near table's points the main grid has not
+        have = set(grid)
+        grid += [job for job in ((q, chi1, chi2, False) for q in GRID_NEAR_Q for chi1 in GRID_CHI1 for chi2 in NEAR_SPIN) if job not in have]
+        near = {'q': GRID_NEAR_Q, 'chi1': GRID_CHI1, 'chi2': NEAR_SPIN}
+    if options.checks:
+        with open(options.checks) as file:
+            extra = [(point['q'], point['chi1'], point['chi2']) for point in json.load(file)['checks']]
+    else:
+        reach = sorted(set(qs + near.get('q', [])))
+        extra = checks(QUICK_CHECKS if options.quick else CHECKS, reach, chi1s, chi2s)
+    if options.extra:
+        draw = random.Random(CHECK_SEED + 19)
+        extra += [(round(math.exp(draw.uniform(0, math.log(max(qs + near.get('q', []))))), 4), round(draw.uniform(chi1s[0], chi1s[-1]), 4),
+                   round(draw.uniform(chi2s[0], chi2s[-1]), 4)) for _ in range(options.extra)]
+    check_jobs = [] if options.no_checks else [(q, chi1, chi2, True) for (q, chi1, chi2) in extra]
+    stage(f'{len(grid)} points of the grid and {len(check_jobs)} check points on {options.workers} workers')
     partial = out.replace('.json', '') + '.partial.json'
-    rows = []
     began = time.time()
-
-    def keep (row):
-        rows.append(row)
-        if len(rows) % 50 == 0 or len(rows) == len(jobs):
-            left = (time.time() - began) / len(rows) * (len(jobs) - len(rows))
-            stage(f'{len(rows)} of {len(jobs)} points, some {left:.0f} s left')
-        # The points done so far, every 100, beside the table: what a run stopped by its time limit still leaves
-        if len(rows) % 100 == 0 and len(rows) < len(jobs):
-            with open(partial + '.part', 'w') as file:
-                json.dump(shrink({'model': 'SEOBNRv5HM', 'partial': True, 'points': rows}), file, separators=(',', ':'))
-            os.replace(partial + '.part', partial)
 
     pool = None
     if options.workers > 1:
         import multiprocessing
         pool = multiprocessing.get_context('fork').Pool(options.workers)
 
-    def run (batch):
-        return list(pool.imap(guarded, batch, chunksize=2)) if pool else [guarded(job) for job in batch]
+    def run (jobs, what):
+        rows = []
+        mapped = pool.imap(guarded, jobs, chunksize=2) if pool else (guarded(job) for job in jobs)
+        for row in mapped:
+            rows.append(row)
+            if len(rows) % 1000 == 0 or len(rows) == len(jobs):
+                left = (time.time() - began) / len(rows) * (len(jobs) - len(rows))
+                stage(f'{what}: {len(rows)} of {len(jobs)}, some {left:.0f} s left at this pace')
+            if len(rows) % 500 == 0 and len(rows) < len(jobs):
+                with open(partial + '.part', 'w') as file:
+                    json.dump(shrink({'model': 'SEOBNRv5HM', 'partial': what, 'points': rows}), file, separators=(',', ':'))
+                os.replace(partial + '.part', partial)
+        return rows
 
+    points = run(grid, 'the grid')
+    check_rows = run(check_jobs, 'the check points')
+    # Each point of the grid with the whole dynamics: where the model's delay is negative its own run is that; where
+    # it is positive the model stops the dynamics at 0.98 of the ISCO's radius, and a run with them whole attaches
+    # at the same time of the same orbit
+    began = time.time()
+    short = [index for index, row in enumerate(points) if row['ok'] and row['branch']['NR_deltaT'] > 0]
+    wholes = dict(zip(short, run([(points[i]['q'], points[i]['chi1'], points[i]['chi2'], False, 0.0, True) for i in short],
+                                 'the grid\'s points with a positive delay, their dynamics whole')))
+    base = [wholes.get(index, row) for index, row in enumerate(points)]
+    began = time.time()
+    jobs = []
+    owners = []
+    for index, row in enumerate(base):
+        if not row['ok']:
+            continue
+        for kind, shift in moves(row):
+            jobs.append((row['q'], row['chi1'], row['chi2'], False, shift, True))
+            owners.append((index, kind))
+    others = run(jobs, 'the grid\'s points attached elsewhere')
     if pool:
-        for row in pool.imap(guarded, jobs, chunksize=2):
-            keep(row)
-    else:
-        for job in jobs:
-            keep(guarded(job))
-    done = [row for row in rows if row['ok']]
-    failed = [row for row in rows if not row['ok']]
+        pool.close()
+        pool.join()
+    for index, row in enumerate(points):
+        row['moved'] = []
+        if index in wholes:
+            row['moved'].append(moved(wholes[index], 'whole'))
+    for (index, kind), row in zip(owners, others):
+        points[index]['moved'].append(moved(row, kind))
+
+    done = [row for row in points + check_rows if row['ok']]
+    failed = [row for row in points + check_rows if not row['ok']]
+    lost = [entry for row in points for entry in row.get('moved', []) if not entry['ok']]
     seconds = sorted(row['seconds'] for row in done)
-    if seconds:
-        stage(f'{len(done)} points done, {len(failed)} failed; a waveform took {seconds[len(seconds) // 2]:.2f} s '
-              f'(median), {seconds[-1]:.2f} s at most')
+    stage(f'{len(done)} points done, {len(failed)} failed, {len(lost)} moved runs failed; a waveform took '
+          f'{seconds[len(seconds) // 2]:.2f} s (median), {seconds[-1]:.2f} s at most')
     for row in failed[:10]:
         stage(f'failed at q {row["q"]}, chi {row["chi1"]}, {row["chi2"]}: {row["error"]}')
     off = max((abs(wrap(row['attach']['2,2']['rel'] - math.pi)) for row in done), default=0.0)
     stage(f'(2,2) stands at pi to {off:.1e} rad at every point')
-    clipped = sum(1 for row in done if row['branch']['clipped'])
-    stage(f'{clipped} of {len(done)} points attach at the dynamics\' end, the fit of the delay overshooting it')
-
-    grid_count = len(qs) * len(chi1s) * len(chi2s)
-    found, walked = [], []
-    if not (options.near or options.fill):
-        stage('halving the steps of q where the model\'s way of attaching changes')
-        found, walked = fronts(rows[:grid_count], run)
-    if pool:
-        pool.close()
-        pool.join()
-    kinds = {kind: sum(1 for front in found if front.get(kind)) for kind in ('smooth', 'failed', 'unfinished')}
-    stage(f'{len(found)} steps: {len(found) - sum(kinds.values())} jumps found to {FRONT_WIDTH} in ln q, '
-          f'{kinds["smooth"]} steep but smooth, {kinds["failed"]} failed, {kinds["unfinished"]} unfinished; '
-          f'{len(walked)} points on the way')
+    # The run with the whole dynamics attaches at the same time of the same orbit as the model's own, where its
+    # delay is positive: how far its phases part from the model's
+    apart = max((abs(wrap(entry['modes'][key][0] - row['attach'][key]['rel'])) for row in points
+                 for entry in row.get('moved', []) if entry['kind'] == 'whole' and entry['ok'] for key in entry['modes']),
+                default=0.0)
+    stage(f'where the delay is positive, the whole dynamics move the phases {apart:.1e} rad at most')
+    kinds = {'held': 0, 'clipped': 0, 'strip': 0, 'short': len(short)}
+    widths = set()
+    for row in points:
+        if not row['ok']:
+            continue
+        b = row['branch']
+        p = predicted(row)
+        kinds['clipped'] += p < 0
+        kinds['strip'] += -10 <= p < 0
+        if b['D_ext'] > b['t_end'] - b['t_fine']:
+            kinds['held'] += 1
+            widths.add(round(b['t_end'] - b['t_fine'], 6))
+    stage(f'of the grid: {kinds["held"]} with t_ISCO held at the fine dynamics\' start (W {sorted(widths)[:6]}), '
+          f'{kinds["clipped"]} clipped to the end, {kinds["strip"]} of them in (5,5)\'s strip, '
+          f'{kinds["short"]} with a positive delay')
     table = {
         'model': 'SEOBNRv5HM', 'pyseobnr': TOOLS['version'], 'python': platform.python_version(),
         'made': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
@@ -523,13 +582,12 @@ def main ():
                   'lighter body to the heavier); rel = arg h_lm - (m / 2) a22 + (m / 2) pi, a22 the (2,2)\'s phase at '
                   't_attach followed continuously from the start, in the turn where it stands within half a turn of '
                   'pi - 2 Phi there; lag = a22 + 2 Phi - pi at t_attach; t_match = t_attach, and t_attach - 10 M '
-                  'for (5,5)',
-        'part': 'near' if options.near else 'fill' if options.fill else 'main',
-        'grid': {'q': qs, 'chi1': chi1s, 'chi2': chi2s}, 'modes': [list(mode) for mode in MODES],
+                  'for (5,5); moved: [rel, |h_lm|, d|h_lm|/dt] of each mode',
+        'part': 'e19', 'step': STEP, 'deep': DEEP, 'strip': STRIP,
+        'grid': {'q': qs, 'chi1': chi1s, 'chi2': chi2s}, 'near': near, 'modes': [list(mode) for mode in MODES],
         'samples': SAMPLES, 'inspiral': INSPIRAL,
-        'start_check': {'q': 3.0, 'chi1': 0.5, 'chi2': 0.3, 'moved': moved},
-        'points': rows[:grid_count], 'checks': rows[grid_count:],
-        'fronts': found, 'front_points': walked, 'seconds': time.time() - START
+        'start_check': {'q': 3.0, 'chi1': 0.5, 'chi2': 0.3, 'moved': moved_by},
+        'points': points, 'checks': check_rows, 'seconds': time.time() - START
     }
     written = out + '.part'
     with open(written, 'w') as file:

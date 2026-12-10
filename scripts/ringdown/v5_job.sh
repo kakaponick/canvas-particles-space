@@ -17,5 +17,5 @@ L=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memor
 if [ "$L" != "max" ] && [ "$L" -lt 1000000000000 ]; then M=$((L / 1610612736)); [ "$M" -lt 1 ] && M=1; [ "$M" -lt "$W" ] && W=$M; fi
 stage "workers $W"
 # The script makes its own environment of conda-forge's pyseobnr in ./env and runs again in it
-# OUT and ARGS set by a job that sources this one (v5_near_job.sh)
+# OUT and ARGS, where set before it, name the table and add options (a run in parts, as v5_attach.py says)
 python3 v5_attach.py --workers "$W" --out "${OUT:-pub/v5hm_attach.json}" ${ARGS:-}

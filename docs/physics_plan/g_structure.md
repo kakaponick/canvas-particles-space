@@ -164,11 +164,11 @@ Sources: bodies 1.6, 1.9.
 
 ### G12. The merger's tables come with the first merger
 
-Sources: E12 (10.12.2026), which put SEOBNRv5HM's tables (`merger_phases.ts`, 296 KB, 286 KB of it base64)
-into the page's first script; how a planet's map is handed to the scene (`setPlanetMap`, CLAUDE.md, "The scene
+Sources: E12 (10.12.2026), which put SEOBNRv5HM's tables (`merger_phases.ts`, 294 KB since E19, 290 KB of
+it base64) into the page's first script; how a planet's map is handed to the scene (`setPlanetMap`, CLAUDE.md, "The scene
 reads no store, no window and no clock").
 
-- **Now.** `merger_fits.ts` imports `merger_phases.ts`, so every visit carries the tables, 266 KB more than
+- **Now.** `merger_fits.ts` imports `merger_phases.ts`, so every visit carries the tables, 264 KB more than
   before E12 (30 KB), though most never see a merger.
 - **Target.** The page hands the scene the tables as a planet's map is handed: a chunk of their own, fetched
   in idle time and before a merger first runs (a second hole on, or a film that holds one), kept for a

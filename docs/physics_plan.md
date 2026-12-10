@@ -303,7 +303,7 @@ looked at again after the rebase.
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
 | E17 | A moving pair's own field at first post-Newtonian order | | `step_pair.ts`, `step_space.ts` |
 | E18 | A spinning hole in a pair: a stationary metric of the two | | `step_pair.ts`, `step_kerr.ts` |
-| E19 | A merger's phases read through the model's own attachment | | `merger_fits.ts`, `scripts/ringdown/v5_attach.py`, `v5_table.mjs` |
+| E20 | The merger's phases and attachment where E19's tables still miss the model | | `merger_fits.ts`, `scripts/ringdown/v5_attach.py`, `v5_table.mjs` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |

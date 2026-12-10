@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const read = name => JSON.parse(fs.readFileSync(path.resolve(here, '../ringdown', name), 'utf8'))
 
 export default function merger ({ law, waiting }, m) {
-  const { MERGER_MODES, MERGER_L, MERGER_M, createMergerFits, fitMerger } = m.merger_fits
+  const { MERGER_MODES, MERGER_L, MERGER_M, createMergerFits, fitMerger, attachDelay } = m.merger_fits
   const { createMergerRing, buildMergerRing, mergerModes, mergerEnd, mergerShapeAlong, planeRows, mergerSum, spin2Harmonic, MERGER_ROWS, MERGER_SAMPLES, SPHERE_MODES } = m.merger_ring
   const FITS = read('v5_fits.json')
   const CHECKS = read('v5_checks.json')
@@ -64,7 +64,7 @@ export default function merger ({ law, waiting }, m) {
     return unit(L.map((x, i) => Math.cos(angle) * x + Math.sin(angle) * (toward * u[i] + Math.sqrt(1 - toward * toward) * side[i])))
   }
 
-  law('A merger\'s numbers at its peak are SEOBNRv5HM\'s fits as pyseobnr 0.3.7 evaluates them: each of its seven modes\' amplitude, rate and frequency at t_match, its ringing\'s four free coefficients, and the remnant\'s mass, at ten points from equal holes to q = 99 and spins of 0.95', t => {
+  law('A merger\'s numbers at its peak are SEOBNRv5HM\'s fits as pyseobnr 0.3.7 evaluates them: each of its seven modes\' amplitude, rate and frequency at t_match, its ringing\'s four free coefficients, the remnant\'s mass, and the delay of its attachment from the remnant\'s ISCO, at twelve points from equal holes to q = 1100 and spins of 0.998', t => {
     // Transcribed by the Python syntax tree, each expression grouped as Python groups it: they part by the last
     // bits of a double alone
     const fits = createMergerFits()
@@ -79,6 +79,7 @@ export default function merger ({ law, waiting }, m) {
         }
       }
       worst.finalMass = Math.max(worst.finalMass ?? 0, Math.abs(fits.finalMass - point.finalMass))
+      worst.attachDelay = Math.max(worst.attachDelay ?? 0, Math.abs(attachDelay(point.q, point.chi1, point.chi2) - point.attachDelay) / Math.max(Math.abs(point.attachDelay), 1e-3))
     }
     for (const [key, off] of Object.entries(worst)) t.below(`${key}: the most any part of it misses pyseobnr's, a share of it (of 0.001 where it is less)`, off, 1e-13)
   })
@@ -112,62 +113,99 @@ export default function merger ({ law, waiting }, m) {
   })()
   const MODE_43 = 5
   const MODE_55 = 6
-  // The modes whose phase the cubic cannot read across the kinks of the model's attachment: (4,3)'s turns
-  // fastest across them, and (5,5)'s, matched 10 M before the end of the dynamics where the model attaches at
-  // it, rises and falls by up to 0.75 rad within 0.15 to 0.4 in ln q of where it starts to; E19 reads them
-  // by the model's own rule
-  const KINKED = [MODE_43, MODE_55]
+  // E20: (5,5)'s strain where the model's own (5,5) jumps between neighbouring spins, (4,3)'s phase at q some 50
+  // with the heavier near 0.998, and the attachment's place below U_FROM
+  const WAITS_MISS = [MODE_43]
+  const WAITS_STRAIN = [MODE_55]
+  const bound = mode => mode === MODE_55 ? 0.45 : 0.08
 
-  law(`Each mode of a merger starts its ringing at the phase SEOBNRv5HM's inspiral gives it against (2,2)'s, read between the points of the model's tables by the cubic: at the ${CHECKS.checks.length} check points of its runs, q 1 to 1100, it leaves at most 0.022 of (2,2)'s strain at the peak`, t => {
-    // merger_fits.ts, attachModel: 0.08 rad at most where a mode holds a tenth of its largest; (4,3) and (5,5)
-    // wait below for E19
+  law(`Each mode of a merger starts its ringing at the phase SEOBNRv5HM's inspiral gives it against (2,2)'s, read between the points of the model's tables by the model's rule of attachment: at the ${CHECKS.checks.length} check points of its run, q 1 to 1100, every mode's phase but (4,3)'s holds the model's, and every mode's but (5,5)'s leaves at most 0.022 of (2,2)'s strain at the peak`, t => {
+    // merger_fits.ts, attachModel: 0.08 rad at most where a mode holds a tenth of its largest, 0.45 for (5,5),
+    // whose phase 10 M before the peak against (2,2)'s at it turns fastest over the plane; through the kinks of
+    // the attachment too (past q 100 with the heavier spinning against the orbit, and corners at small q), where
+    // the cubic alone rounded (4,3)'s by 0.155 rad and (5,5)'s by 0.851 and 0.037 of the strain (E12's tables)
     const { strain, miss, pinned } = phaseMisses()
     t.near('(2,2) at the peak, its phase', pinned, 0, 1e-12)
     for (let mode = 1; mode < MERGER_MODES; mode++) {
-      if (KINKED.includes(mode)) continue
       const name = `(${MERGER_L[mode]},${MERGER_M[mode]})`
-      t.below(`${name}: the most it misses the model's phase by where it holds a tenth of its largest, in rad`, miss[mode], 0.08)
-      t.below(`${name}: the most strain its phase leaves, a share of (2,2)'s at the peak`, strain[mode], 0.022)
+      if (!WAITS_MISS.includes(mode)) t.below(`${name}: the most it misses the model's phase by where it holds a tenth of its largest, in rad`, miss[mode], bound(mode))
+      if (!WAITS_STRAIN.includes(mode)) t.below(`${name}: the most strain its phase leaves, a share of (2,2)'s at the peak`, strain[mode], 0.022)
     }
   })
 
-  waiting('E19', '(4,3) and (5,5) start their ringing at the phase the model gives them at the kinks of its attachment too (past q 100 with the heavier spinning against the orbit, where the cubic rounds them): within 0.08 rad, 0.45 for (5,5), where they hold a tenth of their largest, leaving at most 0.022 of (2,2)\'s strain at the peak', t => {
-    // 0.45 for (5,5), whose phase 10 M before the peak against (2,2)'s at it turns fastest over the plane
+  waiting('E20', '(4,3) starts its ringing within 0.08 rad of the model\'s phase where it holds a tenth of its largest, and (5,5) leaves at most 0.022 of (2,2)\'s strain at the peak, at every check point: where the model\'s own (5,5) jumps between neighbouring spins (q some 15, the heavier spinning at some 0.97 along the orbit) and (4,3) at q some 50 with the heavier near 0.998 too', t => {
+    // At q 15.65, 0.968, -0.479 the model's (5,5) moves by up to 0.39 rad for 0.001 of the heavier's spin while
+    // (4,3)'s phase and (5,5)'s amplitude stay smooth, and it holds 8% of (2,2) there: the cubic through the table's
+    // points, 0.01 apart in that spin, misses it by 0.329 rad, 0.026 of the strain. (4,3) misses by 0.100 rad at
+    // q 50.3, 0.9956, -0.227, read with the rule or without it alike (the run of 10.12.2026)
     const { strain, miss } = phaseMisses()
-    for (const mode of KINKED) {
-      const name = `(${MERGER_L[mode]},${MERGER_M[mode]})`
-      t.below(`${name}: the most it misses the model's phase by where it holds a tenth of its largest, in rad`, miss[mode], mode === MODE_55 ? 0.45 : 0.08)
-      t.below(`${name}: the most strain its phase leaves, a share of (2,2)'s at the peak`, strain[mode], 0.022)
-    }
+    for (const mode of WAITS_MISS) t.below(`(${MERGER_L[mode]},${MERGER_M[mode]}): the most it misses the model's phase by where it holds a tenth of its largest, in rad`, miss[mode], bound(mode))
+    for (const mode of WAITS_STRAIN) t.below(`(${MERGER_L[mode]},${MERGER_M[mode]}): the most strain its phase leaves, a share of (2,2)'s at the peak`, strain[mode], 0.022)
   })
 
-  law('The phases each mode starts at are the model\'s own over the whole range the scene reaches: its tables reach q = 1100 and spins of -0.998 and 0.998 along the orbit\'s axis, and every step of each table\'s grid holds some of its check points where that table is read', t => {
+  // The attachment's place by the rule against the model's own, at the check points from `from` to `to` whose
+  // dynamics run whole and where the rule is read: merger_fits.ts, attachPlace, min(D, 249.9) + NR_deltaT, which
+  // the model clips at 0 (and (5,5)'s corrections 10 M before), read where every point the cubic reads keeps its
+  // plunge (NaN elsewhere). A tenth of an M moves (4,3)'s phase some 0.01 rad, at its fastest rate in u
+  const placeMisses = (t, from, to) => {
+    const { attachPlace } = m.merger_fits
+    let worst = 0
+    let where = null
+    let counted = 0
+    for (const point of CHECKS.checks) {
+      if (point.before === undefined || point.q < from || point.q >= to) continue
+      const place = attachPlace(point.q, point.chi1, point.chi2)
+      if (Number.isNaN(place)) continue
+      counted++
+      const off = Math.abs(place - point.before)
+      if (off > worst) {
+        worst = off
+        where = point
+      }
+    }
+    t.above('check points whose dynamics run whole where the rule is read', counted, 100)
+    t.below(`the most the place misses the model's, in M (at q ${where?.q}, ${where?.chi1}, ${where?.chi2})`, worst, 0.1)
+  }
+  // From q 150 the near table's points move to the query's own u, so the place decides every mode's phase; below
+  // q 30 the end of the dynamics jumps between their stop conditions and the plunge with it, which the cubic rounds
+  // by up to 4.1 M (q 3.1, the run of 10.12.2026), and there the rule reads (5,5)'s strip alone, which the law over
+  // the phases holds
+  const U_FROM = 150
+
+  law('The merger-ringdown attaches where SEOBNRv5HM attaches it: from q 150, its distance before the end of the dynamics, by the model\'s rule from the plunge the table holds and the delay of its fit, is the model\'s own at every check point whose dynamics run whole and where the rule is read, within a tenth of an M', t => placeMisses(t, U_FROM, Infinity))
+
+  waiting('E20', 'The merger-ringdown attaches where SEOBNRv5HM attaches it from q 30 to 150 too: within a tenth of an M of the model\'s own at every check point whose dynamics run whole and where the rule is read', t => {
+    // 0.305 M at q 44.5, 0.471, 0.379 (the run of 10.12.2026), where the plunge the cubic reads leaves the model's
+    const { NEAR_FROM } = m.merger_phases
+    placeMisses(t, NEAR_FROM, U_FROM)
+  })
+
+  law('The phases each mode starts at are the model\'s own over the whole range the scene reaches: its tables reach q = 1100 and spins of -0.998 and 0.998 along the orbit\'s axis, the main one from equal holes past NEAR_FROM and the near one from it, and every step of their grids where each is read holds some of its check points', t => {
     // The scene's reach: q is the heavier's mass over the lighter's, a second hole's Size where it is the
     // heavier and 1 / Size where the main one is, Size at its least step above 0 at most; each hole's spin
-    // reaches Thorne's 0.998, along the orbit's axis either way. The main table is read below the near one's
-    // first q, the near one from it on (attachModel); past the ends the cubic holds the last point
-    const { PHASE_Q, PHASE_CHI1, PHASE_CHI2, NEAR_Q, NEAR_CHI1 } = m.merger_phases
+    // reaches Thorne's 0.998, along the orbit's axis either way; past the ends the cubic holds the last point
+    const { NEAR_FROM, MAIN_Q, MAIN_CHI1, MAIN_CHI2, NEAR_Q, NEAR_CHI1, NEAR_CHI2 } = m.merger_phases
     const specs = m.simulation_specs.SIMULATION_SETTING_SPECS
     const reachQ = Math.max(specs.companionSize.max, 1 / specs.companionSize.step)
     const reachSpin = Math.max(specs.blackHoleSpin.max, specs.companionOwnSpin.max)
-    t.below('the main table\'s least q, against equal holes', PHASE_Q[0], 1 + 1e-12)
+    t.below('the main table\'s least q, against equal holes', MAIN_Q[0], 1 + 1e-12)
+    // The cubic reads two points either side of a query's step: the main table reaches a step past NEAR_FROM
+    t.above('the main table\'s points past NEAR_FROM', MAIN_Q.filter(q => q > NEAR_FROM).length, 0)
+    t.below('the near table\'s least q, against NEAR_FROM', NEAR_Q[0], NEAR_FROM * (1 + 1e-12))
     t.above(`the near table's largest q, against the scene's ${reachQ}`, NEAR_Q[NEAR_Q.length - 1], reachQ * (1 - 1e-12))
-    t.above('where the main table ends, against where the near one starts', PHASE_Q[PHASE_Q.length - 1], NEAR_Q[0])
-    for (const [name, nodes] of [['main table\'s heavier', PHASE_CHI1], ['near table\'s heavier', NEAR_CHI1], ['lighter', PHASE_CHI2]]) {
+    for (const [name, nodes] of [['main table\'s heavier', MAIN_CHI1], ['main table\'s lighter', MAIN_CHI2], ['near table\'s heavier', NEAR_CHI1], ['near table\'s lighter', NEAR_CHI2]]) {
       t.above(`the largest spin of the ${name}, against the scene's ${reachSpin}`, nodes[nodes.length - 1], reachSpin * (1 - 1e-12))
       t.below(`the least spin of the ${name}, against the scene's -${reachSpin}`, nodes[0], -reachSpin * (1 - 1e-12))
     }
-    // A step of a grid with no check point in it, where its table is read, is a step whose cubic nothing holds
+    // A step of a grid with no check point in it, among the queries its table reads, is a step whose cubic nothing
+    // holds; the main table's steps of q past NEAR_FROM are read by no query
     const unchecked = (nodes, values) => nodes.slice(1).filter((top, at) => !values.some(value => value > nodes[at] && value < top)).length
-    const below = CHECKS.checks.filter(point => point.q < NEAR_Q[0])
-    const from = CHECKS.checks.filter(point => point.q >= NEAR_Q[0])
-    const mainQ = PHASE_Q.filter(q => q <= NEAR_Q[0])
-    t.is('steps of the main table\'s q below the near one with no check point between their ends', unchecked(mainQ, below.map(point => point.q)), 0)
-    t.is('steps of the main table\'s heavier spin with no check point below the near table', unchecked(PHASE_CHI1, below.map(point => point.chi1)), 0)
-    t.is('steps of the main table\'s lighter spin with no check point below the near table', unchecked(PHASE_CHI2, below.map(point => point.chi2)), 0)
-    t.is('steps of the near table\'s q with no check point between their ends', unchecked(NEAR_Q, from.map(point => point.q)), 0)
-    t.is('steps of the near table\'s heavier spin with no check point in it', unchecked(NEAR_CHI1, from.map(point => point.chi1)), 0)
-    t.is('steps of the near table\'s lighter spin with no check point in it', unchecked(PHASE_CHI2, from.map(point => point.chi2)), 0)
+    const main = CHECKS.checks.filter(point => point.q < NEAR_FROM)
+    const near = CHECKS.checks.filter(point => point.q >= NEAR_FROM)
+    t.is('steps of the main table\'s q below NEAR_FROM with no check point between their ends', unchecked(MAIN_Q.filter(q => q <= NEAR_FROM), main.map(point => point.q)), 0)
+    t.is('steps of the near table\'s q with no check point between their ends', unchecked(NEAR_Q, near.map(point => point.q)), 0)
+    for (const [name, nodes, points] of [['main', MAIN_CHI1, main], ['near', NEAR_CHI1, near]]) t.is(`steps of the ${name} table's heavier spin with no check point in it`, unchecked(nodes, points.map(point => point.chi1)), 0)
+    for (const [name, nodes, points] of [['main', MAIN_CHI2, main], ['near', NEAR_CHI2, near]]) t.is(`steps of the ${name} table's lighter spin with no check point in it`, unchecked(nodes, points.map(point => point.chi2)), 0)
   })
 
   law('The hole two leave rings as SEOBNRv5HM rings: its wave from the peak to 50 M after is the model\'s own at 40 points of the plane, about a spin along their orbit\'s axis mode by mode, (5,5) from its start 10 M before the peak, and about a spin against it as the stretch along any direction', t => {
