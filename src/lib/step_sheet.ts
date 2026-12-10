@@ -1,20 +1,14 @@
-// Particles on Sheet: the matter that lives in the main hole's equator and is drawn on the sheet's
-// surface. Its well, its place on the sheet, its pull, its fall, where it is born and its loop, stepSheet,
-// which field_step.ts joins, and the equator as it stands in the scene (u_equator), which only it reads; and
-// the push a change of the flight gives what keeps its speed (flightPush), in the sheet's plane and in space
-// alike, which main works out once for both loops. The sheet itself is RIDE_GLSL of sheet_glsl.ts, which declares the sheet's
-// uniforms and u_ride's; the step reads them by the names their rows give (SHEET_ROWS, RIDE_ROWS), and
-// fillRide packs u_ride by its row, which the flows' program is sent by too
+// Particles on Sheet: the matter in the main hole's equator, drawn on the sheet's surface. Its well, place,
+// pull, fall, birth and loop (stepSheet, which field_step.ts joins), the equator in the scene (u_equator), and
+// the push a change of the flight gives what keeps its speed (flightPush), worked out once for both loops. The
+// sheet is RIDE_GLSL of sheet_glsl.ts (SHEET_ROWS, RIDE_ROWS); fillRide packs u_ride, the flows' program's too
 import { RIDE_ROWS } from './sheet_glsl'
 import { fill4 } from './gl_uniforms'
 
 // The floats u_ride takes
 export const RIDE_FLOATS = RIDE_ROWS.ride.length
 
-/**
- * Writes Particles on Sheet's own numbers into `out`, RIDE_FLOATS floats, for u_ride: the share of the field
- * that lives on the sheet (0: none) and the half thickness of the slab whose particles ride.
- */
+/** Writes u_ride into `out`: the share of the field on the sheet (0: none), the half thickness of the riders' slab. */
 export function fillRide (out: Float32Array, share: number, slab: number) {
   fill4(out, RIDE_ROWS.ride, 'share', share, 'slab', slab, '', 0, '', 0)
 }
@@ -26,7 +20,11 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // shader's time holds: a frame of frameScale 6 takes 576, run only by a particle that needs them), and the
   // share of its room a piece may carry it in its own time: its distance from the nearer hole, round a spinning
   // one from the horizon but no less than SHEET_ROOM of its distance, bounds of precision whose numbers
-  // docs/scene/sheet_matter.md gives ("One law with matter in orbit")
+  // docs/scene/sheet_matter.md gives ("One law with matter in orbit").
+  // At Far Clock 0 the bound is a cut for frame time, taken on 10.12.2026 by the operator's standing word (a
+  // decision is taken as recommended). It leaves out what Kerr keeps on its circles nearest a fast spin in the
+  // body's own time: rushed, it leaves its circle. It stops holding within 1 r_s of a hole spinning at 0.998
+  // along the sheet's normal, at Far Clock below 1. Nature's law would cost more than 192 pieces a frame there
   const int SHEET_STEPS = 96;
   const float SHEET_PIECE = 0.04;
   const float SHEET_ROOM = 0.4;
