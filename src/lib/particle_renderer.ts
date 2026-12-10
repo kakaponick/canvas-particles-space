@@ -343,11 +343,14 @@ export interface CompositeSettings {
   // second
   gravityWaveHandover: number
   gravityWaveSpeed: number
-  // A second black hole: its centre, shadow radius (0 = none) and Einstein radius
+  // A second black hole: its centre; its shadow (0 = none) and its Einstein ring where the scene's camera sees
+  // them, CSS pixels on the plane square to its direction, as the main hole's; and the projection of
+  // CRITICAL_IMPACT r_s at its distance
   companionX: number
   companionY: number
   companionRadius: number
   companionEinstein: number
+  companionProjected: number
   // Its lens: the radius it pulls no harder inside, in its shadow's radii; its own spin (a/M, 0 = none), the
   // turn of its axis on the screen and its shadow's outline; its ring's Doppler contrast, the angle of the
   // bright side and the light of what falls in
@@ -816,6 +819,23 @@ export interface RendererCopy {
 
 // The radius of what stands at the main hole as the composite pass draws it, CSS pixels: its shadow, or a
 // planet in its stead, which the sheet's lines and the photons on it clear round as they clear a shadow
+// A hole's direction through the scene's camera, `x` and `y` across the picture from the camera's centre and
+// `focal` ahead (CSS pixels), and the right and down square to it, in the camera's frame: the plane they span
+// is where the composite measures the hole's shadow, ring and bend (seenFromHole, seenFromCompanion)
+function sendHoleFrame (gl: WebGL2RenderingContext, ahead: CachedUniform, right: CachedUniform, down: CachedUniform, x: number, y: number, focal: number) {
+  const length = Math.hypot(x, y, focal)
+  const ahead0 = x / length
+  const ahead1 = y / length
+  const ahead2 = focal / length
+  const rightLength = Math.hypot(1 - ahead0 * ahead0, ahead0 * ahead1, ahead0 * ahead2)
+  const right0 = (1 - ahead0 * ahead0) / rightLength
+  const right1 = -ahead0 * ahead1 / rightLength
+  const right2 = -ahead0 * ahead2 / rightLength
+  setUniform3f(gl, ahead, ahead0, ahead1, ahead2)
+  setUniform3f(gl, right, right0, right1, right2)
+  setUniform3f(gl, down, ahead1 * right2 - ahead2 * right1, ahead2 * right0 - ahead0 * right2, ahead0 * right1 - ahead1 * right0)
+}
+
 function drawnAtHole (composite: CompositeSettings) {
   return composite.horizon * (composite.planet > 0 ? Math.max(composite.planetSurface, 1) : 1)
 }
@@ -996,7 +1016,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, orbitProgram, SIDE_ROWS)
   }
   const COMPOSITE_UNIFORMS = [
-    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
     'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
@@ -2184,11 +2204,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'white', settings.remnantWhiteness,
       'deep', settings.remnantDeep,
       'dim', settings.remnantDim)
-    put4(gl, u.companion,
-      'centre.x', settings.companionX * ratio,
-      'centre.y', settings.companionY * ratio,
-      'radius', settings.companionRadius * ratio,
-      'einstein', settings.companionEinstein * ratio)
+    put2(gl, u.companion, 'radius', settings.companionRadius * ratio, 'einstein', settings.companionEinstein * ratio)
     put2(gl, u.companionLens, 'core', Math.max(settings.companionLensCore, 0.001), '', 0)
     put2(gl, u.companionSpin, 'a', settings.companionSpin, 'turn', settings.companionSpinAxis)
     put3(gl, u.companionRing,
@@ -2208,20 +2224,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const skyCentreX = skyMiddleX + (settings.skyVanishX - skyMiddleX) * settings.skyCenter
     const skyCentreY = skyMiddleY + (settings.skyVanishY - skyMiddleY) * settings.skyCenter
     put4(gl, u.skyLens, 'centre.x', skyCentreX, 'centre.y', skyCentreY, 'focal', skyFocal, 'radius', skyRadius)
-    // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts)
-    const aheadX = settings.holeX - skyCentreX
-    const aheadY = settings.holeY - skyCentreY
-    const aheadLength = Math.hypot(aheadX, aheadY, skyFocal)
-    const ahead0 = aheadX / aheadLength
-    const ahead1 = aheadY / aheadLength
-    const ahead2 = skyFocal / aheadLength
-    const rightLength = Math.hypot(1 - ahead0 * ahead0, ahead0 * ahead1, ahead0 * ahead2)
-    const right0 = (1 - ahead0 * ahead0) / rightLength
-    const right1 = -ahead0 * ahead1 / rightLength
-    const right2 = -ahead0 * ahead2 / rightLength
-    setUniform3f(gl, u.holeAhead, ahead0, ahead1, ahead2)
-    setUniform3f(gl, u.holeRight, right0, right1, right2)
-    setUniform3f(gl, u.holeDown, ahead1 * right2 - ahead2 * right1, ahead2 * right0 - ahead0 * right2, ahead0 * right1 - ahead1 * right0)
+    // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts),
+    // and the second hole's while there is one
+    sendHoleFrame(gl, u.holeAhead, u.holeRight, u.holeDown, settings.holeX - skyCentreX, settings.holeY - skyCentreY, skyFocal)
+    if (settings.companionRadius > 0) {
+      sendHoleFrame(gl, u.companionAhead, u.companionRight, u.companionDown, settings.companionX - skyCentreX, settings.companionY - skyCentreY, skyFocal)
+    }
     setUniform1f(gl, u.backgroundStars, settings.backgroundStars)
     setUniform1f(gl, u.starCell, Math.max(settings.starCell, 1))
     setUniform1f(gl, u.starDensity, settings.starDensity)

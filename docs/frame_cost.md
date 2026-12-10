@@ -2118,3 +2118,32 @@ past took:
 The page draws throughout (83 to 131 frames a second over the long ones at 200 000). Placing takes some 10 us
 a newborn of orbit once warm, one task of the main thread as the field goes up. Pull Falloff 12's span at the
 defaults, 1.3 million steps, was not timed: some 100 s at 24 000 particles by the rates above.
+
+## The second hole on its own plane, and the lens past 90 degrees (D6, 2026-12-10)
+
+D6 measures the second hole on the plane square to its direction: where it stands there is worked out once a
+pixel (`seenFromCompanion`, a ray of the camera and three dot products), and its bend is carried back to the
+picture through the camera (`companionMoved`). The main lens takes a pixel's angle from its ray only where the
+plane holds none, 90 degrees or more from the hole (`holeAngle`), and master's arithmetic elsewhere. The card was
+the RTX 3070 (ANGLE on D3D11), at 1920×1080, in the default scene (a) and with a second hole of Size 0.25 (b).
+Microseconds a frame of the composite:
+
+| Build | (a) no second hole | (b) a second hole |
+|---|---|---|
+| master (`cbd333dc`), the turn below | 351.1, 344.1 | 344.8, 337.7 |
+| this change | 348.7, 358.0 | 379.1, 385.4 |
+| master, a turn of (b) alone | | 336.3, 332.7 |
+| this change, the same turn | | 383.2, 345.5 |
+| the bend not carried back, the same turn (a picture that is wrong, timed alone) | | 397.3, 387.2 |
+
+- Without a second hole the composite reads as master's. The main lens's angle from the ray, taken for every
+  pixel, read 13 to 43 µs over master's (374.6 and 356.9 against 343.2 and 331.7); taken only past 90 degrees,
+  the pairs go either way.
+- A second hole costs some 30 to 40 µs a frame more than master's flat measure, 0.04 ms of a 60 Hz frame, and
+  the build that skips the carry back is no faster: the time is in where the hole stands on its plane, a pixel
+  at a time, or in the text it adds to the pass, which no timing here tells apart.
+
+```
+node scripts/bench.mjs passes <cbd333dc> <this> <cbd333dc> <this> --set '{}' --set '{"companionSize":0.25}'
+node scripts/bench.mjs passes <cbd333dc> <this> <no carry back> <cbd333dc> <this> <no carry back> --set '{"companionSize":0.25}'
+```

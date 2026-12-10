@@ -569,6 +569,19 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   the jets' tables waited for), so the open side holds them too.
 - Where: `scripts/gates.mjs` (`OPEN`, `OPEN_WITH`, `SCENES`).
 
+### A tracer placed by the laws' stand-in, drawn by a film that kept the slider's steps (2026-12-10)
+- Wanted / got: D6's tracer, the second hole on a crossing of the Lensed Grid 36 degrees off the axis,
+  placed by `frameOf` (`scripts/laws/stand_in.mjs`) at Position Y 0.755; the still put the hole 4.9 pixels
+  lower, its shadow's edges read 3 to 4 pixels off on opposite sides and its ring as two lit lines either
+  side of where the ray puts it, which read as an error of the change.
+- Cause: a film's settings are taken to the slider's step (Position Y's 0.01, 0.755 to 0.76), and the
+  stand-in takes a number as it is handed. The grid's line then passed 5 pixels off the point behind the
+  hole, and a line off that point images as two arcs either side of the ring.
+- Now: a tracer's settings are values on their sliders' steps (`describe` gives each step) before the
+  stand-in places anything by them; on them the shadow and the ring each read within 0.72 pixels. Still
+  missing: `frameOf` refusing, or taking to the step, a value off a slider's grid, as a film does.
+- Where: `scripts/laws/stand_in.mjs`; `blackHoleY`, `companionDistance`, `gridCell`.
+
 ### A package's number taken by another agent the same hour (2026-12-10)
 - Wanted / got: F6 entered the package that replaces its stand-in as F13 of `docs/physics_plan.md`, the next
   free number in its worktree; master had given F13 to the dust of a blast between two holes an hour

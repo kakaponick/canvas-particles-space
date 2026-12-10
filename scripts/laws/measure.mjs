@@ -323,12 +323,12 @@ export default function measure ({ law }, m) {
       const { lens, composite } = measured({ companionSize: size })
       const first = composite.holeProjected / (CRITICAL_IMPACT * FOCAL * slantOf(composite.holeX, composite.holeY))
       const slant = slantOf(composite.companionX, composite.companionY)
-      const second = composite.companionRadius / (CRITICAL_IMPACT * FOCAL * slant)
+      const second = composite.companionProjected / (CRITICAL_IMPACT * FOCAL * slant)
       t.within(`Size ${size}: the camera from the main hole, its r_s`, lens.camera, 1 / first, 1e-9)
       t.within(`Size ${size}: its ring, in its seen shadow's radii, against the ray's`, lens.einstein, ringThrough(first) / shadowThrough(first), 1e-5)
       t.within(`Size ${size}: the camera from the second hole, its own r_s`, lens.secondCamera, 1 / second, 1e-9)
       t.is(`Size ${size}: the second shadow, CSS pixels, as the composite draws it`, lens.secondShadow, composite.companionRadius)
-      t.within(`Size ${size}: the second ring, in that shadow's radii, against the ray's from there across its direction`, lens.secondEinstein, slant * FOCAL * ringThrough(second) / composite.companionRadius, 1e-5)
+      t.within(`Size ${size}: the second ring, in that shadow's radii, against the ray's from there`, lens.secondEinstein, ringThrough(second) / shadowThrough(second), 1e-5)
     }
     const alone = measured({}).lens
     t.is('a hole alone: the camera from a second hole', alone.secondCamera, 0)

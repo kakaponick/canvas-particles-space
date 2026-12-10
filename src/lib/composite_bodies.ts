@@ -57,8 +57,9 @@ export const BODIES_ROWS = {
   planet: ['light', 'radius', 'night', 'air'],
   // The planet's sun seen from the camera; the map's u at the place of it facing the camera
   planetSun: ['sun.x', 'sun.y', 'sun.z', 'facing'],
-  // A second black hole: centre, shadow radius (0 = none), Einstein radius
-  companion: ['centre.x', 'centre.y', 'radius', 'einstein'],
+  // A second black hole: its shadow's radius (0 = none) and its Einstein ring's, on the plane square to its
+  // direction (u_companionAhead), where a static camera where the scene's stands sees them
+  companion: ['radius', 'einstein'],
   // The second hole's own spin a/M (0 = none) and the turn of its axis on screen from up toward the left
   companionSpin: ['a', 'turn'],
   // The second hole's ring: Doppler contrast (0 = none), the angle of the bright side, the light of what falls in (0 =

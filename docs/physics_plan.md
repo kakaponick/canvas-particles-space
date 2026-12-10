@@ -231,7 +231,8 @@ its date, by whoever receives it.
   recipes divided by 2.5. Well Shape takes `real` 1, so Nature draws the well of space.
 - 10.12.2026, after B1, taken as recommended under the operator's standing word: the second hole's light is
   repaired, not given a yes. Its bend, a point mass's (`companionBend`), goes to G2, which traces each body's
-  lens as the main one's; its shadow, drawn as the frame projects it and round, goes to D6, after F11.
+  lens as the main one's; its shadow, drawn as the frame projects it and round, went to D6, after F11, and
+  D6 drew it as the first's the same day.
 - 10.12.2026, F8, taken as recommended under the same word: the sheet's floor stays at 1.5 r_s round a spin
   (its yes over `sheetWell` renewed, with its three facts), and the sheet round a spinning hole is a package
   of its own, F12: its measure, its throat against the shadow drawn and the light laid on it are choices
@@ -271,7 +272,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | D3 | One time; motion that does not know the frame rate | A2 | `scene.ts`, `black_hole_motion.ts` |
 | D4 | The merger on a clock a film moves | A4 | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | A4 | `scene.ts`, `orbiters.ts`, `field_step.ts` |
-| D6 | The second hole seen through the scene's camera | F11 | `composite_lens.ts`, `composite_bodies.ts`, `scene.ts` |
 | **`e_matter.md`** | | | |
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |
 | E6 | The stars under the field's law | A2 | `orbiters.ts`, `scene.ts` |

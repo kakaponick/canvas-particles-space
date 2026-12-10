@@ -63,8 +63,8 @@ export interface LensMeasure {
   // off, and Lens Formed's share of it while it forms
   einstein: number
   // The same of the second hole: where the camera stands from it in its own Schwarzschild radii, its shadow
-  // as the composite draws it, round, in CSS pixels (CRITICAL_IMPACT r_s at its depth), and its Einstein ring,
-  // the ray's from where it stands, in that shadow's radii. 0 while there is no second hole before the camera
+  // where that camera sees it, in CSS pixels on the plane square to its direction, and its Einstein ring, the
+  // ray's from where it stands, in that shadow's radii. 0 while there is no second hole before the camera
   secondCamera: number
   secondShadow: number
   secondEinstein: number

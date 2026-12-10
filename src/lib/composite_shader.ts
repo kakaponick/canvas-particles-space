@@ -73,6 +73,10 @@ export const compositeFragmentShaderSource = `
   uniform vec3 u_holeAhead;
   uniform vec3 u_holeRight;
   uniform vec3 u_holeDown;
+  // The same of the second hole, which its shadow, its ring, its grid and its bend take (seenFromCompanion)
+  uniform vec3 u_companionAhead;
+  uniform vec3 u_companionRight;
+  uniform vec3 u_companionDown;
   uniform float u_horizon;       // shadow radius; 0 before the black hole forms
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
   uniform float u_absorption;    // light the lens's pull removes around the shadow
@@ -346,9 +350,14 @@ ${HORIZON_GLSL}
     // zoom leaves them as sharp and as thin as they were
     float px = 1.0 / u_cameraZoom;
     // A second black hole nearer the camera bends the ray before it reaches the first: the first, its
-    // shadow, its lens and its ring are seen where that share of the bend takes the ray
+    // shadow, its lens and its ring are seen where that share of the bend takes the ray. Where the second hole
+    // stands on its own plane is worked out once (seenFromCompanion)
     vec2 companionShift = vec2(0.0);
-    if (u_companion_radius > 0.0 && u_companion_einstein > 0.0 && u_pairDepth_throughSecond > 0.0) companionShift = companionBend(frag - u_companion_centre);
+    vec2 companionPlace = vec2(0.0);
+    if (u_companion_radius > 0.0) {
+      companionPlace = seenFromCompanion(frag);
+      if (u_companion_einstein > 0.0 && u_pairDepth_throughSecond > 0.0) companionShift = companionMoved(companionPlace, frag);
+    }
     lensLook = vec3(0.0, 0.0, 1.0);
     lensBehind = 0.0;
     vec2 offset = seenFromHole(frag + companionShift * u_pairDepth_throughSecond);

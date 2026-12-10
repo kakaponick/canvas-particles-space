@@ -6,7 +6,7 @@
 // them is `pair.gap` times SHADOW_RADII, and a second of the scene is `clock` of r_s / c: the world's light over
 // the main hole's r_s, which the scene hands stepPair (holeTime in units.ts, halved).
 import { frameOf, sceneOf } from './stand_in.mjs'
-import { ringThrough } from './direct.mjs'
+import { ringThrough, shadowThrough } from './direct.mjs'
 
 // The main hole's shadow as a share of the screen's short side, the scene's default
 const SHADOW_SHARE = 0.08
@@ -442,30 +442,33 @@ export default function pair ({ law }, m) {
   const STILL = { cameraFloat: 0, companionSpeed: 0, companionWaves: 0, fieldEnabled: false, companionDistance: 24, blackHoleSize: 5 }
   const STRAIGHT = { ...STILL, cameraYaw: 0, cameraPitch: 0 }
 
-  law('The second hole\'s Einstein ring is the one the ray followed directly draws from where it stands, as the main one\'s is from where that stands, as advance hands the two to the composite pass', t => {
+  law('The second hole\'s Einstein ring and shadow are the ones the ray followed directly draws from where it stands, as the main one\'s are from where that stands, each on the plane square to its hole\'s direction, as advance hands them to the composite pass', t => {
     const { CRITICAL_IMPACT } = m.units
     // A hole's camera, 1 / r_s from it: the r_s the frame draws at its distance (its projected shadow over
     // CRITICAL_IMPACT), the slant of its direction off the camera's axis making it farther than its depth. The
-    // frame is 1920 x 1080, its middle the camera's axis. The main ring is handed on the plane square to its
-    // hole's direction, where the composite measures it; the second, drawn round on the picture, as wide as the
-    // frame draws the ring across its direction, the slant times that
+    // frame is 1920 x 1080, its middle the camera's axis. Each ring and shadow is handed on the plane square to
+    // its hole's direction, where the composite measures it (D6)
     const slantOf = (x, y, focal) => Math.hypot(1, (x - 960) / focal, (y - 540) / focal)
     const rings = (name, settings) => {
       const seen = frameOf(m, settings).composite
       const focal = seen.traceScale
       const first = seen.holeProjected / (CRITICAL_IMPACT * focal * slantOf(seen.holeX, seen.holeY, focal))
       const slant = slantOf(seen.companionX, seen.companionY, focal)
-      const second = seen.companionRadius / (CRITICAL_IMPACT * focal * slant)
+      const second = seen.companionProjected / (CRITICAL_IMPACT * focal * slant)
       const share = settings.lensingFormed ?? 1
       t.within(`${name}: the first ring, pixels, against the ray's from ${(1 / first).toFixed(1)} r_s`, seen.einstein, share * focal * ringThrough(first), 1e-5)
-      t.within(`${name}: the second ring, pixels, against the ray's from ${(1 / second).toFixed(1)} of its r_s, ${slant.toFixed(3)} times off the axis`, seen.companionEinstein, share * slant * focal * ringThrough(second), 1e-5)
+      t.within(`${name}: the second ring, pixels, against the ray's from ${(1 / second).toFixed(1)} of its r_s, ${slant.toFixed(3)} times off the axis`, seen.companionEinstein, share * focal * ringThrough(second), 1e-5)
+      t.near(`${name}: the second shadow, pixels, against the edge the ray followed directly draws from there`, seen.companionRadius, focal * shadowThrough(second), 0.01)
       return seen
     }
     // At one depth, the pair seen straight on, the camera 18 r_s from the main hole (Size 5%) and the second
     // hole off to the side, the farther for it; two equal holes stand alike either side of the axis
     for (const size of [0.25, 0.5, 1, 2]) {
       const seen = rings(`Size ${size} at one depth`, { ...STRAIGHT, companionSize: size })
-      if (size === 1) t.near('two equal holes at one depth: the second ring over the first as the frame draws it across its direction, its slant times what is handed', seen.companionEinstein / (slantOf(seen.holeX, seen.holeY, seen.traceScale) * seen.einstein), 1, 1e-9)
+      if (size === 1) {
+        t.near('two equal holes at one depth: the second ring over the first, each on its own plane', seen.companionEinstein / seen.einstein, 1, 1e-9)
+        t.near('two equal holes at one depth: the second shadow over the first, each on its own plane', seen.companionRadius / seen.horizon, 1, 1e-9)
+      }
     }
     const ways = [
       ['with 3D off', { threeD: false }], ['with the camera 10 radii nearer', { cameraMoveIn: 10 }],
@@ -477,8 +480,8 @@ export default function pair ({ law }, m) {
   })
 
   law('Front Reach counts the nearer hole\'s own Einstein rings, in its shadow\'s radii', t => {
-    // Front Reach 2: twice the ring. The main hole's is the ring its camera sees, in its shadow's radii; the
-    // second hole's, the ring its own camera sees, in its projected shadow's
+    // Front Reach 2: twice the ring. Each hole's is the ring its camera sees, in the radii of the shadow that
+    // camera sees
     for (const [yaw, secondNearer] of [[90, false], [-90, true]]) {
       const frame = frameOf(m, { ...STILL, cameraYaw: yaw, cameraPitch: 0, companionSize: 0.25, companionDistance: 8, threeDFrontReach: 2 })
       const seen = frame.composite
