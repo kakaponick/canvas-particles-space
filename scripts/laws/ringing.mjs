@@ -1,7 +1,9 @@
 // A struck horizon's ringing: the tones of a hole of any spin (src/lib/ringdown.ts, read from the table
 // scripts/ringdown/build.mjs solves by Leaver's method), the strike split into them (src/lib/ring_modes.ts),
-// and what `advance` hands the composite pass of it (src/lib/scene.ts, read through stand_in.mjs).
+// each tone's ratio of its wave to its shape (the table scripts/ringdown/strain.mjs solves from Teukolsky's
+// equation), and what `advance` hands the composite pass of it (src/lib/scene.ts, read through stand_in.mjs).
 import { frameOf } from './stand_in.mjs'
+import { zerilliRatio } from '../ringdown/strain.mjs'
 
 export default function ringing ({ law }, m) {
   const { kerrTone, RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
@@ -203,7 +205,7 @@ export default function ringing ({ law }, m) {
     }
   })
 
-  law('Without spin the sheet\'s wave is the bell\'s: the sheet rises along the oval', t => {
+  law('Without spin the sheet\'s wave is the bell\'s turned by its tone\'s ratio Q: the sheet rises along the oval', t => {
     const terms = new Float32Array(RING_TONES * RING_TERM_FLOATS)
     const sum = (n, time) => {
       let total = 0
@@ -214,14 +216,61 @@ export default function ringing ({ law }, m) {
       return total
     }
     // The sheet at its rest, the equator (1, 0, 0), (0, -1, 0), and a strike in the plane across the line of
-    // flight: sin(w t) e^{-g t} cos 2 theta, as sheetWave drew it
+    // flight: the bell's shape is Re(i e^{-i omega t}) cos 2 theta, so its wave Re(Q i e^{-i omega t}) cos 2 theta =
+    // e^{-g t} (Re Q sin(w t) - Im Q cos(w t)) cos 2 theta
     const rest = { first: [1, 0, 0], second: [0, 1, 0] }
-    ringForms(struck(0, unit(0.3, 1), rest), 1, 0, 0, 0, -1, 0, terms, 0)
+    const ring = struck(0, unit(0.3, 1), rest)
+    ringForms(ring, 1, 0, 0, 0, -1, 0, terms, 0)
+    const [qRe, qIm] = ring.ratio
     for (const angle of [0, 0.4, 1.9, 3.3]) {
       const time = 0.37
       t.near(`the sheet's rise at ${angle} rad`, sum([Math.cos(angle), Math.sin(angle)], time),
-        Math.sin(PITCH * time) * Math.exp(-FADE * time) * Math.cos(2 * angle), 1e-6)
+        Math.exp(-FADE * time) * (qRe * Math.sin(PITCH * time) - qIm * Math.cos(PITCH * time)) * Math.cos(2 * angle), 1e-5)
     }
+  })
+
+  // Each tone's ratio Q of its strain far away, r h / M in -2Y_2m, to its horizon's shape, the share of the radius
+  // its intrinsic curvature stands for in Y_2m, as scripts/ringdown/strain.mjs solves it from Teukolsky's
+  // equation, the Teukolsky-Starobinsky identities and the horizon's shear, between the table's nodes (spins
+  // 0.5 to 0.998), seven digits. No paper gives it: without spin it is held against Zerilli's function and the
+  // metric in Regge and Wheeler's gauge (Hopper and Evans 2010; Martel and Poisson 2005), solved here afresh
+  const SOLVED_RATIOS = [
+    [2, [[0.5, -3.1015586, -1.8488022], [0.9, 3.2407998, -1.8046579], [0.95, 2.3221149, 2.5671554], [0.99, -0.7546648, -2.3754873], [0.998, -0.4159180, 1.5490516]]],
+    [1, [[0.5, -2.8711593, -1.9506468], [0.9, 1.8425309, -2.0667744], [0.95, 2.3459036, -0.0899768], [0.99, 0.1693581, 1.4366172], [0.998, -0.6011597, 0.7183965]]],
+    [0, [[0.5, -2.9241488, -1.9514584], [0.9, 0.3570152, -2.7335281], [0.95, 1.2164445, -2.1264793], [0.99, 1.7686642, -0.9034116], [0.998, 1.7416111, -0.3527603]]],
+    [-1, [[0.5, -3.2214404, -1.9407631], [0.9, -1.4044785, -3.2779552], [0.95, -0.7936411, -3.3489319], [0.99, 0.0045770, -3.2245611], [0.998, 0.3294784, -3.0922268]]],
+    [-2, [[0.5, -3.7717118, -1.9553711], [0.9, -4.3664819, -3.9010903], [0.95, -4.6485955, -4.3952204], [0.99, -5.2106678, -4.9378873], [0.998, -5.5393210, -5.0802198]]]
+  ]
+  law('A struck hole\'s wave is as strong as its tones make it: each tone\'s strain far away against its horizon\'s shape is Teukolsky\'s, and Zerilli\'s without spin', t => {
+    const still = kerrTone(0, 2, 2, { pitch: 0, fade: 0 })
+    const zerilli = zerilliRatio([still.pitch, -still.fade]).Q
+    const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.hypot(b[0], b[1])
+    const terms = [2, 1, 0, -1, -2]
+    const still0 = struck(0, unit(0.3, 1), STRIKES[1])
+    for (let term = 0; term < 5; term++) {
+      t.below(`without spin, m = ${terms[term]}: Q against Zerilli's ${zerilli[0].toFixed(6)} ${zerilli[1].toFixed(6)} i, apart`, apart([still0.ratio[2 * term], still0.ratio[2 * term + 1]], zerilli), 1e-6)
+    }
+    // Between the nodes the table holds the solver to 2.5e-5 of itself (m = 2 near an extremal hole) and to
+    // 1.3e-7 for every other tone
+    for (const [mode, rows] of SOLVED_RATIOS) {
+      const term = terms.indexOf(mode)
+      for (const [spin, qRe, qIm] of rows) {
+        const ring = struck(spin, unit(0.3, 1), STRIKES[1])
+        t.below(`m = ${mode} at spin ${spin}: Q against the solver's ${qRe} ${qIm} i, apart`, apart([ring.ratio[2 * term], ring.ratio[2 * term + 1]], [qRe, qIm]), mode === 2 ? 5e-5 : 1e-6)
+      }
+    }
+    // Each term's wave is its shape times its Q
+    const ring = struck(0.9, AXES[2], STRIKES[2])
+    let worst = 0
+    for (let term = 0; term < 5; term++) {
+      const [qRe, qIm] = [ring.ratio[2 * term], ring.ratio[2 * term + 1]]
+      for (let part = 0; part < 6; part++) {
+        const at = term * 12 + part
+        worst = Math.max(worst, Math.abs(ring.wave[at] - (qRe * ring.shape[at] - qIm * ring.shape[at + 6])),
+          Math.abs(ring.wave[at + 6] - (qRe * ring.shape[at + 6] + qIm * ring.shape[at])))
+      }
+    }
+    t.below('at spin 0.9, each term\'s wave against its shape times its Q', worst, 1e-12)
   })
 
   law('A struck hole\'s oval reaches the composite pass as Wobble Size times its shape on the picture, the bell\'s without spin and its own tones with it', t => {

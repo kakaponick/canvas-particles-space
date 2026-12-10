@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A package's number held in a worktree not yet landed (2026-12-10)
+- Wanted / got: F14's new package named after master's last, F16; the e17 worktree had entered F16 for
+  its own package, not yet landed, and master showed nothing of it.
+- Missing: the same check as the entry below, run on every worktree's plan, or the numbers given out in
+  one place.
+- Where: `docs/physics_plan.md`, "A new package" (it now says to read the worktrees' plans too).
+
 ### A package's number taken by another agent the same hour (2026-12-10)
 - Wanted / got: F6's new package entered as F13, the next free number in its worktree; master had given F13
   to another package an hour before, and the rebase left two rows of F13.

@@ -116,8 +116,9 @@ yes of 09.12.2026 over the oval in `composite_shader.ts`.
 - **Target.** For each of the five l = 2 modes and each spin, the first-order change of a ray's bend at each
   distance and angle round the hole, solved ahead into a table as the magnetar's field is
   (`magnetosphere_table.ts`), read by the composite a pixel while a hole rings in place of the uniform
-  stretch; the shadow's edge keeps the oval's share. F14 solves the same radial functions: whichever is taken
-  first solves them for both.
+  stretch; the shadow's edge keeps the oval's share. `scripts/ringdown/strain.mjs` (F14) solves each tone's
+  Teukolsky functions and its psi_0 by the Teukolsky-Starobinsky identities, but only at the horizon and far
+  away: the metric along the ray is their reconstruction between, which this package adds.
 - **Done when.** A law: the table's change of the bend at the shadow's edge is the oval's share within 1% at
   spins 0 and 0.9, and at 3 and 10 shadow radii it is its law's within 1%; a still of a struck hole at Wobble
   Size 0.1 shows the Einstein ring wobbling by the table's share.
@@ -175,25 +176,6 @@ Sources: F8's floor (10.12.2026); the sheet's Kerr matter (3e65d82, af4e4334).
   radii; matter the step keeps on Kerr's circles at 0.998 is not taken by the bottom; light and matter as far
   from the hole stand at one place of the sheet, as `sheet_measure.mjs` holds today.
 
-### F14. A struck hole's wave is as strong as its tones make it
-
-Sources: F6 of 10.12.2026 (`RING_STRAIN` in `ring_modes.ts`, its yes over the constant).
-
-- **Now.** A struck hole sends the strain the one tensor of `merger_ring.ts` gives its shape: h D / 2 = c_2 S
-  r_s / 4 for Wobble Size S, a strain a quarter of S at the shadow's edge, at every tone and spin. It leaves out
-  each tone's own ratio of the horizon's shape to the strain far away; its size is right in its order and not
-  its digits at every Wobble Size and spin, least so for a fast spin.
-- **Law.** A tone of a perturbed hole is one solution of Teukolsky's equation, from the horizon to infinity:
-  the ratio of the horizon's shape (its intrinsic curvature's change) to r h / M far away is fixed by the
-  tone, its l, m and the spin.
-- **Target.** Each of the five l = 2 tones' radial function solved ahead over the spin (Leaver's series, as
-  `scripts/ringdown/build.mjs` solves the tones), the ratio laid in a table `ringForms` reads once when the
-  hole is struck: nothing a frame. F9 solves the same radial functions for the bend: whichever is taken first
-  solves them for both.
-- **Done when.** A law: at spin 0 the table's ratio is the published one for Schwarzschild's l = 2 tone within
-  1%, and a struck hole's reach through `advance` is its tones' within 1e-9; `RING_STRAIN` and its yes are
-  gone.
-
 ### F15. A blast's light echo round a spinning hole follows the Kerr ray
 
 Sources: F11's echo (`blast_echo.ts`, `echoGrain`), a simplification found with no yes on 10.12.2026; the
@@ -207,3 +189,21 @@ lens's `kerrRay` (`kerr_glsl.ts`). Round a pair whose hole spins: E18.
 - **Target.** The echo's grain and delay from the Kerr ray, as the lens takes it, gated on a spin above 0.
 - **Done when.** A law holds a grain's place and seen light-time against a finer Kerr trace at spins 0.5 and
   0.9; the composite's time while a blast runs round a spinning hole, against master, is in the commit.
+
+### F17. A struck hole's horizon keeps its own shape beyond l = 2
+
+Sources: F14's solver (`scripts/ringdown/strain.mjs`, 10.12.2026); the yes of 09.12.2026 over the spherical
+shapes in `ring_modes.ts`.
+
+- **Now.** A struck hole's oval on the picture is each tone's l = 2 part alone, the spherical shape a hole
+  without spin has. The horizon's intrinsic curvature that each tone moves, which F14's solver works out, holds
+  more beyond l = 2 as the spin grows: against its l = 2 share in amplitude, for m = 2 0.7% at Spin 0.3, 3.1% at
+  0.6, 10.5% at 0.9, 18.9% at 0.99 and 21.6% at 0.998; for m = -2 0.7%, 3.8%, 15.8%, 34.4% and 41.4%.
+- **Law.** The horizon's shape is what its intrinsic curvature stands for, every l of it: a tone of a spinning
+  hole moves the curvature D^A D^B dq_AB of its own cross-section, and its part on each Y_lm is a share of the
+  radius of (l - 1)(l + 2) / 2 per unit of R^2 dRicci.
+- **Target.** Each tone's shares of l = 3 and 4 against its l = 2 one, solved ahead by `strain.mjs` into the
+  table beside Q, laid into the oval's harmonics on the picture (h_3 and h_4, which the merger's shape fills
+  already, `u_holeOvalTwo`, `u_holeOvalFour`); nothing more a pixel.
+- **Done when.** A law: at spins 0.6, 0.9 and 0.998 the oval's harmonics hold the solver's shares of l = 3 and 4
+  within 1e-6 for a strike in the equator, and the yes over the spherical shapes names only what is still left.

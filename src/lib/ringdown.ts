@@ -35,28 +35,40 @@ for (let k = 0; k < KERR_TONE_NODES; k++) {
  * the strongest tone.
  */
 export function kerrTone (spin: number, l: number, m: number, out: KerrTone) {
-  const u = Math.sqrt(1 - Math.min(Math.max(spin, 0), KERR_TONE_TOP))
   if (!(l >= KERR_TONE_LEAST_L && l <= KERR_TONE_MOST_L && Math.abs(m) <= l && Number.isInteger(l) && Number.isInteger(m))) {
     throw new Error(`No mode of l = ${l}, m = ${m} in the table of a hole's ringing`)
   }
-  const first = 2 * KERR_TONE_NODES * (l * l - KERR_TONE_LEAST_L * KERR_TONE_LEAST_L + l + m)
-  let pitch = 0
-  let fade = 0
+  readSpinNodes(KERR_TONES, 2 * KERR_TONE_NODES * (l * l - KERR_TONE_LEAST_L * KERR_TONE_LEAST_L + l + m), spin, pair)
+  out.pitch = pair[0]
+  out.fade = pair[1]
+  return out
+}
+const pair = new Float64Array(2)
+
+/**
+ * A pair of numbers laid as the tones' table lays them (scripts/ringdown/build.mjs: the nodes from the top spin
+ * down, two numbers a node, from `first`), read at `spin` by barycentric interpolation into `out`. The tones and
+ * the ratios of a struck hole's strain to its shape (ring_strain_table.ts) are read so.
+ */
+export function readSpinNodes (table: ArrayLike<number>, first: number, spin: number, out: Float64Array) {
+  const u = Math.sqrt(1 - Math.min(Math.max(spin, 0), KERR_TONE_TOP))
+  let one = 0
+  let two = 0
   let sum = 0
   for (let k = 0; k < KERR_TONE_NODES; k++) {
     const gap = u - NODE_U[k]
     if (gap === 0) {
-      out.pitch = KERR_TONES[first + 2 * k]
-      out.fade = KERR_TONES[first + 2 * k + 1]
+      out[0] = table[first + 2 * k]
+      out[1] = table[first + 2 * k + 1]
       return out
     }
     const weight = NODE_WEIGHT[k] / gap
-    pitch += weight * KERR_TONES[first + 2 * k]
-    fade += weight * KERR_TONES[first + 2 * k + 1]
+    one += weight * table[first + 2 * k]
+    two += weight * table[first + 2 * k + 1]
     sum += weight
   }
-  out.pitch = pitch / sum
-  out.fade = fade / sum
+  out[0] = one / sum
+  out[1] = two / sum
   return out
 }
 

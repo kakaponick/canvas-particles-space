@@ -50,6 +50,15 @@ function fraction (alpha, beta, gamma, terms, inversion = 0) {
  * on that inversion of the fraction.
  */
 function angular (A, c, s, m, terms, inversion = 0) {
+  const { alpha, beta, gamma } = angularTerms(A, c, s, m)
+  return fraction(alpha, beta, gamma, terms, inversion)
+}
+
+/**
+ * The terms of the angular recurrence (Leaver's eq. 20 and 21), alpha_n a_{n+1} + beta_n a_n + gamma_n a_{n-1} = 0,
+ * whose minimal solution a_n makes S(u) = e^{c u} (1 + u)^{|m - s| / 2} (1 - u)^{|m + s| / 2} sum a_n (1 + u)^n.
+ */
+export function angularTerms (A, c, s, m) {
   const k1 = Math.abs(m - s) / 2
   const k2 = Math.abs(m + s) / 2
   const k = k1 + k2
@@ -58,11 +67,21 @@ function angular (A, c, s, m, terms, inversion = 0) {
   const fixed = sub(sub(re(k * (k + 1)), scale(c, 2 * (2 * k1 + s + 1))), add(add(mul(c, c), re(s * (s + 1))), A))
   const beta = n => add(sub(re(n * (n - 1) + 2 * n * (k + 1)), scale(c, 4 * n)), fixed)
   const gamma = n => scale(c, 2 * (n + k + s))
-  return fraction(alpha, beta, gamma, terms, inversion)
+  return { alpha, beta, gamma }
 }
 
 /** The radial fraction of Leaver's eq. 25 and 26, in his units (2M = 1): zero at a quasinormal frequency w. */
 function radial (w, A, a, s, m, terms) {
+  const { alpha, beta, gamma } = radialTerms(w, A, a, s, m)
+  return fraction(alpha, beta, gamma, terms)
+}
+
+/**
+ * The terms of the radial recurrence (Leaver's eq. 25 and 26, 2M = 1), whose minimal solution a_n makes
+ * R(r) = e^{i w r} (r - r_-)^{-1 - s + i w + i sigma} (r - r_+)^{-s - i sigma} sum a_n ((r - r_+) / (r - r_-))^n,
+ * sigma = (w r_+ - a m) / b.
+ */
+export function radialTerms (w, A, a, s, m) {
   const b = Math.sqrt(1 - 4 * a * a)
   const turn = sub(scale(w, 0.5), re(a * m))
   const iw = mul(I, w)
@@ -76,7 +95,7 @@ function radial (w, A, a, s, m, terms) {
   const alpha = n => add(re(n * n + n), add(scale(D0, n), D0))
   const beta = n => add(re(-2 * n * n + 2 * n), add(scale(D1, n), D3))
   const gamma = n => add(re(n * n - 3 * n + 2), add(scale(D2, n - 1), D4))
-  return fraction(alpha, beta, gamma, terms)
+  return { alpha, beta, gamma }
 }
 
 /** Newton's method on an analytic function of one complex number, its slope by a central difference. */

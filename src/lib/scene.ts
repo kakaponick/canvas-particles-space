@@ -19,7 +19,7 @@ import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, FADED, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
-import { RING_STRAIN, RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, shapeForm, strikeRing } from './ring_modes'
+import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, shapeForm, strikeRing } from './ring_modes'
 import { createMergerFits, fitMerger, peakStrain } from './merger_fits'
 import { MERGER_ROWS, MERGER_SAMPLES, MERGER_SHEET_ROW, buildMergerRing, createMergerRing, mergerEnd, mergerShape, mergerShapeAlong, planeRows } from './merger_ring'
 import { createTitleLife, sampleTitle } from './title_life'
@@ -2748,8 +2748,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // flies on ahead of it until its last arm is past the far corner
     const pairWave = pair.wave * pairUnit
     const mergerWave = !ringWave && pairWave > 0 && sinceMerger >= 0 && sinceMerger <= farthest / world.light + mergerEnd(merged) * mergerUnit
-    // Each tone of a struck hole whose wave is out, as the sheet's wave reads it along the equator; the wave of
-    // the hole two leave from its table, laid on the main thread once a merger
+    // Each tone of a struck hole whose wave is out, as the sheet's wave reads it along the equator, its shape times
+    // its own ratio of strain to shape (ring_modes.ts): h D / 2 = Q S r_s / 4 for Wobble Size S; the wave of the
+    // hole two leave from its table, laid on the main thread once a merger
     if (ringWave) ringForms(struck, equator[0], equator[1], equator[2], equator[3], equator[4], equator[5], composite.ringSheet, 0)
     if (mergerWave) layMergerRows(equator)
     composite.mergerOn = mergerWave ? 1 : 0
@@ -2763,7 +2764,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.pairFrontSoft = state.companionHandover / mergerRing.frequency
     composite.gravityWaveAmplitude = !(ringWave || mergerWave)
       ? 0
-      : (mergerWave ? pairWave : RING_STRAIN * state.ringdownAmplitude * shadowRadius / SHADOW_RADII) * shadowRadius
+      : (mergerWave ? pairWave : state.ringdownAmplitude * shadowRadius / SHADOW_RADII / 4) * shadowRadius
     composite.gravityWaveTime = mergerWave ? sinceMerger : sinceRing
     composite.gravityWaveRadius = shadowRadius / SHADOW_RADII
     // The merger's wave takes over from the pair's over a quarter of a wobble either side of the merger

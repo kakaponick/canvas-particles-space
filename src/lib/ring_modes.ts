@@ -26,7 +26,10 @@
 // shape with l = 3 and higher by a share that grows with a w; here each keeps the spherical l = 2 shape and
 // its tone alone follows the spin. Where it stops holding: the part beyond l = 2 that the strongest mode, l = m = 2, carries is 0.06% of
 // its power at Spin 0.3, 0.3% at 0.6, 1.3% at 0.9, 2.6% at 0.99 and 3.0% at 0.998 (in amplitude 2.4%, 5.7%,
-// 11%, 16% and 17%), so the shape holds to a percent of the power up to about 0.85. What nature's law would
+// 11%, 16% and 17%), so the shape holds to a percent of the power up to about 0.85; and the horizon's own shape
+// (scripts/ringdown/strain.mjs, 10.12.2026) holds beyond l = 2, against its l = 2 share in amplitude, 0.7% at
+// 0.3, 3.1% at 0.6, 10.5% at 0.9, 18.9% at 0.99 and 21.6% at 0.998 for m = 2, and up to 41% for m = -2 at
+// 0.998, where the oval drawn is its l = 2 part (F17 of docs/physics_plan.md). What nature's law would
 // cost: the mixing of each mode at each spin, which the angular series of Leaver's method already solves
 // (separation in scripts/ringdown/leaver.mjs), as a table beside the tones, and an octupole beside the
 // quadrupole in the oval and both waves: 15 more complex numbers a frame, and the l = 3 pattern, some twenty
@@ -44,22 +47,24 @@
 // same solver as a table, and 10 more terms in the oval and both waves, twice and three times the ringing's
 // work a pixel. A merger's ringing (merger_ring.ts) is SEOBNRv5HM's, whose ansatz shapes each mode from the
 // peak to its fundamental tone in place of the overtones, fitted to numerical relativity.
-import { shapeShare } from './merger_ring'
-import { kerrTone } from './ringdown'
+import { kerrTone, readSpinNodes } from './ringdown'
+import { KERR_TONE_NODES } from './ringdown_table'
+import { RING_STRAIN_RATIOS } from './ring_strain_table'
 
-// The strain a struck hole sends, h D / 2 at the distance D in Schwarzschild radii, for each unit of its shape
-// as a share of its radius: the one tensor of merger_ring.ts, a shape of the horizon S_lm whose strain modes
-// are H_lm = c_l S_lm (r h / M), so h D / 2 = c_2 S M / 2 = c_2 S r_s / 4.
-// A simplification, taken on 10.12.2026 by the operator's standing word (CLAUDE.md, "Working here": a decision
-// is taken as recommended). What it leaves out: the ringing horizon's true ratio of its shape to the strain far
-// away, which each tone's radial function sets from the horizon to infinity, by the tone, its l and the spin;
-// the one tensor takes the strain's form from the shape and its size as if the two stood at one radius. Where
-// it stops holding: at every Wobble Size and spin its size is a stand-in, right in its order (h D / M of the
-// order of the shape's share) and not in its digits, and least so for a fast spin, whose tones' radial
-// functions part most from a still hole's. What nature's law would cost: each tone's radial function solved
-// ahead into a table over the spin (Leaver's series, F14 of docs/physics_plan.md), and nothing a frame:
-// the table is read once when the hole is struck
-export const RING_STRAIN = shapeShare(2) / 4
+// The strain a struck hole sends far away, for each tone, against its horizon's shape: the tone's own ratio Q,
+// read again only when the spin moves from the table scripts/ringdown/strain.mjs solves from Teukolsky's
+// equation (ring_strain_table.ts), so that h D / 2 = Q S M / 2 = Q S r_s / 4 at the distance D for a shape S, a
+// share of the radius. Q is complex: the strain far away at the retarded time t - r* against the horizon's shape
+// at the advanced time t + r*, in coordinates that ride its generators, r* the usual tortoise coordinate, which
+// the scene pairs as the wave's time of leaving, t - D / c. Its phase is the wave's lag behind the shape, its
+// size how strong the wave is. Without spin Q = -3.4896 - 1.1333 i for every m, |Q| 3.669, three times the one
+// tensor of merger_ring.ts (c_2 = 1.2247), and Zerilli's function gives the same to 4e-9 (strain.mjs check);
+// with spin the tones part: at Spin 0.9 |Q| is 3.71 for m = 2 and 5.86 for m = -2, at 0.999 1.32 and 7.59, for
+// the prograde tone of a nearly extremal hole rings mostly in its horizon.
+// What struck the hole is the scene's to say, and it says a push toward an oval: of the two ways a tone can
+// ring, the push's is taken whose wave is electric, the TT part of a real tensor as the sheet draws it (without
+// spin a polar wave, Zerilli's; the other, magnetic, leaves a hole without spin round and twists it alone)
+const ratio = new Float64Array(2)
 
 // The terms a strike rings in: l = 2, m = 2, 1, 0, -1 and -2 about the spin
 export const RING_TONES = 5
@@ -74,10 +79,23 @@ export interface Ring {
   // Each term's shape, a complex symmetric tensor in the scene's x, y and z for a strike of unit squash: xx,
   // xy, xz, yy, yz and zz, their real parts then their imaginary
   shape: Float64Array
+  // Each term's wave, its shape times its tone's ratio of strain to shape Q (RING_STRAIN_RATIOS), laid as the
+  // shape is: h D / 2 = Re(wave e^{-i omega t}) r_s / 4 for each unit of Wobble Size
+  wave: Float64Array
+  // Each term's Q (real, imaginary), and the spin it was read at
+  ratio: Float64Array
+  ratioSpin: number
 }
 
 export function createRing (): Ring {
-  return { pitch: new Float64Array(RING_TONES), fade: new Float64Array(RING_TONES), shape: new Float64Array(RING_TONES * 12) }
+  return {
+    pitch: new Float64Array(RING_TONES),
+    fade: new Float64Array(RING_TONES),
+    shape: new Float64Array(RING_TONES * 12),
+    wave: new Float64Array(RING_TONES * 12),
+    ratio: new Float64Array(RING_TONES * 2),
+    ratioSpin: NaN
+  }
 }
 
 // The tones as the table gives them, and a still hole's
@@ -188,8 +206,19 @@ export function strikeRing (
   fx: number, fy: number, fz: number, sx: number, sy: number, sz: number, pitch: number, fade: number
 ) {
   tune(ring, spin, pitch, fade)
+  // Each tone's ratio of strain to shape, read again only when the spin moves: its m's nodes in turn, in
+  // RING_M's order
+  if (spin !== ring.ratioSpin) {
+    for (let term = 0; term < RING_TONES; term++) {
+      readSpinNodes(RING_STRAIN_RATIOS, 2 * KERR_TONE_NODES * term, spin, ratio)
+      ring.ratio[2 * term] = ratio[0]
+      ring.ratio[2 * term + 1] = ratio[1]
+    }
+    ring.ratioSpin = spin
+  }
   // A hole that does not ring at all (Wobble Length 0) keeps its shape
   ring.shape.fill(0)
+  ring.wave.fill(0)
   if (!(pitch > 0) || !(fade < Infinity)) return
   aboutAxis(kx, ky, kz)
   // P in the frame of the spin
@@ -240,6 +269,18 @@ export function strikeRing (
     setShape(ring, up, aRe, aIm, 1, real, imaginary)
     setShape(ring, down, -aRe, aIm, -1, real, imaginary)
   }
+  // The wave: each term's shape times its Q
+  for (let term = 0; term < RING_TONES; term++) {
+    const qRe = ring.ratio[2 * term]
+    const qIm = ring.ratio[2 * term + 1]
+    const at = term * 12
+    for (let part = 0; part < 6; part++) {
+      const sRe = ring.shape[at + part]
+      const sIm = ring.shape[at + 6 + part]
+      ring.wave[at + part] = qRe * sRe - qIm * sIm
+      ring.wave[at + 6 + part] = qRe * sIm + qIm * sRe
+    }
+  }
 }
 
 /**
@@ -279,9 +320,10 @@ export function shapeForm (
 }
 
 /**
- * Each term read along a plane's two directions `a` and `b`, into `out` from `offset`, RING_TERM_FLOATS a
- * term: its pitch and fade, then xx, xy and yy, each its real then its imaginary part, of n.E.n = xx x^2 + xy
- * x y + yy y^2 for n = x a + y b. The sheet reads the terms so, along its two directions (sheetWave).
+ * Each term's wave read along a plane's two directions `a` and `b`, into `out` from `offset`,
+ * RING_TERM_FLOATS a term: its pitch and fade, then xx, xy and yy, each its real then its imaginary part, of
+ * n.E.n = xx x^2 + xy x y + yy y^2 for n = x a + y b, E the term's wave (its shape times its Q). The sheet reads
+ * the terms so, along its two directions (sheetWave).
  */
 export function ringForms (
   ring: Ring, ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: Float32Array, offset: number
@@ -292,9 +334,9 @@ export function ringForms (
     out[at + 1] = ring.fade[term]
     for (let part = 0; part < 2; part++) {
       const from = term * 12 + 6 * part
-      out[at + 2 + part] = between(ring.shape, from, ax, ay, az, ax, ay, az)
-      out[at + 4 + part] = 2 * between(ring.shape, from, ax, ay, az, bx, by, bz)
-      out[at + 6 + part] = between(ring.shape, from, bx, by, bz, bx, by, bz)
+      out[at + 2 + part] = between(ring.wave, from, ax, ay, az, ax, ay, az)
+      out[at + 4 + part] = 2 * between(ring.wave, from, ax, ay, az, bx, by, bz)
+      out[at + 6 + part] = between(ring.wave, from, bx, by, bz, bx, by, bz)
     }
   }
 }

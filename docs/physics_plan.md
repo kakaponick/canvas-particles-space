@@ -29,7 +29,8 @@ names and this plan does not has landed or been left: `git log --grep '<id>'` fi
 
 Its section goes in its letter's file (Sources, Now, Law, Target, Done when) and its row in Order. Its number
 is the next free on master: several agents write packages at once, so name it after `git fetch` against
-`git show master:docs/physics_plan.md`, and look again after the rebase. An operator's decision on a package
+`git show master:docs/physics_plan.md` and the `docs/physics_plan.md` of every worktree beside it (`git worktree
+list`), where a package not yet landed may hold the next number, and look again after the rebase. An operator's decision on a package
 is written in its section, dated; a simplification's yes goes over its code (CLAUDE.md).
 
 ## Order
@@ -70,8 +71,8 @@ Packages that edit one file take turns; the rest run side by side.
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F12 | The sheet round a spinning hole is Kerr's equator | | `step_sheet.ts`, `sheet_glsl.ts`, `light_front.ts` |
-| F14 | A struck hole's wave is as strong as its tones make it | | `ring_modes.ts`, a table as `scripts/ringdown/build.mjs` makes |
 | F15 | A blast's light echo round a spinning hole follows the Kerr ray | | `blast_echo.ts`, `composite_show.ts` |
+| F17 | A struck hole's horizon keeps its own shape beyond l = 2 | | `ring_modes.ts`, `scripts/ringdown/strain.mjs`, the oval's harmonics |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

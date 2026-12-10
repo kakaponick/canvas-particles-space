@@ -6,8 +6,8 @@ import { sceneOf } from './stand_in.mjs'
 
 export default function waves ({ law }, m) {
   const { createGridSettings, waveSheet, sheetWaveAt } = m.space_grid
-  const { MERGER_ROWS, MERGER_SAMPLES, shapeShare } = m.merger_ring
-  const { RING_TONES, RING_TERM_FLOATS } = m.ring_modes
+  const { MERGER_ROWS, MERGER_SAMPLES } = m.merger_ring
+  const { RING_TONES, RING_TERM_FLOATS, createRing, strikeRing } = m.ring_modes
   const { SHADOW_RADII } = m.units
 
   // A sheet with one wave on it as waveSheet lays it: its source SOURCE pixels across, the pair's middle at PAIR
@@ -117,16 +117,23 @@ export default function waves ({ law }, m) {
     }
   })
 
-  law('A struck hole sends the strain its shape is, by the one tensor of the horizon and the wave: h D / 2 = c_2 S r_s / 4 for Wobble Size S, from a source the size of its horizon; a pair sends the quadrupole formula\'s from the orbit of the farther of the two', t => {
-    for (const amplitude of [0.035, 0.1]) {
-      const { scene, input } = sceneOf(m, { ringing: 1, ringdownAmplitude: amplitude, fieldEnabled: false, threeD: false, cameraFloat: 0 })
+  law('A struck hole sends the strain its tones make: h D / 2 = Q S r_s / 4 for Wobble Size S, Q each tone\'s own ratio of strain to shape in the forms the sheet reads, from a source the size of its horizon; a pair sends the quadrupole formula\'s from the orbit of the farther of the two', t => {
+    for (const [amplitude, spin] of [[0.035, 0], [0.1, 0.9]]) {
+      const { scene, input } = sceneOf(m, { ringing: 1, ringdownAmplitude: amplitude, blackHoleSpin: spin, fieldEnabled: false, threeD: false, cameraFloat: 0 })
       scene.advance(1, 1 / 60, input)
       const { composite } = scene.frame
       const { shadow, rs } = scene.measure().world
       t.within(`Wobble Size ${amplitude}: the source's size, r_s in CSS pixels`, composite.gravityWaveRadius, rs, 1e-12)
-      t.within(`Wobble Size ${amplitude}: h D / 2 times a shadow radius, against c_2 S r_s / 4 times it`, composite.gravityWaveAmplitude, Math.sqrt(6) / 2 * amplitude * rs / 4 * shadow, 1e-12)
-      t.within('c_2 itself, sqrt(6) / 2', shapeShare(2), Math.sqrt(6) / 2, 1e-15)
+      t.within(`Wobble Size ${amplitude}: h D / 2 times a shadow radius over Q, against S r_s / 4 times it`, composite.gravityWaveAmplitude, amplitude * rs / 4 * shadow, 1e-12)
       t.within('r_s, the shadow over SHADOW_RADII', rs, shadow / SHADOW_RADII, 1e-12)
+      // The sheet reads the hole's own tones at its spin, each term's wave its shape times its Q (ringing.mjs holds
+      // the product and the Q)
+      const ring = createRing()
+      strikeRing(ring, spin, 0.2, 0.3, Math.sqrt(1 - 0.13), 1, 0, 0, 0, 1, 0, 3, 0.5)
+      for (let term = 0; term < RING_TONES; term++) {
+        const at = term * RING_TERM_FLOATS
+        t.within(`Spin ${spin}, tone ${term}: its pitch on the sheet against the scene's own`, composite.ringSheet[at] / composite.ringSheet[0], ring.pitch[term] / ring.pitch[0], 1e-6)
+      }
     }
     for (const [size, gap] of [[0.5, 8], [1, 6], [2, 9]]) {
       const { scene, input } = sceneOf(m, { companionSize: size, companionDistance: gap, companionSpeed: 0, fieldEnabled: false, threeD: false, cameraFloat: 0 })
