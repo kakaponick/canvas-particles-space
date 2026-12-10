@@ -20,7 +20,7 @@ import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, FADED, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
-import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringShape, shapeForm, strikeRing } from './ring_modes'
+import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringOval, ringShape, shapeForm, strikeRing } from './ring_modes'
 import { createMergerFits, fitMerger, peakStrain } from './merger_fits'
 import { MERGER_ROWS, MERGER_SAMPLES, MERGER_SHEET_ROW, buildMergerRing, createMergerRing, mergerEnd, mergerShape, mergerShapeAlong, planeRows } from './merger_ring'
 import { createTitleLife, sampleTitle } from './title_life'
@@ -1950,24 +1950,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const ringPower = state.ringFormed * Math.max(1 + state.ringFlicker * ringdown, 0)
     scene.ringdown = ringdown
     // The horizon's shape on the picture as harmonics of its angle (holeShape: the mean, then h_1 to h_5): Wobble
-    // Size times the struck hole's oval, the pair's oval as they close, and once they are one the merger's
-    // modes, Merger Oval times their share of the radius
-    shapeForm(ringNow, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], ringRead, 0)
-    const struckXX = state.ringdownAmplitude * ringRead[0]
-    const struckXY = state.ringdownAmplitude * ringRead[1]
-    const struckYY = state.ringdownAmplitude * ringRead[2]
-    shapeForm(pairOval, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], ringRead, 0)
-    const ovalXX = struckXX + ringRead[0]
-    const ovalXY = struckXY + ringRead[1]
-    const ovalYY = struckYY + ringRead[2]
+    // Size times the struck hole's shape, its l = 2 and l = 4 parts about its spin (ringOval), the pair's oval as
+    // they close, and once they are one the merger's modes, Merger Oval times their share of the radius
     holeShape.fill(0)
     if (mergerMost !== 0) {
       mergerShape(merged, sinceMerger / mergerUnit, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], mergerMost, holeShape, 0)
     }
+    ringOval(struck, sinceRing, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], state.ringdownAmplitude, holeShape, 0)
     // xx n.x^2 + xy n.x n.y + yy n.y^2 = (xx + yy) / 2 + Re((xx - yy - i xy) / 2 (n.x + i n.y)^2)
-    holeShape[0] += 0.5 * (ovalXX + ovalYY)
-    holeShape[3] += 0.5 * (ovalXX - ovalYY)
-    holeShape[4] -= 0.5 * ovalXY
+    shapeForm(pairOval, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], ringRead, 0)
+    holeShape[0] += 0.5 * (ringRead[0] + ringRead[2])
+    holeShape[3] += 0.5 * (ringRead[0] - ringRead[2])
+    holeShape[4] -= 0.5 * ringRead[1]
 
     // The space sheet is a piece of the main hole's equator. It is laid out here, before the particles are
     // stepped, because Particles on Sheet draws them on it. It is seen through a pose of the scene's camera:

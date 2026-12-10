@@ -15,6 +15,11 @@
 // phase the wave's lag (r* the usual tortoise coordinate, 2M inside its logarithms). The one tensor of
 // merger_ring.ts took Q = c_2 = sqrt(6) / 2 at every tone and spin.
 //
+// The horizon of a spinning hole is not round, and a tone moves its curvature in every l, not in l = 2 alone:
+// the same curvature's part in each Y_lm is a share of the radius eps_l = R^2 dRicci_l / (2 (l - 1) (l + 2)),
+// and the table holds each tone's eps_4 / eps_2 beside its Q (SHAPE_L_MOST), which ring_modes.ts lays into the
+// oval on the picture. Its odd l are nought, which build() checks on every node.
+//
 // How it is solved, M = 1, signature (-+++), the Kinnersley tetrad as Dolan, Kavanagh and Wardell give it
 // (arXiv:2403.20311, section 1: psi_0 = C(l, m, l, m), psi_4 = C(n, mbar, n, mbar), zeta = r - i a cos theta):
 // 1. The tone and its separation constant by Leaver's continued fractions (leaver.mjs), and its radial and
@@ -334,14 +339,20 @@ export function strainRatio (a, m, omega, A, { wave = 1 } = {}) {
   const dqTwo = one.S.map(v => mul(mul(shear, Ybar), mul(eta.k, v)))
   // The curvature's change, D^A D^B of dq_AB = dqOne mbar_A mbar_B + dqTwo m_A m_B, e^{i m phi}
   const curvature = divDiv(a, rPlus, m, dqOne, dqTwo)
-  const { c } = coefficients(curvature, 0, m)
-  const onTwo = c[2 - Math.abs(m)]
-  const eps = scale(onTwo, twoMr / 8)
+  const { least, c } = coefficients(curvature, 0, m)
+  const onTwo = c[2 - least]
+  // Each l's share of the radius, eps_l = R^2 dRicci_l / (2 (l - 1) (l + 2)), and against l = 2's
+  const shapeOn = l => (l - least < c.length ? scale(c[l - least], twoMr / (2 * (l - 1) * (l + 2))) : re(0))
+  const eps = shapeOn(2)
+  const shares = Array.from({ length: L_MOST + 1 }, (_, l) => (l < 3 ? re(l === 2 ? 1 : 0) : div(shapeOn(l), eps)))
   let rest = 0
-  c.forEach((v, i) => { if (i !== 2 - Math.abs(m)) rest += abs(v) ** 2 })
+  c.forEach((v, i) => { if (i !== 2 - least) rest += abs(v) ** 2 })
+  // What the table leaves out of the shape, past SHAPE_L_MOST: its amplitude against l = 2's
+  let beyond = 0
+  for (let l = SHAPE_L_MOST + 1; l <= L_MOST; l++) beyond += abs(shares[l]) ** 2
   return {
-    Q: div(hOne, eps), H: hOne, eps, curvature,
-    checks: { dOne, dTwo, eta, etaTwo, tail: one.tail, rest: Math.sqrt(rest) / abs(onTwo) }
+    Q: div(hOne, eps), H: hOne, eps, curvature, shares,
+    checks: { dOne, dTwo, eta, etaTwo, tail: one.tail, rest: Math.sqrt(rest) / abs(onTwo), beyond: Math.sqrt(beyond) }
   }
 }
 
@@ -446,6 +457,9 @@ function neville (pts, x0) {
 const here = path.dirname(fileURLToPath(import.meta.url))
 const out = path.resolve(here, '../../src/lib/ring_strain_table.ts')
 export const STRAIN_M = [2, 1, 0, -1, -2]
+// The greatest l of the shape the table holds: the picture's oval holds harmonics of its angle up to 5, and a
+// shape of l lays harmonics up to l on a plane through the hole, of l's parity alone; odd l are nought (build)
+export const SHAPE_L_MOST = 4
 
 /** Each m's tone at each node spin, by Leaver's fractions from spin 0 up, and its ratio. */
 export function solveTable (spins = nodeSpins()) {
@@ -464,30 +478,54 @@ export function solveTable (spins = nodeSpins()) {
 function build () {
   const spins = nodeSpins()
   const rows = solveTable(spins)
-  const lines = []
-  let worst = 0
-  for (const m of STRAIN_M) {
-    const top = rows[m][0].Q
-    lines.push(`  // m = ${m}: at spin ${TABLE.top} Q = ${top[0].toFixed(8)} ${top[1] < 0 ? '-' : '+'} ${Math.abs(top[1]).toFixed(8)} i`)
-    for (let k = 0; k < spins.length; k += 4) {
-      lines.push('  ' + rows[m].slice(k, k + 4).map(({ Q }) => `${Q[0].toPrecision(11)}, ${Q[1].toPrecision(11)}`).join(', ') + ',')
+  // Each m's nodes in turn, two numbers a node, from `pick` of a node's row
+  const table = (pick, head) => {
+    const lines = []
+    for (const m of STRAIN_M) {
+      const top = pick(rows[m][0])
+      lines.push(`  // m = ${m}: at spin ${TABLE.top} ${head} ${top[0].toFixed(8)} ${top[1] < 0 ? '-' : '+'} ${Math.abs(top[1]).toFixed(8)} i`)
+      for (let k = 0; k < spins.length; k += 4) {
+        lines.push('  ' + rows[m].slice(k, k + 4).map(row => pick(row).map(v => v.toPrecision(11)).join(', ')).join(', ') + ',')
+      }
     }
-    for (const row of rows[m]) worst = Math.max(worst, row.checks.dOne.miss, row.checks.eta.miss, row.checks.etaTwo.miss)
+    lines[lines.length - 1] = lines[lines.length - 1].slice(0, -1)
+    return lines.join('\n')
   }
-  lines[lines.length - 1] = lines[lines.length - 1].slice(0, -1)
-  const text = `// How strong a struck hole's wave is for each of its tones, written by scripts/ringdown/strain.mjs: never edited by
-// hand (ring_modes.ts reads it). For each l = 2 fundamental tone, m = ${STRAIN_M.join(', ')}, the ratio Q = H_m / S_m of
-// its strain far away, r h / M in -2Y_2m at the retarded time, to its horizon's shape, the share of the radius
-// its intrinsic curvature stands for in Y_2m at the advanced time, solved from Teukolsky's equation, at
-// ${TABLE.nodes} Chebyshev nodes in u = sqrt(1 - a) from a = ${TABLE.top} to 0, as ringdown_table.ts lays its tones.
+  let worst = 0
+  let odd = 0
+  let beyond = { share: 0, m: 0, spin: 0 }
+  for (const m of STRAIN_M) {
+    for (const row of rows[m]) {
+      worst = Math.max(worst, row.checks.dOne.miss, row.checks.eta.miss, row.checks.etaTwo.miss)
+      for (let l = 3; l < row.shares.length; l += 2) odd = Math.max(odd, abs(row.shares[l]))
+      if (row.checks.beyond > beyond.share) beyond = { share: row.checks.beyond, m, spin: row.spin }
+    }
+  }
+  // The strike's wave is electric: its shape is the same in the hole's two halves, and holds no odd l but the
+  // nodes' rounding, 2e-10 of l = 2's at most (l = 13, m = 2), far below the identities' own miss
+  if (odd > 1e-9) throw new Error(`a shape of odd l holds ${odd.toExponential(2)} of l = 2's`)
+  const text = `// How strong a struck hole's wave is for each of its tones, and the shape of its horizon, written by
+// scripts/ringdown/strain.mjs: never edited by hand (ring_modes.ts reads it). For each l = 2 fundamental tone,
+// m = ${STRAIN_M.join(', ')}, solved from Teukolsky's equation at ${TABLE.nodes} Chebyshev nodes in u = sqrt(1 - a) from a = ${TABLE.top}
+// to 0, as ringdown_table.ts lays its tones.
 
-// Each m's nodes in turn, each node's Q, its real part then its imaginary, node 0 at the top spin
+// The ratio Q = H_m / S_m of each tone's strain far away, r h / M in -2Y_2m at the retarded time, to its
+// horizon's shape, the share of the radius its intrinsic curvature stands for in Y_2m at the advanced time:
+// each m's nodes in turn, each node's Q, its real part then its imaginary, node 0 at the top spin
 export const RING_STRAIN_RATIOS = [
-${lines.join('\n')}
+${table(row => row.Q, 'Q =')}
+] as const
+
+// Each tone's shape beyond l = 2: the share of the radius its curvature stands for in Y_4m, against its share in
+// Y_2m (complex), laid as Q is. Its share in Y_3m is nought, as in every odd l: the strike's wave is electric,
+// its shape the same in the hole's two halves (below ${Math.max(odd, 1e-16).toExponential(0)} of l = 2's on the nodes). Its shares in l = 6 and
+// up are not held: at most ${(100 * beyond.share).toFixed(1)}% of l = 2's in amplitude, m = ${beyond.m} at spin ${beyond.spin.toFixed(4)}
+export const RING_SHAPE_SHARES = [
+${table(row => row.shares[SHAPE_L_MOST], 'l = 4:')}
 ] as const
 `
   fs.writeFileSync(out, text)
-  console.log(`Wrote ${path.relative(process.cwd(), out)}: ${STRAIN_M.length} tones of ${spins.length} nodes; the identities hold to ${worst.toExponential(1)} on the nodes`)
+  console.log(`Wrote ${path.relative(process.cwd(), out)}: ${STRAIN_M.length} tones of ${spins.length} nodes; the identities hold to ${worst.toExponential(1)} on the nodes; odd l at most ${odd.toExponential(1)} of l = 2; past l = ${SHAPE_L_MOST} at most ${beyond.share.toFixed(4)} (m = ${beyond.m}, spin ${beyond.spin})`)
 }
 
 function check () {

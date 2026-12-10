@@ -176,20 +176,3 @@ Sources: F8's floor (10.12.2026); the sheet's Kerr matter (3e65d82, af4e4334).
   radii; matter the step keeps on Kerr's circles at 0.998 is not taken by the bottom; light and matter as far
   from the hole stand at one place of the sheet, as `sheet_measure.mjs` holds today.
 
-### F17. A struck hole's horizon keeps its own shape beyond l = 2
-
-Sources: F14's solver (`scripts/ringdown/strain.mjs`, 10.12.2026); the yes of 09.12.2026 over the spherical
-shapes in `ring_modes.ts`.
-
-- **Now.** A struck hole's oval on the picture is each tone's l = 2 part alone, the spherical shape a hole
-  without spin has. The horizon's intrinsic curvature that each tone moves, which F14's solver works out, holds
-  more beyond l = 2 as the spin grows: against its l = 2 share in amplitude, for m = 2 0.7% at Spin 0.3, 3.1% at
-  0.6, 10.5% at 0.9, 18.9% at 0.99 and 21.6% at 0.998; for m = -2 0.7%, 3.8%, 15.8%, 34.4% and 41.4%.
-- **Law.** The horizon's shape is what its intrinsic curvature stands for, every l of it: a tone of a spinning
-  hole moves the curvature D^A D^B dq_AB of its own cross-section, and its part on each Y_lm is a share of the
-  radius of (l - 1)(l + 2) / 2 per unit of R^2 dRicci.
-- **Target.** Each tone's shares of l = 3 and 4 against its l = 2 one, solved ahead by `strain.mjs` into the
-  table beside Q, laid into the oval's harmonics on the picture (h_3 and h_4, which the merger's shape fills
-  already, `u_holeOvalTwo`, `u_holeOvalFour`); nothing more a pixel.
-- **Done when.** A law: at spins 0.6, 0.9 and 0.998 the oval's harmonics hold the solver's shares of l = 3 and 4
-  within 1e-6 for a strike in the equator, and the yes over the spherical shapes names only what is still left.

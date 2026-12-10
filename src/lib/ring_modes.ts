@@ -4,18 +4,23 @@
 // the five of l = 2 about its spin axis k, m from -2 to 2, each ring at a tone of their own (ringdown.ts). So
 // the strike is split into them: the parts of P that turn about k as m = 0, 1 and 2 turn, each ringing with
 // its prograde tone (m > 0, turning with the hole) and its retrograde one (m < 0, against it), started so
-// that the horizon starts round and moves along P alone. A push moves a faster tone less, by the sum of the
-// two tones of its m against twice a still hole's. Without spin the five tones are one, and the oval swings
-// along P, e^{-g t} sin(w t), as it always has.
+// that the horizon's l = 2 part starts round and moves along P alone. A push moves a faster tone less, by the
+// sum of the two tones of its m against twice a still hole's. Without spin the five tones are one, and the
+// oval swings along P, e^{-g t} sin(w t), as it always has. A spinning hole's tone moves its horizon in l = 4
+// too, by the tone's own share of its l = 2 part, which Teukolsky's equation gives (RING_SHAPE_SHARES): the
+// oval on the picture holds it (ringOval), and the horizon starts off round in l = 4 by what the left-out
+// tones would cancel (below).
 //
 // The hole two leave as they become one rings as SEOBNRv5HM's merger-ringdown, in the modes of l = 2 to 5
 // about its own spin (merger_ring.ts), and the shape of a mode is held there as here: one tensor of rank l
 // for the horizon and the wave.
 //
-// A term is a tone, w = pitch - i fade, and a complex shape E of the horizon: the oval t seconds after the
-// strike is Re sum E e^{-i w t}, a share of the radius for each unit of Wobble Size. The oval and the sheet's
-// wave each read the terms along their own two directions (ringShape and shapeForm, ringForms), and the shaders
-// sum them by ringTone (RING_GLSL).
+// A term is a tone, w = pitch - i fade, and a complex shape E of the horizon: its l = 2 part t seconds after
+// the strike is Re sum E e^{-i w t}, a share of the radius for each unit of Wobble Size. The oval on the picture
+// reads each term's l = 2 and l = 4 parts as scalar harmonics about the spin, folded round the picture's plane
+// (ringOval); the ring's light its l = 2 part along the strike's two directions (ringShape and shapeForm); the
+// sheet's wave each term along the sheet's two directions (ringForms), which the shaders sum by ringTone
+// (RING_GLSL).
 //
 // The shape of each mode is a hole's without spin: a simplification, taken on 09.12.2026 by the operator's
 // standing word (CLAUDE.md, "Working here": a decision is taken as recommended). It holds for the merger's
@@ -23,23 +28,30 @@
 // the next l, in their parts that turn as m or -m about the spin (merger_ring.ts); the parts that turn as
 // another m' about a leaning spin keep their spherical shapes, for Berti and Klein fit the mixing of no other
 // m. What it leaves out: a spinning hole's modes are spin-weighted spheroidal harmonics, which mix the l = 2
-// shape with l = 3 and higher by a share that grows with a w; here each keeps the spherical l = 2 shape and
-// its tone alone follows the spin. Where it stops holding: the part beyond l = 2 that the strongest mode, l = m = 2, carries is 0.06% of
-// its power at Spin 0.3, 0.3% at 0.6, 1.3% at 0.9, 2.6% at 0.99 and 3.0% at 0.998 (in amplitude 2.4%, 5.7%,
-// 11%, 16% and 17%), so the shape holds to a percent of the power up to about 0.85; and the horizon's own shape
-// (scripts/ringdown/strain.mjs, 10.12.2026) holds beyond l = 2, against its l = 2 share in amplitude, 0.7% at
-// 0.3, 3.1% at 0.6, 10.5% at 0.9, 18.9% at 0.99 and 21.6% at 0.998 for m = 2, and up to 41% for m = -2 at
-// 0.998, where the oval drawn is its l = 2 part (F17 of docs/physics_plan.md). What nature's law would
-// cost: the mixing of each mode at each spin, which the angular series of Leaver's method already solves
-// (separation in scripts/ringdown/leaver.mjs), as a table beside the tones, and an octupole beside the
-// quadrupole in the oval and both waves: 15 more complex numbers a frame, and the l = 3 pattern, some twenty
-// more multiplications a pixel while a hole rings.
+// strain with l = 3 and higher by a share that grows with a w; here each tone's wave keeps the spherical l = 2
+// shape and its tone alone follows the spin; and a struck tone's horizon past l = 4, whose l = 4 part the oval
+// holds (its odd l are nought). Where it stops holding: the part of the strain beyond l = 2 that the strongest
+// mode, l = m = 2, carries is 0.06% of its power at Spin 0.3, 0.3% at 0.6, 1.3% at 0.9, 2.6% at 0.99 and 3.0% at
+// 0.998 (in amplitude 2.4%, 5.7%, 11%, 16% and 17%), so the wave's shape holds to a percent of the power up to
+// about 0.85; the horizon's shape past l = 4 (scripts/ringdown/strain.mjs, 10.12.2026), against its l = 2 share
+// in amplitude, is 0.005% at 0.3, 0.10% at 0.6, 1.1% at 0.9, 3.4% at 0.99 and 4.3% at 0.998 for m = 2, and up to
+// 9.0% for m = -2 at 0.998. What nature's law would cost: for the wave, the mixing of each mode at each spin,
+// which the angular series of Leaver's method already solves (separation in scripts/ringdown/leaver.mjs), as a
+// table beside the tones, and an octupole beside the quadrupole in both waves: 15 more complex numbers a frame,
+// and the l = 3 pattern, some twenty more multiplications a pixel while a hole rings; for the horizon, the
+// shares of l = 6 and on beside l = 4's in the table, two more angles in ringOval's fold for each two of l, and
+// the harmonics of the angle past h_5 in the oval, a uniform and some six multiplications a pixel for each,
+// while a hole rings.
 //
 // A struck hole rings in its fundamental modes alone: a simplification, taken on 09.12.2026 by the operator's
 // standing word (CLAUDE.md, "Working here": a decision is taken as recommended), since the scene has no model
 // of the strike that could weigh the overtones. What it leaves out: the overtones n = 1, 2 and on of each
-// mode, which ring near the same pitch and fade far sooner. Where it stops holding: in the first fade times
-// after the strike. Without spin the n = 1 overtone of l = m = 2 fades by e in 3.65 M and n = 2 in 2.09 M,
+// mode, which ring near the same pitch and fade far sooner, and the l = 4 tones, which a strike of a spinning
+// hole sets going as well. Where it stops holding: in the first fade times after the strike. At the strike the
+// l = 4 parts of the tones that ring do not cancel as their l = 2 parts do, which the left-out tones would
+// make good: the horizon starts off round by 0.3% of the oval's largest swing at Spin 0.3, 1.7% at 0.6, 6% at
+// 0.9 and 10% at 0.998 (struck in its equator, the spin in the picture's plane), 0.15 px at the default Wobble
+// Size on a 1080p frame and 0.4 px at its top. Without spin the n = 1 overtone of l = m = 2 fades by e in 3.65 M and n = 2 in 2.09 M,
 // against the fundamental's 11.24 M, so one struck as hard is 12% of the fundamental one fade time after the
 // strike and 2% after two; at Spin 0.9 n = 1 fades in 5.12 M against 15.4 M, and at 0.998 in 22.9 M against
 // 68.8 M (13% after one fade time). What nature's law would cost: a model of what struck the hole, where and
@@ -49,7 +61,7 @@
 // peak to its fundamental tone in place of the overtones, fitted to numerical relativity.
 import { kerrTone, readSpinNodes } from './ringdown'
 import { KERR_TONE_NODES } from './ringdown_table'
-import { RING_STRAIN_RATIOS } from './ring_strain_table'
+import { RING_SHAPE_SHARES, RING_STRAIN_RATIOS } from './ring_strain_table'
 
 // The strain a struck hole sends far away, for each tone, against its horizon's shape: the tone's own ratio Q,
 // read again only when the spin moves from the table scripts/ringdown/strain.mjs solves from Teukolsky's
@@ -65,6 +77,11 @@ import { RING_STRAIN_RATIOS } from './ring_strain_table'
 // ring, the push's is taken whose wave is electric, the TT part of a real tensor as the sheet draws it (without
 // spin a polar wave, Zerilli's; the other, magnetic, leaves a hole without spin round and twists it alone)
 const ratio = new Float64Array(2)
+
+// A tone moves the horizon's shape in Y_4m beside Y_2m, by its own share (RING_SHAPE_SHARES, which
+// scripts/ringdown/strain.mjs solves beside Q from the same curvature): a spinning hole's horizon is not round,
+// and its l = 2 tone stands for a curvature that is not its l = 2 part alone. Its share of l = 3 is nought, as
+// of every odd l, for the strike's wave is electric. The oval on the picture holds both (ringOval)
 
 // The terms a strike rings in: l = 2, m = 2, 1, 0, -1 and -2 about the spin
 export const RING_TONES = 5
@@ -85,6 +102,13 @@ export interface Ring {
   // Each term's Q (real, imaginary), and the spin it was read at
   ratio: Float64Array
   ratioSpin: number
+  // Each term's shape as the scalar harmonics hold it about the spin, in the frame `frame` (e1, e2 and the
+  // spin's axis in the scene, three parts each): its part in Y_2m (complex, `level`), m its tone's, and its
+  // share in Y_4m against that (complex, `share`, read at ratioSpin); whether it rings at all
+  level: Float64Array
+  share: Float64Array
+  frame: Float64Array
+  rings: boolean
 }
 
 export function createRing (): Ring {
@@ -94,7 +118,11 @@ export function createRing (): Ring {
     shape: new Float64Array(RING_TONES * 12),
     wave: new Float64Array(RING_TONES * 12),
     ratio: new Float64Array(RING_TONES * 2),
-    ratioSpin: NaN
+    ratioSpin: NaN,
+    level: new Float64Array(RING_TONES * 2),
+    share: new Float64Array(RING_TONES * 2),
+    frame: new Float64Array(9),
+    rings: false
   }
 }
 
@@ -115,6 +143,11 @@ const BASIS_B1 = 6
 const BASIS_B1_IM = 12
 const BASIS_B2 = 18
 const BASIS_B2_IM = 24
+// n.B_m.n = KAPPA_m Y_2m(n) about the axis, Y_2m Condon and Shortley's: B0 reads (3 cos^2 - 1) / 2, B1 2 sin cos
+// e^{i phi} and B2 sin^2 e^{2 i phi}; a term that turns as -m holds conj B_m, which reads KAPPA_m (-1)^m Y_2,-m
+const KAPPA_0 = Math.sqrt(4 * Math.PI / 5)
+const KAPPA_1 = -Math.sqrt(32 * Math.PI / 15)
+const KAPPA_2 = Math.sqrt(32 * Math.PI / 15)
 
 // Lays the frame of the unit axis k into `axes` and `basis`
 function aboutAxis (kx: number, ky: number, kz: number) {
@@ -213,14 +246,23 @@ export function strikeRing (
       readSpinNodes(RING_STRAIN_RATIOS, 2 * KERR_TONE_NODES * term, spin, ratio)
       ring.ratio[2 * term] = ratio[0]
       ring.ratio[2 * term + 1] = ratio[1]
+      readSpinNodes(RING_SHAPE_SHARES, 2 * KERR_TONE_NODES * term, spin, ratio)
+      ring.share[2 * term] = ratio[0]
+      ring.share[2 * term + 1] = ratio[1]
     }
     ring.ratioSpin = spin
   }
   // A hole that does not ring at all (Wobble Length 0) keeps its shape
   ring.shape.fill(0)
   ring.wave.fill(0)
-  if (!(pitch > 0) || !(fade < Infinity)) return
+  ring.level.fill(0)
+  ring.rings = pitch > 0 && fade < Infinity
+  if (!ring.rings) return
   aboutAxis(kx, ky, kz)
+  for (let part = 0; part < 6; part++) ring.frame[part] = axes[part]
+  ring.frame[6] = kx
+  ring.frame[7] = ky
+  ring.frame[8] = kz
   // P in the frame of the spin
   const f1 = fx * axes[0] + fy * axes[1] + fz * axes[2]
   const f2 = fx * axes[3] + fy * axes[4] + fz * axes[5]
@@ -255,6 +297,8 @@ export function strikeRing (
     if (m === 0) {
       // B0 is real and its own conjugate: one term, i c P0 B0
       setShape(ring, 2, -cIm * p0, cRe * p0, 0, BASIS_B0, BASIS_B0)
+      ring.level[4] = -KAPPA_0 * cIm * p0
+      ring.level[5] = KAPPA_0 * cRe * p0
       continue
     }
     const pRe = m === 1 ? p1Re : p2Re
@@ -268,6 +312,13 @@ export function strikeRing (
     const imaginary = m === 1 ? BASIS_B1_IM : BASIS_B2_IM
     setShape(ring, up, aRe, aIm, 1, real, imaginary)
     setShape(ring, down, -aRe, aIm, -1, real, imaginary)
+    // The same in the harmonics: a KAPPA_m Y_2m, and -conj(a) KAPPA_m (-1)^m Y_2,-m
+    const kappa = m === 1 ? KAPPA_1 : KAPPA_2
+    const turn = m === 1 ? -kappa : kappa
+    ring.level[2 * up] = kappa * aRe
+    ring.level[2 * up + 1] = kappa * aIm
+    ring.level[2 * down] = -turn * aRe
+    ring.level[2 * down + 1] = turn * aIm
   }
   // The wave: each term's shape times its Q
   for (let term = 0; term < RING_TONES; term++) {
@@ -297,6 +348,112 @@ export function ringShape (ring: Ring, t: number, out: Float64Array) {
     const at = term * 12
     for (let part = 0; part < 6; part++) out[part] += ring.shape[at + part] * cos + ring.shape[at + 6 + part] * sin
   }
+  return out
+}
+
+// The struck hole's shape at a moment about its spin: for m = 0, 1 and 2 the complex W_lm of its l = 2 and 4
+// parts, Re sum W_lm Y_lm, each pair of terms m and -m in one (W_m = w_m + (-1)^m conj w_-m), real then imaginary
+const turning = new Float64Array(12)
+// Y_lm = (its norm) g(x) (u + i v)^m about the frame (e1, e2, k), x = n.k, u = n.e1, v = n.e2, Condon and
+// Shortley's: the norms of l = 2, then l = 4, m = 0 to 2
+const Y2_0 = Math.sqrt(5 / Math.PI) / 4
+const Y2_1 = -Math.sqrt(15 / (2 * Math.PI)) / 2
+const Y2_2 = Math.sqrt(15 / (2 * Math.PI)) / 4
+const Y4_0 = 3 / (16 * Math.sqrt(Math.PI))
+const Y4_1 = -3 * Math.sqrt(5 / Math.PI) / 8
+const Y4_2 = 3 * Math.sqrt(5 / (2 * Math.PI)) / 8
+// A shape of l = 2 and 4 holds the harmonics 0, 2 and 4 of the angle round a plane through the hole, and no
+// other: five angles over half a turn, psi_k = k pi / 5, take them apart exactly, by the cosines and sines of
+// 2 psi_k and 4 psi_k
+const OVAL_ANGLES = 5
+const ANGLE_COS = Float64Array.from({ length: OVAL_ANGLES }, (_, k) => Math.cos(Math.PI * k / OVAL_ANGLES))
+const ANGLE_SIN = Float64Array.from({ length: OVAL_ANGLES }, (_, k) => Math.sin(Math.PI * k / OVAL_ANGLES))
+const TWICE_COS = Float64Array.from({ length: OVAL_ANGLES }, (_, k) => Math.cos(2 * Math.PI * k / OVAL_ANGLES))
+const TWICE_SIN = Float64Array.from({ length: OVAL_ANGLES }, (_, k) => Math.sin(2 * Math.PI * k / OVAL_ANGLES))
+const FOUR_COS = Float64Array.from({ length: OVAL_ANGLES }, (_, k) => Math.cos(4 * Math.PI * k / OVAL_ANGLES))
+const FOUR_SIN = Float64Array.from({ length: OVAL_ANGLES }, (_, k) => Math.sin(4 * Math.PI * k / OVAL_ANGLES))
+
+/**
+ * The struck hole's shape `t` seconds after the strike around the plane with the unit directions `a` and `b`,
+ * its l = 2 and l = 4 parts, as the share of its radius at the angle psi from a toward b: h0 + sum_k Re(h_k e^{i
+ * k psi}), the eleven numbers times `scale` added into `out` from `offset` (the picture's oval, beside the
+ * merger's): h_0, h_2 and h_4, the odd ones nought. Its l = 2 part is ringShape's read along the plane; nothing
+ * before the strike. Some 1 us of the main thread, as the l = 2 forms it took the place of, the plane still or
+ * moving, where folding by Wigner's rotation (merger_ring.ts) takes 40 each time the plane moves.
+ */
+export function ringOval (
+  ring: Ring, t: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number,
+  scale: number, out: Float64Array | Float32Array, offset: number
+) {
+  if (!ring.rings || !(t > 0) || scale === 0) return out
+  turning.fill(0)
+  for (let term = 0; term < RING_TONES; term++) {
+    const fade = Math.exp(-ring.fade[term] * t)
+    const cos = fade * Math.cos(ring.pitch[term] * t)
+    const sin = fade * Math.sin(ring.pitch[term] * t)
+    // w = level e^{-i w t} in Y_2m, and w times the share in Y_4m
+    const lRe = ring.level[2 * term]
+    const lIm = ring.level[2 * term + 1]
+    const zRe = lRe * cos + lIm * sin
+    const zIm = lIm * cos - lRe * sin
+    const sRe = ring.share[2 * term]
+    const sIm = ring.share[2 * term + 1]
+    const fRe = zRe * sRe - zIm * sIm
+    const fIm = zRe * sIm + zIm * sRe
+    const mode = RING_M[term]
+    const m = Math.abs(mode)
+    // A term of -m joins its m as (-1)^m conj
+    const sign = mode >= 0 ? 1 : (m % 2 === 0 ? 1 : -1)
+    const flip = mode >= 0 ? 1 : -sign
+    turning[4 * m] += sign * zRe
+    turning[4 * m + 1] += flip * zIm
+    turning[4 * m + 2] += sign * fRe
+    turning[4 * m + 3] += flip * fIm
+  }
+  // The plane's directions in the spin's frame
+  const f = ring.frame
+  const a1 = ax * f[0] + ay * f[1] + az * f[2]
+  const a2 = ax * f[3] + ay * f[4] + az * f[5]
+  const a3 = ax * f[6] + ay * f[7] + az * f[8]
+  const b1 = bx * f[0] + by * f[1] + bz * f[2]
+  const b2 = bx * f[3] + by * f[4] + bz * f[5]
+  const b3 = bx * f[6] + by * f[7] + bz * f[8]
+  let h0 = 0
+  let h2Re = 0
+  let h2Im = 0
+  let h4Re = 0
+  let h4Im = 0
+  for (let k = 0; k < OVAL_ANGLES; k++) {
+    const u = a1 * ANGLE_COS[k] + b1 * ANGLE_SIN[k]
+    const v = a2 * ANGLE_COS[k] + b2 * ANGLE_SIN[k]
+    const x = a3 * ANGLE_COS[k] + b3 * ANGLE_SIN[k]
+    const xx = x * x
+    // (u + i v)^2
+    const pRe = u * u - v * v
+    const pIm = 2 * u * v
+    // Re sum (W2_m g2_m + W4_m g4_m) (u + i v)^m
+    const g0 = Y2_0 * (3 * xx - 1)
+    const k0 = Y4_0 * ((35 * xx - 30) * xx + 3)
+    const g1 = Y2_1 * x
+    const k1 = Y4_1 * (7 * xx - 3) * x
+    const g2 = Y2_2
+    const k2 = Y4_2 * (7 * xx - 1)
+    const c1Re = turning[4] * g1 + turning[6] * k1
+    const c1Im = turning[5] * g1 + turning[7] * k1
+    const c2Re = turning[8] * g2 + turning[10] * k2
+    const c2Im = turning[9] * g2 + turning[11] * k2
+    const value = turning[0] * g0 + turning[2] * k0 + c1Re * u - c1Im * v + c2Re * pRe - c2Im * pIm
+    h0 += value
+    h2Re += value * TWICE_COS[k]
+    h2Im -= value * TWICE_SIN[k]
+    h4Re += value * FOUR_COS[k]
+    h4Im -= value * FOUR_SIN[k]
+  }
+  out[offset] += scale * h0 / OVAL_ANGLES
+  out[offset + 3] += scale * 2 * h2Re / OVAL_ANGLES
+  out[offset + 4] += scale * 2 * h2Im / OVAL_ANGLES
+  out[offset + 7] += scale * 2 * h4Re / OVAL_ANGLES
+  out[offset + 8] += scale * 2 * h4Im / OVAL_ANGLES
   return out
 }
 

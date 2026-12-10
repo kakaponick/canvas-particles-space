@@ -357,6 +357,10 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   coefficients laid once (`smallDAt`): 0.38 of the frame without them with the camera still and 0.74 swaying, and
   the sky's rows of the merger's table taken away, 0.72 of that swaying (F6). Building the merged hole takes 2.8 ms
   once a merger (`fitMerger`, `buildMergerRing`).
+- **A struck hole's oval** with its l = 4 part (`ringOval`, F17): its l = 2 and 4 harmonics about the spin in
+  closed form at five angles of the picture's plane, some 1 µs a frame whether the camera moves or not, as the
+  l = 2 forms it took the place of (0.5 to 1.2 µs). The merger's fold by Wigner's rotation, tried first, took 37
+  to 58 µs each frame the plane moved: a fold is timed with its plane moving.
 - **A magnetar's loops laid from its magnetosphere** again whenever what a shell is made from changes, so a film
   that moves Field Twist lays every shell each frame: four shells 130 to 140 µs a frame (`node
   scripts/magnetosphere/lay_bench.mjs [<checkout>]`), where forty halvings of the flat dipole took 1 700. The

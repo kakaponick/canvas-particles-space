@@ -7,7 +7,7 @@ import { zerilliRatio } from '../ringdown/strain.mjs'
 
 export default function ringing ({ law }, m) {
   const { kerrTone, RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
-  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringShape, ringTone, shapeForm, strikeRing } = m.ring_modes
+  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringOval, ringShape, ringTone, shapeForm, strikeRing } = m.ring_modes
 
   // The fundamental l = 2 modes of a hole of spin a, M omega, as Berti, Cardoso and Starinets (2009) publish
   // them: n1l2m<m>.dat and n1l2mm<-m>.dat of their tables of l = 2 (centra.tecnico.ulisboa.pt/grit,
@@ -289,18 +289,142 @@ export default function ringing ({ law }, m) {
     t.near('across the two', still.xy, 0, 1e-9)
     t.within('along its down', still.yy, -bell, 1e-6)
     t.below('a struck hole draws no harmonic but the oval\'s', still.rest, 1e-12)
-    // A hole spinning at 0.9 about an axis in the picture's plane rings off the bell
-    const spun = oval(frameOf(m, { ...quiet, blackHoleSpin: 0.9, spinTilt: 90, spinAxis: 0 }).composite)
+    // A hole spinning at 0.9 about an axis in the picture's plane rings off the bell, and its shape holds l = 4
+    // (the next law): its harmonics against its own tones' shape on the picture
+    const seen = frameOf(m, { ...quiet, blackHoleSpin: 0.9, spinTilt: 90, spinAxis: 0 }).composite
+    const spun = oval(seen)
     t.above('with Spin 0.9 its oval parts from the bell\'s by, as a share of the bell', Math.abs(spun.xx - bell) / Math.abs(bell), 0.05)
-    // Its own shape, split about its axis, the picture's up (Spin Tilt 90, Spin Axis 0), read along the picture's
-    // right and down
+    // Its own shape, split about its axis, the picture's up (Spin Tilt 90, Spin Axis 0), read round the picture
     const ring = struck(0.9, [0, -1, 0], { first: [1, 0, 0], second: [0, 1, 0] }, 2 * Math.PI * timing.frequency, 1 / timing.decay)
-    const shape = ringShape(ring, at, new Float64Array(6))
-    const form = [0, 0, 0]
-    shapeForm(shape, 1, 0, 0, 0, 1, 0, form, 0)
-    t.within('with Spin 0.9 along the picture\'s right: the oval along its right, as its tones give it', spun.xx, 0.05 * form[0], 1e-6)
-    t.near('across the two', spun.xy, 0.05 * form[1], 1e-8)
-    t.within('along its down', spun.yy, 0.05 * form[2], 1e-6)
-    t.below('with spin, no harmonic but the oval\'s', spun.rest, 1e-12)
+    const want = pictureShape(ring, at, SOLVED_SHARES_AT(0.9), [1, 0, 0], [0, 1, 0]).map(part => 0.05 * part)
+    const most = Math.max(...want.map(Math.abs))
+    t.below('with Spin 0.9: its harmonics against its tones\' shape round the picture, the most apart, a share of the largest', Math.max(...want.map((part, at) => Math.abs(seen.holeOval[at] - part))) / most, 1e-6)
+  })
+
+  // Each tone's share of the radius in Y_4m against its share in Y_2m, as scripts/ringdown/strain.mjs solves
+  // them from the curvature the tone moves on the horizon (the same solve as Q), nine digits. Its share in Y_3m
+  // is nought: the strike's wave is electric, and the shape the same in the hole's two halves
+  const SOLVED_SHARES = [
+    [2, [[0.6, -0.030484111, -0.006820699], [0.9, -0.103066967, -0.019494977], [0.998, -0.206600261, -0.044489938]]],
+    [1, [[0.6, -0.041667174, -0.011653127], [0.9, -0.129233070, -0.033100845], [0.998, -0.244869959, -0.058302175]]],
+    [0, [[0.6, -0.046175310, -0.015245029], [0.9, -0.144163601, -0.042684423], [0.998, -0.273482258, -0.066818972]]],
+    [-1, [[0.6, -0.044479651, -0.017205669], [0.9, -0.152685637, -0.052625093], [0.998, -0.319953040, -0.075098282]]],
+    [-2, [[0.6, -0.034458934, -0.016000563], [0.9, -0.143357037, -0.064865029], [0.998, -0.391891890, -0.099326760]]]
+  ]
+  // The five terms' shares at a spin, in the terms' order (m = 2 down to -2)
+  function SOLVED_SHARES_AT (spin) {
+    return SOLVED_SHARES.map(([, rows]) => rows.find(row => row[0] === spin).slice(1))
+  }
+  // Y_lm(n) about the frame (e1, e2, k), Condon and Shortley's, complex, from Legendre's functions by their
+  // recurrence: of the law's own, not the engine's closed forms
+  function harmonic (l, mode, n, [e1, e2, k]) {
+    const m = Math.abs(mode)
+    const x = dot(n, k)
+    const phi = Math.atan2(dot(n, e2), dot(n, e1))
+    const s = Math.sqrt(Math.max(1 - x * x, 0))
+    let pmm = 1
+    for (let i = 1; i <= m; i++) pmm *= -(2 * i - 1) * s
+    let p = pmm
+    if (l > m) {
+      let before = pmm
+      p = x * (2 * m + 1) * pmm
+      for (let ll = m + 2; ll <= l; ll++) {
+        const next = (x * (2 * ll - 1) * p - (ll + m - 1) * before) / (ll - m)
+        before = p
+        p = next
+      }
+    }
+    let factorial = 1
+    for (let i = l - m + 1; i <= l + m; i++) factorial *= i
+    const size = Math.sqrt((2 * l + 1) / (4 * Math.PI) / factorial) * p
+    const y = [size * Math.cos(m * phi), size * Math.sin(m * phi)]
+    // Y_l,-m = (-1)^m conj Y_lm
+    return mode >= 0 ? y : [(m % 2 ? -1 : 1) * y[0], -(m % 2 ? -1 : 1) * y[1]]
+  }
+  const times = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]
+  const over = (a, b) => {
+    const size = b[0] * b[0] + b[1] * b[1]
+    return [(a[0] * b[0] + a[1] * b[1]) / size, (a[1] * b[0] - a[0] * b[1]) / size]
+  }
+  // n.E.n of a term's complex tensor (its real six parts, then its imaginary)
+  const along = (shape, at, n) => [0, 6].map(part => {
+    const e = shape.slice(at + part, at + part + 6)
+    return n[0] * (e[0] * n[0] + e[1] * n[1] + e[2] * n[2]) + n[1] * (e[1] * n[0] + e[3] * n[1] + e[4] * n[2]) + n[2] * (e[2] * n[0] + e[4] * n[1] + e[5] * n[2])
+  })
+  /**
+   * The struck hole's shape `time` s after the strike round the plane (a, b), as the composite pass reads it
+   * (the mean, then h_1 to h_5, re and im), worked out afresh: each term's l = 2 shape is its tensor, and its
+   * l = 4 part its Y_2m part times `shares`, carried to Y_4m about the ring's axis, summed at 16 angles and
+   * taken apart by their discrete Fourier transform
+   */
+  function pictureShape (ring, time, shares, a, b) {
+    const k = ring.frame.slice(6, 9)
+    const helper = Math.abs(k[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]
+    const across = cross(helper, k)
+    const e1 = across.map(part => part / Math.hypot(...across))
+    const frame = [e1, cross(k, e1), k]
+    const probe = [0.3, 0.5, 0.8].map(part => part / Math.hypot(0.3, 0.5, 0.8))
+    const ANGLES = 16
+    const values = Array.from({ length: ANGLES }, (_, step) => {
+      const psi = 2 * Math.PI * step / ANGLES
+      const n = a.map((part, axis) => part * Math.cos(psi) + b[axis] * Math.sin(psi))
+      let sum = 0
+      for (let term = 0; term < RING_TONES; term++) {
+        const mode = 2 - term
+        const turn = [Math.exp(-ring.fade[term] * time) * Math.cos(ring.pitch[term] * time), -Math.exp(-ring.fade[term] * time) * Math.sin(ring.pitch[term] * time)]
+        const level = over(along(ring.shape, term * 12, probe), harmonic(2, mode, probe, frame))
+        const four = times(times(level, shares[term]), harmonic(4, mode, n, frame))
+        const two = along(ring.shape, term * 12, n)
+        sum += times(turn, [two[0] + four[0], two[1] + four[1]])[0]
+      }
+      return sum
+    })
+    const out = [values.reduce((total, v) => total + v, 0) / ANGLES]
+    for (let order = 1; order <= 5; order++) {
+      let re = 0
+      let im = 0
+      values.forEach((v, step) => {
+        re += 2 * v * Math.cos(order * 2 * Math.PI * step / ANGLES) / ANGLES
+        im -= 2 * v * Math.sin(order * 2 * Math.PI * step / ANGLES) / ANGLES
+      })
+      out.push(re, im)
+    }
+    return out
+  }
+
+  law('A struck hole\'s horizon keeps its own shape beyond l = 2: the oval on the picture holds each tone\'s share of l = 4 as Teukolsky\'s equation gives it, and none of l = 3', t => {
+    const terms = [2, 1, 0, -1, -2]
+    const timing = getRingdownTiming(0.28, 5.1, 0.08 * 1080, 1.2 * 1080, { frequency: 0, decay: 0 })
+    const at = 0.4
+    for (const spin of [0.6, 0.9, 0.998]) {
+      const shares = SOLVED_SHARES_AT(spin)
+      // The table, between its nodes, against the solver
+      const ring = struck(spin, [0, -1, 0], { first: [1, 0, 0], second: [0, 0, -1] }, 2 * Math.PI * timing.frequency, 1 / timing.decay)
+      for (let term = 0; term < RING_TONES; term++) {
+        const off = Math.hypot(ring.share[2 * term] - shares[term][0], ring.share[2 * term + 1] - shares[term][1]) / Math.hypot(...shares[term])
+        t.below(`spin ${spin}, m = ${terms[term]}: the share of l = 4 against the solver's ${shares[term][0]} ${shares[term][1]} i, apart`, off, 1e-6)
+      }
+      // Struck in its equator (Lone Ring Tilt 90: the strike's plane across the spin, the picture's up), seen
+      // with the spin in the picture's plane, where l = 4 lays h_4 and l = 3 would lay h_1 and h_3
+      const seen = frameOf(m, { fieldEnabled: false, threeD: false, ringing: at, ringdownAmplitude: 0.05, blackHoleSpin: spin, spinTilt: 90, spinAxis: 0, loneTilt: 90, loneNode: 0 }).composite
+      const turn = seen.turn
+      const want = pictureShape(ring, at, shares, [turn[0], turn[1], turn[2]], [turn[3], turn[4], turn[5]]).map(part => 0.05 * part)
+      const most = Math.max(...want.map(Math.abs))
+      const apart = (parts) => Math.max(...parts.map(part => Math.abs(seen.holeOval[part] - want[part]))) / most
+      t.below(`spin ${spin}, struck in its equator: h_4 against the tones' shape with the solver's shares, a share of the largest harmonic`, apart([7, 8]), 1e-6)
+      t.below('h_0 and h_2, which l = 4 adds to', apart([0, 3, 4]), 1e-6)
+      t.below('h_1, h_3 and h_5, which a share of l = 3 or 5 would lay', Math.max(...[1, 2, 5, 6, 9, 10].map(part => Math.abs(seen.holeOval[part]))) / most, 1e-6)
+      t.above('h_4, a share of the largest harmonic, that the l = 2 shape alone leaves nought', Math.hypot(seen.holeOval[7], seen.holeOval[8]) / most, spin === 0.6 ? 1e-3 : 1e-2)
+    }
+    // Struck in a plane at a slant to a leaning spin, every m rings, read round a plane of its own
+    const shares = SOLVED_SHARES_AT(0.9)
+    const ring = struck(0.9, AXES[1], STRIKES[2])
+    const view = plane(1.1, 0.4, 0.7)
+    for (const time of [0.05, 0.6]) {
+      const want = pictureShape(ring, time, shares, view.first, view.second)
+      const got = ringOval(ring, time, ...view.first, ...view.second, 1, new Float64Array(11), 0)
+      const most = Math.max(...want.map(Math.abs))
+      t.below(`spin 0.9, a slanting strike at ${time} s: the eleven harmonics against the tones' shape, the most apart, a share of the largest`, Math.max(...want.map((part, at) => Math.abs(got[at] - part))) / most, 1e-6)
+    }
   })
 }
