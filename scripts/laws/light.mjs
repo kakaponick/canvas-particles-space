@@ -102,7 +102,8 @@ export default function light ({ law }, m) {
           held = held * (1 - share) - floor + fresh
           fresh = 0
           if (share > 0) shares.push(share)
-        } else if (name === 'drawArraysInstanced' && program === programOf.get('u_energy') && (sent.get('u_side')?.[0] ?? 0) === 0) {
+        } else if (name === 'drawArraysInstanced' && program === programOf.get('u_energy') && (sent.get('u_side')?.[0] ?? 0) === 0 && (sent.get('u_second')?.[0] ?? 0) === 0) {
+          // The particles' strokes; the stamp of their second images (u_second 1, Ray Image) is other light
           fresh += sent.get('u_energy')[0]
         } else if (name === 'drawArrays' && program === programOf.get('u_trailScale')) {
           seen.push(Math.max(held, 0) * sent.get('u_trailScale')[0])

@@ -75,7 +75,9 @@ lists the knobs), seen straight on:
 - `settings` (or a preset: Default with a law's knobs over it) hold the law's knobs and its gate; the rest
   stays at the page's defaults: 3D, the camera round and above the hole (`cameraYaw` and `cameraPitch` 0
   see it straight on), every other effect off, the field on with its gravity at nature's values. A particle
-  look keeps the particles moving (a flight, or gravity), since what stands still draws nothing.
+  look keeps the particles moving (a flight, or gravity), since what stands still draws nothing. The hole's
+  equator, where matter in orbit lies, faces that camera: a disc seen θ above its plane, its far side
+  arched over the shadow, is `cameraPitch` -(90 - θ) (+(90 - θ) shows its other face, the far side under).
 - Draw one still at second 1: `space_preview` with `"at": [1], "still": true`, or `space.mjs still
   tracer.json out/tracer.jpg 1`. 720p judges the shape and the orbits, which the field's gravity draws alike
   at any frame size; a dim look (a slow fall, the far field) is judged for brightness in a still at the

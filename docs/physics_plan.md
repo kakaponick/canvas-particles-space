@@ -65,7 +65,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E20 | (4,3) and the attachment's place where the model's dynamics change the stop that ends them | | `merger_fits.ts`, `scripts/ringdown/v5_attach.py`, `v5_table.mjs` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
-| F3 | Matter behind a hole: its second image | | `behind_glsl.ts`, `ray_image.ts` |
+| F3 | Matter behind a hole at any distance: Image Reach as far as the field | | `behind_glsl.ts`, `step_stroke.ts`, `line_shaders.ts` |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | B6 | `disc_glsl.ts`, `disc_trace.ts` |

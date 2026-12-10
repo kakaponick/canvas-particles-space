@@ -28,6 +28,9 @@ Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2); Spin 0.9, 44.9 to 47.8 
 132 (`e80a0e8`); Companion Size 1, 45 to 82. A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
+With both of Ray Image's images (F3, 10.12.2026, two runs each against master `fd7e4313`): the defaults at 24 000
+81.5 to 83.1 (master 73.0 to 91.0); 200 000 in flight 242.4 to 247.4 (159.9 to 161.4); a disc of 200 000 in orbit
+within Image Reach 251.1 to 270.1 (169.1 to 172.9).
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}'
@@ -36,7 +39,9 @@ node scripts/step_pair.mjs same <the text before> --set '{}' --set '{"numParticl
 
 A change that grows the record is timed against a control: the text before, with the new varying declared and
 written 0 at the end of `main`, since `step_pair.mjs same` links both texts with this checkout's record (its
-header gives the controls for numbers that join or leave `STEP_KEYS`).
+header gives the controls for numbers that join or leave `STEP_KEYS`). Its page's clock waits for each step, 14
+to 36 ms at 200 000 particles, and reads a step's tens of microseconds within its spread: on RTX the control is
+a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, and its code 1.5).
 
 **What sets it.**
 - **The record read and written, not the arithmetic.** The card's work is each particle's record (`FIELD_FLOATS`)
@@ -56,16 +61,25 @@ header gives the controls for numbers that join or leave `STEP_KEYS`).
   pass over the map (the means), and reads four cells for each particle in orbit, eight with Pressure: with all of
   200 000 in orbit the three took 2.2 times the step alone, 2.8 with Pressure (the integrated card, 06.12). With
   both at 0 the step makes one comparison a particle and no pass is drawn.
+- **Ray Image's code holds every particle's registers.** Both images, their light and the near camera's secant
+  (F3) cost every particle some 0.4 ns at 200 000 whether it is imaged or not: the flight, where few are, as much
+  as a disc all of which is (above). The same build with the images' loop compiled out read 146 to 173 against
+  master's 166 to 193, and master with the record's five new floats written 0, 1.01 to 1.08 of master; the
+  images' arithmetic itself, on the new record, 0.98 to 1.03 of master's text (`step_pair.mjs same`, a control
+  of master with the two varyings written 0). The images' code is one call of `imageShift` in one loop of a
+  count the compiler is not told, and a place beside one solved starts from its b: neither moved the step.
 
 **Open.** The gas on RTX at 24 000, the census and the means timed as passes of their own: the next change to the
-gas takes it first.
+gas takes it first. Ray Image in a pass of its own, which would hold its registers to the particles it images
+(F3's step 2 images the whole field, and measures it first).
 
 ## The step's cold compile
 
 The step is among the programs the first frame waits for; the past's program (below) is waited for by nothing.
 
 **Now.** `step_pair.mjs compile` on RTX (E13c, 10.12.2026): the step 8.2 to 11.0 s (median 9.8), the past's
-program 27.3 to 28.9 s (median 27.6). `lab.mjs shaders`, every program at once, on the integrated card: the step
+program 27.3 to 28.9 s (median 27.6). With both of Ray Image's images (F3, `--together`, three rounds): 11.9 to 12.2
+s against master's text on the new record, 10.7 to 11.5, 1.06 to 1.11 of it. `lab.mjs shaders`, every program at once, on the integrated card: the step
 11 to 32 s by its load. FXC counts 5 563 instruction slots in the step (09.12).
 
 ```
@@ -180,13 +194,15 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
 
 ## The strokes' stamp and the trails' fade
 
-**Now.** RTX, stepped by `--rate 60` and read back (`696304c`, 10.12.2026), the defaults in 3D: the stamp 864 µs, a
-whole step 0.30 ms. The integrated card the same way (`26d837e` and the change on it, 09.12.2026), at 24 000 and
+**Now.** RTX, stepped by `--rate 60` and read back (F3 against master `fd7e4313`, 10.12.2026, two runs each), the
+defaults in 3D at 24 000 particles: the stamp 34.6 to 35.0 µs (master 16.8 to 20.6), the fade 42.5 to 44.8 (37.8 to
+41.8), a whole step by the page's clock 195 to 217 µs (184 to 241); at 200 000, the stamp 343 to 367 (187 to 190),
+the fade 41.5 to 41.9 (41.3 to 42.6), a whole step 684 to 736 (543 to 546). The integrated card the same way (`26d837e` and the change on it, 09.12.2026), at 24 000 and
 100 000 particles: the stamp 918 to 979 and 4 644 to 4 697 µs, the fade 107 to 121 and 164 to 181, a whole step
 2 284 to 2 510 and 8 598 to 9 277.
 
 ```
-node scripts/bench.mjs passes <before> <after> <before> <after> --rate 60 --readback 8 --readback-passes composite,stamp,fade --set '{}' --set '{"numParticles":100000}'
+node scripts/bench.mjs passes <before> <after> <before> <after> --rate 60 --readback 8 --readback-passes composite,stamp,fade --set '{}' --set '{"numParticles":200000}'
 ```
 
 **What sets it.**
@@ -206,8 +222,13 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --rate 60 --read
 - Trails in R11F_G11F_B10F would be the cheapest and leave the law: 7 bits hold a slow trail's light within 15 to
   78% at a 240 Hz display. The trails stay half floats; a frame's light alone rounds within 1.3%.
 - Past these, the stamp's time is its quads' pixels: "Where a width's frame time ends it", below.
+- **The second images are a stamp of the whole field.** While Ray Image draws, a second instanced draw stamps every
+  particle's second image (`drawParticles`), most with no light, whose vertex shader drops the quad: it doubles the
+  stamp at 24 000 and 200 000 alike (above), the vertices' work, since the second images' pixels are few. A list of
+  the imaged alone would need a pass to make it (the step writes every record, and WebGL2 has no draw of a count
+  the card found).
 
-**Open.** The stamp, the fade and a whole step on RTX at 24 000 and 200 000 particles.
+**Open.** A stamp of the imaged particles alone.
 
 ## The ring's light
 
@@ -226,6 +247,8 @@ On 10.12.2026 (F15 on `dc41dc5f`), RTX, four runs each against master: a blast's
 spin 0.9, its echo on the Kerr ray, 1 530 to 1 690, where master's Schwarzschild ray there read 1 060 to 1 350;
 the default scene 391 to 401 (master 386 to 454) and a blast round a hole that does not spin 510 to 634 (master
 526 to 563), each within the card's noise.
+On 10.12.2026 (F3 on `fd7e4313`, a comment of its text alone), RTX: the default scene by its clock 339 to 453 against
+master's 343 to 470 over two runs, and read back with 60 Hz strokes 416 to 453 against 446 to 470, within the noise.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'

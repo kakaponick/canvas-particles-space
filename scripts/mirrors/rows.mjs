@@ -204,7 +204,7 @@ export function mirrorRows (m) {
   const { SHADOW_RADII } = m.units
   const { flightKick, hubbleDrag } = m.base_speed
   const dragged = new Float64Array(3)
-  const { RAY_IMAGE_SIDE, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
+  const { RAY_IMAGE_SIDE, RAY_IMAGE_CHANNELS, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
   const { blackBodyLight } = m.black_body
   const { LEAN_CELLS, surfaceHeat, surfaceLight } = m.star_surface
   const { createMagnetoField, decodeMagnetosphere, fillDipole, fillSurfaceLean, fillTwisted, loopLight } = m.magnetosphere
@@ -231,9 +231,9 @@ export function mirrorRows (m) {
     }
     return samples
   })
-  // Ray Image's table as the renderer sends it (sendRayImage): one number a point, as 32-bit floats
+  // Ray Image's table as the renderer sends it (sendRayImage): two numbers a point, as 32-bit floats
   let rayTableMade = null
-  const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable()))
+  const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }))
   // The table of a neutron star's field's lean at its surface (fillSurfaceLean), the star 3 r_s deep, at a
   // twist: the untwisted dipole's at 0, its magnetosphere's twisted field otherwise. As the scene holds it, in
   // doubles, and as the renderer sends it (sendNeutronLean): two 32-bit floats a texel, each read at its

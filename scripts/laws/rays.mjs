@@ -3,13 +3,15 @@
 // ray followed directly (direct.mjs). Lengths are in Schwarzschild radii.
 import { impactThrough, rayAt, ringThrough, shadowThrough, slopeFrom, sweepFrom } from './direct.mjs'
 import { frameOf } from './stand_in.mjs'
+import { cutFunction } from '../mirrors/cut.mjs'
+import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 
 const DEGREE = Math.PI / 180
 
 export default function rays ({ law }, m) {
   const { CRITICAL_IMPACT } = m.units
   const { traceSweep, ringRatio, shadowSeen, cameraAt } = m.lens_trace
-  const { rayImpact, weakDelta, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE } = m.ray_image
+  const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_CHANNELS } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
   const { createRandom, nextRandom } = m.random
 
@@ -23,28 +25,89 @@ export default function rays ({ law }, m) {
     }
   })
 
+  law('Ray Image finds a point\'s second image, the ray the other way round the hole, where the ray followed directly does, to 0.03% of its impact parameter', t => {
+    // The same sixteen points, and two in front of the hole, whose second image winds nearly a whole turn
+    for (const r of [1.05, 2, 6, 50]) {
+      for (const degrees of [2, 20, 90, 150, 178]) {
+        const psi = 2 * Math.PI - degrees * DEGREE
+        t.within(`b2 of a point ${r} r_s from the hole, ${degrees} degrees round it`, rayImpact(1 / r, psi), impactThrough(1 / r, psi), 3e-4)
+      }
+    }
+    // Infinitely far, the ray from infinity to infinity bent by pi - psi: its sweep followed directly from a
+    // camera 10^7 r_s off, which leaves it at the angle b / 10^7
+    const far = 1e-7
+    for (const degrees of [5, 60, 120, 175]) {
+      const psi = degrees * DEGREE
+      const weak = (1 - Math.cos(psi)) ** 2 / (2 * Math.sin(psi))
+      const b = secondRatio(0, psi) * Math.hypot(weak, CRITICAL_IMPACT)
+      t.near(`radians the ray of b2 for a point infinitely far, ${degrees} degrees round, sweeps`, sweepFrom(far, Math.asin(b * far)), 2 * Math.PI - psi, 1e-4)
+    }
+  })
+
+  // A half float keeps eleven bits of a number
+  const half = value => {
+    if (value === 0) return 0
+    const step = 2 ** (Math.floor(Math.log2(Math.abs(value))) - 10)
+    return Math.round(value / step) * step
+  }
+  // The table as the card reads it (rayMultiples in behind_glsl.ts): sqrt(r_s / r) down the
+  // rows and the angle along them, read between the four texels round the place, the image's number of each
+  const tableRead = (table, side, channel) => (u, psi) => {
+    const texel = (row, column) => half(table[(row * side + column) * RAY_IMAGE_CHANNELS + channel])
+    const y = Math.sqrt(u) * (side - 1)
+    const x = psi / Math.PI * (side - 1)
+    const row = Math.min(Math.floor(y), side - 2)
+    const column = Math.min(Math.floor(x), side - 2)
+    const fy = y - row
+    const fx = x - column
+    return (texel(row, column) * (1 - fx) + texel(row, column + 1) * fx) * (1 - fy) +
+      (texel(row + 1, column) * (1 - fx) + texel(row + 1, column + 1) * fx) * fy
+  }
+
+  law('Ray Image\'s table, read as the card reads it, gives the second image\'s impact parameter to 0.05% within 60 r_s and 0.25% out to 10 000 r_s, over 20 000 points', t => {
+    const read = tableRead(rayImageTable(), RAY_IMAGE_SIDE, 1)
+    const random = createRandom(20001)
+    // Within 60 r_s, past Image Reach's farthest (20 radii, 52 r_s), and beyond, where straight behind the
+    // hole the Einstein ring's second image turns within a column of the table (1.4 degrees at 6 000 r_s)
+    const worst = [0, 0]
+    const worstAt = ['', '']
+    for (let i = 0; i < 20000; i++) {
+      // As the primary image's, from 1.0001 to 10 000 r_s, and every angle but the two ends
+      const root = 0.01 + 0.98995 * nextRandom(random)
+      const u = root * root
+      const psi = Math.PI * (0.001 + 0.998 * nextRandom(random))
+      const exact = rayImpact(u, 2 * Math.PI - psi)
+      const off = Math.abs(read(u, psi) * Math.hypot(weakDelta(u, psi), CRITICAL_IMPACT) - exact) / exact
+      const band = u > 1 / 60 ? 0 : 1
+      if (off > worst[band]) {
+        worst[band] = off
+        worstAt[band] = `${(1 / u).toFixed(3)} r_s, ${(psi / DEGREE).toFixed(1)} degrees`
+      }
+    }
+    t.below(`the farthest the table's b2 is from the sum's within 60 r_s, as a share of it (at ${worstAt[0]})`, worst[0], 5e-4)
+    t.below(`and beyond (at ${worstAt[1]})`, worst[1], 2.5e-3)
+    // A ray just inside the shadow's edge winds down onto the photon sphere, and passes points just outside it
+    // on the way: from 1.61 r_s out the second image is outside the shadow's edge, inside the sphere within it
+    const table = rayImageTable()
+    let outside = Infinity
+    let inside = 0
+    for (let row = 1; row < RAY_IMAGE_SIDE; row++) {
+      const u = (row / (RAY_IMAGE_SIDE - 1)) ** 2
+      for (let column = 0; column < RAY_IMAGE_SIDE; column++) {
+        const psi = Math.PI * column / (RAY_IMAGE_SIDE - 1)
+        const b = table[(row * RAY_IMAGE_SIDE + column) * RAY_IMAGE_CHANNELS + 1] * Math.hypot(column > 0 ? weakDelta(u, psi) : 0, CRITICAL_IMPACT)
+        if (u < 1 / 1.61) outside = Math.min(outside, b / CRITICAL_IMPACT)
+        else if (u > 2 / 3) inside = Math.max(inside, b / CRITICAL_IMPACT)
+      }
+    }
+    t.above('the nearest a second image of a point from 1.61 r_s out stands, in shadow radii', outside, 1)
+    t.below('the farthest one of a point inside it stands', inside, 1)
+  })
+
   law('Ray Image\'s table, read as the card reads it, gives the impact parameter to 0.05% over 20 000 points', t => {
     const table = rayImageTable()
     const side = RAY_IMAGE_SIDE
-    // A half float keeps eleven bits of a number
-    const half = value => {
-      if (value === 0) return 0
-      const step = 2 ** (Math.floor(Math.log2(Math.abs(value))) - 10)
-      return Math.round(value / step) * step
-    }
-    const texel = (row, column) => half(table[row * side + column])
-    // rayMultiple in behind_glsl.ts: sqrt(r_s / r) down the rows and the angle along them, read between the
-    // four texels round the place
-    const read = (u, psi) => {
-      const y = Math.sqrt(u) * (side - 1)
-      const x = psi / Math.PI * (side - 1)
-      const row = Math.min(Math.floor(y), side - 2)
-      const column = Math.min(Math.floor(x), side - 2)
-      const fy = y - row
-      const fx = x - column
-      return (texel(row, column) * (1 - fx) + texel(row, column + 1) * fx) * (1 - fy) +
-        (texel(row + 1, column) * (1 - fx) + texel(row + 1, column + 1) * fx) * fy
-    }
+    const read = tableRead(table, side, 0)
     const random = createRandom(20000)
     let worst = 0
     let worstAt = ''
@@ -63,10 +126,97 @@ export default function rays ({ law }, m) {
     t.below(`the farthest the table's b is from the sum's, as a share of it (at ${worstAt})`, worst, 5e-4)
     // The table's two ends: the weak field itself infinitely far away, and the most at the horizon straight
     // behind the hole, its last entry
-    const most = Math.max(...table)
-    t.is('the lens\'s share of the weak field\'s infinitely far away', table[side - 1], 1)
+    const primary = table.filter((_, at) => at % RAY_IMAGE_CHANNELS === 0)
+    const most = Math.max(...primary)
+    t.is('the lens\'s share of the weak field\'s infinitely far away', primary[side - 1], 1)
     t.near('the most the lens adds, as a multiple of the weak field\'s', most, 1.58, 0.005)
-    t.is('the entry that holds it, of the table\'s 4096', table.indexOf(most), side * side - 1)
+    t.is('the entry that holds it, of the table\'s 4096', primary.indexOf(most), side * side - 1)
+  })
+
+  // The step's Ray Image (BEHIND_GLSL, behind_glsl.ts) as the card runs it, for a hole straight ahead of a
+  // camera D r_s off, a focal length of 1000 px, and a point r from the hole psi round it from the camera's
+  // way, against the rays followed directly from that camera: the image's angle there, tan of it over the
+  // focal length, as the lens draws the shadow (a static camera's angle, slopeFrom)
+  const FOCAL = 1000
+  const imageText = cutFunction(m.webgl_shaders.BEHIND_GLSL, 'imageGain', ['imageShift', 'IMAGE_NUDGE']).text
+  const imageTable = { u_rayImage: glslTable(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }) }
+  const imageRuns = { exact: readGlsl(imageText, { uniforms: imageTable }), card: readGlsl(imageText, { ...CARD, uniforms: imageTable }) }
+  // The camera's angle to the ray that sweeps `sweep` round the hole to 1 / r: a ray nearer the hole stands
+  // nearer it at every angle, so it is found by halving
+  const seenThrough = (D, r, sweep) => {
+    let inside = 1e-6
+    let outside = 0.5 * Math.PI
+    for (let i = 0; i < 50; i++) {
+      const theta = 0.5 * (inside + outside)
+      if (rayAt(1 / D, slopeFrom(1 / D, theta), sweep) > 1 / r) inside = theta
+      else outside = theta
+    }
+    return 0.5 * (inside + outside)
+  }
+  // The shader's images of the point (x, z) of the camera's plane through the hole, in px from the hole's
+  // centre along the line through the point: the primary's, the second's (on the far side, below 0), and
+  // each one's light as a multiple of the point's (imageGain, a particle no wider than a point)
+  const shaderImages = (how, D, x, z) => {
+    const inputs = { ax: FOCAL * x / z, away: z, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL }
+    // The place beyond is solved from the point's own b, as the stroke solves it (imageImpact's seed)
+    const call = (at, other, seed) => `imageShift(vec2(${at}, 0.0), away, vec4(0.0, 0.0, hz, hw), vec3(0.0, 0.0, ez), vec2(0.0), ${other}, ${seed})`
+    const run = `float nudge = IMAGE_NUDGE * hz; float seedA = 0.0; float seedB = 0.0; vec2 a = ${call('ax', 'false', 'seedA')}; vec2 b = ${call('ax', 'true', 'seedB')}; vec2 aBeyond = ${call('ax + nudge', 'false', 'seedA')}; vec2 bBeyond = ${call('ax + nudge', 'true', 'seedB')};`
+    const gain = (moved, beyond) => `imageGain(vec2(ax, 0.0), ${moved}, ${beyond}, nudge, 0.0)`
+    const [one, two, gainOne, gainTwo] = imageRuns[how](inputs, run, ['a.x', 'b.x', gain('a', 'aBeyond'), gain('b', 'bBeyond')])
+    return [inputs.ax + one, inputs.ax + two, gainOne, gainTwo]
+  }
+  // The same by the rays followed directly. The second image stands where the camera sees its ray; the
+  // primary where the straight line is drawn, moved by the turn of its ray from that line's (both seen by a
+  // static camera), so what stands in front of the hole stays where the scene draws it. The light is the
+  // image's area over the point's: the stretch across, its place over the point's, times the stretch along,
+  // the image of the point a twentieth of the shadow farther out on the picture, as the shader takes it
+  const directImages = (D, x, z) => {
+    const camera = 1 / D
+    const static_ = Math.sqrt(1 - camera)
+    const place = (px, pz) => {
+      const r = Math.hypot(px, D - pz)
+      const psi = Math.atan2(px, D - pz)
+      const straight = FOCAL * px / pz
+      const unbent = Math.asin(Math.min(D * Math.sin(Math.atan2(px, pz)) * camera * static_, 1))
+      return [straight + FOCAL * (Math.tan(seenThrough(D, r, psi)) - Math.tan(unbent)), -FOCAL * Math.tan(seenThrough(D, r, 2 * Math.PI - psi))]
+    }
+    const nudge = 0.05 * FOCAL * CRITICAL_IMPACT / D
+    const offset = FOCAL * x / z
+    const [one, two] = place(x, z)
+    const [oneOut, twoOut] = place(x + nudge * z / FOCAL, z)
+    return [one, two, Math.abs(one) / offset * Math.abs(oneOut - one) / nudge, Math.abs(two) / offset * Math.abs(twoOut - two) / nudge]
+  }
+  // Points round the hole within Image Reach's farthest (20 radii is 52 r_s): from beside the photon sphere
+  // to the reach's default edge, in front of the hole, beside it and behind it, seen from the default
+  // camera's 29 r_s and from 12 r_s, the camera moved in
+  const IMAGED = [[29, 1.8], [29, 4], [29, 10.4], [29, 15.6], [12, 4], [12, 6]].flatMap(([D, r]) =>
+    [10, 45, 90, 135, 170].map(degrees => {
+      const psi = degrees * DEGREE
+      return { D, r, degrees, x: r * Math.sin(psi), z: D - r * Math.cos(psi) }
+    }))
+  const imaged = IMAGED.map(point => ({ ...point, direct: directImages(point.D, point.x, point.z) }))
+
+  law('Ray Image draws a point\'s second image where the rays followed directly from the camera show it, and its primary moved as they move it, to 0.05% of the image\'s distance from the hole\'s centre from the default camera and 0.2% from one moved in to 12 r_s', t => {
+    for (const { D, r, degrees, x, z, direct } of imaged) {
+      const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
+      // Two steps of the secant leave this much for a point as near the camera as the hole is
+      const share = D < 20 ? 2e-3 : 5e-4
+      for (const how of ['exact', 'card']) {
+        const [one, two] = shaderImages(how, D, x, z)
+        const said = how === 'card' ? ', as a card rounds it' : ''
+        t.within(`${where}: the primary image's distance from the centre, px${said}`, one, direct[0], share)
+        t.within(`and the second image's, on the far side${said}`, two, direct[1], share)
+      }
+    }
+  })
+
+  law('Each image of a point near a hole carries the light its area holds, as the rays followed directly give it, to 1% of the point\'s own', t => {
+    for (const { D, r, degrees, x, z, direct } of imaged) {
+      const [, , one, two] = shaderImages('card', D, x, z)
+      const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
+      t.near(`${where}: the primary image's light, a multiple of the point's`, one, direct[2], 0.01)
+      t.near('the second image\'s', two, direct[3], 0.01)
+    }
   })
 
   law('A neutron star whose rim is seen sqrt(2) shadow radii out lies 3 r_s deep, and its face is seen 119 degrees round, 74% of it', t => {

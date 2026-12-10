@@ -1,4 +1,4 @@
-// Where a black hole's rays show matter that stands near it: its primary image.
+// Where a black hole's rays show matter that stands near it: its primary image and its second.
 //
 // A point at the areal radius r from a hole that does not spin, at the angle psi from the direction hole ->
 // camera (0 between the hole and the camera, pi straight behind the hole), seen by a camera far away. The
@@ -18,17 +18,28 @@
 // the exact delta as a multiple of that form: 1 far away and in front, 1.58 at most, at the horizon behind
 // the hole, over sqrt(r_s / r) from 0 (infinitely far) to 1 (the horizon) and psi from 0 to pi. It has
 // no far edge, and no unit: one table for every hole, each in its own Schwarzschild radius. The step and the
-// line shaders read it (rayShift in BEHIND_GLSL of behind_glsl.ts) and move a stroke's end outward by
-// delta along the line on the picture from the hole's centre through its straight projection; a camera at
-// a distance of its own is allowed for there, by reading the table a second time. A neutron star's face is
+// line shaders read it (imageShift in BEHIND_GLSL of behind_glsl.ts) and move a stroke's end along the line
+// on the picture from the hole's centre through its straight projection; a camera at a distance D of its
+// own is allowed for there: a ray swept asin(b / D) before it reached the camera, so its b is the far
+// camera's of that sweep and the image's together, which a secant solves. A neutron star's face is
 // drawn by the same table (neutronSeen in composite_bodies.ts): the surface is a sphere of one radius, so
 // the pixel b from its middle shows the place psi round it where b(R, psi) is b, out to the rim's ray
 // (surfaceDepth, surfaceEdge below).
 //
+// The second image is the ray that reaches the point the other way round the hole, sweeping 2 pi - psi: it
+// stands on the far side of the hole's centre on the picture, b2 = b(r, 2 pi - psi) from it, outside the
+// shadow's edge for a point from 1.61 r_s out (nearer, a ray just inside the edge passes the point as it winds
+// down onto the photon sphere).
+// In the weak field it is the thin lens's other root, b2 = (sqrt(b0^2 + K) - b0) / 2, which is nothing in
+// front of the hole, where the exact b2 is a ray that winds a whole turn round the photon sphere. So the
+// table's second number is b2 over sqrt(b2w^2 + b_c^2) (b2w that weak root, b_c the shadow's edge): near 1
+// everywhere, the weak field's own ratio far behind the hole and b2 / b_c in front of it.
+//
 // Checked against rays integrated directly (RK4 on u'' + u = 1.5 u^2): b to 0.03% at sixteen points from
 // 1.05 to 50 r_s, the table read as the card reads it to 0.05% of b over 20 000 points; straight behind and
 // far, b / sqrt(2 r_s r) is 1.053, 1.017, 1.005 at 100, 1000, 10 000 r_s; beside the hole delta is 0.488,
-// 0.499, 0.500 r_s at 10, 100, 1000 r_s; in front (psi 5 degrees) 0.00008 r_s.
+// 0.499, 0.500 r_s at 10, 100, 1000 r_s; in front (psi 5 degrees) 0.00008 r_s. The second image's b2 the
+// same way (scripts/laws/rays.mjs).
 //
 // Lengths here are in Schwarzschild radii.
 import { carlsonRF } from './lens_trace'
@@ -37,6 +48,8 @@ import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
 // The table's points a side: what the page's start holds (some 15 ms of sums); between them the multiple is
 // smooth enough to be read to a thousandth
 export const RAY_IMAGE_SIDE = 64
+// Numbers a point of the table: the primary image's and the second's
+export const RAY_IMAGE_CHANNELS = 2
 
 // Gauss-Legendre's four points on [0, 1] and their weights
 const GAUSS_AT = [0.0694318442, 0.3300094782, 0.6699905218, 0.9305681558]
@@ -79,8 +92,9 @@ export function raySweep (u: number, b: number, past: boolean) {
 }
 
 /**
- * The impact parameter of the primary image of a point at 1 / `u` Schwarzschild radii from the hole, `psi`
- * round it from the direction of the camera (0 to pi), for a camera far away.
+ * The impact parameter of the image of a point at 1 / `u` Schwarzschild radii from the hole whose ray sweeps
+ * `psi` round it from the direction of the camera, for a camera far away: 0 to pi its primary image, and
+ * 2 pi less the point's angle its second, the ray that goes the other way round the hole.
  */
 export function rayImpact (u: number, psi: number) {
   if (psi <= 0) return 0
@@ -96,8 +110,8 @@ export function rayImpact (u: number, psi: number) {
   let low = 0
   let high = u < 1 / PHOTON_SPHERE ? Math.PI - edge : edge
   let missLow = -psi
-  // The winding ray's sweep has no end: any miss above a half turn stands in for it
-  let missHigh = 4
+  // The winding ray's sweep has no end: any miss above a whole turn stands in for it
+  let missHigh = 8
   let leave = 0.5 * (low + high)
   let side = 0
   for (let i = 0; i < 80 && high - low > 1e-14; i++) {
@@ -119,12 +133,43 @@ export function rayImpact (u: number, psi: number) {
   return most * Math.sin(leave)
 }
 
-/** What the weak field adds to the straight projection of a point at 1 / `u`, `psi` round the hole. */
+/**
+ * What the weak field adds to the straight projection of a point at 1 / `u`, `psi` round the hole, the thin
+ * lens's K / (2 (b0 + sqrt(b0^2 + K))). It is also where the weak field shows the point's second image, on
+ * the far side of the hole's centre: the thin lens's two images stand b0 apart.
+ */
 export function weakDelta (u: number, psi: number) {
   const straight = Math.sin(psi) / u
   const turn = 1 - Math.cos(psi)
   const lens = 2 * turn * turn / u
   return lens / (2 * (straight + Math.sqrt(straight * straight + lens)))
+}
+
+/**
+ * The second image's b over the closed form the table holds it against, sqrt(b2w^2 + b_c^2), b2w the weak
+ * field's (weakDelta): b2 is the ray that sweeps 2 pi - `psi` round the hole. Infinitely far (`u` 0) b2 is
+ * the ray from infinity to infinity bent by pi - psi, found by halving its sweep, and b2w the thin lens's
+ * limit (1 - cos psi)^2 / (2 sin psi); straight behind the hole there both grow without end and the ratio
+ * is 1.
+ */
+export function secondRatio (u: number, psi: number) {
+  // Straight in front of the hole the weak field shows no second image
+  if (u > 0) {
+    const weak = psi > 0 ? weakDelta(u, psi) : 0
+    return rayImpact(u, 2 * Math.PI - psi) / Math.sqrt(weak * weak + CRITICAL_IMPACT * CRITICAL_IMPACT)
+  }
+  if (psi >= Math.PI) return 1
+  const turn = 1 - Math.cos(psi)
+  const weak = psi > 0 ? turn * turn / (2 * Math.sin(psi)) : 0
+  // The sweep from infinity to infinity, twice the way in, falls as b grows
+  let inside = CRITICAL_IMPACT
+  let outside = CRITICAL_IMPACT + 4 + 4 * weak
+  for (let i = 0; i < 64; i++) {
+    const b = 0.5 * (inside + outside)
+    if (raySweep(0, b, true) > 2 * Math.PI - psi) inside = b
+    else outside = b
+  }
+  return 0.5 * (inside + outside) / Math.sqrt(weak * weak + CRITICAL_IMPACT * CRITICAL_IMPACT)
 }
 
 /**
@@ -156,13 +201,14 @@ let made: Float32Array | null = null
 
 /**
  * The table the card reads: RAY_IMAGE_SIDE rows of sqrt(r_s / r) from 0 to 1, each RAY_IMAGE_SIDE points of
- * psi from 0 to pi, holding what the lens adds to a point's straight projection as a multiple of the weak
- * field's closed form. Worked out once, the first time it is asked for (about 15 ms of sums).
+ * psi from 0 to pi, two numbers a point (RAY_IMAGE_CHANNELS): what the lens adds to a point's straight
+ * projection as a multiple of the weak field's closed form, and the second image's b as a multiple of its
+ * own (secondRatio). Worked out once, the first time it is asked for (some 30 ms of sums).
  */
 export function rayImageTable () {
   if (made) return made
   const side = RAY_IMAGE_SIDE
-  const table = new Float32Array(side * side)
+  const table = new Float32Array(side * side * RAY_IMAGE_CHANNELS)
   for (let row = 0; row < side; row++) {
     const root = row / (side - 1)
     const u = root * root
@@ -171,7 +217,9 @@ export function rayImageTable () {
       // Infinitely far, and straight in front, the weak field is the whole of it
       let multiple = 1
       if (row > 0 && column > 0) multiple = (rayImpact(u, psi) - Math.sin(psi) / u) / weakDelta(u, psi)
-      table[row * side + column] = multiple
+      const at = (row * side + column) * RAY_IMAGE_CHANNELS
+      table[at] = multiple
+      table[at + 1] = secondRatio(u, psi)
     }
   }
   made = table

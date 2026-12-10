@@ -914,7 +914,8 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
       ...position,
       a_segment: ATTRIBUTE_LOCATIONS.segment,
       a_style: ATTRIBUTE_LOCATIONS.style,
-      a_color: ATTRIBUTE_LOCATIONS.color
+      a_color: ATTRIBUTE_LOCATIONS.color,
+      a_secondLight: ATTRIBUTE_LOCATIONS.secondLight
     }),
     // A trace's start and end take the places of a stroke's segment and style
     orbit: startProgram(gl, orbitVertexShaderSource, lineFragmentShaderSource, {
@@ -1018,7 +1019,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   const fadeUniforms = rowUniforms(gl, fadeProgram, FADE_ROWS)
   const particleUniforms = {
-    ...getUniforms(gl, particleProgram, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'energy'] as const),
+    ...getUniforms(gl, particleProgram, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'energy', 'second'] as const),
     ...rowUniforms(gl, particleProgram, PARTICLE_ROWS)
   }
   const orbitUniforms = {
@@ -1220,6 +1221,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, STRETCH_STRIDE, offset + 32)
   }
   for (const location of INSTANCED_ATTRIBUTES) gl.vertexAttribDivisor(location, 1)
+  gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.secondLight, 1)
 
   // The lines of the space sheet never change: the grid vertex shader places them
   const gridBuffer = gl.createBuffer()
@@ -1600,7 +1602,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // Stamps the field's strokes into the bound target, each adding the light its particle gave off over the
   // frame, `energy` on each device pixel of its disc for light 1 (particleFragmentShaderSource). Into the two
   // layers bound side by side, each stroke goes on its side of the black holes: the step writes the light of
-  // one in front of them below 0
+  // one in front of them below 0. While the step draws matter where the holes' rays show it (Ray Image), a
+  // second draw stamps the particles' second images, in front of the holes; a particle with none has no
+  // light there and its quad is dropped by its vertex shader
   function drawParticles (frame: FrameInput, energy: number) {
     if (field.count() === 0) return
     gl.useProgram(particleProgram)
@@ -1616,10 +1620,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put4(gl, particleUniforms.flight, 'to.x', frame.flightX, 'to.y', frame.flightY, 'to.z', frame.flightZ, 'focal', frame.flightFocal)
     put4(gl, particleUniforms.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
     put4(gl, particleUniforms.zoomFrom, 'centre.x', fromZoomX * ratio, 'centre.y', fromZoomY * ratio, 'zoom', fromZoom, '', 0)
+    setUniform1f(gl, particleUniforms.second, 0)
     field.bindStrokes()
     for (const location of INSTANCED_ATTRIBUTES) gl.enableVertexAttribArray(location)
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, field.count())
+    if (frame.step.rayImage > 0 && frame.step.frontAway > 0) {
+      setUniform1f(gl, particleUniforms.second, 1)
+      field.bindSecondStrokes()
+      gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.secondLight)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, field.count())
+      gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.secondLight)
+    }
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     for (const location of INSTANCED_ATTRIBUTES) gl.disableVertexAttribArray(location)
   }
@@ -1993,7 +2005,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (raySent || !wanted) return
     raySent = true
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.rayImage)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, 0, gl.RED, gl.FLOAT, rayImageTable())
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, 0, gl.RG, gl.FLOAT, rayImageTable())
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
@@ -3177,6 +3189,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     beamDrawer?.dispose()
     ringDrawer?.dispose()
     for (const location of INSTANCED_ATTRIBUTES) gl.vertexAttribDivisor(location, 0)
+    gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.secondLight, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.gridLine, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.latticeLine, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowSeed, 0)

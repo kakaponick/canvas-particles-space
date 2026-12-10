@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A step's tens of microseconds timed by the page's clock (2026-12-10)
+- Wanted / got: F3's step against a control of master's text on the new record; `step_pair.mjs same` read
+  0.98 to 1.03 of it while `bench.mjs passes` read 1.5 at 200 000 particles, 80 µs a frame.
+- Cause: `same` times a step waited for (gl.finish, a read of the buffer), 14 to 36 ms at 200 000, so a step's
+  tens of microseconds lie inside its spread.
+- Missing: `same` timing its two texts by the card's clock (a timer query) where the card answers one.
+- Where: `scripts/step_pair.mjs`, `docs/frame_cost.md` ("The field's step", the habit: on RTX a control
+  build timed by `bench.mjs passes`).
+
 ### A long task during a past at 200 000 particles (2026-12-10)
 - Wanted / got: the page's longest task while the newborn's past ran, against master's; `--born` read 56 to
   102 ms in five runs of seven and none in two, and said nothing of where.

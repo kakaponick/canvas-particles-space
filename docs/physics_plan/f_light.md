@@ -29,22 +29,24 @@ Sources: light 3.2, 2.16, 2.10; step 2.12.
 - **Done when.** A mirror: at the defaults every caller's brightness is g^4 at g = 0.5, 1 and 2; `grep` finds
   one place that turns a shift into a colour.
 
-### F3. Matter behind a hole: its second image, at any distance
+### F3. Matter behind a hole at any distance
 
 Sources: light 2.3; `docs/scene/front.md`, "The image".
 
-- **Now.** The layer behind the holes is read along the bent ray as sky infinitely far away. Ray Image draws
-  matter within Image Reach (6 radii) at its primary image, from a table of the Schwarzschild ray; a spinning
-  hole borrows that table. There is no second image: the far side of a disc of particles does not show under
-  the shadow. A stroke the rays tear is dropped by two numbers written in (`rayTorn`).
-- **Target, in two steps.**
-  1. The second image: within reach, a second stroke of the same particle on the far side, from the table's
-     branch for the angle 2 pi - psi. The stamp's pass is measured, at 24 000 and at 200 000.
-  2. Image Reach as far as the field: the table goes over into the thin lens by itself. Matter is then never
-     read as sky, and the band behind the holes (`behindShare`, `frontDepth`, `ownShare`) has nothing left to
-     decide. This step removes code from `stroke` (`step_stroke.ts`).
-- **Done when.** A still of matter in orbit at 4 radii, seen from 20 degrees above its plane, Traced Disc off:
-  the far side arches over the shadow and a thin second arc lies under it.
+- **Now.** Ray Image draws a particle within Image Reach (6 radii) at both its images, by the Schwarzschild
+  ray from the scene's own camera, each with the light its area holds; a spinning hole borrows that table.
+  Past the reach the layer behind the holes is read along the bent ray as sky infinitely far away, and the
+  band behind the holes (`behindShare`, `frontDepth`, `ownShare`) decides what goes there. The lines (the
+  orbits' traces, the flows) are moved to their primary image alone, with their light unchanged. A stroke
+  the rays tear is dropped by two numbers written in (`rayTorn`).
+- **Target.** Image Reach as far as the field: the table goes over into the thin lens by itself (its second
+  image within 0.25% out to 10 000 r_s). Matter is then never read as sky, and the band has nothing left to
+  decide for the field's particles; this removes code from `stroke` (`step_stroke.ts`). The lines draw their
+  second image and carry the light their area holds, as the particles do. The step's cost at 200 000 with
+  every particle imaged is measured first: within the reach a particle reads the table 28 times round one
+  hole (four a place, for its two images' two ends and their light).
+- **Done when.** A still of the default flight with Image Reach at the field's edge: matter far behind the
+  hole shows both images round the Einstein ring and nothing of it is read through the lens as sky.
 
 ### F4. Light takes time, where it is free
 

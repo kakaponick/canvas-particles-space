@@ -130,10 +130,14 @@ export const particleVertexShaderSource = MODERN_VERTEX + `
   attribute vec4 a_segment;   // x0, y0, x1, y1 in CSS pixels, top-left origin
   attribute vec4 a_style;     // line width in CSS pixels; its light, a share of Light Energy (field_step.ts), below 0 when its start is in front of the holes; the share of the way along it crosses to the other side (0: it does not); its light's shift by its own motion, doublings times Doppler Tint (above 0 bluer)
   attribute vec4 a_color;     // rgb as normalized bytes
+  attribute float a_secondLight;  // the second image's light (step_record.ts), read while u_second is 1
 
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
   uniform vec2 u_center;      // vanishing point in CSS pixels
+  // 1 while the strokes drawn are the particles' second images: a_segment is then that stroke, its light
+  // a_secondLight, in front of the holes, and its width and shift the particle's own (a_style)
+  uniform float u_second;
 ${declareRows(PARTICLE_ROWS)}
   uniform float u_doppler;    // 0 at rest, 1 near the speed of light
   uniform vec3 u_tintAhead;   // the tint of a fast flight: its colour along the line of flight,
@@ -154,8 +158,9 @@ ${declareRows(PARTICLE_ROWS)}
 
   void main () {
     // A particle that draws nothing this frame has no opacity; one in front of the holes has it below 0
-    float opacity = abs(a_style.y);
-    v_front = a_style.y < 0.0 ? 1.0 : 0.0;
+    float light = u_second > 0.0 ? -a_secondLight : a_style.y;
+    float opacity = abs(light);
+    v_front = light < 0.0 ? 1.0 : 0.0;
     v_cut = vec2(0.0);
     if (opacity <= 0.0) {
       v_ends = vec2(0.0);
@@ -206,7 +211,7 @@ ${declareRows(PARTICLE_ROWS)}
     }
 
     // A stroke that crosses the boundary of the holes passes to the other layer where it does
-    if (a_style.z > 0.0) v_cut = vec2(along - a_style.z * len, 1.0);
+    if (a_style.z > 0.0 && u_second <= 0.0) v_cut = vec2(along - a_style.z * len, 1.0);
     v_ends = vec2(along, len - along);
     v_across = across;
     v_halfWidth = halfWidth;

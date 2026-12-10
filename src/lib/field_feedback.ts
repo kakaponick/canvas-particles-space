@@ -20,8 +20,8 @@ import { laySwirl, placeSwirl, prepareSwirl, swirlLaid, swirlSpent } from './new
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
-  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
-  FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
+  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
+  FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
   fillPalette, fillStepNumbers, flightStepNumbers, settleStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
   ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
   shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource,
@@ -171,9 +171,11 @@ export interface FieldFeedback {
   lightRing: (input: FieldInput) => void
   // Whether the ring's light from the field can be kept on this card at all
   ringKept: boolean
-  // How many strokes the last step wrote, and the instanced attributes pointed at them
+  // How many strokes the last step wrote, and the instanced attributes pointed at them: the strokes, or their
+  // second images (the stroke's segment, its own light, and the particle's style and colour)
   count: () => number
   bindStrokes: () => void
+  bindSecondStrokes: () => void
   // Copies the records and the rings' light into `into` (made when null) and returns it; puts a copy back, the
   // records into the buffer the next step reads; lets a copy's memory go
   save: (into: FieldCopy | null) => FieldCopy
@@ -1184,6 +1186,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, FIELD_STRIDE, FIELD_COLOR_OFFSET)
   }
 
+  function bindSecondStrokes () {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_SECOND_OFFSET)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.secondLight, 1, gl.FLOAT, false, FIELD_STRIDE, FIELD_SECOND_LIGHT_OFFSET)
+  }
+
   // A copy holds a field through its past: what is left of a past under way runs first. A paced past is the
   // page's, which keeps no copies, and a film's is whole before its first frame, so this waits for nothing
   function save (into: FieldCopy | null): FieldCopy {
@@ -1273,5 +1281,5 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // newborn_swirl.ts) is seen going down
   const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt : 0
   const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom : 0
-  return { settle, past, pastSpan, placeSpent: () => placeSpent, preparePast: startPast, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
+  return { settle, past, pastSpan, placeSpent: () => placeSpent, preparePast: startPast, step, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, save, load, drop, read, dispose }
 }
