@@ -20,7 +20,6 @@ const LONGEST_LINE = 1000
 
 const WAITING = {
   'CLAUDE.md': 'G11, last: its rules stay, their mechanics go behind pointers',
-  'docs/scene.md': 'G11: a file to each subsystem, docs/scene/<subsystem>.md',
   '.claude/skills/space-scene/references/friction.md': 'G11: an entry whose piece exists leaves, the rest by section'
 }
 
