@@ -206,6 +206,27 @@ context pointers, the two loads, progressive disclosure, sprawl, sediment, singl
     keeps what `describe()` cannot give (which knobs make an effect, how they work together, the traps),
     split by the categories of `SETTINGS_CATEGORIES`, so a task about one effect reads one file.
   - The two `films.md` are split by the sections CLAUDE.md and SKILL.md already point at.
+- **A search index in the files' stead was measured, and left out (10.12.2026).** Gortex 0.64.11, wired as
+  `gortex init` wires it (its MCP server, its rules, its hooks), on four questions an agent here meets (the
+  Sheet's laws, the composite's cost on the RTX, the knobs of a ring of matter and their traps, the friction
+  of a film with a merger), one `claude -p` run (Sonnet 5.5) each with and without it, both answering right
+  every time:
+  - It cannot reach three of the files: it indexes nothing under `.claude/` (`friction.md`, `knobs.md`,
+    `references/films.md`, `SKILL.md`), and a `!.claude/` in its repo or workspace ignore list is not obeyed.
+  - Its rules and its session note add 4 840 tokens to every turn of every agent (57 000 → 61 840 at the
+    first call). The four runs loaded 221 000 tokens with it and 234 000 without; the gap is one run's own
+    spread, since the agents called it three times in all, each a whole-file read, two refused as too long.
+  - In a worktree, where every agent here works, its hook reports the checkout as still being discovered
+    and holds nothing to it; the agents went back to Grep and Read.
+  - It indexes `docs/` by heading, and a section can be fetched by itself, but a subsystem comes as its
+    leaf sections: the Sheet's laws (lines 726–961 of `docs/scene.md`) are 21 calls and 49 KB of JSON,
+    where Read gives the same 31.6 KB of lines in one. Its search of the prose ranks by words, not by date,
+    so the newest composite row of the journal is not among its first eight hits: "what it costs now"
+    needs the ledger, not a search.
+  - Its check of agent files (`audit_agent_config`) names 65 dead paths in `CLAUDE.md`; none is dead.
+
+  The cut stands as written. What the four questions loaded without the index, after the 57 000 every
+  agent starts with (83 000, 16 000, 57 000 and 78 000 tokens), is a before for "Done when" below.
 - **Law.** The `writing-for-agents` skill. Each meaning has one home; a document restating the
   environment (a script's header, `describe()`, the specs) is a cache, kept only where the lookup is dear;
   a rule names its target positively; every always-loaded line earns its tokens on every turn.
