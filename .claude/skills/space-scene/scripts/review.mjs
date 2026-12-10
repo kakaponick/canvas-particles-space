@@ -1,4 +1,4 @@
-// The review of a film the operator asks for (SKILL.md, "A film", step 6): draws the whole film as contact sheets, a frame every
+// The review of a film the operator asks for (SKILL.md, "A film", step 7): draws the whole film as contact sheets, a frame every
 // `--every` seconds and at both ends of every shot, and writes what a reviewer needs beside them: for each sheet
 // its clip, the film's own seconds and the reel's, the shots, lines and captions in it, and the shapes drawn on
 // the frame rather than on the scene, which are the first suspects. The film-review agent (.claude/agents/
