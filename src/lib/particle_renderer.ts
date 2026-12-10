@@ -782,6 +782,8 @@ export interface ParticleRenderer {
   // 0 while none is
   fieldPast: () => number
   fieldPastSpan: () => number
+  // The work the last settle spent placing newborn on the main thread (`placeSpent` in field_feedback.ts)
+  fieldPlaceSpent: () => number
   dispose: () => void
 }
 
@@ -3120,5 +3122,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
 }

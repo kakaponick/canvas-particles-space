@@ -8,13 +8,14 @@ import {
   createParticleField, createPaletteSampler, createStepSettings, edgePull, setParticleCount, settleFalls, settleSteps, SETTLE_SCALE, type SpawnSettings
 } from './particle_simulation'
 import { fallCarries } from './newborn_fall'
-import { ORBIT_CARRIED, ORBIT_NONE, ORBIT_PLACED, ORBIT_WHOLE, orbitKind, orbitSpan, sheetKind, sheetSpan } from './orbit_age'
+import { ORBIT_CARRIED, ORBIT_NONE, ORBIT_PENDING, ORBIT_PLACED, ORBIT_WHOLE, orbitKind, orbitSpan, orbitSpent, sheetKind, sheetSpan } from './orbit_age'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
 import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
 import { blackBodyLight } from './black_body'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
+import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, FADED, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
@@ -290,8 +291,11 @@ export interface Scene {
   // A frame with no time in it that only carries the newborn on through their past, as much of it as the
   // card does in about a frame, and shows nothing: the page calls it while past() is above 0, so it stays
   // live through a past of minutes. The steps and their numbers are those advance() would take at once, so
-  // the field the past ends in is the same. Returns past()
-  settle: (input: SceneInput) => number
+  // the field the past ends in is the same. Newborn placed on the main thread before their past are placed
+  // for `work` of it at most (PLACE_WORK where none is given, field_feedback.ts), which placeSpent() then
+  // tells how much of was spent, so a caller with a clock sizes the next. Returns past()
+  settle: (input: SceneInput, work?: number) => number
+  placeSpent: () => number
   // Shows the background while nothing animates
   drawIdle: () => void
   // A copy of the scene as its last step left it, to come back to (a film's seek, film_live.ts): what it
@@ -523,6 +527,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     fieldPlaced: 0,
     fieldOrbitPlaced: false,
     fieldSheetPlaced: false,
+    fieldWork: Infinity,
+    fieldPending: false,
     fieldSeed: seed,
     fieldTick: 0,
     palette: spawn.palette,
@@ -1074,13 +1080,25 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // so it ends in the field one call would have made, however many frames it takes. Newborn not yet up are
   // made, sent and begun by a frame with no time in it, under `from`: with none under way, and in the same
   // call where a past went with the field it was of (made anew, turned off)
-  function settle (from: SceneInput) {
+  // The steps of the past a class of matter asks (orbitKind, sheetKind), its span carried or the falls
+  function classPast (kind: number, span: number) {
+    const carried = kind === ORBIT_CARRIED ? Math.ceil(span / SETTLE_SCALE) : 0
+    return kind === ORBIT_WHOLE || !Number.isFinite(carried) ? settleFalls() : carried
+  }
+
+  // The work the last settle spent working out the classes' kinds (advance), beside the renderer's placing
+  let kindSpent = 0
+
+  function settle (from: SceneInput, work = PLACE_WORK) {
     if (!renderer) return 0
+    kindSpent = 0
     frame.fieldPaced = true
+    frame.fieldWork = work
     const under = renderer.fieldPast() > 0
     if (under) renderer.settle(frame)
     if (!under || (renderer.fieldPast() === 0 && newbornWait(fieldAsked(from.settings)))) advance(0, 0, from, false)
     frame.fieldPaced = false
+    frame.fieldWork = Infinity
     return past(from.settings)
   }
 
@@ -2038,15 +2056,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const placed = fallCarries(settings, spawn, pastSteps)
     // Matter in orbit and on the sheet each ask a past of their own (orbit_age.ts), worked out only as newborn go
     // up: placed at their age on the main thread, carried by the card over their own span, or the field's whole
-    // past, the falls. The field's past is the longest its classes ask
+    // past, the falls. The field's past is the longest its classes ask. A frame of the past (settle) works them
+    // out for its budget of work, one class at a time, and the newborn wait until both are (fieldPending)
     const newborn = frame.fieldBorn < frame.fieldCount
-    const orbit = newborn ? orbitKind(settings) : ORBIT_NONE
-    const sheet = newborn ? sheetKind(settings) : ORBIT_NONE
-    const pastOf = (kind: number, span: number) => {
-      const carried = kind === ORBIT_CARRIED ? Math.ceil(span / SETTLE_SCALE) : 0
-      return kind === ORBIT_WHOLE || !Number.isFinite(carried) ? settleFalls() : carried
-    }
-    frame.fieldSettle = Math.max(placed ? 0 : pastSteps, pastOf(orbit, orbitSpan()), pastOf(sheet, sheetSpan()))
+    const spentBefore = orbitSpent()
+    const orbit = newborn ? orbitKind(settings, frame.fieldWork) : ORBIT_NONE
+    const sheet = newborn && orbit !== ORBIT_PENDING ? sheetKind(settings, Math.max(frame.fieldWork - (orbitSpent() - spentBefore), 0)) : ORBIT_NONE
+    kindSpent += orbitSpent() - spentBefore
+    frame.fieldPending = orbit === ORBIT_PENDING || sheet === ORBIT_PENDING
+    frame.fieldSettle = Math.max(placed ? 0 : pastSteps, classPast(orbit, orbitSpan()), classPast(sheet, sheetSpan()))
     frame.fieldPlaced = placed ? pastSteps : 0
     frame.fieldOrbitPlaced = orbit === ORBIT_PLACED
     frame.fieldSheetPlaced = sheet === ORBIT_PLACED
@@ -3251,6 +3269,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     past,
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,
+    placeSpent: () => kindSpent + (renderer ? renderer.fieldPlaceSpent() : 0),
     drawIdle,
     save,
     load,

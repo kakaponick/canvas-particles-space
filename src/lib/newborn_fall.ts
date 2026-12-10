@@ -103,6 +103,11 @@ const weights = new Float64Array(NODES)
 let weighed = 0
 // A newborn's chances, a word of its own
 const word = new Uint32Array(1)
+// How many times the fall's tables have been laid (prepareFall): a placing carried over several frames lays
+// them again where another scene has laid its own in between
+let laid = 0
+/** Which laying of the fall's tables the module holds, a count that only grows. */
+export const fallLaid = () => laid
 
 /**
  * Whether the past at these numbers is one the fall carries: every newborn of the flight falling from rest
@@ -487,6 +492,7 @@ function chance () {
  * every height a fall of theirs begins from, their own and the far end's. Only where fallCarries says so.
  */
 export function prepareFall (step: StepSettings, disc: number, variance: number, field: ParticleField, from: number, to: number, steps: number) {
+  laid++
   const unit = step.holeDepth / step.focal
   const radius = step.holeRadius * unit
   const heavy = radius * step.holeMass

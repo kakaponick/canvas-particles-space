@@ -201,6 +201,9 @@ async function run () {
     await send('Performance.enable')
     const busy = async () => Object.fromEntries((await send('Performance.getMetrics')).result.metrics.map(({ name, value }) => [name, value]))
     const busyFrom = await busy()
+    // The longest task of the page's main thread from here on (Chrome tells a task of 50 ms or more), which a
+    // frame of the past waits for
+    await evaluate('(window.longestTask = 0, new PerformanceObserver(list => { for (const task of list.getEntries()) window.longestTask = Math.max(window.longestTask, task.duration) }).observe({ type: "longtask" }), 0)')
     const pastFrom = performance.now()
     if (born) await evaluate('(window.space.opening.replay(), window.space.opening.skip(), 0)')
     // and carried through its past, which the field waits for before it moves: how long the page took, and how
@@ -219,8 +222,10 @@ async function run () {
     if (pastSteps > 0) {
       const busyTo = await busy()
       const rate = rates.length > 0 ? `; ${Math.min(...rates)} to ${Math.max(...rates)} frames a second meanwhile` : ''
+      const longest = await evaluate('window.longestTask')
+      const task = longest > 0 ? `; its longest task ${Math.round(longest)} ms` : '; no task of 50 ms or more'
       console.log(`past: carried on in ${((performance.now() - pastFrom) / 1000).toFixed(2)} s, ${pastSteps} of its steps still to run when first asked, ${((pastAsked - pastFrom) / 1000).toFixed(2)} s in, and run in ${((performance.now() - pastAsked) / 1000).toFixed(2)} s after; ` +
-        `the main thread busy ${(busyTo.TaskDuration - busyFrom.TaskDuration).toFixed(2)} s of it, ${(busyTo.ScriptDuration - busyFrom.ScriptDuration).toFixed(2)} s in scripts${rate}`)
+        `the main thread busy ${(busyTo.TaskDuration - busyFrom.TaskDuration).toFixed(2)} s of it, ${(busyTo.ScriptDuration - busyFrom.ScriptDuration).toFixed(2)} s in scripts${rate}${task}`)
     }
     if (settle > 0) await evaluate(`window.space.frames(${settle})`)
     const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')

@@ -24,6 +24,8 @@ export const ORBIT_NONE = 0
 export const ORBIT_PLACED = 1
 export const ORBIT_CARRIED = 2
 export const ORBIT_WHOLE = 3
+// Still being worked out (orbitKind and sheetKind with a budget of work): ask again with the same numbers
+export const ORBIT_PENDING = 4
 
 // The card carries matter in orbit's births over this many of its longest times (orbitTime): measured on the
 // step's model (scripts/laws/birth.mjs)
@@ -74,7 +76,7 @@ let span = 0
  * ORBIT_CARRIED the far time it is carried over (orbitSpan). Asked as newborn go up, never by a frame that has
  * none: it lays the numbers placeOrbit reads, and draws SAMPLES births where they are placed.
  */
-export function orbitKind (step: StepSettings) {
+export function orbitKind (step: StepSettings, work = Infinity) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.orbitShare > 0) || !(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed) return ORBIT_NONE
   // A spin, a second hole, the gas and the jets' field each move it by a law the step alone holds
@@ -89,11 +91,46 @@ export function orbitKind (step: StepSettings) {
     if (asked[k] !== now[k]) same = false
     asked[k] = now[k]
   }
-  if (same) return kind
-  prepareOrbits(step)
-  kind = orbitPlaced(step) ? ORBIT_PLACED : ORBIT_CARRIED
-  span = kind === ORBIT_CARRIED ? ORBIT_SPANS * orbitTime(step.viscosity) : 0
+  if (same && orbitDone) return kind
+  if (!same || jobClass !== 0 || cls !== 0) {
+    orbitDone = false
+    job = orbitJob(step)
+    jobClass = 0
+  }
+  if (!drive(work)) return ORBIT_PENDING
+  orbitDone = true
   return kind
+}
+
+// Matter in orbit's kind and span worked out, an orbit traced at a time (drive)
+function * orbitJob (step: StepSettings): Generator<void, void, void> {
+  const viscosity = step.viscosity
+  prepareOrbits(step)
+  const placed = yield * orbitPlaced(step)
+  const longest = placed ? 0 : yield * orbitTime(viscosity)
+  kind = placed ? ORBIT_PLACED : ORBIT_CARRIED
+  span = placed ? 0 : ORBIT_SPANS * longest
+}
+
+// The kind being worked out (orbitJob, sheetJob), one class at a time, and the class it is for (-1: none). Asked
+// with a budget, a job goes on for that much of the law's evaluations (orbitSpent) and stops after the orbit it
+// is tracing, so a frame waits on it no longer than its slice; the next ask with the same numbers takes it on
+// from there, and one with other numbers, or for the other class, begins anew. Whether each class's kind and
+// span are those of the numbers last asked
+let job: Generator<void, void, void> | null = null
+let jobClass = -1
+let orbitDone = false
+let sheetDone = false
+function drive (work: number) {
+  const from = spent
+  for (;;) {
+    if (job === null || job.next().done) {
+      job = null
+      jobClass = -1
+      return true
+    }
+    if (spent - from >= work) return false
+  }
 }
 
 /** The far time, 60 Hz frames, the card carries matter in orbit over where orbitKind last gave ORBIT_CARRIED. */
@@ -234,9 +271,17 @@ export function circularSpeed (dist: number, pull: number, light: number, relati
 // The speed of the circle through r in the scene's pull
 const circleAt = (r: number) => circularSpeed(r, A * Math.pow(r, -n), light, rel)
 
+// How many times the law has been asked for a speed (radialSq) since the module was loaded: the work of placing,
+// which a frame's slice of it is counted in (orbitSpent; send in field_feedback.ts)
+let spent = 0
+/** The work placing has done so far, in the law's evaluations: a count that only grows. */
+export const orbitSpent = () => spent
+
 // Its speed squared from the radius at r, on the orbit that turns at r0 with angular momentum squared L2
-const radialSq = (r: number, r0: number, L2: number) =>
-  2 * (potential(r0) - potential(r)) + 2 * (termPotential(r0, L2) - termPotential(r, L2)) + L2 * (1 / (r0 * r0) - 1 / (r * r))
+function radialSq (r: number, r0: number, L2: number) {
+  spent++
+  return 2 * (potential(r0) - potential(r)) + 2 * (termPotential(r0, L2) - termPotential(r, L2)) + L2 * (1 / (r0 * r0) - 1 / (r * r))
+}
 
 // Far Clock's pace at r for a speed from the radius squared ur2 and round it ut2, in light's (ownClock)
 function pace (r: number, ur2: number, ut2: number) {
@@ -416,7 +461,7 @@ function along (t: number, r0: number) {
 // (the camera's plane and the far end, which make anew what reaches them by a turn of its plane no integral
 // gives), and at Orbit Scatter 0 every circle of the band stays, since one that does not the card leaves only
 // by its rounding
-function orbitPlaced (step: StepSettings) {
+function * orbitPlaced (step: StepSettings): Generator<void, boolean, void> {
   if (step.viscosity !== 0) return false
   if (step.holeVelX !== 0 || step.holeVelY !== 0 || step.holeVelZ !== 0) return false
   let reach = 0
@@ -433,6 +478,7 @@ function orbitPlaced (step: StepSettings) {
         trace(far, v)
         if (path[STAYS] === 0 && path[LO] === path[HI]) return false
       }
+      yield
     }
   }
   // An orbit keeps to its plane, which leans off the swirl's equator by no more than its birth's lift does: so
@@ -441,7 +487,7 @@ function orbitPlaced (step: StepSettings) {
   const lean = Math.min(Math.acos(Math.min(Math.abs(swirl[2]), 1)) + Math.atan(thick), Math.PI / 2)
   const deep = reach * Math.sin(lean)
   if (!(hole[2] - deep > 0) || !(hole[2] + deep < step.farZ)) return false
-  return weigh()
+  return yield * weigh()
 }
 
 /**
@@ -451,7 +497,7 @@ function orbitPlaced (step: StepSettings) {
  * card leaves by its rounding, ROUNDING e-folds of its going off); the turn of the circle at its band's outer
  * edge; and the time Viscosity `viscosity` takes to wind it in from there, 1 / (2 pi Viscosity) of those turns.
  */
-function orbitTime (viscosity: number) {
+function * orbitTime (viscosity: number): Generator<void, number, void> {
   const edge = cls === 1 ? sheetOuter : Math.max(outer * radiusPx, lowest) * unit * Math.sqrt(1 + thick * thick)
   const turn = circleTime(edge)
   let longest = turn
@@ -480,8 +526,9 @@ function orbitTime (viscosity: number) {
       if (path[STAYS] === 0) lasts = Math.max(lasts, own)
     }
     if (own > longest) longest = own
+    yield
   }
-  const share = viscosity > 0 ? 0 : stayShare()
+  const share = viscosity > 0 ? 0 : yield * stayShare()
   if (share > 0 && share < STAY_LEAST) longest = Math.max(longest, lasts * Math.log(SAMPLES) / share)
   return Math.max(longest, viscosity > 0 ? turn / (2 * Math.PI * viscosity) : 0)
 }
@@ -558,16 +605,17 @@ function sheetFrom (ua: number, angle: number, us: number) {
 // Whether the sheet's births can each be placed: in the plane no orbit leaves the field but past the escape,
 // which a turning point gives; at Orbit Scatter 0 and Sheet Orbit 1 every circle of the band stays (orbitPlaced
 // says why); the share that stays and the longest span of one that does not, over SAMPLES births
-function sheetPlaced (step: StepSettings) {
+function * sheetPlaced (step: StepSettings): Generator<void, boolean, void> {
   if (step.viscosity !== 0 || step.sheet.star >= 1) return false
   if (scatter === 0 && sheetOrbit === 1) {
     for (let k = 0; k <= 32; k++) {
       const r0 = sheetInner + (sheetOuter - sheetInner) * k / 32
       trace(r0, circleAt(r0))
       if (path[STAYS] === 0 && path[LO] === path[HI]) return false
+      yield
     }
   }
-  return weigh()
+  return yield * weigh()
 }
 
 const sheetAsked = new Float64Array(KEYS).fill(NaN)
@@ -579,7 +627,7 @@ let sheetSpanWas = 0
  * with a spin or a second hole, which the step alone moves it by, and otherwise placed at its age or carried
  * over its span (sheetSpan). Asked as newborn go up, never by a frame that has none.
  */
-export function sheetKind (step: StepSettings) {
+export function sheetKind (step: StepSettings, work = Infinity) {
   if (!(step.ride > 0) || !(step.holeRadius > 0) || !(step.gravityStrength > 0)) return ORBIT_NONE
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
   if (spinning || step.companionRadius > 0) return ORBIT_WHOLE
@@ -591,11 +639,25 @@ export function sheetKind (step: StepSettings) {
     if (sheetAsked[k] !== now[k]) same = false
     sheetAsked[k] = now[k]
   }
-  if (same) return sheetKindWas
-  prepareSheet(step)
-  sheetKindWas = sheetPlaced(step) ? ORBIT_PLACED : ORBIT_CARRIED
-  sheetSpanWas = sheetKindWas === ORBIT_CARRIED ? ORBIT_SPANS * orbitTime(step.viscosity) : 0
+  if (same && sheetDone) return sheetKindWas
+  if (!same || jobClass !== 1 || cls !== 1) {
+    sheetDone = false
+    job = sheetJob(step)
+    jobClass = 1
+  }
+  if (!drive(work)) return ORBIT_PENDING
+  sheetDone = true
   return sheetKindWas
+}
+
+// The sheet's kind and span worked out, an orbit traced at a time (drive)
+function * sheetJob (step: StepSettings): Generator<void, void, void> {
+  const viscosity = step.viscosity
+  prepareSheet(step)
+  const placed = yield * sheetPlaced(step)
+  const longest = placed ? 0 : yield * orbitTime(viscosity)
+  sheetKindWas = placed ? ORBIT_PLACED : ORBIT_CARRIED
+  sheetSpanWas = placed ? 0 : ORBIT_SPANS * longest
 }
 
 /** The far time, 60 Hz frames, the card carries the sheet's matter over where sheetKind last gave ORBIT_CARRIED. */
@@ -640,8 +702,8 @@ export function placeSheet (field: ParticleField, i: number, seed: number, out: 
 // STAY_LEAST or more does, its births are placed (true): those that do not, held each for as long as it lasts,
 // the longest of SAMPLES births' spans (longest); those that do, drawn until one is, some 1 / staying draws.
 // Between, too few stay to draw and too many to leave out, and the card carries it (orbitTime)
-function weigh () {
-  staying = stayShare()
+function * weigh (): Generator<void, boolean, void> {
+  staying = yield * stayShare()
   word = 0x9e3779b9
   longest = 0
   for (let k = 0; k < SAMPLES; k++) {
@@ -652,8 +714,9 @@ function weigh () {
       sweep(r0)
       longest = Math.max(longest, times[CELLS])
     }
+    yield
   }
-  if (staying === 0) layCells()
+  if (staying === 0) yield * layCells()
   keep()
   return staying === 0 || staying >= STAY_LEAST
 }
@@ -669,7 +732,7 @@ const CELL_COUNT = GRID * LIFTS * GRID
 const CELL_HEAD = 2
 const cellSums = [new Float64Array(CELL_COUNT), new Float64Array(CELL_COUNT)]
 const cellSpans = [new Float64Array(CELL_COUNT), new Float64Array(CELL_COUNT)]
-function layCells () {
+function * layCells (): Generator<void, void, void> {
   const lifts = cls === 1 || thick === 0 ? 1 : LIFTS
   const sums = cellSums[cls]
   const spans = cellSpans[cls]
@@ -690,6 +753,7 @@ function layCells () {
         lasts = times[CELLS]
         mass = (1 - Math.abs(lift)) * lasts
       }
+      yield
     }
     spans[c] = lasts
     sum += mass
@@ -732,7 +796,7 @@ function drawHeld () {
   }
 }
 
-function stayShare () {
+function * stayShare (): Generator<void, number, void> {
   let stays = 0
   let all = 0
   const lifts = cls === 1 || thick === 0 ? 1 : LIFTS
@@ -749,6 +813,7 @@ function stayShare () {
         trace(r0, circle * (1 + scatter * (2 * (b + 0.5) / GRID - 1)))
         all += weight
         if (path[STAYS] === 1) stays += weight
+        yield
       }
     }
   }

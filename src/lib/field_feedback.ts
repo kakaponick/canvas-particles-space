@@ -15,8 +15,8 @@ import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
 import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
-import { placeNewborn, prepareFall } from './newborn_fall'
-import { ORBIT_PLACED, orbitKind, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
+import { fallLaid, placeNewborn, prepareFall } from './newborn_fall'
+import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
@@ -124,6 +124,13 @@ export interface FieldInput {
   fieldOrbitPlaced: boolean
   // The same for the sheet's matter (sheetKind), each of its newborn placed by placeSheet
   fieldSheetPlaced: boolean
+  // The most work a paced frame (`fieldPaced`) may spend placing newborn on the main thread, in the law's
+  // evaluations (orbitSpent in orbit_age.ts, SEND_WORK a newborn besides): whoever calls settle sizes it to a
+  // slice of its frame by its own clock, which the scene does not read
+  fieldWork: number
+  // Whether the classes' kinds are still being worked out (orbitKind, sheetKind, ORBIT_PENDING): the newborn
+  // wait to go up until they are
+  fieldPending: boolean
   // The scene's seed and how many steps the field has made since it was last made anew: together they are
   // where this step's random numbers come from
   fieldSeed: number
@@ -146,9 +153,12 @@ export interface FieldFeedback {
   // left of it, or with `fieldPaced` a slice. Nothing of it is drawn. Leaves the frame buffer unbound and
   // the viewport for the caller to set
   settle: (input: FieldInput) => void
-  // The steps of a past begun that are still to run, and its steps in all; 0 while none is under way
+  // The steps of a past begun that are still to run, and its steps in all; 0 while none is under way. While
+  // newborn are being placed before it, the steps it will take, one at least
   past: () => number
   pastSpan: () => number
+  // The work the last settle or step spent placing newborn on the main thread, in the units of `fieldWork`
+  placeSpent: () => number
   // Starts the step of the newborn's past compiling, which a past long enough to want it starts itself: the
   // renderer's prepare, for the pasts that come after the page's first seconds
   preparePast: () => void
@@ -199,6 +209,15 @@ const ORBIT_SPREAD_MOST = 2 ** 31 - 1
 const PAST_BUDGET_FIRST = 4_000_000
 const PAST_BUDGET_LEAST = 50_000
 const PAST_BUDGET_MOST = 64_000_000
+// The newborn placed on the main thread before their past (send) are placed a slice a paced frame, counted in
+// the law's evaluations (orbitSpent in orbit_age.ts: one takes some 50 to 130 ns on the RTX machine's CPU) and
+// in what a newborn costs besides, as many: one sent as it was made (SEND_WORK, its fall's speed, bornSpeed),
+// one placed by its fall (FALL_WORK, placeNewborn). A paced frame that is told no budget places PLACE_WORK,
+// some 5 to 13 ms there; the page sizes its own by its clock (particle_canvas.tsx). Frame time sets these
+// numbers, and none of them changes where a newborn goes up
+export const SEND_WORK = 4
+export const FALL_WORK = 40
+export const PLACE_WORK = 100_000
 
 // Whether matter in orbit is a gas the step maps from the records before each step (takeGas): Collisions or
 // Pressure above 0, a hole that pulls, and matter in orbit since the field was last emptied
@@ -407,6 +426,17 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let pastLeft = 0
   let pastTick = 0
   let pastInput: FieldInput | null = null
+  // The newborn being placed before their past, a slice a paced frame (begin): `placeFrom` to `placeTo`, the
+  // next to place, the frame that began it, the past they then go through, the work the last call spent, and
+  // which laying of the fall's tables (fallLaid) their placing reads
+  let placing = false
+  let placeFrom = 0
+  let placeTo = 0
+  let placeAt = 0
+  let placeInput: FieldInput | null = null
+  let placeSettle = 0
+  let placeSpent = 0
+  let placeLaid = -1
   // A past carried a slice a frame (fieldPaced): the fences after the two slices the card may hold at once,
   // the older first, so it has the next while it does one; the asks that found it still on the older; and
   // how much the next slice holds, in particle-steps
@@ -608,21 +638,34 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // spawnParticle gave them, so a field sent again to a restored context goes up the same way. Where the main
   // thread carries them through their past (`fieldPlaced`), each goes up where it stands at its end
   // (placeNewborn), from the same field, the same seed and the same numbers, so the same way again
-  function send (input: FieldInput, from: number, to: number) {
+  //
+  // They are placed into `staging` from `at` on, the newborn from `from` on in order, for `work` at most (in the
+  // law's evaluations, SEND_WORK a newborn besides, and one newborn at least), and go up once the last is
+  // placed: returns the next to place. Each is placed by its own number and the scene's seed, so the field
+  // they go up as is the same however many calls place it
+  function send (input: FieldInput, from: number, to: number, at = from, work = Infinity) {
     const field = input.field
     const step = input.step
     const placed = input.fieldPlaced > 0
-    if (placed) prepareFall(step, input.spawnRadius, input.speedVariance, field, from, to, input.fieldPlaced)
+    // The fall's tables, laid again where another scene has laid its own since this placing began
+    if (placed && (at === from || fallLaid() !== placeLaid)) {
+      prepareFall(step, input.spawnRadius, input.speedVariance, field, from, to, input.fieldPlaced)
+      placeLaid = fallLaid()
+    }
     const floats = (to - from) * FIELD_FLOATS
     if (staging.length < floats) {
-      staging = new Float32Array(Math.ceil(floats * 1.5))
+      const grown = new Float32Array(Math.ceil(floats * 1.5))
+      grown.set(staging.subarray(0, (at - from) * FIELD_FLOATS))
+      staging = grown
       stagingBits = new Uint32Array(staging.buffer)
     }
     // The numbers placeOrbit reads, laid again where another scene's laid others since (orbitKind keeps them)
     const orbits = input.fieldOrbitPlaced && orbitKind(step) === ORBIT_PLACED ? step.orbitShare : 0
     // A slot of the sheet is the sheet's before it is in orbit, as the step has it
     const sheets = input.fieldSheetPlaced && sheetKind(step) === ORBIT_PLACED ? step.ride : 0
-    for (let i = from, o = 0; i < to; i++, o += FIELD_FLOATS) {
+    const spentBefore = orbitSpent()
+    let i = at
+    for (let o = (at - from) * FIELD_FLOATS; i < to; o += FIELD_FLOATS) {
       if (sheets > 0 && ownSheet(i, sheets)) placeSheet(field, i, input.fieldSeed, staging, stagingBits, o)
       else if (orbits > 0 && !(step.ride > 0 && ownSheet(i, step.ride)) && ownOrbit(i, orbits)) placeOrbit(field, i, input.fieldSeed, staging, stagingBits, o)
       else if (placed) placeNewborn(field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
@@ -640,10 +683,15 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       }
       // A newborn has drawn nothing yet
       staging.fill(0, o + 11, o + FIELD_FLOATS)
+      i++
+      if (orbitSpent() - spentBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK) >= work) break
     }
+    placeSpent += orbitSpent() - spentBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK)
+    if (i < to) return i
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
     gl.bufferSubData(gl.ARRAY_BUFFER, from * FIELD_STRIDE, staging, 0, floats)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
+    return to
   }
 
   // A shape's places into its half of the texture, bound on its unit, when they are not there yet
@@ -828,12 +876,27 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // whichever one a step reads holds it, for the censuses that count the whole field, and whichever one the
   // last step wrote ends as the one the next frame reads. Only what is sent is marked so: a frame of no
   // particles (drawIdle) leaves the newborn to the next
-  function begin (input: FieldInput) {
-    const count = input.fieldCount
-    const from = input.fieldBorn
-    reserve(count)
-    send(input, from, count)
-    input.fieldBorn = Number.MAX_SAFE_INTEGER
+  //
+  // A paced frame places them a slice at a time (send, for its `fieldWork`), and their past begins in the frame
+  // that places the last: returns whether it has. Until then they are the placing's, which past() counts as
+  // a step of the past still to run, so the page keeps settling, and they are drawn by no frame
+  function begin (input: FieldInput, paced: boolean) {
+    if (!placing) {
+      reserve(input.fieldCount)
+      placing = true
+      placeFrom = input.fieldBorn
+      placeTo = input.fieldCount
+      placeAt = placeFrom
+      placeInput = input
+      placeSettle = input.fieldSettle
+      input.fieldBorn = Number.MAX_SAFE_INTEGER
+    }
+    placeAt = send(input, placeFrom, placeTo, placeAt, paced ? input.fieldWork : Infinity)
+    if (placeAt < placeTo) return false
+    placing = false
+    placeInput = null
+    const from = placeFrom
+    const count = placeTo
     // They are made at this frame's flight: a whole field made anew flies at it from now on, and a growth's
     // newborn stand apart from the rest until the next step, which pushes the rest from the flight they last
     // flew at and these from the one they were made at
@@ -849,7 +912,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     // first frame with no warm-up, whose copy a seek goes back to) holds them; their strokes are drawn only
     // after a step
     held = steps > 0 ? from : count
-    if (!(steps > 0)) return
+    if (!(steps > 0)) return true
     if (from > 0) copyBytes(gl, buffers[current], buffers[1 - current], from * FIELD_STRIDE)
     pastFrom = from
     pastTo = count
@@ -857,6 +920,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     pastLeft = steps
     pastTick = input.fieldTick - steps
     pastInput = input
+    return true
   }
 
   // Carries the past on by `steps` of its steps, from where it stands, in draws of `target`'s of `most` steps at
@@ -901,6 +965,14 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // is no longer the past's to carry
   function carryPast (input: FieldInput, paced: boolean) {
     const count = input.fieldCount
+    placeSpent = 0
+    // Newborn being placed that the scene has since made anew or taken away: what is newborn now is placed from
+    // the start
+    if (placing && (input.fieldBorn < placeTo || count < placeTo)) {
+      input.fieldBorn = Math.min(input.fieldBorn, placeFrom)
+      placing = false
+      placeInput = null
+    }
     if (pastLeft > 0) {
       pastTo = Math.min(pastTo, input.fieldBorn, count)
       if (pastTo <= pastFrom) {
@@ -913,8 +985,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     let carried = false
     for (;;) {
       if (pastLeft === 0) {
-        if (input.fieldBorn >= count) break
-        begin(input)
+        if (!placing && (input.fieldBorn >= count || input.fieldPending)) break
+        if (!begin(input, paced)) break
         continue
       }
       // The past's own program once the driver has it, and the frame's a step a draw until then or while the gas
@@ -1083,6 +1155,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // A copy holds a field through its past: what is left of a past under way runs first. A paced past is the
   // page's, which keeps no copies, and a film's is whole before its first frame, so this waits for nothing
   function save (into: FieldCopy | null): FieldCopy {
+    if (placing && placeInput) carryPast(placeInput, false)
     if (pastLeft > 0 && pastInput) carryPast(pastInput, false)
     const copy = into ?? { records: null, held: 0, ring: null, shapeHeld: 0, shapeMorph: 0, flown: NaN, newbornFrom: Infinity, newbornFlight: NaN }
     copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
@@ -1107,6 +1180,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     held = copy.held
     pastLeft = 0
     pastInput = null
+    placing = false
+    placeInput = null
     heldBefore = copy.shapeHeld
     morphBefore = copy.shapeMorph
     flown = copy.flown
@@ -1161,5 +1236,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     for (const fence of pastFences) if (fence) gl.deleteSync(fence)
   }
 
-  return { settle, past: () => pastLeft, pastSpan: () => pastLeft > 0 ? pastSteps : 0, preparePast: startPast, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
+  // The steps of the past still to run, and in all: while newborn are being placed, those their past will take
+  // (one at least)
+  const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) : 0
+  const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) : 0
+  return { settle, past, pastSpan, placeSpent: () => placeSpent, preparePast: startPast, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
 }

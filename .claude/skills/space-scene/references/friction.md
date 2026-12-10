@@ -238,6 +238,18 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `src/lib/blast_echo.ts`, `scripts/mirrors/rows.mjs` ("echoGrain, round a hole"),
   `BLAST_ECHO_MAIN` in `composite_show.ts`.
 
+### A placing on the main thread timed by its seconds, not by its longest task (2026-12-10)
+- Wanted / got: E13d's placing of the sheet's matter, timed by the page's whole wait (3.31 s at 200 000, Sheet
+  Orbit 0.5), landed; the agent that sent the task sent back the 2.7 s of it that was one task, in which the page
+  drew 5 frames a second. E13c's placing and a kind's working out (290 ms at Pull Falloff 4) were the same.
+- Cause: `measure.mjs --born` told the wait, the main thread's busy seconds and the frames a second, and no
+  number read a single task; CLAUDE.md's rule ("a long task while the scene runs makes the next frame jump")
+  was read for Settings, not for the past.
+- Now: `measure.mjs --born` names the longest task from the call, and the placing and the kinds come a slice
+  a frame (`send` in `field_feedback.ts`, `orbitKind`'s jobs in `orbit_age.ts`). A new piece of main-thread work
+  the past waits for is read by that line, never by its seconds alone.
+- Where: `scripts/measure.mjs`, `src/lib/field_feedback.ts`, `src/lib/orbit_age.ts`, `src/components/particle_canvas.tsx`.
+
 ### A class's share that stays, missed by a sample, and a reference past too short (2026-12-10)
 - Wanted / got: the sheet's matter placed at its age (E13d), held against a long past on the step's model.
   E13c's law passed while a class some of whose orbits stay (a share below 1 / 1 024) was placed as if none

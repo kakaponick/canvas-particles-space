@@ -993,6 +993,38 @@ export default function birth ({ law }, m) {
     t.is('each moves the newborn alone', sliced.steps.every(step => step.first === PARTICLES && step.count === 500), true)
   })
 
+  law('Placed on the main thread a slice a frame (scene.settle with a budget of work), the newborn and the kinds of their classes are worked out over many slices, none spending more than twice its budget, and the newborn go up in one send after the last, as the records one call places', t => {
+    const particles = 2000
+    const settings = { gridSheet: 1, gridRide: 0.5, gridRideOrbit: 0.5, fieldOrbit: 0.3, fieldViscosity: 0, numParticles: particles }
+    const work = 20_000
+    // The records of the last send of the whole field, copied as they went up
+    const sentOf = calls => {
+      const sends = calls.filter(([name, args]) => name === 'bufferSubData' && args[4] === particles * FIELD_FLOATS)
+      return sends.length > 0 ? Float32Array.from(sends[sends.length - 1][1][2].subarray(0, particles * FIELD_FLOATS)) : null
+    }
+    const wholeCalls = []
+    const one = sceneOf(m, settings, { calls: wholeCalls })
+    one.scene.advance(0, 0, one.input, false)
+    t.is('the sheet\'s matter placed at its age', one.scene.frame.fieldSheetPlaced, true)
+    t.is('matter in orbit placed at its age', one.scene.frame.fieldOrbitPlaced, true)
+    const whole = sentOf(wholeCalls)
+    const calls = []
+    const { scene, input } = sceneOf(m, settings, { calls })
+    let slices = 0
+    let most = 0
+    let sends = 0
+    for (let left = scene.past(input.settings); left > 0 && slices < 100000; slices++) {
+      left = scene.settle(input, work)
+      most = Math.max(most, scene.placeSpent())
+      if (left > 0) sends += calls.filter(([name, args]) => name === 'bufferSubData' && args[4] === particles * FIELD_FLOATS).length
+    }
+    t.above('the slices the placing came in', slices, 10)
+    t.below('the most work a slice spent, over its budget', most / work, 2)
+    t.below('the sends of the field before the last slice', sends, 1)
+    const sliced = sentOf(calls)
+    t.is('the records it went up as, those one call places', sliced !== null && whole !== null && sliced.every((value, k) => Object.is(value, whole[k])), true)
+  })
+
   law('A field made anew under a past (the opening replayed) begins its own in the first slice after, in the settings that slice is handed', t => {
     const sink = stepSink()
     const { scene, input } = sceneOf(m, CORNER, { calls: sink })

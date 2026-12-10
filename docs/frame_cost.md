@@ -115,7 +115,14 @@ master's, where the sheet kept the falls, 0.12 to 0.23 s at 24 000 and 0.35 to 0
 | The defaults (Viscosity 0.01) | 1 699 | 0.26 s | |
 | Viscosity 0, circles placed on the main thread | the flight's | 0.26 s | 1.56 s, the main thread 1.13 s of it |
 | Viscosity 0.001 | 16 990 | 1.66 s | 8.79 s |
-| Viscosity 0, Sheet Orbit 0.5, placed, each orbit held for as long as it lasts | the flight's | 0.53 s | 3.31 s, 2.69 s of it the placing, one task: 5 frames a second |
+| Viscosity 0, Sheet Orbit 0.5, placed, each orbit held for as long as it lasts | the flight's | 0.57 s | 2.59 s, 2.19 s of it the placing |
+
+**Placed a slice a frame** (RTX, `measure.mjs --born`, which now names the page's longest task from the call): the
+placing on the main thread and the working out of its classes' kinds come in slices of about 8 ms, and no task
+of 50 ms or more is left, the page drawing 114 to 146 frames a second meanwhile. Before, at Sheet Orbit 0.5 its
+longest task was 296 ms at 24 000 and 2 104 ms at 200 000 (6 frames a second); matter in orbit at Pull Falloff 4
+and Jet Length 4, 848 ms and 4 823 ms (3 frames a second), its wait 0.96 s and 5.48 s, now 1.11 s and 5.98 s;
+the defaults at 200 000, 65 ms; the fall at Base Speed 0 and 200 000 goes up in 0.60 s.
 
 ```
 node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --settle 1 --frames 0 --from 2 --wait 60
@@ -140,13 +147,18 @@ node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --
 - **The main thread's share** is a draw handed over: 0.46 µs of scripts a step of the past; the span worked out in
   0.15 to 0.33 µs a frame; a newborn's speed 0.2 µs (109 µs for a growth of 500, 43 to 48 ms for a field of 200
   000); a newborn of orbit placed in some 10 µs, and of the sheet some 45 µs where an orbit's lifetime weighs its draw (`drawHeld`); no collection of the young heap over 60 000 frames.
+- **Placing comes in slices.** A frame of the past places newborn and works out its classes' kinds (`orbitKind`,
+  `sheetKind`, an orbit traced at a time) for a budget counted in the law's evaluations (`orbitSpent`, some 50 to
+  130 ns each on the RTX machine's CPU, `SEND_WORK` and `FALL_WORK` a newborn besides), which the page sizes to
+  `PLACE_SLICE_MS` (8 ms) by its own clock from what the last slice took (`particle_canvas.tsx`), growing it at
+  most twice a frame; a film's render places `PLACE_WORK` a slice. The newborn go up in one send after the last
+  slice, as the records one call places (`scripts/laws/birth.mjs`). A kind's working out was one task: 22 to 44 ms
+  at Viscosity 0 and 290 ms at Pull Falloff 4 with Jet Length 4, whose 5 120 cells each trace an orbit.
 - A film's first frame waits for the same past in slices (`carryPast` in `film_render.ts`); the `space` server keeps
   the programs, so a render after the first has the past's program at once.
 
 **Open.** Pull Falloff 12 at the defaults with matter in orbit, 1.3 million steps, was not timed (some 100 s at 24
-000 by the rates above). Placing matter on the sheet where a lifetime weighs its draw is one task of the main
-thread, 2.7 s at 200 000 particles and a share of 0.3: placed in pieces over frames, or drawn by lifetime more
-cheaply, it would not hold the page.
+000 by the rates above).
 
 ## The strokes' stamp and the trails' fade
 

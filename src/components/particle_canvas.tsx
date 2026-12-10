@@ -45,6 +45,12 @@ const FPS_SAMPLE_MS = 500
 const PAST_TOLD_AFTER_MS = 500
 // How often the line is told how far the past has come once it shows, ms: React draws it again each time
 const PAST_TOLD_EVERY_MS = 250
+// A frame of the past places newborn on the main thread (scene.settle) for about this long, ms, half a 60 Hz
+// frame: its work is sized from what the last slice took a unit of it, growing at most twice a frame, within
+// PLACE_WORK_LEAST and PLACE_WORK_MOST of the law's evaluations (field_feedback.ts). Frame time sets them
+const PLACE_SLICE_MS = 8
+const PLACE_WORK_LEAST = 2_000
+const PLACE_WORK_MOST = 10_000_000
 
 // Device pixels drawn per frame are capped, so HiDPI and 4K screens stay within the GPU's means
 const PIXEL_BUDGET = 4_500_000
@@ -176,6 +182,8 @@ function ParticleCanvas () {
     const pastPace = createPastPace()
     let pastSince = -1
     let pastTold = 0
+    // The work the next frame of the past may spend placing newborn on the main thread (PLACE_SLICE_MS)
+    let placeWork = PLACE_WORK_LEAST * 10
     // The settings the title's words were last drawn from
     const titleDrawn: unknown[] = []
     // The title's words drawn since the last frame, which the next frame hands to the scene, and the count of
@@ -196,7 +204,21 @@ function ParticleCanvas () {
     // reads the opening once it is done
     function settleField () {
       input.settings = useParticleStore.getState()
-      scene.settle(input)
+      settleSlice()
+    }
+
+    // A frame of the past (scene.settle), its placing on the main thread sized to PLACE_SLICE_MS by what the
+    // last one took: so no frame waits on it much longer, however much a newborn's placing costs. Returns
+    // what is left of the past
+    function settleSlice () {
+      const began = performance.now()
+      const left = scene.settle(input, placeWork)
+      const spent = scene.placeSpent()
+      if (spent > 0) {
+        const took = Math.max(performance.now() - began, 0.1)
+        placeWork = Math.min(Math.max(spent * PLACE_SLICE_MS / took, PLACE_WORK_LEAST), placeWork * 2, PLACE_WORK_MOST)
+      }
+      return left
     }
 
     // A shape's places are made the first time it is written, and its words again when the title's look
@@ -391,7 +413,7 @@ function ParticleCanvas () {
       // field turned off ends the wait at once. A line over the scene says how much of it is left
       if (scene.past(state) > 0) {
         input.settings = opening.step(state, 0)
-        tellPast(scene.settle(input), now)
+        tellPast(settleSlice(), now)
         lastFrameTime = now
         reportFps(now)
         return
