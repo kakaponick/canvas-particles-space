@@ -41,28 +41,43 @@ Photons (`src/lib/photons.ts`, `photon_program.ts`) trace every photon's ray thr
 - A photon is read between two samples by the run, alike in TypeScript (`photonAt`) and the program (`tickAt`, a row of `scripts/mirrors/rows.mjs`); read by sample index, which is no even measure of time, it stood radii off.
 - Each frame the program reads every photon at the run's time and draws its trail on the surface (`PHOTON_PIECES` straight pieces) in one instanced draw after the sheet.
 - Sheet Beams and Field Ring's light ride clocks of the same kind (`traceBeams`, `traceFieldRing`), so no light on the sheet runs straight on past its table.
-- `advance` decides where they are traced from (`followFlash`): never before the light has run, again once the flash's place from the hole stands still after moving, and in between the last trace moves with the flash. The renderer only follows what `advance` says.
+- `advance` decides where and in what medium they are traced (`followFlash`): never before the light has run, again once the flash's place from the hole and the medium's field (Light Strength, Light Field, Light Field Even, a star's surface) stand still after moving, and in between the last trace moves with the flash; a spin is followed at once. The renderer only follows what `advance` says. Holding the trace while the medium moves is a cut for frame time under the standing word (its three facts over `followFlash`): a trace a frame would take some 100 ms at the default 2 048 photons.
 
 Gated:
 
 - At Photons 0 the program is not even built.
 
-## Light stands on the sheet where matter does
+## One medium for all the light on the sheet
 
-The sheet shows a place of light's medium where it shows matter as far from the hole: at ρ n(ρ) (`sheetRadius` in `light_front.ts`), the impact parameter of light whose nearest approach is that place, which is `sheetSpot`'s b = r / sqrt(1 - r_s / r) in the medium's radius.
+Light Front's field, the flash's photons and Light Path run through one medium (`LightMedium` in `light_front.ts`), which `advance` makes every frame from Light Strength, Light Field, Light Field Even, a star's surface and the spin and hands to the three (`grid.medium`): its index (`zoneIndexSlope`, the hole's own excess over 1 times Light Strength, easing out over a zone's outer tenth), the floor that takes light (`mediumFloor`) and where the sheet shows its places (`mediumIn`, `mediumOut`). So a photon stands on the front, and the path is one of its rays.
 
-- Round a spinning hole the measure is Kerr's equator's (`sheetRadius(rho, spin)`, `kerrSheetSeen` at the place's areal radius), so light still stands where matter as far from the hole does, and the light itself is Kerr's ("Light on the sheet round a spinning hole runs in Kerr's equator"). A hole drawn stronger than life for light (Front Strength, Path Field above 1) or ending at a zone (Front Field) keeps Schwarzschild's medium round a spin as well, laid by Kerr's measure: its photon sphere, where the band stops, stands at 0.781 of the round throat round 0.9 and 0.770 round 0.998, outside Kerr's throat (0.547 and 0.406).
-
-- The photon program lays each place by it (`MEASURE_GLSL`, rows marked `PHOTON_MEDIUM`), `traceLightPath` each point of the path, and the grid's `flashAt` finds a sheet place in the medium (`mediumRadius`) before reading the front's field.
-- What a film places on the sheet is a sheet place: the flash, the path's ends and a star's surface are found in the medium by `mediumRadius` before anything is traced or solved (`traceFlash`, `traceLightPath`, `solveSheet`).
-- The photon sphere is the throat's rim: a photon that crosses it is taken there (`TAKEN_AT` in `photons.ts`), the band stops at it, and a flash, source or observer at or within it sends and receives nothing.
-- A path's straight twin and the front's ghost run straight across the sheet; light takes no less time between two places than that way is long, so the band never leads the ghost.
-- A field that ends at a zone (Front Field above 0) is flat beyond it, the sheet's own plane: `solveSheet` solves it there and hands it over on the medium's nodes, so the grid reads every field one way.
+- The floor is the throat's rim, the photon sphere laid by the measure, from which no light falling in returns, or a star's surface outside it: a photon that meets it is taken there, the band stops at it, a path's ray that meets it reaches nothing, and a flash, source or observer at or within it sends and receives nothing.
+- Round a spin at Light Strength 1 with no Light Field the light is Kerr's in its equator (`mediumKerr`, "Light on the sheet round a spinning hole runs in Kerr's equator"); a field drawn stronger or ending at a zone keeps the static hole's medium, laid by Kerr's measure.
+- A field that ends at a zone is the textbook's glass ball in flat space, and the sheet is that flat space (`mediumFlat`): a place of the medium stands at its own radius, the throat's rim at the sheet's own radius 1. Neither index's measure works there: the hole's own ρ n(ρ) lays flat space beyond the zone as a curve, every place r_s farther out, and the zone's own folds where the field eases out (for a zone under about 4 radii at strength 1). Inside the zone light then stands nearer the hole than matter as far. Agreed by the standing word on 11.12.2026 (its comment over `LightMedium`).
+- `solveSheet` solves a zone's field on that plane and hands it over on the medium's nodes, so the grid reads every field one way; the photons' rows of a zone hold places of the sheet's own plane (flag 0, as round a spin), and the path's points are laid at their own radius.
 
 Changes with it:
 
-- A new light on the sheet is traced in the medium and laid by `sheetRadius`, with the sheet's spin (`GridSettings.spin`), and traced again when it changes. A change to `sheetSpot` goes into `sheetRadius` and `mediumRadius`, in TypeScript and `MEASURE_GLSL`: `pnpm test` holds the TypeScript to the law and the mirrors `sheetSpot`, `sheetRadius` and `mediumRadius` the GLSL to it.
-- The photons know neither a star's surface nor Front Strength and Front Field, and the measure of a medium that ends at a zone is not settled: the front draws it on the sheet's plane, the photons and path in the hole's own (B4).
+- A new light on the sheet runs through `grid.medium`: its index by `zoneIndexSlope`, its ends found by `mediumIn`, its places laid by `mediumOut`, taken at `mediumFloor`, and traced again when the medium changes.
+
+Checked:
+
+- `pnpm test` (`scripts/laws/sheet_measure.mjs`, "One medium for all the light on the sheet"): from a flash 10 radii out, at Light Strength 1 and 3, in a zone of 4 radii half even and round a star 2 radii out, every photon reaches each place of the sheet it is first to, from 2 to 40 radii of run, at the front's time there as the grid reads it, within 2% (0.06% at worst), and Light Path's sooner side takes the front's time to its observer within 2% (0.06%).
+
+## Light stands on the sheet where matter does
+
+The sheet shows a place of light's medium where it shows matter as far from the hole: at ρ n(ρ) (`sheetRadius` in `light_front.ts`), the impact parameter of light whose nearest approach is that place, which is `sheetSpot`'s b = r / sqrt(1 - r_s / r) in the medium's radius. A field that ends at a zone is laid on the sheet's own plane instead ("One medium for all the light on the sheet").
+
+- Round a spinning hole the measure is Kerr's equator's (`sheetRadius(rho, spin)`, `kerrSheetSeen` at the place's areal radius), so light still stands where matter as far from the hole does, and the light itself is Kerr's ("Light on the sheet round a spinning hole runs in Kerr's equator"). A hole drawn stronger than life for light (Light Strength above 1) keeps Schwarzschild's medium round a spin, laid by Kerr's measure: its photon sphere, where the band stops, stands at 0.781 of the round throat round 0.9 and 0.770 round 0.998, outside Kerr's throat (0.547 and 0.406).
+
+- The photon program lays each place by it (`MEASURE_GLSL`, rows marked `PHOTON_MEDIUM`), `traceLightPath` each point of the path, and the grid's `flashAt` finds a sheet place in the medium (`mediumRadius`) before reading the front's field.
+- What a film places on the sheet is a sheet place: the flash, the path's ends and a star's surface are found in the medium (`mediumIn`) before anything is traced or solved (`traceFlash`, `traceLightPath`, `solveSheet`).
+- The photon sphere is the throat's rim: a photon that crosses it is taken there (`mediumFloor`), the band stops at it, and a flash, source or observer at or within it sends and receives nothing.
+- A path's straight twin and the front's ghost run straight across the sheet; light takes no less time between two places than that way is long, so the band never leads the ghost.
+
+Changes with it:
+
+- A change to `sheetSpot` goes into `sheetRadius` and `mediumRadius`, in TypeScript and `MEASURE_GLSL`: `pnpm test` holds the TypeScript to the law and the mirrors `sheetSpot`, `sheetRadius` and `mediumRadius` the GLSL to it.
 
 Checked:
 
@@ -176,8 +191,8 @@ Checked:
 
 Gated:
 
-- At no spin, for a star, at Front Strength or Path Field above 1 and with a zone (Front Field) the light keeps
-  the medium.
+- At no spin, for a star, at Light Strength above 1 and with a zone (Light Field) the light keeps the medium
+  (`mediumKerr`).
 
 ## The Lattice
 

@@ -6,7 +6,8 @@ light the holes shed on the sheet (`gridLight`) is the throat's (space-grid.md).
 
 Keys: the flash `gridFront`, `gridFrontX`, `gridFrontY`, `gridFrontRun`, `gridFrontWidth`, `gridFrontLead`,
 `gridFrontColor`; its ghost `gridFrontGhost`, `gridFrontGhostColor`; a train `gridFrontPulses`,
-`gridFrontPulseGap`; a field larger than life `gridFrontStrength`, `gridFrontField`, `gridFrontFieldEven`,
+`gridFrontPulseGap`; a field larger than life for all the light on the sheet (the flash, the photons and
+sheet-marks.md's `lightPath`) `gridFrontStrength`, `gridFrontField`, `gridFrontFieldEven`,
 `gridFrontFieldLine`, `gridFrontFieldWidth`, `gridFrontFieldColor`; photons `gridFrontPhotons`,
 `gridPhotonCount`, `gridPhotonTrail`, `gridPhotonWidth`, `gridPhotonFade`, `gridPhotonColor`; beams
 `gridBeams`, `gridBeamX`, `gridBeamNear`, `gridBeamFar`, `gridBeamRun`, `gridBeamTrail`, `gridBeamWidth`,
@@ -34,8 +35,9 @@ Keys: the flash `gridFront`, `gridFrontX`, `gridFrontY`, `gridFrontRun`, `gridFr
 - The textbook's strong field: `gridFrontStrength` 4 in a `gridFrontField` of 3 radii lags the front by about
   the zone's radius; more strength moves it back only a little, since the slowing gathers near the middle. The
   drawings' key frame: `gridFrontFieldEven` 1, strength about 12, zone 3.5, flash 8 radii off. Above 1 it is
-  larger than life: a film says so on screen. The photons and `lightPath` keep the hole's own field and part
-  from that front.
+  larger than life: a film says so on screen. The photons and `lightPath` run in the same field and stay on
+  that front; with a zone the sheet is the zone's flat plane, so inside it light stands nearer the hole than
+  matter as far.
 - The most legible train: the flash far off (`gridFrontX` -40, `gridFrontRun` 26 to 60), so the fronts come in
   as straight walls; 5 pulses 3 apart, `gridFront` 5 with `bloom` 2.5, the ring on, the sheet tilted (3D
   `cameraPitch` -38).

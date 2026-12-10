@@ -40,7 +40,7 @@ film({
     gridThroatGlow: 2.5, gridThroatCurve: 1, gridLight: 3, gridLightReach: 3, gridLightColor: '#8fc6ff',
     bloom: 2, bloomThreshold: 0.55, bloomReach: 0.05,
     // The light: from a source high on the left of the sheet to the observer low on its right, the ray the
-    // scene traces through the star's real field (Path Field 1), the way that passes the star on the near
+    // scene traces through the star's real field (Light Strength 1), the way that passes the star on the near
     // side, the right of the light's way seen from above: the straight way there passes the star on that
     // side too, so this is the brighter of the two images, and the far one is the one the star's surface
     // takes. Drawn in on the light's own clock (Path Drawn, a track below), the straight path on the same clock

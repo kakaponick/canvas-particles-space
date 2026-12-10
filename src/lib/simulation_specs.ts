@@ -1616,21 +1616,23 @@ export const SIMULATION_SETTING_SPECS = {
     // (2 040 radii round the smallest hole) leaves one front in it
     gridFrontPulseGap: curved(spoken(spec('Front Pulse Gap', 0.25, 2200, 0.05, radii(2), 'Run between the flashes, in radii', { gate: ['gridSheet', 'gridFront'] }), 'Sheet Front Pulse Gap'), 4),
     // Ends: 1, nature's: the hole's own field for light, which the code holds it no weaker than; 153, where the
-    // picture stops: 305 moves the frame 5% as much as the default to 20 does
-    gridFrontStrength: curved(spoken(spec('Front Strength', 1, 153, 0.05, times(2), 'Hole\'s pull on light, × the real one', { real: 1, gate: ['gridSheet', 'gridFront'] }), 'Sheet Front Strength'), 5),
+    // picture stops: 305 moves Light Front's frame 5% as much as the default to 20 does. One medium for all the
+    // light on the sheet (LightMedium, light_front.ts): Light Front, Photons and Light Path, whose picture stops
+    // sooner, near 50 (scripts/laws/ends.mjs)
+    gridFrontStrength: curved(spoken(spec('Light Strength', 1, 153, 0.05, times(2), 'Hole\'s pull on light, × the real one', { real: 1, gate: ['gridFront|gridFrontPhotons|lightPath'] }), 'Sheet Light Strength'), 5),
     // Ends: 0, its own range: no zone, the hole's field reaching everywhere; 1 100, the frame's reach: a zone
     // past 1 020 radii ends outside every frame round the smallest hole (a dash of its circle is a row of a
     // photon table on a clock that reaches the dash, field_ring.ts)
-    gridFrontField: curved(spoken(spec('Front Field', 0, FRAME_REACH, 0.1, radii(1), 'Where the field for light ends; 0 = none', { gate: ['gridFront|gridFrontFieldLine'] }), 'Sheet Front Field'), 3),
-    gridFrontFieldEven: spoken(spec('Front Field Even', 0, 1, 0.01, share(0), 'Slowing even across the field; 0 = hole\'s', { gate: ['gridSheet', 'gridFront', 'gridFrontField'] }), 'Sheet Front Field Even'),
+    gridFrontField: curved(spoken(spec('Light Field', 0, FRAME_REACH, 0.1, radii(1), 'Where the field for light ends; 0 = none', { gate: ['gridFront|gridFrontPhotons|lightPath|gridFrontFieldLine'] }), 'Sheet Light Field'), 3),
+    gridFrontFieldEven: spoken(spec('Light Field Even', 0, 1, 0.01, share(0), 'Slowing even across the field; 0 = hole\'s', { gate: ['gridFront|gridFrontPhotons|lightPath', 'gridFrontField'] }), 'Sheet Light Field Even'),
     // Ends: 0, none; 4, where the picture stops: 8 moves the frame 14% as much as the default to 4 does (a
     // 1080p still)
-    gridFrontFieldLine: curved(spoken(spec('Front Field Line', 0, 4, 0.05, times(2), 'Dashed circle at the field\'s edge; 0 = off', { gate: ['gridFrontField'] }), 'Sheet Front Field Line'), 2),
+    gridFrontFieldLine: curved(spoken(spec('Light Field Line', 0, 4, 0.05, times(2), 'Dashed circle at the field\'s edge; 0 = off', { gate: ['gridFrontField'] }), 'Sheet Light Field Line'), 2),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here;
     // 1 733, frame time: past it the field's dashed circles alone take longer than a 60 Hz frame (16.7 ms), 15.4
-    // ms at 1 600 px and 23.4 at 2 400, at Front Field 6 (bench.mjs passes at 1080p, read back on an RTX 3070;
+    // ms at 1 600 px and 23.4 at 2 400, at Light Field 6 (bench.mjs passes at 1080p, read back on an RTX 3070;
     // docs/frame_cost.md)
-    gridFrontFieldWidth: curved(spoken(spec('Field Line Width', 0.25, 1733, 0.05, px(2), 'Width of the field\'s dashed circle', { gate: ['gridFrontField', 'gridFrontFieldLine'] }), 'Sheet Front Field Line Width'), 4)
+    gridFrontFieldWidth: curved(spoken(spec('Field Line Width', 0.25, 1733, 0.05, px(2), 'Width of the field\'s dashed circle', { gate: ['gridFrontField', 'gridFrontFieldLine'] }), 'Sheet Light Field Line Width'), 4)
   }),
   ...within('sheet-marks', {
     // Ends: 0, none: nothing traced or drawn; 8, where the picture stops: 16 moves the frame 13% as much as the
@@ -1652,11 +1654,6 @@ export const SIMULATION_SETTING_SPECS = {
     lightPathStraight: curved(spec('Straight Path', 0, 8, 0.05, times(2), 'Its way with no body; 0 = none', { gate: ['blackHoleSize'] }), 2),
     // Ends: -1 and 1, its own range: the two ways round the body, right and left
     lightPathSide: spoken(spec('Path Side', -1, 1, 2, plain(0), 'Side of the body the light passes', { words: value => value > 0 ? 'left' : 'right', gate: ['lightPath', 'blackHoleSize'] }), 'Light Path Side'),
-    // Ends: 1, nature's: the hole's own field for light; 50, where the picture stops: the default path bends
-    // out toward the arc through its ends, and doubling the field past 50 moves it 2.26 radii at most, under a
-    // quarter of the 9.21 it moved from the real field to 50 (scripts/laws/ends.mjs; the tracer takes 2 to 4
-    // ms at any field up to 2 560)
-    lightPathStrength: curved(spoken(spec('Path Field', 1, 50, 0.05, times(2), 'Pull on the light, × the real one', { real: 1, gate: ['lightPath', 'blackHoleSize'] }), 'Light Path Field'), 2),
     // Ends: 0.25, a pixel: under a CSS pixel a line draws no thinner, only dimmer, a quarter of its light here; 2
     // 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle, and the
     // card draws the path this wide in 3.5 ms (bench.mjs passes at 1080p, read back on an RTX 3070;
@@ -2024,7 +2021,7 @@ export const SIMULATION_COLOR_SPECS = {
     gridLightColor: color('Sheet Light Color', 'Color of the holes\' light on the sheet', undefined, ['gridSheet', 'gridLight']),
     gridFrontColor: color('Light Front Color', 'Color of the flash running over the sheet', 'Sheet Light Front Color', ['gridSheet', 'gridFront']),
     gridFrontGhostColor: color('Ghost Color', 'Color of the ring with no hole', 'Sheet Front Ghost Color', ['gridSheet', 'gridFront', 'gridFrontGhost']),
-    gridFrontFieldColor: color('Field Line Color', 'Color of the field\'s dashed circle', 'Sheet Front Field Line Color', ['gridFrontField', 'gridFrontFieldLine']),
+    gridFrontFieldColor: color('Field Line Color', 'Color of the field\'s dashed circle', 'Sheet Light Field Line Color', ['gridFrontField', 'gridFrontFieldLine']),
     gridBeamColor: color('Beam Color', 'Color of the two beams along the sheet', 'Sheet Beam Color', ['gridBeams', 'gridBeamRun']),
     gridPhotonColor: color('Photon Color', 'Color of the flash\'s photons', 'Sheet Photon Color', ['gridFrontPhotons'])
   }),

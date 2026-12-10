@@ -11,7 +11,8 @@
 // (sheetRadius in light_front.ts): the photon program lays the traced places by it. The eikonal there gives
 // the time light's first arrival takes; here a ray is d/ds(n dr/ds) = ∇n, the null geodesic itself, written
 // with p = n dr/ds, whose length is n, and coordinate time as the clock: dr/dt = p / n², dp/dt = ∇n / n. So
-// the photons' front and the lit band are one front.
+// the photons' front and the lit band are one front, in one medium (LightMedium, light_front.ts): the index
+// Light Strength and Light Field make of the hole's, and the floor that takes light, a star's surface or the rim.
 //
 // The cost. A photon's path depends only on where the flash is from the hole, so the paths are traced once
 // when that place or the count changes, on the main thread, into a table of places by coordinate time
@@ -27,16 +28,14 @@
 // runs faster and passes nearer than one going against it, and the two critical ones circle at 0.779 and 1.955
 // r_s round a spin of 0.9: on the rim and at 0.952 of the round throat's radius on the sheet.
 
-import { FRONT_RS, SPHERE_RHO, frontIndex, radialRun } from './light_front'
+import { FRONT_RS, copyMedium, createLightMedium, mediumFlat, mediumFloor, mediumRun, sameField, zoneIndexSlope, type LightMedium } from './light_front'
 import { KERR_THROAT_M, kerrRadialTime, kerrRadiusAt, kerrRay, kerrRayRate, kerrRayStart, kerrRayStep, kerrRayTaken, kerrSeenAt, kerrSeenSlope, kerrSheetThroat } from './sheet_light'
 import { kerrSheetBottom } from './sheet_kerr'
 
 // The horizon's radius in isotropic coordinates, rs / 4
 const HORIZON = FRONT_RS / 4
-// A photon is taken where the well's bottom takes matter (sheetWell in step_sheet.ts): at the photon sphere,
-// which light that crosses it inward never leaves and within which the sheet has no place. Coordinate time
-// would never take it on to the horizon: the index there grows without end
-const TAKEN_AT = SPHERE_RHO
+// The medium of the real hole, for a trace given none
+const REAL_HOLE = createLightMedium()
 
 // The table: each photon's place at PHOTON_SAMPLES runs of coordinate time (throat radii of light's travel),
 // the same runs for every row of a table, then two columns: the photon's velocity at the last sample, along
@@ -168,11 +167,12 @@ export function photonAt (table: Float32Array, row: number, t: number, clock: Ph
 }
 
 /**
- * The run at which the light of a flash `rho` throat radii from the hole in the medium reaches the photon
- * sphere straight down the radius: the core of the photons' table, round which they pass the hole
+ * The run at which the light of a flash `rho` throat radii from the hole in `medium` (the real hole's if none)
+ * reaches its floor straight down the radius, the photon sphere or a star's surface: the core of the photons'
+ * table, round which they pass the hole
  */
-export function photonCore (rho: number): number {
-  return rho > SPHERE_RHO ? radialRun(SPHERE_RHO, rho) : 0
+export function photonCore (rho: number, medium: LightMedium = REAL_HOLE): number {
+  return mediumRun(medium, rho)
 }
 
 // The most photons a flash sends, the top of Photon Count
@@ -194,12 +194,12 @@ const FAR_FROM = 10
 // core some 70 a radius of run
 const MOST_STEPS = 4000
 
-// n(ρ) and n'(ρ) / n(ρ) at ρ, into a two-slot array
+// The medium the photon being traced runs in
+let medium = REAL_HOLE
+
+// n(ρ) and n'(ρ) / n(ρ) at ρ in it, into a two-slot array
 function index (rho: number, out: Float64Array) {
-  const u = HORIZON / rho
-  out[0] = frontIndex(rho)
-  // dn/dρ = -(u / ρ) (1 + u)² (4 - 2u) / (1 - u)², over n
-  out[1] = -(u / rho) * (4 - 2 * u) / ((1 + u) * (1 - u))
+  zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, out)
 }
 
 const at = new Float64Array(2)
@@ -219,14 +219,22 @@ function slope (x: number, y: number, px: number, py: number, slot: number) {
 }
 
 /**
- * One photon from (x, y), throat radii from the hole in the medium, heading at `angle`: its place at each run
- * of `ticks` (layTicks) into `table` at row `row` (x, y pairs), then its velocity at the last sample, the time
- * it was taken (-1 if never) and PHOTON_MEDIUM. Returns the time it was taken, or -1
+ * One photon from (x, y), throat radii from the hole in `through` (LightMedium, the real hole's if none),
+ * heading at `angle`: its place at each run of `ticks` (layTicks) into `table` at row `row` (x, y pairs), then
+ * its velocity at the last sample, the time it was taken (-1 if never) and PHOTON_MEDIUM, or 0 where the
+ * medium's places are the sheet's own (a zone's flat plane, mediumFlat). It is taken at the medium's floor
+ * (mediumFloor), where the well's bottom takes matter (sheetWell in step_sheet.ts): the photon sphere, which
+ * light that crosses it inward never leaves and within which the sheet has no place, or a star's surface.
+ * Coordinate time would never take it on to the horizon: the index there grows without end. Returns the time
+ * it was taken, or -1
  */
-export function tracePhoton (table: Float32Array, row: number, x: number, y: number, angle: number, ticks: Float64Array): number {
+export function tracePhoton (table: Float32Array, row: number, x: number, y: number, angle: number, ticks: Float64Array, through: LightMedium = REAL_HOLE): number {
   const base = row * PHOTON_COLUMNS * 2
+  medium = through
+  const takenAt = mediumFloor(through)
+  const laidBy = mediumFlat(through) ? 0 : PHOTON_MEDIUM
   let rho = Math.sqrt(x * x + y * y)
-  if (rho <= TAKEN_AT) {
+  if (rho <= takenAt) {
     for (let s = 0; s < PHOTON_SAMPLES; s++) {
       table[base + 2 * s] = x
       table[base + 2 * s + 1] = y
@@ -234,7 +242,7 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
     table[base + 2 * PHOTON_SAMPLES] = 0
     table[base + 2 * PHOTON_SAMPLES + 1] = 0
     table[base + 2 * PHOTON_SAMPLES + 2] = 0
-    table[base + 2 * PHOTON_SAMPLES + 3] = PHOTON_MEDIUM
+    table[base + 2 * PHOTON_SAMPLES + 3] = laidBy
     return 0
   }
   index(rho, at)
@@ -264,7 +272,7 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
       py += h / 6 * (k[3] + 2 * k[7] + 2 * k[11] + k[15])
       rho = Math.sqrt(x * x + y * y)
       // The ray's own law keeps |p| = n; holding it there keeps the steps' small errors from adding up
-      if (rho > TAKEN_AT) {
+      if (rho > takenAt) {
         index(rho, at)
         const fix = at[0] / Math.sqrt(px * px + py * py)
         px *= fix
@@ -294,7 +302,7 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
   table[base + 2 * PHOTON_SAMPLES] = vx
   table[base + 2 * PHOTON_SAMPLES + 1] = vy
   table[base + 2 * PHOTON_SAMPLES + 2] = taken
-  table[base + 2 * PHOTON_SAMPLES + 3] = PHOTON_MEDIUM
+  table[base + 2 * PHOTON_SAMPLES + 3] = laidBy
   return taken
 }
 
@@ -302,14 +310,14 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
 const ticks = new Float64Array(PHOTON_SAMPLES)
 
 /**
- * Every photon of a flash at (x, y), throat radii from the hole in the medium (the isotropic plane), `count`
+ * Every photon of a flash at (x, y), throat radii from the hole in `through` (its isotropic plane), `count`
  * of them sent evenly in angle: the table `tracePhoton` fills row by row, on a clock centred where the flash's
- * light reaches the hole (photonCore) and reaching LONGEST_RUN, which it sets in `clock`
+ * light reaches the floor (photonCore) and reaching LONGEST_RUN, which it sets in `clock`
  */
-export function tracePhotons (table: Float32Array, count: number, x: number, y: number, clock: PhotonClock) {
-  setClock(clock, photonCore(Math.sqrt(x * x + y * y)), LONGEST_RUN)
+export function tracePhotons (table: Float32Array, count: number, x: number, y: number, clock: PhotonClock, through: LightMedium = REAL_HOLE) {
+  setClock(clock, photonCore(Math.sqrt(x * x + y * y), through), LONGEST_RUN)
   layTicks(clock, ticks)
-  for (let row = 0; row < count; row++) tracePhoton(table, row, x, y, (row + 0.5) / count * 2 * Math.PI, ticks)
+  for (let row = 0; row < count; row++) tracePhoton(table, row, x, y, (row + 0.5) / count * 2 * Math.PI, ticks, through)
 }
 
 /**
@@ -398,16 +406,19 @@ export function traceKerrPhotons (table: Float32Array, count: number, x: number,
 export const PHOTON_DRIFT = 0.01
 
 // Where the photons are traced from, kept by the scene, which steps every frame of a film, drawn or not, so a
-// still and a video trace at the same places: the place traced (NaN: none) and the flash's place last frame
+// still and a video trace at the same places: the place traced (NaN: none) and the flash's place last frame,
+// and the medium traced in and last frame's (its spin aside, which the trace follows at once)
 export interface PhotonTrace {
   x: number
   y: number
   lastX: number
   lastY: number
+  medium: LightMedium
+  lastMedium: LightMedium
 }
 
 export function createPhotonTrace (): PhotonTrace {
-  return { x: NaN, y: NaN, lastX: NaN, lastY: NaN }
+  return { x: NaN, y: NaN, lastX: NaN, lastY: NaN, medium: createLightMedium(), lastMedium: createLightMedium() }
 }
 
 // Whether a place stands still from one frame to the next, to a double's rounding: an ease's tail moves it a
@@ -416,20 +427,31 @@ const still = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(Math.
 
 /**
  * Moves `trace` on by a frame whose flash stands at (x, y), throat radii from the hole, with its light run
- * `run`. Nothing is traced while the light has not run, and the first frame it has is traced where the flash
- * is. While the place keeps moving (a hole dragged after the flash, the sheet's layout turning as 3D eases in)
- * a trace a frame would take a tenth of a second each, so the trace stays and is drawn moved with the flash;
- * the first frame the place stands still, more than PHOTON_DRIFT from the trace, it is traced there
+ * `run`, in `medium` (LightMedium; none for a trace that follows the place alone). Nothing is traced while the
+ * light has not run, and the first frame it has is traced where the flash is, in the medium of that frame.
+ * While the place or the medium's field keeps moving (a hole dragged after the flash, the sheet's layout
+ * turning as 3D eases in, Light Strength eased) a trace a frame would take a tenth of a second each, so the
+ * trace stays, drawn moved with the flash in the medium last traced; the first frame both stand still, the
+ * place more than PHOTON_DRIFT from the trace or the medium another, it is traced again. A cut for frame time,
+ * taken on 11.12.2026 by the operator's standing word (09.12.2026, a decision is taken as recommended), for the
+ * medium's part (B4): what it leaves out, the photons following a medium that changes, while it changes;
+ * where it stops holding, any frame whose Light Strength, Light Field, Light Field Even or star's surface
+ * moved since the last, Light Front's field following it meanwhile; what nature's law would cost, a trace
+ * each such frame, some 0.05 ms a photon, 100 ms of the main thread at the default 2 048
  */
-export function followFlash (trace: PhotonTrace, x: number, y: number, run: number) {
-  const stands = still(x, trace.lastX) && still(y, trace.lastY)
+export function followFlash (trace: PhotonTrace, x: number, y: number, run: number, medium?: LightMedium) {
+  const stands = still(x, trace.lastX) && still(y, trace.lastY) && (!medium || sameField(medium, trace.lastMedium))
   trace.lastX = x
   trace.lastY = y
+  if (medium) copyMedium(trace.lastMedium, medium)
   if (run <= 0) {
     trace.x = NaN
     trace.y = NaN
-  } else if (Number.isNaN(trace.x) || (stands && Math.abs(x - trace.x) + Math.abs(y - trace.y) > PHOTON_DRIFT)) {
+  } else if (Number.isNaN(trace.x) || (stands && (Math.abs(x - trace.x) + Math.abs(y - trace.y) > PHOTON_DRIFT || (medium && !sameField(medium, trace.medium))))) {
     trace.x = x
     trace.y = y
+    if (medium) copyMedium(trace.medium, medium)
   }
+  // The spin is followed at once, as the trace always followed it
+  if (medium) trace.medium.spin = medium.spin
 }

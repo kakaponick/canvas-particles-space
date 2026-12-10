@@ -146,13 +146,16 @@ export default function ends ({ law }, m) {
 
   // The default light path traced in a field `strength` times the hole's, as the scene hands the tracer its
   // ends (sheet_marks.ts: y turned, Path Side 1 the light's right), and the widest gap between two paths: each
-  // point of one to the nearest piece of the other, both ways, in throat radii
-  law('Path Field\'s top is where the default light path moves by under a quarter as the field doubles', t => {
+  // point of one to the nearest piece of the other, both ways, in throat radii. Light Strength bends all the
+  // light on the sheet, the path with Light Front (LightMedium, light_front.ts), and its top is where the last
+  // of them stops: the path's picture stops near 50 (a doubling there moves it under a quarter of its move from
+  // the real field), Light Front's at the top (its spec's comment)
+  law('Light Strength\'s top lies past where the default light path stops: a doubling past it moves the path under a quarter of its move from the real field', t => {
     const side = defaults.lightPathSide < 0 ? 1 : -1
     const pathAt = strength => {
       const table = new Float32Array(m.sheet_marks.MARK_POINTS * 4)
       const time = m.sheet_marks.traceLightPath(table, 0, defaults.lightPathSourceX, -defaults.lightPathSourceY,
-        defaults.lightPathObserverX, -defaults.lightPathObserverY, side, strength, 0, new Float64Array(4))
+        defaults.lightPathObserverX, -defaults.lightPathObserverY, side, { ...m.light_front.createLightMedium(), strength }, new Float64Array(4))
       t.above(`the path's time at ${strength}`, time, 0)
       return Array.from({ length: m.sheet_marks.MARK_POINTS }, (_, point) => [table[4 * point], table[4 * point + 1]])
     }
@@ -168,13 +171,12 @@ export default function ends ({ law }, m) {
       return least
     }
     const gap = (a, b) => Math.max(...a.map(place => toLine(place, b)), ...b.map(place => toLine(place, a)))
-    const real = pathAt(defaults.lightPathStrength)
+    const real = pathAt(defaults.gridFrontStrength)
     const share = end => {
       const here = pathAt(end)
       return gap(here, pathAt(2 * end)) / gap(real, here)
     }
-    t.below('the move a doubling past the top makes, a share of the default\'s to the top', share(specs.lightPathStrength.max), 0.25)
-    t.above('the same a tenth under the top', share(0.9 * specs.lightPathStrength.max), 0.25)
+    t.below('the move a doubling past the top makes, a share of the default\'s to the top', share(specs.gridFrontStrength.max), 0.25)
   })
 
   law('Sky Size\'s top draws the default Star Spacing a pixel apart in a 1080p frame', t => {

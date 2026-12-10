@@ -10,9 +10,9 @@ Gated:
 
 ## One medium for light
 
-The path of light from a source to an observer is a ray of the medium the flash's photons and Light Front run through (`frontIndex`, isotropic coordinates, lengths in throat radii), aimed by halving between straight at the hole and straight away until it reaches the observer's angle at the observer's distance (`traceLightPath`).
+The path of light from a source to an observer is a ray of the medium the flash's photons and Light Front run through (`grid.medium`, space_grid.md, "One medium for all the light on the sheet": Light Strength, Light Field and Light Field Even bend all three; isotropic coordinates, lengths in throat radii), aimed by halving between straight at the hole and straight away until it reaches the observer's angle at the observer's distance (`traceLightPath`).
 
-- Its ends are the places of the medium the sheet shows, and each point is laid back by `sheetRadius` (space_grid.md, "Light stands on the sheet where matter does"). The well's bottom, the throat's rim or a star's surface takes a ray that meets it.
+- Its ends are the places of the medium the sheet shows (`mediumIn`), and each point is laid back by `mediumOut` (space_grid.md, "Light stands on the sheet where matter does"). The medium's floor, the throat's rim or a star's surface, takes a ray that meets it.
 - Its straight twin is the way across the sheet with no body. Both are drawn on light's coordinate time, so the delay is the law's, not the film's pace.
 - Its 256 points stand on a clock of their own (`lightClock`), even in w where time = near + scale sinh(w) about the nearest approach, so points crowd where the path bends. `lightPoint` reads a share of the light's time, for Path Drawn and a caption at `{ light }`.
 
@@ -22,7 +22,7 @@ Changes with it:
 
 ## Traced when its inputs change, never per frame
 
-The path is traced again only when source, observer, side, field or star change (some 3 to 6 ms, `keyChanged`); the axis, its turn and the rings are laid again only when the spin, the sheet's frame or their knobs change.
+The path is traced again only when source, observer, side or the medium (its field, star or spin) change (some 3 to 6 ms, `keyChanged`); the axis, its turn and the rings are laid again only when the spin, the sheet's frame or their knobs change.
 
 - A frame moves the rings' turn by the scene's clock and hands the renderer one draw per line, and one for all copies of a line turned round the hole (`copies` and `turns` of a `MarkDraw`); the table (`MARK_ROWS` × `MARK_POINTS`) goes up to unit 14 only when its version moves.
 

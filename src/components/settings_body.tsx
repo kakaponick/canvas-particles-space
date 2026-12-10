@@ -988,10 +988,11 @@ function SettingsBody () {
               <SettingColor field="gridFrontGhostColor" />
               <SettingSlider field="gridFrontPulses" />
               <SettingSlider field="gridFrontPulseGap" />
-              <SettingSlider field="gridFrontStrength" />
             </SettingsGroup>
-            <SettingsGroup label="Front Field" quiet>
+            {/* The medium all the light on the sheet runs in: Light Front, Photons and Light Path */}
+            <SettingsGroup label="Light Field" quiet>
               <SettingSlider field="gridFrontField" />
+              <SettingSlider field="gridFrontStrength" />
               <SettingSlider field="gridFrontFieldEven" />
               <SettingSlider field="gridFrontFieldLine" />
               <SettingSlider field="gridFrontFieldWidth" />
@@ -1046,7 +1047,6 @@ function SettingsBody () {
           <SettingsFine>
             <SettingsGroup label="Light Path">
               <SettingSlider field="lightPathSide" />
-              <SettingSlider field="lightPathStrength" />
               <SettingSlider field="lightPathWidth" />
               <SettingSlider field="lightPathArrow" />
             </SettingsGroup>

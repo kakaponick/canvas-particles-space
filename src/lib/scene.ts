@@ -32,6 +32,7 @@ import { clearRingEnergy, createRingEnergy, feedRing, stepRingEnergy } from './r
 import { laySheet, orbitOnSheet, placeSheet, shapeWell, spaceScale, tiltedPose, TIME_WELL, waveSheet } from './space_grid'
 import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
+import { copyMedium, mediumKerr } from './light_front'
 import { createBeamSettings } from './beams'
 import { createMarksView, createSheetMarks, layMarks, marksFieldShown } from './sheet_marks'
 import { updateStarLean, type Magnetosphere } from './magnetosphere'
@@ -2982,6 +2983,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // A star's (or a planet's) surface shapes the surface itself, which the photons, the beams and Sheet Marks ride with the
     // lines off too
     grid.star = wellStar
+    // The medium all the light on the sheet runs in, one for Light Front, the photons and Light Path
+    // (light_front.ts, LightMedium): its field, the floor a star's surface sets, and the spin whose equator the
+    // sheet is, signed the way matter on the sheet goes round
+    const medium = grid.medium
+    medium.strength = Math.max(state.gridFrontStrength, 1)
+    medium.zone = Math.max(state.gridFrontField, 0)
+    medium.even = Math.min(Math.max(state.gridFrontFieldEven, 0), 1)
+    medium.star = wellStar >= 1 ? wellStar : 0
+    medium.spin = grid.spin * grid.spinSense
     if (state.gridSheet > 0) {
       grid.lineWidth = state.gridLine
       grid.lineScale = state.gridLineNear
@@ -3009,9 +3019,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         grid.frontGhost = Math.min(Math.max(state.gridFrontGhost, 0), 1)
         grid.frontPulses = Math.max(Math.round(state.gridFrontPulses), 1)
         grid.frontPulseGap = Math.max(state.gridFrontPulseGap, 0.1)
-        grid.frontStrength = Math.max(state.gridFrontStrength, 1)
-        grid.frontField = Math.max(state.gridFrontField, 0)
-        grid.frontFieldEven = Math.min(Math.max(state.gridFrontFieldEven, 0), 1)
         readSceneColor(grid.frontColor, state.gridFrontColor)
         readSceneColor(grid.frontGhostColor, state.gridFrontGhostColor)
       }
@@ -3025,11 +3032,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // recommended). What it leaves out: while a hole is dragged after the flash, or the flash moves, the light's
     // delay round the hole is the one of the distance last solved, so the front's bend behind the hole lags the
     // motion. Where it stops holding: any frame whose flash distance moved since the last, round a spin along
-    // the sheet's normal at Front Strength 1 with no Front Field, worst near the hole, where the delay changes
+    // the sheet's normal at Light Strength 1 with no Light Field, worst near the hole, where the delay changes
     // fastest with the distance. What nature's law would cost: a solve each such frame, some 90 ms of the main
     // thread a frame
     const flashDistance = Math.hypot(flashX, flashY) / Math.max(grid.throat, 1e-6)
-    const kerrField = grid.spin > 0 && grid.frontStrength === 1 && !(grid.frontField > 0)
+    const kerrField = mediumKerr(medium)
     followFlash(fieldTrace, flashDistance, 0, kerrField && state.gridSheet > 0 && state.gridFront > 0 && grid.throat > 0 ? state.gridFrontRun : 0)
     grid.frontSolve = kerrField && !Number.isNaN(fieldTrace.x) ? fieldTrace.x : flashDistance
     // The flash's photons (photons.ts), at the flash's place and run, riding the sheet as its lit lines do
@@ -3037,14 +3044,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     photons.brightness = state.gridFrontPhotons
     // A frame with no photons, or a sheet with no throat, starts their trace afresh
     followFlash(photonTrace, flashX / Math.max(grid.throat, 1e-6), flashY / Math.max(grid.throat, 1e-6),
-      state.gridFrontPhotons > 0 && grid.throat > 0 ? state.gridFrontRun : 0)
+      state.gridFrontPhotons > 0 && grid.throat > 0 ? state.gridFrontRun : 0, medium)
     if (state.gridFrontPhotons > 0) {
       photons.count = state.gridPhotonCount
       photons.x = photonTrace.lastX
       photons.y = photonTrace.lastY
       photons.traceX = photonTrace.x
       photons.traceY = photonTrace.y
-      photons.spin = grid.spin * grid.spinSense
+      photons.spin = medium.spin
+      copyMedium(photons.medium, photonTrace.medium)
       photons.run = state.gridFrontRun
       photons.trail = state.gridPhotonTrail
       photons.width = state.gridPhotonWidth

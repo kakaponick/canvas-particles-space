@@ -38,7 +38,7 @@ export const SIMULATION_SETTING_KEYS = [
   'gridFrontPhotons', 'gridPhotonCount', 'gridPhotonTrail', 'gridPhotonWidth', 'gridPhotonFade', 'gridPhotonColor',
   'gridBeams', 'gridBeamX', 'gridBeamNear', 'gridBeamFar', 'gridBeamRun', 'gridBeamTrail', 'gridBeamWidth', 'gridBeamFade', 'gridBeamColor',
   'lightPath', 'lightPathRun', 'lightPathSourceX', 'lightPathSourceY', 'lightPathObserverX', 'lightPathObserverY', 'lightPathStraight', 'lightPathSide',
-  'lightPathStrength', 'lightPathWidth', 'lightPathArrow', 'lightPathStraightWidth', 'lightPathDash', 'lightPathColor', 'lightPathStraightColor',
+  'lightPathWidth', 'lightPathArrow', 'lightPathStraightWidth', 'lightPathDash', 'lightPathColor', 'lightPathStraightColor',
   'spinAxisLine', 'spinAxisLength', 'spinAxisTurn', 'spinAxisTurnAt', 'spinAxisTurnArc', 'spinAxisWidth', 'spinAxisDash', 'spinAxisHead', 'spinAxisColor',
   'dragRings', 'dragRingCount', 'dragRingInner', 'dragRingGap', 'dragRingPace', 'dragRingArcs', 'dragRingArc', 'dragRingWidth', 'dragRingHead', 'dragRingColor',
   'fieldLines', 'fieldKind', 'fieldLineFeet', 'fieldLineCount', 'fieldLineLength', 'fieldLinePace', 'fieldLineTwist', 'fieldLineWidth', 'fieldLineDash', 'fieldLineColor',

@@ -19,6 +19,7 @@
 // thread a few numbers per frame and nothing while it is off.
 import { cameraTurn, turnOnto } from './camera_pose'
 import { createSceneColor, type SceneColor } from './scene_color'
+import { createLightMedium, type LightMedium } from './light_front'
 import { SHEET_RING_ROWS, SHEET_ROWS } from './sheet_glsl'
 import { MERGER_SAMPLES, MERGER_SHEET_ROW, mergerSum } from './merger_ring'
 import { RING_TERM_FLOATS, RING_TONES, ringTone } from './ring_modes'
@@ -96,12 +97,9 @@ export interface GridSettings {
   // How many flashes go off one after another from the same place, and the run between them, in throat radii
   frontPulses: number
   frontPulseGap: number
-  // How many times stronger the hole's field for light is than the real one, and the zone it ends at, in throat
-  // radii (0: none)
-  frontStrength: number
-  frontField: number
-  // The share of the zone's slowing spread evenly across it
-  frontFieldEven: number
+  // The medium all the light on the sheet runs in (light_front.ts): Light Front's field, the photons and Light
+  // Path, filled by the scene every frame
+  medium: LightMedium
   frontColor: SceneColor
   frontGhostColor: SceneColor
   // The share of the sheet behind the holes drawn into the layer the lens reads, the rest over the frame
@@ -192,9 +190,7 @@ export function createGridSettings (): GridSettings {
     frontGhost: 0,
     frontPulses: 1,
     frontPulseGap: 2,
-    frontStrength: 1,
-    frontField: 0,
-    frontFieldEven: 0,
+    medium: createLightMedium(),
     frontColor: createSceneColor(),
     frontGhostColor: createSceneColor(),
     lensed: 0,

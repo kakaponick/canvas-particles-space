@@ -373,7 +373,6 @@ export interface ParticleState extends FlowState {
   lightPathObserverY: number
   lightPathStraight: number
   lightPathSide: number
-  lightPathStrength: number
   lightPathWidth: number
   lightPathArrow: number
   lightPathStraightWidth: number
@@ -1123,7 +1122,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   lightPathObserverY: -4,
   lightPathStraight: 0,
   lightPathSide: 1,
-  lightPathStrength: 1,
   lightPathWidth: 3,
   lightPathArrow: 0,
   lightPathStraightWidth: 1.5,

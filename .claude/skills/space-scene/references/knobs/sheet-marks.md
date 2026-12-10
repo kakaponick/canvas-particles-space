@@ -8,7 +8,7 @@ They ride the camera, the well, the tilt and the body; a line behind the body hi
 shadow, or `neutronSurface`), one nearer the camera in 3D passes in front.
 
 Keys: the path `lightPath`, `lightPathRun`, `lightPathSourceX`, `lightPathSourceY`, `lightPathObserverX`,
-`lightPathObserverY`, `lightPathSide`, `lightPathStrength`, `lightPathWidth`, `lightPathArrow`,
+`lightPathObserverY`, `lightPathSide`, `lightPathWidth`, `lightPathArrow`,
 `lightPathColor`; its straight twin `lightPathStraight`, `lightPathStraightWidth`, `lightPathDash`,
 `lightPathStraightColor`; the axis `spinAxisLine`, `spinAxisLength`, `spinAxisDash`, `spinAxisWidth`,
 `spinAxisColor`, its arrow `spinAxisTurn`, `spinAxisTurnAt`, `spinAxisTurnArc`, `spinAxisHead`; the drag's
@@ -17,6 +17,8 @@ rings `dragRings`, `dragRingCount`, `dragRingInner`, `dragRingGap`, `dragRingPac
 `fieldLineFeet`, `fieldLineCount`, `fieldLineLength`, `fieldKind`, `fieldLinePace`, `fieldLineTwist`,
 `fieldLineWidth`, `fieldLineDash`, `fieldLineColor`.
 
+- The path is a ray of the flash's own field (sheet-light.md): `gridFrontStrength` above 1, a zone
+  `gridFrontField` and `gridFrontFieldEven` bend it as they bend the flash and its photons.
 - The path passes the hole at its impact parameter, never inside the throat's rim: a source or an observer at
   the rim or within it has no path. Source and observer a few radii out bend it tens of degrees, growing as
   the square root of their distance from the body.

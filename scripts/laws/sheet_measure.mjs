@@ -15,7 +15,9 @@ import { frameOf } from './stand_in.mjs'
 
 export default function sheetMeasure ({ law }, m) {
   const { PHOTON_SPHERE, SHADOW_RADII } = m.units
-  const { createFrontField, frontIndex, sheetRadius, mediumRadius, FRONT_RS, SPHERE_RHO } = m.light_front
+  const { createFrontField, createLightMedium, frontIndex, sheetRadius, mediumRadius, FRONT_RS, SPHERE_RHO } = m.light_front
+  // The real hole's medium (LightMedium)
+  const real = createLightMedium()
   const { tracePhoton, photonAt, photonCore, setClock, layTicks, tickTime, createPhotonClock, LONGEST_RUN, PHOTON_SAMPLES, PHOTON_COLUMNS, PHOTON_MEDIUM } = m.photons
   const { traceLightPath, lightPoint, createSheetMarks, sheetDistance, MARK_POINTS } = m.sheet_marks
   const { SIMULATION_SETTING_SPECS: specs } = m.simulation_specs
@@ -143,7 +145,7 @@ export default function sheetMeasure ({ law }, m) {
         const observer = sheetRadius(out)
         const ox = observer * Math.cos(-swept)
         const oy = observer * Math.sin(-swept)
-        const time = traceLightPath(path, 0, source, 0, ox, oy, 1, 1, 0, marks.lightClock)
+        const time = traceLightPath(path, 0, source, 0, ox, oy, 1, real, marks.lightClock)
         let nearest = Infinity
         for (let point = 0; point < MARK_POINTS; point++) nearest = Math.min(nearest, Math.hypot(path[4 * point], path[4 * point + 1]))
         const length = path[4 * (MARK_POINTS - 1) + 3]
@@ -168,7 +170,7 @@ export default function sheetMeasure ({ law }, m) {
       }
     }
     // The throat has no place for light: a path to an observer within it is none
-    t.is('a path to an observer half a radius from the middle', traceLightPath(path, 0, -8, 0, 0.5, 0, 1, 1, 0, marks.lightClock), -1)
+    t.is('a path to an observer half a radius from the middle', traceLightPath(path, 0, -8, 0, 0.5, 0, 1, real, marks.lightClock), -1)
   })
 
   law('A beam of Sheet Beams has run the surface\'s own length along its lane, as far as Beam Run reaches from any start Beam Start sets', t => {
@@ -229,8 +231,8 @@ export default function sheetMeasure ({ law }, m) {
 
   law('Light Front\'s first light reaches a place of the sheet no sooner than the straight way across the sheet is long, and a flash at the throat lights nothing', t => {
     const field = createFrontField()
-    t.is('a flash at the throat is solved', field.solveSheet(1, 60, 0), false)
-    t.is('a flash 10 radii out on the sheet is solved', field.solveSheet(10, 60, 0), true)
+    t.is('a flash at the throat is solved', field.solveSheet(1, 60, real), false)
+    t.is('a flash 10 radii out on the sheet is solved', field.solveSheet(10, 60, real), true)
     t.within('from its place of the medium', field.flash, mediumRadius(10), 1e-12)
     // Light crosses the sheet's plane no faster than light far away, so the lit band never leads the ring of
     // light with no hole. The march itself is within 0.04 radii of a traced ray for this flash (light_front.ts)
@@ -253,8 +255,10 @@ export default function sheetMeasure ({ law }, m) {
     // Strength 12 in a zone of 3.5 radii, spread evenly, the flash 8 radii out: the textbook's drawing
     const onSheet = createFrontField()
     const plane = createFrontField()
-    t.is('the field on the sheet is solved', onSheet.solveSheet(8, 60, 0, 12, 3.5, 1), true)
-    plane.solve(8, 60, 0, 12, 3.5, 1)
+    const zoned = { ...real, strength: 12, zone: 3.5, even: 1 }
+    t.is('the field on the sheet is solved', onSheet.solveSheet(8, 60, zoned), true)
+    // The plane's own in the same medium, taken at its floor, the throat's rim at its own radius
+    plane.solve(8, 60, m.light_front.mediumFloor(zoned), 12, 3.5, 1)
     for (const [seen, degrees] of [[8, 60], [12, 90], [5, 30], [3.45, 60], [3, 20], [2, 120], [6, 180], [20, 170], [1.02, 180]]) {
       t.near(`the arrival ${seen} radii out, ${degrees} degrees round, against the plane's own there`, readAt(onSheet, seen, degrees),
         plane.arrival(seen * Math.cos(radians(degrees)), seen * Math.sin(radians(degrees))), 0.02)
@@ -262,6 +266,65 @@ export default function sheetMeasure ({ law }, m) {
     // The straight way to each of these keeps clear of the zone
     for (const [seen, degrees] of [[8, 60], [12, 40], [20, 30], [5, 30]]) {
       t.near(`the arrival ${seen} radii out, ${degrees} degrees round, against the straight way across the sheet`, readAt(onSheet, seen, degrees), across(8, seen, degrees), 0.04)
+    }
+  })
+
+  // B4: one medium (LightMedium) for Light Front, the photons and Light Path. A flash 10 radii out on the
+  // sheet's first axis sends photons over the near half circle; each is read on the sheet, where the medium
+  // lays it (mediumOut), at runs from 2 to 40 radii while it has not crossed the axis behind the hole, so the
+  // place is first reached along its own ray, and held to the front's time there as the grid reads it. Light
+  // Path from the flash to an observer behind the hole takes the front's time there by its sooner side
+  law('One medium for all the light on the sheet: a photon reaches each place of the sheet at Light Front\'s time there within 2%, and so does Light Path its observer, at Light Strength 1 and 3, in a zone and round a star', t => {
+    const { mediumIn, mediumOut } = m.light_front
+    const field = createFrontField()
+    const path = new Float32Array(MARK_POINTS * 4)
+    const marks = createSheetMarks()
+    const flash = 10
+    const media = [
+      ['the real hole', real],
+      ['Light Strength 3', { ...real, strength: 3 }],
+      ['Light Strength 3 in a zone of 4 radii, half even', { ...real, strength: 3, zone: 4, even: 0.5 }],
+      ['Light Strength 3 round a star 2 radii out', { ...real, strength: 3, star: 2 }]
+    ]
+    for (const [name, medium] of media) {
+      t.is(`${name}: the front is solved`, field.solveSheet(flash, 60, medium), true)
+      const from = mediumIn(medium, flash)
+      setClock(clock, photonCore(from, medium), LONGEST_RUN)
+      layTicks(clock, ticks)
+      let worst = 0
+      let where = ''
+      let count = 0
+      for (let k = 0; k < 64; k++) {
+        tracePhoton(table, 0, from, 0, (k + 0.5) / 64 * Math.PI, ticks, medium)
+        const taken = table[2 * PHOTON_SAMPLES + 2]
+        for (const run of [2, 3, 5, 8, 12, 20, 30, 40]) {
+          if (taken >= 0 && run >= taken) break
+          photonAt(table, 0, run, clock, place)
+          if (!(place[1] > 0)) break
+          const rho = Math.hypot(place[0], place[1])
+          const seen = mediumOut(medium, rho)
+          if (seen < 1.05 || seen > 50) continue
+          const angle = Math.atan2(place[1], place[0])
+          const lag = Math.abs(readAt(field, seen, angle * 180 / Math.PI) - run) / run
+          count++
+          if (lag > worst) {
+            worst = lag
+            where = `photon ${k} at run ${run}, ${seen.toFixed(2)} radii out, ${(angle * 180 / Math.PI).toFixed(0)} degrees round`
+          }
+        }
+      }
+      t.above(`${name}: places read`, count, 200)
+      t.below(`${name}: the photons' worst gap from the front's time, a share of the run, over ${count} places (${where})`, worst, 0.02)
+      // The path from the flash to an observer behind the hole and to its side, by each side
+      const observer = [-8, 6]
+      let soonest = Infinity
+      for (const side of [1, -1]) {
+        const time = traceLightPath(path, 0, flash, 0, observer[0], observer[1], side, medium, marks.lightClock)
+        if (time > 0) soonest = Math.min(soonest, time)
+      }
+      const seen = Math.hypot(...observer)
+      const front = readAt(field, seen, Math.atan2(observer[1], observer[0]) * 180 / Math.PI)
+      t.within(`${name}: Light Path's sooner time to the observer, against the front's there`, soonest, front, 0.02)
     }
   })
 

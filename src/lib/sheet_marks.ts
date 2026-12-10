@@ -32,7 +32,7 @@
 // draw per line, or one for all the copies of a line turned round the hole: a ring's arcs, the lines of one
 // foot of the field (marks_program.ts). With all of them at 0 nothing here runs.
 
-import { FRONT_RS, SPHERE_RHO, frontIndex, mediumRadius, sheetRadius } from './light_front'
+import { FRONT_RS, createLightMedium, mediumFloor, mediumIn, mediumKerr, mediumOut, zoneIndexSlope, type LightMedium } from './light_front'
 import { kerrSheetNearest } from './sheet_kerr'
 import { KERR_THROAT_M, kerrRadiusAt, kerrRay, kerrRayRate, kerrRayStart, kerrRayStep, kerrRayTaken, kerrSeenAt, kerrSheetThroat } from './sheet_light'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -206,12 +206,12 @@ export function createSheetMarks (): SheetMarks {
 }
 
 // The numbers a key holds: what a line was last made from
-const KEY_NUMBERS = 9
+const KEY_NUMBERS = 10
 
 // Whether the numbers in `key` are those given, writing them there when not. They are named, not gathered:
 // a frame calls this for every line while a mark is on, and a gathered list is an array made each call
-export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, i = 0) {
-  if (key[0] === a && key[1] === b && key[2] === c && key[3] === d && key[4] === e && key[5] === f && key[6] === g && key[7] === h && key[8] === i) return false
+export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0, i = 0, j = 0) {
+  if (key[0] === a && key[1] === b && key[2] === c && key[3] === d && key[4] === e && key[5] === f && key[6] === g && key[7] === h && key[8] === i && key[9] === j) return false
   key[0] = a
   key[1] = b
   key[2] = c
@@ -221,6 +221,7 @@ export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e
   key[6] = g
   key[7] = h
   key[8] = i
+  key[9] = j
   return true
 }
 
@@ -231,7 +232,7 @@ export function keyChanged (key: Float64Array, a: number, b = 0, c = 0, d = 0, e
 const HORIZON = FRONT_RS / 4
 // A step's length as a share of the ray's height above the horizon, in coordinate time: what the arithmetic's
 // precision asks for near the hole. Far from it the chord of a step bows from the path by r_s (0.02 ρ)² /
-// (8 ρ²), 2e-5 radii (4e-4 at Path Field 20), so the path drawn through its steps shows no corner
+// (8 ρ²), 2e-5 radii (4e-4 at Light Strength 20), so the path drawn through its steps shows no corner
 const STEP_SHARE = 0.02
 // The most steps a ray takes: a ray between two ends at the corner of their reach takes some 800, and one
 // that winds round the photon sphere is stopped there and counted as taken
@@ -239,21 +240,22 @@ const MOST_STEPS = 20000
 // Halvings of the aim the shooting takes: the ray then lands on the observer to far below a pixel
 const AIM_HALVINGS = 40
 
-// The index and its slope over the index, n and n'/n, at ρ, for a field `strength` times the hole's own
+// The medium the path is being traced in, and its index and slope over the index, n and n'/n, at ρ
+// (zoneIndexSlope, light_front.ts)
+let medium = createLightMedium()
+const indexAt = new Float64Array(2)
 let indexN = 1
 let indexSlope = 0
-function index (rho: number, strength: number) {
-  const u = HORIZON / rho
-  const own = frontIndex(rho)
-  indexN = 1 + strength * (own - 1)
-  // dn/dρ of the hole's own index over it, -(u / ρ) (4 - 2u) / ((1 + u)(1 - u)) (photons.ts), times its share
-  indexSlope = strength * own * (-(u / rho) * (4 - 2 * u) / ((1 + u) * (1 - u))) / indexN
+function index (rho: number) {
+  zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, indexAt)
+  indexN = indexAt[0]
+  indexSlope = indexAt[1]
 }
 
 const k = new Float64Array(16)
-function slope (x: number, y: number, px: number, py: number, slot: number, strength: number) {
+function slope (x: number, y: number, px: number, py: number, slot: number) {
   const rho = Math.sqrt(x * x + y * y)
-  index(rho, strength)
+  index(rho)
   const n = indexN
   const pull = indexSlope / rho
   k[slot] = px / (n * n)
@@ -272,11 +274,11 @@ let rawCount = 0
  * a ray through the observer. A ray the hole or a star's surface (`floor`) takes first gives -rhoO, one that
  * flies off first +Infinity: the farther from the hole a ray is aimed, the larger
  */
-function shoot (sx: number, sy: number, aim: number, side: number, need: number, rhoO: number, floor: number, far: number, strength: number, record: boolean): number {
+function shoot (sx: number, sy: number, aim: number, side: number, need: number, rhoO: number, floor: number, far: number, record: boolean): number {
   let x = sx
   let y = sy
   let rho = Math.sqrt(x * x + y * y)
-  index(rho, strength)
+  index(rho)
   let px = indexN * Math.cos(aim)
   let py = indexN * Math.sin(aim)
   let swept = 0
@@ -289,12 +291,12 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
     rawCount = 1
   }
   for (let step = 0; step < MOST_STEPS; step++) {
-    index(rho, strength)
+    index(rho)
     const h = Math.max(indexN * STEP_SHARE * (rho - HORIZON), 1e-5)
-    slope(x, y, px, py, 0, strength)
-    slope(x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4, strength)
-    slope(x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8, strength)
-    slope(x + h * k[8], y + h * k[9], px + h * k[10], py + h * k[11], 12, strength)
+    slope(x, y, px, py, 0)
+    slope(x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4)
+    slope(x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8)
+    slope(x + h * k[8], y + h * k[9], px + h * k[10], py + h * k[11], 12)
     const lastX = x
     const lastY = y
     const lastRho = rho
@@ -307,7 +309,7 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
     rho = Math.sqrt(x * x + y * y)
     if (rho <= floor) return -rhoO
     // The ray's own law keeps |p| = n; holding it there keeps the steps' small errors from adding up
-    index(rho, strength)
+    index(rho)
     const fix = indexN / Math.sqrt(px * px + py * py)
     px *= fix
     py *= fix
@@ -399,17 +401,16 @@ function shootKerr (sx: number, sy: number, aim: number, side: number, need: num
 
 /**
  * The lensed path from a source at (sheetSX, sheetSY) to an observer at (sheetOX, sheetOY), throat radii on
- * the sheet from the hole, passing the hole on the light's left (`side` 1) or right (-1), through the hole's
- * medium made `strength` times stronger (1: the real one), a star's surface `star` throat radii out on the
- * sheet (0: a hole) taking what meets it: its points into `table` at `row`, on the sheet, evenly in coordinate
- * time, and that time; -1, with nothing written, when no ray from that side reaches the observer. The ray
- * runs in the medium, from the place of it the sheet shows at the source to the one it shows at the
- * observer (mediumRadius), and each of its points is laid back on the sheet (sheetRadius). Round a hole
- * spinning at |spin| along the sheet's normal (above 0 turning the plane's first direction toward its second)
- * the light at the real strength is Kerr's in the equator (shootKerr), on the sheet itself, and one stronger
- * than life the medium's laid by Kerr's measure; the well's
- * bottom, the photon sphere or the star's surface, takes a ray that meets it, and a source or an observer
- * at the throat or within it has no path. Shoots the aim from straight at the hole (taken) to straight away
+ * the sheet from the hole, passing the hole on the light's left (`side` 1) or right (-1), through `through`
+ * (LightMedium, light_front.ts), the medium Light Front and the photons run in: its points into `table` at
+ * `row`, on the sheet, evenly in coordinate time, and that time; -1, with nothing written, when no ray from
+ * that side reaches the observer. The ray runs in the medium, from the place of it the sheet shows at the
+ * source to the one it shows at the observer (mediumIn), and each of its points is laid back on the sheet
+ * (mediumOut). Round a hole spinning along the sheet's normal (the medium's spin above 0 turning the plane's
+ * first direction toward its second) the light at the real strength is Kerr's in the equator (shootKerr), on
+ * the sheet itself, and one stronger than life the medium's laid by Kerr's measure; the medium's floor, the
+ * well's bottom or a star's surface, takes a ray that meets it, and a source or an observer at it or within
+ * it has no path. Shoots the aim from straight at the hole (taken) to straight away
  * (flies off) by halves, so it costs some forty rays: a few milliseconds, run only when one of these changes.
  * The points stand evenly on a clock warped round the path's nearest approach to the hole, so they crowd where
  * the light bends and spread out where it runs straight: at time t = near + scale sinh(w), w even from the
@@ -419,15 +420,17 @@ function shootKerr (sx: number, sy: number, aim: number, side: number, need: num
  * of its impact parameter, and its place at half its time within 0.001 radii of the ray followed directly
  * (scripts/laws/sheet_measure.mjs)
  */
-export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, strength: number, star: number, clock: Float64Array, spin = 0): number {
+export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, through: LightMedium, clock: Float64Array): number {
+  medium = through
+  const spin = through.spin
   const size = Math.abs(spin)
-  const kerr = size > 0 && strength === 1 && !(star >= 1)
+  const kerr = mediumKerr(through)
   const seenS = Math.hypot(sheetSX, sheetSY)
   const seenO = Math.hypot(sheetOX, sheetOY)
   // The ends where the ray runs: in the medium, or round a spin at the real strength on the sheet itself
-  const rhoS = kerr ? seenS : mediumRadius(seenS, size)
-  const rhoO = kerr ? seenO : mediumRadius(seenO, size)
-  const floor = kerr ? kerrSheetThroat(size) : star >= 1 ? mediumRadius(star) : SPHERE_RHO
+  const rhoS = kerr ? seenS : mediumIn(through, seenS)
+  const rhoO = kerr ? seenO : mediumIn(through, seenO)
+  const floor = kerr ? kerrSheetThroat(size) : mediumFloor(through)
   if (!(rhoS > floor) || !(rhoO > floor)) return -1
   const sx = sheetSX * rhoS / seenS
   const sy = sheetSY * rhoS / seenS
@@ -444,7 +447,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   const toHole = Math.atan2(-sy, -sx)
   // Aimed `beta` off the hole, turned so the hole stays on the light's `side`
   const aimAt = (beta: number) => toHole + sense * beta
-  const fire = (aim: number, record: boolean) => kerr ? shootKerr(sx, sy, aim, sense, need, rhoO, far, spin, record) : shoot(sx, sy, aim, sense, need, rhoO, floor, far, strength, record)
+  const fire = (aim: number, record: boolean) => kerr ? shootKerr(sx, sy, aim, sense, need, rhoO, far, spin, record) : shoot(sx, sy, aim, sense, need, rhoO, floor, far, record)
   let low = 0
   let high = Math.PI - 1e-9
   if (!(fire(aimAt(high), false) > 0)) return -1
@@ -471,7 +474,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
     }
   }
   const near = raw[3 * nearest + 2]
-  const scale = Math.max(kerr ? least : sheetRadius(least, size), 1)
+  const scale = Math.max(kerr ? least : mediumOut(through, least), 1)
   clock[0] = near
   clock[1] = scale
   clock[2] = Math.asinh(-near / scale)
@@ -494,7 +497,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
     const inX = raw[3 * at] + (raw[3 * (at + 1)] - raw[3 * at]) * share
     const inY = raw[3 * at + 1] + (raw[3 * (at + 1) + 1] - raw[3 * at + 1]) * share
     const rho = Math.hypot(inX, inY)
-    const laid = kerr ? 1 : sheetRadius(rho, size) / rho
+    const laid = kerr ? 1 : mediumOut(through, rho) / rho
     // The ends stand where they were given, to the last digit
     const x = point === 0 ? sheetSX : point === MARK_POINTS - 1 ? sheetOX : inX * laid
     const y = point === 0 ? sheetSY : point === MARK_POINTS - 1 ? sheetOY : inY * laid
@@ -1012,10 +1015,11 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     // Left of the light's way seen from above the sheet, whose places run their y away from that camera,
     // is the right of it on the plane, whose second direction runs toward that camera
     const side = state.lightPathSide < 0 ? 1 : -1
-    const star = grid.star >= 1 ? grid.star : 0
-    const traced = state.lightPath > 0 ? 1 : 0
-    if (keyChanged(marks.lightKey, sx, sy, ox, oy, side, state.lightPathStrength, star, traced, grid.spin * grid.spinSense)) {
-      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, Math.max(state.lightPathStrength, 0), star, marks.lightClock, grid.spin * grid.spinSense) : -1
+    const traced = state.lightPath > 0
+    // The medium Light Front and the photons run in (light_front.ts)
+    const medium = grid.medium
+    if (keyChanged(marks.lightKey, sx, sy, ox, oy, traced ? side : 0, medium.strength, medium.zone, medium.even, medium.star, medium.spin)) {
+      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, medium, marks.lightClock) : -1
       marks.straightTime = layStraight(table, MARK_ROW_STRAIGHT, sx, sy, 0, ox, oy, 0)
       marks.version++
     }

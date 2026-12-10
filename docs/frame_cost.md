@@ -323,7 +323,7 @@ the stamp and the flows stepped by `--rate 60`), µs a frame at a width in CSS p
 |---|---|---|---|---|
 | Sheet Line | Sheet 0.85 | sheet | 448: 15 849 and 16 362; 480: 20 123 | 454 |
 | Photon Width | Front Photons 1, Front Run 12 | photons | 448: 15 805; 480: 18 054 | 460 |
-| Field Line Width | Sheet 0.85, Front Field 6 and its line | photons | 1 600: 15 357; 2 400: 23 376 | 1 733 |
+| Field Line Width | Sheet 0.85, Light Field 6 and its line | photons | 1 600: 15 357; 2 400: 23 376 | 1 733 |
 | Axis Width | Spin Axis, spin 0.9 | marks | 2 400: 13 100 | the reach |
 | Ring Width | Drag Rings, spin 0.9 | marks | 2 400: 9 681 | the reach |
 | Path Width | Light Path | marks | 2 400: 3 528 | the reach |
@@ -348,7 +348,7 @@ node scripts/bench.mjs passes <a build, ranges widened> --rate 60 --seconds 2 --
   before any at the next, in one bench, so a lost context stops the climb at its first width; a background shell
   stops at two hours, so a longer probe goes in parts.
 - **The picture's end holds where it comes first**, its reason in the spec's comment (Particle Size, Min Size, Size
-  Spread; Path Field at 50, its tracer 2 to 4 ms at any value). A line's width was not looked at for its picture.
+  Spread; Light Strength at 153, Light Path's tracer 2 to 4 ms at any value). A line's width was not looked at for its picture.
 - The ends are RTX's, and every other pass of a frame comes on top of them. On the integrated card the lines took
   five to eight times RTX's time and the stamp ten.
 
@@ -361,7 +361,9 @@ drew one target.
 master `f292879d`, medians of three runs, a busy machine), µs a frame: the defaults 102 (master 117); 128 orbiting
 stars 323 (332); 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8), on the pair's own metric, 1 567
 (764 by the two pulls added). E7's (10.12.2026): 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
-1) 260 to 288; a struck hole's wave out 47 to 66.
+1) 260 to 288; a struck hole's wave out 47 to 66. B4's (11.12.2026, against master `f292879d`, medians of three runs, a
+busy machine): the defaults 101 (master 111); Light Front, Photons and Light Path on 89 (136): the light's medium made
+each frame (`grid.medium`) costs nothing the clock tells.
 
 ```
 node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' --frames 2-600

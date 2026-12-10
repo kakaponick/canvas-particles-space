@@ -135,6 +135,6 @@ the edges. `films/infographic_style/infographic_style.js` puts every rule below 
   edge (`anchor: 'left'`).
 - **A body is lit.** `fillTo` with `fillAt` shades a circle into a sphere lit from one side; a flat fill
   reads as a disc.
-- **Say which part is nature's.** The traced path at `lightPathStrength` 1 bends as general relativity bends
-  light past that mass in the sheet's drawn scale; Well Width, a stronger Path Field and Ring Pace are a
+- **Say which part is nature's.** The traced path at `gridFrontStrength` 1 bends as general relativity bends
+  light past that mass in the sheet's drawn scale; Well Width, a stronger Light Strength and Ring Pace are a
   diagram's (knobs.md, "Nature and its stand-ins"). Words that claim a number claim it of the real part.

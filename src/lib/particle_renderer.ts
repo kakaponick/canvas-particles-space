@@ -67,7 +67,7 @@ import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import { CRITICAL_IMPACT } from './units'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
-import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
+import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { traceBeams, type BeamSettings } from './beams'
 import { createMarksDrawer, startMarksProgram, type MarksDrawer } from './marks_program'
@@ -1007,15 +1007,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // Whether the composite pass reads the ring's light from the field this frame
   let ringLit = false
   // The flash's delay field, made the first time a flash is drawn, and what it was last solved for: the
-  // flash's distance from the hole, the reach and the floor, in throat radii; whether that solve gave a field
+  // flash's distance from the hole and the reach, in throat radii, and the medium; whether that solve gave a field
   let frontField: FrontField | null = null
   let fieldFlash = 0
   let fieldReach = 0
-  let fieldFloor = -1
-  let fieldStrength = 1
-  let fieldZone = 0
-  let fieldEven = 0
-  let fieldSpin = 0
+  const fieldMedium = createLightMedium()
+  fieldMedium.strength = NaN
   let fieldSolved = false
 
   const fadeUniforms = rowUniforms(gl, fadeProgram, FADE_ROWS)
@@ -2504,8 +2501,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   // The flash's delay field for a flash `flash` throat radii from the main hole, solved again (light_front.ts,
-  // a few milliseconds) only when the flash's distance, the sheet's reach, a star's surface or the spin whose
-  // equator the sheet is has changed: a hole dragged after the flash moves the flash against it, and each
+  // a few milliseconds) only when the flash's distance, the sheet's reach or the medium the light on the sheet
+  // runs in (grid.medium: its field, a star's surface, the spin whose equator the sheet is) has changed: a hole dragged after the flash moves the flash against it, and each
   // frame of the drag solves once. The
   // reach, out to the sheet's farthest corner, goes up in steps of a fifth, so a sheet that grows a little
   // solves nothing; false while the flash stands at the throat or inside the field's floor, where none of its
@@ -2513,19 +2510,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function layFlash (grid: GridSettings, flash: number): boolean {
     const corner = Math.SQRT2 * Math.max(grid.span, 1) / grid.throat
     const reach = Math.pow(2, Math.ceil(Math.log2(Math.max(corner, 2)) * 4) / 4)
-    const floor = grid.star >= 1 ? grid.star : 0
-    if (frontField && Math.abs(flash - fieldFlash) <= flash * 1e-5 && reach === fieldReach && floor === fieldFloor &&
-      grid.frontStrength === fieldStrength && grid.frontField === fieldZone && grid.frontFieldEven === fieldEven && grid.spin === fieldSpin) return fieldSolved
+    const medium = grid.medium
+    // The field turns with the spin's sense in the shader (u_flashField's turn): its size is what is solved for
+    if (frontField && Math.abs(flash - fieldFlash) <= flash * 1e-5 && reach === fieldReach && sameField(medium, fieldMedium) &&
+      Math.abs(medium.spin) === Math.abs(fieldMedium.spin)) return fieldSolved
     if (!frontField) frontField = createFrontField()
     fieldFlash = flash
     fieldReach = reach
-    fieldFloor = floor
-    fieldStrength = grid.frontStrength
-    fieldZone = grid.frontField
-    fieldEven = grid.frontFieldEven
-    fieldSpin = grid.spin
+    copyMedium(fieldMedium, medium)
     // These are radii of the sheet; the field stands on the medium's nodes, as the grid's shader reads it
-    fieldSolved = frontField.solveSheet(flash, reach, floor, grid.frontStrength, grid.frontField, grid.frontFieldEven, grid.spin)
+    fieldSolved = frontField.solveSheet(flash, reach, medium)
     if (fieldSolved) {
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.flashDelay)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, frontField.turn ? FRONT_FIELD_ROWS : FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, frontField.delay)

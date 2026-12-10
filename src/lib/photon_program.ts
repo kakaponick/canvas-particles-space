@@ -16,7 +16,7 @@ import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { TEXTURE_UNITS } from './texture_units'
 import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_CORE_AFTER, PHOTON_CORE_BEFORE, PHOTON_SAMPLES, PHOTON_TICK, createPhotonClock, tickTime, traceKerrPhotons, tracePhotons, type PhotonClock } from './photons'
-import { MEASURE_GLSL, mediumRadius } from './light_front'
+import { MEASURE_GLSL, copyMedium, createLightMedium, mediumIn, mediumKerr, sameField, type LightMedium } from './light_front'
 import { createSceneColor, type SceneColor } from './scene_color'
 
 // The pieces a photon's trail is drawn in: what the vertex work holds it to. A photon held at the photon
@@ -230,9 +230,12 @@ export interface PhotonSettings {
   traceX: number
   traceY: number
   // The main hole's spin along the sheet's normal, above 0 turning the plane's first direction toward its
-  // second (GridSettings.spin times its spinSense): round a spin the flash's photons are Kerr's light, traced
-  // on the sheet (traceKerrPhotons)
+  // second (GridSettings.spin times its spinSense): round a spin at the real strength the flash's photons are
+  // Kerr's light, traced on the sheet (traceKerrPhotons)
   spin: number
+  // The medium the flash's photons are traced in (light_front.ts), the one Light Front and Light Path run in,
+  // as last traced (followFlash); its spin is `spin`
+  medium: LightMedium
   run: number
   // How far back along its path a photon's trail reaches, in radii of run; the width of a stroke in CSS pixels;
   // the run over which a photon taken by the hole fades out
@@ -247,7 +250,7 @@ export interface PhotonSettings {
 }
 
 export function createPhotonSettings (): PhotonSettings {
-  return { brightness: 0, count: 0, x: 0, y: 0, traceX: NaN, traceY: NaN, spin: 0, run: 0, trail: 0, width: 1, fade: 1, color: createSceneColor(), version: 0 }
+  return { brightness: 0, count: 0, x: 0, y: 0, traceX: NaN, traceY: NaN, spin: 0, medium: createLightMedium(), run: 0, trail: 0, width: 1, fade: 1, color: createSceneColor(), version: 0 }
 }
 
 export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
@@ -263,17 +266,18 @@ export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
   dispose: () => void
 }
 
-// The flash's photons fill the table by tracing them from the flash's place: the place of the medium the
-// sheet shows there, or round a spin the sheet's own (Kerr's light in its equator). A flash at the throat or
-// within it stands at the well's bottom, which takes its light
+// The flash's photons fill the table by tracing them from the flash's place in their medium: the place of it
+// the sheet shows there (mediumIn), or round a spin at the real strength the sheet's own (Kerr's light in its
+// equator). A flash at the floor or within it, the well's bottom or a star's surface, sends nothing
 function traceFlash (table: Float32Array, count: number, photons: PhotonSettings, clock: PhotonClock) {
-  if (photons.spin !== 0) {
+  const medium = photons.medium
+  if (mediumKerr(medium)) {
     traceKerrPhotons(table, count, photons.traceX, photons.traceY, photons.spin, clock)
     return
   }
   const seen = Math.hypot(photons.traceX, photons.traceY)
-  const share = seen > 0 ? mediumRadius(seen, photons.spin) / seen : 0
-  tracePhotons(table, count, photons.traceX * share, photons.traceY * share, clock)
+  const share = seen > 0 ? mediumIn(medium, seen) / seen : 0
+  tracePhotons(table, count, photons.traceX * share, photons.traceY * share, clock, medium)
 }
 
 // Hands the photons' program to the driver ahead of the first drawer, which takes it (createPhotonDrawer)
@@ -323,6 +327,8 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   let tracedCount = 0
   let tracedVersion = NaN
   let tracedSpin = NaN
+  const tracedMedium = createLightMedium()
+  tracedMedium.strength = NaN
   // The table's clock, and the run at its last sample
   const clock = createPhotonClock()
   let lastRun = 0
@@ -338,7 +344,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.activeTexture(gl.TEXTURE0)
-    if (x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion || photons.spin !== tracedSpin) {
+    if (x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion || photons.spin !== tracedSpin || !sameField(photons.medium, tracedMedium)) {
       if (table.length < count * PHOTON_COLUMNS * 2) table = new Float32Array(count * PHOTON_COLUMNS * 2)
       fill(table, count, photons, clock)
       lastRun = tickTime(PHOTON_SAMPLES - 1, clock)
@@ -355,6 +361,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
       tracedCount = count
       tracedVersion = photons.version
       tracedSpin = photons.spin
+      copyMedium(tracedMedium, photons.medium)
     }
 
     gl.useProgram(program)
@@ -378,6 +385,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   function forget () {
     tracedVersion = NaN
     tracedSpin = NaN
+    tracedMedium.strength = NaN
   }
 
   function dispose () {

@@ -14,7 +14,9 @@
 export default function sheetLight ({ law }, m) {
   const { SHADOW_RADII } = m.units
   const { traceKerrPhoton, PHOTON_SAMPLES, PHOTON_COLUMNS, createPhotonClock, setClock, layTicks } = m.photons
-  const { createFrontField } = m.light_front
+  const { createFrontField, createLightMedium } = m.light_front
+  // The medium of the hole's own field round spin a (LightMedium)
+  const realAt = a => ({ ...createLightMedium(), spin: a })
   const { traceLightPath, MARK_POINTS } = m.sheet_marks
   const { kerrSheetSeen, kerrSheetThroat, kerrSheetNearest } = m.sheet_kerr
   const THROAT_M = 2 * SHADOW_RADII
@@ -143,7 +145,7 @@ export default function sheetLight ({ law }, m) {
     for (const a of [0.9, 0.998]) {
       for (const flash of [3, 10, 100]) {
         const reach = 4 * flash
-        const solved = field.solveSheet(flash, reach, 0, 1, 0, 0, a)
+        const solved = field.solveSheet(flash, reach, realAt(a))
         t.is(`round ${a}, a flash ${flash} radii out: the field is Kerr's on the sheet (turn 1)`, solved && field.turn, 1)
         const r0 = 2 * kerrSheetNearest(flash, a)
         let worst = 0
@@ -199,7 +201,7 @@ export default function sheetLight ({ law }, m) {
       const oy = 0
       const times = {}
       for (const side of [1, -1]) {
-        const time = traceLightPath(table, 0, sx, sy, ox, oy, side, 1, 0, clock, a)
+        const time = traceLightPath(table, 0, sx, sy, ox, oy, side, realAt(a), clock)
         const way = side > 0 ? 'against the spin' : 'with the spin'
         t.above(`round ${a}: a path round the hole ${way}`, time, 0)
         times[side] = time

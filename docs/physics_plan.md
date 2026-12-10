@@ -40,7 +40,6 @@ Packages that edit one file take turns; the rest run side by side.
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`b_errors.md`** | | | |
-| B4 | One medium for all the light on the sheet | | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
 | B6 | Small disagreements | | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | **`c_registry.md`** | | | |
 | C4 | One declaration for a setting | | `particle_store.ts`, `scene.ts`, `field_step.ts` |

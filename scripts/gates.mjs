@@ -147,7 +147,10 @@ const SCENES = {
   // default star, a white dwarf, is swallowed whole and leaves no debris
   ...Object.fromEntries(['orbitTidalShare', 'orbitStarIndex', 'orbitTidalSpread'].map(key => [key, { orbitStarRadius: -0.63, orbitStarMass: -6 }])),
   ...Object.fromEntries(['gridBeams', 'gridBeamX', 'gridBeamNear', 'gridBeamFar', 'gridBeamRun', 'gridBeamTrail', 'gridBeamWidth', 'gridBeamFade', 'gridBeamColor',
-    'gridFrontX', 'gridFrontY', 'gridFrontRun', 'gridFrontPulseGap', 'gridFrontField', 'gridFrontFieldLine', 'gridFrontFieldWidth', 'gridFrontFieldColor'].map(key => [key, { ...SHEET_SEEN, gridBeams: 4, cameraPitch: 70 }]))
+    'gridFrontX', 'gridFrontY', 'gridFrontRun', 'gridFrontPulseGap', 'gridFrontStrength', 'gridFrontField', 'gridFrontFieldLine', 'gridFrontFieldWidth', 'gridFrontFieldColor'].map(key => [key, { ...SHEET_SEEN, gridBeams: 4, cameraPitch: 70 }])),
+  // A zone wider than the throat's rim, which takes the light: Light Field 1 lies within it, where evenness
+  // has nothing to slow
+  gridFrontFieldEven: { ...SHEET_SEEN, gridBeams: 4, cameraPitch: 70, gridFrontField: 3.5 }
 }
 
 // The second scene a shut gate is held in: everything a setting could reach the frame through at once (the
