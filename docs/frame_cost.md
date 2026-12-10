@@ -110,7 +110,7 @@ gas takes it first. Both censuses draw points two pixels wide (above: a geometry
 
 ## The step's cold compile
 
-The step is among the programs the first frame waits for; the past's program (below) is waited for by nothing.
+The step is among the programs the first frame waits for; the past's program (`docs/past_cost.md`) is waited for by nothing.
 
 **Now.** `step_pair.mjs compile` on RTX (E13c, 10.12.2026): the step 8.2 to 11.0 s (median 9.8), the past's
 program 27.3 to 28.9 s (median 27.6). With both of Ray Image's images (F3, `--together`, three rounds): 11.9 to 12.2
@@ -152,88 +152,8 @@ and a loop of a count it knows out again for each pass.
 
 ## The newborn's past
 
-Nothing a frame: the past runs only when the field's newborn go up (the page's first field, a restart, a field that
-grows or is turned on), and the page draws throughout (docs/scene.md, "The field is born as the stream").
-
-**Now.** RTX (10.12.2026), the page's whole wait from the call; a step of the past 0.053 ms at 24 000 and 0.18 ms
-at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3, every program cold.
-
-| Matter | Scene | Steps of the past | 24 000 | 200 000 |
-|---|---|---|---|---|
-| none (`696304c`) | the defaults | | 0.13 s | 0.39 s |
-| | Size 44, Depth 0 | about 4 000 | 0.23 s | 0.84 s |
-| | Base Speed 0 | | | 0.60 s |
-| **Matter in orbit is born at its age** (E13c) | the defaults (Viscosity 0.01) | 1 217 | 0.15 s | |
-| | Viscosity 0, placed on the main thread | 459 | 0.23 s | 1.04 s, 0.68 of it the placing |
-| | Viscosity 0.001 | 12 172 | 0.91 s | 4.87 s |
-| | Orbit Scatter 0.5 | 7 240 | 0.59 s | 2.90 s |
-| | Pull Falloff 4, Jet Length 4 | | 1.11 s | 5.98 s |
-| **Matter on the sheet is born at its age** (E13d) | the defaults (Viscosity 0.01) | 1 699 | 0.26 s | |
-| | Viscosity 0, circles placed on the main thread | the flight's | 0.26 s | 1.56 s, 1.13 of it the main thread |
-| | Viscosity 0.001 | 16 990 | 1.66 s | 8.79 s |
-| | Viscosity 0, Sheet Orbit 0.5, placed, each orbit held as long as it lasts | the flight's | 0.57 s | 2.59 s, 2.19 of it the placing |
-| **Round a spin**, Spin 0.9 (E13e): in orbit | Viscosity 0, placed | | 0.23 s | 1.57 s, 1.03 of it the placing |
-| in orbit | the defaults | | 0.26 s | 1.05 s |
-| on the sheet | Viscosity 0, placed | | 0.22 s | 1.35 s |
-| on the sheet | the defaults | | 1.66 s | |
-| **Below Inertia 1** (E13f) | Inertia 0.92, the crossings at the speed it leaves (master: the falls, 459, cut) | 1 966 | 0.22 s (0.15) | 0.81 s (0.29) |
-| | Base Speed 0, Inertia 0.92, placed by the damped fall (master: 459, cut) | 13 725 | 0.57 s (0.12) | 1.22 s |
-| | Base Speed 0, Inertia 0, placed | 170 731 | 0.56 s (0.16) | 1.24 s (0.14) |
-| | Base Speed 0, Inertia 0.5, placed | 85 374 | 0.68 s (0.12) | |
-| | Size 44, Depth 0, Base Speed 0, Inertia 0.99, Pull Falloff 4, placed (master: 174 094 on the card) | 1.47 × 10^8 | 0.90 s (7.16) | |
-| | Inertia 0.5, Spin 0.5, the damped falls on the card | 85 374 | 6.58 s | |
-| | Base Speed 0, Inertia 0.9, Spin 0.5, on the card | 17 126 | | 4.64 s |
-| **Expansion** (E13g, master: the falls, 459, cut) | Expansion 0.01 | 66 694 | 3.07 s (0.12) | 19.5 s (0.47) |
-| | Expansion −0.01 | 82 342 | 3.97 s (0.12) | 24.2 s (0.46) |
-| | Expansion 1, −1 | 667, 824 | 0.12 s (0.12) | |
-| **Under Orbital Force** (E13h, master: the falls or the crossings, cut) | Orbital Force 40, Base Speed 0, 1 024 falls | 470 016 | 15.9 s (0.12) | 105 s (0.47) |
-| | Orbital Force 40, Base Speed 1, four crossings | 356 | 0.12 s (0.12) | 0.49 s (0.36) |
-| **The stream's own state** (E22, master: 1 024 falls, or the falls, 459, cut) | Orbital Force 40, Base Speed 0, placed | none | 2.43 s (15.9) | 20.3 s (105) |
-| | Orbital Force 10, Base Speed 0, placed | none | 1.39 s (0.12) | |
-| | Relativity 0, Orbital Force 40, Base Speed 0, placed | none | 7.0 to 8.6 s (0.12) | |
-| | Orbital Force −1 000, Base Speed 0, placed | none | 11.0 s (1 024 falls) | |
-
-While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
-a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter;
-98 to 144 while the stream's own state is placed, the main thread busy 92 to 98% of it, and one task of 89 ms in one
-of three runs at Relativity 0, none in the other two). The stream's state is all the main thread's: some 466 to 3 500
-of the law's evaluations a newborn, 0.16 to 0.24 µs each (`swirlSpent`, newborn_swirl.ts), so its wait goes as the
-particles, 8.4 times at 200 000.
-
-```
-node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --settle 1 --frames 0 --from 2 --wait 60
-```
-
-`--born` names the page's longest task from the call. The newborn go up a MiB a frame (`SEND_FLOATS_MOST`): in
-one send of 18 MiB at 200 000 particles they held the main thread 56 to 102 ms in 5 of 7 runs at Pull Falloff 4
-while the driver compiled the past's program, and a MiB a frame none of 50 ms in 8 runs.
-
-**What sets it.**
-- **The past in draws of many steps.** A step of the past costs the card what a frame's step does, a record read
-  and written for each particle, so the past goes up in draws of many steps by a program of its own: a quarter of
-  a step a draw (the integrated card: 0.064 ms a step of 24 000 and 0.54 of 200 000, against 0.27 to 0.40 and
-  2.4). A draw holds `PAST_DRAW_MOST` particle-steps; a draw of a growth's 500 newborn costs some 35 µs, mostly
-  the draw's own. The same loop in the frame's own step cost every frame 7 to 23%, so that step stays one step a
-  draw.
-- **The past's program is waited for by nothing.** Started beside the programs the first frame waits for, it
-  delayed the first frame from 12 to 19 s to 21; so only a past of more than `PAST_PROGRAM_FROM` particle-steps
-  starts it, and so does `prepare`. Until the driver has it (some 40 s into a first load on the integrated card,
-  at once from the browser's cache) the past runs a step a draw.
-- **The past as old as the stream.** Where the flight carries every birth away the past is `SETTLE_CROSSINGS`
-  crossings of the field's sphere, 1 223 to 1 738 steps at any Pull Falloff: 0.7 to 1.0 s at 24 000 and 5 to 7 s
-  at 200 000 on a busy integrated card.
-- **The main thread's share** is a draw handed over: 0.46 µs of scripts a step of the past; the span worked out in
-  0.15 to 0.33 µs a frame; a newborn's speed 0.2 µs (109 µs for a growth of 500, 43 to 48 ms for a field of
-  200 000); a newborn placed in orbit some 10 µs (16 round a spin, in Node), on the sheet some 45 µs where an
-  orbit's lifetime weighs its draw (`drawHeld`); no collection of the young heap over 60 000 frames.
-- **Placing comes in slices** of `PLACE_SLICE_MS` (`particle_canvas.tsx`), a film's render `PLACE_WORK` a slice
-  (`carryPast` in `film_render.ts`), counted in the law's evaluations (`orbitSpent`, 50 to 130 ns each on the RTX
-  machine's CPU). Working out a class's kind (`orbitKind`, `sheetKind`) is 19 to 62 ms of the law's work round a
-  spin and 290 ms at Pull Falloff 4 with Jet Length 4, whose 5 120 cells each trace an orbit: in one task, placing
-  and kinds held the page at 3 to 6 frames a second.
-
-**Open.** Pull Falloff 12 at the defaults with matter in orbit, 1.3 million steps, was not timed (some 100 s at
-24 000 by the rates above).
+Its own file, `docs/past_cost.md`: what the newborn's past costs the card and the page, the past's program and
+the main thread's placing, by scene.
 
 ## The strokes' stamp and the trails' fade
 

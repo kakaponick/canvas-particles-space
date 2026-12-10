@@ -375,7 +375,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   const frameStep: StepProgram = stepProgramOf(stepProgram, false)
   // The program the step is in now, which a census or the gas's map hands the card back to
   let active = frameStep
-  // The step of the newborn's past, many steps a draw (docs/frame_cost.md, "The past in draws of many steps"):
+  // The step of the newborn's past, many steps a draw (docs/past_cost.md, "The past in draws of many steps"):
   // started by a past long enough to want it (PAST_PROGRAM_FROM) or by the page's prepare, and waited for by
   // nothing, so until the driver has it the past takes a draw a step of the frame's own, which writes the same
   // bytes. Started with the programs a first frame waits for, its half minute of cold compile held that frame

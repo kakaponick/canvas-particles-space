@@ -101,7 +101,7 @@ export const fieldStepFragmentShaderSource = `#version 300 es
 
 // The step of the newborn's past (`steps`): main takes the steps a draw is told (u_steps) one after another,
 // each the step a draw of its own would take, numbered from u_tick on, so a particle's record is read and
-// written once for all of them, which is what a step costs the card (docs/frame_cost.md, "The past in draws of
+// written once for all of them, which is what a step costs the card (docs/past_cost.md, "The past in draws of
 // many steps"). A program of its own (field_feedback.ts): a frame's step is one, and the loop round it cost a
 // frame's step 7 to 23% more of the card's time on the integrated card, the same bytes written
 const PAST_STEPS_GLSL = `  uniform uint u_steps;   // the steps this draw takes, numbered from u_tick on; a program never told takes one
