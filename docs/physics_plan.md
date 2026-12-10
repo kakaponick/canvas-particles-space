@@ -20,8 +20,7 @@ This is what it found, cut into packages: each is one task for one agent in one 
 
 CLAUDE.md holds the rules; these are the ones the packages meet most.
 
-- "Working here": a worktree of its own; the friction log; the operator sees a simulation first, for a
-  package that changes a look.
+- "Working here": a worktree of its own; the friction log.
 - "Checking a change": build and lint; the audit when a setting, a preset or a film's key changes;
   `bench.mjs passes` before and after, with a row in `docs/frame_cost.md`, for the per-frame path.
 - "Render performance": the per-frame path allocates nothing, an effect is gated, and each loop of the
