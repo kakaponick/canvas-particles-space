@@ -419,7 +419,9 @@ export function echoKerrTraced (psi: number, chi: number, spin: number, incl: nu
 // Round a pair (F13): the blast stands at the pair's centre, between the two holes, which do not spin, and light
 // keeps the field of two still holes the field's step keeps (pair_metric.ts): its space each hole's
 // Schwarzschild space laid together, h = 1 + sum r_s / (r - r_s) n n^T, its lapse squared the holes' own
-// multiplied, with Einstein, Infeld and Hoffmann's shared term. Light's path is the metric's null geodesic,
+// multiplied, with Einstein, Infeld and Hoffmann's shared term and the term the space's gauge asks of the two,
+// -s1 s2 / 2 ((n1 - e) . n2 / r2^2 + (n2 + e) . n1 / r1^2), e the line from the main hole to the second (step_pair.ts
+// says why). Light's path is the metric's null geodesic,
 // followed by an affine parameter: its acceleration is pairMotion's in light's limit, its clock dt / dl = E / N^2.
 //
 // The camera's ray is followed in three dimensions from the camera to the sheet. The blast's own light is the
@@ -475,15 +477,25 @@ export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still 
     float a2 = second.w / (r2 - second.w);
     float f1 = 1.0 - first.w * inverse1;
     float f2 = 1.0 - second.w * inverse2;
-    lapseSq = f1 * f2 + shared * (inverse1 + inverse2);
+    float k = dot(n1, n2);
+    float across = 0.5 * first.w * second.w;
+    float inverseSq = inverse1 * inverse1 + inverse2 * inverse2;
+    float cube1 = inverse1 * inverse1 * inverse1;
+    float cube2 = inverse2 * inverse2 * inverse2;
+    // The line from the main hole to the second is (r1 n1 - r2 n2) / gap: its part along each radius
+    float gap = length(second.xyz - first.xyz);
+    float line1 = (r1 - r2 * k) / gap;
+    float line2 = (r1 * k - r2) / gap;
+    lapseSq = f1 * f2 + shared * (inverse1 + inverse2) - across * (k * inverseSq + line1 * inverse1 * inverse1 - line2 * inverse2 * inverse2);
     if (lapseSq <= 0.0) return false;
     stretched = speedSq + a1 * along1 * along1 + a2 * along2 * along2;
     float time = 0.5 * stretched / lapseSq;
     // a / (r - r_s) is a^2 / r_s
-    float c1 = -0.5 * a1 * a1 / first.w * along1 * along1 + a1 * (speedSq - along1 * along1) * inverse1 + time * (first.w * f2 - shared) * inverse1 * inverse1;
-    float c2 = -0.5 * a2 * a2 / second.w * along2 * along2 + a2 * (speedSq - along2 * along2) * inverse2 + time * (second.w * f1 - shared) * inverse2 * inverse2;
+    float c1 = -0.5 * a1 * a1 / first.w * along1 * along1 + a1 * (speedSq - along1 * along1) * inverse1 + time * ((first.w * f2 - shared) * inverse1 * inverse1 +
+      across * (2.0 * k * cube1 - inverseSq * (inverse2 - k * inverse1) + r1 / gap * (cube2 - cube1) + 3.0 * line1 * cube1));
+    float c2 = -0.5 * a2 * a2 / second.w * along2 * along2 + a2 * (speedSq - along2 * along2) * inverse2 + time * ((second.w * f1 - shared) * inverse2 * inverse2 +
+      across * (2.0 * k * cube2 - inverseSq * (inverse1 - k * inverse2) - r2 / gap * (cube2 - cube1) - 3.0 * line2 * cube2));
     // The space keeps the plane of the two radii: the acceleration p n1 + q n2
-    float k = dot(n1, n2);
     float whole = (1.0 + a1) * (1.0 + a2) - a1 * a2 * k * k;
     pull = ((a1 * k * c2 - (1.0 + a2) * c1) * n1 + (a2 * k * c1 - (1.0 + a1) * c2) * n2) / whole;
     return true;
@@ -740,15 +752,30 @@ ${ECHO_PAIR_GLSL}
 `
 
 // The composite's reading (in the variant with the echo): the pair's places, the camera's frame and the table
-export const ECHO_PAIR_READ_GLSL = `  // How much later than its distance at c the blast's light reaches the place rel from the blast, read from
-  // the table round the axis (blast_echo.ts); below 0 where it does not
+export const ECHO_PAIR_READ_GLSL = `  // A texel of the table, read at its centre
+  float echoTexel (vec2 texel) {
+    return texture2D(u_echoTable, (texel + 0.5) / vec2(${ECHO_TABLE_ANGLES.toFixed(1)}, ${ECHO_TABLE_RADII.toFixed(1)})).r;
+  }
+
+  // How much later than its distance at c the blast's light reaches the place rel from the blast, read from
+  // the table round the axis (blast_echo.ts); below 0 where it does not. The four texels round it are weighed as
+  // a linear read weighs them, those where no light gets left out, and it is none where the nearest is: a linear
+  // read took a share of such a texel and read none a whole texel past the band behind a hole where light gets
+  // nowhere, 0.27 r_s beyond it at the close pair's main hole
   float echoTableAt (vec3 rel, vec3 axis) {
     float along = dot(rel, axis);
     float off = length(rel - along * axis);
-    float column = atan(off, along) / PI;
-    float row = clamp(log(1.0 + length(rel) / u_echoPair_r0) / u_echoPair_span, 0.0, 1.0);
-    return texture2D(u_echoTable, vec2((column * ${(ECHO_TABLE_ANGLES - 1).toFixed(1)} + 0.5) / ${ECHO_TABLE_ANGLES.toFixed(1)},
-      (row * ${(ECHO_TABLE_RADII - 1).toFixed(1)} + 0.5) / ${ECHO_TABLE_RADII.toFixed(1)})).r;
+    vec2 at = vec2(atan(off, along) / PI * ${(ECHO_TABLE_ANGLES - 1).toFixed(1)},
+      clamp(log(1.0 + length(rel) / u_echoPair_r0) / u_echoPair_span, 0.0, 1.0) * ${(ECHO_TABLE_RADII - 1).toFixed(1)});
+    vec2 low = min(floor(at), vec2(${(ECHO_TABLE_ANGLES - 2).toFixed(1)}, ${(ECHO_TABLE_RADII - 2).toFixed(1)}));
+    vec2 share = at - low;
+    vec4 texels = vec4(echoTexel(low), echoTexel(low + vec2(1.0, 0.0)), echoTexel(low + vec2(0.0, 1.0)), echoTexel(low + vec2(1.0)));
+    vec4 weights = vec4((1.0 - share.x) * (1.0 - share.y), share.x * (1.0 - share.y), (1.0 - share.x) * share.y, share.x * share.y);
+    vec4 lit = step(${(ECHO_NONE / 2).toFixed(1)}, texels);
+    float nearest = dot(lit, vec4(share.x < 0.5 && share.y < 0.5, share.x >= 0.5 && share.y < 0.5, share.x < 0.5 && share.y >= 0.5,
+      share.x >= 0.5 && share.y >= 0.5));
+    float weight = dot(weights, lit);
+    return nearest > 0.0 && weight > 0.0 ? dot(weights * lit, texels) / weight : ${ECHO_NONE.toFixed(1)};
   }
 
   // The grain of the blast's dust the camera's ray along look (the camera's frame) meets round a pair, as
@@ -803,13 +830,23 @@ function pairLight (first: readonly number[], second: readonly number[], shared:
   const a2 = second[3] / (r2 - second[3])
   const f1 = 1 - first[3] / r1
   const f2 = 1 - second[3] / r2
-  const lapseSq = f1 * f2 + shared * (1 / r1 + 1 / r2)
+  const k = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+  const across = 0.5 * first[3] * second[3]
+  const inverseSq = 1 / (r1 * r1) + 1 / (r2 * r2)
+  const cube1 = 1 / (r1 * r1 * r1)
+  const cube2 = 1 / (r2 * r2 * r2)
+  // The line from the main hole to the second is (r1 n1 - r2 n2) / gap: its part along each radius
+  const gap = Math.hypot(second[0] - first[0], second[1] - first[1], second[2] - first[2])
+  const line1 = (r1 - r2 * k) / gap
+  const line2 = (r1 * k - r2) / gap
+  const lapseSq = f1 * f2 + shared * (1 / r1 + 1 / r2) - across * (k * inverseSq + line1 / (r1 * r1) - line2 / (r2 * r2))
   if (!(lapseSq > 0)) return null
   const stretched = speedSq + a1 * along1 * along1 + a2 * along2 * along2
   const time = 0.5 * stretched / lapseSq
-  const c1 = -0.5 * a1 / (r1 - first[3]) * along1 * along1 + a1 * (speedSq - along1 * along1) / r1 + time * (first[3] * f2 - shared) / (r1 * r1)
-  const c2 = -0.5 * a2 / (r2 - second[3]) * along2 * along2 + a2 * (speedSq - along2 * along2) / r2 + time * (second[3] * f1 - shared) / (r2 * r2)
-  const k = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+  const c1 = -0.5 * a1 / (r1 - first[3]) * along1 * along1 + a1 * (speedSq - along1 * along1) / r1 + time * ((first[3] * f2 - shared) / (r1 * r1) +
+    across * (2 * k * cube1 - inverseSq * (1 / r2 - k / r1) + r1 / gap * (cube2 - cube1) + 3 * line1 * cube1))
+  const c2 = -0.5 * a2 / (r2 - second[3]) * along2 * along2 + a2 * (speedSq - along2 * along2) / r2 + time * ((second[3] * f1 - shared) / (r2 * r2) +
+    across * (2 * k * cube2 - inverseSq * (1 / r1 - k / r2) - r2 / gap * (cube2 - cube1) - 3 * line2 * cube2))
   const whole = (1 + a1) * (1 + a2) - a1 * a2 * k * k
   const p = (a1 * k * c2 - (1 + a2) * c1) / whole
   const q = (a2 * k * c1 - (1 + a1) * c2) / whole

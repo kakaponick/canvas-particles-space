@@ -1072,8 +1072,8 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   let energy = 0.5 * slowest * slowest + birth[POTENTIAL]
   const second = hasSecond(step)
   // Round two holes the step keeps the energy by Newton's pull (Relativity 0), and on their static metric's
-  // geodesic where it moves a body by that (Pull Falloff 2, Relativity 1, Gravity 1; docs/scene.md, "The field
-  // of two still holes"). Elsewhere relativity's term and a spin's push, each taken with the angular momentum
+  // geodesic where it moves a body by that (Pull Falloff 2, Relativity 1, Gravity 1; docs/scene/companion.md,
+  // "The field of two holes"), the past's pair standing still. Elsewhere relativity's term and a spin's push, each taken with the angular momentum
   // about its own hole, which the other's pull turns, add to no potential, and on the step's model a close pair
   // (Companion Size 1, Companion Distance 2.2, Base Speed 0.148) held a first particle 2.7 crossings' spans:
   // there the past stays the falls (the decision of 10.12.2026: no stand-in where the knobs leave nature)

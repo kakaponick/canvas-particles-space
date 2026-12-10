@@ -189,13 +189,13 @@ ${HOLE_GLSL}
   }
 
 ${KERR_GLSL}
-${PAIR_GLSL}
   // "v" turned by "angle" about the unit vector "axis"
   vec3 turnAbout (vec3 v, vec3 axis, float angle) {
     float c = cos(angle);
     float s = sin(angle);
     return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0 - c));
   }
+${PAIR_GLSL}
 
   // How far along the straight move from "from" to "to" it first comes within "reach" of "centre", as a share
   // of the move, or -1 when it does not: a horizon takes what a move carries within it, wherever along the

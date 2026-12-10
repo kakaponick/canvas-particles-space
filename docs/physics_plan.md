@@ -56,11 +56,10 @@ Packages that edit one file take turns; the rest run side by side.
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E22 | Orbital Force's past round a second hole and a spin, and where a circle holds matter | | `newborn_swirl.ts`, `particle_simulation.ts` |
 | E23 | The step holds the stream's law under a strong draw and near the hole | | `step_space.ts`, `step_laws.ts` |
-| E24 | The stars round a pair on the pair's own metric | E17 | `orbiters.ts`, `pair_metric.ts` |
+| E24 | The stars round a pair on the pair's own metric | | `orbiters.ts`, `pair_metric.ts` |
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
-| E17 | A moving pair's own field at first post-Newtonian order | | `step_pair.ts`, `step_space.ts` |
 | E18 | A spinning hole in a pair: a stationary metric of the two | | `step_pair.ts`, `step_kerr.ts` |
 | E20 | (4,3) and the attachment's place where the model's dynamics change the stop that ends them | | `merger_fits.ts`, `scripts/ringdown/v5_attach.py`, `v5_table.mjs` |
 | **`f_light.md`** | | | |
@@ -71,6 +70,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F7 | A disc's heat is Novikov and Thorne's | B6 | `disc_glsl.ts`, `disc_trace.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
+| F16 | A blast's light echo round a pair that moves | | `blast_echo.ts`, `composite_show.ts` |
 | F18 | Light on the sheet round a spinning hole runs in Kerr's equator | B4 | `light_front.ts`, `photons.ts`, `sheet_marks.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |

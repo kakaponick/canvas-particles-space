@@ -107,11 +107,17 @@ export function flightStepNumbers (out: Float32Array, before: number, newbornFro
  * Makes the numbers fillStepNumbers wrote into `out` those of a step `scale` 60 Hz frames long that carries
  * the field's newborn through the time before their first frame (settle in field_feedback.ts): the frame's
  * own numbers but its length, and no star torn in it, a tearing being the frame's and not their past's. Their
- * past is flown at the frame's flight, which pushes nothing (fillStepNumbers).
+ * past is flown at the frame's flight, which pushes nothing (fillStepNumbers). A pair stands still in it, where
+ * the frame placed it (docs/scene/companion.md, "The field of two holes"): its holes move at no speed there,
+ * or each step of the past would carry them through the frame's arc again (pairAt of step_pair.ts).
  */
 export function settleStepNumbers (out: Float32Array, settings: StepSettings, scale: number) {
   const at = STEP.slot
   out[at.frameScale] = scale
   out[at.inertial] = settings.inertia > 0 && scale > 0 ? 1 : 0
   out[at.burst] = 0
+  if (settings.companionRadius > 0) {
+    out[at.holeVelX] = out[at.holeVelY] = out[at.holeVelZ] = 0
+    out[at.companionVelX] = out[at.companionVelY] = out[at.companionVelZ] = 0
+  }
 }

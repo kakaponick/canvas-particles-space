@@ -1405,6 +1405,61 @@ export default function birth ({ law, waiting }, m) {
     t.above(`the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
   })
 
+  law('Round a circular pair at Pull Falloff 2 and Relativity 1 the step keeps E - Omega J, its field turning rigidly with the pair (the helical symmetry), where nature keeps no energy: on the step\'s model, over 40 of the page\'s longest frames of a close pair\'s first particles, it moves as the square of the pieces, 8 times less and more at pieces 4 times finer, while E itself moves more than ten times as far', t => {
+    const settings = { ...METRIC_PAIRS[0], numParticles: 1500 }
+    const moved = []
+    for (const fine of [1, 4]) {
+      const { scene, input } = sceneOf(m, settings)
+      scene.advance(0, 0, input, false)
+      const frame = scene.frame
+      const speed = new Float32Array(3)
+      const records = new Float64Array(1500 * RECORD)
+      for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+        bornSpeed(frame.step, frame.field, i, speed, 0)
+        records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+      }
+      const alive = new Uint8Array(1500).fill(1)
+      const first = new Float64Array(3000)
+      const most = new Float64Array(3000)
+      const out = [0, 0, 0, 0]
+      // The frames step the field as the page's longest do; the first of them hands no speed of the holes, which
+      // the scene works out from where they stood the frame before, so what is held is read from the second on
+      for (let f = 0; f <= 40; f++) {
+        scene.advance(SETTLE_SCALE, SETTLE_SCALE / 60, input)
+        const step = scene.frame.step
+        stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine }).run(records, 1500, 1, step.frameScale, f, { born: i => { alive[i] = 0 } })
+        if (f === 0) continue
+        // The pair where it stands, its centre and the turn of the line between the holes, Omega
+        const unit = step.holeDepth / step.focal
+        const light = fieldLight(step) * unit
+        const [main, second] = holesOf(step)
+        const H = [main.at, second.at]
+        const V = [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
+        const masses = [main.shadow, second.shadow]
+        const placed = m.pair_metric.pairAt(H[0], H[1], V[0], V[1], masses, step.frameScale, 0)
+        const pair = { ...placed, sizes: [main, second].map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)), floors: [step.captureRadius * unit, step.companionCapture * unit] }
+        const centre = [0, 1, 2].map(c => (masses[0] * H[0][c] + masses[1] * H[1][c]) / (masses[0] + masses[1]))
+        const turned = m.pair_metric.pairTurned(H[0], H[1], V[0], V[1], step.frameScale)
+        const omega = [0, 1, 2].map(c => turned[c] * turned[3])
+        for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+          if (!alive[i]) continue
+          m.pair_metric.pairMomenta(pair, records[o], records[o + 1], records[o + 2], records[o + 4], records[o + 5], records[o + 6], light, out)
+          const r = [0, 1, 2].map(c => records[o + c] - centre[c])
+          const turning = omega[0] * (r[1] * out[3] - r[2] * out[2]) + omega[1] * (r[2] * out[1] - r[0] * out[3]) + omega[2] * (r[0] * out[2] - r[1] * out[1])
+          const held = [out[0] - turning / (light * light), out[0]]
+          for (let k = 0; k < 2; k++) {
+            if (f === 1) first[2 * i + k] = held[k]
+            else most[2 * i + k] = Math.max(most[2 * i + k], Math.abs(held[k] - first[2 * i + k]))
+          }
+        }
+      }
+      const median = k => Array.from(alive.keys()).filter(i => alive[i]).map(i => most[2 * i + k]).sort((a, b) => a - b)[Math.floor(alive.reduce((a, b) => a + b, 0) / 2)]
+      moved.push([median(0), median(1)])
+    }
+    t.above(`the median of the most each body's E - Omega J moved at the step's own pieces, ${moved[0][0].toExponential(2)}, over its median at pieces 4 times finer`, moved[0][0] / moved[1][0], 8)
+    t.above(`the median of the most each body's E moved, ${moved[0][1].toExponential(2)}, over E - Omega J's, at the step's own pieces`, moved[0][1] / moved[0][0], 10)
+  })
+
   law('With a second hole a newborn goes up along the two holes\' pull with its birth\'s energy in both, and across it at the flight\'s speed: at Relativity 0, where the step keeps that energy', t => {
     for (const settings of PAIRS.slice(0, 2)) {
       const calls = []

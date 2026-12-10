@@ -27,7 +27,10 @@ it), and at 200 000, 150.6 to 150.7 (139.1 to 141.9); Expansion 1 and −1, Hubb
 Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2); Spin 0.9, 44.9 to 47.8 (`6d557a8`); a disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0), 114 to
 132 (`e80a0e8`); Companion Size 1, 45 to 82; Particles on Sheet 0.5 round Spin 0.9 at Well Shape 1, 68.1 to 69.9
 (58.9 to 60.3 before F12's room near the horizon and 96 pieces a frame), the defaults beside it 62.1 to 65.5 (64.4 to
-69.1). A busy card reads up to twice these. A step waited for, by the page's
+69.1). A moving close pair (Companion Size 1, Distance 2.2) with its own field (E17 on `dc41dc5f`, five runs each,
+alternated): 71.6 to 111.0, master 58.3 to 75.1 (median 1.47 of it); at 200 000, 265.3 to 287.6 (225.7 to
+235.9); the defaults 52.5 to 84.9 (46.9 to 76.7), each run above master's, median 1.06.
+A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
 With both of Ray Image's images (F3, 10.12.2026, two runs each against master `fd7e4313`): the defaults at 24 000
@@ -62,6 +65,10 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   defaults hold 0 to 202 particles within 2 r_s at 24 000, whose pieces the clock does not tell.
 - The step's clock at a piece's middle costs 1.08 of the step without it round Spin 0.9 (RTX, 24 000): Kerr's
   clock, a piece's longest arithmetic, taken twice more.
+- **A moving pair's field** (E17): the exact geodesic of the pair's metric with its shift, worked out twice where
+  a piece closes (`pairClosed`), and the pair placed where it stands at each round (`pairAt`), took 1.47 of the
+  step round a moving close pair at 24 000 and 1.12 to 1.27 at 200 000. The default scene runs none of it and
+  read 1.06: the longer text.
 - **The gas** (Collisions or Pressure above 0) draws the field again as points into its map (the census), makes a
   pass over the map (the means), and reads four cells for each particle in orbit, eight with Pressure: with all of
   200 000 in orbit the three took 2.2 times the step alone, 2.8 with Pressure (the integrated card, 06.12). With
@@ -90,7 +97,10 @@ The step is among the programs the first frame waits for; the past's program (be
 
 **Now.** `step_pair.mjs compile` on RTX (E13c, 10.12.2026): the step 8.2 to 11.0 s (median 9.8), the past's
 program 27.3 to 28.9 s (median 27.6). With both of Ray Image's images (F3, `--together`, three rounds): 11.9 to 12.2
-s against master's text on the new record, 10.7 to 11.5, 1.06 to 1.11 of it. `lab.mjs shaders`, every program at once, on the integrated card: the step
+s against master's text on the new record, 10.7 to 11.5, 1.06 to 1.11 of it. With the moving pair's field (E17,
+on `dc41dc5f`, three rounds under load): the step 15.7 to 16.4 s (median 15.8) against master's 13.1 to 14.9
+(median 13.2), 1.20 of it; earlier rounds under heavier load read 30.7 to 33.8 against 20.8 to 24.5. `lab.mjs
+shaders`, every program at once, on the integrated card: the step
 11 to 32 s by its load. FXC counts 5 563 instruction slots in the step (09.12).
 
 ```
@@ -112,6 +122,9 @@ and a loop of a count it knows out again for each pass.
   of a bound orbit 178, the secant 125, the closing pull 73, the closing turn 53. Slots are counted offline, the
   same at every run: ANGLE's HLSL of the text (`WEBGL_debug_shaders`), its link's placeholders filled with the
   record, compiled by `D3DCompile` of Chrome's own `d3dcompiler_47.dll` (`vs_5_0`, flags `0xC000`).
+- **The moving pair's pull written once.** `pairClosed` runs its two rounds to `holes`, a count the compiler is
+  not told: run to `turn < 2`, the step compiled slower in every round (median 16.2 s against 15.8). The rest of
+  E17's 1.20 is `pairPull`'s own arithmetic, the shift and the motion's terms.
 - **The step in parts.** A struct a loop returns doubled the compile (17 rounds of 18) and was dropped; a struct a
   loop is handed costs some 0.5 s, 7%.
 - **Matter on the sheet keeps nature's speed, and the flight's push is worked out once.** The push written in each
@@ -249,7 +262,9 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --rate 60 --read
 
 **Now.** RTX by its clock, µs a frame, two runs each (10.12.2026, F13 on `0c32ab38`): the default scene 404 to 471;
 a second hole of Size 0.7, 454 to 501; a blast's light out round one hole (the `BLAST_ECHO` variant), 612 to 629;
-round that pair, 1 439 to 1 495, where master read the pair's dust on the lensed sky for 489 to 491. Earlier the
+round that pair, 1 439 to 1 495, where master read the pair's dust on the lensed sky for 489 to 491. Round that
+pair with the gauge's term in the light's field and the table read by its lit texels (E17 on `dc41dc5f`, two runs
+each, alternated), 1 657 to 1 922, master 1 344 to 1 683 the same hour. Earlier the
 same day (`cbd333dc` and D6): a struck hole's wave out (Ringdown Clock 0.5 s, Sheet 1), 355 to 358; a merger's
 wave out, the merged hole's lens and oval, 833 to 854. A busy card reads up to 400 at the defaults. The integrated
 card, read back: 2 300 to 2 700 at the defaults.

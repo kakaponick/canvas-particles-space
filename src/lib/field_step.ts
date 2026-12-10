@@ -16,8 +16,8 @@
 //                    leftAside (what left the field out of its side)
 //   step_kerr.ts     kerrPull, spunPull, kerrTurn, kerrClock, kerrLapse, kerrCircle, dragAt, orbitSpeed: Kerr's
 //                    law round a spinning hole, joined into step_laws.ts's text where it stands
-//   step_pair.ts     pairPull, pairPace: the static field of two holes that do not spin, joined into
-//                    step_laws.ts's text after Kerr's
+//   step_pair.ts     pairPull, pairPace, pairAt: the field of two holes that do not spin, still or moving, and
+//                    where a pair stands through the frame, joined into step_laws.ts's text after Kerr's
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its well (sheetWell),
 //                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives

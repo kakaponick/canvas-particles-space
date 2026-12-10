@@ -132,27 +132,11 @@ Sources: E8's kick (`kickPair` in `companion.ts`) and its yes of 10.12.2026.
   (written once into a file of checks, as `v5_checks.json` holds pyseobnr's), within the fit's error
   estimate, and the blend past q 4 moves the kick by no more than the two disagree at q 4.
 
-### E17. A moving pair's own field
-
-Sources: E16 (10.12.2026, `docs/scene/companion.md`, "The field of two still holes"), and the decision on its
-measurements: off nature's knobs no stand-in.
-
-- **Now.** On live frames the pair moves (Orbit Speed, 1 by default, and Inspiral), and the field's step pulls
-  from where each frame places the holes, each still within the frame: the static metric of two holes where
-  the pair is exact, each hole's own term elsewhere. The holes' velocities enter no pull.
-- **Law.** A body in the field of two moving masses feels at first post-Newtonian order the terms Einstein,
-  Infeld and Hoffmann give with the holes' velocities, and the gravitomagnetic part of the metric, g_0i =
-  −4 Σ G M_b v_b / (c³ r_b). Nature keeps no energy of a body there: round a circular pair it keeps E − ΩJ in
-  the frame that turns with the pair (the helical symmetry), and under Inspiral nothing.
-- **Target.** The step's pull of an exact moving pair from the metric with its holes' velocities, gated on two
-  holes that move; a law that E − ΩJ is kept round a circular pair on the step's model, and that a still
-  pair's field is the static metric's.
-- **Done when.** Both laws hold; the step's pass and cold compile with a moving pair are in
-  `docs/frame_cost.md` against master's.
-
 ### E18. A spinning hole in a pair
 
-Sources: as E17.
+Sources: E16 and E17 (10.12.2026, `docs/scene/companion.md`, "The field of two holes": a pair's metric, still or
+moving, and where the pair stands through the frame), and the decision on its measurements: off nature's knobs no
+stand-in.
 
 - **Now.** Where either hole of a pair spins, each hole pulls by its own law (Kerr's geodesic round a spin,
   Schwarzschild's term round none), each taken with the body's constants or angular momentum about that hole,

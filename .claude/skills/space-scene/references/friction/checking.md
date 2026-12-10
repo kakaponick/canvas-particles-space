@@ -52,6 +52,14 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/laws/step_model.mjs` (the habit, in its header), `scripts/laws/birth.mjs` ("Under Orbital
   Force with no flight").
 
+### A law of the step written with structs and arrays of vectors, which no mirror reads (2026-12-10)
+- Wanted / got: E17's moving pair as a `Pair` struct handed to `pairPull`, with its two holes in `vec3[2]`; the
+  mirror rows could not read it, and the law was written again as functions of plain values.
+- Cause: the GLSL reader of `pnpm test` reads arrays of floats and no struct, as its header says.
+- Missing: structs and arrays of vectors in `scripts/mirrors/glsl_run.mjs`.
+- Where: `scripts/mirrors/glsl_run.mjs` (the habit, in its header); `pairPull`, `pairHoleAt` and `pairAt` of
+  `src/lib/step_pair.ts`.
+
 ### Bodies the step's model holds on a balance the card's rounding leaves (2026-12-10)
 - Wanted / got: every first particle made anew within E13g's span on the step's model, shrinking space with
   no pull; 4 of 1 500 stayed for 30 000 steps, on the axis where the shrinking balances the flight.

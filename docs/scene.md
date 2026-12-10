@@ -30,7 +30,7 @@ A list only where there is something to hold; paragraphs of 600 characters at mo
 | particles on the sheet | [scene/sheet_matter.md](scene/sheet_matter.md) | Particles on the sheet; One law with matter in orbit; Drawn in the sheet's own measure; Its stroke lies on the surface whole; The flows on the sheet; One GLSL text for the sheet |
 | the flows; the traced disc | [scene/flows.md](scene/flows.md) | The flows; The traced disc |
 | a shape the field gathers into | [scene/shape.md](scene/shape.md) | A shape the field gathers into; Its places are handed over; It claims what the viewer sees near it, as it comes to hold it; Its rank is its spot's, counted; It falls in as toward a hole, and the spring settles it; Laid on the screen at its depth; Let go where it stands |
-| a second black hole | [scene/companion.md](scene/companion.md) | A second black hole; The field of two still holes; Its ring is the ray's from where it stands |
+| a second black hole | [scene/companion.md](scene/companion.md) | A second black hole; The field of two holes; Its ring is the ray's from where it stands |
 | its merger and waves | [scene/waves.md](scene/waves.md) | The merger; A struck hole rings in its tones; The spiral wave; Every gravitational wave |
 | the orbiting stars | [scene/orbiting_stars.md](scene/orbiting_stars.md) | Orbiting stars; Gravity is the Schwarzschild geodesic's; The spin; The second hole; Far Clock; Capture is at the horizon's sphere |
 | the finish (the bloom and the grade) | [scene/finish.md](scene/finish.md) | The finish: the bloom and the grade; The bloom; The grade works on the light before the knee; The frame is cut to 8 bits once |

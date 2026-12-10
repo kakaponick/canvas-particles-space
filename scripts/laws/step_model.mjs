@@ -10,7 +10,8 @@
 // column's side going away, made anew at the far end with the step's tries outside the sphere of the horizon
 // that took it and a look of its own. A second hole pulls, slows clocks and takes as the main one does, from
 // its own place, its shadow its mass and its reach the main one's in the ratio of their shadows (E13b); where
-// both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their static metric's geodesic. Not
+// both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their metric's geodesic, the pair
+// moving through the frame as the step's pairAt moves it (E17). Not
 // here, and refused: a spin for the flight's matter (below); matter in a shape or from a torn star, which a
 // field of the flight alone never holds; and the light a particle leaves, which moves nothing. Orbital Force is
 // here (E21): a medium moving with the flight and turning about the swirl's axis, which draws the flight's
@@ -96,21 +97,38 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The holes, the main one first: each one's place, the shadow of a hole as heavy as what stands there, its
   // reach and the sphere it takes what reaches (stepSpace's centres, shadows, reaches and captures)
   const second = [step.companionWorldX, step.companionWorldY, step.companionWorldZ]
-  const holes = [{ at: hole, shadow: heavy, reach, capture }]
+  const holes = [{ at: [...hole], shadow: heavy, reach, capture }]
   if (hasHole && step.companionRadius > 0 && second.every(Number.isFinite)) {
     holes.push({
-      at: second, shadow: step.companionRadius * unit, reach: reach * step.companionRadius / Math.max(step.holeRadius, 1e-6),
+      at: [...second], shadow: step.companionRadius * unit, reach: reach * step.companionRadius / Math.max(step.holeRadius, 1e-6),
       capture: step.companionCapture * unit
     })
   }
   const n = step.gravityFalloff
   // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1 (none spins here): within both reaches a body moves
-  // on the geodesic of their static metric (pairMotion of pair_metric.ts, the step's pairPull and pairPace)
+  // on the geodesic of their metric (pairMotion of pair_metric.ts, the step's pairPull and pairPace)
   const exactPair = holes.length === 2 && n === 2 && step.relativity === 1 && step.gravityStrength === 1 && light > 0
-  const pair = exactPair
-    ? { first: holes[0].at, second: holes[1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)), floors: holes.map(h => h.capture) }
-    : null
+  const pair = {
+    first: holes[0].at, second: holes[holes.length - 1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)),
+    floors: holes.map(h => h.capture), speeds: [[0, 0, 0], [0, 0, 0]], falls: [[0, 0, 0], [0, 0, 0]], jerks: [[0, 0, 0], [0, 0, 0]]
+  }
   const pairOut = new Float64Array(4)
+  // A pair moves through the frame (pairTurn and pairAt of step_pair.ts): each round of a particle's step takes
+  // the holes where they stand then, from the frame's start, and the exact pair's field their speeds there;
+  // `midPair` is the pair at a piece's middle, for its clock
+  const holeSpeeds = [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
+  const pairMoves = holes.length === 2
+  const midPair = { ...pair, first: [0, 0, 0], second: [0, 0, 0] }
+  function placePair (into, scale, before) {
+    const placed = m.pair_metric.pairAt(hole, second, holeSpeeds[0], holeSpeeds[1], [holes[0].shadow, holes[1].shadow], scale, before)
+    for (let c = 0; c < 3; c++) {
+      into.first[c] = placed.first[c]
+      into.second[c] = placed.second[c]
+    }
+    into.speeds = placed.speeds
+    into.falls = placed.falls
+    into.jerks = placed.jerks
+  }
   // Matter in orbit: whether particle i is (ownOrbit of step_chance.ts), the swirl's axis its band lies across,
   // and the distance past which it is made anew (Jet Length)
   const inOrbit = i => orbits && drawn(Math.imul(i, 2246822519) + 374761393) < step.orbitShare
@@ -155,10 +173,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The pace of its clock at x, y, z moving at vx, vy, vz (Far Clock's share of it): each hole's that pulls the
   // piece (`by`, a flag to a hole), taken no nearer than the sphere that takes what reaches it, and the speed's
   // alone beyond every hole's reach
-  function paceAt (x, y, z, vx, vy, vz, by) {
+  function paceAt (x, y, z, vx, vy, vz, by, there = pair) {
     if (step.farClock <= 0) return 1
     if (exactPair && by[0] && by[1]) {
-      pairMotion(pair, x, y, z, vx, vy, vz, light, pairOut)
+      pairMotion(there, x, y, z, vx, vy, vz, light, pairOut)
       return 1 + (pairOut[3] - 1) * step.farClock
     }
     let pace = 1
@@ -399,7 +417,20 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const open = new Float64Array(3)
   // Steps the record at `o` by a frame of `scale`: 0, or 1 where it left the field, 2 where a horizon took it
   // (the one takenBy names)
+  // A particle's step of `scale` frames (stepFlight), the pair placed back where it stands now after it, where
+  // its birth and its leaving read it
   function stepOne (records, o, scale, slot) {
+    const how = stepFlight(records, o, scale, slot)
+    if (pairMoves) {
+      for (let c = 0; c < 3; c++) {
+        holes[0].at[c] = hole[c]
+        holes[1].at[c] = second[c]
+      }
+    }
+    return how
+  }
+
+  function stepFlight (records, o, scale, slot) {
     // What its slot now is not (Orbit Birth changed, or a newborn of the flight in a slot of orbit) is made anew
     const orbiting = records[o + 3] <= 0
     if (records[o + 3] > 0 ? inOrbit(slot) : !inOrbit(slot)) return 1
@@ -463,12 +494,16 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     let closeSpan = -1
     let left = scale
     const pieces = Math.ceil(most * Math.max(scale, 1))
+    if (pairMoves) placePair(pair, scale, scale)
+    const stood = [[0, 0, 0], [0, 0, 0]]
     for (let i = 0; i <= pieces; i++) {
+      for (let k = 0; k < holes.length; k++) for (let c = 0; c < 3; c++) stood[k][c] = holes[k].at[c]
+      if (pairMoves) placePair(pair, scale, left)
       if (hasHole) {
-        // The horizon the move met first takes it
+        // The horizon the move met first takes it, the move as it ran past the hole that moved meanwhile
         let met = -1
         for (let k = 0; k < holes.length; k++) {
-          const along = horizonMet(fromX, fromY, fromZ, x, y, z, k)
+          const along = horizonMet(fromX + holes[k].at[0] - stood[k][0], fromY + holes[k].at[1] - stood[k][1], fromZ + holes[k].at[2] - stood[k][2], x, y, z, k)
           if (along >= 0 && (met < 0 || along < met)) {
             met = along
             takenBy = k
@@ -552,7 +587,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const mx = kx * open[0] + (fx + ax) * open[2]
         const my = ky * open[0] + (fy + ay) * open[2]
         const mz = kz * open[0] + flowZ * open[1] + (fz + az) * open[2]
-        const pace = paceAt(x + mx * 0.5 * lived, y + my * 0.5 * lived, z + mz * 0.5 * lived, mx, my, mz, byHole)
+        if (pairMoves) placePair(midPair, scale, left - (lived > 0 ? 0.5 * span : 0))
+        const pace = paceAt(x + mx * 0.5 * lived, y + my * 0.5 * lived, z + mz * 0.5 * lived, mx, my, mz, byHole, pairMoves ? midPair : pair)
         if (round === 0 && inertial && nearest < 1e17) {
           const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(fx, fy, fz) * nearest))
           const bound = piece * nearest / Math.max(fast * pace, 1e-6)

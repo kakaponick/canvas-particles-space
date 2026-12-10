@@ -490,4 +490,118 @@ export default function pair ({ law }, m) {
       t.near('the reach the step is handed there, against twice the nearer ring in its shadow\'s radii', frame.step.frontReach, 2 * ring, 1e-9)
     }
   })
+
+  // The field of two holes (pair_metric.ts, the step's pairPull): a pair of masses 1 and 0.5 (G = 1) 10 apart about
+  // their centre at the origin, on Kepler's circle, at twice its rate, or standing still; its metric at a time and a
+  // place, as a 4 x 4 in (c t, x, y, z). Kepler's circle has (G M / c^2) / gap of 0.0015 at light 10, its holes at
+  // 2.6% and 5.2% of light's speed: first post-Newtonian is its order, and what it leaves out is of the next
+  const fieldOf = (light, turn) => {
+    const masses = [1, 0.5]
+    const total = masses[0] + masses[1]
+    const gap = 10
+    const rate = turn * Math.sqrt(total / gap ** 3)
+    const sizes = masses.map(mass => 2 * mass / (light * light))
+    const holesAt = t => {
+      const cos = Math.cos(rate * t)
+      const sin = Math.sin(rate * t)
+      const [r1, r2] = [-gap * masses[1] / total, gap * masses[0] / total]
+      const v = r => [-r * rate * sin, r * rate * cos, 0]
+      const w = r => [-r * rate * rate * cos, -r * rate * rate * sin, 0]
+      const j = r => [r * rate ** 3 * sin, -r * rate ** 3 * cos, 0]
+      return { first: [r1 * cos, r1 * sin, 0], second: [r2 * cos, r2 * sin, 0], sizes, floors: [0, 0], speeds: [v(r1), v(r2)], falls: [w(r1), w(r2)], jerks: [j(r1), j(r2)] }
+    }
+    const out = new Float64Array(10)
+    const metric = X => {
+      m.pair_metric.pairMetric(holesAt(X[0] / light), X[1], X[2], X[3], light, out)
+      return [[out[0], out[1], out[2], out[3]], [out[1], out[4], out[5], out[6]], [out[2], out[5], out[7], out[8]], [out[3], out[6], out[8], out[9]]]
+    }
+    return { holesAt, metric }
+  }
+  // d/dX^mu of f (a number or nested arrays of them) at X, in fourth-order differences of step h
+  const slope = (f, X, mu, h) => {
+    const at = k => f(X.map((x, i) => (i === mu ? x + k * h : x)))
+    const [a, b, c, d] = [at(-2), at(-1), at(1), at(2)]
+    const comb = (p, q, r, s) => typeof p === 'number' ? (p - 8 * q + 8 * r - s) / (12 * h) : p.map((_, i) => comb(p[i], q[i], r[i], s[i]))
+    return comb(a, b, c, d)
+  }
+  const inverse4 = g => {
+    const rows = g.map((row, i) => [...row, ...[0, 1, 2, 3].map(j => (i === j ? 1 : 0))])
+    for (let i = 0; i < 4; i++) {
+      let pivot = i
+      for (let r = i + 1; r < 4; r++) if (Math.abs(rows[r][i]) > Math.abs(rows[pivot][i])) pivot = r
+      ;[rows[i], rows[pivot]] = [rows[pivot], rows[i]]
+      const lead = rows[i][i]
+      for (let c = 0; c < 8; c++) rows[i][c] /= lead
+      for (let r = 0; r < 4; r++) {
+        if (r === i) continue
+        const by = rows[r][i]
+        for (let c = 0; c < 8; c++) rows[r][c] -= by * rows[i][c]
+      }
+    }
+    return rows.map(row => row.slice(4))
+  }
+  const FOUR = [0, 1, 2, 3]
+  // Gamma^l_(mu nu) of the metric at X
+  const christoffel = (metric, X, h) => {
+    const up = inverse4(metric(X))
+    const d = FOUR.map(mu => slope(metric, X, mu, h))
+    return FOUR.map(l => FOUR.map(mu => FOUR.map(nu => FOUR.reduce((sum, s) => sum + 0.5 * up[l][s] * (d[mu][s][nu] + d[nu][s][mu] - d[s][mu][nu]), 0))))
+  }
+  // R_(mu nu) at X
+  const ricci = (metric, X, h) => {
+    const G = christoffel(metric, X, h)
+    const dG = FOUR.map(mu => slope(Y => christoffel(metric, Y, h), X, mu, h))
+    return FOUR.map(mu => FOUR.map(nu => FOUR.reduce((sum, l) => sum + dG[l][l][mu][nu] - dG[nu][l][mu][l] +
+      FOUR.reduce((inner, s) => inner + G[l][l][s] * G[s][mu][nu] - G[l][nu][s] * G[s][mu][l], 0), 0)))
+  }
+  const FIELD_POINTS = [[0, 6, 1], [4, -3, 2], [-8, 1, -1], [2, 2, 4]]
+
+  law('The field of two holes solves Einstein\'s equations at first post-Newtonian order away from them, still or moving: when light\'s speed doubles from 10, R_00 falls as c^-6 and R_0i as c^-5, more than 32 and within 5% of 32 times, where a term of first post-Newtonian order left out leaves 16 and 8 (a pair on Kepler\'s circle, at twice its rate, and standing still)', t => {
+    for (const [name, turn] of [['on Kepler\'s circle', 1], ['at twice its rate', 2], ['standing still', 0]]) {
+      for (const place of FIELD_POINTS) {
+        const [slow, fast] = [10, 20].map(light => ricci(fieldOf(light, turn).metric, [0.3 * light, ...place], 0.04))
+        t.above(`${name}, at ${place}: R_00 at light 10 over R_00 at light 20`, slow[0][0] / fast[0][0], 32)
+        if (turn > 0) t.within(`${name}, at ${place}: |R_0i| at light 10 over |R_0i| at light 20`, Math.hypot(slow[0][1], slow[0][2], slow[0][3]) / Math.hypot(fast[0][1], fast[0][2], fast[0][3]), 32, 0.05)
+      }
+    }
+  })
+
+  law('A body in the field of two holes moves on the metric\'s exact geodesic: pairMotion against -Gamma^i_(alpha beta) u^alpha u^beta of pairMetric worked out in differences, near holes at a tenth of light\'s speed and faster than Kepler\'s, for bodies at rest, slow and fast, within a ten millionth, and its clock\'s rate the four-velocity\'s', t => {
+    const light = 4
+    const { holesAt, metric } = fieldOf(light, 1.3)
+    const out = [0, 0, 0, 0]
+    let off = 0
+    let clockOff = 0
+    for (const [x, y, z] of [[3, 1, 0], [-6, 2, 1], [8, -1, -2], [0.5, 4, 0.2]]) {
+      for (const u of [[0, 0, 0], [1, 0.5, 0], [-2, 1, 1.5], [0.3, -3, 0.2]]) {
+        const time = 7.1
+        const X = [time * light, x, y, z]
+        const g = metric(X)
+        const G = christoffel(metric, X, 1e-3)
+        const shift = [g[0][1], g[0][2], g[0][3]]
+        const stretched = [0, 1, 2].reduce((sum, i) => sum + [0, 1, 2].reduce((inner, j) => inner + g[i + 1][j + 1] * u[i] * u[j], 0), 0)
+        const along = shift[0] * u[0] + shift[1] * u[1] + shift[2] * u[2]
+        const u0 = (along + Math.sqrt(along * along - g[0][0] * (light * light + stretched))) / -g[0][0]
+        const U = [u0, ...u]
+        const geodesic = [1, 2, 3].map(i => -FOUR.reduce((sum, a) => sum + FOUR.reduce((inner, b) => inner + G[i][a][b] * U[a] * U[b], 0), 0))
+        m.pair_metric.pairMotion(holesAt(time), x, y, z, u[0], u[1], u[2], light, out)
+        off = Math.max(off, Math.hypot(out[0] - geodesic[0], out[1] - geodesic[1], out[2] - geodesic[2]) / Math.hypot(...geodesic))
+        clockOff = Math.max(clockOff, Math.abs(out[3] * u0 / light - 1))
+      }
+    }
+    t.below('the farthest pairMotion lay from the geodesic, as a share of it', off, 1e-7)
+    t.below('the farthest its clock\'s rate lay from c / u^0, as a share', clockOff, 1e-12)
+  })
+
+  law('A still pair stands exactly where it stands through the frame, and its field is the still metric\'s: pairAt with neither hole moving puts each where it is, with no speed, acceleration or shift', t => {
+    const first = [1.25, -3.5, 1500.75]
+    const second = [-40.125, 17, 1499.5]
+    const placed = m.pair_metric.pairAt(first, second, [0, 0, 0], [0, 0, 0], [135, 67.5], 1, 0.75)
+    t.is('the main hole where it stands', placed.first.every((c, i) => c === first[i]), true)
+    t.is('the second hole where it stands', placed.second.every((c, i) => c === second[i]), true)
+    t.is('no speed, acceleration or rate of it', [...placed.speeds, ...placed.falls, ...placed.jerks].every(v => v.every(c => c === 0)), true)
+    const out = new Float64Array(10)
+    m.pair_metric.pairMetric({ ...placed, sizes: [2, 1], floors: [2.1, 1.05] }, 20, 30, 1490, 20, out)
+    t.is('the shift there', out[1] === 0 && out[2] === 0 && out[3] === 0, true)
+  })
 }

@@ -56,21 +56,23 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     float orbitScale = orbiting ? 0.0 : s_orbitalStrength * 0.02;
     vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
     float light = lightIn(worldPerPixel);
-    // The flight is the motion of the camera's and the holes' frame through the matter, so a change of it
-    // since the field's last step is that frame's acceleration: what keeps its speed feels it at once as the
-    // same push, the flight's matter, matter in orbit, a torn star's and what the magnetic field holds alike,
-    // already in the speed its record keeps (flightPush, which main calls before the loop), and at Inertia 0
-    // the speed is the new flight's
+    // The flight is the motion of the camera's and the holes' frame through the matter, so a change of it since
+    // the field's last step is that frame's acceleration: what keeps its speed feels it at once as the same push,
+    // the flight's matter, matter in orbit, a torn star's and what the magnetic field holds alike, already in the
+    // speed its record keeps (flightPush, which main calls before the loop); at Inertia 0 it is the new flight's
     vec3 kept = inertial ? drift.xyz : flow;
-    // The holes as a list, the main one first: each pulls from its place as a hole whose shadow, the measure of
-    // its mass, is that wide, out to its reach, and spins at its chi about its axis as the axis stands in the
-    // scene (its y runs down and its z away from the camera). With gravity off or pushing nothing spins: the
-    // turn of space is the pull's, as Frame Drag's gate has it. A loop over them runs to "holes", the holes
-    // there are, a number the compiler is not told: a loop of a count it knows it writes out once a pass, and
-    // each pass of the four below took a copy of Kerr's law, which doubled what the card's compiler worked
-    // through (docs/frame_cost.md, "Kerr's law written out once")
+    // The holes as a list, the main one first: each pulls from its place as a hole whose shadow, the measure of its
+    // mass, is that wide, out to its reach, and spins at its chi about its axis as the axis stands in the scene (its
+    // y runs down and its z away from the camera). With gravity off or pushing nothing spins: the turn of space is
+    // the pull's, as Frame Drag's gate has it. A loop over them runs to "holes", a number the compiler is not told:
+    // a loop of a count it knows it writes out once a pass, and each pass of the four below took a copy of Kerr's
+    // law, which doubled what the card's compiler worked through (docs/frame_cost.md, "Kerr's law written out once")
     int holes = hasSecond ? 2 : 1;
-    vec3 centres[2] = vec3[2](hole, second);
+    // A pair moves through the frame: each round takes the holes where they stand then (pairAt), from the frame's
+    // start, and the exact pair's field takes their speeds and accelerations there
+    PairTurn turn = pairTurn(hole, second, vec3(s_holeVelX, s_holeVelY, s_holeVelZ), vec3(s_companionVelX, s_companionVelY, s_companionVelZ), vec2(heavy, secondRadius), s_frameScale);
+    Pair pair = pairAt(turn, s_frameScale);
+    vec3 centres[2] = vec3[2](hasSecond ? pair.first : hole, pair.second);
     float shadows[2] = float[2](heavy, secondRadius);
     float reaches[2] = float[2](reach, secondReach);
     vec3 spinFirst = vec3(s_spinRight, -s_spinUp, -s_spinToward);
@@ -78,52 +80,48 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     bool turns = s_gravityStrength > 0.0 && light > 0.0;
     float spins[2] = float[2](turns ? length(spinFirst) : 0.0, turns && hasSecond ? length(spinSecond) : 0.0);
     vec3 axes[2] = vec3[2](spins[0] > 0.0 ? spinFirst / spins[0] : vec3(0.0), spins[1] > 0.0 ? spinSecond / spins[1] : vec3(0.0));
-    // The jets' field round the main hole holds matter in orbit where the simulation's flow carries it
-    // (jetHolds), in the hole's own frame, about the axis the disc turns about, the way it turns: "tied" is
-    // whether it held this particle at the piece before. Its table counts lengths in the hole's
-    // gravitational radius, G M / c^2, half its Schwarzschild radius
+    // The jets' field round the main hole holds matter in orbit where the simulation's flow carries it (jetHolds),
+    // in the hole's own frame, about the axis the disc turns about, the way it turns: "tied" is whether it held this
+    // particle at the piece before. Its table counts lengths in the hole's G M / c^2, half its Schwarzschild radius
     bool magnetic = jet_on > 0.0 && orbiting && hasHole;
     bool tied = magnetic && place.w <= LINE_PLACE;
     vec3 holeSpeed = vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
     vec3 jetAxis = swirl * s_orbitSense;
     float gravitational = 0.5 * heavy / SHADOW_RADII;
 
-    // The frame is stepped in pieces, each a half kick, the move at the speed it leaves, and a half kick with
-    // the pull where the move ended, which is the pull the next piece starts from: so each round of the loop
-    // works the pull out once, closes the piece before and opens the next, and a round after the last piece
-    // only closes it. The pull is along the radius and leaves the angular momentum as it was, so relativity's
-    // factor, worked out with the pull, serves both kicks. What keeps its speed takes pieces whose own time
-    // carries it no farther than FIELD_PIECE of its distance from the nearer hole, as the stars' steps and the
-    // sheet's are split, so a close pass is a curve and not a polygon that flings it out. The bound is on its
-    // own time, in which it moves: near a horizon Far Clock slows that clock to a share of the far camera's,
-    // and a piece of the far camera's time bounded as if it were its own cut a frame into pieces a thousand
-    // times too short. A frame takes FIELD_STEPS pieces at most for each 60 Hz frame it is long (pieces), so a
-    // longer frame, of which the card draws fewer a second, is stepped as finely, and the last piece takes
-    // what is left of it (rushed tells how much past its bound); what keeps no speed takes the frame whole.
-    // Away from every hole's reach its clock is slowed by its speed alone, which Gravity Reach does not cut
-    // (special relativity): the far camera's time passes sqrt(1 + u^2) times its own, so a speed u by its own
-    // clock carries it u / sqrt(1 + u^2) of light's way a frame, never as far; ownClock says the same within
-    // a reach. So at Far Clock 1 no particle outruns light, whatever Base Speed asks.
+    // The frame is stepped in pieces, each a half kick, the move at the speed it leaves, and a half kick with the
+    // pull where the move ended, which is the pull the next piece starts from: so each round of the loop works the
+    // pull out once, closes the piece before and opens the next, and a round after the last piece only closes it.
+    // The pull is along the radius and leaves the angular momentum as it was, so relativity's factor, worked out
+    // with the pull, serves both kicks. What keeps its speed takes pieces whose own time carries it no farther than
+    // FIELD_PIECE of its distance from the nearer hole, as the stars' steps and the sheet's are split, so a close
+    // pass is a curve and not a polygon that flings it out. The bound is on its own time, in which it moves: near a
+    // horizon Far Clock slows that clock to a share of the far camera's, and a piece of the far camera's time
+    // bounded as if it were its own cut a frame into pieces a thousand times too short. A frame takes FIELD_STEPS
+    // pieces at most for each 60 Hz frame it is long (pieces), so a longer frame, of which the card draws fewer a
+    // second, is stepped as finely, and the last piece takes what is left of it (rushed tells how much past its
+    // bound); what keeps no speed takes the frame whole. Away from every hole's reach its clock is slowed by its
+    // speed alone, which Gravity Reach does not cut (special relativity): the far camera's time passes
+    // sqrt(1 + u^2) times its own, so a speed u by its own clock carries it u / sqrt(1 + u^2) of light's way a
+    // frame, never as far; ownClock says the same within a reach. So at Far Clock 1 no particle outruns light.
     // Round a hole that spins the law is Kerr's geodesic (step_kerr.ts, kerr_orbit.ts): in the time s, ds =
     // (r^2 / Sigma) dtau, the speed kept moves the place straight, the hole pulls along its radius and along its
-    // axis, and turns the place and the speed kept together about its axis, a transport that is no force and
-    // gives nothing angular momentum to keep. All three ask the body's constants (kerrHeld), which a piece holds
-    // from where it opens to where it closes: so held, the pull is a potential's and the leapfrog keeps
-    // Carter's torus. A piece closes with the constants it opened with, and the next opens with those of the
-    // body as the closing kick left it; one set of constants for both kicks of a round made the step a first
-    // order one. The orbiting stars keep the same order of things, which pnpm test holds to the geodesic
-    // followed directly as a leapfrog of the second order (scripts/laws/kerr_matter.mjs). A hole that does not
-    // spin pulls by Schwarzschild's term alone (wellPull), which needs no constants, so one pull serves a round's
-    // two kicks. Frame Drag multiplies the hole's turn of space and the push it gives what moves through it, and
-    // Drag Falloff steepens both by its powers of the distance (0 nature's); Relativity takes its share of the
-    // rest of what the spin adds and of Schwarzschild's term.
-    // "carried" is how far the turn of space took the particle, for its light, and "lived" the time its own
-    // clock counted
+    // axis, and turns the place and the speed kept together about its axis, a transport that is no force and gives
+    // nothing angular momentum to keep. All three ask the body's constants (kerrHeld), which a piece holds from
+    // where it opens to where it closes: so held, the pull is a potential's and the leapfrog keeps Carter's torus.
+    // A piece closes with the constants it opened with, and the next opens with those of the body as the closing
+    // kick left it; one set of constants for both kicks of a round made the step a first order one. The orbiting
+    // stars keep the same order of things, which pnpm test holds to the geodesic followed directly as a leapfrog
+    // of the second order (scripts/laws/kerr_matter.mjs). A hole that does not spin pulls by Schwarzschild's term
+    // alone (wellPull), which needs no constants, so one pull serves a round's two kicks. Frame Drag multiplies the
+    // hole's turn of space and the push it gives what moves through it, Drag Falloff steepens both by its powers of
+    // the distance (0 nature's), and Relativity takes its share of the rest the spin adds and of Schwarzschild's.
+    // "carried" is how far the turn of space took the particle, for its light, and "lived" the time its own clock counted
     float capture = s_captureRadius * worldPerPixel;
     float secondCapture = s_companionCapture * worldPerPixel;
     float captures[2] = float[2](capture, secondCapture);
     // Two holes that do not spin, at Pull Falloff 2, Relativity 1 and Gravity 1: within both reaches a body moves
-    // on the geodesic of their static metric (pairPull, step_pair.ts), each hole 2 G M / c^2 across by its pull
+    // on the geodesic of their metric (pairPull, step_pair.ts), each hole 2 G M / c^2 across by its pull
     bool exactPair = hasSecond && s_relativity == 1.0 && s_gravityFalloff == 2.0 && s_gravityStrength == 1.0 && light > 0.0 &&
       dot(spinFirst, spinFirst) == 0.0 && dot(spinSecond, spinSecond) == 0.0;
     vec4 pairSizes = vec4(2.0 * pullAt(1.0, heavy, worldPerPixel), 2.0 * pullAt(1.0, secondRadius, worldPerPixel), 0.0, 0.0) /
@@ -145,10 +143,12 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     float spanS = 0.0;
     int pieces = int(ceil(float(FIELD_STEPS) * max(s_frameScale, 1.0)));
     for (int i = 0; i <= pieces; i++) {
-      // A horizon takes what the last move carried within it: the nearest the straight move came to the
-      // hole's centre, so nothing steps over one, and the particle is put where the move met its sphere
-      float metMain = hasHole ? horizonMet(moveFrom, at, hole, capture) : -1.0;
-      float metSecond = hasSecond ? horizonMet(moveFrom, at, second, secondCapture) : -1.0;
+      // A horizon takes what the last move carried within it, as it ran past the hole that moved meanwhile: the
+      // nearest the move came to its centre, so nothing steps over one, and it is put where the move met its sphere
+      vec3 stood[2] = centres;
+      if (hasSecond) { pair = pairAt(turn, left); centres = vec3[2](pair.first, pair.second); }
+      float metMain = hasHole ? horizonMet(moveFrom + centres[0] - stood[0], at, centres[0], capture) : -1.0;
+      float metSecond = hasSecond ? horizonMet(moveFrom + centres[1] - stood[1], at, centres[1], secondCapture) : -1.0;
       if (metMain >= 0.0 || metSecond >= 0.0) {
         bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
         taken = byFirst ? 1 : 2;
@@ -178,10 +178,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       // the field's push already. A piece carries it no farther than FIELD_PIECE of its distance from the
       // hole. Matter nearer a second hole is that hole's
       if (magnetic) {
-        vec3 from = at - hole;
+        vec3 from = at - centres[0];
         vec3 own = kept - holeSpeed;
         vec3 moving;
-        bool nearerSecond = hasSecond && dot(at - second, at - second) < dot(from, from);
+        bool nearerSecond = hasSecond && dot(at - centres[1], at - centres[1]) < dot(from, from);
         if (!nearerSecond && jetHolds(from, jetAxis, gravitational, light, tied, own, moving)) {
           tied = true;
           nearMain = true;
@@ -220,7 +220,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       float sPace = 1.0;
       float nearest = 1.0e18;
       bool by[2] = bool[2](false, false);
-      bool paired = exactPair && dot(at - hole, at - hole) < reach * reach && dot(at - second, at - second) < secondReach * secondReach;
+      bool paired = exactPair && dot(at - centres[0], at - centres[0]) < reach * reach && dot(at - centres[1], at - centres[1]) < secondReach * secondReach;
       for (int k = 0; k < holes; k++) {
         if (k == 0 ? !hasHole : !hasSecond) continue;
         vec3 from = at - centres[k];
@@ -249,13 +249,13 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       swirlRate *= sPace;
       swirlAim *= sPace;
       vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
-      if (paired) force += pairClosed(at, kept, shut, flow, force + swirlAim, hole, second, pairSizes, light);
+      if (paired) force += pairClosed(at, kept, shut, flow, force + swirlAim, pair, pairSizes, light, holes);
       bool byMain = by[0];
       bool bySecond = by[1];
       if (outside || (left <= 0.0 && !inertial)) break;
 
       // Gas pushes from where it is dense to where it is thin (Pressure)
-      if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, at - hole, radius);
+      if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, at - centres[0], radius);
       nearMain = nearMain || byMain;
       nearSecond = nearSecond || bySecond;
 
@@ -319,7 +319,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         if (s_farClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
         // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing
         // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)
-        else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = paired ? mix(1.0, pairPace(there, moving, hole, second, pairSizes, light), s_farClock) :
+        else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = paired ? mix(1.0, pairClock(there, moving,
+          pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light), s_farClock) :
           clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
         if (k == 0 && inertial && nearest < 1.0e17) {
           float fast = max(max(length(kept), sqrt(length(force + openForce) * nearest)), turnSpeed);

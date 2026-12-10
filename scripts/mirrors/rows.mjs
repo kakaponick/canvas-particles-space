@@ -71,16 +71,30 @@ function each (lists) {
 const AWAY = [0.5, 1, 1.001, 1.01, 1.1, 1.5, 2, 3, 5, 10, 30, 100, 1000]
 
 export function mirrorRows (m) {
-  // Two still holes on the x axis, 6 and 20 apart, of sizes 2 and 1 (or 0.5), each taken no nearer than its
-  // floor, light 20: bodies between them, near each floor, beside and far off, at rest, slow, fast and
-  // faster than light by their own clocks
-  const PAIR_INPUTS = [6, 20].flatMap(apart => [1, 0.5].flatMap(s2 => [[3, 0, 0], [-4, 2, 1], [apart + 1.5, 0.3, -0.2], [2.5, 0.6, 0], [0, 5, 0], [apart / 2, 9, -7], [-40, 30, 10]]
-    .flatMap(([x, y, z]) => [[0, 0, 0], [5, 0, 0], [0, 8, -3], [-12, 4, 6], [30, -10, 0]].map(([vx, vy, vz]) => ({ x, y, z, vx, vy, vz, apart, s1: 2, s2, f1: 2.1, f2: 1.05 * s2, light: 20 })))))
-  const pairOf = ({ x, y, z, vx, vy, vz, apart, s1, s2, f1, f2, light }) => {
+  // Two holes on the x axis, 6 and 20 apart, of sizes 2 and 1 (or 0.5), each taken no nearer than its floor,
+  // light 20: bodies between them, near each floor, beside and far off, at rest, slow, fast and faster than
+  // light by their own clocks. The holes stand still, or turn about their centre with the line between them
+  // moving at 2 or 5 a frame across it (a tenth and a quarter of light's speed), the centre still or drifting
+  // at 1.5 along the line, read where they stand and a frame and a half before
+  const PAIR_PLACES = [[3, 0, 0], [-4, 2, 1], [2.5, 0.6, 0], [0, 5, 0], [-40, 30, 10]]
+  const PAIR_SPEEDS = [[0, 0, 0], [5, 0, 0], [-12, 4, 6], [30, -10, 0]]
+  const PAIR_INPUTS = [6, 20].flatMap(apart => [1, 0.5].flatMap(s2 => [[0, 0, 0], [2, 0, 1.5], [5, 1.5, 0]].flatMap(([w, dx, before]) =>
+    [...PAIR_PLACES, [apart + 1.5, 0.3, -0.2], [apart / 2, 9, -7]].flatMap(([x, y, z]) => PAIR_SPEEDS.map(([vx, vy, vz]) =>
+      ({ x, y, z, vx, vy, vz, apart, s1: 2, s2, f1: 2.1, f2: 1.05 * s2, light: 20, w, dx, before }))))))
+  // The pair as pairAt places it: the holes' chords over a frame of 1, the main hole at the origin and the second
+  // at apart along x, each moving across the line by its share of w, and both along it by dx
+  const pairHolesOf = ({ apart, s1, s2, w, dx, before }) => m.pair_metric.pairAt([0, 0, 0], [apart, 0, 0], [dx, -w * s2 / (s1 + s2), 0], [dx, w * s1 / (s1 + s2), 0], [s1, s2], 1, before)
+  const pairOf = input => {
+    const { x, y, z, vx, vy, vz, s1, s2, f1, f2, light } = input
     const out = [0, 0, 0, 0]
-    m.pair_metric.pairMotion({ first: [0, 0, 0], second: [apart, 0, 0], sizes: [s1, s2], floors: [f1, f2] }, x, y, z, vx, vy, vz, light, out)
+    m.pair_metric.pairMotion({ ...pairHolesOf(input), sizes: [s1, s2], floors: [f1, f2] }, x, y, z, vx, vy, vz, light, out)
     return out
   }
+  // The same pair in GLSL, for a row's run
+  const PAIR_RUN = 'vec4 turned = pairTurned(vec3(0.0), vec3(apart, 0.0, 0.0), vec3(dx, -w * s2 / (s1 + s2), 0.0), vec3(dx, w * s1 / (s1 + s2), 0.0), 1.0); ' +
+    'vec3 v1; vec3 w1; vec3 j1; vec3 v2; vec3 w2; vec3 j2; ' +
+    'vec3 p1 = pairHoleAt(vec3(0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, -s2 / (s1 + s2), before, v1, w1, j1); ' +
+    'vec3 p2 = pairHoleAt(vec3(apart, 0.0, 0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, s1 / (s1 + s2), before, v2, w2, j2);'
 
   const { DISC_CROSSINGS, discRadius, discRay } = m.disc_trace
   const { kerrRayFrom, shadowCurve } = m.kerr_trace
@@ -882,10 +896,10 @@ export function mirrorRows (m) {
     },
     {
       name: 'pairPull',
-      law: 'the acceleration by its own clock of a body on the geodesic of two still holes\' static metric: each hole\'s Schwarzschild space laid together, the product of their lapses and Einstein, Infeld and Hoffmann\'s static interaction',
+      law: 'the acceleration by its own clock of a body on the geodesic of two holes\' metric, still or moving: each hole\'s Schwarzschild space laid together, the product of their lapses with Einstein, Infeld and Hoffmann\'s interaction and the gauge\'s term, and what the holes\' motion adds at first post-Newtonian order, the shift among it',
       sides: [
         glsl('step', 'pairPull', {
-          run: 'vec3 a = pairPull(vec3(x, y, z), vec3(vx, vy, vz), vec3(0.0), vec3(apart, 0.0, 0.0), vec4(s1, s2, f1, f2), light);',
+          run: PAIR_RUN + ' vec3 a = pairPull(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, j1, j2, vec4(s1, s2, f1, f2), light);',
           gives: ['a.x', 'a.y', 'a.z']
         }),
         ts('pair_metric.ts', 'pairMotion', input => pairOf(input).slice(0, 3))
@@ -897,13 +911,28 @@ export function mirrorRows (m) {
     },
     {
       name: 'pairPace',
-      law: 'the rate of a far camera\'s clock at which a body\'s own runs between two still holes, lapse / sqrt(1 + v h v / c^2) of their static metric',
+      law: 'the rate of a far camera\'s clock at which a body\'s own runs between two holes, still or moving, 1 / (dt / dtau) of their metric with its shift',
       sides: [
-        glsl('step', 'pairPace', { gives: ['pairPace(vec3(x, y, z), vec3(vx, vy, vz), vec3(0.0), vec3(apart, 0.0, 0.0), vec4(s1, s2, f1, f2), light)'] }),
+        glsl('step', 'pairPace', { run: PAIR_RUN, gives: ['pairPace(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, vec4(s1, s2, f1, f2), light)'] }),
         ts('pair_metric.ts', 'pairMotion', input => [pairOf(input)[3]])
       ],
       inputs: PAIR_INPUTS,
       // A share between 0 and 1
+      tolerance: 0.00001
+    },
+    {
+      name: 'pairHoleAt',
+      law: 'where each hole of a pair stands a while before the frame\'s end, and its speed, acceleration and the acceleration\'s rate there: the centre drifting at what the holes\' momenta give, the line between them turned back about its axis at the rate it turned over the frame',
+      sides: [
+        glsl('step', 'pairHoleAt', { run: PAIR_RUN, gives: ['p1.x', 'p1.y', 'p1.z', 'v1.x', 'v1.y', 'w1.x', 'w1.y', 'j1.x', 'j1.y', 'p2.x', 'p2.y', 'v2.x', 'v2.y', 'w2.x', 'w2.y', 'j2.x', 'j2.y'] }),
+        ts('pair_metric.ts', 'pairAt', input => {
+          const { first, second, speeds, falls, jerks } = pairHolesOf(input)
+          return [...first, speeds[0][0], speeds[0][1], falls[0][0], falls[0][1], jerks[0][0], jerks[0][1], second[0], second[1], speeds[1][0], speeds[1][1], falls[1][0], falls[1][1], jerks[1][0], jerks[1][1]]
+        })
+      ],
+      // Each pair once, read where it stands and a frame and a half before
+      inputs: PAIR_INPUTS.filter(input => input.x === 3 && input.vx === 0),
+      // Places of up to 20, speeds of up to 5: a card's sine and cosine of the turn back, good to some 1e-7
       tolerance: 0.00001
     },
     {

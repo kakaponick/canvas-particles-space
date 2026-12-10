@@ -144,6 +144,24 @@ them); `docs/scene/light.md`, "A particle's light adds".
   falls as 1/z² within 1% while its footprint is above the floor, and below the floor its flux is kept. The
   step's time against master is in the commit.
 
+### F16. A blast's light echo round a pair that moves
+
+Sources: E17 (10.12.2026, `docs/scene/companion.md`, "The field of two holes"); F13's echo round a pair
+(`blast_echo.ts`: `echoPull`, `echoTable`, `echoPairGrain`; `docs/scene/lens.md`).
+
+- **Now.** The echo's light round a pair keeps the still pair's field while it runs: the holes stand where the
+  frame places them, their motion adds nothing to the metric, and the blast's light is a table over the plane
+  through the axis of the two, traced when the pair's shape changes. On live frames the pair moves, at 0.21 c a
+  hole and 0.05 rad a frame at Companion Size 1 and Distance 2.2 (the step's field takes that motion since E17).
+- **Law.** Light keeps the moving pair's metric (`pair_metric.ts`): its null geodesic through the shift and the
+  lapse's motion terms, with the holes where they stand at the light's own time along its path.
+- **Target.** The camera's ray and the blast's light through the moving pair's metric, the holes placed at the
+  light's time; the blast's table, whose symmetry about the axis the motion breaks, traced for the turning pair
+  or its light followed per pixel; gated on a pair that moves.
+- **Done when.** A law holds a grain's place and seen light-time round a turning pair against the metric's null
+  geodesic followed finely; the composite's time while a blast runs round a moving pair, against master, is in
+  the commit.
+
 ### F18. Light on the sheet round a spinning hole runs in Kerr's equator
 
 Sources: F12's measure (10.12.2026).
