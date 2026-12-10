@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A light echo's delay counted the grain's distance twice (2026-12-10)
+- Wanted / got: F13 reading F11's fronts; the composite showed the light front at a grain while its radius
+  was r + tau, where tau already holds r: dust in the blast's plane lit when the front had run twice its
+  distance.
+- Cause: the mirror rows hold the grain's numbers, not how the composite reads them: no check reads
+  `BLAST_ECHO_MAIN`.
+- Missing: a law of the front's seen radius in the blast's plane, ct = R for a far camera, read off the
+  composite.
+- Where: `BLAST_ECHO_MAIN` in `src/lib/composite_show.ts`, `docs/scene/lens.md`.
+
 ### The census's sweeps hold the whole field inside the second hole (2026-12-09)
 - Wanted / got: E13b's check, a second hole's past in the census's four sweeps (`scripts/gl_calls.mjs`); in
   all four the second hole (550 to 1 100 main radii) takes every birth of the disc in its first step.

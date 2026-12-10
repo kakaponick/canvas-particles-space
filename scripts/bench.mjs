@@ -290,13 +290,19 @@ async function openBrowser () {
     pending.set(++id, resolve)
     socket.send(JSON.stringify({ id, method, params }))
   })
-  // The profile goes once the browser has let go of its files
+  // The profile goes once the browser has let go of its files. Chrome's own children (its crash handler) may
+  // hold one past the browser's exit on Windows, which threw away the run's verdict after it was printed: the
+  // profile then stays in the temporary folder, named, and the run goes on
   const close = async () => {
     socket.close()
     const exited = new Promise(resolve => browser.once('exit', resolve))
     browser.kill()
     await Promise.race([exited, sleep(5000)])
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    try {
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 })
+    } catch (error) {
+      console.error(`bench: the browser's profile ${profile} is still held (${error.code}), left in place`)
+    }
   }
   return { send, close }
 }

@@ -72,7 +72,10 @@ export const TEXTURE_UNITS = {
   freshFront: 27,
   // The wave of the hole two leave as it left, sampled in time on the sheet's plane (merger_ring.ts), which
   // every program that reads the sheet's waves reads (SHEET_GLSL)
-  mergerTable: 28
+  mergerTable: 28,
+  // The blast's light round a pair, traced when the pair's shape changes (echoTable in blast_echo.ts), which
+  // the composite's echo reads
+  echoTable: 29
 } as const
 
 export type TextureUnit = keyof typeof TEXTURE_UNITS

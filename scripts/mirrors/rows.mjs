@@ -47,6 +47,7 @@ export const shaderTexts = m => ({
   'composite with the traced disc': m.webgl_shaders.compositeDiscFragmentShaderSource,
   'composite with the neutron star': m.webgl_shaders.compositeStarFragmentShaderSource,
   'composite with the blast echo': m.webgl_shaders.compositeEchoFragmentShaderSource,
+  'echo table': m.blast_echo.echoTableFragmentShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
   'line program': m.marks_program.marksVertexShaderSource,
@@ -84,6 +85,76 @@ export function mirrorRows (m) {
   const { kerrRayFrom } = m.kerr_trace
   const { shadowAngle, traceSweep } = m.lens_trace
   const { echoStraight, echoTraced } = m.blast_echo
+  const { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, PAIR_FINE, echoPairFrame, echoPairTraced, echoTable, echoTableShape, pairLeg } = m.blast_echo
+  // Pairs a blast stands between (F13), in the main hole's r_s: the second hole's size as a share of the main
+  // one's, the gap in radii, the orbit's tilt toward the camera in degrees, the blast's distance from the
+  // camera. Size 0.7 at the default Distance 8, face on, edge on to 60 degrees and from the camera of a hole of
+  // 0.3%; the presets' close pair, 0.8 at 4; and a second hole four times the main one at 30
+  const ECHO_PAIRS = [
+    { size: 0.7, gap: 8, tilt: 0, far: 28.87, wide: true },
+    { size: 0.8, gap: 4, tilt: 0, far: 28.87 },
+    { size: 0.7, gap: 8, tilt: 60, far: 28.87 },
+    { size: 4, gap: 30, tilt: 30, far: 28.87 },
+    { size: 0.7, gap: 8, tilt: 0, far: 769.8 }
+  ]
+  // The frame echoPairFrame works out for a pair and a sheet depth radii toward the camera: the blast far
+  // ahead, the holes either side of it along the orbit's axis, tilted toward the camera
+  const echoFrameOf = ({ size, gap, tilt, far, depth = 0 }) => {
+    const apart = gap * SHADOW_RADII
+    const toFirst = apart * size / (1 + size)
+    const toSecond = apart / (1 + size)
+    const turn = tilt * Math.PI / 180
+    const first = [-toFirst * Math.cos(turn), 0, far + toFirst * Math.sin(turn)]
+    const second = [toSecond * Math.cos(turn), 0, far - toSecond * Math.sin(turn)]
+    const l1 = Math.hypot(...first)
+    const l2 = Math.hypot(...second)
+    const frame = new Float64Array(ECHO_PAIR_FRAME.length)
+    echoPairFrame(frame, first[0] / l1, first[1] / l1, first[2] / l1, l1, 1, second[0] / l2, second[1] / l2, second[2] / l2, l2, size, depth * SHADOW_RADII)
+    return frame
+  }
+  const echoShapeOf = pair => {
+    const frame = echoFrameOf(pair)
+    const F = ECHO_PAIR_FRAME
+    return { d1: frame[F.d1], d2: frame[F.d2], s1: frame[F.first + 3], s2: frame[F.second + 3], shared: frame[F.shared] }
+  }
+  // A pixel aimed at the place ex and ey gaps from the blast across its plane
+  const echoPairLook = ({ gap, far, ex, ey }) => ({ lookX: ex * gap * SHADOW_RADII, lookY: ey * gap * SHADOW_RADII, lookZ: far })
+  // The reference's grain, worked out once an input: null where none is seen, or it lies within a photon sphere
+  const echoSeen = new Map()
+  const echoPairSeen = input => {
+    const key = JSON.stringify(input)
+    if (!echoSeen.has(key)) {
+      const frame = echoFrameOf(input)
+      const grain = echoPairTraced(frame, [input.lookX, input.lookY, input.lookZ])
+      const F = ECHO_PAIR_FRAME
+      const outside = hole => grain && Math.hypot(grain[0] - frame[hole], grain[1] - frame[hole + 1], grain[2] - frame[hole + 2]) > 1.5 * frame[hole + 3]
+      echoSeen.set(key, outside(F.first) && outside(F.second) ? grain : null)
+    }
+    return echoSeen.get(key)
+  }
+  // The uniforms the renderer sends for that frame, and its table, traced as the pass traces it (echoTable,
+  // the pass's twin), once a shape
+  const echoTables = new Map()
+  const echoPairUniforms = input => {
+    const frame = echoFrameOf(input)
+    const shape = echoTableShape(new Float64Array(ECHO_TABLE_SHAPE.length), frame, input.depth * SHADOW_RADII)
+    const key = shape.join()
+    if (!echoTables.has(key)) echoTables.set(key, table(ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, echoTable(shape)))
+    const F = ECHO_PAIR_FRAME
+    const four = at => Array.from(frame.subarray(at, at + 4))
+    return {
+      u_echo: [0, input.depth * SHADOW_RADII, 1, 1],
+      u_echoPair: [1, frame[F.shared], shape[ECHO_TABLE_SHAPE.r0], shape[ECHO_TABLE_SHAPE.span]],
+      u_echoFirst: four(F.first),
+      u_echoSecond: four(F.second),
+      u_echoBlast: four(F.blast),
+      u_echoSheet: four(F.sheet),
+      u_echoLookX: Array.from(frame.subarray(F.look, F.look + 3)),
+      u_echoLookY: Array.from(frame.subarray(F.look + 3, F.look + 6)),
+      u_echoLookZ: Array.from(frame.subarray(F.look + 6, F.look + 9)),
+      u_echoTable: echoTables.get(key)
+    }
+  }
   const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
   const { SHADOW_RADII } = m.units
   const { flightKick } = m.base_speed
@@ -476,6 +547,60 @@ export function mirrorRows (m) {
       // The seen light-time to 2% (F11's bar) on a card; in doubles its 32 steps of at most 0.3 rad hold within
       // 0.8% of 63 000 even steps (blast_echo.ts), the grain's place as its seen time
       said: 0.008,
+      tolerance: 0.02
+    },
+    {
+      name: 'echoLeg, round a pair',
+      law: 'how long the light of a blast between two holes takes to a place of their plane, against the same light followed in steps ten times finer and aimed to a millionth',
+      sides: [
+        glsl('echo table', 'echoLeg', {
+          run: 'float late = echoLeg(px, py, vec4(-d1, 0.0, 0.0, s1), vec4(d2, 0.0, 0.0, s2), shared);',
+          gives: ['length(vec2(px, py)) + late']
+        }),
+        ts('blast_echo.ts', 'pairLeg', ({ px, py, d1, d2, s1, s2, shared }) =>
+          [Math.hypot(px, py) + pairLeg(d1, d2, s1, s2, shared, px, py, PAIR_FINE, { shots: 60, aimed: 1e-6 })])
+      ],
+      // The pairs of echoPairGrain below, and places beside each hole, behind each from the blast, where its
+      // light comes round it, between the two and far off; none inside a photon sphere
+      inputs: ECHO_PAIRS.flatMap(pair => {
+        const { d1, d2, s1, s2, shared } = echoShapeOf(pair)
+        return [[0.5, 0.3], [0.9, 1.2], [1.12, 0.11], [1.3, 0.05], [1.3, 0.6], [2.5, 0.3], [6, 1.5]].flatMap(([out, lift]) => [
+          { px: -d1 * out, py: d1 * lift }, { px: d2 * out, py: d2 * lift }
+        ]).concat([{ px: 0.2 * d2, py: 0.1 * d1 }, { px: 0, py: 40 }]).map(place => ({ ...place, d1, d2, s1, s2, shared }))
+      }).filter(({ px, py, d1, d2, s1, s2 }) => Math.hypot(px + d1, py) > 1.5 * s1 && Math.hypot(px - d2, py) > 1.5 * s2),
+      // The light-time to 2% (F13's bar) on a card; in doubles its shots, aimed to 2% of the distance and
+      // carried along the time's gradient, hold within some 0.1% of the fine light
+      said: 0.003,
+      tolerance: 0.02
+    },
+    {
+      name: 'echoPairGrain, round a pair',
+      law: 'the grain of a sheet of dust a pixel shows round a pair the blast stands between, and how late its light shows it lit, its march and the table of the blast\'s light against both followed finely',
+      sides: [
+        glsl('composite with the blast echo', 'echoPairGrain', {
+          run: 'vec3 place; vec3 grain = echoPairGrain(vec3(lookX, lookY, lookZ), place);',
+          gives: ['place.x / place.z * far', 'place.y / place.z * far', 'grain.y', 'grain.z'],
+          uniforms: input => echoPairUniforms(input)
+        }),
+        ts('blast_echo.ts', 'echoPairTraced', input => {
+          const [x, y, z, from, tau] = echoPairSeen(input)
+          return [x / z * input.far, y / z * input.far, from, tau]
+        })
+      ],
+      // The grain's place as the picture reads it (grainAt): where a straight view sees it, in r_s at the
+      // blast's distance; its distance from the blast and tau in r_s
+      // Each pair's camera stands where the lens sees the default hole, 28.9 r_s off, or one of 0.3% (770 r_s);
+      // the sheet 5 radii behind the blast, at it and 5 in front, and 190 behind round the default pair; pixels
+      // on the pair's axis and off it, beside each hole, behind it, between the two and toward the frame's
+      // edge. A grain inside a photon sphere is left to a finer table (the photon sphere's own band)
+      inputs: ECHO_PAIRS.flatMap(pair => [-5, 0, 5].concat(pair.wide ? [-190] : []).flatMap(depth =>
+        [[-1.2, 0], [-0.9, 0.1], [-0.7, 0], [-0.4, 0.05], [-0.1, 0], [0.1, 0.02], [0.4, 0], [0.7, 0.1], [0.9, 0], [1.2, 0.05], [0, 0.4], [-0.6, 0.3], [0.6, 0.3]]
+          .map(([ex, ey]) => ({ ...pair, depth, ex, ey }))))
+        .map(input => ({ ...input, ...echoPairLook(input) }))
+        .filter(input => echoPairSeen(input) !== null),
+      // Places in r_s and tau to 2% (F13's bar) on a card: in doubles the march's 32 steps of 0.3 of the
+      // distance to the nearer horizon and the table's reads hold within 0.6% outside the photon spheres
+      said: 0.02,
       tolerance: 0.02
     },
     {

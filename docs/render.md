@@ -17,7 +17,9 @@ texture, program or per-particle value joins it.
    the orbits' traces, the lattice and the flows go into a layer of lines drawn anew, and while something can
    stand in front of the holes a front FBO and front lines sit beside them. One full-screen composite pass
    does the lens, the blast's light, the title and the film look and lays the front layers over the holes;
-   the space sheet is drawn over it while it is on.
+   the space sheet is drawn over it while it is on. While a blast's echo is drawn round a pair, a pass of
+   128 by 128 texels first traces the table of the blast's light (`prepareEcho`, `echoTable` in
+   `blast_echo.ts`) when the pair's shape it holds is not the frame's, which a still pair never asks again.
 
 ## Invariants
 
@@ -114,7 +116,7 @@ texture, program or per-particle value joins it.
   with `MAX_PIXEL_RATIO` 2; a resize, coalesced into one rAF, reallocates only GPU targets and keeps the field,
   since world coordinates do not depend on the viewport. The copies a film seeks to (`save` in the renderer)
   are made by it and go with its context; what the renderer carries from frame to frame joins them
-  (`docs/films.md`, "Every film seeks").
+  (`docs/film_rules/player.md`, "Every film seeks").
 - **The page never waits for a shader.** A cold compile of the composite takes seconds on ANGLE over D3D11,
   so programs are handed to the driver together and asked about only after (`startProgram`, then
   `finishProgram`, in `gl_program.ts`). The page makes the renderer once the driver is done (`scene.ready()`,

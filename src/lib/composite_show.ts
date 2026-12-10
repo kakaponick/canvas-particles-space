@@ -59,7 +59,19 @@ export const SHOW_ROWS = {
   // out, the echo's, and the flare of the matter front on the dust at the blast and the device pixels over
   // which its push is spent
   echoLight: ['front', 'frontFade', 'echo', 'echoFade'],
-  echoShock: ['full', 'reach']
+  echoShock: ['full', 'reach'],
+  // Round a pair (F13, blast_echo.ts), in the main hole's r_s and the sky camera's frame: 1 while the echo is
+  // drawn round two holes, their shared term s1 s2 / (2 gap), and r0 and the span of the distances of the
+  // table of the blast's light; the holes' places and r_s; the blast's place and its distance; the sheet's unit
+  // normal and its level; the camera's own frame, h^(-1/2) at the camera, by rows
+  echoPair: ['on', 'shared', 'r0', 'span'],
+  echoFirst: ['x', 'y', 'z', 'size'],
+  echoSecond: ['x', 'y', 'z', 'size'],
+  echoBlast: ['x', 'y', 'z', 'far'],
+  echoSheet: ['x', 'y', 'z', 'level'],
+  echoLookX: ['x', 'y', 'z'],
+  echoLookY: ['x', 'y', 'z'],
+  echoLookZ: ['x', 'y', 'z']
 } as const satisfies UniformRows
 
 export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read through a second, slower noise that bends its
@@ -229,10 +241,12 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
 export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the front shows where it strikes dust, and the dust
     // keeps glowing for a moment after it passes (the light echo). Where the dust is and how long ago its
     // light shows it lit: on the lensed sky at its distance from the blast, or, in the variant that draws the
-    // echo (BLAST_ECHO), at the grain of the sheet the pixel's ray meets (echoGrain, blast_echo.ts), its
-    // distance from the blast and the delay of its light against the blast's own. The light front and the
-    // matter front reach the grain's distance plus their own share of the delay, and the light that reaches
-    // it is the blast's as far out as the grain stands, however late the camera sees it
+    // echo (BLAST_ECHO), at the grain of the sheet the pixel's ray meets (echoGrain round one hole,
+    // echoPairGrain round two, blast_echo.ts), its distance from the blast and tau, the delay of its light
+    // against the blast's own, which holds that distance. The light front is seen at the grain while its
+    // radius is tau, and the matter front, which strikes the grain once it has run the grain's distance, while
+    // its radius is that distance plus its share of the rest of the delay; the light that reaches the grain is
+    // the blast's as far out as it stands, however late the camera sees it
     float lightDist = sourceDist;
     float matterDist = sourceDist;
     float grainDist = sourceDist;
@@ -245,19 +259,30 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
     float shockAt = u_dustShock;
 #ifdef BLAST_ECHO
     {
-      // The pixel's slope off the blast's direction, which is the hole's (the variant runs while the blast
-      // stands at the main hole), and the units the grain comes in as pixels on that plane
-      float focalPx = u_skyLens_focal * u_pixelRatio;
-      vec3 grain = echoGrain(length(offset) / focalPx, u_echo_camera, u_echo_depth, u_echo_traced);
+      vec3 grain;
+      if (u_echoPair_on > 0.0) {
+        // Round a pair: the camera's ray through this pixel, followed through both holes' field, and on the
+        // picture the grain is where a straight view shows its place, pushed out from the blast
+        vec3 place;
+        grain = echoPairGrain(cameraRay(frag), place);
+        grainAt = u_skyLens_centre + u_skyLens_focal * place.xy / max(place.z, 0.0001);
+        vec2 out_ = grainAt - u_center / u_pixelRatio;
+        grainWay = out_ / max(length(out_), 0.0001);
+      } else {
+        // The pixel's slope off the blast's direction, which is the hole's (the blast stands at the main
+        // hole), and the units the grain comes in as pixels on that plane; on the picture the grain is where
+        // the plane square to the blast's direction shows its place
+        float focalPx = u_skyLens_focal * u_pixelRatio;
+        grain = echoGrain(length(offset) / focalPx, u_echo_camera, u_echo_depth, u_echo_traced);
+        vec2 side = offset / max(length(offset), 0.0001);
+        grainAt = (u_hole + side * grain.x * focalPx * u_echo_camera) / u_pixelRatio;
+        grainWay = side * sign(grain.x);
+      }
       grainSeen = grain.y >= 0.0;
-      vec2 side = offset / max(length(offset), 0.0001);
       grainDist = grain.y * u_echo_unit;
-      lightDist = (grain.y + grain.z) * u_echo_unit;
-      matterDist = (grain.y + (u_lightRadius > 0.0 ? u_waveRadius / u_lightRadius : 0.0) * grain.z) * u_echo_unit;
+      lightDist = grain.z * u_echo_unit;
+      matterDist = (grain.y + (u_lightRadius > 0.0 ? u_waveRadius / u_lightRadius : 0.0) * (grain.z - grain.y)) * u_echo_unit;
       dustLit = u_lightSpeed > 0.0 ? (u_lightRadius - lightDist) / u_lightSpeed : -1.0;
-      // On the picture the grain is where the plane square to the blast's direction shows its place
-      grainAt = (u_hole + side * grain.x * focalPx * u_echo_camera) / u_pixelRatio;
-      grainWay = side * sign(grain.x);
       frontAt = u_echoLight_front * exp(-grainDist * u_echoLight_frontFade);
       echoAt = u_echoLight_echo * exp(-grainDist * u_echoLight_echoFade);
       shockAt = u_echoShock_full * max(1.0 - grainDist / u_echoShock_reach, 0.0);

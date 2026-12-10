@@ -147,24 +147,6 @@ over them); docs/scene.md, "A particle's light adds".
   distance it falls as 1/z² within 1% while its footprint is above the floor, and below the floor its flux
   is kept. The step's time against master is in the commit.
 
-### F13. A blast between two holes lights its dust when its light gets there
-
-Sources: F11 (10.12.2026, `blast_echo.ts`), which lights the dust round one hole and leaves a pair's.
-
-- **Now.** While a second hole stands, the blast stands at the pair's centre, between the two, and the
-  composite reads its dust where the bent ray comes from on the lensed sky, lit by its distance from the
-  blast there the moment light reaches that place (`BLAST_ECHO_MAIN`, the variant without `BLAST_ECHO`): the
-  dust has no depth, its light no time to the camera, and the fronts fade on the camera's clock. It leaves
-  out the echo's delay, some 40% at the frame's edge round the default hole, and the delay grows with the
-  sheet's depth (Dust Depth); it holds where the dust lies near the blast's plane far from both holes.
-- **Law.** As F11's: a grain is lit when the blast's light gets there, and seen once its own light has come
-  to the camera along its path, here bent by two masses.
-- **Target.** The ray from the camera to the sheet past both holes, with its time: no closed form, a march
-  of the pair's field per pixel (the Kerr ray and `traceSweep` each follow one hole), while a blast runs.
-- **Done when.** A law holds the seen light-time of a grain beside each hole and between them against a ray
-  followed finely, within 2%, at three depths; the composite's time while a blast runs round a pair, against
-  master, is in the commit.
-
 ### F12. The sheet round a spinning hole is Kerr's equator
 
 Sources: F8's floor (10.12.2026); the sheet's Kerr matter (3e65d82, af4e4334).

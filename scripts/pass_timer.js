@@ -27,6 +27,7 @@
     ['stamp', /a_segment/],
     ['orbits', /u_orbitFrom/],
     ['composite', /u_frontImage/],
+    ['echo table', /u_echoTableShape/],
     ['sheet', /a_gridLine/],
     ['lattice', /a_latticeLine/],
     ['flows', /a_flowCorner/],

@@ -798,6 +798,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       echoDepth: 0,
       echoTraced: 0,
       echoUnit: 1,
+      echoPair: 0,
+      echoMainFar: 1,
+      echoMainSize: 1,
+      echoSecondFar: 1,
+      echoSecondSize: 0,
       echoFront: 0,
       echoFrontFade: 0,
       echoGlow: 0,
@@ -2621,28 +2626,47 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.dustScale = state.dustScale
     composite.dustThreshold = state.dustThreshold
     composite.dustSweep = state.dustSweep
-    // The light echo on the sheet of dust (blast_echo.ts), drawn while the blast stands at the main hole, whose
-    // rays its light takes: with a second hole it stands at the pair's centre, between the two, and the dust is
-    // read on the lensed sky by its distance from the blast, as before (F13 of docs/physics_plan.md). The camera
-    // stands where the lens's does (cameraU), in r_s of the mass that bends the light (a planet lighter than the
-    // hole bends it by its own, traceU), or with no hole as far as the frame's focal length times the slant of
-    // the blast's direction, in CSS pixels of the blast's depth, the sheet Dust Depth radii toward it (the
-    // lattice's stand-in for a radius with no hole).
+    // The light echo on the sheet of dust (blast_echo.ts). Round one hole the blast stands at it, and its rays
+    // are the hole's: the camera stands where the lens's does (cameraU), in r_s of the mass that bends the light
+    // (a planet lighter than the hole bends it by its own, traceU), or with no hole as far as the frame's focal
+    // length times the slant of the blast's direction, in CSS pixels of the blast's depth, the sheet Dust Depth
+    // radii toward it (the lattice's stand-in for a radius with no hole). Round a pair (F13) it stands at their
+    // centre, between the two, and the rays are the pair's field's: each hole where its lens sees it, the main
+    // one 1 / cameraU of its r_s away with the mass that bends its light, the second 1 / companionU of its own,
+    // which are its size's share of the main one's, all in the main hole's r_s and those at the blast's depth.
     // The light a grain gets is the blast's as far out as the grain stands, which the front and the echo fade
     // by as they spread (their Fade, in seconds of the front's run), and the matter's flare by the share of
     // its reach the front has spent there, however late the grain's light comes to the camera; so the variant
     // is drawn while a grain on the frame may still be seen lit: while the light the nearest grain got is
     // above what 8 bits show, and the front's seen run is short of the farthest grain's, at the frame's
-    // corner, three times its distance (its two legs and back to the camera) and, round a hole, what its
-    // bend may add, plus what the echo holds after the front has passed
+    // corner, twice its distance (its two legs less the camera's) and what the holes' bend may add, plus what
+    // the echo holds after the front has passed
     composite.echo = 0
-    if (state.blast > 0 && companionRadius === 0 && centreScale > 0) {
-      if (holeSeen) {
+    composite.echoPair = 0
+    const echoPair = companionRadius > 0 && companionHere && holeSeen
+    if (state.blast > 0 && (companionRadius === 0 || echoPair) && centreScale > 0) {
+      let around = 0
+      if (echoPair) {
+        const mass = composite.traceU > 0 ? composite.traceU / cameraU : massShare
+        const secondSize = companionRadius / horizon
+        composite.echoPair = 1
+        composite.echoMainFar = 1 / cameraU
+        composite.echoMainSize = mass
+        composite.echoSecondFar = secondSize / companionU
+        composite.echoSecondSize = secondSize
+        // The blast stands between the two, no farther than the farther
+        composite.echoCamera = 1 / Math.max(composite.echoMainFar, composite.echoSecondFar)
+        composite.echoDepth = state.dustDepth * SHADOW_RADII
+        composite.echoTraced = composite.traceU > 0 ? composite.traceShare : 0
+        composite.echoUnit = horizon * centreScale / SHADOW_RADII
+        around = mass + secondSize
+      } else if (holeSeen) {
         const mass = composite.traceU > 0 ? composite.traceU / cameraU : 1
         composite.echoCamera = cameraU * mass
         composite.echoDepth = state.dustDepth * SHADOW_RADII / mass
         composite.echoTraced = composite.traceU > 0 ? composite.traceShare : 0
         composite.echoUnit = horizon * holeScale / SHADOW_RADII * mass
+        around = 1
       } else {
         const slant = Math.hypot(1, (centreX - settings.vanishX) / settings.focal, (centreY - settings.vanishY) / settings.focal)
         composite.echoCamera = 1 / (settings.focal * slant)
@@ -2661,14 +2685,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const lights = composite.echoFront * Math.exp(-nearest * composite.echoFrontFade) >= FADED ||
         composite.echoGlow * Math.exp(-nearest * composite.echoGlowFade) >= FADED ||
         composite.echoShock * Math.max(1 - nearest / Math.max(composite.echoShockReach, 1e-9), 0) >= FADED
-      const sx = Math.max(holeX, viewportWidth - holeX)
-      const sy = Math.max(holeY, viewportHeight - holeY)
+      const blastX = echoPair ? centreX : holeX
+      const blastY = echoPair ? centreY : holeY
+      const sx = Math.max(blastX, viewportWidth - blastX)
+      const sy = Math.max(blastY, viewportHeight - blastY)
       const corner = Math.hypot(sx, sy) / settings.focal
       const far = 1 / Math.max(composite.echoCamera, 1e-12)
       const reach = Math.hypot(composite.echoDepth, Math.max(far - composite.echoDepth, 0) * corner)
-      const bend = holeSeen ? 2 * Math.log(1 + far * reach) + 10 : 0
+      // Each hole's light-time grows by some 2 r_s ln of the distances, and a ray round a hole by its photon
+      // sphere's turn
+      const bend = around * (2 * Math.log(1 + far * reach) + 10)
       const holds = state.echoFloor > 0 ? Infinity : 7 * Math.max(state.echoHoldThin, state.echoHoldThick) * state.echoDecay * speed
-      if (lights && composite.lightRadius <= (3 * reach + bend) * composite.echoUnit + holds + 3 * composite.lightWidth) composite.echo = 1
+      if (lights && composite.lightRadius <= (2 * reach + bend) * composite.echoUnit + holds + 3 * composite.lightWidth) composite.echo = 1
     }
     composite.echoFloor = state.echoFloor
     composite.dustShock = blast.dustShock

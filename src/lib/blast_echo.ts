@@ -8,9 +8,11 @@
 // stands 1 / u from the blast, and a pixel looks theta off the blast's direction, slope = tan(theta) (the
 // scene's camera, cameraAt in lens_trace.ts). What a grain hands back: its place across the line of sight on
 // the pixel's side (below 0 on the other, where the ray went round the hole), its distance from the blast,
-// and tau, how much later than the blast's own light the camera sees it lit, all three in that unit. A grain
-// is seen lit while its distance plus tau is within the light's front, and struck while its distance plus the
-// matter's speed times tau is within the matter's: both fronts grow at one pace from the blast.
+// and tau, how much later than the blast's own light the camera sees it lit, all three in that unit. tau holds
+// the grain's whole delay, its distance from the blast included: a grain is seen lit while tau is within the
+// light's front, and struck while its distance plus the matter's speed times what tau adds to it is within the
+// matter's (it is struck when the matter has run its distance, and seen tau less that distance later): both
+// fronts grow at one pace from the blast.
 //
 // Straight light (no hole, or the lens off): the grain where the ray meets the sheet, tau its two legs less
 // the camera's, |P| + |C - P| - |C|: an ellipsoid round the blast and the camera, the paraboloid
@@ -143,4 +145,767 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
     y = ny
   }
   return [0, -1, 0]
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Round a pair (F13): the blast stands at the pair's centre, between the two holes, which do not spin, and light
+// keeps the field of two still holes the field's step keeps (pair_metric.ts): its space each hole's
+// Schwarzschild space laid together, h = 1 + sum r_s / (r - r_s) n n^T, its lapse squared the holes' own
+// multiplied, with Einstein, Infeld and Hoffmann's shared term. Light's path is the metric's null geodesic,
+// followed by an affine parameter: its acceleration is pairMotion's in light's limit, its clock dt / dl = E / N^2.
+//
+// The camera's ray is followed in three dimensions from the camera to the sheet. The blast's own light is the
+// same all round the axis through both holes, which it stands on: a grain's light-time from the blast is a
+// function of its place along that axis and its distance from it alone, and light from the blast to a grain
+// stays in the plane of the axis and the grain. That plane's light is shot from the blast by its launch angle,
+// for a table over the angle round the blast and the distance from it (echoLeg), traced when the pair's shape
+// changes; the composite reads it where the camera's ray meets the sheet and where the camera stands.
+//
+// Lengths are in the main hole's Schwarzschild radii, places in the frame of the sky's camera (composite_lens.ts):
+// the camera at the origin, x to the right, y down, z ahead.
+
+// A step's share of its stride near the nearer hole (echoStride's), where that stride starts to grow in horizon
+// distances and the most it grows to, the steps the camera's ray takes at most, the shots
+// the blast's light is aimed with, and the miss, as a share of the distance, a shot is taken at (its time is
+// carried to the grain along the arrival time's gradient, so what the miss leaves is of its square)
+export const ECHO_PAIR_STEP = 0.3
+export const ECHO_LEG_STEP = 0.3
+export const ECHO_NEAR = 4
+export const ECHO_FAR_STRIDE = 1.5
+export const ECHO_PAIR_STEPS = 48
+export const ECHO_LEG_SHOTS = 20
+export const ECHO_LEG_AIM = 0.002
+// The table of the blast's light: its angles round the blast from the axis toward the second hole (0) to the
+// first (pi), and its distances, r = r0 (exp(span w) - 1) for w from 0 to 1, r0 a quarter of the gap and the
+// span reaching four times past the camera and the sheet; a texel where no light gets holds ECHO_NONE, far
+// enough below 0 that any share of it a read takes (Direct3D weighs in 256ths) leaves the read below 0
+export const ECHO_TABLE_ANGLES = 128
+export const ECHO_TABLE_RADII = 128
+export const ECHO_NONE = -10000
+
+export const ECHO_PAIR_GLSL = `  // The pull on light in the field of two still holes (blast_echo.ts, pair_metric.ts in light's limit): the
+  // acceleration by its affine parameter of light at x moving at v, the holes at first.xyz and second.xyz with
+  // their r_s in .w, shared their s1 s2 / (2 gap); and the lapse squared and h(v, v) there. False at a horizon
+  bool echoPull (vec3 x, vec3 v, vec4 first, vec4 second, float shared, out vec3 pull, out float lapseSq, out float stretched) {
+    pull = vec3(0.0);
+    lapseSq = 0.0;
+    stretched = 0.0;
+    vec3 d1 = x - first.xyz;
+    vec3 d2 = x - second.xyz;
+    // 1 / r of each, and r: four divisions a call in all, the rest products
+    float inverse1 = inversesqrt(dot(d1, d1));
+    float inverse2 = inversesqrt(dot(d2, d2));
+    float r1 = dot(d1, d1) * inverse1;
+    float r2 = dot(d2, d2) * inverse2;
+    if (r1 <= first.w * 1.0001 || r2 <= second.w * 1.0001) return false;
+    vec3 n1 = d1 * inverse1;
+    vec3 n2 = d2 * inverse2;
+    float speedSq = dot(v, v);
+    float along1 = dot(n1, v);
+    float along2 = dot(n2, v);
+    float a1 = first.w / (r1 - first.w);
+    float a2 = second.w / (r2 - second.w);
+    float f1 = 1.0 - first.w * inverse1;
+    float f2 = 1.0 - second.w * inverse2;
+    lapseSq = f1 * f2 + shared * (inverse1 + inverse2);
+    if (lapseSq <= 0.0) return false;
+    stretched = speedSq + a1 * along1 * along1 + a2 * along2 * along2;
+    float time = 0.5 * stretched / lapseSq;
+    // a / (r - r_s) is a^2 / r_s
+    float c1 = -0.5 * a1 * a1 / first.w * along1 * along1 + a1 * (speedSq - along1 * along1) * inverse1 + time * (first.w * f2 - shared) * inverse1 * inverse1;
+    float c2 = -0.5 * a2 * a2 / second.w * along2 * along2 + a2 * (speedSq - along2 * along2) * inverse2 + time * (second.w * f1 - shared) * inverse2 * inverse2;
+    // The space keeps the plane of the two radii: the acceleration p n1 + q n2
+    float k = dot(n1, n2);
+    float whole = (1.0 + a1) * (1.0 + a2) - a1 * a2 * k * k;
+    pull = ((a1 * k * c2 - (1.0 + a2) * c1) * n1 + (a2 * k * c1 - (1.0 + a1) * c2) * n2) / whole;
+    return true;
+  }
+
+  // h(a, b) at x, the space of the two holes
+  float echoMetric (vec3 x, vec3 a, vec3 b, vec4 first, vec4 second) {
+    vec3 d1 = x - first.xyz;
+    vec3 d2 = x - second.xyz;
+    float q1 = dot(d1, d1);
+    float q2 = dot(d2, d2);
+    float r1 = sqrt(q1);
+    float r2 = sqrt(q2);
+    return dot(a, b) + first.w / (r1 - first.w) * dot(d1, a) * dot(d1, b) / q1 + second.w / (r2 - second.w) * dot(d2, a) * dot(d2, b) / q2;
+  }
+
+  // One step of h of the affine parameter from x moving at v, its pull and lapse squared there handed in: the
+  // place and velocity it reaches, and light's clock, dt / dl = E / N^2, at its start, its middle (the two middle
+  // stages' mean) and its end. False where a stage reaches a horizon
+  bool echoStep (vec3 x, vec3 v, float h, vec3 pull, float lapseSq, float energy, vec4 first, vec4 second, float shared,
+    out vec3 nextX, out vec3 nextV, out vec3 clocks) {
+    nextX = x;
+    nextV = v;
+    clocks = vec3(0.0);
+    vec3 a2;
+    vec3 a3;
+    vec3 a4;
+    float l2;
+    float l3;
+    float l4;
+    float s;
+    vec3 x2 = x + 0.5 * h * v;
+    vec3 v2 = v + 0.5 * h * pull;
+    if (!echoPull(x2, v2, first, second, shared, a2, l2, s)) return false;
+    vec3 x3 = x + 0.5 * h * v2;
+    vec3 v3 = v + 0.5 * h * a2;
+    if (!echoPull(x3, v3, first, second, shared, a3, l3, s)) return false;
+    vec3 x4 = x + h * v3;
+    vec3 v4 = v + h * a3;
+    if (!echoPull(x4, v4, first, second, shared, a4, l4, s)) return false;
+    clocks = energy * vec3(1.0 / lapseSq, 0.5 / l2 + 0.5 / l3, 1.0 / l4);
+    nextX = x + h / 6.0 * (v + 2.0 * v2 + 2.0 * v3 + v4);
+    nextV = v + h / 6.0 * (pull + 2.0 * a2 + 2.0 * a3 + a4);
+    return true;
+  }
+
+  // How far a step may go near a hole r from it, of r_s size, at a share of 1: the distance to its horizon, and
+  // farther as its pull weakens past ECHO_NEAR horizon distances, RK4's error in a step growing as (h / r)^4
+  // times the pull's strength r_s / r, to ECHO_FAR_STRIDE times it: 6.1 steps a pixel round the default pair
+  // where the distance alone took 8.3, and tau 0.007 r_s from light followed finely where it grows unbounded
+  // left 2.6 r_s over a camera 770 r_s off, and a growth from 1.5 distances to twice left 0.04
+  float echoStride (float r, float size) {
+    float t = (r - size) / size;
+    return (r - size) * clamp(sqrt(sqrt(t / ${ECHO_NEAR.toFixed(1)})), 1.0, ${ECHO_FAR_STRIDE.toFixed(1)});
+  }
+
+  // A step's path as the cubic of its two ends and their velocities (Hermite's), t from 0 to 1 along it
+  vec3 echoCurve (vec3 x, vec3 v, vec3 nextX, vec3 nextV, float h, float t) {
+    float t2 = t * t;
+    float t3 = t2 * t;
+    return (2.0 * t3 - 3.0 * t2 + 1.0) * x + (t3 - 2.0 * t2 + t) * h * v + (3.0 * t2 - 2.0 * t3) * nextX + (t3 - t2) * h * nextV;
+  }
+
+  // Light followed from x moving at v until it crosses the plane dot(x, way) = level from below, or, with way 0,
+  // the sphere |x| = level round the origin outward: 1 where it does, with its place, its velocity, its time and
+  // the angle round the origin in the xy plane it stands at, counted on from its launch's; -1 or -2 where the
+  // first hole or the second takes it, or it is lost within 1.5 r_s of one, or, toward the sphere, its heading
+  // has turned past half a turn (light that has gone round a hole, whose light reaches the sphere later than the
+  // light bent less), the hole it came closest to in its r_s; 0 where it is lost elsewhere. Each step is a share of the distance to the nearer horizon, and none takes it past the
+  // plane or the sphere by more than half that share of the nearer hole's distance. Its clock is Simpson's on
+  // the step's stages; the step that crosses is cut where its cubic (echoCurve) crosses, found by two secants,
+  // and its clock taken to there as the quadratic through the stages' clocks: a straight cut and a share of
+  // the step's clock left 0.015 r_s of a 17 r_s ray past the close pair, this 0.0001
+  float echoMarch (vec3 x, vec3 v, vec4 first, vec4 second, float shared, vec3 way, float level, float share,
+    out vec3 place, out vec3 heading, out float time, out float turn) {
+    place = x;
+    heading = v;
+    time = 0.0;
+    turn = atan(v.y, v.x);
+    float bent = 0.0;
+    bool round = dot(way, way) == 0.0;
+    // The closest it has come to each hole in the hole's r_s, and which hole that makes the one it ran into
+    float close1 = length(x - first.xyz) / first.w;
+    float close2 = length(x - second.xyz) / second.w;
+    float taken = close1 < close2 ? -1.0 : -2.0;
+    vec3 pull;
+    float lapseSq;
+    float stretched;
+    if (!echoPull(x, v, first, second, shared, pull, lapseSq, stretched)) return taken;
+    float energy = sqrt(lapseSq * stretched);
+    float gap = (round ? length(x) : dot(x, way)) - level;
+    for (int i = 0; i < ${ECHO_PAIR_STEPS}; i++) {
+      float near1 = length(x - first.xyz);
+      float near2 = length(x - second.xyz);
+      close1 = min(close1, near1 / first.w);
+      close2 = min(close2, near2 / second.w);
+      taken = close1 < close2 ? -1.0 : -2.0;
+      if (i > 0) {
+        if (!echoPull(x, v, first, second, shared, pull, lapseSq, stretched)) return taken;
+      }
+      // Back on light's cone, so that its clock is the energy's: a change of the parameter alone
+      float onCone = energy / sqrt(lapseSq * stretched);
+      v *= onCone;
+      pull *= onCone * onCone;
+      float speed = length(v);
+      float h = share * min(echoStride(near1, first.w), echoStride(near2, second.w)) / speed;
+      float outward = length(x);
+      float rate = round ? (outward > 0.0 ? dot(x, v) / outward : speed) : dot(v, way);
+      if (rate > 0.0 && gap < 0.0) h = min(h, (-gap + 0.5 * share * min(near1, near2)) / rate);
+      vec3 nextX;
+      vec3 nextV;
+      vec3 clocks;
+      if (!echoStep(x, v, h, pull, lapseSq, energy, first, second, shared, nextX, nextV, clocks)) return taken;
+      float next = (round ? length(nextX) : dot(nextX, way)) - level;
+      float turned = 0.0;
+      if (round) {
+        turned = outward > 0.0 ? atan(x.x * nextX.y - x.y * nextX.x, dot(x.xy, nextX.xy)) : atan(nextX.y, nextX.x) - turn;
+        bent += atan(v.x * nextV.y - v.y * nextV.x, dot(v.xy, nextV.xy));
+        if (abs(bent) > ${Math.PI}) {
+          place = nextX;
+          heading = nextV;
+          return taken;
+        }
+      }
+      if (next >= 0.0) {
+        float share = -gap / (next - gap);
+        float lo = 0.0;
+        float gapLo = gap;
+        float hi = 1.0;
+        float gapHi = next;
+        for (int k = 0; k < 2; k++) {
+          vec3 at = echoCurve(x, v, nextX, nextV, h, share);
+          float across = (round ? length(at) : dot(at, way)) - level;
+          if (across < 0.0) {
+            lo = share;
+            gapLo = across;
+          } else {
+            hi = share;
+            gapHi = across;
+          }
+          share = lo + (hi - lo) * -gapLo / (gapHi - gapLo);
+        }
+        place = echoCurve(x, v, nextX, nextV, h, share);
+        heading = mix(v, nextV, share);
+        time += h * share * (clocks.x + share * (-1.5 * clocks.x + 2.0 * clocks.y - 0.5 * clocks.z) + share * share * (2.0 * clocks.x - 4.0 * clocks.y + 2.0 * clocks.z) / 3.0);
+        turn += turned * share;
+        return 1.0;
+      }
+      time += h * (clocks.x + 4.0 * clocks.y + clocks.z) / 6.0;
+      turn += turned;
+      x = nextX;
+      v = nextV;
+      gap = next;
+    }
+    place = x;
+    heading = v;
+    close1 = min(close1, length(x - first.xyz) / first.w);
+    close2 = min(close2, length(x - second.xyz) / second.w);
+    return length(x - first.xyz) < 1.5 * first.w || length(x - second.xyz) < 1.5 * second.w ? (close1 < close2 ? -1.0 : -2.0) : 0.0;
+  }
+
+  // The blast's light, from the origin between two holes on the x axis (first.x < 0 < second.x), to the point
+  // (px, py) of their plane, py >= 0: how much later it gets there than its distance at c, or ECHO_NONE where
+  // none gets there. A ray launched at an angle psi from the axis toward the second hole reaches the point's
+  // distance the further round the more psi grows, up to rays the first hole takes, and the less round down to
+  // rays the second takes or bends round: psi is found between them a shot at a time (regula falsi, Anderson and
+  // Bjorck's: Illinois's halving took 20 shots where a ray round a hole stood at one end, this 17), and the time
+  // of a shot within ECHO_LEG_AIM of the distance carried to the point along the arrival time's gradient
+  float echoLeg (float px, float py, vec4 first, vec4 second, float shared) {
+    float dist = length(vec2(px, py));
+    if (dist <= 0.0) return 0.0;
+    float aim = atan(py, px);
+    // At the blast both radii lie along the axis, which its space stretches alone
+    float squeeze = 1.0 / sqrt(1.0 + first.w / (-first.x - first.w) + second.w / (second.x - second.w));
+    float lo = 0.0;
+    float hi = ${Math.PI};
+    float missLo = 0.0;
+    float missHi = 0.0;
+    bool finiteLo = false;
+    bool finiteHi = false;
+    float side = 0.0;
+    float psi = aim;
+    for (int i = 0; i < ${ECHO_LEG_SHOTS}; i++) {
+      vec3 place;
+      vec3 heading;
+      float time;
+      float turn;
+      float state = echoMarch(vec3(0.0), vec3(cos(psi) * squeeze, sin(psi), 0.0), first, second, shared, vec3(0.0), dist, ${ECHO_LEG_STEP.toFixed(2)}, place, heading, time, turn);
+      bool finite = state > 0.0;
+      float miss = finite ? (turn - aim) * dist : 0.0;
+      if (finite && abs(miss) < ${ECHO_LEG_AIM} * dist) {
+        vec3 pull;
+        float lapseSq;
+        float stretched;
+        if (!echoPull(place, heading, first, second, shared, pull, lapseSq, stretched)) return ${ECHO_NONE.toFixed(1)};
+        time += echoMetric(place, heading, vec3(px, py, 0.0) - place, first, second) / sqrt(lapseSq * stretched);
+        return max(time - dist, 0.0);
+      }
+      // Past the root toward the first hole: a ray round the far side of the point, one the first hole took or
+      // bent round, or one lost on its way round
+      bool beyond = finite ? miss > 0.0 : (state < 0.0 ? state > -1.5 : turn > aim);
+      // An end kept twice has its miss weighed down by how far the other end's has fallen (Anderson and
+      // Bjorck's), by half where either of those misses is no miss
+      if (beyond) {
+        if (side > 0.0) {
+          float keep = finite && finiteHi ? 1.0 - miss / missHi : 0.5;
+          missLo *= keep > 0.0 ? keep : 0.5;
+        }
+        hi = psi;
+        finiteHi = finite;
+        missHi = miss;
+        side = 1.0;
+      } else {
+        if (side < 0.0) {
+          float keep = finite && finiteLo ? 1.0 - miss / missLo : 0.5;
+          missHi *= keep > 0.0 ? keep : 0.5;
+        }
+        lo = psi;
+        finiteLo = finite;
+        missLo = miss;
+        side = -1.0;
+      }
+      if (finiteLo && finiteHi) {
+        psi = lo + (hi - lo) * -missLo / (missHi - missLo);
+      } else if (finite) {
+        float next = psi - miss / dist;
+        psi = next > lo && next < hi ? next : 0.5 * (lo + hi);
+      } else {
+        psi = 0.5 * (lo + hi);
+      }
+    }
+    return ${ECHO_NONE.toFixed(1)};
+  }`
+
+// The table's pass: a texel an angle and a distance round the blast, the pair's holes on the x axis
+export const echoTableFragmentShaderSource = `
+  precision highp float;
+
+  // The holes along the axis from the blast: the first's distance, the second's, their r_s; and the shared
+  // term, r0 and the span of the distances (blast_echo.ts)
+  uniform vec4 u_echoTableHoles;
+  uniform vec4 u_echoTableShape;
+
+${ECHO_PAIR_GLSL}
+
+  void main () {
+    vec2 cell = gl_FragCoord.xy - 0.5;
+    float angle = ${Math.PI} * cell.x / ${(ECHO_TABLE_ANGLES - 1).toFixed(1)};
+    float r = u_echoTableShape.y * (exp(u_echoTableShape.z * cell.y / ${(ECHO_TABLE_RADII - 1).toFixed(1)}) - 1.0);
+    vec4 first = vec4(-u_echoTableHoles.x, 0.0, 0.0, u_echoTableHoles.z);
+    vec4 second = vec4(u_echoTableHoles.y, 0.0, 0.0, u_echoTableHoles.w);
+    gl_FragColor = vec4(echoLeg(r * cos(angle), r * sin(angle), first, second, u_echoTableShape.x), 0.0, 0.0, 1.0);
+  }
+`
+
+// The composite's reading (in the variant with the echo): the pair's places, the camera's frame and the table
+export const ECHO_PAIR_READ_GLSL = `  // How much later than its distance at c the blast's light reaches the place rel from the blast, read from
+  // the table round the axis (blast_echo.ts); below 0 where it does not
+  float echoTableAt (vec3 rel, vec3 axis) {
+    float along = dot(rel, axis);
+    float off = length(rel - along * axis);
+    float column = atan(off, along) / PI;
+    float row = clamp(log(1.0 + length(rel) / u_echoPair_r0) / u_echoPair_span, 0.0, 1.0);
+    return texture2D(u_echoTable, vec2((column * ${(ECHO_TABLE_ANGLES - 1).toFixed(1)} + 0.5) / ${ECHO_TABLE_ANGLES.toFixed(1)},
+      (row * ${(ECHO_TABLE_RADII - 1).toFixed(1)} + 0.5) / ${ECHO_TABLE_RADII.toFixed(1)})).r;
+  }
+
+  // The grain of the blast's dust the camera's ray along look (the camera's frame) meets round a pair, as
+  // echoGrain: (0, its distance from the blast, tau), y below 0 where none is seen, and its place. With
+  // straight light the ray meets the sheet straight and tau is |P - B| + |P| - |B|; bent, it is followed from
+  // the camera through the pair's field to the sheet, and tau is the blast's light-time to the grain, plus the
+  // grain's to the camera, less the blast's to the camera
+  vec3 echoPairGrain (vec3 look, out vec3 place) {
+    vec3 way = normalize(look);
+    vec3 blast = vec3(u_echoBlast_x, u_echoBlast_y, u_echoBlast_z);
+    vec3 facing = vec3(u_echoSheet_x, u_echoSheet_y, u_echoSheet_z);
+    place = vec3(0.0, 0.0, 1.0);
+    float toward = dot(way, facing);
+    if (toward <= 0.0 || u_echoSheet_level <= 0.0) return vec3(0.0, -1.0, 0.0);
+    vec3 straightAt = way * u_echoSheet_level / toward;
+    float straightFrom = length(straightAt - blast);
+    vec3 straight = vec3(0.0, straightFrom, straightFrom + length(straightAt) - u_echoBlast_far);
+    place = straightAt;
+    if (u_echo_traced <= 0.0) return straight;
+    vec4 first = vec4(u_echoFirst_x, u_echoFirst_y, u_echoFirst_z, u_echoFirst_size);
+    vec4 second = vec4(u_echoSecond_x, u_echoSecond_y, u_echoSecond_z, u_echoSecond_size);
+    // The camera's own frame: its space stretches the ways to the holes
+    vec3 v = way.x * vec3(u_echoLookX_x, u_echoLookX_y, u_echoLookX_z) + way.y * vec3(u_echoLookY_x, u_echoLookY_y, u_echoLookY_z) +
+      way.z * vec3(u_echoLookZ_x, u_echoLookZ_y, u_echoLookZ_z);
+    vec3 grain;
+    vec3 heading;
+    float time;
+    float turn;
+    if (echoMarch(vec3(0.0), v, first, second, u_echoPair_shared, facing, u_echoSheet_level, ${ECHO_PAIR_STEP.toFixed(2)}, grain, heading, time, turn) <= 0.0) return vec3(0.0, -1.0, 0.0);
+    vec3 axis = normalize(second.xyz - first.xyz);
+    float there = echoTableAt(grain - blast, axis);
+    float here = echoTableAt(-blast, axis);
+    if (there < 0.0 || here < 0.0) return vec3(0.0, -1.0, 0.0);
+    float from = length(grain - blast);
+    place = mix(straightAt, grain, u_echo_traced);
+    return mix(straight, vec3(0.0, from, from + there + time - u_echoBlast_far - here), u_echo_traced);
+  }`
+
+/** The pair's light at x moving at v: its acceleration into `pull`, and [lapse squared, h(v, v)]; null at a horizon. */
+function pairLight (first: readonly number[], second: readonly number[], shared: number, x: readonly number[], v: readonly number[], pull: number[]) {
+  const d1 = [x[0] - first[0], x[1] - first[1], x[2] - first[2]]
+  const d2 = [x[0] - second[0], x[1] - second[1], x[2] - second[2]]
+  const r1 = Math.hypot(d1[0], d1[1], d1[2])
+  const r2 = Math.hypot(d2[0], d2[1], d2[2])
+  if (r1 <= first[3] * 1.0001 || r2 <= second[3] * 1.0001) return null
+  const n1 = d1.map(c => c / r1)
+  const n2 = d2.map(c => c / r2)
+  const speedSq = v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
+  const along1 = n1[0] * v[0] + n1[1] * v[1] + n1[2] * v[2]
+  const along2 = n2[0] * v[0] + n2[1] * v[1] + n2[2] * v[2]
+  const a1 = first[3] / (r1 - first[3])
+  const a2 = second[3] / (r2 - second[3])
+  const f1 = 1 - first[3] / r1
+  const f2 = 1 - second[3] / r2
+  const lapseSq = f1 * f2 + shared * (1 / r1 + 1 / r2)
+  if (!(lapseSq > 0)) return null
+  const stretched = speedSq + a1 * along1 * along1 + a2 * along2 * along2
+  const time = 0.5 * stretched / lapseSq
+  const c1 = -0.5 * a1 / (r1 - first[3]) * along1 * along1 + a1 * (speedSq - along1 * along1) / r1 + time * (first[3] * f2 - shared) / (r1 * r1)
+  const c2 = -0.5 * a2 / (r2 - second[3]) * along2 * along2 + a2 * (speedSq - along2 * along2) / r2 + time * (second[3] * f1 - shared) / (r2 * r2)
+  const k = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+  const whole = (1 + a1) * (1 + a2) - a1 * a2 * k * k
+  const p = (a1 * k * c2 - (1 + a2) * c1) / whole
+  const q = (a2 * k * c1 - (1 + a1) * c2) / whole
+  for (let c = 0; c < 3; c++) pull[c] = p * n1[c] + q * n2[c]
+  return [lapseSq, stretched]
+}
+
+function pairMetric (first: readonly number[], second: readonly number[], x: readonly number[], a: readonly number[], b: readonly number[]) {
+  let sum = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  for (const hole of [first, second]) {
+    const d = [x[0] - hole[0], x[1] - hole[1], x[2] - hole[2]]
+    const q = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+    const r = Math.sqrt(q)
+    sum += hole[3] / (r - hole[3]) * (d[0] * a[0] + d[1] * a[1] + d[2] * a[2]) * (d[0] * b[0] + d[1] * b[1] + d[2] * b[2]) / q
+  }
+  return sum
+}
+
+/** How a march is taken: its step's share of the distance to the nearer horizon and its steps at most. */
+export interface PairSteps { step: number, steps: number }
+// The card's, and the reference's: steps ten times finer, as many as they need, which hold a 17 r_s ray past the
+// close pair (Size 0.8 at Distance 4) to 5e-10 r_s of steps a thousand times finer, where the card's hold it to 0.0001
+export const PAIR_CARD: PairSteps = { step: ECHO_PAIR_STEP, steps: ECHO_PAIR_STEPS }
+export const LEG_CARD: PairSteps = { step: ECHO_LEG_STEP, steps: ECHO_PAIR_STEPS }
+export const PAIR_FINE: PairSteps = { step: ECHO_LEG_STEP / 10, steps: 100000 }
+
+interface PairHit { state: number, place: number[], heading: number[], time: number, turn: number }
+
+const length3 = (w: readonly number[]) => Math.hypot(w[0], w[1], w[2])
+
+/** echoStride's twin. */
+const pairStride = (r: number, size: number) => (r - size) * Math.min(Math.max(Math.sqrt(Math.sqrt((r - size) / size / ECHO_NEAR)), 1), ECHO_FAR_STRIDE)
+
+/** echoMarch's twin: light from x moving at v to the plane dot(x, way) = level, or the sphere |x| = level with way 0. */
+export function pairMarch (first: readonly number[], second: readonly number[], shared: number, x0: readonly number[], v0: readonly number[],
+  way: readonly number[], level: number, { step, steps }: PairSteps = PAIR_CARD): PairHit {
+  let x = [...x0]
+  let v = [...v0]
+  let time = 0
+  let turn = Math.atan2(v[1], v[0])
+  let bent = 0
+  const round = way[0] === 0 && way[1] === 0 && way[2] === 0
+  const across = (y: readonly number[]) => (round ? length3(y) : y[0] * way[0] + y[1] * way[1] + y[2] * way[2]) - level
+  const pull = [0, 0, 0]
+  const a2 = [0, 0, 0]
+  const a3 = [0, 0, 0]
+  const a4 = [0, 0, 0]
+  let close1 = Infinity
+  let close2 = Infinity
+  const nearTo = (y: readonly number[]) => {
+    const near1 = Math.hypot(y[0] - first[0], y[1] - first[1], y[2] - first[2])
+    const near2 = Math.hypot(y[0] - second[0], y[1] - second[1], y[2] - second[2])
+    close1 = Math.min(close1, near1 / first[3])
+    close2 = Math.min(close2, near2 / second[3])
+    return [near1, near2]
+  }
+  const hole = () => close1 < close2 ? -1 : -2
+  const taken = (): PairHit => ({ state: hole(), place: x, heading: v, time, turn })
+  nearTo(x)
+  let here = pairLight(first, second, shared, x, v, pull)
+  if (!here) return taken()
+  const energy = Math.sqrt(here[0] * here[1])
+  let gap = across(x)
+  for (let i = 0; i < steps; i++) {
+    const [near1, near2] = nearTo(x)
+    if (i > 0) {
+      here = pairLight(first, second, shared, x, v, pull)
+      if (!here) return taken()
+    }
+    const onCone = energy / Math.sqrt(here[0] * here[1])
+    v = v.map(c => c * onCone)
+    for (let c = 0; c < 3; c++) pull[c] *= onCone * onCone
+    const speed = length3(v)
+    let h = step * Math.min(pairStride(near1, first[3]), pairStride(near2, second[3])) / speed
+    const outward = length3(x)
+    const rate = round ? (outward > 0 ? (x[0] * v[0] + x[1] * v[1] + x[2] * v[2]) / outward : speed) : v[0] * way[0] + v[1] * way[1] + v[2] * way[2]
+    if (rate > 0 && gap < 0) h = Math.min(h, (-gap + 0.5 * step * Math.min(near1, near2)) / rate)
+    const x2 = x.map((c, k) => c + 0.5 * h * v[k])
+    const v2 = v.map((c, k) => c + 0.5 * h * pull[k])
+    const l2 = pairLight(first, second, shared, x2, v2, a2)
+    if (!l2) return taken()
+    const x3 = x.map((c, k) => c + 0.5 * h * v2[k])
+    const v3 = v.map((c, k) => c + 0.5 * h * a2[k])
+    const l3 = pairLight(first, second, shared, x3, v3, a3)
+    if (!l3) return taken()
+    const x4 = x.map((c, k) => c + h * v3[k])
+    const v4 = v.map((c, k) => c + h * a3[k])
+    const l4 = pairLight(first, second, shared, x4, v4, a4)
+    if (!l4) return taken()
+    const c1 = energy / here[0]
+    const cm = energy * (0.5 / l2[0] + 0.5 / l3[0])
+    const c4 = energy / l4[0]
+    const nextX = x.map((c, k) => c + h / 6 * (v[k] + 2 * v2[k] + 2 * v3[k] + v4[k]))
+    const nextV = v.map((c, k) => c + h / 6 * (pull[k] + 2 * a2[k] + 2 * a3[k] + a4[k]))
+    const next = across(nextX)
+    const turned = round ? (outward > 0 ? Math.atan2(x[0] * nextX[1] - x[1] * nextX[0], x[0] * nextX[0] + x[1] * nextX[1]) : Math.atan2(nextX[1], nextX[0]) - turn) : 0
+    if (round) {
+      bent += Math.atan2(v[0] * nextV[1] - v[1] * nextV[0], v[0] * nextV[0] + v[1] * nextV[1])
+      if (Math.abs(bent) > Math.PI) return { state: hole(), place: nextX, heading: nextV, time, turn }
+    }
+    if (next >= 0) {
+      // Cut where the step's cubic crosses (echoCurve's), by two secants
+      const curve = (t: number) => {
+        const t2 = t * t
+        const t3 = t2 * t
+        return x.map((c, k) => (2 * t3 - 3 * t2 + 1) * c + (t3 - 2 * t2 + t) * h * v[k] + (3 * t2 - 2 * t3) * nextX[k] + (t3 - t2) * h * nextV[k])
+      }
+      let share = -gap / (next - gap)
+      let lo = 0
+      let gapLo = gap
+      let hi = 1
+      let gapHi = next
+      for (let k = 0; k < 2; k++) {
+        const crossed = across(curve(share))
+        if (crossed < 0) {
+          lo = share
+          gapLo = crossed
+        } else {
+          hi = share
+          gapHi = crossed
+        }
+        share = lo + (hi - lo) * -gapLo / (gapHi - gapLo)
+      }
+      const clock = h * share * (c1 + share * (-1.5 * c1 + 2 * cm - 0.5 * c4) + share * share * (2 * c1 - 4 * cm + 2 * c4) / 3)
+      return { state: 1, place: curve(share), heading: v.map((c, k) => c + (nextV[k] - c) * share), time: time + clock, turn: turn + turned * share }
+    }
+    time += h * (c1 + 4 * cm + c4) / 6
+    turn += turned
+    x = nextX
+    v = nextV
+    gap = next
+  }
+  const [near1, near2] = nearTo(x)
+  return { state: near1 < 1.5 * first[3] || near2 < 1.5 * second[3] ? hole() : 0, place: x, heading: v, time, turn }
+}
+
+/**
+ * echoLeg's twin: the blast's light from the origin, between the holes on the x axis at -d1 and d2 (r_s s1 and
+ * s2), to (px, py), py >= 0: its time less its distance, or ECHO_NONE. With PAIR_FINE and a miss of a millionth,
+ * the reference the table is held to.
+ */
+export function pairLeg (d1: number, d2: number, s1: number, s2: number, shared: number, px: number, py: number,
+  steps: PairSteps = LEG_CARD, { shots = ECHO_LEG_SHOTS, aimed = ECHO_LEG_AIM } = {}) {
+  const dist = Math.hypot(px, py)
+  if (dist <= 0) return 0
+  const first = [-d1, 0, 0, s1]
+  const second = [d2, 0, 0, s2]
+  const aim = Math.atan2(py, px)
+  const squeeze = 1 / Math.sqrt(1 + s1 / (d1 - s1) + s2 / (d2 - s2))
+  let lo = 0
+  let hi = Math.PI
+  let missLo = 0
+  let missHi = 0
+  let finiteLo = false
+  let finiteHi = false
+  let side = 0
+  let psi = aim
+  for (let i = 0; i < shots; i++) {
+    const hit = pairMarch(first, second, shared, [0, 0, 0], [Math.cos(psi) * squeeze, Math.sin(psi), 0], [0, 0, 0], dist, steps)
+    const finite = hit.state > 0
+    const miss = finite ? (hit.turn - aim) * dist : 0
+    if (finite && Math.abs(miss) < aimed * dist) {
+      const pull = [0, 0, 0]
+      const there = pairLight(first, second, shared, hit.place, hit.heading, pull)
+      if (!there) return ECHO_NONE
+      const to = [px - hit.place[0], py - hit.place[1], -hit.place[2]]
+      const time = hit.time + pairMetric(first, second, hit.place, hit.heading, to) / Math.sqrt(there[0] * there[1])
+      return Math.max(time - dist, 0)
+    }
+    const beyond = finite ? miss > 0 : (hit.state < 0 ? hit.state > -1.5 : hit.turn > aim)
+    if (beyond) {
+      if (side > 0) {
+        const keep = finite && finiteHi ? 1 - miss / missHi : 0.5
+        missLo *= keep > 0 ? keep : 0.5
+      }
+      hi = psi
+      finiteHi = finite
+      missHi = miss
+      side = 1
+    } else {
+      if (side < 0) {
+        const keep = finite && finiteLo ? 1 - miss / missLo : 0.5
+        missHi *= keep > 0 ? keep : 0.5
+      }
+      lo = psi
+      finiteLo = finite
+      missLo = miss
+      side = -1
+    }
+    if (finiteLo && finiteHi) psi = lo + (hi - lo) * -missLo / (missHi - missLo)
+    else if (finite) {
+      const next = psi - miss / dist
+      psi = next > lo && next < hi ? next : 0.5 * (lo + hi)
+    } else psi = 0.5 * (lo + hi)
+  }
+  return ECHO_NONE
+}
+
+// The places of the shape the table is traced for (echoTableShape) in its array: the holes' distances from the
+// blast, their r_s, the shared term, r0 and the span of the distances
+export const ECHO_TABLE_SHAPE = { d1: 0, d2: 1, s1: 2, s2: 3, shared: 4, r0: 5, span: 6, length: 7 } as const
+
+// A length of the shape, rounded to a ten-thousandth of itself
+const roundLength = (length: number) => Math.exp(Math.round(Math.log(length) * 10000) / 10000)
+
+/**
+ * The shape of the table a frame's pair wants (echoPairFrame's), into `out` (ECHO_TABLE_SHAPE's places), allocating
+ * nothing: its lengths rounded to a ten-thousandth of themselves, so a still pair keeps one table and a frame's
+ * table is the same whatever frame came before it; r0 a quarter of the gap, and the distances out to four times
+ * the camera's, the sheet's and the gap together, rounded up to a power of two.
+ */
+export function echoTableShape (out: Float64Array, frame: Float64Array, depth: number) {
+  const F = ECHO_PAIR_FRAME
+  const S = ECHO_TABLE_SHAPE
+  const d1 = roundLength(frame[F.d1])
+  const d2 = roundLength(frame[F.d2])
+  const s1 = roundLength(frame[F.first + 3])
+  const s2 = roundLength(frame[F.second + 3])
+  const r0 = 0.25 * (d1 + d2)
+  const reach = 2 ** Math.ceil(Math.log2(4 * (frame[F.blast + 3] + Math.abs(depth) + d1 + d2)))
+  out[S.d1] = d1
+  out[S.d2] = d2
+  out[S.s1] = s1
+  out[S.s2] = s2
+  out[S.shared] = s1 * s2 / (2 * (d1 + d2))
+  out[S.r0] = r0
+  out[S.span] = Math.log(1 + reach / r0)
+  return out
+}
+
+/** The table the pass traces, in TypeScript: a row a distance, ECHO_TABLE_ANGLES angles each (as texImage2D takes it). */
+export function echoTable (shape: ArrayLike<number>, steps: PairSteps = LEG_CARD) {
+  const S = ECHO_TABLE_SHAPE
+  const data = new Float32Array(ECHO_TABLE_ANGLES * ECHO_TABLE_RADII)
+  for (let row = 0; row < ECHO_TABLE_RADII; row++) {
+    const r = shape[S.r0] * (Math.exp(shape[S.span] * row / (ECHO_TABLE_RADII - 1)) - 1)
+    for (let column = 0; column < ECHO_TABLE_ANGLES; column++) {
+      const angle = Math.PI * column / (ECHO_TABLE_ANGLES - 1)
+      data[row * ECHO_TABLE_ANGLES + column] = pairLeg(shape[S.d1], shape[S.d2], shape[S.s1], shape[S.s2], shape[S.shared], r * Math.cos(angle), r * Math.sin(angle), steps)
+    }
+  }
+  return data
+}
+
+// The places of the frame of a pair's echo (echoPairFrame) in its array
+export const ECHO_PAIR_FRAME = {
+  first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, length: 28
+} as const
+
+/**
+ * The frame of the echo round a pair, into `out` (ECHO_PAIR_FRAME's places), allocating nothing: the main hole
+ * along the unit way (mainX, mainY, mainZ) of the camera's frame mainFar of its r_s away, its r_s s1, the second
+ * along its own way secondFar away, r_s s2, all in the main hole's r_s; the blast at their centre of mass, and
+ * its distance; the sheet square to the blast's direction depth toward the camera, as its unit normal and level;
+ * the camera's own frame, h^(-1/2) at the camera, which takes a direction it sees to the velocity light leaves
+ * along (symmetric, by rows); the shared term; the holes' distances from the blast. False where the sheet
+ * stands at or behind the camera.
+ */
+export function echoPairFrame (out: Float64Array, mainX: number, mainY: number, mainZ: number, mainFar: number, s1: number,
+  secondX: number, secondY: number, secondZ: number, secondFar: number, s2: number, depth: number) {
+  const F = ECHO_PAIR_FRAME
+  out[F.first] = mainX * mainFar
+  out[F.first + 1] = mainY * mainFar
+  out[F.first + 2] = mainZ * mainFar
+  out[F.first + 3] = s1
+  out[F.second] = secondX * secondFar
+  out[F.second + 1] = secondY * secondFar
+  out[F.second + 2] = secondZ * secondFar
+  out[F.second + 3] = s2
+  const bx = (s1 * out[F.first] + s2 * out[F.second]) / (s1 + s2)
+  const by = (s1 * out[F.first + 1] + s2 * out[F.second + 1]) / (s1 + s2)
+  const bz = (s1 * out[F.first + 2] + s2 * out[F.second + 2]) / (s1 + s2)
+  const far = Math.hypot(bx, by, bz)
+  out[F.blast] = bx
+  out[F.blast + 1] = by
+  out[F.blast + 2] = bz
+  out[F.blast + 3] = far
+  out[F.sheet] = bx / far
+  out[F.sheet + 1] = by / far
+  out[F.sheet + 2] = bz / far
+  out[F.sheet + 3] = far - depth
+  const gap = Math.hypot(out[F.second] - out[F.first], out[F.second + 1] - out[F.first + 1], out[F.second + 2] - out[F.first + 2])
+  out[F.shared] = s1 * s2 / (2 * gap)
+  out[F.d1] = gap * s2 / (s1 + s2)
+  out[F.d2] = gap * s1 / (s1 + s2)
+  // h at the camera, 1 + a1 n1 n1^T + a2 n2 n2^T, has the ways to the holes in its plane: in the basis n1 and the
+  // unit e square to it in that plane it is [[1 + a1 + a2 k^2, a2 k m], [a2 k m, 1 + a2 m^2]], k = n1.n2 and
+  // m = n2.e; h^(-1/2) is 1 off that plane and the 2 x 2 one's on it
+  const a1 = s1 / (mainFar - s1)
+  const a2 = s2 / (secondFar - s2)
+  const k = mainX * secondX + mainY * secondY + mainZ * secondZ
+  let ex = secondX - k * mainX
+  let ey = secondY - k * mainY
+  let ez = secondZ - k * mainZ
+  let m = Math.hypot(ex, ey, ez)
+  if (m <= 1e-9) {
+    // The holes on one line from the camera: any e square to it
+    ex = Math.abs(mainX) < 0.9 ? 1 - mainX * mainX : -mainY * mainX
+    ey = Math.abs(mainX) < 0.9 ? -mainX * mainY : 1 - mainY * mainY
+    ez = Math.abs(mainX) < 0.9 ? -mainX * mainZ : -mainY * mainZ
+    m = 0
+  }
+  const unit = Math.hypot(ex, ey, ez)
+  ex /= unit
+  ey /= unit
+  ez /= unit
+  const p = 1 + a1 + a2 * k * k
+  const q = a2 * k * m
+  const r = 1 + a2 * m * m
+  // Its eigenvalues, and the turn of its eigenvectors in that basis
+  const mean = 0.5 * (p + r)
+  const half = Math.hypot(0.5 * (p - r), q)
+  const turn = 0.5 * Math.atan2(2 * q, p - r)
+  const c = Math.cos(turn)
+  const s = Math.sin(turn)
+  const big = 1 / Math.sqrt(mean + half) - 1
+  const small = 1 / Math.sqrt(mean - half) - 1
+  const ux = c * mainX + s * ex
+  const uy = c * mainY + s * ey
+  const uz = c * mainZ + s * ez
+  const wx = -s * mainX + c * ex
+  const wy = -s * mainY + c * ey
+  const wz = -s * mainZ + c * ez
+  out[F.look] = 1 + big * ux * ux + small * wx * wx
+  out[F.look + 1] = big * ux * uy + small * wx * wy
+  out[F.look + 2] = big * ux * uz + small * wx * wz
+  out[F.look + 3] = out[F.look + 1]
+  out[F.look + 4] = 1 + big * uy * uy + small * wy * wy
+  out[F.look + 5] = big * uy * uz + small * wy * wz
+  out[F.look + 6] = out[F.look + 2]
+  out[F.look + 7] = out[F.look + 5]
+  out[F.look + 8] = 1 + big * uz * uz + small * wz * wz
+  return depth < far
+}
+
+/**
+ * The reference echoPairGrain is held to: the grain the camera's ray along `look` meets round a pair (the frame
+ * echoPairFrame worked out), followed in steps ten times finer, and the blast's light shot to it and to the
+ * camera to a millionth of the distance: [its place x, y, z, its distance from the blast, tau], or null where
+ * none is seen.
+ */
+export function echoPairTraced (frame: Float64Array, look: readonly number[]) {
+  const F = ECHO_PAIR_FRAME
+  const first = Array.from(frame.subarray(F.first, F.first + 4))
+  const second = Array.from(frame.subarray(F.second, F.second + 4))
+  const blast = Array.from(frame.subarray(F.blast, F.blast + 3))
+  const facing = Array.from(frame.subarray(F.sheet, F.sheet + 3))
+  const shared = frame[F.shared]
+  const l = length3(look)
+  const way = look.map(c => c / l)
+  const v = [0, 1, 2].map(row => frame[F.look + 3 * row] * way[0] + frame[F.look + 3 * row + 1] * way[1] + frame[F.look + 3 * row + 2] * way[2])
+  const hit = pairMarch(first, second, shared, [0, 0, 0], v, facing, frame[F.sheet + 3], PAIR_FINE)
+  if (hit.state <= 0) return null
+  const g = Math.hypot(second[0] - first[0], second[1] - first[1], second[2] - first[2])
+  const axis = [(second[0] - first[0]) / g, (second[1] - first[1]) / g, (second[2] - first[2]) / g]
+  const leg = (to: readonly number[]) => {
+    const rel = [to[0] - blast[0], to[1] - blast[1], to[2] - blast[2]]
+    const along = rel[0] * axis[0] + rel[1] * axis[1] + rel[2] * axis[2]
+    const off = Math.hypot(rel[0] - along * axis[0], rel[1] - along * axis[1], rel[2] - along * axis[2])
+    return pairLeg(frame[F.d1], frame[F.d2], first[3], second[3], shared, along, off, PAIR_FINE, { shots: 60, aimed: 1e-6 })
+  }
+  const there = leg(hit.place)
+  const here = leg([0, 0, 0])
+  if (there < 0 || here < 0) return null
+  const from = Math.hypot(hit.place[0] - blast[0], hit.place[1] - blast[1], hit.place[2] - blast[2])
+  return [hit.place[0], hit.place[1], hit.place[2], from, from + there + hit.time - frame[F.blast + 3] - here]
 }

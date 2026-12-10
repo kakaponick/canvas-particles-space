@@ -31,7 +31,8 @@ title the hole takes, every part a track), is a tested start for any of them.
   that slows toward the frame's edge; dust in front lights at once and its ring outruns light; dust behind
   stays dark until light has gone twice its depth, then shows as a ring round the shadow. A sheet far behind
   (-40 and more) is seen late, so the clock runs long for it; a late grain is no dimmer for it. With a
-  second hole the blast stands between the two and the dust is read on the lensed sky with no delay.
+  second hole the blast stands between the two, and its light and the grains' bend round both: dust behind
+  either hole, seen from the blast, lights late, by light that went round that hole.
 - The blast happens where the hole stands (`blackHoleX`, `blackHoleY`); `fieldAtHole` 1 has the field fly
   out of there too, which a blast that bears the field wants.
 - A hole that forms is three tracks from 0 to 1: `blackHoleFormed` (the shadow, the horizon and everything

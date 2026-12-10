@@ -64,6 +64,7 @@ import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createG
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
+import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import { CRITICAL_IMPACT } from './units'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
 import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, type FrontField } from './light_front'
@@ -454,6 +455,14 @@ export interface CompositeSettings {
   echoDepth: number
   echoTraced: number
   echoUnit: number
+  // Round a pair (F13, echoPairFrame in blast_echo.ts): 1 while the echo is drawn round two holes, the main
+  // hole's distance from the camera and the r_s that bends its light, the second's distance and r_s, all in
+  // the main hole's r_s; echoDepth and echoUnit are then in it too, echoUnit at the blast's depth
+  echoPair: number
+  echoMainFar: number
+  echoMainSize: number
+  echoSecondFar: number
+  echoSecondSize: number
   // The blast's light at a grain of that sheet, by its distance from the blast: the front's and the echo's
   // strength at the blast and their fade a CSS pixel out, the matter front's flare on the dust at the blast
   // and the CSS pixels over which its push is spent
@@ -1094,6 +1103,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
     gl.uniform1i(gl.getUniformLocation(program, 'u_neutronLean'), TEXTURE_UNITS.neutronLean)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_echoTable'), TEXTURE_UNITS.echoTable)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1111,6 +1121,37 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const variantFailed = Array.from({ length: VARIANTS }, () => false)
   // A variant's program while the driver compiles it (prepare); the first frame that needs it waits for what is left
   const variantBuilds: (ProgramBuild | null)[] = Array.from({ length: VARIANTS }, () => null)
+  // The blast's light round a pair (echoTable in blast_echo.ts, F13): a texel an angle and a distance round the
+  // blast, how much later than its distance at c its light gets there, in 32-bit floats read between their
+  // points. Its pass traces it while the echo is drawn round a pair, when the pair's shape it is traced for
+  // changes; that shape is the frame's own rounded to a ten-thousandth of each length and its reach to a power
+  // of two, so a still pair traces it once and a frame's table is the same whichever frame came before. Its
+  // program is started by prepare, and the first frame that wants it waits for what is left
+  const echoTableTexture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoTable)
+  gl.bindTexture(gl.TEXTURE_2D, echoTableTexture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, 0, gl.RED, gl.FLOAT, null)
+  const echoTableFramebuffer = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, echoTableFramebuffer)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoTableTexture, 0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  // Its program (undefined until built, null where it does not build) and its uniforms
+  let echoTableBuild: ProgramBuild | null = null
+  let echoTableProgram: WebGLProgram | null | undefined
+  let tableHolesUniform: CachedUniform | null = null
+  let tableShapeUniform: CachedUniform | null = null
+  // The frame's pair (ECHO_PAIR_FRAME's places), the shape its table wants (the holes' distances from the
+  // blast, their r_s, the shared term, r0, the span) and the shape the table holds (NaN: none)
+  const echoFrame = new Float64Array(ECHO_PAIR_FRAME.length)
+  const echoWanted = new Float64Array(ECHO_TABLE_SHAPE.length)
+  const echoHeld = new Float64Array(ECHO_TABLE_SHAPE.length).fill(NaN)
+  // 1 while the frame's pair has its table and its rays are bent; 0 sends the composite straight light
+  let echoBent = 0
   // The photons' program, started by prepare; the first drawer made takes it
   let photonBuild: ProgramBuild | null = null
   function takePhotonBuild () {
@@ -1124,6 +1165,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         variantBuilds[variant] = startProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
       }
     }
+    if (!echoTableBuild && echoTableProgram === undefined) echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
     if (!photonBuild && photonDrawer === undefined && beamDrawer === undefined && ringDrawer === undefined) photonBuild = startPhotonProgram(gl)
     if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
     // The step of the newborn's past, for the pasts after the page's first seconds (a long one starts it itself)
@@ -1966,6 +2008,62 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
+  // The sky's camera (composite_lens.ts), which the lens sees through: its centre, moved from the middle of the
+  // screen toward the field's vanishing point by Sky Centre, and its focal length, half the long side, CSS pixels
+  const skyCamera = new Float64Array(3)
+  function placeSky (settings: CompositeSettings) {
+    const middleX = 0.5 * width / ratio
+    const middleY = 0.5 * height / ratio
+    skyCamera[0] = middleX + (settings.skyVanishX - middleX) * settings.skyCenter
+    skyCamera[1] = middleY + (settings.skyVanishY - middleY) * settings.skyCenter
+    skyCamera[2] = Math.max(middleX, middleY)
+  }
+
+  // The frame of the echo round a pair (echoPairFrame in blast_echo.ts): each hole along its direction through
+  // the sky's camera, as far as the lens sees it; and the table of the blast's light traced where the shape it
+  // wants is not the one it holds. Leaves the screen bound
+  function prepareEcho (settings: CompositeSettings) {
+    echoBent = 0
+    if (settings.echo <= 0 || settings.echoPair <= 0) return
+    placeSky(settings)
+    const mainX = settings.holeX - skyCamera[0]
+    const mainY = settings.holeY - skyCamera[1]
+    const mainLength = Math.hypot(mainX, mainY, skyCamera[2])
+    const secondX = settings.companionX - skyCamera[0]
+    const secondY = settings.companionY - skyCamera[1]
+    const secondLength = Math.hypot(secondX, secondY, skyCamera[2])
+    echoPairFrame(echoFrame, mainX / mainLength, mainY / mainLength, skyCamera[2] / mainLength, settings.echoMainFar, settings.echoMainSize,
+      secondX / secondLength, secondY / secondLength, skyCamera[2] / secondLength, settings.echoSecondFar, settings.echoSecondSize, settings.echoDepth)
+    if (settings.echoTraced <= 0) return
+    echoTableShape(echoWanted, echoFrame, settings.echoDepth)
+    const S = ECHO_TABLE_SHAPE
+    let held = true
+    for (let i = 0; i < echoWanted.length; i++) held &&= echoWanted[i] === echoHeld[i]
+    if (!held) {
+      if (echoTableProgram === undefined) {
+        echoTableProgram = echoTableBuild ? finishProgram(gl, echoTableBuild) : createProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
+        echoTableBuild = null
+        if (echoTableProgram) {
+          tableHolesUniform = getUniform(gl, echoTableProgram, 'u_echoTableHoles')
+          tableShapeUniform = getUniform(gl, echoTableProgram, 'u_echoTableShape')
+        }
+      }
+      if (!echoTableProgram || !tableHolesUniform || !tableShapeUniform) return
+      gl.bindFramebuffer(gl.FRAMEBUFFER, echoTableFramebuffer)
+      gl.viewport(0, 0, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII)
+      gl.disable(gl.BLEND)
+      gl.useProgram(echoTableProgram)
+      setUniform4f(gl, tableHolesUniform, echoWanted[S.d1], echoWanted[S.d2], echoWanted[S.s1], echoWanted[S.s2])
+      setUniform4f(gl, tableShapeUniform, echoWanted[S.shared], echoWanted[S.r0], echoWanted[S.span], 0)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+      gl.enable(gl.BLEND)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.viewport(0, 0, width, height)
+      echoHeld.set(echoWanted)
+    }
+    echoBent = 1
+  }
+
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
@@ -2219,12 +2317,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, u.turnAhead, settings.turn[6], settings.turn[7], settings.turn[8])
     // The sky's centre, moved from the middle of the screen toward the field's vanishing point by Sky Centre, the
     // focal length it is seen through, half the long side, and its sphere's radius, all CSS pixels
-    const skyMiddleX = 0.5 * width / ratio
-    const skyMiddleY = 0.5 * height / ratio
-    const skyFocal = Math.max(skyMiddleX, skyMiddleY)
+    placeSky(settings)
+    const skyCentreX = skyCamera[0]
+    const skyCentreY = skyCamera[1]
+    const skyFocal = skyCamera[2]
     const skyRadius = settings.skySize > 0 ? settings.skySize : skyFocal
-    const skyCentreX = skyMiddleX + (settings.skyVanishX - skyMiddleX) * settings.skyCenter
-    const skyCentreY = skyMiddleY + (settings.skyVanishY - skyMiddleY) * settings.skyCenter
     put4(gl, u.skyLens, 'centre.x', skyCentreX, 'centre.y', skyCentreY, 'focal', skyFocal, 'radius', skyRadius)
     // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts),
     // and the second hole's while there is one
@@ -2302,7 +2399,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.dustBlow, settings.dustBlow)
     setUniform1f(gl, u.dustDrift, settings.dustDrift)
     put3(gl, u.dustMotion, 'way.x', settings.dustDriftX, 'way.y', settings.dustDriftY, 'ease', decayRate(Math.max(settings.dustBlowTime, 0.001)))
-    put4(gl, u.echo, 'camera', settings.echoCamera, 'depth', settings.echoDepth, 'traced', settings.echoTraced, 'unit', settings.echoUnit * ratio)
+    const echoRound = settings.echo > 0 && settings.echoPair > 0
+    put4(gl, u.echo, 'camera', settings.echoCamera, 'depth', settings.echoDepth, 'traced', echoRound && echoBent === 0 ? 0 : settings.echoTraced, 'unit', settings.echoUnit * ratio)
+    put4(gl, u.echoPair, 'on', echoRound ? 1 : 0, 'shared', echoFrame[ECHO_PAIR_FRAME.shared], 'r0', echoBent > 0 ? echoHeld[ECHO_TABLE_SHAPE.r0] : 1, 'span', echoBent > 0 ? echoHeld[ECHO_TABLE_SHAPE.span] : 1)
+    if (echoRound) {
+      const F = ECHO_PAIR_FRAME
+      put4(gl, u.echoFirst, 'x', echoFrame[F.first], 'y', echoFrame[F.first + 1], 'z', echoFrame[F.first + 2], 'size', echoFrame[F.first + 3])
+      put4(gl, u.echoSecond, 'x', echoFrame[F.second], 'y', echoFrame[F.second + 1], 'z', echoFrame[F.second + 2], 'size', echoFrame[F.second + 3])
+      put4(gl, u.echoBlast, 'x', echoFrame[F.blast], 'y', echoFrame[F.blast + 1], 'z', echoFrame[F.blast + 2], 'far', echoFrame[F.blast + 3])
+      put4(gl, u.echoSheet, 'x', echoFrame[F.sheet], 'y', echoFrame[F.sheet + 1], 'z', echoFrame[F.sheet + 2], 'level', echoFrame[F.sheet + 3])
+      put3(gl, u.echoLookX, 'x', echoFrame[F.look], 'y', echoFrame[F.look + 1], 'z', echoFrame[F.look + 2])
+      put3(gl, u.echoLookY, 'x', echoFrame[F.look + 3], 'y', echoFrame[F.look + 4], 'z', echoFrame[F.look + 5])
+      put3(gl, u.echoLookZ, 'x', echoFrame[F.look + 6], 'y', echoFrame[F.look + 7], 'z', echoFrame[F.look + 8])
+    }
     put4(gl, u.echoLight, 'front', settings.echoFront, 'frontFade', settings.echoFrontFade / ratio, 'echo', settings.echoGlow, 'echoFade', settings.echoGlowFade / ratio)
     put2(gl, u.echoShock, 'full', settings.echoShock, 'reach', Math.max(settings.echoShockReach * ratio, 1))
     put3(gl, u.dustFlare, 'offset', settings.dustShockOffset, 'thin', expRate(-settings.dustShockSharpness), 'tint', settings.dustShockTint)
@@ -2664,6 +2773,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // on the screen; any other goes straight there
     const bloomed = frame.bloom.strength > 0
     const finished = bloomed || frame.grade.on
+    prepareEcho(frame.composite)
     if (finished) {
       if (!finishSized) sizeFinish()
       gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
@@ -3081,6 +3191,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(freshFrontTexture)
     gl.deleteFramebuffer(discFramebuffer)
     gl.deleteTexture(discMap)
+    gl.deleteFramebuffer(echoTableFramebuffer)
+    gl.deleteTexture(echoTableTexture)
     gl.deleteFramebuffer(finishFrameBuffer)
     gl.deleteTexture(finishFrame)
     for (const level of bloomLevels) {
@@ -3115,6 +3227,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       dropProgram(gl, variantBuilds[variant])
     }
     dropProgram(gl, photonBuild)
+    if (echoTableProgram) gl.deleteProgram(echoTableProgram)
+    dropProgram(gl, echoTableBuild)
     marksDrawer?.dispose()
     dropProgram(gl, marksBuild)
     dropProgram(gl, brightestBuild)

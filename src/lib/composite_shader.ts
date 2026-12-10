@@ -8,7 +8,7 @@
 import { SHADOW_SAMPLES } from './kerr_shadow'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { SHOW_ROWS, DUST_GLSL, TITLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
-import { ECHO_GLSL } from './blast_echo'
+import { ECHO_GLSL, ECHO_PAIR_GLSL, ECHO_PAIR_READ_GLSL } from './blast_echo'
 import { FILM_ROWS, FRINGE_GLSL, KNEE_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
@@ -101,6 +101,9 @@ ${declareRows(NEUTRON_ROWS)}
   uniform vec3 u_neutronMagnet;
   uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's (ray_image.ts): rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
   uniform sampler2D u_neutronLean; // how far its field leans from the normal at its surface (star_surface.ts): a texel a cell of the cosine from its magnetic pole, the lean at its start and the step to its end
+#endif
+#ifdef BLAST_ECHO
+  uniform sampler2D u_echoTable; // the blast's light round a pair (blast_echo.ts): how much later than its distance at c it reaches a place, a row a distance from the blast, each of the angle round the axis from the second hole
 #endif
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
   uniform vec3 u_planetY;
@@ -278,6 +281,10 @@ ${DUST_GLSL}
 
 #ifdef BLAST_ECHO
 ${ECHO_GLSL}
+
+${ECHO_PAIR_GLSL}
+
+${ECHO_PAIR_READ_GLSL}
 #endif
 
 ${FRINGE_GLSL}
@@ -482,8 +489,9 @@ export const compositeDiscFragmentShaderSource = '#define TRACED_DISC\n' + compo
 // ANGLE's D3D11, some 70 microseconds of 2600 at 1920×1080: docs/frame_cost.md)
 export const compositeStarFragmentShaderSource = '#define NEUTRON_STAR\n' + compositeFragmentShaderSource
 export const compositeDiscStarFragmentShaderSource = '#define TRACED_DISC\n#define NEUTRON_STAR\n' + compositeFragmentShaderSource
-// The same with a blast's light echo on a sheet of dust (echoGrain in blast_echo.ts, F11), used while a blast's
-// light, its echo or its struck dust is out: the ray a pixel follows to the dust stands only in these
+// The same with a blast's light echo on a sheet of dust (echoGrain in blast_echo.ts, F11, and echoPairGrain round
+// a pair, F13), used while a blast's light, its echo or its struck dust is out: the ray a pixel follows to the
+// dust stands only in these
 export const compositeEchoFragmentShaderSource = '#define BLAST_ECHO\n' + compositeFragmentShaderSource
 
 // The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo

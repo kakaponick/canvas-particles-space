@@ -209,7 +209,7 @@ its date, by whoever receives it.
   the composite drawn while a grain on the frame may still be seen lit. A cloud of some thickness, its depth
   varied by the dust's own noise or its echo summed along each ray, is not built. The front's and the echo's
   fades count the front's run to the grain, not the camera's clock, so dust seen late is lit as brightly as
-  the light that reached it. A pair's dust waits for F13.
+  the light that reached it. A pair's dust took the pair's own field with F13 (10.12.2026, docs/scene/lens.md).
 - 10.12.2026, taken as recommended under the operator's standing word: the merger's kick (E8) takes its direction
   in the orbit's plane and the superkick's phase from the line at the peak, which Lousto, Zlochower, Dotti and
   Volonteri's fit leaves open. Its yes, with its three facts, stands over `kickPair`; E15 brings
@@ -310,7 +310,6 @@ looked at again after the rebase.
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F12 | The sheet round a spinning hole is Kerr's equator | | `step_sheet.ts`, `sheet_glsl.ts`, `light_front.ts` |
-| F13 | A blast between two holes lights its dust when its light gets there | D6 | `blast_echo.ts`, `composite_show.ts`, `composite_lens.ts` |
 | F14 | A struck hole's wave is as strong as its tones make it | | `ring_modes.ts`, a table as `scripts/ringdown/build.mjs` makes |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
