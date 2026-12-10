@@ -18,6 +18,8 @@
 //                    law round a spinning hole, joined into step_laws.ts's text where it stands
 //   step_pair.ts     pairPull, pairPace, pairAt: the field of two holes that do not spin, still or moving, and
 //                    where a pair stands through the frame, joined into step_laws.ts's text after Kerr's
+//   step_stream.ts   streamOf, streamKick, streamMove: Orbital Force's medium and the stream's turn a piece is
+//                    split about, joined into step_laws.ts's text after kickOver
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its well (sheetWell),
 //                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives

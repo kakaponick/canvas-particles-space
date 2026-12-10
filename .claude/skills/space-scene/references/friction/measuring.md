@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A step timed in a scene the main thread was still placing (2026-12-11)
+- Wanted / got: E23's step under the stream at 200 000 with no flight; master's build read every pass 0.0 at 60
+  frames a second, the main thread placing the stream's own state past the 6 s `passes` lets a scene settle.
+- Missing: `bench.mjs passes` waiting for the page's past and placing (`readout().past`, as `measure.mjs` does)
+  before it counts.
+- Where: `scripts/bench.mjs` (the habit, in its header), `docs/frame_cost.md`.
+
 ### A pass that drew nothing timed as a cheap one (2026-12-10)
 - Wanted / got: Ray Image's pass of points without `gl_PointSize`, to see what ANGLE's geometry shader for
   points cost; `bench.mjs passes` read 7 µs at 200 000 against 218, and the pass had written nothing.

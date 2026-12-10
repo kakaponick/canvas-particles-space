@@ -858,8 +858,8 @@ export default function birth ({ law, waiting }, m) {
   }
   // The steps a body spends in each sixth of a decade of its distance from the hole in r_s, from its birth at
   // the far end at (x, y) at rest to the step it is taken or leaves in, on the step's model at four times its
-  // pieces, where they have come to the law's (at its own, under a strong draw, they have not: E23), and by the
-  // law
+  // pieces, where they have come to the law's (at its own a band's step may fall one step apart from the law's
+  // where a cycle is a few dozen steps, as at Pull Falloff 0), and by the law
   function cycleBands ({ frame, step, model }, x, y) {
     const unit = step.holeDepth / step.focal
     const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
@@ -976,16 +976,18 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('Under Orbital Force with no flight, where circles hold matter for good (Relativity 0, Swirl Speed 1, Inertia 1), the field placed in the stream\'s state reads as itself carried on 300 steps by the step\'s model at four times its pieces (E23 for its own): 1 000 at the defaults\' hole, where the first births\' own falls set some on circles, and 500 round a hole of Size 5, where the far end\'s births settle too; every count within 3.5 standard deviations', t => {
+  law('Under Orbital Force with no flight, where circles hold matter for good (Relativity 0, Swirl Speed 1, Inertia 1), the field placed in the stream\'s state reads as itself carried on 300 steps by the step\'s model at its own pieces: 1 000 at the defaults\' hole, where the first births\' own falls set some on circles, and 500 round a hole of Size 5, where the far end\'s births settle too; every count within 3.5 standard deviations', t => {
     for (const [settings, particles] of [[{ orbitalStrength: 40 }, 1000], [{ orbitalStrength: 40, blackHoleSize: 5 }, 500]]) {
       const { step, records, model } = placedField({ ...settings, baseSpeed: 0, gravityRelativity: 0 }, particles)
       const before = fieldReading(step, records)
-      model(4).run(records, particles, 300, SETTLE_SCALE, 0)
+      model(1).run(records, particles, 300, SETTLE_SCALE, 0)
       t.below(`${JSON.stringify(settings)}: standard deviations at the widest`, readingsApart(before, fieldReading(step, records)), 3.5)
     }
   })
 
-  waiting('E23', 'Under Orbital Force the step holds the stream\'s law at its own pieces: at Relativity 0 a circle of the swirl\'s plane 1.5 r_s from a hole of Size 5 stays within 1% of its radius over 300 steps, and at Orbital Force -1 000 with no flight a birth at the far end four fifths of the disc out ends within 1% of the step the law ends it in', t => {
+  // The step's pieces turn at the stream's turn (step_stream.ts), so a circle the stream holds is a point a piece
+  // leaves as it found it, and under a strong draw what the drag holds goes in as relativity's term draws it
+  law('Under Orbital Force the step holds the stream\'s law at its own pieces: at Relativity 0 a circle of the swirl\'s plane 1.5 r_s from a hole of Size 5 stays within 1% of its radius over 300 steps, and at Orbital Force -1 000 with no flight a birth at the far end four fifths of the disc out ends within 1% of the step the law ends it in', t => {
     const scene = swirlScene({ orbitalStrength: 40, baseSpeed: 0, gravityRelativity: 0, blackHoleSize: 5 })
     const { step } = scene
     const unit = step.holeDepth / step.focal
@@ -1404,6 +1406,39 @@ export default function birth ({ law, waiting }, m) {
       medians.push(Array.from(moved).sort((a, b) => a - b)[750])
     }
     t.above(`the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
+  })
+
+  // A hole's metric has no meaning inside r_s: the step reads it no nearer than LEAST_CAPTURE of a hole's size
+  // where no horizon takes (Event Horizon 0, capture radius 0). Read at the capture radius alone it threw a body
+  // let go 4 r_s from a hole to 84 c, 45 000 c and NaN. Nature takes such a body at r_s; held, the metric's pull
+  // at LEAST_CAPTURE of the size carries it through the sphere at 2.1 to 4.3 c by its own clock, and the law's
+  // bound is ten, a number no read inside r_s stays under
+  law('Round a close pair at Pull Falloff 2 and Relativity 1 with Event Horizon 0, where no horizon takes, the step reads each hole\'s metric no nearer than LEAST_CAPTURE of its size: on the step\'s model a body let go at rest 4 r_s from either hole, through it and 0.3 and 1 r_s aside, keeps every number of its record finite and its own speed under 10 c over 120 frames', t => {
+    const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[0], horizonScale: 0, numParticles: 100 })
+    scene.advance(0, 0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    t.is('the capture radii at Event Horizon 0', step.captureRadius + step.companionCapture, 0)
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance })
+    for (const [k, hole] of holesOf(step).entries()) {
+      const rs = 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)
+      for (const aside of [0, 0.3, 1]) {
+        const record = new Float64Array(RECORD)
+        record.set([hole.at[0] + aside * rs, hole.at[1], hole.at[2] + 4 * rs, 1, 0, 0, 0, 1])
+        let fastest = 0
+        let finite = true
+        for (let f = 0; f < 120; f++) {
+          model.run(record, 1, 1, 1, f)
+          finite = finite && record.every(Number.isFinite)
+          fastest = Math.max(fastest, Math.hypot(record[4], record[5], record[6]) / light)
+        }
+        const what = `let go 4 r_s from the hole ${k === 0 ? 'main' : 'second'}, ${aside} r_s aside`
+        t.is(`${what}: every number finite`, finite, true)
+        t.below(`${what}: its fastest own speed, c`, fastest, 10)
+      }
+    }
   })
 
   law('Round a circular pair at Pull Falloff 2 and Relativity 1 the step keeps E - Omega J, its field turning rigidly with the pair (the helical symmetry), where nature keeps no energy: on the step\'s model, over 40 of the page\'s longest frames of a close pair\'s first particles, it moves as the square of the pieces, 8 times less and more at pieces 4 times finer, while E itself moves more than ten times as far', t => {

@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### The step on the card held against its model in Node by a comparer written for it (2026-12-11)
+- Wanted / got: E23's stream's turn on the card against `step_model.mjs`; `lab.mjs step --records` prints the
+  card's records alone, so a throwaway law laying the lab's settings into the model was written, and it found the
+  card 1e-4 off where master's step held 1e-6: the card's sine of a piece's small angle.
+- Missing: `lab.mjs step --records --model`, the model run on the same records and settings, the two side by
+  side with how far apart.
+- Where: `scripts/lab.mjs` (the habit, in its header), `scripts/lab/step.js`, `scripts/laws/step_model.mjs`.
+
 ### A law held at a knob's default while its slider reached three times as far (2026-12-10)
 - Wanted / got: Ray Image's images over the whole field (F3); the law that held them against rays followed
   directly sampled points to 15.6 r_s, Image Reach's default, while the slider reached 52 r_s, where a point
@@ -53,8 +61,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Wanted / got: E22's stream's own state held against the step's model; at Orbital Force −1 000 and on circles
   within 3 r_s at Relativity 0 the model's field drifted 8 to 30 standard deviations from the placed one, which
   read as the placing's error; at four times the model's pieces the two agreed within 2.8.
-- Cause: the model at `fine` 1 is the card's step, whose pieces move a circle the stream holds by their square
-  (E23); and a placed field read only against itself carried on reads a fluctuation of its draws, decaying as it
+- Cause: the model at `fine` 1 is the card's step, whose pieces then moved a circle the stream holds by their
+  square (since E23 they turn with the stream, and the two scenes read alike at `fine` 1 and 4); and a placed field read only against itself carried on reads a fluctuation of its draws, decaying as it
   moves, as a drift (3.7 at Inertia 0.5, 1.8 against an independent stationary field).
 - Missing: the model saying, for a scene, whether its pieces have come to the law's (`fine` 1 and 4 side by
   side).

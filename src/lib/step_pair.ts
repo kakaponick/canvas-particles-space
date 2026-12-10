@@ -15,7 +15,9 @@
 // is Schwarzschild's; past them the step keeps each hole's own term.
 // pair_metric.ts writes it again for the laws, and scripts/mirrors/rows.mjs holds the two together.
 // A hole's "size" here is its Schwarzschild radius as its pull gives it, 2 G M / c^2, and its "floor" the
-// nearest a distance from it is taken, its capture radius, outside its horizon.
+// nearest a distance from it is taken: its capture radius, and never nearer than LEAST_CAPTURE of its size,
+// inside which the metric's space has no meaning (at Event Horizon 0 the capture radius is 0, and a body that
+// came within r_s was kicked to up to 1e14 c or NaN; orbiters.ts holds the stars' floors so too).
 
 export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far camera's clock: each hole's place, velocity, acceleration
   // and the acceleration's rate of change (pairAt), as the loop carries it

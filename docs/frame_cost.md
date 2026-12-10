@@ -39,6 +39,9 @@ within Image Reach 251.1 to 270.1 (169.1 to 172.9).
 With a horizon met back along the move's line and a torn star's debris laid through its body (E7, 10.12.2026, two
 runs each against master `3dd4be20`): the defaults 66.5 and 74.2 (master 65.7 and 89.8); at 200 000 master's own
 build drew no frame in 180 s, so that scene was not timed.
+With a piece turning with the stream (E23, 11.12.2026, two runs each alternated against master `c9b2bc77`): the
+defaults 116.7 and 111.7 (master 93.3 and 114.1); Orbital Force 40 with no flight 98.7 and 107.6 (118.6 and 92.9);
+Orbital Force 40 at 200 000 in flight 398.9 and 404.8 (370.6 and 375.3), 1.07 to 1.08 of it.
 With the images solved from the camera's own leg (F3, two runs each against master `fe76e113`): the defaults at
 24 000 88.8 to 100.2 (68.6 to 71.3); 200 000 in flight 353.9 to 357.1 (231.8 to 233.9); the disc 363.0 to 364.0
 (240.7 to 241.3). With every particle of the field imaged (F3, against master `079feb98`, two runs each): 93.7 to
@@ -70,6 +73,9 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   defaults hold 0 to 202 particles within 2 r_s at 24 000, whose pieces the clock does not tell.
 - The step's clock at a piece's middle costs 1.08 of the step without it round Spin 0.9 (RTX, 24 000): Kerr's
   clock, a piece's longest arithmetic, taken twice more.
+- **A piece turning with the stream** (E23): where Orbital Force draws, each kick solves the drag and the turn
+  together (`streamKick`) and the move is a helix (`streamMove`), a share of the turn worked out at each hole;
+  1.07 to 1.08 of the step under the stream at 200 000, and no step the clock tells apart where it does not draw.
 - **A moving pair's field** (E17): the exact geodesic of the pair's metric with its shift, worked out twice where
   a piece closes (`pairClosed`), and the pair placed where it stands at each round (`pairAt`), took 1.47 of the
   step round a moving close pair at 24 000 and 1.12 to 1.27 at 200 000. The default scene runs none of it and
@@ -110,7 +116,9 @@ The step is among the programs the first frame waits for; the past's program (be
 program 27.3 to 28.9 s (median 27.6). With both of Ray Image's images (F3, `--together`, three rounds): 11.9 to 12.2
 s against master's text on the new record, 10.7 to 11.5, 1.06 to 1.11 of it. With the moving pair's field (E17,
 on `dc41dc5f`, three rounds under load): the step 15.7 to 16.4 s (median 15.8) against master's 13.1 to 14.9
-(median 13.2), 1.20 of it; earlier rounds under heavier load read 30.7 to 33.8 against 20.8 to 24.5. `lab.mjs
+(median 13.2), 1.20 of it; earlier rounds under heavier load read 30.7 to 33.8 against 20.8 to 24.5. With a piece
+turning with the stream (E23, 11.12.2026, `--together`, three rounds against master `c9b2bc77`): 20.0 to 21.5 s
+against 17.8 to 18.2, 1.12 to 1.19 of it (median 1.15): `streamKick` is written out at its three calls. `lab.mjs
 shaders`, every program at once, on the integrated card: the step
 11 to 32 s by its load. FXC counts 5 563 instruction slots in the step (09.12).
 

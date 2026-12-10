@@ -15,12 +15,11 @@
 // here, and refused: a spin for the flight's matter (below); matter in a shape or from a torn star, which a
 // field of the flight alone never holds; and the light a particle leaves, which moves nothing. Orbital Force is
 // here (E21): a medium moving with the flight and turning about the swirl's axis, which draws the flight's
-// matter toward its speed (kickOver), beside the pair's pull as pairClosed takes it; at 0, 100 and -300 and
-// Inertia 1, 0.5 and 0 the model stepped two particles ten frames as the card's step did (`node scripts/lab.mjs
-// step --records`) within 7e-6. At its own pieces it is the card's step, not the stream's law: under a strong
-// draw (Orbital Force near 1 000) and on circles within a few r_s at Relativity 0 its pieces move a body by the
-// square of their length (E23), so read a law's disagreement with it there at `fine` 4 before taking it for the
-// other side's.
+// matter toward its speed (kickOver), beside the pair's pull as pairClosed takes it, each piece split about the
+// stream's turn as the step splits it (streamKick, streamMove and streamShare of step_stream.ts, E23), so a circle
+// the stream holds stays and under a strong draw a cycle ends where the stream's own law ends it, at its own
+// pieces as at four times. At 0, 100, -300 and -1 000 and Inertia 1, 0.5 and 0 the model stepped two particles
+// ten frames as the card's step did (`node scripts/lab.mjs step --records`) within 2e-6 (10.12.2026).
 //
 // Expansion is here (E13g): the flight's matter carried from the field's middle and its own speed dragged as
 // 1 / a (hubbleDrag), leaving and made anew as the step's expand has it. Its numbers are doubles, and a body on
@@ -112,6 +111,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     first: holes[0].at, second: holes[holes.length - 1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)),
     floors: holes.map(h => h.capture), speeds: [[0, 0, 0], [0, 0, 0]], falls: [[0, 0, 0], [0, 0, 0]], jerks: [[0, 0, 0], [0, 0, 0]]
   }
+  // Each hole's floor: its capture radius, no nearer than LEAST_CAPTURE of its size (stepSpace's pairSizes)
+  pair.floors = pair.floors.map((floor, k) => Math.max(floor, m.units.LEAST_CAPTURE * pair.sizes[k]))
   // The row pairMotion reads, laid again whenever the pair moves
   pair.row = m.pair_metric.pairRow(pair, light)
   const pairOut = new Float64Array(4)
@@ -217,6 +218,102 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // inertiaOver of step_laws.ts: the share of its own speed a kick of `span` frames keeps, and the push's
   const keptOver = span => inertia >= 1 ? 1 : inertia <= 0 ? 0 : Math.pow(inertia, span)
   const pushOver = span => inertia >= 1 ? span : inertia <= 0 ? 1 : (1 - Math.pow(inertia, span)) / (1 - inertia)
+  // The stream's turn in a piece (streamKick and streamMove of step_stream.ts, E23): the piece is split about the
+  // turn w (a vector, radians a frame about its axis), the move at a speed that turns at w and the kicks at the
+  // law less that turn, each solved exactly, so a circle the stream holds is a point the piece leaves as it found
+  // it. Into `streamed`: the speed after a kick of `span` with the drag `g`, the push's share `b`, the push
+  // (px, py, pz) and the flight (0, 0, flowZ); then for a move of `span`, the move and the speed it leaves
+  const streamed = new Float64Array(6)
+  // sin(a) / a and (1 - cos a) / a by their series below a radian (turnOf of step_stream.ts), into `turnOf`
+  const turnOf = new Float64Array(2)
+  function turnShares (a) {
+    if (a >= 1) {
+      turnOf[0] = Math.sin(a) / a
+      turnOf[1] = (1 - Math.cos(a)) / a
+      return
+    }
+    const sq = a * a
+    turnOf[0] = 1 - sq / 6 * (1 - sq / 20 * (1 - sq / 42 * (1 - sq / 72)))
+    turnOf[1] = a / 2 * (1 - sq / 12 * (1 - sq / 30 * (1 - sq / 56 * (1 - sq / 90))))
+  }
+  function streamKick (span, g, b, wx, wy, wz, vx, vy, vz, px, py, pz, flowZ) {
+    const turn = Math.hypot(wx, wy, wz)
+    const nx = wx / turn
+    const ny = wy / turn
+    const nz = wz / turn
+    // What it is beside the flight, and the push that drives that: b push less the turn of the flight
+    const dx = vx
+    const dy = vy
+    const dz = vz - flowZ
+    const qx = b * px - wy * flowZ
+    const qy = b * py + wx * flowZ
+    const qz = b * pz
+    const zr = g * span
+    const zi = turn * span
+    // I = (1 - e^-z) / z times span, z = (g + i turn) span: its series where z is small
+    let ir
+    let ii
+    if (zr * zr + zi * zi < 0.01) {
+      // 1 - z/2 (1 - z/3 (1 - z/4 (1 - z/5)))
+      let sr = 1 - zr / 5
+      let si = -zi / 5
+      for (const k of [4, 3, 2]) {
+        const tr = (zr * sr - zi * si) / k
+        const ti = (zr * si + zi * sr) / k
+        sr = 1 - tr
+        si = -ti
+      }
+      ir = sr * span
+      ii = si * span
+    } else {
+      const keep = Math.exp(-zr)
+      turnShares(zi)
+      const re = 1 - keep + keep * turnOf[1] * zi
+      const im = keep * turnOf[0] * zi
+      const norm = zr * zr + zi * zi
+      ir = (re * zr + im * zi) / norm * span
+      ii = (im * zr - re * zi) / norm * span
+    }
+    const keep = Math.exp(-zr)
+    turnShares(zi)
+    const c = 1 - turnOf[1] * zi
+    const s = turnOf[0] * zi
+    const dAlong = nx * dx + ny * dy + nz * dz
+    const qAlong = nx * qx + ny * qy + nz * qz
+    const gained = zr < 1e-3 ? span * (1 - 0.5 * zr) : (1 - keep) / g
+    // e^(-g span) turned back by the turn, and the integral of the push so turned
+    const out = (d, q, dCross, qCross, n) => keep * (n * dAlong + (d - n * dAlong) * c - dCross * s) +
+      n * qAlong * gained + (q - n * qAlong) * ir + qCross * ii
+    streamed[0] = out(dx, qx, ny * dz - nz * dy, ny * qz - nz * qy, nx)
+    streamed[1] = out(dy, qy, nz * dx - nx * dz, nz * qx - nx * qz, ny)
+    streamed[2] = out(dz, qz, nx * dy - ny * dx, nx * qy - ny * qx, nz) + flowZ
+  }
+  function streamMove (span, wx, wy, wz, vx, vy, vz) {
+    const turn = Math.hypot(wx, wy, wz)
+    const nx = wx / turn
+    const ny = wy / turn
+    const nz = wz / turn
+    const angle = turn * span
+    if (!(angle > 0)) {
+      streamed.set([vx * span, vy * span, vz * span, vx, vy, vz])
+      return
+    }
+    turnShares(angle)
+    const sinc = turnOf[0]
+    const cosc = turnOf[1]
+    const c = 1 - cosc * angle
+    const s = sinc * angle
+    const along = nx * vx + ny * vy + nz * vz
+    const cx = ny * vz - nz * vy
+    const cy = nz * vx - nx * vz
+    const cz = nx * vy - ny * vx
+    streamed[0] = span * (nx * along + (vx - nx * along) * sinc + cx * cosc)
+    streamed[1] = span * (ny * along + (vy - ny * along) * sinc + cy * cosc)
+    streamed[2] = span * (nz * along + (vz - nz * along) * sinc + cz * cosc)
+    streamed[3] = nx * along + (vx - nx * along) * c + cx * s
+    streamed[4] = ny * along + (vy - ny * along) * c + cy * s
+    streamed[5] = nz * along + (vz - nz * along) * c + cz * s
+  }
 
   // Matter in orbit round a spin (stepSpace of step_space.ts, its spin's branch, one hole): Kerr's law from
   // kerr_orbit.ts, the twins of the step's kerrHeld, kerrPull, kerrTurn and kerrClock, its speed all kept. A piece
@@ -418,6 +515,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The kick that closes a piece and the one that opens the next: the shares kickOver gives
   const shut = new Float64Array(3)
   const open = new Float64Array(3)
+  const moving = [0, 0, 0]
   // Steps the record at `o` by a frame of `scale`: 0, or 1 where it left the field, 2 where a horizon took it
   // (the one takenBy names)
   // A particle's step of `scale` frames (stepFlight), the pair placed back where it stands now after it, where
@@ -463,6 +561,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       out[2] = b * gained
       return out
     }
+    // The drag and the push's share of a kick under the medium at `rate` (kickOver), for the stream's turn
+    const drawOf = rate => (orbiting || inertia >= 1 ? 0 : -Math.log(inertia)) + (orbiting || inertia >= 1 ? 1 : -Math.log(inertia) / (1 - inertia)) * rate
+    const shareOf = () => orbiting || inertia >= 1 ? 1 : -Math.log(inertia) / (1 - inertia)
+    // The turn of the piece open (wx, wy, wz), its closing kick's, and whether one is
+    let wx = 0
+    let wy = 0
+    let wz = 0
     let livedAll = 0
     let x = records[o]
     let y = records[o + 1]
@@ -519,6 +624,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let fy = 0
       let fz = 0
       let rate = 0
+      let spin = 0
       let ax = 0
       let ay = 0
       let az = 0
@@ -541,6 +647,16 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           const circling = pullAt(away, holes[k].shadow) / away
           rate += Math.abs(orbitScale) * Math.sqrt(circling)
           const turn = orbitScale * step.swirlSpeed * circling
+          // The share of the stream's turn the piece takes (streamShare of step_stream.ts): the body's own rate
+          // round the swirl's axis through this hole as a share of the stream's there, within 0 and 1, times the
+          // share of its speed across the axis that goes round it
+          const up = swirl[0] * ox + swirl[1] * oy + swirl[2] * oz
+          const aside = Math.max(distSq - up * up, 1e-12)
+          const own = (swirl[0] * (oy * kz - oz * ky) + swirl[1] * (oz * kx - ox * kz) + swirl[2] * (ox * ky - oy * kx)) / aside
+          const stream = Math.sign(orbitScale) * step.swirlSpeed * Math.sqrt(circling)
+          const along = swirl[0] * kx + swirl[1] * ky + swirl[2] * kz
+          const across = kx * kx + ky * ky + kz * kz - along * along
+          if (stream !== 0 && across > 0) spin += turn * Math.min(Math.max(own / stream, 0), 1) * Math.min(own * own * aside / across, 1)
           ax += (swirl[1] * oz - swirl[2] * oy) * turn
           ay += (swirl[2] * ox - swirl[0] * oz) * turn
           az += (swirl[0] * oy - swirl[1] * ox) * turn
@@ -575,10 +691,36 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         fz += pz
       }
       if (left <= 0 && !inertial) break
-      kx = kx * shut[0] + (fx + ax) * shut[2]
-      ky = ky * shut[0] + (fy + ay) * shut[2]
-      kz = kz * shut[0] + flowZ * shut[1] + (fz + az) * shut[2]
+      if (closeSpan >= 0 && wx * wx + wy * wy + wz * wz > 0) {
+        streamKick(closeSpan, drawOf(rate), shareOf(), wx, wy, wz, kx, ky, kz, fx + ax, fy + ay, fz + az, flowZ)
+        kx = streamed[0]
+        ky = streamed[1]
+        kz = streamed[2]
+      } else {
+        kx = kx * shut[0] + (fx + ax) * shut[2]
+        ky = ky * shut[0] + (fy + ay) * shut[2]
+        kz = kz * shut[0] + flowZ * shut[1] + (fz + az) * shut[2]
+      }
       if (left <= 0) break
+      // The stream's turn of the piece it opens (turnNow of stepSpace): the swirl's axis times the holes' shares
+      // weighed as their draws are
+      const turning = inertial && rate > 0 && spin !== 0
+      wx = turning ? swirl[0] * spin / rate : 0
+      wy = turning ? swirl[1] * spin / rate : 0
+      wz = turning ? swirl[2] * spin / rate : 0
+      const opening = (span, into) => {
+        if (!turning) {
+          kick(span, rate, open)
+          into[0] = kx * open[0] + (fx + ax) * open[2]
+          into[1] = ky * open[0] + (fy + ay) * open[2]
+          into[2] = kz * open[0] + flowZ * open[1] + (fz + az) * open[2]
+          return
+        }
+        streamKick(span, drawOf(rate), shareOf(), wx, wy, wz, kx, ky, kz, fx + ax, fy + ay, fz + az, flowZ)
+        into[0] = streamed[0]
+        into[1] = streamed[1]
+        into[2] = streamed[2]
+      }
       // The piece's far time, and its own time in it at the pace of its clock where the move at the speed the
       // opening kick leaves is halfway, found in rounds as the step finds it: where the piece starts, whose pace
       // bounds the piece, then twice at its middle while Far Clock is on, each from the own time the round
@@ -586,10 +728,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let span = left
       let lived = 0
       for (let round = 0; round <= (step.farClock > 0 ? 2 : 0); round++) {
-        kick(0.5 * lived, rate, open)
-        const mx = kx * open[0] + (fx + ax) * open[2]
-        const my = ky * open[0] + (fy + ay) * open[2]
-        const mz = kz * open[0] + flowZ * open[1] + (fz + az) * open[2]
+        opening(0.5 * lived, moving)
+        const [mx, my, mz] = moving
         if (pairMoves) placePair(midPair, scale, left - (lived > 0 ? 0.5 * span : 0))
         const pace = paceAt(x + mx * 0.5 * lived, y + my * 0.5 * lived, z + mz * 0.5 * lived, mx, my, mz, byHole, pairMoves ? midPair : pair)
         if (round === 0 && inertial && nearest < 1e17) {
@@ -599,16 +739,24 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         }
         lived = span * pace
       }
-      kick(0.5 * lived, rate, open)
-      const mx = kx * open[0] + (fx + ax) * open[2]
-      const my = ky * open[0] + (fy + ay) * open[2]
-      const mz = kz * open[0] + flowZ * open[1] + (fz + az) * open[2]
+      opening(0.5 * lived, moving)
+      let [mx, my, mz] = moving
       fromX = x
       fromY = y
       fromZ = z
-      x += mx * lived
-      y += my * lived
-      z += mz * lived
+      if (turning) {
+        streamMove(lived, wx, wy, wz, mx, my, mz)
+        x += streamed[0]
+        y += streamed[1]
+        z += streamed[2]
+        mx = streamed[3]
+        my = streamed[4]
+        mz = streamed[5]
+      } else {
+        x += mx * lived
+        y += my * lived
+        z += mz * lived
+      }
       if (inertial) {
         kx = mx
         ky = my

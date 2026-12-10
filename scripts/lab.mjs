@@ -83,6 +83,12 @@
 // by collisions is ragged by a cell or two of the gas's map, the particles' grain, which the shear draws into
 // a spiral: compare it by 64ths of a turn with a Node copy of the step before blaming the card (a map turned
 // by a whole number of cells draws the same to the pixel, which proves its seam alone).
+// --records against the step's model (scripts/laws/step_model.mjs): the model takes the step settings this lab
+// lays (lab/step.js, `settings`, with --set over them; orbitShare 0 for the flight's matter, which the ring's 1
+// would make anew), a record's first eight floats, and run(records, n, 1, 1, frame) a frame at a time; a
+// throwaway law in scripts/laws/ prints its records. Card and model part by a float's digits, 2e-6 of a place or
+// a speed over ten frames; more is a function that takes a card's sine or cosine of a small angle, good to an
+// absolute 5e-7 only (turnOf in step_stream.ts).
 //
 // disc makes the scene itself, as a film's render does, from the Traced Disc preset (--set over it) on a
 // view of 1280 x 720, steps it --frames frames of 60 Hz and reads the traced disc's map back off the unit the

@@ -52,7 +52,9 @@
 // Name a build twice (passes before after before after) to see what repeats: a run the machine was busy in
 // shows in the step, at up to twice its time. Each run starts in a fresh profile, where every program is
 // compiled cold (seconds on a fast card, half a minute on a slow one): passes waits for the build's first
-// frame before it counts and says so when none comes, and names the card its browser draws on, so a browser
+// frame before it counts and says so when none comes (a scene whose newborn the main thread still places, as the
+// stream's own state at 200 000 with no flight, draws its frames 6 s on at 60 a second and reads 0.0: time the
+// step with a flight there), and names the card its browser draws on, so a browser
 // that started on a software renderer, which has no clock to read, is told from a page that drew nothing.
 // A card's clock may answer no query: the integrated AMD Radeon under ANGLE on D3D11 does not, and passes
 // then stops at "every pass read 0.0" (it answered once, in frames a

@@ -8,6 +8,7 @@
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { KERR_GLSL } from './step_kerr'
 import { PAIR_GLSL } from './step_pair'
+import { STREAM_GLSL } from './step_stream'
 import { LAST_ORBIT, LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
@@ -248,6 +249,7 @@ ${PAIR_GLSL}
     float gained = g * span < 0.001 ? span * (1.0 - 0.5 * g * span) : (1.0 - keep) / g;
     return vec3(keep, 1.0 - keep, b * gained);
   }
+${STREAM_GLSL}
 
   // sinh(p - q) of two rapidities given by their sinh, p and q: sinh p cosh q - cosh p sinh q, worked out as
   // (p - q) (p + q) / sinh(p + q) where p and q have one sign, so two near ones give their small difference

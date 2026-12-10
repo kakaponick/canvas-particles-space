@@ -55,7 +55,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E22 | Orbital Force's past round a second hole and a spin, and where a circle holds matter | | `newborn_swirl.ts`, `particle_simulation.ts` |
-| E23 | The step holds the stream's law under a strong draw and near the hole | | `step_space.ts`, `step_laws.ts` |
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
