@@ -1,16 +1,16 @@
 # The scene's subsystems
 
-The laws each part of the scene keeps, beyond the invariants of `CLAUDE.md` ("Render performance"), which every change keeps. Each part is a file of `docs/scene/`, the table below. Before a change, read the file of the part it touches; a new thing drawn round the holes, on the sheet or in 3D goes into the file of the part it joins, and a law a later measure replaces is edited where it stands.
+The laws each part of the scene keeps, beyond the invariants of `CLAUDE.md` ("Render performance"). Before a change, read the file of the part it touches (the table). A new thing drawn round the holes, on the sheet or in 3D goes into the file of the part it joins; a law a change settles replaces the text it replaces, where it stands.
 
-A file is one part of the scene, and a heading in it one law, laid out the same way each time:
+A heading is one law, said once as what the code keeps and why, not how it got there:
 
 - The law in a sentence, then what it holds, an item to a subject.
 - `Reads:` what the law is handed, and by whom.
-- `Changes with it:` what a change to the law changes elsewhere, and where a new thing of its kind goes. A law written in two places names the check that holds the two together, or says that none does yet, with the package of `docs/physics_plan.md` that brings one.
-- `Checked:` what it was measured against, with the numbers.
-- `Gated:` what it costs while it is off.
+- `Changes with it:` what a change to it changes elsewhere, and where a new thing of its kind goes. A law written twice names the mirror row that holds the two, or the package of `docs/physics_plan.md` that brings one.
+- `Checked:` the law of `scripts/laws/` or the command that holds it, and against what (a paper, a direct integration); numbers only where no script holds them.
+- `Gated:` what it costs while off.
 
-A law written here takes that shape, a list only where it has something to hold, in paragraphs of 600 characters at most: `node scripts/sentences.mjs --longest docs/scene/<file>.md` prints the longest.
+A list only where there is something to hold; paragraphs of 600 characters at most (`node scripts/sentences.mjs --longest docs/scene/<file>.md 600`).
 
 | The part | Its file | Its laws |
 |---|---|---|
