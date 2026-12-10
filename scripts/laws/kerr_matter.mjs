@@ -9,7 +9,7 @@ const GM = 0.5
 export default function kerrMatter ({ law }, m) {
   const { horizonRadius, noReturn, LEAST_CAPTURE, SHADOW_RADII } = m.units
   const { lastOrbit, spaceTurn, orbitRate, circleSpeed, kerrHeld, kerrClock } = m.kerr_orbit
-  const { stepOrbiters, createOrbiters, createOrbitTuning } = m.orbiters
+  const { stepOrbiters, createOrbiters, createOrbitTuning, createStarSecond } = m.orbiters
   const { createRandom } = m.random
   const { createPaletteSampler } = m.particle_simulation
 
@@ -144,13 +144,13 @@ export default function kerrMatter ({ law }, m) {
   const palette = createPaletteSampler([])
   // One star round a hole spinning at `spin` about the scene's z, flown so that a Schwarzschild radius is a
   // pixel and light crosses one in a second: `seconds` is r_s / c. No horizon takes it, so the star flown is the
-  // star read; Spin Drag `drag`, Far Clock `farClock`
+  // star read; Frame Drag `drag`, Far Clock `farClock`
   function createStar ({ spin = 0, farClock = 0, drag = 1 } = {}) {
     const orbiters = createOrbiters(createRandom(1))
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity, drag }
     const fly = seconds => stepOrbiters(
       orbiters, 1, 4, 0, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, 1, 0, 0, spin, EQUATOR, 1,
-      1, 1, palette, null, tuning, TURN, farClock, 0, 0, 0, 0, 0, 0, 0, 0
+      1, 1, palette, null, tuning, TURN, farClock, 0, createStarSecond()
     )
     fly(0)
     return {
@@ -364,9 +364,10 @@ export default function kerrMatter ({ law }, m) {
     const passed = gap => {
       const orbiters = createOrbiters(createRandom(1))
       const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
+      const pair = { ...createStarSecond(), mass: 0.25, x: 50, radius: 0.25, nearest: 1, capture: second }
       const fly = seconds => stepOrbiters(
         orbiters, 1, 4, 0, 1, seconds, SHADOW_RADII, main, 1, 0, 0, 0, EQUATOR, 1,
-        1, 1, palette, null, tuning, TURN, 0, 0, 0.25, 50, 0, 0, 0.25, 1, second
+        1, 1, palette, null, tuning, TURN, 0, 0, pair
       )
       fly(0)
       orbiters.x[0] = 50 + gap * 0.25

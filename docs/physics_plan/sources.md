@@ -41,8 +41,6 @@ numbers or on a still.
 - **2.10 The gas is a map of means.** One map round the main hole, in its equator (`gasOfMain`); `gasMeet`
   relaxes a particle toward its cell's mean; `gasPush` pushes with a sound speed of Pressure times a circular
   orbit's speed. No energy, no height, nothing round the second hole.
-- **2.11 Two holes are two pulls added**, each with its own `wellPull` about itself (since E16 the static
-  metric of two still holes where the knobs are nature's).
 - **2.12 Light.** `dopplerShift` is exact but takes the straight line to the eye, and its light is
   `exp2(s_beam * shift)`; `heated` is the fourth power of `discHeat`.
 - **2.14 Expansion's redshift is its own knob.** `expanded` carries a particle from the field's middle by
@@ -136,20 +134,11 @@ numbers or on a still.
   (`frame`, `settings`, `blast`, `titleLife`).
 - **1.10 Two arguments of time** and **1.11 Euler on the main thread** (D3's Now): `stepSpring`'s result hangs
   on the frame rate, where the shape's spring in the step has a closed form.
-- **2.4 The stars' integrator.** Leapfrog of second order, a substep of at most 0.12 r_s/c, 24 at most: at the
-  default 0.65 r_s/c a frame, 6 substeps; at Size 1% 5.2 r_s/c and a substep of 0.22, precision falling in
-  silence. Far Clock sets a substep's length from its start, so the reversibility and the energy the comment
-  claims hold only at Far Clock 0. [inferred: the consequences]
-- **2.5 Capture and tearing are tested once a frame.** A small hole or a long frame lets a star step over
-  the sphere; inside r < 1 its pull is held (`heldSq`) and it comes out the other side. The real thing costs
-  one comparison a substep. [inferred]
 - **2.6 A tidal disruption is a fixed radius**: `torn = r < tuning.tidal && r >= taken`. Nature: r_t = R⋆
   (M_bh / M⋆)^(1/3), and a star has neither mass nor radius. The debris is `orbitTidalShare` (10%) of the
   whole field, its mass not kept, one star's a frame (`!orbiters.torn`).
-- **2.7 The stars are test bodies, deaf to the field's knobs**: neither Gravity, Pull Falloff nor
-  Relativity; a knob of their own for the spin (`orbitDrag` against `frameDrag`). The second hole pulls by
-  Newton, its spin acts not, its slowed time is not in Far Clock though it is in their light. While a hole
-  forms, the field's mass grows with `blackHoleFormed` and the stars' is whole.
+- **2.7 The stars' pull is a third text of each hole's**: since E6 one function for either hole (`bodyPull` in
+  `orbiters.ts`, held to the step's by its mirror row), beside the step's two blocks of each law.
 - **2.10 The merger.** The chirp stops at Orbit Floor: 2 f_orb ≈ 0.058 c/r_s against the ringing's ≈ 0.086, a
   jump of 1.5 that Handover smooths. [inferred: the numbers]
 - **2.11 The supernova is a show.** Exponentials of Blast Clock; matter flies at `matterSpeed` 0.4 c (nature

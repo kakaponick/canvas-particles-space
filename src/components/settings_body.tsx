@@ -551,7 +551,6 @@ function SettingsBody () {
               <SettingSlider field="orbitRetrograde" />
               <SettingSlider field="orbitClosest" />
               <SettingSlider field="orbitEscape" />
-              <SettingSlider field="orbitDrag" />
             </SettingsGroup>
             <SettingsGroup label="Look">
               <SettingSlider field="orbitFadeIn" />

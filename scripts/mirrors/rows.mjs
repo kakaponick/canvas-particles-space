@@ -15,7 +15,8 @@
 // A GLSL side names a function, never a line: it is cut out of the text the driver is given (shaderTexts)
 // with all it reads (cut.mjs), its inputs floats of the row's names. `run` is the GLSL that calls it and
 // `gives` the float expressions read back; a TypeScript side returns the same numbers in the same order.
-// A uniform the function reads is `uniforms(input)`'s, by name, for each input: its numbers, or for a
+// A run names no step number (s_<name>, a #define of the cut text, which glsl_run.mjs does not put into a
+// run): it takes the number as an input of the row. A uniform the function reads is `uniforms(input)`'s, by name, for each input: its numbers, or for a
 // sampler a table (glsl_run.mjs), sent as the renderer sends it, as many as it holds: a card sets nothing
 // for another count and leaves it 0, so both readers refuse one. Two numbers a and b are
 // |a - b| / max(1, |b|) apart (apart, below): their difference where they are small, their difference as
@@ -1157,6 +1158,42 @@ export function mirrorRows (m) {
       tolerance: 0.000005
     },
     {
+      name: 'bodyPull',
+      law: 'one law of gravity for the field and the stars: a body\'s pull on what keeps its speed, by Gravity, Pull Falloff and Relativity round a body that does not spin, and Kerr\'s with Frame Drag and Drag Falloff round one that does, the step\'s and the orbiting stars\'',
+      sides: [
+        glsl('step', 'spunPull', {
+          run: `vec3 from = vec3(x, y, z);
+          vec3 w = vec3(wx, wy, wz);
+          vec3 axis = vec3(ax, ay, az);
+          float away = length(from);
+          float shadow = SHADOW_RADII * mass;
+          vec3 pull;
+          if (spin > 0.0) {
+            pull = spunPull(from, away, axis, spin, kerrHeld(from / mass, w, axis, spin), mass, dragAt(away, shadow) * (1.0 + dragFalloff / 3.0), pullAt(away, shadow, 1.0) / away);
+          } else {
+            vec3 turn = cross(from, w);
+            pull = -from * pullAt(away, shadow, 1.0) * wellPull(dot(turn, turn), away, 1.0) / away;
+          }`,
+          gives: ['pull.x', 'pull.y', 'pull.z'],
+          uniforms: input => ({ u_step: pullKnobs(m, input) })
+        }),
+        ts('orbiters.ts', 'bodyPull', ({ x, y, z, wx, wy, wz, mass, spin, ax, ay, az, gravity, falloff, relativity, drag, dragFalloff }) => {
+          if (spin > 0) kerr.kerrHeld(x / mass, y / mass, z / mass, wx, wy, wz, ax, ay, az, spin, held)
+          const tuning = { ...m.orbiters.createOrbitTuning(), gravity, falloff, relativity, drag, dragFalloff }
+          m.orbiters.bodyPull(x, y, z, wx, wy, wz, [mass, mass, spin, ax, ay, az], held, tuning, shares)
+          return [...shares]
+        })
+      ],
+      // In the main hole's Schwarzschild radii and light's speed, a pixel and a pixel a frame to the step: bodies
+      // 3 to 80 out, at rest beside the body and moving round it, of the main hole's mass and a quarter of it, not
+      // spinning, at 0.6 and at 0.998 about the axis and about one leaning from it; at nature's knobs and at two
+      // sets away from them, pushing among them
+      inputs: each({ x: [3, 12, 80], y: [0, 2], z: [0, 1.5], wx: [0, 0.1], wy: [0.3], wz: [0], mass: [1, 0.25], spin: [0, 0.6, 0.998], ax: [0, 0.6], ay: [0], knob: [0, 1, 2] })
+        .map(({ ax, knob, ...rest }) => ({ ...rest, ax, az: ax === 0 ? 1 : 0.8, ...PULL_KNOBS[knob] })),
+      // Pulls up to some 0.05 c^2 / r_s: a float's millionths of them, Kerr's shares near the horizon a few more
+      tolerance: 0.00002
+    },
+    {
       name: 'circularSpeed',
       law: 'the speed of a circular orbit by the step\'s own pull and relativity\'s term, v^2 = r g / (1 - 3 r g / c^2) held near the photon sphere, which matter born in orbit is given on the card and placed at its age by on the main thread',
       sides: [
@@ -1191,6 +1228,29 @@ export function mirrorRows (m) {
       tolerance: 0.0001
     }
   ]
+}
+
+// The field's knobs of gravity the bodyPull row runs at: nature's, and two sets away from it, one pushing
+const PULL_KNOBS = [
+  { gravity: 1, falloff: 2, relativity: 1, drag: 1, dragFalloff: 0 },
+  { gravity: 2.5, falloff: 3.5, relativity: 0.4, drag: 3, dragFalloff: 0.5 },
+  { gravity: -1, falloff: 1, relativity: 0, drag: 0.3, dragFalloff: 1.2 }
+]
+
+// The step's numbers as u_step holds them for a row of the field's pull in the stars' unit: a Schwarzschild
+// radius of the main hole is a pixel and light a pixel a frame, the main hole's shadow SHADOW_RADII of them, and
+// the knobs of `input`
+function pullKnobs (m, { gravity, falloff, relativity, drag, dragFalloff }) {
+  const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+  const slots = m.field_step.STEP_SLOTS
+  numbers[slots.gravityStrength] = gravity
+  numbers[slots.gravityFalloff] = falloff
+  numbers[slots.relativity] = relativity
+  numbers[slots.frameDrag] = drag
+  numbers[slots.dragFalloff] = dragFalloff
+  numbers[slots.light] = 1
+  numbers[slots.holeRadius] = m.units.SHADOW_RADII
+  return numbers
 }
 
 // The step's numbers at Relativity 1, the rest 0, as u_step holds them (fillStepNumbers): what orbitSpeed reads

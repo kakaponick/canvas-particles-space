@@ -76,7 +76,7 @@ which a shot is made of. The `Nature` preset puts every knob below at nature's v
 | Keeping speed | `gravityInertia` 1 (Newton's first law) | below 1 speed is lost every 60th of a second |
 | The swirl | `orbitalStrength` 0 | Orbital Force, for the angular momentum infalling gas brings |
 | The clock near a hole | `gravityFarClock` 1, a far camera's: matter never crosses the horizon | 0, the falling matter's own clock |
-| Frame dragging | `frameDrag` 1, `frameDragFalloff` 0; orbits' planes `orbitDrag` 1 | `frameDragFalloff` above 0, a vortex held near the shadow |
+| Frame dragging | `frameDrag` 1, `frameDragFalloff` 0, the field's and the orbiting stars' | `frameDragFalloff` above 0, a vortex held near the shadow |
 | Capture | `horizonScale` 1, the horizon's own sphere | |
 | The lens | every pixel's ray traced, `lensingAbsorption` 0; matter near a hole at its primary image (`threeDImage` 1) | |
 | The photon ring | its outline, and its bright side from the spin (`ringSpinFollow` 1) | its light from infall (`ringFeed`): a real ring is hot matter's light squeezed by the lens |

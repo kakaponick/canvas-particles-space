@@ -14,8 +14,8 @@
 // - the well: the sheet round a lighter body is the sheet round a hole that many times smaller, its depth
 //   at its own throat kept, which is Well Width times the share (massWell);
 // - the pull and the clocks: the field's step is handed the share (stepMass) and gives the main body's
-//   laws the radius of the shadow a hole that heavy casts; the orbiting stars take the share itself
-//   (stepOrbiters). The reddening of the field's light still goes by the hole's (E11 of
+//   laws the radius of the shadow a hole that heavy casts; the orbiting stars take the share itself, times
+//   the share of the hole formed, as the step's radius has it (stepOrbiters). The reddening of the field's light still goes by the hole's (E11 of
 //   docs/physics_plan.md).
 //
 // Lengths are in shadow radii unless a name says otherwise.

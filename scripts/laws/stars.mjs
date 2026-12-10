@@ -1,14 +1,14 @@
-// The orbiting stars (src/lib/orbiters.ts): Schwarzschild's geodesic, stepped by a leapfrog.
+// The orbiting stars (src/lib/orbiters.ts): the field's law of gravity, at nature's knobs Schwarzschild's
+// geodesic round either hole, stepped by a leapfrog.
 //
 // Units are the module's own: Schwarzschild radii and the speed of light, so GM is 1/2 and a time is in
-// r_s / c. The laws are those of a star's own clock (Far Clock 0). By the far camera's clock a substep's
-// length follows where it begins, and the leapfrog is no longer its own mirror: what it then keeps is the
-// law that waits at the end.
+// r_s / c. The laws are those of a star's own clock (Far Clock 0) but where one names the far camera's: by it a
+// substep's length is taken from the pace at both of its ends, so the leapfrog stays its own mirror.
 const GM = 0.5
 
-export default function stars ({ law, waiting }, m) {
-  const { stepOrbiters, createOrbiters, createOrbitTuning } = m.orbiters
-  const { SHADOW_RADII } = m.units
+export default function stars ({ law }, m) {
+  const { stepOrbiters, createOrbiters, createOrbitTuning, createStarSecond } = m.orbiters
+  const { LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, noReturn } = m.units
   const { createRandom } = m.random
   const { createPaletteSampler } = m.particle_simulation
 
@@ -21,16 +21,18 @@ export default function stars ({ law, waiting }, m) {
   // light crosses one in a second: `seconds` is then r_s / c, and its sign the way the star's time runs.
   // `size` and `eccentricity` are the orbit the star is born on (shadow radii, and no spread), in the scene's
   // x and y; `farClock` is Far Clock; `mass` is the mass of what stands at the hole as a share of the hole's
-  // (a planet's own). No horizon takes it and it is never far enough to be replaced, so the star flown is the
-  // star read
-  function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1 } = {}) {
+  // (a planet's own); `capture` the surface the main body takes it at, none by default; `second` what differs of
+  // the second hole (none by default, StarSecond); `knobs` what differs of the field's knobs (OrbitTuning).
+  // It is never far enough to be replaced, so the star flown is the star read until a surface takes it
+  function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1, capture = 0, second = {}, knobs = {} } = {}) {
     const orbiters = createOrbiters(createRandom(1))
-    const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
+    const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity, ...knobs }
+    const pair = { ...createStarSecond(), ...second }
     const star = {
       fly (seconds) {
         stepOrbiters(
-          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, mass, 0, 0, 0, EQUATOR, 1,
-          1, 1, palette, null, tuning, TURN, farClock, 0, 0, 0, 0, 0, 0, 0, 0
+          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, capture, mass, 0, 0, 0, EQUATOR, 1,
+          1, 1, palette, null, tuning, TURN, farClock, 0, pair
         )
       },
       // Puts it at a place with a velocity, both in the orbit's plane
@@ -45,9 +47,13 @@ export default function stars ({ law, waiting }, m) {
       get x () { return orbiters.x[0] },
       get y () { return orbiters.y[0] },
       get r () { return Math.hypot(orbiters.x[0], orbiters.y[0], orbiters.z[0]) },
-      // Its speed along the radius, its angular momentum per mass and the geodesic's energy,
-      // u_r^2 / 2 - GM / r + L^2 / (2 r^2) - GM L^2 / r^3, which is u^2 / 2 - GM / r - GM L^2 / r^3
-      get along () { return (orbiters.x[0] * orbiters.vx[0] + orbiters.y[0] * orbiters.vy[0]) / star.r },
+      // Seconds since it was made: 0 again on the frame a surface takes it and a new star takes its place
+      get age () { return orbiters.age[0] },
+      // Its speed along the radius from a point `cx` along x (the main hole at 0), its angular momentum per mass
+      // and the geodesic's energy, u_r^2 / 2 - GM / r + L^2 / (2 r^2) - GM L^2 / r^3, which is u^2 / 2 - GM / r -
+      // GM L^2 / r^3
+      alongFrom (cx) { return ((orbiters.x[0] - cx) * orbiters.vx[0] + orbiters.y[0] * orbiters.vy[0]) / Math.hypot(orbiters.x[0] - cx, orbiters.y[0]) },
+      get along () { return star.alongFrom(0) },
       get momentum () { return orbiters.x[0] * orbiters.vy[0] - orbiters.y[0] * orbiters.vx[0] },
       get energy () {
         const r = star.r
@@ -58,6 +64,37 @@ export default function stars ({ law, waiting }, m) {
     // A step of no length makes the star
     star.fly(0)
     return star
+  }
+
+  // The angles round a point `cx` along x at which a star flown `frame` at a time turns from falling to rising
+  // (between two frames, by the straight line through the two), and when, until there are `count` of them; and
+  // the nearest and the farthest it came
+  function pericentres (star, cx, count, frame) {
+    const angles = []
+    const times = []
+    let nearest = Infinity
+    let farthest = 0
+    let flown = 0
+    let angle = Math.atan2(star.y, star.x - cx)
+    let along = star.alongFrom(cx)
+    for (let step = 0; angles.length < count && step < 2e6; step++) {
+      star.fly(frame)
+      flown += frame
+      let next = Math.atan2(star.y, star.x - cx)
+      next += 2 * Math.PI * Math.round((angle - next) / (2 * Math.PI))
+      const nextAlong = star.alongFrom(cx)
+      if (along < 0 && nextAlong >= 0) {
+        const share = along / (along - nextAlong)
+        angles.push(angle + (next - angle) * share)
+        times.push(flown - frame + frame * share)
+      }
+      const r = Math.hypot(star.x - cx, star.y)
+      nearest = Math.min(nearest, r)
+      farthest = Math.max(farthest, r)
+      angle = next
+      along = nextAlong
+    }
+    return { angles, times, nearest, farthest }
   }
 
   // The longest a frame may be for the leapfrog to keep its finest step, 24 of 0.12 r_s / c, and a frame as
@@ -202,5 +239,88 @@ export default function stars ({ law, waiting }, m) {
 
   law('A thousand frames forward and a thousand back return a star to its place', t => thereAndBack(t, 0, 1e-9))
 
-  waiting('E6', 'By the far camera\'s clock too (Far Clock 1) a thousand frames forward and a thousand back return a star to its place', t => thereAndBack(t, 1, 1e-6))
+  law('By the far camera\'s clock too (Far Clock 1) a thousand frames forward and a thousand back return a star to its place', t => thereAndBack(t, 1, 1e-6))
+
+  law('A star round a second hole of a quarter of the main one\'s mass, a = 500 of its r_s, e = 0.5, turns by 6 pi G M2 / (c^2 a (1 - e^2)) a pass, Schwarzschild\'s rate for that hole\'s mass', t => {
+    // The second hole a million r_s off, where the main hole's tide on the orbit is some 1e-7 of the second's
+    // pull; the star at its pericentre round the second hole with Newton's speed there, so the geodesic's
+    // apocentre comes out nearer than Newton's, and the law is read with the orbit's own a and e
+    const share = 0.25
+    const apart = 1e6
+    const a = 500 * share
+    const e = 0.5
+    const star = createStar({ second: { mass: share, x: apart, radius: share, nearest: 0 } })
+    const pericentre = a * (1 - e)
+    star.put(apart + pericentre, 0, 0, Math.sqrt(GM * share * (1 + e) / pericentre))
+    const { angles, nearest, farthest } = pericentres(star, apart, 3, LONGEST_FRAME)
+    t.is('pericentres found', angles.length, 3)
+    const turned = Math.abs(angles[2] - angles[0]) / 2 - 2 * Math.PI
+    t.within('its pericentre round the second hole, r_s', nearest, pericentre, 1e-3)
+    // Newton's apocentre is 187.5 r_s; the geodesic's for that pericentre and speed 184.28 (its effective
+    // potential's other root)
+    t.within('its apocentre round it, r_s', farthest, 184.284, 1e-3)
+    const own = (nearest + farthest) / 2
+    const ownE = (farthest - nearest) / (farthest + nearest)
+    const first = 6 * Math.PI * GM * share / (own * (1 - ownE * ownE))
+    t.within('radians a pass', turned, first, 0.01)
+    // The geodesic's next order, (18 + e^2) G M2 / (4 c^2 a (1 - e^2)) of the first, 0.6% here; the geodesic's
+    // own turn for these, from its integral, is 0.0253968
+    t.within('radians a pass, against the law with its next order', turned, first * (1 + (18 + ownE * ownE) * GM * share / (4 * own * (1 - ownE * ownE))), 1e-3)
+  })
+
+  // A star aimed at the hole from 3 to 30 r_s out, falling from rest or faster, straight or a little aside, at
+  // Black Hole Size 1%, where a 60 Hz frame is 5.2 r_s / c: taken on its way in, its last frame before the
+  // surface still falling, and never coming out on the other side
+  const fallsIn = (t, farClock) => {
+    const frame = LIGHT_SPEED / REFERENCE_FPS / (0.01 / SHADOW_RADII)
+    const capture = noReturn(1, 0)
+    let cases = 0
+    let taken = 0
+    let fallingWhenTaken = 0
+    for (let away = 3; away <= 30; away += 0.9) {
+      for (const fall of [0, 0.3, 0.6]) {
+        for (const aside of [0, 0.05]) {
+          cases++
+          const star = createStar({ capture, farClock })
+          star.put(away, 0, -fall, aside)
+          let falling = true
+          for (let step = 0; step < 400; step++) {
+            star.fly(frame)
+            if (star.age === 0) {
+              taken++
+              if (falling) fallingWhenTaken++
+              break
+            }
+            falling = star.along < 0
+          }
+        }
+      }
+    }
+    t.near('a 60 Hz frame at Size 1%, r_s / c', frame, 5.196, 0.001)
+    t.is('stars taken', taken, cases)
+    t.is('stars taken still falling', fallingWhenTaken, cases)
+  }
+
+  law('A star aimed at the hole is taken on its way in at Black Hole Size 1%, by its own clock and by a far camera\'s', t => {
+    fallsIn(t, 0)
+    fallsIn(t, 1)
+  })
+
+  law('The stars move by the field\'s knobs: at Relativity 0 an orbit of a = 500 r_s, e = 0.5 keeps its long axis, and at Gravity 4 (and Relativity 0, Kepler\'s) one of a = 200 r_s goes round in half the time', t => {
+    const a = 500
+    const e = 0.5
+    const kepler = createStar({ size: a / SHADOW_RADII, eccentricity: e, knobs: { relativity: 0 } })
+    const { angles } = pericentres(kepler, 0, 3, LONGEST_FRAME)
+    t.is('pericentres found at Relativity 0', angles.length, 3)
+    // A thousandth of what relativity turns it by
+    t.below('radians a pass at Relativity 0', Math.abs(Math.abs(angles[2] - angles[0]) / 2 - 2 * Math.PI), 1e-3 * 6 * Math.PI * GM / (a * (1 - e * e)))
+    const near = 200
+    // Relativity's term, which does not grow with Gravity, would lengthen the period by some 2% here
+    const strong = createStar({ size: near / SHADOW_RADII, eccentricity: e, knobs: { gravity: 4, relativity: 0 } })
+    const { times, nearest, farthest } = pericentres(strong, 0, 3, LONGEST_FRAME)
+    t.is('pericentres found at Gravity 4', times.length, 3)
+    t.within('its period, in the period it has at Gravity 1', (times[2] - times[0]) / 2 / (2 * Math.PI * Math.sqrt(near * near * near / GM)), 0.5, 1e-3)
+    t.within('its pericentre, r_s', nearest, near * (1 - e), 1e-3)
+    t.within('its apocentre, r_s', farthest, near * (1 + e), 1e-3)
+  })
 }

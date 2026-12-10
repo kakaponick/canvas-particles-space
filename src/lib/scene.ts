@@ -39,7 +39,7 @@ import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './f
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
-import { clearOrbiters, createOrbitTuning, createOrbiters, kickOrbiters, stepOrbiters } from './orbiters'
+import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
 import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
@@ -429,6 +429,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const field = createParticleField()
   const orbiters = createOrbiters(random)
   const orbitTuning = createOrbitTuning()
+  const starSecond = createStarSecond()
   const pair = createPair()
   const shadowShape = createShadowShape()
   // The outline of the second hole's shadow, for its own spin, and its Einstein ring from where it stands
@@ -2101,7 +2102,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.closest = state.orbitClosest
       orbitTuning.escape = state.orbitEscape
       orbitTuning.fadeIn = state.orbitFadeIn
-      orbitTuning.drag = state.orbitDrag
+      // They move by the field's law of gravity, its knobs and all (bodyPull in orbiters.ts)
+      orbitTuning.gravity = settings.gravityStrength
+      orbitTuning.falloff = state.gravityFalloff
+      orbitTuning.relativity = state.gravityRelativity
+      orbitTuning.drag = state.frameDrag
+      orbitTuning.dragFalloff = state.frameDragFalloff
       orbitTuning.flare = state.ringStarFlare
       orbitTuning.flareSpread = state.ringStarSpread
       orbitTuning.flareSides = state.ringStarSides
@@ -2109,23 +2115,31 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // They move by Kerr's law round the spin the field feels, about its axis as it stands in the scene (x
       // right, y down, z away), and are born near the equator. They are taken at the surface of no return
       // the field is taken at (noReturn in units.ts), pulled by the mass of what stands there (a planet's
-      // own), and move by Far Clock of a far camera's clock. The
-      // second hole pulls them from where it stands off the main one, in their unit, the Schwarzschild
-      // radius of the main hole as it has grown, at its full size as they are; its mass is what the main
-      // one has not taken of it yet, so the two weigh together what the pair weighs less what its waves have
-      // carried away, all the way into one (leaveMass). It takes them
-      // at its own surface of no return, which no planet in the main hole's stead moves
+      // own), as much of it as has formed, as the field is, and move by Far Clock of a far camera's clock. The
+      // second hole pulls them by the same law from where it stands off the main one, round its own spin, in
+      // their unit, the Schwarzschild radius of the main hole as it has grown, at its full size as they are;
+      // its mass is what the main one has not taken of it yet, so the two weigh together what the pair weighs
+      // less what its waves have carried away, all the way into one (leaveMass). It takes them at its own
+      // surface of no return, which no planet in the main hole's stead moves
       const starUnit = SHADOW_RADII / pair.growth
+      starSecond.mass = pair.companion * (1 - pair.merged) / pair.growth
+      starSecond.x = (companionSceneX - mainSceneX) * starUnit
+      starSecond.y = (companionSceneY - mainSceneY) * starUnit
+      starSecond.z = (companionSceneZ - mainSceneZ) * starUnit
+      starSecond.radius = pair.companion / pair.growth
+      starSecond.nearest = (1 + pair.companion) * state.companionClosest * starUnit
+      starSecond.capture = secondTaken
+      starSecond.spinX = settings.companionSpinRight
+      starSecond.spinY = -settings.companionSpinUp
+      starSecond.spinZ = -settings.companionSpinToward
       // A change of the flight pushes them as it pushes the field, in the world's speed of light, scene units
       // per 60 Hz frame at the hole's depth; they keep time by it, Orbit Speed times
       kickOrbiters(orbiters, speed, settings.light * settings.holeDepth / settings.focal)
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
-        shadowRadius, mainTaken, massShare, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
+        shadowRadius, mainTaken * holeGrowth, massShare * holeGrowth, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
-        state.gravityFarClock, state.gravityRedshift, pair.companion * (1 - pair.merged) / pair.growth,
-        (companionSceneX - mainSceneX) * starUnit, (companionSceneY - mainSceneY) * starUnit, (companionSceneZ - mainSceneZ) * starUnit,
-        pair.companion / pair.growth, (1 + pair.companion) * state.companionClosest * starUnit, secondTaken
+        state.gravityFarClock, state.gravityRedshift, starSecond
       )
       // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
       if (orbiters.torn && state.orbitTidalShare > 0) {

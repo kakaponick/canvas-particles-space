@@ -50,7 +50,7 @@ export const SIMULATION_SETTING_KEYS = [
   'shape', 'shapeShare', 'shapeReach', 'shapeA', 'shapeB', 'shapeMorph', 'shapeStagger', 'shapeShuffle', 'shapeX', 'shapeY', 'shapeSize', 'shapeTurn', 'shapeGather', 'shapeBounce', 'shapeCore', 'shapeSpread', 'shapeStir', 'shapeStirRate', 'shapeStirSpread', 'shapeStirRateSpread', 'shapeStirClockwise', 'shapeDepth', 'shapeFace',
   'gridLatticeLine', 'gridLatticeGain', 'gridLatticeReach', 'gridLatticeFade', 'gridLatticeNear', 'gridLatticeFar', 'gridLatticeNearEdge', 'gridLatticeUnit',
   'orbitCount', 'orbitSize', 'orbitEccentricity', 'orbitSpeed', 'orbitTrail', 'orbitStarSize', 'orbitBrightness',
-  'orbitDrag', 'orbitSizeSpread', 'orbitEccentricitySpread', 'orbitInclination', 'orbitTiltSky', 'orbitNodeSpread', 'orbitRetrograde', 'orbitClosest', 'orbitEscape', 'orbitFadeIn', 'orbitTidal', 'orbitTidalShare', 'orbitTidalSpread',
+  'orbitSizeSpread', 'orbitEccentricitySpread', 'orbitInclination', 'orbitTiltSky', 'orbitNodeSpread', 'orbitRetrograde', 'orbitClosest', 'orbitEscape', 'orbitFadeIn', 'orbitTidal', 'orbitTidalShare', 'orbitTidalSpread',
   ...FLOW_SETTING_KEYS, 'flowTrace', 'flowTraceHide', 'flowTraceDoppler', 'flowTraceBeam', 'flowTraceTint', 'flowTraceHeat',
   'blast', 'star', 'starPeakGlow', 'starRadiusStart', 'starRadiusGrowth', 'colorFlash', 'glarePeak', 'glareRise', 'glareDecay', 'glareRadius', 'exposureDip', 'lightPower',
   'lightCrossTime', 'lightPowerDecay', 'lightWidth', 'lightDustContrast', 'colorLight', 'echoPower', 'echoPowerDecay', 'echoDecay', 'echoFloor', 'colorDust', 'dustScale', 'dustThreshold',

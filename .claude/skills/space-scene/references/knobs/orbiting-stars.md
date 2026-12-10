@@ -1,14 +1,16 @@
 # Orbiting stars
 
-A trace needs `orbitTrail` above 0; the spin's swing needs `blackHoleSpin` and `orbitDrag` above 0. They
-circle the main hole on exact Schwarzschild geodesics and feel a second hole's mass (companion.md).
+A trace needs `orbitTrail` above 0; the spin's swing needs `blackHoleSpin` and `frameDrag` above 0. They move by the
+field's gravity, its knobs and all (`gravityStrength`, `gravityFalloff`, `gravityRelativity`, `frameDrag`,
+`frameDragFalloff`): at the defaults exact Schwarzschild geodesics round the main hole, and round a second hole
+by the same law about it (companion.md). A `frameDrag` that swings their planes visibly swirls the field as hard.
 
 | What | Keys |
 |---|---|
 | How many; the orbits' size, stretch and pace | `orbitCount`, `orbitSize`, `orbitEccentricity`, `orbitSpeed` |
 | Look | `orbitTrail`, `orbitStarSize`, `orbitBrightness`, `orbitFadeIn` |
 | How the orbits differ, tilt and turn | `orbitSizeSpread`, `orbitEccentricitySpread`, `orbitInclination`, `orbitTiltSky`, `orbitNodeSpread`, `orbitRetrograde` |
-| Closest pass, escape, the spin's swing | `orbitClosest`, `orbitEscape`, `orbitDrag` |
+| Closest pass, escape | `orbitClosest`, `orbitEscape` |
 
 - The orbit keys and `orbitCount` make every orbit anew when they change: set them at the start, or step
   them along a track with the hold ease on each key.

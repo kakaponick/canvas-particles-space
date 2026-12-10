@@ -914,7 +914,6 @@ export const SIMULATION_SETTING_SPECS = {
     // (Orbit Speed 1, the field's) at 0.558 r_s, the nearest a horizon takes them (1.05 of Kerr's horizon,
     // noReturn in units.ts), where Kerr's omega is 0.888 radians for each r_s / c, past which what it carries
     // there reads backward (scripts/laws/ends.mjs)
-    orbitDrag: curved(spoken(spec('Spin Drag', 0, 5.4, 0.1, times(1), 'How hard spin swings orbits; 1 = real', { real: 1, gate: ['orbitCount', 'blackHoleSpin|companionSize'] }), 'Orbit Spin Drag'), 2),
     // Ends: 0, one size; 1.9, its own range: sizes from 5% to 195% of Orbit Size, short of 2, where the least
     // would be none
     orbitSizeSpread: spoken(spec('Size Spread', 0, 1.9, 0.05, plain(2), 'How much the orbits differ in size', { gate: ['orbitCount'] }), 'Orbit Size Spread'),

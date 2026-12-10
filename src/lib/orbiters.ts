@@ -1,16 +1,20 @@
 // Stars in orbit around the black hole. Unlike the particle field they have velocity, so they keep real
 // orbits: ellipses that turn a little further round on every pass (the pericentre precession S2 shows
 // around Sagittarius A*), tight ones that swing close to the speed of light, and none that last inside
-// three Schwarzschild radii. Gravity is the Schwarzschild geodesic's own: by its proper time a body round
-// such a hole is pulled by -(GM / r^2) (1 + 3 L^2 / (c^2 r^2)) along the radius, L its angular momentum per
-// mass. That is exact: the last stable orbit at 3 Schwarzschild radii, the last bound one at 2, and the
-// pericentre turning by 6 pi GM / (c^2 a (1 - e^2)) a pass. Round a spinning hole the law is Kerr's geodesic
-// (kerr_orbit.ts), the one the field's matter moves by: the last stable orbit draws in for a star going round
-// with the spin and out for one against it, space turns about the spin's axis and carries the stars round,
-// turning each tipped orbit's plane about the axis (Lense-Thirring's precession far out), and Spin Drag
-// multiplies that turn and the push it gives what moves through it. A second hole adds Newton's pull of its
-// mass, as the main hole feels it too. Far Clock runs each star by the clock of a camera far away, d tau / dt
-// of its place and speed.
+// three Schwarzschild radii. They move by the field's law of gravity (docs/scene/step.md, "One law of gravity
+// for the field and the stars"), its knobs and all, round either hole: one function, bodyPull, gives a body's
+// pull on a star. At nature's knobs it is the Schwarzschild geodesic's own: by its proper time a body round such
+// a hole is pulled by -(GM / r^2) (1 + 3 L^2 / (c^2 r^2)) along the radius, L its angular momentum per mass
+// about that hole. That is exact: the last stable orbit at 3 Schwarzschild radii, the last bound one at 2, and
+// the pericentre turning by 6 pi GM / (c^2 a (1 - e^2)) a pass. Gravity multiplies Newton's pull, Pull Falloff
+// is the power it falls by and Relativity the share of the term relativity adds. Round a spinning hole the law
+// is Kerr's geodesic (kerr_orbit.ts), the one the field's matter moves by: the last stable orbit draws in for a
+// star going round with the spin and out for one against it, space turns about the spin's axis and carries the
+// stars round, turning each tipped orbit's plane about the axis (Lense-Thirring's precession far out), and
+// Frame Drag multiplies that turn and the push it gives what moves through it, Drag Falloff steepening both. The
+// second hole pulls by the same law about itself, its own spin and all, from where it stands as it moves
+// through the frame, less what it gives the main hole. Far Clock runs each star by the clock of a camera far
+// away, d tau / dt of its place and speed by both holes.
 //
 // The state is kept in Schwarzschild radii and units of the speed of light (so GM is 0.5), relative to the
 // black hole, in the scene's three coordinates (x right, y down, z away from the camera at rest), so the orbits
@@ -28,7 +32,7 @@ import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
-import { LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII, horizonRadius } from './units'
+import { LEAST_CAPTURE, SHADOW_RADII, horizonRadius } from './units'
 
 // The most stars (the top of the Orbiting Stars' Count): the main thread integrates each every frame
 export const MAX_ORBITERS = 128
@@ -49,9 +53,18 @@ export const STRETCH_SECONDS = 0.016
 // Longest step of the integrator, in rs / c; a frame is split into as many as it takes, up to the cap
 const MAX_STEP = 0.12
 const MAX_STEPS = 24
+// Far Clock's pace is taken at both ends of a substep, which then has the length that makes the two agree: found
+// by rounds of the substep, until two lengths part by this share of themselves, and no more rounds than this (a
+// substep at the horizon, where the pace falls to 0, takes the last). A thousand frames forward and a thousand
+// back at Far Clock 1 then miss a star's place by 5e-8 r_s on the default orbit and 3e-8 on one passing 2.3 r_s
+// out, a twentieth and less of the law's 1e-6 (scripts/laws/stars.mjs), in 1.2 to 1.4 rounds a substep; 1e-7
+// took 1.5 to 1.8 (5e-10 and 7e-9), and the rounding of doubles (1e-14) 3.1 to 3.4
+const PACE_AGREED = 1e-6
+const PACE_ROUNDS = 8
 const DEGREE = Math.PI / 180
 // How the orbits are made and held, beyond their number, size and pace: the Fine Tuning of the Orbiting
-// Stars and the stars' part of the Photon Ring's. Made once with the scene, which fills it in every frame
+// Stars and the stars' part of the Photon Ring's, and the field's knobs of gravity the stars move by. Made
+// once with the scene, which fills it in every frame
 export interface OrbitTuning {
   // How much the orbits differ from the size and eccentricity set: each gets a share of them
   sizeSpread: number
@@ -70,8 +83,16 @@ export interface OrbitTuning {
   escape: number
   // Seconds a new star takes to light up
   fadeIn: number
-  // How hard the hole's spin turns space round it and pushes what moves through it, as a multiple of Kerr's
+  // The field's law (step_laws.ts, step_kerr.ts): Gravity, the multiple of nature's pull, 0 or below none
+  // and a push; Pull Falloff, the power it falls by (2 Newton's); Relativity, the share of the term
+  // relativity adds to Newton's pull, of the rest of Kerr's pull and of the hole's turn beyond space's own;
+  // Frame Drag, the multiple of the turn of space round a spin and the push it gives what moves through it;
+  // Drag Falloff, the powers more those fall by (0 nature's)
+  gravity: number
+  falloff: number
+  relativity: number
   drag: number
+  dragFalloff: number
   // Light a captured star leaves in the photon ring, many times a particle's, how far round it spreads to
   // each side, and the light in each side as a multiple of the middle's
   flare: number
@@ -81,9 +102,35 @@ export interface OrbitTuning {
   tidal: number
 }
 
-// The values the code had before they were settings
+// The values the code had before they were settings; the field's knobs at nature's
 export function createOrbitTuning (): OrbitTuning {
-  return { sizeSpread: 0.8, eccentricitySpread: 0.4, inclination: 20, tiltSky: 0, nodeSpread: 360, retrograde: 0, closest: 1.3, escape: 400, fadeIn: 0.6, drag: 1, flare: 6, flareSpread: 0.2, flareSides: 0.5, tidal: 0 }
+  return {
+    sizeSpread: 0.8, eccentricitySpread: 0.4, inclination: 20, tiltSky: 0, nodeSpread: 360, retrograde: 0, closest: 1.3, escape: 400, fadeIn: 0.6,
+    gravity: 1, falloff: 2, relativity: 1, drag: 1, dragFalloff: 0, flare: 6, flareSpread: 0.2, flareSides: 0.5, tidal: 0
+  }
+}
+
+/**
+ * The second hole as the stars feel it, in their unit (the main hole's Schwarzschild radius as it has grown),
+ * filled in every frame: its mass in main hole masses (0: none), its place from the main hole, its
+ * Schwarzschild radius, the gap inside which the pair turns no faster, its own surface of no return in its own
+ * Schwarzschild radii (noReturn in units.ts), and its spin, chi along its axis as it stands in the scene.
+ */
+export interface StarSecond {
+  mass: number
+  x: number
+  y: number
+  z: number
+  radius: number
+  nearest: number
+  capture: number
+  spinX: number
+  spinY: number
+  spinZ: number
+}
+
+export function createStarSecond (): StarSecond {
+  return { mass: 0, x: 0, y: 0, z: 0, radius: 0, nearest: 0, capture: 0, spinX: 0, spinY: 0, spinZ: 0 }
 }
 
 export interface Orbiters {
@@ -121,6 +168,10 @@ export interface Orbiters {
   // its velocity in the speed of light, from the hole, in the direction its time runs
   torn: boolean
   tornAt: Float64Array
+  // Where the second hole stood at the last frame, in the stars' unit, while `secondKnown`: the frame moves it
+  // from there to where it stands now
+  secondWas: Float64Array
+  secondKnown: boolean
   // Every random draw of the orbits comes from here, so a seed repeats them
   random: Random
   // The settings the orbits were made for; a change makes them all again
@@ -144,6 +195,8 @@ export function createOrbiters (random: Random): Orbiters {
     count: 0,
     torn: false,
     tornAt: new Float64Array(6),
+    secondWas: new Float64Array(3),
+    secondKnown: false,
     fromX: new Float64Array(MAX_ORBITERS),
     fromY: new Float64Array(MAX_ORBITERS),
     fromZ: new Float64Array(MAX_ORBITERS),
@@ -177,39 +230,139 @@ export function createOrbiters (random: Random): Orbiters {
   }
 }
 
-// A star's radial motion in its proper time: half its radial speed squared is its energy less this, the
-// effective potential of Schwarzschild's geodesics for the angular momentum squared `momentumSq`
-const potential = (r: number, momentumSq: number) => -0.5 / r + momentumSq * (r - 1) / (2 * r * r * r)
-
-// The angular momentum squared of the Schwarzschild orbit that turns back at `pericentre` and `apocentre`
-// Schwarzschild radii, where the potential is the same
-function turningMomentum (pericentre: number, apocentre: number) {
-  // The potential's third turning point is not inside this pericentre: Newton's L^2 = 2 GM ra rp / (ra + rp)
-  if (2 / pericentre + 1 / apocentre >= 1) return apocentre * pericentre / (apocentre + pericentre)
-  // The pull is the centripetal force: L^2 = GM r^2 / (r - 1.5 rs)
-  if (apocentre - pericentre < 1e-3 * apocentre) return 0.5 * apocentre * apocentre / (apocentre - PHOTON_SPHERE)
-  // The potential is the same at both ends: GM (1 / rp - 1 / ra) over the difference of what L^2 multiplies
-  return (0.5 / pericentre - 0.5 / apocentre) /
-    ((pericentre - 1) / (2 * pericentre * pericentre * pericentre) - (apocentre - 1) / (2 * apocentre * apocentre * apocentre))
+/**
+ * The pull of one body on a star, the field's law for matter that keeps its speed (pullAt and wellPull in
+ * step_laws.ts, spunPull and dragAt in step_kerr.ts), in the stars' unit, into `out`. The star stands at `x`..`z`
+ * from the body and moves at `wx`..`wz` beside it; `body` is the body: its mass in main hole masses, which pulls,
+ * its Schwarzschild radius, which its horizon, its turn of space and its clock are laid in, its spin (0: none)
+ * and the unit axis it spins about. By the knobs of `tuning`. Newton's pull is Gravity times G M / r^2 at Pull
+ * Falloff 2, and otherwise that at the edge of the shadow of a hole that heavy (SHADOW_RADII of its
+ * Schwarzschild radii) falling from there by the power Pull Falloff. Round a body that does not spin it is that
+ * times 1 + Relativity 3 L^2 / (c^2 r^2), L the star's angular momentum about the body, per the star's own time;
+ * it is along the radius and leaves that L as it was. Round one that spins it is Kerr's (spinPull) with the
+ * star's constants `held`, per its time s. The distance is held at the body's Schwarzschild radius, or
+ * LEAST_CAPTURE of its horizon round a spin, inside which a star is only with no horizon (Event Horizon 0).
+ * Small, so the main thread's loop takes it into its own code and boxes none of its numbers.
+ */
+export function bodyPull (
+  x: number, y: number, z: number, wx: number, wy: number, wz: number, body: ArrayLike<number>, held: ArrayLike<number>, tuning: OrbitTuning,
+  out: Float64Array
+) {
+  if (body[2] > 0) {
+    spinAt[0] = x
+    spinAt[1] = y
+    spinAt[2] = z
+    spinPull(body, held, tuning, out)
+    return
+  }
+  const mass = body[0]
+  const away = Math.max(Math.sqrt(x * x + y * y + z * z), body[1], 1e-12)
+  const relativity = tuning.relativity
+  const cx = y * wz - z * wy
+  const cy = z * wx - x * wz
+  const cz = x * wy - y * wx
+  const pull = -newtonOver(away, mass, tuning) * (relativity > 0 ? 1 + 3 * relativity * (cx * cx + cy * cy + cz * cz) / (away * away) : 1)
+  out[0] = x * pull
+  out[1] = y * pull
+  out[2] = z * pull
 }
 
-// Puts a star at a random point of a random orbit of about the size and eccentricity set. Energy and
-// angular momentum follow from the orbit's two turning points, where that potential is the energy, so
-// the star is on that orbit wherever along it it starts. No orbit turns back inside (3 + e) / (1 + e)
-// Schwarzschild radii (3 for a circle, 2 for the longest ellipse): a star asked to pass closer gets the
-// angular momentum Newton would give that pass, which is too little here, and falls in. The orbit lies in the equator (its two
+// Newton's pull of a body of `mass` main hole masses `away` from it over that distance (bodyPull's)
+const newtonOver = (away: number, mass: number, tuning: OrbitTuning) => {
+  if (!(mass > 0)) return 0
+  if (tuning.falloff === 2) return 0.5 * tuning.gravity * mass / (away * away * away)
+  const shadow = SHADOW_RADII * mass
+  return 0.5 * tuning.gravity / (SHADOW_RADII * shadow) * Math.pow(shadow / away, tuning.falloff) / away
+}
+
+// A spinning body's pull on a star at spinAt (bodyPull's): Kerr's (kerrPull) with the star's constants `held`
+// (kerrHeld's, in the body's own Schwarzschild radii), per its time s, Relativity's share of the parts along the
+// radius that do not change sign with the spin and of the part along the axis, and Frame Drag's of the part
+// that does (falling by Drag Falloff's powers more, a third of them more for the push), as the step has it
+function spinPull (body: ArrayLike<number>, held: ArrayLike<number>, tuning: OrbitTuning, out: Float64Array) {
+  const x = spinAt[0]
+  const y = spinAt[1]
+  const z = spinAt[2]
+  const size = body[1]
+  const spin = body[2]
+  const ax = body[3]
+  const ay = body[4]
+  const az = body[5]
+  const away = Math.max(Math.sqrt(x * x + y * y + z * z), LEAST_CAPTURE * horizonRadius(spin) * size)
+  const newton = newtonOver(away, body[0], tuning)
+  const inSize = 1 / size
+  kerrPull(x * inSize, y * inSize, z * inSize, ax, ay, az, spin, held, pullShares)
+  const relativity = tuning.relativity
+  const dragFalloff = tuning.dragFalloff
+  const drag = dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(away, size), dragFalloff)
+  const along = (1 + relativity * pullShares[0] + drag * (1 + dragFalloff / 3) * pullShares[1]) * newton
+  const up = away * relativity * pullShares[2] * newton
+  out[0] = -(x * along + ax * up)
+  out[1] = -(y * along + ay * up)
+  out[2] = -(z * along + az * up)
+}
+const spinAt = new Float64Array(3)
+const pullShares = new Float64Array(3)
+
+// ---- A star's birth: an orbit of the stars' law round the main body ----
+
+// The work of Newton's pull, `strength` r^-power (newtonAt's), as a potential at `r`: strength r^(1 - power) /
+// (1 - power), and strength ln r at the power 1
+const newtonWork = (r: number, strength: number, power: number) =>
+  power === 1 ? strength * Math.log(r) : strength * Math.pow(r, 1 - power) / (1 - power)
+
+// What the angular momentum squared multiplies in the potential: the turn's 1 / (2 r^2) less the work of
+// Relativity's term, 3 Relativity strength r^-(power + 2) of it
+const momentumWork = (r: number, strength: number, power: number, relativity: number) =>
+  0.5 / (r * r) - 3 * relativity * strength * Math.pow(r, -power - 1) / (power + 1)
+
+// A star's radial motion by its own clock under the stars' law round a body that does not spin, Newton's pull
+// being `strength` r^-power: half its radial speed squared is its energy less this, the effective potential
+// for the angular momentum squared `momentumSq`. At Gravity 1, Pull Falloff 2 and Relativity 1 (strength G M,
+// power 2) it is Schwarzschild's, -GM / r + L^2 / (2 r^2) - GM L^2 / r^3
+const potential = (r: number, momentumSq: number, strength: number, power: number, relativity: number) =>
+  newtonWork(r, strength, power) + momentumSq * momentumWork(r, strength, power, relativity)
+
+// The angular momentum squared of the orbit that turns back at `pericentre` and `apocentre`, where the
+// potential is the same, under the law of potential(); the circle's where the two meet, where the pull is the
+// centripetal force. A pass the law turns back nowhere so near (the potential still falling inward there, as
+// inside (3 + e) / (1 + e) r_s at nature's knobs) gets Newton's angular momentum for it, too little, and falls
+// in; so does a circle inside the photon sphere. No pull holds nothing: none
+function turningMomentum (pericentre: number, apocentre: number, strength: number, power: number, relativity: number) {
+  if (!(strength > 0)) return 0
+  const r = apocentre
+  if (apocentre - pericentre < 1e-3 * apocentre) {
+    const pull = strength * Math.pow(r, -power)
+    const turn = 1 / (r * r * r) - 3 * relativity * strength * Math.pow(r, -power - 2)
+    return turn > 0 ? pull / turn : pull * r * r * r
+  }
+  const worked = newtonWork(apocentre, strength, power) - newtonWork(pericentre, strength, power)
+  const momentumSq = worked / (momentumWork(pericentre, strength, power, relativity) - momentumWork(apocentre, strength, power, relativity))
+  // The potential's slope at the pericentre: the pull's own, less what the turn and Relativity's term ask
+  const slope = strength * Math.pow(pericentre, -power) + momentumSq *
+    (-1 / (pericentre * pericentre * pericentre) + 3 * relativity * strength * Math.pow(pericentre, -power - 2))
+  if (momentumSq > 0 && slope < 0) return momentumSq
+  return worked / (0.5 / (pericentre * pericentre) - 0.5 / (apocentre * apocentre))
+}
+
+// Puts a star at a random point of a random orbit of about the size and eccentricity set, under the stars'
+// law round the main body (`mass` of the hole's, by the knobs of `tuning`). Energy and angular momentum follow
+// from the orbit's two turning points, where its potential is the energy, so the star is on that orbit
+// wherever along it it starts. No orbit turns back inside (3 + e) / (1 + e) Schwarzschild radii at nature's
+// knobs (3 for a circle, 2 for the longest ellipse): a star asked to pass closer gets the angular momentum
+// Newton would give that pass, which is too little here, and falls in. The orbit lies in the equator (its two
 // directions, then the one it faces) tipped by up to `inclination` radians about a node of its own, the
 // tilt drawn evenly in angle or, at `tiltSky` 1, by the share of the sky at each tilt (more orbits steep
 // than flat, as for stars come from every direction), the node within `nodeSpread` of the equator's
 // first direction; `retrograde` of the stars go round it the other way. Round a hole spinning at `spin`
-// about the unit axis (ax, ay, az) the orbit is Kerr's of the same turning points and the same tilt from
-// the spin's axis (orbitHeld in kerr_orbit.ts), in the body's own Schwarzschild radii, `mass` of the hole's,
-// and the star's speed is that orbit's where it starts, going the same ways along the radius and across it:
-// true then. False where it is Schwarzschild's, for a hole that does not spin or an orbit the spin leaves
-// unbound, made for the hole's mass
+// about the unit axis (ax, ay, az), at Gravity 1, Pull Falloff 2 and Relativity 1, the orbit is Kerr's of the
+// same turning points and the same tilt from the spin's axis (orbitHeld in kerr_orbit.ts), in the body's own
+// Schwarzschild radii, and the star's speed is that orbit's where it starts, going the same ways along the
+// radius and across it; elsewhere, or where the spin leaves no such orbit bound, it keeps the orbit of a body
+// that does not spin
 function spawnOrbiter (
   orbiters: Orbiters, i: number, size: number, eccentricity: number, inclination: number, equator: ArrayLike<number>, palette: PaletteSampler,
-  spin: number, ax: number, ay: number, az: number, mass: number
+  spin: number, ax: number, ay: number, az: number, mass: number, tuning: OrbitTuning
 ) {
   const random = orbiters.random
   const { sizeSpread, eccentricitySpread } = orbiters
@@ -221,15 +374,19 @@ function spawnOrbiter (
   let r = apocentre
   const circle = apocentre - pericentre < 1e-3 * apocentre
   if (!circle) r = pericentre + (apocentre - pericentre) * nextRandom(random)
-  const momentumSq = turningMomentum(pericentre, apocentre)
-  const energy = potential(apocentre, momentumSq)
+  // Newton's pull of the main body is strength r^-power (newtonAt's)
+  const power = tuning.falloff
+  const relativity = Math.max(tuning.relativity, 0)
+  const strength = mass > 0 ? 0.5 * tuning.gravity * Math.pow(SHADOW_RADII, power - 2) * Math.pow(mass, power - 1) : 0
+  const momentumSq = turningMomentum(pericentre, apocentre, strength, power, relativity)
+  const energy = potential(apocentre, momentumSq, strength, power, relativity)
 
   // The way round: every star the same way, unless a share is sent the other. Drawn only then, so the
   // orbits made without it keep their draws
   const against = orbiters.retrograde > 0 && nextRandom(random) < orbiters.retrograde
   const around = (against ? -1 : 1) * Math.sqrt(momentumSq) / r
   const outSign = nextRandom(random) < 0.5 ? -1 : 1
-  const outward = Math.sqrt(Math.max(2 * (energy - potential(r, momentumSq)), 0)) * outSign
+  const outward = Math.sqrt(Math.max(2 * (energy - potential(r, momentumSq, strength, power, relativity)), 0)) * outSign
   // The plane: the node is a direction in the equator, and the orbit's second direction is the equator's
   // one across the node, turned out of it toward the way the equator faces by the inclination
   const node = nextRandom(random) * orbiters.nodeSpread * DEGREE
@@ -266,75 +423,173 @@ function spawnOrbiter (
   orbiters.drawnZ[i] = NaN
   orbiters.age[i] = 0
   orbiters.color[i] = samplePaletteColor(palette, random)
-  if (!(spin > 0) || !(mass > 0)) return false
+  if (!(spin > 0) || !(mass > 0) || tuning.gravity !== 1 || power !== 2 || tuning.relativity !== 1) return
   // Kerr's orbit: its angular momentum leans from the spin's axis as the plane's own does (n x q, the other
   // way for a star sent against), and it crosses the radius going toward the axis where the plane's way
-  // round does (away from it where that leans off the axis)
+  // round does (away from it where that leans off the axis). Schwarzschild's of the same turning points, in
+  // the body's own units, is where Newton's method starts
   const sense = against ? -1 : 1
   const tilt = ((ny * qz - nz * qy) * ax + (nz * qx - nx * qz) * ay + (nx * qy - ny * qx) * az) * sense
   const near = pericentre / mass
   const far = apocentre / mass
-  if (!orbitHeld(near, far, tilt, spin, turningMomentum(near, far), spawnHeld)) return false
+  if (!orbitHeld(near, far, tilt, spin, turningMomentum(near, far, 0.5, 2, 1), spawnHeld)) return
   const polar = -((qx * cos - nx * sin) * ax + (qy * cos - ny * sin) * ay + (qz * cos - nz * sin) * az) * sense
   orbitMotion(orbiters.x[i] / mass, orbiters.y[i] / mass, orbiters.z[i] / mass, ax, ay, az, spin, spawnHeld, outSign, polar, spawnMotion)
   orbiters.vx[i] = spawnMotion[0]
   orbiters.vy[i] = spawnMotion[1]
   orbiters.vz[i] = spawnMotion[2]
-  return true
 }
 // What spawnOrbiter works a Kerr orbit out in
 const spawnHeld = new Float64Array(4)
 const spawnMotion = new Float64Array(3)
 
-// What stepOrbiters works a star's step round a spinning hole out in: its constants, its clocks, its turn
-// and the pull on it
-const starHeld = new Float64Array(4)
-const starPace = new Float64Array(2)
-const starTurn = new Float64Array(2)
-const starShares = new Float64Array(3)
-const starPull = new Float64Array(3)
+// ---- A star's flight among the bodies ----
 
-// The pull on a star at (x, y, z) round a hole spinning at `spin` about the unit axis (ax, ay, az), with the
-// constants starHeld holds, into starPull: Kerr's from the main hole (kerrPull), in the body's own
-// Schwarzschild radii, `mass` of the hole's, Spin Drag times the part that changes sign with the spin, the
-// distance held at LEAST_CAPTURE of the horizon as kerrPull holds it; and the second hole's Newton's pull, less
-// what it gives the main hole, which is per the star's own time and so counted in the time s by Sigma / r^2
-function pullStar (
-  x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, mass: number, drag: number, paired: boolean,
-  secondX: number, secondY: number, secondZ: number, secondGrip: number, secondSq: number, givenX: number, givenY: number, givenZ: number
-) {
-  const inMass = 1 / mass
-  kerrPull(x * inMass, y * inMass, z * inMass, ax, ay, az, spin, starHeld, starShares)
-  const placed = Math.sqrt(x * x + y * y + z * z)
-  const held = Math.max(placed, LEAST_CAPTURE * horizonRadius(spin) * mass)
-  const grip = -0.5 * mass / (held * held)
-  const outward = grip * (1 + starShares[0] + drag * starShares[1]) / placed
-  const up = grip * starShares[2]
-  starPull[0] = outward * x + up * ax
-  starPull[1] = outward * y + up * ay
-  starPull[2] = outward * z + up * az
-  if (!paired) return
-  const a = 0.5 * spin * mass
-  const cosTheta = (x * ax + y * ay + z * az) / placed
-  const sigma = 1 + a * a * cosTheta * cosTheta / (held * held)
-  const dx = x - secondX
-  const dy = y - secondY
-  const dz = z - secondZ
-  const gapSq = dx * dx + dy * dy + dz * dz
-  const gapHeld = gapSq > secondSq ? gapSq : secondSq
-  const toSecond = -secondGrip / (gapHeld * Math.sqrt(gapHeld))
-  starPull[0] += (toSecond * dx - givenX) * sigma
-  starPull[1] += (toSecond * dy - givenY) * sigma
-  starPull[2] += (toSecond * dz - givenZ) * sigma
+// The bodies the stars move among this frame, the main one first, laid by stepOrbiters before a star flies, in
+// the stars' unit: each one's law for bodyPull (its mass, its Schwarzschild radius, its spin and the unit axis
+// it spins about), the surface it takes a star at, where it stands at the frame's start and how far it moves over
+// the frame (the main one is the stars' origin), its velocity, and where it stands at the moment a pull is taken.
+// The flight's helpers are handed none of their numbers but in these arrays: a number handed to a function V8
+// does not fold into its caller is boxed, and a frame of 128 stars took some 80 KB of the heap
+const BODIES = 2
+const bodyLaw = [new Float64Array(6), new Float64Array(6)]
+const bodyTaken = new Float64Array(BODIES)
+const bodyFrom = new Float64Array(3 * BODIES)
+const bodyMove = new Float64Array(3 * BODIES)
+const bodySpeed = new Float64Array(3 * BODIES)
+const bodyAt = new Float64Array(3 * BODIES)
+// A star's constants round each spinning body while a substep is open (kerrHeld), and the rate of its turn about
+// that body's axis where the substep starts
+const bodyHeld = [new Float64Array(4), new Float64Array(4)]
+const turnStart = new Float64Array(BODIES)
+// The star as the flight's helpers read it, and from a body
+const tried = new Float64Array(6)
+const beside = new Float64Array(6)
+// The frame's numbers the flight's helpers read: Far Clock, and the shares of the frame at a substep's two ends
+const flight = new Float64Array(3)
+const FAR_CLOCK = 0
+const FROM = 1
+const TO = 2
+// What the bodies' laws are worked out in: a pull, Kerr's turn and clocks
+const pulled = new Float64Array(3)
+const turned = new Float64Array(2)
+const clocks = new Float64Array(2)
+
+// Where each body stands at the share of the frame flight[at] holds
+function placeBodies (bodies: number, at: number) {
+  const share = flight[at]
+  for (let o = 0; o < 3 * bodies; o++) bodyAt[o] = bodyFrom[o] + bodyMove[o] * share
 }
 
-// Forgets the stars and the traces they left
-// Slows a star just made to the speed its orbit has round a body lighter than the hole
-function slowOrbiter (orbiters: Orbiters, i: number, share: number) {
-  orbiters.vx[i] *= share
-  orbiters.vy[i] *= share
-  orbiters.vz[i] *= share
+// How far along the move from `fx`..`fz` to `tx`..`tz` it first comes within `reach` of the origin, as a share of
+// the move, or -1 when it does not (horizonMet in step_laws.ts): what reaches a surface anywhere along a move is
+// taken there. Small, so the loop takes it into its own code
+function sphereMet (fx: number, fy: number, fz: number, tx: number, ty: number, tz: number, reach: number) {
+  const mx = tx - fx
+  const my = ty - fy
+  const mz = tz - fz
+  const moveSq = mx * mx + my * my + mz * mz
+  const along = moveSq > 0 ? Math.min(Math.max(-(fx * mx + fy * my + fz * mz) / moveSq, 0), 1) : 0
+  const missX = fx + mx * along
+  const missY = fy + my * along
+  const missZ = fz + mz * along
+  const inside = reach * reach - (missX * missX + missY * missY + missZ * missZ)
+  return inside <= 0 ? -1 : moveSq > 0 ? Math.max(along - Math.sqrt(inside / moveSq), 0) : 0
 }
+
+// The star in `state` from body `k` and beside it, into `beside`
+function besideBody (state: Float64Array, k: number) {
+  const o = 3 * k
+  beside[0] = state[0] - bodyAt[o]
+  beside[1] = state[1] - bodyAt[o + 1]
+  beside[2] = state[2] - bodyAt[o + 2]
+  beside[3] = state[3] - bodySpeed[o]
+  beside[4] = state[4] - bodySpeed[o + 1]
+  beside[5] = state[5] - bodySpeed[o + 2]
+}
+
+// How fast s runs against the star's own clock at `state` (Sigma / r^2 round each spinning body, Relativity's
+// share of its a^2 cos^2 theta / r^2, the step's sPace), into clocks[1]
+function sPaceAt (state: Float64Array, bodies: number, relativity: number) {
+  let pace = 1
+  for (let k = 0; k < bodies; k++) {
+    const law = bodyLaw[k]
+    const spin = law[2]
+    if (!(spin > 0)) continue
+    const o = 3 * k
+    const fx = state[0] - bodyAt[o]
+    const fy = state[1] - bodyAt[o + 1]
+    const fz = state[2] - bodyAt[o + 2]
+    const away = Math.max(Math.sqrt(fx * fx + fy * fy + fz * fz), LEAST_CAPTURE * horizonRadius(spin) * law[1])
+    const lean = 0.5 * spin * law[1] * (fx * law[3] + fy * law[4] + fz * law[5]) / (away * away)
+    pace *= 1 + relativity * lean * lean
+  }
+  clocks[1] = pace
+}
+
+// How fast spinning body `k` turns the star in `tried` with the constants it holds about its axis, radians for
+// each unit of s: Frame Drag's share of space's own turn (falling by Drag Falloff's powers more) and
+// Relativity's of the rest (kerrTurn), into turned[0]
+function turnRate (k: number, tuning: OrbitTuning) {
+  const law = bodyLaw[k]
+  const o = 3 * k
+  const size = law[1]
+  const inSize = 1 / size
+  const fx = tried[0] - bodyAt[o]
+  const fy = tried[1] - bodyAt[o + 1]
+  const fz = tried[2] - bodyAt[o + 2]
+  kerrTurn(fx * inSize, fy * inSize, fz * inSize, law[3], law[4], law[5], law[2], bodyHeld[k], turned)
+  const dragFalloff = tuning.dragFalloff
+  const away = Math.sqrt(fx * fx + fy * fy + fz * fz)
+  const drag = dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(away, size), dragFalloff)
+  turned[0] = (drag * turned[0] + tuning.relativity * turned[1]) * inSize
+}
+
+// How much of s a star at `state` passes for each unit of the time a frame is counted in, at the bodies'
+// places: its own clock's pace against a far camera's at Far Clock's share, over s's against its own (sPaceAt),
+// into clocks[0]. Round a body that does not spin the pace is d tau / dt = (1 - r_s / r) / E (ownClock in
+// step_laws.ts), E the star's energy per mass from its speed beside the body along the radius and across it,
+// the distance no nearer than the body's surface, so nothing moves at a horizon or inside it; round a spinning
+// one Kerr's (kerrClock). Each body's clock counts the slowing its speed alone gives, which with two is taken
+// once, as the step takes it
+function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
+  const farClock = flight[FAR_CLOCK]
+  let pace = 1
+  if (farClock > 0) {
+    for (let k = 0; k < bodies; k++) {
+      besideBody(state, k)
+      const law = bodyLaw[k]
+      const spin = law[2]
+      const fx = beside[0]
+      const fy = beside[1]
+      const fz = beside[2]
+      let own = 0
+      if (spin > 0) {
+        const inSize = 1 / law[1]
+        kerrHeld(fx * inSize, fy * inSize, fz * inSize, beside[3], beside[4], beside[5], law[3], law[4], law[5], spin, paceHeld)
+        kerrClock(fx * inSize, fy * inSize, fz * inSize, law[3], law[4], law[5], spin, paceHeld, clocks)
+        own = Math.max(clocks[0], 0)
+      } else {
+        const placed = Math.sqrt(fx * fx + fy * fy + fz * fz)
+        const climb = 1 - law[1] / Math.max(placed, bodyTaken[k])
+        if (climb > 0 && placed > 0) {
+          const wx = beside[3]
+          const wy = beside[4]
+          const wz = beside[5]
+          const along = (fx * wx + fy * wy + fz * wz) / placed
+          const alongSq = along * along
+          const acrossSq = Math.max(wx * wx + wy * wy + wz * wz - alongSq, 0)
+          own = climb / Math.sqrt(climb * (1 + acrossSq) + alongSq)
+        }
+      }
+      pace *= 1 + farClock * (own - 1)
+    }
+    if (bodies === 2) pace /= 1 + farClock * (1 / Math.sqrt(1 + state[3] * state[3] + state[4] * state[4] + state[5] * state[5]) - 1)
+  }
+  sPaceAt(state, bodies, tuning.relativity)
+  clocks[0] = pace / clocks[1]
+}
+const paceHeld = new Float64Array(4)
 
 /**
  * Pushes the stars by the change of the flight since they last flew, to `flight` (scene units per 60 Hz
@@ -354,6 +609,7 @@ export function kickOrbiters (orbiters: Orbiters, flight: number, light: number)
   for (let i = 0; i < orbiters.count; i++) vz[i] = flightKick(vx[i], vy[i], vz[i], from, to, 1)
 }
 
+// Forgets the stars and the traces they left
 export function clearOrbiters (orbiters: Orbiters) {
   orbiters.count = 0
   orbiters.rowCount = 0
@@ -368,15 +624,13 @@ export function clearOrbiters (orbiters: Orbiters) {
  * direction (Orbit Speed: 1 is the real thing); (spinX, spinY, spinZ)
  * is the hole's spin (a/M, at most 0.998) along its axis as it stands in the scene; `equator` is the plane
  * new stars are born near (two directions in it, then the one it faces); `trail` is the seconds a trace stays
- * lit; `tuning` is how the orbits are made and held; `turn` is the camera's turn, row by row, through which a
- * swallowed star is seen round the hole. `capture` is the distance a star is taken at, in Schwarzschild
- * radii, the main hole's surface of no return (noReturn in units.ts; 0 takes none); `mass` is the mass of
- * what stands at the hole as a share of a hole's that size, 1 or a planet's own, while the unit of length
- * stays the hole's Schwarzschild radius; `farClock` is the share of a far camera's clock a
+ * lit; `tuning` is how the orbits are made and held and the field's knobs they move by; `turn` is the camera's
+ * turn, row by row, through which a swallowed star is seen round the hole. `capture` is the distance a star is
+ * taken at, in Schwarzschild radii, the main hole's surface of no return (noReturn in units.ts; 0 takes none);
+ * `mass` is the mass of what stands at the hole as a share of a hole's that size, 1 or a planet's own, while the
+ * unit of length stays the hole's Schwarzschild radius; `farClock` is the share of a far camera's clock a
  * star moves by (0 its own, 1 the far one); `redshift` is the power of the light a star keeps climbing out
- * of the well. The second hole is its mass in main hole masses (0: none), its place from the main hole, its
- * Schwarzschild radius and the gap inside which the pair turns no faster, in the stars' unit, and its own
- * surface of no return in its own Schwarzschild radii. Returns the number of stars.
+ * of the well. `second` is the second hole (StarSecond). Returns the number of stars.
  */
 export function stepOrbiters (
   orbiters: Orbiters,
@@ -401,18 +655,13 @@ export function stepOrbiters (
   turn: ArrayLike<number>,
   farClock: number,
   redshift: number,
-  secondMass: number,
-  secondX: number,
-  secondY: number,
-  secondZ: number,
-  secondRadius: number,
-  secondNearest: number,
-  secondCapture: number
+  second: StarSecond
 ): number {
   const count = Math.min(Math.max(Math.floor(requested), 0), MAX_ORBITERS)
   orbiters.torn = false
   if (count === 0 || shadowRadius <= 0) {
     clearOrbiters(orbiters)
+    orbiters.secondKnown = false
     return 0
   }
 
@@ -431,17 +680,15 @@ export function stepOrbiters (
   orbiters.retrograde = tuning.retrograde
   const inclination = tuning.inclination * DEGREE
   // The hole's spin, its chi and its axis: round a spinning hole the stars move by Kerr's law, in units of the
-  // body's own Schwarzschild radius, `mass` of the hole's (none for a body with no mass)
+  // body's own Schwarzschild radius, `mass` of the hole's (none for a body with no mass). With gravity off or
+  // pushing nothing spins: the turn of space is the pull's, as Frame Drag's gate has it
   const spin = Math.hypot(spinX, spinY, spinZ)
-  const spun = spin > 0 && mass > 0
+  const spun = spin > 0 && mass > 0 && tuning.gravity > 0
   const ax = spun ? spinX / spin : 0
   const ay = spun ? spinY / spin : 0
   const az = spun ? spinZ / spin : 0
-  // An orbit is made for a hole's mass: round a lighter body the same orbit is flown slower by the root of
-  // its share, as Kepler's speeds go (Kerr's orbit is made in the body's own units)
-  const slower = Math.sqrt(mass)
   for (let i = remade ? 0 : orbiters.count; i < count; i++) {
-    if (!spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette, spun ? spin : 0, ax, ay, az, mass) && slower !== 1) slowOrbiter(orbiters, i, slower)
+    spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette, spun ? spin : 0, ax, ay, az, mass, tuning)
   }
   orbiters.count = count
 
@@ -460,172 +707,328 @@ export function stepOrbiters (
   const elapsed = dt * speed * lightSpeed / radius
   const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
   const step = elapsed / steps
-  // Spin Drag multiplies the turn of space round the spin and the push it gives what moves through it
-  const drag = tuning.drag
-  const inMass = spun ? 1 / mass : 0
-  const { escape, fadeIn, flare, flareSpread } = tuning
+  const { escape, fadeIn, flare, flareSpread, tidal } = tuning
   const flareSide = flare * tuning.flareSides
-  // The second hole: none once the main one has all its mass, or while the two stand in one place
-  const apartSq = secondX * secondX + secondY * secondY + secondZ * secondZ
-  const paired = secondMass > 0 && apartSq > 0
+
+  // The bodies: the main one at the stars' origin, and the second hole where it stands, none once the main one
+  // has all its mass or while the two stand in one place
+  const apartSq = second.x * second.x + second.y * second.y + second.z * second.z
+  const paired = second.mass > 0 && apartSq > 0
+  const bodies = paired ? 2 : 1
+  flight[FAR_CLOCK] = farClock
+  const main = bodyLaw[0]
+  main[0] = mass
+  main[1] = mass
+  main[2] = spun ? spin : 0
+  main[3] = ax
+  main[4] = ay
+  main[5] = az
+  bodyTaken[0] = taken
+  for (let c = 0; c < 3; c++) {
+    bodyFrom[c] = 0
+    bodyMove[c] = 0
+    bodySpeed[c] = 0
+  }
+  // The second hole moves through the frame from where it stood at the last one, at the speed that takes it
+  // there in the stars' time, which its own laws read the star's speed beside: unless it was not there, or
+  // would have had to outrun light (a cut, or the pair kept by a clock of its own), and then it stands where
+  // it stands now through the frame
+  const secondSpin = Math.hypot(second.spinX, second.spinY, second.spinZ)
+  const secondSpun = paired && secondSpin > 0 && tuning.gravity > 0
+  // Whether it moves through the frame: the bodies are placed anew for each substep only then
+  let secondMoves = false
+  if (paired) {
+    const law = bodyLaw[1]
+    law[0] = second.mass
+    law[1] = second.radius
+    law[2] = secondSpun ? secondSpin : 0
+    law[3] = secondSpun ? second.spinX / secondSpin : 0
+    law[4] = secondSpun ? second.spinY / secondSpin : 0
+    law[5] = secondSpun ? second.spinZ / secondSpin : 0
+    bodyTaken[1] = second.capture * second.radius
+    const was = orbiters.secondWas
+    const moveX = second.x - was[0]
+    const moveY = second.y - was[1]
+    const moveZ = second.z - was[2]
+    const moved = Math.sqrt(moveX * moveX + moveY * moveY + moveZ * moveZ)
+    const moving = orbiters.secondKnown && moved < Math.abs(elapsed)
+    secondMoves = moving
+    bodyFrom[3] = moving ? was[0] : second.x
+    bodyFrom[4] = moving ? was[1] : second.y
+    bodyFrom[5] = moving ? was[2] : second.z
+    bodyMove[3] = moving ? moveX : 0
+    bodyMove[4] = moving ? moveY : 0
+    bodyMove[5] = moving ? moveZ : 0
+    bodySpeed[3] = moving ? moveX / elapsed : 0
+    bodySpeed[4] = moving ? moveY / elapsed : 0
+    bodySpeed[5] = moving ? moveZ / elapsed : 0
+    was[0] = second.x
+    was[1] = second.y
+    was[2] = second.z
+  }
+  orbiters.secondKnown = paired
+  for (let o = 0; o < 3 * bodies; o++) bodyAt[o] = bodyFrom[o]
   // What it gives the main hole is how the main hole moves in the scene: on a circle at Kepler's rate,
-  // which the pair holds inside `secondNearest`, where two holes about to be one are no two points
-  const apart = Math.max(Math.sqrt(apartSq), secondNearest)
-  const secondPull = paired ? 0.5 * secondMass / (apart * apart * apart) : 0
-  // The second hole as the stars feel it this frame, in their unit: G times its mass, the pull it gives the
-  // main hole itself (which the stars' frame rides, so it is taken from theirs), and its Schwarzschild radius
-  // squared
-  const secondGrip = paired ? 0.5 * secondMass : 0
-  const givenX = secondPull * secondX
-  const givenY = secondPull * secondY
-  const givenZ = secondPull * secondZ
-  const secondSq = secondRadius * secondRadius
-  // It takes a star at its own surface of no return, which a planet in the main hole's stead does not move
-  const secondTaken = paired ? secondCapture * secondRadius : 0
+  // which the pair holds inside `nearest`, where two holes about to be one are no two points
+  const apart = Math.max(Math.sqrt(apartSq), second.nearest)
+  const secondPull = paired ? 0.5 * second.mass / (apart * apart * apart) : 0
+  const givenX = secondPull * second.x
+  const givenY = secondPull * second.y
+  const givenZ = secondPull * second.z
+  const secondTaken = paired ? bodyTaken[1] : 0
+  const secondRadius = second.radius
+  // The pace is the same everywhere with no far camera's clock and nothing spinning: each substep is its own
+  // time
+  const spinning = spun || secondSpun
+  const paced = farClock > 0 || spinning
   const light = 2 * redshift
 
   for (let i = 0; i < count; i++) {
-    // The star being stepped, its place and its velocity, in names of this one loop: a step reads and writes
-    // them a few hundred times a star, and held in the cells of an array, with a call for each pull, the same
-    // arithmetic took a third longer and more (56 against 42 microseconds a frame for 128 stars, 222 against 121
-    // with a second hole, a spin and the far camera's clock)
-    let px = x[i]
-    let py = y[i]
-    let pz = z[i]
-    let ux = vx[i]
-    let uy = vy[i]
-    let uz = vz[i]
-    // Leapfrog: half a kick, a drift, half a kick. It keeps an orbit's energy over thousands of turns
-    // and runs backwards as well as forwards, which is how a negative speed reverses the orbits
+    // The star where a substep starts (s), and as a round of the substep leaves it (p, u), in names of this one
+    // loop: a substep reads and writes them a few hundred times a star, and held in the cells of an array, with
+    // a call for each step of it, the same arithmetic took five times longer (254 against 48 microseconds a
+    // frame for 128 stars)
+    let sx = x[i]
+    let sy = y[i]
+    let sz = z[i]
+    let svx = vx[i]
+    let svy = vy[i]
+    let svz = vz[i]
+    let px = sx
+    let py = sy
+    let pz = sz
+    let ux = svx
+    let uy = svy
+    let uz = svz
+    // What a substep met (0 nothing, 1 the main body's surface, 2 the second hole's, 3 the main hole's tides),
+    // and where
+    let meeting = 0
+    let metX = 0
+    let metY = 0
+    let metZ = 0
+    let escaped = false
+    // Leapfrog: half a kick, a drift, half a kick. It keeps an orbit's energy over thousands of turns and runs
+    // backwards as well as forwards, which is how a negative speed reverses the orbits. Its substep is the
+    // frame's share of the far camera's time at Far Clock's pace and of s's against the star's own, taken at
+    // both ends of the substep, as the mean of the two: so a substep back from where one forward ended is the
+    // same length, and the leapfrog stays its own mirror by the far camera's clock too (round a spin the
+    // constants held from the start of a substep part the two ways by the leapfrog's own order)
+    let start = 1
+    let startBefore = 1
+    if (paced) {
+      flight[FROM] = 0
+      if (secondMoves) placeBodies(bodies, FROM)
+      tried[0] = sx
+      tried[1] = sy
+      tried[2] = sz
+      tried[3] = svx
+      tried[4] = svy
+      tried[5] = svz
+      paceAt(tried, bodies, tuning)
+      start = clocks[0]
+      startBefore = start
+    }
     for (let s = 0; s < steps; s++) {
-      if (spun) {
-        // Round a spinning hole, Kerr's law (kerr_orbit.ts) in the time s of its header, ds = (r^2 / Sigma)
-        // dtau, in the body's own Schwarzschild radii, as the field's step moves matter (step_space.ts): the
-        // star's constants where the substep starts, held through it, so the pull is a potential's and the
-        // leapfrog keeps Carter's torus; half a kick, the straight drift, the turn of the place and the speed
-        // together about the spin's axis by the whole substep's turn, half of it from where the substep starts
-        // and half from where the drift ends, then half a kick. The turn and the drift commute, so the turn
-        // stands in the middle. Far Clock's pace is taken where the substep starts
-        const bx = px * inMass
-        const by = py * inMass
-        const bz = pz * inMass
-        kerrHeld(bx, by, bz, ux, uy, uz, ax, ay, az, spin, starHeld)
-        kerrClock(bx, by, bz, ax, ay, az, spin, starHeld, starPace)
-        const pace = farClock > 0 ? step * (1 + farClock * (Math.max(starPace[0], 0) - 1)) : step
-        const span = pace / starPace[1]
-        const half = 0.5 * span
-        kerrTurn(bx, by, bz, ax, ay, az, spin, starHeld, starTurn)
-        let angle = (drag * starTurn[0] + starTurn[1]) * half * inMass
-        pullStar(px, py, pz, ax, ay, az, spin, mass, drag, paired, secondX, secondY, secondZ, secondGrip, secondSq, givenX, givenY, givenZ)
-        ux += starPull[0] * half
-        uy += starPull[1] * half
-        uz += starPull[2] * half
-        px += ux * span
-        py += uy * span
-        pz += uz * span
-        kerrTurn(px * inMass, py * inMass, pz * inMass, ax, ay, az, spin, starHeld, starTurn)
-        angle += (drag * starTurn[0] + starTurn[1]) * half * inMass
-        const c = Math.cos(angle)
-        const sn = Math.sin(angle)
-        let along = (ax * px + ay * py + az * pz) * (1 - c)
-        const tx = px * c + (ay * pz - az * py) * sn + ax * along
-        const ty = py * c + (az * px - ax * pz) * sn + ay * along
-        const tz = pz * c + (ax * py - ay * px) * sn + az * along
-        px = tx
-        py = ty
-        pz = tz
-        along = (ax * ux + ay * uy + az * uz) * (1 - c)
-        const wx = ux * c + (ay * uz - az * uy) * sn + ax * along
-        const wy = uy * c + (az * ux - ax * uz) * sn + ay * along
-        const wz = uz * c + (ax * uy - ay * ux) * sn + az * along
-        ux = wx
-        uy = wy
-        uz = wz
-        pullStar(px, py, pz, ax, ay, az, spin, mass, drag, paired, secondX, secondY, secondZ, secondGrip, secondSq, givenX, givenY, givenZ)
-        ux += starPull[0] * half
-        uy += starPull[1] * half
-        uz += starPull[2] * half
-        continue
+      flight[FROM] = s / steps
+      flight[TO] = (s + 1) / steps
+      // The first length tried: the pace going on as it moved over the substep before
+      let span = paced ? step * (start + 0.5 * (start - startBefore)) : step
+      let end = start
+      // A spinning body takes the star's constants where the substep starts, held through it, so its pull is a
+      // potential's and the leapfrog keeps Carter's torus, and turns it from there at a rate the substep's half
+      // turn is taken by: the same for every round of the substep
+      if (spinning) {
+        if (secondMoves) placeBodies(bodies, FROM)
+        tried[0] = sx
+        tried[1] = sy
+        tried[2] = sz
+        for (let k = 0; k < bodies; k++) {
+          const law = bodyLaw[k]
+          if (!(law[2] > 0)) continue
+          const o = 3 * k
+          const inSize = 1 / law[1]
+          kerrHeld(
+            (sx - bodyAt[o]) * inSize, (sy - bodyAt[o + 1]) * inSize, (sz - bodyAt[o + 2]) * inSize, svx - bodySpeed[o], svy - bodySpeed[o + 1],
+            svz - bodySpeed[o + 2], law[3], law[4], law[5], law[2], bodyHeld[k]
+          )
+          turnRate(k, tuning)
+          turnStart[k] = turned[0]
+        }
       }
-      let pace = step
-      if (farClock > 0) {
-        // The far camera's clock: d tau / dt = (1 - 1 / r) / E, E the star's energy per mass, from its speed
-        // along the radius and across it where the step begins; nothing moves at the horizon or inside it
-        const distanceSq = px * px + py * py + pz * pz
-        const distance = Math.sqrt(distanceSq)
-        let slowed = 0
-        if (distance > mass) {
-          const climb = 1 - mass / distance
-          const along = (px * ux + py * uy + pz * uz) / distance
-          const alongSq = along * along
-          const acrossSq = ux * ux + uy * uy + uz * uz - alongSq
-          slowed = climb / Math.sqrt(climb * (1 + acrossSq) + alongSq)
+      for (let round = 0; round < PACE_ROUNDS; round++) {
+        px = sx
+        py = sy
+        pz = sz
+        ux = svx
+        uy = svy
+        uz = svz
+        if (secondMoves) placeBodies(bodies, FROM)
+        for (let side = 0; side < 2; side++) {
+          // Half a kick at the star's place: each body that does not spin pulls for half of it, then what the place
+          // alone gives is taken whole (each spinning body's pull with the constants held, the pull the second hole
+          // gives the main hole taken away), then each body that does not spin again in the opposite order, so the
+          // kick is its own mirror. A body that does not spin pulls along its radius and leaves the star's angular
+          // momentum about it as it was, so its share is exact. What is per the star's own time (a body that does
+          // not spin, the main hole's own motion) is counted in s by Sigma / r^2
+          const half = 0.5 * span
+          let pace = 1
+          if (spinning) {
+            tried[0] = px
+            tried[1] = py
+            tried[2] = pz
+            sPaceAt(tried, bodies, tuning.relativity)
+            pace = clocks[1]
+          }
+          for (let pass = 0; pass <= 2 * bodies; pass++) {
+            if (pass === bodies) {
+              let mx = -givenX * pace
+              let my = -givenY * pace
+              let mz = -givenZ * pace
+              if (spinning) {
+                for (let k = 0; k < bodies; k++) {
+                  const law = bodyLaw[k]
+                  if (!(law[2] > 0)) continue
+                  const o = 3 * k
+                  bodyPull(px - bodyAt[o], py - bodyAt[o + 1], pz - bodyAt[o + 2], 0, 0, 0, law, bodyHeld[k], tuning, pulled)
+                  mx += pulled[0]
+                  my += pulled[1]
+                  mz += pulled[2]
+                }
+              }
+              ux += mx * half
+              uy += my * half
+              uz += mz * half
+              continue
+            }
+            const k = pass < bodies ? pass : 2 * bodies - pass
+            const law = bodyLaw[k]
+            if (law[2] > 0) continue
+            const o = 3 * k
+            bodyPull(px - bodyAt[o], py - bodyAt[o + 1], pz - bodyAt[o + 2], ux - bodySpeed[o], uy - bodySpeed[o + 1], uz - bodySpeed[o + 2], law, bodyHeld[k], tuning, pulled)
+            const share = 0.5 * half * pace
+            ux += pulled[0] * share
+            uy += pulled[1] * share
+            uz += pulled[2] * share
+          }
+          if (side === 1) break
+          // The straight move, tested against each body's surface, in the body's own frame as it moves through the
+          // frame, and against the main hole's tides outside its own: what it met first, where
+          const fx = px
+          const fy = py
+          const fz = pz
+          px += ux * span
+          py += uy * span
+          pz += uz * span
+          meeting = 0
+          let first = 2
+          if (taken > 0) {
+            const share = sphereMet(fx, fy, fz, px, py, pz, taken)
+            if (share >= 0) {
+              first = share
+              meeting = 1
+            }
+          }
+          if (secondTaken > 0) {
+            const from = flight[FROM]
+            const to = flight[TO]
+            const share = sphereMet(
+              fx - bodyFrom[3] - bodyMove[3] * from, fy - bodyFrom[4] - bodyMove[4] * from, fz - bodyFrom[5] - bodyMove[5] * from,
+              px - bodyFrom[3] - bodyMove[3] * to, py - bodyFrom[4] - bodyMove[4] * to, pz - bodyFrom[5] - bodyMove[5] * to, secondTaken
+            )
+            if (share >= 0 && share < first) {
+              first = share
+              meeting = 2
+            }
+          }
+          if (tidal > taken) {
+            const share = sphereMet(fx, fy, fz, px, py, pz, tidal)
+            if (share >= 0 && share < first) {
+              first = share
+              meeting = 3
+            }
+          }
+          if (meeting > 0) {
+            metX = fx + (px - fx) * first
+            metY = fy + (py - fy) * first
+            metZ = fz + (pz - fz) * first
+          }
+          if (secondMoves) placeBodies(bodies, TO)
+          if (!spinning) continue
+          // The turn of the place and the velocity together about each spinning body's axis by the whole substep's
+          // turn, half of it from where the substep started and half from where the move ends with the constants
+          // it opened with: the turn and the move commute
+          for (let k = 0; k < bodies; k++) {
+            const law = bodyLaw[k]
+            if (!(law[2] > 0)) continue
+            const o = 3 * k
+            tried[0] = px
+            tried[1] = py
+            tried[2] = pz
+            turnRate(k, tuning)
+            const angle = (turnStart[k] + turned[0]) * 0.5 * span
+            const ax = law[3]
+            const ay = law[4]
+            const az = law[5]
+            const c = Math.cos(angle)
+            const sn = Math.sin(angle)
+            const ox = bodyAt[o]
+            const oy = bodyAt[o + 1]
+            const oz = bodyAt[o + 2]
+            const bx = px - ox
+            const by = py - oy
+            const bz = pz - oz
+            let along = (ax * bx + ay * by + az * bz) * (1 - c)
+            px = ox + bx * c + (ay * bz - az * by) * sn + ax * along
+            py = oy + by * c + (az * bx - ax * bz) * sn + ay * along
+            pz = oz + bz * c + (ax * by - ay * bx) * sn + az * along
+            const wx = ux - bodySpeed[o]
+            const wy = uy - bodySpeed[o + 1]
+            const wz = uz - bodySpeed[o + 2]
+            along = (ax * wx + ay * wy + az * wz) * (1 - c)
+            ux = bodySpeed[o] + wx * c + (ay * wz - az * wy) * sn + ax * along
+            uy = bodySpeed[o + 1] + wy * c + (az * wx - ax * wz) * sn + ay * along
+            uz = bodySpeed[o + 2] + wz * c + (ax * wy - ay * wx) * sn + az * along
+          }
         }
-        pace = step * (1 + farClock * (slowed - 1))
+        if (!paced) break
+        // The pace where the substep ended, and the length the two ends ask
+        tried[0] = px
+        tried[1] = py
+        tried[2] = pz
+        tried[3] = ux
+        tried[4] = uy
+        tried[5] = uz
+        paceAt(tried, bodies, tuning)
+        end = clocks[0]
+        const next = 0.5 * step * (start + end)
+        const agreed = Math.abs(next - span) <= PACE_AGREED * Math.abs(next)
+        span = next
+        if (agreed) break
       }
-      const half = pace * 0.5
-      const quarter = half * 0.5
-      for (let side = 0; side < 2; side++) {
-        // Half a kick of the leapfrog, `half` long, at the star's place: half the pulls, then the other half
-        // in the opposite order. The star stands still through it, so its distances are worked out once.
-        // The main hole's pull is the geodesic's, -(GM / r^3) (1 + 3 L^2 / r^2) times the place. It is along
-        // the radius, so it leaves L as it found it and runs backwards exactly. Inside the Schwarzschild
-        // radius, where a star is only with no horizon (Event Horizon 0), the distance is held at that
-        // radius: the law's 1 / r^5 would divide by zero at the centre
-        const distanceSq = px * px + py * py + pz * pz
-        const heldSq = distanceSq > 1 ? distanceSq : 1
-        const held = Math.sqrt(heldSq)
-        const grip = -0.5 * mass / (heldSq * held)
-        let cx = py * uz - pz * uy
-        let cy = pz * ux - px * uz
-        let cz = px * uy - py * ux
-        let pull = grip * (1 + 3 * (cx * cx + cy * cy + cz * cz) / heldSq) * quarter
-        ux += pull * px
-        uy += pull * py
-        uz += pull * pz
-        // The second hole's pull, Newton's: toward where it stands, less what it gives the main hole. Its
-        // distance is held at its own Schwarzschild radius, for the same division
-        let dx = 0
-        let dy = 0
-        let dz = 0
-        let toSecond = 0
-        if (paired) {
-          dx = px - secondX
-          dy = py - secondY
-          dz = pz - secondZ
-          const gapSq = dx * dx + dy * dy + dz * dz
-          const gapHeld = gapSq > secondSq ? gapSq : secondSq
-          toSecond = -secondGrip / (gapHeld * Math.sqrt(gapHeld)) * quarter
-          ux += toSecond * dx - givenX * quarter
-          uy += toSecond * dy - givenY * quarter
-          uz += toSecond * dz - givenZ * quarter
-        }
-        if (paired) {
-          ux += toSecond * dx - givenX * quarter
-          uy += toSecond * dy - givenY * quarter
-          uz += toSecond * dz - givenZ * quarter
-        }
-        cx = py * uz - pz * uy
-        cy = pz * ux - px * uz
-        cz = px * uy - py * ux
-        pull = grip * (1 + 3 * (cx * cx + cy * cy + cz * cz) / heldSq) * quarter
-        ux += pull * px
-        uy += pull * py
-        uz += pull * pz
-        // The drift between the two
-        if (side === 0) {
-          px += ux * pace
-          py += uy * pace
-          pz += uz * pace
-        }
+      startBefore = start
+      start = end
+      sx = px
+      sy = py
+      sz = pz
+      svx = ux
+      svy = uy
+      svz = uz
+      if (meeting > 0) break
+      const r = Math.sqrt(px * px + py * py + pz * pz)
+      if (r > escape || r !== r) {
+        escaped = true
+        break
       }
     }
-    const r = Math.sqrt(px * px + py * py + pz * pz)
-    const fromSecond = paired ? Math.sqrt((px - secondX) * (px - secondX) + (py - secondY) * (py - secondY) + (pz - secondZ) * (pz - secondZ)) : 0
+    // A star that met a surface or the tides stands where it met it
+    if (meeting > 0) {
+      px = metX
+      py = metY
+      pz = metZ
+    }
     // Inside Tidal Radius the hole's tides tear the star apart: it is gone, one star a frame becomes the
     // field's debris (scene.ts), and a new star takes its place
-    const torn = r < tuning.tidal && r >= taken
-    if (torn && !orbiters.torn) {
+    if (meeting === 3 && !orbiters.torn) {
       const way = speed < 0 ? -1 : 1
       const at = orbiters.tornAt
       at[0] = px
@@ -637,24 +1040,20 @@ export function stepOrbiters (
       orbiters.torn = true
     }
 
-    let climb = r
-    let secondClimb = fromSecond
-    if (torn || r < taken || fromSecond < secondTaken || r > escape || r !== r) {
+    if (meeting > 0 || escaped) {
       // What crosses the main hole's radius of no return lights the photon ring where the camera sees it go
       // in, round the hole as the ring is drawn
-      if (ringEnergy && r < taken) {
+      if (ringEnergy && meeting === 1) {
         const seenX = turn[0] * px + turn[1] * py + turn[2] * pz
         const seenY = turn[3] * px + turn[4] * py + turn[5] * pz
         depositRingEnergy(ringEnergy, seenX, seenY, flare)
         depositRingEnergy(ringEnergy, seenX - seenY * flareSpread, seenY + seenX * flareSpread, flareSide)
         depositRingEnergy(ringEnergy, seenX + seenY * flareSpread, seenY - seenX * flareSpread, flareSide)
       }
-      if (!spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette, spun ? spin : 0, ax, ay, az, mass) && slower !== 1) slowOrbiter(orbiters, i, slower)
+      spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette, spun ? spin : 0, ax, ay, az, mass, tuning)
       px = x[i]
       py = y[i]
       pz = z[i]
-      climb = Math.sqrt(px * px + py * py + pz * pz)
-      if (paired) secondClimb = Math.sqrt((px - secondX) * (px - secondX) + (py - secondY) * (py - secondY) + (pz - secondZ) * (pz - secondZ))
     } else {
       x[i] = px
       y[i] = py
@@ -664,6 +1063,11 @@ export function stepOrbiters (
       vz[i] = uz
       age[i] += dt
     }
+    const climb = Math.sqrt(px * px + py * py + pz * pz)
+    const secondX = px - second.x
+    const secondY = py - second.y
+    const secondZ = pz - second.z
+    const secondClimb = paired ? Math.sqrt(secondX * secondX + secondY * secondY + secondZ * secondZ) : 0
 
     // A new stretch begins where the star was drawn last; a star that has just appeared begins at itself
     const drawn = drawnX[i] === drawnX[i]
@@ -683,15 +1087,18 @@ export function stepOrbiters (
     row[o + 4] = px
     row[o + 5] = py
     row[o + 6] = pz
-    // Its light climbs out of the well: (1 - rs / r)^2 of it by Redshift 1, none from inside the
+    // Its light climbs out of each hole's well: (1 - rs / r)^2 of it by Redshift 1, none from inside the
     // Schwarzschild radius, and round a spinning hole the square of the rate of a clock that does not turn
-    // against space there (kerrLapse), which its angle from the axis changes too; the second hole's well takes
-    // its share the same way
+    // against space there (kerrLapse), which its angle from the axis changes too
     let left = 1
     if (light > 0) {
-      if (spun) left = Math.pow(kerrLapse(climb * inMass, (px * ax + py * ay + pz * az) / climb, spin), light)
+      if (spun) left = Math.pow(kerrLapse(climb / mass, (px * ax + py * ay + pz * az) / climb, spin), light)
       else left = climb > mass ? Math.pow(1 - mass / climb, light) : 0
-      if (paired) left *= secondClimb > secondRadius ? Math.pow(1 - secondRadius / secondClimb, light) : 0
+      if (secondSpun) {
+        left *= Math.pow(kerrLapse(secondClimb / secondRadius, (secondX * bodyLaw[1][3] + secondY * bodyLaw[1][4] + secondZ * bodyLaw[1][5]) / secondClimb, secondSpin), light)
+      } else if (paired) {
+        left *= secondClimb > secondRadius ? Math.pow(1 - secondRadius / secondClimb, light) : 0
+      }
     }
     row[o + 7] = opacity * left * (age[i] < fadeIn ? age[i] / fadeIn : 1)
     rowColors[o + 8] = color[i]

@@ -83,18 +83,15 @@ export default function ends ({ law }, m) {
     return drag * (SHADOW_RADII / Math.max(nearest, 1)) ** falloff * m.kerr_orbit.spaceTurn(nearest, 0, spin) * light / schwarzschild
   }
 
-  law('Frame Drag\'s and Drag Falloff\'s tops turn space round the default hole under half a turn a 60 Hz frame at the nearest a horizon takes, at the fastest spin, and a step past either over it', t => {
+  // The orbiting stars are taken where the field is (noReturn), stepped by the field's clock times Orbit Speed and
+  // turned by the same Frame Drag and Drag Falloff (bodyPull in orbiters.ts): at the default Orbit Speed theirs is
+  // this turn
+  law('Frame Drag\'s and Drag Falloff\'s tops turn space round the default hole under half a turn a 60 Hz frame at the nearest a horizon takes, at the fastest spin, the field\'s and the stars\' at the default Orbit Speed, and a step past either over it', t => {
+    t.is('the stars\' clock against the field\'s at the default Orbit Speed', defaults.orbitSpeed, 1)
     t.below('Frame Drag at its top, Drag Falloff 0: radians a frame', turnAtHorizon(specs.frameDrag.max, 0), Math.PI)
     t.above('Frame Drag a step past its top: radians a frame', turnAtHorizon(stepPast(specs.frameDrag), 0), Math.PI)
     t.below('Drag Falloff at its top, Frame Drag 1: radians a frame', turnAtHorizon(defaults.frameDrag, specs.frameDragFalloff.max), Math.PI)
     t.above('Drag Falloff a step past its top: radians a frame', turnAtHorizon(defaults.frameDrag, stepPast(specs.frameDragFalloff)), Math.PI)
-  })
-
-  // The orbiting stars are taken where the field is (noReturn) and stepped by the field's clock times Orbit
-  // Speed (stepOrbiters in orbiters.ts), and Spin Drag multiplies the same turn of space there (kerrTurn)
-  law('Spin Drag\'s top turns space round the default hole under half a turn a 60 Hz frame of the stars\' clock at the nearest a horizon takes them, at the fastest spin, and a step past it over it', t => {
-    t.below('Spin Drag at its top, the default Orbit Speed: radians a frame', defaults.orbitSpeed * turnAtHorizon(specs.orbitDrag.max, 0), Math.PI)
-    t.above('Spin Drag a step past its top: radians a frame', defaults.orbitSpeed * turnAtHorizon(stepPast(specs.orbitDrag), 0), Math.PI)
   })
 
   law('Burst Speed\'s top takes the default flight to Base Speed\'s top at the burst\'s peak', t => {

@@ -2,6 +2,23 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A mirror row's run that read a step number by its name (2026-12-10)
+- Wanted / got: E6's row `bodyPull`, the step's pull with Drag Falloff's push written `(1.0 + s_dragFalloff /
+  3.0)` in its `run`; the reader refused it, "the text names s_dragFalloff, which nothing it holds declares",
+  though `dragAt`, which the same run calls, reads that number.
+- Cause: a step number is a #define of the cut text, which glsl_run.mjs puts in only where the text stands; a
+  row's run is read apart from it.
+- Missing: glsl_run.mjs reading a row's run through the defines its cut holds.
+- Where: `scripts/mirrors/glsl_run.mjs`, the header of `scripts/mirrors/rows.mjs` (the habit).
+
+### A new law shown failing on the code before the change (2026-12-10)
+- Wanted / got: E6's law of a star aimed at the hole at Size 1%, read on master's stars too; `laws.mjs` bundles
+  this checkout alone, so master's `orbiters.ts` was copied beside it under another name, bundled by hand with
+  the esbuild Vite carries and run on the law's numbers (88 of 186 stars went through the hole).
+- Missing: `node scripts/laws.mjs --at <commit> <words>`, a law of this checkout run on another commit's
+  modules, where their exports still meet it.
+- Where: `scripts/laws.mjs`.
+
 ### A Kerr reference stepped in Boyer-Lindquist coordinates cannot cross the axis (2026-12-10)
 - Wanted / got: F15's reference, Hamilton's equations of Kerr's metric in Boyer-Lindquist coordinates; at a
   pixel straight above the hole (lambda 0) it parted from the card by 0.4 r_s and from itself at each step size.

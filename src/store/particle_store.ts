@@ -534,7 +534,6 @@ export interface ParticleState extends FlowState {
   // How the orbits are made and held: how hard the hole's spin swings them, as a multiple of what the spin
   // gives; how much they differ from the size and the eccentricity set; the closest a new orbit comes and
   // the distance at which a star has escaped, both in Schwarzschild radii; seconds a new star takes to light up
-  orbitDrag: number
   orbitSizeSpread: number
   orbitEccentricitySpread: number
   // The widest an orbit's plane is tipped out of the hole's equator, in degrees
@@ -1298,7 +1297,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   orbitTrail: 8,
   orbitStarSize: 5,
   orbitBrightness: 1,
-  orbitDrag: 1,
   orbitSizeSpread: 0.8,
   orbitEccentricitySpread: 0.4,
   orbitInclination: 20,

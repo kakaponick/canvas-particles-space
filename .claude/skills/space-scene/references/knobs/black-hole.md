@@ -62,8 +62,8 @@ Keys: `blackHoleSpin`, `spinTilt`, `spinAxis`; the drag `frameDrag`, `frameDragF
   3 and `spinTilt` 2, lens off: `frameDrag` 3 winds a wide spiral, 6 a tight one, 20 closes it into circles.
   Under a flight (`gravityInertia` 0, `orbitalStrength` 40, `gravityReach` 5) 1 barely shows, `frameDrag` 4
   curls the strokes round the shadow and 12 turns the field within three radii into arcs.
-- The orbiting stars move by Kerr's law about the spin's axis at any `spinTilt`; a tipped orbit's plane turns
-  on its own multiple, `orbitDrag` (orbiting-stars.md).
+- The orbiting stars move by Kerr's law about the spin's axis at any `spinTilt`; `frameDrag` turns a tipped orbit's
+  plane with the field's swirl (orbiting-stars.md).
 - The ring's bright side: `ringSpinFollow` 1 takes it from the spin, so the tilt, the axis, every move of the
   3D camera and a merger's spin keep it right with no track. At `ringSpinFollow` 0, the default, a film drives
   `ringSide` and `ringDoppler` along the tilt (craft/start.md, kerr_around): the approaching side at 180° plus

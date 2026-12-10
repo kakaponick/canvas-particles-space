@@ -19,29 +19,11 @@ Sources: step 2.9, 2.10.
 - **Done when.** `lab.mjs step` at the new defaults: the ring spreads both ways and its angular momentum holds
   within 0.1% over 3 000 steps.
 
-### E6. The stars under the field's law
-
-Sources: bodies 2.4, 2.5, 2.7; step 2.11.
-
-- **Now.** Against `docs/scene/step.md`'s "One law of gravity for the field and the stars": the stars' GM is
-  a fixed 1/2, deaf to Gravity, Pull Falloff and Relativity, with Spin Drag where the field has Frame Drag.
-  The second hole pulls a star by Newton alone, with no term of relativity, no spin and no share in Far
-  Clock, though it dims the star's light. Capture, tides and escape are tested once a frame, after the
-  substeps; inside r_s the pull is held, so a star that steps over the sphere comes out. Far Clock sets a
-  substep's length from where it starts, so the leapfrog does not run backwards exactly, as its comment
-  says. While a hole forms, the field's mass grows with it and the stars' is whole.
-- **Target.** One function gives a body's pull on a test mass, with the knobs, for either hole (G2 gives it
-  its place). The tests run inside the substep loop. Far Clock's pace is taken at both ends of a substep, or
-  the comment and the doc stop saying "backwards exactly".
-- **Done when.** Laws: a star round the second hole turns its orbit at Schwarzschild's rate for that hole's
-  mass; a star aimed at the hole is taken at Black Hole Size 1%; there and back over 1 000 steps at Far Clock
-  1 returns within 1e-6 (waiting in `scripts/laws/stars.mjs`: 0.0026 of a radius today).
-
 ### E7. A star is torn where its size and mass say
 
 Sources: bodies 2.6, step 2.17.
 
-- **Now.** `torn = r < tuning.tidal`: Tidal Radius is a free distance, 0 (never) by default. A torn star
+- **Now.** A star is torn where a substep's move meets the sphere of Tidal Radius (`stepOrbiters`): a free distance, 0 (never) by default. A torn star
   becomes Debris Share (10%) of the whole field, scattered by `0.05` of its distance and Debris Spread of its
   speed.
 - **Law.** r_t = R (M_hole / M_star)^(1/3); the debris's energy is spread by about G M_hole R / r_t² each way,
@@ -272,3 +254,22 @@ of `scripts/laws/birth.mjs` under E23; `stepSpace` (`step_space.ts`), `kickOver`
 - **Done when.** E23's waiting law holds and is entered as a law, every law of the step and `node scripts/lab.mjs
   step` against the model still holding, and the step's microseconds in `docs/frame_cost.md`.
 
+### E24. The stars round a pair on the pair's own metric
+
+Sources: E6's change (`bodyPull` in `orbiters.ts`).
+
+- **Now.** Round two holes a star adds each hole's pull about itself (`bodyPull`), the step's law off nature's
+  knobs. Where both pull at Gravity 1, Pull Falloff 2 and Relativity 1 and neither spins, the field moves on the
+  pair's own metric (`pairPull`, `pairClosed`, `pairPace` in `step_pair.ts`; E17 moves its holes), which keeps a
+  body's energy round a still pair where the sum turns the angular momentum each term is taken with and keeps
+  none. The stars leave out what the two holes share at first post-Newtonian order, with no yes: it holds far
+  from a pair and parts from it where a star passes near both, a close pair (Distance under some 10 of its
+  sizes) most.
+- **Law.** A test body round two holes moves on the geodesic of their metric: round a still pair it keeps E^2 =
+  lapse^2 (1 + v h v / c^2), round a circular one E - Omega J.
+- **Target.** At those knobs a star's kick and pace are the pair's (`pairMotion` of `pair_metric.ts`, written
+  so the main thread allocates nothing), in the main hole's frame less its own motion, the second hole moving
+  through the frame as `stepOrbiters` moves it; the main thread's cost with 128 stars round a pair measured
+  (`bench.mjs advance`).
+- **Done when.** A law: a star round a still close pair keeps E^2 to the leapfrog's own order over 1 000 frames,
+  where the sum of the two pulls moves it by more, and its pace is `pairPace`.

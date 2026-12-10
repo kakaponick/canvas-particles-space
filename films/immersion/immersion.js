@@ -120,7 +120,7 @@ through(() => {
     cameraYaw: -120, cameraPitch: 40, cameraMoveIn: 0, cameraMoveRight: 0, cameraLookYaw: 0, cameraRoll: 0,
     flowA: 0.9, flowB: 0, flowC: 0, baseBrightness: 1.1, blackHoleSpin: 0.97, spinTilt: 30,
     orbitCount: 24, orbitSize: 5.5, orbitEccentricity: 0.55, orbitEccentricitySpread: 0.5, orbitTrail: 14,
-    orbitInclination: 60, orbitDrag: 5.4, orbitStarSize: 3
+    orbitInclination: 60, frameDrag: 5.4, orbitStarSize: 3
   })
 })
 

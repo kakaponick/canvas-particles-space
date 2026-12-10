@@ -392,7 +392,12 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
 - An index written `w[-first]` where `first` is 0 is -0, which V8 takes for no integer: it threw `foldWeights`'s
   compiled code away and boxed every number at a film's low twists (the heap grew 644 bytes a frame against 138).
   Such an index is written as a number.
-- The orbiting stars, 128 of them: 42 to 132 µs a frame by the scene (06.12), 32 run backwards with no horizon.
+- The orbiting stars, 128 of them, by the field's law round either hole (E6, 10.12.2026, against master `4bcdd924`,
+  medians of three runs): 242 µs a frame of the scene at the defaults (Far Clock 1) against 130, 167 at Far Clock 0
+  against 116, 1 487 round a hole of spin 0.9 beside a second hole against 673. Far Clock's pace taken at both ends
+  of a substep costs 1.2 rounds of it (`PACE_AGREED`). A star's state stays in the loop's own names and
+  `bodyPull` is small enough for the loop to take into its code: handed through helpers in arrays the same
+  arithmetic took five times longer, and with its numbers as arguments it boxed 80 KB a frame.
 - The second hole's ring (`ringRatio`) is worked out again on each frame its distance moves: 16.6 µs.
 - Ray Image's table, 20.6 ms of sums once a page, is summed while the driver compiles.
 
