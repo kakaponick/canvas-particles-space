@@ -71,7 +71,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F16 | A blast's light echo round a pair that moves | | `blast_echo.ts`, `composite_show.ts` |
-| F18 | Light on the sheet round a spinning hole runs in Kerr's equator | B4 | `light_front.ts`, `photons.ts`, `sheet_marks.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

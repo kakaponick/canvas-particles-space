@@ -19,8 +19,17 @@
 // (photon_program.ts) reads every photon at the run's time and draws its trail back along its own path. No
 // frame integrates anything, and the same run draws the same picture. A second hole is not traced: its well
 // neither bends nor takes the photons.
+//
+// Round a hole spinning along the sheet's normal the photons are Kerr's light in its equator (sheet_light.ts):
+// sent evenly in the frame of a clock at the flash that does not turn against space, each followed by its
+// constants, and laid straight on the sheet by its measure, so their rows hold places of the sheet's own plane.
+// They are taken at the circle light runs round with the spin, the throat's rim. One going round with the spin
+// runs faster and passes nearer than one going against it, and the two critical ones circle at 0.779 and 1.955
+// r_s round a spin of 0.9: on the rim and at 0.952 of the round throat's radius on the sheet.
 
 import { FRONT_RS, SPHERE_RHO, frontIndex, radialRun } from './light_front'
+import { KERR_THROAT_M, kerrRadialTime, kerrRadiusAt, kerrRay, kerrRayRate, kerrRayStart, kerrRayStep, kerrRayTaken, kerrSeenAt, kerrSeenSlope, kerrSheetThroat } from './sheet_light'
+import { kerrSheetBottom } from './sheet_kerr'
 
 // The horizon's radius in isotropic coordinates, rs / 4
 const HORIZON = FRONT_RS / 4
@@ -301,6 +310,86 @@ export function tracePhotons (table: Float32Array, count: number, x: number, y: 
   setClock(clock, photonCore(Math.sqrt(x * x + y * y)), LONGEST_RUN)
   layTicks(clock, ticks)
   for (let row = 0; row < count; row++) tracePhoton(table, row, x, y, (row + 0.5) / count * 2 * Math.PI, ticks)
+}
+
+/**
+ * One photon round a hole spinning at |spin| along the sheet's normal (the spin turning the plane's first
+ * direction toward its second above 0, back below), from (x, y) on the sheet, throat radii from the hole,
+ * heading at `angle` in the frame there of a clock that does not turn against space: Kerr's light in the
+ * equator (sheet_light.ts). Its place on the sheet at each run of `ticks` into `table` at row `row`, then its
+ * velocity across the sheet at the last sample, the time it was taken (-1 if never) and 0, the sheet's own
+ * plane. Returns the time it was taken, or -1
+ */
+export function traceKerrPhoton (table: Float32Array, row: number, x: number, y: number, angle: number, ticks: Float64Array, spin: number): number {
+  const base = row * PHOTON_COLUMNS * 2
+  const a = Math.min(Math.abs(spin), 1)
+  const sense = spin < 0 ? -1 : 1
+  const seen = Math.hypot(x, y)
+  let px = x
+  let py = y
+  let taken = -1
+  table[base] = x
+  table[base + 1] = y
+  let s = 1
+  if (!(seen > kerrSheetThroat(a))) {
+    taken = 0
+  } else {
+    const from = Math.atan2(y, x)
+    kerrRayStart(kerrRadiusAt(seen, a), a, sense * (angle - from))
+    for (; s < PHOTON_SAMPLES; s++) {
+      const target = ticks[s] * KERR_THROAT_M
+      let steps = 0
+      while (target - kerrRay[3] > 1e-12 * target && taken < 0) {
+        kerrRayStep(target - kerrRay[3])
+        if (kerrRayTaken()) taken = kerrRay[3] / KERR_THROAT_M
+        if (++steps >= MOST_STEPS) break
+      }
+      const out = kerrSeenAt(kerrRay[0])
+      const turn = from + sense * kerrRay[2]
+      px = out * Math.cos(turn)
+      py = out * Math.sin(turn)
+      table[base + 2 * s] = px
+      table[base + 2 * s + 1] = py
+      if (taken >= 0) break
+    }
+  }
+  // A photon taken stays where it was taken
+  for (let rest = s + 1; rest < PHOTON_SAMPLES; rest++) {
+    table[base + 2 * rest] = px
+    table[base + 2 * rest + 1] = py
+  }
+  let vx = 0
+  let vy = 0
+  if (taken < 0) {
+    // Out along the radius at the measure's pace and round at the angle's, a throat radius of run apiece
+    const out = kerrSeenSlope(kerrRay[0]) * kerrRayRate[0] * KERR_THROAT_M
+    const round = kerrSeenAt(kerrRay[0]) * sense * kerrRayRate[2] * KERR_THROAT_M
+    const length = Math.hypot(px, py)
+    const cx = px / length
+    const cy = py / length
+    vx = out * cx - round * cy
+    vy = out * cy + round * cx
+  }
+  table[base + 2 * PHOTON_SAMPLES] = vx
+  table[base + 2 * PHOTON_SAMPLES + 1] = vy
+  table[base + 2 * PHOTON_SAMPLES + 2] = taken
+  table[base + 2 * PHOTON_SAMPLES + 3] = 0
+  return taken
+}
+
+/**
+ * Every photon of a flash at (x, y) on the sheet, throat radii from a hole spinning at |spin| along its normal
+ * (signed as traceKerrPhoton's), `count` of them sent evenly in angle: on a clock centred where the flash's
+ * light reaches the circle light runs round with the spin straight down the radius, the tortoise radius's
+ * difference, and reaching LONGEST_RUN, which it sets in `clock`
+ */
+export function traceKerrPhotons (table: Float32Array, count: number, x: number, y: number, spin: number, clock: PhotonClock) {
+  const a = Math.min(Math.abs(spin), 1)
+  const seen = Math.hypot(x, y)
+  const core = seen > kerrSheetThroat(a) ? kerrRadialTime(2 * kerrSheetBottom(a), kerrRadiusAt(seen, a), a) / KERR_THROAT_M : 0
+  setClock(clock, core, LONGEST_RUN)
+  layTicks(clock, ticks)
+  for (let row = 0; row < count; row++) traceKerrPhoton(table, row, x, y, (row + 0.5) / count * 2 * Math.PI, ticks, spin)
 }
 
 // How far the flash may stand from where its photons were traced, in throat radii, before they are traced

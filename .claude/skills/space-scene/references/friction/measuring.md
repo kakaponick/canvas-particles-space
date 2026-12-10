@@ -12,6 +12,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/pass_timer.js`; `docs/render.md` ("The field is the graphics card's", the habit: a still
   beside each timed variant).
 
+### A main-thread solve timed while other agents filled the machine (2026-12-10)
+- Wanted / got: F18's Light Front field round a spin against the medium's march, a solve's milliseconds; the
+  same solve read 100 ms at one minute and 600 at another, the processor at 100% with other agents' runs.
+- Cause: no command times a solve or a trace run once on input change (`solveSheet`, `tracePhotons`,
+  `traceLightPath`): `bench.mjs advance` times a frame, so a scratch bundle timed them outside any turn.
+- Missing: a `bench.mjs` command timing a module's solve or trace inside a turn, medians, the build before
+  beside it.
+- Where: `scripts/bench.mjs`, `docs/frame_cost.md` ("The main thread's part", the habit: before and after
+  interleaved in one process, medians of five, the ratio given beside the times).
+
 ### A step's tens of microseconds timed by the page's clock (2026-12-10)
 - Wanted / got: F3's step against a control of master's text on the new record; `step_pair.mjs same` read
   0.98 to 1.03 of it while `bench.mjs passes` read 1.5 at 200 000 particles, 80 µs a frame.

@@ -51,7 +51,7 @@ Gated:
 
 The sheet shows a place of light's medium where it shows matter as far from the hole: at ρ n(ρ) (`sheetRadius` in `light_front.ts`), the impact parameter of light whose nearest approach is that place, which is `sheetSpot`'s b = r / sqrt(1 - r_s / r) in the medium's radius.
 
-- Round a spinning hole the measure is Kerr's equator's (`sheetRadius(rho, spin)`, `kerrSheetSeen` at the place's areal radius), so light still stands where matter as far from the hole does. The medium the light runs in stays Schwarzschild's, a simplification found with no yes and left to F18 (`docs/physics_plan/f_light.md`): its photon sphere, where the photons are taken and the band stops, stands at 0.781 of the round throat round 0.9 and 0.770 round 0.998, outside Kerr's throat (0.547 and 0.406), and what the sheet draws between is no place of the medium.
+- Round a spinning hole the measure is Kerr's equator's (`sheetRadius(rho, spin)`, `kerrSheetSeen` at the place's areal radius), so light still stands where matter as far from the hole does, and the light itself is Kerr's ("Light on the sheet round a spinning hole runs in Kerr's equator"). A hole drawn stronger than life for light (Front Strength, Path Field above 1) or ending at a zone (Front Field) keeps Schwarzschild's medium round a spin as well, laid by Kerr's measure: its photon sphere, where the band stops, stands at 0.781 of the round throat round 0.9 and 0.770 round 0.998, outside Kerr's throat (0.547 and 0.406).
 
 - The photon program lays each place by it (`MEASURE_GLSL`, rows marked `PHOTON_MEDIUM`), `traceLightPath` each point of the path, and the grid's `flashAt` finds a sheet place in the medium (`mediumRadius`) before reading the front's field.
 - What a film places on the sheet is a sheet place: the flash, the path's ends and a star's surface are found in the medium by `mediumRadius` before anything is traced or solved (`traceFlash`, `traceLightPath`, `solveSheet`).
@@ -112,7 +112,8 @@ keeps none): `src/lib/sheet_kerr.ts`, its GLSL in `SHEET_GLSL`, its spin the fou
 - The bottom takes matter at the circle light runs round with the spin, 0.779 r_s round 0.9, or at the sphere
   of no return where that lies farther out, 1.05 of the horizon: 0.559 r_s round 0.998, whose circle is 0.537
   (`kerrSheetTaken`, "Particles on the sheet").
-- Light on the sheet is laid by the same measure ("Light stands on the sheet where matter does").
+- Light on the sheet is laid by the same measure ("Light stands on the sheet where matter does"), and runs in
+  the equator itself (below).
 
 Checked:
 
@@ -125,6 +126,55 @@ Checked:
 Gated:
 
 - At no spin, and for a star, none of it runs: the wells and the measure keep Schwarzschild's closed forms.
+
+## Light on the sheet round a spinning hole runs in Kerr's equator
+
+Round a hole spinning along the sheet's normal the light on the sheet is Kerr's light in its equator
+(`src/lib/sheet_light.ts`): the photons, Light Path and Light Front's field at the real strength. For a far
+camera's clock the hole is no medium of one index (dt = sqrt(γ_ij dx^i dx^j) + β_i dx^i, a Randers metric): light
+runs round it faster with the spin than against it, and inside the ergosphere not against it at all. Its rays are
+followed by their constants, energy 1 and impact parameter b: in Mino time dr = p, dp = 2 r P - (r - 1) (b - a)²,
+dφ = a P / Δ + b - a and dt = (r² + a²) P / Δ + a (b - a), P = r² + a² - a b, each over dt, so a step is the far
+camera's time and the nearest approach, where p passes 0, is smooth (`kerrRayStep`).
+
+- A ray sets out in the frame of a clock that does not turn against space at its place (`kerrRayStart`), so a
+  flash shines evenly in its own frame. The sheet's angle is the equator's φ, turning the plane's first direction
+  toward its second where the spin along the normal does (`GridSettings.spinSense`, the way matter on the sheet
+  goes round), and a place stands where the measure lays it.
+- The circle light runs round with the spin, the throat's rim, takes light, as the bottom takes matter. Light
+  against the spin circles at 1.955 r_s round 0.9 and 1.999 round 0.998: 0.952 and 0.962 of the round throat on
+  the sheet.
+- The photons (`traceKerrPhotons`) hold places of the sheet's own plane in their rows, on a clock centred where
+  the flash's light reaches the rim straight down the radius (the tortoise radius's difference).
+- Light Path (`shootKerr` in `sheet_marks.ts`) shoots Kerr's rays by halving the aim, as in the medium.
+- Light Front's field (`solveKerrField`) is laid from the flash's rays themselves: a fan whose neighbours are
+  split where the places between them would go uncovered and, round by round, where the delays they lay a first
+  light between part, some 600 to 1 000 rays; between two neighbours' crossings of a radius the light is read by
+  its delay over the straight way across the sheet. It covers the whole circle, twice the medium's rows
+  (`FRONT_FIELD_ROWS`), the sheet's own radii even in the logarithm of the distance from 0.99 of the rim
+  (`KERR_FIELD_FROM`), where the light's time climbs as it winds ever longer before it gets near; the grid's
+  `flashAt` reads it by `u_flashField`'s turn, 0 for the medium's half circle.
+- A ray stops once it has wound three turns: deep in the ergosphere of a fast spin light reaches the radii next to
+  the rim only after a turn and a half. Within 0.001 of the rim's radius past it (0.0005 radii round 0.9) the
+  field draws no light, which no frame shows.
+
+Changes with it:
+
+- A new light on the sheet round a spin runs along `kerrRayStart` and `kerrRayStep`, takes the signed spin
+  (`GridSettings.spin` times `spinSense`) and is traced again when it changes.
+
+Checked:
+
+- `pnpm test` (`scripts/laws/sheet_light.mjs`, against Hamilton's equations of the metric written there): round
+  0.9 and 0.998 a photon sent at each critical impact parameter circles on its circle laid on the sheet, the one
+  going with the spin on the rim, turning the way it was sent; Light Front's first light stands within 2% of
+  rays followed directly from flashes 3, 10 and 100 radii out, and no ray comes sooner; Light Path's time is the
+  ray's, and the way round with the spin is the sooner.
+
+Gated:
+
+- At no spin, for a star, at Front Strength or Path Field above 1 and with a zone (Front Field) the light keeps
+  the medium.
 
 ## The Lattice
 

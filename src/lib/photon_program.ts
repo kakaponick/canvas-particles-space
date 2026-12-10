@@ -15,7 +15,7 @@ import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from 
 import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { TEXTURE_UNITS } from './texture_units'
-import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_CORE_AFTER, PHOTON_CORE_BEFORE, PHOTON_SAMPLES, PHOTON_TICK, createPhotonClock, tickTime, tracePhotons, type PhotonClock } from './photons'
+import { MAX_PHOTONS, PHOTON_COLUMNS, PHOTON_CORE_AFTER, PHOTON_CORE_BEFORE, PHOTON_SAMPLES, PHOTON_TICK, createPhotonClock, tickTime, traceKerrPhotons, tracePhotons, type PhotonClock } from './photons'
 import { MEASURE_GLSL, mediumRadius } from './light_front'
 import { createSceneColor, type SceneColor } from './scene_color'
 
@@ -229,8 +229,9 @@ export interface PhotonSettings {
   y: number
   traceX: number
   traceY: number
-  // The main hole's spin along the sheet's normal, by whose measure the place traced from is found in the
-  // medium (GridSettings.spin)
+  // The main hole's spin along the sheet's normal, above 0 turning the plane's first direction toward its
+  // second (GridSettings.spin times its spinSense): round a spin the flash's photons are Kerr's light, traced
+  // on the sheet (traceKerrPhotons)
   spin: number
   run: number
   // How far back along its path a photon's trail reaches, in radii of run; the width of a stroke in CSS pixels;
@@ -263,8 +264,13 @@ export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
 }
 
 // The flash's photons fill the table by tracing them from the flash's place: the place of the medium the
-// sheet shows there. A flash at the throat or within it stands at the well's bottom, which takes its light
+// sheet shows there, or round a spin the sheet's own (Kerr's light in its equator). A flash at the throat or
+// within it stands at the well's bottom, which takes its light
 function traceFlash (table: Float32Array, count: number, photons: PhotonSettings, clock: PhotonClock) {
+  if (photons.spin !== 0) {
+    traceKerrPhotons(table, count, photons.traceX, photons.traceY, photons.spin, clock)
+    return
+  }
   const seen = Math.hypot(photons.traceX, photons.traceY)
   const share = seen > 0 ? mediumRadius(seen, photons.spin) / seen : 0
   tracePhotons(table, count, photons.traceX * share, photons.traceY * share, clock)

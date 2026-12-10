@@ -162,29 +162,3 @@ Sources: E17 (10.12.2026, `docs/scene/companion.md`, "The field of two holes"); 
   geodesic followed finely; the composite's time while a blast runs round a moving pair, against master, is in
   the commit.
 
-### F18. Light on the sheet round a spinning hole runs in Kerr's equator
-
-Sources: F12's measure (10.12.2026).
-
-- **Now.** Round a hole spinning along the sheet's normal the sheet is Kerr's equator and lays light by its
-  measure (`sheetRadius(rho, spin)`, `mediumRadius`), so light stands where matter as far from the hole does;
-  but the light runs in Schwarzschild's medium: Light Front's eikonal (`frontIndex`, `zoneIndex`), the photons
-  (`tracePhotons`), Light Path (`traceLightPath`) and the clocks of Sheet Beams and Field Ring. Light going round
-  with the spin and against it bends alike, and the photons are taken at Schwarzschild's photon sphere, which
-  the sheet shows at 0.781 of the round throat round a spin of 0.9 and 0.770 round 0.998, outside Kerr's throat
-  (0.547 and 0.406): what the sheet draws between is no place of the medium. A simplification with no yes:
-  it leaves out the spin's part of light's paths and times on the sheet; it stops holding at any spin along
-  the normal, most near the hole, where light's circles with the spin and against it part (0.779 and 1.955 r_s
-  round 0.9, against 1.5 at no spin), less far off, as a / b; nature's law costs no frame time, only the
-  traces, which run when their inputs change.
-- **Law.** Light in Kerr's equator. For a far camera's clock a stationary metric is a medium whose time along
-  a path is dt = sqrt(γ_ij dx^i dx^j) + β_i dx^i (its optical geometry, a Randers metric): round the hole light
-  runs faster with the spin than against it, and its rays are Kerr's null geodesics in the equator.
-- **Target.** That medium for every light on the sheet, with B4's one medium: the photons and the path traced
-  as Kerr's rays in the equator (the stepper of `echoKerrGrain` in `blast_echo.ts`, with its independent
-  reference `echoKerrTraced`), the front's march with a speed that depends on the direction, each traced again
-  when the spin changes; the photons taken at the circle light runs round with the spin, the throat's rim.
-- **Done when.** A law: round spins of 0.9 and 0.998 a photon sent at each critical impact parameter, with the
-  spin and against it, circles on that circle laid on the sheet (with the spin on the throat's rim), and Light
-  Front's first light reaches places of the sheet when a ray followed directly in Kerr's equator does, within
-  2%; a solve's and a trace's time against today's in the commit.

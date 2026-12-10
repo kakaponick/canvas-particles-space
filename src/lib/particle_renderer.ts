@@ -67,7 +67,7 @@ import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import { CRITICAL_IMPACT } from './units'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
-import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, type FrontField } from './light_front'
+import { createFrontField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { traceBeams, type BeamSettings } from './beams'
 import { createMarksDrawer, startMarksProgram, type MarksDrawer } from './marks_program'
@@ -1280,7 +1280,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let companionShapeVersion = -1
   // The light front's delay field: a row of radii for each angle, half floats, read between the nodes
   const flashTexture = createLinearTexture(TEXTURE_UNITS.flashDelay)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, 0, gl.RED, gl.FLOAT, null)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, 0, gl.RED, gl.FLOAT, null)
   // Ray Image's table (ray_image.ts): a texel stands in until matter is first drawn where a hole's rays show
   // it, so the samplers always read a whole texture; then 32-bit floats, read between the table's points
   // (OES_texture_float_linear): in half floats a neutron star's face near its rim, where the image barely
@@ -2528,7 +2528,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     fieldSolved = frontField.solveSheet(flash, reach, floor, grid.frontStrength, grid.frontField, grid.frontFieldEven, grid.spin)
     if (fieldSolved) {
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.flashDelay)
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, frontField.delay)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, frontField.turn ? FRONT_FIELD_ROWS : FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, frontField.delay)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     }
     return fieldSolved
@@ -2586,10 +2586,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'tail', grid.frontTail * grid.throat,
         'pulses', grid.frontPulses,
         'gap', grid.frontPulseGap * grid.throat)
-      put3(gl, u.flashField,
+      const turned = frontField !== null && frontField.turn !== 0
+      put4(gl, u.flashField,
         'inner', frontField ? frontField.inner : 0,
         'perLog', (FRONT_FIELD_RADII - 1) / Math.max(frontField ? frontField.outer - frontField.inner : 1, 0.001),
-        'perRadian', (FRONT_FIELD_ANGLES - 1) / Math.PI)
+        'perRadian', turned ? (FRONT_FIELD_ROWS - 1) / (2 * Math.PI) : (FRONT_FIELD_ANGLES - 1) / Math.PI,
+        'turn', turned ? grid.spinSense : 0)
       setUniform3f(gl, u.flashColor, grid.frontColor.r * flash, grid.frontColor.g * flash, grid.frontColor.b * flash)
       // The ghost in its own colour (Ghost Color), a cool white unless set, so it never reads as the warm light itself
       const ghost = grid.frontGhost * flash

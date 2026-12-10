@@ -3019,7 +3019,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       photons.y = photonTrace.lastY
       photons.traceX = photonTrace.x
       photons.traceY = photonTrace.y
-      photons.spin = grid.spin
+      photons.spin = grid.spin * grid.spinSense
       photons.run = state.gridFrontRun
       photons.trail = state.gridPhotonTrail
       photons.width = state.gridPhotonWidth

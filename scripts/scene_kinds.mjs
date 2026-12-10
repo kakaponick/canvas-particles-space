@@ -49,7 +49,7 @@ const LAWS = {
     'composite_bodies.ts'
   ],
   'space and light on the sheet': [
-    'space_grid.ts', 'sheet_kerr.ts', 'space_lattice.ts', 'light_front.ts', 'photons.ts', 'photon_program.ts', 'beams.ts', 'field_ring.ts',
+    'space_grid.ts', 'sheet_kerr.ts', 'sheet_light.ts', 'space_lattice.ts', 'light_front.ts', 'photons.ts', 'photon_program.ts', 'beams.ts', 'field_ring.ts',
     'sheet_marks.ts', 'marks_program.ts', 'sheet_glsl.ts', 'grid_shaders.ts', 'composite_grid.ts'
   ],
   'the state in numbers: the world, the pair, the stars and the field, measured': ['scene_measure.ts']

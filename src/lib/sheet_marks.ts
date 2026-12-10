@@ -34,6 +34,7 @@
 
 import { FRONT_RS, SPHERE_RHO, frontIndex, mediumRadius, sheetRadius } from './light_front'
 import { kerrSheetNearest } from './sheet_kerr'
+import { KERR_THROAT_M, kerrRadiusAt, kerrRay, kerrRayRate, kerrRayStart, kerrRayStep, kerrRayTaken, kerrSeenAt, kerrSheetThroat } from './sheet_light'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 import type { GridSettings } from './space_grid'
@@ -338,14 +339,75 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
 }
 
 /**
+ * shoot's twin round a hole spinning at |spin| along the sheet's normal (above 0 turning the plane's first
+ * direction toward its second), at the real strength: Kerr's light in the equator (sheet_light.ts), from (sx, sy)
+ * on the sheet heading at `aim` in the frame there of a clock that does not turn against space, the circle
+ * light runs round with the spin taking it. Its places and times stand on the sheet itself, and so does the
+ * miss
+ */
+function shootKerr (sx: number, sy: number, aim: number, side: number, need: number, seenO: number, far: number, spin: number, record: boolean): number {
+  const a = Math.abs(spin)
+  const sense = spin < 0 ? -1 : 1
+  const from = Math.atan2(sy, sx)
+  kerrRayStart(kerrRadiusAt(Math.hypot(sx, sy), a), a, sense * (aim - from))
+  // The way round the hole the light goes, side 1 clockwise
+  const way = (side > 0 ? -1 : 1) * sense
+  let seen = Math.hypot(sx, sy)
+  let swept = 0
+  let x = sx
+  let y = sy
+  if (record) {
+    raw[0] = x
+    raw[1] = y
+    raw[2] = 0
+    rawCount = 1
+  }
+  for (let step = 0; step < MOST_STEPS; step++) {
+    const lastX = x
+    const lastY = y
+    const lastSeen = seen
+    const lastSwept = swept
+    const lastTime = kerrRay[3]
+    kerrRayStep(1e30)
+    if (kerrRayTaken()) return -seenO
+    seen = kerrSeenAt(kerrRay[0])
+    const turn = from + sense * kerrRay[2]
+    x = seen * Math.cos(turn)
+    y = seen * Math.sin(turn)
+    swept = way * kerrRay[2]
+    const t = kerrRay[3] / KERR_THROAT_M
+    if (swept >= need) {
+      const share = (need - lastSwept) / Math.max(swept - lastSwept, 1e-12)
+      if (record) {
+        raw[3 * rawCount] = lastX + (x - lastX) * share
+        raw[3 * rawCount + 1] = lastY + (y - lastY) * share
+        raw[3 * rawCount + 2] = (lastTime + (kerrRay[3] - lastTime) * share) / KERR_THROAT_M
+        rawCount++
+      }
+      return lastSeen + (seen - lastSeen) * share - seenO
+    }
+    if (record) {
+      raw[3 * rawCount] = x
+      raw[3 * rawCount + 1] = y
+      raw[3 * rawCount + 2] = t
+      rawCount++
+    }
+    if (seen > far && kerrRayRate[0] > 0) return Infinity
+  }
+  return -seenO
+}
+
+/**
  * The lensed path from a source at (sheetSX, sheetSY) to an observer at (sheetOX, sheetOY), throat radii on
  * the sheet from the hole, passing the hole on the light's left (`side` 1) or right (-1), through the hole's
  * medium made `strength` times stronger (1: the real one), a star's surface `star` throat radii out on the
  * sheet (0: a hole) taking what meets it: its points into `table` at `row`, on the sheet, evenly in coordinate
  * time, and that time; -1, with nothing written, when no ray from that side reaches the observer. The ray
  * runs in the medium, from the place of it the sheet shows at the source to the one it shows at the
- * observer (mediumRadius), and each of its points is laid back on the sheet (sheetRadius), by Kerr's measure
- * round a hole spinning at `spin` along the sheet's normal (the medium stays Schwarzschild's); the well's
+ * observer (mediumRadius), and each of its points is laid back on the sheet (sheetRadius). Round a hole
+ * spinning at |spin| along the sheet's normal (above 0 turning the plane's first direction toward its second)
+ * the light at the real strength is Kerr's in the equator (shootKerr), on the sheet itself, and one stronger
+ * than life the medium's laid by Kerr's measure; the well's
  * bottom, the photon sphere or the star's surface, takes a ray that meets it, and a source or an observer
  * at the throat or within it has no path. Shoots the aim from straight at the hole (taken) to straight away
  * (flies off) by halves, so it costs some forty rays: a few milliseconds, run only when one of these changes.
@@ -358,11 +420,14 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
  * (scripts/laws/sheet_measure.mjs)
  */
 export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, strength: number, star: number, clock: Float64Array, spin = 0): number {
+  const size = Math.abs(spin)
+  const kerr = size > 0 && strength === 1 && !(star >= 1)
   const seenS = Math.hypot(sheetSX, sheetSY)
   const seenO = Math.hypot(sheetOX, sheetOY)
-  const rhoS = mediumRadius(seenS, spin)
-  const rhoO = mediumRadius(seenO, spin)
-  const floor = star >= 1 ? mediumRadius(star) : SPHERE_RHO
+  // The ends where the ray runs: in the medium, or round a spin at the real strength on the sheet itself
+  const rhoS = kerr ? seenS : mediumRadius(seenS, size)
+  const rhoO = kerr ? seenO : mediumRadius(seenO, size)
+  const floor = kerr ? kerrSheetThroat(size) : star >= 1 ? mediumRadius(star) : SPHERE_RHO
   if (!(rhoS > floor) || !(rhoO > floor)) return -1
   const sx = sheetSX * rhoS / seenS
   const sy = sheetSY * rhoS / seenS
@@ -379,15 +444,16 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   const toHole = Math.atan2(-sy, -sx)
   // Aimed `beta` off the hole, turned so the hole stays on the light's `side`
   const aimAt = (beta: number) => toHole + sense * beta
+  const fire = (aim: number, record: boolean) => kerr ? shootKerr(sx, sy, aim, sense, need, rhoO, far, spin, record) : shoot(sx, sy, aim, sense, need, rhoO, floor, far, strength, record)
   let low = 0
   let high = Math.PI - 1e-9
-  if (!(shoot(sx, sy, aimAt(high), sense, need, rhoO, floor, far, strength, false) > 0)) return -1
+  if (!(fire(aimAt(high), false) > 0)) return -1
   for (let halving = 0; halving < AIM_HALVINGS; halving++) {
     const middle = 0.5 * (low + high)
-    if (shoot(sx, sy, aimAt(middle), sense, need, rhoO, floor, far, strength, false) > 0) high = middle
+    if (fire(aimAt(middle), false) > 0) high = middle
     else low = middle
   }
-  const miss = shoot(sx, sy, aimAt(high), sense, need, rhoO, floor, far, strength, true)
+  const miss = fire(aimAt(high), true)
   // A root the halving closed on across a jump (the edge between taken and freed rays) reaches no observer
   if (!(Math.abs(miss) < 1e-3 * Math.max(rhoO, 1)) || rawCount < 2) return -1
   // The last point is the observer
@@ -405,7 +471,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
     }
   }
   const near = raw[3 * nearest + 2]
-  const scale = Math.max(sheetRadius(least, spin), 1)
+  const scale = Math.max(kerr ? least : sheetRadius(least, size), 1)
   clock[0] = near
   clock[1] = scale
   clock[2] = Math.asinh(-near / scale)
@@ -428,7 +494,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
     const inX = raw[3 * at] + (raw[3 * (at + 1)] - raw[3 * at]) * share
     const inY = raw[3 * at + 1] + (raw[3 * (at + 1) + 1] - raw[3 * at + 1]) * share
     const rho = Math.hypot(inX, inY)
-    const laid = sheetRadius(rho, spin) / rho
+    const laid = kerr ? 1 : sheetRadius(rho, size) / rho
     // The ends stand where they were given, to the last digit
     const x = point === 0 ? sheetSX : point === MARK_POINTS - 1 ? sheetOX : inX * laid
     const y = point === 0 ? sheetSY : point === MARK_POINTS - 1 ? sheetOY : inY * laid
@@ -948,8 +1014,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     const side = state.lightPathSide < 0 ? 1 : -1
     const star = grid.star >= 1 ? grid.star : 0
     const traced = state.lightPath > 0 ? 1 : 0
-    if (keyChanged(marks.lightKey, sx, sy, ox, oy, side, state.lightPathStrength, star, traced, grid.spin)) {
-      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, Math.max(state.lightPathStrength, 0), star, marks.lightClock, grid.spin) : -1
+    if (keyChanged(marks.lightKey, sx, sy, ox, oy, side, state.lightPathStrength, star, traced, grid.spin * grid.spinSense)) {
+      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, Math.max(state.lightPathStrength, 0), star, marks.lightClock, grid.spin * grid.spinSense) : -1
       marks.straightTime = layStraight(table, MARK_ROW_STRAIGHT, sx, sy, 0, ox, oy, 0)
       marks.version++
     }

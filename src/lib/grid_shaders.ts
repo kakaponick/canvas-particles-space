@@ -1,4 +1,5 @@
-import { FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, MEASURE_GLSL } from './light_front'
+import { FRONT_FIELD_RADII, FRONT_FIELD_ROWS, MEASURE_GLSL } from './light_front'
+import { KERR_FIELD_FROM } from './sheet_light'
 import { SHEET_GLSL } from './sheet_glsl'
 import { RING_VECTORS } from './space_grid'
 import { STROKE_REACH } from './stroke_shaders'
@@ -29,8 +30,10 @@ export const GRID_LINE_ROWS = {
   // the run between them
   flashShape: ['lead', 'tail', 'pulses', 'gap'],
   // Its delay field (light_front.ts): ln of the innermost radius solved, in throat radii; nodes per unit of
-  // that logarithm; nodes per radian
-  flashField: ['inner', 'perLog', 'perRadian']
+  // that logarithm; nodes per radian; and round a spin, where the field is Kerr's on the sheet's own places
+  // over the whole circle, the way the spin turns the plane's first direction toward its second (1) or back
+  // (-1), 0 for the medium's half circle
+  flashField: ['inner', 'perLog', 'perRadian', 'turn']
 } as const satisfies UniformRows
 
 // The flash's ghost, which both of the sheet's shaders read
@@ -68,7 +71,7 @@ ${declareRows(GRID_LINE_ROWS)}
   uniform vec2 u_jolt;        // the scene camera's shake (0 into the layer the lens reads, which the composite pass shakes)
   uniform float u_front;      // 3D: the nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front)
   uniform float u_body;       // a planet at the main hole: the radius on the plane within which the sheet lies inside it (0 = none)
-  uniform sampler2D u_flashDelay; // the delay over the straight way from the flash in the medium, in throat radii: a row of the medium's radii for each angle from the flash's side
+  uniform sampler2D u_flashDelay; // the delay over the straight way from the flash in the medium, in throat radii: a row of the medium's radii for each angle from the flash's side (round a spin, of the sheet's radii and its straight way)
   uniform vec4 u_ringAt[${RING_VECTORS}]; // Sheet Rings' radii in the main well's throat radii, four to a vector (layRings in space_grid.ts)
 ${SHEET_GLSL}
 ${MEASURE_GLSL}
@@ -122,17 +125,22 @@ ${declareRows(GRID_GHOST_ROWS)}
     float ghost = u_flashGhost_on > 0.0 ? flashBand(run - straight, lead, tail) : 0.0;
     float throat = u_sheetWell_throat;
     float seen = length(at) / throat;
-    if (seen <= sheetRim() / throat) return vec2(0.0, ghost);
+    float rim = sheetRim() / throat;
+    if (seen <= rim) return vec2(0.0, ghost);
     // The place and the flash in the medium, in the plane's units: each as far from the hole as the measure
-    // says, the same way from it
-    float rho = mediumRadius(seen, u_sheetShape_spin);
+    // says, the same way from it. Round a spin the field stands on the sheet's own places, over the whole
+    // circle from the flash's side, its angle growing the way the spin turns, and its radii measured from
+    // KERR_FIELD_FROM of the rim (sheet_light.ts)
+    float turn = u_flashField_turn;
+    float rho = turn != 0.0 ? seen : mediumRadius(seen, u_sheetShape_spin);
+    float node = (log(turn != 0.0 ? seen - ${KERR_FIELD_FROM} * rim : rho) - u_flashField_inner) * u_flashField_perLog;
     float flashSeen = length(u_flash_at) / throat;
-    vec2 from = u_flash_at * (mediumRadius(flashSeen, u_sheetShape_spin) / max(flashSeen, 0.000001));
-    float way = length(at * (rho / seen) - from);
-    float node = (log(rho) - u_flashField_inner) * u_flashField_perLog;
+    vec2 from = turn != 0.0 ? u_flash_at : u_flash_at * (mediumRadius(flashSeen, u_sheetShape_spin) / max(flashSeen, 0.000001));
+    float way = turn != 0.0 ? straight : length(at * (rho / seen) - from);
     if (node < 0.0) return vec2(0.0, ghost);
-    float angle = atan(abs(at.x * u_flash_at.y - at.y * u_flash_at.x), dot(at, u_flash_at)) * u_flashField_perRadian;
-    float delay = texture2D(u_flashDelay, vec2((node + 0.5) / ${FRONT_FIELD_RADII}.0, (angle + 0.5) / ${FRONT_FIELD_ANGLES}.0)).r;
+    float across = at.x * u_flash_at.y - at.y * u_flash_at.x;
+    float angle = (turn != 0.0 ? atan(-across * turn, dot(at, u_flash_at)) + 3.14159265 : atan(abs(across), dot(at, u_flash_at))) * u_flashField_perRadian;
+    float delay = texture2D(u_flashDelay, vec2((node + 0.5) / ${FRONT_FIELD_RADII}.0, (angle + 0.5) / ${FRONT_FIELD_ROWS}.0)).r;
     return vec2(flashTrain(run - way - delay * throat, lead, tail), ghost);
   }
 

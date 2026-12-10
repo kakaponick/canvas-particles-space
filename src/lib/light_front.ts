@@ -31,12 +31,16 @@
 // shader finds a place of the sheet in the medium (mediumRadius) and adds the straight distance back,
 // worked out exactly.
 import { kerrSheetNearest, kerrSheetSeen } from './sheet_kerr'
+import { solveKerrField } from './sheet_light'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // The field's nodes: angles from the flash's side over 0..π, and radii out from the innermost one. What the
 // time of a solve holds them to (light_front_check.mjs prints both)
 export const FRONT_FIELD_ANGLES = 112
 export const FRONT_FIELD_RADII = 192
+// The rows the field's texture holds: the medium's half circle takes the first FRONT_FIELD_ANGLES, the whole
+// circle of the sheet round a spin (solveKerrField, sheet_light.ts) all of them
+export const FRONT_FIELD_ROWS = 2 * FRONT_FIELD_ANGLES
 
 // The Schwarzschild radius in throat radii, and the horizon's isotropic radius
 export const FRONT_RS = 1 / SHADOW_RADII
@@ -89,11 +93,13 @@ export function radialRun (near: number, far: number): number {
 // place, and what is there stands at the well's bottom, the throat, as matter does.
 // Round a hole spinning at `spin` along the sheet's normal the sheet is Kerr's equator, and its measure the
 // impact parameter of light going round with the spin (kerrSheetSeen, sheet_kerr.ts): a place of the medium
-// is laid where matter as far from the hole stands, at its areal radius r. The medium itself stays
-// Schwarzschild's, as the light that runs in it does (docs/scene/space_grid.md, "Light stands on the sheet
-// where matter does"), and so the light it takes at its photon sphere stands outside the throat, at
-// kerrSheetSeen(1.5 r_s): 0.781 of the round throat's radius at a spin of 0.9 and 0.770 at 0.998, the throat
-// 0.547 and 0.406.
+// is laid where matter as far from the hole stands, at its areal radius r. At the real strength the light
+// round a spin runs in Kerr's equator itself (sheet_light.ts): its field is laid on the sheet's own places over
+// the whole circle, since light going round with the spin and against it part. A hole whose pull on light is
+// drawn stronger than life (Front Strength, Path Field) or which ends at a zone (Front Field) is the textbook's
+// picture, and its medium stays Schwarzschild's round a spin as well, laid by Kerr's measure, so the light it
+// takes at its photon sphere stands outside the throat, at kerrSheetSeen(1.5 r_s): 0.781 of the round throat's
+// radius at a spin of 0.9 and 0.770 at 0.998, the throat 0.547 and 0.406.
 
 /** Where the sheet shows a place of the medium `rho` from the hole, both in throat radii: ρ n(ρ), the throat for a place within the photon sphere; round a hole spinning at `spin` along the sheet's normal where matter at its areal radius stands */
 export function sheetRadius (rho: number, spin = 0): number {
@@ -167,8 +173,14 @@ export function zoneIndex (rho: number, strength: number, zone: number, even = 0
 
 export interface FrontField {
   // The delay at each node, the arrival time less the straight distance from the flash, in throat radii:
-  // FRONT_FIELD_RADII a row, one row an angle, from the flash's side (0) to the far side (π)
+  // FRONT_FIELD_RADII a row, one row an angle, from the flash's side (0) to the far side (π); round a spin
+  // (turn 1) the radii are the sheet's own and the straight way the sheet's, twice as many rows from -π to π,
+  // above 0 the way the spin turns
   readonly delay: Float32Array
+  // 0 for the medium's field, 1 for the sheet's round a spin
+  turn: number
+  // What its radii are measured from: 0, or round a spin KERR_FIELD_FROM of the throat's rim (sheet_light.ts)
+  shift: number
   // ln of the innermost and outermost radius solved, in throat radii
   inner: number
   outer: number
@@ -185,18 +197,20 @@ export interface FrontField {
   // a zone is the textbook's, with flat space beyond it, which is the sheet's own plane: it is solved on
   // that plane as it is and handed over on the medium's nodes, each holding the arrival at its place of the
   // sheet less the straight way to it in the medium. False for a flash at the throat or within it, at the
-  // well's bottom, which takes its light. Round a hole spinning at `spin` along the sheet's normal the measure
-  // is Kerr's (sheetRadius)
+  // well's bottom, which takes its light. Round a hole spinning at `spin` (its size) along the sheet's normal
+  // the measure is Kerr's (sheetRadius), and the hole's own field at its real strength is Kerr's equator's,
+  // solved on the sheet by its rays (solveKerrField): its turn 1
   solveSheet: (flash: number, reach: number, floor: number, strength?: number, zone?: number, even?: number, spin?: number) => boolean
   // The arrival time at a place of the medium given from the hole, in throat radii, the flash on the first
-  // axis, read between the nodes as the shader reads it: for checks
+  // axis, read between the nodes as the shader reads it: for checks; round a spin (turn 1) a place of the sheet,
+  // the spin turning the first axis toward the second
   arrival: (x: number, y: number) => number
 }
 
 // A field of the size the renderer uploads; a check may ask for another
 export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIELD_ANGLES): FrontField {
   const count = radii * angles
-  const delay = new Float32Array(count)
+  const delay = new Float32Array(count * 2)
   // A field solved on the sheet's plane while it is read again at the medium's nodes (solveSheet)
   const laid = new Float32Array(count)
   // The march's own: arrival times and each node's state (0 far, 1 trial, 2 known); a heap of the trial
@@ -222,6 +236,8 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
     sine[j] = Math.sin(j * angleStep)
   }
   let logStep = 1
+  // The ends of the field round a spin, ln of its innermost and outermost radius
+  const kerrEnds = new Float64Array(3)
 
   function rise (at: number) {
     const node = heap[at]
@@ -373,6 +389,8 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
 
   const field: FrontField = {
     delay,
+    turn: 0,
+    shift: 0,
     inner: 0,
     outer: 1,
     flash: 0,
@@ -380,6 +398,8 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
       const index = (rho: number) => zoneIndex(rho, strength, zone, even)
       const innermost = Math.max(floor, FIELD_FLOOR)
       field.flash = 0
+      field.turn = 0
+      field.shift = 0
       if (!(flash > innermost * 1.05)) return false
       const inner = Math.log(innermost)
       const outer = Math.log(Math.max(reach, flash * 1.25, innermost * 2))
@@ -435,6 +455,18 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
     },
     solveSheet (flash, reach, floor, strength = 1, zone = 0, even = 0, spin = 0) {
       field.flash = 0
+      field.turn = 0
+      field.shift = 0
+      if (spin > 0 && strength === 1 && !(zone > 0)) {
+        if (!solveKerrField(delay, radii, 2 * angles, flash, reach, spin, FRONT_UNREACHED, kerrEnds)) return false
+        field.inner = kerrEnds[0]
+        field.outer = kerrEnds[1]
+        logStep = (field.outer - field.inner) / (radii - 1)
+        field.flash = flash
+        field.turn = 1
+        field.shift = kerrEnds[2]
+        return true
+      }
       if (!(flash > 1) && !(spin > 0)) return false
       if (!(zone > 0)) return field.solve(mediumRadius(flash, spin), mediumRadius(reach, spin), floor > 0 ? mediumRadius(floor) : 0, strength, 0, even)
       if (!field.solve(flash, reach, floor, strength, zone, even)) return false
@@ -462,12 +494,13 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
       return true
     },
     arrival (x, y) {
-      const rho = Math.hypot(x, y)
-      if (field.flash <= 0 || rho < Math.exp(field.inner)) return Infinity
+      const rho = Math.hypot(x, y) - field.shift
+      if (field.flash <= 0 || !(rho > 0) || rho < Math.exp(field.inner)) return Infinity
       const s = Math.min(Math.max((Math.log(rho) - field.inner) / logStep, 0), radii - 1)
-      const t = Math.atan2(Math.abs(y), x) / angleStep
+      const rows = field.turn ? 2 * angles : angles
+      const t = field.turn ? (Math.atan2(y, x) + Math.PI) / (2 * Math.PI) * (rows - 1) : Math.atan2(Math.abs(y), x) / angleStep
       const i = Math.min(Math.floor(s), radii - 2)
-      const j = Math.min(Math.floor(t), angles - 2)
+      const j = Math.min(Math.floor(t), rows - 2)
       const fs = s - i
       const ft = t - j
       const at = j * radii + i

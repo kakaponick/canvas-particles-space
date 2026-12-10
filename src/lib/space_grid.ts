@@ -127,6 +127,9 @@ export interface GridSettings {
   // The main hole's spin along the sheet's normal, chi as a size alone, whose equator the main well is
   // (sheet_kerr.ts): 0 for a hole that does not spin, and for a star or a planet in its stead
   spin: number
+  // The way it turns: 1 turning the plane's first direction toward its second, -1 back, as matter on the sheet
+  // goes round with it (sheetSpin in step_sheet.ts); light on the sheet runs faster that way (sheet_light.ts)
+  spinSense: number
   // A planet drawn at the main hole, its surface in throat radii (0: none): the sheet within it lies inside the
   // planet and is not drawn
   body: number
@@ -200,6 +203,7 @@ export function createGridSettings (): GridSettings {
     throat: 0,
     star: 0,
     spin: 0,
+    spinSense: 1,
     body: 0,
     shape: 0,
     depth: 0,
@@ -342,6 +346,7 @@ export function laySheet (
   out[15] = vanishY
   grid.throat = horizon
   grid.spin = star >= 1 ? 0 : Math.min(Math.abs(spin), 1)
+  grid.spinSense = spin < 0 ? -1 : 1
   grid.depth = depthInRadii * horizon
   const spaceUnit = spaceScale(grid.wellWidth)
   grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim, spaceUnit, grid.spin)
