@@ -273,10 +273,27 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
         // hole), and the units the grain comes in as pixels on that plane; on the picture the grain is where
         // the plane square to the blast's direction shows its place
         float focalPx = u_skyLens_focal * u_pixelRatio;
-        grain = echoGrain(length(offset) / focalPx, u_echo_camera, u_echo_depth, u_echo_traced);
+        float slope = length(offset) / focalPx;
         vec2 side = offset / max(length(offset), 0.0001);
-        grainAt = (u_hole + side * grain.x * focalPx * u_echo_camera) / u_pixelRatio;
-        grainWay = side * sign(grain.x);
+        vec2 across;
+        if (u_spin_a > 0.0 && u_echo_traced > 0.0) {
+          // A spinning hole: the pixel's ray is Kerr's (echoKerrGrain), from the lens's camera, chi measured
+          // from the spin axis's right toward its up as the lens measures it, and the grain's place across the
+          // line of sight turned back to the picture, whose y runs down
+          vec2 seen = vec2(side.x, -side.y);
+          vec2 axis = vec2(cos(u_spin_turn), sin(u_spin_turn));
+          vec2 chi = vec2(seen.y * axis.x - seen.x * axis.y, seen.x * axis.x + seen.y * axis.y);
+          vec2 bent;
+          vec3 kerr = echoKerrGrain(vec2(slope, 1.0) / sqrt(1.0 + slope * slope), chi, vec4(u_spin_a, u_spin_cos, u_spin_sin, u_echo_camera), u_echo_depth, bent);
+          vec3 straight = echoGrain(slope, u_echo_camera, u_echo_depth, 0.0);
+          grain = kerr.y < 0.0 ? kerr : mix(straight, kerr, u_echo_traced);
+          across = mix(side * straight.x, vec2(bent.x * axis.x - bent.y * axis.y, -(bent.x * axis.y + bent.y * axis.x)), u_echo_traced);
+        } else {
+          grain = echoGrain(slope, u_echo_camera, u_echo_depth, u_echo_traced);
+          across = side * grain.x;
+        }
+        grainAt = (u_hole + across * focalPx * u_echo_camera) / u_pixelRatio;
+        grainWay = across / max(length(across), 0.0001);
       }
       grainSeen = grain.y >= 0.0;
       grainDist = grain.y * u_echo_unit;

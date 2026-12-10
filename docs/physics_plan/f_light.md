@@ -176,20 +176,6 @@ Sources: F8's floor (10.12.2026); the sheet's Kerr matter (3e65d82, af4e4334).
   radii; matter the step keeps on Kerr's circles at 0.998 is not taken by the bottom; light and matter as far
   from the hole stand at one place of the sheet, as `sheet_measure.mjs` holds today.
 
-### F15. A blast's light echo round a spinning hole follows the Kerr ray
-
-Sources: F11's echo (`blast_echo.ts`, `echoGrain`), a simplification found with no yes on 10.12.2026; the
-lens's `kerrRay` (`kerr_glsl.ts`). Round a pair whose hole spins: E18.
-
-- **Now.** Round one hole the echo follows Schwarzschild's ray from the camera (u'' = 3/2 u² - u in its plane)
-  whatever the spin. It leaves out the spin's bend of the echo's light, and stops holding at any spin above 0.
-  Nature's law costs a Kerr ray per pixel while a blast runs, as the lens's `kerrRay` is, not measured.
-- **Law.** Light round a spinning hole follows Kerr's null geodesic: the grain a pixel sees and the time its
-  light takes are those of the Kerr ray from the camera.
-- **Target.** The echo's grain and delay from the Kerr ray, as the lens takes it, gated on a spin above 0.
-- **Done when.** A law holds a grain's place and seen light-time against a finer Kerr trace at spins 0.5 and
-  0.9; the composite's time while a blast runs round a spinning hole, against master, is in the commit.
-
 ### F17. A struck hole's horizon keeps its own shape beyond l = 2
 
 Sources: F14's solver (`scripts/ringdown/strain.mjs`, 10.12.2026); the yes of 09.12.2026 over the spherical

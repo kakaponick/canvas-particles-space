@@ -1,5 +1,5 @@
 // Light past a hole that spins (src/lib/kerr_trace.ts): the Kerr ray against the same ray followed directly
-// (kerrSky in direct.mjs), and the shadow's outline.
+// (kerrSky in direct.mjs), the shadow's outline, and the light echo's Kerr reference (blast_echo.ts) at spin 0.
 import { kerrSky } from './direct.mjs'
 
 const DEGREE = Math.PI / 180
@@ -92,5 +92,31 @@ export default function kerr ({ law }, m) {
       if (kerrRay(at(0.999), chi * DEGREE, 0, 60 * DEGREE, CAMERA, out)) wrong++
     }
     t.is('rays of spin 0 on the wrong side of the circle, of 16 a thousandth either side of it', wrong, 0)
+  })
+
+  law('The echo\'s Kerr reference at spin 0 meets the sheet where Schwarzschild\'s ray does, as late', t => {
+    // echoKerrTraced, Hamilton's equations of Kerr's metric from the lens's camera (blast_echo.ts), shares no
+    // line with echoTraced, Schwarzschild's orbit equation in the angle round the hole: at a spin of 1e-7 the
+    // two give one grain. The default hole's camera and one of 0.3%, the sheet 190 and 5 radii behind the blast,
+    // at it and 5 in front, pixels from 1.05 of the shadow's angle to eight times it
+    const { echoKerrTraced, echoTraced } = m.blast_echo
+    const { shadowAngle } = m.lens_trace
+    let widest = 0
+    let grains = 0
+    for (const u of [1 / 28.87, 1 / 769.8]) {
+      for (const depth of [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII)) {
+        for (const off of [1.05, 1.5, 3, 8]) {
+          const psi = off * shadowAngle(u)
+          const kerrGrain = echoKerrTraced(psi, 0, 1e-7, 90 * DEGREE, u, depth)
+          const plain = echoTraced(Math.tan(psi), u, depth, 0.00001)
+          if (!kerrGrain || plain[1] < 0) continue
+          grains++
+          const seen = [[kerrGrain[0], plain[0]], [kerrGrain[1], 0], [kerrGrain[2], plain[1]], [kerrGrain[3], plain[2]]]
+          for (const [kerrValue, plainValue] of seen) widest = Math.max(widest, Math.abs(kerrValue - plainValue) / Math.max(1, Math.abs(plainValue)))
+        }
+      }
+    }
+    t.above('grains both rays meet, of 32 pixels', grains, 20)
+    t.below('the widest gap in the grain\'s place, distance and seen light-time, in r_s or a share of them past one', widest, 1e-6)
   })
 }

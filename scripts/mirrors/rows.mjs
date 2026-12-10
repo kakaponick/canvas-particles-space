@@ -82,9 +82,41 @@ export function mirrorRows (m) {
   }
 
   const { DISC_CROSSINGS, discRadius, discRay } = m.disc_trace
-  const { kerrRayFrom } = m.kerr_trace
+  const { kerrRayFrom, shadowCurve } = m.kerr_trace
   const { shadowAngle, traceSweep } = m.lens_trace
-  const { echoStraight, echoTraced } = m.blast_echo
+  const { echoKerrTraced, echoStraight, echoTraced } = m.blast_echo
+  // The pixels of the echo round a spinning hole (F15), each with its reference's grain worked out once, in a
+  // card's floats as both sides are handed them; kept where the reference sees a grain a millionth of the
+  // pixel's angle does not move by more than a thousandth
+  const echoKerrGrains = new Map()
+  const echoKerrSeen = ({ psi, chi, spin, incl, u, depth }) => {
+    const key = [psi, chi, spin, incl, u, depth].join()
+    if (!echoKerrGrains.has(key)) echoKerrGrains.set(key, echoKerrTraced(psi, chi, spin, incl, u, depth, 0.004))
+    return echoKerrGrains.get(key)
+  }
+  const echoKerrInputs = () => {
+    const edges = new Float32Array(64)
+    const inputs = []
+    for (const spin of [0.5, 0.9]) {
+      for (const incl of [Math.PI / 2, Math.PI / 3, Math.PI / 9]) {
+        for (const u of [1 / 28.87, 1 / 769.8]) {
+          shadowCurve(spin, incl, u, 64, edges)
+          for (const depth of [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII)) {
+            for (const off of [1.05, 1.2, 2, 4, 8]) {
+              for (let k = 0; k < 4; k++) {
+                const input = Object.fromEntries(Object.entries({ psi: off * edges[1 + 16 * k], chi: (1 + 16 * k) * Math.PI / 32, spin, incl, u, depth }).map(([name, value]) => [name, Math.fround(value)]))
+                if (Math.tan(input.psi) >= 1.2) continue
+                const grain = echoKerrSeen(input)
+                const moved = grain && echoKerrTraced(input.psi * (1 + 1e-6), input.chi, spin, input.incl, input.u, input.depth, 0.004)
+                if (moved && moved.every((value, i) => apart(value / (i < 2 ? Math.max(moved[2], 1) : 1), grain[i] / (i < 2 ? Math.max(grain[2], 1) : 1)) < 1e-3)) inputs.push(input)
+              }
+            }
+          }
+        }
+      }
+    }
+    return inputs
+  }
   const { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, PAIR_FINE, echoPairFrame, echoPairTraced, echoTable, echoTableShape, pairLeg } = m.blast_echo
   // Pairs a blast stands between (F13), in the main hole's r_s: the second hole's size as a share of the main
   // one's, the gap in radii, the orbit's tilt toward the camera in degrees, the blast's distance from the
@@ -548,6 +580,34 @@ export function mirrorRows (m) {
       // The seen light-time to 2% (F11's bar) on a card; in doubles its 32 steps of at most 0.3 rad hold within
       // 0.8% of 63 000 even steps (blast_echo.ts), the grain's place as its seen time
       said: 0.008,
+      tolerance: 0.02
+    },
+    {
+      name: 'echoKerrGrain, round a spinning hole',
+      law: 'the grain of a sheet of dust a pixel shows round a spinning hole the blast stands at, its direction round the blast, its distance and how late its light shows it lit, against Hamilton\'s equations of Kerr\'s metric stepped finely',
+      sides: [
+        glsl('composite with the blast echo', 'echoKerrGrain', {
+          run: 'vec2 across; vec3 grain = echoKerrGrain(vec2(sin(psi), cos(psi)), vec2(sin(chi), cos(chi)), vec4(spin, cos(incl), sin(incl), u), depth, across);',
+          gives: ['across.x / max(grain.y, 1.0)', 'across.y / max(grain.y, 1.0)', 'grain.y', 'grain.y + grain.z']
+        }),
+        ts('blast_echo.ts', 'echoKerrTraced', input => {
+          const grain = echoKerrSeen(input)
+          return grain ? [grain[0] / Math.max(grain[2], 1), grain[1] / Math.max(grain[2], 1), grain[2], grain[2] + grain[3]] : [0, 0, -1, -1]
+        })
+      ],
+      // Spins 0.5 and 0.9, the spin axis across the line of sight, 60 degrees off it and 20; the default hole's
+      // camera (28.9 r_s) and one of 0.3% (770); the sheet 190 and 5 radii behind the blast, at it and 5 in front;
+      // pixels from 1.05 of the shadow's edge in their direction to eight times it, round it a tenth of a radian
+      // past the spin's side, up, against it and down (a ray through the axis, lambda 0, meets the axis of
+      // Boyer-Lindquist's coordinates the reference is stepped in, where the card's floors it, as the lens's). Left out, where the reference sees no grain, and where a millionth of the pixel's
+      // angle moves the grain by more than a thousandth (a ray bent near a right angle meets a sheet just behind
+      // the hole thousands of radii out, at a grazing angle): there a card's rounding of the pixel moves the grain
+      // more than any stepping does
+      inputs: echoKerrInputs(),
+      // The grain's place as its direction round the blast, its offset over its distance (where the light it gets
+      // and when are set by the distance and tau alone), and its seen time, to 2% (F11's bar) on a card; in doubles
+      // its 48 steps of at most 0.3 rad hold within 1.4% of the reference
+      said: 0.014,
       tolerance: 0.02
     },
     {

@@ -16,8 +16,8 @@
 //
 // Straight light (no hole, or the lens off): the grain where the ray meets the sheet, tau its two legs less
 // the camera's, |P| + |C - P| - |C|: an ellipsoid round the blast and the camera, the paraboloid
-// R^2 = (c t)^2 + 2 c t z of a far camera. Round a hole (the blast at it, its light radial): the ray is
-// followed from the camera in its own plane (u'' = 3/2 u^2 - u in the angle phi round the hole, r_s = 1)
+// R^2 = (c t)^2 + 2 c t z of a far camera. Round a hole that does not spin (the blast at it, its light radial;
+// round one that spins, ECHO_KERR_GLSL below): the ray is followed from the camera in its own plane (u'' = 3/2 u^2 - u in the angle phi round the hole, r_s = 1)
 // until it meets the sheet, its time dt / dphi = 1 / (b u^2 (1 - u)) taken as the chords of its steps plus
 // what the clock adds past a chord, 1 / (b u (1 - u)) - b u / (1 + sqrt(1 + b^2 u^3)), which stays small
 // where u does, and tau is that time less the radial light's from the grain's radius r to the camera's,
@@ -145,6 +145,270 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
     y = ny
   }
   return [0, -1, 0]
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Round a spinning hole (F15): the camera's ray is Kerr's null geodesic, from the lens's camera (kerr_trace.ts: a
+// locally non-rotating observer 1 / u Schwarzschild radii off, `incl` from the spin axis, a pixel psi from
+// forward and chi round it from right toward up), and the blast's light is the hole's outgoing principal null
+// rays, Kerr's radial light: dt / dr = (r^2 + a^2) / Delta whatever its latitude, so the blast's light-time
+// from the grain's radius r to the camera's D is the tortoise radius's difference, r*(D) - r*(r), and how deep
+// in the well it sets out cancels as round a hole that does not spin. Lengths are in M inside (Boyer-Lindquist
+// coordinates, a place r n of the unit sphere's n, the hole's frame: x toward the camera's meridian, z along the
+// spin), the grain handed back in Schwarzschild radii as echoGrain's.
+//
+// The card's ray is followed backwards from the camera in Mino time, whose motions part: 1 / r by
+// v'' = v (square + v (3/2 cube + 2 fourth v)), from R(r) = (r^2 + a^2 - a lambda)^2 - Delta (eta + (lambda - a)^2)
+// (kerrClimb's polynomial), the latitude and the turn lambda / sin^2 as a point n rolling on the unit sphere
+// (kerrRoll), and the turn space adds, -a v (2 - a lambda v) / (1 - 2 v + a^2 v^2) (kerrClimb's), carried as an
+// angle round the axis. Its time is the chords of its steps plus what the clock adds past a chord, as echoGrain's:
+// dt / dMino less the flat speed of r n turned, both over v^2 = 1 / r^2. A step is echoGrain's in angle on the
+// sky: at most ECHO_STEP radian of the point's own turn and space's, no more than it has turned from the
+// pixel's direction near the camera, and never more than halfway out to infinity as it leaves. The point's
+// motion, which in Mino time is the latitude's alone, takes two half steps of its own a step, so its middle is
+// at hand for the radius's middle stages: in one step it left 4.4% in the grain's place across the line of
+// sight, in two 1.3%.
+//
+// Against Hamilton's equations stepped finely (echoKerrTraced; scripts/mirrors/rows.mjs, "echoKerrGrain, round a
+// spinning hole"), at spins 0.5 and 0.9, cameras 29 and 770 r_s off, sheets 190 radii behind the blast to 5 in
+// front and pixels from 1.05 of the shadow's edge, a grain's direction round the blast, its distance and its
+// seen time hold within 1.4%; 0.2 rad held 0.5% and needed more than 48 steps near the edge. Rays near the
+// edge round a fast spin take more steps than echoGrain's 32: of 2 736 such pixels 24 found no grain at 36, 1 at
+// 44 and none at 48, where the march stops. Frame time holds the step: the composite while a blast is out round
+// a hole of spin 0.9 took 1 530 to 1 690 us at 1920 x 1080 on an RTX 3070, Schwarzschild's ray there 1 060 to
+// 1 350 (docs/frame_cost.md, "The composite")
+export const ECHO_KERR_STEPS = 48
+
+export const ECHO_KERR_GLSL = `  // The rates of the ray's radius, turn and clock by Mino time (blast_echo.ts): ray = (spin, lambda), path =
+  // (square, cube, fourth) of R's polynomial in v = 1 / r, v' = vp, n and w the point on the unit sphere and
+  // its velocity. Into dvp, the turn space adds and what the clock adds past the flat speed of the place r n
+  void echoKerrRate (vec2 ray, vec3 path, float v, float vp, vec3 n, vec3 w, out float dvp, out float dturn, out float excess) {
+    float a = ray.x;
+    float a2 = a * a;
+    float lambda = ray.y;
+    dvp = v * (path.x + v * (1.5 * path.y + 2.0 * path.z * v));
+    float lapse = 1.0 - 2.0 * v + a2 * v * v;
+    dturn = -a * v * (2.0 - a * lambda * v) / lapse;
+    float clock = (1.0 + a2 * v * v) * (1.0 + (a2 - a * lambda) * v * v) / lapse + v * v * (a * lambda - a2 + a2 * n.z * n.z);
+    float sky = dot(w, w) + 2.0 * dturn * (n.x * w.y - n.y * w.x) + dturn * dturn * (n.x * n.x + n.y * n.y);
+    excess = (clock - sqrt(vp * vp + v * v * sky)) / (v * v);
+  }
+
+  // The point on the unit sphere and its velocity carried h of Mino time on (kerrRoll's motion, one RK4 step):
+  // its motion is the latitude's alone, whatever the radius does
+  void echoKerrRoll (float total, float a2, float h, inout vec3 n, inout vec3 w) {
+    vec3 dw1 = -(total + 2.0 * a2 * n.z * n.z) * n + vec3(0.0, 0.0, a2 * n.z);
+    vec3 n2 = n + 0.5 * h * w;
+    vec3 w2 = w + 0.5 * h * dw1;
+    vec3 dw2 = -(total + 2.0 * a2 * n2.z * n2.z) * n2 + vec3(0.0, 0.0, a2 * n2.z);
+    vec3 n3 = n + 0.5 * h * w2;
+    vec3 w3 = w + 0.5 * h * dw2;
+    vec3 dw3 = -(total + 2.0 * a2 * n3.z * n3.z) * n3 + vec3(0.0, 0.0, a2 * n3.z);
+    vec3 n4 = n + h * w3;
+    vec3 w4 = w + h * dw3;
+    vec3 dw4 = -(total + 2.0 * a2 * n4.z * n4.z) * n4 + vec3(0.0, 0.0, a2 * n4.z);
+    n += h / 6.0 * (w + 2.0 * w2 + 2.0 * w3 + w4);
+    w += h / 6.0 * (dw1 + 2.0 * dw2 + 2.0 * dw3 + dw4);
+  }
+
+  // The tortoise radius's difference r*(far) - r*(from) round a hole of spin a, in M: the radial light's time
+  float echoKerrRadial (float far, float from, float a2) {
+    float outer = 1.0 + sqrt(1.0 - a2);
+    float inner = a2 / outer;
+    float span = outer - inner;
+    return far - from + 2.0 * outer / span * log((far - outer) / (from - outer)) - 2.0 * inner / span * log((far - inner) / (from - inner));
+  }
+
+  // The grain of the blast's dust a pixel shows round a spinning hole (blast_echo.ts): psi and chi as (sine,
+  // cosine), hole = (spin, cos(incl), sin(incl), 1 / the camera's distance in r_s), the sheet depth r_s toward the
+  // camera. (0, its distance from the blast, tau) in r_s, y below 0 where there is none, and its place across
+  // the line of sight along the camera's right and up
+  vec3 echoKerrGrain (vec2 psi, vec2 chi, vec4 hole, float depth, out vec2 across) {
+    across = vec2(0.0);
+    float a = hole.x;
+    float a2 = a * a;
+    float ci = hole.y;
+    float si = max(hole.z, 1e-5);
+    float v = 0.5 * hole.w;
+    float far = 1.0 / v;
+    float level = 2.0 * depth;
+    if (level >= far) return vec3(0.0, -1.0, 0.0);
+    float radial;
+    vec4 aim = kerrAim(psi, chi, a, ci, si, hole.w, radial);
+    float lambda = aim.x;
+    float eta = aim.y;
+    vec2 ray = vec2(a, lambda);
+    float total = eta + lambda * lambda;
+    vec3 path = vec3(a2 - lambda * lambda - eta, 2.0 * (eta + (lambda - a) * (lambda - a)), -a2 * eta);
+    float vp = (psi.y < 0.0 ? -1.0 : 1.0) * sqrt(radial) * v * v;
+    vec3 toward = vec3(si, 0.0, ci);
+    vec3 n = toward;
+    vec3 w = vec3(-aim.w * ci, -aim.z, aim.w * si);
+    float edge = 1.0 / (1.0 + sqrt(1.0 - a2));
+    float turn = 0.0;
+    float turned = psi.x;
+    float time = 0.0;
+    vec3 at = far * toward;
+    float dvp;
+    float dturn;
+    float e;
+    echoKerrRate(ray, path, v, vp, n, w, dvp, dturn, e);
+    for (int i = 0; i < ${ECHO_KERR_STEPS}; i++) {
+      float speed = max(length(w) + abs(dturn), 1e-6);
+      float h = min(${ECHO_STEP.toFixed(1)}, turned) / speed;
+      if (vp < 0.0) h = min(h, 0.5 * v / -vp);
+      // The sphere's motion in two halves, so its middle is at hand for the radius's middle stages
+      vec3 nHalf = n;
+      vec3 wHalf = w;
+      echoKerrRoll(total, a2, 0.5 * h, nHalf, wHalf);
+      vec3 nEnd = nHalf;
+      vec3 wEnd = wHalf;
+      echoKerrRoll(total, a2, 0.5 * h, nEnd, wEnd);
+      float v2 = v + 0.5 * h * vp;
+      float vp2 = vp + 0.5 * h * dvp;
+      float dvp2;
+      float dturn2;
+      float e2;
+      echoKerrRate(ray, path, v2, vp2, nHalf, wHalf, dvp2, dturn2, e2);
+      float v3 = v + 0.5 * h * vp2;
+      float vp3 = vp + 0.5 * h * dvp2;
+      float dvp3;
+      float dturn3;
+      float e3;
+      echoKerrRate(ray, path, v3, vp3, nHalf, wHalf, dvp3, dturn3, e3);
+      float v4 = v + h * vp3;
+      float vp4 = vp + h * dvp3;
+      float dvp4;
+      float dturn4;
+      float e4;
+      echoKerrRate(ray, path, v4, vp4, nEnd, wEnd, dvp4, dturn4, e4);
+      float nv = v + h / 6.0 * (vp + 2.0 * vp2 + 2.0 * vp3 + vp4);
+      if (!(nv > 0.0) || nv >= edge) return vec3(0.0, -1.0, 0.0);
+      vp += h / 6.0 * (dvp + 2.0 * dvp2 + 2.0 * dvp3 + dvp4);
+      turn += h / 6.0 * (dturn + 2.0 * dturn2 + 2.0 * dturn3 + dturn4);
+      float dt = h / 6.0 * (e + 2.0 * e2 + 2.0 * e3 + e4);
+      turned += h * speed;
+      v = nv;
+      n = nEnd;
+      w = wEnd;
+      // The rates where the step ends, the next step's first
+      echoKerrRate(ray, path, v, vp, n, w, dvp, dturn, e);
+      vec3 way = normalize(n);
+      float c = cos(turn);
+      float s = sin(turn);
+      vec3 next = vec3(c * way.x - s * way.y, s * way.x + c * way.y, way.z) / v;
+      float there = dot(next, toward) - level;
+      if (there <= 0.0) {
+        float share = (dot(at, toward) - level) / (dot(at, toward) - level - there);
+        vec3 grain = mix(at, next, share);
+        float from = length(grain);
+        float tau = time + length(grain - at) + dt * share - echoKerrRadial(far, from, a2);
+        across = 0.5 * vec2(grain.y, si * grain.z - ci * grain.x);
+        return vec3(0.0, 0.5 * from, 0.5 * tau);
+      }
+      time += length(next - at) + dt;
+      at = next;
+    }
+    return vec3(0.0, -1.0, 0.0);
+  }`
+
+/**
+ * The reference echoKerrGrain is held to: the same pixel's ray round a spinning hole, Hamilton's equations of
+ * Kerr's metric in Boyer-Lindquist coordinates (its inverse, H = g^(mu nu) p_mu p_nu / 2, differentiated by
+ * central differences), stepped back from the camera by an affine parameter of `step` times the distance to the
+ * horizon, cut where it meets the sheet to a millionth of a step, its time the coordinate time it has run:
+ * [its place along the camera's right and up, its distance from the blast, tau], in Schwarzschild radii, or
+ * null where none is seen. Shares no line with the card's Mino-time stepping, but the camera's frame.
+ */
+export function echoKerrTraced (psi: number, chi: number, spin: number, incl: number, u: number, depth: number, step = 0.0005) {
+  const a = spin
+  const a2 = a * a
+  const far = 2 / u
+  const level = 2 * depth
+  if (level >= far) return null
+  const ci = Math.cos(incl)
+  const si = Math.sin(incl)
+  const outer = 1 + Math.sqrt(1 - a2)
+  // The camera's frame, a ZAMO's: covariant momenta of a photon of unit energy there coming from the pixel's
+  // direction (forward = -e_r, right = e_phi, up = -e_theta), so moving along e_r cos(psi) - e_phi sin(psi)
+  // cos(chi) + e_theta sin(psi) sin(chi)
+  const sigma0 = far * far + a2 * ci * ci
+  const delta0 = far * far - 2 * far + a2
+  const big0 = (far * far + a2) ** 2 - a2 * delta0 * si * si
+  const omega = 2 * a * far / big0
+  const lapse = Math.sqrt(sigma0 * delta0 / big0)
+  const pPhi = Math.sqrt(big0 / sigma0) * si * -Math.sin(psi) * Math.cos(chi)
+  const pT = -(lapse + omega * pPhi)
+  const hamilton = (r: number, th: number, pr: number, pth: number) => {
+    const s = Math.sin(th)
+    const c = Math.cos(th)
+    const sigma = r * r + a2 * c * c
+    const delta = r * r - 2 * r + a2
+    const big = (r * r + a2) ** 2 - a2 * delta * s * s
+    return 0.5 * (-big / (sigma * delta) * pT * pT - 4 * a * r / (sigma * delta) * pT * pPhi +
+      (delta - a2 * s * s) / (sigma * delta * s * s) * pPhi * pPhi + delta / sigma * pr * pr + pth * pth / sigma)
+  }
+  // The rates of (r, theta, phi, t, p_r, p_theta)
+  const rate = (y: readonly number[]) => {
+    const [r, th, , , pr, pth] = y
+    const s = Math.sin(th)
+    const c = Math.cos(th)
+    const sigma = r * r + a2 * c * c
+    const delta = r * r - 2 * r + a2
+    const big = (r * r + a2) ** 2 - a2 * delta * s * s
+    const dr = 1e-6 * r
+    const dth = 1e-6
+    return [
+      delta / sigma * pr,
+      pth / sigma,
+      -2 * a * r / (sigma * delta) * pT + (delta - a2 * s * s) / (sigma * delta * s * s) * pPhi,
+      -big / (sigma * delta) * pT - 2 * a * r / (sigma * delta) * pPhi,
+      -(hamilton(r + dr, th, pr, pth) - hamilton(r - dr, th, pr, pth)) / (2 * dr),
+      -(hamilton(r, th + dth, pr, pth) - hamilton(r, th - dth, pr, pth)) / (2 * dth)
+    ]
+  }
+  const rk4 = (y: readonly number[], h: number) => {
+    const k1 = rate(y)
+    const k2 = rate(y.map((c, k) => c + 0.5 * h * k1[k]))
+    const k3 = rate(y.map((c, k) => c + 0.5 * h * k2[k]))
+    const k4 = rate(y.map((c, k) => c + h * k3[k]))
+    return y.map((c, k) => c + h / 6 * (k1[k] + 2 * k2[k] + 2 * k3[k] + k4[k]))
+  }
+  const place = (y: readonly number[]) => [y[0] * Math.sin(y[1]) * Math.cos(y[2]), y[0] * Math.sin(y[1]) * Math.sin(y[2]), y[0] * Math.cos(y[1])]
+  const gap = (y: readonly number[]) => {
+    const p = place(y)
+    return p[0] * si + p[2] * ci - level
+  }
+  let y = [far, incl, 0, 0, Math.sqrt(sigma0 / delta0) * Math.cos(psi), Math.sqrt(sigma0) * Math.sin(psi) * Math.sin(chi)]
+  for (let i = 0; i < 10000000; i++) {
+    // Backwards, the affine parameter runs down: a share of the distance to the horizon, and no more than the
+    // share of a radian in either angle, which a ray past the axis sweeps fast in phi
+    const now = rate(y)
+    const h = -step * Math.min(y[0] - outer, 1 / (Math.abs(now[1]) + Math.abs(now[2])))
+    const next = rk4(y, h)
+    if (!(next[0] > outer * 1.0001) || next[0] > 1000 * (far + Math.abs(level))) return null
+    if (gap(next) <= 0) {
+      let lo = 0
+      let hi = 1
+      for (let k = 0; k < 60; k++) {
+        const mid = 0.5 * (lo + hi)
+        if (gap(rk4(y, h * mid)) > 0) lo = mid
+        else hi = mid
+      }
+      const at = rk4(y, h * 0.5 * (lo + hi))
+      const p = place(at)
+      const from = at[0]
+      const radial = (r: number) => {
+        const inner = a2 / outer
+        const span = outer - inner
+        return r + 2 * outer / span * Math.log(r - outer) - 2 * inner / span * Math.log(r - inner)
+      }
+      const tau = -at[3] - (radial(far) - radial(from))
+      return [0.5 * p[1], 0.5 * (si * p[2] - ci * p[0]), 0.5 * from, 0.5 * tau]
+    }
+    y = next
+  }
+  return null
 }
 
 // ---------------------------------------------------------------------------------------------------------------

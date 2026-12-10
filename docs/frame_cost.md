@@ -222,9 +222,13 @@ round that pair, 1 439 to 1 495, where master read the pair's dust on the lensed
 same day (`cbd333dc` and D6): a struck hole's wave out (Ringdown Clock 0.5 s, Sheet 1), 355 to 358; a merger's
 wave out, the merged hole's lens and oval, 833 to 854. A busy card reads up to 400 at the defaults. The integrated
 card, read back: 2 300 to 2 700 at the defaults.
+On 10.12.2026 (F15 on `dc41dc5f`), RTX, four runs each against master: a blast's light out round a hole of
+spin 0.9, its echo on the Kerr ray, 1 530 to 1 690, where master's Schwarzschild ray there read 1 060 to 1 350;
+the default scene 391 to 401 (master 386 to 454) and a blast round a hole that does not spin 510 to 634 (master
+526 to 563), each within the card's noise.
 
 ```
-node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}'
+node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```
 
 **What sets it.**
@@ -242,8 +246,9 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 - The second hole on its own plane costs 30 to 40 µs while it stands (D6). The main lens takes a pixel's angle
   from its ray only 90 degrees and more from the hole (`holeAngle`): for every pixel it read 13 to 43 µs dearer.
 - The blast's echo is its march: some 190 µs at 0.3 rad and 32 steps at most (11 a pixel); 0.1 rad and 64 steps
-  cost 450 (F11). Round a pair it is the march through both holes' pull (F13), some 1 000 µs: 48 RK4 steps at
-  most, 6.1 a pixel, where 8.3 a pixel took 1 100 to 1 180; its steps fall faster than its time, a warp waiting on
+  cost 450 (F11). Round a spinning hole it is Kerr's ray (F15), some 450 µs more than Schwarzschild's: 48 RK4 steps
+  at most of the radius in Mino time, the sphere's motion in two half steps of its own a step. Round a pair it is
+  the march through both holes' pull (F13), some 1 000 µs: 48 RK4 steps at most, 6.1 a pixel, where 8.3 a pixel took 1 100 to 1 180; its steps fall faster than its time, a warp waiting on
   its rays that pass close to a hole. The table of the blast's light, 128 by 128 shots, is traced only when the
   pair's shape changes: a still pair's frames hold none, and a pair its waves close (Inspiral 50) traces it on
   43 to 69% of its frames, some 730 µs a trace, 316 to 503 a frame (`echo table` among the passes).

@@ -2,6 +2,25 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A ray's grain held at pixels where a millionth of their angle moves it (2026-12-10)
+- Wanted / got: F15's row of the echo round a spinning hole, at multiples of the shadow's edge; a few pixels
+  read 3 to 4% off the reference, and their reference itself vanished when the pixel was rounded to a float: a
+  ray bent near a right angle meets a sheet just behind the hole at a grazing angle, thousands of radii out.
+- Cause: the rows measure a grain's place against itself, and a pixel's rounding moves such a grain more than
+  any stepping does.
+- Missing: the same conditioning in `echoGrain, round a hole`, whose 0.8% a dense sweep of pixels passes (1.0%
+  at 1.19 of the shadow's angle from 770 r_s, the sheet 190 radii behind, a grain 30 000 r_s out).
+- Where: `echoKerrInputs` in `scripts/mirrors/rows.mjs` (the habit: keep a pixel where a millionth of its angle
+  moves the reference by under a thousandth), the row `echoGrain, round a hole`.
+
+### A Kerr reference stepped in Boyer-Lindquist coordinates cannot cross the axis (2026-12-10)
+- Wanted / got: F15's reference, Hamilton's equations of Kerr's metric in Boyer-Lindquist coordinates; at a
+  pixel straight above the hole (lambda 0) it parted from the card by 0.4 r_s and from itself at each step size.
+- Cause: the ray passes through the axis, where phi turns by pi in no time and g^(phi phi) has 1 / sin^2.
+- Missing: a reference in Kerr-Schild's Cartesian coordinates, which have no axis.
+- Where: `echoKerrTraced` in `src/lib/blast_echo.ts` (its step is held to a share of a radian in either angle),
+  `echoKerrInputs` in `scripts/mirrors/rows.mjs` (the habit: pixels a tenth of a radian off the axis's ways).
+
 ### A placing judged wrong against the step's model where the model's pieces miss the law (2026-12-10)
 - Wanted / got: E22's stream's own state held against the step's model; at Orbital Force −1 000 and on circles
   within 3 r_s at Relativity 0 the model's field drifted 8 to 30 standard deviations from the placed one, which

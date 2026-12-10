@@ -72,7 +72,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F12 | The sheet round a spinning hole is Kerr's equator | | `step_sheet.ts`, `sheet_glsl.ts`, `light_front.ts` |
-| F15 | A blast's light echo round a spinning hole follows the Kerr ray | | `blast_echo.ts`, `composite_show.ts` |
 | F17 | A struck hole's horizon keeps its own shape beyond l = 2 | | `ring_modes.ts`, `scripts/ringdown/strain.mjs`, the oval's harmonics |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
