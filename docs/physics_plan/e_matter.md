@@ -129,43 +129,6 @@ things. One is the gas's heat and its field's share to the jets' escape test: th
 −0.94. What stays without them, and why, is told under "Left as it is, with the reason" in
 docs/physics_plan.md. The yes over the test in `jetHolds` (`step_jet.ts`) stands.
 
-### E12. A merger rings as SEOBNRv5HM rings
-
-Sources: SEOBNRv5HM (Pompili et al. 2023, arXiv:2303.18039): its merger-ringdown (eqs. 50-64) and its fits
-(Appendices C and D) as pyseobnr 0.3.7 evaluates them, and each mode's phase at the peak from the model's own
-runs; the tones of l = 2 to 5 by Leaver's method, held to Berti, Cardoso and Starinets' tables; Berti and
-Klein's mixing (2014); the merged spin of 09.12.2026 (`mergeSpins`, Hofmann, Barausse and Rezzolla 2016).
-
-- **Now.** The hole two leave rings in the model's seven modes, (2,2), (2,1), (3,3), (3,2), (4,4), (4,3) and
-  (5,5), and their mirrors (`merger_ring.ts`, from `merger_fits.ts`): each from its amplitude, rate and
-  frequency at the peak and the phase the model's inspiral leaves it there, carried about the remnant's spin
-  by Wigner's rotation and ending in the fundamental tone of its l and m' about that spin. Its shape (the
-  electric modes) and its wave (every mode) are one tensor a mode: the composite reads the horizon as its
-  mean and five harmonics round the picture, and the wave from a table of 512 samples on a texture unit of
-  its own, which the sky and the sheet read at the time it left. At the peak it is Merger Oval times the
-  pair's strain against two equal holes' without spin, and it fades as the model's does, so the late ringing
-  stands at nature's level against the peak, where it stood 2.5 times too high. The phases at the peak come
-  from a table pyseobnr ran over q 1 to 99 and spins of -0.99 to 0.99 (`merger_phases.ts`, read by the
-  cubic); past its ends the last point is held, where at spins near 1 the phases still turn by up to 1.7 rad
-  between q 50 and 99 and move the strain at the peak by up to 0.56 of (2,2)'s. Its 300 check points ran q 1
-  to 30 alone. A lone struck hole keeps its l = 2 fundamentals (the yes over `strikeRing`), and the modes
-  outside the seven are left out by a yes of 09.12.2026 over `merger_ring.ts`.
-- **Law.** The model's own: each mode's phase at the peak as pyseobnr's run gives it, over the scene's range,
-  q to 1100 (Size's reach) and spins to Thorne's 0.998.
-- **Target.** The table run again, as one command once the operator says yes to its pod (CLAUDE.md,
-  "Working here"; `--dry` and `--rehearse` first): `withsecret RUN_POD -- node <runpod-rent>/pod_job.mjs
-  scripts/ringdown/v5_job.sh <out> --files scripts/ringdown/v5_attach.py --budget 0.20 --rate-cap 0.30
-  --prefix e12-phases`, pod_job.mjs being the runpod-rent skill's runner, then `node
-  scripts/ringdown/v5_table.mjs <out>/v5hm_attach.json`. The script (sha256 of its text as git keeps it
-  begins 086348f7bf138d81) runs pyseobnr 0.3.7 over 23 q from 1 to 1100, denser from 30 to 99, and 19 spins
-  from -0.998 to 0.998, 8 303 points, with 300 check points drawn evenly over the same range in ln q and the
-  spins; some 10 to 40 minutes, at most $0.20. Past q 100 the model runs where its authors' checks do not
-  (pyseobnr's sanity checks run to q 100 and spin 0.998), which the table's header then says.
-- **Done when.** The waiting law of `scripts/laws/merger.mjs` (the table's reach against the scene's, and a
-  check point in every step of its grid) holds and is entered as a law, and the phase law holds at the new
-  check points: each mode's phase leaves at most 0.022 of (2,2)'s strain at the peak, and the ringing from the
-  peak to 50 M after is the model's within 0.006 of (2,2)'s peak, mode by mode.
-
 ### E13. A bound field's newborn stand where their fall puts them
 
 Sources: the newborn's past of 09.12.2026 (`settleSteps`, `flowSpeed` and `bornSpeed` in
@@ -399,3 +362,34 @@ Sources: E16's report of 10.12.2026 and the decision on it (physics_plan.md, "Th
 - **Done when.** A law holds that a spinning pair keeps the energy on the step's model as the square of the
   pieces, and its close pairs' first particles are made anew within the crossings' span; the step's pass and
   cold compile against master's are in docs/frame_cost.md.
+
+### E19. A merger's phases read through the model's own attachment
+
+Sources: the runs of E12 (09.12 and 10.12.2026, `scripts/ringdown/v5_attach.py`, whose rows record how the
+model attached at each point: `branch`); pyseobnr 0.3.7, `SEOBNRv5HM._evaluate_model` and
+`compute_dynamics_opt` (the fine dynamics' last `step_back` = 250 M); the waiting law of
+`scripts/laws/merger.mjs` over (4,3)'s phase.
+
+- **Now.** The tables of `merger_phases.ts` read the model's phases by the cubic in ln q and the two spins,
+  the near one from q 30 in steps of 0.2 in ln q and of 0.045 to 0.075 in the heavier's spin from -0.9 to
+  0.55. Past q some 100 with the heavier spinning against the orbit, and in corners at small q, the model's
+  phases have two kinks along q, where its attachment changes its rule (below), on a slant of some 2.15 in
+  ln q to a unit of the heavier's spin, and (5,5)'s, matched 10 M before the end where the model attaches
+  at it, rises and falls by up to 0.75 rad within 0.15 to 0.4 in ln q past where it starts to. The cubic
+  rounds them: (4,3) misses the model's phase by up to 0.103 rad where it holds a tenth of its largest,
+  against the 0.08 `attachModel` claims, and (5,5) by up to 0.461 rad against 0.45, leaving 0.030 of (2,2)'s
+  strain at the peak against 0.022 (E12's runs of 10.12.2026; the waiting law of `scripts/laws/merger.mjs`
+  prints them at every run). Every other mode holds within 0.047 rad and 0.019 of the strain.
+- **Law.** The model's: it attaches u = max(0, min(d, W) + NR_deltaT) before the end of its dynamics, where d
+  is the plunge from the remnant's ISCO to that end, W the stretch of fine dynamics it looks for the ISCO in
+  (some 250 M, `step_back`), and NR_deltaT its fit of the delay (pyseobnr's `NR_deltaT_NS` + `NR_deltaT`,
+  which grows as nu^(-1/5)): past W its t_ISCO is held at W's start, and where the delay overshoots the end
+  it attaches at the end.
+- **Target.** u at a point from that rule (NR_deltaT transcribed from pyseobnr by its syntax tree as the
+  fits are, d and W read by the cubic, both smooth), and the phases read as functions of u along with q and
+  the spins, so that no step of the cubic crosses a kink: by each point's phases and their rate in u, which
+  a run gives by attaching each point again a little earlier (pyseobnr's `dTpeak`), or by a coordinate along
+  q that keeps the kinks at fixed places. The same reading lets the tables be coarser: a run on a pod, with
+  the operator's yes.
+- **Done when.** The waiting law over (4,3) and (5,5) holds and is entered as a law, every other law of
+  `scripts/laws/merger.mjs` still holding, and the tables take no more bytes than E12 left them.

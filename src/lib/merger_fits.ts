@@ -10,7 +10,7 @@
 // (Appendix D, eqs. 200-227) shape each mode's amplitude and phase from t_match to its tone. t_match is the
 // peak of |h22| for every mode but (5,5), matched 10 M before (eq. 23). Each mode's phase there, which the
 // model takes from its inspiral and no paper gives in closed form, is read from a table of the model's own
-// run (attachPhases).
+// run (attachModel).
 //
 // The fits are transcribed from pyseobnr 0.3.7, the model's own code (eob/fits/IV_fits.py and MR_fits.py),
 // by its Python syntax tree: no coefficient or expression was retyped, and each is grouped as the Python
@@ -21,7 +21,7 @@
 // Rezzolla 2016). The mixing of a spinning hole's tones between the harmonics of l (eq. 61) is Berti and
 // Klein's fit (2014, arXiv:1408.1860, eq. 11), with the model's signs (Mehta et al. 2019, footnote 4).
 
-import { PHASE_Q, PHASE_SPIN, PHASE_TABLE } from './merger_phases'
+import { AMPLITUDE_STEP, NEAR_CHI1, NEAR_Q, NEAR_TABLE, PHASE_CHI1, PHASE_CHI2, PHASE_Q, PHASE_TABLE, SLOPE_STEP } from './merger_phases'
 
 // The modes, in the order of every array here: l, then m
 export const MERGER_MODES = 7
@@ -44,7 +44,7 @@ export interface MergerFits {
   chi2: number
   nu: number
   // Each mode at its t_match: |h_lm| / nu, d|h_lm| / dt / nu (per M), the rate of its phase (per M, below 0
-  // for m > 0), and its phase (attachPhases)
+  // for m > 0), and its phase (attachModel, which also sets (5,5)'s amplitude and slope to the model's)
   amplitude: Float64Array
   slope: Float64Array
   frequency: Float64Array
@@ -94,7 +94,7 @@ export function fitMerger (q: number, chi1: number, chi2: number, out: MergerFit
   d1fFits(nu, chi, out.d1f)
   d2fFits(nu, chi, out.d2f)
   out.finalMass = finalMass(q, chi1, chi2)
-  attachPhases(out, out.phase)
+  attachModel(out)
   return out
 }
 
@@ -298,11 +298,17 @@ export function mixing (m: number, l: number, lp: number, spin: number, out: Flo
   return out
 }
 
-// The table of the model's phases (merger_phases.ts), as signed bytes of pi / 128: six modes a point, q slowest,
-// then chi1, then chi2; ln q and the spins the coordinates the cubic runs in
-const PHASES = Int8Array.from(atob(PHASE_TABLE), c => (c.charCodeAt(0) << 24) >> 24)
-const PHASE_LOG_Q = PHASE_Q.map(Math.log)
-const SPINS = PHASE_SPIN.length
+// The tables of the model's run (merger_phases.ts): at each point, q slowest, then chi1, then chi2, the phase of
+// each mode but (2,2) as a signed byte of pi / 128, then (5,5)'s amplitude and slope at its t_match against the
+// fits', as signed bytes of AMPLITUDE_STEP and SLOPE_STEP of (2,2)'s fitted amplitude (per M for the slope); ln q
+// and the spins the coordinates the cubic runs in. The main table is read below q NEAR_Q[0], the near one from it on
+const BYTES = MERGER_MODES - 1 + 2
+interface PhaseTable { logQ: number[], q: readonly number[], chi1: readonly number[], chi2: readonly number[], bytes: Int8Array }
+const tableOf = (q: readonly number[], chi1: readonly number[], chi2: readonly number[], text: string): PhaseTable => ({
+  logQ: q.map(Math.log), q, chi1, chi2, bytes: Int8Array.from(atob(text), c => (c.charCodeAt(0) << 24) >> 24)
+})
+const MAIN = tableOf(PHASE_Q, PHASE_CHI1, PHASE_CHI2, PHASE_TABLE)
+const NEAR = tableOf(NEAR_Q, NEAR_CHI1, PHASE_CHI2, NEAR_TABLE)
 // Scratch, laid once: each coordinate's four points and their weights, a point's amplitudes, and the sums
 const qAt = new Int32Array(4)
 const qWeight = new Float64Array(4)
@@ -341,53 +347,69 @@ function cubicWeights (nodes: readonly number[], x: number, at: Int32Array, weig
 }
 
 /**
- * Each mode's phase at its t_match, into `out`: SEOBNRv5HM's own, in the frame where (2,2) stands at pi at the
- * peak of |h22| and whose x runs from the lighter hole to the heavier, the end of (2,2)'s axis that was the
- * heavier body's while the orbit led the wave (the (2,2) at pi is the quadrupole of two holes on a line, which
- * the scene's pair drew until then). The one place the merger's ringing takes its phases from.
+ * Each mode's phase at its t_match, into `fits.phase`, and (5,5)'s amplitude and slope there, into its fits:
+ * SEOBNRv5HM's own, in the frame where (2,2) stands at pi at the peak of |h22| and whose x runs from the
+ * lighter hole to the heavier, the end of (2,2)'s axis that was the heavier body's while the orbit led the wave
+ * (the (2,2) at pi is the quadrupole of two holes on a line, which the scene's pair drew until then). The one
+ * place the merger's ringing takes its phases from.
  *
  * The model starts each mode's ringing at the phase its inspiral has at t_match, which no paper gives in closed
- * form: scripts/ringdown/v5_attach.py ran pyseobnr 0.3.7 over a grid of q and the two spins along the orbit's
- * axis (16 by 15 by 15 points, to q 99 and spins of 0.99), following (2,2)'s phase from the inspiral's start
- * to the peak, where it has fallen up to 15 rad behind the orbit's (so the end of its axis is told by
- * following it, not by the orbit there), and v5_table.mjs keeps each mode's phase against (2,2)'s
- * (merger_phases.ts). Between the points each mode is read as its phasor, its amplitude from the fits
- * (amplitudeFits) times e^{i phase}, by the cubic in ln q and the spins, which passes through a mode's zero
- * where its phase turns half a turn. At 300 points between the grid's, of q 1 to 30, the phases miss the
- * model's by 0.08 rad at most where a mode holds a tenth of its largest, by 0.45 for (5,5), whose phase 10 M
- * before the peak against (2,2)'s at it turns fastest over the plane, and leave at most 0.022 of (2,2)'s strain
- * at the peak (scripts/laws/merger.mjs).
+ * form, and from its inspiral's amplitude and slope there, which its NQC corrections hold to the fits for every
+ * mode but (5,5) where it attaches at the end of its dynamics (below). scripts/ringdown/v5_attach.py ran
+ * pyseobnr 0.3.7 over the scene's whole range, q 1 to 1100 and both spins along the orbit's axis from -0.998
+ * to 0.998 (10.12.2026), following (2,2)'s phase from the inspiral's start to the peak, where it has fallen up
+ * to 15 rad behind the orbit's (so the end of its axis is told by following it, not by the orbit there), and
+ * v5_table.mjs keeps each mode's phase against (2,2)'s and (5,5)'s amplitude and slope against the fits'
+ * (merger_phases.ts): a main table below q 30, and a near one, finer, from q 30 on. Between the points each
+ * mode is read as its phasor, its amplitude from the fits (amplitudeFits) times e^{i phase}, by the cubic in
+ * ln q and the spins, which passes through a mode's zero where its phase turns half a turn.
  *
- * Past the grid's ends, q 99 and spins of 0.99 either way, it holds the last point, where the scene reaches q
- * 1100 and spins of 0.998: a finding that waits for its repair, the model run again over the scene's range (E12
- * of docs/physics_plan.md, which names the run; a waiting law of scripts/laws/merger.mjs holds the reach). The
- * phases have not settled at the ends: at spins near 1 they still turn by up to 1.7 rad from q 50 to 99, which
- * moves the strain at the peak by up to 0.56 of (2,2)'s, and from spins of 0.97 to 0.99 by up to 0.66 rad, 0.29
- * of it; between q 30 and 99 no check point holds the cubic.
+ * Past q 100 the model runs where its authors' checks do not, and there and in corners below it its
+ * attachment changes its rule along q: its t_ISCO is looked for only in its last 250 M of fine dynamics and
+ * held at their start once the plunge from the ISCO is longer, and where its fit of the delay (which grows
+ * as nu^(-1/5)) overshoots the end of its dynamics it attaches at the end ("careful!"). Its phases keep
+ * going through both, with a kink at each, on a slant in ln q and the heavier's spin, which the cubic rounds;
+ * (5,5)'s, matched 10 M before the end where the model attaches at it, rises and falls by up to 0.75 rad
+ * within 0.15 to 0.4 in ln q past where it starts to. At the check points of the runs, q 1 to 1100, the
+ * phases of (2,1), (3,3), (3,2) and (4,4) miss the model's by 0.047 rad at most where a mode holds a tenth of
+ * its largest, and leave at most 0.019 of (2,2)'s strain at the peak; (4,3) misses by up to 0.103 rad and
+ * (5,5) by up to 0.461 rad and 0.030 of the strain, both at the kinks: a finding held by a waiting law of
+ * scripts/laws/merger.mjs, whose repair, reading the kinks by the model's own rule, is E19 of
+ * docs/physics_plan.md. (5,5)'s amplitude and slope ring as the model's own: its wave parts from the model's
+ * by 0.0006 of (2,2)'s peak at most, where from the fits alone it parted by 0.014.
  */
-export function attachPhases (fits: MergerFits, out: Float64Array) {
-  cubicWeights(PHASE_LOG_Q, Math.log(fits.q), qAt, qWeight)
-  cubicWeights(PHASE_SPIN, fits.chi1, aAt, aWeight)
-  cubicWeights(PHASE_SPIN, fits.chi2, bAt, bWeight)
+export function attachModel (fits: MergerFits) {
+  const table = fits.q < NEAR_Q[0] ? MAIN : NEAR
+  const chi1s = table.chi1.length
+  const chi2s = table.chi2.length
+  cubicWeights(table.logQ, Math.log(fits.q), qAt, qWeight)
+  cubicWeights(table.chi1, fits.chi1, aAt, aWeight)
+  cubicWeights(table.chi2, fits.chi2, bAt, bWeight)
   sumRe.fill(0)
   sumIm.fill(0)
+  let amplitude = 0
+  let slope = 0
   for (let x = 0; x < 4; x++) {
     for (let y = 0; y < 4; y++) {
       for (let z = 0; z < 4; z++) {
         const weight = qWeight[x] * aWeight[y] * bWeight[z]
         if (weight === 0) continue
-        amplitudesAt(PHASE_Q[qAt[x]], PHASE_SPIN[aAt[y]], PHASE_SPIN[bAt[z]], pointAmplitude)
-        const at = ((qAt[x] * SPINS + aAt[y]) * SPINS + bAt[z]) * (MERGER_MODES - 1)
+        amplitudesAt(table.q[qAt[x]], table.chi1[aAt[y]], table.chi2[bAt[z]], pointAmplitude)
+        const at = ((qAt[x] * chi1s + aAt[y]) * chi2s + bAt[z]) * BYTES
         for (let mode = 1; mode < MERGER_MODES; mode++) {
-          const phase = PHASES[at + mode - 1] * Math.PI / 128
+          const phase = table.bytes[at + mode - 1] * Math.PI / 128
           const size = weight * pointAmplitude[mode]
           sumRe[mode] += size * Math.cos(phase)
           sumIm[mode] += size * Math.sin(phase)
         }
+        amplitude += weight * table.bytes[at + MERGER_MODES - 1]
+        slope += weight * table.bytes[at + MERGER_MODES]
       }
     }
   }
-  out[MODE_22] = Math.PI
-  for (let mode = 1; mode < MERGER_MODES; mode++) out[mode] = Math.atan2(sumIm[mode], sumRe[mode])
-  return out
+  fits.phase[MODE_22] = Math.PI
+  for (let mode = 1; mode < MERGER_MODES; mode++) fits.phase[mode] = Math.atan2(sumIm[mode], sumRe[mode])
+  fits.amplitude[MODE_55] += amplitude * AMPLITUDE_STEP * fits.amplitude[MODE_22]
+  fits.slope[MODE_55] += slope * SLOPE_STEP * fits.amplitude[MODE_22]
+  return fits
 }

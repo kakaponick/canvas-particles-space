@@ -209,6 +209,21 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The scene
 
+### A table's law held only where its check points stood (2026-12-10)
+- Wanted / got: E12, the merger's phase table run again over the scene's range (q to 1100, spins to
+  0.998). The first run broke the phase law at once, (2,1) missing by 0.108 rad against the 0.08
+  `attachPhases` claimed, and it took two more pod runs and a turn back to the agent that sent the task.
+- Cause: the claim was measured at 300 check points of q 1 to 30 alone, and E12's Target sized the run's
+  grid by that claim. Past q 100 the model attaches by another rule (its t_ISCO looked for only in its last
+  250 M of fine dynamics, then its attachment clipped to the dynamics' end), which puts two kinks in every
+  phase on a slant in ln q and the heavier's spin, and the heavier's spin wanted steps half as long
+  everywhere. Neither was in the plan, the code or the paper.
+- Now: a table read by a cubic is sized by its check points where it will be read, before the run: drop
+  every other node of the last run and read the dropped points back (it told which spin needs the steps in
+  minutes, with no pod), and record in the run how the model found each number (v5_attach.py's `branch`),
+  so a kink is told from a steep stretch. Still missing: the kinks read by the model's own rule (E19).
+- Where: `scripts/ringdown/v5_attach.py`, `merger_fits.ts` (`attachModel`), `scripts/laws/merger.mjs`.
+
 ### A ray march held near the default hole, then run at the knobs' ends (2026-12-10)
 - Wanted / got: F11's march of a pixel's ray to the dust's sheet, its time within 2%; 48 even steps of 0.1
   rad held 0.5% round the default hole and at sheets within 5 radii, and missed by 40% to 5 000% from a
