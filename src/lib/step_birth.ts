@@ -48,6 +48,17 @@ ${PALETTE.glsl}  // Random spawns at the far end tried for a captured particle b
   // has no picture
   const float NEAREST_BIRTH = 1.0;
 
+  // The births in orbit of a past are spread over its steps, as a stream gives birth all along: each matter in
+  // orbit waits, standing as it was made, until its own step among the u_orbitSpan steps from the one numbered
+  // u_orbitFrom on (ownBirth), and is born in orbit there, so what it has lived by the past's end is spread as
+  // the stream's ages are, where all born at its first step went round in step for good (E13c). 0 on a frame's
+  // own step, where none waits: what Orbit Birth hands to orbit there is born at once
+  uniform uint u_orbitFrom;
+  uniform float u_orbitSpan;
+  bool orbitWaits (uint tick) {
+    return u_orbitSpan > 0.0 && float(int(tick - u_orbitFrom)) + 1.0 < ownBirth() * u_orbitSpan;
+  }
+
   // Where a particle is born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc
   // fed from outside is, between its last stable orbit round the main hole (s_sheetLastOrbit, or just outside
   // the well's bottom, if that is wider) and Disc Reach; its distance from the hole in the hole's radii, the

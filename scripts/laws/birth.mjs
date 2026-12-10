@@ -427,8 +427,7 @@ export default function birth ({ law }, m) {
   law('Where the step does not keep a body\'s speed whole or the flight does not carry the field toward the camera, the newborn\'s past is the falls however fast it flies', t => {
     // At Pull Falloff 4 the crossings would be a tenth of the falls
     const scenes = [
-      { gravityInertia: 0.5 }, { expansion: 0.01 }, { gravityStrength: -1 }, { flightDirection: -1 },
-      { fieldOrbit: 0.1 }, { gridRide: 0.5 }
+      { gravityInertia: 0.5 }, { expansion: 0.01 }, { gravityStrength: -1 }, { flightDirection: -1 }, { gridRide: 0.5 }
     ]
     for (const extra of scenes) {
       const settings = { gravityFalloff: 4, baseSpeed: 0.148, ...extra }
@@ -436,6 +435,121 @@ export default function birth ({ law }, m) {
       scene.advance(0, 0, input, false)
       const want = fallsOf(scene.frame.step, defaults.spawnRadius)
       t.near(`the steps of their past with ${JSON.stringify(extra)}`, scene.frame.fieldSettle, want, 1)
+    }
+  })
+
+  // Matter in orbit (E13c, orbit_age.ts). A field of it alone at `settings` on the step's model: the scene's
+  // numbers, and its records as the flight's newborn made at the far end, which the model's first step (or
+  // the slot's own step of a past) makes anew in orbit
+  function orbitField (settings, particles) {
+    const { scene, input } = sceneOf(m, { fieldOrbit: 1, ...settings, numParticles: particles, fieldEnabled: false })
+    scene.advance(0, 0, input, false)
+    const { frame } = scene
+    const records = new Float64Array(particles * RECORD)
+    for (let i = 0, o = 0; i < particles; i++, o += RECORD) records.set([0, 0, frame.step.farZ, 1, 0, 0, 0, 1], o)
+    const model = seed => stepModel(m, frame.step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { seed })
+    return { step: frame.step, records, model }
+  }
+  // Carried through a past of `steps` steps with its births spread over it (orbitWaits), as the card carries it
+  function orbitCarried (settings, particles, steps, seed = 1) {
+    const field = orbitField(settings, particles)
+    field.model(seed).run(field.records, particles, steps, SETTLE_SCALE, 0, { spreadFrom: 0, spread: steps })
+    return field
+  }
+  // What a field of matter in orbit reads: its counts by distance from the hole, six bins to a decade of r_s, by
+  // height off the swirl's equator in tenths of the distance, and how many go out and how many in
+  function orbitReading ({ step, records }) {
+    const unit = step.holeDepth / step.focal
+    const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
+    const dist = new Array(24).fill(0)
+    const height = new Array(10).fill(0)
+    const way = [0, 0]
+    for (let o = 0; o < records.length; o += RECORD) {
+      if (records[o + 3] > 0) continue
+      const x = records[o] - step.holeWorldX
+      const y = records[o + 1] - step.holeWorldY
+      const z = records[o + 2] - step.holeWorldZ
+      const d = Math.hypot(x, y, z)
+      dist[Math.min(23, Math.max(0, Math.floor(Math.log10(d / rs) * 6)))]++
+      height[Math.min(9, Math.floor(Math.abs(x * step.swirlX + y * step.swirlY + z * step.swirlZ) / d * 10))]++
+      way[x * records[o + 4] + y * records[o + 5] + z * records[o + 6] > 0 ? 0 : 1]++
+    }
+    return { dist, height, way }
+  }
+  // How far apart two readings lie at their widest, in standard deviations of the two counts' noise
+  function orbitApart (a, b) {
+    let most = 0
+    for (const key of ['dist', 'height', 'way']) {
+      for (let k = 0; k < a[key].length; k++) {
+        const both = a[key][k] + b[key][k]
+        if (both > 0) most = Math.max(most, Math.abs(a[key][k] - b[key][k]) / Math.sqrt(both))
+      }
+    }
+    return most
+  }
+
+  law('Matter in orbit asks a past of its own, and the field\'s is the longer of its two classes\': none where it is placed at its age (Viscosity 0, one hole that neither spins nor moves, no gas or jets\' field, every orbit within the field), ORBIT_SPANS of its longest time where the card carries it, and the falls with a spin, a second hole, the gas or the jets\' field', t => {
+    const { ORBIT_PLACED, ORBIT_CARRIED, ORBIT_WHOLE, ORBIT_SPANS, orbitKind, orbitSpan } = m.orbit_age
+    // At Pull Falloff 4 and Base Speed 0.148 the flight's crossings are a tenth of the falls
+    const flight = { gravityFalloff: 4, baseSpeed: 0.148, jetLength: 10 }
+    const scenes = [
+      [{ fieldViscosity: 0 }, ORBIT_PLACED], [{ fieldViscosity: 0.01 }, ORBIT_CARRIED], [{ fieldViscosity: 0, fieldOrbitScatter: 0 }, ORBIT_CARRIED],
+      [{ blackHoleSpin: 0.5 }, ORBIT_WHOLE], [{ fieldCollisions: 1 }, ORBIT_WHOLE], [{ companionSize: 0.3 }, ORBIT_WHOLE]
+    ]
+    for (const [extra, kind] of scenes) {
+      const bare = sceneOf(m, { ...flight, ...extra })
+      bare.scene.advance(0, 0, bare.input, false)
+      const own = bare.scene.frame.fieldSettle
+      const { scene, input } = sceneOf(m, { ...flight, ...extra, fieldOrbit: 0.2 })
+      scene.advance(0, 0, input, false)
+      const step = scene.frame.step
+      t.is(`the kind of matter in orbit's past with ${JSON.stringify(extra)}`, orbitKind(step), kind)
+      const asked = kind === ORBIT_PLACED ? 0 : kind === ORBIT_CARRIED ? Math.ceil(orbitSpan() / SETTLE_SCALE) : Math.ceil(fallsOf(step, defaults.spawnRadius))
+      t.near(`the steps of the field's past with ${JSON.stringify(extra)}, the flight's ${own}`, scene.frame.fieldSettle, Math.max(own, asked), 1)
+      t.is(`whether its newborn go up placed at their age with ${JSON.stringify(extra)}`, scene.frame.fieldOrbitPlaced, kind === ORBIT_PLACED)
+      if (kind === ORBIT_CARRIED) t.above(`its span with ${JSON.stringify(extra)}, ORBIT_SPANS ${ORBIT_SPANS} of its longest time`, orbitSpan(), 0)
+    }
+  })
+
+  law('Placed at its age, matter in orbit stands as the step\'s long past leaves it with its births spread over the past, on the step\'s model at its own pieces: by distance, by height and by how many go out and in, every count within 3.5 standard deviations of the two counts\' noise; on orbits that stay and on orbits that each last their while', t => {
+    const { placeOrbit, orbitKind, ORBIT_PLACED } = m.orbit_age
+    const particles = 1000
+    // Some 8 to 32 turns of the longest orbit each class holds, with Viscosity 0: the defaults; a ring of tilted
+    // circles that went round in step when born at once; a band across the last stable orbit, whose inner births
+    // a horizon takes until they are born on one that stays; and Pull Falloff 4, where no orbit stays and each
+    // lasts its while, until a horizon takes it or Jet Length (4 radii, inside the band's outer edge) makes it anew
+    const scenes = [
+      [{ fieldViscosity: 0 }, 3000],
+      [{ fieldViscosity: 0, fieldOrbitSpread: 0, fieldOrbitThick: 0.5, fieldOrbitScatter: 0 }, 1900],
+      [{ fieldViscosity: 0, fieldOrbitRadius: 1.3, fieldOrbitSpread: 1, fieldOrbitScatter: 0.1 }, 2300],
+      [{ fieldViscosity: 0, gravityFalloff: 4, jetLength: 4, fieldOrbitScatter: 0.1 }, 2600]
+    ]
+    const out = new Float32Array(16)
+    const bits = new Uint32Array(out.buffer)
+    const stub = { alpha: new Float32Array(particles).fill(1), pulsePhase: new Float32Array(particles), color: new Uint32Array(particles) }
+    for (const [settings, steps] of scenes) {
+      const past = orbitCarried(settings, particles, steps)
+      t.is(`the kind of its past at ${JSON.stringify(settings)}`, orbitKind(past.step), ORBIT_PLACED)
+      const placed = new Float64Array(particles * RECORD)
+      for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+        placeOrbit(stub, i, 7, out, bits, 0)
+        placed.set([out[0], out[1], out[2], 0, out[4], out[5], out[6], 1], o)
+      }
+      t.below(`placed against ${steps} steps of the model at ${JSON.stringify(settings)}, standard deviations at the widest`, orbitApart(orbitReading({ step: past.step, records: placed }), orbitReading(past)), 3.5)
+    }
+  })
+
+  law('Carried by the card with its births spread over the past, matter in orbit has settled within ORBIT_SPANS of its longest time: on the step\'s model at its own pieces it reads then as over four times that span, every count within 3.5 standard deviations of the two counts\' noise', t => {
+    const { orbitKind, orbitSpan, ORBIT_CARRIED } = m.orbit_age
+    const particles = 1000
+    const scenes = [{ fieldViscosity: 1 }, {}, { fieldOrbitSpread: 0, fieldOrbitThick: 0.5, fieldOrbitScatter: 0 }]
+    for (const settings of scenes) {
+      const { step } = orbitField(settings, 1)
+      t.is(`the kind of its past at ${JSON.stringify(settings)}`, orbitKind(step), ORBIT_CARRIED)
+      const steps = Math.ceil(orbitSpan() / SETTLE_SCALE)
+      const own = orbitCarried(settings, particles, steps, 1)
+      const long = orbitCarried(settings, particles, 4 * steps, 2)
+      t.below(`${steps} steps against ${4 * steps} at ${JSON.stringify(settings)}, standard deviations at the widest`, orbitApart(orbitReading(own), orbitReading(long)), 3.5)
     }
   })
 

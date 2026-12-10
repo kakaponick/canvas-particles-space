@@ -24,8 +24,10 @@
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
 //   step_jet.ts      jetHolds, jetTexel and jetEnergy, the jets' field round the main hole (its table, jet_table.ts), u_jet
 //   step_birth.ts    rebirth, orbitBirth, sheetBorn and burstBirth: a particle made anew, and the palette it is
-//                    coloured from
-//   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit)
+//                    coloured from; orbitWaits, the step of a past a birth in orbit waits for (u_orbitFrom,
+//                    u_orbitSpan)
+//   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit,
+//                    ownBirth)
 // Light
 //   step_light.ts    dopplerShift, climbed, discHeat and heated, stretched
 //   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
@@ -138,7 +140,8 @@ ${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : '
     style = vec4(0.0);
     deposit = vec3(0.0);
     rushed = 0.0;
-    seed = (uint(gl_VertexID) * 2654435761u) ^ (${steps ? '(u_tick + taken)' : 'u_tick'} * 2246822519u + 3266489917u);
+    uint tick = ${steps ? 'u_tick + taken' : 'u_tick'};
+    seed = (uint(gl_VertexID) * 2654435761u) ^ (tick * 2246822519u + 3266489917u);
     chance();
 
     bool held = s_hasHole > 0.5;
@@ -202,6 +205,8 @@ ${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : '
       if (onSheet != sheetPlace) did.reborn = 1;
       else if (onSheet) stepSheet(did);
       else if (shaped) stepShape(mine, did);
+      // In a past, matter of the flight in a slot of orbit stands until its step of birth (orbitWaits)
+      else if (place.w > 0.0 && inOrbit && orbitWaits(tick)) {}
       else if (place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit)) did.reborn = 1;
       else stepSpace(gas, did);
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is

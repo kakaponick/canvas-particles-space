@@ -54,6 +54,11 @@ export const CHANCE_GLSL = `  uniform uint u_tick;   // the step's own number, m
   float ownSecond () {
     return drawn(uint(gl_VertexID) * 1597334677u + 2654435769u);
   }
+  // A number in [0, 1) of this particle alone, the same in every step: where among the past's steps it is
+  // born in orbit (orbitWaits in step_birth.ts)
+  float ownBirth () {
+    return drawn(uint(gl_VertexID) * 3812015801u + 1500450271u);
+  }
   // A number in [0, 1) of this particle alone, the same in every step: below Particles on Sheet it lives on
   // the sheet
   float ownSheet () {

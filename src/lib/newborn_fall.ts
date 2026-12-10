@@ -106,7 +106,7 @@ const word = new Uint32Array(1)
 
 /**
  * Whether the past at these numbers is one the fall carries: every newborn of the flight falling from rest
- * toward one hole that pulls and does not spin, with a past of `steps` steps of SETTLE_SCALE frames that
+ * toward one hole that pulls and does not spin (matter in orbit has a past of its own, orbit_age.ts), with a past of `steps` steps of SETTLE_SCALE frames that
  * holds no more than FALL_EVENTS_MOST events a newborn. `spawn` is the birth's (its disc's radius).
  */
 export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: number) {
@@ -116,7 +116,7 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0)) return false
   if (!(step.gravityStrength > 0) || step.speed !== 0 || !(step.inertia >= 1) || step.expansion !== 0) return false
   if (step.companionRadius > 0 || step.orbitalStrength !== 0) return false
-  if (step.orbitShare > 0 || step.ride > 0 || step.shape.held > 0) return false
+  if (step.ride > 0 || step.shape.held > 0) return false
   if (step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0) return false
   // A hole in front of the camera's plane: no fall toward it crosses that plane
   if (!(step.holeWorldZ > 0)) return false

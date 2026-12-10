@@ -242,6 +242,12 @@ its date, by whoever receives it.
   exact, Pull Falloff 2, Relativity 1 and Gravity 1 with neither hole spinning, and no stand-in elsewhere: off
   nature's knobs a second hole keeps the newborn's falls, the census's runs among them. The moving pair's own
   field (E17) and a spinning hole in a pair (E18) are packages of their own.
+- 10.12.2026, E13c, taken as recommended under the operator's standing word, no past cut anywhere: matter in
+  orbit born all at once went round in step for good, and the falls left it short of its stream at low Viscosity
+  and wide Orbit Scatter. Where gravity alone moves it round one hole that neither spins nor moves, with no gas
+  and no jets' field (Viscosity 0), the main thread places it at its age from the step's own law; elsewhere the
+  card carries it with its births spread over the past, for a span measured on the step's model, taken where it
+  passes the falls too; with a spin, a second hole, the gas or the jets' field it keeps the falls.
 
 ## Order
 
@@ -275,8 +281,7 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | A4 | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E12 | A merger rings as SEOBNRv5HM rings: the rest, the phases over the whole range | the operator's yes for its pod, once development has moved to another machine | `scripts/ringdown/v5_attach.py`, `merger_phases.ts`, `merger_fits.ts` |
-| E13c | Matter in orbit: a past of its own | | `particle_simulation.ts`, `newborn_fall.ts` |
-| E13d | The sheet: a past of its own | E13c | `particle_simulation.ts`, `newborn_fall.ts` |
+| E13d | The sheet: a past of its own | | `particle_simulation.ts`, `newborn_fall.ts` |
 | E13e | A spinning hole's fall from rest, placed | E13d | `newborn_fall.ts` |
 | E13f | Inertia below 1: a past of its own | E13e | `particle_simulation.ts` |
 | E13g | Expansion: a past of its own | E13f | `particle_simulation.ts` |

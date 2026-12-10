@@ -5,9 +5,10 @@
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
 // draws the same frames.
 import {
-  createParticleField, createPaletteSampler, createStepSettings, edgePull, setParticleCount, settleSteps, type SpawnSettings
+  createParticleField, createPaletteSampler, createStepSettings, edgePull, setParticleCount, settleFalls, settleSteps, SETTLE_SCALE, type SpawnSettings
 } from './particle_simulation'
 import { fallCarries } from './newborn_fall'
+import { ORBIT_CARRIED, ORBIT_NONE, ORBIT_PLACED, ORBIT_WHOLE, orbitKind, orbitSpan } from './orbit_age'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
@@ -520,6 +521,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     fieldSettle: 0,
     fieldPaced: false,
     fieldPlaced: 0,
+    fieldOrbitPlaced: false,
     fieldSeed: seed,
     fieldTick: 0,
     palette: spawn.palette,
@@ -2031,8 +2033,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // as they go up (newborn_fall.ts), and the card runs none of it
     const pastSteps = settleSteps(settings, spawn)
     const placed = fallCarries(settings, spawn, pastSteps)
-    frame.fieldSettle = placed ? 0 : pastSteps
+    // Matter in orbit asks a past of its own (orbit_age.ts), worked out only as newborn go up: placed at its age
+    // on the main thread, carried by the card over its own span, or the field's whole past, the falls. The
+    // field's past is the longer of its two classes'
+    const orbit = frame.fieldBorn < frame.fieldCount ? orbitKind(settings) : ORBIT_NONE
+    const carried = orbit === ORBIT_CARRIED ? Math.ceil(orbitSpan() / SETTLE_SCALE) : 0
+    const orbitPast = orbit === ORBIT_WHOLE ? settleFalls() : Number.isFinite(carried) ? carried : settleFalls()
+    frame.fieldSettle = Math.max(placed ? 0 : pastSteps, orbitPast)
     frame.fieldPlaced = placed ? pastSteps : 0
+    frame.fieldOrbitPlaced = orbit === ORBIT_PLACED
 
     // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn
     frame.updateScene = frameScale > 0

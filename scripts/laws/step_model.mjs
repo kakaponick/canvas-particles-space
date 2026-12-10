@@ -11,9 +11,15 @@
 // that took it and a look of its own. A second hole pulls, slows clocks and takes as the main one does, from
 // its own place, its shadow its mass and its reach the main one's in the ratio of their shadows (E13b); where
 // both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their static metric's geodesic. Not
-// here, and refused: a spin, Expansion, Orbital Force; matter in
-// orbit, on the sheet, in a shape or from a torn star, which a field of the flight alone never holds; and
-// the light a particle leaves, which moves nothing.
+// here, and refused: a spin, Expansion, Orbital Force; matter on
+// the sheet, in a shape or from a torn star, which a field of the flight alone never holds; and the light a
+// particle leaves, which moves nothing.
+//
+// Matter in orbit round one hole (Orbit Birth, E13c) is here: born in its band by orbitBirth (step_birth.ts) at
+// the speed of the circle through its place (circularSpeed of step_laws.ts), it keeps all its speed, feels
+// the pull at any distance, loses its speed round the hole to Viscosity by the radians it turns, and is made
+// anew past Jet Length and past the camera or the far end, as stepSpace has it. Not here, and refused with
+// it: a second hole, the gas (Collisions, Pressure) and the jets' field.
 //
 // Its pieces are the step's (FIELD_PIECE and FIELD_STEPS of step_laws.ts) cut `fine` times finer: at 1 the
 // model reads the step's own precision, and a law reads the step's law where finer pieces no longer move what
@@ -44,7 +50,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   if (Math.hypot(step.spinRight, step.spinUp, step.spinToward, step.companionSpinRight, step.companionSpinUp, step.companionSpinToward) > 0) {
     throw new Error('the step\'s model has no spin')
   }
-  if (step.orbitShare > 0 || step.ride > 0 || step.shape.held > 0) throw new Error('the step\'s model holds the flight\'s matter alone')
+  if (step.ride > 0 || step.shape.held > 0) throw new Error('the step\'s model holds the flight\'s matter and matter in orbit alone')
+  const orbits = step.orbitShare > 0 && step.gravityStrength > 0 && step.holeRadius > 0
+  if (orbits && (step.companionRadius > 0 || step.jetField !== null || step.gasCollisions > 0 || step.gasPressure > 0)) {
+    throw new Error('the step\'s model holds matter in orbit round one hole, with no gas and no jets\' field')
+  }
   const piece = FIELD_PIECE / fine
   const most = FIELD_STEPS * fine
   const unit = step.holeDepth / step.focal
@@ -74,6 +84,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     ? { first: holes[0].at, second: holes[1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)), floors: holes.map(h => h.capture) }
     : null
   const pairOut = new Float64Array(4)
+  // Matter in orbit: whether particle i is (ownOrbit of step_chance.ts), the swirl's axis its band lies across,
+  // and the distance past which it is made anew (Jet Length)
+  const inOrbit = i => orbits && drawn(Math.imul(i, 2246822519) + 374761393) < step.orbitShare
+  const swirl = [step.swirlX, step.swirlY, step.swirlZ]
+  const jetReach = step.jetLength * radius
   const { pairMotion } = m.pair_metric
   const farZ = step.farZ
   const flight = step.speed
@@ -149,9 +164,15 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const byHole = [false, false]
   // Steps the record at `o` by a frame of `scale`: 0, or 1 where it left the field, 2 where a horizon took it
   // (the one takenBy names)
-  function stepOne (records, o, scale) {
-    const flowZ = -flight * Math.max(records[o + 3], 0)
-    const inertial = inertia > 0
+  function stepOne (records, o, scale, slot) {
+    // What its slot now is not (Orbit Birth changed, or a newborn of the flight in a slot of orbit) is made anew
+    const orbiting = records[o + 3] <= 0
+    if (records[o + 3] > 0 ? inOrbit(slot) : !inOrbit(slot)) return 1
+    const flowZ = orbiting ? 0 : -flight * Math.max(records[o + 3], 0)
+    const inertial = inertia > 0 || orbiting
+    const kept = span => orbiting ? 1 : keptOver(span)
+    const pushed = span => orbiting ? span : pushOver(span)
+    let livedAll = 0
     let x = records[o]
     let y = records[o + 1]
     let z = records[o + 2]
@@ -184,13 +205,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let nearest = 1e18
       byHole[0] = false
       byHole[1] = false
-      const paired = exactPair && holes.every(h => (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2 < h.reach * h.reach)
+      const paired = exactPair && !orbiting && holes.every(h => (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2 < h.reach * h.reach)
       for (let k = 0; hasHole && k < holes.length; k++) {
         const ox = x - holes[k].at[0]
         const oy = y - holes[k].at[1]
         const oz = z - holes[k].at[2]
         const distSq = ox * ox + oy * oy + oz * oz
-        if (distSq >= holes[k].reach * holes[k].reach) continue
+        if (!orbiting && distSq >= holes[k].reach * holes[k].reach) continue
         const away = Math.sqrt(Math.max(distSq, 1))
         byHole[k] = true
         nearest = Math.min(nearest, away)
@@ -226,8 +247,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let span = left
       let lived = 0
       for (let round = 0; round <= (step.farClock > 0 ? 2 : 0); round++) {
-        const keep = keptOver(0.5 * lived)
-        const push = pushOver(0.5 * lived)
+        const keep = kept(0.5 * lived)
+        const push = pushed(0.5 * lived)
         const mx = kx * keep + fx * push
         const my = ky * keep + fy * push
         const mz = kz * keep + flowZ * (1 - keep) + fz * push
@@ -239,8 +260,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         }
         lived = span * pace
       }
-      const keep = keptOver(0.5 * lived)
-      const push = pushOver(0.5 * lived)
+      const keep = kept(0.5 * lived)
+      const push = pushed(0.5 * lived)
       const mx = kx * keep + fx * push
       const my = ky * keep + fy * push
       const mz = kz * keep + flowZ * (1 - keep) + fz * push
@@ -257,10 +278,30 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       }
       closeKeep = keep
       closePush = push
+      livedAll += lived
       left -= span
     }
     let outside = z <= 0 || (z > farZ && kz > 0)
-    if (hasHole) {
+    if (orbiting && !outside) {
+      // Viscosity takes its speed round the hole by the radians it turned, and past Jet Length it is made anew
+      const ox = x - hole[0]
+      const oy = y - hole[1]
+      const oz = z - hole[2]
+      const away = Math.sqrt(ox * ox + oy * oy + oz * oz)
+      if (step.viscosity > 0 && away > 1e-6) {
+        const radial = (kx * ox + ky * oy + kz * oz) / away
+        const ax = kx - ox / away * radial
+        const ay = ky - oy / away * radial
+        const az = kz - oz / away * radial
+        const turned = Math.hypot(ax, ay, az) / away * livedAll
+        const share = Math.max(1 - step.viscosity * turned, 0.5)
+        kx = ox / away * radial + ax * share
+        ky = oy / away * radial + ay * share
+        kz = oz / away * radial + az * share
+      }
+      if (away > jetReach) outside = true
+    }
+    if (hasHole && !orbiting) {
       const ox = x - hole[0]
       const oy = y - hole[1]
       const oz = z - hole[2]
@@ -316,6 +357,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     chance()
     const u = chance()
     const share = 1 + speedVariance * (2 + u * u * u * u * u * 98)
+    if (inOrbit(i)) {
+      orbitBirth(records, o, chance, alpha)
+      return
+    }
     records[o] = ax
     records[o + 1] = ay
     records[o + 2] = bornZ
@@ -326,12 +371,70 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     records[o + 7] = alpha
   }
 
+  // A birth in orbit (orbitBirth of step_birth.ts) round the main hole, which does not spin here: in the band
+  // evenly by area, held outside the capture, lifted off the equator by up to Orbit Thickness of its distance,
+  // round the swirl's axis the way it turns at the speed of the circle through its place scattered by Orbit
+  // Scatter, plus the hole's own speed
+  function orbitBirth (records, o, chance, alpha) {
+    const inner = Math.max(step.orbitRadius - 0.5 * step.orbitSpread, 0)
+    const outer = Math.max(step.orbitRadius + 0.5 * step.orbitSpread, inner)
+    const radii = Math.sqrt(inner * inner + (outer * outer - inner * inner) * chance())
+    const dist = Math.max(radii * step.holeRadius, step.captureRadius * 1.05 + 0.5)
+    const angle = chance() * 2 * Math.PI
+    const lift = step.orbitThick * dist * (chance() + chance() - 1)
+    const scatter = 1 + step.orbitScatter * (2 * chance() - 1)
+    const [sx, sy, sz] = swirl
+    const pick = Math.abs(sx) < 0.9 ? [1, 0, 0] : [0, 1, 0]
+    let fx = sy * pick[2] - sz * pick[1]
+    let fy = sz * pick[0] - sx * pick[2]
+    let fz = sx * pick[1] - sy * pick[0]
+    const fl = Math.hypot(fx, fy, fz)
+    fx /= fl
+    fy /= fl
+    fz /= fl
+    const cx = sy * fz - sz * fy
+    const cy = sz * fx - sx * fz
+    const cz = sx * fy - sy * fx
+    const c = Math.cos(angle) * dist
+    const s = Math.sin(angle) * dist
+    const px = (fx * c + cx * s - sx * lift) * unit
+    const py = (fy * c + cy * s - sy * lift) * unit
+    const pz = (fz * c + cz * s - sz * lift) * unit
+    const away = Math.hypot(px, py, pz)
+    // round = normalize(cross(-from, swirl)) * orbitSense
+    let rx = -(py * sz - pz * sy)
+    let ry = -(pz * sx - px * sz)
+    let rz = -(px * sy - py * sx)
+    const rl = Math.hypot(rx, ry, rz)
+    rx *= step.orbitSense / rl
+    ry *= step.orbitSense / rl
+    rz *= step.orbitSense / rl
+    const pull = pullAt(away, heavy)
+    const newton = away * pull
+    const term = light > 0 ? 3 * step.relativity * newton / (light * light) : 0
+    const speed = Math.sqrt(newton / Math.max(1 - term, 0.1)) * scatter
+    records[o] = hole[0] + px
+    records[o + 1] = hole[1] + py
+    records[o + 2] = hole[2] + pz
+    records[o + 3] = 0
+    records[o + 4] = rx * speed + step.holeVelX
+    records[o + 5] = ry * speed + step.holeVelY
+    records[o + 6] = rz * speed + step.holeVelZ
+    records[o + 7] = alpha
+  }
+
+  // Where among a past's steps particle i is born in orbit (ownBirth of step_chance.ts)
+  const ownBirth = i => drawn(Math.imul(i, 3812015801) + 1500450271)
+
   return {
-    // Runs `steps` steps of `scale` frames over the first `count` records, their numbers from `tick` on
-    run (records, count, steps, scale, tick = 0) {
+    // Runs `steps` steps of `scale` frames over the first `count` records, their numbers from `tick` on. With
+    // `spread`, as in a past: matter of the flight in a slot of orbit stands until its own step of the `spread`
+    // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts)
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0 } = {}) {
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
-          const how = stepOne(records, o, scale)
+          if (spread > 0 && records[o + 3] > 0 && inOrbit(i) && tick + s - spreadFrom + 1 < ownBirth(i) * spread) continue
+          const how = stepOne(records, o, scale, i)
           if (how > 0) rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
         }
       }

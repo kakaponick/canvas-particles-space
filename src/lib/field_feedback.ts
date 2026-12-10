@@ -16,6 +16,7 @@ import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
 import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
 import { placeNewborn, prepareFall } from './newborn_fall'
+import { ORBIT_PLACED, orbitKind, ownOrbit, placeOrbit } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SEGMENT_OFFSET, FIELD_STRIDE,
@@ -118,6 +119,9 @@ export interface FieldInput {
   // Where every newborn falls from rest toward one hole, the steps of their past the main thread carries them
   // through instead, by the fall itself (newborn_fall.ts), before they go up; `fieldSettle` is then 0
   fieldPlaced: number
+  // Where matter in orbit is placed at its age on the main thread (orbitKind in orbit_age.ts gave
+  // ORBIT_PLACED), each of its newborn goes up so, by placeOrbit
+  fieldOrbitPlaced: boolean
   // The scene's seed and how many steps the field has made since it was last made anew: together they are
   // where this step's random numbers come from
   fieldSeed: number
@@ -186,6 +190,10 @@ const PAST_DRAW = 2_700
 // takes some 0.6 s over them on the integrated card. A shorter one is through before a cold compile of the
 // program could come (32 to 38 s there, against 8 to 15 for the frame's step), and leaves it to the page's prepare, past the opening's first seconds
 export const PAST_PROGRAM_FROM = 50_000_000
+// The most steps a past spreads its births in orbit over (orbitWaits in step_birth.ts), the last of its steps:
+// the card counts the steps from the first of them as a signed 32-bit word (2^31 steps of 24 000 particles
+// take it some three days)
+const ORBIT_SPREAD_MOST = 2 ** 31 - 1
 const PAST_BUDGET_FIRST = 4_000_000
 const PAST_BUDGET_LEAST = 50_000
 const PAST_BUDGET_MOST = 64_000_000
@@ -284,6 +292,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         paletteSize: uniform('u_paletteSize'),
         tick: uniform('u_tick'),
         steps: past ? uniform('u_steps') : null,
+        orbitFrom: uniform('u_orbitFrom'),
+        orbitSpan: uniform('u_orbitSpan'),
         ride: uniform('u_ride'),
         equator: uniform('u_equator'),
         sheetU: uniform('u_sheetU'),
@@ -325,7 +335,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       // Whether it was last told the jets' field is on (u_jet), which it is told every step while it is
       jetOnSent: 0,
       // The steps a draw it was last told takes (u_steps), 0 before it is told: a program never told takes one
-      stepsSent: 0
+      stepsSent: 0,
+      // The steps it was last told a past's births in orbit are spread over (u_orbitSpan), 0 on a frame's own
+      orbitSpanSent: 0
     }
   }
   type StepProgram = ReturnType<typeof stepProgramOf>
@@ -604,8 +616,11 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       staging = new Float32Array(Math.ceil(floats * 1.5))
       stagingBits = new Uint32Array(staging.buffer)
     }
+    // The numbers placeOrbit reads, laid again where another scene's laid others since (orbitKind keeps them)
+    const orbits = input.fieldOrbitPlaced && orbitKind(step) === ORBIT_PLACED ? step.orbitShare : 0
     for (let i = from, o = 0; i < to; i++, o += FIELD_FLOATS) {
-      if (placed) placeNewborn(field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
+      if (orbits > 0 && ownOrbit(i, orbits)) placeOrbit(field, i, input.fieldSeed, staging, stagingBits, o)
+      else if (placed) placeNewborn(field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
       else {
         staging[o] = field.x[i]
         staging[o + 1] = field.y[i]
@@ -743,10 +758,18 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // counted first, all `count` of it, since no step after it in the draw could read the field it left. The step
   // reads one buffer and the feedback writes the other, from the same place; nothing is drawn. Returns the
   // steps taken
-  function stepOnce (input: FieldInput, from: number, count: number, tick: number, steps = 1) {
+  function stepOnce (input: FieldInput, from: number, count: number, tick: number, steps = 1, spreadFrom = 0, spread = 0) {
     const settings = input.step
     const target = active
-    gl.uniform1ui(target.uniforms.tick, (Math.imul(input.fieldSeed | 0, 0x9e3779b1) + tick) >>> 0)
+    const seeded = Math.imul(input.fieldSeed | 0, 0x9e3779b1)
+    gl.uniform1ui(target.uniforms.tick, (seeded + tick) >>> 0)
+    // A past spreads its births in orbit over its last `spread` steps, from the one numbered `spreadFrom` on
+    // (orbitWaits in step_birth.ts); a frame's own step spreads none
+    if (spread !== target.orbitSpanSent) {
+      gl.uniform1f(target.uniforms.orbitSpan, spread)
+      target.orbitSpanSent = spread
+    }
+    if (spread > 0) gl.uniform1ui(target.uniforms.orbitFrom, (seeded + spreadFrom) >>> 0)
     // The field round the shape is counted only for a step that may claim some of it
     let taken = target.past ? steps : 1
     if (sendShape(settings.shape)) {
@@ -836,8 +859,11 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   function carry (input: FieldInput, steps: number, target: StepProgram, most: number) {
     prepare(input, SETTLE_SCALE, target)
     let draws = 0
+    // Its births in orbit are spread over its last ORBIT_SPREAD_MOST steps at most, whose count a step's number
+    // holds
+    const spread = Math.min(pastSteps, ORBIT_SPREAD_MOST)
     for (let done = 0; done < steps; draws++) {
-      const took = stepOnce(input, pastFrom, pastTo, pastTick + pastSteps - pastLeft, Math.min(steps - done, most))
+      const took = stepOnce(input, pastFrom, pastTo, pastTick + pastSteps - pastLeft, Math.min(steps - done, most), pastTick + pastSteps - spread, spread)
       pastLeft -= took
       done += took
     }

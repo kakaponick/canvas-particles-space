@@ -166,10 +166,11 @@ ${HOLE_GLSL}
   // The speed of a circular orbit at "dist" from a hole whose Newton's pull there is "pull", which matter
   // born in orbit starts at: v^2 = r g (1 + 3 v^2 / c^2), so v^2 = r g / (1 - 3 r g / c^2), a third of
   // the speed of light squared on the last stable orbit. Held near the photon sphere, inside which no
-  // orbit is a circle
-  float circularSpeed (float dist, float pull, float light) {
+  // orbit is a circle. Relativity's share is handed in ("relativity", s_relativity), so its twin
+  // (circularSpeed of orbit_age.ts) is held to it with no step's numbers (scripts/mirrors/rows.mjs)
+  float circularSpeed (float dist, float pull, float light, float relativity) {
     float newton = dist * pull;
-    float share = light > 0.0 ? 3.0 * s_relativity * newton / (light * light) : 0.0;
+    float share = light > 0.0 ? 3.0 * relativity * newton / (light * light) : 0.0;
     return sqrt(newton / max(1.0 - share, 0.1));
   }
 

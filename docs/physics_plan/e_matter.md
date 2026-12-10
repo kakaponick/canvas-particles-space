@@ -254,12 +254,24 @@ spinning pair waits for E18. The step's model in Node
 field against the whole past on it. The packages take turns in `particle_simulation.ts`, `newborn_fall.ts`
 and `field_feedback.ts`, in this order.
 
-- **E13c. Matter in orbit.** Now: an orbit share above 0 keeps the falls (four runs). Law: matter is born
-  on the orbit the step's own pull holds through its place (`orbitBirth`), and what moves it off is
-  Viscosity, the gas's Collisions and Pressure and the jets' field: born on its orbit it needs no past
-  where they are 0, and its own drift where they are not. Target: its newborn placed on their orbits at
-  their age, and a measured bound for the drift (the viscous time, the gas's spreading) over the knobs'
-  ranges, or the whole past.
+- **E13c. Matter in orbit** (done 10.12.2026, docs/scene.md, "Matter in orbit is born at its age"). Born
+  on the orbit the step's own pull holds through its place (`orbitBirth`), it was not the stream by being
+  born there: born all at once it went round in step for good (Viscosity 0, Orbit Spread 0, Thickness 0.5:
+  its counts by height 8 to 18 standard deviations apart between any two times on the step's model), and
+  the falls left it short of its stream wherever its own time passed theirs (at Scatter 0.5 and Thickness
+  0.5 still 14 to 18 apart after the defaults' 459 steps; at Viscosity 0.001, 2.5 to 5 times the falls to
+  settle). Where gravity alone moves it round one hole that neither spins nor moves, with no gas and no jets'
+  field and every orbit within the field (Viscosity 0), the main thread places it at its age from the step's
+  own law (`orbit_age.ts`), held on the model within 1.1 to 1.7 standard deviations of a long past in four
+  classes, orbits that stay and orbits that each last their while. Elsewhere the card carries it with its
+  births spread over the past (`orbitWaits`) for its longest time (`ORBIT_SPANS` 1, the least on the model
+  that held in each of twelve scenes, within 2.5), taken where it passes the falls; with a spin, a second
+  hole, the gas or the jets' field it keeps the falls, as it does in the four check runs, each of which holds
+  the gas (Collisions and Pressure above 0) besides the second hole. The past grows where its time is long: at 24 000
+  particles the defaults with Orbit Birth wait 1 217 steps where the falls were 459, Viscosity 0.001 12 172,
+  Orbit Scatter 0.5 7 240, Orbit Radius 20 19 019, Pull Falloff 4 5 110 and Pull Falloff 12 1.3 million
+  (minutes of the card, which the model could not run to check); the page's wait on the RTX 3070 is in
+  docs/frame_cost.md, "Matter in orbit is born at its age".
 - **E13d. The sheet.** Now: a sheet share above 0 keeps the falls (four runs). Law: matter on the sheet
   falls in the hole's equator by `sheetFall`, a plane orbit of the energy and angular momentum it was born
   with, whose far time between radii is a one-dimensional integral round one hole that does not spin, and

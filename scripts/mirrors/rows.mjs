@@ -929,6 +929,19 @@ export function mirrorRows (m) {
       inputs: each({ r: [0.6, 0.62, 1, 1.5, 2, 3, 10, 1000], spin: [-0.998, -0.5, 0, 0.5, 0.9, 0.998] }),
       // Speeds up to some 1.5 of light's: a float's last digits, and pow's
       tolerance: 0.000005
+    },
+    {
+      name: 'circularSpeed',
+      law: 'the speed of a circular orbit by the step\'s own pull and relativity\'s term, v^2 = r g / (1 - 3 r g / c^2) held near the photon sphere, which matter born in orbit is given on the card and placed at its age by on the main thread',
+      sides: [
+        glsl('step', 'circularSpeed', { gives: ['circularSpeed(dist, pull, light, relativity)'] }),
+        ts('orbit_age.ts', 'circularSpeed', ({ dist, pull, light, relativity }) => [m.orbit_age.circularSpeed(dist, pull, light, relativity)])
+      ],
+      // Scene units: a body 2 to 5 000 units out where the pull is a millionth to ten units a frame squared, with
+      // the speed of light of a 1080p screen and none; Relativity 0, a half and 1, past the photon sphere too
+      inputs: each({ dist: [2, 40, 600, 5000], pull: [0.000001, 0.01, 0.5, 10], light: [33.75, 0], relativity: [0, 0.5, 1] }),
+      // Speeds up to some 220 units a frame: a float's last digits of a square root
+      tolerance: 0.00001
     }
   ]
 }

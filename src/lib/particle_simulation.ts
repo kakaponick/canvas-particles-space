@@ -508,6 +508,8 @@ const FLOW = 6
 const PLACE_X = 7
 const SPEED_X = 10
 const ENERGY = 13
+// The falls settleSteps last worked out, the field's whole past where it is bound
+const FALLS = 14
 
 // The holes pullPotential and pairEnergy take: the main one, and a second one
 const MAIN = 0
@@ -754,9 +756,10 @@ function pairBorn (step: StepSettings, field: ParticleField, i: number, out: Flo
 }
 
 /**
- * How many steps of SETTLE_SCALE frames the field's newborn are carried on by before their first frame
+ * How many steps of SETTLE_SCALE frames the flight's newborn are carried on by before their first frame
  * (field_feedback.ts, settle): nothing they are given then is older than that span, so the field ends as the
- * stream stands. Where the flight carries every birth away it is SETTLE_CROSSINGS crossings of the field's
+ * stream stands. Matter in orbit asks a span of its own (orbitKind in orbit_age.ts), and the field's past is the
+ * longer of the two (scene.ts); the falls this works out are settleFalls'. Where the flight carries every birth away it is SETTLE_CROSSINGS crossings of the field's
  * sphere at the slowest speed inside it (flowSpeed), and the lesser of that and the falls; elsewhere
  * SETTLE_FALLS falls into the main hole from the field's farthest place within Gravity Reach, however many
  * steps that takes: no past is cut (the operator, 09.12.2026: the whole of it, whatever it costs). `step` is
@@ -764,6 +767,7 @@ function pairBorn (step: StepSettings, field: ParticleField, i: number, out: Flo
  * no pull, which leaves the flight alone.
  */
 export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
+  birth[FALLS] = 0
   // Scene units in a CSS pixel at the hole's depth, as the step has them
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
@@ -782,6 +786,7 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   // The fall from rest under the mass that pulls so there, GM = pull d^2: (pi / 2) sqrt(d^3 / 2GM)
   const fall = Math.PI / 2 * Math.sqrt(farthest / (2 * pull))
   const falls = Math.ceil(SETTLE_FALLS * fall / SETTLE_SCALE)
+  birth[FALLS] = Number.isFinite(falls) ? falls : 0
   birth[ASIDE] = aside
   birth[EDGE] = edge
   flowSpeed(step, spawn)
@@ -789,6 +794,9 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   const steps = Math.min(falls, crossings)
   return Number.isFinite(steps) ? steps : 0
 }
+
+/** The falls settleSteps last worked out, steps of SETTLE_SCALE frames: 0 where it gave none. */
+export const settleFalls = () => birth[FALLS]
 
 /**
  * The slowest speed the flight's matter moves at inside the field's sphere, of radius `birth[EDGE]` about the
@@ -799,8 +807,8 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
  * squared over two and the potential then add to no less than at its birth wherever it goes, and since the
  * potential grows outward no newborn is slower inside the sphere than at its edge (each goes up with its fall's
  * speed, bornSpeed). It holds where the step keeps a body's speed whole (Inertia 1, no Expansion, Gravity above
- * 0), for a flight toward the camera of the flight's matter alone: matter in orbit, on the sheet and in a shape
- * follows laws of its own.
+ * 0), for a flight toward the camera of the flight's matter, whatever share of the field is born in orbit, which
+ * neither moves nor meets it: matter on the sheet and in a shape follows laws of its own.
  * A second hole adds its potential: each hole's least over the births, nearest it and with the most angular
  * momentum about it, and inside the sphere each hole's most, where the sphere lies farthest from it (E13b,
  * 09.12.2026). Round two holes the step keeps the energy where Newton's pull alone acts, at Relativity 0, and on
@@ -811,7 +819,7 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
 function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   birth[FLOW] = 0
   if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 ||
-    step.orbitShare > 0 || step.ride > 0 || step.shape.held > 0) return
+    step.ride > 0 || step.shape.held > 0) return
   const unit = step.holeDepth / step.focal
   const light = fieldLight(step) * unit
   // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place

@@ -2087,3 +2087,34 @@ build's:
 node scripts/bench.mjs passes <4653ea9c> <this> <4653ea9c> <this> --set '{}' --set '{"companionSize":0.8,"companionDistance":0,"companionSpeed":0.05,"gridSheet":1,"gridWaveLift":12}' --set '{"ringing":0.5,"gridSheet":1,"gridWaveLift":12}'
 node scripts/bench.mjs advance <4653ea9c> <this> --set '{}' --set '{"threeD":true,"companionSize":0.8,"companionDistance":0,"companionSpeed":0.15,"gridSheet":1,"gridWaveLift":12}' --set '{"ringing":0.5,"gridSheet":1,"gridWaveLift":12}' --frames 2-600
 ```
+
+## Matter in orbit is born at its age (E13c, 2026-12-10)
+
+The step gains one test, made only for a record of the flight in a slot of orbit (`orbitWaits`, in a past), and
+two uniforms a past sends (`u_orbitFrom`, `u_orbitSpan`); a frame's own step spreads no births and writes the
+bytes it wrote. Where Viscosity is 0 the main thread places matter in orbit at its age as it goes up
+(`placeOrbit`); elsewhere its past is the card's for its own span, longer than the falls where its time is.
+The card was the RTX 3070 (Chrome on ANGLE's D3D11), master's text 02b0f9a7's (step_pair) and master's build
+(the page's wait).
+
+| The step | Master's text | This text | Of master's |
+|---|---|---|---|
+| The defaults, 24 000 particles, ms a step by the page's clock, median (least–most) | 3.6 (2.3–8.0) | 3.4 (2.3–7.5) | 0.944, the same bytes |
+| Orbit Birth 0.5 | 3.7 (2.1–8.1) | 3.6 (2.2–9.0) | 0.973, the same bytes |
+| The step's cold compile, three rounds of each in turn | 8.9–11.9 s, median 9.5 | 8.2–11.0 s, median 9.8 | within each other's ranges |
+| The past's program, the same | 27.5–30.4 s, median 29.1 | 27.3–28.9 s, median 27.6 | within each other's ranges |
+
+The page's wait for a field born under the settings (`node scripts/measure.mjs <dist> --born --set '<the
+scene, "frameRateCap":60>' --frames 0`, every program cold), Orbit Birth 0.3, its steps and the seconds the
+past took:
+
+| Scene | Master: steps, 24 000, 200 000 | This build: steps, 24 000, 200 000 |
+|---|---|---|
+| The defaults (Viscosity 0.01) | 459 (the falls), 0.55 s, — | 1 217, 0.15 s, — |
+| Viscosity 0: placed on the main thread | 459, 0.23 s, 0.32 s | 459 (the flight's), 0.23 s, 1.04 s, 0.68 s of it in scripts (the placing) |
+| Viscosity 0.001 | 459, 0.13 s, 0.33 s | 12 172, 0.91 s, 4.87 s |
+| Orbit Scatter 0.5 | 459, —, 0.36 s | 7 240, 0.59 s, 2.90 s |
+
+The page draws throughout (83 to 131 frames a second over the long ones at 200 000). Placing takes some 10 us
+a newborn of orbit once warm, one task of the main thread as the field goes up. Pull Falloff 12's span at the
+defaults, 1.3 million steps, was not timed: some 100 s at 24 000 particles by the rates above.

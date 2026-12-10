@@ -223,6 +223,21 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 - Where: `src/lib/blast_echo.ts`, `scripts/mirrors/rows.mjs` ("echoGrain, round a hole"),
   `BLAST_ECHO_MAIN` in `composite_show.ts`.
 
+### A past's class read as settled from births all at one step (2026-12-10)
+- Wanted / got: a bound for matter in orbit's past (E13c), read as the steps after which its counts stop
+  moving. Born all at the past's first step, a ring of tilted circles never stopped: it went round in step
+  for good, and no bound came. Then a span from the fastest birth's orbit fell short where Scatter is wide,
+  and one from the longest of a sample of births came out past 10^150 frames.
+- Cause: a stream gives birth all along, and a past that births all at once at its first step is not the
+  stream's at any length; the slowest orbits of a class are its near-marginal ones, not its fastest; a search
+  for a turning point by steps of a third in the log of the radius stepped over relativity's barrier, and the
+  time integral then crossed a forbidden band.
+- Now: a class's past spreads its births over the past's steps (`orbitWaits`), its span is the longest of a
+  sample of its births' own times, and the search steps a hundredth of the radius at most (`orbit_age.ts`).
+  A class still born at one step (the sheet, E13d) wants the same before its bound is measured.
+- Where: `src/lib/orbit_age.ts`, `step_birth.ts`, `scripts/laws/step_model.mjs`; docs/scene.md, "Matter in
+  orbit is born at its age".
+
 ### The census's sweeps hold the whole field inside the second hole (2026-12-09)
 - Wanted / got: E13b's check, a second hole's past in the census's four runs (`scripts/gl_calls.mjs`, every
   slider at a half, flat, four fifths, its top) with the cases after it off. In all four the second hole
