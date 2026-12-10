@@ -11,8 +11,11 @@
 // that took it and a look of its own. A second hole pulls, slows clocks and takes as the main one does, from
 // its own place, its shadow its mass and its reach the main one's in the ratio of their shadows (E13b); where
 // both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their static metric's geodesic. Not
-// here, and refused: a spin for the flight's matter (below), Orbital Force; matter in a shape or from a torn
-// star, which a field of the flight alone never holds; and the light a particle leaves, which moves nothing.
+// here, and refused: a spin for the flight's matter (below); matter in a shape or from a torn star, which a
+// field of the flight alone never holds; and the light a particle leaves, which moves nothing. Orbital Force is
+// here (E13h): its share of each hole's pull about the swirl's axis, on the flight's matter, beside the pair's
+// pull as pairClosed takes it; at 0, 100 and -300 the model stepped two particles ten frames as the card's step
+// did (`node scripts/lab.mjs step --records`) within 1e-6.
 //
 // Expansion is here (E13g): the flight's matter carried from the field's middle and its own speed dragged as
 // 1 / a (hubbleDrag), leaving and made anew as the step's expand has it. Its numbers are doubles, and a body on
@@ -62,7 +65,6 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const { SHADOW_RADII } = m.units
   const { FIELD_PIECE, FIELD_STEPS } = m.step_laws
   const { RESPAWN_TRIES } = m.step_birth
-  if (step.orbitalStrength !== 0) throw new Error('the step\'s model has no Orbital Force')
   // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e);
   // the flight's matter and matter in orbit round a spin are not here
   const spinning = Math.hypot(step.spinRight, step.spinUp, step.spinToward, step.companionSpinRight, step.companionSpinUp, step.companionSpinToward) > 0
@@ -396,6 +398,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     if (orbiting && spinSize > 0) return stepOrbitKerr(records, o, scale)
     const flowZ = orbiting ? 0 : -flight * Math.max(records[o + 3], 0)
     const inertial = inertia > 0 || orbiting
+    // Orbital Force: a turn about the swirl's axis through each hole, its share of that hole's pull, on the
+    // flight's matter alone (stepSpace)
+    const orbitScale = orbiting ? 0 : step.orbitalStrength * 0.02
     const kept = span => orbiting ? 1 : keptOver(span)
     const pushed = span => orbiting ? span : pushOver(span)
     let livedAll = 0
@@ -463,24 +468,39 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         byHole[k] = true
         nearest = Math.min(nearest, away)
         const momentumSq = (oy * kz - oz * ky) ** 2 + (oz * kx - ox * kz) ** 2 + (ox * ky - oy * kx) ** 2
-        if (paired) continue
         const pull = pullAt(away, holes[k].shadow) * wellPull(momentumSq, away) / away
+        if (orbitScale !== 0) {
+          const turn = pull * orbitScale
+          fx += (swirl[1] * oz - swirl[2] * oy) * turn
+          fy += (swirl[2] * ox - swirl[0] * oz) * turn
+          fz += (swirl[0] * oy - swirl[1] * ox) * turn
+        }
+        if (paired) continue
         fx -= ox * pull
         fy -= oy * pull
         fz -= oz * pull
       }
       if (paired) {
         // The pull asks the speed the closing kick leaves: taken at that speed, found by one round from the speed
-        // before it (pairClosed of step_pair.ts)
+        // before it, beside the rest of the force (pairClosed of step_pair.ts)
+        const rx = fx
+        const ry = fy
+        const rz = fz
+        let px = 0
+        let py = 0
+        let pz = 0
         for (let round = 0; round < 2; round++) {
-          const gx = round === 0 ? kx : kx * closeKeep + fx * closePush
-          const gy = round === 0 ? ky : ky * closeKeep + fy * closePush
-          const gz = round === 0 ? kz : kz * closeKeep + flowZ * (1 - closeKeep) + fz * closePush
+          const gx = round === 0 ? kx : kx * closeKeep + (rx + px) * closePush
+          const gy = round === 0 ? ky : ky * closeKeep + (ry + py) * closePush
+          const gz = round === 0 ? kz : kz * closeKeep + flowZ * (1 - closeKeep) + (rz + pz) * closePush
           pairMotion(pair, x, y, z, gx, gy, gz, light, pairOut)
-          fx = pairOut[0]
-          fy = pairOut[1]
-          fz = pairOut[2]
+          px = pairOut[0]
+          py = pairOut[1]
+          pz = pairOut[2]
         }
+        fx = rx + px
+        fy = ry + py
+        fz = rz + pz
       }
       if (left <= 0 && !inertial) break
       kx = kx * closeKeep + fx * closePush

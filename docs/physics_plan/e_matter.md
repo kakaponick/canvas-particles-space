@@ -138,8 +138,13 @@ nature's knobs keeps its whole past (10.12.2026: no stand-in there): a second ho
 12 and Relativity 0.5, 0.8 and 1 keeps it whatever the later packages bring, and a spinning pair waits for
 E18.
 
-- **E13h. Orbital Force, by measurement.** Now: Orbital Force keeps the falls. Law: it is a turn round the
-  swirl's axis the step adds, with no law of nature to hand it a path. Target: the steps after which the
+- **E13h. Orbital Force, by measurement.** Now: under Orbital Force the past is the falls or the crossings,
+  short of the stream: at Base Speed 0 the field reads 14 to 20 standard deviations from one four times as old,
+  at Base Speed 1 5 to 8 (`scripts/laws/birth.mjs`, its waiting law). The step's model carries Orbital Force.
+  Measured on it (10.12.2026), the counts stop moving at Base Speed 0 after 1 to 1 024 falls over Orbital
+  Force 5 to 1 000, and with a flight after 8 crossings at 5 and 40 but 1 024 to over 8 192 at 100 and 200,
+  where E21's runaway takes the field: so it waits for E21 (the standing word, 10.12.2026), and is measured again
+  under E21's swirl. Law: it is a turn round the swirl's axis the step adds. Target: the steps after which the
   field's counts by distance and its fastest stop moving, measured over Orbital Force's range in each of the
   check runs, as a bound; the whole past where they do not stop. Its check is the check runs with every case
   on: those whose classes each have a past of their own reach a first frame in seconds, and those with a
@@ -257,3 +262,30 @@ Sources: the runs of E19 (10.12.2026, `scripts/ringdown/v5_attach.py`, its 2324 
   then the steps or the lighter spins that point gives.
 - **Done when.** The waiting laws of E20 hold and are entered in the laws over the phases and the place, every
   other law of `scripts/laws/merger.mjs` still holding, and the tables take no more bytes than E19 left them.
+
+### E21. Orbital Force gives no body an energy without end
+
+Sources: E13h's readings of 10.12.2026 on the step's model (`scripts/laws/step_model.mjs`), which steps as
+the card does within 1e-6 at Orbital Force 0, 100 and -300 (`node scripts/lab.mjs step --records`); the
+operator's word of that day: a body pumped to an energy without end is a law broken, not a look, so this goes
+first among `e_matter.md`'s packages.
+
+- **Now.** Orbital Force pushes the flight's matter round the swirl's axis by its share of the pull (`orbitScale`
+  in `stepSpace`), a force that does work and draws on nothing. Relativity's term in the pull, 3 L² / (c² r²),
+  grows with the speed a body keeps, so one the swirl pumps stays near the photon sphere while that speed grows.
+  Its speed kept by its own clock, γ v, at Relativity 1 and the default flight: Orbital Force 5, 1.4 to 2.3 c over
+  1 to 128 spans of the newborn's past; 40, 60 to 9 400 c; 200 and 1 000, 1.4 × 10^16 to 2 × 10^16 c, a Lorentz
+  factor of 10^16; at Base Speed 1, Orbital Force 40, up to 1.7 × 10^6 c. At Base Speed 1, Orbital Force 1 000, it
+  takes the whole field: after 300 crossings the median body keeps 1.8 × 10^16 c and a third stand within 3 r_s,
+  and the field's counts stop changing there; at Orbital Force 100 they still move after 8 192 crossings. At
+  Relativity 0.1 and below, or at Inertia 0.5, it stays at 0.7 to 2.3 c. No body moves past light by a far
+  camera's clock, but its energy grows without end, which no source of the swirl supplies.
+- **Law.** A swirl that pushes matter is a medium moving round the axis: it draws a body toward its own speed
+  there and does work only while the body is slower, as gas drags a grain (Epstein's drag). Its speed is
+  below light's everywhere, so nothing it moves gains energy past what that speed gives.
+- **Target.** Orbital Force as that drag: toward the swirl's speed at the body's place (the circular speed of
+  the pull there, times the knob's share), at a rate the knob sets; a knob for the medium's speed, its slider's
+  end where it meets light. The step's time against master.
+- **Done when.** A law on the step's model holds the field's fastest, γ v, below the swirl's speed over 128
+  spans at Orbital Force 5, 40, 200 and 1 000 and Relativity 0 and 1; E13h's bound read again under the new
+  law, its laws still holding.

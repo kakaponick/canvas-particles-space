@@ -17,7 +17,7 @@
 import { sceneOf } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
-export default function birth ({ law }, m) {
+export default function birth ({ law, waiting }, m) {
   const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS, bornSpeed, edgePull, fieldLight } = m.particle_simulation
   const { FIELD_FLOATS } = m.step_record
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
@@ -734,50 +734,66 @@ export default function birth ({ law }, m) {
     }
   })
 
+  // The field the newborn's past leaves at `settings`, on the step's model, against the same field carried three
+  // times as long again: the widest gap of their counts by distance from the hole and from the middle, by speed
+  // in the field's light (a third of a decade a bin) and by the way it goes, in standard deviations of the two
+  // counts' noise
+  function againstOlder (settings, particles) {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
+    scene.advance(0, 0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const records = new Float64Array(particles * RECORD)
+    const speed = new Float32Array(3)
+    for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+      bornSpeed(step, frame.field, i, speed, 0)
+      records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+    }
+    const steps = frame.fieldSettle
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
+    const unit = step.holeDepth / step.focal
+    const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
+    const light = fieldLight(step) * unit
+    const reading = () => {
+      const counts = { hole: new Array(24).fill(0), middle: new Array(12).fill(0), speed: new Array(12).fill(0), way: [0, 0] }
+      for (let o = 0; o < records.length; o += RECORD) {
+        const x = records[o] - step.holeWorldX
+        const y = records[o + 1] - step.holeWorldY
+        const z = records[o + 2] - step.holeWorldZ
+        const d = Math.hypot(x, y, z)
+        counts.hole[Math.min(23, Math.max(0, Math.floor(Math.log10(Math.max(d, 1e-9) / rs) * 6)))]++
+        counts.middle[Math.min(11, Math.floor(Math.hypot(records[o], records[o + 1], records[o + 2] - step.holeDepth) / step.farZ * 12))]++
+        const v = Math.hypot(records[o + 4], records[o + 5], records[o + 6])
+        counts.speed[Math.min(11, Math.max(0, Math.floor(Math.log10(Math.max(v, 1e-12) / light) * 3 + 9)))]++
+        const radial = (x * records[o + 4] + y * records[o + 5] + z * records[o + 6]) / Math.max(d, 1e-9)
+        if (Math.abs(radial) > WAY_LEAST * v) counts.way[radial > 0 ? 0 : 1]++
+      }
+      return counts
+    }
+    model.run(records, particles, steps, SETTLE_SCALE, 0)
+    const own = reading()
+    model.run(records, particles, 3 * steps, SETTLE_SCALE, steps)
+    const long = reading()
+    let most = 0
+    for (const key of Object.keys(own)) {
+      own[key].forEach((count, k) => {
+        const both = count + long[key][k]
+        if (both > 0) most = Math.max(most, Math.abs(count - long[key][k]) / Math.sqrt(both))
+      })
+    }
+    return { steps, most }
+  }
+
   law('Where space grows or shrinks, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model with Hubble\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations of the two counts\' noise, where the drag and the pull hold bodies at the places they balance, and shrinking with no pull, where bodies at rest beside the flight stay where the shrinking balances it', t => {
-    const particles = 3000
     for (const settings of [{ expansion: -1 }, { expansion: 0.3 }, { expansion: -1, gravityInertia: 0.5 }, { expansion: -1, companionSize: 0.5 }, { expansion: -0.3, gravityStrength: 0 }]) {
-      const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
-      scene.advance(0, 0, input, false)
-      const { frame } = scene
-      const step = frame.step
-      const records = new Float64Array(particles * RECORD)
-      const speed = new Float32Array(3)
-      for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
-        bornSpeed(step, frame.field, i, speed, 0)
-        records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
-      }
-      const steps = frame.fieldSettle
-      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
-      const unit = step.holeDepth / step.focal
-      const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
-      const reading = () => {
-        const counts = { hole: new Array(24).fill(0), middle: new Array(12).fill(0), speed: new Array(10).fill(0), way: [0, 0] }
-        for (let o = 0; o < records.length; o += RECORD) {
-          const x = records[o] - step.holeWorldX
-          const y = records[o + 1] - step.holeWorldY
-          const z = records[o + 2] - step.holeWorldZ
-          const d = Math.hypot(x, y, z)
-          counts.hole[Math.min(23, Math.max(0, Math.floor(Math.log10(Math.max(d, 1e-9) / rs) * 6)))]++
-          counts.middle[Math.min(11, Math.floor(Math.hypot(records[o], records[o + 1], records[o + 2] - step.holeDepth) / step.farZ * 12))]++
-          const v = Math.hypot(records[o + 4], records[o + 5], records[o + 6])
-          counts.speed[Math.min(9, Math.max(0, Math.floor(Math.log10(Math.max(v, 1e-9) / step.speed) * 3 + 5)))]++
-          const radial = (x * records[o + 4] + y * records[o + 5] + z * records[o + 6]) / Math.max(d, 1e-9)
-          if (Math.abs(radial) > WAY_LEAST * v) counts.way[radial > 0 ? 0 : 1]++
-        }
-        return counts
-      }
-      model.run(records, particles, steps, SETTLE_SCALE, 0)
-      const own = reading()
-      model.run(records, particles, 3 * steps, SETTLE_SCALE, steps)
-      const long = reading()
-      let most = 0
-      for (const key of Object.keys(own)) {
-        own[key].forEach((count, k) => {
-          const both = count + long[key][k]
-          if (both > 0) most = Math.max(most, Math.abs(count - long[key][k]) / Math.sqrt(both))
-        })
-      }
+      const { steps, most } = againstOlder(settings, 3000)
+      t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
+    }
+  })
+
+  waiting('E13h', 'Under Orbital Force the field the newborn\'s past leaves reads as one four times as old, on the step\'s model: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations, at Base Speed 0 and at Base Speed 1 (the falls and the crossings now, short of it: E13h\'s bound waits for E21, which rewrites the swirl it would be measured on)', t => {
+    for (const settings of [{ orbitalStrength: 40, baseSpeed: 0 }, { orbitalStrength: 5, baseSpeed: 0 }, { orbitalStrength: 40, baseSpeed: 1 }, { orbitalStrength: 200, baseSpeed: 1 }]) {
+      const { steps, most } = againstOlder(settings, 1500)
       t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
     }
   })
