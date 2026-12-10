@@ -321,6 +321,7 @@ looked at again after the rebase.
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |
 | G12 | The merger's tables come with the first merger | | `merger_fits.ts`, `scene.ts`, the page's chunks |
+| G15 | The instruction files say each rule once, in the fewest words that keep an agent right | | `CLAUDE.md`, `docs/`, `.claude/skills/`, `films/README.md`, `public/index.md` |
 
 ## Left as it is, with the reason
 

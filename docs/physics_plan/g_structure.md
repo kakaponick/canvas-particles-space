@@ -177,3 +177,47 @@ reads no store, no window and no clock").
   waits a frame, never a stall). The laws read the tables as now.
 - **Done when.** The first script is smaller by the tables' size (the build's output, before and after),
   `pnpm test` holds, and a film with a merger renders the same bytes as before.
+
+### G15. The instruction files say each rule once, in the fewest words that keep an agent right
+
+Sources: the cut of the agents' docs (G11, 10.12.2026), which split them by branch word for word and
+compressed nothing; G13, which moved the friction log's habits beside their tools; G14's goal, left to this
+package (no paragraph of `docs/scene/` over 600 characters, none of `docs/film_rules/` over 1 000:
+`scripts/sentences.mjs --longest`); the `writing-for-agents` skill (mattpocock-skills 1.3.2,
+`productivity/writing-for-agents/SKILL.md`); the eval, `C:\Users\kakaponick\Desktop\dev\g15-eval\`, kept
+outside the repository so no agent under test reads a rubric (its `README.md` says how to run it).
+
+- **Now.** At `39518eec` the instruction files are 998 KB in 95 files (`node sizes.mjs` of the eval, as
+  git keeps them). The eval's 30 tasks, each tagged with the groups it exercises, run once on Sonnet 5.5 in
+  a clean checkout and graded by three votes of a grader that sees only the answer and the rubric: a mean
+  score of 0.882, 45 796 tokens at the first call, 47 285 loaded by the tools a task (1.42 M in all), $10.23
+  of runs and $1.81 of grading, 1 379 s of runs in all.
+
+  | Group | Files | KB | Tasks of its slice | Score | Tools load a task | A run of the slice |
+  |---|---|---|---|---|---|---|
+  | 1 rules: `CLAUDE.md`, `docs/checks.md` | 2 | 22.6 | C2 F3 L2 L3 R1–R6 S1 S2 V1–V4 X1 | 0.88 | 48 570 | $7.00 |
+  | 2 `docs/render.md`, `settings.md`, `ux.md`, `public/index.md` | 4 | 34.6 | S1 S2 U1 V1–V4 | 0.85 | 67 907 | $3.72 |
+  | 3 `docs/scene.md`, `docs/scene/` | 21 | 236.3 | L1–L3 R1 | 0.83 | 53 984 | $1.78 |
+  | 4 `docs/frame_cost.md` | 1 | 28.0 | C1 C2 V1 V3 X1 | 0.92 | 51 391 | $2.10 |
+  | 5 `docs/films.md`, `docs/film_rules/`, `docs/fractal_films.md`, `films/README.md` | 6 | 80.3 | F1 F2 F6 F7 | 0.84 | 51 555 | $1.67 |
+  | 6 the `space-scene` skill's `SKILL.md`, `references/` but knobs and friction, `craft/` | 12 | 118.6 | F1 F2 F5 F6 K1 K2 S1 | 0.91 | 59 136 | $3.24 |
+  | 7 `references/knobs.md`, `knobs/` | 28 | 215.7 | F4 K1–K3 | 0.85 | 46 329 | $1.60 |
+  | 8 `references/friction*`, `film-voice`, `youtube-seo`, `postiz/SKILL.md` | 10 | 95.3 | F3–F5 R5 V3 X1 X2 | 0.89 | 53 357 | $3.12 |
+  | 9 `docs/physics_plan.md`, `docs/physics_plan/` | 11 | 166.5 | R3–R5 | 1.00 | 33 791 | $1.00 |
+
+- **Target.** Each group rewritten by the skill's levers, one agent a group in its own worktree, side by
+  side (the groups share no file): a pointer names its branches and leads with its word; steps end on a
+  completion criterion; what only some branches need is disclosed behind a pointer; a meaning has one home,
+  and what a command, a header or a spec already says is left to it; a triad said at three sites becomes one
+  leading word; a prohibition is said as the behaviour wanted, unless it is a guardrail; sediment and no-ops
+  go. The rules themselves stay: a rewrite changes how a rule is said, never what it asks. Groups 3 and 7
+  are large enough for two agents each, cut by file. Group 9 goes last, when few packages are in flight,
+  since every package that lands edits it; group 1 before the rest where their pointers name its sections.
+- **Done when.** For each group: its slice run on the commit it is rebased on and on its head, the same
+  day (`node run.mjs --commit <sha> --label <group>-base --tags <its tags>`, then `--commit <branch>`, then
+  `node report.mjs <group>-head <group>-base`), every task at least as right as its base and the tokens the
+  tools load and the cost down; a task that reads worse is run twice more on both sides and is worse when
+  the three agree, and then the rule its answer lost comes back. The report's table and the group's KB
+  before and after go into the commit message; `pnpm build` and `pnpm lint` clean, and the audit for groups
+  6 and 7 (a guide's text). Group 3 leaves no paragraph of `docs/scene/` over 600 characters and group 5
+  none of `docs/film_rules/` over 1 000. The package leaves the plan with the last group.
