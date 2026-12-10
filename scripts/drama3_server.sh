@@ -1,5 +1,5 @@
 #!/bin/bash
-# The start of a rented machine that speaks a film's lines in Fish Audio Drama 3 (docs/films.md, "A narration"):
+# The start of a rented machine that speaks a film's lines in Fish Audio Drama 3 (docs/films.md, "Narration"):
 # fetches the audio.cpp server and the models, and starts speech servers on 8080, 8081 and on, which a voice's
 # `servers` in scripts/voice.mjs then names (scripts/drama3_bench.mjs compares the model's settings on them). It
 # runs on Runpod as a pod of image nvidia/cuda:12.8.1-runtime-ubuntu22.04 with a 60 GB disk, ports 8080/http and

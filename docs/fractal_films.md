@@ -1,6 +1,6 @@
 # Fractal films
 
-The rules for the code of the Mandelbrot zoom: fractal films and the page's Mandelbrot mode. `docs/films.md` holds the film machinery they share, and `CLAUDE.md` the words *gated* and *deterministic* used here.
+The rules for the code of the Mandelbrot zoom: fractal films and the page's Mandelbrot mode. `docs/films.md` and the files it names hold the film machinery they share, and `CLAUDE.md` the words *gated* and *deterministic* used here.
 
 A fractal film is the film renderer forked for another picture: a zoom into the Mandelbrot set, to any depth, described by one JSON object whose format is `FRACTAL_GUIDE` in `src/lib/fractal.ts` (`window.space.fractal.guide()`, the `space_fractal_guide` tool). It touches none of the scene and none of the per-frame path. Visitors see the same zoom live in the page's Mandelbrot mode.
 

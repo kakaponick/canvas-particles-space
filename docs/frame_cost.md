@@ -335,8 +335,8 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
 ## A paused film's turn
 
 **A paused film's turn, its tail from the trails' brightest** (09.12.2026, the integrated card at 1080p): a turn
-steps the frames whose light the trails still hold, from a copy through the viewer's camera (docs/films.md, "The film
-mode is a video player first").
+steps the frames whose light the trails still hold, from a copy through the viewer's camera (docs/film_rules/player.md,
+"The film mode is a video player first").
 
 | Film, second, turn | Tail, frames | A turn, ms, median (least) | A drag, pictures a second |
 |---|---|---|---|

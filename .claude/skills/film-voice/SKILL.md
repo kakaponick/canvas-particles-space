@@ -35,7 +35,7 @@ that wav.
 
 **The subtitles come with the voice.** Each word of a line, as the line writes it, gets the seconds the
 recognizer heard it at (`wordTimes`); `speak` writes them as `input.words`, and each clip's `say:<line>` mark
-turns its line into subtitles, cut and timed as `docs/films.md` says, the word being said stressed. A voice
+turns its line into subtitles, cut and timed as `docs/film_rules/frame.md`, "The narration as subtitles", says, the word being said stressed. A voice
 whose reel was written before this has none until `speak <voice>` runs again (it speaks nothing that is
 spoken, and the recognizer's answers are kept beside the takes). Their look is the film's or the reel's
 `subtitles`; `"platforms"` keeps them, and every caption, clear of Reels', TikTok's and Shorts' interface.
