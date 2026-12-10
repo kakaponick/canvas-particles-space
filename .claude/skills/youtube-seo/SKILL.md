@@ -1,112 +1,33 @@
 ---
 name: youtube-seo
-description: When the user wants to optimize YouTube videos for search, create video descriptions, or improve channel visibility. Also use when the user mentions "YouTube SEO," "YouTube description," "YouTube tags," "YouTube thumbnail," "YouTube title," "YouTube channel," or "video SEO." For YouTube ads, use youtube-ads.
-metadata:
-  version: 1.1.1
+description: A film's YouTube title, description, tags and keywords. Use when a film goes to YouTube, or for YouTube SEO, a video's title, description, tags or thumbnail text, or a channel's visibility in search.
 ---
 
-# Platforms: YouTube SEO
+# A film on YouTube: keywords, title, description, tags
 
-Guides YouTube video and channel optimization for search and discovery. **Google now prioritizes YouTube video results** in search; YouTube + Reddit comprise ~78% of social media citations in AI Overviews. Title, description, and thumbnail form an interconnected system; channels using systematic keyword strategies see 156% longer view durations, 89% better CTR, and 312% higher search discovery. Use this skill when optimizing videos for YouTube search, Google search, and AI citation. For website-embedded video SEO, see **video-optimization**.
+Title, description and thumbnail carry one message. The poster is planned with the film (the `space-scene`
+skill, `references/poster.md`); publishing is the `postiz` skill's.
 
-**When invoking**: On **first use**, if helpful, open with 1–2 sentences on what this skill covers and why it matters, then provide the main output. On **subsequent use** or when the user asks to skip, go directly to the main output.
+## Steps
 
-## Initial Assessment
-
-**Project context:** Read root `{project}.md` when present and load only the modules relevant to this task. Without Contextus, use available project material or user-provided facts and ask for missing information; do not create a parallel context system.
-
-Identify:
-1. **Video type**: Tutorial, review, vlog, Shorts
-2. **Target keyword**: Primary and secondary
-3. **Audience**: Subscribers vs casual viewers
-
-## Finding the keywords: scripts/yt_keywords.mjs
-
-The target keyword is taken from what people actually type into YouTube, never guessed. This repository
-has a tool for it (no key, no dependencies; the usage is at the top of the script):
-
-1. **Seeds.** Write 8 to 12 short phrases for what the film shows, in the language of its voice:
-   the subject ("fourth dimension"), its synonyms ("4d space", "tesseract") and the questions it answers
-   ("what is gravity").
-2. **Suggest.** `node scripts/yt_keywords.mjs "seed,seed,..." --serp 0 --out yt-keywords/<film>`
-   types each seed into YouTube's search box followed by every letter and digit (37 asks a seed, about a
-   minute for ten seeds) and writes `suggest.csv`: every phrase offered, with `seeds` and `hits` (how often
-   it was offered) and `best` (its best place, 0 the top).
-3. **Pick.** The most offered phrases are often a song, a game, a person or a typo. Read `suggest.csv` and
-   write 30 to 40 phrases about the film itself, one a line, to `yt-keywords/<film>/picked.txt`.
-4. **Search.** `node scripts/yt_keywords.mjs --search yt-keywords/<film>/picked.txt --out yt-keywords/<film>`
-   reads the first 20 results of each (two seconds apart, as YouTube cuts off a faster run) and writes
-   `serp.csv`: `views_med` and `per_day_med` (demand) and `exact`, how many of the 20 titles carry the
-   whole phrase (competition), with `videos.csv` holding every video. A phrase with no results was not
-   read; search it again.
-5. **Choose.** The primary keyword is a phrase with high `per_day_med` and low `exact`: people watch it
-   and few titles answer it word for word. The secondary ones are the next phrases the film really covers.
-   Leave out what the film does not answer, however popular.
-
-`yt-keywords/` is kept out of git. Keep the decision instead: the phrases with their numbers, the title,
-the description and the tags go to `films/<film>_youtube.md` beside the film, and the poster is planned
-with the `space-scene` skill (`references/films.md`, "The poster").
-
-## Video Titles
-
-| Rule | Guideline |
-|------|-----------|
-| **Length** | Under 60 characters; mobile may show partial |
-| **Keyword** | Primary keyword in first 5–55 characters |
-| **Structure** | Social proof/authority + emotional trigger + primary keyword |
-| **Style** | Conversational; avoid keyword stuffing |
-| **Avoid** | ALL CAPS except emphasis |
-
-## Video Descriptions
-
-| Rule | Guideline |
-|------|-----------|
-| **First 2–3 sentences** | Primary and secondary keywords naturally; meta description under 160 chars |
-| **Links** | Website, store, relevant resources |
-| **Readability** | Natural flow; help search understand topic |
-
-## Tags
-
-- Help YouTube understand content; titles and descriptions matter more
-- Use relevant tags; avoid over-optimization
-
-## Thumbnails
-
-90% of best-performing videos use custom thumbnails.
-
-| Rule | Guideline |
-|------|-----------|
-| **Contrast** | High contrast; readable fonts; bold colors |
-| **Composition** | Rule of thirds; simple, uncluttered |
-| **Audience** | Consider subscribers vs casual viewers |
-| **Test** | What works evolves; test styles |
-
-## Title + Description + Thumbnail
-
-Reinforce the same core message across all three; target different algorithm aspects.
-
-## Output Format
-
-- **Title** options (under 60 chars)
-- **Description** (first 160 chars + full)
-- **Tags** (relevant set)
-- **Thumbnail** guidance (elements, text, composition)
-
-## YouTube in Google Search & GEO
-
-| Context | Implication |
-|---------|-------------|
-| **Google prioritization** | YouTube is core search infrastructure; 48.6B monthly visits; video results favored in main SERP, video mode, Discover |
-| **AI Overviews** | YouTube citations surged 25.21% since Jan 2025; instructional (+35.6%), visual demos (+32.5%); long-form (94%) dominates |
-| **GEO** | YouTube + Reddit = ~78% of social media citations; optimize for AI citation. See **generative-engine-optimization** |
-
-[Search Engine Land](https://searchengineland.com/youtube-seo-ai-overviews-467253), [OtterlyAI](https://otterly.ai/blog/the-youtube-citation-study-2026/)
-
-## Related Skills
-
-- **video-marketing**: Video script, hook, structure
-- **video-optimization**: Website video SEO; VideoObject; video sitemap; embed optimization
-- **youtube-ads**: YouTube paid ads (TrueView, Bumper)
-- **content-marketing**: Video as content format
-- **parasite-seo**: YouTube as high-authority platform
-- **generative-engine-optimization**: GEO strategy; YouTube as distribution for AI citation
+1. **Seeds.** 8 to 12 short phrases for what the film shows, in its voice's language: the subject ("fourth
+   dimension"), its synonyms ("4d space", "tesseract"), the questions it answers ("what is gravity").
+2. **Suggest.** `node scripts/yt_keywords.mjs "seed,seed,..." --serp 0 --out yt-keywords/<film>` (its
+   header says what each column means). Done when `suggest.csv` is written.
+3. **Pick.** Read `suggest.csv` and write 30 to 40 phrases about the film itself, one a line, to
+   `yt-keywords/<film>/picked.txt`; the most offered are often a song, a game, a person or a typo.
+4. **Search.** `node scripts/yt_keywords.mjs --search yt-keywords/<film>/picked.txt --out yt-keywords/<film>`.
+   Done when every picked phrase has results in `serp.csv`; search an empty one again.
+5. **Choose.** The primary keyword: high `per_day_med`, low `exact` (watched, and few titles answer it word
+   for word). The secondary ones: the next phrases the film really covers. Every keyword is one the film
+   answers, however popular another is.
+6. **Write**, in the film's language:
+   - **Title**: under 60 characters, the primary keyword within its first 55, an emotional hook and the
+     film's authority beside it, conversational, capitals only for emphasis.
+   - **Description**: the primary and secondary keywords in the first 2 to 3 sentences, its first 160
+     characters standing alone; then links (the site, sources).
+   - **Tags**: a short set of relevant phrases; the title and description weigh more.
+   - **Thumbnail text**: the poster's few words, readable at phone size, high contrast.
+7. **Keep the decision**: the phrases with their numbers, the title, the description and the tags go to
+   `films/<film>/youtube.md` (as `films/fourth_dimension/youtube.md`; `yt-keywords/` stays out of git). Done when that file holds
+   all four.

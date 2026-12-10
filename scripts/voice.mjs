@@ -10,7 +10,9 @@
 //   node films/<film>/voice.mjs mix      lays the takes at the seconds the clips marked and writes
 //                                        films/<film>/out/<film>.wav: give it to space_render as "audio";
 //                                        and its subtitles beside it, <film>.srt and <film>.vtt, for the
-//                                        platforms' own players
+//                                        platforms' own players, and audio/*.m4a, the page's copy
+//   node films/<film>/voice.mjs plan     lists the lines not yet spoken and checks a voice's sample, asking no
+//                                        server: what a rented machine would be given
 // A second word names another of the film's voices: "speak omnivoice" writes a copy of the reel paced by that
 // voice's takes, films/<film>/voices/omnivoice.json, and "mix omnivoice" its sound; the film stays as it is.
 // Takes are kept in films/voice/, so only a changed line is spoken again.
