@@ -66,14 +66,15 @@ program 27.3 to 28.9 s (median 27.6). `lab.mjs shaders`, every program at once, 
 11 to 32 s by its load. FXC counts 5 563 instruction slots in the step (09.12).
 
 ```
-node scripts/step_pair.mjs compile <the text before> <this text> --rounds 3
+node scripts/step_pair.mjs compile <the text before> <this text> --rounds 3 [--together]
 ```
 
-**Reading it.** The command is the measure: each round it times every text's cold compile in turn. The machine's
-load moves one text's compile by half from round to round, so a difference counts only where every round shows
-it; before counting one of a few seconds, run the pair again with a third text beside the two (a copy with one
-line added) and count it only where both runs show it. A difference of 1 to 2% is told only by texts linked at
-the same moment, each in a context of its own.
+**Reading it.** The command is the measure: each round it times every text's cold compile in turn, which gives
+the seconds. The machine's load moves one text's compile by half from round to round, so a difference counts only
+where every round shows it; before counting one of a few seconds, run the pair again with a third text beside the
+two (a copy with one line added) and count it only where both runs show it. Under other agents' load, `--together` links the texts at the same moment, each in a
+context of its own, and reads the second's ratio to the first, which holds while the seconds swing: the texts are
+apart when every round's ratio lies on one side of 1 by more than the ratios' spread.
 
 **What sets it.** The card's compiler (ANGLE's HLSL, then FXC) writes a function out again at each of its calls,
 and a loop of a count it knows out again for each pass.

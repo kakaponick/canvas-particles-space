@@ -6,7 +6,7 @@
 // Needs Node 22+ and Chrome, Chromium or Edge.
 //
 //   node scripts/step_pair.mjs same <other.glsl> [--dist <dist>] [--set '<json>' ...] [--steps 120]
-//   node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3]
+//   node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3] [--together]
 //
 // A text is the step's vertex shader as field_feedback.ts builds it, in a file: `node scripts/step_hash.mjs
 // --text` writes this checkout's into step_hash/ of the temporary folder; for a commit's, check it out
@@ -42,8 +42,10 @@
 // rounds, each text with a line added that no cache has seen, and times it from linkProgram to the driver's
 // word that it is done. The compile is one thread of the browser's GPU process: other agents' builds and
 // browsers move it by a half, so read a difference only when every round shows it. Under a dozen agents' load
-// no round agrees; the two texts linked at the same moment, each in a context of its own and polled together,
-// keep their ratio within a few points while the seconds move from 8 to 18 (a throwaway script does it today).
+// no round agrees: then --together links every text at the same moment, each in a context of its own, polled
+// together, and reads each text's ratio to the first, which holds while the seconds move from 8 to 18 (a text
+// against itself read 0.93 to 1.03 over five rounds on the RTX 3070); two texts are apart when every round's ratio lies on one side of 1 by more than the ratios'
+// spread over the rounds.
 //
 // Each command ends in a line that begins VERDICT. It takes the machine's turn alone, as bench.mjs does
 // (turn.mjs).
@@ -70,10 +72,12 @@ for (const scene of scenes) JSON.parse(scene)
 const steps = Number(flags('--steps')[0] ?? 120)
 const rounds = Number(flags('--rounds')[0] ?? 3)
 const dist = flags('--dist')[0] ?? path.join(root, 'dist')
+const together = args.includes('--together')
+if (together) args.splice(args.indexOf('--together'), 1)
 const [command, ...files] = args
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const USAGE = 'node scripts/step_pair.mjs same <other.glsl> [--dist <dist>] [--set \'<json>\' ...] [--steps 120]\n' +
-  'node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3]'
+  'node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3] [--together]'
 
 // The browser and the server are bench.mjs's (findBrowser, serve, openBrowser there), which runs its command
 // when it is imported and so lends nothing
@@ -512,6 +516,74 @@ async function compileInPage (vertex, fragment, varyings) {
   return JSON.stringify({ ms, log })
 }
 
+// In the page: a program of each text, each in a context of its own, all linked at one moment and polled
+// together, each timed from that moment to the driver's word that it is done
+async function compileTogetherInPage (vertices, fragment, varyings) {
+  const made = vertices.map(vertex => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    const parallel = gl.getExtension('KHR_parallel_shader_compile')
+    const program = gl.createProgram()
+    const shaders = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].map(([type, source]) => {
+      const shader = gl.createShader(type)
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
+      gl.attachShader(program, shader)
+      return shader
+    })
+    let at = 0
+    for (const [, name] of vertex.matchAll(/^\s*in\s+\w+\s+(a_\w+)\s*;/gm)) gl.bindAttribLocation(program, at++, name)
+    gl.transformFeedbackVaryings(program, varyings, gl.INTERLEAVED_ATTRIBS)
+    return { gl, parallel, program, shaders, ms: 0 }
+  })
+  if (made.some(one => !one.parallel)) return JSON.stringify({ error: 'the browser has no KHR_parallel_shader_compile, so no two links run at once' })
+  const start = performance.now()
+  for (const one of made) one.gl.linkProgram(one.program)
+  for (let left = made.length; left > 0;) {
+    await new Promise(resolve => setTimeout(resolve, 20))
+    for (const one of made) {
+      if (one.ms || !one.gl.getProgramParameter(one.program, one.parallel.COMPLETION_STATUS_KHR)) continue
+      one.ms = performance.now() - start
+      left--
+    }
+  }
+  const read = made.map(({ gl, program, shaders, ms }) => {
+    const log = gl.getProgramParameter(program, gl.LINK_STATUS) ? '' : shaders.map(shader => gl.getShaderInfoLog(shader)).join(' ') + ' ' + gl.getProgramInfoLog(program)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return { ms, log }
+  })
+  return JSON.stringify({ read })
+}
+
+// --together: every round links all the texts at one moment, so a load that slows the GPU process slows them
+// alike and their ratio to the first holds where the seconds swing. Two texts are apart when every round's ratio
+// lies on one side of 1 by more than the rounds' ratios spread
+async function compileTogether (named, texts, FIELD_VARYINGS, fieldStepFragmentShaderSource, evaluate) {
+  const seconds = named.map(() => [])
+  const ratios = named.map(() => [])
+  for (let round = 0; round < rounds; round++) {
+    // Each round links them in another order, so none is always the first handed to the driver
+    const order = named.map((_, turn) => (turn + round) % named.length)
+    const sources = order.map(which => `${texts[which]}\n// round ${round} of ${Date.now()}, ${which}\n`)
+    const answer = JSON.parse(await evaluate(`(${compileTogetherInPage})(${JSON.stringify(sources)}, ${JSON.stringify(fieldStepFragmentShaderSource)}, ${JSON.stringify(FIELD_VARYINGS)})`))
+    if (answer.error) throw new Error(answer.error)
+    answer.read.forEach(({ ms, log }, turn) => {
+      if (log) throw new Error(`${named[order[turn]]} did not build: ${log}`)
+      seconds[order[turn]].push(ms / 1000)
+    })
+    named.forEach((_, which) => ratios[which].push(seconds[which][round] / seconds[0][round]))
+    console.log(`round ${round + 1}  ${named.map((file, which) => `${file} ${seconds[which][round].toFixed(1)} s${which ? ` (${ratios[which][round].toFixed(3)} of the first)` : ''}`).join('  ')}`)
+  }
+  const told = named.slice(1).map((file, at) => {
+    const values = ratios[at + 1]
+    return `${file} ${median(values).toFixed(3)} of ${named[0]} (${least(values).toFixed(3)}-${most(values).toFixed(3)})`
+  })
+  const values = ratios[1]
+  const spread = most(values) - least(values)
+  const apart = named.length === 2 && (least(values) - 1 > spread || 1 - most(values) > spread)
+  const word = named.length > 2 ? 'timed' : apart ? 'apart' : 'within the rounds\' scatter'
+  console.log(`VERDICT ${word} over ${rounds} rounds linked together: ${told.join(', ')}`)
+}
+
 async function compile (named) {
   const texts = named.map(file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'))
   const { FIELD_VARYINGS, fieldStepFragmentShaderSource } = await stepNames()
@@ -519,6 +591,7 @@ async function compile (named) {
   const seconds = named.map(() => [])
   try {
     console.log(`on ${await evaluate(CARD)}`)
+    if (together) return await compileTogether(named, texts, FIELD_VARYINGS, fieldStepFragmentShaderSource, evaluate)
     for (let round = 0; round < rounds; round++) {
       // Each round starts with another text, so none is always the one compiled first
       for (let turn = 0; turn < named.length; turn++) {

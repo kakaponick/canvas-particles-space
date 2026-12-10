@@ -2,14 +2,6 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
-### Two texts of the step told apart by their cold compile, under a dozen agents' load (2026-12-09)
-- Wanted / got: what in 904c171's text lengthened the step's cold compile; `step_pair.mjs compile --rounds
-  6` moved one text from 3.8 to 7.7 s and master's from 4.0 to 11.1, and no round agreed.
-- Cause: the compile is a thread of the browser's GPU process, and the turn holds the card, not the cores:
-  other agents' builds take them between one text's compile and the next's.
-- Missing: the texts linked at the same moment and polled together, as a mode of `step_pair.mjs compile`.
-- Where: `scripts/step_pair.mjs` (`compile`; its header gives the throwaway script's way meanwhile).
-
 ### A step timed against master's took the build made while it waited (2026-12-09)
 - Wanted / got: the fall's build timed by `step_pair.mjs same`; the run waited 48 minutes for the turn, and
   timed the next change's build, made into `dist/` meanwhile.
