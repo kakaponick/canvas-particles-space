@@ -1,0 +1,683 @@
+// The newborn's past under Orbital Force with no flight, round one hole that does not spin (E22;
+// docs/scene/birth.md, "The stream's own state"). The stream's drag (kickOver in step_laws.ts) holds a body
+// round the hole for turns before the horizon takes it or it leaves, and every body made anew is born at rest
+// at the far end and falls nearly as the last did, so a field carried on the card from its first births stays in
+// step with itself for thousands of falls before it reads as the stream. The field whose past is whole is the
+// stream's stationary state, and that has a closed form: each newborn goes up in it, worked out here on the main
+// thread, and the card runs none of its past.
+//
+// The law: the step's (stepSpace, kickOver, pullAt, wellPull, ownClock). By its own clock a body's speed goes
+// as dv / dtau = -a v + b (F + rate (w - v)), F the pull with relativity's term, w the stream's speed round the
+// swirl's axis (Swirl Speed of the pull's circular speed), rate Orbital Force / 50 of the circular orbit's rate,
+// a = -ln Inertia and b = a / (1 - Inertia) (0 and 1 at Inertia 1); its place moves at v times the pace of its
+// clock (Far Clock's share of ownClock). The pull and the stream turn about the swirl's axis through the hole,
+// so a body's distance from that axis, its height along it and its angular momentum about it move by
+// themselves, and its angle round the axis follows them (the hole's meridian plane). In pieces (carry): the law
+// solved exactly over half the piece for the push where it starts, then over the whole for the push halfway
+// (an exponential midpoint, of the second order however hard the stream draws); at Inertia 0, where nothing is
+// kept, the move at the speed the pull gives halfway. A circle is a point of that plane that stays, so a piece
+// need not follow a body round the hole: it is held to FINE of the time the body takes to cross its distance
+// from the hole or the axis, and of the time the pull and the stream turn it back by.
+//
+// The stream's state. A body's cycle runs from its birth at the far end, at rest, to the step in which a
+// horizon takes it or it leaves the field, and the step makes it anew at the far end: every cycle starts as the
+// last did, from a draw of the birth disc. Where every cycle ends (no circle holds matter, ringless) a field
+// carried that way for ever is the stationary state of that renewal: a body stands in a cycle drawn with weight
+// its length, at an age drawn evenly over it. Drawn so exactly here, with no table of cycles: a birth and an age
+// of k steps are drawn evenly, the age up to the longest cycle the far end's births take (SWIRL_NODES of them,
+// MARGIN over the longest), and the body is carried k steps from that birth; a birth whose cycle ends first is
+// drawn again (SWIRL_TRIES at most). Where circles hold matter for good, at Relativity 0, Swirl Speed 1 and
+// Inertia 1, the stream's drag balances the pull on every circle of the swirl's plane, and a body the stream
+// sets on one stays: a newborn whose own fall settles on a circle keeps it, and any other ends, after enough
+// births, on a circle one of the far end's births settles on (drawn among the births the nodes found
+// settling); on its circle at an angle drawn evenly round the axis, as an endless past leaves it.
+//
+// Checked (scripts/laws/birth.mjs, "Under Orbital Force with no flight"): a body carried so against the step's
+// model; the field placed so against the stationary field the model's own bodies make, and against itself
+// carried on by the model.
+import { SHADOW_RADII } from './units'
+import { SETTLE_SCALE, bornSpeed, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
+import { bornLook } from './newborn_fall'
+import { COLOR_KEPT } from './step_record'
+
+// The share of a piece's bounds a piece takes: the time a body takes to cross its distance from the hole, or
+// from the axis toward which it moves, at the faster of its speed and the speed the push gives it over that
+// distance, and the time the pull and the stream turn it back by. A far-end birth's cycle reads within 0.4% of
+// its cycle at 1/128 at Orbital Force -1 000 and within 0.1% at Inertia 0.5 (10.12.2026), and within 0.2% of
+// the step's model at four times its pieces (scripts/laws/birth.mjs); halving it doubles the placing's work
+const FINE = 1 / 32
+// The far end's births laid to find the longest cycle (its distance from the hole's axis, evenly from the
+// nearest to the farthest), and the longest drawn over it: a cycle the nodes miss that is longer than that is
+// drawn as no longer
+export const SWIRL_NODES = 128
+const MARGIN = 1.5
+// The draws of a birth and an age before the last is taken whatever its cycle: at MARGIN, a cycle within 3% of
+// the others is kept two draws in three
+const SWIRL_TRIES = 64
+// The draws of a birth that settles on a circle (where circles hold) before a node's is taken
+const CIRCLE_TRIES = 256
+// Where circles hold: a body is on its circle once its speed is the stream's and its height off the swirl's
+// plane nothing, each within this share
+const CIRCLE_HELD = 1e-4
+// The most pieces a body is carried: past it a body that circles is taken as settled
+const PIECES_MOST = 2 ** 24
+// The work a piece costs, in the law's evaluations (orbitSpent in orbit_age.ts): two pushes, two paces
+const PIECE_WORK = 4
+// The places along the radius the circles' balance is read at (ringless)
+const RING_SAMPLES = 32
+
+// The law's numbers, in place (a number handed to a function or returned by one the engine does not fold into
+// its caller is a box made at each call: docs/render.md, "The per-frame path allocates nothing")
+const LAW_NUMBERS = 24
+const law = new Float64Array(LAW_NUMBERS)
+// The same, worked out for a frame's question (swirlCarries), which leaves a placing under way alone
+const asked = new Float64Array(LAW_NUMBERS)
+const K = 0 // the pull is K r^-n
+const N = 1
+const HORIZON = 2 // the radius whose lapse is 0
+const CAPTURE = 3
+const REACH = 4
+const LIGHT = 5
+const CLOCK = 6
+const HOLE_X = 7
+const HOLE_Y = 8
+const HOLE_Z = 9
+const FAR = 10
+const DISC = 11
+const VARIANCE = 12
+const EDGE_SQ = 13 // the column's farthest place from the hole, squared, past which what goes away leaves
+const SCALE = 14 // Orbital Force / 50, signed
+const SWIRL = 15 // Swirl Speed
+const AXIS = 16 // the swirl's axis along z, +1 or -1
+const INERTIA = 17
+const A = 18 // -ln Inertia
+const B = 19 // the push's share, a / (1 - Inertia)
+const RELATIVITY = 20
+const HELD = 21 // 1 where circles hold matter for good
+const LONGEST = 22 // the longest age drawn, steps
+const SETTLING = 23 // the share of the birth disc whose births settle on a circle, where circles hold
+
+// The body carried, in the hole's meridian plane: its distance from the swirl's axis and height along it from
+// the hole, its speeds along them, its angular momentum about the axis (the way the axis turns), its angle
+// round it, and the far camera's time since its birth, frames
+const body = new Float64Array(7)
+const R = 0
+const H = 1
+const VR = 2
+const VH = 3
+const L = 4
+const ANGLE = 5
+const T = 6
+// What moves its speeds where it stands: the push on its speeds along the axis's distance and height and on
+// its angular momentum (the pull, the turn's push and the stream, as kickOver gives them over b), and the rate
+// the stream draws at
+const push = new Float64Array(4)
+const RATE = 3
+// The law solved over a span (solved): the moves of the distance, the height and the angular momentum's
+// integral, then the speeds and angular momentum at its end
+const moved = new Float64Array(6)
+// How a carry ends
+const RAN = 0
+const ENDED = 1
+const CIRCLED = 2
+
+// The nodes: each far-end birth's cycle in steps (Infinity where it settles on a circle), and the share of the
+// birth disc in its cell, laid a slice of work at a time
+const nodeCycle = new Float64Array(SWIRL_NODES)
+const nodeShare = new Float64Array(SWIRL_NODES)
+let nodesLaid = 0
+let nodeLow = 0
+let nodeHigh = 0
+let spent = 0
+let laid = 0
+const born = new Float32Array(3)
+// A newborn's chances, a word of its own
+const word = new Uint32Array(1)
+
+/** The work the stream's state has taken to lay and place, in the law's evaluations, a count that only grows. */
+export const swirlSpent = () => spent
+/** Which laying of the stream's nodes the module holds, a count that only grows. */
+export const swirlLaid = () => laid
+/** The longest age a newborn is drawn at, steps, once the far end's births are laid (laySwirl). */
+export const swirlLongest = () => law[LONGEST]
+/** The cycle of the far end's birth at node j, steps: Infinity where it settles on a circle (laySwirl). */
+export const swirlCycle = (j: number) => nodeCycle[j]
+
+function chance () {
+  let w = (Math.imul(word[0], 747796405) + 2891336453) >>> 0
+  word[0] = w
+  w = Math.imul(((w >>> ((w >>> 28) + 4)) ^ w) >>> 0, 277803737) >>> 0
+  w = ((w >>> 22) ^ w) >>> 0
+  return (w >>> 8) / 16777216
+}
+
+// The law's numbers for `step` into `into`, with a birth disc of `disc` scene units and Speed Variance
+// `variance`
+function setLaw (into: Float64Array, step: StepSettings, disc: number, variance: number) {
+  const unit = step.holeDepth / step.focal
+  const radius = step.holeRadius * unit
+  const heavy = radius * step.holeMass
+  const n = step.gravityFalloff
+  into[N] = n
+  into[K] = edgePull(step) * unit / step.holeMass * Math.pow(heavy, n)
+  into[HORIZON] = heavy / SHADOW_RADII
+  into[CAPTURE] = step.captureRadius * unit
+  into[REACH] = step.gravityReach * unit
+  into[LIGHT] = fieldLight(step) * unit
+  into[CLOCK] = step.farClock
+  into[HOLE_X] = step.holeWorldX
+  into[HOLE_Y] = step.holeWorldY
+  into[HOLE_Z] = step.holeWorldZ
+  into[FAR] = step.farZ
+  into[DISC] = disc
+  into[VARIANCE] = variance
+  const aside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) + disc
+  const along = Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)
+  into[EDGE_SQ] = aside * aside + along * along
+  into[SCALE] = step.orbitalStrength * 0.02
+  into[SWIRL] = step.swirlSpeed
+  into[AXIS] = step.swirlZ > 0 ? 1 : -1
+  const inertia = Math.min(Math.max(step.inertia, 0), 1)
+  into[INERTIA] = inertia
+  into[A] = inertia >= 1 || inertia <= 0 ? 0 : -Math.log(inertia)
+  into[B] = into[A] > 0 ? into[A] / (1 - inertia) : 1
+  into[RELATIVITY] = step.relativity
+  into[HELD] = inertia >= 1 && step.relativity === 0 && step.swirlSpeed === 1 ? 1 : 0
+}
+
+/**
+ * Whether no circle of the swirl's plane holds matter under the numbers `of`, so every body's cycle ends (where
+ * circles hold for good, at Relativity 0, Swirl Speed 1 and Inertia 1, true too): on a circle at r a body goes
+ * at the share the stream leaves it of the stream's speed, beta s v_c, beta = b rate / (a + b rate), and the
+ * pull with relativity's term holds it there only where v^2 / r = b F; read from the capture radius to the
+ * column's farthest place. At Inertia 0 nothing keeps a speed round a circle.
+ */
+function ringless (of: Float64Array) {
+  if (of[HELD] > 0 || of[INERTIA] <= 0) return true
+  const low = of[CAPTURE]
+  const high = Math.sqrt(of[EDGE_SQ])
+  let sign = 0
+  for (let j = 0; j <= RING_SAMPLES; j++) {
+    const r = low * Math.pow(high / low, j / RING_SAMPLES)
+    const g = of[K] * Math.pow(r, -of[N])
+    const rate = Math.abs(of[SCALE]) * Math.sqrt(g / r)
+    const beta = of[B] * rate / (of[A] + of[B] * rate)
+    const speedSq = beta * beta * of[SWIRL] * of[SWIRL] * g * r
+    const well = of[LIGHT] > 0 ? 1 + 3 * of[RELATIVITY] * speedSq / (of[LIGHT] * of[LIGHT]) : 1
+    const balance = speedSq / r - of[B] * g * well
+    const now = balance > 0 ? 1 : balance < 0 ? -1 : 0
+    if (now === 0 || (sign !== 0 && now !== sign)) return false
+    sign = now
+  }
+  return true
+}
+
+/**
+ * Whether the stream's state is placed here: the flight's matter with no flight (Base Speed 0) under Orbital
+ * Force round one hole that pulls and does not spin, the swirl's axis the line of flight, no Expansion, none in
+ * a shape, no gas (matter in orbit under Collisions or Pressure, whose push the step gives the flight's matter
+ * too), the field within Gravity Reach, the birth disc clear of the capture radius, a capture outside the radius
+ * whose lapse is 0, and no circle holding matter but where circles hold for good (ringless).
+ */
+export function swirlCarries (step: StepSettings, spawn: SpawnSettings) {
+  if (step.orbitalStrength === 0 || step.speed !== 0 || !(step.gravityStrength > 0)) return false
+  const unit = step.holeDepth / step.focal
+  const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
+  if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0) || !(step.holeWorldZ > 0)) return false
+  if (!(step.inertia >= 0) || step.expansion !== 0 || step.companionRadius > 0 || step.shape.held > 0) return false
+  if (step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0) return false
+  if (step.swirlX !== 0 || step.swirlY !== 0 || step.swirlZ === 0) return false
+  if ((step.gasCollisions > 0 || step.gasPressure > 0) && step.orbitShare > 0) return false
+  setLaw(asked, step, spawn.radius, spawn.speedVariance)
+  if (!(asked[CAPTURE] > asked[HORIZON] * (1 + 1e-6)) || !(asked[EDGE_SQ] < asked[REACH] * asked[REACH])) return false
+  const holeAside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY)
+  const deep = step.farZ - step.holeWorldZ
+  if (!(Math.max(holeAside - spawn.radius, 0) ** 2 + deep * deep > asked[CAPTURE] * asked[CAPTURE])) return false
+  return ringless(asked)
+}
+
+// The push and the rate on a body `r` from the axis and `h` along it from the hole, moving at `vr` and `vh`
+// with angular momentum `l` (pullAt, wellPull with the angular momentum the body keeps, the swirl of
+// stepSpace), within Gravity Reach; and the rate it may be turned back at, which the piece is held to
+function pushAt (r: number, h: number, vr: number, vh: number, l: number) {
+  const distSq = r * r + h * h
+  push[0] = 0
+  push[1] = 0
+  push[2] = 0
+  push[RATE] = 0
+  // The turn's push, l^2 / r^3, is the body's own and no push the stream draws over b
+  const turning = r > 0 ? l * l / (law[B] * r * r * r) : 0
+  if (!(distSq < law[REACH] * law[REACH])) {
+    push[0] = turning
+    return
+  }
+  const away = Math.sqrt(Math.max(distSq, 1))
+  const g = law[K] * Math.pow(away, -law[N])
+  let well = 1
+  if (law[RELATIVITY] > 0 && law[LIGHT] > 0 && law[INERTIA] > 0) {
+    // |place x speed|^2 with the speed round the axis l / r
+    const round = r > 0 ? l / r : 0
+    const across = h * vr - r * vh
+    const momentumSq = h * h * round * round + across * across + l * l
+    well = 1 + 3 * law[RELATIVITY] * momentumSq / Math.max(law[LIGHT] * law[LIGHT] * away * away, 1e-6)
+  }
+  const pull = g * well / away
+  const circling = g / away
+  push[0] = -r * pull + turning
+  push[1] = -h * pull
+  // The stream's push round the axis, Orbital Force / 50 times Swirl Speed times g / d times r, times r for
+  // the angular momentum
+  push[2] = law[SCALE] * law[SWIRL] * circling * r * r
+  push[RATE] = Math.abs(law[SCALE]) * Math.sqrt(circling)
+}
+
+// The pace of its clock against the far camera's, Far Clock's share of it (ownClock, and the speed's alone
+// beyond Gravity Reach), taken no nearer than the capture radius
+function paceAt (r: number, h: number, vr: number, vh: number, l: number) {
+  if (law[CLOCK] <= 0) return 1
+  const light = law[LIGHT]
+  const round = r > 0 ? l / r : 0
+  const speedSq = vr * vr + vh * vh + round * round
+  const distSq = r * r + h * h
+  if (!(distSq < law[REACH] * law[REACH])) {
+    return light > 0 ? 1 + (1 / Math.sqrt(1 + speedSq / (light * light)) - 1) * law[CLOCK] : 1
+  }
+  const away = Math.max(Math.sqrt(Math.max(distSq, 1)), law[CAPTURE])
+  const lapse = Math.max(1 - law[HORIZON] / away, 0)
+  let along = 0
+  let aroundSq = 0
+  if (light > 0) {
+    along = (vr * r + vh * h) / (light * away)
+    aroundSq = Math.max(speedSq / (light * light) - along * along, 0)
+  }
+  const own = lapse / Math.sqrt(Math.max(lapse * (1 + aroundSq) + along * along, 1e-6))
+  return 1 + (own - 1) * law[CLOCK]
+}
+
+// The push's change a frame of the body's own clock over a piece, from where it starts to halfway (carry)
+const change = new Float64Array(3)
+
+// The law over `span` frames of its own clock from the body's speeds and angular momentum, with the push and
+// rate in `push` held (kickOver's law, solved exactly for them): each keeps exp(-g span) of itself, g = a + b
+// rate, and gains b push (1 - exp(-g span)) / g, and the place moves by the integral of that (`moved`). With
+// `changing`, `push` is the push halfway and `change` its change: the speeds gain besides b change (lag -
+// span gained / 2), exact for a push that changes evenly, so that where the stream draws hard a body leaves the
+// piece at the speed the push at its end draws it toward, not halfway's
+function solved (span: number, changing = false) {
+  const g = law[A] + law[B] * push[RATE]
+  const gs = g * span
+  const keep = Math.exp(-gs)
+  // (1 - keep) / g and (span - (1 - keep) / g) / g, by their series where g span is small
+  const gained = gs < 1e-3 ? span * (1 - gs * (0.5 - gs / 6)) : (1 - keep) / g
+  const lag = gs < 1e-3 ? span * span * (0.5 - gs * (1 / 6 - gs / 24)) : (span - gained) / g
+  const b = law[B]
+  moved[0] = body[VR] * gained + b * push[0] * lag
+  moved[1] = body[VH] * gained + b * push[1] * lag
+  moved[2] = body[L] * gained + b * push[2] * lag
+  moved[3] = body[VR] * keep + b * push[0] * gained
+  moved[4] = body[VH] * keep + b * push[1] * gained
+  moved[5] = body[L] * keep + b * push[2] * gained
+  if (!changing) return
+  const late = b * (gs < 1e-3 ? span * span * gs * (1 / 12 - gs / 24) : lag - 0.5 * span * gained)
+  moved[3] += change[0] * late
+  moved[4] += change[1] * late
+  moved[5] += change[2] * late
+}
+
+// At Inertia 0, where nothing is kept, the speeds the pull and the stream give a body at r and h (kickOver at
+// Inertia 0: (F + rate w) / (1 + rate)), into the body
+function paced (r: number, h: number) {
+  pushAt(r, h, 0, 0, 0)
+  const share = 1 / (1 + push[RATE])
+  body[VR] = push[0] * share
+  body[VH] = push[1] * share
+  body[L] = push[2] * share
+}
+
+// How far along the move from (r, h) by (mr, mh) in the meridian plane it first comes within the capture
+// radius, or -1 (horizonMet)
+function captured (r: number, h: number, mr: number, mh: number) {
+  const capture = law[CAPTURE]
+  const moveSq = mr * mr + mh * mh
+  const along = moveSq > 0 ? Math.min(Math.max(-(r * mr + h * mh) / moveSq, 0), 1) : 0
+  const inside = capture * capture - ((r + mr * along) ** 2 + (h + mh * along) ** 2)
+  if (inside <= 0) return -1
+  return moveSq > 0 ? Math.max(along - Math.sqrt(inside / moveSq), 0) : 0
+}
+
+// How far along the move from (r, h) by (mr, mh) it has left the field, or -1: past the camera's plane, past
+// the far end going away, or past the column's farthest place going away (stepSpace), going at the body's
+// speeds at the move's end
+function leaving (r: number, h: number, mr: number, mh: number) {
+  const z = law[HOLE_Z] + h + mh
+  if (z <= 0) return mh < 0 ? Math.min(Math.max((law[HOLE_Z] + h) / -mh, 0), 1) : 1
+  if (z > law[FAR] && body[VH] > 0) return mh > 0 ? Math.min(Math.max((law[FAR] - law[HOLE_Z] - h) / mh, 0), 1) : 1
+  const er = r + mr
+  const eh = h + mh
+  if (er * er + eh * eh > law[EDGE_SQ] && er * body[VR] + eh * body[VH] > 0) {
+    // Where the move crosses the sphere: a t^2 + b t + c = 0 from inside
+    const a = mr * mr + mh * mh
+    const b = 2 * (r * mr + h * mh)
+    const c = r * r + h * h - law[EDGE_SQ]
+    if (c >= 0 || !(a > 0)) return 0
+    return Math.min(Math.max((-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a), 0), 1)
+  }
+  return -1
+}
+
+// Whether the body is on its circle, where circles hold: its speed the stream's and its height off the
+// swirl's plane nothing, within CIRCLE_HELD
+function onCircle () {
+  const r = body[R]
+  const h = body[H]
+  const distSq = r * r + h * h
+  const away = Math.sqrt(Math.max(distSq, 1))
+  const g = law[K] * Math.pow(away, -law[N])
+  const stream = Math.sign(law[SCALE]) * law[SWIRL] * Math.sqrt(g / away) * r
+  if (!(Math.abs(stream) > 0)) return false
+  const off = (body[VR] * body[VR] + body[VH] * body[VH] + (body[L] / r - stream) ** 2) / (stream * stream)
+  return off < CIRCLE_HELD * CIRCLE_HELD && h * h < CIRCLE_HELD * CIRCLE_HELD * distSq
+}
+
+/**
+ * Carries the body in `body` on by the law until the far camera's time since its birth is `until` frames, or
+ * it ends: RAN, or ENDED where a horizon takes it or it leaves the field (body[T] the time it did), or, with
+ * `circles`, CIRCLED once it is on a circle that holds it.
+ */
+function carry (until: number, circles: boolean) {
+  const damped = law[INERTIA] <= 0
+  for (let p = 0; body[T] < until; p++) {
+    if (p >= PIECES_MOST) return circles ? CIRCLED : RAN
+    spent += PIECE_WORK
+    const r = body[R]
+    const h = body[H]
+    if (damped) paced(r, h)
+    else pushAt(r, h, body[VR], body[VH], body[L])
+    const away = Math.sqrt(Math.max(r * r + h * h, 1))
+    const round = r > 0 ? body[L] / r : 0
+    // The fastest it goes over the piece: its speed, or what the push gives it over its distance, which the
+    // drag holds below the speed it draws toward, b |push| / (a + b rate)
+    const speed = Math.sqrt(body[VR] * body[VR] + body[VH] * body[VH])
+    const pushed = Math.sqrt(push[0] * push[0] + push[1] * push[1])
+    const draw = law[A] + law[B] * push[RATE]
+    const freely = Math.sqrt(pushed * away)
+    // (at Inertia 0 the speed it has: it keeps none to gain on)
+    const fast = damped ? speed : Math.max(speed, draw > 0 ? Math.min(freely, law[B] * pushed / draw) : freely)
+    // Its own time to cross its distance from the hole, or toward the axis its distance from it
+    let bound = fast > 0 ? away / fast : Infinity
+    if (body[VR] < 0 && r > 0) bound = Math.min(bound, r / -body[VR])
+    // The rate the pull and the turn bring it back at, held below by the stream's draw where that is the
+    // faster: the pull's g / d and the turn's 3 (l / r^2)^2
+    const turnRate = r > 0 ? round / r : 0
+    const back = Math.sqrt(pushed / away + 3 * turnRate * turnRate)
+    if (back > 0 && !damped) bound = Math.min(bound, Math.max(back, draw) / (back * back))
+    const start = paceAt(r, h, body[VR], body[VH], body[L])
+    const left = until - body[T]
+    const span = bound < Infinity && start > 0 ? Math.min(left, FINE * bound / start) : left
+    if (!(span < Infinity)) return RAN
+    let mr = 0
+    let mh = 0
+    let turned = 0
+    if (damped) {
+      // Where the move is halfway at the speed it starts with, the pace of its clock and the speed there
+      const half = 0.5 * span * start
+      const hr = Math.abs(r + body[VR] * half)
+      const hh = h + body[VH] * half
+      const lived = span * paceAt(hr, hh, body[VR], body[VH], body[L])
+      paced(hr, hh)
+      mr = body[VR] * lived
+      mh = body[VH] * lived
+      turned = hr > 0 ? body[L] * lived / (hr * hr) : 0
+    } else {
+      // The law solved over half the piece with the push where it starts, which gives the place and speeds
+      // halfway; the pace of its clock there gives the piece's own time, and the law solved over it with the
+      // push halfway gives the move and the speeds at its end
+      solved(0.5 * span * start)
+      const hr = Math.abs(r + moved[0])
+      const hh = h + moved[1]
+      const lived = span * paceAt(hr, hh, moved[3], moved[4], moved[5])
+      change[0] = push[0]
+      change[1] = push[1]
+      change[2] = push[2]
+      pushAt(hr, hh, moved[3], moved[4], moved[5])
+      const halfway = 0.5 * lived
+      change[0] = (push[0] - change[0]) / halfway
+      change[1] = (push[1] - change[1]) / halfway
+      change[2] = (push[2] - change[2]) / halfway
+      solved(lived, true)
+      mr = moved[0]
+      mh = moved[1]
+      turned = hr > 0 ? moved[2] / (hr * hr) : 0
+      body[VR] = moved[3]
+      body[VH] = moved[4]
+      body[L] = moved[5]
+    }
+    const met = captured(r, h, mr, mh)
+    if (met >= 0) {
+      body[T] += met * span
+      return ENDED
+    }
+    body[R] = r + mr
+    body[H] = h + mh
+    body[ANGLE] += turned
+    // Through the axis, as only a body with no angular momentum goes: it goes on, out the other side
+    if (body[R] < 0) {
+      body[R] = -body[R]
+      body[VR] = -body[VR]
+      body[ANGLE] += Math.PI
+    }
+    const out = leaving(r, h, mr, mh)
+    if (out >= 0) {
+      body[T] += out * span
+      return ENDED
+    }
+    body[T] += span
+    if (circles && onCircle()) return CIRCLED
+  }
+  return RAN
+}
+
+// Stands the body at (x, y, z) of the scene moving at (vx, vy, vz), newly born
+function standAt (x: number, y: number, z: number, vx: number, vy: number, vz: number) {
+  const ox = x - law[HOLE_X]
+  const oy = y - law[HOLE_Y]
+  const r = Math.sqrt(ox * ox + oy * oy)
+  const angle = Math.atan2(oy * law[AXIS], ox)
+  const c = r > 0 ? ox / r : 1
+  const s = r > 0 ? oy / r : 0
+  body[R] = r
+  body[H] = z - law[HOLE_Z]
+  body[VR] = vx * c + vy * s
+  body[VH] = vz
+  // Its angular momentum about the axis, the way the axis turns
+  body[L] = (ox * vy - oy * vx) * law[AXIS]
+  body[ANGLE] = angle
+  body[T] = 0
+}
+
+// Stands the body at the far end at (x, y), at rest, newly born
+const atFarEnd = (x: number, y: number) => standAt(x, y, law[FAR], 0, 0, 0)
+
+/**
+ * Readies the stream's state for `step`, the frame's numbers, with a birth disc of `disc` scene units and Speed
+ * Variance `variance` (swirlCarries first): lays the far end's births for `work` of the law's evaluations
+ * (laySwirl), all of them where none is given. Whether all are laid.
+ */
+export function prepareSwirl (step: StepSettings, disc: number, variance: number, work = Infinity) {
+  laid++
+  setLaw(law, step, disc, variance)
+  const aside = Math.sqrt(law[HOLE_X] * law[HOLE_X] + law[HOLE_Y] * law[HOLE_Y])
+  nodeLow = Math.max(aside - disc, 0)
+  nodeHigh = aside + disc
+  nodesLaid = 0
+  return laySwirl(work)
+}
+
+/**
+ * Lays the far end's births for `work` of the law's evaluations at most, from where the last call stopped: each
+ * birth's cycle in steps, a node at a time. Whether all are, and with them the longest age drawn and, where
+ * circles hold, the share of the disc whose births settle on one.
+ */
+export function laySwirl (work = Infinity) {
+  const before = spent
+  while (nodesLaid < SWIRL_NODES && spent - before < work) {
+    const j = nodesLaid
+    atFarEnd(law[HOLE_X] + nodeLow + (nodeHigh - nodeLow) * (j + 0.5) / SWIRL_NODES, law[HOLE_Y])
+    const how = carry(Infinity, law[HELD] > 0)
+    nodeCycle[j] = how === ENDED ? Math.floor(body[T] / SETTLE_SCALE) + 1 : Infinity
+    nodesLaid++
+  }
+  if (nodesLaid < SWIRL_NODES) return false
+  let longest = 1
+  let settling = 0
+  for (let j = 0; j < SWIRL_NODES; j++) {
+    nodeShare[j] = cellShare(j)
+    if (nodeCycle[j] < Infinity) longest = Math.max(longest, nodeCycle[j])
+    else settling += nodeShare[j]
+  }
+  law[LONGEST] = Math.ceil(MARGIN * longest)
+  law[SETTLING] = settling
+  return true
+}
+
+// The share of the birth disc whose distance from the hole's axis lies in node j's cell
+function cellShare (j: number) {
+  const disc = law[DISC]
+  const aside = Math.sqrt(law[HOLE_X] * law[HOLE_X] + law[HOLE_Y] * law[HOLE_Y])
+  const cells = 64
+  let share = 0
+  const low = nodeLow + (nodeHigh - nodeLow) * j / SWIRL_NODES
+  const width = (nodeHigh - nodeLow) / SWIRL_NODES
+  for (let c = 0; c < cells; c++) {
+    const r = low + width * (c + 0.5) / cells
+    share += arc(r, aside, disc) * r * width / cells
+  }
+  return share / (Math.PI * disc * disc)
+}
+
+// The angle of the circle of radius r about the hole's axis that lies inside the birth disc, its middle `aside`
+// from that axis
+function arc (r: number, aside: number, disc: number) {
+  if (r + aside <= disc) return 2 * Math.PI
+  if (r >= aside + disc || r <= aside - disc || !(aside > 0)) return 0
+  return 2 * Math.acos(Math.min(Math.max((r * r + aside * aside - disc * disc) / (2 * r * aside), -1), 1))
+}
+
+// A birth of the far end that settles on a circle, carried onto it (where circles hold and the nodes found
+// such births): drawn among the nodes' cells that settle, kept where its own fall settles, CIRCLE_TRIES at
+// most, then a settling node's own birth
+function settledBirth () {
+  for (let attempt = 0; attempt < CIRCLE_TRIES; attempt++) {
+    let pick = chance() * law[SETTLING]
+    let j = 0
+    for (; j < SWIRL_NODES - 1; j++) {
+      if (nodeCycle[j] < Infinity) continue
+      pick -= nodeShare[j]
+      if (pick <= 0) break
+    }
+    const low = nodeLow + (nodeHigh - nodeLow) * j / SWIRL_NODES
+    const high = low + (nodeHigh - nodeLow) / SWIRL_NODES
+    const r = Math.sqrt(low * low + (high * high - low * low) * chance())
+    const angle = chance() * Math.PI * 2
+    if (nodeCycle[j] < Infinity) continue
+    const x = law[HOLE_X] + r * Math.cos(angle)
+    const y = law[HOLE_Y] + r * Math.sin(angle)
+    if (x * x + y * y > law[DISC] * law[DISC]) continue
+    atFarEnd(x, y)
+    if (carry(Infinity, true) === CIRCLED) return
+  }
+  for (let j = 0; j < SWIRL_NODES; j++) {
+    if (nodeCycle[j] < Infinity) continue
+    atFarEnd(law[HOLE_X] + nodeLow + (nodeHigh - nodeLow) * (j + 0.5) / SWIRL_NODES, law[HOLE_Y])
+    carry(Infinity, true)
+    return
+  }
+}
+
+// Writes the body's place and speeds in the scene's axes into `out` from `at` on (speeds in a Float32Array,
+// as a record holds them, or a Float64Array)
+function bodyOut (out: Float32Array | Float64Array, at: number) {
+  const angle = body[ANGLE]
+  const c = Math.cos(angle)
+  const s = Math.sin(angle) * law[AXIS]
+  const r = body[R]
+  const round = r > 0 ? body[L] / r * law[AXIS] : 0
+  out[at] = law[HOLE_X] + r * c
+  out[at + 1] = law[HOLE_Y] + r * s
+  out[at + 2] = law[HOLE_Z] + body[H]
+  out[at + 4] = body[VR] * c - round * s
+  out[at + 5] = body[VR] * s + round * c
+  out[at + 6] = body[VH]
+}
+
+// Writes the body into the record in `out` from `at` on: its place, and the speed it keeps (none at Inertia
+// 0, where the step keeps none)
+function writeBody (out: Float32Array, at: number) {
+  bodyOut(out, at)
+  if (law[INERTIA] > 0) return
+  out[at + 4] = 0
+  out[at + 5] = 0
+  out[at + 6] = 0
+}
+
+/**
+ * Places newborn `i` of `field` in the stream's state (prepareSwirl first, under the frame's numbers `step`)
+ * and writes its record into `out` and `bits` (a view of the same floats) from `at` on: place and speed share,
+ * kept speed and alpha, phase, claim and colour. `seed` is the scene's.
+ */
+export function placeSwirl (step: StepSettings, field: ParticleField, i: number, palette: PaletteSampler, seed: number, out: Float32Array, bits: Uint32Array, at: number) {
+  word[0] = (Math.imul(i + 1, 2654435761) ^ (Math.imul(seed | 0, 2246822519) + 3266489917)) >>> 0
+  // The newborn as the scene made it
+  out[at + 3] = field.speedMultiplier[i]
+  out[at + 7] = field.alpha[i]
+  out[at + 8] = field.pulsePhase[i]
+  out[at + 9] = 0
+  bits[at + 10] = (field.color[i] & 0xffffff) | COLOR_KEPT
+  if (law[HELD] > 0) {
+    // Its own fall, from where it stands at the speed it goes up with (bornSpeed): kept where it settles
+    bornSpeed(step, field, i, born, 0)
+    standAt(field.x[i], field.y[i], field.z[i], born[0], born[1], born[2])
+    const inside = body[R] * body[R] + body[H] * body[H] <= law[CAPTURE] * law[CAPTURE]
+    const settles = !inside && carry(Infinity, true) === CIRCLED
+    if (settles || law[SETTLING] > 0) {
+      if (!settles) {
+        settledBirth()
+        bornLook(out, bits, at, palette, law[VARIANCE], chance)
+      }
+      body[ANGLE] = chance() * Math.PI * 2
+      writeBody(out, at)
+      return
+    }
+  }
+  // A birth and an age drawn evenly, kept where its cycle lasts that long
+  const longest = law[LONGEST]
+  for (let attempt = 0; attempt < SWIRL_TRIES; attempt++) {
+    const angle = chance() * Math.PI * 2
+    const r = law[DISC] * Math.sqrt(chance())
+    const age = Math.floor(chance() * longest)
+    atFarEnd(Math.cos(angle) * r, Math.sin(angle) * r)
+    if (carry(age * SETTLE_SCALE, false) === ENDED) {
+      if (attempt < SWIRL_TRIES - 1) continue
+      // The last draw is taken at its birth
+      atFarEnd(Math.cos(angle) * r, Math.sin(angle) * r)
+    }
+    bornLook(out, bits, at, palette, law[VARIANCE], chance)
+    writeBody(out, at)
+    return
+  }
+}
+
+/**
+ * Carries a body born at the far end at (x, y), at rest, by the law (prepareSwirl first) for `until` frames of
+ * the far camera's time, or until it ends, and writes its place and speed into `out` (x, y, z, then from 4 on
+ * its speed) and the time since its birth into out[7]: whether it ended, at that time. For the laws, which hold
+ * a body so carried against the step's model.
+ */
+export function swirlCarry (x: number, y: number, until: number, out: Float64Array) {
+  atFarEnd(x, y)
+  const how = carry(until, false)
+  bodyOut(out, 0)
+  out[3] = 0
+  out[7] = body[T]
+  return how === ENDED
+}

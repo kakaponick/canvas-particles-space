@@ -16,7 +16,10 @@
 // here (E21): a medium moving with the flight and turning about the swirl's axis, which draws the flight's
 // matter toward its speed (kickOver), beside the pair's pull as pairClosed takes it; at 0, 100 and -300 and
 // Inertia 1, 0.5 and 0 the model stepped two particles ten frames as the card's step did (`node scripts/lab.mjs
-// step --records`) within 7e-6.
+// step --records`) within 7e-6. At its own pieces it is the card's step, not the stream's law: under a strong
+// draw (Orbital Force near 1 000) and on circles within a few r_s at Relativity 0 its pieces move a body by the
+// square of their length (E23), so read a law's disagreement with it there at `fine` 4 before taking it for the
+// other side's.
 //
 // Expansion is here (E13g): the flight's matter carried from the field's middle and its own speed dragged as
 // 1 / a (hubbleDrag), leaving and made anew as the step's expand has it. Its numbers are doubles, and a body on

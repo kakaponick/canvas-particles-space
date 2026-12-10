@@ -227,27 +227,47 @@ Sources: the runs of E19 (10.12.2026, `scripts/ringdown/v5_attach.py`, its 2324 
 - **Done when.** The waiting laws of E20 hold and are entered in the laws over the phases and the place, every
   other law of `scripts/laws/merger.mjs` still holding, and the tables take no more bytes than E19 left them.
 
-### E22. Orbital Force's past where E13h has not measured it, and a settle of the stream's own
+### E22. Orbital Force's past round a second hole and a spin, and where a circle holds matter
 
-Sources: E13h's readings of 10.12.2026 on the step's model under the stream's drag (`scripts/laws/step_model.mjs`,
-E21); the waiting law of `scripts/laws/birth.mjs` under E22; `ORBIT_FALLS` and `orbitalSpan` in
-`particle_simulation.ts`.
+Sources: E22's readings of 10.12.2026 (its commit); the waiting law of `scripts/laws/birth.mjs` under E22;
+`swirlCarries` and `ringless` in `newborn_swirl.ts`, `orbitalSpan` in `particle_simulation.ts`.
 
-- **Now.** With no flight the stream holds matter on circles round the hole for good, and the field settles
-  only as the stream draws it round and what falls along the line of flight sinks to the swirl's plane: slow
-  where the draw is weak and where it is strong. At Inertia 1, Pull Falloff 2 and Relativity 1 the past is
-  `ORBIT_FALLS`, 1 024 falls (25 s of the page at the defaults' hole with 24 000 particles), where the counts
-  stopped by 512 at Orbital Force 5 and 40 and by 16 to 64 from 100 to 1 000. Elsewhere it is the past without
-  Orbital Force, and the field after it reads off one four times as old: Orbital Force 10, 20.2 standard
-  deviations (3.6 still at 512 falls against 1 024); 20, 3.9 at 512; Relativity 0 at 40, 12.4 (10.9 at 512);
-  Pull Falloff 4 at 40, 11.1; below Inertia 1 with no flight, not measured (under the swirl as a push, more
-  than 4 damped falls of 85 374 steps at Inertia 0.5). A flight below Inertia 1 reads 2.0 already.
-- **Law.** The stream's drag (`kickOver`): no closed path, and a body it holds settles by its rates, Orbital
-  Force / 50 of the circular orbit's rate round the hole and the vertical damping that rate gives.
-- **Target.** First a settle of the law's own, cheaper than carrying the field: the stationary field the stream
-  leaves, if its law gives it in closed form (matter on circles in the swirl's plane, its density by the
-  rates the stream draws at), or a coupling the law itself allows to be taken at once; else the steps after
-  which the counts stop moving, measured at Orbital Force 10 to 35, Relativity 0 to 1, Pull Falloff 0 to 12
-  and Inertia 0 to 1, as a bound, never a shorter past.
-- **Done when.** E22's waiting law holds and is entered as a law, over those knobs; the page's wait where it
-  changes is in `docs/frame_cost.md`.
+- **Now.** With no flight round one hole that does not spin the newborn go up in the stream's own state
+  (docs/scene/birth.md, "The stream's own state"). Elsewhere under Orbital Force with no flight the past is the
+  one without it, short of the stream: round a second hole (Orbital Force 40, Relativity 0, Size 0.5: 476 steps,
+  3.9 standard deviations off a field four times as old, 300 particles), round a spin (the step's model refuses a
+  spin for the flight's matter), and where a circle of the swirl's plane holds matter for good (Swirl Speed above 1
+  with relativity's term; below Inertia 1 under a strong draw, `ringless`), and with the field past Gravity
+  Reach, `ORBIT_FALLS` falls where measured. With a flight, below Inertia 1, at Pull Falloff other than 2 and
+  round a second hole, the past without Orbital Force (at Inertia 0.5 it reads 1.9 off a field four times as old).
+- **Law.** The stream's drag (`kickOver`), round two holes each hole's stream adding its rate and its draw;
+  round a spin both counted in s by Sigma / r^2.
+- **Target.** Round a second hole and a spin the renewal's state is no longer of the meridian plane: the cycles
+  of the far end's births in two dimensions of the disc (a second hole's place and a spin's axis turn the
+  problem), carried on the card by draws spread over the longest cycle (`orbitWaits`), or on the main thread by a
+  model of Kerr's step and the pair's, which `step_model.mjs` first carries for the flight's matter. Where a
+  circle holds matter, its basin: which births settle on it, which a placing reads as `HELD` does.
+- **Done when.** E22's waiting law holds and is entered as a law, with a spin's beside it; the page's wait where
+  it changes is in `docs/frame_cost.md`.
+
+### E23. The step holds the stream's law under a strong draw and near the hole
+
+Sources: E22's readings of 10.12.2026 on the step's model at its own pieces and finer (`fine`); the waiting law
+of `scripts/laws/birth.mjs` under E23; `stepSpace` (`step_space.ts`), `kickOver` and `FIELD_PIECE`
+(`step_laws.ts`).
+
+- **Now.** At its own pieces (`FIELD_PIECE` 0.1 of the distance) the step moves a circle the stream holds
+  outward, by the square of the piece: at Relativity 0, Size 5, a circle 1.5 r_s out stands at 2.34 r_s after 300
+  steps (1.70 at twice as fine, 1.55 at four times, 1.5 by the law); 1.2 r_s goes to 1.98, 10 to 10.47. Under a
+  strong draw it holds on circles what the law lets fall in: at Orbital Force −1 000 with no flight a far-end
+  birth four fifths of the disc out goes on past three times the law's 3 719 steps (at four times as fine it ends
+  with the law's); at 200, 723 steps against the law's 719. The stream's own state placed on the main thread is
+  the law's, so on the card such a field drifts toward the step's.
+- **Law.** The stream's drag on the step's own pieces (`kickOver`): a circle of the swirl's plane the stream
+  holds stays, and a body the drag holds goes in as relativity's term draws it.
+- **Target.** A move that keeps a circle the stream holds: the piece's chord turned onto the arc it spans about
+  the swirl's axis, or the exponential midpoint the placing takes (`newborn_swirl.ts`), or pieces held by the
+  draw's rate where it is strong; its cost on the step measured (`node scripts/bench.mjs passes`).
+- **Done when.** E23's waiting law holds and is entered as a law, every law of the step and `node scripts/lab.mjs
+  step` against the model still holding, and the step's microseconds in `docs/frame_cost.md`.
+

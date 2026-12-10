@@ -2,6 +2,18 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A placing judged wrong against the step's model where the model's pieces miss the law (2026-12-10)
+- Wanted / got: E22's stream's own state held against the step's model; at Orbital Force −1 000 and on circles
+  within 3 r_s at Relativity 0 the model's field drifted 8 to 30 standard deviations from the placed one, which
+  read as the placing's error; at four times the model's pieces the two agreed within 2.8.
+- Cause: the model at `fine` 1 is the card's step, whose pieces move a circle the stream holds by their square
+  (E23); and a placed field read only against itself carried on reads a fluctuation of its draws, decaying as it
+  moves, as a drift (3.7 at Inertia 0.5, 1.8 against an independent stationary field).
+- Missing: the model saying, for a scene, whether its pieces have come to the law's (`fine` 1 and 4 side by
+  side).
+- Where: `scripts/laws/step_model.mjs` (the habit, in its header), `scripts/laws/birth.mjs` ("Under Orbital
+  Force with no flight").
+
 ### Bodies the step's model holds on a balance the card's rounding leaves (2026-12-10)
 - Wanted / got: every first particle made anew within E13g's span on the step's model, shrinking space with
   no pull; 4 of 1 500 stayed for 30 000 steps, on the axis where the shrinking balances the flight.

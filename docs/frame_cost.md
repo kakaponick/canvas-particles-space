@@ -131,9 +131,17 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Expansion 1, −1 | 667, 824 | 0.12 s (0.12) | |
 | **Under Orbital Force** (E13h, master: the falls or the crossings, cut) | Orbital Force 40, Base Speed 0, 1 024 falls | 470 016 | 15.9 s (0.12) | 105 s (0.47) |
 | | Orbital Force 40, Base Speed 1, four crossings | 356 | 0.12 s (0.12) | 0.49 s (0.36) |
+| **The stream's own state** (E22, master: 1 024 falls, or the falls, 459, cut) | Orbital Force 40, Base Speed 0, placed | none | 2.43 s (15.9) | 20.3 s (105) |
+| | Orbital Force 10, Base Speed 0, placed | none | 1.39 s (0.12) | |
+| | Relativity 0, Orbital Force 40, Base Speed 0, placed | none | 7.0 to 8.6 s (0.12) | |
+| | Orbital Force −1 000, Base Speed 0, placed | none | 11.0 s (1 024 falls) | |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
-a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter).
+a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter;
+98 to 144 while the stream's own state is placed, the main thread busy 92 to 98% of it, and one task of 89 ms in one
+of three runs at Relativity 0, none in the other two). The stream's state is all the main thread's: some 466 to 3 500
+of the law's evaluations a newborn, 0.16 to 0.24 µs each (`swirlSpent`, newborn_swirl.ts), so its wait goes as the
+particles, 8.4 times at 200 000.
 
 ```
 node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --settle 1 --frames 0 --from 2 --wait 60

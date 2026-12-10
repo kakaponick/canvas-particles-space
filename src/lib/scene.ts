@@ -8,6 +8,7 @@ import {
   createParticleField, createPaletteSampler, createStepSettings, edgePull, setParticleCount, settleFalls, settleSteps, SETTLE_SCALE, type SpawnSettings
 } from './particle_simulation'
 import { fallCarries } from './newborn_fall'
+import { swirlCarries } from './newborn_swirl'
 import { ORBIT_CARRIED, ORBIT_NONE, ORBIT_PENDING, ORBIT_PLACED, ORBIT_WHOLE, orbitKind, orbitSpan, orbitSpent, sheetKind, sheetSpan } from './orbit_age'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
@@ -284,7 +285,8 @@ export interface Scene {
   advance: (frameScale: number, dt: number, input: SceneInput, present?: boolean) => void
   // The steps of the newborn's past still to run before the field may move on: those of a past begun, or,
   // while newborn wait to go up (the field made, grown or sent again to a restored context, by `settings`
-  // when given), at least 1. 0 once every particle is through its past, and with no renderer
+  // when given), at least 1, and while they are placed on the main thread one more for each still to place. 0
+  // once every particle is through its past, and with no renderer
   past: (settings?: SceneInput['settings']) => number
   // The steps of the past under way in all, for how much of it is left; 0 while none is
   pastSpan: () => number
@@ -2057,9 +2059,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // How long the step carries newborn through their past before they are first stepped or shown, under the
     // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too. Where
     // every newborn falls from rest toward one hole, the main thread carries them through it by the fall itself
-    // as they go up (newborn_fall.ts), and the card runs none of it
+    // as they go up (newborn_fall.ts), and under Orbital Force with no flight it places them in the stream's
+    // state (newborn_swirl.ts): the card runs none of it
     const pastSteps = settleSteps(settings, spawn)
-    const placed = fallCarries(settings, spawn, pastSteps)
+    const placed = fallCarries(settings, spawn, pastSteps) || swirlCarries(settings, spawn)
     // Matter in orbit and on the sheet each ask a past of their own (orbit_age.ts), worked out only as newborn go
     // up: placed at their age on the main thread, carried by the card over their own span, or the field's whole
     // past, the falls. The field's past is the longest its classes ask. A frame of the past (settle) works them
@@ -2071,7 +2074,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     kindSpent += orbitSpent() - spentBefore
     frame.fieldPending = orbit === ORBIT_PENDING || sheet === ORBIT_PENDING
     frame.fieldSettle = Math.max(placed ? 0 : pastSteps, classPast(orbit, orbitSpan()), classPast(sheet, sheetSpan()))
-    frame.fieldPlaced = placed ? pastSteps : 0
+    frame.fieldPlaced = placed ? Math.max(pastSteps, 1) : 0
     frame.fieldOrbitPlaced = orbit === ORBIT_PLACED
     frame.fieldSheetPlaced = sheet === ORBIT_PLACED
 

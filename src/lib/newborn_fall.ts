@@ -851,30 +851,37 @@ export function prepareFall (step: StepSettings, disc: number, variance: number,
   return layFall(work)
 }
 
-// Writes the record of a body at the far end, freshly born at (x, y): at rest, with a look of its own drawn
-// as the step draws one, its colour from `palette` by weight
-function bornAt (out: Float32Array, bits: Uint32Array, at: number, x: number, y: number, palette: PaletteSampler) {
-  const target = chance() * palette.totalWeight
+/**
+ * Writes the look a body made anew at the far end is drawn, as the step draws one (rebirth in step_birth.ts),
+ * into the record in `out` and `bits` (a view of the same floats) from `at` on: its colour from `palette` by
+ * weight, alpha, phase and speed share (Speed Variance `variance`), from the draws `draw` gives, and no claim.
+ * Its place and speed are the caller's.
+ */
+export function bornLook (out: Float32Array, bits: Uint32Array, at: number, palette: PaletteSampler, variance: number, draw: () => number) {
+  const target = draw() * palette.totalWeight
   const colors = Math.min(palette.colors.length, FIELD_PALETTE)
   let color = 0xffffff
   for (let c = 0; c < colors; c++) {
     color = palette.colors[c]
     if (target <= palette.cumulativeWeights[c]) break
   }
-  const alpha = 0.3 + chance() * 0.7
-  const phase = chance() * Math.PI * 2
-  const r = chance()
+  out[at + 7] = 0.3 + draw() * 0.7
+  out[at + 8] = draw() * Math.PI * 2
+  const r = draw()
+  out[at + 3] = 1 + variance * (2 + r * r * r * r * r * 98)
+  out[at + 9] = 0
+  bits[at + 10] = (color & 0xffffff) | COLOR_KEPT
+}
+
+// Writes the record of a body at the far end, freshly born at (x, y): at rest, with a look of its own (bornLook)
+function bornAt (out: Float32Array, bits: Uint32Array, at: number, x: number, y: number, palette: PaletteSampler) {
+  bornLook(out, bits, at, palette, fall[VARIANCE], chance)
   out[at] = x
   out[at + 1] = y
   out[at + 2] = fall[FAR]
-  out[at + 3] = 1 + fall[VARIANCE] * (2 + r * r * r * r * r * 98)
   out[at + 4] = 0
   out[at + 5] = 0
   out[at + 6] = 0
-  out[at + 7] = alpha
-  out[at + 8] = phase
-  out[at + 9] = 0
-  bits[at + 10] = (color & 0xffffff) | COLOR_KEPT
 }
 
 // The next event of the weighed fall from rest at `height` along the unit ray (rx, ry, rz) from the hole, from

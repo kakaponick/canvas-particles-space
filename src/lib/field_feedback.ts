@@ -16,6 +16,7 @@ import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
 import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
 import { fallLaid, fallSpent, layFall, placeNewborn, prepareFall } from './newborn_fall'
+import { laySwirl, placeSwirl, prepareSwirl, swirlLaid, swirlSpent } from './newborn_swirl'
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
@@ -117,7 +118,8 @@ export interface FieldInput {
   fieldSettle: number
   fieldPaced: boolean
   // Where every newborn falls from rest toward one hole, the steps of their past the main thread carries them
-  // through instead, by the fall itself (newborn_fall.ts), before they go up; `fieldSettle` is then 0
+  // through instead, by the fall itself (newborn_fall.ts), before they go up; under Orbital Force with no flight
+  // above 0 where it places them in the stream's state (newborn_swirl.ts). `fieldSettle` is then 0
   fieldPlaced: number
   // Where matter in orbit is placed at its age on the main thread (orbitKind in orbit_age.ts gave
   // ORBIT_PLACED), each of its newborn goes up so, by placeOrbit
@@ -431,7 +433,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let pastInput: FieldInput | null = null
   // The newborn being placed before their past, a slice a paced frame (begin): `placeFrom` to `placeTo`, the
   // next to place, the frame that began it, the past they then go through, the work the last call spent, and
-  // which laying of the fall's tables (fallLaid) their placing reads
+  // which laying of the fall's tables or the stream's nodes (fallLaid and swirlLaid, summed) their placing reads
   let placing = false
   let placeFrom = 0
   let placeTo = 0
@@ -440,7 +442,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let placeSettle = 0
   let placeSpent = 0
   let placeLaid = -1
-  // Whether the fall's tables of the placing are still being laid, a slice at a time
+  // Whether the fall's tables or the stream's nodes of the placing are still being laid, a slice at a time
   let fallLaying = false
   // The newborn of the placing sent up to the card so far: up to here
   let sentTo = 0
@@ -643,8 +645,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // The newborn from `from` to `to` of `input`'s field go up as the scene made them, each moving as its fall
   // from its birth would have it move under the frame's numbers (bornSpeed): the field keeps the flight
   // spawnParticle gave them, so a field sent again to a restored context goes up the same way. Where the main
-  // thread carries them through their past (`fieldPlaced`), each goes up where it stands at its end
-  // (placeNewborn), from the same field, the same seed and the same numbers, so the same way again
+  // thread carries them through their past (`fieldPlaced`), each goes up where it stands at its end: under
+  // Orbital Force in the stream's state (placeSwirl, newborn_swirl.ts), elsewhere where its fall puts it
+  // (placeNewborn, newborn_fall.ts), from the same field, the same seed and the same numbers, so the same way
+  // again
   //
   // They are placed into `staging` from `at` on, the newborn from `from` on in order, for `work` at most (in the
   // law's evaluations, SEND_WORK a newborn besides, and one newborn at least), and go up once the last is
@@ -654,16 +658,19 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     const field = input.field
     const step = input.step
     const placed = input.fieldPlaced > 0
-    // The fall's tables, laid again where another scene has laid its own since this placing began, and laid a
-    // slice of work at a time: no newborn is placed until they all are
-    const fallBefore = fallSpent()
-    if (placed && ((at === from && !fallLaying) || fallLaid() !== placeLaid)) {
-      prepareFall(step, input.spawnRadius, input.speedVariance, field, from, to, input.fieldPlaced, 0)
-      placeLaid = fallLaid()
+    // Under Orbital Force the stream's state carries them (swirlCarries, the only past placed there)
+    const swirled = placed && step.orbitalStrength !== 0
+    // The fall's tables or the stream's nodes, laid again where another scene has laid its own since this
+    // placing began, and laid a slice of work at a time: no newborn is placed until they all are
+    const fallBefore = fallSpent() + swirlSpent()
+    if (placed && ((at === from && !fallLaying) || fallLaid() + swirlLaid() !== placeLaid)) {
+      if (swirled) prepareSwirl(step, input.spawnRadius, input.speedVariance, 0)
+      else prepareFall(step, input.spawnRadius, input.speedVariance, field, from, to, input.fieldPlaced, 0)
+      placeLaid = fallLaid() + swirlLaid()
     }
-    fallLaying = placed && !layFall(work)
+    fallLaying = placed && !(swirled ? laySwirl(work) : layFall(work))
     if (fallLaying) {
-      placeSpent += fallSpent() - fallBefore
+      placeSpent += fallSpent() + swirlSpent() - fallBefore
       return at
     }
     const floats = (to - from) * FIELD_FLOATS
@@ -682,6 +689,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     for (let o = (at - from) * FIELD_FLOATS; i < to; o += FIELD_FLOATS) {
       if (sheets > 0 && ownSheet(i, sheets)) placeSheet(field, i, input.fieldSeed, staging, stagingBits, o)
       else if (orbits > 0 && !(step.ride > 0 && ownSheet(i, step.ride)) && ownOrbit(i, orbits)) placeOrbit(field, i, input.fieldSeed, staging, stagingBits, o)
+      else if (swirled) placeSwirl(step, field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
       else if (placed) placeNewborn(field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
       else {
         staging[o] = field.x[i]
@@ -698,9 +706,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       // A newborn has drawn nothing yet
       staging.fill(0, o + 11, o + FIELD_FLOATS)
       i++
-      if (orbitSpent() - spentBefore + fallSpent() - fallBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK) >= work) break
+      if (orbitSpent() - spentBefore + fallSpent() + swirlSpent() - fallBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK) >= work) break
     }
-    placeSpent += orbitSpent() - spentBefore + fallSpent() - fallBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK)
+    placeSpent += orbitSpent() - spentBefore + fallSpent() + swirlSpent() - fallBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK)
     return i
   }
 
@@ -1261,8 +1269,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   }
 
   // The steps of the past still to run, and in all: while newborn are being placed, those their past will take
-  // (one at least)
-  const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) : 0
-  const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) : 0
+  // (one at least) and a step for each newborn still to place, so a placing of seconds (the stream's state,
+  // newborn_swirl.ts) is seen going down
+  const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt : 0
+  const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom : 0
   return { settle, past, pastSpan, placeSpent: () => placeSpent, preparePast: startPast, step, lightRing, ringKept, count: () => held, bindStrokes, save, load, drop, read, dispose }
 }

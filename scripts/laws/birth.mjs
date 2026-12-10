@@ -798,20 +798,37 @@ export default function birth ({ law, waiting }, m) {
     return scene.frame.fieldSettle
   }
 
-  law('Under Orbital Force the newborn\'s past is ORBIT_SWEEPS times the crossings where the flight carries every birth away, and ORBIT_FALLS falls with no flight, where the step\'s model measured them (Inertia 1, Pull Falloff 2, one hole; with no flight Relativity 1 and Orbital Force 5 or from 40 on); elsewhere it is the past without Orbital Force', t => {
+  // Whether the newborn at `settings` go up placed on the main thread (frame.fieldPlaced), with their past's
+  // steps: a hundred of them, whose placing the stand-in's frame carries out
+  const placingAt = settings => {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, 0, input, false)
+    return { placed: scene.frame.fieldPlaced > 0, past: scene.frame.fieldSettle }
+  }
+
+  law('Under Orbital Force the newborn\'s past is ORBIT_SWEEPS times the crossings where the flight carries every birth away (Inertia 1, Pull Falloff 2, one hole), and with no flight the stream\'s own state, placed on the main thread with no past on the card, round one hole that does not spin with the field within Gravity Reach and no circle holding matter but where circles hold for good; with no flight beyond Gravity Reach ORBIT_FALLS falls where the step\'s model measured them; elsewhere the past without Orbital Force', t => {
     const { ORBIT_SWEEPS, ORBIT_FALLS } = m.particle_simulation
     for (const settings of [{ orbitalStrength: 40, baseSpeed: 1 }, { orbitalStrength: -200, baseSpeed: 0.3 }, { orbitalStrength: 1000, baseSpeed: 3, gravityRelativity: 0 }]) {
       const want = ORBIT_SWEEPS * Math.ceil(pastOf(settings))
       t.near(`the steps of their past with ${JSON.stringify(settings)}, ${want} by the crossings`, pastAt(settings), want, ORBIT_SWEEPS)
     }
-    for (const settings of [{ orbitalStrength: 40, baseSpeed: 0 }, { orbitalStrength: -5, baseSpeed: 0 }, { orbitalStrength: 1000, baseSpeed: 0, blackHoleSize: 20 }]) {
-      const want = ORBIT_FALLS * Math.ceil(span(settings).steps)
-      t.near(`the steps of their past with ${JSON.stringify(settings)}, ${want} by the falls`, pastAt(settings), want, ORBIT_FALLS)
+    for (const settings of [{ orbitalStrength: 40, baseSpeed: 0 }, { orbitalStrength: -5, baseSpeed: 0 }, { orbitalStrength: 1000, baseSpeed: 0, blackHoleSize: 20 },
+      { orbitalStrength: 10, baseSpeed: 0 }, { orbitalStrength: 40, baseSpeed: 0, gravityRelativity: 0 }, { orbitalStrength: 40, baseSpeed: 0, gravityFalloff: 4 },
+      { orbitalStrength: 40, baseSpeed: 0, gravityFalloff: 0 }, { orbitalStrength: 40, baseSpeed: 0, gravityFalloff: 12 }, { orbitalStrength: 40, baseSpeed: 0, gravityInertia: 0.5 },
+      { orbitalStrength: 40, baseSpeed: 0, gravityInertia: 0 }, { orbitalStrength: 5, baseSpeed: 0, orbitalSwirlSpeed: 0.5 }, { orbitalStrength: 40, baseSpeed: 0, blackHoleX: 0.3 }]) {
+      const { placed, past } = placingAt(settings)
+      t.is(`with ${JSON.stringify(settings)}, placed in the stream's state`, placed, true)
+      t.is(`with ${JSON.stringify(settings)}, the steps of their past on the card`, past, 0)
     }
-    for (const settings of [{ orbitalStrength: 10, baseSpeed: 0 }, { orbitalStrength: 40, baseSpeed: 0, gravityRelativity: 0 }]) {
-      const want = Math.ceil(span(settings).steps)
-      t.near(`the steps of their past with ${JSON.stringify(settings)}, the falls, ${want}`, pastAt(settings), want, 1)
+    // A circle of the swirl's plane that holds matter (Swirl Speed 1.3, where the stream outruns the pull and
+    // relativity's term balances it), a second hole, a spin: not placed
+    for (const settings of [{ orbitalStrength: -40, baseSpeed: 0, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0 }, { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.5 }]) {
+      t.is(`with ${JSON.stringify(settings)}, not placed`, placingAt(settings).placed, false)
     }
+    const beyond = { orbitalStrength: 40, baseSpeed: 0, gravityReach: 20 }
+    const want = ORBIT_FALLS * Math.ceil(span(beyond).steps)
+    t.is(`with ${JSON.stringify(beyond)}, the field past Gravity Reach, not placed`, placingAt(beyond).placed, false)
+    t.near(`the steps of their past with ${JSON.stringify(beyond)}, ${want} by the falls`, pastAt(beyond), want, ORBIT_FALLS)
     for (const settings of [{ orbitalStrength: 40, gravityInertia: 0.5 }, { orbitalStrength: 40, baseSpeed: 1, gravityFalloff: 4 }, { orbitalStrength: 40, baseSpeed: 1, companionSize: 0.5, gravityRelativity: 0 }]) {
       t.is(`the steps of their past with ${JSON.stringify(settings)}, as with no Orbital Force`, pastAt(settings), pastAt({ ...settings, orbitalStrength: 0 }))
     }
@@ -824,11 +841,182 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  waiting('E22', 'Under Orbital Force where its past is not yet measured, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model: with no flight at Orbital Force 10 and at Relativity 0, at Pull Falloff 4, and below Inertia 1 (the past without Orbital Force now, short of it)', t => {
-    for (const [settings, particles] of [[{ orbitalStrength: 10, baseSpeed: 0 }, 1000], [{ orbitalStrength: 40, baseSpeed: 0, gravityRelativity: 0 }, 1000], [{ orbitalStrength: 40, baseSpeed: 0, gravityFalloff: 4 }, 200], [{ orbitalStrength: 40, gravityInertia: 0.5 }, 1000]]) {
-      const { steps, most } = againstOlder(settings, particles)
-      t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
+  law('Under Orbital Force below Inertia 1, where the flight carries every birth away, the past without Orbital Force leaves a field that reads as one four times as old, on the step\'s model under the stream\'s drag: 1 000 particles at Orbital Force 40 and Inertia 0.5, every count within 3.5 standard deviations', t => {
+    const settings = { orbitalStrength: 40, gravityInertia: 0.5 }
+    const { steps, most } = againstOlder(settings, 1000)
+    t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
+  })
+
+  // The stream's own state (E22, newborn_swirl.ts). The scene at `settings` with the stream's nodes laid
+  function swirlScene (settings, particles = 100) {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
+    scene.advance(0, 0, input, false)
+    const { frame } = scene
+    m.newborn_swirl.prepareSwirl(frame.step, frame.spawnRadius, frame.speedVariance)
+    const model = fine => stepModel(m, frame.step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine })
+    return { frame, step: frame.step, model }
+  }
+  // The steps a body spends in each sixth of a decade of its distance from the hole in r_s, from its birth at
+  // the far end at (x, y) at rest to the step it is taken or leaves in, on the step's model at four times its
+  // pieces, where they have come to the law's (at its own, under a strong draw, they have not: E23), and by the
+  // law
+  function cycleBands ({ frame, step, model }, x, y) {
+    const unit = step.holeDepth / step.focal
+    const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
+    const band = (px, py, pz) => Math.min(23, Math.max(0, Math.floor(Math.log10(Math.hypot(px - step.holeWorldX, py - step.holeWorldY, pz - step.holeWorldZ) / rs) * 6)))
+    const record = new Float64Array(RECORD)
+    record.set([x, y, step.farZ, 1, 0, 0, 0, 1])
+    const stepped = model(4)
+    const modelBands = new Array(24).fill(0)
+    let ended = false
+    let modelCycle = 0
+    while (!ended) {
+      stepped.run(record, 1, 1, SETTLE_SCALE, modelCycle, { born: () => { ended = true } })
+      modelCycle++
+      if (!ended) modelBands[band(record[0], record[1], record[2])]++
     }
+    const lawBands = new Array(24).fill(0)
+    const out = new Float64Array(8)
+    let lawCycle = 1
+    while (!m.newborn_swirl.swirlCarry(x, y, lawCycle * SETTLE_SCALE, out)) {
+      lawBands[band(out[0], out[1], out[2])]++
+      lawCycle++
+    }
+    void frame
+    return { modelCycle, lawCycle, modelBands, lawBands }
+  }
+
+  law('Under Orbital Force with no flight a body the stream\'s state carries keeps the step\'s law: a birth at the far end, a fifth and four fifths of the birth disc from the hole\'s axis, ends in the step the step\'s model at four times its pieces ends it in within 0.2% of its cycle, and spends as many steps in each sixth of a decade of its distance from the hole within 0.2% of its cycle; at Orbital Force 10, 40 and 200, Relativity 0, Pull Falloff 0 and 4, Inertia 0 and 0.5, Swirl Speed 0.5, Far Clock 0 and the hole aside', t => {
+    for (const settings of [{ orbitalStrength: 10 }, { orbitalStrength: 40 }, { orbitalStrength: 200 }, { orbitalStrength: 40, gravityRelativity: 0 }, { orbitalStrength: 40, gravityFalloff: 0 },
+      { orbitalStrength: 40, gravityFalloff: 4 }, { orbitalStrength: 40, gravityInertia: 0 }, { orbitalStrength: 40, gravityInertia: 0.5 }, { orbitalStrength: 5, orbitalSwirlSpeed: 0.5 },
+      { orbitalStrength: -40, farClock: 0 }, { orbitalStrength: 40, blackHoleX: 0.3 }]) {
+      const scene = swirlScene({ ...settings, baseSpeed: 0 })
+      for (const share of [0.2, 0.8]) {
+        const { modelCycle, lawCycle, modelBands, lawBands } = cycleBands(scene, scene.frame.spawnRadius * share, 0)
+        const what = `${JSON.stringify(settings)}, born ${share} of the disc out`
+        t.near(`${what}: the step it ends in, against the model's`, lawCycle, modelCycle, 0.002 * modelCycle)
+        t.below(`${what}: the most steps a band of distance is off, in its cycle`, Math.max(...modelBands.map((count, k) => Math.abs(count - lawBands[k]))) / modelCycle, 0.002)
+      }
+    }
+  })
+
+  // What a field of the flight's matter reads: its counts by distance from the hole, by distance from the middle,
+  // by speed and by the way it goes (as againstOlder reads it)
+  function fieldReading (step, records) {
+    const unit = step.holeDepth / step.focal
+    const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
+    const light = fieldLight(step) * unit
+    const counts = { hole: new Array(24).fill(0), middle: new Array(12).fill(0), speed: new Array(12).fill(0), way: [0, 0] }
+    for (let o = 0; o < records.length; o += RECORD) {
+      const x = records[o] - step.holeWorldX
+      const y = records[o + 1] - step.holeWorldY
+      const z = records[o + 2] - step.holeWorldZ
+      const d = Math.hypot(x, y, z)
+      counts.hole[Math.min(23, Math.max(0, Math.floor(Math.log10(Math.max(d, 1e-9) / rs) * 6)))]++
+      counts.middle[Math.min(11, Math.floor(Math.hypot(records[o], records[o + 1], records[o + 2] - step.holeDepth) / step.farZ * 12))]++
+      const v = Math.hypot(records[o + 4], records[o + 5], records[o + 6])
+      counts.speed[Math.min(11, Math.max(0, Math.floor(Math.log10(Math.max(v, 1e-12) / light) * 3 + 9)))]++
+      const radial = (x * records[o + 4] + y * records[o + 5] + z * records[o + 6]) / Math.max(d, 1e-9)
+      if (Math.abs(radial) > WAY_LEAST * v) counts.way[radial > 0 ? 0 : 1]++
+    }
+    return counts
+  }
+  const readingsApart = (a, b) => {
+    let most = 0
+    for (const key of Object.keys(a)) {
+      a[key].forEach((count, k) => {
+        const both = count + b[key][k]
+        if (both > 0) most = Math.max(most, Math.abs(count - b[key][k]) / Math.sqrt(both))
+      })
+    }
+    return most
+  }
+  // The field of `particles` newborn placed in the stream's state at `settings`, as records. Read against the
+  // stationary field the model's own births make, not against itself carried on alone: a fluctuation of its
+  // draws decays as it moves and reads as a drift (3.7 standard deviations at Inertia 0.5, 1.8 against the
+  // model's own)
+  function placedField (settings, particles) {
+    const scene = swirlScene(settings, particles)
+    const { frame, step } = scene
+    const staging = new Float32Array(particles * FIELD_FLOATS)
+    const bits = new Uint32Array(staging.buffer)
+    for (let i = 0; i < particles; i++) m.newborn_swirl.placeSwirl(step, frame.field, i, frame.palette, frame.fieldSeed, staging, bits, i * FIELD_FLOATS)
+    const records = new Float64Array(particles * RECORD)
+    for (let i = 0; i < particles; i++) records.set(staging.subarray(i * FIELD_FLOATS, i * FIELD_FLOATS + RECORD), i * RECORD)
+    return { ...scene, records }
+  }
+
+  law('Under Orbital Force with no flight the newborn go up in the stream\'s stationary state: 1 500 placed read as 1 500 of the step\'s model\'s own far-end births, each carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations; at Orbital Force 10, 40 and -200, Swirl Speed 0.5 and the hole aside', t => {
+    for (const settings of [{ orbitalStrength: 10 }, { orbitalStrength: 40 }, { orbitalStrength: -200 }, { orbitalStrength: 5, orbitalSwirlSpeed: 0.5 }, { orbitalStrength: 40, blackHoleX: 0.3 }]) {
+      const particles = 1500
+      const { step, frame, records, model } = placedField({ ...settings, baseSpeed: 0 }, particles)
+      const longest = m.newborn_swirl.swirlLongest()
+      const own = new Float64Array(particles * RECORD)
+      const stepped = model(1)
+      const record = new Float64Array(RECORD)
+      let word = 12345
+      const draw = () => {
+        word = (Math.imul(word, 1103515245) + 12345) >>> 0
+        return word / 4294967296
+      }
+      for (let i = 0; i < particles; i++) {
+        for (;;) {
+          const angle = draw() * 2 * Math.PI
+          const r = frame.spawnRadius * Math.sqrt(draw())
+          const age = Math.floor(draw() * longest)
+          record.set([Math.cos(angle) * r, Math.sin(angle) * r, step.farZ, 1, 0, 0, 0, 1])
+          let ended = false
+          for (let s = 0; s < age && !ended; s++) stepped.run(record, 1, 1, SETTLE_SCALE, s, { born: () => { ended = true } })
+          if (ended) continue
+          own.set(record, i * RECORD)
+          break
+        }
+      }
+      t.below(`${JSON.stringify(settings)}: standard deviations at the widest`, readingsApart(fieldReading(step, records), fieldReading(step, own)), 3.5)
+    }
+  })
+
+  law('Under Orbital Force with no flight, where circles hold matter for good (Relativity 0, Swirl Speed 1, Inertia 1), the field placed in the stream\'s state reads as itself carried on 300 steps by the step\'s model at four times its pieces (E23 for its own): 1 000 at the defaults\' hole, where the first births\' own falls set some on circles, and 500 round a hole of Size 5, where the far end\'s births settle too; every count within 3.5 standard deviations', t => {
+    for (const [settings, particles] of [[{ orbitalStrength: 40 }, 1000], [{ orbitalStrength: 40, blackHoleSize: 5 }, 500]]) {
+      const { step, records, model } = placedField({ ...settings, baseSpeed: 0, gravityRelativity: 0 }, particles)
+      const before = fieldReading(step, records)
+      model(4).run(records, particles, 300, SETTLE_SCALE, 0)
+      t.below(`${JSON.stringify(settings)}: standard deviations at the widest`, readingsApart(before, fieldReading(step, records)), 3.5)
+    }
+  })
+
+  waiting('E23', 'Under Orbital Force the step holds the stream\'s law at its own pieces: at Relativity 0 a circle of the swirl\'s plane 1.5 r_s from a hole of Size 5 stays within 1% of its radius over 300 steps, and at Orbital Force -1 000 with no flight a birth at the far end four fifths of the disc out ends within 1% of the step the law ends it in', t => {
+    const scene = swirlScene({ orbitalStrength: 40, baseSpeed: 0, gravityRelativity: 0, blackHoleSize: 5 })
+    const { step } = scene
+    const unit = step.holeDepth / step.focal
+    const heavy = step.holeRadius * unit * step.holeMass
+    const rs = heavy / SHADOW_RADII
+    const r = 1.5 * rs
+    const speed = Math.sqrt(edgePull(step) * unit / step.holeMass * Math.pow(heavy, step.gravityFalloff) * Math.pow(r, 1 - step.gravityFalloff))
+    const record = new Float64Array(RECORD)
+    record.set([step.holeWorldX + r, step.holeWorldY, step.holeWorldZ, 1, 0, -speed * Math.sign(-step.swirlZ), 0, 1])
+    scene.model(1).run(record, 1, 300, SETTLE_SCALE, 0)
+    t.near('the circle\'s radius after 300 steps, r_s', Math.hypot(record[0] - step.holeWorldX, record[1] - step.holeWorldY, record[2] - step.holeWorldZ) / rs, 1.5, 0.015)
+    const strong = swirlScene({ orbitalStrength: -1000, baseSpeed: 0 })
+    const x = strong.frame.spawnRadius * 0.8
+    const out = new Float64Array(8)
+    let lawCycle = 1
+    while (!m.newborn_swirl.swirlCarry(x, 0, lawCycle * SETTLE_SCALE, out)) lawCycle++
+    const far = new Float64Array(RECORD)
+    far.set([x, 0, strong.step.farZ, 1, 0, 0, 0, 1])
+    let modelCycle = 0
+    let ended = false
+    const stepped = strong.model(1)
+    while (!ended && modelCycle < 3 * lawCycle) {
+      stepped.run(far, 1, 1, SETTLE_SCALE, modelCycle, { born: () => { ended = true } })
+      modelCycle++
+    }
+    t.near(`the step the model ends it in (${ended ? 'ended' : 'still going at three times the law\'s'}), against the law's ${lawCycle}`, modelCycle, lawCycle, 0.01 * lawCycle)
+  })
+
+  waiting('E22', 'Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model (the past without Orbital Force now, short of it)', t => {
+    const { steps, most } = againstOlder({ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0 }, 300)
+    t.below(`${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
   })
 
   // Matter in orbit (E13c, orbit_age.ts). A field of it alone at `settings` on the step's model: the scene's

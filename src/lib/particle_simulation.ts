@@ -493,13 +493,12 @@ export const EXPANSE_SPANS = 4
 // Force 5 to 1 000 and Base Speeds 0.3 to 3; at Base Speed 1 one span read 4.1 to 5.8 off and two 3.3
 // (10.12.2026)
 export const ORBIT_SWEEPS = 4
-// Under Orbital Force with no flight (Base Speed 0): the falls this many times. The stream holds matter on
-// circles round the hole for good, so the field settles only as the stream draws matter round and what falls
-// along the line of flight sinks to the swirl's plane, slow where the draw is weak and where it is strong. On
-// the step's model at Inertia 1, Pull Falloff 2 and Relativity 1 its counts stopped moving after 512 falls at
-// Orbital Force 5 and 40 (2.9 and 1.8 standard deviations against 1 024) and after 16 to 64 from 100 to 1 000;
-// at 10 and 20 they read 3.6 and 3.9 off at 512, and at Relativity 0 10.9 off at 512, which keep the falls
-// (10.12.2026; docs/physics_plan/e_matter.md, E22)
+// Under Orbital Force with no flight (Base Speed 0) where the newborn are not placed in the stream's own state
+// (swirlCarries in newborn_swirl.ts: the field past Gravity Reach, the gas): the falls this many times. Every
+// newborn is born at the far end and falls nearly as the last did, so a field carried from its first births
+// stays in step with itself until the spread of its cycles mixes it. On the step's model at Inertia 1, Pull
+// Falloff 2 and Relativity 1 its counts stopped moving after 512 falls at Orbital Force 5 and 40 (2.9 and 1.8
+// standard deviations against 1 024) and after 16 to 64 from 100 to 1 000 (10.12.2026)
 export const ORBIT_FALLS = 1024
 
 /**
@@ -849,7 +848,8 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
  * The past under Orbital Force where the step's model measured it (ORBIT_SWEEPS, ORBIT_FALLS), steps; 0
  * elsewhere, where the span stays the one without it (E22): Inertia below 1, Pull Falloff other than 2, a
  * second hole, a spin or a shape; with no flight, Relativity below 1 and Orbital Force between 5 and 40; and a
- * flight that does not carry every birth away
+ * flight that does not carry every birth away. With no flight the stream's own state takes its place where
+ * newborn_swirl.ts places it (swirlCarries, in scene.ts)
  */
 function orbitalSpan (step: StepSettings, spawn: SpawnSettings, falls: number) {
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
