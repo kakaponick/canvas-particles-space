@@ -95,25 +95,43 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return sweep > 6.2831853 ? SHADOW_RADII + (b - SHADOW_RADII) * exp(6.2831853 - sweep) : b;
   }
 
+  // How far round a hole a ray of the impact parameter b sweeps from a camera "camera" from the hole, on its
+  // way out, to where it leaves for ever: the integral of du / sqrt(1 / b^2 - u^2 + u^3) from 0 to 1 / camera,
+  // written with u = sin(t) / b as the integral of dt / sqrt(1 + b^2 u^3 / cos^2 t) from 0 to asin(b /
+  // camera), which is smooth to its end even where the camera stands at the ray's nearest point, and taken
+  // at Gauss-Legendre's four points: within 0.0019 radians of the sum from 12 r_s out, which holds the
+  // laws of scripts/laws/rays.mjs (six, 0.00017, cost the step as much).
+  // asin(b / camera) alone, the line's, put a point beside a camera 12 r_s off 13% from where its rays show it
+  float cameraLeg (float b, float camera) {
+    float middle = 0.5 * asin(min(b / camera, 1.0));
+    vec4 t = middle * (1.0 + vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116));
+    vec4 u = sin(t) / b;
+    vec4 c = cos(t);
+    vec4 f = inversesqrt(1.0 + b * b * u * u * u / max(c * c, vec4(0.000001)));
+    return middle * dot(f, vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451));
+  }
+
   // The impact parameter of the image of a point "far" from a hole whose ray sweeps "sweep" round it from a
   // camera "camera" from the hole: psi, the point's angle round the hole from the camera's way, for its
-  // primary image, 2 pi - psi the other way round for its second. Before it reached the camera the ray swept
-  // asin(b / D) from where it came, so it is the far camera's ray of that sweep and this one together,
-  // b = sweptImpact(far, sweep + asin(b / D)), which two steps of a secant from the far camera's b solve:
-  // against rays followed directly from the camera, to 0.04% of b for a point 6 radii from the hole seen
-  // from the default camera's 29 r_s, where one step leaves 0.6% (scripts/laws/rays.mjs). A "seed" above 0,
-  // the b of a place beside it already solved, needs one step: two of the table's reads, not four
-  float imageImpact (float far, float sweep, float camera, float seed) {
-    float a = seed > 0.0 ? seed : sweptImpact(far, sweep);
-    float missA = sweptImpact(far, sweep + asin(min(a / camera, 1.0))) - a;
-    float b = a + missA;
-    // A count the compiler is not told, so it writes the step out once
-    int steps = seed > 0.0 ? 1 : 2;
+  // primary image, 2 pi - psi the other way round for its second. Past the camera the ray sweeps
+  // cameraLeg(b) more before it leaves for ever, so it is the far camera's ray of the two sweeps together,
+  // b = sweptImpact(far, sweep + cameraLeg(b)), which a secant solves from "start", the thin lens's b of
+  // that image (imageShift): six steps hold every point of a frame, from 1.8 r_s to 10 000 and a camera 12
+  // r_s or 29 r_s off, where the rays followed directly show it, and its light; five left the light of a
+  // point 10 000 r_s out 6% off (scripts/laws/rays.mjs). A "seed" above 0, the b of a place beside it
+  // already solved, needs four
+  float imageImpact (float far, float sweep, float camera, float seed, float start) {
+    float a = 0.0;
+    float missA = 0.0;
+    float b = seed > 0.0 ? seed : start;
+    // A count the compiler is not told, and the first miss taken in the loop too, so it writes the sweep
+    // and the table's read out once: written twice, they cost the step 0.5 ns a particle at 200 000 (RTX)
+    int steps = seed > 0.0 ? 5 : 7;
     for (int i = 0; i < steps; i++) {
-      float missB = sweptImpact(far, sweep + asin(min(b / camera, 1.0))) - b;
-      float next = abs(missB - missA) > 0.000001 * b ? b - missB * (b - a) / (missB - missA) : b;
+      float miss = sweptImpact(far, sweep + cameraLeg(b, camera)) - b;
+      float next = i == 0 ? b + miss : abs(miss - missA) > 0.000001 * b ? b - miss * (b - a) / (miss - missA) : b;
       a = b;
-      missA = missB;
+      missA = miss;
       b = next;
     }
     return b;
@@ -153,13 +171,19 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     float apart = length(centre);
     float camera = max(apart / unit, CLOSEST_CAMERA);
     float psi = atan(length(cross(from.xyz, centre)), -dot(from.xyz, centre));
-    float b = imageImpact(far, other ? 6.2831853 - psi : psi, camera, seed);
+    // The thin lens's two images of the point, from its straight line's b and its depth behind the hole's
+    // plane: where the secant starts
+    float straight = camera * length(cross(point, centre)) / (length(point) * apart);
+    float behind = -far * cos(psi);
+    float ring = behind > 0.0 ? 2.0 * behind * camera / (camera + behind) : 0.0;
+    float root = sqrt(straight * straight + 4.0 * ring);
+    float start = other ? max(0.5 * (root - straight), SHADOW_RADII) : 0.5 * (straight + root);
+    float b = imageImpact(far, other ? 6.2831853 - psi : psi, camera, seed, start);
     seed = b;
     vec2 across = at - hole.xy;
     float offset = length(across);
     vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
     if (other) return -outward * (shadowToward(-outward, eye.z, spin) * seenTan(b, camera)) - across;
-    float straight = camera * length(cross(point, centre)) / (length(point) * apart);
     return outward * (shadowToward(outward, eye.z, spin) * (seenTan(b, camera) - seenTan(straight, camera)));
   }
 

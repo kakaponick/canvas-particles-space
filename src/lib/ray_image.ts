@@ -20,8 +20,8 @@
 // no far edge, and no unit: one table for every hole, each in its own Schwarzschild radius. The step and the
 // line shaders read it (imageShift in BEHIND_GLSL of behind_glsl.ts) and move a stroke's end along the line
 // on the picture from the hole's centre through its straight projection; a camera at a distance D of its
-// own is allowed for there: a ray swept asin(b / D) before it reached the camera, so its b is the far
-// camera's of that sweep and the image's together, which a secant solves. A neutron star's face is
+// own is allowed for there: past the camera a ray sweeps on round the hole until it leaves (cameraLeg), so
+// its b is the far camera's of that sweep and the image's together, which a secant solves. A neutron star's face is
 // drawn by the same table (neutronSeen in composite_bodies.ts): the surface is a sphere of one radius, so
 // the pixel b from its middle shows the place psi round it where b(R, psi) is b, out to the rim's ray
 // (surfaceDepth, surfaceEdge below).

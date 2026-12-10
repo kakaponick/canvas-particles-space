@@ -186,21 +186,23 @@ export default function rays ({ law }, m) {
     const [oneOut, twoOut] = place(x + nudge * z / FOCAL, z)
     return [one, two, Math.abs(one) / offset * Math.abs(oneOut - one) / nudge, Math.abs(two) / offset * Math.abs(twoOut - two) / nudge]
   }
-  // Points round the hole within Image Reach's farthest (20 radii is 52 r_s): from beside the photon sphere
-  // to the reach's default edge, in front of the hole, beside it and behind it, seen from the default
-  // camera's 29 r_s and from 12 r_s, the camera moved in
-  const IMAGED = [[29, 1.8], [29, 4], [29, 10.4], [29, 15.6], [12, 4], [12, 6]].flatMap(([D, r]) =>
+  // Points of the field round the hole: from beside the photon sphere to 10 000 r_s, in front of the hole,
+  // beside it and behind it, and beside the camera, seen from the default camera's 29 r_s and from 12 r_s,
+  // the camera moved in; those a frame can show, no more than 55 degrees off the camera's axis (a frame's
+  // corner is 49 degrees off it)
+  const IMAGED = [[29, 1.8], [29, 4], [29, 10.4], [29, 15.6], [29, 25], [29, 52], [29, 200], [29, 1000], [29, 10000],
+    [12, 4], [12, 6], [12, 11], [12, 100]].flatMap(([D, r]) =>
     [10, 45, 90, 135, 170].map(degrees => {
       const psi = degrees * DEGREE
       return { D, r, degrees, x: r * Math.sin(psi), z: D - r * Math.cos(psi) }
-    }))
+    })).filter(({ x, z }) => z > x / Math.tan(55 * DEGREE))
   const imaged = IMAGED.map(point => ({ ...point, direct: directImages(point.D, point.x, point.z) }))
 
-  law('Ray Image draws a point\'s second image where the rays followed directly from the camera show it, and its primary moved as they move it, to 0.05% of the image\'s distance from the hole\'s centre from the default camera and 0.2% from one moved in to 12 r_s', t => {
+  law('Ray Image draws a point\'s second image where the rays followed directly from the camera show it, and its primary moved as they move it, to 0.05% of the image\'s distance from the hole\'s centre, from the default camera and from one moved in to 12 r_s', t => {
     for (const { D, r, degrees, x, z, direct } of imaged) {
       const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
-      // Two steps of the secant leave this much for a point as near the camera as the hole is
-      const share = D < 20 ? 2e-3 : 5e-4
+      // The secant's six steps leave 0.032% at most, as a card rounds it
+      const share = 5e-4
       for (const how of ['exact', 'card']) {
         const [one, two] = shaderImages(how, D, x, z)
         const said = how === 'card' ? ', as a card rounds it' : ''
@@ -210,7 +212,7 @@ export default function rays ({ law }, m) {
     }
   })
 
-  law('Each image of a point near a hole carries the light its area holds, as the rays followed directly give it, to 1% of the point\'s own', t => {
+  law('Each image of a point of the field carries the light its area holds, as the rays followed directly give it, to 1% of the point\'s own', t => {
     for (const { D, r, degrees, x, z, direct } of imaged) {
       const [, , one, two] = shaderImages('card', D, x, z)
       const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`

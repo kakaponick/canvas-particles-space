@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A law held at a knob's default while its slider reached three times as far (2026-12-10)
+- Wanted / got: Ray Image's images over the whole field (F3); the law that held them against rays followed
+  directly sampled points to 15.6 r_s, Image Reach's default, while the slider reached 52 r_s, where a point
+  beside the camera was drawn 6.7% off and a point far behind sent the secant astray.
+- Missing: a law's points drawn from its knob's whole range (the spec's ends), so a law of a knob covers what
+  the slider reaches.
+- Where: `scripts/laws/rays.mjs` (its points now run to 10 000 r_s); `docs/checks.md` (the habit: a law's
+  points reach its slider's ends).
+
 ### A table read by bitwise operators in a mirrored GLSL function (2026-12-10)
 - Wanted / got: E7's row `debrisOffset`, a vec4 of the star's table picked by `point >> 2` and `point & 3` and the
   point by an int's `min`; the reader stopped on each, "does not read & 3]" and "a built-in function takes a float".

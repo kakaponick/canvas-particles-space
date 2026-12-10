@@ -7,7 +7,8 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   written): the scene's modules without the DOM, run against the numbers physics gives, in seconds, with no
   browser or card. A number `advance` hands the renderer (a frame's `composite`, its `step`) is read on a
   stand-in for the graphics context, `scripts/laws/stand_in.mjs`; a law entered as `waiting` prints at
-  every run.
+  every run. A law's points reach as far as its knob's slider does: the law of Ray Image's images sampled
+  15.6 r_s, Image Reach's default, while the slider reached 52 r_s, where a point was drawn 6.7% off.
 - **`pnpm test` holds the mirrors too**: a law written in GLSL and again in TypeScript, or in two shaders, is
   a row of `scripts/mirrors/rows.mjs` (its header gives a row's shape, its tolerance and `waits`), the GLSL
   function named, never a line, and worked out in Node by `scripts/mirrors/glsl_run.mjs`, a model of the card.

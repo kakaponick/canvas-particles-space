@@ -39,6 +39,9 @@ within Image Reach 251.1 to 270.1 (169.1 to 172.9).
 With a horizon met back along the move's line and a torn star's debris laid through its body (E7, 10.12.2026, two
 runs each against master `3dd4be20`): the defaults 66.5 and 74.2 (master 65.7 and 89.8); at 200 000 master's own
 build drew no frame in 180 s, so that scene was not timed.
+With the images solved from the camera's own leg (F3, two runs each against master `fe76e113`): the defaults at
+24 000 88.8 to 100.2 (68.6 to 71.3); 200 000 in flight 353.9 to 357.1 (231.8 to 233.9); the disc 363.0 to 364.0
+(240.7 to 241.3).
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}'
@@ -80,6 +83,12 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   images' arithmetic itself, on the new record, 0.98 to 1.03 of master's text (`step_pair.mjs same`, a control
   of master with the two varyings written 0). The images' code is one call of `imageShift` in one loop of a
   count the compiler is not told, and a place beside one solved starts from its b: neither moved the step.
+- **The camera's leg is the images' arithmetic** (F3): every particle the images take solves six images, each a
+  secant of seven steps, each step the sweep past the camera (`cameraLeg`, Gauss-Legendre's four points); the
+  imaged lie all through the buffer, so nearly every group of the card's threads runs it, and the flight costs
+  what the disc does. At 200 000 the step read 276 with the line's sweep, asin(b / D), 307 with a term of
+  arithmetic added to it, and 383 to 403 with four or six points, vectors or a loop: 0.6 ns a particle for the
+  law where the line's put a point beside the camera 13% off.
 - **A pass of its own over the field costs what the registers did** (F3, RTX, 200 000, against master
   `bd295b4c`'s step of 232 to 276 µs in flight and 237 to 256 for a disc). The step took 141 to 190 without the
   images' code, and the pass: points into a texture, a particle the images take its texel, 214 to 282, since
