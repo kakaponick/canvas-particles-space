@@ -81,7 +81,7 @@ const TOOLS = [
   {
     name: 'space_guide',
     description: 'How to write a film for the scene: the JSON format, the script language, a reel of several films in one video, and ready recipes. Read it first. ' +
-      'Which knobs make a physical effect, and the gate that makes it show, are in .claude/skills/space-scene/references/knobs.md.',
+      'Which knobs make a physical effect, and the gate that makes it show, are in the file of the effect\'s pane in .claude/skills/space-scene/references/knobs/, which knobs.md beside it names.',
     inputSchema: { type: 'object', properties: {} }
   },
   {
@@ -89,7 +89,7 @@ const TOOLS = [
     description: 'What a film can set and animate: settings and presets, each with its range, its unit and, where a law gives one, nature\'s value ("real"). ' +
       'Without a filter it lists every key in one line each; a filter word ("lens", "ring", "title", "orbit") gives the full meaning of the matches; ' +
       'a category gives one pane of the Settings panel, a line a key, with what each needs to act. ' +
-      'Take the word from the law\'s section of .claude/skills/space-scene/references/knobs.md.',
+      'Take the word from the law\'s section in its pane\'s file of .claude/skills/space-scene/references/knobs/.',
     inputSchema: {
       type: 'object',
       properties: {

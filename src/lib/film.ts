@@ -2387,7 +2387,7 @@ Recipes
                            (with 3D off the field is seen straight on and the sheet under it at a slant: the
                            camera at rest turned about the hole by gridTilt. In 3D, the default, the camera
                            sees the sheet from where it stands: gridTilt does nothing there, which the plan tells;
-                           .claude/skills/space-scene/references/knobs.md, "The sheet seen by the 3D camera")
+                           .claude/skills/space-scene/references/knobs/three-d.md, "The sheet seen by the 3D camera")
   A ring of matter:        "warmup": 8, "preset": "Accretion Ring"
                            (a grown look: inertia keeps the speed gravity gives, the swirl turns it, and near passes
                            close into a bright ring three radii from the hole, at any frame size, seen straight on;
@@ -2412,7 +2412,7 @@ Recipes
                            (the standing field round the word falls into it as toward a hole at its own moment of
                            the ramp, the nearest first, each particle to the place its own spot stands for, and
                            stays where it is let go on the way down; shapeB with shapeMorph turns the word into
-                           another shape; .claude/skills/space-scene/references/knobs.md, "A shape")
+                           another shape; .claude/skills/space-scene/references/knobs/shape.md, "A shape")
   The flight alone slowed: "settings": { "gravityInertia": 0 },
                            "tracks": { "baseSpeed": [[0, 0.178], [4, 0.178], [5, 0.015], [8, 0.015], [9, 0.178]] }
                            (a particle's light is its own speed on the screen, so the slowed field dims; at Inertia

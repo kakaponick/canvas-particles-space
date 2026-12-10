@@ -20,7 +20,7 @@ These words carry the rest of this skill, of `references/` and of the guides.
 - **gate**: the settings a knob needs to act, the "gate" field of its spec (and "mode", the one mode it
   acts in), which describe gives beside the key; set() and a film's check answer "inert" for a knob whose
   gate or mode is shut, with what it waits for. What no setting can say (a lens needs something behind it, a
-  ring needs matter falling in) opens the law's section of knobs.md.
+  ring needs matter falling in) opens the law's section in its pane's file of knobs/.
 - **said / grown**: a said look is drawn from the knobs at once: the lens, the shadow, the photon ring's own
   glow, the grids, the flows, the horizon grid, the camera; it takes `"warmup": 0`. A grown look needs the
   field to fill: trails, capture, rings that inertia closes, a ring fed by infall, a long exposure; it takes
@@ -39,7 +39,7 @@ These words carry the rest of this skill, of `references/` and of the guides.
 ## The loop
 
 1. **Wish -> law.** A request says "make the hole heavier", "show how light bends", "let two of them
-   merge". Find the law in [references/knobs.md](references/knobs.md), which is organised by what happens
+   merge". Find the law in its pane's file of `references/knobs/` ([references/knobs.md](references/knobs.md) names the file), a section to each law, organised by what happens
    physically. Look in `films/` for a film that already shows the law (films.md, "Films to start from"):
    its settings are a tested start for the law, not for the amounts. A count, a size or a brightness
    (`numParticles`, a flow's Count, `particleSize`, `baseBrightness`) was right for that film's framing
@@ -86,7 +86,7 @@ one home of that recipe (`space_describe` with its name lists them), seen straig
   flight, or gravity that moves them), since what stands still draws nothing.
 - Draw it as one still at second 1: `space_preview` with `"at": [1], "still": true`, or
   `space.mjs still tracer.json out/tracer.jpg 1`. 720p judges the shape, and the orbits too: the
-  field's gravity draws the same picture at any frame size (knobs.md, section 3). A dim look (a slow fall, the far
+  field's gravity draws the same picture at any frame size (knobs/black-hole.md). A dim look (a slow fall, the far
   field) is judged for brightness in a still at the film's own size, since thin strokes thin further in a
   contact sheet.
 
@@ -174,7 +174,7 @@ old scene and reject keys the code already has. Films, scripts and docs are read
 |---|---|
 | A key's range, step, default and options, its hint and what it means at length | `describe` with a filter word |
 | A key's unit, nature's value, the settings and the mode it needs to act | the `unit`, `real`, `gate` and `mode` fields of `describe`, printed by `space_describe` beside each key; one pane of the panel at a time by its `category` (`space.mjs describe --category black-hole`, `window.space.describe({ category, fields })` on the page); [references/knobs.md](references/knobs.md), "The unit everything is measured in" and "Nature and its stand-ins", for how they go together |
-| Which knobs belong to a law, how they act on each other, its gate and traps | [references/knobs.md](references/knobs.md), the section of the law |
+| Which knobs belong to a law, how they act on each other, its gate and traps | the pane's file of `references/knobs/` ([references/knobs.md](references/knobs.md) names it), the section of the law |
 | The craft of a film that reads: shots, the camera's moves, captions, timing, the particles on the sheet | [references/films.md](references/films.md) |
 | A YouTube film: its poster, planned before the timeline | [references/poster.md](references/poster.md) |
 | Several films joined into one video (a reel) | [references/reels.md](references/reels.md) |

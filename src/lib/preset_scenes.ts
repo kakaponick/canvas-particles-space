@@ -81,7 +81,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // A magnetically arrested disc round a hole near its fastest spin: the simulation's field throws the thick
   // disc's gas out in two jets along the spin's axis, which lies across the frame, with the field's lines
-  // drawn over them. Jet Length stays under the camera's distance, 89 radii at this size (knobs.md, "Magnetic
+  // drawn over them. Jet Length stays under the camera's distance, 89 radii at this size (knobs/particles.md, "Magnetic
   // field"); the exposure lifts the jets, whose fast matter spreads its light along long strokes
   {
     id: 'relativistic-jets',
@@ -198,7 +198,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       bloomThreshold: 0.5
     }
   },
-  // A spiral galaxy as knobs.md, "Flows", builds one: an old disc at a flat rotation curve, young stars born
+  // A spiral galaxy as knobs/flows.md builds one: an old disc at a flat rotation curve, young stars born
   // on two arms that they drift off, and a bulge turning as a wheel, round a hole a hundredth of the frame
   // with no lens and no ring, since a galaxy's own hole is far too small to see
   {
@@ -260,7 +260,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
 
-  // The lens with something behind it to bend (knobs.md, "The lens"): a nebula in hydrogen's red and
+  // The lens with something behind it to bend (knobs/lensing.md): a nebula in hydrogen's red and
   // oxygen's teal behind dense, large stars, the camera circling so the sky crosses the frame and wraps
   // round the hole
   {
@@ -507,8 +507,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // The horizon of a hole of spin 0.9 as a camera would see it, the frame of films/tiles: its grid of
   // latitudes and longitudes twisted by the spin, turning, bluer on the side that comes toward the camera,
-  // and the ring's bright side taken from the spin. No haze, which would light the shadow (knobs.md, "The
-  // horizon grid")
+  // and the ring's bright side taken from the spin. No haze, which would light the shadow (knobs/space-grid.md,
+  // "The horizon grid")
   {
     id: 'spinning-horizon',
     name: 'Spinning Horizon',
@@ -572,7 +572,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
 
-  // A magnetar seen whole (knobs.md, "A neutron star in the hole's stead"): a black body with hot magnetic
+  // A magnetar seen whole (knobs/neutron-star.md): a black body with hot magnetic
   // caps thirty degrees off its spin, a hot spot at its north pole, turning once in five seconds, and three
   // shells of its dipole's loops twisted by its currents, faintly lit where the field resonates
   {
@@ -629,7 +629,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
   // Two holes four radii apart that circle and never close, their spiral wave rippling the whole sheet: the
-  // shot "small" of films/fourth_dimension_pop/clips/08_ripple.js (knobs.md, "Crests seen while the pair
+  // shot "small" of films/fourth_dimension_pop/clips/08_ripple.js (knobs/companion.md, "Crests seen while the pair
   // still circles far apart")
   {
     id: 'binary',

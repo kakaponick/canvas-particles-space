@@ -37,6 +37,10 @@ function findRoot () {
 }
 
 const root = findRoot()
+
+// The skill's reference files, in references/ and its folders (the knobs map's panes), as references/<path>
+const skillReferences = skillDir => fs.readdirSync(path.join(skillDir, 'references'), { recursive: true })
+  .map(file => String(file).replaceAll(path.sep, '/')).filter(file => file.endsWith('.md')).sort().map(file => `references/${file}`)
 const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(path.sep, '/'))
 
 // What the page itself is built from, gathered into one module
@@ -1061,10 +1065,13 @@ const several = notReel('a reel with mistakes in two clips', { clips: [{ film: {
 if (several && !(several.includes('clips[0].') && several.includes('clips[1].'))) problem(`a reel with mistakes in two clips does not tell both with their clip: ${several}`)
 if (!isReel({ clips: [] }) || isReel({ duration: 4 })) problem('a description is not told from a reel by its clips')
 
-// 9. The map names every knob, and names nothing that is gone. In references/knobs.md a name in
-// backticks is a key, a choice's option, a preset, a font, a size, a caption place or a number a film reads
-// off the frame, and nothing else
+// 9. The map names every knob, and names nothing that is gone. The map is references/knobs.md and the file
+// of each pane in references/knobs/; in them a name in backticks is a key, a choice's option, a preset, a
+// font, a size, a caption place, a number a film reads off the frame or a file, and nothing else
 const mapPath = path.join(here, '..', 'references', 'knobs.md')
+const mapDir = path.join(here, '..', 'references', 'knobs')
+const mapFiles = [mapPath, ...(fs.existsSync(mapDir) ? fs.readdirSync(mapDir).filter(file => file.endsWith('.md')).sort().map(file => path.join(mapDir, file)) : [])]
+const mapName = file => path.relative(path.join(here, '..', 'references'), file).replaceAll(path.sep, '/')
 const known = {
   setting: ALL_SETTING_KEYS,
   preset: presetNames,
@@ -1079,11 +1086,14 @@ if (!fs.existsSync(mapPath)) {
   problem(`the map is missing: ${mapPath}`)
 } else {
   // A fenced example is not prose: only names in the running text count
-  const prose = fs.readFileSync(mapPath, 'utf8').replace(/```[\s\S]*?```/g, '')
-  const named = new Set([...prose.matchAll(/`([^`\n]+)`/g)].map(match => match[1]))
+  const namedIn = mapFiles.map(file => {
+    const prose = fs.readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '')
+    return { file: mapName(file), names: new Set([...prose.matchAll(/`([^`\n]+)`/g)].map(match => match[1])) }
+  })
+  const named = new Set(namedIn.flatMap(({ names }) => [...names]))
   for (const [kind, names] of Object.entries(known)) {
     for (const name of names) {
-      if (!named.has(name)) problem(`knobs.md does not name the ${kind} \`${name}\``)
+      if (!named.has(name)) problem(`no file of the knobs map (knobs.md, knobs/) names the ${kind} \`${name}\``)
     }
   }
   // An option of a choice may be named, and need not be: describe lists them
@@ -1091,10 +1101,12 @@ if (!fs.existsSync(mapPath)) {
   // A file the map points at (a film, a script) is held to being there, from the repository or the skill
   const isFile = name => /[\\/]/.test(name) || /\.(js|mjs|ts|tsx|json|md|mp4)$/.test(name)
   const skillDir = path.dirname(path.dirname(mapPath))
-  for (const name of named) {
-    if (isFile(name)) {
-      if (![root, skillDir].some(dir => fs.existsSync(path.join(dir, name)))) problem(`knobs.md names the file \`${name}\`, which is not there`)
-    } else if (!everyName.has(name)) problem(`knobs.md names \`${name}\`, which is no key, option, preset, font, size or caption place of the scene`)
+  for (const { file, names } of namedIn) {
+    for (const name of names) {
+      if (isFile(name)) {
+        if (![root, skillDir].some(dir => fs.existsSync(path.join(dir, name)))) problem(`${file} names the file \`${name}\`, which is not there`)
+      } else if (!everyName.has(name)) problem(`${file} names \`${name}\`, which is no key, option, preset, font, size or caption place of the scene`)
+    }
   }
 }
 
@@ -1204,7 +1216,7 @@ let recipesPlanned = 0
   // The skill's own films: a fenced json block, whole or the keys of a film, and in SKILL.md a film's keys
   // given in a line of code
   const skillDir = path.join(here, '..')
-  const skillFiles = ['SKILL.md', ...fs.readdirSync(path.join(skillDir, 'references')).filter(file => file.endsWith('.md')).map(file => `references/${file}`)]
+  const skillFiles = ['SKILL.md', ...skillReferences(skillDir)]
   for (const file of skillFiles) {
     const text = fs.readFileSync(path.join(skillDir, file), 'utf8')
     const films = [...text.matchAll(/```json\r?\n([\s\S]*?)```/g), ...(file === 'SKILL.md' ? text.matchAll(/`("[^`]*"settings"[^`]*)`/g) : [])]
@@ -1298,8 +1310,8 @@ const claimsHeld = { default: 0, real: 0, end: 0 }
   const blanked = text => text.replace(/\r\n/g, '\n').replace(/```[\s\S]*?```/g, block => block.replace(/[^\n]/g, ' '))
   const texts = [
     { name: 'SKILL.md', text: fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8') },
-    ...fs.readdirSync(path.join(skillDir, 'references')).filter(file => file.endsWith('.md') && file !== 'friction.md')
-      .map(file => ({ name: `references/${file}`, text: fs.readFileSync(path.join(skillDir, 'references', file), 'utf8') })),
+    ...skillReferences(skillDir).filter(file => file !== 'references/friction.md')
+      .map(file => ({ name: file, text: fs.readFileSync(path.join(skillDir, file), 'utf8') })),
     { name: 'FILM_GUIDE', text: FILM_GUIDE, bare: true },
     { name: 'SCRIPT_GUIDE', text: SCRIPT_GUIDE, bare: true },
     { name: 'REEL_GUIDE', text: REEL_GUIDE, bare: true }
@@ -1439,7 +1451,7 @@ if (problems.length > 0) {
 console.log(`Every knob is within reach: ${sliderKeys.length} sliders (${choiceKeys.length} of them choices), ${switchKeys.length} switches, ${settingColorKeys.length} colours, ${shapeKeys.length} shapes, ${textKeys.length} text, ${otherKeys.length} other settings, ` +
   `${presetNames.length} presets. ` +
   `Every slider says its unit (${new Set(Object.values(SLIDERS).map(spec => spec.unit)).size} units), ${Object.values(SLIDERS).filter(spec => spec.real !== undefined).length} say nature's value, ${Object.values(SLIDERS).filter(spec => spec.gate).length} what they need to act and ${Object.values(SLIDERS).filter(spec => spec.mode).length} the one mode they act in; a category's keys with unit, real and default are at most ${widestCategory.tokens} tokens (${widestCategory.id}). ` +
-  `The scene reads ${sceneReads.length} settings, all of them settable; knobs.md names every one. ` +
+  `The scene reads ${sceneReads.length} settings, all of them settable; the knobs map names every one. ` +
   `A script says all of it in ${SCRIPT_WORDS.length} words. Every film of films/ plans (${filmsPlanned}). ` +
   `A fractal film falls into ${Object.keys(FRACTAL_TARGETS).length} targets in ${Object.keys(FRACTAL_PALETTES).length} palettes, ` +
   `moves ${FRACTAL_TRACK_KEYS.length} values along keyframes, and its script has ${FRACTAL_SCRIPT_WORDS.length} words.`)
