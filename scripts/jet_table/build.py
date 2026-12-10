@@ -5,6 +5,8 @@ layout, which this writes: a change to one is a change to both).
   python -I scripts/jet_table/build.py --cache <folder> --out public/jets [--models MAD+0.94,...]
       [--radii 96] [--angles 96] [--points scripts/laws/jet_points.json]
 
+  (on this machine with the Python, and from the cache, that fetch.py's head names)
+
 A snapshot's averages, on its own grid (r even in its logarithm, theta bunched toward the equator near the
 hole), are read between their cells onto the table's: `--radii` cells even in ln r from the grid's inner edge to
 its outer (r_g), `--angles` cells even in theta from the axis the disc turns about (theta 0, where the

@@ -93,6 +93,14 @@ across the picture; an observer inside the expansion sees nothing cross the sky,
 - Trap: matter in orbit, on the sheet, in a shape and in a jet is bound and is not carried. Matter that
   leaves the field is made anew anywhere in it, so the field stays as full: a film that wants the field to
   thin lowers `numParticles` along a track.
+- Where growth and a pull are even, r = (GM / H^2)^(1/3) round a mass (`gravityInertia` 1), the field is
+  dark between matter falling in and matter receding; GM, in short sides cubed a second squared, is 0.277
+  times Gravity times the shadow's radius as a share of the short side. Trap: that place is a sphere inside
+  a column 5 000 deep, and matter before and behind it crosses the same pixels at Hubble's pace, so the
+  whole field seen straight on draws radial streaks and no ring. It shows as one narrow current through the
+  mass seen from the side (`spawnRadius` 150, `cameraYaw` 70), with marks at that radius either way along
+  it (`films/standoff/standoff.js`): matter carried from within two thirds of the radius turns back and
+  falls, from beyond it leaves.
 
 ## Matter in orbit: the field moved by gravity alone
 

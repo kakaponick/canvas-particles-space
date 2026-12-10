@@ -61,8 +61,8 @@ const GAUSS_WEIGHT = [0.3478548451374538, 0.6521451548625461, 0.6521451548625461
 const NEAREST_CAPTURES = 2.5
 
 // The past's numbers, in place: a number handed to a function or returned by one that the engine does not
-// fold into its caller is a box made at each call (the friction log, "Main-thread arithmetic that allocates
-// nothing in the source and still fills the heap")
+// fold into its caller is a box made at each call (docs/render.md, "The per-frame path allocates
+// nothing")
 const fall = new Float64Array(17)
 // The law's: the pull's constant k (the pull is k r^-n), its power n, the radius whose lapse is 0 (the mass's
 // Schwarzschild radius), the capture radius, Gravity Reach, the speed of light, Far Clock

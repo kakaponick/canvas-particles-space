@@ -53,6 +53,10 @@ straight-on (three-d.md, "The sheet seen by the 3D camera").
   `gridRingSpacing` 1 moves the rings to equal steps of radius: from above a target with no depth, from
   the side bunched at the bottom of the well; at 72 rings it fills the frame with fine rings. Keep the
   contour rings (0): each ring is the same step down the well, which is what a ruler on the wall reads.
+  Neither lays rings at equal steps along the surface: a film that wants them rules its own as shapes on
+  sheet places, from a walked table of radius against length along the surface (its RINGS and WALK in
+  `films/fourth_dimension_pop/clips/06_above.js`), the scene's spokes left on with one scene ring, the step
+  tuned so one of its rings lies on that one.
 - `gridLift` 1 puts the well's bottom on the hole, so a 3D camera nearer the hole than the well's depth along
   the flight stands on the hole's side of the sheet; at 0 the sheet runs through the hole and the funnel
   hangs below it, the textbook's ball resting on a sheet seen from the side.

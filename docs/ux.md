@@ -24,6 +24,9 @@ readability, compactness and clarity first; before a change to a panel, read the
   pane's gutter so rows keep their width, with its name set into the frame's top edge, which the search finds
   its rows by; a group whose first row already says the name is `quiet`, framed without the name in the
   category and with it among the search's results. Groups inside Fine Tuning take h5 headings under its h4.
+  A rule of `index.css` meant to override an element's own utilities outweighs them (a third attribute:
+  two tie with a variant utility such as `data-[group-named]:pt-3`, which Tailwind writes later), or the
+  override goes on the element as an arbitrary variant; it is judged by the computed style, not a screenshot.
   Below 768 px (md) the panel is a sheet along the bottom and a category's name opens the list of categories
   in place of the rail.
 - **A category's rarely moved settings sit in its Fine Tuning group** (`SettingsFine` in

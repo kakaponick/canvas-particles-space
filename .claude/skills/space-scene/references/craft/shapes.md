@@ -30,7 +30,11 @@ kind.
   runs the camera's clock, in r_s / c a second, the hole's radius 2.6 r_s: time a fall with the film's own
   copy of the sum (`seenTimes` in `film_body.ts`), not with Newton's fall, which crosses the horizon. Its
   outline as `line`s through `space` places reads as a flat drawing however its corners move.
-  `films/fourth_dimension_pop/clips/10_more.js` drops Kepler's five solids this way.
+  `films/fourth_dimension_pop/clips/10_more.js` drops Kepler's five solids this way. Its last stretch is seen
+  from the hole's far side (the camera round past the hole, the line about 8 degrees off its line of sight),
+  where the lens pulls it into arcs, with `redshift` lowered to keep it in sight: from behind the line it
+  reaches the hole in front of it and turns black on the shadow first. In 3D the hole moves on the frame by
+  `blackHoleY`; a pan moves only the point the zoom holds still.
 - A device the eye must read (a clock, a pair of mirrors) drawn in the hole's radii shrinks with the scene:
   a light clock on the Earth came out 40 px tall once the 3D camera pulled back. Draw it, and anything too
   small to read at its place, large on the frame's empty side with a dashed lead and a dot to its place,
@@ -46,7 +50,9 @@ kind.
   form with `share` a number holds a shape that part of the way, and a light dot keyed back and forth
   between two mirrors bounces between them.
 - `shift: [dx, dy]` on a scene place moves it by that many of the place's own units (y up) without leaving
-  it, for a label held off its mark.
+  it, for a label held off its mark, or a picture at a mark held off so the mark's head stays in the clear
+  (the observatory's slit a third of a radius past the light path's end): a picture lies over the scene's
+  Sheet Marks.
 - Let a shape read the number it shows. `radius: 'einsteinRadius'` keeps a ring on the Einstein ring
   wherever the camera stands; `radius: 'companionDistance'` around the main hole is the second hole's orbit seen
   from it. A plot's `marker` and a caption's `#{...}` given the same value move together, which is what
@@ -89,7 +95,20 @@ kind.
   over that border, or put that border off the frame. `films/infographic_style/infographic_style.js` stands its observatory
   so, its dome's slit where the light ends.
 - Lay an arrow over a stream the particles already draw: the arrow names the motion, the particles show it.
-- Shapes lie over `fade` and under the captions, so a chart can stand on black.
+- Shapes lie over `fade` and under the captions, so a chart can stand on black. A shape that belongs to the
+  picture gets an opacity that follows the fade (`1 - dark(s)`, the curve the fade's track is driven by), or
+  it stands lit on the black; it does not move with the 3D camera either, so the form round it stays at the
+  camera's pivot, or the camera turns only about the vertical through it (pitch 0, no float, no bank).
+- A shape's `opacity` dims its fill too, so a body fading in over a hole shows the shadow and the throat
+  through it. A planet drawn by the scene (`planet`) never lets the hole through and fades with the picture;
+  a shape lays an opaque black disc of its size under it for its whole life (same centre and values) and
+  ramps only the body. Where the chapter kit fades the picture in under the title, that disc stands alone on
+  the lit sheet: a black rect over the frame (`size` [1.9, 1.05]) holds it black, opacity 1 until the title
+  is gone, then 0 over 0.6 s, the body ramped over the same 0.6 s.
+- A `width` takes a number, not a value: a body that thins as it stretches is a thick stroke whose `opacity`
+  follows the value over a thin one.
+- Two forms of one height side by side at one level read as letters (a ring and an arch as "оп"): set them
+  apart down the frame's diagonal, or give one a step, before the first preview.
 
 ## An infographic look
 

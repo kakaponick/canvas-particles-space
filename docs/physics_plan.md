@@ -266,6 +266,10 @@ The step's cut is in: `field_step.ts` joins the shader from its parts (`src/lib/
 maps each function to its part. A row below that names `field_step.ts` edits the part its symbol lies in.
 The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its camera at rest.
 
+A new package takes the next number free on master, not in the checkout it is written in: several agents
+write packages at once, so it is named after `git fetch` against `git show master:docs/physics_plan.md`, and
+looked at again after the rebase.
+
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`b_errors.md`** | | | |
@@ -314,8 +318,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | G9 | Numbers that shape the picture have a name | A1, C1 | many |
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |
 | G12 | The merger's tables come with the first merger | | `merger_fits.ts`, `scene.ts`, the page's chunks |
-| G13 | A habit stands beside its tool, not in the friction log | | `references/friction/`, the scripts' headers, the knobs map |
-| G14 | A paragraph of the rules holds one rule | | `docs/scene/`, `docs/film_rules/`, `scripts/doc_sizes.mjs` |
 
 ## Left as it is, with the reason
 

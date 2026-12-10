@@ -15,7 +15,9 @@ change to the frame's cost is judged by. Which checks a change owes is CLAUDE.md
 - **A law written twice is a mirror `pnpm test` holds**: a law in GLSL for the card and again in TypeScript,
   or in two shaders, is a row of `scripts/mirrors/rows.mjs` (its header gives a row's shape): the GLSL
   function by its name, never by a line, its twin, the inputs both are run on and how far apart they may come
-  out. `scripts/laws/mirrors.mjs` cuts the function out of the program's text with all it reads and works it
+  out. The inputs hold the knobs' ends from a row's first run (the farthest camera Size gives, a slider's
+  ends, a ray skimming the shadow): a ray march of 48 even steps held 0.5% round the default hole and missed
+  by 40% to 5 000% from a camera 770 r_s off. `scripts/laws/mirrors.mjs` cuts the function out of the program's text with all it reads and works it
   out in Node (`scripts/mirrors/glsl_run.mjs`, a reader of the GLSL the laws are written in), with no browser:
   in doubles, where the two texts say one thing to a millionth, and as a card under Direct3D does, in 32-bit
   floats with that compiler's short polynomials for `asin`, `acos` and `atan`, within the row's tolerance. A
@@ -74,4 +76,9 @@ change to the frame's cost is judged by. Which checks a change owes is CLAUDE.md
   that agent. A preview holds the turn for its drawing alone, a second or two; `lab.mjs` for its compiles; a
   bench holds it for its whole run, minutes, so start it once the task's previews are done. A wait prints
   `waiting for ...` and `the turn came after ...`: a slow call is a call in the queue, so read a preview's
-  output unfiltered. A new script that drives Chrome takes the turn too.
+  output unfiltered. A new script that drives Chrome takes the turn too. A queued run reads the checkout as it
+  stands when its turn comes, which may be most of an hour on: no build in a checkout while its run waits
+  (or the run is handed a copy of `dist/`, `--dist`), and no module touched of a worktree whose dev server a
+  queued run loads. The code before a change is timed from a worktree of its own at that commit (`git worktree
+  add --detach <path> <commit>`, `pnpm install --offline --frozen-lockfile`, `node scripts/screen.mjs dev`
+  there for a page of it), dropped after with `node scripts/worktree.mjs drop`.

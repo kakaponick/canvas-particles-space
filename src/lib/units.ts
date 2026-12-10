@@ -1,6 +1,9 @@
 // Nature's constants and the scene's units: the one home of each. A module that needs one imports it, and a
 // GLSL text takes it by interpolation (the step's in step_laws.ts, the composite's in composite_shader.ts),
-// so no number here is written a second time, as a literal or under another name.
+// so no number here is written a second time, as a literal or under another name. A number is copied in the
+// form the formula at hand wants: before one gets its name here, grep its inverse, its square and its small
+// multiples to four digits too (the shadow's radius stood as 0.3849002, as 2 / (3 * Math.sqrt(3)) and as
+// Math.sqrt(27 * ...)), and read the modules whose header states its law.
 //
 // Lengths round a hole that does not spin (Schwarzschild) are in its Schwarzschild radii, r_s = 2 GM / c^2,
 // so GM = 1 / 2 in units of r_s and the speed of light. A spinning hole's own numbers are kerr_trace.ts's

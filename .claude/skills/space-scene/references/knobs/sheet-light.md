@@ -92,7 +92,9 @@ A flash and its photons, and two beams, drawn on the sheet (space-grid.md, "The 
   within half a percent of its radius (1 px of a rim of 230 px at 720p), and one twice as long cuts four
   times as deep at its pieces' middles. No setting sends a single photon at a chosen impact
   parameter: a flash 5 radii out with `gridPhotonCount` 3136 holds one on the rim from 9 to 15 radii of
-  run. The paths are traced on the main thread when the flash's place from the hole
+  run, found in Node (the sine of a photon's angle off the hole is 1 / (rho n(rho)) at the flash's place of
+  the medium, then the tracer of src/lib/photons.ts for the best few). Its circle is read off a still's pixels
+  by sector, the red over the other channels and its mean radius every 5 degrees, with `gridClearing` 0. The paths are traced on the main thread when the flash's place from the hole
   or `gridPhotonCount` changes, about 0.05 ms a photon (0.1 s at `gridPhotonCount` 2048, the default), and only while the light
   has run; while the place keeps moving (a hole moved after the flash, 3D easing in) they are drawn moved
   with the flash as last traced and traced again on the first frame it stands still, so a moving place

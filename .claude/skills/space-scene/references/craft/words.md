@@ -37,6 +37,18 @@
 - A title is the scene's own, lensed by the hole and lit like everything behind it (knobs/title.md):
   its words are `titleText` (a new line is `\n`), its face `titleFont`. The guide's recipe "A chapter
   title" is a card; a script's `title('ACT TWO', 3)` writes one. One title is on screen at a time.
+- Words a viewer must read are type: a caption, or the title, crisp and able to crumble into the hole. Words
+  gathered out of the field are lit only while their particles move, so held they read as grey grain, and
+  at a reel's size as dust: the field draws forms. No words stand twice on one frame, and nothing stays on
+  the screen that the voice says is not there.
+- A subtitle stands where its style puts it and cannot fall: a clip whose one line is the thought turns its
+  subtitles off (`film({ subtitles: false })`) and draws the line as the title in their place (`titleOffset`
+  0.3 at 9:16), solid (`titleDust` 0, `titleGlow` 1.5, `titleSize` 0.7), falling on its word (`titleExit`
+  'Falls into the black hole', which needs Gravity on). A thought of a few words can instead be the field's
+  own words, let go into the hole.
+- The bodies of `powers` and the title lie over the field's own words: words of the field are placed clear
+  of each body at its stop (the Earth at a frame of 10^7.65 m stands a sixth of the height, the words above
+  it), and a body a flight carries across them is left out of `bodies`.
 - Bars, a vignette, grain and a fringe over a whole film are four settings (knobs/film.md).
 - The look of the whole frame (how much light it holds, its contrast, how much colour it keeps, the white
   it stands under): the grade, knobs/grade.md. One look for a film, moved where the story

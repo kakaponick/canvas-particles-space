@@ -15,6 +15,15 @@
 // in device pixels from the top left, the whole frame unless --patch names one. A line a count: the mean light
 // at each rate, that light per particle as a share of its value at the first count, and the last rate against
 // the first. The script takes the machine's turn (turn.mjs), as every script that draws in Chrome does.
+//
+// A new stamp, fade or composite is read back so before it is drawn anywhere else: `--counts 24000 --rates 60
+// --warm 1 --over 1` prints NaN for a layer a NaN poisoned, which a half-float trail keeps for ever and the
+// composite shows as black, while `lab.mjs shaders` and the mirrors pass. (A ratio that feeds asin or acos is
+// held within [-1, 1] wherever it divides: Direct3D divides by a reciprocal, so r / r comes out a hair over 1.)
+// A law of the trails is read at the ends of the knobs it reads too (--set '{"trailIntensity":0.02}' --rates
+// 60,240), and a rounding is modelled in Node before the card, a few lines that round to the format as
+// glsl_run.mjs rounds to 32 bits: near its steady level a trail's change in a frame rounds back to itself in
+// a half float, which a law in doubles never meets.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'

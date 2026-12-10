@@ -23,6 +23,11 @@
 // "Checking a change"). The programs outside the scene's renderer are not built here: the Mandelbrot
 // zoom's and a film's globe say their own driver's log when they fail, and a render's frame packer falls
 // back to the browser's encoder without a word.
+// A cold compile moves with the card's load more than a change moves it (the composite, its text unchanged,
+// read 9 to 22 s over eight runs). A change's compile is read against master's from a second worktree, the
+// two run in turn, each variant as a ratio to the TRACED_DISC variant of its own run, which compiles beside
+// it (that ratio moved 0.08 at most); a change in every variant has no such control, and the step's program,
+// read 10.8 to 32.2 s unchanged, is none either.
 //
 // mirrors runs each row of scripts/mirrors/rows.mjs (whose header gives a row's shape) on the card: a law
 // written in GLSL and again in TypeScript, or in two shaders, which `pnpm test` holds in Node by a model of
@@ -34,7 +39,9 @@
 // it is printed with both numbers and does not fail the run, and fails it once it holds, so the package
 // that repairs it takes the wait away. --text prints each GLSL side's program as it was built. A card's
 // number that leaves the model's of `pnpm test` by more than a float's last digits is a finding about the
-// model (mirrors/glsl_run.mjs).
+// model (mirrors/glsl_run.mjs). A number a doc or a comment says of the card is read off this run in the
+// commit that says it; a row whose function inverts a flat stretch of a half-float table is read here, the
+// model not doing what a card does to a half float.
 //
 // step runs the field's own step on made-up records and reads them back (lab/step.js): a ring of matter
 // in orbit four radii round a hole the camera at rest sees straight on, told by its edges, its mean radius
@@ -69,6 +76,13 @@
 //   --records '<json>'      steps these particles instead of the ring, each [x, y, z, its share of the
 //                           flight, the speed it keeps (x, y, z), alpha, pulse, claim, colour], and prints
 //                           each one's record as the step wrote it: place, drift, look, segment, style, deposit
+// Reading step: an angle read off a place is the angle modulo a turn, so a rate is read from a line every
+// step, or each line's angle unwrapped by the rate the law expects (circleRun in scripts/laws/sheet_matter.mjs).
+// A particle the step takes is made anew in its own slot and printed as the same particle: a fall read off
+// --records ends at the first record whose alpha (drift.w) is not the one handed. The edge of a ring spread
+// by collisions is ragged by a cell or two of the gas's map, the particles' grain, which the shear draws into
+// a spiral: compare it by 64ths of a turn with a Node copy of the step before blaming the card (a map turned
+// by a whole number of cells draws the same to the pixel, which proves its seam alone).
 //
 // disc makes the scene itself, as a film's render does, from the Traced Disc preset (--set over it) on a
 // view of 1280 x 720, steps it --frames frames of 60 Hz and reads the traced disc's map back off the unit the

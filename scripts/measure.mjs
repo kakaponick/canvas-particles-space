@@ -39,6 +39,18 @@
 // so 600 of them are ten seconds of the scene; each line says the scene's seconds. The script takes its turn
 // on the machine (turn.mjs), as every script that draws in Chrome does: beside a bench it would move the
 // bench's numbers.
+//
+// Reading it:
+// - A wait --born reads gives the main thread's busy seconds and its longest task: main-thread work the past
+//   waits for (a placing, a kind worked out) is judged by that task, a frame's jump, never by its seconds.
+// - A first field's distances are read at its first measure (--from 1 --to 200 --json) before it is
+//   modelled: a field born at one place shows only in bins from 1 r_s.
+// - A birth is held to a stream born at the far end alone, over three times the past's span, read past the
+//   column (--to 20000) and over the last minute too: within 2 r_s over the first seconds reads neither what
+//   leaves the column nor what circles at 10 to 60 r_s.
+// - measure() sums the records and names none: which particles a share counts is read by a few throwaway
+//   lines in measureField (scene_measure.ts) that push each record's numbers into the object it returns,
+//   a build, and --json.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

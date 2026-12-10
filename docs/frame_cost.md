@@ -304,6 +304,12 @@ node scripts/bench.mjs passes <a build, ranges widened> --seconds 2 --readback 8
 node scripts/bench.mjs passes <a build, ranges widened> --rate 60 --seconds 2 --readback 8 --readback-passes stamp,flows --set '{"particleSize":76}' ...
 ```
 
+- **The two widths are climbed to in measured steps**, until the pass reads 10 to 25 ms: a line through thin
+  widths misses the end by half, since a quad's pixels grow with the square of its width and a pass under a few ms
+  reads noise on the integrated card. Every knob is read at one width before any at the next, in one bench, so a
+  lost context stops the climb at its first width; a background shell stops at two hours, so a longer probe goes
+  in parts.
+
 - **The picture's end holds where it comes first.** Particle Size stops at 76, where a disc lays light as its area
   and half the frame is white (152 moves the frame 24% as much as the default to 76 does); Min Size at 59 (118 moves
   it 22% as much); Size Spread at 7.99, where its widths, 2 to the power of itself each way, reach Size's whole range

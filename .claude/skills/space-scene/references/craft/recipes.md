@@ -46,6 +46,13 @@ A body over a hole (a planet, a star) keeps the hole and its well and covers the
   when the picture stands below it in the well.
 - `films/fourth_dimension_pop/clips/06_above.js` and `films/infographic_style/infographic_style.js` do it.
 
+A galaxy on the sheet sits in a shallow dish, since the sheet's dent is a black hole's throat at any depth:
+the hole small (size 3) and its well widened as many times (Well Width), depth 1.2 of the old radii; the core
+a soft oval in the disc's plane wider and taller than the shadow; seen from 76 degrees, so a mass under the
+sheet hangs clear below the disc; the disc's count swept at the framing (2 500). A dish with no throat is a
+star's or a planet's surface (`neutronSurface` alone, or `planet` with `planetSurface`). The third picture of
+`films/fourth_dimension_pop/clips/10_more.js`.
+
 A small black hole beside words, quiet: the field at `baseSpeed` 0 lights only as noise round a small hole,
 since its light is its speed. One flow falling in and winding instead (`flowA` 1.8, From 7, To 0.8, Spread
 4, Swirl 0.8, the field off), its count swept at the framing: 3000 read as a spiral round the shadow, 5000

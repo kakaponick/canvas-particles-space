@@ -5,7 +5,9 @@ in its own folder, `films/<film>/`, with its `meta.json` (`node scripts/films.mj
 the models that made them). They all pass the check.
 
 One ability each (take from the nearest one the settings of its law; the film's shape comes from your
-idea, films.md, "Start from the idea", never from its skeleton):
+idea, films.md, "Start from the idea", never from its skeleton). An older film's values are brought to
+today's knobs only after the traps of each key's section are read (a `jetLength` past the camera's distance
+throws the jets past it as streaks):
 
 - `exposure.json`: a long exposure, the hole moved along a path drawing with its own pull (craft/recipes.md).
 - `rosette.json`: orbiting stars added one by one, their precessing ellipses laying a rosette (craft/recipes.md).

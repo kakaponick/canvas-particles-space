@@ -1,6 +1,17 @@
 // The ends of the sliders that a number of the code sets (src/lib/simulation_specs.ts, the "Ends:" comment
 // over a spec): what the code does at the end, held here so the end and the code do not drift apart. An end
 // read off stills or timed on the card is the comment's alone; an end the code's arithmetic gives is a law.
+//
+// Finding an end off stills: a copy of dist/ whose spec() widens every range 64 times (a throwaway patch,
+// restored after the build), its page loaded once outside the turn (getReady of scripts/turn.mjs), the turn
+// taken per sweep, each `film.preview(..., { still: true })` raced against a timeout, the sweep stopped at the
+// first lost context. A width or size stamped by a quad a particle or a piece of a line is left out: frame
+// time ends it (docs/frame_cost.md, "Where a width's frame time ends it"). A still shows the title once it has
+// come in (`title` 1, `titleEntrance` 1, 2 s in; `titleLeave` 0.5 with an exit for its leaving) and a blast's
+// dust and echo at Blast Clock 0.5, before the matter front sweeps the dust away by 3.
+// Where stills never stop moving (a pattern drawn anew by chance at each value: Flow Arms, Nebula Curl, Sky
+// Size), the end is found in the code's arithmetic (a cell under a pixel, half a turn a frame, a search that
+// misses by half a pixel) and held here as a law; what runs on the main thread is timed in Node.
 import { frameOf } from './stand_in.mjs'
 
 export default function ends ({ law }, m) {

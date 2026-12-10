@@ -8,6 +8,10 @@
 //   node .claude/skills/space-scene/scripts/plan.mjs <film> [--input <file.json>]
 //
 // A film is a .json file, a script (.js), or a film's folder (films/waltz), as space.mjs takes it.
+// It stands in no queue for the machine's turn and reads a script in seconds: run it after every edit of a
+// script (a helper named like one of the script's words, `mark` or `at`, stops it there), before the first
+// call that takes the turn. A reel is planned clip by clip (it answers `Unknown key "clips"` to the reel), its
+// length their lengths added, less each dissolve.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'

@@ -91,6 +91,10 @@ is the one to start from: a ring of matter whose camera moves in a little on the
 - **Words only to start.** Name the parts for two rounds (вдох, задержка, выдох), low on the frame, with a
   fade of a second and a light `plate`: a ring's streaks run through a bare caption. Then leave the words
   out; the longest stretch is the one without any.
+- **A voice that guides.** A practice is said as it is done: a silence of more than about 2.5 s holds
+  something new in the frame (a breath of 10.5 s with no voice and only its motion read as a dead pause). A
+  narration inspired by a source is a new text in the source's manner (its structure, its register, its kind
+  of sentence) with none of its sentences, shown to the operator before any rent.
 - **Slow moves.** A move under a breath lasts minutes (`meanwhile(() => { to({ cameraYaw: 70 }, 300) })`), on
   another value than the breath's: a value that breathes takes no other move after its breath.
 - **What calm forbids.** `"calm": true` in `film()` makes the plan note each startle with its second: a

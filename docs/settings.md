@@ -53,6 +53,9 @@ the scene as an agent" keeps the rules.
     `real`, a real value off the slider's grid, a gate that names no setting, a category that is not its row's
     pane, a preset's value off its slider's grid, Nature off a real value, and Schwarzschild or Kerr leaving
     Nature outside the spin's keys.
+  -  A change of a setting's unit converts every value given in the old one in the same change: the films,
+    the presets, and the skill's prose and the guides, found by grepping them for the key. The audit holds a
+    value beside its key to the slider, but a value in the old unit that the slider still takes passes it.
 - **`space.measure()` is the scene's state in numbers**: `scene.measure()` (`src/lib/scene_measure.ts`) gives
   the shadow's radius, r_s and the speed of light in CSS pixels, the pair, each star's orbit, and the field
   (how many particles of each kind, their distances from the main hole, the angular momentum of matter in

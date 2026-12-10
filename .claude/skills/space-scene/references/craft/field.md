@@ -11,7 +11,9 @@ the stroke is known before the frame is drawn and a look can be changed by its c
 2. Take the row whose first column is that sentence, or build a look from knobs.md by its law.
 3. Tracer (SKILL.md) of the look alone, the warm-up its row names; several looks go through one
    `preview` call, one film and one jpg each. Done when the still shows
-   what the row's last column says.
+   what the row's last column says. A row is trusted without its tracer only where its matter moves (a
+   flight, matter in orbit, on the sheet), or for a look that is said (flows, grids, bodies): the rows with
+   `baseSpeed` 0 were written before a particle's light began to add (09.12.2026).
 4. Lay the looks along the film: the first in `film()`, each next one a `to()` over 2 to 3 s where its
    shot begins, under a comment that says what the particles now show. A grown look forms over seconds:
    start its `to()` under the line before the one it belongs to.

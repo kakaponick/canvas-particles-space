@@ -16,6 +16,9 @@ A JSON object with `clips`; the same tools take it wherever they take a film, an
   dissolve wants two pictures that rhyme: a round shadow into a round bulb of the fractal, one grid into
   another. It holds two scenes at once for its seconds; `oneScene` plays every dissolve through black
   when the machine is short of memory.
+- Each clip carries its own copy of what it draws: before a thing's look changes in one clip, grep the reel's
+  clips and its sibling films for the same thing (`grep -n "earth" films/<reel>/clips/*.js`) and carry the
+  change to each; a body the scene draws by keys (`planet`) is the same wherever the keys are.
 - A clip's captions and shapes are its own and end with it. Words that run over a join go on both clips,
   with the same place and size.
 - The frame and the rate are the reel's: a clip written for another frame is drawn in the reel's, so place

@@ -9,6 +9,8 @@
 // Sheets go to .claude/skills/space-scene-workspace/review/<film>/ (out of git), the manifest to manifest.json
 // there. `verdict` records the reviewers' verdict for the film as it is now (verdict.json, with the time and the
 // hash of every clip's script and the reel), which `status` reads.
+// The tiles of a sheet, as of a preview, touch with no gap: a line that bends exactly on a tile's edge is two
+// frames' lines meeting, so a place is measured inside one tile, or on a single still (space.mjs still).
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'

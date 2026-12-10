@@ -6,6 +6,10 @@
 // stops its dev server (its own scripts/screen.mjs stop), removes its node_modules without walking a
 // junction, then `git worktree remove --force` and `git branch -d` of its branch, which git refuses while
 // the branch is not merged. Run it from the main checkout or any other worktree but the one it drops.
+// Windows removes no folder a process stands in, and an agent whose T3 thread was made in the worktree stands
+// in it while its session lives: drop that one last; git forgets it and the removal throws before the
+// branch, so `git branch -d <branch>` follows from the main checkout, and the empty folder stays until the
+// session ends.
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'

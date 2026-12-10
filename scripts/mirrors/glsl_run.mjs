@@ -5,7 +5,9 @@
 // the arithmetic and the built-in functions, and a 2D or 3D sampler a uniform is handed as a table (table
 // below), read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges. What it
 // does not read (a struct, a matrix, a cube's sampler, a macro with arguments) it says by name and stops: a
-// law that needs one is read once the reader has it.
+// law that needs one is read once the reader has it. A loop of the step takes the `Stepped` struct, so its
+// motion is read as a function of plain values the loop calls once (`sheetFall` in step_sheet.ts: a place, a
+// speed, which took it), run here frame after frame: 2 000 frames in under a second (laws/sheet_matter.mjs).
 //
 // It works a number out two ways:
 //   readGlsl(text)                 in doubles with JavaScript's own functions: what the text says

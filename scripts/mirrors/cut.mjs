@@ -5,6 +5,9 @@
 // found wherever its part lives), and takes with it what it names, and what those name: the functions it
 // calls, the constants, the uniforms, the structs, the #defines. Nothing is found by a line or a place,
 // only by a name, so a cut that moves or renames what is round the function leaves a mirror standing.
+// A law that hands a uniform the function no longer reads (the text as it was before a change, run once to
+// see the law fail) names in the third argument the functions that declare it (`['d', 'dustLeft']` in
+// scripts/laws/blast.mjs): readGlsl refuses a uniform its text does not declare.
 
 const IDENTIFIER = /[A-Za-z_]\w*/g
 // What a shader is handed from its stage's neighbours. A cut function is run in a fragment shader of its

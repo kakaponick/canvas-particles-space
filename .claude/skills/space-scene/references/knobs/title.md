@@ -32,6 +32,10 @@ passed, so `blast` runs with it; the other three ways need no blast.
 - The falling title follows `gravityStrength` and `orbitalStrength`, up to `titlePullLimit`: at
   `orbitalStrength` 0, the default, its dust falls straight in and `titleSwirl` does nothing. The titleBurn
   keys shape the Burns away exit alone.
+- Trap: the fall needs Gravity on, and every particle no shape holds obeys that pull too, the whole field
+  within Gravity Reach at Pull Falloff 0 -> a frame of lit streaks rising into the hole under the words.
+  Where the field draws nothing, turn it off (`fieldEnabled` false); otherwise hold it in a shape while the
+  hole pulls.
 - A key that ends in Ease is the power of a curve, 1 an even pace (`starChargeEase`, and one for each way
   a title moves: `titleInEase`, `titleRiseEase`, `titleFlyEase`, `titleOutEase`, `titleFallEase`).
 - The title is light behind the lens: the hole bends it like the sky.

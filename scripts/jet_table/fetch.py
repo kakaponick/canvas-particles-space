@@ -7,7 +7,15 @@ out. A snapshot already in the cache is not fetched again, so a run that stopped
 
 The models are the library's: MAD and SANE at spins -0.94, -0.5, 0, +0.5, +0.94, SANE -0.94 from its rerun
 ("-0.94 (new)", footnote 23 of the paper). Snapshot n stands at t = 5 n r_g / c: 5000 to 6000 are t = 25 000 to
-30 000. It needs Python with numpy and h5py, and curl.
+30 000. It needs Python with numpy and h5py, and curl. On this machine they stand in a venv: run this script,
+build.py and check_energy.py with C:/Users/kakaponick/grmhd_venv/Scripts/python.exe -I (the machine's python
+has no numpy); the averages of 1 456 snapshots stand in C:/Users/kakaponick/grmhd_cache.
+
+The link gives some 14 MB/s whatever the workers, and a background shell stops at two hours: start it in the
+background with `--workers 8`, start it again each time the cap stops it, and build a model's table
+(build.py --models) as soon as its snapshots are in. A snapshot a stopped fetch left cut short in the cache's
+tmp/ opens once a copy is padded to its stored length (`truncate -s 151038200`): its primitives lie whole from
+offset 43 256, so the rows in r before the cut read true.
 """
 import argparse
 import os

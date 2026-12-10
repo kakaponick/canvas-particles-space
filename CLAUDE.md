@@ -11,17 +11,21 @@ a frame can run them. React drives only the UI; the scene runs in one requestAni
      `pnpm install --offline --frozen-lockfile` there (seconds, from pnpm's store).
   2. Build into that worktree's `dist/` and preview films with
      `node .claude/skills/space-scene/scripts/space.mjs` run from it (the `space` MCP server serves the
-     `dist/` of the checkout the session started in).
+     `dist/` of the checkout the session started in). Commit work in progress on the branch before an
+     experiment (undone by its own edit, never `git checkout <file>`), and rebase it as soon as master lands
+     on its files (`git log <base>..master -- <files>`), while a conflict is a few hunks.
   3. Once its checks pass ("Checking a change"): rebase on master, `git -C <main checkout> merge --ff-only
      <branch>`, then `pnpm build` in the main checkout, whose `dist/` the `space` server and a local preview
-     show.
+     show. Commits are folded onto `git merge-base HEAD master`, never onto `master`, which moves between two
+     commands; `git diff --stat master HEAD` lists the task's files alone before the merge.
   4. Remove it from the main checkout with `node scripts/worktree.mjs drop <worktree>`, which stops its dev
      server and never walks a `node_modules` junction (a removal that walks one empties the folder it points at).
 - **The friction log**: before a film or a change to the scene, read the file of its kind that
   `.claude/skills/space-scene/references/friction.md` names. When the scene, a tool, the machine or the
-  instructions cost you a detour, or the operator sends back a defect you could have caught, add an entry
-  there in the shape its head gives, in the task's commit. A change that builds an entry's missing piece
-  deletes the entry.
+  instructions cost you a detour, or the operator sends back a defect you could have caught, the habit that
+  avoids it goes beside the tool, the knob or the doc it is about, and what is still missing becomes an
+  entry there in the shape its head gives, in the task's commit. A change that builds an entry's missing
+  piece deletes the entry.
 - **A rented machine waits for the operator's yes.** A Runpod pod (narration, any GPU work) starts only after
   the operator agrees to that run in the current conversation, with the lines, voices and expected cost
   named; the film-voice skill says how.

@@ -66,7 +66,10 @@ slide carries across it, however fast; measure() gives the share of the field wh
   particles off it feel the layer's weaker pull and circle a little closer in, so the ring is a band
   reaching inward from there. At `gravityStrength` 4.5 and `orbitalStrength` 90 the law gives 2.2, 3.2 and
   4.3 radii at inertia 0.85, 0.92 and 0.95, and the flat tracers' rings peaked at 2.1, 3.1 and 4.4 with
-  the lens off; the default lens shows each about a radius farther out (3.1, 4.1 and 5.4). The ring widens
+  the lens off; the default lens shows each about a radius farther out (3.1, 4.1 and 5.4). A place round the
+  hole is read on a tracer with `lensingEnabled` false, off the still's pixels, not by eye (good to half a
+  radius at 720p): the mean brightness of rings a quarter of a radius wide round the hole's centre, R being
+  `blackHoleSize` percent of the short side. The ring widens
   as the cube root of the pull and as (1 / (1 - i))^(2/3), stands at the same radii at any frame size, and
   stands closer, in radii, round a larger hole (as share^(-2/3)). A ring inside the last stable orbit
   spirals in (`gravityStrength` 1 and `orbitalStrength` 40 put it there up to inertia 0.93), one

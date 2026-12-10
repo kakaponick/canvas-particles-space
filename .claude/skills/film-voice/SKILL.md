@@ -15,9 +15,13 @@ what it adds to the argument: a line any film could say ("And that is where it g
 result is never offered as support for the hypothesis, and after a chapter is rewritten, the later chapters
 are searched for what it used to show.
 
-Work from the main checkout, not a worktree: the takes and the voices' recordings are in `films/voice/`, out
-of git. A take is named by what made it (profile or sample, seed, engine, its fields, the text the model was
-given), so only a changed line is spoken again, and a voice tried once costs nothing to hear again.
+Speak from the main checkout: the takes and the voices' recordings are in `films/voice/` of the checkout
+`voice.mjs` runs from, out of git. A take is named by what made it (profile or sample, seed, engine, its
+fields, the text the model was given), so only a changed line is spoken again, and a voice tried once costs
+nothing to hear again. A worktree (a change to `voice.mjs`, or a re-speak that is a change) first copies the
+film's takes, their `.words.json` and the sample into its own `films/voice/` (`films/voice/<prefix>*`, a few
+dozen MB), copies the new takes and their words back to the main checkout's before it is dropped, and reverts
+what `speak` and `mix` rewrite in the film's folder while `voice.mjs` is tried.
 
 ## The jobs
 
@@ -44,6 +48,19 @@ platform's own subtitles: upload the one of the voice that was rendered.
 
 **Mix again after every change of a clip's timing** (a shot made longer, a pause, a line moved): the marks
 move and the old wav no longer lies under the picture. It takes seconds. Then render.
+
+**A cue's second is worked out at the top of the clip** (`const T = start + heard(...)`) and the constant used
+inside a `drive`: `linesOfReel` plays each clip with a drive that only passes time, so a `heard()` inside a
+driven function never asks for its word (the reel's clips do so for every word, `spokenAt`). It gives a clip's
+script 5 s to play, where `space.mjs check` gives no limit: a sum a clip needs is a table built once.
+
+**A line shown one way and said another** ("4D", said "четыре-дэ") is written as it is shown, and the model
+is given the other form in the film's own `say` (`SPOKEN` in `meditation_4d/voice.mjs` at commit 205477c):
+the take is named by what the model was given, so it is kept, and `speak` with no server writes the words anew.
+
+**A phrase `verify` hears on a take's tail** ("Продолжение следует...") may be the recognizer's own, on a
+breath or a silence: before the line is spoken again, the take's words are read against its loudness
+(`silencedetect`, RMS every 0.1 s), and words placed on a tail under -30 dB are the recognizer's.
 
 ## Which engine
 

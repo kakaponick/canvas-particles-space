@@ -142,8 +142,8 @@ Sources: step 1.7, light 3.6, bodies 3.3.
   category's Fine Tuning, the audit); a constant that frame time, memory or precision holds, with the
   comment that says which; a consequence of a law, taken from `units.ts` (A1) or worked out. A number of
   the step joins `STEP_KEYS`; an effect's own goes in the effect's packed uniform, sent while it is on.
-- **Read first.** The friction log, "Constants of the composite turned into uniforms cost a scene that
-  draws none of them": a constant turned into a uniform is not free.
+- **Read first.** `docs/frame_cost.md`, "Constants that stay constants", and the header of
+  `scripts/bench.mjs`: a constant turned into a uniform is not free, gated or not.
 - **Done when.** Each number the three sources list is one of the three, and the passes the new uniforms
   join are no slower.
 
@@ -177,38 +177,3 @@ reads no store, no window and no clock").
   waits a frame, never a stall). The laws read the tables as now.
 - **Done when.** The first script is smaller by the tables' size (the build's output, before and after),
   `pnpm test` holds, and a film with a merger renders the same bytes as before.
-
-### G13. A habit stands beside its tool, not in the friction log
-
-Sources: the cut of the agents' docs (G11, 10.12.2026), which cut the log into `references/friction/` by task and took out the entries
-whose missing piece was built or whose rule was retired; the log's head, which asks a habit that works to
-go beside the knob or the tool it is about.
-
-- **Now.** 119 entries stand in six files (13.9 to 29.2 KB). Most of their "Now" lines are habits that work
-  (time a compile pair again with a third text, read a span with `scene.settle`, name a package after `git
-  fetch`), kept in a log an agent reads before a whole kind of task, where the tool's own header, the one
-  thing an agent reads before running it, says none of them.
-- **Target.** Each entry's "Now" goes to its one home: a habit of a script into its header (`bench.mjs`,
-  `step_pair.mjs`, `lab.mjs`, `measure.mjs`, `space.mjs`, `worktree.mjs`), a habit of a knob into its section
-  of the knobs map, a habit of the craft into `references/craft/`; its "Still missing" stays in the log as
-  the entry, or becomes a package of this plan when it is a law's. An entry whose habit has moved and that
-  misses nothing leaves.
-- **Done when.** Every entry left in `references/friction/` names something still missing; each habit that
-  left is found in the header or the file named in the commit, one line each; `pnpm lint` and the audit hold.
-
-### G14. A paragraph of the rules holds one rule
-
-Sources: the cut of the agents' docs (G11, 10.12.2026), which wrapped the lines over 1 000 characters of `docs/scene/` and
-`docs/film_rules/` without changing a word; `docs/scene.md`'s head (paragraphs of 600 characters at most).
-
-- **Now.** `node scripts/sentences.mjs --longest` finds paragraphs of up to 7 228 characters: "The film mode is
-  a video player first" (`docs/film_rules/player.md`), "Every film seeks" (3 083), "A journey through the
-  powers of ten" (`plan.md`, 3 009), and in `docs/scene/` 14 paragraphs over 1 000 (six of them in
-  `waves.md`, three in `birth.md`). Each holds several rules, so a rule is found only by reading the rest.
-- **Target.** Each such paragraph is cut into rules of its own, a bold lead each, in the shape its file's head
-  gives (for `docs/scene/`: the law, `Reads:`, `Changes with it:`, `Checked:`, `Gated:`), no sentence lost
-  (`sentences.mjs <before> <after>`), and `scripts/doc_sizes.mjs` holds the 600 characters of a paragraph in
-  `docs/scene/` once none is over.
-- **Done when.** `sentences.mjs --longest` prints no paragraph over 600 characters in `docs/scene/` and none
-  over 1 000 in `docs/film_rules/`; `sentences.mjs` of each file before and after prints only headings and
-  leads written on purpose.

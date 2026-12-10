@@ -5,6 +5,10 @@
 //   node scripts/step_hash.mjs            a line to each source: its hash, its name, its length
 //   node scripts/step_hash.mjs --text     also writes each source into step_hash/ of the temp folder, to diff
 //
+// Every checkout writes --text into the same folder: copy it aside after each run, before the next writes.
+// A commit's text needs a checkout of it (git worktree add --detach, pnpm install --offline); one spare
+// worktree moved with `git checkout --detach <commit>` serves every commit after.
+//
 // It bundles the module with the esbuild Vite carries, as the audit does (audit.mjs of the space-scene
 // skill), so it needs no browser and no build: a second or two. The step's vertex shader is a function of
 // the two texts it is joined with; it is hashed as field_feedback.ts builds it, with RIDE_GLSL and

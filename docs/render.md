@@ -53,7 +53,15 @@ it and why. CLAUDE.md keeps the rules; read the invariant here before a change t
   show is handed it by a joint.
 - **The per-frame path allocates nothing.** `frame`, `settings` and `composite` are created once with the
   scene, the page's `input` once in the effect, all mutated in place. New per-frame data becomes fields on
-  these objects or preallocated typed arrays; no closure is made per frame.
+  these objects or preallocated typed arrays; no closure is made per frame. A number allocates too: V8 boxes
+  one written to a module-level `let` at each write, and one handed to or returned by a function it does not
+  fold into its caller. Per-frame scratch numbers live in a module's `Float64Array` (`sums`, `place` in
+  `magnetosphere.ts`), reach hot helpers and come back through it, and a hot loop's body is written out in its
+  function, never at a module's top level, which runs once, in the interpreter; `Math.hypot` of three takes
+  their list too, and an index is never a negated number (`-0` throws the function's compiled code away). The
+  heap's own counts miss it: count the young heap's collections over the frames with a `PerformanceObserver`
+  of `gc` entries (`scripts/magnetosphere/lay_bench.mjs`), and `node --trace-deopt` names a function compiled
+  and thrown away.
 - **React never renders per frame.** The loop reads stores through `getState()` and writes only when a value
   changes, throttled: `measuredFps` every 500 ms. Every `set()` wakes every subscriber, `syncLoop` in the
   canvas included. A component that shows `measuredFps` is a leaf subscribed through a narrow selector

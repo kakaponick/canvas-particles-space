@@ -23,11 +23,27 @@
 // So a busy card weighs on both alike, and their ratio reads where no microsecond does. A uniform one text
 // declares wider than the other (a vec2 that became a vec4) is handed its first numbers. The page's own run
 // against the page's step tells a card that does not repeat itself, on which nothing can be said.
+// same starts timing three seconds after --set, while the page still grows the field and carries its
+// newborn through their past: time a scene at the page's own count (numParticles 24 000, which needs no
+// growth), or its frames run long, each a frameScale up to 6, and the field never settles in the run.
+// The other text gets the page's uniforms, varyings and stride. Where the change moves the record or the
+// numbers, the control is made so that master's arithmetic runs on the new layout:
+// - a varying the change adds: master's text with it declared beside the one before and written 0 at the end
+//   of main (`out float v_rushed;`, `v_rushed = 0.0;`); same then ends in exit 1, the times still read
+// - a number that joins STEP_KEYS: the new text with that number written as its resting value wherever a law
+//   reads it (1.0 for `s_holeMass` on every line but its #define)
+// - numbers that leave STEP_KEYS: master's text with its block of u_step and #define s_<name> lines given
+//   the new text's, each number that left defined from what the page still hands
+//   (`#define s_threeD (s_focal > 0.0 ? 1.0 : 0.0)`), so no branch of it folds away
+// Take master's lab lines (`lab.mjs step`, which bundles the source at each run) before the step's text is
+// touched, or from a worktree of master.
 //
 // compile makes a program of each text in a context of its own on a blank page, the two in turn for --rounds
 // rounds, each text with a line added that no cache has seen, and times it from linkProgram to the driver's
 // word that it is done. The compile is one thread of the browser's GPU process: other agents' builds and
-// browsers move it by a half, so read a difference only when every round shows it.
+// browsers move it by a half, so read a difference only when every round shows it. Under a dozen agents' load
+// no round agrees; the two texts linked at the same moment, each in a context of its own and polled together,
+// keep their ratio within a few points while the seconds move from 8 to 18 (a throwaway script does it today).
 //
 // Each command ends in a line that begins VERDICT. It takes the machine's turn alone, as bench.mjs does
 // (turn.mjs).

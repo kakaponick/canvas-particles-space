@@ -34,6 +34,21 @@
 // A law of a module the bundle lacks adds the module's name to MODULES. A threshold is the law's own, or
 // what the module's header or docs/ claim for it: a number that is out is a finding, never a threshold to
 // move. Its repair is the change's own, or the law is entered as waiting for the package that holds it.
+//
+// Writing one:
+// - The main thread's arithmetic is called in doubles (a Float64Array handed where the scene hands the
+//   staging's floats, as placeNewborn in laws/birth.mjs): the card's floats are read only for what the card
+//   itself is handed, where a record's 32-bit place is a frame's time for a body near rest.
+// - A body stepped against a path followed directly is read at the time it has flown (frames times step), not
+//   at the time asked, or the gap is the step count's rounding (laws/kerr_matter.mjs).
+// - A placing held against a model reads the model against itself first, two seeds, at the length it uses.
+// - The laws call the scene's functions from JavaScript, where tsc does not look: after a change to a
+//   signature a law calls, grep scripts/laws/ for its name and run this before the rebase is done.
+// - A paper a law is held to is read with curl, the web-fetch agent being refused arxiv.org and iopscience:
+//   `curl -s -A "Mozilla/5.0" https://export.arxiv.org/abs/<id>`, and `https://arxiv.org/html/<id>v<n>` for
+//   the text, into a folder of their own.
+// - Every law a change moved, at once: a throwaway copy of this runner whose laws' tallies go on
+//   (createTally(true)), since a run stops at the first that fails.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

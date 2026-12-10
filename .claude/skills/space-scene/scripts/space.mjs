@@ -18,7 +18,24 @@
 // b.js b.jpg -); the browser is then started once, where each call starts its own (about a second). One
 // line holds one command word: two commands, or two stills, are two calls. A seconds list of "-" leaves the choice of
 // frames to the film: a frame of each shot, or nine spread over it. A preview prints the timeline a check
-// does, so a film about to be previewed needs no check of its own.
+// does, so a film about to be previewed needs no check of its own. A script and one .json film on a line read
+// as `check <film> [out.json]` and write the script's JSON over that file: check them in two calls.
+//
+// It draws the dist/ the checkout last built and says nothing of when: `pnpm build` before the first still
+// of a change, and a still that disagrees with a law of `pnpm test` is drawn again from a fresh build before
+// anything else is suspected. To draw the build before a change while the change is built, copy dist/ aside
+// first and name the copy with SPACE_DIST=<folder>. check and describe open the page too, so they wait in the
+// machine's turn behind any measurement: plan.mjs answers a check from Node, and a slider's range is read in
+// src/lib/simulation_specs.ts.
+//
+// A preview and a still are JPEG at 0.9 and a render H.264, which smooth away what lies under about two 8-bit
+// levels: a dither or a faint grain is judged in a frame of the render (`ffmpeg -ss <second> -i film.mp4
+// -frames:v 1 frame.png`), and two builds' sheets are compared drawn as PNG (in the page, before
+// film.preview, HTMLCanvasElement.prototype.toDataURL made to answer 'image/png'), never as JPEGs, whose
+// blocks move whole for a level's difference. A render is read without looking by ffmpeg: the mean
+// brightness of every second (`-vf fps=1,signalstats,metadata=print:key=lavfi.signalstats.YAVG`; a stretch
+// at 16 is black), the largest step between two frames (a flash), and `blend=all_mode=difference` of two
+// seconds (whether what should move moved).
 //
 // A zoom into the Mandelbrot set takes the same commands with "fractal-" before them (fractal-guide,
 // fractal-check, fractal-preview, fractal-render) and a fractal film, a .json file or a .js script.

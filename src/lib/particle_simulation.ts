@@ -490,8 +490,8 @@ export const edgePull = (step: StepSettings) => step.gravityStrength * step.ligh
 
 // The numbers the birth's arithmetic below hands its helpers and gets back, in place. A number handed to a
 // function, or returned by one, that the engine does not fold into its caller is a box made at each call:
-// settleSteps runs each frame (advance) and bornSpeed for each newborn, and they make none (the friction log,
-// "Main-thread arithmetic that allocates nothing in the source and still fills the heap")
+// settleSteps runs each frame (advance) and bornSpeed for each newborn, and they make none (docs/render.md,
+// "The per-frame path allocates nothing")
 const birth = new Float64Array(16)
 // pullPotential's: how far from the hole, the angular momentum's square and its part along the spin, and the
 // potential there

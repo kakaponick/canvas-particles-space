@@ -165,6 +165,12 @@ and lays it under the picture from the first second.
   high b.js b.mp4 high`. One line holds one command word and its groups of arguments repeated: two
   commands, or two stills, are two calls. After a fix, preview again only the films that changed, at the seconds that
   changed.
+- A look matched to a reference is judged with a still and the reference side by side, fixing what differs;
+  a reviewer's note on looks is taken only when it moves the still toward the reference (reviewers judging
+  tiles drift from round to round).
+- With no `dist/` (a cloud session with no package registry), a change to `films/` alone is still checked:
+  `node --check` on the clip, `node scripts/films.mjs check`, and the clip run under stubbed film globals,
+  its shapes drawn at chosen seconds; the engine's preview waits for a machine with the store.
 - A render needs nothing after it but the mp4. Once the previews are right, start it in the background and
   commit the films and finish the rest while it runs.
 - The one render is reported with its size. Another quality, a lighter copy or another version is made on

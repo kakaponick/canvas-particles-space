@@ -165,6 +165,13 @@ hold).
   on the frame, which the camera does not carry; a fractal film has its own zoom and takes none. The zoom
   stays where the viewer left it, and so does a globe's turn (`holds`), until R or the transport's button that
   shows while either is changed (`ResetViewButton`) puts them back; a 3D camera's turn still eases back.
+- **A change to the paused frame is checked along every way into it**: opened at `?t=`, played from the
+  start, stepped with `.`, sought with the slider, after a setting moved while playing, after a turn while
+  playing, and a setting and RESET moved while paused. W A S D turn by fixed degrees, so two ways to one frame
+  (`.` from Home against two PageUps on the slider) compare byte for byte. The live frames of two runs are
+  held against each other before a reference player made in the same page, whose 2D canvas lays a caption's
+  plate otherwise from run to run: a difference inside a caption's box is the overlay's raster, not the
+  scene's. A turn's tail is checked on a frame whose trails hold light.
 - **A film's settings open in the Settings panel** (`startFilmSettings` and the rest in `film_session.ts`):
   with a film open, Settings takes the films panel's place and the film plays on. While the mode is open the
   page's own settings are kept aside and not written down (`holdSettingsPersistence`); the panel is shown the

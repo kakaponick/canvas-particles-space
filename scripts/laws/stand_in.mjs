@@ -6,6 +6,14 @@
 // on the page up to the card's edge, and a law reads the frame it assembled
 // (`scene.frame.composite` for the composite pass, `scene.frame.step` for the field's step). Nothing a
 // shader does is here: the numbers are the main thread's.
+//
+// - A newborn's past is run whole by `advance`, up to 1e8 steps and more at a knob's far end, each a step's
+//   calls here: read its span with `scene.settle(input)`, which runs one slice, then
+//   `scene.frame.fieldSettle`; or put a setter on `scene.frame.fieldSettle` before `advance`
+//   (Object.defineProperty, as `boundPast` in gl_calls.mjs does), which keeps the span and runs none of it.
+// - frameOf takes a number as it is handed, where a film takes it to its slider's step: a tracer placed by it
+//   gives its settings on their sliders' steps first (describe gives each step), or the still and the
+//   stand-in part by the step (D6's second hole 4.9 pixels off at Position Y 0.755).
 
 // `calls`, when given, gets each call the scene makes as [its name, its arguments]
 function standIn (width, height, calls = null) {

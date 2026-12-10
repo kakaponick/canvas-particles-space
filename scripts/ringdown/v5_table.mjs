@@ -18,6 +18,10 @@
 // table keeps its q up to the first past the near table's start, where its cubic reads its last step. What the
 // laws read: at the check points of both runs, each mode's rel and amplitude at its t_match, the remnant the
 // model takes, and at the first of them the model's whole modes at times from the peak (scripts/laws/merger.mjs).
+// A grid's steps are sized before a run, by check points where the table will be read, over the scene's whole
+// range: drop every other node of the last run and read the dropped points back by the cubic (minutes, no pod).
+// The 0.08 rad above was measured at q 1 to 30 alone; past q 100 the model attaches by another rule (branch in
+// v5_attach.py), which puts kinks in every phase, and (2,1) missed by 0.108.
 
 import fs from 'node:fs'
 import path from 'node:path'

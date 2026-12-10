@@ -7,6 +7,12 @@
 //
 // Leaver's units are 2M = 1: his a is a/M over 2 and his omega is 2 M omega. What this module hands out is in
 // the hole's mass: M omega, with e^{-i omega t}, so a mode that rings down has a negative imaginary part.
+//
+// Berti's published tables of these modes are https://centra.tecnico.ulisboa.pt/grit/Webpagecodes/l2.tar.gz
+// (n1l2m2.dat: a / M, M omega's two parts, A's two parts, every 0.0001 of spin up to 0.9999). They agree with
+// this solver to 1e-9 up to spin 0.9 and part from it past 0.95, the more the lower m, where this one gives
+// the same digits at 4 000 to 60 000 terms: a law takes a table only where it holds against this (SOLVED in
+// scripts/laws/ringing.mjs).
 
 // A complex number is a pair [re, im]
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]]

@@ -59,7 +59,11 @@ ends short of the shape.
   closes up: give words room.
 - Letting go: `shape` back to 0 lets each particle go at its own moment. In the flight it streams on toward
   the camera from the shape's depth, so the shape rushes at the viewer, its outline readable for a second; at
-  `baseSpeed` 0 it stays dark until gravity moves it.
+  `baseSpeed` 0 it stays dark until gravity moves it. Trap: let go into a pull, it falls toward the field's
+  speed of light (1.2 short sides a second), where the Doppler factor browns and dims a stroke -> a waterfall
+  going dark a third of the way down. At Pull Falloff 0 the top speed is 1.04 Gravity / (1 - Inertia) px a
+  60th at 1080: hold it to about two thirds of that light speed (Inertia 0.92 at Gravity 1.2), and turn
+  `particleDoppler` to 0 for a fall that is a picture, not a body near the speed of light.
 - A morph carries each particle from its place in A to its place in B. `shapeShuffle` 0 keeps its share of
   the way along both shapes' curves, so the shape melts, top left into top left; 1 sends it anywhere, and a
   morph is a swarm, a cloud brighter than either shape since it moves fast. `shapeStagger` 0 moves every

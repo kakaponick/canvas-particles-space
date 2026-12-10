@@ -47,7 +47,13 @@
 //
 // The newborn's past is bounded as the frames and the particles are: a scene carries it for PAST_MOST steps
 // at most, and where it is cut, a line among the calls gives its whole span, so a change to the span still
-// changes the scene's line. Every past shorter than that runs whole, as on the page.
+// changes the scene's line. Every past shorter than that runs whole, as on the page. A run's length is
+// reckoned from the span the frame gives (`scene.frame.fieldSettle`), never guessed from the code: the
+// sweeps' pasts are 1e10 to 1e20 steps, where the stand-in runs some 24 000 a second.
+// The sweeps lay every slider at a share of its range for the uniforms' sake, not for a scene: at a half,
+// the second hole is 550 times the main one and takes the whole field. Before a run is taken as a scene's
+// check, read where its holes' spheres stand against the field (`companionCapture`, `captureRadius` times the
+// step's scene units a pixel, against the column's farthest place).
 //
 // What it does not tell: whether a shader compiles, what a pass costs, what the picture is. Constants are
 // numbers of the stand-in's own but for the two the code adds to (TEXTURE0, COLOR_ATTACHMENT0).

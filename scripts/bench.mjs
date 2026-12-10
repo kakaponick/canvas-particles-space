@@ -93,6 +93,12 @@
 // only its last frame, and a frame not shown skips what is drawn only to be seen (the composite, the flows), so
 // a whole step leaves those out: a flow of 6 000 at Size 384 read 0.8 ms a whole step and 72 ms a draw by the
 // RTX 3070's clock. Time them by their draws.
+// Variants of one build (a stamp's parts told apart) go into one throwaway build that picks its variant from
+// a global set before the page's scripts (Page.addScriptToEvaluateOnNewDocument, the variant in the address),
+// all timed in one turn, not a build and a place in the queue each. A change to the composite's arithmetic, a
+// gated block's too, is timed against master's build before its knob is kept, five runs of each in turn by
+// their medians: ANGLE on D3D11 may run both sides of a branch on a uniform, so a gate in the source is no
+// promise about the card (docs/frame_cost.md, "Constants that stay constants").
 //
 // advance times the main thread's part of a frame, which the page's count cannot tell on a busy machine (it
 // read 0.42 to 7.71 ms a frame for one build in one scene): `advance` itself, in Node, on the laws' stand-in

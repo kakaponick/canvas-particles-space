@@ -1,7 +1,9 @@
-# Friction log: where the scene, its tools and its instructions fought an agent
+# Friction log: what the scene, its tools and its instructions still lack
 
-Each entry is time some agent already lost and nothing else yet prevents. Before a task, read the file of its
-kind below; a brief for another agent names that file.
+Each entry is time some agent already lost and something still missing that would have saved it: a knob, a
+fix in code, a check, a sentence. The habit that works meanwhile stands beside the tool, the knob or the doc it
+is about (a script's header, its pane's file of `knobs/`, a file of `craft/`, `docs/`), which the entry's
+`Where` names. Before a task, read the file of its kind below; a brief for another agent names that file.
 
 | The task | Its entries |
 |---|---|
@@ -15,19 +17,21 @@ kind below; a brief for another agent names that file.
 An entry is due, before the report, when the scene, a knob, a tool or the machine forced a detour; when the
 instructions (the `space-scene` skill and its `references/`, `space_guide`, `describe`, the `space` server's
 text) cost a step: a prediction the tracer contradicted, a missing gate or trap, two sources that disagree, a
-fact found only in the code; or when the operator sends back a defect you could have caught. It goes into the
-file of its kind, newest first:
+fact found only in the code; or when the operator sends back a defect you could have caught. The habit that
+avoids it goes beside its tool in the same commit, one line or a few, merged with what that home already
+says; what is still missing goes into the file of its kind, newest first:
 
 ```
 ### <what you were trying to do, in a few words> (YYYY-MM-DD)
 - Wanted / got: what you meant, and what the picture, the tool or the instruction gave instead.
 - Cause: why, once known; for an instruction, its file and section with the words that misled.
-- Now: the habit that avoids it, or what is still missing (the knob, the code, the sentence that would have
-  saved the step), so the next agent can build it.
-- Where: the files, knobs or commands; the film and second if the operator found it.
+- Missing: the knob, the code, the check or the sentence that would have saved the step, so the next agent
+  can build it.
+- Where: the files, knobs or commands, the habit's home among them; the film and second if the operator
+  found it.
 ```
 
-An entry leaves with its fix: the change that builds its missing piece (a knob, a fix in code, a check, a
-sentence in the knobs map, the craft files, the guide or `describe`) deletes the entry in the same commit. A
-habit that works goes beside the knob or the tool it is about (its section of the knobs map, the script's
-header), and leaves the log then too.
+An entry leaves with its fix: the change that builds its missing piece deletes the entry in the same commit.
+A missing piece that is a law's becomes a package of `docs/physics_plan.md` instead. A tool outside the
+repository (a hook of the machine) has no home for its habit but the entry, which keeps it beside what is
+missing.

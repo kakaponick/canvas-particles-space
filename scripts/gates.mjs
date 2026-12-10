@@ -25,7 +25,10 @@
 // Open: each setting in the scene its gate opens (OPEN below, and SCENES for what a setting needs that no
 // setting names), at its highest and then at its lowest against its default. A line `OPEN ... nothing` is a
 // setting that showed nothing where its gate was open: a scene that does not show it (add it to SCENES), a
-// gate that misses an entry, or a knob that does nothing at all; each is read in the code.
+// gate that misses an entry, or a knob that does nothing at all; each is read in the code. A 3 s still shows
+// only what its scene lights by its second second, so what needs a clock, a table or minutes (the title's
+// keys, the jets', matter on the sheet, the companion's slow knobs, a blast's remnant: over a hundred keys,
+// 10.12.2026) reads OPEN nothing: read an open verdict of --json as "not shown", never as "inert".
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
