@@ -1,39 +1,28 @@
 # The flows
 
-A flow has no state.
+A flow has no state: its particles are told where to go (`src/lib/flows.ts`), three bands round the main hole, each in the hole's equator (`equator` in `advance`), leaned toward the pair's orbit or the camera's plane (`leanPlane`), tipped by its own tilt.
 
-- The flows (`src/lib/flows.ts`) are particles told where to go, three bands round the main hole, each in the hole's equator (`equator` in `advance`), leaned toward the pair's orbit or the camera's plane (`leanPlane`), tipped by its own tilt.
-- Where a particle stands, in its flow's plane and the height above it, is worked out in the flow vertex shader (`placeAt`) from its own four numbers in a static buffer (made anew only when Flow Seed changes) and the flow's clock,
-  - and its trail is the stretch of the same path behind it, in pieces (a quad of four corners each, drawn by six indices, so the shader places a corner once),
-  - drawn anew into the orbits' layer in one instanced draw for each flow whose brightness is above 0 (and a second into the front layer of lines while something can stand in front of the holes),
-  - and only on a frame that is shown.
-- `stepFlow` and `turnFlow`, which hands the shader where the camera sends the flow's three directions (`u_turnX`, `u_turnY`, `u_turnZ`), are the few numbers a frame a flow costs the main thread.
+- The flow vertex shader works out each particle's place (`placeAt`) from its four numbers in a static buffer (remade only when Flow Seed changes) and the flow's clock; its trail is the same path behind it, in quads of four corners drawn by six indices.
+- One instanced draw per flow whose brightness is above 0, into the orbits' layer (a second into the front layer while something can stand in front of the holes), on shown frames only. The main thread pays `stepFlow` and `turnFlow` (`u_turnX`..`u_turnZ`).
 - With Particles on Sheet a flow is laid on the sheet in that shader (`RIDE_GLSL`).
-- A flow's radius is the main hole's (Lattice Unit with no hole), or with its Metres above the lowest (`FLOW_METRES_OFF`) 10^Metres metres at the frame's size in metres (Frame Size), so it keeps its true size whatever the hole does;
-  - such a flow keeps its unit round a second hole and is measured in it against the horizon it falls into, its unit is held between `MIN_METRE_UNIT` and `MAX_METRE_UNIT` of the short side, where the shader's floats still hold it, and Gravity Pace leaves it its own Swirl and Life, since the hole's pull is in CSS pixels and a Kepler pace in them would change with the zoom.
-- A flow that ends inside the horizon feeds the ring by `feedRing`, a loop over the ring's bins, gated like the rest.
-- With Particles off (`fieldEnabled`) the field is neither stepped nor drawn.
+- A flow's radius is the main hole's (Lattice Unit with no hole), or above `FLOW_METRES_OFF` 10^Metres metres at Frame Size, so it keeps its true size whatever the hole does: round a second hole it keeps that unit and is measured against the horizon it falls into, held between `MIN_METRE_UNIT` and `MAX_METRE_UNIT` of the short side (the shader's float precision), and under Gravity Pace it keeps its own Swirl and Life, since a Kepler pace in CSS pixels would change with the zoom.
+- A flow that ends inside the horizon feeds the ring (`feedRing`, a loop over the ring's bins), gated like the rest. With Particles off (`fieldEnabled`) nothing is stepped or drawn.
 
 Changes with it:
 
-- Nothing of a flow's particle is kept from one frame to the next or computed in JavaScript, so a new motion of a flow is a line of `placeAt` and a uniform, never a per-particle array.
+- A new motion of a flow is a line of `placeAt` and a uniform: nothing of a flow's particle is kept between frames or computed in JavaScript.
 
 ## The traced disc
 
-Read along the lens's rays, never drawn on the screen.
+Read along the lens's rays, never drawn on the screen. With Traced Disc (`flowTrace`) above 0, the Ray Traced lens on and a hole in front of the camera, the untilted flows off the sheet are drawn, by the share `flowTrace` takes, into a map of the equator seen from above (`drawDiscMap`, `DISC_MAP_SIZE` texels a side, mipmapped each draw) instead of the layers of lines.
 
-- With Traced Disc (`flowTrace`) above 0, the Ray Traced lens on and a hole in front of the camera, the flows round the main hole with no tilt and not on the sheet are drawn by the flow program into a map of the equator seen from straight above it (`drawDiscMap`, the equator's own two directions, out to the farthest of their edges, `DISC_MAP_SIZE` texels a side, mipmapped after each draw) and not into the layers of lines, by the share `flowTrace` takes.
-- The composite pass's `discLight`, gated by `u_disc_share`, follows the pixel's ray to where it crosses the equator (`discRadii` in `src/lib/disc_glsl.ts`, closed form in Jacobi's functions; its double-precision reference is `src/lib/disc_trace.ts`), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor and, with Disc Heat, by the heat a thin disc has at that crossing's radius (`discHeat`).
-- It reads the map in uniform control flow, every pixel and every crossing alike, so the GPU's level of detail holds; a crossing that is not there is masked after the read.
-- The composite pass with the disc is a program of its own (`compositeDiscFragmentShaderSource`, the same text with `TRACED_DISC` defined), built the first time the disc is traced and used only while it is, so the pass of every other scene carries none of its code: in one program, gated or not, it cost the default scene a third of its frame rate.
+- The composite's `discLight` (gated by `u_disc_share`) follows the pixel's ray to its equator crossings (`discRadii` in `disc_glsl.ts`, closed form in Jacobi's functions), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor and, with Disc Heat, by a thin disc's heat at that radius (`discHeat`).
+- It reads the map in uniform control flow, every pixel and crossing alike, so the level of detail holds; a missing crossing is masked after the read.
+- The disc's composite is a program of its own (`compositeDiscFragmentShaderSource`, the same text with `TRACED_DISC`), built the first time the disc is traced: carried in the one program, gated or not, it cost the default scene a third of its frame rate.
 
 Changes with it:
 
-- The disc uses the lens's camera and pixel-to-ray rule (`u_trace`), so a change to how the Ray Traced lens places its camera or maps a pixel to a ray goes into `discLight` too, and a change to the arithmetic of `discRadii` into `disc_trace.ts`, which the mirror `discRadii` holds it to in numbers (`pnpm test`). No check holds the first yet (G8).
-
-Checked:
-
-- `pnpm test` holds `disc_trace.ts` itself against the ray followed directly: 1 / r within a millionth at every third of a radian round the hole, for ten rays from 30 Schwarzschild radii, one each side of the shadow's edge within 1% of it.
+- The disc uses the lens's camera and pixel-to-ray rule (`u_trace`): a change to either goes into `discLight` too, with no check holding it yet (G8). A change to `discRadii`'s arithmetic goes into `disc_trace.ts`, its double-precision twin, held by the mirror `discRadii` (`pnpm test`), which also holds `disc_trace.ts` against the ray followed directly; `node scripts/lab.mjs disc` checks the map holds the flow.
 
 Gated:
 
