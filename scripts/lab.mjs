@@ -88,7 +88,8 @@
 // would make anew), a record's first eight floats, and run(records, n, 1, 1, frame) a frame at a time; a
 // throwaway law in scripts/laws/ prints its records. Card and model part by a float's digits, 2e-6 of a place or
 // a speed over ten frames; more is a function that takes a card's sine or cosine of a small angle, good to an
-// absolute 5e-7 only (turnOf in step_stream.ts).
+// absolute 5e-7 only (turnOf in step_stream.ts). A record prints seven digits: a place near z 1 000 reads to
+// 1e-3, 1.3e-5 of a distance some 75 from the hole, which is the printout's and not the card's.
 //
 // disc makes the scene itself, as a film's render does, from the Traced Disc preset (--set over it) on a
 // view of 1280 x 720, steps it --frames frames of 60 Hz and reads the traced disc's map back off the unit the

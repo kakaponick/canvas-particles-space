@@ -218,7 +218,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       vec3 force = vec3(0.0);
       float swirlRate = 0.0;
       vec3 swirlAim = vec3(0.0);
-      float spin = 0.0;
+      float circlings[2] = float[2](0.0, 0.0);
       vec3 closeForce = vec3(0.0);
       float sPace = 1.0;
       float nearest = 1.0e18;
@@ -237,7 +237,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         // law (Kerr's in the metric, E18); a pair off nature's knobs keeps it
         vec3 momentum = cross(from, kept);
         float pull = pullAt(away, shadows[k], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
-        if (orbitScale != 0.0) streamOf(from, distSq, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, kept, swirlRate, swirlAim, spin);
+        if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
         if (spins[k] > 0.0 && !paired) {
           float lean = 0.5 * spins[k] * (shadows[k] / SHADOW_RADII) * dot(from, axes[k]) / (away * away);
           sPace *= 1.0 + s_relativity * lean * lean;
@@ -245,8 +245,6 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           if (opened[k]) closeForce += spunPull(from, away, axes[k], spins[k], held[k], shadows[k] / SHADOW_RADII, push, pullAt(away, shadows[k], worldPerPixel) / away);
         } else if (!paired) force -= from * pull;
       }
-      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
-      vec3 turnNow = inertial && swirlRate > 0.0 ? swirl * (spin * sPace / swirlRate) : vec3(0.0);
       swirlRate *= sPace;
       swirlAim *= sPace;
       vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
@@ -265,7 +263,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z :
         streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
       if (left <= 0.0) break;
-      turnOpen = turnNow;
+      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
+      turnOpen = inertial && swirlRate > 0.0 ? streamTurn(at, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
 
       // A spinning hole opens the next piece with the body's constants as the kick left it: its pull and the
       // turn the piece's start gives
@@ -303,7 +302,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       vec2 clock = vec2(1.0);
       int rounds = s_farClock > 0.0 || (s_relativity > 0.0 && (opened[0] || opened[1])) ? 2 : 0;
       for (int k = 0; k <= rounds; k++) {
-        vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * guess, orbiting, swirlRate, turnNow);
+        vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * guess, orbiting, swirlRate, turnOpen);
         vec3 there = at + moving * (0.5 * guess);
         clock = vec2(1.0);
         for (int h = 0; h < holes; h++) {
@@ -336,9 +335,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       spanS = guess;
       // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
       // by the flight and the push alone (Inertia 0)
-      vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnNow);
+      vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
       moveFrom = at;
-      at += streamMove(moving, turnNow, spanS);
+      at += streamMove(moving, turnOpen, spanS);
       if (inertial) kept = moving;
       closeSpan = 0.5 * spanS;
       turning[0] = rates[0] * 0.5 * spanS;

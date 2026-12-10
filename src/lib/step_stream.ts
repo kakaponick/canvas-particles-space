@@ -11,23 +11,30 @@
 // b (F + rate (flow + w_stream - v)) - w x v), each solved exactly, so the three still sum to the law whatever w
 // is, and the piece is of the second order as the leapfrog is. A body going round the axis at w is then a point
 // the kicks leave as it is and the move turns whole: a circle the stream holds stays, and what the drag holds
-// goes in as relativity's term draws it. w is the body's own rate round the swirl's axis through each hole, no
-// faster than the stream's there and none against it, times the share of its speed across the axis that goes
-// round it, the holes' weighed as their draws are: a body at rest is moved as the leapfrog moved it, since a
-// turn that is not a body's own costs precision. Read on the step's model against itself at 64 times its pieces
-// (10.12.2026), the farthest a far-end birth's path at Orbital Force 40 strays, at Pull Falloff 2 and 0, at the
-// step's own pieces and at four times: turned at the stream's own rate, 2.2 to 3.2 times the leapfrog's; at the
-// body's rate held to the stream's, 1.7 to 2.7; so weighted, 1.4 to 2.0, over the plunge's last few r_s, and the
-// same farther out; at Orbital Force 200, 0.4 to 0.7. Of 42 births' cycles across Orbital Force 5 to 1 000 either
-// way, Inertia, Relativity, Pull Falloff and Far Clock, 41 end at the step's own pieces in the step the
-// leapfrog's did or nearer the one pieces 32 times finer end them in, one a step farther (Pull Falloff 0); at
-// Orbital Force ±1 000 within 1 to 8 steps of it, where the leapfrog's ran on up to 17 000 steps past. With no
-// stream, at Inertia 0 (nothing kept) and for matter in orbit there is no turn, and a kick and a move are
-// kickOver's and straight. The step's model (scripts/laws/step_model.mjs) is its twin in doubles.
+// goes in as relativity's term draws it.
+//
+// The turn costs precision wherever it is not the body's own: turning the radial speed with the rest, the split
+// strays farther than the leapfrog from a path cut finer. So w is the body's own rate round the swirl's axis
+// through each hole, from the speed the closing kick left, no faster than the stream's there and none against
+// it, times the share of its speed across the axis that goes round it to the 48th power, the holes' weighed as
+// their draws are: whole on a circle, half where a body's speed out or in is an eighth of its speed across the
+// axis, and a fall is stepped as the leapfrog steps it. Read on the step's model against itself at 64 times its
+// pieces (11.12.2026), the farthest 28 far-end births' paths stray across Orbital Force 5 to ±1 000, Inertia,
+// Relativity, Pull Falloff, Swirl Speed, Far Clock and the hole aside: at the first power of the round share,
+// 12 births strayed farther than the leapfrog, up to 4.8 times through the plunge with the hole aside; at the
+// 16th 4, 1.19 at most; at the 48th, 25 as near or nearer and three within 1.006 (Pull Falloff 0 1.005, Swirl
+// Speed 1.3 1.004), the 32nd or the 64th each leaving one birth 1.03 or 1.02, the lower powers favouring Pull
+// Falloff 0 and the higher Swirl Speed 1.3. The share read before the closing kick left Pull Falloff 0 at 1.011.
+// Under a strong draw the turn stays: at Orbital Force 200 to ±1 000 0.02 to 0.75 of the leapfrog's stray, and a
+// far-end birth's cycle within 0 to 13 steps of the one pieces 64 times finer end it in, where the leapfrog's
+// ran on up to 5 111. With no stream, at Inertia 0 (nothing kept) and for matter in orbit there is no turn,
+// and a kick and a move are kickOver's and straight. The step's model (scripts/laws/step_model.mjs) is its twin in doubles.
 export const STREAM_GLSL = `
   // The share of the stream's turn round a hole "from" away (distSq its square) a piece turns a body keeping
   // "kept" at: its own rate round the swirl's unit axis, as a share of "stream", the stream's own (signed, about
-  // the axis), held within 0 and 1, times the share of its speed across the axis that goes round it
+  // the axis), held within 0 and 1, times the share of its speed across the axis that goes round it to the power
+  // 48, written as squares: that share is taken as 1 less the share going out or in, which keeps its digits where
+  // the share round, near 1, would hand its rounding to the 48th power
   float streamShare (vec3 from, float distSq, vec3 kept, vec3 swirl, float stream) {
     if (stream == 0.0) return 0.0;
     float up = dot(swirl, from);
@@ -36,17 +43,35 @@ export const STREAM_GLSL = `
     float along = dot(swirl, kept);
     float across = dot(kept, kept) - along * along;
     if (across <= 0.0) return 0.0;
-    return clamp(own / stream, 0.0, 1.0) * min(own * own * aside / across, 1.0);
+    float outward = dot(kept, from - swirl * up);
+    float round2 = max(1.0 - outward * outward / (aside * across), 0.0);
+    round2 *= round2;
+    round2 *= round2;
+    round2 *= round2;
+    float round16 = round2 * round2;
+    return clamp(own / stream, 0.0, 1.0) * round16 * round16 * round16;
   }
 
-  // Orbital Force's medium round a hole "from" away (distSq its square), Newton's pull over the distance there
-  // "circling", at "scale" (Orbital Force / 50) about the swirl's axis: the rate it draws a body keeping "kept"
-  // at ("rate"), the rate times its speed ("aim"), and its turn's weight ("spin", the turn being the swirl's
-  // axis times spin over rate)
-  void streamOf (vec3 from, float distSq, float circling, float scale, vec3 swirl, vec3 kept, inout float rate, inout vec3 aim, inout float spin) {
+  // Orbital Force's medium round a hole "from" away, Newton's pull over the distance there "circling", at "scale"
+  // (Orbital Force / 50) about the swirl's axis: the rate it draws a body at ("rate"), the rate times its speed
+  // ("aim"), and the pull kept for the piece's turn ("held")
+  void streamOf (vec3 from, float circling, float scale, vec3 swirl, inout float rate, inout vec3 aim, out float held) {
     rate += abs(scale) * sqrt(circling);
     aim += cross(swirl, from) * (scale * s_swirlSpeed * circling);
-    spin += scale * s_swirlSpeed * circling * streamShare(from, distSq, kept, swirl, sign(scale) * s_swirlSpeed * sqrt(circling));
+    held = circling;
+  }
+
+  // The turn of the piece a body at "at" keeping "kept" opens, per its own time, from the speed the closing kick
+  // left: the swirl's axis times each hole's share (streamShare) weighed as its draw is, over "rate", the draws'
+  // sum; "circlings" each hole's pull over the distance where the round stands, 0 where it does not reach
+  vec3 streamTurn (vec3 at, vec3 centres[2], float circlings[2], int holes, float scale, vec3 swirl, vec3 kept, float rate) {
+    float spin = 0.0;
+    for (int k = 0; k < holes; k++) {
+      if (circlings[k] <= 0.0) continue;
+      vec3 from = at - centres[k];
+      spin += scale * s_swirlSpeed * circlings[k] * streamShare(from, dot(from, from), kept, swirl, sign(scale) * s_swirlSpeed * sqrt(circlings[k]));
+    }
+    return swirl * (spin / rate);
   }
 
   // sin(a) / a and (1 - cos a) / a of an angle "a", by their series below a radian: a card's sine is good to

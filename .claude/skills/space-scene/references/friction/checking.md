@@ -5,9 +5,10 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### The step on the card held against its model in Node by a comparer written for it (2026-12-11)
 - Wanted / got: E23's stream's turn on the card against `step_model.mjs`; `lab.mjs step --records` prints the
   card's records alone, so a throwaway law laying the lab's settings into the model was written, and it found the
-  card 1e-4 off where master's step held 1e-6: the card's sine of a piece's small angle.
+  card 1e-4 off where master's step held 1e-6: the card's sine of a piece's small angle. A follow-up read a
+  place 1.3e-5 off, the seven digits a record prints.
 - Missing: `lab.mjs step --records --model`, the model run on the same records and settings, the two side by
-  side with how far apart.
+  side with how far apart, from the floats themselves.
 - Where: `scripts/lab.mjs` (the habit, in its header), `scripts/lab/step.js`, `scripts/laws/step_model.mjs`.
 
 ### A law held at a knob's default while its slider reached three times as far (2026-12-10)

@@ -1016,6 +1016,46 @@ export default function birth ({ law, waiting }, m) {
     t.near(`the step the model ends it in (${ended ? 'ended' : 'still going at three times the law\'s'}), against the law's ${lawCycle}`, modelCycle, lawCycle, 0.01 * lawCycle)
   })
 
+  // The farthest a far-end birth's path at Orbital Force with no flight strays, as a share of its distance from
+  // the hole, from the path the step's model cut 64 times finer gives, at the model's pieces `fine` times finer,
+  // with the stream's turn or without it (the leapfrog alone)
+  function strays (scene, x, fine, turn, truth) {
+    const { step } = scene
+    const record = new Float64Array(RECORD)
+    record.set([x, 0, step.farZ, 1, 0, 0, 0, 1])
+    const stepped = stepModel(m, step, { spawnRadius: scene.frame.spawnRadius, speedVariance: scene.frame.speedVariance }, { fine, turn })
+    const path = []
+    let ended = false
+    for (let cycle = 0; !ended && cycle < 8000; cycle++) {
+      stepped.run(record, 1, 1, SETTLE_SCALE, cycle, { born: () => { ended = true } })
+      if (!ended) path.push([record[0], record[1], record[2]])
+    }
+    if (!truth) return path
+    let most = 0
+    for (let k = 0; k < Math.min(path.length, truth.length); k++) {
+      const d = Math.hypot(truth[k][0] - step.holeWorldX, truth[k][1] - step.holeWorldY, truth[k][2] - step.holeWorldZ)
+      most = Math.max(most, Math.hypot(path[k][0] - truth[k][0], path[k][1] - truth[k][1], path[k][2] - truth[k][2]) / d)
+    }
+    return most
+  }
+
+  // The stream's turn takes a share of the body's own rate that falls as the 48th power of its speed's round
+  // share, so a fall is stepped as the leapfrog steps it: at the first power the step strayed up to 4.8 times as
+  // far as the leapfrog through the plunge (the hole aside), 12 of 28 births farther (10.12.2026)
+  law('Under Orbital Force with no flight the stream\'s turn costs a fall no precision: a far-end birth four fifths of the disc out strays from its path at 64 times the step\'s pieces no farther than the leapfrog without the turn, within 1%, at the step\'s own pieces and four times, through the plunge to the horizon; at Orbital Force 40 at the defaults\' hole, Pull Falloff 0, the hole aside and Swirl Speed 1.3; and at Orbital Force 200, where the stream holds it round the hole for turns, half as far or nearer', t => {
+    for (const [settings, most] of [[{ orbitalStrength: 40 }, 1.01], [{ orbitalStrength: 40, gravityFalloff: 0 }, 1.01], [{ orbitalStrength: 40, blackHoleX: 0.3 }, 1.01],
+      [{ orbitalStrength: 40, orbitalSwirlSpeed: 1.3 }, 1.01], [{ orbitalStrength: 200 }, 0.5]]) {
+      const scene = swirlScene({ ...settings, baseSpeed: 0 })
+      const x = scene.frame.spawnRadius * 0.8
+      const truth = strays(scene, x, 64, true)
+      for (const fine of [1, 4]) {
+        const turned = strays(scene, x, fine, true, truth)
+        const plain = strays(scene, x, fine, false, truth)
+        t.below(`${JSON.stringify(settings)}, at ${fine} times the pieces: the farthest it strays turned, ${turned.toExponential(3)}, over the leapfrog's, ${plain.toExponential(3)}`, turned / plain, most)
+      }
+    }
+  })
+
   waiting('E22', 'Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model (the past without Orbital Force now, short of it)', t => {
     const { steps, most } = againstOlder({ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0 }, 300)
     t.below(`${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)

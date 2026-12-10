@@ -17,13 +17,15 @@
 // field of the flight alone never holds; and the light a particle leaves, which moves nothing. Orbital Force is
 // here (E21): a medium moving with the flight and turning about the swirl's axis, which draws the flight's
 // matter toward its speed (kickOver), beside the pair's pull as pairClosed takes it, each piece split about the
-// stream's turn as the step splits it (streamKick, streamMove and streamShare of step_stream.ts, E23), so a circle
-// the stream holds stays and under a strong draw a cycle ends where the stream's own law ends it, at its own
-// pieces as at four times. At 0, 100, -300 and -1 000 and Inertia 1, 0.5 and 0 the model stepped two particles
-// ten frames as the card's step did (`node scripts/lab.mjs step --records`) within 2e-6 (10.12.2026). A particle a
-// law leaves behind is traced at `fine` 1, 4 and 16: a number that moves with the pieces is theirs, one that holds
-// at every fineness the law's, and the twin's geodesic followed by RK4 from the same state says whether the twin
-// keeps it (E18 found a clock's wrong root inside a spin's ergosphere so).
+// stream's turn as the step splits it (streamKick, streamMove, streamTurn and streamShare of step_stream.ts,
+// E23), so a circle the stream holds stays and under a strong draw a cycle ends where the stream's own law ends
+// it, at its own pieces as at four times; `turn: false` steps it without the turn, the leapfrog alone, which a
+// law holds the turn against. At Orbital Force 0, 40, 100, -300 and -1 000 and Inertia 1, 0.5 and
+// 0 the model stepped three particles ten frames as the card's step did (`node scripts/lab.mjs step --records`)
+// within 2.7e-6 of a speed and the printout's seven digits of a place (11.12.2026).
+// A particle a law leaves behind is traced at `fine` 1, 4 and 16: a number that moves with the pieces is theirs,
+// one that holds at every fineness the law's, and the twin's geodesic followed by RK4 from the same state says
+// whether the twin keeps it (E18 found a clock's wrong root inside a spin's ergosphere so).
 //
 // Expansion is here (E13g): the flight's matter carried from the field's middle and its own speed dragged as
 // 1 / a (hubbleDrag), leaving and made anew as the step's expand has it. Its numbers are doubles, and a body on
@@ -70,7 +72,7 @@ function drawn (word) {
  * The model for `step` (StepSettings as the scene fills them; `scene.frame.step`) and a birth disc of
  * `spawnRadius`, Speed Variance `speedVariance`. `m` is the laws' bundle.
  */
-export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1 } = {}) {
+export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true } = {}) {
   const { SHADOW_RADII } = m.units
   const { FIELD_PIECE, FIELD_STEPS } = m.step_laws
   const { RESPAWN_TRIES } = m.step_birth
@@ -524,6 +526,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const byHole = [false, false]
   // The kick that closes a piece and the one that opens the next: the shares kickOver gives
   const shut = new Float64Array(3)
+  // Each hole's Newton pull over the distance where a round stands, 0 where it does not reach
+  const circlings = new Float64Array(2)
   const open = new Float64Array(3)
   const moving = [0, 0, 0]
   // Steps the record at `o` by a frame of `scale`: 0, or 1 where it left the field, 2 where a horizon took it
@@ -634,7 +638,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let fy = 0
       let fz = 0
       let rate = 0
-      let spin = 0
+      circlings[0] = 0
+      circlings[1] = 0
       let ax = 0
       let ay = 0
       let az = 0
@@ -657,16 +662,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           const circling = pullAt(away, holes[k].shadow) / away
           rate += Math.abs(orbitScale) * Math.sqrt(circling)
           const turn = orbitScale * step.swirlSpeed * circling
-          // The share of the stream's turn the piece takes (streamShare of step_stream.ts): the body's own rate
-          // round the swirl's axis through this hole as a share of the stream's there, within 0 and 1, times the
-          // share of its speed across the axis that goes round it
-          const up = swirl[0] * ox + swirl[1] * oy + swirl[2] * oz
-          const aside = Math.max(distSq - up * up, 1e-12)
-          const own = (swirl[0] * (oy * kz - oz * ky) + swirl[1] * (oz * kx - ox * kz) + swirl[2] * (ox * ky - oy * kx)) / aside
-          const stream = Math.sign(orbitScale) * step.swirlSpeed * Math.sqrt(circling)
-          const along = swirl[0] * kx + swirl[1] * ky + swirl[2] * kz
-          const across = kx * kx + ky * ky + kz * kz - along * along
-          if (stream !== 0 && across > 0) spin += turn * Math.min(Math.max(own / stream, 0), 1) * Math.min(own * own * aside / across, 1)
+          circlings[k] = circling
           ax += (swirl[1] * oz - swirl[2] * oy) * turn
           ay += (swirl[2] * ox - swirl[0] * oz) * turn
           az += (swirl[0] * oy - swirl[1] * ox) * turn
@@ -713,9 +709,33 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         kz = kz * shut[0] + flowZ * shut[1] + (fz + az) * shut[2]
       }
       if (left <= 0) break
-      // The stream's turn of the piece it opens (turnNow of stepSpace): the swirl's axis times the holes' shares
-      // weighed as their draws are
-      const turning = inertial && rate > 0 && spin !== 0
+      // The stream's turn of the piece it opens, from the speed the closing kick left (streamTurn of
+      // step_stream.ts): per hole the body's own rate round the swirl's axis through it as a share of the stream's
+      // there, within 0 and 1, times the share of its speed across the axis that goes round it to the power
+      // 48; the swirl's axis times the holes' shares weighed as their draws are
+      let spin = 0
+      for (let k = 0; k < holes.length; k++) {
+        if (!(circlings[k] > 0)) continue
+        const ox = x - holes[k].at[0]
+        const oy = y - holes[k].at[1]
+        const oz = z - holes[k].at[2]
+        const distSq = ox * ox + oy * oy + oz * oz
+        const up = swirl[0] * ox + swirl[1] * oy + swirl[2] * oz
+        const aside = Math.max(distSq - up * up, 1e-12)
+        const own = (swirl[0] * (oy * kz - oz * ky) + swirl[1] * (oz * kx - ox * kz) + swirl[2] * (ox * ky - oy * kx)) / aside
+        const stream = Math.sign(orbitScale) * step.swirlSpeed * Math.sqrt(circlings[k])
+        const along = swirl[0] * kx + swirl[1] * ky + swirl[2] * kz
+        const across = kx * kx + ky * ky + kz * kz - along * along
+        if (stream === 0 || !(across > 0)) continue
+        const outward = kx * (ox - swirl[0] * up) + ky * (oy - swirl[1] * up) + kz * (oz - swirl[2] * up)
+        const round = Math.max(1 - outward * outward / (aside * across), 0)
+        const r2 = round * round
+        const r4 = r2 * r2
+        const r8 = r4 * r4
+        const r16 = r8 * r8
+        spin += orbitScale * step.swirlSpeed * circlings[k] * Math.min(Math.max(own / stream, 0), 1) * (r16 * r16 * r16)
+      }
+      const turning = turns && inertial && rate > 0 && spin !== 0
       wx = turning ? swirl[0] * spin / rate : 0
       wy = turning ? swirl[1] * spin / rate : 0
       wz = turning ? swirl[2] * spin / rate : 0
