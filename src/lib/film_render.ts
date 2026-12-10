@@ -27,6 +27,7 @@ import { SHAPE_KEYS, type ShapeTable } from './shape_spec'
 import { clamp, fail } from './agent_values'
 import { createFramePacker, packable, type FramePacker } from './frame_pack'
 import { createPastPace, followPast, pastWords, type PastPace } from './past_pace'
+import { note } from './plan_notes'
 
 // A film waits for its faces: a title in a fallback face would be a different video
 const FONT_WAIT_MS = 8000
@@ -185,7 +186,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   }
   if (loops && through >= warmFrom && !second?.scene.ready(true)) {
     dropSecond()
-    plan.notes.push('loop: the second scene could not be made, so the film\'s end does not dissolve into its start')
+    plan.notes.push(note('loop', 'loop', 'loop: the second scene could not be made, so the film\'s end does not dissolve into its start'))
   }
   scene.resize(plan.width, plan.height, pixel, true)
   second?.scene.resize(plan.width, plan.height, pixel, true)

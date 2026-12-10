@@ -9,7 +9,9 @@ loaded in development and on any build opened with `?agent`; `window.space.help(
    or to `https://space.xn--c6t.net/?agent`.
 2. `evaluate_script` with `() => window.space.set({ blackHoleSize: 12 })`, and the same way for every
    command `help()` lists. `set` checks every value, moves it onto its slider's step and
-   reports what it moved in `clamped`; an unknown key fails with the closest names.
+   reports what it moved in `clamped` (`{ key, asked, set, why }`, `why` `'range'` or `'step'`) and what changes
+   nothing as the scene stands in `inert` (`{ key, because }`: its gate or its mode is shut, `'needs ringing'`,
+   `'3D off only'`); an unknown key fails with the closest names.
 3. `async () => window.space.frames(60)` lets the change settle; `take_screenshot` shows it. Done when the
    screenshot shows the change the loop predicted (SKILL.md, "The loop").
 

@@ -106,7 +106,9 @@ const TOOLS = [
   {
     name: 'space_check',
     description: 'Reads a film without drawing it, in a moment: its length and frame, the timeline it was understood as ' +
-      '(one line for each thing, in the order it happens), what was adjusted, and every mistake at once. ' +
+      '(one line for each thing, in the order it happens), what was adjusted, what it sets or moves that changes nothing in it ' +
+      '(Inert: a setting whose gate or mode stays shut at every second of it), and every mistake at once. ' +
+      'Its structured content holds the notes whole, each { code, key, message }, with inert as { key, because } and clamped as { key, asked, set, why }. ' +
       'For a script also the seconds it marked, and the JSON it comes to when "out" names a file for it. ' +
       'space_preview prints the same timeline, so a film about to be previewed needs no check first.',
     inputSchema: {
@@ -634,6 +636,18 @@ function crowdedLines (crowded) {
 
 async function runTool (name, args, report) {
   const text = value => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 1) }] })
+  // A plan's notes as the lines an agent reads (what changes nothing, then what was adjusted), and whole, each
+  // { code, key, message }, with the settings that change nothing and those moved onto their sliders, as the
+  // answer's structured content
+  const toldLines = notes => {
+    const inert = notes.filter(told => told.code === 'inert')
+    const rest = notes.filter(told => told.code !== 'inert')
+    return [
+      ...(inert.length > 0 ? [`Inert: ${inert.map(told => told.message).join('; ')}`] : []),
+      ...(rest.length > 0 ? [`Adjusted: ${rest.map(told => told.message).join('; ')}`] : [])
+    ]
+  }
+  const whole = (answer, told) => ({ ...answer, structuredContent: { notes: told.notes, ...(told.inert ? { inert: told.inert } : {}), ...(told.clamped ? { clamped: told.clamped } : {}) } })
   const page = await getStudio()
 
   if (name === 'space_guide') return text(await page.evaluate(inPage('film.guide')))
@@ -670,7 +684,7 @@ async function runTool (name, args, report) {
     if (lost.length > 0) throw new Error(lost.join('\n'))
     const lines = [
       `The film: ${+checked.duration.toFixed(2)} s, ${checked.fps} fps, ${checked.width}x${checked.height}, ${checked.frames} frames.`,
-      ...(checked.notes.length > 0 ? [`Adjusted: ${checked.notes.join('; ')}`] : []),
+      ...toldLines(checked.notes),
       'Timeline:',
       ...checked.timeline.map(line => '  ' + line)
     ]
@@ -685,7 +699,7 @@ async function runTool (name, args, report) {
         lines.push(`Wrote ${out}`)
       }
     }
-    return text(lines.join('\n'))
+    return whole(text(lines.join('\n')), checked)
   }
 
   if (name === 'space_preview') {
@@ -701,7 +715,7 @@ async function runTool (name, args, report) {
     if (pictures.missing.length > 0) throw new Error(pictures.missing.join('\n'))
     options.images = pictures.images
     const sheet = await withProgress(page, report, () => page.evaluate(inPage('film.preview', film, options))).finally(pictures.release)
-    const note = (sheet.notes.length > 0 ? `\nAdjusted: ${sheet.notes.join('; ')}` : '') + crowdedLines(sheet.crowded)
+    const note = toldLines(sheet.notes).map(line => `\n${line}`).join('') + crowdedLines(sheet.crowded)
     // The film as it was understood, so what was meant can be checked against it before a render
     const timeline = `\nTimeline:\n${sheet.timeline.map(line => '  ' + line).join('\n')}`
     let written = ''
@@ -719,7 +733,8 @@ async function runTool (name, args, report) {
           text: (options.still ? `A still of ${sheet.width}x${sheet.height} at ${sheet.times[0]} s.${written} ` : `Frames at ${sheet.times.join(', ')} s, left to right, top to bottom.${written} `) +
             `The film: ${sheet.film.duration} s, ${sheet.film.fps} fps, ${sheet.film.width}x${sheet.film.height}.${note}${timeline}`
         }
-      ]
+      ],
+      structuredContent: { notes: sheet.notes }
     }
   }
 
@@ -730,7 +745,7 @@ async function runTool (name, args, report) {
     const checked = await page.evaluate(inPage('fractal.check', film, args.input))
     const lines = [
       `The film: ${+checked.duration.toFixed(2)} s, ${checked.fps} fps, ${checked.width}x${checked.height}, ${checked.frames} frames.`,
-      ...(checked.notes.length > 0 ? [`Adjusted: ${checked.notes.join('; ')}`] : []),
+      ...toldLines(checked.notes),
       ...checked.timeline
     ]
     if (typeof film === 'string') {
@@ -753,7 +768,7 @@ async function runTool (name, args, report) {
     if (typeof args.frames === 'number') options.frames = args.frames
     if (args.input !== undefined) options.input = args.input
     const sheet = await withProgress(page, report, () => page.evaluate(inPage('fractal.preview', fractalOf(args), options)))
-    const note = sheet.notes.length > 0 ? `\nAdjusted: ${sheet.notes.join('; ')}` : ''
+    const note = toldLines(sheet.notes).map(line => `\n${line}`).join('')
     return {
       content: [
         { type: 'image', data: sheet.image, mimeType: sheet.mimeType },
@@ -826,8 +841,8 @@ async function runTool (name, args, report) {
       closeFile()
       fs.renameSync(target.path, out)
       const { notes, crowded, ...facts } = summary
-      const note = (notes.length > 0 ? `\nAdjusted: ${notes.join('; ')}` : '') + crowdedLines(crowded) + stopped
-      return text(`Wrote ${out}\n${Object.entries(facts).filter(([, value]) => value !== null).map(([key, value]) => `${key}: ${value}`).join(', ')}${note}`)
+      const note = toldLines(notes).map(line => `\n${line}`).join('') + crowdedLines(crowded) + stopped
+      return whole(text(`Wrote ${out}\n${Object.entries(facts).filter(([, value]) => value !== null).map(([key, value]) => `${key}: ${value}`).join(', ')}${note}`), { notes })
     } finally {
       for (const release of tokens) release()
       closeFile()

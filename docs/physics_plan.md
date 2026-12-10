@@ -265,7 +265,6 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | B4 | One medium for all the light on the sheet | A2 | `photons.ts`, `light_front.ts`, `sheet_marks.ts` |
 | B6 | Small disagreements | A1 | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | **`c_registry.md`** | | | |
-| C3 | A knob that does nothing says so | C1 | `agent_values.ts`, `film.ts`, `mcp/`, `simulation_specs.ts`, `knobs.md` |
 | C4 | One declaration for a setting | C1 | `particle_store.ts`, `scene.ts`, `field_step.ts` |
 | C6 | `docs/scene.md` names the check behind each law written twice | G8 | `docs/scene.md` |
 | **`d_one_world.md`** | | | |

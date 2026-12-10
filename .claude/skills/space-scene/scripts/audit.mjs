@@ -43,7 +43,7 @@ const source = file => JSON.stringify(path.join(root, 'src', file).replaceAll(pa
 const ENTRY = `
 export { SLIDERS, TOGGLES, COLORS, SHAPES, TEXTS, SETTING_KEYS, DEVICE_KEYS, ALL_SETTING_KEYS, parseSettings } from ${source('lib/agent_values.ts')}
 export { SIMULATION_SHAPE_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
-export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, readGate } from ${source('lib/simulation_specs.ts')}
+export { SETTING_UNITS, SETTINGS_CATEGORY_IDS, PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, readGate } from ${source('lib/simulation_specs.ts')}
 export { describeSettings, DESCRIBE_FIELDS } from ${source('lib/describe_settings.ts')}
 export { FLOW_KEYS } from ${source('lib/flows.ts')}
 export { TITLE_FONTS } from ${source('lib/title_sprite.ts')}
@@ -56,7 +56,7 @@ export { FRACTAL_TARGETS, FRACTAL_PALETTES } from ${source('lib/fractal_catalog.
 export { planReel, isReel, REEL_GUIDE, REEL_KEYS, CLIP_KEYS, CLIP_KINDS, TRANSITION_KEYS, REEL_TRANSITIONS, MAX_REEL_CLIPS } from ${source('lib/reel.ts')}
 export { useParticleStore } from ${source('store/particle_store.ts')}
 export { BUILT_IN_PRESETS, DEFAULT_PRESET, NATURE_PRESET, SCHWARZSCHILD_PRESET, KERR_PRESET } from ${source('store/preset_store.ts')}
-export { FLAT_ONLY_KEYS, SPACE_ONLY_KEYS } from ${source('lib/film.ts')}
+export { inertIn, needsOf } from ${source('lib/setting_gates.ts')}
 export { SIMULATION_SETTING_DESCRIPTIONS, SIMULATION_COLOR_DESCRIPTIONS, SIMULATION_SWITCH_DESCRIPTIONS } from ${source('lib/setting_descriptions.ts')}
 `
 
@@ -74,6 +74,9 @@ async function loadRegistries () {
     fs.rmSync(path.dirname(out), { recursive: true, force: true })
   }
 }
+
+// The sentences of a plan's notes, for a line of the audit
+const sentences = notes => notes.map(note => note.message).join('; ')
 
 const problems = []
 const problem = text => problems.push(text)
@@ -297,11 +300,16 @@ for (const [key, spec] of Object.entries(SLIDERS)) {
     }
   }
 }
-// What a film's plan tells of a knob set in the other mode (FLAT_ONLY_KEYS, SPACE_ONLY_KEYS in film.ts) the
-// spec says too, so the specs' mode can take the two lists' place
-for (const [keys, mode] of [[registries.FLAT_ONLY_KEYS, 'flat'], [registries.SPACE_ONLY_KEYS, '3d']]) {
-  for (const key of keys) {
-    if (SLIDERS[key]?.mode !== mode) problem(`"${key}" is one of film.ts's ${mode === 'flat' ? 'FLAT_ONLY_KEYS' : 'SPACE_ONLY_KEYS'} and its spec's mode is ${JSON.stringify(SLIDERS[key]?.mode)}, not '${mode}'`)
+// A colour, a shape, words and a switch name what they need to act as a slider does
+for (const [kind, gates] of [['colour', Object.entries(COLORS).map(([key, spec]) => [key, spec.gate])], ['shape', Object.entries(SHAPES).map(([key, spec]) => [key, spec.gate])],
+  ['text', Object.entries(TEXTS).map(([key, spec]) => [key, spec.gate])], ['switch', Object.entries(registries.PLAIN_SETTING_GATES)]]) {
+  for (const [key, gate] of gates) {
+    for (const entry of gate ?? []) {
+      for (const needed of readGate(entry)) {
+        if (!gateable.includes(needed.key)) problem(`${kind} "${key}": its gate names "${needed.key}", which is no slider, switch, shape or text`)
+        if (needed.key === key) problem(`${kind} "${key}": its gate names itself`)
+      }
+    }
   }
 }
 // The categories of the specs are the rail's, in its order
@@ -383,7 +391,7 @@ let widestCategory = { id: '', tokens: 0 }
 for (const key of ALL_SETTING_KEYS) {
   const value = key in defaults ? defaults[key] : state[key]
   const parsed = attempt(`set({ ${key} })`, () => parseSettings({ [key]: value }, ALL_SETTING_KEYS))
-  if (parsed && key in SLIDERS && key in parsed.clamped) {
+  if (parsed && key in SLIDERS && parsed.clamped.some(moved => moved.key === key)) {
     problem(`slider "${key}": its default ${value} is not a value the slider can show (${SLIDERS[key].min}..${SLIDERS[key].max}, step ${SLIDERS[key].step})`)
   }
 }
@@ -428,15 +436,15 @@ const settingTracks = {
   backgroundG: [[0, 0], [1, 255]],
   backgroundB: [[0, 0], [1, 255]]
 }
-// What is read only with 3D off is moved with 3D off
+// A setting moved alone, its gate left as Default has it, is told inert where that gate is shut (section 11
+// holds what inert says); any other note is a track the plan did not take
 for (const [key, keyframes] of Object.entries(settingTracks)) {
-  const settings = { cameraZoom: 2, ...(registries.FLAT_ONLY_KEYS.includes(key) ? { threeD: false } : {}) }
-  const plan = attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, settings, tracks: { [key]: keyframes } }))
+  const plan = attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, settings: { cameraZoom: 2 }, tracks: { [key]: keyframes } }))
   // What the title's words are drawn from is read where the words are set, and a track on it is told so
   const drawn = TITLE_DRAWN_KEYS.includes(key)
-  const notes = plan ? plan.notes.filter(note => !note.includes('the title\'s words are drawn when they are set')) : []
+  const notes = plan ? plan.notes.filter(note => note.code !== 'inert' && !note.message.includes('the title\'s words are drawn when they are set')) : []
   if (plan && drawn && notes.length === plan.notes.length) problem(`film.tracks.${key}: a track on what the title's words are drawn from is not told when it is read`)
-  if (notes.length > 0) problem(`film.tracks.${key}: ${notes.join('; ')}`)
+  if (notes.length > 0) problem(`film.tracks.${key}: ${sentences(notes)}`)
 }
 // A colour moves channel by channel and is written back as the text the store keeps
 const tinted = attempt('a colour setting along a track', () => planFilm({ duration: 2, tracks: Object.fromEntries(settingColorKeys.map(key => [key, [[0, '#000000'], [2, '#ff8000', 'linear']]])) }))
@@ -447,7 +455,7 @@ if (tinted) {
   }
 }
 // A shape switches at a key's second to the text written there
-const shaped = attempt('a shape setting along a track', () => planFilm({ duration: 2, tracks: Object.fromEntries(shapeKeys.map(key => [key, [[0, 'ТЫ'], [1, 'path:M0 0 L10 0 L5 9 Z', 'hold'], [1.5, '']]])) }))
+const shaped = attempt('a shape setting along a track', () => planFilm({ duration: 2, settings: { shape: 1, shapeMorph: 0.5 }, tracks: Object.fromEntries(shapeKeys.map(key => [key, [[0, 'ТЫ'], [1, 'path:M0 0 L10 0 L5 9 Z', 'hold'], [1.5, '']]])) }))
 if (shaped) {
   for (const [time, expected] of [[0.5, 'ТЫ'], [1.2, 'path:M0 0 L10 0 L5 9 Z'], [2, '']]) {
     registries.applyTracks(shaped, time)
@@ -455,7 +463,7 @@ if (shaped) {
       if (shaped.settings[key] !== expected) problem(`film.tracks.${key}: at ${time} s the setting is ${JSON.stringify(shaped.settings[key])}, not ${JSON.stringify(expected)}`)
     }
   }
-  if (shaped.notes.length > 0) problem(`film.tracks of the shapes: ${shaped.notes.join('; ')}`)
+  if (shaped.notes.length > 0) problem(`film.tracks of the shapes: ${sentences(shaped.notes)}`)
 }
 for (const key of settingColorKeys) {
   for (const value of ['red', '#12345', 0x1000000, null]) {
@@ -511,7 +519,7 @@ for (const gone of ['intro', 'cues', 'layers']) refused(`a film with "${gone}"`,
 const openingFile = path.join(root, 'films', 'opening', 'opening.json')
 const openingPlan = attempt('the page\'s opening (films/opening/opening.json)', () => planFilm(JSON.parse(fs.readFileSync(openingFile, 'utf8'))))
 if (openingPlan) {
-  if (openingPlan.notes.length > 0) problem(`the page's opening: ${openingPlan.notes.join('; ')}`)
+  if (openingPlan.notes.length > 0) problem(`the page's opening: ${sentences(openingPlan.notes)}`)
   if (openingPlan.shots.length === 0) problem('the page\'s opening has no shots: the end of its first is the second the scene is handed to the viewer')
   // The film ends on a scene that stands: every clock it ran has by then nothing left to show, so the cut
   // back to the page's own settings is not seen
@@ -527,7 +535,7 @@ if (openingPlan) {
 }
 for (const speed of [0, 0.1, 4, [[0, 1], [1, 0], [2, 4]]]) {
   const plan = attempt(`film.speed ${JSON.stringify(speed)}`, () => planFilm({ duration: 2, speed }))
-  if (plan && plan.notes.length > 0) problem(`film.speed ${JSON.stringify(speed)}: ${plan.notes.join('; ')}`)
+  if (plan && plan.notes.length > 0) problem(`film.speed ${JSON.stringify(speed)}: ${sentences(plan.notes)}`)
 }
 
 // 6. Presets, sizes and fonts all load
@@ -537,9 +545,9 @@ for (const size of Object.keys(FILM_SIZES)) attempt(`film.size "${size}"`, () =>
 // Every slider of a preset stands on its own grid, where set() would leave it
 for (const preset of BUILT_IN_PRESETS) {
   const parsed = attempt(`preset "${preset.name}"`, () => parseSettings(preset.settings, ALL_SETTING_KEYS))
-  for (const [key, value] of Object.entries(parsed?.clamped ?? {})) {
+  for (const { key, set } of parsed?.clamped ?? []) {
     const { min, max, step } = SLIDERS[key]
-    problem(`preset "${preset.name}": ${key} ${preset.settings[key]} is not one the slider can show (${min}..${max}, step ${step}); set() would make it ${value}`)
+    problem(`preset "${preset.name}": ${key} ${preset.settings[key]} is not one the slider can show (${min}..${max}, step ${step}); set() would make it ${set}`)
   }
 }
 // Nature is every spec's real value over the defaults: once it is applied, describe gives each slider whose
@@ -714,21 +722,21 @@ if (breathing) {
   if (!track || track.every !== 10 || Math.abs(at(2 + 10 + 4) - 1.8) > 1e-9 || Math.abs(at(2 + 10 + 10 * 50 + 4) - 1.8) > 1e-9 || Math.abs(at(599) - at(599 - 10 * 30)) > 1e-9) {
     problem('a breath from another value does not lead in for one round and then repeat its round from the first end')
   }
-  if (breathing.notes.length > 0) problem(`a breath: ${breathing.notes.join('; ')}`)
+  if (breathing.notes.length > 0) problem(`a breath: ${sentences(breathing.notes)}`)
   if (!breathing.timeline.some(line => line.includes('repeats every 10 s'))) problem('the timeline of a breath does not say how often it repeats')
 }
 lineOf('a script that moves a value after its breath', 'breathe({ particleSize: [1, 2] }, { in: 2, out: 2 })\nwait(5)\nto({ particleSize: 3 }, 1)', 3)
 refused('a repeating track whose round is longer than its keys', { duration: 30, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 8 } } })
 refused('a repeating track of no length', { duration: 30, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 0 } } })
 const leaping = attempt('a repeating track that leaps', () => planFilm({ duration: 30, fade: { keys: [[0, 0], [4, 0.5]], every: 4 } }))
-if (leaping && !leaping.notes.some(note => note.includes('leaps once a round'))) problem('a repeating track whose round ends on another value is not told it leaps')
+if (leaping && !leaping.notes.some(note => note.message.includes('leaps once a round'))) problem('a repeating track whose round ends on another value is not told it leaps')
 const startling = attempt('a calm film that startles', () => planFilm({
   duration: 60, calm: true,
   tracks: { blast: [[50, 0], [58, 8, 'linear']], bloom: [[30, 0.2], [35, 0.6, 'hold']], cameraZoom: [[30, 1], [32, 2, 'hold']] }
 }))
 if (startling) {
   for (const what of ['blast is above 0', 'bloom steps', 'cameraZoom jumps']) {
-    if (!startling.notes.some(note => note.startsWith('calm:') && note.includes(what))) problem(`a calm film is not told: ${what}`)
+    if (!startling.notes.some(note => note.message.startsWith('calm:') && note.message.includes(what))) problem(`a calm film is not told: ${what}`)
   }
 }
 const quiet = scriptPlan('a calm script', `
@@ -740,7 +748,7 @@ const quiet = scriptPlan('a calm script', `
   wait(140)
   to({ fade: 1 }, 8)
 `)
-if (quiet && quiet.notes.length > 0) problem(`a calm film that startles nothing is told: ${quiet.notes.join('; ')}`)
+if (quiet && quiet.notes.length > 0) problem(`a calm film that startles nothing is told: ${sentences(quiet.notes)}`)
 for (const key of CALM_LIGHT_KEYS) {
   if (!(key in SLIDERS)) problem(`CALM_LIGHT_KEYS names "${key}", which is no slider`)
 }
@@ -767,9 +775,9 @@ const marked = captionOf('a caption with every mark', {
   radius: 1.5,
   at: 'hole'
 })
-if (marked && marked.notes.length > 0) problem(`a caption with every mark: ${marked.notes.join('; ')}`)
+if (marked && marked.notes.length > 0) problem(`a caption with every mark: ${sentences(marked.notes)}`)
 const science = captionOf('a caption in the letters of science', { text: 'αβγδλμπστφψωΓΔΘΛΣΦΨΩ ∞≈≠≤≥±×÷·√∫∂∇∑∝→←↔⇒ ℏ ☉⊕☿♀♁♂♃♄♅♆ ★ °′″ Å Привет' })
-if (science && science.notes.length > 0) problem(`the letters of science are not all in the bundled faces: ${science.notes.join('; ')}`)
+if (science && science.notes.length > 0) problem(`the letters of science are not all in the bundled faces: ${sentences(science.notes)}`)
 const strange = captionOf('a caption in letters no face holds', { text: '事件' })
 if (strange && strange.notes.length === 0) problem('a caption in letters no bundled face holds is not told so')
 for (const text of ['r_{s', '#{nope:1}', '#{titleEntrance}', '#{cameraZoom:12}', 'a^{b_{c}}']) {
@@ -965,7 +973,7 @@ for (const kind of GRAPHIC_KINDS) {
   }
   const whole = attempt(`a ${kind} with every key it takes`, () => planFilm(shapeFilm({ kind, ...Object.fromEntries(keys.map(key => [key, SHAPE_VALUES[key]])), ...(kind === 'plot' ? { points: [[0, 0], [1, 1]] } : {}) })))
   if (whole && whole.graphics.length !== 1) problem(`a ${kind} with every key it takes plans ${whole.graphics.length} shapes`)
-  if (whole && whole.notes.length > 0) problem(`a ${kind} with every key it takes: ${whole.notes.join('; ')}`)
+  if (whole && whole.notes.length > 0) problem(`a ${kind} with every key it takes: ${sentences(whole.notes)}`)
   if (!FILM_GUIDE.includes(`${kind}:`)) problem(`the film guide does not tell the shape "${kind}"`)
   for (const key of keys) if (!FILM_GUIDE.includes(key)) problem(`the film guide does not tell the shape key "${key}"`)
 }
@@ -986,7 +994,7 @@ samePlan('a script that draws a shape', `
 `, { duration: 2, graphics: [{ kind: 'circle', center: { hole: [0, 0] }, radius: 'r', from: 0, to: 2, values: { r: [[0, 1], [2, 3, 'linear']] } }] })
 const told = (what, film, word) => {
   const plan = attempt(what, () => planFilm(film))
-  if (plan && !plan.notes.some(note => note.includes(word))) problem(`${what} is not told so`)
+  if (plan && !plan.notes.some(note => note.message.includes(word))) problem(`${what} is not told so`)
 }
 told('a shape riding with a second black hole the film does not have', { duration: 4, graphics: [{ kind: 'circle', center: { companion: [0, 0] }, radius: 1 }] }, 'second black hole')
 told('a plot whose points are all outside its ranges', shapeFilm({ kind: 'plot', box: [0.1, 0.1, 0.3, 0.3], x: [0, 1], y: [0, 1], points: [[5, 5], [6, 6]] }), 'plot')
@@ -998,7 +1006,7 @@ if (bare && bare.graphics.length !== 0) problem('a film that draws nothing has s
 // is told, and one that does both is not
 told('a film that pans the camera and never zooms in', { duration: 4, tracks: { cameraX: [[0, 0], [4, 3]] } }, 'zoomed in')
 const panned = attempt('a film that zooms in and pans', () => planFilm({ duration: 4, settings: { cameraZoom: 3, companionSize: 0.5 }, tracks: { cameraX: [[0, 0], [4, 3]], cameraY: [[0, 0], [4, -2]], cameraPair: [[0, -1], [4, 1]] } }))
-if (panned && panned.notes.length > 0) problem(`a film that zooms in and pans: ${panned.notes.join('; ')}`)
+if (panned && panned.notes.length > 0) problem(`a film that zooms in and pans: ${sentences(panned.notes)}`)
 for (const key of ['cameraX', 'cameraPair']) if (!FILM_GUIDE.includes(key)) problem(`the film guide has no recipe with "${key}"`)
 
 // 8e. A reel: every kind of clip plans in one, the guide tells every key, kind and transition, a reel of one
@@ -1149,9 +1157,10 @@ let filmsPlanned = 0
 }
 
 // 11. The guides say what the code does. A recipe a guide gives (the film guide's, the script guide's
-// example, a fenced film of the skill) plans without a note, so one that sets a knob its mode ignores, a
-// value off its slider or a setting its own track never shows fails here; the plan tells each of those; and
-// a name a description gives a setting by is a label the panel shows
+// example, a fenced film of the skill) plans with nothing inert and without a note, so one that sets a knob
+// whose gate or mode it leaves shut, a value off its slider or a setting its own track never shows fails
+// here; the plan tells each of those, and set() what is inert as the scene stands; and a name a description
+// gives a setting by is a label the panel shows
 let recipesPlanned = 0
 {
   const recipe = (what, text) => {
@@ -1159,7 +1168,9 @@ let recipesPlanned = 0
     if (!film) return
     recipesPlanned++
     const plan = attempt(what, () => Array.isArray(film.clips) ? planReel(film) : planFilm({ duration: 60, ...film }))
-    if (plan && plan.notes.length > 0) problem(`${what}: ${plan.notes.join('; ')}`)
+    for (const { key, because } of plan?.inert ?? []) problem(`${what}: ${key} is inert (${because})`)
+    const notes = plan?.notes.filter(note => note.code !== 'inert') ?? []
+    if (notes.length > 0) problem(`${what}: ${sentences(notes)}`)
   }
   // The film guide's recipes: a name at two spaces, a colon, then the film's keys, with what is said of
   // them in parentheses
@@ -1188,7 +1199,7 @@ let recipesPlanned = 0
   for (const { name, text } of guideRecipes) recipe(`the film guide's recipe "${name}"`, uncommented(text))
   if (SCRIPT_GUIDE.includes('\nExample\n')) {
     const example = attempt('the script guide\'s example', () => planFilm(writeFilm(guideExample).film))
-    if (example && example.notes.length > 0) problem(`the script guide's example: ${example.notes.join('; ')}`)
+    if (example && example.notes.length > 0) problem(`the script guide's example: ${sentences(example.notes)}`)
   }
   // The skill's own films: a fenced json block, whole or the keys of a film, and in SKILL.md a film's keys
   // given in a line of code
@@ -1201,22 +1212,28 @@ let recipesPlanned = 0
     if (file === 'SKILL.md' && films.length < 3) problem(`only ${films.length} films of the skill's SKILL.md were read; update this check`)
   }
 
-  // What the plan tells: a knob one mode alone reads, set or moved in a film that never enters that mode, and
-  // a setting whose own track holds another value from the first frame
-  const { FLAT_ONLY_KEYS, SPACE_ONLY_KEYS } = registries
-  for (const key of [...FLAT_ONLY_KEYS, ...SPACE_ONLY_KEYS]) {
-    if (!(key in SLIDERS)) problem(`FLAT_ONLY_KEYS or SPACE_ONLY_KEYS names "${key}", which is no slider`)
-  }
+  // What the plan tells: a knob whose gate or mode stays shut at every second of the film, set or moved, is
+  // inert, and one whose gate a track opens at some second is not; set() tells the same of the scene as it
+  // stands. And a setting whose own track holds another value from the first frame
   const untold = (what, film) => {
     const plan = attempt(what, () => planFilm(film))
-    if (plan && plan.notes.length > 0) problem(`${what} is told: ${plan.notes.join('; ')}`)
+    if (plan && plan.notes.length > 0) problem(`${what} is told: ${sentences(plan.notes)}`)
   }
-  told('a film in 3D that tips the sheet as 3D off sees it', { duration: 4, settings: { gridSheet: 0.6, gridTilt: 65 } }, 'read only with 3D off')
-  told('a film in 3D that moves the sheet as 3D off sees it', { duration: 4, tracks: { gridTilt: [[0, 30], [4, 70]] } }, 'read only with 3D off')
-  told('a flat film that turns the 3D camera', { duration: 4, settings: { threeD: false }, tracks: { cameraYaw: [[0, 0], [4, 90]] } }, 'to the 3D camera')
+  const inert = (what, film, key, because) => {
+    const plan = attempt(what, () => planFilm(film))
+    if (plan && !plan.inert.some(each => each.key === key && each.because === because)) problem(`${what} is not told ${key} is inert (${because}): ${JSON.stringify(plan.inert)}`)
+  }
+  inert('a film in 3D that tips the sheet as 3D off sees it', { duration: 4, settings: { gridSheet: 0.6, gridTilt: 65 } }, 'gridTilt', '3D off only')
+  inert('a film in 3D that moves the sheet as 3D off sees it', { duration: 4, tracks: { gridTilt: [[0, 30], [4, 70]] } }, 'gridTilt', '3D off only')
+  inert('a flat film that turns the 3D camera', { duration: 4, settings: { threeD: false }, tracks: { cameraYaw: [[0, 0], [4, 90]] } }, 'cameraYaw', '3D on only')
+  inert('a film that rings a quiet hole\'s horizon', { duration: 4, settings: { ringdownAmplitude: 0.05 } }, 'ringdownAmplitude', 'needs ringing')
+  inert('a film that colours a flow it never lights', { duration: 4, settings: { flowBColor: '#ff0000' } }, 'flowBColor', 'needs flowB')
   untold('a flat film that tips its sheet', { duration: 4, settings: { threeD: false, gridSheet: 0.6, gridTilt: 65 } })
   untold('a film that turns flat on a track and tips its sheet there', { duration: 4, tracks: { threeD: [[0, true], [2, false]], gridTilt: [[2, 30], [4, 70]] } })
   untold('a film that turns to 3D on a track and turns its camera there', { duration: 4, settings: { threeD: false }, tracks: { threeD: [[0, false], [2, true]], cameraYaw: [[2, 0], [4, 90]] } })
+  untold('a film that strikes the horizon on a track and sets how it rings', { duration: 4, settings: { ringdownAmplitude: 0.05 }, tracks: { ringing: [[0, 0], [1, 0, 'hold'], [4, 3, 'linear']] } })
+  const asked = attempt('set() in 3D of a knob 3D off reads', () => registries.inertIn(['gridTilt'], key => ({ ...defaults, threeD: true })[key]))
+  if (asked && !(asked.length === 1 && asked[0].because === '3D off only')) problem(`set({ gridTilt: 60 }) in 3D does not answer inert with because '3D off only': ${JSON.stringify(asked)}`)
   told('a film whose settings give words its track never shows', { duration: 4, settings: { titleText: 'ONE', title: 1 }, tracks: { titleText: [[1, 'TWO']] } }, 'is never shown')
   told('a film whose settings give a number its track never shows', { duration: 4, settings: { cameraZoom: 3 }, tracks: { cameraZoom: [[1, 2], [3, 4]] } }, 'is never shown')
   untold('a film that opens on its track\'s key at second 0', { duration: 4, settings: { titleText: 'ONE', title: 1 }, tracks: { titleText: [[0, 'ONE'], [1, 'TWO']] } })

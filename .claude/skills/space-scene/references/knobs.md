@@ -2,8 +2,11 @@
 
 A map of the laws. Each section is one law and is built the same way:
 
-- **Gate** first: the knobs without which the law's effect does not show. A tracer that shows nothing
-  means a shut gate; open it before tuning anything else.
+- **What it needs** first, where no setting can say it: something behind the hole to bend, matter that
+  reaches the horizon, seconds of warm-up. What a key needs of the other settings is its "gate" and "mode"
+  in describe, each held to the picture by scripts/gates.mjs; set() answers "inert" for a key whose gate
+  or mode is shut as the scene stands, and a film's plan for one shut at every second of the film. A
+  tracer that shows nothing means a shut gate; open it before tuning anything else.
 - A table of the law's keys.
 - What goes with what: how the keys act on each other and on other laws, and the traps, each told as
   cause -> what the frame shows.
@@ -43,8 +46,8 @@ the default); a default told with no key beside it fails, so write the key or le
 
 ## 1. The unit everything is measured in
 
-Gate: `blackHoleSize` above 0. At 0 there is no black hole: no shadow, lens, ring, capture or pull, and
-the lattice and the flows measure their cells and radii in `gridLatticeUnit` instead.
+At `blackHoleSize` 0 there is no black hole: no shadow, lens, ring, capture or pull, and the lattice and the
+flows measure their cells and radii in `gridLatticeUnit` instead.
 
 `blackHoleSize` is the radius of the shadow, as a percent of the frame's short side. Every other length
 around the hole is in **radii**, black hole radii: `gravityReach`, the Einstein ring (`einsteinRadius`),
@@ -102,7 +105,7 @@ speed and angular momentum as bodies do.
 
 ## 2. The flight: the particle field
 
-Gate: `fieldEnabled` on and `lightEnergy` above 0. A particle gives off its light whether it moves or not:
+A particle gives off its light whether it moves or not:
 one that stands still lays it on its disc. The field is a grown look: its trails show after about a second
 of warm-up, its falls, rings and long exposures after several (section 3 says which).
 
@@ -198,8 +201,8 @@ the trails that stay (`trailIntensity`), its brightness its light spread along t
   speed gravity gave and the particle kept, matter in orbit (section 3), a torn star (section 7), a field
   under `gravityInertia`, on what a spinning hole's turning space carries, and on the flight, which is a
   speed of each particle's own: straight ahead it comes in bluer and brighter, and past half light's speed
-  the sides go red and dark (`flightTintAhead`, a look of its own, tints a fast flight besides). Gate: a
-  hole and `gravityStrength` above 0. An orbit
+  the sides go red and dark (`flightTintAhead`, a look of its own, tints a fast flight besides). An orbit
+  needs a hole and `gravityStrength` above 0; one
   seen face on crosses the sight and is only dimmed; seen from its rim (3D, `cameraPitch` near ±80), the
   approaching side is blue-white and bright, the receding side red and dim, the asymmetry of M87*.
   Strokes stop at full, so beaming mostly darkens the receding side.
@@ -230,8 +233,8 @@ the trails that stay (`trailIntensity`), its brightness its light spread along t
 
 ### Flows: matter told where to go
 
-Gate: `flowA` above 0 with `flowACount` above 0 (and the same for B and C). A flow is a said look: whole in
-the first frame it is asked for, so a flow that comes in mid-film is its brightness on a track.
+A flow is a said look: whole in the first frame it is asked for, so a flow that comes in mid-film is its
+brightness on a track.
 
 The field is left to its laws and its look grows; a flow is told where to go: a band of particles round
 the hole that appear at one radius, leave at another and turn as they go. Three stand in a scene at once,
@@ -384,8 +387,7 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
 
 ### A shape: the field gathered into words, a path or a picture
 
-Gate: `shape` above 0 with `shapeShare` above 0, a shape written in `shapeA` (or in `shapeB` with
-`shapeMorph` toward 1), and the field on (`fieldEnabled`). Settled, a shape is lit by its particles' own
+Settled, a shape is lit by its particles' own
 circling, `shapeStir` times `shapeStirRate`: at either 0 it stands dark. Where it stands is said; its
 gathering takes `shapeGather` seconds.
 
@@ -464,7 +466,7 @@ ends short of the shape.
 
 ### Expansion: space that grows
 
-Gate: `expansion` away from 0. A said law, a grown look: the streaks show at once, the field's even fill
+A said law, a grown look: the streaks show at once, the field's even fill
 after a few seconds. The camera stands outside the middle the matter recedes from, so it sees the flow
 across the picture; an observer inside the expansion sees nothing cross the sky, only recede and redden.
 
@@ -483,8 +485,8 @@ across the picture; an observer inside the expansion sees nothing cross the sky,
 
 ## 3. Gravity on the particles
 
-Gate: `gravityStrength` away from 0 (the swirl too: Orbital Force is a share of the pull, so at 0 nothing
-swirls), and a particle within `gravityReach` radii of a hole. Speed that lasts (rings, slingshots,
+A particle feels the pull within `gravityReach` radii of a hole, and the swirl with it: Orbital Force is a
+share of the pull. Speed that lasts (rings, slingshots,
 bent paths) needs `gravityInertia` above 0 and is grown: give it 5 to 10 s of warm-up.
 
 What a particle does: in every frame it spends within reach it is pushed toward the hole by the pull and
@@ -586,7 +588,7 @@ slide carries across it, however fast; measure() gives the share of the field wh
 
 ### Matter in orbit: the field moved by gravity alone
 
-Gate: `fieldOrbit` above 0, `gravityStrength` above 0 and a black hole. A said look in where it is born,
+A said look in where it is born,
 a grown one in what gravity then makes of it: give it a few seconds.
 
 The field's flight and its Orbital Force are stand-ins: the flight is the camera's travel, and the swirl
@@ -632,7 +634,7 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
   drain within a shot takes 0.1 to 0.2, or a stronger `gravityStrength`.
 - `fieldCollisions` and `fieldPressure` make matter in orbit a gas. At 0, their defaults, it is a cloud of
   test particles, each feeling the holes and nothing of its neighbours: streams that cross pass through
-  each other, and a ring never spreads. Gate: matter in orbit round the main hole, enough of it to have
+  each other, and a ring never spreads. It needs matter in orbit round the main hole, enough of it to have
   neighbours (below).
 - `fieldCollisions`: a particle's speed in the equator goes toward the mean of the matter round it, at
   this many times the orbit's angular speed there (1: 63% of the way in the time the orbit turns a
@@ -688,8 +690,7 @@ it, with the pull of both holes, the turning space of a spinning one and `gravit
 
 ### Magnetic field: jets out of a disc's gas
 
-Gate: `magnet` SANE or MAD, 3D, `gravityStrength` above 0, `blackHoleSize` above 0, and matter in orbit
-where the simulation's flow carries it away: a thick disc (`fieldOrbit` with `fieldOrbitThick` about 1) or
+Its jets need matter in orbit where the simulation's flow carries it away, seen best in 3D: a thick disc (`fieldOrbit` with `fieldOrbitThick` about 1) or
 a torn star's gas. The page fetches the kind's tables (MAD's five, 19.4 MB; SANE's two, 7.3 MB) the first
 time `magnet` names it, and the field holds nothing till they come, a second or two on a fresh page; a
 film's render waits for them.
@@ -757,8 +758,8 @@ film's render waits for them.
 
 ## 4. Capture: the event horizon
 
-Gate: `horizonScale` above 0, and something reaching it: gravity pulling the field in, a flow whose
-`flowATo` lies inside, an orbiting star diving in.
+A horizon takes only what reaches it: gravity pulling the field in, a flow whose `flowATo` lies inside, an
+orbiting star diving in.
 
 What a particle does: crossing the horizon, it is taken, its light goes to the photon ring (section 6),
 and it is reborn at the far end of the field. The field is taken at the horizon's own sphere, by the true
@@ -780,7 +781,7 @@ orbiting stars, in black hole radii for a flow's end.
 
 ### Spin: a hole that turns (Kerr)
 
-Gate: `blackHoleSpin` above 0. The shadow's flattened side needs `spinTilt` well away from 0° and 180°
+The shadow's flattened side needs `spinTilt` well away from 0° and 180°
 (down the axis the shadow stays round and only the sky winds); the particles' drag needs `gravityStrength`
 and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean needs the lens on.
 
@@ -959,8 +960,8 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 
 ### A white hole: the shadow lit as its surface
 
-Gate: `whiteHole` above 0 and a shadow (`blackHoleSize` above 0; a hole still forming, `blackHoleFormed` near 0, has
-none yet). `horizonScale` does not matter: the surface is the shadow itself.
+A hole still forming, `blackHoleFormed` near 0, has no shadow yet to light. `horizonScale` does not matter: the
+surface is the shadow itself.
 
 | What you want | Keys |
 |---|---|
@@ -984,8 +985,7 @@ none yet). `horizonScale` does not matter: the surface is the shadow itself.
 
 ### A planet in the hole's stead
 
-Gate: `planet` above 0 and a hole under it (`blackHoleSize` above 0; a hole still forming, `blackHoleFormed` below 1,
-grows the planet with it). A said look: no warm-up.
+A hole still forming, `blackHoleFormed` below 1, grows the planet with it. A said look: no warm-up.
 
 | What you want | Keys |
 |---|---|
@@ -1045,8 +1045,7 @@ grows the planet with it). A said look: no warm-up.
 
 ## 5. The lens: how light bends
 
-Gate: `lensingEnabled` on and `blackHoleSize` above 0, with something behind the hole to bend: `gridSky`,
-the stars, the nebula, the field.
+It bends only what lies behind the hole: `gridSky`, the stars, the nebula, the field.
 
 The lens bends the finished picture (particles, stars, grids), not the particles' paths.
 
@@ -1095,7 +1094,7 @@ should reach the shadow's edge is drawn with `lensingEnabled` false (or under th
 
 ## 6. The photon ring
 
-Gate: `ringEnabled` on and `ringBrightness` above 0. Its light is `ringBase` plus what falls in, and the
+Its light is `ringBase` plus what falls in, and the
 second needs `ringFeedEnabled` and matter captured or skimming past (gravity, a falling flow, a star).
 
 | What | Keys |
@@ -1133,7 +1132,7 @@ second needs `ringFeedEnabled` and matter captured or skimming past (gravity, a 
 
 ## 7. Orbiting stars
 
-Gate: `orbitCount` above 0. A trace needs `orbitTrail` above 0 (at 0 only the stars show); the spin's
+A trace needs `orbitTrail` above 0 (at 0 only the stars show); the spin's
 swing needs `blackHoleSpin` and `orbitDrag` above 0.
 
 Up to 128 stars with real velocity in space, each on a plane of its own near the hole's equator: ellipses
@@ -1200,9 +1199,9 @@ and feel a second one's mass (section 8).
 
 ### Tidal disruption: a star torn into the field
 
-Gate: `orbitTidal` above 0 and a star whose pericentre lies inside it (`orbitClosest` below it, with
-`orbitEccentricity` high enough), `orbitTidalShare` above 0, and the field on with `gravityStrength`
-above 0, since the debris is particles of the field.
+A star is torn only where its pericentre lies inside `orbitTidal` (`orbitClosest` below it, with
+`orbitEccentricity` high enough), and the debris is particles of the field, so it needs the field on and
+`gravityStrength` above 0.
 
 | What | Keys |
 |---|---|
@@ -1233,7 +1232,7 @@ above 0, since the debris is particles of the field.
 
 ## 8. A second black hole and its waves
 
-Gate: `companionSize` above 0, with a main hole. Its waves need `companionWaves` above 0 and the sheet to
+Its waves need `companionWaves` above 0 and the sheet to
 draw them (`gridSheet`, with `gridWaveLift` above 0): a wave moves no picture across its way, so the sky,
 the stars, the nebula, `gridSky` and the particles do not show it. The plane's precession needs a spin on either hole and
 `companionPrecession` above 0.
@@ -1363,8 +1362,7 @@ the stars, the nebula, `gridSky` and the particles do not show it. The plane's p
 
 ## 9. Curved space made visible: the grids and the lattice
 
-Gate: each grid's brightness above 0 (`gridSheet`, `gridSky`, `gridLattice`, `gridHorizon`); each
-subsection below gives what else its picture needs. All four share `gridColor`, and the sheet and the
+Each subsection below gives what its picture needs beyond its brightness. All four share `gridColor`, and the sheet and the
 lensed grid share `gridCell`.
 
 | What | Keys |
@@ -1377,7 +1375,7 @@ lensed grid share `gridCell`.
 
 ### The sheet
 
-Gate: `gridSheet` above 0. Its well shows with `gridDepth` above 0 and, with 3D off, `gridTilt` 60 or
+Its well shows with `gridDepth` above 0 and, with 3D off, `gridTilt` 60 or
 more, or `gridRings` above 0, which read the depth from straight above too; in 3D, from a camera off
 straight-on (section 11).
 
@@ -1578,9 +1576,7 @@ straight-on (section 11).
 
 ### Sheet Marks: the path of light, the spin's axis, the drag's rings, the field's lines
 
-Gate: `blackHoleSize` above 0 (there is no sheet to lay them on without a hole), and the mark's own
-brightness: `lightPath` or `lightPathStraight`, `spinAxisLine`, `dragRings`, `fieldLines`. The sheet's lines
-need not show (`gridSheet` 0 keeps its surface and pose); the turn arrow and the rings need `blackHoleSpin`
+With no hole there is no sheet to lay them on. The sheet's lines need not show (`gridSheet` 0 keeps its surface and pose); the turn arrow and the rings need `blackHoleSpin`
 above 0, the field's lines the field `fieldKind` picks: a star (`neutronStar`) for its dipole, `magnet`
 above 0 for the jets'.
 
@@ -1662,9 +1658,8 @@ shadow, or `neutronSurface` for a star), one nearer the camera in 3D passes in f
 
 ### Particles on the sheet: matter that lives in the equator
 
-Gate: `gridRide` above 0 (the share of the field that lives on the sheet) with a hole and `gravityStrength`
-above 0, `lensingEnabled` false (the lens bends the sky round the hole, not the sheet), and the sheet's
-setup of films.md, "On the sheet".
+Set `lensingEnabled` false (the lens bends the sky round the hole, not the sheet) and the sheet's setup of
+films.md, "On the sheet".
 
 | What | Keys |
 |---|---|
@@ -1725,7 +1720,7 @@ setup of films.md, "On the sheet".
 
 ### The lensed grid
 
-Gate: `gridSky` above 0, with the lens on to see it bent; `gridSkyPull` above 0 for the pull drawn in.
+The lens on to see it bent; `gridSkyPull` above 0 for the pull drawn in.
 
 | What | Keys |
 |---|---|
@@ -1785,7 +1780,7 @@ Gate: `gridSky` above 0, with the lens on to see it bent; `gridSkyPull` above 0 
 
 ### The lattice
 
-Gate: `gridLattice` above 0; `threeD` to see it from any side (3D off sees it straight on, down the line of
+`threeD` to see it from any side (3D off sees it straight on, down the line of
 flight).
 
 | What | Keys |
@@ -1821,7 +1816,7 @@ flight).
 
 ### The horizon grid
 
-Gate: `gridHorizon` above 0 and a hole. Its twist, turn and shift need `blackHoleSpin` above 0; the turn
+Its twist, turn and shift need `blackHoleSpin` above 0; the turn
 needs `gridHorizonPace` above 0 and the shift `gridHorizonShift` above 0.
 
 | What | Keys |
@@ -1863,8 +1858,6 @@ needs `gridHorizonPace` above 0 and the shift `gridHorizonShift` above 0.
 
 ## 10. Background stars and the sky
 
-Gate: `starsBrightness`, `starDensity` and `skyLight` above 0.
-
 | What | Keys |
 |---|---|
 | How bright, how many, how far apart | `starsBrightness`, `starDensity`, `starCell` |
@@ -1894,8 +1887,6 @@ Gate: `starsBrightness`, `starDensity` and `skyLight` above 0.
 
 ### The nebula
 
-Gate: `nebula` and `skyLight` above 0.
-
 | What | Keys |
 |---|---|
 | How bright (0 is off) | `nebula` |
@@ -1923,8 +1914,8 @@ Gate: `nebula` and `skyLight` above 0.
 
 ### The cosmic web
 
-Gate: `cosmicWeb` and `skyLight` above 0. It is drawn flat round the sky's centre, under the
-grid, in 2D only.
+It is drawn flat round the sky's centre, under the grid, in 3D as with 3D off: nothing at these scales
+bends it.
 
 | What it changes | Keys |
 |---|---|
@@ -1950,8 +1941,7 @@ grid, in 2D only.
 
 ### The primordial plasma
 
-Gate: `plasma` and `skyLight` above 0. Drawn flat round the sky's centre, as the cosmic web is,
-in 2D only.
+Drawn flat round the sky's centre, as the cosmic web is.
 
 | What it changes | Keys |
 |---|---|
@@ -1973,9 +1963,8 @@ in 2D only.
 
 ## 11. Where the black hole is, and the camera
 
-Gate: `threeD` on for every 3D key (the circle, the head, the moves, the roll, the column's ends, the front
-layers); `cameraZoom` above 1 for a pan (`cameraX`, `cameraY`, `cameraPair`), and a second hole for
-`cameraPair`.
+`cameraZoom` above 1 for a pan (`cameraX`, `cameraY`, `cameraPair`): a film that pans and never zooms in
+is told so.
 
 | What | Keys |
 |---|---|
@@ -2097,8 +2086,8 @@ each place of the camera shows:
 
 ### What stands in front of the holes, and matter where the rays show it
 
-Gate: something nearer the camera than a hole, with 3D on or off; for the image, `lensingEnabled` on and
-matter within `threeDImageReach` of a hole.
+It needs something nearer the camera than a hole, with 3D on or off; the image, matter within
+`threeDImageReach` of a hole.
 
 - Whatever lies between the camera and a hole (a particle, a star's trace, a flow, a line of the
   lattice or the sheet) is drawn over the shadow, the lens and the ring; what lies far beyond is seen
@@ -2135,7 +2124,7 @@ matter within `threeDImageReach` of a hole.
 
 ### Bloom: the camera's halo
 
-Gate: `bloom` above 0 and something in the frame brighter than `bloomThreshold`.
+It needs something in the frame brighter than `bloomThreshold`.
 
 | What it sets | Keys |
 |---|---|
@@ -2158,9 +2147,9 @@ Gate: `bloom` above 0 and something in the frame brighter than `bloomThreshold`.
 
 ### The grade: the light and colour of the whole frame
 
-Gate: any of its settings off its neutral value (`gradeExposure` 0, `gradeContrast` 1, `gradeSaturation` 1,
-`gradeTemperature` 6500, `gradeTint` white, `gradeShadows` black). With all of them neutral the frame is
-left as it is and takes no pass.
+It acts while any of its settings is off its neutral value (`gradeExposure` 0, `gradeContrast` 1,
+`gradeSaturation` 1, `gradeTemperature` 6500, `gradeTint` white, `gradeShadows` black). With all of them
+neutral the frame is left as it is and takes no pass.
 
 | What it sets | Keys |
 |---|---|
@@ -2203,8 +2192,8 @@ on the live page alone, and the first two are in no preset.
 
 ## 13. A supernova at the hole: the blast on its clock
 
-Gate: `blast` above 0, the Blast Clock: seconds since a star exploded where the black hole stands (0 is no
-explosion), or `star` above 0 for the star before it. Nothing here plays by itself: the frame is read off
+`blast` is the Blast Clock: seconds since a star exploded where the black hole stands (0 is no explosion);
+`star` is the star before it. Nothing here plays by itself: the frame is read off
 the clock, so a film moves it along a track and the Settings panel scrubs it. Each part has a strength of
 its own and is not drawn at 0. With `blastBirth` 1 the field is born behind the matter front: at `blast` 0
 there is then no field at all.
@@ -2268,10 +2257,8 @@ every part a track, and a tested start for any of them.
 
 ## 14. The ringdown: a struck horizon on its clock
 
-Gate: `ringing` above 0, the Ringdown Clock: seconds since the horizon was struck (0 is a quiet hole), and
-a shadow to wobble (`blackHoleSize` and `blackHoleFormed` above 0). `ringdownAmplitude` above 0 for the
-wobble and the wave it carries, which the sheet draws (`gridSheet`, `gridWaveLift`), a lit ring for
-`ringFlicker`. A said look: one still with `ringing` set.
+`ringing` is the Ringdown Clock: seconds since the horizon was struck (0 is a quiet hole). The wave
+it carries is drawn by the sheet (`gridSheet`, `gridWaveLift`). A said look: one still with `ringing` set.
 
 | What it changes | Keys |
 |---|---|
@@ -2298,7 +2285,7 @@ wobble and the wave it carries, which the sheet draws (`gridSheet`, `gridWaveLif
 
 ## 15. The title
 
-Gate: `title` above 0 with `titleLeave` below 1, and words in `titleText`. Lit by the light front (the
+It shows while `titleLeave` is below 1. Lit by the light front (the
 default of `titleEntrance`) the words stand as dark dust and show only where a blast's light front has
 passed, so `blast` runs with it; the other three ways need no blast.
 
@@ -2335,8 +2322,6 @@ passed, so `blast` runs with it; the other three ways need no blast.
 - The title is light behind the lens: the hole bends it like the sky.
 
 ## 16. The film look
-
-Gate: each above 0: `letterbox`, `vignette`, `filmGrain`, `lensFringe`.
 
 | What it changes | Keys |
 |---|---|

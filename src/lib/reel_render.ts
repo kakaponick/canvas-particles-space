@@ -10,6 +10,7 @@ import {
 import type { FilmCopy } from './film_render'
 import { createFractalPlayer, loadFonts } from './fractal_render'
 import { planReel, type ReelClip, type ReelPlan } from './reel'
+import { note, type PlanNote } from './plan_notes'
 
 // Hidden frames a clip is stepped through between two breaths of the page, on its way to the first one shown
 const STEPS_PER_BREATH = 120
@@ -89,7 +90,7 @@ const makePlayer = (clip: ReelClip, pixel: number, images?: Record<string, strin
 // be asked for: its clip's player is made now, and its canvas gives the reel's canvas its size
 export async function createReelPlayer (plan: ReelPlan, pixel: number, options: ReelOptions & { images?: Record<string, string> }, first: number) {
   const { clips } = plan
-  const notes: string[] = []
+  const notes: PlanNote[] = []
   const players: (ClipPlayer | null)[] = clips.map(() => null)
   // The next frame of its own film each clip's player draws
   const next = clips.map(() => 0)
@@ -213,7 +214,7 @@ export async function createReelPlayer (plan: ReelPlan, pixel: number, options: 
         } catch (error) {
           // No room for a second scene beside the first: this dissolve goes through black instead
           through[index] = true
-          notes.push(`clips[${index}]: the second scene of its dissolve could not be made (${error instanceof Error ? error.message : String(error)}), so it is played through black`)
+          notes.push(note('reel', `clips[${index}]`, `clips[${index}]: the second scene of its dissolve could not be made (${error instanceof Error ? error.message : String(error)}), so it is played through black`))
         }
         if (!through[index]) {
           copy(old)

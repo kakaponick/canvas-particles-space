@@ -10,6 +10,7 @@ import { useParticleStore, type ParticleColor, type ParticleState } from '../sto
 import { BUILT_IN_PRESETS, DEFAULT_PRESET, usePresetStore } from '../store/preset_store'
 import { ALL_SETTING_KEYS, SETTING_KEYS, fail, findPreset, parseSettings, pickKeys, type Patch } from './agent_values'
 import { describeSettings, type DescribeQuery } from './describe_settings'
+import { inertIn } from './setting_gates'
 import { openingControl } from './opening'
 import { FILM_GUIDE, filmPictures, planFilm } from './film'
 import { FRACTAL_SCRIPT_GUIDE, SCRIPT_GUIDE, writeFilm, writeFractal } from './film_script'
@@ -21,6 +22,7 @@ import { FRACTAL_GUIDE } from './fractal'
 import { checkFractal, previewFractal, renderFractal } from './fractal_render'
 import { REEL_GUIDE, isReel } from './reel'
 import { checkReel, previewReel, renderReel, type ReelOptions } from './reel_render'
+import type { PlanNote } from './plan_notes'
 
 const HELP = `window.space: the scene for agents. Every call returns plain JSON-safe data; errors are thrown with a reason.
   describe(query?)         simulation settings: sliders (a choice lists its options), switches, colours, shapes,
@@ -31,7 +33,10 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            "flat", the one mode it acts in). With no query it is every setting, over 100 000 tokens:
                            ask for a part with { category: 'black-hole', keys: ['frameDrag'], text: 'ring',
                            fields: ['key', 'unit', 'real', 'default'] }, any of them; a word alone is { text }
-  get(keys?) / set(patch) / reset(keys?)    read, change (one batch, values clamped to range), back to defaults
+  get(keys?) / set(patch) / reset(keys?)    read, change in one batch, back to defaults. set answers { applied,
+                           clamped: [{ key, asked, set, why }] for a value moved onto its slider (why 'range' or
+                           'step'), inert: [{ key, because }] for a setting that changes nothing as the scene
+                           stands, its gate or its mode shut ('needs ringing', '3D off only') }
   pause() / play()         freeze or run the whole scene
   preset.list() / preset.apply(name)        simulation presets, each with the settings it sets apart from Default
   opening.replay() / opening.skip() / opening.time()
@@ -65,7 +70,9 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            setting, a supernova, a ringdown and a title on clocks a track moves, slow motion,
                            captions; as one JSON object, or as a script that plays the film forward
   film.check(film) / film.preview(film, { at?, frames? }) / film.render(film, { quality?, audio?, download? })
-                           what the film will be with its timeline line by line, a contact sheet of its frames
+                           what the film will be with its timeline line by line (check: its notes, each { code,
+                           key, message }, clamped and inert as set() gives them, read over the whole film),
+                           a contact sheet of its frames
                            (base64 JPEG), the mp4 itself. A film is the JSON object or a script as a string;
                            what a script reads as input goes beside the other options, or second into check.
                            An object with "clips" is a reel: several films and fractal films, each a clip, cut,
@@ -87,7 +94,7 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
 Colours take '#rrggbb'; choices take an option index or its name.`
 
 // A film as it was given: the object itself, or what a script writes, with what the script had to adjust
-function readFilm (source: unknown, input?: unknown): { film: unknown, notes: string[] } {
+function readFilm (source: unknown, input?: unknown): { film: unknown, notes: PlanNote[] } {
   if (typeof source !== 'string') return { film: source, notes: [] }
   const written = writeFilm(source, input)
   return { film: written.film, notes: written.notes }
@@ -115,11 +122,15 @@ function getSettings (keys?: string | string[]) {
   return Object.fromEntries(pickKeys(keys, ALL_SETTING_KEYS).map(key => [key, state[key]]))
 }
 
-// Checks every value first and applies them all in one store update, so the scene and the panel see one change
+// Checks every value first and applies them all in one store update, so the scene and the panel see one change.
+// What it answers: the keys applied, the sliders' values it moved onto their sliders, and the settings of the
+// patch that change nothing in the scene as it now stands, each with what it waits for (setting_gates.ts)
 function setSettings (patch: Patch) {
   const { next, clamped } = parseSettings(patch, ALL_SETTING_KEYS)
   useParticleStore.setState(next)
-  return { applied: Object.keys(next), clamped }
+  const state = useParticleStore.getState() as unknown as Record<string, unknown>
+  const applied = Object.keys(next)
+  return { applied, clamped, inert: inertIn(applied, key => state[key]) }
 }
 
 function resetSettings (keys?: string | string[]) {
@@ -256,7 +267,11 @@ export const sceneApi = {
         // The pictures it draws, its "powers" ones and its shapes' included, which a film server hands the page
         // by their paths
         pictures: filmPictures(plan),
-        notes: [...read.notes, ...plan.notes]
+        notes: [...read.notes, ...plan.notes],
+        // The sliders its settings gave that were moved onto their sliders, and the settings it sets or moves that
+        // change nothing in it (its gate or mode shut throughout), each told among the notes too
+        clamped: plan.clamped,
+        inert: plan.inert
       }
     },
     preview: async (film: unknown, options?: PreviewOptions & ReelOptions & { input?: unknown }) => {

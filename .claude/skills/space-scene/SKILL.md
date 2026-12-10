@@ -17,9 +17,10 @@ These words carry the rest of this skill, of `references/` and of the guides.
 
 - **tracer**: the cheap test of a prediction: one still of a 720p film with the effect alone switched on,
   or a sweep of one knob. Its recipe is below.
-- **gate**: the knob or knobs without which a law's effect does not show (a lens needs something behind it,
-  a ring needs matter falling in, a particle that does not move draws no stroke). Each law's section of
-  knobs.md opens with its `Gate:` line.
+- **gate**: the settings a knob needs to act, the "gate" field of its spec (and "mode", the one mode it
+  acts in), which describe gives beside the key; set() and a film's check answer "inert" for a knob whose
+  gate or mode is shut, with what it waits for. What no setting can say (a lens needs something behind it, a
+  ring needs matter falling in) opens the law's section of knobs.md.
 - **said / grown**: a said look is drawn from the knobs at once: the lens, the shadow, the photon ring's own
   glow, the grids, the flows, the horizon grid, the camera; it takes `"warmup": 0`. A grown look needs the
   field to fill: trails, capture, rings that inertia closes, a ring fed by infall, a long exposure; it takes

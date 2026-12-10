@@ -181,7 +181,7 @@ function NowLoaded () {
               <p className="pt-1 text-[11px] uppercase tracking-[0.5px] text-text-light/70">Planner notes · {notes.length}</p>
               {/* A long list scrolls in its own box, so the actions under the card stay in reach */}
               <ul aria-label="Planner notes" tabIndex={0} className="-mr-2 flex max-h-40 list-disc flex-col gap-1 overflow-y-auto pl-4 pr-2 focus-visible:outline focus-visible:outline-1 focus-visible:outline-neon-cyan">
-                {notes.map((note, index) => <li key={index}>{note}</li>)}
+                {notes.map((told, index) => <li key={index}>{told.message}</li>)}
               </ul>
             </>
           )}

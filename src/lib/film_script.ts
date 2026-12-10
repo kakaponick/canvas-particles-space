@@ -7,6 +7,7 @@ import { COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, asChoice, asShape, asText
 import { EASES, MAX_DURATION, MAX_SPEED, MIN_DURATION, TRACK_SWITCHES, frameTrack, planFilm, startingSetting, trackValue } from './film'
 import { FRACTAL_HEAD_KEYS, FRACTAL_TRACKS, FRACTAL_TRACK_KEYS, fractalStart, type FractalTrackKey } from './fractal'
 import { createRandom, nextRandom } from './random'
+import { note, type PlanNote } from './plan_notes'
 
 export const SCRIPT_WORDS = [
   'film', 'shot', 'wait', 'now', 'mark', 'at', 'meanwhile', 'together', 'set', 'to', 'drive', 'slow',
@@ -169,7 +170,7 @@ function findFirstLine () {
 
 // The keys a value's operations come to, in the order of the film. `start` is the value before the first;
 // `first` comes back as the value at second 0, which the script may have set
-function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes: string[]) {
+function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes: PlanNote[]) {
   const keys: unknown[][] = []
   let value = start
   let first = start
@@ -194,7 +195,7 @@ function writeKeys (key: string, kind: KeyKind, ops: Op[], start: unknown, notes
     const kept = clamp(next, kind.min, kind.max)
     if (kept !== next && !state.told) {
       state.told = true
-      notes.push(`line ${op.line}: ${key} runs outside ${kind.min}..${kind.max} on its way and is held at the edge`)
+      notes.push(note('script', key, `line ${op.line}: ${key} runs outside ${kind.min}..${kind.max} on its way and is held at the edge`))
     }
     return fine(kept)
   }
@@ -297,7 +298,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
   const shots: Patch[] = []
   const speech: Patch[] = []
   const marks: Record<string, number> = {}
-  const notes: string[] = []
+  const notes: PlanNote[] = []
   // Captions waiting for the shot they are in to end; the first list waits for the film's end
   const open: Patch[][] = [[]]
   let random: ReturnType<typeof createRandom> | null = null
@@ -753,7 +754,7 @@ function playScript (source: unknown, input: unknown, script: ScriptKind) {
 // "powers" or its track of frameMetres, else the size its settings start at
 function scaleOf (film: Patch) {
   const { min, max } = SLIDERS.frameMetres
-  const notes: string[] = []
+  const notes: PlanNote[] = []
   const keys = isObject(film.powers) ? film.powers.keys : undefined
   const tracked = isObject(film.tracks) ? film.tracks.frameMetres : undefined
   const track = keys !== undefined
@@ -792,7 +793,7 @@ function scaleOf (film: Patch) {
  * Runs a film script and returns the film it wrote, the seconds it marked and what it had to adjust.
  * `input` is what the script reads as `input`: one script, several films.
  */
-export function writeFilm (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: string[] } {
+export function writeFilm (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: PlanNote[] } {
   const { head, duration, ops, captions, graphics, shots, speech, marks, notes } = playScript(source, input, FILM_KIND)
   // What every value is before the script touches it: the film's head, as the plan reads it
   const start = planFilm({ ...head, duration })
@@ -828,7 +829,7 @@ export function writeFilm (source: unknown, input: unknown = {}): { film: Patch,
  * had to adjust. The same language: its words but those of the particle scene, and the values it moves are
  * the fractal film's tracks and its fade.
  */
-export function writeFractal (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: string[] } {
+export function writeFractal (source: unknown, input: unknown = {}): { film: Patch, marks: Record<string, number>, notes: PlanNote[] } {
   const { head, duration, ops, captions, shots, marks, notes } = playScript(source, input, FRACTAL_KIND)
   const start = fractalStart(head)
   const film: Patch = { ...head, duration }

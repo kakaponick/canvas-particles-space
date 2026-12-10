@@ -553,6 +553,22 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
 
 ## The tools and the machine
 
+### A gate's open side that no scene of the gate check shows (2026-12-10)
+- Wanted / got: every gate of the specs held by `scripts/gates.mjs` both ways (C3). The shut side, the one
+  `inert` is told from, holds for all of them after 22 gates the picture refuted were corrected (Gravity
+  Reach, Inertia, Far Clock, Relativity, Orbital Force and Spin Tilt act with Gravity 0 or no spin, the
+  ring's side colours tint the field, Field at Hole and Sky Centre move the sky, Star Density stops no
+  star, Blast Birth acts at Blast 0). The open side showed nothing for over a hundred keys, nearly all gated
+  before C3: the title's (its light front and exit need the Blast Clock and the Leave clock), the shape's
+  (fixed: it needed words in Shape A), the jets' and the field lines' (the jets' tables), matter on the
+  sheet, the companion's slow knobs, a blast's remnant.
+- Cause: a 3 s still at 640x360 of one scene per gate shows only what that scene lights by its second
+  second; what needs a clock, a table or minutes does not draw there.
+- Now: read `--json`'s open verdicts as "not shown", not "inert"; the shut side is what an agent is told.
+  Still missing: entries in `SCENES` of `scripts/gates.mjs` for those keys (a clock set, the camera turned,
+  the jets' tables waited for), so the open side holds them too.
+- Where: `scripts/gates.mjs` (`OPEN`, `OPEN_WITH`, `SCENES`).
+
 ### A package's number taken by another agent the same hour (2026-12-10)
 - Wanted / got: F6 entered the package that replaces its stand-in as F13 of `docs/physics_plan.md`, the next
   free number in its worktree; master had given F13 to the dust of a blast between two holes an hour
@@ -1215,25 +1231,6 @@ Once the missing piece exists (a knob, a fix in code, a sentence in `knobs.md`, 
   word. Still missing: `bench.mjs` and the film server opening their browsers through it; `bench.mjs`
   removes the profile in a `finally` that can throw the same way after its VERDICT.
 - Where: `scripts/chrome.mjs` (`openBrowser`), `openBrowser` in `scripts/bench.mjs`.
-
-### What a spec says a knob needs was read off its description (2026-12-08)
-- Wanted / got: for each of 676 sliders, the settings and the mode it needs to act and nature's value, as
-  fields of its spec; the only source was prose, 366 000 characters of descriptions that `describe` gave
-  whole or by a substring, so the reading took a script of its own, which printed each key's first
-  sentence and those that say "does nothing", "In 3D", "needs" or "real", a category at a time.
-- Cause: `describe` had no way to give one pane or one field, and nothing in the code names what gates a
-  knob: a gate is an `if` somewhere in `advance`, the step or a shader.
-- Now: `describe({ category, fields: ['key', 'hint', 'description'] })` gives one pane's prose, and a
-  spec's `gate`, `mode` and `real` hold what was read. They are as true as the sentences they came from:
-  ten gates the words gave were wrong in the code, found by listing every gated key the scene reads as
-  `state.<key>` in two places (Swirl Follows Spin also turns the magnetic field's axis, the orbit band sets
-  the field's escape radius with no matter in orbit, a hole with no spin turns once a pair has merged, Front
-  Reach times the ringdown's wave). The audit checks that a gate names settings and that a real value is on
-  its slider's grid, not that the knob is inert while its gate is off. Still missing: that check (the knob
-  at both its ends with its gate off, two stills compared), before `set()` tells an agent a knob does
-  nothing (C3 of the physics plan).
-- Where: `src/lib/simulation_specs.ts` (`gate`, `mode`, `real`), `src/lib/describe_settings.ts`, section
-  1b of `.claude/skills/space-scene/scripts/audit.mjs`.
 
 ### A number `advance` hands over, waited for in Chrome's queue (2026-12-08)
 - Wanted / got: the second hole's Einstein ring against the first, off a tracer still, with twelve agents

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { PlanNote } from '../lib/plan_notes'
 
 // The page's film mode: whether it is open, the film in it and how it plays, a video being saved, and the
 // films opened before. The quality, the sound's mute and loudness, the loop, the films opened before and
@@ -35,7 +36,7 @@ export interface FilmFacts {
   fps: number
   width: number
   height: number
-  notes: string[]
+  notes: PlanNote[]
   // It plays a sound under it
   audio: boolean
   // A reel's clips: each one's name and the second it starts at

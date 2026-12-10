@@ -145,20 +145,29 @@ export function pickKeys (keys: string | string[] | undefined, known: readonly s
   return list
 }
 
+// A slider's value moved onto the slider: past an end ('range'), or between two steps ('step')
+export interface Clamped {
+  key: string
+  asked: number
+  set: number
+  why: 'range' | 'step'
+}
+
 // Checks a patch of simulation settings: sliders land on their step within range, switches become
 // booleans, an unknown key fails. `known` is what the caller accepts besides the sliders
 export function parseSettings (patch: unknown, known: readonly string[]) {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) fail('settings take an object, e.g. { blackHoleSize: 12 }')
   const next: Partial<ParticleState> & Patch = {}
-  const clamped: Patch = {}
+  const clamped: Clamped[] = []
   for (const [key, value] of Object.entries(patch)) {
     const slider = SLIDERS[key]
     if (!known.includes(key)) {
       unknownKey(key, known)
     } else if (slider) {
       const number = slider.options ? asChoice(key, value, slider.options) : asNumber(key, value)
-      next[key] = onSliderGrid(number, slider.min, slider.max, slider.step)
-      if (next[key] !== number) clamped[key] = next[key]
+      const set = onSliderGrid(number, slider.min, slider.max, slider.step)
+      next[key] = set
+      if (set !== number) clamped.push({ key, asked: number, set, why: number < slider.min || number > slider.max ? 'range' : 'step' })
     } else if (key in TOGGLES) {
       next[key] = asBoolean(key, value)
     } else if (key in COLORS) {

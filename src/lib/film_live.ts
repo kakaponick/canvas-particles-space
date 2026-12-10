@@ -15,6 +15,7 @@ import { baseName, libraryPicture, libraryText } from './film_library'
 import { useParticleStore } from '../store/particle_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { SIMULATION_SETTING_KEYS } from './simulation_presets'
+import type { PlanNote } from './plan_notes'
 
 export type FilmKind = 'film' | 'fractal' | 'reel'
 
@@ -44,7 +45,7 @@ export interface LoadedFilm {
   // Where each picture of the film is read from, by the "src" it was written with
   images: Record<string, string>
   // What the planner changed in the film, and what a script adjusted
-  notes: string[]
+  notes: PlanNote[]
   // The address of the sound it plays under it from its first second, or null
   audio: string | null
   // A reel's clips as the timeline marks them: each one's name and the second it starts at; none for a film
@@ -76,7 +77,7 @@ const SCRIPT_READERS = { film: writeFilm, fractal: writeFractal } as const
 
 // What kind of film a text is and the film itself: JSON is taken as it is; a script is written by the kind
 // its head points to, and by the other when that refuses it
-function readText (name: string, text: string): { kind: FilmKind, source: Patch, notes: string[] } {
+function readText (name: string, text: string): { kind: FilmKind, source: Patch, notes: PlanNote[] } {
   const trimmed = text.trim()
   if (trimmed === '') fail(`${name} is empty`)
   const asJson = /\.json$/i.test(name) || (!/\.m?js$/i.test(name) && trimmed.startsWith('{'))
@@ -94,7 +95,7 @@ function readText (name: string, text: string): { kind: FilmKind, source: Patch,
   return { kind, source: parsed, notes: [] }
 }
 
-function readScript (text: string): { kind: FilmKind, source: Patch, notes: string[] } {
+function readScript (text: string): { kind: FilmKind, source: Patch, notes: PlanNote[] } {
   // A fractal script names its target in film(); a particle film never has one
   const order = /\bfilm\s*\(\s*\{[^)]*\btarget\s*:/.test(text) ? (['fractal', 'film'] as const) : (['film', 'fractal'] as const)
   let refused: unknown

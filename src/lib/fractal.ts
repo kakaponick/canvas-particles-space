@@ -20,6 +20,7 @@ import { FRACTAL_MAX_STOPS } from './fractal_shaders'
 import {
   DEFAULT_PALETTE, DEFAULT_RATE, DEFAULT_TARGET, FRACTAL_PALETTES, FRACTAL_TARGETS, MAX_DEPTH, paletteStops
 } from './fractal_catalog'
+import { note, type PlanNote } from './plan_notes'
 
 export { FRACTAL_PALETTES, FRACTAL_TARGETS, MAX_DEPTH } from './fractal_catalog'
 
@@ -112,7 +113,7 @@ export interface FractalPlan {
   captions: FilmCaption[]
   shots: FilmShot[]
   timeline: string[]
-  notes: string[]
+  notes: PlanNote[]
 }
 
 export const FRACTAL_KEYS = [
@@ -191,7 +192,7 @@ function readTarget (value: unknown): ReadTarget {
   return { name: null, kind: 'misiurewicz', near, re, im, preperiod, period, cycle: null }
 }
 
-function readFractalTracks (source: unknown, duration: number, notes: string[], attempt: Attempt): FilmTrack[] {
+function readFractalTracks (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt): FilmTrack[] {
   if (source === undefined) return []
   if (!isObject(source)) fail(`tracks take an object: { rate: [[seconds, value], ...] }; keys: ${FRACTAL_TRACK_KEYS.join(', ')}`)
   return Object.entries(source).flatMap(([key, keyframes]) => attempt<FilmTrack[]>(() => {
@@ -250,7 +251,7 @@ export function planFractal (source: unknown): FractalPlan {
     }
   }
   takeKnown(source, FRACTAL_KEYS, '', attempt)
-  const notes: string[] = []
+  const notes: PlanNote[] = []
 
   const duration = attempt(() => inRange('duration', source.duration ?? 30, MIN_DURATION, MAX_DURATION, notes), 30)
   const fps = attempt(() => Math.round(inRange('fps', source.fps ?? 30, MIN_FPS, MAX_FPS, notes)), 30)
@@ -263,8 +264,8 @@ export function planFractal (source: unknown): FractalPlan {
 
   const start = attempt(() => source.start === undefined ? DEFAULT_START : inRange('start', source.start, 1e-6, 8, notes), DEFAULT_START)
   const from = loop ? 0 : attempt(() => source.from === undefined ? 0 : inRange('from', source.from, 0, MAX_DEPTH, notes), 0)
-  if (loop && source.from !== undefined) notes.push('a loop sits at depth; from is for a fall, so it is left out')
-  if (paced && source.easeIn !== undefined) notes.push('tracks.rate sets the pace from second 0, so easeIn is left out')
+  if (loop && source.from !== undefined) notes.push(note('ignored', 'from', 'a loop sits at depth; from is for a fall, so it is left out'))
+  if (paced && source.easeIn !== undefined) notes.push(note('ignored', 'easeIn', 'tracks.rate sets the pace from second 0, so easeIn is left out'))
   const easeIn = loop || paced ? 0 : attempt(() => inRange('easeIn', source.easeIn ?? Math.min(DEFAULT_EASE_IN, duration / 3), 0, duration / 2, notes), 0)
   if (paced && !loop && (source.depth !== undefined || source.rate !== undefined)) {
     attempt(() => fail('tracks.rate sets the pace, and the depth follows from it: leave out rate and depth'), undefined)
@@ -283,7 +284,7 @@ export function planFractal (source: unknown): FractalPlan {
 
   // A value given once and moved by a track too: the track decides
   for (const key of ['spin', 'drift', 'edge', 'glow', 'cycle'] as const) {
-    if (source[key] !== undefined && track(key)) notes.push(`tracks.${key} moves ${key} along the film, so the ${key} given once is left out`)
+    if (source[key] !== undefined && track(key)) notes.push(note('ignored', key, `tracks.${key} moves ${key} along the film, so the ${key} given once is left out`))
   }
   const angle = attempt(() => asNumber('angle', source.angle ?? 0), 0) * Math.PI / 180
   const spin = attempt(() => asNumber('spin', source.spin ?? 0), 0) * Math.PI / 180
@@ -312,9 +313,9 @@ export function planFractal (source: unknown): FractalPlan {
       attempt(() => fail(`a loop sets its own pace, turn and colours so its last frame leads into its first: leave out tracks.${breaking.join(', tracks.')}`), undefined)
     }
   }
-  if (loop && (source.spin !== undefined || source.drift !== undefined)) notes.push('a loop turns and shifts its colours by itself, so spin and drift are left out')
+  if (loop && (source.spin !== undefined || source.drift !== undefined)) notes.push(note('ignored', 'spin', 'a loop turns and shifts its colours by itself, so spin and drift are left out'))
   if (loop && hud) {
-    notes.push('a loop has no depth of its own to show, so hud is left out')
+    notes.push(note('ignored', 'hud', 'a loop has no depth of its own to show, so hud is left out'))
     hud = false
   }
   if (problems.length > 0 || !target) {
@@ -353,10 +354,10 @@ export function planFractal (source: unknown): FractalPlan {
     orbit = pointOrbit(c, bits, iterations ?? POINT_ORBIT_STEPS)
     const digits = Math.min(digitsOf(target.re), digitsOf(target.im))
     if (digits < deepest + 3) {
-      notes.push(`the target is written to ${digits} decimals and the film goes to 10^${deepest.toFixed(1)}: past its digits the camera falls towards that exact number, which is rarely on the set's edge, so the picture may end in one flat colour; a Misiurewicz target (preperiod and period) has structure at every depth`)
+      notes.push(note('fractal', 'target', `the target is written to ${digits} decimals and the film goes to 10^${deepest.toFixed(1)}: past its digits the camera falls towards that exact number, which is rarely on the set's edge, so the picture may end in one flat colour; a Misiurewicz target (preperiod and period) has structure at every depth`))
     }
     if (orbit.length < (iterations ?? POINT_ORBIT_STEPS)) {
-      notes.push(`the target's orbit escapes after ${orbit.length} steps: it lies outside the set, so once the view is smaller than its distance from the set the zoom ends in a smooth colour`)
+      notes.push(note('fractal', 'target', `the target's orbit escapes after ${orbit.length} steps: it lies outside the set, so once the view is smaller than its distance from the set the zoom ends in a smooth colour`))
     }
   }
 
@@ -366,7 +367,7 @@ export function planFractal (source: unknown): FractalPlan {
     const copyDecades = Math.log10(orbit.multiplier.size)
     loopCopies = Math.max(1, Math.round(rate * duration / copyDecades))
     rate = loopCopies * copyDecades / duration
-    notes.push(`the loop zooms ${loopCopies} cop${loopCopies === 1 ? 'y' : 'ies'} of the picture deep (×${orbit.multiplier.size.toFixed(3)} each), ${rate.toFixed(3)} powers of ten a second, so its last frame leads into its first`)
+    notes.push(note('fractal', 'loop', `the loop zooms ${loopCopies} cop${loopCopies === 1 ? 'y' : 'ies'} of the picture deep (×${orbit.multiplier.size.toFixed(3)} each), ${rate.toFixed(3)} powers of ten a second, so its last frame leads into its first`))
   }
 
   const frames = Math.max(1, Math.round(duration * fps))

@@ -9,7 +9,7 @@
 import { BODY_SHAPES, MAX_PIECES, type BodyShape } from './film_body'
 import { DEFAULT_PRESET, BUILT_IN_PRESETS, usePresetStore } from '../store/preset_store'
 import { pickSimulationSettings, type SimulationSettings } from './simulation_presets'
-import { LONGEST_FILM } from './simulation_specs'
+import { LONGEST_FILM, readGate } from './simulation_specs'
 import { einsteinRadius } from './lens_trace'
 import { readShapeSpec, shapePictures } from './shape_spec'
 import { colorToCss, cssToColor } from './scene_color'
@@ -22,8 +22,10 @@ import { CHUNK_TIMING, PLATFORM_ROOM, chunkSpeech, timeChunks, type SpokenWord, 
 import { PLATFORM_NAMES, PLATFORMS, freeMiddle, type PlatformName } from './platform_zones'
 import {
   COLORS, SETTING_KEYS, SHAPES, SLIDERS, TEXTS, TOGGLES, asBoolean, asChoice, asColor, asNumber, asShape, asText, clamp, fail, findPreset, parseSettings,
-  unknownKey, type Patch
+  unknownKey, type Clamped, type Patch
 } from './agent_values'
+import { note, type PlanNote } from './plan_notes'
+import { inertThroughout, needsOf, type Inert } from './setting_gates'
 
 export const FILM_SIZES: Record<string, readonly [number, number]> = {
   '1080p': [1920, 1080],
@@ -452,8 +454,13 @@ export interface FilmPlan {
   platforms: PlatformName[]
   // What happens when, in the order it happens: the film as the plan understood it
   timeline: string[]
-  // What the plan changed in the film it was given: values moved into range and the like
-  notes: string[]
+  // What the plan changed in the film it was given, and what it found wrong with it, each with its code and key
+  notes: PlanNote[]
+  // The sliders its settings gave that were moved onto their sliders (a note each besides)
+  clamped: Clamped[]
+  // The settings it sets or moves that change nothing in it, their gate or their mode shut at every second of
+  // it (setting_gates.ts; a note each besides)
+  inert: Inert[]
 }
 
 const isObject = (value: unknown): value is Patch => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -475,16 +482,16 @@ const CYRILLIC_LETTERS = /[\u0301\u0400-\u045f\u0490\u0491\u04b0\u04b1\u2116]/g
 // The face these words are drawn in. A face that lacks their letters would hand them to whatever the
 // machine has, and the same film would no longer be the same video: Cyrillic goes to the one face that
 // holds it, and letters no bundled face holds are named
-function faceFor<Face extends string> (text: string, face: Face, where: string, notes: string[], caption = false): Face | 'unbounded' {
+function faceFor<Face extends string> (text: string, face: Face, where: string, notes: PlanNote[], caption = false): Face | 'unbounded' {
   if (face === 'system') return face
   const withoutCyrillic = text.replace(CYRILLIC_LETTERS, '')
   // A caption falls back on the text and mathematics faces for what its own face lacks; a title has its face alone
   const strange = caption ? strangeLetters(text) : LATIN_LETTERS.test(withoutCyrillic) ? [] : ['']
   if (strange.length > 0) {
-    notes.push(`${where} has letters that none of the bundled faces hold${strange[0] === '' ? '' : ` (${strange.slice(0, 8).join(' ')})`}; they are drawn in the machine's own face, which differs between machines`)
+    notes.push(note('face', where, `${where} has letters that none of the bundled faces hold${strange[0] === '' ? '' : ` (${strange.slice(0, 8).join(' ')})`}; they are drawn in the machine's own face, which differs between machines`))
   }
   if (withoutCyrillic.length === text.length || face === 'unbounded' || face === 'noto') return face
-  notes.push(`${where}: ${face} has no Cyrillic letters, so it is drawn in unbounded, the face that has them`)
+  notes.push(note('face', where, `${where}: ${face} has no Cyrillic letters, so it is drawn in unbounded, the face that has them`))
   return 'unbounded'
 }
 
@@ -497,9 +504,9 @@ function noteShapeFaces (plan: FilmPlan) {
     if (spec?.kind !== 'text') continue
     const withoutCyrillic = spec.text.replace(CYRILLIC_LETTERS, '')
     if (!LATIN_LETTERS.test(withoutCyrillic)) {
-      plan.notes.push(`${where}: the shape ${JSON.stringify(shapeWords(written))} has letters that none of the bundled faces hold; they are drawn in the machine's own face, which differs between machines`)
+      plan.notes.push(note('face', where, `${where}: the shape ${JSON.stringify(shapeWords(written))} has letters that none of the bundled faces hold; they are drawn in the machine's own face, which differs between machines`))
     } else if (withoutCyrillic.length !== spec.text.length && face !== 'unbounded') {
-      plan.notes.push(`${where}: the shape ${JSON.stringify(shapeWords(written))} is drawn in the title's face, ${face}, which has no Cyrillic letters, so they fall to the machine's own face; set titleFont to Unbounded`)
+      plan.notes.push(note('face', where, `${where}: the shape ${JSON.stringify(shapeWords(written))} is drawn in the title's face, ${face}, which has no Cyrillic letters, so they fall to the machine's own face; set titleFont to Unbounded`))
     }
   }
 }
@@ -546,14 +553,14 @@ export const CAPTION_KEYS = ['text', 'from', 'to', 'at', 'angle', 'size', 'color
 // The switches a film can flip along its tracks; it has no cursor for the black hole to follow
 export const TRACK_SWITCHES = SETTING_KEYS.filter(key => key in TOGGLES && key !== 'blackHoleFollowing')
 
-export function inRange (key: string, value: unknown, min: number, max: number, notes: string[]) {
+export function inRange (key: string, value: unknown, min: number, max: number, notes: PlanNote[]) {
   const number = asNumber(key, value)
   const kept = clamp(number, min, max)
-  if (kept !== number) notes.push(`${key} ${number} is outside ${min}..${max}, used ${kept}`)
+  if (kept !== number) notes.push(note('range', key, `${key} ${number} is outside ${min}..${max}, used ${kept}`))
   return kept
 }
 
-export function readFrame (film: Patch, notes: string[]) {
+export function readFrame (film: Patch, notes: PlanNote[]) {
   let width = 1920
   let height = 1080
   if (film.size !== undefined) {
@@ -567,7 +574,7 @@ export function readFrame (film: Patch, notes: string[]) {
   // A video encoder takes even sides; multiples of 4 stay even at every scale
   const side = (key: string, value: number) => {
     const kept = clamp(Math.round(value / 4) * 4, MIN_SIDE, MAX_SIDE)
-    if (kept !== value) notes.push(`${key} ${value} is not a multiple of 4 within ${MIN_SIDE}..${MAX_SIDE}, used ${kept}`)
+    if (kept !== value) notes.push(note('frame', key, `${key} ${value} is not a multiple of 4 within ${MIN_SIDE}..${MAX_SIDE}, used ${kept}`))
     return kept
   }
   width = side('width', width)
@@ -575,11 +582,11 @@ export function readFrame (film: Patch, notes: string[]) {
 
   let scale = film.scale === undefined ? 1 : asNumber('scale', film.scale)
   const nearest = FILM_SCALES.reduce((best, option) => Math.abs(option - scale) < Math.abs(best - scale) ? option : best)
-  if (nearest !== scale) notes.push(`scale ${scale} is not one of ${FILM_SCALES.join(', ')}, used ${nearest}`)
+  if (nearest !== scale) notes.push(note('frame', 'scale', `scale ${scale} is not one of ${FILM_SCALES.join(', ')}, used ${nearest}`))
   scale = nearest
   while (scale > FILM_SCALES[0] && width * height * scale * scale > MAX_PIXELS) {
     scale = FILM_SCALES[FILM_SCALES.indexOf(scale) - 1]
-    notes.push(`the frame is larger than 4K, scale lowered to ${scale}`)
+    notes.push(note('frame', 'scale', `the frame is larger than 4K, scale lowered to ${scale}`))
   }
   return { width, height, scale }
 }
@@ -618,7 +625,7 @@ export function readKeyframes (where: string, source: unknown, duration: number,
   return { times, values: keys.map(entry => entry.value), eases: keys.map(entry => entry.ease) }
 }
 
-function readTracks (source: unknown, duration: number, notes: string[], attempt: Attempt): FilmTrack[] {
+function readTracks (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt): FilmTrack[] {
   if (source === undefined) return []
   if (!isObject(source)) fail('tracks take an object: { settingKey: [[seconds, value], ...] }')
   const known = [...Object.keys(SLIDERS), ...TRACK_SWITCHES, ...Object.keys(COLORS), ...Object.keys(SHAPES), ...Object.keys(TEXTS), 'backgroundR', 'backgroundG', 'backgroundB']
@@ -677,7 +684,7 @@ function readTracks (source: unknown, duration: number, notes: string[], attempt
 
 // A value of the film itself: one number for the whole film, or keyframes. A film that keeps it at `rest`
 // throughout has no track. Speed is how fast the scene's time runs, fade the dark over the picture
-export function readPace (key: 'speed' | 'fade', source: unknown, duration: number, max: number, rest: number, notes: string[]): FilmTrack | null {
+export function readPace (key: 'speed' | 'fade', source: unknown, duration: number, max: number, rest: number, notes: PlanNote[]): FilmTrack | null {
   if (source === undefined) return null
   const read = (value: unknown) => inRange(key, value, 0, max, notes)
   const keys = typeof source === 'number' ? { times: [0], values: [read(source)], eases: ['ease' as Ease] } : readKeyframes(key, source, duration, read)
@@ -811,7 +818,7 @@ export function stressedTerms (lines: CaptionRun[][]) {
   return count
 }
 
-export function readCaptions (source: unknown, duration: number, notes: string[], attempt: Attempt, scope?: CaptionScope): FilmCaption[] {
+export function readCaptions (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt, scope?: CaptionScope): FilmCaption[] {
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('captions take an array: [{ text, from, to, at }]')
   return source.flatMap((entry, index) => attempt<FilmCaption[]>(() => {
@@ -943,7 +950,7 @@ const SPEAKING_PACE = 14
 // The narration as the film says it (speech): each line's words and the seconds they are said at, from the
 // voice's own takes (scripts/voice.mjs hands them to a clip as input.words, which a "say:" mark reads) or
 // written by hand, in the film's seconds from here on
-function readSpeech (source: unknown, duration: number, notes: string[], attempt: Attempt): FilmSpeech[] {
+function readSpeech (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt): FilmSpeech[] {
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('speech takes an array of lines: [{ text, from, to, words }]')
   const speech = source.flatMap((entry, index) => attempt<FilmSpeech[]>(() => {
@@ -956,7 +963,7 @@ function readSpeech (source: unknown, duration: number, notes: string[], attempt
     if (from < 0) fail(`${where}.from: ${from} s is before the film's start`)
     // A line the film ends before it is said (a say: mark on a clip's last second) is told, and shows nothing
     if (from >= duration) {
-      notes.push(`${where} "${entry.text.slice(0, 32)}" starts at ${seconds(from)} s, when the film of ${seconds(duration)} s is over: it shows no subtitles`)
+      notes.push(note('speech', where, `${where} "${entry.text.slice(0, 32)}" starts at ${seconds(from)} s, when the film of ${seconds(duration)} s is over: it shows no subtitles`))
       return []
     }
     const given = entry.to === undefined ? null : asNumber(`${where}.to`, entry.to)
@@ -988,7 +995,7 @@ function readSpeech (source: unknown, duration: number, notes: string[], attempt
     }
     const last = written.length - 1
     const to = Math.min(duration, given ?? from + (ends[last] ?? starts[last] + Array.from(written[last]).length / SPEAKING_PACE + 0.1))
-    if (given !== null && given > duration) notes.push(`${where} runs past the film's end, at ${seconds(duration)} s, and is cut there`)
+    if (given !== null && given > duration) notes.push(note('speech', where, `${where} runs past the film's end, at ${seconds(duration)} s, and is cut there`))
     const words = written.map((text, at) => {
       const start = Math.min(from + starts[at], to)
       return { text, start, end: Math.min(Math.max(from + (ends[at] ?? starts[at + 1] ?? to - from), start), to) }
@@ -998,7 +1005,7 @@ function readSpeech (source: unknown, duration: number, notes: string[], attempt
   speech.forEach((line, index) => {
     const next = speech[index + 1]
     if (next && next.from < line.to - 0.05) {
-      notes.push(`speech: "${line.text.slice(0, 32)}" is still said at ${seconds(next.from)} s, where "${next.text.slice(0, 32)}" starts: two voices at once`)
+      notes.push(note('speech', 'speech', `speech: "${line.text.slice(0, 32)}" is still said at ${seconds(next.from)} s, where "${next.text.slice(0, 32)}" starts: two voices at once`))
     }
   })
   return speech
@@ -1081,7 +1088,7 @@ function readPlatforms (source: unknown): PlatformName[] {
  * of one line and a piece of two keep their bottom where the eye found it, and a line holds no more letters
  * than a reader takes in at once however wide the frame.
  */
-function planSubtitles (speech: FilmSpeech[], style: SubtitleStyle, width: number, height: number, duration: number, platforms: PlatformName[], notes: string[]): FilmCaption[] {
+function planSubtitles (speech: FilmSpeech[], style: SubtitleStyle, width: number, height: number, duration: number, platforms: PlatformName[], notes: PlanNote[]): FilmCaption[] {
   const short = Math.min(width, height)
   const upright = uprightness(width, height)
   const size = style.size ?? SUBTITLE_WIDE_SIZE + (SUBTITLE_SIZE - SUBTITLE_WIDE_SIZE) * upright
@@ -1108,8 +1115,8 @@ function planSubtitles (speech: FilmSpeech[], style: SubtitleStyle, width: numbe
   const fast = timed.map(chunk => ({ chunk, pace: Array.from(chunk.lines.join('')).length / Math.max(chunk.to - chunk.from, 0.01) })).filter(entry => entry.pace > SUBTITLE_PACE)
   if (fast.length > 0) {
     const worst = fast.reduce((most, entry) => entry.pace > most.pace ? entry : most)
-    notes.push(`subtitles: ${fast.length} of ${timed.length} ask more than ${SUBTITLE_PACE} letters a second of a reader, the fastest "${worst.chunk.lines.join(' ').slice(0, 32)}" at ${seconds(worst.chunk.from)} s ` +
-      `(${worst.pace.toFixed(0)}): the voice outpaces its words; a pause after the line, or fewer words in it, gives them time`)
+    notes.push(note('subtitles', 'subtitles', `subtitles: ${fast.length} of ${timed.length} ask more than ${SUBTITLE_PACE} letters a second of a reader, the fastest "${worst.chunk.lines.join(' ').slice(0, 32)}" at ${seconds(worst.chunk.from)} s ` +
+      `(${worst.pace.toFixed(0)}): the voice outpaces its words; a pause after the line, or fewer words in it, gives them time`))
   }
   return timed.map(chunk => {
     const lines = chunk.lines.map(line => style.uppercase ? line.toUpperCase() : line)
@@ -1149,7 +1156,7 @@ function planSubtitles (speech: FilmSpeech[], style: SubtitleStyle, width: numbe
   })
 }
 
-function readGraphics (source: unknown, duration: number, notes: string[], attempt: Attempt, name = 'graphics'): FilmGraphic[] {
+function readGraphics (source: unknown, duration: number, notes: PlanNote[], attempt: Attempt, name = 'graphics'): FilmGraphic[] {
   if (source === undefined) return []
   if (!Array.isArray(source)) fail('graphics take an array: [{ kind, from, to, ... }]')
   return source.flatMap((entry, index) => attempt<FilmGraphic[]>(() => {
@@ -1360,7 +1367,7 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
         const line = parseCaption(text, `${where}.${key}`)[0]
         if (line.some(run => run.value)) fail(`${where}.${key}: a plot's label takes no #{number}; a caption beside the plot counts`)
         const strange = strangeLetters(captionLetters([line]))
-        if (strange.length > 0) notes.push(`${where}.${key} has letters that none of the bundled faces hold (${strange.slice(0, 8).join(' ')}); they are drawn in the machine's own face, which differs between machines`)
+        if (strange.length > 0) notes.push(note('face', `${where}.${key}`, `${where}.${key} has letters that none of the bundled faces hold (${strange.slice(0, 8).join(' ')}); they are drawn in the machine's own face, which differs between machines`))
         return line
       }
       graphic.xLabel = label('xLabel')
@@ -1373,7 +1380,7 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
       const [xMin, xMax] = [Math.min(...graphic.xRange), Math.max(...graphic.xRange)]
       const [yMin, yMax] = [Math.min(...graphic.yRange), Math.max(...graphic.yRange)]
       const inside = graphic.series.some(one => one.points.some(([x, y]) => x >= xMin && x <= xMax && y >= yMin && y <= yMax))
-      if (!inside) notes.push(`${where}: none of the plot's points fall inside x ${graphic.xRange.join('..')} and y ${graphic.yRange.join('..')}, so its curve is not seen`)
+      if (!inside) notes.push(note('graphic', where, `${where}: none of the plot's points fall inside x ${graphic.xRange.join('..')} and y ${graphic.yRange.join('..')}, so its curve is not seen`))
     }
     return [graphic]
   }, []))
@@ -1382,14 +1389,47 @@ function readGraphics (source: unknown, duration: number, notes: string[], attem
 // The settings that turn a zoomed-in camera, which do nothing at a zoom of 1
 const CAMERA_PAN = ['cameraX', 'cameraY', 'cameraPair'] as const
 
-// What one side of the switch alone reads, by where `advance` (scene.ts) reads each: with 3D off, the tilt
-// of the camera at rest the sheet is seen through (tiltedPose); in 3D, the camera's pose, read inside
-// `if (state.threeD)`. A film that stays on one side and sets or moves a knob of the other is told
-export const FLAT_ONLY_KEYS = ['gridTilt'] as const
-export const SPACE_ONLY_KEYS = [
-  'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraSpin', 'cameraLookYaw', 'cameraLookPitch', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn',
-  'cameraBank', 'cameraFloat'
-] as const
+// The settings a film sets or moves that change nothing in it: each one's gate or mode (setting_gates.ts),
+// read at every second the film's tracks (and its "powers", a few times a second) could open one at, with
+// the moves of the film applied there. A key's second and the middle between two keys are where a track can
+// first stand open and where it stays shut, a switch flipping at its key
+function inertInFilm (plan: FilmPlan, own: Patch): Inert[] {
+  const settingTracks = plan.tracks.filter(track => track.target === 'settings')
+  const written = [...new Set([...Object.keys(own), ...settingTracks.map(track => track.key)])].filter(key => needsOf(key).length > 0)
+  if (written.length === 0) return []
+  const opening = new Set(written.flatMap(key => needsOf(key).flatMap(entry => readGate(entry).map(part => part.key))))
+  const times = new Set([0, plan.duration])
+  for (const track of settingTracks) {
+    if (!opening.has(track.key)) continue
+    track.times.forEach((time, index) => {
+      times.add(time)
+      if (index > 0) times.add((time + track.times[index - 1]) / 2)
+    })
+  }
+  if (plan.powers) for (let time = 0; time < plan.duration; time += POWERS_LOOK) times.add(time)
+  const moments = [...times].filter(time => time >= 0 && time <= plan.duration).sort((a, b) => a - b).map(time => {
+    const at = { ...plan, settings: { ...plan.settings } }
+    applyTracks(at, time)
+    const state = at.settings as unknown as Record<string, unknown>
+    return (key: string) => state[key]
+  })
+  return inertThroughout(written, moments)
+}
+
+// How often a film's "powers" is read for a gate it opens, in seconds
+const POWERS_LOOK = 0.25
+
+function inertMessage ({ key, because }: Inert) {
+  if (because === '3D off only') {
+    return `${key} is read only with 3D off, and this film is in 3D throughout (threeD is on unless a film turns it off), so it changes nothing; ` +
+      'set threeD false (in settings or on a track) to use it' +
+      (key.startsWith('grid') ? ', or leave the sheet to the 3D camera, which sees it from where cameraYaw and cameraPitch stand it' : '')
+  }
+  if (because === '3D on only') {
+    return `${key} acts only in 3D, and this film has 3D off throughout (threeD is false), so it changes nothing; set threeD true (in settings or on a track) to use it`
+  }
+  return `${key} changes nothing in this film: it ${because}, and that stays shut at every second of it; open it in settings or on a track to use ${key}`
+}
 
 // A track that leaps between two keys a moment apart while the keys round them barely move: a value that
 // falls back carried on the track (a sawtooth from drive, which bakes 60 keys a second). Every frame drawn
@@ -1409,7 +1449,7 @@ function extent (values: readonly number[]): [number, number] {
   return [lowest, highest]
 }
 
-function noteJumps (tracks: FilmTrack[], notes: string[]) {
+function noteJumps (tracks: FilmTrack[], notes: PlanNote[]) {
   for (const track of tracks) {
     if (track.toggle || track.color || track.values.length < 4) continue
     const { times, values, eases } = track
@@ -1427,15 +1467,15 @@ function noteJumps (tracks: FilmTrack[], notes: string[]) {
     if (jumps.length === 0) continue
     const k = jumps[0]
     const more = jumps.length > 1 ? `, and ${jumps.length - 1} more time${jumps.length > 2 ? 's' : ''}` : ''
-    notes.push(`${track.key} leaps from ${+values[k - 1].toFixed(3)} to ${+values[k].toFixed(3)} between ${seconds(times[k - 1])} and ${seconds(times[k])} s${more}: ` +
+    notes.push(note('jump', track.key, `${track.key} leaps from ${+values[k - 1].toFixed(3)} to ${+values[k].toFixed(3)} between ${seconds(times[k - 1])} and ${seconds(times[k])} s${more}: ` +
       'a frame drawn between those two keys (the live page draws at any time) shows the way between them; a value that falls back is ' +
-      'one that only rises folded by the scene (gridSkyZoom), a step meant is a hold key, and a change while nothing shows it glides')
+      'one that only rises folded by the scene (gridSkyZoom), a step meant is a hold key, and a change while nothing shows it glides'))
   }
 }
 
 // A repeating track whose round ends on another value than it starts with leaps back once a round. A switch
 // is left alone: a blink is a step meant
-export function noteRounds (tracks: [string, FilmTrack][], notes: string[]) {
+export function noteRounds (tracks: [string, FilmTrack][], notes: PlanNote[]) {
   for (const [name, track] of tracks) {
     if (track.every === undefined || track.toggle) continue
     const last = track.times.length - 1
@@ -1443,8 +1483,8 @@ export function noteRounds (tracks: [string, FilmTrack][], notes: string[]) {
     const ends = track.values[last]
     if (Math.abs(begins - ends) <= 1e-6 * Math.max(1, Math.abs(begins), Math.abs(ends))) continue
     const word = (value: number) => track.color ? '#' + Math.round(value).toString(16).padStart(6, '0') : String(+value.toFixed(3))
-    notes.push(`${name} repeats every ${seconds(track.every)} s, and its round ends at ${word(ends)} where it starts at ${word(begins)}: it leaps once a round, ` +
-      `first at ${seconds(track.times[last])} s; end the round on the value it starts with`)
+    notes.push(note('round', name, `${name} repeats every ${seconds(track.every)} s, and its round ends at ${word(ends)} where it starts at ${word(begins)}: it leaps once a round, ` +
+      `first at ${seconds(track.times[last])} s; end the round on the value it starts with`))
   }
 }
 
@@ -1484,7 +1524,7 @@ function trackSteps (track: FilmTrack, span: number) {
   return steps
 }
 
-function noteCalm (plan: FilmPlan, notes: string[]) {
+function noteCalm (plan: FilmPlan, notes: PlanNote[]) {
   const where = (track: FilmTrack, steps: number[], what: string) => {
     const k = steps[0]
     const word = (value: number) => String(+value.toFixed(3))
@@ -1496,17 +1536,17 @@ function noteCalm (plan: FilmPlan, notes: string[]) {
     const track = plan.tracks.find(entry => entry.key === key)
     const from = Number(settings[key]) > 0 ? 0 : track ? track.times[track.values.findIndex(value => value > 0)] ?? -1 : -1
     if (from < 0) continue
-    notes.push(`calm: ${key} is above 0 from ${seconds(Math.max(from, 0))} s, and it ${key === 'ringing' ? 'wobbles the shadow and flickers the ring' : 'is a star exploding, which flashes and shakes the frame'}; a calm film leaves it at 0`)
+    notes.push(note('calm', key, `calm: ${key} is above 0 from ${seconds(Math.max(from, 0))} s, and it ${key === 'ringing' ? 'wobbles the shadow and flickers the ring' : 'is a star exploding, which flashes and shakes the frame'}; a calm film leaves it at 0`))
   }
   const frame = 1 / plan.fps
   for (const track of plan.tracks) {
     if (track.toggle || track.color || !CALM_LIGHT_KEYS.includes(track.key)) continue
     const steps = trackSteps(track, frame)
-    if (steps.length > 0) notes.push(where(track, steps, 'a calm film changes its light gradually; give the key an ease and seconds'))
+    if (steps.length > 0) notes.push(note('calm', track.key, where(track, steps, 'a calm film changes its light gradually; give the key an ease and seconds')))
   }
   if (plan.fade) {
     const steps = trackSteps(plan.fade, frame)
-    if (steps.length > 0) notes.push(where(plan.fade, steps, 'a calm film fades over seconds; give the key an ease and seconds'))
+    if (steps.length > 0) notes.push(note('calm', 'fade', where(plan.fade, steps, 'a calm film fades over seconds; give the key an ease and seconds')))
   }
 
   // The camera, step by step as the renderer moves it (film_render.ts): about 60 steps a second
@@ -1530,7 +1570,7 @@ function noteCalm (plan: FilmPlan, notes: string[]) {
     if (!(highest > lowest)) continue
     if (CALM_SHIFT_KEYS.includes(track.key)) {
       const steps = trackSteps(track, step).filter(k => cutShift(track.times[k]) < shiftNever)
-      if (steps.length > 0) notes.push(where(track, steps, 'the camera jumps in one step of the scene, a cut that starts the trails afresh; a calm film moves its camera over seconds'))
+      if (steps.length > 0) notes.push(note('calm', track.key, where(track, steps, 'the camera jumps in one step of the scene, a cut that starts the trails afresh; a calm film moves its camera over seconds')))
       continue
     }
     // A run of cutting steps (a move too fast throughout) is one cut, at its first step
@@ -1556,8 +1596,8 @@ function noteCalm (plan: FilmPlan, notes: string[]) {
     }
     if (cuts.length === 0) continue
     const more = cuts.length > 1 ? `, and ${cuts.length - 1} more time${cuts.length > 2 ? 's' : ''}` : ''
-    notes.push(`calm: ${track.key} jumps at ${seconds(cuts[0])} s${more}, by more in one step of the scene than ${turn ? 'cameraCutTurn' : 'cameraCutZoom'} lets streak: ` +
-      'a cut that starts the trails afresh; a calm film moves its camera over seconds')
+    notes.push(note('calm', track.key, `calm: ${track.key} jumps at ${seconds(cuts[0])} s${more}, by more in one step of the scene than ${turn ? 'cameraCutTurn' : 'cameraCutZoom'} lets streak: ` +
+      'a cut that starts the trails afresh; a calm film moves its camera over seconds'))
   }
 }
 
@@ -1575,7 +1615,8 @@ export function planFilm (source: unknown): FilmPlan {
     }
   }
   takeKnown(source, FILM_KEYS, '', attempt)
-  const notes: string[] = []
+  const notes: PlanNote[] = []
+  const clamped: Clamped[] = []
 
   const duration = attempt(() => inRange('duration', source.duration ?? 10, MIN_DURATION, MAX_DURATION, notes), 10)
   const fps = attempt(() => Math.round(inRange('fps', source.fps ?? 30, MIN_FPS, MAX_FPS, notes)), 30)
@@ -1593,9 +1634,12 @@ export function planFilm (source: unknown): FilmPlan {
   }, undefined)
   attempt(() => {
     if (source.settings === undefined) return
-    const { next, clamped } = parseSettings(source.settings, SETTING_KEYS)
+    const { next, clamped: moved } = parseSettings(source.settings, SETTING_KEYS)
     Object.assign(settings, next)
-    for (const [key, value] of Object.entries(clamped)) notes.push(`settings.${key} was moved onto its slider: ${String(value)}`)
+    for (const each of moved) {
+      clamped.push(each)
+      notes.push(note(each.why, each.key, `settings.${each.key} ${each.asked} was moved onto its slider${each.why === 'range' ? '\'s range' : '\'s step'}: ${each.set}`))
+    }
   }, undefined)
   // A film has no cursor to follow: the black hole rests at blackHoleX, blackHoleY, which tracks can move
   settings.blackHoleFollowing = false
@@ -1652,8 +1696,8 @@ export function planFilm (source: unknown): FilmPlan {
   }
   const platforms = attempt(() => readPlatforms(source.platforms), [])
   if (platforms.length > 0 && height < width * 1.5) {
-    notes.push(`platforms: ${platforms.map(name => PLATFORMS[name].name).join(', ')} lay their interface over an upright frame of 9:16, and this one is ${width}x${height}: ` +
-      'they show it whole between bars, so their places are taken where they fall on it')
+    notes.push(note('platform', 'platforms', `platforms: ${platforms.map(name => PLATFORMS[name].name).join(', ')} lay their interface over an upright frame of 9:16, and this one is ${width}x${height}: ` +
+      'they show it whole between bars, so their places are taken where they fall on it'))
   }
   const speech = attempt(() => readSpeech(source.speech, duration, notes, attempt), [])
   const subtitleStyle = attempt(() => readSubtitles(source.subtitles, attempt), null)
@@ -1675,28 +1719,10 @@ export function planFilm (source: unknown): FilmPlan {
   // track on what they are drawn from is read at those seconds alone
   const drawn = TITLE_DRAWN_KEYS.filter(key => tracks.some(track => track.key === key))
   if (drawn.length > 0) {
-    notes.push(`${drawn.join(', ')}: the title's words are drawn when they are set, at the film's start and at each key of titleText, so a track on ` +
-      `${drawn.length > 1 ? 'these' : 'this one'} is read at those seconds alone; give ${drawn.length > 1 ? 'them' : 'it'} a hold key where the words change`)
+    notes.push(note('title', 'titleText', `${drawn.join(', ')}: the title's words are drawn when they are set, at the film's start and at each key of titleText, so a track on ` +
+      `${drawn.length > 1 ? 'these' : 'this one'} is read at those seconds alone; give ${drawn.length > 1 ? 'them' : 'it'} a hold key where the words change`))
   }
   const ownSettings = isObject(source.settings) ? source.settings : {}
-  // The scene is in 3D unless the film says otherwise, and a few knobs are read on one side of the switch
-  // alone: a film that sets or moves one of them and never comes to that side is told, as nothing in the
-  // frame would
-  const written = (keys: readonly string[]) => keys.filter(key => key in ownSettings || tracks.some(track => track.key === key))
-  const modeAt = (on: number) => tracks.some(track => track.key === 'threeD' && track.values.includes(on))
-  const flatOnly = settings.threeD && !modeAt(0) ? written(FLAT_ONLY_KEYS) : []
-  if (flatOnly.length > 0) {
-    const many = flatOnly.length > 1
-    notes.push(`${flatOnly.join(', ')} ${many ? 'are' : 'is'} read only with 3D off, and this film is in 3D throughout (threeD is on unless a film turns it off), ` +
-      `so ${many ? 'they change' : 'it changes'} nothing; set threeD false (in settings or on a track) to use ${many ? 'them' : 'it'}` +
-      (flatOnly.some(key => key.startsWith('grid')) ? ', or leave the sheet to the 3D camera, which sees it from where cameraYaw and cameraPitch stand it' : ''))
-  }
-  const spaceOnly = !settings.threeD && !modeAt(1) ? written(SPACE_ONLY_KEYS) : []
-  if (spaceOnly.length > 0) {
-    const many = spaceOnly.length > 1
-    notes.push(`${spaceOnly.join(', ')} ${many ? 'belong' : 'belongs'} to the 3D camera, and this film has 3D off throughout (threeD is false), ` +
-      `so ${many ? 'they change' : 'it changes'} nothing; set threeD true (in settings or on a track) to use ${many ? 'them' : 'it'}`)
-  }
   // A track holds its first key's value from the film's first frame (trackValue), so what "settings" gives
   // the same key is never shown: a film that writes another value there, meaning to open on it, is told
   for (const track of tracks) {
@@ -1707,8 +1733,8 @@ export function planFilm (source: unknown): FilmPlan {
       ? Math.abs(start - first) <= (SLIDERS[track.key]?.step ?? 1) / 2
       : start === first
     if (!same) {
-      notes.push(`settings.${track.key} is never shown: tracks.${track.key} holds its first key's value from the film's first frame, ` +
-        `and that key, at ${track.times[0]} s, is another value; give the track a key at second 0 with the value the film opens on`)
+      notes.push(note('never-shown', track.key, `settings.${track.key} is never shown: tracks.${track.key} holds its first key's value from the film's first frame, ` +
+        `and that key, at ${track.times[0]} s, is another value; give the track a key at second 0 with the value the film opens on`))
     }
   }
 
@@ -1719,8 +1745,8 @@ export function planFilm (source: unknown): FilmPlan {
   const zoomsIn = settings.cameraZoom > 1 ||
     tracks.some(track => track.key === 'cameraZoom' && track.target === 'settings' && track.values.some(value => value > 1))
   if (pans.length > 0 && !zoomsIn) {
-    notes.push(`${pans.join(', ')}: the camera pans only while it is zoomed in, and cameraZoom never rises above 1 in this film, so the frame stays where it was; ` +
-      'raise cameraZoom, or move the picture with blackHoleX and blackHoleY')
+    notes.push(note('pan', 'cameraZoom', `${pans.join(', ')}: the camera pans only while it is zoomed in, and cameraZoom never rises above 1 in this film, so the frame stays where it was; ` +
+      'raise cameraZoom, or move the picture with blackHoleX and blackHoleY'))
   }
 
   // A shape that rides with a second black hole no film second has, and a curve that waits on a number
@@ -1729,12 +1755,12 @@ export function planFilm (source: unknown): FilmPlan {
   if (settings.companionSize === 0 && !tracks.some(track => track.key === 'companionSize')) {
     graphics.forEach((graphic, index) => {
       if ([...graphic.points, graphic.center].some(place => place && placePoints(place).some(point => point.anchor === 'companion'))) {
-        notes.push(`graphics[${index}] rides with the second black hole, and this film has none (companionSize is 0), so it is not drawn`)
+        notes.push(note('companion', `graphics[${index}]`, `graphics[${index}] rides with the second black hole, and this film has none (companionSize is 0), so it is not drawn`))
       }
     })
     captions.forEach((caption, index) => {
       if (typeof caption.at === 'object' && 'anchor' in caption.at && placePoints(caption.at).some(point => point.anchor === 'companion')) {
-        notes.push(`captions[${index}] rides with the second black hole, and this film has none (companionSize is 0), so it stands at the main one`)
+        notes.push(note('companion', `captions[${index}]`, `captions[${index}] rides with the second black hole, and this film has none (companionSize is 0), so it stands at the main one`))
       }
     })
   }
@@ -1748,7 +1774,7 @@ export function planFilm (source: unknown): FilmPlan {
     const needed = READ_FIND + letters / READ_PACE
     const shown = caption.to - caption.from - caption.fade
     if (letters > 0 && shown < needed - 0.05) {
-      notes.push(`captions[${index}] "${caption.text.replace(/\n/g, ' ').slice(0, 32)}" is whole for ${shown.toFixed(1)} s, and its ${letters} letters want ${needed.toFixed(1)} s to read: hold it longer, or slow what it rides with`)
+      notes.push(note('reading', `captions[${index}]`, `captions[${index}] "${caption.text.replace(/\n/g, ' ').slice(0, 32)}" is whole for ${shown.toFixed(1)} s, and its ${letters} letters want ${needed.toFixed(1)} s to read: hold it longer, or slow what it rides with`))
     }
   })
   graphics.forEach((graphic, index) => {
@@ -1757,7 +1783,7 @@ export function planFilm (source: unknown): FilmPlan {
       if (typeof name !== 'string' || name === 'seconds') continue
       const own = graphic.values[name]
       if (own ? own.values.every(value => value === own.values[0]) : !moved(name)) {
-        notes.push(`graphics[${index}].${key} reads "${name}", which never changes in this film, so it stands still; give it keyframes in the shape's "values" or on a track`)
+        notes.push(note('graphic', `graphics[${index}].${key}`, `graphics[${index}].${key} reads "${name}", which never changes in this film, so it stands still; give it keyframes in the shape's "values" or on a track`))
       }
     }
   })
@@ -1784,8 +1810,12 @@ export function planFilm (source: unknown): FilmPlan {
     speech,
     platforms,
     timeline: [],
-    notes
+    notes,
+    clamped,
+    inert: []
   }
+  plan.inert = inertInFilm(plan, ownSettings)
+  for (const each of plan.inert) notes.push(note('inert', each.key, inertMessage(each)))
   if (calm) noteCalm(plan, notes)
   if (loop > 0) noteSeam(plan, isObject(source.settings) ? source.settings : {})
   noteShapeFaces(plan)
@@ -1812,7 +1842,7 @@ export function planFilm (source: unknown): FilmPlan {
 const MIDDLE = [0.5, 0.5] as const
 
 // "loop": true, or the seconds of the blend
-function readLoop (source: unknown, duration: number, fps: number, notes: string[]) {
+function readLoop (source: unknown, duration: number, fps: number, notes: PlanNote[]) {
   if (source === undefined || source === false) return 0
   if (source === true) return Math.min(DEFAULT_LOOP_BLEND, duration / 2)
   const blend = inRange('loop', source, 1 / fps, duration / 2, notes)
@@ -1846,14 +1876,14 @@ function noteSeam (plan: FilmPlan, own: Patch) {
     const first = trackValue(track, 0)
     const last = trackValue(track, end)
     if (differs(first, last)) {
-      notes.push(`loop: ${track.key} is ${word(track, last)} at the film's end (${at}) and ${word(track, first)} at 0, so the seam jumps; key it back to ${word(track, first)} by the end`)
+      notes.push(note('loop', track.key, `loop: ${track.key} is ${word(track, last)} at the film's end (${at}) and ${word(track, first)} at 0, so the seam jumps; key it back to ${word(track, first)} by the end`))
     }
   }
   for (const pace of [plan.speed, plan.fade]) {
     if (!pace) continue
     const first = trackValue(pace, 0)
     const last = trackValue(pace, end)
-    if (differs(first, last)) notes.push(`loop: ${pace.key} is ${seconds(last)} at the film's end (${at}) and ${seconds(first)} at 0, so the seam jumps; key it back to ${seconds(first)} by the end`)
+    if (differs(first, last)) notes.push(note('loop', pace.key, `loop: ${pace.key} is ${seconds(last)} at the film's end (${at}) and ${seconds(first)} at 0, so the seam jumps; key it back to ${seconds(first)} by the end`))
   }
   // A setting at any moment of the film: its starting value or any key of its track
   const ever = (key: string, test: (value: number) => boolean) => {
@@ -1867,13 +1897,13 @@ function noteSeam (plan: FilmPlan, own: Patch) {
   const threeD = ever('threeD', value => value === 1)
   const clock = 'on the scene\'s own clock, which the scene the end dissolves into reads a film-length behind, so it shows twice through the blend'
   if (threeD && ever('cameraFloat', value => value > 0)) {
-    notes.push(`loop: cameraFloat ${most('cameraFloat')}: the camera's sway runs ${clock}; set cameraFloat 0${'cameraFloat' in own ? '' : ' (its default sways it)'}`)
+    notes.push(note('loop', 'cameraFloat', `loop: cameraFloat ${most('cameraFloat')}: the camera's sway runs ${clock}; set cameraFloat 0${'cameraFloat' in own ? '' : ' (its default sways it)'}`))
   }
   if (threeD && ever('cameraSpin', value => value !== 0)) {
     const spin = settings.cameraSpin
     const turned = spin * end
     const whole = plan.tracks.every(track => track.key !== 'cameraSpin') && Math.abs(turned / 360 - Math.round(turned / 360)) < 1e-6
-    if (!whole) notes.push(`loop: cameraSpin ${most('cameraSpin')}: the camera turns on the scene's own clock and stands elsewhere at the end; a spin of ${seconds(360 / end)} degrees a second (or a whole multiple) comes round in ${at}`)
+    if (!whole) notes.push(note('loop', 'cameraSpin', `loop: cameraSpin ${most('cameraSpin')}: the camera turns on the scene's own clock and stands elsewhere at the end; a spin of ${seconds(360 / end)} degrees a second (or a whole multiple) comes round in ${at}`))
   }
   const turning: [string, boolean, string][] = [
     ['companionSize', ever('companionSize', value => value > 0), 'the second black hole circles'],
@@ -1882,14 +1912,14 @@ function noteSeam (plan: FilmPlan, own: Patch) {
     ['neutronStar', ever('neutronStar', value => value > 0) && ever('neutronTurn', value => value !== 0), 'the neutron star turns'],
     ['nebula', ever('nebula', value => value > 0) && ever('nebulaDrift', value => value !== 0), 'the clouds drift']
   ]
-  for (const [key, on, what] of turning) if (on) notes.push(`loop: ${key} ${most(key)}: ${what} ${clock}`)
+  for (const [key, on, what] of turning) if (on) notes.push(note('loop', key, `loop: ${key} ${most(key)}: ${what} ${clock}`))
   // A shape's particles circle their places on that clock too; at one pace a whole number of turns comes round
   if (ever('shape', value => value > 0) && ever('shapeStir', value => value > 0) && ever('shapeStirRate', value => value > 0)) {
     const rate = settings.shapeStirRate
     const turns = rate * end
     const whole = !ever('shapeStirRateSpread', value => value > 0) && plan.tracks.every(track => track.key !== 'shapeStirRate') &&
       Math.abs(turns - Math.round(turns)) < 1e-6
-    if (!whole) notes.push(`loop: shapeStirRate ${most('shapeStirRate')}: the shape's particles circle their places ${clock}; with shapeStirRateSpread 0, a shapeStirRate of ${seconds(1 / end)} turns a second (or a whole multiple) comes round in ${at}`)
+    if (!whole) notes.push(note('loop', 'shapeStirRate', `loop: shapeStirRate ${most('shapeStirRate')}: the shape's particles circle their places ${clock}; with shapeStirRateSpread 0, a shapeStirRate of ${seconds(1 / end)} turns a second (or a whole multiple) comes round in ${at}`))
   }
 }
 
@@ -2046,7 +2076,7 @@ export function applyTracks (plan: FilmPlan, time: number, width = plan.width, h
  * The track of the frame's size in metres (frameMetres) from its keys, as a film's "powers" gives them and a
  * script's scale reads them: in its slider's range, gliding through its keys as a camera's key does.
  */
-export function frameTrack (where: string, keys: unknown, duration: number, notes: string[]): FilmTrack {
+export function frameTrack (where: string, keys: unknown, duration: number, notes: PlanNote[]): FilmTrack {
   const { min, max } = SLIDERS.frameMetres
   const read = readKeyframes(where, keys, duration, value => inRange(where, value, min, max, notes))
   return { key: 'frameMetres', target: 'settings', color: false, toggle: false, ...read, slopes: glideSlopes(read.times, read.values, read.eases, read.every) }

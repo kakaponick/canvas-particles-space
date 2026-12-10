@@ -7,6 +7,7 @@ import { asBoolean, asNumber, clamp, fail, unknownKey, type Patch } from './agen
 import { MAX_FPS, MIN_FPS, inRange, planFilm, readFrame, type FilmPlan } from './film'
 import { writeFilm, writeFractal } from './film_script'
 import { planFractal, type FractalPlan } from './fractal'
+import { note, noteIn, type PlanNote } from './plan_notes'
 
 export const MAX_REEL_SECONDS = 3600
 export const MAX_REEL_CLIPS = 24
@@ -39,7 +40,7 @@ export const TRANSITION_KEYS = ['kind', 'seconds']
 interface ClipReader<Plan extends ClipFrame> {
   // What the kind is called in a timeline
   label: string
-  write: (script: string, input: unknown) => { film: Patch, notes: string[] }
+  write: (script: string, input: unknown) => { film: Patch, notes: PlanNote[] }
   plan: (film: Patch) => Plan
 }
 // What every kind's plan says of its film
@@ -51,7 +52,7 @@ interface ClipFrame {
   height: number
   scale: number
   timeline: string[]
-  notes: string[]
+  notes: PlanNote[]
 }
 export const CLIP_READERS = {
   film: { label: 'film', write: writeFilm, plan: planFilm } satisfies ClipReader<FilmPlan>,
@@ -92,7 +93,7 @@ export interface ReelPlan {
   // Seconds of the reel drawn from two clips at once
   overlap: number
   timeline: string[]
-  notes: string[]
+  notes: PlanNote[]
 }
 
 const isObject = (value: unknown): value is Patch => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -143,7 +144,7 @@ function movedTimeline (lines: string[], from: number, to: number, start: number
 export function planReel (source: unknown): ReelPlan {
   if (!isObject(source)) fail('A reel is an object: { size, fps, clips: [{ film }, { fractal, transition }] }. See film.guide()')
   const problems: string[] = []
-  const notes: string[] = []
+  const notes: PlanNote[] = []
   const attempt = <T>(work: () => T, fallback: T): T => {
     try {
       return work()
@@ -182,7 +183,7 @@ export function planReel (source: unknown): ReelPlan {
         const transition = asked.kind as ReelTransition
         if (transition === 'dissolve' && index === 0) fail(`${where}.transition: the first clip has nothing to dissolve from; "black" fades it in`)
         if (transition === 'cut') {
-          if (asked.seconds !== undefined) notes.push(`${where}.transition: a cut takes no time, so its seconds are left out`)
+          if (asked.seconds !== undefined) notes.push(note('reel', `${where}.transition`, `${where}.transition: a cut takes no time, so its seconds are left out`))
           return { transition, arrival: 0 }
         }
         const length = inRange(`${where}.transition.seconds`, asked.seconds ?? 1, MIN_TRANSITION, MAX_TRANSITION, notes)
@@ -203,7 +204,7 @@ export function planReel (source: unknown): ReelPlan {
         try {
           const read = reader.write(written, entry.input)
           film = read.film
-          notes.push(...read.notes.map(note => `${where}: ${note}`))
+          notes.push(...read.notes.map(told => noteIn(where, told)))
         } catch (error) {
           for (const problem of problemsOf(error)) problems.push(`${where}.${kind}: ${problem}`)
           return null
@@ -217,11 +218,11 @@ export function planReel (source: unknown): ReelPlan {
       // The frame is the reel's. A clip that names another is told, and the reel's is used
       if (FRAME_KEYS.some(key => film[key] !== undefined)) {
         const own = attempt(() => {
-          const silent: string[] = []
+          const silent: PlanNote[] = []
           return { ...readFrame(film, silent), fps: film.fps === undefined ? fps : Math.round(inRange('fps', film.fps, MIN_FPS, MAX_FPS, silent)) }
         }, frame)
         if (own.width !== width || own.height !== height || own.scale !== scale || own.fps !== fps) {
-          notes.push(`${where}: its own frame (${own.width * own.scale}x${own.height * own.scale} at ${own.fps} fps) gives way to the reel's (${width * scale}x${height * scale} at ${fps} fps)`)
+          notes.push(note('reel', where, `${where}: its own frame (${own.width * own.scale}x${own.height * own.scale} at ${own.fps} fps) gives way to the reel's (${width * scale}x${height * scale} at ${fps} fps)`))
         }
       }
       const framed: Patch = { ...(kind === 'film' ? handDown(film, source) : film), width, height, scale, fps }
@@ -234,7 +235,7 @@ export function planReel (source: unknown): ReelPlan {
         for (const problem of problemsOf(error)) problems.push(`${where}.${kind}: ${problem}`)
         return null
       }
-      notes.push(...plan.notes.map(note => `${where}: ${note}`))
+      notes.push(...plan.notes.map(told => noteIn(where, told)))
       if (plan.fps !== fps || plan.width !== width || plan.height !== height || plan.scale !== scale) {
         fail(`${where}: a ${reader.label} cannot play on the reel's frame (${width * scale}x${height * scale} at ${fps} fps); it would play at ${plan.width * plan.scale}x${plan.height * plan.scale}, ${plan.fps} fps`)
       }
@@ -311,8 +312,8 @@ export function planReel (source: unknown): ReelPlan {
     timeline.push(...movedTimeline(clip.plan.timeline, from, to, start))
   })
   if (overlap > 0 && (width * scale * height * scale > HEAVY_PIXELS || fps > HEAVY_FPS)) {
-    notes.push(`two scenes are drawn at once for ${seconds(overlap)} s at ${width * scale}x${height * scale}, ${fps} fps, which is heavy; ` +
-      'if the machine cannot hold both, those dissolves are played through black, and "oneScene": true in the reel asks for that outright')
+    notes.push(note('reel', null, `two scenes are drawn at once for ${seconds(overlap)} s at ${width * scale}x${height * scale}, ${fps} fps, which is heavy; ` +
+      'if the machine cannot hold both, those dissolves are played through black, and "oneScene": true in the reel asks for that outright'))
   }
 
   const only = clips.length === 1 ? clips[0] : null

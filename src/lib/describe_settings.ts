@@ -7,7 +7,7 @@ import {
   SIMULATION_SWITCH_DESCRIPTIONS, SIMULATION_TEXT_DESCRIPTIONS
 } from './setting_descriptions'
 import {
-  PLAIN_SETTING_CATEGORIES, SETTINGS_CATEGORY_IDS, SETTING_UNITS, SIMULATION_PLAIN_KEYS, SIMULATION_SWITCH_KEYS, type SettingUnit
+  PLAIN_SETTING_CATEGORIES, PLAIN_SETTING_GATES, SETTINGS_CATEGORY_IDS, SETTING_UNITS, SIMULATION_PLAIN_KEYS, SIMULATION_SWITCH_KEYS, type SettingUnit
 } from './simulation_specs'
 
 // What to describe. Each part narrows the answer and they add up; a string is the text alone
@@ -88,16 +88,16 @@ export function describeSettings (query: string | DescribeQuery | undefined, sta
     }))
   const toggles = SIMULATION_SWITCH_KEYS
     .filter(key => wanted(key, PLAIN_SETTING_CATEGORIES[key], SIMULATION_SWITCH_DESCRIPTIONS[key]))
-    .map(key => only({ key, value: state[key], default: defaults[key] ?? DEVICE_TOGGLE_DEFAULTS[key], category: PLAIN_SETTING_CATEGORIES[key], description: SIMULATION_SWITCH_DESCRIPTIONS[key] }))
+    .map(key => only({ key, value: state[key], default: defaults[key] ?? DEVICE_TOGGLE_DEFAULTS[key], gate: PLAIN_SETTING_GATES[key], category: PLAIN_SETTING_CATEGORIES[key], description: SIMULATION_SWITCH_DESCRIPTIONS[key] }))
   const colors = Object.entries(COLORS)
     .filter(([key, spec]) => wanted(key, spec.category, sliderName(spec), colorText[key]))
-    .map(([key, spec]) => only({ key, label: sliderName(spec), value: state[key], default: defaults[key], category: spec.category, type: 'colour', hint: spec.hint, description: colorText[key] }))
+    .map(([key, spec]) => only({ key, label: sliderName(spec), value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'colour', hint: spec.hint, description: colorText[key] }))
   const shapes = Object.entries(SHAPES)
     .filter(([key, spec]) => wanted(key, spec.category, spec.label, shapeText[key]))
-    .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], category: spec.category, type: 'shape', hint: spec.hint, description: shapeText[key] }))
+    .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'shape', hint: spec.hint, description: shapeText[key] }))
   const texts = Object.entries(TEXTS)
     .filter(([key, spec]) => wanted(key, spec.category, spec.label, wordsText[key]))
-    .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], category: spec.category, type: 'text', hint: spec.hint, description: wordsText[key] }))
+    .map(([key, spec]) => only({ key, label: spec.label, value: state[key], default: defaults[key], gate: spec.gate, category: spec.category, type: 'text', hint: spec.hint, description: wordsText[key] }))
   const other = SIMULATION_PLAIN_KEYS
     .filter(key => wanted(key, PLAIN_SETTING_CATEGORIES[key], SIMULATION_PLAIN_DESCRIPTIONS[key]))
     .map(key => only({ key, value: state[key], category: PLAIN_SETTING_CATEGORIES[key], description: SIMULATION_PLAIN_DESCRIPTIONS[key] }))

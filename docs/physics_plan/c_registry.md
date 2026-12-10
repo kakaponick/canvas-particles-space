@@ -6,39 +6,12 @@ category, and `describe` gives them by keys, category, text and fields: CLAUDE.m
 number is", holds the law. The packages below read those fields, and inherit two things:
 
 - A gate and a mode were written from the descriptions' sentences ("does nothing", "In 3D", "needs") and
-  the categories' own switches, and `real` from the hints, the plan's tables and the descriptions. They were
-  held to the code only where the scene reads a gated key in two places, which corrected ten of them (the
-  swirl's axis also stands the magnetic field; a merger leaves a spin). The audit holds that a gate names
-  settings, not that it is true (the friction log, "What a spec says a knob needs was read off its
-  description").
+  the categories' own switches, and `real` from the hints, the plan's tables and the descriptions. Since C3
+  a gate is held to the picture by `scripts/gates.mjs` (the key at both its ends with an entry shut draws
+  the same frame, and with the gate open it does not), and `set()` and a film's plan answer `inert` from
+  it; `real` is still held only to its slider's grid.
 - The panel prints a value by its unit and shows nothing of `real`, `gate` or `mode`: no row tells
   nature's value or what it waits for. No package asks it to yet.
-
-### C3. A knob that does nothing says so
-
-Sources: registry 2, 8, 11. Waits for C1. Took over C5's gates on 10.12.2026.
-
-- **Now.** `set()` returns `{ applied, clamped }`, and `clamped` holds a key whether it left its range or
-  only met its step (`parseSettings` in `agent_values.ts`). A film's planner knows a few couplings, each
-  written by hand (a pan without a zoom, the two cameras' knobs from `FLAT_ONLY_KEYS` and
-  `SPACE_ONLY_KEYS` in `film.ts`, a setting its own track overrides), and returns its notes as one string.
-  `set()` takes a knob set in the wrong mode in silence, and the planner any knob outside those two lists.
-  The specs' `gate` holds in part what the 38 `Gate:` lines of `knobs.md` tell: of the keys the lines'
-  sections name in their tables, about 250 lack the key the line opens with, many by design (a table that
-  names another law's keys), and among the rest the field's 29 lack `fieldEnabled`, Sheet Marks' 39
-  `blackHoleSize` and the ringdown's 5 `ringing`. A gate read off words was wrong ten times in C1 (the
-  friction log, "What a spec says a knob needs was read off its description"), and an `inert` drawn from a
-  wrong gate tells an agent a knob that acts does nothing.
-- **Target.** `set()` and `film.check()` return `inert: [{ key, because }]` from `gate` and `mode`, and
-  `clamped: [{ key, asked, set, why }]` with `why` `'range'` or `'step'`. A note is `{ code, key,
-  message }`; the string an agent reads is made from it. The `space` MCP server passes them whole. Each gate
-  a `Gate:` line tells goes into the specs of the keys it holds back, held first by two stills: the key at
-  both its ends with its gate shut draws the same frame, and with the gate open it does not. The lines are
-  then deleted, `knobs.md` keeping of each only what no setting says (something behind the hole to bend,
-  matter that reaches the horizon), and SKILL.md's "gate" names the specs' field in their place.
-- **Done when.** `set({ gridTilt: 60 })` in 3D answers `inert` with `because: '3D off only'`, the
-  audit's check of the guides' recipes (its section 11) reads `inert` instead of notes, and the two lists
-  of `film.ts` are gone, the specs' `mode` in their place; `grep -c "Gate:" knobs.md` is 0.
 
 ### C4. One declaration for a setting
 

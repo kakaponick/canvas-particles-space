@@ -13,6 +13,7 @@
 // nothing here imports film.ts, which hands over what it needs.
 import { SLIDERS, asNumber, clamp, fail, unknownKey, type Patch } from './agent_values'
 import { FLOW_KEYS } from './flows'
+import { note, type PlanNote } from './plan_notes'
 
 const POWERS_KEYS = ['keys', 'at', 'bodies', 'ruler', 'flows']
 export const POWERS_BODIES = ['plasma', 'web', 'galaxies', 'milkyWay', 'neighbours', 'stars', 'sun', 'earth', 'man', 'cell', 'atom'] as const
@@ -305,7 +306,7 @@ interface PowersParts {
   captions: Patch[]
   settings: Record<string, number | string>
   timeline: { at: number, text: string }[]
-  notes: string[]
+  notes: PlanNote[]
 }
 
 // The settings each body moves at every step, and those it sets at the start (unless the film sets them)
@@ -366,7 +367,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
   const { duration, width, height, scale, metresAt, holeAt } = film
   const own = (key: string) => film.tracked.has(key) || film.set.has(key)
   const whose = (key: string) => film.tracked.has(key) ? `tracks.${key}` : `settings.${key}`
-  const notes: string[] = []
+  const notes: PlanNote[] = []
   const timeline: { at: number, text: string }[] = []
   const graphics: Patch[] = []
   const names: string[] = []
@@ -434,7 +435,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
   const drives = new Set<string>()
   const drive = (keys: readonly string[], body: string) => {
     for (const key of keys) {
-      if (own(key)) notes.push(`${whose(key)}: powers moves it for ${body}, and the film's own value wins, so powers leaves it to the film`)
+      if (own(key)) notes.push(note('powers', key, `${whose(key)}: powers moves it for ${body}, and the film's own value wins, so powers leaves it to the film`))
       else drives.add(key)
     }
   }
@@ -506,7 +507,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
     }
     if (litAt === null) continue
     roles[role] = null
-    notes.push(`${whose(brightness)}: the film lights flow ${FLOW_KEYS[slot].slot} at ${seconds(litAt)} s, while ${roleName(role)} shows, so powers leaves it out; give it another flow (powers.flows: { "${role}": "A" | "B" | "C" }), or null to say so`)
+    notes.push(note('powers', brightness, `${whose(brightness)}: the film lights flow ${FLOW_KEYS[slot].slot} at ${seconds(litAt)} s, while ${roleName(role)} shows, so powers leaves it out; give it another flow (powers.flows: { "${role}": "A" | "B" | "C" }), or null to say so`))
   }
   // Each flow plays its roles one stretch at a time, in the order their bodies show: a stretch of the same role
   // as the one before joins its turn
@@ -618,7 +619,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
   if (source.ruler) {
     const from = clamp(source.ruler.from, 0, duration)
     const to = clamp(source.ruler.to ?? duration, from, duration)
-    if (!(to > from)) notes.push(`powers.ruler: from ${seconds(source.ruler.from)} s to ${seconds(source.ruler.to ?? duration)} s holds no second of the film, so no ruler is drawn`)
+    if (!(to > from)) notes.push(note('powers', 'powers.ruler', `powers.ruler: from ${seconds(source.ruler.from)} s to ${seconds(source.ruler.to ?? duration)} s holds no second of the film, so no ruler is drawn`))
     else {
       const plan: RulerPlan = { from, to, rise: from > 0, fall: to < duration }
       ruler = plan
@@ -679,7 +680,7 @@ export function planPowers (source: PowersSource, film: PowersFilm): PowersParts
   }
 
   if (bodies.size > 0 && (atX !== 0.5 || atY !== 0.5) && (drives.has('gridSkyZoom') || drives.has('cosmicWeb') || drives.has('plasma'))) {
-    notes.push(`powers.at [${atX}, ${atY}]: the bodies stand there, and the lensed grid, the cosmic web and the plasma stand round the sky's centre, the frame's middle, so they are off the bodies by that much`)
+    notes.push(note('powers', 'powers.at', `powers.at [${atX}, ${atY}]: the bodies stand there, and the lensed grid, the cosmic web and the plasma stand round the sky's centre, the frame's middle, so they are off the bodies by that much`))
   }
   // A line of the timeline for each body, with every stretch it shows over
   for (const body of POWERS_BODIES) {

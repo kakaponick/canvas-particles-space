@@ -13,6 +13,7 @@ import { FRACTAL_TRACK_KEYS, fractalView, planFractal, type FractalFrameView, ty
 import { magnification } from './fractal_catalog'
 import { writeFractal } from './film_script'
 import { createFractalRenderer } from './fractal_renderer'
+import type { PlanNote } from './plan_notes'
 
 const HUD_FONT = 'Geist Mono'
 const FONT_WAIT_MS = 8000
@@ -20,7 +21,7 @@ const FONT_WAIT_MS = 8000
 const POINTER_RADIUS = 0.03
 
 // A fractal film as it was given: the object itself, or what a script writes, with what the script adjusted
-export function readFractal (source: unknown, input?: unknown): { film: unknown, notes: string[] } {
+export function readFractal (source: unknown, input?: unknown): { film: unknown, notes: PlanNote[] } {
   if (typeof source !== 'string') return { film: source, notes: [] }
   const written = writeFractal(source, input)
   return { film: written.film, notes: written.notes }
