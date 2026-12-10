@@ -376,6 +376,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let flashPlaceY = NaN
   // Where the flash's photons are traced from (photons.ts), moved on with every frame
   const photonTrace = createPhotonTrace()
+  // The flash's distance from the main hole Light Front's field is solved for round a spin (fieldTrace below)
+  const fieldTrace = createPhotonTrace()
   // What of the frame Sheet Marks are laid from (sheet_marks.ts), filled each frame they are on
   const marksView = createMarksView()
   // Seconds the shake's clock is ahead of the scene's, and its undertone's ahead of that
@@ -974,6 +976,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     flashPlaceX = NaN
     photonTrace.x = NaN
     photonTrace.lastX = NaN
+    fieldTrace.x = NaN
+    fieldTrace.lastX = NaN
     shakeLead = 0
     undertoneLead = 0
     view.spin = 0
@@ -3006,6 +3010,22 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         readSceneColor(grid.frontGhostColor, state.gridFrontGhostColor)
       }
     }
+    // The flash's distance from the main hole Light Front's field is solved for (layFlash in
+    // particle_renderer.ts). Round a spin at the real strength the field is laid from Kerr's rays (solveKerrField,
+    // sheet_light.ts), 75 to 103 ms a solve, and is held as the photons' trace is (followFlash): while the
+    // flash's distance keeps moving it stays as last solved, read about the flash where it now is, and is solved
+    // again the first frame the distance stands still. The medium's march, 3 to 6 ms, follows every frame.
+    // This is a cut for frame time, taken on 10.12.2026 by the operator's standing word (a decision is taken as
+    // recommended). What it leaves out: while a hole is dragged after the flash, or the flash moves, the light's
+    // delay round the hole is the one of the distance last solved, so the front's bend behind the hole lags the
+    // motion. Where it stops holding: any frame whose flash distance moved since the last, round a spin along
+    // the sheet's normal at Front Strength 1 with no Front Field, worst near the hole, where the delay changes
+    // fastest with the distance. What nature's law would cost: a solve each such frame, some 90 ms of the main
+    // thread a frame
+    const flashDistance = Math.hypot(flashX, flashY) / Math.max(grid.throat, 1e-6)
+    const kerrField = grid.spin > 0 && grid.frontStrength === 1 && !(grid.frontField > 0)
+    followFlash(fieldTrace, flashDistance, 0, kerrField && state.gridSheet > 0 && state.gridFront > 0 && grid.throat > 0 ? state.gridFrontRun : 0)
+    grid.frontSolve = kerrField && !Number.isNaN(fieldTrace.x) ? fieldTrace.x : flashDistance
     // The flash's photons (photons.ts), at the flash's place and run, riding the sheet as its lit lines do
     const photons = frame.photons
     photons.brightness = state.gridFrontPhotons
@@ -3201,7 +3221,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const carried = [
     hole, pointer, blast, titleLife, ringTiming, mergerRing, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
     companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
-    seen, background, frame, nebulaSpace, photonTrace, marksView, shapeShown
+    seen, background, frame, nebulaSpace, photonTrace, fieldTrace, marksView, shapeShown
   ]
   const HELD = 22
   const held = (into: Float64Array) => {

@@ -2578,7 +2578,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The flash running over the lines, its lengths from the main well's radii into the plane's units. Off,
     // the shader works none of it out and no field is solved
     let flash = grid.front > 0 && grid.throat > 0 ? grid.front : 0
-    if (flash > 0 && !layFlash(grid, Math.hypot(grid.frontX, grid.frontY) / grid.throat)) flash = 0
+    if (flash > 0 && !layFlash(grid, grid.frontSolve)) flash = 0
     put4(gl, u.flash, 'light', flash, 'at.x', grid.frontX, 'at.y', grid.frontY, 'run', grid.frontRun * grid.throat)
     if (flash > 0) {
       put4(gl, u.flashShape,

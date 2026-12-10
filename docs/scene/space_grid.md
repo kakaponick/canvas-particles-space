@@ -157,6 +157,9 @@ camera's time and the nearest approach, where p passes 0, is smooth (`kerrRaySte
 - A ray stops once it has wound three turns: deep in the ergosphere of a fast spin light reaches the radii next to
   the rim only after a turn and a half. Within 0.001 of the rim's radius past it (0.0005 radii round 0.9) the
   field draws no light, which no frame shows.
+- The field is held while the flash's distance from the hole moves, read about the flash where it now is, and
+  solved again the first frame it stands still, as the photons are traced (`fieldTrace` in `scene.ts`, a cut for
+  frame time under the standing word: some 90 ms a frame a solve would take).
 
 Changes with it:
 

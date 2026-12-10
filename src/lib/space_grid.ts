@@ -85,6 +85,9 @@ export interface GridSettings {
   front: number
   frontX: number
   frontY: number
+  // The flash's distance from the main hole its field is solved for, throat radii: where it is, but round a
+  // spin as last solved while it moves (fieldTrace in scene.ts)
+  frontSolve: number
   frontRun: number
   frontLead: number
   frontTail: number
@@ -181,6 +184,7 @@ export function createGridSettings (): GridSettings {
     lightColor: createSceneColor(),
     front: 0,
     frontX: 0,
+    frontSolve: 0,
     frontY: 0,
     frontRun: 0,
     frontLead: 0,

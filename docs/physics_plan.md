@@ -115,6 +115,12 @@ These leave nature or spend frame time and are no package: whoever wants one wri
   of a hole spinning at 0.998 needs more pieces a frame than `SHEET_STEPS` (96; 0.68 r_s out more than 192), so
   its last piece is rushed (`measure()`'s `rushed`) and it leaves its circle. Far Clock 1 is nature's, where
   every circle down to the last stable orbit holds (the standing word, 10.12.2026; F12's commit).
+- **Round a spin Light Front's field holds while the flash's distance moves.** Laid from Kerr's rays it takes 75 to
+  103 ms a solve, so while a hole is dragged after the flash it stays as last solved and is solved again the
+  first frame the distance stands still (`fieldTrace` in `scene.ts`): the front's bend behind the hole lags the
+  motion. Nature's law, a solve each such frame, costs some 90 ms of the main thread a frame (the standing word,
+  10.12.2026; the hold's commit). A solve off the main thread, the page drawing the last field until it is
+  ready, would keep a moving flash's field a few frames behind instead of the whole motion.
 - **A closing pair re-traces the blast's echo table on 43 to 69% of its frames** (Inspiral 50: some 730 µs a
   trace, 0.3 to 0.5 ms a frame; F13's commit, 67ef0d8c). The exact trigger, a trace whenever the pair's shape
   moves, stays until a film needs a blast round a closing pair (the standing word, 10.12.2026).

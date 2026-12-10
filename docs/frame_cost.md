@@ -449,13 +449,13 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   `bodyPull` is small enough for the loop to take into its code: handed through helpers in arrays the same
   arithmetic took five times longer, and with its numbers as arguments it boxed 80 KB a frame.
 - The second hole's ring (`ringRatio`) is worked out again on each frame its distance moves: 16.6 µs.
-- **Light on the sheet round a spin** (F18, `sheet_light.ts`), run when its inputs change, as the medium's is: a
-  frame a hole is dragged after the flash solves the field once. Node 24 on the Ryzen 7 5700X3D (10.12.2026): Light
-  Front's field from its rays, some 600 to 1 300 of them, 75 to 103 ms a solve round 0.9 and 0.998 from flashes 3 to
-  1 556 radii out, where the medium's march takes 3 to 6 (some 20 times as long); 4 096 photons 171 to 189 ms against
-  the medium's 192 to 227; Light Path 0.7 to 1.1 ms against 3.0 to 3.8. A solve or a trace is timed with the medium's
-  beside it in one process, medians of five, and the ratio given: on a machine other agents fill, one read 100 ms at
-  one minute and 600 at another.
+- **Light on the sheet round a spin** (F18, `sheet_light.ts`), run when its inputs change; the field is held while
+  the flash's distance moves and solved the first frame it stands still, as the photons' trace is (`fieldTrace`).
+  Node 24 on the Ryzen 7 5700X3D (10.12.2026): Light Front's field from its rays, some 600 to 1 300 of them, 75 to
+  103 ms a solve round 0.9 and 0.998 from flashes 3 to 1 556 radii out, where the medium's march takes 3 to 6 (some
+  20 times as long); 4 096 photons 171 to 189 ms against the medium's 192 to 227; Light Path 0.7 to 1.1 ms against
+  3.0 to 3.8. A solve or a trace is timed with the medium's beside it in one process, medians of five, and the ratio
+  given: on a machine other agents fill, one read 100 ms at one minute and 600 at another.
 - Ray Image's table, 20.6 ms of sums once a page, is summed while the driver compiles.
 
 ## A paused film's turn
