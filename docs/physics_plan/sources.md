@@ -56,8 +56,7 @@ numbers or on a still.
   The clean form: the sky, the lens, the bodies and the film in parts of their own, as `KERR_GLSL` is.
 - **1.2 Laws written twice, held by a comment**: `kerr_glsl.ts` and `kerr_trace.ts`; `disc_glsl.ts` and
   `disc_trace.ts`; `traceSweep` and `lens_trace.ts`; `dent`, `sheetSlow`, `sheetSpace` and `space_grid.ts`;
-  `discHeat` in `disc_glsl.ts` and the step; `weakAdds` and `weakDelta`; `sheetSpot`, `sheetDistance` and
-  `contour`.
+  `discHeat` in `disc_glsl.ts` and the step; `weakAdds` and `weakDelta`; `sheetSpot` and `sheetDistance`.
 - **1.3 Copies.** The main and the second hole's rings; the wave in the composite and on the sheet
   (`waveReach` and `sheetReach`, the angles' signs turned by JavaScript in `space_grid.ts`); the ray's
   integrator in `photons.ts` and `sheet_marks.ts`; `carlsonRF` in three places, Gauss's nodes in five, a

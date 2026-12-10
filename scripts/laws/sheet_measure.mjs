@@ -382,4 +382,41 @@ export default function sheetMeasure ({ law }, m) {
       }
     }
   })
+
+  law('Sheet Rings are the well\'s contour lines: ring k of n stands where the well lies k / (n + 1) of its depth at the throat\'s rim, against Flamm\'s surface and Kerr\'s equator written here, and is laid again only when what it stands on changed', t => {
+    const { createRingTable, layRings, sheetDepthAt } = m.space_grid
+    const { kerrSheetThroat } = m.sheet_kerr
+    const table = createRingTable()
+    const count = 24
+    // Each well the rings are drawn on: of time, half way to curved space and of curved space, round a hole
+    // that does not spin and round spins of 0.9 and 0.998, by the sheet's own depth
+    for (const [shape, spin] of [[0, 0], [0.5, 0], [1, 0], [0, 0.9], [1, 0.9], [1, 0.998]]) {
+      const grid = laidSheet({ gridWellShape: shape, gridWellWidth: 1, gridDepth: 1, blackHoleSpin: spin, spinTilt: 0 })
+      layRings(table, grid, count)
+      const bottom = sheetDepthAt(grid, (spin > 0 ? kerrSheetThroat(spin) : 1) * grid.throat, 0)
+      for (const k of [1, 12, 24]) {
+        t.within(`Well Shape ${shape}, spin ${spin}: the depth at ring ${k} of ${count}, as a share of the depth at the rim`, sheetDepthAt(grid, table.radii[k - 1] * grid.throat, 0) / bottom, k / (count + 1), 1e-5)
+      }
+    }
+    // The well of curved space against the surfaces written here: Flamm's round a hole that does not spin,
+    // Kerr's equator round 0.9, the rim at light's circle
+    const flat = laidSheet({ gridWellShape: 1, gridWellWidth: 1, gridDepth: 1 })
+    layRings(table, flat, count)
+    const flatEdge = flamm(nearestAt(flat.span / flat.throat))
+    for (const k of [1, 12, 24]) {
+      t.within(`Flamm's surface: its fall to ring ${k} of ${count}, as a share of its fall to the photon sphere`, (flatEdge - flamm(nearestAt(table.radii[k - 1]))) / (flatEdge - flamm(PHOTON_SPHERE)), k / (count + 1), 1e-5)
+    }
+    const a = 0.9
+    const spun = laidSheet({ gridWellShape: 1, gridWellWidth: 1, gridDepth: 1, blackHoleSpin: a, spinTilt: 0 })
+    layRings(table, spun, count)
+    const spunEdge = kerrHeight(kerrNearestAt(spun.span / spun.throat * THROAT_M, a), a)
+    const spunRim = spunEdge - kerrHeight(kerrCircle(a), a)
+    for (const k of [1, 24]) {
+      t.within(`Kerr's equator round ${a}: its fall to ring ${k} of ${count}, as a share of its fall to light's circle`, (spunEdge - kerrHeight(kerrNearestAt(table.radii[k - 1] * THROAT_M, a), a)) / spunRim, k / (count + 1), 1e-5)
+    }
+    // Laid once: again only for another count, Well Shape, sheet, Well Width or spin
+    t.is('the same sheet, laid again', layRings(table, spun, count), false)
+    t.is('another count', layRings(table, spun, count + 1), true)
+    t.is('another spin', layRings(table, laidSheet({ gridWellShape: 1, gridWellWidth: 1, gridDepth: 1, blackHoleSpin: 0.5, spinTilt: 0 }), count + 1), true)
+  })
 }

@@ -90,7 +90,7 @@ Sources: light 1.2, 1.3; bodies 1.4; registry 4.
 - **Now.** Written twice, held in step by a comment:
   - GLSL and TypeScript: `kerr_glsl.ts` and `kerr_trace.ts`; `disc_glsl.ts` and `disc_trace.ts`;
     `traceSweep` and `lens_trace.ts`; `dent`, `sheetSlow`, `sheetSpace` and `space_grid.ts`; `weakAdds` and
-    `weakDelta`; `sheetSpot`, `sheetDistance` and `contour`; `spaceTurn` and `dragRate` (`sheet_marks.ts`);
+    `weakDelta`; `sheetSpot` and `sheetDistance`; `spaceTurn` and `dragRate` (`sheet_marks.ts`);
     `circularSpeed`, `magnetise` and their twins; `lightIn` and `marksView.light`; `ownClock`, `wellPull` and
     the stars' loop.
   - GLSL twice: the two rings, `discHeat`; and Kerr's leapfrog, a piece's closing turn and pull and the next

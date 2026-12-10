@@ -22,7 +22,7 @@ import { createSceneColor, type SceneColor } from './scene_color'
 import { SHEET_RING_ROWS, SHEET_ROWS } from './sheet_glsl'
 import { MERGER_SAMPLES, MERGER_SHEET_ROW, mergerSum } from './merger_ring'
 import { RING_TERM_FLOATS, RING_TONES, ringTone } from './ring_modes'
-import { kerrSheetNearest, kerrSheetRise, kerrSheetSlowed } from './sheet_kerr'
+import { kerrSheetNearest, kerrSheetRise, kerrSheetSlowed, kerrSheetThroat } from './sheet_kerr'
 import { SHADOW_RADII } from './units'
 
 // The well of slowed time's depth at the shadow's edge at Well Depth 1, in the hole's radii. Nature gives
@@ -476,6 +476,73 @@ export function spaceScale (wellWidth: number) {
 export function sheetDent (away: number, edge: number, star: number, shape = 0, rim = 1, scale = spaceScale(1), spin = 0) {
   const slow = sheetSlow(away, edge, star, spin)
   return shape > 0 ? slow + (scale * sheetSpace(away, edge, star, rim, spin) - slow) * shape : slow
+}
+
+// The rings' radii, four to a vector of u_ringAt (grid_shaders.ts)
+export const RING_VECTORS = Math.ceil(GRID_LINES_PER_SIDE / 4)
+// Halvings of the search for a ring of a well drawn toward curved space or round a spin: 2^-30 of four sheets'
+// edges, past what a float holds
+const RING_HALVINGS = 30
+
+// Sheet Rings' radii as the grid program reads them, the version that says they changed, and what they were
+// laid for (layRings)
+export interface RingTable {
+  radii: Float32Array
+  version: number
+  key: Float64Array
+}
+
+export function createRingTable (): RingTable {
+  return { radii: new Float32Array(4 * RING_VECTORS), version: 0, key: new Float64Array(5).fill(NaN) }
+}
+
+/**
+ * Lays Sheet Rings' radii into `table`, in the main well's throat radii (`grid.throat`, the round throat's):
+ * ring k of `count` stands where the well lies k / (count + 1) of its depth at the throat's rim, its contour.
+ * The well of slowed time round a hole that does not spin has it in closed form; toward curved space, or round a
+ * spin (Kerr's equator, sheet_kerr.ts), it is found by halving sheetDent between the rim and four times the
+ * sheet's edge. A ring is the same for every vertex of it, so it is laid here, once, and again only when the
+ * count, Well Shape, the sheet's edge in throat radii, the well of space's unit or the spin changed. Returns
+ * whether it laid them
+ */
+export function layRings (table: RingTable, grid: GridSettings, count: number) {
+  const rings = Math.min(Math.max(Math.floor(count), 0), GRID_LINES_PER_SIDE)
+  const edge = grid.span / Math.max(grid.throat, 1e-6)
+  const scale = spaceScale(grid.wellWidth)
+  const key = table.key
+  if (key[0] === rings && key[1] === grid.shape && key[2] === edge && key[3] === scale && key[4] === grid.spin) return false
+  key[0] = rings
+  key[1] = grid.shape
+  key[2] = edge
+  key[3] = scale
+  key[4] = grid.spin
+  const rim = grid.spin > 0 ? kerrSheetThroat(grid.spin) : 1
+  const searched = grid.shape > 0 || grid.spin > 0
+  const bottom = searched ? sheetDent(rim, 1, 0, grid.shape, edge, scale, grid.spin) : 0
+  for (let ring = 1; ring <= rings; ring++) {
+    const share = ring / (rings + 1)
+    let radius: number
+    if (searched) {
+      const depth = share * bottom
+      let low = rim
+      let high = Math.max(edge, rim * 1.01) * 4
+      for (let halving = 0; halving < RING_HALVINGS; halving++) {
+        const middle = 0.5 * (low + high)
+        if (sheetDent(middle, 1, 0, grid.shape, edge, scale, grid.spin) > depth) low = middle
+        else high = middle
+      }
+      radius = 0.5 * (low + high)
+    } else {
+      // dent() turned inside out: a share of the depth is a slowing of time, 1 - sqrt(1 - rs / nearest), and
+      // light that comes that near is seen at b = nearest / sqrt(1 - rs / nearest)
+      const kept = 1 - share / 2.3660254
+      const sunk = 1 - kept * kept
+      radius = 1 / (SHADOW_RADII * sunk * kept)
+    }
+    table.radii[ring - 1] = radius
+  }
+  table.version++
+  return true
 }
 
 /**

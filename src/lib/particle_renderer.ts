@@ -60,7 +60,7 @@ import {
   getUniform, getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
   type CachedUniform, type RowUniforms
 } from './gl_uniforms'
-import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
+import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, createRingTable, layRings, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
@@ -1059,6 +1059,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, gridProgram, GRID_LIGHT_ROWS),
     ...rowUniforms(gl, gridProgram, GRID_GHOST_ROWS)
   }
+  // Sheet Rings' radii (layRings), sent to u_ringAt when they were laid again
+  const ringTable = createRingTable()
+  const ringAt = gl.getUniformLocation(gridProgram, 'u_ringAt')
+  let ringVersion = -1
 
   const latticeUniforms = {
     ...getUniforms(gl, latticeProgram, [
@@ -2547,8 +2551,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put4(gl, u.lines, 'cell', Math.max(grid.cell, 1), 'span', Math.max(grid.span, 1), 'anchor.x', grid.anchorX, 'anchor.y', grid.anchorY)
     put4(gl, u.sheet, 'width', grid.lineWidth, 'widen', grid.lineScale, 'fadeFrom', grid.fadeFrom, '', 0)
     // A spoke is half of a line through the hole
+    const rings = Math.min(Math.floor(grid.rings), GRID_LINES_PER_SIDE)
+    if (rings > 0) {
+      layRings(ringTable, grid, rings)
+      if (ringTable.version !== ringVersion) {
+        ringVersion = ringTable.version
+        gl.uniform4fv(ringAt, ringTable.radii)
+      }
+    }
     put4(gl, u.rings,
-      'count', Math.min(Math.floor(grid.rings), GRID_LINES_PER_SIDE),
+      'count', rings,
       'spokes', Math.min(Math.floor(grid.spokes / 2), GRID_LINES_PER_SIDE),
       'even', Math.min(Math.max(grid.ringSpacing, 0), 1),
       '', 0)

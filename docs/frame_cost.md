@@ -305,8 +305,9 @@ takes them first.
 
 **Now.** RTX (10.12.2026), µs a frame: the sheet at 24 rings, Well Shape 0, 10.0 to 10.6, and Well Shape 1, 5.0 to
 6.1 (`e5cc97b7`); Sheet 1 with a wave out, 37 to 38. Round Spin 0.9 at Spin Tilt 0, where the sheet is Kerr's
-equator (F12): 24 rings at Well Shape 0, 24.0 to 25.0 (9.0 to 9.6 before), and at Well Shape 1, 139 to 165 (4.6 to
-5.9); Sheet 0.85 with Particles on Sheet 0.5 at Well Shape 1, 42.5 (36.2 to 36.9). The integrated card, read back: the sheet at 0.35 with Light
+equator (F12), the rings' radii laid on the main thread: 24 rings at Well Shape 0, 10.8 (57.1 with each vertex
+halving its ring), and at Well Shape 1, 15.4 (146.2); Spin 0, Well Shape 0, 11.1 (15.9 by the closed form at each
+vertex); Sheet 0.85 with Particles on Sheet 0.5 at Well Shape 1, 42.5 (36.2 to 36.9 before F12). The integrated card, read back: the sheet at 0.35 with Light
 Front, 223 to 418; the photons, 2 048 on a trail of 2 radii, 100 to 147, and 4 096 on a trail of 6, 359 to 363.
 
 ```
@@ -316,8 +317,10 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --r
 **What sets it.**
 - These passes are the pixels their quads cover: their widths, below.
 - **Kerr's equator at each vertex** (F12): round a spin along the sheet's normal a place of the sheet costs a cubic's
-  root and, toward curved space, eight points of a quadrature (`kerrSheetRise`). The rings pay it 18 times a
-  vertex, each ring's radius found by halving its contour (`contour`), the same for every vertex of a ring.
+  root and, toward curved space, eight points of a quadrature (`kerrSheetRise`).
+- **A ring's radius is laid once** (`layRings`, `space_grid.ts`): 30 halvings of its contour on the main thread
+  when the count, Well Shape, the sheet's edge, Well Width or the spin changes, read by the vertex from `u_ringAt`.
+  Found at each vertex, 18 halvings of Kerr's depth cost the rings 131 µs a frame at 24.
 - **Light and matter at one radius on the sheet** (B5): the sheet's measure at each vertex costs nothing the card
   tells; a photon's 32 pieces (`PHOTON_PIECES`) cost some 50 µs over 16 at 2 048 photons, only while Photons is
   on. The photons' table read by its clock (`tickAt`) costs nothing the card tells.
@@ -326,10 +329,8 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --r
   once while the hole grows on the screen.
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
 
-**Open.** The rings round a spin toward curved space, 139 to 165 µs at 24: each ring's radius laid once on the main
-thread when what it is found from changes would take the halving off the card. The grid program's cold compile
-went from 0.9 to 3.8 s with Kerr's equator in its text (`lab.mjs shaders` on RTX, F12), the step's 11.7 to 13.6 s
-within that run's noise.
+**Open.** The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
+RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within that run's noise.
 
 ## Where a width's frame time ends it
 

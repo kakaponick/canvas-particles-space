@@ -1,7 +1,7 @@
 import { FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, MEASURE_GLSL } from './light_front'
 import { SHEET_GLSL } from './sheet_glsl'
+import { RING_VECTORS } from './space_grid'
 import { STROKE_REACH } from './stroke_shaders'
-import { SHADOW_RADII } from './units'
 import { declareRows, type UniformRows } from './uniform_rows'
 
 // The packed uniforms of the sheet's lines, which the vertex shader reads (uniform_rows.ts): a row's
@@ -69,6 +69,7 @@ ${declareRows(GRID_LINE_ROWS)}
   uniform float u_front;      // 3D: the nearer black hole's distance from the camera as a share of the main one's (0 = nothing is in front)
   uniform float u_body;       // a planet at the main hole: the radius on the plane within which the sheet lies inside it (0 = none)
   uniform sampler2D u_flashDelay; // the delay over the straight way from the flash in the medium, in throat radii: a row of the medium's radii for each angle from the flash's side
+  uniform vec4 u_ringAt[${RING_VECTORS}]; // Sheet Rings' radii in the main well's throat radii, four to a vector (layRings in space_grid.ts)
 ${SHEET_GLSL}
 ${MEASURE_GLSL}
   varying vec2 v_ends;        // distance along the piece from its start and from its end
@@ -135,31 +136,15 @@ ${declareRows(GRID_GHOST_ROWS)}
     return vec2(flashTrain(run - way - delay * throat, lead, tail), ghost);
   }
 
-  // Halvings of the search for a ring of a well drawn toward curved space: 2^-18 of four sheets' edges
-  const int CONTOUR_HALVINGS = 18;
-
   // The radius of ring k of the n the sheet is drawn with, at k / (n + 1) of the way down the well, so the
-  // rings are its contour lines. dent() turned inside out gives it: a share of the depth is a slowing of
-  // time, 1 - sqrt(1 - rs / nearest), and light that comes that near is seen at
-  // b = nearest / sqrt(1 - rs / nearest), with the shadow's edge at SHADOW_RADII rs (units.ts)
-  // For a well drawn toward curved space (Well Shape), or round a spinning hole (Kerr's equator, sheet_kerr.ts),
-  // the contour is found by halving, out to four times the sheet's edge, at that share of the well's depth at
-  // its throat
+  // rings are its contour lines: laid on the main thread once for every vertex of a ring (layRings)
   float contour (float k) {
-    if (u_sheetShape_space > 0.0 || u_sheetShape_spin > 0.0) {
-      float low = sheetRim();
-      float share = k / (u_rings_count + 1.0) * sheetDent(low, u_sheetWell_throat, 0.0, u_sheetShape_spin);
-      float high = max(u_sheetShape_rim, low * 1.01) * 4.0;
-      for (int i = 0; i < CONTOUR_HALVINGS; i++) {
-        float middle = 0.5 * (low + high);
-        if (sheetDent(middle, u_sheetWell_throat, 0.0, u_sheetShape_spin) > share) low = middle;
-        else high = middle;
-      }
-      return 0.5 * (low + high);
-    }
-    float kept = 1.0 - k / (u_rings_count + 1.0) / 2.3660254;
-    float sunk = 1.0 - kept * kept;
-    return u_sheetWell_throat / (${SHADOW_RADII} * sunk * kept);
+    int ring = int(k + 0.5) - 1;
+    int at = ring / 4;
+    vec4 four = u_ringAt[at];
+    int part = ring - 4 * at;
+    float radius = part == 0 ? four.x : (part == 1 ? four.y : (part == 2 ? four.z : four.w));
+    return radius * u_sheetWell_throat;
   }
 
   // A hole's light on the sheet a distance from it, for a light that falls to half at "reach": 1 at the

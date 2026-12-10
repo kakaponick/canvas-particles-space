@@ -79,7 +79,8 @@ At Well Shape 1, Well Width 1 and Well Depth 1 the sheet is the hole's equatoria
 - The paraboloid has no bottom far away: the farther the sheet reaches (Sheet Span, a smaller hole, a wider frame), the deeper its throat lies under the edge.
 - Well Width W draws the Flamm surface of a hole W times larger.
 - The well of slowed time (Well Shape 0) has no length in nature: a stand-in of the scene's own, `TIME_WELL` (`space_grid.ts`) hole radii deep at the shadow's edge per unit of Well Depth, at any Well Width. Between the shapes a place lies Well Shape of the way from one depth to the other (`sheetDent`).
-- Sheet Rings stand at shares of the well's depth at its throat (`contour` in `grid_shaders.ts`).
+- Sheet Rings stand at shares of the well's depth at its throat, laid once on the main thread whenever what they
+  stand on changes (`layRings` in `space_grid.ts`) and read by the grid's vertices (`contour` in `grid_shaders.ts`).
 - Round a spinning hole it is Kerr's equator's surface instead (below).
 
 Checked:
