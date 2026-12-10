@@ -2,16 +2,19 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
-### A ray's grain held at pixels where a millionth of their angle moves it (2026-12-10)
-- Wanted / got: F15's row of the echo round a spinning hole, at multiples of the shadow's edge; a few pixels
-  read 3 to 4% off the reference, and their reference itself vanished when the pixel was rounded to a float: a
-  ray bent near a right angle meets a sheet just behind the hole at a grazing angle, thousands of radii out.
-- Cause: the rows measure a grain's place against itself, and a pixel's rounding moves such a grain more than
-  any stepping does.
-- Missing: the same conditioning in `echoGrain, round a hole`, whose 0.8% a dense sweep of pixels passes (1.0%
-  at 1.19 of the shadow's angle from 770 r_s, the sheet 190 radii behind, a grain 30 000 r_s out).
-- Where: `echoKerrInputs` in `scripts/mirrors/rows.mjs` (the habit: keep a pixel where a millionth of its angle
-  moves the reference by under a thousandth), the row `echoGrain, round a hole`.
+### An echo's grain near the axis read in r_s where its distance is hundreds (2026-12-10)
+- Wanted / got: the conditioning of `echoGrain, round a hole` (F15's follow-up); a sweep of 3 500 pixels found,
+  between the row's, grains near the axis behind the hole whose place across the line of sight the card's 0.3
+  rad steps miss by 0.0098 r_s (1.0% in the row's measure; 2.4 shadow angles from 770 r_s, the sheet 5 radii
+  behind) and 0.068 r_s (6.8%) at that camera's Einstein ring of the sheet 190 radii behind (9.8 shadow angles):
+  a seventh of a thousandth of the grain's distance, 0.01 to 0.09 of a pixel on the picture.
+- Cause: the row measures that place against itself in r_s, and near the axis it is a small difference of a
+  ray's bend over hundreds of radii; 0.1 rad holds it, at twice the echo's cost.
+- Missing: the operator's choice between the row measuring the place as its direction round the blast, as
+  `echoKerrGrain, round a spinning hole` does, and steps of 0.1 rad; and that row's pixels then dense enough to
+  meet the ring.
+- Where: the row `echoGrain, round a hole` in `scripts/mirrors/rows.mjs`, `ECHO_STEP` in `src/lib/blast_echo.ts`
+  (both say the numbers meanwhile).
 
 ### A Kerr reference stepped in Boyer-Lindquist coordinates cannot cross the axis (2026-12-10)
 - Wanted / got: F15's reference, Hamilton's equations of Kerr's metric in Boyer-Lindquist coordinates; at a

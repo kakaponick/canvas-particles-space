@@ -85,6 +85,16 @@ export function mirrorRows (m) {
   const { kerrRayFrom, shadowCurve } = m.kerr_trace
   const { shadowAngle, traceSweep } = m.lens_trace
   const { echoKerrTraced, echoStraight, echoTraced } = m.blast_echo
+  // A pixel of the echo round a hole that does not spin (F11) whose grain a millionth of its angle moves by under
+  // a thousandth, or that sees none either way, the inputs rounded to a card's floats as both sides get them
+  const echoSteady = input => {
+    const { slope, u, depth } = Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))
+    const seen = grain => [grain[0], grain[1], grain[1] + grain[2]]
+    const grain = echoTraced(slope, u, depth)
+    const moved = echoTraced(Math.tan(Math.atan(slope) * (1 + 1e-6)), u, depth)
+    if (grain[1] < 0 || moved[1] < 0) return grain[1] < 0 && moved[1] < 0
+    return seen(moved).every((value, i) => apart(value, seen(grain)[i]) < 1e-3)
+  }
   // The pixels of the echo round a spinning hole (F15), each with its reference's grain worked out once, in a
   // card's floats as both sides are handed them; kept where the reference sees a grain a millionth of the
   // pixel's angle does not move by more than a thousandth
@@ -569,14 +579,19 @@ export function mirrorRows (m) {
         })
       ],
       // As above, and a sheet 190 radii behind the blast (Dust Depth's end), past the shadow: pixels from just
-      // off its edge (1.05 of its angle) to eight times it, as far as the frame's corner; and a planet of a
-      // thousandth of the default hole's mass in its stead, its own r_s a thousandth of the hole's, the frame's
-      // pixels from a fortieth of a focal length to a whole one
+      // off its edge (1.05 of its angle) to eight times it, as far as the frame's corner, closely where a ray bent
+      // near a right angle meets a sheet behind the hole; and a planet of a thousandth of the default hole's mass
+      // in its stead, its own r_s a thousandth of the hole's, the frame's pixels from a fortieth of a focal length
+      // to a whole one. Left out, as in the row round a spinning hole: pixels a millionth of whose angle moves
+      // the reference's grain by more than a thousandth (at 1.18 and 1.19 of the shadow's angle from 77 and 770
+      // r_s, the sheet 190 radii behind, the grain 48 000 and 30 000 r_s out at a grazing angle), where a card's
+      // rounding of the pixel moves the grain more than any stepping and the reference's own even steps part from
+      // themselves
       inputs: [
-        ...each({ u: [1 / 28.87, 1 / 76.98, 1 / 769.8], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII), off: [1.05, 1.2, 1.5, 2, 4, 8] })
+        ...each({ u: [1 / 28.87, 1 / 76.98, 1 / 769.8], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII), off: [1.05, 1.1, 1.15, 1.18, 1.19, 1.2, 1.25, 1.3, 1.5, 2, 4, 8] })
           .map(({ u, depth, off }) => ({ u, depth, slope: Math.tan(off * shadowAngle(u)) })),
         ...each({ u: [1 / 28870], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII * 1000), slope: [0.025, 0.1, 0.4, 1] })
-      ].filter(({ slope }) => slope < 1.2),
+      ].filter(({ slope }) => slope < 1.2).filter(echoSteady),
       // The seen light-time to 2% (F11's bar) on a card; in doubles its 32 steps of at most 0.3 rad hold within
       // 0.8% of 63 000 even steps (blast_echo.ts), the grain's place as its seen time
       said: 0.008,
