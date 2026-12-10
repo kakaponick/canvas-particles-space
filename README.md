@@ -45,7 +45,7 @@ pnpm preview
 # Lint
 pnpm lint
 
-# Frame time against an earlier commit (see CLAUDE.md, Measuring)
+# Frame time against an earlier commit (see docs/checks.md)
 node scripts/bench.mjs page --against HEAD
 ```
 

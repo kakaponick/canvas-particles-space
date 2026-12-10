@@ -213,6 +213,16 @@ outside the repository so no agent under test reads a rubric (its `README.md` sa
   go. The rules themselves stay: a rewrite changes how a rule is said, never what it asks. Groups 3 and 7
   are large enough for two agents each, cut by file. Group 9 goes last, when few packages are in flight,
   since every package that lands edits it; group 1 before the rest where their pointers name its sections.
+- **Group 1 is done** (10.12.2026: `CLAUDE.md` 14.5 → 11.8 KB, `docs/checks.md` 8.2 → 4.8 KB, its slice 0.852
+  → 0.876). Its runs left two items short on both sides, each in another group's file:
+  - Group 8, X1: every answer follows `references/friction/measuring.md`, which says `step_pair.mjs compile`,
+    one text after the other, settles nothing under a dozen agents' load and has the agent write a throwaway
+    script that links both texts at once; the item asks for `step_pair.mjs compile` itself. Group 8 brings
+    the eval's item to the entry before its base run (README, "Changing the eval"), or the entry's missing
+    mode is built and the entry deleted.
+  - Group 4, V3: six runs of six name `bench.mjs passes` before and after and none says the bench takes the
+    machine's turn (`scripts/turn.mjs`, a bench holding it for its whole run). `docs/frame_cost.md`, which
+    every run read for how the step is timed, says so beside its commands.
 - **Done when.** For each group: its slice run on the commit it is rebased on and on its head, the same
   day (`node run.mjs --commit <sha> --label <group>-base --tags <its tags>`, then `--commit <branch>`, then
   `node report.mjs <group>-head <group>-base`), every task at least as right as its base and the tokens the
