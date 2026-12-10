@@ -16,13 +16,18 @@ far beside it. A line per stage with its time, and last `DONE <path>`. The model
 convergence (densify; --stock runs them as the model does). The run of 10.12.2026 (E20) went on 15 workers of a
 desktop's 16 threads, under WSL, in a folder of the Linux home (not /mnt/c), whole, at E19's check points
 (--checks v5_checks.json): 158 minutes, 0.86 s a waveform (median); then the whole and moved runs of the 363 points
-whose whole runs had stopped above the model's own end, again with WHOLE_STOP's rule, 7. Under WSL a run lives only while a wsl.exe holds its session: it is
-a script running it in the foreground, started from Windows as a hidden process (PowerShell: Start-Process wsl.exe
--ArgumentList '-d','Ubuntu','--','bash','<script>' -WindowStyle Hidden); one started by nohup from a
-`wsl -- bash -c` that returns dies with that call. Runs in parts are merged by point (v5_table.mjs).
+whose whole runs had stopped above the model's own end, again with WHOLE_STOP's rule; then the near table's heavier
+spin 0.6625 (--chi1) and q 32.6 (--q), and its switch (--switch-only, 52 minutes on 15 workers; at q 32.6 and the
+heavier's -0.945 by a script calling switch_of on 5). Since that night this machine's WSL holds 6 processors and 12
+GB (the operator's .wslconfig: 15 workers took 19 GB and the desktop with them): --workers 5 at most, under 10 GB
+a run; the run lowers its own priority to nice 19, and --workers leaves one core by default. Under WSL a run
+lives only while a wsl.exe holds its session: it is a script running it in the foreground, started from Windows as
+a hidden process (PowerShell: Start-Process wsl.exe -ArgumentList '-d','Ubuntu','--','bash','<script>' -WindowStyle
+Hidden); one started by nohup from a `wsl -- bash -c` that returns dies with that call. Runs in parts are merged by
+point (v5_table.mjs).
 
     python v5_attach.py [--out v5hm_attach.json] [--workers N] [--quick] [--skip-install] [--checks v5_checks.json]
-                        [--extra N] [--q Q,...] [--chi2 C,...] [--no-checks] [--stock]
+                        [--extra N] [--q Q,...] [--chi1 C,...] [--chi2 C,...] [--no-checks] [--switch-only] [--stock]
 
 The environment made by hand instead, and the script run in it:
 
@@ -72,8 +77,16 @@ What it writes, for each point (q = m1 / m2 >= 1, chi1 and chi2 the z spins of t
     start, and when the whole dynamics reach the ISCO's radius (D_ext, the plunge, extended past 0 by the
     radial speed at the end where they never do);
   - at the grid's points, the other attachments above (`moved`), each its kind, its dTpeak, its u and p, and each
-    mode's rel, |h_lm| and its slope.
-Times are in M, the total mass.
+    mode's rel, |h_lm| and its slope;
+  - at the near table's points (`switch`, switch_of): where the dynamics would end by each of the stops that end
+    them there (the orbital frequency's peak, the radial momentum's least, the least radius), from runs with the
+    other stops held off. Where the ISCO is never reached the model attaches from the end, and the end passes from
+    one stop to another as q and the spins change (q some 47 with the heavier near 0.998), so every phase jumps or
+    bends there; the scene reads which stop ends the dynamics, and each point's phases at that stop's end, through
+    these;
+  - `tables`: the grids of the two tables, the heavier's spins of each.
+Times are in M, the total mass. E20's switch (10.12.2026): --chi1 0.6625 for the near table's new spin, then
+--switch-only, both under WSL as above.
 """
 
 import argparse
@@ -103,14 +116,26 @@ GRID_SPIN = [-0.998, -0.99, -0.9, -0.75, -0.5, -0.25, 0.0, 0.2, 0.4, 0.55, 0.7, 
 # above: halving its steps alone moved (3,3)'s strain at the peak from 0.020 to 0.061 of (2,2)'s and (4,3)'s
 # phase by 0.50 rad, the lighter's alone by 0.020 and 0.05), so each step of GRID_SPIN is halved for it
 GRID_CHI1 = sorted(set(GRID_SPIN + [round((a + b) / 2, 4) for a, b in zip(GRID_SPIN, GRID_SPIN[1:])]))
+# Less where the phases turn slowly, against the orbit, for the bytes the near table's switch and its two nodes
+# below take: E20's trials of 10.12.2026 (v5_table.mjs --drop) read the points of the heavier's -0.994, -0.99,
+# -0.945, -0.825, -0.625 and -0.375 back within 0.053 rad from the main table without them, and of -0.994, -0.99 and
+# -0.825 within 0.040 from the near one. Not the near table's -0.945: without it the attachment's place misses the
+# model's by 0.169 M at q 42.2, -0.95, -0.84, where the plunge bends with the heavier's spin; and one more between
+# 0.625 and 0.7, where (4,3) turns by 1.0 rad as the attachment moves 11 M at q some 180 (0.085 rad missed at q 179.5
+# without it)
+MAIN_CHI1 = [chi for chi in GRID_CHI1 if chi not in (-0.994, -0.99, -0.945, -0.825, -0.625, -0.375)]
 # The near table's, from NEAR_FROM to the scene's reach (a second hole's Size runs to 1100 main hole radii):
 # even steps of 0.164 in ln q, the heavier's spins of the main table and seven of the lighter's, whose phases turn
 # little where it holds a thirtieth of the mass or less (E19's trials of 10.12.2026: reading the near table on
-# 7, 10 and 19 of them moved no mode's largest miss at the check points by more than 0.02 rad)
+# 7, 10 and 19 of them moved no mode's largest miss at the check points by more than 0.02 rad); and q 32.6, where
+# the radial momentum's least passes the orbital frequency's peak at moderate spins (q some 32 at 0.3, 0.55) and the
+# plunge to the peak, run on past the least, bends (62.12, 61.27, 61.89 and 62.77 M at q 30, 32, 33.5 and 35.3):
+# without it the attachment's place misses the model's by 0.121 M at q 37.4, 0.30, 0.50
 NEAR_FROM = 30.0
-GRID_NEAR_Q = [30.0, 35.3, 41.6, 49.0, 57.7, 68.0, 80.1, 94.4, 111.2, 130.9, 154.2, 181.7, 214.0, 252.0, 296.9, 349.7,
-               411.9, 485.2, 571.5, 673.1, 792.8, 933.9, 1100.0]
+GRID_NEAR_Q = [30.0, 32.6, 35.3, 41.6, 49.0, 57.7, 68.0, 80.1, 94.4, 111.2, 130.9, 154.2, 181.7, 214.0, 252.0, 296.9,
+               349.7, 411.9, 485.2, 571.5, 673.1, 792.8, 933.9, 1100.0]
 NEAR_SPIN = [-0.998, -0.75, 0.0, 0.55, 0.87, 0.97, 0.998]
+NEAR_CHI1 = sorted([chi for chi in GRID_CHI1 if chi not in (-0.994, -0.99, -0.825)] + [0.6625])
 QUICK_Q = [1.0, 3.0, 400.0, 700.0]
 QUICK_SPIN = [-0.5, 0.0, 0.8]
 # Check points of the main run's kind, drawn once from a fixed seed, where no file of them is given: q from 1 to
@@ -130,15 +155,28 @@ SAMPLES = [-10.0, 0.0, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0, 50.0]
 INSPIRAL = 4000.0
 # Seconds one point may take before it is given up
 POINT_LIMIT = 300
+# Where the dynamics stop when handed r_stop < 0 (compute_dynamics_opt)
+WHOLE_STOP = 1.4
 # The dynamics solved to convergence (densify): the integrator's longest step over the fine dynamics, in M, and over
 # their last END_SPAN M, where the stop conditions are met at a step (E20's runs of 10.12.2026: against steps of
 # 0.005 M throughout, every mode's phase within 0.0007 rad and the attachment's place within 0.004 M at 60 points
 # over the range, for 2.4 times the model's own time a point)
-# Where the dynamics stop when handed r_stop < 0 (compute_dynamics_opt)
-WHOLE_STOP = 1.4
 DENSE_STEP = 0.1
 END_STEP = 0.005
 END_SPAN = 5.0
+# The stops of the model's dynamics (compute_dynamics_opt's breaks, by the test before each), the name each is
+# recorded by: the orbital frequency's peak, the radial momentum's least (dp_r/dt > 0), the radius turning out, the
+# least radius, the circular frequency past 1
+STOPS = {'if omega < omega_previous:': 'omega', 'if dprdt > 0:': 'pr', 'if drdt > 0:': 'rdot', 'if r <= r_stop:': 'r',
+         'if omega_circ > 1:': 'circ', 'print("break status", status)': 'error'}
+# How far before the frequency's peak the radial momentum's slope is read for the switch (switch_of), in M
+SWITCH_SPAN = 15.0
+# How far past the model's own end a run with stops held off goes, in M, and how many steps it takes at most: the
+# frequency's peak comes up to 10.6 M after the radial momentum's least (q 1100, 0.998, 0.998), and with both held
+# off the integrator can creep on at r 1.78 for minutes, never reaching the least radius (q 30, 0.3, 0.55; E20's runs
+# of 10.12.2026)
+HOLD_REACH = 20.0
+HOLD_STEPS = 20000
 
 START = time.time()
 
@@ -178,8 +216,13 @@ CAPTURED = {}
 TOOLS = {}
 # Whether the dynamics run whole (r_stop = -1) in the next run
 WHOLE = {'on': False}
-# The radius from which the dense pass takes END_STEP, set for each run (densify)
-DENSE = {'r': 0.0}
+# The radius from which the dense pass takes END_STEP, set for each run, and the stop that ended its last run
+# (densify)
+DENSE = {'r': 0.0, 'stop': None, 'until': math.inf, 'steps': math.inf}
+# The stops held off in the next run (switch_of)
+HOLD = {'omega': False, 'pr': False, 'r': False}
+# The last run's model (point)
+LAST = {}
 
 
 def densify ():
@@ -218,17 +261,33 @@ def densify ():
         return float(grid[np.argmax(slope.antiderivative()(grid))])
 
     source = inspect.getsource(integrate.compute_dynamics_opt).replace('def compute_dynamics_opt(', 'def dense_dynamics(', 1)
+    lines = source.split('\n')
+    for index in range(len(lines) - 1, -1, -1):
+        if lines[index].strip() != 'break':
+            continue
+        test = next(lines[at].strip() for at in range(index - 1, -1, -1) if not lines[at].strip().endswith('= True'))
+        if test not in STOPS:
+            raise RuntimeError(f'compute_dynamics_opt is not pyseobnr 0.3.7\'s: a break after {test!r}')
+        indent = lines[index][:len(lines[index]) - len(lines[index].lstrip())]
+        lines.insert(index, f'{indent}DENSE["stop"] = {STOPS[test]!r}')
+    source = '\n'.join(lines)
     for old, new in (
+        ('            if omega < omega_previous:\n', '            if omega < omega_previous and not HOLD["omega"]:\n'),
+        ('            if dprdt > 0:\n', '            if dprdt > 0 and not HOLD["pr"]:\n'),
+        ('            if r <= r_stop:\n', '            if r <= r_stop and not HOLD["r"]:\n'),
         ('        status, t, h, y = e.apply(c, s, sys, t, t1, h, y)\n',
          '        status, t, h, y = e.apply(c, s, sys, t, t1, h, y)\n'
-         '        h = min(h, max_step if y[0] > DENSE["r"] else DENSE["end"])\n'),
+         '        h = min(h, max_step if y[0] > DENSE["r"] else DENSE["end"])\n'
+         '        if t > DENSE["until"] or len(ts) > DENSE["steps"]:\n'
+         '            DENSE["stop"] = "reach"\n'
+         '            break\n'),
         ('        left = dyn_fine[0, 0]\n', '        left = dyn_fine[-3, 0]\n'),
         ('        t_peak = iterative_refinement(intrp.derivative(), [left, right])\n',
          '        t_peak = peak_of(intrp.derivative(), left, right)\n')):
         if source.count(old) != 1:
             raise RuntimeError(f'compute_dynamics_opt is not pyseobnr 0.3.7\'s: no single {old.strip()!r}')
         source = source.replace(old, new)
-    space = dict(integrate.__dict__, DENSE=DENSE, peak_of=peak_of, interpolate_dynamics=aligned)
+    space = dict(integrate.__dict__, DENSE=DENSE, HOLD=HOLD, peak_of=peak_of, interpolate_dynamics=aligned)
     exec(compile(source, integrate.__file__, 'exec'), space)
     dense = space['dense_dynamics']
     stock = v5.compute_dynamics_opt
@@ -239,6 +298,10 @@ def densify ():
         DENSE['r'] = float(np.interp(fine[-1, 0] - END_SPAN, fine[:, 0], fine[:, 1]))
         t0 = float(coarse[-1, 0])
         again = dict(kwargs, y_init=np.array(coarse[-1, 1:5]), max_step=DENSE_STEP)
+        DENSE['stop'] = 'end'
+        # With stops held off, no further than HOLD_REACH past the model's own end (switch_of)
+        DENSE['until'] = float(fine[-1, 0]) - t0 + HOLD_REACH if any(HOLD.values()) else math.inf
+        DENSE['steps'] = HOLD_STEPS if any(HOLD.values()) else math.inf
         coarse2, fine2 = dense(omega0, H, RR, chi_1, chi_2, m_1, m_2, **again)
         coarse2 = coarse2.copy()
         fine2 = fine2.copy()
@@ -334,6 +397,7 @@ def point (q, chi1, chi2, samples, shift=0.0, whole=False):
     WHOLE['on'] = whole
     try:
         _, _, model = TOOLS['generate'](q, chi1, chi2, w0, settings=settings, debug=True)
+        LAST['model'] = model
     finally:
         WHOLE['on'] = False
     args = CAPTURED['args']
@@ -406,7 +470,7 @@ def point (q, chi1, chi2, samples, shift=0.0, whole=False):
             'dTpeak': shift, 'whole': whole,
             't_end': t_end, 'r_end': float(dynamics[-1, 1]), 'omega_end': float(dynamics[-1, -2]),
             'omega_most': float(np.max(dynamics[:, -2])), 'r_dot_end': r_dot,
-            't_fine': float(t_fine[0]), 't_cross': t_cross, 'D_ext': plunge
+            't_fine': float(t_fine[0]), 't_cross': t_cross, 'D_ext': plunge, 'stop': DENSE['stop']
         }
     }
     if samples:
@@ -443,6 +507,93 @@ def guarded (job):
     finally:
         if alarm:
             signal.alarm(0)
+
+
+def held (job, hold):
+    """One point's run in the table's frame (whole), the stops `hold` names held off."""
+    for name in HOLD:
+        HOLD[name] = name in hold
+    try:
+        return guarded((*job, False, 0.0, True))
+    finally:
+        for name in HOLD:
+            HOLD[name] = False
+
+
+def switch_of (job):
+    """Where a point's dynamics would end by each of the stops that end them at the near table's points, against the
+    orbital frequency's peak t_omega, in M: SEOBNRv5HM ends them at the first of the frequency's peak, the radial
+    momentum's least (the first dp_r/dt > 0) and the least radius, and where the ISCO is never reached it attaches
+    from that end, so where the first changes every mode's phase jumps or bends with it (E20). Each read from the
+    model's dynamics with the other stops held off: the frame's own run (whole, as the table counts u), the frequency's
+    peak with the other two held off, the least radius with the frequency's peak and the radial momentum held off,
+    and the radial momentum likewise. Returns the frame's stop; e = t_omega - its end; c_r, the least radius's time
+    from t_omega; g, the most dp_r/dt reaches over the SWITCH_SPAN M before t_omega, above 0 where the radial momentum's
+    least comes first; c_p, that least's time from t_omega where g > 0, and where g <= 0, the time of dp_r/dt's last
+    local most before t_omega, where its least first appears as g passes 0 (the q 46.8 of E20's runs), or else its
+    least after t_omega; None where a run does not end so; and dp_r/dt as a parabola about its top, t_b, g_b and K
+    (below), which the scene reads the least through."""
+    import numpy as np
+    from scipy.interpolate import CubicSpline
+    from scipy.optimize import brentq
+    q, chi1, chi2 = job
+    out = {'q': q, 'chi1': chi1, 'chi2': chi2, 'ok': False}
+    frame = held(job, ())
+    peak = held(job, ('pr', 'r'))
+    if not (frame['ok'] and peak['ok']) or peak['branch']['stop'] != 'omega':
+        out['error'] = frame.get('error') or peak.get('error') or f'the frequency\'s peak run ended by {peak["branch"]["stop"]}'
+        return out
+    t_omega = peak['branch']['t_end']
+    dynamics = LAST['model'].dynamics
+    times, first = np.unique(dynamics[:, 0], return_index=True)
+    near = times > t_omega - SWITCH_SPAN - 5
+    slope = CubicSpline(times[near], dynamics[first, 3][near]).derivative()
+    grid = np.arange(t_omega - SWITCH_SPAN, t_omega + 1e-9, 0.01)
+    values = slope(grid)
+    g = float(values.max())
+    c_p = None
+    if g > 0:
+        at = int(np.argmax(values > 0))
+        c_p = brentq(lambda t: float(slope(t)), grid[at - 1], grid[at], xtol=1e-10) - t_omega if at > 0 else 0.0
+    else:
+        inner = [i for i in range(1, len(values) - 1) if values[i - 1] < values[i] >= values[i + 1]]
+        if inner:
+            c_p = float(grid[inner[-1]]) - t_omega
+        else:
+            late = held(job, ('omega', 'r'))
+            if late['ok'] and late['branch']['stop'] == 'pr':
+                c_p = late['branch']['t_end'] - t_omega
+    least = held(job, ('omega', 'pr'))
+    c_r = least['branch']['t_end'] - t_omega if least['ok'] and least['branch']['stop'] == 'r' else None
+    e = t_omega - frame['branch']['t_end']
+    if g > 0 and frame['branch']['stop'] == 'pr':
+        c_p = -e
+    # dp_r/dt = F as a parabola about its top, F ~ g_b - (t - t_b)^2 / K^2, whose first root is the radial momentum's
+    # least, t_b - sqrt(g_b) K. Where the least appears at a local most of F, or on its flat rise to the peak, as it
+    # rises through 0 (a tangency, q 46.8, 0.9956, -0.227), it moves as a root of g_b, which no cubic follows, while
+    # t_b, g_b and K stay smooth: the scene reads it so (merger_fits.ts, leastOf). Where it comes in through t_omega,
+    # F rising on steeply through the peak (q 44.5, 0.471, 0.38), K is undefined on the far side (F convex at the
+    # peak) and the scene reads c_p itself. The top: the first local most of F after the least where it comes
+    # (t_omega where F rises on to it), else the last before t_omega (else F's most over the span); K from the least
+    # where it comes, so that the root is the model's own, else from F's curvature at the top
+    inner = [i for i in range(1, len(values) - 1) if values[i - 1] < values[i] >= values[i + 1]]
+    if g > 0:
+        after = [i for i in inner if grid[i] - t_omega > c_p]
+        at = after[0] if after else len(values) - 1
+    else:
+        at = inner[-1] if inner else int(np.argmax(values))
+    curve = slope.derivative()
+    t_b = float(grid[at])
+    if 0 < at < len(values) - 1 and curve(grid[at - 1]) > 0 > curve(grid[at + 1]):
+        t_b = brentq(lambda t: float(curve(t)), grid[at - 1], grid[at + 1], xtol=1e-10)
+    g_b = float(slope(t_b))
+    if g > 0:
+        K = (t_b - t_omega - c_p) / math.sqrt(g_b) if g_b > 0 else None
+    else:
+        k = -float(curve.derivative()(t_b)) / 2
+        K = 1 / math.sqrt(k) if k > 0 else None
+    out.update(ok=True, frame=frame['branch']['stop'], e=e, g=g, c_p=c_p, c_r=c_r, t_b=t_b - t_omega, g_b=g_b, K=K)
+    return out
 
 
 def predicted (row):
@@ -507,12 +658,15 @@ def checks (count, qs, chi1s, chi2s):
 def main ():
     parser = argparse.ArgumentParser(description='SEOBNRv5HM attachment phases over a grid')
     parser.add_argument('--out', default='v5hm_attach.json')
-    parser.add_argument('--workers', type=int, default=os.cpu_count() or 1)
+    # One core left to the machine: 15 workers of a desktop's 16 threads took 19 GB and the desktop with them (E20)
+    parser.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 1))
     parser.add_argument('--quick', action='store_true', help='a grid of 36 points and 3 check points, to try the run')
     parser.add_argument('--checks', help='a v5_checks.json whose points to check at, in its order, instead of drawing them')
     parser.add_argument('--extra', type=int, default=0, help='this many more check points, drawn from another seed')
     parser.add_argument('--q', help='the grid\'s q, comma-separated, in place of GRID_Q')
+    parser.add_argument('--chi1', help='the grid\'s heavier spins, comma-separated, in place of MAIN_CHI1')
     parser.add_argument('--chi2', help='the grid\'s lighter spins, comma-separated, in place of GRID_SPIN')
+    parser.add_argument('--switch-only', action='store_true', help='the near table\'s switch alone (switch_of)')
     parser.add_argument('--no-checks', action='store_true', help='the grid alone')
     parser.add_argument('--stock', action='store_true', help='the dynamics as the model solves them, not to convergence')
     parser.add_argument('--skip-install', action='store_true')
@@ -520,6 +674,9 @@ def main ():
     if argv[:1] == ['--']:
         argv = argv[1:]
     options = parser.parse_args(argv)
+    # At the lowest priority, so the machine stays usable while the model runs on every core but one
+    if hasattr(os, 'nice'):
+        os.nice(19 - os.nice(0))
     out = os.path.abspath(options.out)
     stage(f'python {platform.python_version()} on {platform.platform()}, {os.cpu_count()} cores, writing {out}')
 
@@ -560,15 +717,15 @@ def main ():
         stage(f'the longer inspiral failed: {longer["error"]}')
 
     qs = QUICK_Q if options.quick else [float(x) for x in options.q.split(',')] if options.q else GRID_Q
-    chi1s = QUICK_SPIN if options.quick else GRID_CHI1
+    chi1s = QUICK_SPIN if options.quick else [float(x) for x in options.chi1.split(',')] if options.chi1 else MAIN_CHI1
     chi2s = QUICK_SPIN if options.quick else [float(x) for x in options.chi2.split(',')] if options.chi2 else GRID_SPIN
     grid = [(q, chi1, chi2, False) for q in qs for chi1 in chi1s for chi2 in chi2s]
     near = {}
-    if not (options.quick or options.q or options.chi2):
+    if not (options.quick or options.q or options.chi1 or options.chi2):
         # The near table's points the main grid has not
         have = set(grid)
-        grid += [job for job in ((q, chi1, chi2, False) for q in GRID_NEAR_Q for chi1 in GRID_CHI1 for chi2 in NEAR_SPIN) if job not in have]
-        near = {'q': GRID_NEAR_Q, 'chi1': GRID_CHI1, 'chi2': NEAR_SPIN}
+        grid += [job for job in ((q, chi1, chi2, False) for q in GRID_NEAR_Q for chi1 in NEAR_CHI1 for chi2 in NEAR_SPIN) if job not in have]
+        near = {'q': GRID_NEAR_Q, 'chi1': NEAR_CHI1, 'chi2': NEAR_SPIN}
     if options.checks:
         with open(options.checks) as file:
             extra = [(point['q'], point['chi1'], point['chi2']) for point in json.load(file)['checks']]
@@ -580,6 +737,9 @@ def main ():
         extra += [(round(math.exp(draw.uniform(0, math.log(max(qs + near.get('q', []))))), 4), round(draw.uniform(chi1s[0], chi1s[-1]), 4),
                    round(draw.uniform(chi2s[0], chi2s[-1]), 4)) for _ in range(options.extra)]
     check_jobs = [] if options.no_checks else [(q, chi1, chi2, True) for (q, chi1, chi2) in extra]
+    if options.switch_only:
+        grid = []
+        check_jobs = []
     stage(f'{len(grid)} points of the grid and {len(check_jobs)} check points on {options.workers} workers')
     partial = out.replace('.json', '') + '.partial.json'
     began = time.time()
@@ -589,9 +749,9 @@ def main ():
         import multiprocessing
         pool = multiprocessing.get_context('fork').Pool(options.workers)
 
-    def run (jobs, what):
+    def run (jobs, what, work=guarded):
         rows = []
-        mapped = pool.imap(guarded, jobs, chunksize=2) if pool else (guarded(job) for job in jobs)
+        mapped = pool.imap(work, jobs, chunksize=2) if pool else (work(job) for job in jobs)
         for row in mapped:
             rows.append(row)
             if len(rows) % 1000 == 0 or len(rows) == len(jobs):
@@ -623,6 +783,11 @@ def main ():
             jobs.append((row['q'], row['chi1'], row['chi2'], False, shift, True))
             owners.append((index, kind))
     others = run(jobs, 'the grid\'s points attached elsewhere')
+    # The near table's switch, at every point of its grid (switch_of), where the run makes that grid or is asked for
+    # the switch alone
+    began = time.time()
+    switch_jobs = [(q, chi1, chi2) for q in GRID_NEAR_Q for chi1 in NEAR_CHI1 for chi2 in NEAR_SPIN] if near or options.switch_only else []
+    switch = run(switch_jobs, 'the near table\'s switch', switch_of)
     if pool:
         pool.close()
         pool.join()
@@ -636,9 +801,12 @@ def main ():
     done = [row for row in points + check_rows if row['ok']]
     failed = [row for row in points + check_rows if not row['ok']]
     lost = [entry for row in points for entry in row.get('moved', []) if not entry['ok']]
-    seconds = sorted(row['seconds'] for row in done)
+    seconds = sorted(row['seconds'] for row in done) or [0.0]
     stage(f'{len(done)} points done, {len(failed)} failed, {len(lost)} moved runs failed; a waveform took '
           f'{seconds[len(seconds) // 2]:.2f} s (median), {seconds[-1]:.2f} s at most')
+    from collections import Counter
+    stage(f'the switch at {len(switch)} near points, {sum(not row["ok"] for row in switch)} failed; the frame ended by '
+          f'{dict(Counter(row.get("frame") for row in switch))}')
     for row in failed[:10]:
         stage(f'failed at q {row["q"]}, chi {row["chi1"]}, {row["chi2"]}: {row["error"]}')
     off = max((abs(wrap(row['attach']['2,2']['rel'] - math.pi)) for row in done), default=0.0)
@@ -676,6 +844,10 @@ def main ():
         'part': 'e19', 'step': STEP, 'deep': DEEP, 'strip': STRIP,
         'dynamics': 'stock' if options.stock else {'step': DENSE_STEP, 'end_step': END_STEP, 'end_span': END_SPAN},
         'grid': {'q': qs, 'chi1': chi1s, 'chi2': chi2s}, 'near': near, 'modes': [list(mode) for mode in MODES],
+        # The tables' grids, which v5_table.mjs takes from the last run it is given, and the near table's switch
+        'tables': {'main': {'q': GRID_Q, 'chi1': MAIN_CHI1, 'chi2': GRID_SPIN},
+                   'near': {'q': GRID_NEAR_Q, 'chi1': NEAR_CHI1, 'chi2': NEAR_SPIN}},
+        'switch_span': SWITCH_SPAN, 'switch': switch,
         'samples': SAMPLES, 'inspiral': INSPIRAL,
         'start_check': {'q': 3.0, 'chi1': 0.5, 'chi2': 0.3, 'moved': moved_by},
         'points': points, 'checks': check_rows, 'seconds': time.time() - START

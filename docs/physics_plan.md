@@ -61,7 +61,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
 | E18 | A spinning hole in a pair: a stationary metric of the two | | `step_pair.ts`, `step_kerr.ts` |
-| E20 | (4,3) and the attachment's place where the model's dynamics change the stop that ends them | | `merger_fits.ts`, `scripts/ringdown/v5_attach.py`, `v5_table.mjs` |
 | **`f_light.md`** | | | |
 | F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |

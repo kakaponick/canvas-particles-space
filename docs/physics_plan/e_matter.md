@@ -151,34 +151,6 @@ stand-in.
   pieces, and its close pairs' first particles are made anew within the crossings' span; the step's pass and
   cold compile against master's are in `docs/frame_cost.md`.
 
-### E20. (4,3) and the attachment's place where the model's dynamics change the stop that ends them
-
-Sources: E20's run (10.12.2026, `scripts/ringdown/v5_attach.py`, the dynamics solved to convergence, at the 2324
-check points of `v5_checks.json`); the waiting laws of `scripts/laws/merger.mjs` under E20; `v5_table.mjs --thin`.
-
-- **Now.** (5,5) holds: its jumps between neighbouring spins were the model's integrator steps, which the tables
-  no longer carry. Left at the check points:
-  - (4,3)'s phase: 0.102 rad against 0.08 at q 50.3, 0.9956, -0.227. At q 46.8 for those spins the end of the
-    model's dynamics jumps from the orbital frequency's peak (r 1.367) to the radial momentum's (r 1.443, its first
-    dp_r/dt > 0 appears); the ISCO is never reached, so the model attaches from that end, and (4,3) jumps by 0.3
-    rad, which the cubic in ln q reads across. And 0.085 at q 179.5, 0.676, 0.161, where (4,3) turns by 1.0 rad
-    between the near table's heavier spins 0.625 and 0.7 as the attachment moves 11 M (`--thin near.chi1` misses
-    by up to 0.27 rad there).
-  - The attachment's place from q 30 to 150: 0.303 M against 0.1 at q 44.5, 0.471, 0.379, and 0.198, 0.133 and
-    0.116 at three more from q 30 to 50 with spins below 0.5. There the end passes from the frequency's peak to
-    the radial momentum's along the lighter's spin and q, a kink in the plunge D, which the cubic reads across the
-    near table's seven lighter spins.
-- **Law.** The model's: its dynamics end at the first of the frequency's peak and the radial momentum's
-  (`compute_dynamics_opt`), and it attaches u = max(0, min(D, 249.9) + NR_deltaT) before that end.
-- **Target.** The reading knows the end's change as it knows the rule's: at each near point within reach of one
-  that ends by the other stop, the time between its two ends (runs of `v5_attach.py` with the other stop held off),
-  each point moved to where it would attach from the query's end, the query's end read by the sign of that time
-  where both ends exist; and the near table's heavier spins between 0.625 and 0.7 where `--thin` says. Within the
-  bytes: E19 left 217 603, E20's tables take 216 712; no axis gives room whole (every one misses somewhere at
-  twice its steps), so the room is found by `--thin` over parts of an axis.
-- **Done when.** The waiting laws of E20 hold and are entered in the laws over the phases and the place, every
-  other law of `scripts/laws/merger.mjs` still holding, and the tables take no more bytes than E19 left them.
-
 ### E22. Orbital Force's past round a second hole and a spin, and where a circle holds matter
 
 Sources: E22's readings of 10.12.2026 (its commit); the waiting law of `scripts/laws/birth.mjs` under E22;
