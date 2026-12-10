@@ -187,7 +187,7 @@ and `frameDrag` above 0 and particles within `gravityReach`; the sky's lean need
 - The ring's bright side: `ringSpinFollow` 1 takes the side and the contrast from the spin as the camera
   sees it, so the tilt, the axis, every move of the 3D camera and a merger's spin keep the ring right with
   no track for it. At `ringSpinFollow` 0, the default, `ringSide` and `ringDoppler` are what is set, and a film drives them
-  along the tilt (films.md, "Films to start from", kerr_around): the approaching side lies at 180° plus
+  along the tilt (craft/start.md, kerr_around): the approaching side lies at 180° plus
   `spinAxis`, and the contrast a real hole shows grows as the sine of `spinTilt`. A hole without spin keeps the settings.
   Under Follow Spin the contrast is still `ringDoppler` times that sine: at `ringDoppler` 0.2, the default, the ring of a
   fast-spinning hole stays nearly even, and about 0.9 shows a bright and a dim side. Raised from the start

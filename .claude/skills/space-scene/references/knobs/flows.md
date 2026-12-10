@@ -111,7 +111,7 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
 - `flowSeed` above 0 picks another set of starting places, the same each time it is named, whatever the
   film's seed; no flow's shape changes.
 - `gridRide` lays the flows on the sheet from their places in the scene: a flow in the equator lies on it
-  whole, a ring round the mouth of the well and a fall down its wall, from the first frame (films.md, "On
+  whole, a ring round the mouth of the well and a fall down its wall, from the first frame (craft/field.md, "On
   the sheet").
 - A flow round the main hole (`flowAPair` -1) whose `flowATo` lies inside `horizonScale` lights the photon
   ring while `ringFeedEnabled` is on: each particle leaves what a captured particle of the field does
@@ -150,4 +150,4 @@ same path behind it (`flowATrail`), lit by the flow's brightness rather than by 
   spin (its shadow's outline does not match it exactly), and with spin and `orbitalSpinFollow` the
   equator itself turns to face the spin's axis. Flat, the equator faces the camera and the disc is a
   face-on ring with the lens's mirrored copy. `flowAThick` does not reach the map: a traced disc is flat.
-  Its framing, NASA's picture: films.md, "Flows: a look that is said".
+  Its framing, NASA's picture: craft/field.md, "Flows: a look that is said".

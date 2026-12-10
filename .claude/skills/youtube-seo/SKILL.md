@@ -45,7 +45,7 @@ has a tool for it (no key, no dependencies; the usage is at the top of the scrip
 
 `yt-keywords/` is kept out of git. Keep the decision instead: the phrases with their numbers, the title,
 the description and the tags go to `films/<film>_youtube.md` beside the film, and the poster is planned
-with the `space-scene` skill (`references/films.md`, section 17).
+with the `space-scene` skill (`references/films.md`, "The poster").
 
 ## Video Titles
 

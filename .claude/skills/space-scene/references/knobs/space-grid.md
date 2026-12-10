@@ -91,7 +91,7 @@ straight-on (three-d.md, "The sheet seen by the 3D camera").
   a sheet seen from straight above and on one with no depth, and `gridThroatCurve` above 1 holds it to the
   throat's wall. `gridLight` adds `gridLightColor` from the hole as it stands at the well's bottom, falling
   to half `gridLightReach` shadow radii away and as the square of the distance beyond: the light of the
-  matter round the hole, or of a body drawn over it (films.md, the recipe "A body over a hole"), on the
+  matter round the hole, or of a body drawn over it (craft/recipes.md, "A body over a hole"), on the
   surface it sits in. A second hole glows and lights the sheet by its own radii. Both add to `gridColor` and each channel stops at full, so
   high values turn the throat white; 0 for both draws the sheet in its one colour.
 - `gridSpan` is how far the sheet reaches, fading over `gridFade`; a small `gridCell` ends it sooner,
@@ -113,7 +113,7 @@ straight-on (three-d.md, "The sheet seen by the 3D camera").
 ## Particles on the sheet: matter that lives in the equator
 
 Set `lensingEnabled` false (the lens bends the sky round the hole, not the sheet) and the sheet's setup of
-films.md, "On the sheet".
+craft/field.md, "On the sheet".
 
 | What | Keys |
 |---|---|

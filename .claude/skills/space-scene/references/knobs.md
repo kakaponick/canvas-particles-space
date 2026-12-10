@@ -78,7 +78,7 @@ universe, -10 an atom); a flow whose `flowAMetres` is above its lowest (-36) has
 drawn at the size `frameMetres` says, so it keeps its true size with or without a hole, where a flow in radii
 jumps when the hole comes or goes (it takes `gridLatticeUnit` then). A film's "powers" moves `frameMetres`
 and draws the things of the world at their true sizes along it; places in metres ({ metres: [dx, dy] })
-put words and shapes on them (films.md, "A pull back over orders of magnitude").
+put words and shapes on them (craft/recipes.md, "A pull back over orders of magnitude").
 
 ## Nature and its stand-ins
 

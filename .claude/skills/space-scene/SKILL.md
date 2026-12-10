@@ -40,7 +40,7 @@ These words carry the rest of this skill, of `references/` and of the guides.
 
 1. **Wish -> law.** A request says "make the hole heavier", "show how light bends", "let two of them
    merge". Find the law in its pane's file of `references/knobs/` ([references/knobs.md](references/knobs.md) names the file), a section to each law, organised by what happens
-   physically. Look in `films/` for a film that already shows the law (films.md, "Films to start from"):
+   physically. Look in `films/` for a film that already shows the law (craft/start.md):
    its settings are a tested start for the law, not for the amounts. A count, a size or a brightness
    (`numParticles`, a flow's Count, `particleSize`, `baseBrightness`) was right for that film's framing
    only, as a number in a recipe was right for its tracer's: sweep it again at the shot's own framing (the
@@ -121,15 +121,15 @@ object; anything longer is a script that plays it forward. Several films joined 
 
 1. **The idea, before any knob**: five lines at the head of the film's file, the one image the viewer
    keeps, the question the film opens, the turn, the climax, the ending; then each shot's job, its one
-   subject and how its pace differs from its neighbours'. films.md, section 1, gives the devices this scene
+   subject and how its pace differs from its neighbours'. films.md, "Start from the idea", gives the devices this scene
    has. Done when one sentence says what the viewer leaves with and which shot turns it.
 2. Read `space_guide` once: the format, the script language, reels and recipes.
 3. Run the loop for every effect the idea asks for. Its tracers' settings become the film's; a film in
    `films/` gives tested settings for a law, never the shape of yours.
 4. Write the film: a project film is a folder of `films/` with its `meta.json` (`node scripts/films.mjs new`;
-   films.md, section 7, says how, and that your model's id goes into it), a throwaway goes to a temp folder.
+   films.md, "Checking before rendering", says how, and that your model's id goes into it), a throwaway goes to a temp folder.
    Before a film longer than one shot read [references/films.md](references/films.md): cut it into shots, and give the particles of
-   each shot a look (its section "The particle field: a look for every shot").
+   each shot a look ([references/craft/field.md](references/craft/field.md)).
 5. `space_preview` with no seconds draws one frame of every shot (the storyboard) and prints the timeline
    the film was understood as; ask for the seconds where something changes as well. Done when every shot's
    frame shows its sentence with the captions covered, the frames in order show the turn and the climax
@@ -175,7 +175,7 @@ old scene and reject keys the code already has. Films, scripts and docs are read
 | A key's range, step, default and options, its hint and what it means at length | `describe` with a filter word |
 | A key's unit, nature's value, the settings and the mode it needs to act | the `unit`, `real`, `gate` and `mode` fields of `describe`, printed by `space_describe` beside each key; one pane of the panel at a time by its `category` (`space.mjs describe --category black-hole`, `window.space.describe({ category, fields })` on the page); [references/knobs.md](references/knobs.md), "The unit everything is measured in" and "Nature and its stand-ins", for how they go together |
 | Which knobs belong to a law, how they act on each other, its gate and traps | the pane's file of `references/knobs/` ([references/knobs.md](references/knobs.md) names it), the section of the law |
-| The craft of a film that reads: shots, the camera's moves, captions, timing, the particles on the sheet | [references/films.md](references/films.md) |
+| The craft of a film that reads: shots, the camera's moves, captions, timing, the particles on the sheet | [references/films.md](references/films.md), and the file of `references/craft/` its table names |
 | A YouTube film: its poster, planned before the timeline | [references/poster.md](references/poster.md) |
 | Several films joined into one video (a reel) | [references/reels.md](references/reels.md) |
 | A film above 60 fps | [references/high_frame_rates.md](references/high_frame_rates.md) |

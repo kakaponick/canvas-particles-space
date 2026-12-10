@@ -2399,7 +2399,7 @@ Recipes
                            (a grown look: matter lives in the hole's equator, a disc circling on the sheet whose
                            inner edge Viscosity winds over the rim of the throat, where it fades down the wall; the
                            setup and the motions on it are in
-                           .claude/skills/space-scene/references/films.md, "On the sheet")
+                           .claude/skills/space-scene/references/craft/field.md, "On the sheet")
   Lens made visible:       "settings": { "gridSky": 0.5 }
   Stars on tight orbits:   "settings": { "orbitCount": 12, "orbitEccentricity": 0.7, "orbitTrail": 10 }
                            (eccentric orbits swing fast past the hole and slow far out, as S2 does round Sgr A*)
@@ -2480,7 +2480,7 @@ Recipes
   A glowing path, its twin: "graphics": [{ "kind": "line", "points": [[0.1, 0.4], [0.9, 0.55]], "dash": true, "opacity": 0.5 },
                              { "kind": "line", "smooth": true, "arrow": "middle", "glow": 0.012, "color": "#ffb35c",
                              "points": [[0.1, 0.4], [0.5, 0.62], [0.9, 0.55]], "draw": 2 }]
-                           (the infographic look, every rule of it: films.md, "An infographic look")
+                           (the infographic look, every rule of it: craft/shapes.md, "An infographic look")
   Vertical short:         "size": "vertical", "settings": { "blackHoleY": 0.42 }
   A short for the platforms, read without sound:
                            "size": "vertical", "platforms": "all", "subtitles": { "emphasis": "box" },

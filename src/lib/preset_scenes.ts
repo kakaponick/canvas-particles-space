@@ -4,7 +4,7 @@
 // cursor), so a scene says only what it turns.
 //
 // Where a scene's numbers come from is said over it: a recipe of the film guide (FILM_GUIDE in film.ts), a
-// row of .claude/skills/space-scene/references/films.md or knobs.md, or a film of films/ whose frames an
+// row of .claude/skills/space-scene/references/films/ or knobs/, or a film of films/ whose frames an
 // operator saw. A preset holds no track, so what plays on a clock (a blast, a flash on the sheet) stands at
 // one second of it, which the Settings panel scrubs.
 //
@@ -40,7 +40,7 @@ const RING_PATH = 'path:M0 50 A50 50 0 1 1 100 50 A50 50 0 1 1 0 50 Z M10 50 A40
 export const SCENE_PRESETS: readonly ScenePreset[] = [
   // The field's own gravity: inertia keeps the speed the pull and the swirl give, and near passes close into
   // a ring three radii from the hole's middle, seen straight on with 3D off. The one home of the ring's
-  // recipe: the film guide's "A ring of matter", the skill's tracer and sweep and films.md's "gather into a
+  // recipe: the film guide's "A ring of matter", the skill's tracer and sweep and craft/field.md's "gather into a
   // ring" name it. Light Energy from a sweep on 10.12.2026 (1.5, 0.6, 0.25, 0.1 after 8 s of warm-up): 1.5
   // burned the band white over the shadow, 0.6 keeps the shadow and the photon ring inside a bright band
   {
@@ -148,7 +148,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
   // The orbiting stars alone: eccentric orbits whose ellipses turn a little further on every pass, each
-  // trace kept for a minute, so the passes lay a rosette (films.md, "A rosette of precession")
+  // trace kept for a minute, so the passes lay a rosette (craft/recipes.md, "A rosette of precession")
   {
     id: 'star-rosette',
     name: 'Star Rosette',
@@ -432,7 +432,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
 
-  // The textbook's rubber sheet with matter living on it: the setup of films.md, "On the sheet", a disc
+  // The textbook's rubber sheet with matter living on it: the setup of craft/field.md, "On the sheet", a disc
   // circling on the flat of the well that Viscosity winds over the rim of the throat
   {
     id: 'gravity-well',
@@ -740,7 +740,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // A shape of the field: the matter seen near a four-pointed star falls into it as toward a hole and
   // circles its place, while the rest flies on past a hole held aside with a short reach (the row "gather
-  // into a word, a figure or a picture" of films.md). Shape Morph melts the star into a ring
+  // into a word, a figure or a picture" of craft/field.md). Shape Morph melts the star into a ring
   {
     id: 'particle-figure',
     name: 'Particle Figure',
