@@ -22,6 +22,7 @@ import { createSceneColor, type SceneColor } from './scene_color'
 import { SHEET_RING_ROWS, SHEET_ROWS } from './sheet_glsl'
 import { MERGER_SAMPLES, MERGER_SHEET_ROW, mergerSum } from './merger_ring'
 import { RING_TERM_FLOATS, RING_TONES, ringTone } from './ring_modes'
+import { kerrSheetNearest, kerrSheetRise, kerrSheetSlowed } from './sheet_kerr'
 import { SHADOW_RADII } from './units'
 
 // The well of slowed time's depth at the shadow's edge at Well Depth 1, in the hole's radii. Nature gives
@@ -116,11 +117,16 @@ export interface GridSettings {
   rideCut: number
   // The pose the surface is seen through (SHEET_POSE_SLOTS)
   pose: Float32Array
-  // The main hole's well, at the middle of the plane: the radius it ends at and its depth there; the depth
-  // the hole itself stands at, the share of it the sheet is lifted by (1: the well's bottom)
+  // The main hole's well, at the middle of the plane: the radius it ends at round a hole of its mass that does
+  // not spin, the unit its measure is in (round a spin it ends at kerrSheetThroat of it, sheet_kerr.ts), and
+  // its depth there; the depth the hole itself stands at, the share of it the sheet is lifted by (1: the
+  // well's bottom)
   throat: number
   // A star's surface in place of the hole's horizon, in throat radii from the middle (0: a hole)
   star: number
+  // The main hole's spin along the sheet's normal, chi as a size alone, whose equator the main well is
+  // (sheet_kerr.ts): 0 for a hole that does not spin, and for a star or a planet in its stead
+  spin: number
   // A planet drawn at the main hole, its surface in throat radii (0: none): the sheet within it lies inside the
   // planet and is not drawn
   body: number
@@ -193,6 +199,7 @@ export function createGridSettings (): GridSettings {
     pose: new Float32Array([1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0]),
     throat: 0,
     star: 0,
+    spin: 0,
     body: 0,
     shape: 0,
     depth: 0,
@@ -280,7 +287,8 @@ export function tiltedPose (tiltDegrees: number, pivot: number, holeX: number, h
  * of the way toward the orbit itself laid flat onto the plane (`orbitX`, `orbitY`, orbitOnSheet). The plane is
  * lifted toward a camera looking down the flight by `lift` of the main well's depth, and the second well is
  * deep enough to reach its hole
- * `bottom` of the way from its own depth (0); `star` is a star's surface in the main well's stead.
+ * `bottom` of the way from its own depth (0); `star` is a star's surface in the main well's stead, and `spin`
+ * the main hole's spin along the plane's normal, whose equator the main well is (a star's well keeps none).
  */
 export function laySheet (
   grid: GridSettings,
@@ -312,7 +320,8 @@ export function laySheet (
   orbitShare: number,
   lift: number,
   bottom: number,
-  star: number
+  star: number,
+  spin: number
 ) {
   // The well goes down along the way the plane faces, on the side away from a camera that looks down the flight
   const down = equator[8] < 0 ? -1 : 1
@@ -332,9 +341,10 @@ export function laySheet (
   out[11] = vanishX
   out[15] = vanishY
   grid.throat = horizon
+  grid.spin = star >= 1 ? 0 : Math.min(Math.abs(spin), 1)
   grid.depth = depthInRadii * horizon
   const spaceUnit = spaceScale(grid.wellWidth)
-  grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim, spaceUnit)
+  grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim, spaceUnit, grid.spin)
   // The well's bottom stands at the hole: the plane is lifted along the way it faces by the depth there, so
   // its flat part lies that much nearer a camera looking down the flight; by a share of it, the hole stands
   // that share of the way down the well
@@ -356,7 +366,7 @@ export function laySheet (
     // Its own depth, or as deep as its bottom must go to reach the hole: from the lifted plane, less what the
     // main well has dented there, down to the hole's height off the equator the way the well goes
     const height = onPlane(equator, 6, companionX - holeX, companionY - holeY, companionZ - holeZ) * down * scale
-    const reached = Math.max(height + grid.holeDepth - grid.depth * sheetDent(Math.hypot(grid.well2X, grid.well2Y), horizon, star, shapeShare, shapeRim * horizon, spaceUnit), 0)
+    const reached = Math.max(height + grid.holeDepth - grid.depth * sheetDent(Math.hypot(grid.well2X, grid.well2Y), horizon, star, shapeShare, shapeRim * horizon, spaceUnit, grid.spin), 0)
     grid.depth2 = mix(depthInRadii * companionRadius, reached, bottom)
     grid.pairX = onPlane(equator, 0, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
     grid.pairY = onPlane(equator, 3, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
@@ -406,8 +416,10 @@ export function dent (away: number, edge: number) {
 }
 
 // sheetSlow() of SHEET_GLSL: dent() for the well of a star whose surface is seen `star` throat radii from
-// its middle (0: a hole), which closes in a round bottom within the surface
-export function sheetSlow (away: number, edge: number, star: number) {
+// its middle (0: a hole), which closes in a round bottom within the surface, and for a hole spinning at `spin`
+// along the sheet's normal Kerr's equator's (sheet_kerr.ts)
+export function sheetSlow (away: number, edge: number, star: number, spin = 0) {
+  if (spin > 0 && !(star >= 1)) return edge > 0 ? kerrSheetSlowed(kerrSheetNearest(away / edge, spin), spin) * 2.3660254 : 0
   if (!(star >= 1) || away >= star * edge) return dent(away, edge)
   const x = 1 / star
   const shallow = x / (3 * Math.cos(Math.acos(-x) / 3))
@@ -419,9 +431,13 @@ export function sheetSlow (away: number, edge: number, star: number) {
 
 // sheetSpace() of SHEET_GLSL: the well of curved space, Flamm's paraboloid as deep as nature has it, in
 // throat radii (`edge`, the shadow's edge), its height at the sheet's edge `rim` (the unit of `away` and
-// `edge`) taken off
-export function sheetSpace (away: number, edge: number, star: number, rim: number) {
+// `edge`) taken off; round a hole spinning at `spin` along the sheet's normal Kerr's equator (sheet_kerr.ts)
+export function sheetSpace (away: number, edge: number, star: number, rim: number, spin = 0) {
   if (!(edge > 0)) return 0
+  if (spin > 0 && !(star >= 1)) {
+    const edgeAt = kerrSheetNearest(Math.max(rim, edge * 1.01) / edge, spin)
+    return Math.max(kerrSheetRise(kerrSheetNearest(away / edge, spin), edgeAt, spin), 0)
+  }
   const xRim = Math.min(edge / Math.max(rim, edge * 1.01), 1)
   const top = Math.sqrt(Math.max(3 * Math.cos(Math.acos(-xRim) / 3) / xRim - 1, 0))
   const x = Math.min(edge / Math.max(away, edge), 1)
@@ -455,10 +471,11 @@ export function spaceScale (wellWidth: number) {
 
 // sheetDent() of SHEET_GLSL: how deep a well lies `away` from it, in its depth: the well of time as a share
 // of its depth at the shadow's edge, `shape` of the way toward the well of curved space, whose throat radii
-// are `scale` of that depth (spaceScale), its height at `rim` taken off (in the unit of `away` and `edge`)
-export function sheetDent (away: number, edge: number, star: number, shape = 0, rim = 1, scale = spaceScale(1)) {
-  const slow = sheetSlow(away, edge, star)
-  return shape > 0 ? slow + (scale * sheetSpace(away, edge, star, rim) - slow) * shape : slow
+// are `scale` of that depth (spaceScale), its height at `rim` taken off (in the unit of `away` and `edge`),
+// round a hole spinning at `spin` along the sheet's normal
+export function sheetDent (away: number, edge: number, star: number, shape = 0, rim = 1, scale = spaceScale(1), spin = 0) {
+  const slow = sheetSlow(away, edge, star, spin)
+  return shape > 0 ? slow + (scale * sheetSpace(away, edge, star, rim, spin) - slow) * shape : slow
 }
 
 /**
@@ -467,7 +484,7 @@ export function sheetDent (away: number, edge: number, star: number, shape = 0, 
  */
 export function sheetDepthAt (grid: GridSettings, alongX: number, alongY: number) {
   const scale = spaceScale(grid.wellWidth)
-  let depth = grid.depth > 0 ? grid.depth * sheetDent(Math.hypot(alongX, alongY), grid.throat, grid.star, grid.shape, grid.span, scale) : 0
+  let depth = grid.depth > 0 ? grid.depth * sheetDent(Math.hypot(alongX, alongY), grid.throat, grid.star, grid.shape, grid.span, scale, grid.spin) : 0
   if (grid.depth2 > 0) depth += grid.depth2 * sheetDent(Math.hypot(alongX - grid.well2X, alongY - grid.well2Y), grid.throat2, 0, grid.shape, grid.span, scale)
   return depth
 }
@@ -732,5 +749,5 @@ export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: Gr
   put(set, u, 'sheetPairWave', 'height', wave[8], 'angle', wave[9], 'pitch', wave[10], 'edge', wave[11])
   put(set, u, 'sheetPairAt', 'at.x', wave[12], 'at.y', wave[13], '', wave[14], '', wave[15])
   put(set, u, 'sheetPairFront', 'since', wave[16], 'speed', wave[17], 'soft', wave[18], '', wave[19])
-  put(set, u, 'sheetShape', 'space', grid.shape, 'rim', grid.span, 'scale', spaceScale(grid.wellWidth), '', 0)
+  put(set, u, 'sheetShape', 'space', grid.shape, 'rim', grid.span, 'scale', spaceScale(grid.wellWidth), 'spin', grid.spin)
 }

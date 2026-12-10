@@ -4,6 +4,9 @@
 //   node scripts/laws.mjs            every law; exits 1 on the first that fails
 //   node scripts/laws.mjs <words>    the laws whose name holds the words, as "pair" or "shadow at spin 0"
 //
+// The run stops at the first law that fails: after a change that may break several, run the words of each
+// law after it alone, or a broken one reads as holding until the first is fixed.
+//
 // A law is a number physics gives and the number the engine gives for it, within what the law says. The
 // engine's modules without the DOM (MODULES below) are bundled with the esbuild Vite carries, as audit.mjs
 // bundles the registries, and run here as the scene runs them: no browser, no build, no graphics card. What
@@ -84,7 +87,7 @@ const SUBJECTS = [stars, pair, ringing, merger, rays, kerr, lightFront, measure,
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
   'units', 'orbiters', 'companion', 'ringdown', 'ring_modes', 'kerr_trace', 'disc_trace', 'ray_image', 'lens_trace', 'blast_echo', 'light_front', 'photons',
-  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid',
+  'sheet_marks', 'black_hole_motion', 'random', 'particle_simulation', 'step_record', 'scene_measure', 'scene', 'hole_stead', 'space_grid', 'sheet_kerr',
   'webgl_shaders', 'field_step', 'black_body', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
   'step_laws', 'step_birth', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_ring', 'merger_phases'

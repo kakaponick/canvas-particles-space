@@ -26,6 +26,7 @@ import { edgePull, fieldLight, ROUNDING, type ParticleField, type StepSettings }
 import { COLOR_KEPT, SHEET_SHARE } from './step_record'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 import { circleSpeed, kerrHeld, orbitMotion, orbitRate } from './kerr_orbit'
+import { kerrSheetTaken } from './sheet_kerr'
 
 // What matter in orbit's past is (orbitKind): none in the field, placed at its age on the main thread, carried
 // by the card for its own span, or the whole of the field's past
@@ -1020,8 +1021,10 @@ export const ownSheet = (i: number, share: number) => drawn(Math.imul(i, 2166136
 
 /**
  * The radius inside which the main hole's well on the sheet takes a particle, in the hole's radii (sheetWell
- * in step_sheet.ts): the photon sphere of the hole the well is drawn for, at the share of the hole's radius
- * the throat stands at (Well Width); a star's surface in its stead, where it stands at or above 1.
+ * in step_sheet.ts): the photon sphere of the hole the well is drawn for, round a spin along the sheet's
+ * normal the circle light runs round with it, or the sphere of no return where that lies farther out
+ * (kerrSheetTaken), at the share of the hole's radius the throat
+ * stands at (Well Width); a star's surface in its stead, where it stands at or above 1.
  */
 export function sheetBottom (step: StepSettings) {
   const width = step.sheet.throat / Math.max(step.holeRadius, 1e-6)
@@ -1029,6 +1032,8 @@ export function sheetBottom (step: StepSettings) {
   if (step.sheet.star >= 1) {
     const x = 1 / step.sheet.star
     bottom = 1 / SHADOW_RADII / (x / (3 * Math.cos(Math.acos(-x) / 3)))
+  } else if (step.sheet.spin > 0) {
+    bottom = kerrSheetTaken(step.sheet.spin) / SHADOW_RADII
   }
   return bottom * width
 }

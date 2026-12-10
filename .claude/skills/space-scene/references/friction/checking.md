@@ -2,6 +2,12 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A law run that stops at the first broken law hid the next one (2026-12-10)
+- Wanted / got: every law F12's change to the sheet's fall broke; `node scripts/laws.mjs sheet` printed the
+  first broken law and stopped, and a later one, a plunge's energy, read as holding until the first was fixed.
+- Missing: a word of `scripts/laws.mjs` that runs every law the words name and lists each broken one.
+- Where: `scripts/laws.mjs` (its header gives the habit meanwhile: run the words of each later law alone).
+
 ### A mirror row's run that read a step number by its name (2026-12-10)
 - Wanted / got: E6's row `bodyPull`, the step's pull with Drag Falloff's push written `(1.0 + s_dragFalloff /
   3.0)` in its `run`; the reader refused it, "the text names s_dragFalloff, which nothing it holds declares",

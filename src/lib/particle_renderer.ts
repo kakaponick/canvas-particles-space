@@ -1015,6 +1015,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let fieldStrength = 1
   let fieldZone = 0
   let fieldEven = 0
+  let fieldSpin = 0
   let fieldSolved = false
 
   const fadeUniforms = rowUniforms(gl, fadeProgram, FADE_ROWS)
@@ -2499,8 +2500,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   // The flash's delay field for a flash `flash` throat radii from the main hole, solved again (light_front.ts,
-  // a few milliseconds) only when the flash's distance, the sheet's reach or a star's surface has changed:
-  // a hole dragged after the flash moves the flash against it, and each frame of the drag solves once. The
+  // a few milliseconds) only when the flash's distance, the sheet's reach, a star's surface or the spin whose
+  // equator the sheet is has changed: a hole dragged after the flash moves the flash against it, and each
+  // frame of the drag solves once. The
   // reach, out to the sheet's farthest corner, goes up in steps of a fifth, so a sheet that grows a little
   // solves nothing; false while the flash stands at the throat or inside the field's floor, where none of its
   // light comes out
@@ -2509,7 +2511,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const reach = Math.pow(2, Math.ceil(Math.log2(Math.max(corner, 2)) * 4) / 4)
     const floor = grid.star >= 1 ? grid.star : 0
     if (frontField && Math.abs(flash - fieldFlash) <= flash * 1e-5 && reach === fieldReach && floor === fieldFloor &&
-      grid.frontStrength === fieldStrength && grid.frontField === fieldZone && grid.frontFieldEven === fieldEven) return fieldSolved
+      grid.frontStrength === fieldStrength && grid.frontField === fieldZone && grid.frontFieldEven === fieldEven && grid.spin === fieldSpin) return fieldSolved
     if (!frontField) frontField = createFrontField()
     fieldFlash = flash
     fieldReach = reach
@@ -2517,8 +2519,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     fieldStrength = grid.frontStrength
     fieldZone = grid.frontField
     fieldEven = grid.frontFieldEven
+    fieldSpin = grid.spin
     // These are radii of the sheet; the field stands on the medium's nodes, as the grid's shader reads it
-    fieldSolved = frontField.solveSheet(flash, reach, floor, grid.frontStrength, grid.frontField, grid.frontFieldEven)
+    fieldSolved = frontField.solveSheet(flash, reach, floor, grid.frontStrength, grid.frontField, grid.frontFieldEven, grid.spin)
     if (fieldSolved) {
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.flashDelay)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FRONT_FIELD_RADII, FRONT_FIELD_ANGLES, gl.RED, gl.FLOAT, frontField.delay)

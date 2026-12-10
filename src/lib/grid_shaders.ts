@@ -121,12 +121,12 @@ ${declareRows(GRID_GHOST_ROWS)}
     float ghost = u_flashGhost_on > 0.0 ? flashBand(run - straight, lead, tail) : 0.0;
     float throat = u_sheetWell_throat;
     float seen = length(at) / throat;
-    if (seen <= 1.0) return vec2(0.0, ghost);
+    if (seen <= sheetRim() / throat) return vec2(0.0, ghost);
     // The place and the flash in the medium, in the plane's units: each as far from the hole as the measure
     // says, the same way from it
-    float rho = mediumRadius(seen);
+    float rho = mediumRadius(seen, u_sheetShape_spin);
     float flashSeen = length(u_flash_at) / throat;
-    vec2 from = u_flash_at * (mediumRadius(flashSeen) / max(flashSeen, 0.000001));
+    vec2 from = u_flash_at * (mediumRadius(flashSeen, u_sheetShape_spin) / max(flashSeen, 0.000001));
     float way = length(at * (rho / seen) - from);
     float node = (log(rho) - u_flashField_inner) * u_flashField_perLog;
     if (node < 0.0) return vec2(0.0, ghost);
@@ -142,16 +142,17 @@ ${declareRows(GRID_GHOST_ROWS)}
   // rings are its contour lines. dent() turned inside out gives it: a share of the depth is a slowing of
   // time, 1 - sqrt(1 - rs / nearest), and light that comes that near is seen at
   // b = nearest / sqrt(1 - rs / nearest), with the shadow's edge at SHADOW_RADII rs (units.ts)
-  // For a well drawn toward curved space (Well Shape) the contour is found by halving, out to four times the
-  // sheet's edge, at that share of the well's depth at its throat
+  // For a well drawn toward curved space (Well Shape), or round a spinning hole (Kerr's equator, sheet_kerr.ts),
+  // the contour is found by halving, out to four times the sheet's edge, at that share of the well's depth at
+  // its throat
   float contour (float k) {
-    if (u_sheetShape_space > 0.0) {
-      float low = u_sheetWell_throat;
-      float share = k / (u_rings_count + 1.0) * sheetDent(low, low, 0.0);
+    if (u_sheetShape_space > 0.0 || u_sheetShape_spin > 0.0) {
+      float low = sheetRim();
+      float share = k / (u_rings_count + 1.0) * sheetDent(low, u_sheetWell_throat, 0.0, u_sheetShape_spin);
       float high = max(u_sheetShape_rim, low * 1.01) * 4.0;
       for (int i = 0; i < CONTOUR_HALVINGS; i++) {
         float middle = 0.5 * (low + high);
-        if (sheetDent(middle, u_sheetWell_throat, 0.0) > share) low = middle;
+        if (sheetDent(middle, u_sheetWell_throat, 0.0, u_sheetShape_spin) > share) low = middle;
         else high = middle;
       }
       return 0.5 * (low + high);
@@ -176,7 +177,7 @@ ${declareRows(GRID_GHOST_ROWS)}
     // At a throat the line glows by the slowing of time there, the share dent() gives: 1 at the shadow's
     // edge, where the sheet stands vertical, and falling as 1 / r far off, with no depth needed to show it
     if (u_glow_throat > 0.0) {
-      float slowed = u_sheetWell_throat > 0.0 ? sheetSlow(r, u_sheetWell_throat, u_sheetWell_star) : 0.0;
+      float slowed = u_sheetWell_throat > 0.0 ? sheetSlow(r, u_sheetWell_throat, u_sheetWell_star, u_sheetShape_spin) : 0.0;
       if (u_sheetWell2_radius > 0.0) slowed = max(slowed, dent(length(fromHole - u_sheetWell2_at), u_sheetWell2_radius));
       glow.x += u_glow_throat * pow(clamp(slowed, 0.0, 1.0), u_glow_curve);
     }
@@ -216,7 +217,7 @@ ${declareRows(GRID_GHOST_ROWS)}
   // Both throats' cuts of a piece of the plane; false when nothing of it is left. A star has no throat: its
   // sheet goes on over its round bottom
   bool outsideThroats (inout vec2 a, inout vec2 b) {
-    if (u_sheetWell_throat > 0.0 && u_sheetWell_star < 1.0 && !outsideThroat(a, b, vec2(0.0), u_sheetWell_throat)) return false;
+    if (u_sheetWell_throat > 0.0 && u_sheetWell_star < 1.0 && !outsideThroat(a, b, vec2(0.0), sheetRim())) return false;
     if (u_sheetWell2_radius > 0.0 && !outsideThroat(a, b, u_sheetWell2_at, u_sheetWell2_radius)) return false;
     // What lies within a planet's surface is inside the planet: drawn, it would cross the planet's face
     if (u_body > 0.0 && !outsideThroat(a, b, vec2(0.0), u_body)) return false;
@@ -237,7 +238,8 @@ ${declareRows(GRID_GHOST_ROWS)}
   // the distance from the edge, the pieces step down the wall in even steps of depth to the horizon's ring.
   // Over a star's round bottom the line runs on from its middle
   vec2 alongLine (float offset) {
-    float start = u_sheetWell_star < 1.0 && u_sheetWell_throat > abs(offset) ? sqrt(u_sheetWell_throat * u_sheetWell_throat - offset * offset) : 0.0;
+    float rim = sheetRim();
+    float start = u_sheetWell_star < 1.0 && rim > abs(offset) ? sqrt(rim * rim - offset * offset) : 0.0;
     vec2 share = a_gridLine.yz;
     return sign(share) * (start + share * share * (u_lines_span - start));
   }
@@ -262,7 +264,8 @@ ${declareRows(GRID_GHOST_ROWS)}
         across = a_gridLine.x < 1.0 || a_gridLine.x > u_rings_count ? 2.0 * u_lines_span : 0.0;
         float k = clamp(a_gridLine.x, 1.0, u_rings_count);
         float radius = contour(k);
-        if (u_rings_even > 0.0) radius = mix(radius, u_sheetWell_throat + (contour(1.0) - u_sheetWell_throat) * (u_rings_count + 1.0 - k) / u_rings_count, u_rings_even);
+        float rim = sheetRim();
+        if (u_rings_even > 0.0) radius = mix(radius, rim + (contour(1.0) - rim) * (u_rings_count + 1.0 - k) / u_rings_count, u_rings_even);
         if (radius < u_body) across = 2.0 * u_lines_span;
         vec2 turn = 3.14159265 * a_gridLine.yz;
         firstAt = radius * vec2(cos(turn.x), sin(turn.x));

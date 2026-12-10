@@ -71,7 +71,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F7 | A disc's heat is Novikov and Thorne's | B6 | `disc_glsl.ts`, `disc_trace.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
-| F12 | The sheet round a spinning hole is Kerr's equator | | `step_sheet.ts`, `sheet_glsl.ts`, `light_front.ts` |
+| F18 | Light on the sheet round a spinning hole runs in Kerr's equator | B4 | `light_front.ts`, `photons.ts`, `sheet_marks.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
@@ -112,6 +112,10 @@ These leave nature or spend frame time and are no package: whoever wants one wri
   `docs/scene/flight.md`).
 - **The page's time slows when a frame takes longer than a tenth of a second** (`frameScale`'s cap of 6). A
   film is rendered in a plain loop and never meets it.
+- **At Far Clock 0 matter on the sheet near a fast spin is rushed.** In the body's own time a circle within 1 r_s
+  of a hole spinning at 0.998 needs more pieces a frame than `SHEET_STEPS` (96; 0.68 r_s out more than 192), so
+  its last piece is rushed (`measure()`'s `rushed`) and it leaves its circle. Far Clock 1 is nature's, where
+  every circle down to the last stable orbit holds (the standing word, 10.12.2026; F12's commit).
 - **A closing pair re-traces the blast's echo table on 43 to 69% of its frames** (Inspiral 50: some 730 µs a
   trace, 0.3 to 0.5 ms a frame; F13's commit, 67ef0d8c). The exact trigger, a trace whenever the pair's shape
   moves, stays until a film needs a blast round a closing pair (the standing word, 10.12.2026).

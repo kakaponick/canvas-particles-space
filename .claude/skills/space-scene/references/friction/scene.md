@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A floor inside the sphere Kerr's terms are held at (2026-12-10)
+- Wanted / got: F12, the sheet's bottom at the circle light runs round with the spin, 0.537 r_s round 0.998; a
+  plunge there gained 1.6% of its energy a frame over its last 0.02 r_s, in doubles too.
+- Cause: `kerrTurn`, `kerrClock` and `kerrHeld` hold r at `LEAST_CAPTURE` of the horizon, 0.559 r_s there.
+- Missing: a law holding every surface that takes matter (the sheet's bottom, `noReturn`) at or outside the
+  sphere Kerr's terms are held at.
+- Where: `LEAST_CAPTURE` in `src/lib/units.ts` (the habit), `kerrSheetTaken` in `src/lib/sheet_kerr.ts`.
+
 ### A light echo's delay counted the grain's distance twice (2026-12-10)
 - Wanted / got: F13 reading F11's fronts; the composite showed the light front at a grain while its radius
   was r + tau, where tau already holds r: dust in the blast's plane lit when the front had run twice its

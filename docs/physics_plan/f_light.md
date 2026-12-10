@@ -144,37 +144,29 @@ them); `docs/scene/light.md`, "A particle's light adds".
   falls as 1/z² within 1% while its footprint is above the floor, and below the floor its flux is kept. The
   step's time against master is in the commit.
 
-### F12. The sheet round a spinning hole is Kerr's equator
+### F18. Light on the sheet round a spinning hole runs in Kerr's equator
 
-Sources: F8's floor (10.12.2026); the sheet's Kerr matter (3e65d82, af4e4334).
+Sources: F12's measure (10.12.2026).
 
-- **Now.** The sheet's measure is Schwarzschild light's: what lies r from the hole stands where light whose
-  nearest approach is r is seen, b = r / sqrt(1 - r_s / r) (`sheetSpot` in `step_sheet.ts`, `sheetRadius` and
-  `mediumRadius` in `light_front.ts`, `MEASURE_GLSL`), least at the photon sphere, so the sheet has no place
-  for anything nearer than 1.5 r_s. Its throat is that photon sphere at b = 2.598 r_s, its surfaces are
-  Schwarzschild's (`sheetSlow`, `sheetSpace`), and its bottom takes matter there at any spin (`sheetWell`, its
-  yes of 09.12.2026 kept on 10.12.2026): matter going round with the spin that Kerr keeps nearer, on bound
-  orbits from a spin of 0.464 along the sheet's normal and on circles from 0.782, 3.0% of the field at Spin
-  0.9 and 7.7% at 0.998 over 13 s.
-- **Law.** Kerr's equator. Its space at t = const (Boyer-Lindquist) is dl² = r² / Δ dr² + R² dφ², with
-  R² = r² + a² + 2 M a² / r and Δ = r² - 2 M r + a², and has a surface along one more direction down to the
-  horizon for a spin below 1: dz² = (r² / Δ - (dR / dr)²) dr². Light in the equator that turns at r has two
-  impact parameters, with the spin and against it: b± = (r² + a² ± a sqrt Δ) / (sqrt Δ ± a), M = 1.
-
-  | Spin | Horizon | With the spin: photon orbit, b | Against: photon orbit, b | Shadow seen from the axis |
-  |---|---|---|---|---|
-  | 0.9 | 0.718 r_s | 0.779, 1.422 r_s | 1.955, 3.416 r_s | 2.458 r_s |
-  | 0.998 | 0.532 r_s | 0.537, 1.055 r_s | 1.999, 3.498 r_s | 2.415 r_s |
-
-- **What it settles.** Which light measures the sheet, since the two senses of Kerr's light give two
-  measures, neither the shadow the composite draws from the sheet's normal (with the spin, the throat would
-  stand at 1.055 r_s inside a shadow of 2.415 at 0.998); where the throat stands against that shadow; the
-  surface of Kerr's equator under Well Shape, as `sheetSpace` is Flamm's at Well Shape 1, Well Width 1 and Well
-  Depth 1; the step's bottom at the least of the measure taken, which lifts the floor; and all the light laid
-  on the sheet with it (`sheetRadius`, `mediumRadius`, `MEASURE_GLSL`, the photons, Light Front, the path of
-  light), which runs in Schwarzschild's medium, so it overlaps B4's one medium.
-- **Done when.** Each choice above taken, with the operator's yes where it simplifies; a law: the sheet at Well
-  Shape 1, Well Width 1 and Well Depth 1 round a spin of 0.9 is Kerr's equator's surface within 1% at three
-  radii; matter the step keeps on Kerr's circles at 0.998 is not taken by the bottom; light and matter as far
-  from the hole stand at one place of the sheet, as `sheet_measure.mjs` holds today.
-
+- **Now.** Round a hole spinning along the sheet's normal the sheet is Kerr's equator and lays light by its
+  measure (`sheetRadius(rho, spin)`, `mediumRadius`), so light stands where matter as far from the hole does;
+  but the light runs in Schwarzschild's medium: Light Front's eikonal (`frontIndex`, `zoneIndex`), the photons
+  (`tracePhotons`), Light Path (`traceLightPath`) and the clocks of Sheet Beams and Field Ring. Light going round
+  with the spin and against it bends alike, and the photons are taken at Schwarzschild's photon sphere, which
+  the sheet shows at 0.781 of the round throat round a spin of 0.9 and 0.770 round 0.998, outside Kerr's throat
+  (0.547 and 0.406): what the sheet draws between is no place of the medium. A simplification with no yes:
+  it leaves out the spin's part of light's paths and times on the sheet; it stops holding at any spin along
+  the normal, most near the hole, where light's circles with the spin and against it part (0.779 and 1.955 r_s
+  round 0.9, against 1.5 at no spin), less far off, as a / b; nature's law costs no frame time, only the
+  traces, which run when their inputs change.
+- **Law.** Light in Kerr's equator. For a far camera's clock a stationary metric is a medium whose time along
+  a path is dt = sqrt(γ_ij dx^i dx^j) + β_i dx^i (its optical geometry, a Randers metric): round the hole light
+  runs faster with the spin than against it, and its rays are Kerr's null geodesics in the equator.
+- **Target.** That medium for every light on the sheet, with B4's one medium: the photons and the path traced
+  as Kerr's rays in the equator (the stepper of `echoKerrGrain` in `blast_echo.ts`, with its independent
+  reference `echoKerrTraced`), the front's march with a speed that depends on the direction, each traced again
+  when the spin changes; the photons taken at the circle light runs round with the spin, the throat's rim.
+- **Done when.** A law: round spins of 0.9 and 0.998 a photon sent at each critical impact parameter, with the
+  spin and against it, circles on that circle laid on the sheet (with the spin on the throat's rim), and Light
+  Front's first light reaches places of the sheet when a ray followed directly in Kerr's equator does, within
+  2%; a solve's and a trace's time against today's in the commit.

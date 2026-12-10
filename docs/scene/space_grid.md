@@ -51,6 +51,8 @@ Gated:
 
 The sheet shows a place of light's medium where it shows matter as far from the hole: at ρ n(ρ) (`sheetRadius` in `light_front.ts`), the impact parameter of light whose nearest approach is that place, which is `sheetSpot`'s b = r / sqrt(1 - r_s / r) in the medium's radius.
 
+- Round a spinning hole the measure is Kerr's equator's (`sheetRadius(rho, spin)`, `kerrSheetSeen` at the place's areal radius), so light still stands where matter as far from the hole does. The medium the light runs in stays Schwarzschild's, a simplification found with no yes and left to F18 (`docs/physics_plan/f_light.md`): its photon sphere, where the photons are taken and the band stops, stands at 0.781 of the round throat round 0.9 and 0.770 round 0.998, outside Kerr's throat (0.547 and 0.406), and what the sheet draws between is no place of the medium.
+
 - The photon program lays each place by it (`MEASURE_GLSL`, rows marked `PHOTON_MEDIUM`), `traceLightPath` each point of the path, and the grid's `flashAt` finds a sheet place in the medium (`mediumRadius`) before reading the front's field.
 - What a film places on the sheet is a sheet place: the flash, the path's ends and a star's surface are found in the medium by `mediumRadius` before anything is traced or solved (`traceFlash`, `traceLightPath`, `solveSheet`).
 - The photon sphere is the throat's rim: a photon that crosses it is taken there (`TAKEN_AT` in `photons.ts`), the band stops at it, and a flash, source or observer at or within it sends and receives nothing.
@@ -59,7 +61,7 @@ The sheet shows a place of light's medium where it shows matter as far from the 
 
 Changes with it:
 
-- A new light on the sheet is traced in the medium and laid by `sheetRadius`. A change to `sheetSpot` goes into `sheetRadius` and `mediumRadius`, in TypeScript and `MEASURE_GLSL`: `pnpm test` holds the TypeScript, no check the GLSL yet (G8).
+- A new light on the sheet is traced in the medium and laid by `sheetRadius`, with the sheet's spin (`GridSettings.spin`), and traced again when it changes. A change to `sheetSpot` goes into `sheetRadius` and `mediumRadius`, in TypeScript and `MEASURE_GLSL`: `pnpm test` holds the TypeScript to the law and the mirrors `sheetSpot`, `sheetRadius` and `mediumRadius` the GLSL to it.
 - The photons know neither a star's surface nor Front Strength and Front Field, and the measure of a medium that ends at a zone is not settled: the front draws it on the sheet's plane, the photons and path in the hole's own (B4).
 
 Checked:
@@ -78,11 +80,50 @@ At Well Shape 1, Well Width 1 and Well Depth 1 the sheet is the hole's equatoria
 - Well Width W draws the Flamm surface of a hole W times larger.
 - The well of slowed time (Well Shape 0) has no length in nature: a stand-in of the scene's own, `TIME_WELL` (`space_grid.ts`) hole radii deep at the shadow's edge per unit of Well Depth, at any Well Width. Between the shapes a place lies Well Shape of the way from one depth to the other (`sheetDent`).
 - Sheet Rings stand at shares of the well's depth at its throat (`contour` in `grid_shaders.ts`).
-- Round a spinning hole the sheet stays Schwarzschild's, its floor at 1.5 r_s: F12.
+- Round a spinning hole it is Kerr's equator's surface instead (below).
 
 Checked:
 
 - `pnpm test` (`scripts/laws/sheet_measure.mjs`, read as the shader reads it, `sheetDepthAt`): Flamm's depth less its edge height, scaled by Well Depth and Well Width, and the time well's depth; the mirror `sheetDepth` holds the shader's text to it.
+
+## The sheet round a spinning hole is Kerr's equator
+
+Round a hole spinning along the sheet's normal the sheet is Kerr's equator for that part of the spin, the one
+matter on the sheet moves by (`GridSettings.spin`, laid in `laySheet`; a star or a planet in the hole's stead
+keeps none): `src/lib/sheet_kerr.ts`, its GLSL in `SHEET_GLSL`, its spin the fourth number of `u_sheetShape`.
+
+- Its measure is light going round with the spin: what lies r from the hole stands at that light's impact
+  parameter, b = (r² + a² + a√Δ) / (√Δ + a) with M = 1 (`kerrSheetSeen`), found again from a place of the
+  sheet as the largest root of r³ - (b² - a²) r + 2 (b - a)² = 0 (`kerrSheetNearest`); at no spin both are
+  Schwarzschild's. Of Kerr's light this alone has its least below every circle Kerr keeps matter on: light
+  against the spin has its least at 1.999 r_s round 0.998 and light seen from the axis at 1.209 r_s, both
+  outside the last stable orbit going with the spin, 0.618 r_s.
+- So the throat, that light's circle, stands inside the shadow the composite draws from the sheet's normal:
+  1.422 r_s across round 0.9 and 1.055 round 0.998 (0.547 and 0.406 of the round throat, `kerrSheetThroat`),
+  the shadow 2.458 and 2.415. Seen from the axis, matter in the equator that near the hole is seen inside the
+  shadow too. The grid's lines run down to that rim (`sheetRim`), and its rings stand at the well's contours.
+- The well of slowed time lies as deep as a clock that does not turn against space is slowed there, 1 - α with
+  α² = r² Δ / ((r² + a²)² - a² Δ) (`kerrSheetSlowed`), on the same scale as Schwarzschild's.
+- The well of curved space at Well Shape 1, Well Width 1 and Well Depth 1 is the equator laid out along one
+  more direction, dz² = (r² / Δ - (dR / dr)²) dr² with R² = r² + a² + 2 a² / r, its height at the sheet's edge
+  taken off (`kerrSheetRise`: a closed part with the slope's singularity at the horizon and its fall far off,
+  and eight points of Gauss and Legendre for the rest, a few dozen multiplications a vertex while a spin is on).
+- The bottom takes matter at the circle light runs round with the spin, 0.779 r_s round 0.9, or at the sphere
+  of no return where that lies farther out, 1.05 of the horizon: 0.559 r_s round 0.998, whose circle is 0.537
+  (`kerrSheetTaken`, "Particles on the sheet").
+- Light on the sheet is laid by the same measure ("Light stands on the sheet where matter does").
+
+Checked:
+
+- `pnpm test` (`scripts/laws/sheet_measure.mjs`): round 0.9 the sheet the scene lays at Well Shape 1, Well Width
+  1 and Well Depth 1 stands within 3e-10 of the equator's surface integrated from the metric, at 0.9, 1.5 and
+  6 r_s, the law allowing 1%; its throat is Bardeen's circle; light and matter as far from the hole stand at
+  one place round 0.9 and 0.998. The mirrors `sheetSlow round a spin`, `sheetSpace round a spin`,
+  `sheetDepth`, `sheetSpot`, `sheetRadius` and `mediumRadius` hold the GLSL to the TypeScript.
+
+Gated:
+
+- At no spin, and for a star, none of it runs: the wells and the measure keep Schwarzschild's closed forms.
 
 ## The Lattice
 

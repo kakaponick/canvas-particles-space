@@ -25,7 +25,9 @@ otherwise.
 the same bytes, a step by the page's clock 1.000 of it); the Accretion Ring, 46.6 to 47.3 (44.2 to 45.0 before
 it), and at 200 000, 150.6 to 150.7 (139.1 to 141.9); Expansion 1 and −1, Hubble's drag on, 45.8 to 47.2 (44.9 to 46.4 before it), and
 Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2); Spin 0.9, 44.9 to 47.8 (`6d557a8`); a disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0), 114 to
-132 (`e80a0e8`); Companion Size 1, 45 to 82. A busy card reads up to twice these. A step waited for, by the page's
+132 (`e80a0e8`); Companion Size 1, 45 to 82; Particles on Sheet 0.5 round Spin 0.9 at Well Shape 1, 68.1 to 69.9
+(58.9 to 60.3 before F12's room near the horizon and 96 pieces a frame), the defaults beside it 62.1 to 65.5 (64.4 to
+69.1). A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
 With both of Ray Image's images (F3, 10.12.2026, two runs each against master `fd7e4313`): the defaults at 24 000
@@ -302,7 +304,9 @@ takes them first.
 ## The sheet, the photons and the lines
 
 **Now.** RTX (10.12.2026), µs a frame: the sheet at 24 rings, Well Shape 0, 10.0 to 10.6, and Well Shape 1, 5.0 to
-6.1 (`e5cc97b7`); Sheet 1 with a wave out, 37 to 38. The integrated card, read back: the sheet at 0.35 with Light
+6.1 (`e5cc97b7`); Sheet 1 with a wave out, 37 to 38. Round Spin 0.9 at Spin Tilt 0, where the sheet is Kerr's
+equator (F12): 24 rings at Well Shape 0, 24.0 to 25.0 (9.0 to 9.6 before), and at Well Shape 1, 139 to 165 (4.6 to
+5.9); Sheet 0.85 with Particles on Sheet 0.5 at Well Shape 1, 42.5 (36.2 to 36.9). The integrated card, read back: the sheet at 0.35 with Light
 Front, 223 to 418; the photons, 2 048 on a trail of 2 radii, 100 to 147, and 4 096 on a trail of 6, 359 to 363.
 
 ```
@@ -311,6 +315,9 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --r
 
 **What sets it.**
 - These passes are the pixels their quads cover: their widths, below.
+- **Kerr's equator at each vertex** (F12): round a spin along the sheet's normal a place of the sheet costs a cubic's
+  root and, toward curved space, eight points of a quadrature (`kerrSheetRise`). The rings pay it 18 times a
+  vertex, each ring's radius found by halving its contour (`contour`), the same for every vertex of a ring.
 - **Light and matter at one radius on the sheet** (B5): the sheet's measure at each vertex costs nothing the card
   tells; a photon's 32 pieces (`PHOTON_PIECES`) cost some 50 µs over 16 at 2 048 photons, only while Photons is
   on. The photons' table read by its clock (`tickAt`) costs nothing the card tells.
@@ -318,6 +325,11 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --r
   row; Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
   once while the hole grows on the screen.
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
+
+**Open.** The rings round a spin toward curved space, 139 to 165 µs at 24: each ring's radius laid once on the main
+thread when what it is found from changes would take the halving off the card. The grid program's cold compile
+went from 0.9 to 3.8 s with Kerr's equator in its text (`lab.mjs shaders` on RTX, F12), the step's 11.7 to 13.6 s
+within that run's noise.
 
 ## Where a width's frame time ends it
 

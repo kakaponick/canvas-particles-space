@@ -1348,7 +1348,8 @@ export const SIMULATION_SETTING_SPECS = {
     // turn, the camera in the hole's equator looking along the sheet, past which it stands beneath the sheet
     gridTilt: spec('Sheet Tilt', 0, 90, 1, deg(0), '0° = from above · higher: from the side', { mode: 'flat' }),
     // The well is laid only while something stands on the sheet (advance, where it lays the sheet)
-    // A multiple of nature's depth: 1 is Flamm's paraboloid at Well Shape 1 and Well Width 1. The well of slowed
+    // A multiple of nature's depth: 1 is Flamm's paraboloid at Well Shape 1 and Well Width 1, round a spin Kerr's
+    // equator (sheet_kerr.ts). The well of slowed
     // time has no length in nature, and 1 draws it TIME_WELL (space_grid.ts), 2.5 of the hole's radii, deep at
     // the shadow's edge: the scene's unit. Ends: 0, flat; 440, the frame's reach: the well of time 1 100 radii
     // deep, and past 1 020 it runs past the corner of every frame round the smallest hole; the well of space,
@@ -1466,8 +1467,8 @@ export const SIMULATION_SETTING_SPECS = {
     gridRideDepth: curved(spoken(spec('Ride Depth', 0, 1100, 0.1, radii(1), 'Slab that rides the sheet, in hole radii', { gate: ['gridRide'] }), 'Sheet Ride Depth'), 3),
     gridRingSpacing: spoken(spec('Ring Spacing', 0, 1, 0.01, share(0), '0 = equal steps of depth · 1 = equal radii', { gate: ['gridSheet', 'gridRings'] }), 'Sheet Ring Spacing'),
     gridLift: spoken(spec('Sheet Lift', 0, 1, 0.01, share(0), 'Share of the well the sheet is lifted by', { gate: ['gridSheet|gridRide|gridFrontPhotons|gridBeams|lightPath|lightPathStraight|spinAxisLine|dragRings|fieldLines'] }), 'Sheet Lift'),
-    // Ends: 0 and 1, its own range. 1 is nature's: the well of curved space, Flamm's paraboloid, is the surface
-    // the hole's space makes, where the well of slowed time has no length in nature
+    // Ends: 0 and 1, its own range. 1 is nature's: the well of curved space, Flamm's paraboloid or round a spin
+    // Kerr's equator, is the surface the hole's space makes, where the well of slowed time has no length in nature
     gridWellShape: spoken(spec('Well Shape', 0, 1, 0.01, share(0), '0 = slowed time · 1 = curved space', { real: 1, gate: ['gridSheet|gridRide|gridFrontPhotons|gridBeams|lightPath|lightPathStraight|spinAxisLine|dragRings|fieldLines'] }), 'Sheet Well Shape'),
     // Ends: 1, nature's: the real well, its wall vertical at the shadow's edge; a narrower one would stand its
     // throat inside the shadow; 1 100, the frame's reach: the throat stands this many radii out, and past 1 020

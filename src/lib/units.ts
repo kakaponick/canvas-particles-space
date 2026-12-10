@@ -28,7 +28,8 @@ export const CRITICAL_IMPACT = SHADOW_RADII
 // percent, of a body's light is left by its climb out of the well, and by a far camera's clock it would take
 // for ever to come closer. Round a hole spinning at 0.998 a body that does not turn with space keeps a quarter
 // of a percent there. The picture adds light in linear light, where a fifth of a percent of a body lit white
-// shows at 16 of the screen's 255 levels, so the eye can find where a body is taken
+// shows at 16 of the screen's 255 levels, so the eye can find where a body is taken. Kerr's terms of the step
+// hold r there (kerrTurn, kerrClock, kerrHeld): a surface that takes matter stands at it or outside
 export const LEAST_CAPTURE = 1.05
 // The most a black hole spins, a / M: matter falling from a thin disc spins it up until the light the disc
 // sends into it against its turn holds it there, at 0.998 (Thorne 1974). Spin and Own Spin end here, and

@@ -1998,13 +1998,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       tiltedPose(state.gridTilt, pivot, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, sheetPose)
       // Well Width draws the main well as a hole that many times larger would dent it. Well Depth is a multiple
       // of nature's depth: the well of time TIME_WELL of the hole's own radii deep at the shadow's edge, whatever
-      // Well Width is, the well of space that larger hole's Flamm surface (spaceScale)
+      // Well Width is, the well of space that larger hole's Flamm surface (spaceScale). Round a spin the well is
+      // Kerr's equator for the spin's part along the sheet's normal, the one matter on the sheet moves by
+      // (sheetSpin in step_sheet.ts)
+      const sheetSpin = settings.spinRight * equator[6] - settings.spinUp * equator[7] - settings.spinToward * equator[8]
       laySheet(
         grid, sheetSeen, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, NEAR_DEPTH, equator,
         settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth * TIME_WELL / wellWidth,
         settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
         (hole.x - settings.vanishX + kickedX) * worldPerPixel, (hole.y - settings.vanishY + kickedY) * worldPerPixel,
-        pivot + kickedZ * worldPerPixel, pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar
+        pivot + kickedZ * worldPerPixel, pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar, sheetSpin
       )
       placeSheet(grid, equator, state.gridCell / 100 * shortSide, viewportWidth, viewportHeight, state.gridSpan, state.gridFade)
       grid.waveLift = state.gridWaveLift
@@ -2993,6 +2996,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       photons.y = photonTrace.lastY
       photons.traceX = photonTrace.x
       photons.traceY = photonTrace.y
+      photons.spin = grid.spin
       photons.run = state.gridFrontRun
       photons.trail = state.gridPhotonTrail
       photons.width = state.gridPhotonWidth
@@ -3017,7 +3021,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const rim = grid.span / Math.max(grid.throat, 0.000001)
       const scale = spaceScale(grid.wellWidth)
       if (beams.start !== state.gridBeamX || beams.near !== state.gridBeamNear || beams.far !== state.gridBeamFar || beams.depth !== depth || beams.star !== grid.star ||
-        beams.shape !== grid.shape || beams.rim !== rim || beams.scale !== scale) {
+        beams.shape !== grid.shape || beams.rim !== rim || beams.scale !== scale || beams.spin !== grid.spin) {
         beams.start = state.gridBeamX
         beams.near = state.gridBeamNear
         beams.far = state.gridBeamFar
@@ -3026,6 +3030,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         beams.shape = grid.shape
         beams.rim = rim
         beams.scale = scale
+        beams.spin = grid.spin
         beams.version++
       }
       readSceneColor(beams.color, state.gridBeamColor)

@@ -33,6 +33,7 @@
 // foot of the field (marks_program.ts). With all of them at 0 nothing here runs.
 
 import { FRONT_RS, SPHERE_RHO, frontIndex, mediumRadius, sheetRadius } from './light_front'
+import { kerrSheetNearest } from './sheet_kerr'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 import type { GridSettings } from './space_grid'
@@ -343,7 +344,8 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
  * sheet (0: a hole) taking what meets it: its points into `table` at `row`, on the sheet, evenly in coordinate
  * time, and that time; -1, with nothing written, when no ray from that side reaches the observer. The ray
  * runs in the medium, from the place of it the sheet shows at the source to the one it shows at the
- * observer (mediumRadius), and each of its points is laid back on the sheet (sheetRadius); the well's
+ * observer (mediumRadius), and each of its points is laid back on the sheet (sheetRadius), by Kerr's measure
+ * round a hole spinning at `spin` along the sheet's normal (the medium stays Schwarzschild's); the well's
  * bottom, the photon sphere or the star's surface, takes a ray that meets it, and a source or an observer
  * at the throat or within it has no path. Shoots the aim from straight at the hole (taken) to straight away
  * (flies off) by halves, so it costs some forty rays: a few milliseconds, run only when one of these changes.
@@ -355,11 +357,11 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
  * of its impact parameter, and its place at half its time within 0.001 radii of the ray followed directly
  * (scripts/laws/sheet_measure.mjs)
  */
-export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, strength: number, star: number, clock: Float64Array): number {
+export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, strength: number, star: number, clock: Float64Array, spin = 0): number {
   const seenS = Math.hypot(sheetSX, sheetSY)
   const seenO = Math.hypot(sheetOX, sheetOY)
-  const rhoS = mediumRadius(seenS)
-  const rhoO = mediumRadius(seenO)
+  const rhoS = mediumRadius(seenS, spin)
+  const rhoO = mediumRadius(seenO, spin)
   const floor = star >= 1 ? mediumRadius(star) : SPHERE_RHO
   if (!(rhoS > floor) || !(rhoO > floor)) return -1
   const sx = sheetSX * rhoS / seenS
@@ -403,7 +405,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
     }
   }
   const near = raw[3 * nearest + 2]
-  const scale = Math.max(sheetRadius(least), 1)
+  const scale = Math.max(sheetRadius(least, spin), 1)
   clock[0] = near
   clock[1] = scale
   clock[2] = Math.asinh(-near / scale)
@@ -426,7 +428,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
     const inX = raw[3 * at] + (raw[3 * (at + 1)] - raw[3 * at]) * share
     const inY = raw[3 * at + 1] + (raw[3 * (at + 1) + 1] - raw[3 * at + 1]) * share
     const rho = Math.hypot(inX, inY)
-    const laid = sheetRadius(rho) / rho
+    const laid = sheetRadius(rho, spin) / rho
     // The ends stand where they were given, to the last digit
     const x = point === 0 ? sheetSX : point === MARK_POINTS - 1 ? sheetOX : inX * laid
     const y = point === 0 ? sheetSY : point === MARK_POINTS - 1 ? sheetOY : inY * laid
@@ -547,9 +549,12 @@ export function dragRate (distance: number, shadow: number, light: number, dragF
  * The distance in the hole's equator, in the hole's radii, of a body the sheet draws `seen` throat radii out
  * with its well `width` times the hole's (Well Width): the sheet stands where light whose nearest approach is
  * that distance is seen (sheetSpot in step_sheet.ts), b = r / sqrt(1 - r_s / r), solved for r: the throat's
- * rim, where the shadow's edge is drawn, is the photon sphere
+ * rim, where the shadow's edge is drawn, is the photon sphere. Round a hole spinning at `spin` along the
+ * sheet's normal the measure is Kerr's equator's, whose rim is the circle light runs round with the spin
+ * (kerrSheetNearest)
  */
-export function sheetDistance (seen: number, width: number): number {
+export function sheetDistance (seen: number, width: number, spin = 0): number {
+  if (spin > 0) return kerrSheetNearest(seen, spin) / SHADOW_RADII * width
   const lowest = PHOTON_SPHERE / SHADOW_RADII
   if (!(seen > 1)) return lowest * width
   let low = lowest
@@ -943,8 +948,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     const side = state.lightPathSide < 0 ? 1 : -1
     const star = grid.star >= 1 ? grid.star : 0
     const traced = state.lightPath > 0 ? 1 : 0
-    if (keyChanged(marks.lightKey, sx, sy, ox, oy, side, state.lightPathStrength, star, traced)) {
-      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, Math.max(state.lightPathStrength, 0), star, marks.lightClock) : -1
+    if (keyChanged(marks.lightKey, sx, sy, ox, oy, side, state.lightPathStrength, star, traced, grid.spin)) {
+      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, Math.max(state.lightPathStrength, 0), star, marks.lightClock, grid.spin) : -1
       marks.straightTime = layStraight(table, MARK_ROW_STRAIGHT, sx, sy, 0, ox, oy, 0)
       marks.version++
     }
@@ -1005,11 +1010,11 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     // A ring is laid the way it turns, so each arc's head leads
     const sense = about < 0 ? -1 : 1
     // The rings' places, and with them the distance in the equator each is drawn for, which a search finds
-    if (keyChanged(marks.ringKey, count, inner, gap, sense, view.wellWidth)) {
+    if (keyChanged(marks.ringKey, count, inner, gap, sense, view.wellWidth, grid.spin)) {
       for (let ring = 0; ring < count; ring++) {
         const seen = inner * Math.pow(gap, ring)
         layCircle(table, MARK_ROW_RINGS + ring, seen, sense)
-        marks.ringAt[ring] = sheetDistance(seen, view.wellWidth)
+        marks.ringAt[ring] = sheetDistance(seen, view.wellWidth, grid.spin)
       }
       marks.version++
     }

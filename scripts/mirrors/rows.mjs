@@ -210,7 +210,8 @@ export function mirrorRows (m) {
   const { LEAN_CELLS, surfaceHeat, surfaceLight } = m.star_surface
   const { createMagnetoField, decodeMagnetosphere, fillDipole, fillSurfaceLean, fillTwisted, loopLight } = m.magnetosphere
   const { tickAt, tickTime, setClock, createPhotonClock, photonCore, LONGEST_RUN } = m.photons
-  const { mediumRadius } = m.light_front
+  const { mediumRadius, sheetRadius } = m.light_front
+  const { kerrSheetSeen } = m.sheet_kerr
   const { ringTone } = m.ring_modes
   const { mergerSum } = m.merger_ring
   // Four samples of the merger's table, eleven harmonics each, by name: as the GLSL's texels hold them, three
@@ -719,23 +720,49 @@ export function mirrorRows (m) {
       name: 'sheetSlow',
       law: 'the same well within a star, where it closes in a round bottom',
       sides: [
-        glsl('sheet', 'sheetSlow', { gives: ['sheetSlow(away * edge, edge, star)'] }),
-        ts('space_grid.ts', 'sheetSlow', ({ away, edge, star }) => [sheetSlow(away * edge, edge, star)])
+        glsl('sheet', 'sheetSlow', { gives: ['sheetSlow(away * edge, edge, star, spin)'] }),
+        ts('space_grid.ts', 'sheetSlow', ({ away, edge, star, spin }) => [sheetSlow(away * edge, edge, star, spin)])
       ],
-      inputs: each({ away: AWAY, edge: [1, 36], star: [0, 1.5, 4] }),
+      inputs: each({ away: AWAY, edge: [1, 36], star: [0, 1.5, 4], spin: [0] }),
       // The same share as dent's, and its tolerance: the star's own part takes the same arccosine
       tolerance: 0.00002
+    },
+    {
+      name: 'sheetSlow round a spin',
+      law: 'the well of slowed time round a hole spinning along the sheet\'s normal: Kerr\'s equator\'s, a clock that does not turn against space slowed at the distance the measure of light going round with the spin gives (sheet_kerr.ts)',
+      sides: [
+        glsl('sheet', 'sheetSlow', { gives: ['sheetSlow(away * edge, edge, 0.0, spin)'] }),
+        ts('space_grid.ts', 'sheetSlow', ({ away, edge, spin }) => [sheetSlow(away * edge, edge, 0, spin)])
+      ],
+      // Round spins of 0.5, 0.9 and 0.998 the throat stands at 0.78, 0.55 and 0.41 of the round one: inside it,
+      // on and outside both rims
+      inputs: each({ away: [0.3, 0.41, 0.45, 0.55, 0.6, 0.8, ...AWAY], edge: [1, 36], spin: [0.5, 0.9, 0.998] }),
+      // A share of the well's depth at the round throat's edge: two of the card's arccosines, the bottom's and the
+      // cubic's, leave 0.00004 at the bottom
+      tolerance: 0.0001
     },
     {
       name: 'sheetSpace',
       law: 'how deep the well of curved space lies, round a hole and within a star, in throat radii, its height at the sheet\'s edge taken off',
       sides: [
-        glsl('sheet', 'sheetSpace', { gives: ['sheetSpace(away * edge, edge, star, rim * edge)'] }),
-        ts('space_grid.ts', 'sheetSpace', ({ away, edge, star, rim }) => [sheetSpace(away * edge, edge, star, rim * edge)])
+        glsl('sheet', 'sheetSpace', { gives: ['sheetSpace(away * edge, edge, star, rim * edge, spin)'] }),
+        ts('space_grid.ts', 'sheetSpace', ({ away, edge, star, rim, spin }) => [sheetSpace(away * edge, edge, star, rim * edge, spin)])
       ],
-      inputs: each({ away: AWAY, edge: [1, 36], star: [0, 1.5, 4], rim: [12, 40] }),
+      inputs: each({ away: AWAY, edge: [1, 36], star: [0, 1.5, 4], rim: [12, 40], spin: [0] }),
       // The same share, and the same arccosine
       tolerance: 0.00002
+    },
+    {
+      name: 'sheetSpace round a spin',
+      law: 'the well of curved space round a hole spinning along the sheet\'s normal: Kerr\'s equator\'s surface over the measure of light going round with the spin, in throat radii, its height at the sheet\'s edge taken off (sheet_kerr.ts)',
+      sides: [
+        glsl('sheet', 'sheetSpace', { gives: ['sheetSpace(away * edge, edge, 0.0, rim * edge, spin)'] }),
+        ts('space_grid.ts', 'sheetSpace', ({ away, edge, rim, spin }) => [sheetSpace(away * edge, edge, 0, rim * edge, spin)])
+      ],
+      inputs: each({ away: [0.3, 0.41, 0.45, 0.55, 0.6, 0.8, ...AWAY], edge: [1, 36], rim: [12, 40], spin: [0.5, 0.9, 0.998] }),
+      // Throat radii of depth, some ten: the two arccosines of the well of time's row, and the eight points of
+      // the rise's quadrature in floats
+      tolerance: 0.0001
     },
     {
       name: 'sheetDepth',
@@ -743,23 +770,65 @@ export function mirrorRows (m) {
       sides: [
         glsl('sheet', 'sheetDepth', {
           gives: ['sheetDepth(vec2(0.6, 0.8) * (away * throat))'],
-          uniforms: ({ throat, depth, shape, width, rim, second }) => ({
+          uniforms: ({ throat, depth, shape, width, rim, second, spin }) => ({
             u_sheetWell: [throat, depth, 0, 0],
             u_sheetWell2: [5 * throat, 0, 0.5 * throat, second * depth],
-            u_sheetShape: [shape, rim * throat, spaceScale(width), 0]
+            u_sheetShape: [shape, rim * throat, spaceScale(width), spin]
           })
         }),
-        ts('space_grid.ts', 'sheetDepthAt', ({ away, throat, depth, shape, width, rim, second }) => [
+        ts('space_grid.ts', 'sheetDepthAt', ({ away, throat, depth, shape, width, rim, second, spin }) => [
           sheetDepthAt({
-            throat, depth, star: 0, shape, span: rim * throat, wellWidth: width,
+            throat, depth, star: 0, spin, shape, span: rim * throat, wellWidth: width,
             well2X: 5 * throat, well2Y: 0, throat2: 0.5 * throat, depth2: second * depth
           }, 0.6 * away * throat, 0.8 * away * throat)
         ])
       ],
       // A well 2.5 throat radii deep, as Well Depth 1 draws the well of time at Well Width 1, and one ten times
-      // that; the sheet's edge 12 and 40 throat radii out
-      inputs: each({ away: AWAY, throat: [1, 36], depth: [2.5, 25], shape: [0, 0.5, 1], width: [1, 2.5], rim: [12, 40], second: [0, 0.5] }),
+      // that; the sheet's edge 12 and 40 throat radii out; round no spin and a spin of 0.9 along the normal
+      inputs: each({ away: AWAY, throat: [1, 36], depth: [2.5, 25], shape: [0, 0.5, 1], width: [1, 2.5], rim: [12, 40], second: [0, 0.5], spin: [0, 0.9] }),
       // The same arccosine as the wells', on a depth some ten times their share
+      tolerance: 0.0002
+    },
+    {
+      name: 'sheetSpot',
+      law: 'where the sheet draws matter r from the hole: where light whose nearest approach is r is seen, round a hole spinning along the sheet\'s normal light going round with the spin, the throat\'s rim for what lies within that light\'s circle',
+      sides: [
+        glsl('step', 'sheetSpot', {
+          run: 'vec2 spot = sheetSpot(vec2(0.6, 0.8) * r, width);',
+          gives: ['length(spot)'],
+          uniforms: ({ spin }) => ({ u_step: holeOne(m), u_sheetShape: [0, 0, 0, spin] })
+        }),
+        ts('sheet_kerr.ts', 'kerrSheetSeen', ({ r, width, spin }) => [kerrSheetSeen(r / width * SHADOW_RADII, spin) * width])
+      ],
+      // In the hole's radii, a shadow radius 1 on the screen: within the bottom, on it and out to a thousand
+      // radii, at Well Width 1 and 2.5, round no spin and spins of 0.5, 0.9 and 0.998 along the normal
+      inputs: each({ r: [0.1, 0.2, 0.3, 0.5, 0.58, 0.6, 1, 1.5, 3, 10, 100, 1000], width: [1, 2.5], spin: [0, 0.5, 0.9, 0.998] }),
+      // A share of the place: the card's arccosine in the bottom, which only clamps
+      tolerance: 0.00002
+    },
+    {
+      name: 'sheetRadius',
+      law: 'where the sheet shows a place of light\'s medium: at the impact parameter of light whose nearest approach is its areal radius, rho n(rho), round a hole spinning along the sheet\'s normal light going round with the spin, so light stands where matter as far from the hole does',
+      sides: [
+        glsl('photon program', 'sheetRadius', { gives: ['sheetRadius(rho, spin)'] }),
+        ts('light_front.ts', 'sheetRadius', ({ rho, spin }) => [sheetRadius(rho, spin)])
+      ],
+      // Throat radii of the medium: within its photon sphere (0.359), on it and out to a thousand
+      inputs: each({ rho: [0.2, 0.359, 0.4, 0.5, 1, 3, 10, 60, 1000], spin: [0, 0.5, 0.9, 0.998] }),
+      // A share of the place, a float's last digits
+      tolerance: 0.00002
+    },
+    {
+      name: 'mediumRadius',
+      law: 'the place of light\'s medium the sheet shows at a place of its own: the nearest approach of light seen there, its areal radius turned into the medium\'s, the photon sphere for the throat and within it',
+      sides: [
+        glsl('sheet', 'mediumRadius', { gives: ['mediumRadius(seen, spin)'] }),
+        ts('light_front.ts', 'mediumRadius', ({ seen, spin }) => [mediumRadius(seen, spin)])
+      ],
+      // Throat radii of the sheet: inside both throats, between Kerr's throat and the place of the medium's
+      // photon sphere (0.78 round 0.9, 0.77 round 0.998), on and past the round throat, out to a thousand
+      inputs: each({ seen: [0.3, 0.6, 0.79, 0.85, 1, 1.01, 1.1, 2, 5, 30, 1000], spin: [0, 0.5, 0.9, 0.998] }),
+      // Throat radii, near the photon sphere a root of the card's arccosine: as dent's
       tolerance: 0.0002
     },
     {
@@ -1250,6 +1319,14 @@ function pullKnobs (m, { gravity, falloff, relativity, drag, dragFalloff }) {
   numbers[slots.dragFalloff] = dragFalloff
   numbers[slots.light] = 1
   numbers[slots.holeRadius] = m.units.SHADOW_RADII
+  return numbers
+}
+
+// The step's numbers with the main hole's shadow 1 CSS pixel across, the rest 0, as u_step holds them: what
+// sheetSpot reads
+function holeOne (m) {
+  const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+  numbers[m.field_step.STEP_SLOTS.holeRadius] = 1
   return numbers
 }
 

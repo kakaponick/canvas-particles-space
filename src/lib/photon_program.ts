@@ -127,7 +127,7 @@ ${PHOTON_CLOCK_GLSL}
   vec3 onSheet (vec2 traced, float medium) {
     if (medium > 0.5) {
       float rho = length(traced);
-      traced *= sheetRadius(rho) / max(rho, 0.000001);
+      traced *= sheetRadius(rho, u_sheetShape_spin) / max(rho, 0.000001);
     }
     vec2 at = (traced + u_place_shift) * u_place_throat;
     return sheetSeen(at, sheetDepth(at) + sheetWave(at));
@@ -229,6 +229,9 @@ export interface PhotonSettings {
   y: number
   traceX: number
   traceY: number
+  // The main hole's spin along the sheet's normal, by whose measure the place traced from is found in the
+  // medium (GridSettings.spin)
+  spin: number
   run: number
   // How far back along its path a photon's trail reaches, in radii of run; the width of a stroke in CSS pixels;
   // the run over which a photon taken by the hole fades out
@@ -243,7 +246,7 @@ export interface PhotonSettings {
 }
 
 export function createPhotonSettings (): PhotonSettings {
-  return { brightness: 0, count: 0, x: 0, y: 0, traceX: NaN, traceY: NaN, run: 0, trail: 0, width: 1, fade: 1, color: createSceneColor(), version: 0 }
+  return { brightness: 0, count: 0, x: 0, y: 0, traceX: NaN, traceY: NaN, spin: 0, run: 0, trail: 0, width: 1, fade: 1, color: createSceneColor(), version: 0 }
 }
 
 export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
@@ -263,7 +266,7 @@ export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
 // sheet shows there. A flash at the throat or within it stands at the well's bottom, which takes its light
 function traceFlash (table: Float32Array, count: number, photons: PhotonSettings, clock: PhotonClock) {
   const seen = Math.hypot(photons.traceX, photons.traceY)
-  const share = seen > 0 ? mediumRadius(seen) / seen : 0
+  const share = seen > 0 ? mediumRadius(seen, photons.spin) / seen : 0
   tracePhotons(table, count, photons.traceX * share, photons.traceY * share, clock)
 }
 
@@ -313,6 +316,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   let tracedY = NaN
   let tracedCount = 0
   let tracedVersion = NaN
+  let tracedSpin = NaN
   // The table's clock, and the run at its last sample
   const clock = createPhotonClock()
   let lastRun = 0
@@ -328,7 +332,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.activeTexture(gl.TEXTURE0)
-    if (x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion) {
+    if (x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion || photons.spin !== tracedSpin) {
       if (table.length < count * PHOTON_COLUMNS * 2) table = new Float32Array(count * PHOTON_COLUMNS * 2)
       fill(table, count, photons, clock)
       lastRun = tickTime(PHOTON_SAMPLES - 1, clock)
@@ -344,6 +348,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
       tracedY = y
       tracedCount = count
       tracedVersion = photons.version
+      tracedSpin = photons.spin
     }
 
     gl.useProgram(program)
@@ -366,6 +371,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
 
   function forget () {
     tracedVersion = NaN
+    tracedSpin = NaN
   }
 
   function dispose () {

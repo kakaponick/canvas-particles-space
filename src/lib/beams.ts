@@ -9,6 +9,7 @@
 // filled when the beams' lanes, their start or the well change, never per frame while they stand
 
 import { LONGEST_RUN, PHOTON_COLUMNS, PHOTON_SAMPLES, layTicks, setClock, type PhotonClock } from './photons'
+import { kerrSheetThroat } from './sheet_kerr'
 import { sheetDent, spaceScale } from './space_grid'
 import { createPhotonSettings, type PhotonSettings } from './photon_program'
 
@@ -36,21 +37,26 @@ export interface BeamSettings extends PhotonSettings {
   shape: number
   rim: number
   scale: number
+  // The main hole's spin along the sheet's normal, whose equator the surface is (GridSettings.spin)
+  spin: number
 }
 
 export function createBeamSettings (): BeamSettings {
-  return { ...createPhotonSettings(), start: -12, near: 1.3, far: 8, depth: 0, star: 0, shape: 0, rim: 1, scale: spaceScale(1) }
+  return { ...createPhotonSettings(), start: -12, near: 1.3, far: 8, depth: 0, star: 0, shape: 0, rim: 1, scale: spaceScale(1), spin: 0 }
 }
 
 // The depth of the sheet at a place, in throat radii, as SHEET_GLSL's sheetDepth gives it for the main hole
 function depthAt (x: number, y: number, depth: number, star: number) {
-  return depth * sheetDent(Math.hypot(x, y), 1, star, wellShape, wellRim, wellScale)
+  return depth * sheetDent(Math.hypot(x, y), 1, star, wellShape, wellRim, wellScale, wellSpin)
 }
 
-// The beams being walked: Well Shape, the sheet's edge in throat radii and the well of space's unit
+// The beams being walked: Well Shape, the sheet's edge in throat radii, the well of space's unit, the spin
+// whose equator the surface is and the throat's rim in throat radii
 let wellShape = 0
 let wellRim = 1
 let wellScale = spaceScale(1)
+let wellSpin = 0
+let throatRim = 1
 // The runs of the table being walked
 const ticks = new Float64Array(PHOTON_SAMPLES)
 
@@ -70,7 +76,7 @@ function walk (table: Float32Array, row: number, start: number, lane: number, de
     while (taken < 0 && run < target) {
       const across = Math.max(WALK_STEP, WALK_SHARE * Math.hypot(x, lane))
       const nextX = x + across
-      if (Math.hypot(nextX, lane) <= 1) {
+      if (Math.hypot(nextX, lane) <= throatRim) {
         taken = run
         break
       }
@@ -107,6 +113,8 @@ export function traceBeams (table: Float32Array, count: number, beams: BeamSetti
   wellShape = beams.shape
   wellRim = beams.rim
   wellScale = beams.scale
+  wellSpin = beams.spin
+  throatRim = beams.spin > 0 ? kerrSheetThroat(beams.spin) : 1
   setClock(clock, -beams.start, LONGEST_RUN)
   layTicks(clock, ticks)
   walk(table, 0, beams.start, beams.near, beams.depth, beams.star)

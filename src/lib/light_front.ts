@@ -30,6 +30,7 @@
 // and smooth, so a half float holds it and linear filtering reads it between the nodes; the grid vertex
 // shader finds a place of the sheet in the medium (mediumRadius) and adds the straight distance back,
 // worked out exactly.
+import { kerrSheetNearest, kerrSheetSeen } from './sheet_kerr'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 // The field's nodes: angles from the flash's side over 0..π, and radii out from the innermost one. What the
@@ -86,10 +87,18 @@ export function radialRun (near: number, far: number): number {
 // and light running toward or away from it more slowly, at no speed at all at the throat. ρ n is least at
 // the photon sphere, where it is the throat's radius, 1: within it no light turns back, the sheet has no
 // place, and what is there stands at the well's bottom, the throat, as matter does.
+// Round a hole spinning at `spin` along the sheet's normal the sheet is Kerr's equator, and its measure the
+// impact parameter of light going round with the spin (kerrSheetSeen, sheet_kerr.ts): a place of the medium
+// is laid where matter as far from the hole stands, at its areal radius r. The medium itself stays
+// Schwarzschild's, as the light that runs in it does (docs/scene/space_grid.md, "Light stands on the sheet
+// where matter does"), and so the light it takes at its photon sphere stands outside the throat, at
+// kerrSheetSeen(1.5 r_s): 0.781 of the round throat's radius at a spin of 0.9 and 0.770 at 0.998, the throat
+// 0.547 and 0.406.
 
-/** Where the sheet shows a place of the medium `rho` from the hole, both in throat radii: ρ n(ρ), the throat for a place within the photon sphere */
-export function sheetRadius (rho: number): number {
+/** Where the sheet shows a place of the medium `rho` from the hole, both in throat radii: ρ n(ρ), the throat for a place within the photon sphere; round a hole spinning at `spin` along the sheet's normal where matter at its areal radius stands */
+export function sheetRadius (rho: number, spin = 0): number {
   const held = Math.max(rho, SPHERE_RHO)
+  if (spin > 0) return kerrSheetSeen(held * (1 + FRONT_RS / (4 * held)) ** 2 * SHADOW_RADII, spin)
   return held * frontIndex(held)
 }
 
@@ -99,10 +108,18 @@ export function sheetRadius (rho: number): number {
  * light seen at b is the largest root of r³ = b² (r - rs), rs / r = x / (3 cos(acos(-x) / 3)) with x = 1 / b
  * (dent in sheet_glsl.ts), and ρ follows from r = ρ (1 + rs / 4ρ)²
  */
-export function mediumRadius (seen: number): number {
-  if (!(seen > 1)) return SPHERE_RHO
-  const x = 1 / seen
-  const r = FRONT_RS * 3 * Math.cos(Math.acos(-x) / 3) / x
+export function mediumRadius (seen: number, spin = 0): number {
+  let r: number
+  if (spin > 0) {
+    // Round a spin what the sheet draws within the medium's photon sphere stands at its bottom
+    const nearest = kerrSheetNearest(seen, spin)
+    if (!(nearest > PHOTON_SPHERE)) return SPHERE_RHO
+    r = nearest * FRONT_RS
+  } else {
+    if (!(seen > 1)) return SPHERE_RHO
+    const x = 1 / seen
+    r = FRONT_RS * 3 * Math.cos(Math.acos(-x) / 3) / x
+  }
   return 0.5 * (r - 0.5 * FRONT_RS + Math.sqrt(r * (r - FRONT_RS)))
 }
 
@@ -110,18 +127,27 @@ export function mediumRadius (seen: number): number {
 // in the medium (the grid's): one text beside the functions it says again, held to them by nothing but
 // this comment until G8's check. Radii are in throat radii
 export const MEASURE_GLSL = `  // The sheet's measure for light (light_front.ts): where the sheet shows a place of the medium "rho" from
-  // the hole, rho n(rho), the throat for a place within the photon sphere
-  float sheetRadius (float rho) {
+  // the hole, rho n(rho), the throat for a place within the photon sphere; round a hole spinning at "spin"
+  // along the sheet's normal where matter at its areal radius stands (kerrSheetSeen)
+  float sheetRadius (float rho, float spin) {
     float held = max(rho, ${SPHERE_RHO});
     float q = ${HORIZON} / held;
+    if (spin > 0.0) return kerrSheetSeen(held * (1.0 + q) * (1.0 + q) * ${SHADOW_RADII}, spin);
     return held * (1.0 + q) * (1.0 + q) * (1.0 + q) / (1.0 - q);
   }
 
   // and the place of the medium the sheet shows "seen" from the hole: the photon sphere for the throat and
   // for what the sheet draws within it
-  float mediumRadius (float seen) {
-    float x = 1.0 / max(seen, 1.0);
-    float r = ${FRONT_RS} * 3.0 * cos(acos(-x) / 3.0) / x;
+  float mediumRadius (float seen, float spin) {
+    float r;
+    if (spin > 0.0) {
+      float nearest = kerrSheetNearest(seen, spin);
+      if (nearest <= ${PHOTON_SPHERE.toFixed(1)}) return ${SPHERE_RHO};
+      r = nearest * ${FRONT_RS};
+    } else {
+      float x = 1.0 / max(seen, 1.0);
+      r = ${FRONT_RS} * 3.0 * cos(acos(-x) / 3.0) / x;
+    }
     return 0.5 * (r - ${0.5 * FRONT_RS} + sqrt(max(r * (r - ${FRONT_RS}), 0.0)));
   }
 `
@@ -159,8 +185,9 @@ export interface FrontField {
   // a zone is the textbook's, with flat space beyond it, which is the sheet's own plane: it is solved on
   // that plane as it is and handed over on the medium's nodes, each holding the arrival at its place of the
   // sheet less the straight way to it in the medium. False for a flash at the throat or within it, at the
-  // well's bottom, which takes its light
-  solveSheet: (flash: number, reach: number, floor: number, strength?: number, zone?: number, even?: number) => boolean
+  // well's bottom, which takes its light. Round a hole spinning at `spin` along the sheet's normal the measure
+  // is Kerr's (sheetRadius)
+  solveSheet: (flash: number, reach: number, floor: number, strength?: number, zone?: number, even?: number, spin?: number) => boolean
   // The arrival time at a place of the medium given from the hole, in throat radii, the flash on the first
   // axis, read between the nodes as the shader reads it: for checks
   arrival: (x: number, y: number) => number
@@ -406,21 +433,21 @@ export function createFrontField (radii = FRONT_FIELD_RADII, angles = FRONT_FIEL
       field.flash = flash
       return true
     },
-    solveSheet (flash, reach, floor, strength = 1, zone = 0, even = 0) {
+    solveSheet (flash, reach, floor, strength = 1, zone = 0, even = 0, spin = 0) {
       field.flash = 0
-      if (!(flash > 1)) return false
-      if (!(zone > 0)) return field.solve(mediumRadius(flash), mediumRadius(reach), floor > 0 ? mediumRadius(floor) : 0, strength, 0, even)
+      if (!(flash > 1) && !(spin > 0)) return false
+      if (!(zone > 0)) return field.solve(mediumRadius(flash, spin), mediumRadius(reach, spin), floor > 0 ? mediumRadius(floor) : 0, strength, 0, even)
       if (!field.solve(flash, reach, floor, strength, zone, even)) return false
       // The plane's field, read at the place of the sheet each node of the medium stands for
-      const flashIn = mediumRadius(flash)
+      const flashIn = mediumRadius(flash, spin)
       const innermost = Math.exp(field.inner)
-      const inner = Math.log(mediumRadius(innermost))
-      const outer = Math.log(mediumRadius(Math.exp(field.outer)))
+      const inner = Math.log(mediumRadius(innermost, spin))
+      const outer = Math.log(mediumRadius(Math.exp(field.outer), spin))
       const step = (outer - inner) / (radii - 1)
       for (let i = 0; i < radii; i++) {
         const rho = Math.exp(inner + i * step)
         // The first node stands for the plane's innermost radius, which rounding must not leave outside it
-        const seen = Math.max(sheetRadius(rho), innermost)
+        const seen = Math.max(sheetRadius(rho, spin), innermost)
         for (let j = 0; j < angles; j++) {
           const arrival = field.arrival(seen * cosine[j], seen * sine[j])
           const way = Math.sqrt(Math.max(rho * rho + flashIn * flashIn - 2 * rho * flashIn * cosine[j], 0))

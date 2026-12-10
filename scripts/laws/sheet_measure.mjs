@@ -309,4 +309,77 @@ export default function sheetMeasure ({ law }, m) {
       t.within(`the well of time at Well Width ${width}: its depth at the throat, in the hole's own radii`, sheetDepthAt(time, time.throat, 0) / (time.throat / width), TIME_WELL, 1e-7)
     }
   })
+
+  // Kerr's equator in the hole's mass (M = 1, a = chi), written here from the metric and not read from
+  // sheet_kerr.ts: the impact parameter of light in the equator going round with the spin whose nearest
+  // approach is r, the radius of its circle (Bardeen, Press and Teukolsky 1972), and the equator's surface along
+  // one more direction, dz^2 = (r^2 / Delta - (dR / dr)^2) dr^2 with R^2 = r^2 + a^2 + 2 a^2 / r, its height
+  // from the horizon by the midpoint rule over 400 000 steps of v = sqrt(r - r+), in which it has no
+  // singularity
+  const kerrSeenAt = (r, a) => {
+    const root = Math.sqrt(r * r - 2 * r + a * a)
+    return (r * r + a * a + a * root) / (root + a)
+  }
+  const kerrCircle = a => 2 * (1 + Math.cos(2 * Math.acos(-a) / 3))
+  const kerrHeight = (r, a) => {
+    const outer = 1 + Math.sqrt(1 - a * a)
+    const slope = x => {
+      const delta = x * x - 2 * x + a * a
+      const grows = (x - a * a / (x * x)) / Math.sqrt(x * x + a * a + 2 * a * a / x)
+      return Math.sqrt(Math.max(x * x / delta - grows * grows, 0))
+    }
+    const top = Math.sqrt(r - outer)
+    const steps = 400000
+    let height = 0
+    for (let i = 0; i < steps; i++) {
+      const v = (i + 0.5) * top / steps
+      height += slope(outer + v * v) * 2 * v
+    }
+    return height * top / steps
+  }
+  // The nearest approach of light going round with the spin seen at b, by halving outside its circle
+  const kerrNearestAt = (b, a) => {
+    let low = kerrCircle(a)
+    let high = b + 2
+    for (let halving = 0; halving < 200; halving++) {
+      const middle = 0.5 * (low + high)
+      if (kerrSeenAt(middle, a) > b) high = middle
+      else low = middle
+    }
+    return 0.5 * (low + high)
+  }
+  // The round throat's radius, SHADOW_RADII r_s, in the hole's mass
+  const THROAT_M = 2 * SHADOW_RADII
+
+  law('Round a spinning hole the sheet is Kerr\'s equator: at Well Shape 1, Well Width 1 and Well Depth 1 round a spin of 0.9 it is the equator\'s surface over the measure of light going round with the spin, its throat that light\'s circle, and light and matter as far from the hole stand at one place', t => {
+    const { sheetDepthAt } = m.space_grid
+    const a = 0.9
+    const grid = laidSheet({ gridWellShape: 1, gridWellWidth: 1, gridDepth: 1, blackHoleSpin: a, spinTilt: 0 })
+    t.near('the spin along the sheet\'s normal the scene lays the sheet for', grid.spin, a, 1e-12)
+    const throat = grid.throat
+    const edge = kerrHeight(kerrNearestAt(grid.span / throat * THROAT_M, a), a)
+    // The equator's surface at three radii: inside the last stable orbit going with the spin (1.16 r_s), beside
+    // the photon sphere of a hole that does not spin and out where the hole's spin hardly shows
+    for (const r of [0.9, 1.5, 6]) {
+      const x = 2 * r
+      t.within(`the depth ${r} r_s from the hole, in throat radii, against the equator's surface there`, sheetDepthAt(grid, kerrSeenAt(x, a) / THROAT_M * throat, 0) / throat, (edge - kerrHeight(x, a)) / THROAT_M, 0.01)
+    }
+    // The throat: the circle light runs round with the spin, which nothing of the sheet lies inside
+    const rim = kerrSeenAt(kerrCircle(a), a) / THROAT_M
+    t.within('the throat\'s rim the scene draws (kerrSheetThroat), r_s, against Bardeen\'s 1.422', m.sheet_kerr.kerrSheetThroat(a) * SHADOW_RADII, rim * SHADOW_RADII, 1e-9)
+    t.within('  and that circle light runs round, r_s, against Bardeen\'s 0.779', kerrCircle(a) / 2, 0.7789, 1e-4)
+    t.within('the depth inside the throat, against the depth at its rim', sheetDepthAt(grid, 0.5 * rim * throat, 0), sheetDepthAt(grid, rim * throat, 0), 1e-12)
+    // Light and matter as far from the hole: light at a place of its medium is laid where matter at its areal
+    // radius is drawn, round spins of 0.9 and 0.998
+    const areal = rho => rho * (1 + FRONT_RS / (4 * rho)) ** 2
+    for (const spin of [0.9, 0.998]) {
+      for (const rho of [0.5, 1, 3, 10, 60]) {
+        t.within(`round ${spin}: light ${rho} radii from the hole in the medium, against matter at its r`, sheetRadius(rho, spin), kerrSeenAt(areal(rho) * THROAT_M, spin) / THROAT_M, 1e-9)
+        t.within('  and that place of the medium, found again from the sheet\'s', mediumRadius(sheetRadius(rho, spin), spin), rho, 1e-9)
+      }
+      for (const seen of [1.2, 2, 5, 20]) {
+        t.within(`round ${spin}: a ring ${seen} radii out on the sheet, matter's r there (sheetDistance), against light's`, sheetDistance(seen, 1, spin), areal(mediumRadius(seen, spin)), 1e-9)
+      }
+    }
+  })
 }

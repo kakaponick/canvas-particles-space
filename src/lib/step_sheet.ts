@@ -23,11 +23,13 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // sheet runs along, then the way its well goes down, which is the first turned toward the second
   uniform vec3 u_equator[3];
   // The most pieces a particle on the sheet is stepped in for each 60 Hz frame its step is long (a bound the
-  // shader's time holds: a frame of frameScale 6 takes 144), and the share of its distance from the nearer
-  // hole a piece may carry it in its own time: near the hole an orbit takes a few frames, and longer pieces
-  // cut its curve into a polygon and fling what passes close out of the field
-  const int SHEET_STEPS = 24;
+  // shader's time holds: a frame of frameScale 6 takes 576, run only by a particle that needs them), and the
+  // share of its room a piece may carry it in its own time: its distance from the nearer hole, round a spinning
+  // one from the horizon but no less than SHEET_ROOM of its distance, bounds of precision whose numbers
+  // docs/scene/sheet_matter.md gives ("One law with matter in orbit")
+  const int SHEET_STEPS = 96;
   const float SHEET_PIECE = 0.04;
+  const float SHEET_ROOM = 0.4;
   // A particle on the sheet that flies this many times Disc Reach from the hole is made anew
   const float SHEET_ESCAPE = 1.6;
 
@@ -42,19 +44,13 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // stands where light whose nearest approach is r is seen, b = r / sqrt(1 - r_s / r), and lies as deep as
   // its own clock is slowed. Its last stable orbit is then a ring on the wall of the throat, and inside it
   // the plunge runs down the wall to the throat's bottom at the photon sphere, where the shadow takes it.
+  // Round a hole spinning along the sheet's normal (u_sheetShape_spin) the sheet is Kerr's equator, measured by
+  // light going round with the spin, its bottom inside every circle Kerr keeps matter on (sheet_kerr.ts).
 
   // The main hole's well on the sheet in the hole's radii: the share of the hole's radius its throat stands
   // at (Well Width), and the distance from the hole inside which the well's bottom takes a particle: the
-  // photon sphere of the hole the well is drawn for, or the surface of a star in its stead.
-  // Round a hole that spins the bottom stays at the photon sphere of one that does not: a simplification,
-  // taken on 09.12.2026 and kept on 10.12.2026 by the operator's standing word (CLAUDE.md, "Working here": a
-  // decision is taken as recommended). What it leaves out: matter going round with the spin that Kerr's law
-  // keeps nearer than 1.5 r_s, which the bottom takes: 3.0% of the field at Spin 0.9 and 7.7% at 0.998 over
-  // 13 s, all of it on the sheet at Spin Tilt 0. Where it stops holding: with the spin's part along the
-  // sheet's normal going with matter's turn, from 0.464 for bound orbits, whose marginally bound orbit comes
-  // nearer than 1.5 r_s, and from 0.782 for circles, whose last stable orbit does (1.16 r_s at 0.9, 0.62 at
-  // 0.998). What nature's law would cost: package F12 (docs/physics_plan/f_light.md), the sheet round a
-  // spinning hole as Kerr's equator, its own measure for light and matter and the light on the sheet with it
+  // photon sphere of the hole the well is drawn for, round a spin the circle light runs round with it or the
+  // sphere of no return where that lies farther out (kerrSheetTaken), or the surface of a star in its stead
   vec2 sheetWell () {
     float width = u_sheetWell_throat / max(s_holeRadius, 0.000001);
     float bottom = PHOTON_SPHERE / SHADOW_RADII;
@@ -62,17 +58,20 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       // The star's radius is the nearest approach of light seen grazing its surface (sheetDent)
       float x = 1.0 / u_sheetWell_star;
       bottom = 1.0 / SHADOW_RADII / (x / (3.0 * cos(acos(-x) / 3.0)));
+    } else if (u_sheetShape_spin > 0.0) {
+      bottom = kerrSheetTaken(u_sheetShape_spin) / SHADOW_RADII;
     }
     return vec2(width, bottom * width);
   }
 
   // Where the sheet draws a body at "at" (the hole's radii, in the equator): the place of the plane, CSS pixels
-  // seen straight on at the hole's distance, where light whose nearest approach is that distance is seen
+  // seen straight on at the hole's distance, where light whose nearest approach is that distance is seen,
+  // round a spin light going round with it (kerrSheetSeen)
   vec2 sheetSpot (vec2 at, float width) {
     float r = length(at);
     if (r <= 0.000001) return vec2(0.0);
     float own = max(r / width, PHOTON_SPHERE / SHADOW_RADII);
-    float seen = own / sqrt(max(1.0 - 1.0 / (SHADOW_RADII * own), 0.000001));
+    float seen = u_sheetShape_spin > 0.0 ? kerrSheetSeen(r / width * SHADOW_RADII, u_sheetShape_spin) : own / sqrt(max(1.0 - 1.0 / (SHADOW_RADII * own), 0.000001));
     return at * (seen * width * s_holeRadius / r);
   }
 
@@ -217,12 +216,15 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       vec2 force = vec2(0.0);
       vec2 closeForce = vec2(0.0);
       float near = 1.0e18;
+      // and the room a piece has, which bounds it below (SHEET_PIECE says why)
+      float room = 1.0e18;
       for (int k = 0; k < holes; k++) {
         float spun = k == 0 ? spin : secondSpin;
         vec2 centre = k == 0 ? vec2(0.0) : second;
         float mass = k == 0 ? s_holeMass : secondRadius;
         vec2 from = at - centre;
         near = min(near, length(from));
+        room = min(room, spun == 0.0 ? length(from) : max(length(from) - mass / SHADOW_RADII * kerrHorizon(abs(spun)), SHEET_ROOM * length(from)));
         if (spun == 0.0) {
           force += holePull(from, speed, mass, light);
         } else if (opened) {
@@ -281,7 +283,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         float pace = s_farClock > 0.0 ? mix(1.0, clocks, s_farClock) : 1.0;
         if (j == 0) {
           float fast = max(max(length(speed), sqrt(length(force + openForce) * max(near, 0.000001))), turnSpeed);
-          float bound = SHEET_PIECE * near / max(fast * pace, 0.000001);
+          float bound = SHEET_PIECE * room / max(fast * pace, 0.000001);
           if (i < pieces - 1) piece = min(left, bound);
           else rushed = max(left - bound, 0.0);
         }

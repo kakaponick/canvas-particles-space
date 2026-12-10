@@ -6,6 +6,7 @@
 import { MERGER_GLSL, MERGER_SHEET_ROW } from './merger_ring'
 import { RING_GLSL, RING_TONES } from './ring_modes'
 import { declareRows, type UniformRows } from './uniform_rows'
+import { KERR_SHEET_GLSL } from './sheet_kerr'
 import { SHADOW_RADII } from './units'
 
 // A term of a ringing hole as the sheet reads it (ringForms in ring_modes.ts): its pitch (radians a second)
@@ -66,9 +67,11 @@ export const SHEET_ROWS = {
   // the old wave takes to give way to the new
   sheetPairFront: ['since', 'speed', 'soft', ''],
   // The share of the way the wells are drawn from slowed time to curved space (Well Shape), the sheet's edge,
-  // where the well of space stands at no depth, from the main hole, and the well of space's unit in the well
-  // of time's: a throat radius of it is this many of a well's depth (Well Width over TIME_WELL, space_grid.ts)
-  sheetShape: ['space', 'rim', 'scale', '']
+  // where the well of space stands at no depth, from the main hole, the well of space's unit in the well of
+  // time's: a throat radius of it is this many of a well's depth (Well Width over TIME_WELL, space_grid.ts),
+  // and the main hole's spin along the sheet's normal, whose equator the main well is (sheet_kerr.ts; 0 = a
+  // hole that does not spin, or a star)
+  sheetShape: ['space', 'rim', 'scale', 'spin']
 } as const satisfies UniformRows
 
 // The packed uniforms of what rides on the sheet (uniform_rows.ts): a row's components in the order they
@@ -115,8 +118,11 @@ const SHEET_RING_SUM = SHEET_RING_ROWS
 export const SHEET_GLSL = `${declareRows(SHEET_ROWS)}
 
 ${DENT_GLSL}
+${KERR_SHEET_GLSL}
   // dent() for the well of a star instead of a hole, its surface seen "star" throat radii from its middle
-  // (0 = a hole, whose well ends at the horizon). Outside the surface the well is the same; within it time
+  // (0 = a hole, whose well ends at the horizon), and for a hole spinning at "spin" along the sheet's normal,
+  // its well Kerr's equator's: a clock that does not turn against space slowed at the distance the sheet's
+  // measure gives (sheet_kerr.ts), its rim the throat's (kerrSheetThroat). Outside the surface the well is the same; within it time
   // is slowed as within a ball of even density, the inner Schwarzschild solution,
   // sqrt(1 - rs / R) * 1.5 - sqrt(1 - rs r^2 / R^3) * 0.5, which meets the outer well at the surface and lies
   // flat at the centre, so the sheet closes in a round bottom. The star's radius R is the nearest approach of
@@ -125,7 +131,8 @@ ${DENT_GLSL}
   // dr / db = (R - 1.5) / (R - 1) * R / b in rs, with the same slope, so the sheet has no crease at the
   // surface; a stays at 0 or more, the most a star at the photon sphere can match. A surface at the throat's
   // edge or beyond keeps R at 1.5 rs or more, well clear of 9/8 rs, below which no star stands
-  float sheetSlow (float away, float edge, float star) {
+  float sheetSlow (float away, float edge, float star, float spin) {
+    if (spin > 0.0 && star < 1.0) return kerrSheetSlowed(kerrSheetNearest(away / edge, spin), spin) * 2.3660254;
     if (star < 1.0 || away >= star * edge) return dent(away, edge);
     float x = 1.0 / star;
     float shallow = x / (3.0 * cos(acos(-x) / 3.0));
@@ -142,8 +149,14 @@ ${DENT_GLSL}
   // density, whose space is a cap of a sphere, w = w(R) - sqrt(a - r^2) + sqrt(a - R^2) with a = R^3 / rs
   // (r a share of the way out in the star as sheetSlow puts it). The throat stands at the shadow's edge,
   // SHADOW_RADII rs. The paraboloid has no bottom far away: it rises as sqrt(r) for ever, so its height at
-  // the sheet's edge ("rim") is taken off, and the sheet stands at no depth there
-  float sheetSpace (float away, float edge, float star, float rim) {
+  // the sheet's edge ("rim") is taken off, and the sheet stands at no depth there. Round a hole spinning at
+  // "spin" along the sheet's normal it is Kerr's equator laid out the same way (kerrSheetRise), its throat
+  // the rim kerrSheetThroat gives
+  float sheetSpace (float away, float edge, float star, float rim, float spin) {
+    if (spin > 0.0 && star < 1.0) {
+      float edgeAt = kerrSheetNearest(max(rim, edge * 1.01) / edge, spin);
+      return max(kerrSheetRise(kerrSheetNearest(away / edge, spin), edgeAt, spin), 0.0);
+    }
     float xRim = min(edge / max(rim, edge * 1.01), 1.0);
     float top = sqrt(max(3.0 * cos(acos(-xRim) / 3.0) / xRim - 1.0, 0.0));
     float x = min(edge / max(away, edge), 1.0);
@@ -170,19 +183,25 @@ ${DENT_GLSL}
   // How deep a well lies at "away" from it, in its depth: the well of slowed time as a share of its depth at
   // the shadow's edge, and Well Shape of the way toward the well of curved space, whose throat radii are
   // u_sheetShape_scale of that depth. At Well Shape 1, Well Width 1 and Well Depth 1 the sheet is Flamm's
-  // paraboloid itself, its height at the sheet's edge taken off
-  float sheetDent (float away, float edge, float star) {
-    float slow = sheetSlow(away, edge, star);
-    return u_sheetShape_space > 0.0 ? mix(slow, u_sheetShape_scale * sheetSpace(away, edge, star, u_sheetShape_rim), u_sheetShape_space) : slow;
+  // paraboloid itself, or round a spinning hole Kerr's equator, its height at the sheet's edge taken off
+  float sheetDent (float away, float edge, float star, float spin) {
+    float slow = sheetSlow(away, edge, star, spin);
+    return u_sheetShape_space > 0.0 ? mix(slow, u_sheetShape_scale * sheetSpace(away, edge, star, u_sheetShape_rim, spin), u_sheetShape_space) : slow;
   }
 
   // How deep the wells lie at a place of the plane
   float sheetDepth (vec2 at) {
     float depth = 0.0;
-    if (u_sheetWell_depth > 0.0) depth = u_sheetWell_depth * sheetDent(length(at), u_sheetWell_throat, u_sheetWell_star);
+    if (u_sheetWell_depth > 0.0) depth = u_sheetWell_depth * sheetDent(length(at), u_sheetWell_throat, u_sheetWell_star, u_sheetShape_spin);
     // A second black hole dents the sheet the same way, and the dents add up
-    if (u_sheetWell2_depth > 0.0) depth += u_sheetWell2_depth * sheetDent(length(at - u_sheetWell2_at), u_sheetWell2_radius, 0.0);
+    if (u_sheetWell2_depth > 0.0) depth += u_sheetWell2_depth * sheetDent(length(at - u_sheetWell2_at), u_sheetWell2_radius, 0.0, 0.0);
     return depth;
+  }
+
+  // The main well's rim on the plane: its throat round a hole that does not spin, and round a spinning one the
+  // circle light runs round with the spin (kerrSheetThroat), inside the round throat its measure is in
+  float sheetRim () {
+    return u_sheetShape_spin > 0.0 ? u_sheetWell_throat * kerrSheetThroat(u_sheetShape_spin) : u_sheetWell_throat;
   }
 
   // How far a gravitational wave reaches from its source's middle: the distance there, and within the source
