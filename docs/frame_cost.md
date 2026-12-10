@@ -129,9 +129,11 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | **Expansion** (E13g, master: the falls, 459, cut) | Expansion 0.01 | 66 694 | 3.07 s (0.12) | 19.5 s (0.47) |
 | | Expansion −0.01 | 82 342 | 3.97 s (0.12) | 24.2 s (0.46) |
 | | Expansion 1, −1 | 667, 824 | 0.12 s (0.12) | |
+| **Under Orbital Force** (E13h, master: the falls or the crossings, cut) | Orbital Force 40, Base Speed 0, 1 024 falls | 470 016 | 15.9 s (0.12) | 105 s (0.47) |
+| | Orbital Force 40, Base Speed 1, four crossings | 356 | 0.12 s (0.12) | 0.49 s (0.36) |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
-a spin; 138 to 149 while the card carries Expansion's past; 150 at the defaults with no matter).
+a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter).
 
 ```
 node scripts/measure.mjs <dist> --born --set '<the scene, "frameRateCap":60>' --settle 1 --frames 0 --from 2 --wait 60

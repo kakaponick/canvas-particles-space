@@ -791,9 +791,42 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  waiting('E13h', 'Under Orbital Force the field the newborn\'s past leaves reads as one four times as old, on the step\'s model: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations, at Base Speed 0 and at Base Speed 1 (the falls and the crossings now, short of it, until E13h\'s bound)', t => {
-    for (const settings of [{ orbitalStrength: 40, baseSpeed: 0 }, { orbitalStrength: 5, baseSpeed: 0 }, { orbitalStrength: 40, baseSpeed: 1 }, { orbitalStrength: 200, baseSpeed: 1 }]) {
+  // The newborn's past at `settings` over the defaults as the scene works it out
+  const pastAt = settings => {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0 })
+    scene.advance(0, 0, input, false)
+    return scene.frame.fieldSettle
+  }
+
+  law('Under Orbital Force the newborn\'s past is ORBIT_SWEEPS times the crossings where the flight carries every birth away, and ORBIT_FALLS falls with no flight, where the step\'s model measured them (Inertia 1, Pull Falloff 2, one hole; with no flight Relativity 1 and Orbital Force 5 or from 40 on); elsewhere it is the past without Orbital Force', t => {
+    const { ORBIT_SWEEPS, ORBIT_FALLS } = m.particle_simulation
+    for (const settings of [{ orbitalStrength: 40, baseSpeed: 1 }, { orbitalStrength: -200, baseSpeed: 0.3 }, { orbitalStrength: 1000, baseSpeed: 3, gravityRelativity: 0 }]) {
+      const want = ORBIT_SWEEPS * Math.ceil(pastOf(settings))
+      t.near(`the steps of their past with ${JSON.stringify(settings)}, ${want} by the crossings`, pastAt(settings), want, ORBIT_SWEEPS)
+    }
+    for (const settings of [{ orbitalStrength: 40, baseSpeed: 0 }, { orbitalStrength: -5, baseSpeed: 0 }, { orbitalStrength: 1000, baseSpeed: 0, blackHoleSize: 20 }]) {
+      const want = ORBIT_FALLS * Math.ceil(span(settings).steps)
+      t.near(`the steps of their past with ${JSON.stringify(settings)}, ${want} by the falls`, pastAt(settings), want, ORBIT_FALLS)
+    }
+    for (const settings of [{ orbitalStrength: 10, baseSpeed: 0 }, { orbitalStrength: 40, baseSpeed: 0, gravityRelativity: 0 }]) {
+      const want = Math.ceil(span(settings).steps)
+      t.near(`the steps of their past with ${JSON.stringify(settings)}, the falls, ${want}`, pastAt(settings), want, 1)
+    }
+    for (const settings of [{ orbitalStrength: 40, gravityInertia: 0.5 }, { orbitalStrength: 40, baseSpeed: 1, gravityFalloff: 4 }, { orbitalStrength: 40, baseSpeed: 1, companionSize: 0.5, gravityRelativity: 0 }]) {
+      t.is(`the steps of their past with ${JSON.stringify(settings)}, as with no Orbital Force`, pastAt(settings), pastAt({ ...settings, orbitalStrength: 0 }))
+    }
+  })
+
+  law('Under Orbital Force, where the flight carries every birth away, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model under the stream\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations', t => {
+    for (const settings of [{ orbitalStrength: 40, baseSpeed: 1 }, { orbitalStrength: 200, baseSpeed: 1 }, { orbitalStrength: -1000, baseSpeed: 0.3 }, { orbitalStrength: 5, baseSpeed: 3 }]) {
       const { steps, most } = againstOlder(settings, 1500)
+      t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
+    }
+  })
+
+  waiting('E22', 'Under Orbital Force where its past is not yet measured, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model: with no flight at Orbital Force 10 and at Relativity 0, at Pull Falloff 4, and below Inertia 1 (the past without Orbital Force now, short of it)', t => {
+    for (const [settings, particles] of [[{ orbitalStrength: 10, baseSpeed: 0 }, 1000], [{ orbitalStrength: 40, baseSpeed: 0, gravityRelativity: 0 }, 1000], [{ orbitalStrength: 40, baseSpeed: 0, gravityFalloff: 4 }, 200], [{ orbitalStrength: 40, gravityInertia: 0.5 }, 1000]]) {
+      const { steps, most } = againstOlder(settings, particles)
       t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
     }
   })

@@ -115,43 +115,6 @@ cases keep the whole past today).
   no proof holds that a bound body finds no orbit to keep, a field born inside a horizon is no scene a film
   makes, and the census's runs at a half fall from rest toward a pair and keep their whole past under it too.
 
-### E13b to E13h. A past to each class of matter
-
-Each package takes one case that keeps the newborn's past whole and gives its class of matter a past of its
-own: placed on the main thread by a closed path of its law, or carried on the card for a bound that holds
-over the whole range of the knobs. A case whose bound does not hold over that whole range keeps the whole
-past. The field's past is then the longest its classes still ask of the card. The step's model in Node
-(`scripts/laws/step_model.mjs`) gains what each case needs, and `scripts/laws/birth.mjs` holds the class's
-field against the whole past on it. The packages take turns in `particle_simulation.ts`, `newborn_fall.ts` and
-`field_feedback.ts`, in this order.
-
-The check of each: its own case in the check runs, with the cases after it off, where the first frame comes
-in seconds at 24 000 particles and its class goes up by its own law or after its own bound; where neither
-holds the run keeps its whole past and says so. The check runs are the census's four (`scripts/gl_calls.mjs`:
-every slider at a half, in 3D and flat, at four fifths and at its top) with every horizon held where it
-clears the field's births: Event Horizon 1, no planet, no neutron star, Star Surface 0, Companion Size 5. The
-census's own runs hold their whole field inside a horizon (Companion Size 550, 880 and 1 100 main radii;
-the main hole's star surface from a half up, taking every birth of the disc in its first step) and keep their
-whole past. In the check runs the half runs fall from rest toward a pair at Pull Falloff 6, which no closed
-path carries, and keep their whole past; the four fifths and the top fly at 2 800 and 11 600 c. A case off
-nature's knobs keeps its whole past (10.12.2026: no stand-in there): a second hole at Pull Falloff 6, 9.6 and
-12 and Relativity 0.5, 0.8 and 1 keeps it whatever the later packages bring, and a spinning pair waits for
-E18.
-
-- **E13h. Orbital Force, by measurement.** Now: under Orbital Force the past is the falls or the crossings,
-  short of the stream: at Base Speed 0 the field reads 17 to 28 standard deviations from one four times as old,
-  at Base Speed 1 4 to 6 (`scripts/laws/birth.mjs`, its waiting law). The step's model carries Orbital Force.
-  Measured on it (10.12.2026), the counts stop moving at Base Speed 0 after 1 to 1 024 falls over Orbital
-  Force 5 to 1 000, and with a flight after 8 crossings at 5 and 40 but 1 024 to over 8 192 at 100 and 200,
-  where the swirl as a push ran the field to 2 × 10^16 c; so it waited for E21, which made the swirl the
-  infalling stream's drag (10.12.2026), and is measured again under it. Law: the stream's drag (`kickOver`).
-  Target: the steps after which the
-  field's counts by distance and its fastest stop moving, measured over Orbital Force's range in each of the
-  check runs, as a bound; the whole past where they do not stop. Its check is the check runs with every case
-  on: those whose classes each have a past of their own reach a first frame in seconds, and those with a
-  class that keeps its whole past say which: the half runs' fall from rest toward a pair, and every run's
-  second hole at knobs off nature (Pull Falloff 6 to 12, Relativity 0.5 and 0.8), whose past stays whole.
-
 ### E14. A body is taken at its horizon
 
 Sources: F2's finding of 09.12.2026 (`LEAST_CAPTURE` in `units.ts`, with no yes over it); `noReturn` in
@@ -263,3 +226,28 @@ Sources: the runs of E19 (10.12.2026, `scripts/ringdown/v5_attach.py`, its 2324 
   then the steps or the lighter spins that point gives.
 - **Done when.** The waiting laws of E20 hold and are entered in the laws over the phases and the place, every
   other law of `scripts/laws/merger.mjs` still holding, and the tables take no more bytes than E19 left them.
+
+### E22. Orbital Force's past where E13h has not measured it, and a settle of the stream's own
+
+Sources: E13h's readings of 10.12.2026 on the step's model under the stream's drag (`scripts/laws/step_model.mjs`,
+E21); the waiting law of `scripts/laws/birth.mjs` under E22; `ORBIT_FALLS` and `orbitalSpan` in
+`particle_simulation.ts`.
+
+- **Now.** With no flight the stream holds matter on circles round the hole for good, and the field settles
+  only as the stream draws it round and what falls along the line of flight sinks to the swirl's plane: slow
+  where the draw is weak and where it is strong. At Inertia 1, Pull Falloff 2 and Relativity 1 the past is
+  `ORBIT_FALLS`, 1 024 falls (25 s of the page at the defaults' hole with 24 000 particles), where the counts
+  stopped by 512 at Orbital Force 5 and 40 and by 16 to 64 from 100 to 1 000. Elsewhere it is the past without
+  Orbital Force, and the field after it reads off one four times as old: Orbital Force 10, 20.2 standard
+  deviations (3.6 still at 512 falls against 1 024); 20, 3.9 at 512; Relativity 0 at 40, 12.4 (10.9 at 512);
+  Pull Falloff 4 at 40, 11.1; below Inertia 1 with no flight, not measured (under the swirl as a push, more
+  than 4 damped falls of 85 374 steps at Inertia 0.5). A flight below Inertia 1 reads 2.0 already.
+- **Law.** The stream's drag (`kickOver`): no closed path, and a body it holds settles by its rates, Orbital
+  Force / 50 of the circular orbit's rate round the hole and the vertical damping that rate gives.
+- **Target.** First a settle of the law's own, cheaper than carrying the field: the stationary field the stream
+  leaves, if its law gives it in closed form (matter on circles in the swirl's plane, its density by the
+  rates the stream draws at), or a coupling the law itself allows to be taken at once; else the steps after
+  which the counts stop moving, measured at Orbital Force 10 to 35, Relativity 0 to 1, Pull Falloff 0 to 12
+  and Inertia 0 to 1, as a bound, never a shorter past.
+- **Done when.** E22's waiting law holds and is entered as a law, over those knobs; the page's wait where it
+  changes is in `docs/frame_cost.md`.

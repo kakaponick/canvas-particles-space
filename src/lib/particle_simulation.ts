@@ -487,6 +487,20 @@ export const ROUNDING = 24 * Math.LN2
 // e-folds; and at 4 the field read as at 16 within 2.8 standard deviations by distance, speed and the way it
 // goes, both signs (10.12.2026; scripts/laws/birth.mjs, "Where space grows or shrinks")
 export const EXPANSE_SPANS = 4
+// Under Orbital Force, where the flight carries every birth away: the span without it this many times. On the
+// step's model under the stream's drag (Inertia 1, Pull Falloff 2, one hole), the field after it read as one
+// 16 to 128 times as old within 3.5 standard deviations by distance, speed and the way it goes, at Orbital
+// Force 5 to 1 000 and Base Speeds 0.3 to 3; at Base Speed 1 one span read 4.1 to 5.8 off and two 3.3
+// (10.12.2026)
+export const ORBIT_SWEEPS = 4
+// Under Orbital Force with no flight (Base Speed 0): the falls this many times. The stream holds matter on
+// circles round the hole for good, so the field settles only as the stream draws matter round and what falls
+// along the line of flight sinks to the swirl's plane, slow where the draw is weak and where it is strong. On
+// the step's model at Inertia 1, Pull Falloff 2 and Relativity 1 its counts stopped moving after 512 falls at
+// Orbital Force 5 and 40 (2.9 and 1.8 standard deviations against 1 024) and after 16 to 64 from 100 to 1 000;
+// at 10 and 20 they read 3.6 and 3.9 off at 512, and at Relativity 0 10.9 off at 512, which keep the falls
+// (10.12.2026; docs/physics_plan/e_matter.md, E22)
+export const ORBIT_FALLS = 1024
 
 /**
  * The field's speed of light, CSS pixels per 60 Hz frame, as the step reads it (lightIn in step_laws.ts): the
@@ -817,6 +831,8 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   birth[ASIDE] = aside
   birth[EDGE] = edge
   if (expanding > 0) return expanding
+  const swirled = orbitalSpan(step, spawn, falls)
+  if (swirled > 0) return swirled
   if (damped) {
     // Below Inertia 1 the flight's crossings at the speed Inertia leaves, where they hold, and elsewhere the falls
     const across = Math.ceil(dampedCrossings(step, spawn) / SETTLE_SCALE)
@@ -826,6 +842,25 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   flowSpeed(step, spawn)
   const crossings = Math.ceil(SETTLE_CROSSINGS * edge / birth[FLOW] / SETTLE_SCALE)
   const steps = Math.min(falls, crossings)
+  return Number.isFinite(steps) ? steps : 0
+}
+
+/**
+ * The past under Orbital Force where the step's model measured it (ORBIT_SWEEPS, ORBIT_FALLS), steps; 0
+ * elsewhere, where the span stays the one without it (E22): Inertia below 1, Pull Falloff other than 2, a
+ * second hole, a spin or a shape; with no flight, Relativity below 1 and Orbital Force between 5 and 40; and a
+ * flight that does not carry every birth away
+ */
+function orbitalSpan (step: StepSettings, spawn: SpawnSettings, falls: number) {
+  const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
+  if (step.orbitalStrength === 0 || step.inertia < 1 || step.gravityFalloff !== 2 || !(step.gravityStrength > 0) ||
+    hasSecond(step) || spinning || step.shape.held > 0) return 0
+  const force = Math.abs(step.orbitalStrength)
+  if (step.speed === 0) return step.relativity === 1 && (force === 5 || force >= 40) && Number.isFinite(falls) ? falls * ORBIT_FALLS : 0
+  flowSpeed(step, spawn)
+  if (!(birth[FLOW] > 0)) return 0
+  const crossings = Math.ceil(SETTLE_CROSSINGS * birth[EDGE] / birth[FLOW] / SETTLE_SCALE)
+  const steps = ORBIT_SWEEPS * Math.min(falls, crossings)
   return Number.isFinite(steps) ? steps : 0
 }
 

@@ -115,3 +115,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a check of `pnpm lint` refusing the numbers of `units.ts`, in those forms, elsewhere in
   `src/lib`.
 - Where: `src/lib/units.ts` (its header gives the grep meanwhile).
+
+### A law counted in spans of the newborn's past grew with the past and ran for hours (2026-12-10)
+- Wanted / got: `pnpm test` after a longer past under Orbital Force (E13h); E21's law ran 128 spans of it,
+  now 1 024 falls each with no flight, and the suite hit a 90-minute timeout with no word of which law.
+- Habit: a law that runs many spans fixes its span on the scene it was written for (here the past with no
+  swirl), so a change of the past leaves its length alone.
+- Missing: `scripts/laws.mjs` naming the law it is in while a law runs past a minute.
+- Where: `scripts/laws.mjs`; `fastestOver` in `scripts/laws/flight.mjs`.
