@@ -258,3 +258,27 @@ Sources: E6's change (`bodyPull` in `orbiters.ts`).
   (`bench.mjs advance`).
 - **Done when.** A law: a star round a still close pair keeps E^2 to the leapfrog's own order over 1 000 frames,
   where the sum of the two pulls moves it by more, and its pace is `pairPace`.
+
+### E25. A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says
+
+Sources: E7's change (`tear` in `orbiters.ts`, `tidal_debris.ts`).
+
+- **Now.** A star is torn whole where a move meets the sphere of Tidal Radius times r_t, whatever its pericentre
+  and its Star Index: every star whose orbit dips inside r_t becomes debris at r_t, and one that passes just
+  outside keeps all its mass.
+- **Law.** Hydrodynamic passes of polytropes (Guillochon and Ramirez-Ruiz 2013) give the mass a star loses as a
+  function of the penetration beta = r_t / r_p and its index: a star of index 1.5 begins to lose mass near beta
+  0.5 and is torn whole from beta 0.9, one of index 3 begins near 0.6 and is torn whole only from beta 1.85, so
+  a Sun-like star passing at r_t / 1.5 keeps a core and flies on. What a star loses is still spread by
+  G M R / r_t^2, set at r_t whatever beta (Stone, Sari and Loeb 2013). [inferred: the thresholds are the
+  papers' fits, not measured here]
+- **Target.** A star's fate is decided by its pericentre, read where its orbit turns or found from its constants
+  as it crosses r_t: the share of its mass it loses from the fits' Delta M(beta, n), Debris Share times that
+  share becoming debris laid by E7's law from its outer layers (the table's outer mass), and the star flying on,
+  lighter and smaller by its mass-radius law, or torn whole past beta_d(n). The fits stand in for the star's
+  own hydrodynamics: the operator's yes is asked with what they leave out (the star's spin, its shocks, a
+  relativistic pass), where they stop holding (indices outside 4/3 to 5/3, beta past 4, a pericentre within a
+  few r_s) and what nature's would cost (a smoothed-particle run per star, far past a frame).
+- **Done when.** Laws: a star of index 3 passing at r_p = r_t / 1.5 loses the fits' share of its mass within 5%
+  and flies on, at r_t / 2 is torn whole; one of index 1.5 is torn whole at r_t / 0.95 and keeps all its mass at
+  r_t / 0.45; and in `measure()` the debris of a partial pass has the half-width E7's law gives within 10%.
