@@ -27,13 +27,13 @@
 // The card's ray: a step of at most 0.3 radian round the hole, no more than the angle the ray has turned from
 // the blast's direction near the camera, where the ray barely bends, and never more than takes the ray halfway
 // out to infinity once it leaves the hole, and 32 steps at most, some 11 a pixel. Against the ray followed in
-// steps of 0.0001 rad, a grain's place and seen time hold within 0.8% (scripts/mirrors/rows.mjs, "echoGrain, round a
-// hole") for cameras from 29 to 3000 Schwarzschild radii and sheets from 190 radii behind the blast to 10 in
-// front, rays within 5% of the shadow's edge included, but where a millionth of the pixel's angle moves the grain
-// by more than a thousandth (a grazing grain thousands of radii out). Between the row's pixels a grain near the
-// axis behind the hole, its place across the line of sight under one r_s, reads up to 1.0% of an r_s off (2.4
-// shadow angles from 770 r_s, the sheet 5 radii behind) and 6.8% at that camera's Einstein ring of the sheet 190
-// radii behind (9.8 shadow angles), a seventh of a thousandth of its distance; 0.1 rad holds it. Frame time holds the step: at most 0.1 rad and 64 steps
+// steps of 0.0001 rad, a grain's direction round the blast, its distance and its seen time hold within 0.8%
+// (scripts/mirrors/rows.mjs, "echoGrain, round a hole"; 0.78% over 6 900 pixels) for cameras from 29 to 3000
+// Schwarzschild radii and sheets from 190 radii behind the blast to 10 in front, rays within 5% of the shadow's
+// edge and the Einstein rings of the sheets behind included, but where a millionth of the pixel's angle moves the
+// grain by more than a thousandth (a grazing grain thousands of radii out). Its place across the line of sight in
+// r_s is a small offset of a far grain near the axis behind the hole: there the steps miss it by up to 0.07 r_s
+// (the Einstein ring of the sheet 190 radii behind from 770 r_s), 0.09 of a pixel. Frame time holds the step: at most 0.1 rad and 64 steps
 // held 0.17% and took the composite from 365 to 810 us at 1920 x 1080 on an RTX 3070 while a blast was out
 export const ECHO_STEP = 0.3
 export const ECHO_STEPS = 32

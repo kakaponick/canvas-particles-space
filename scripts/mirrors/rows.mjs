@@ -85,11 +85,14 @@ export function mirrorRows (m) {
   const { kerrRayFrom, shadowCurve } = m.kerr_trace
   const { shadowAngle, traceSweep } = m.lens_trace
   const { echoKerrTraced, echoStraight, echoTraced } = m.blast_echo
+  // What the row of the echo round a hole that does not spin reads of a grain: its direction round the blast,
+  // its distance and its distance and seen time together
+  const echoSeenOf = ([across, away, tau]) => [across / Math.max(away, 1), away, away + tau]
   // A pixel of the echo round a hole that does not spin (F11) whose grain a millionth of its angle moves by under
   // a thousandth, or that sees none either way, the inputs rounded to a card's floats as both sides get them
   const echoSteady = input => {
     const { slope, u, depth } = Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))
-    const seen = grain => [grain[0], grain[1], grain[1] + grain[2]]
+    const seen = echoSeenOf
     const grain = echoTraced(slope, u, depth)
     const moved = echoTraced(Math.tan(Math.atan(slope) * (1 + 1e-6)), u, depth)
     if (grain[1] < 0 || moved[1] < 0) return grain[1] < 0 && moved[1] < 0
@@ -570,17 +573,16 @@ export function mirrorRows (m) {
     },
     {
       name: 'echoGrain, round a hole',
-      law: 'the grain of a sheet of dust a pixel shows round the hole the blast stands at, and how late its light shows it lit, against the ray followed in 63 000 even steps',
+      law: 'the grain of a sheet of dust a pixel shows round the hole the blast stands at, its direction round the blast, its distance and how late its light shows it lit, against the ray followed in 63 000 even steps',
       sides: [
-        glsl('composite with the blast echo', 'echoGrain', { run: 'vec3 grain = echoGrain(slope, u, depth, 1.0);', gives: ['grain.x', 'grain.y', 'grain.y + grain.z'] }),
-        ts('blast_echo.ts', 'echoTraced', ({ slope, u, depth }) => {
-          const [across, away, tau] = echoTraced(slope, u, depth)
-          return [across, away, away + tau]
-        })
+        glsl('composite with the blast echo', 'echoGrain', { run: 'vec3 grain = echoGrain(slope, u, depth, 1.0);', gives: ['grain.x / max(grain.y, 1.0)', 'grain.y', 'grain.y + grain.z'] }),
+        ts('blast_echo.ts', 'echoTraced', ({ slope, u, depth }) => echoSeenOf(echoTraced(slope, u, depth)))
       ],
       // As above, and a sheet 190 radii behind the blast (Dust Depth's end), past the shadow: pixels from just
-      // off its edge (1.05 of its angle) to eight times it, as far as the frame's corner, closely where a ray bent
-      // near a right angle meets a sheet behind the hole; and a planet of a thousandth of the default hole's mass
+      // off its edge (1.05 of its angle) as far as the frame's corner, closely where a ray bent near a right angle
+      // meets a sheet behind the hole, and through the Einstein rings of the sheets behind (2.4 to 3 of the
+      // shadow's angle from 29 and 770 r_s, 4.4 from 77, 9.5 to 10 from 770), where a grain stands near the axis
+      // behind the hole; and a planet of a thousandth of the default hole's mass
       // in its stead, its own r_s a thousandth of the hole's, the frame's pixels from a fortieth of a focal length
       // to a whole one. Left out, as in the row round a spinning hole: pixels a millionth of whose angle moves
       // the reference's grain by more than a thousandth (at 1.18 and 1.19 of the shadow's angle from 77 and 770
@@ -588,12 +590,15 @@ export function mirrorRows (m) {
       // rounding of the pixel moves the grain more than any stepping and the reference's own even steps part from
       // themselves
       inputs: [
-        ...each({ u: [1 / 28.87, 1 / 76.98, 1 / 769.8], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII), off: [1.05, 1.1, 1.15, 1.18, 1.19, 1.2, 1.25, 1.3, 1.5, 2, 4, 8] })
+        ...each({ u: [1 / 28.87, 1 / 76.98, 1 / 769.8], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII), off: [1.05, 1.1, 1.15, 1.18, 1.19, 1.2, 1.25, 1.3, 1.5, 1.75, 2, 2.2, 2.4, 2.6, 2.8, 3, 3.5, 4, 4.4, 5, 6, 8, 9.5, 9.8, 10, 12, 16, 24] })
           .map(({ u, depth, off }) => ({ u, depth, slope: Math.tan(off * shadowAngle(u)) })),
         ...each({ u: [1 / 28870], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII * 1000), slope: [0.025, 0.1, 0.4, 1] })
-      ].filter(({ slope }) => slope < 1.2).filter(echoSteady),
-      // The seen light-time to 2% (F11's bar) on a card; in doubles its 32 steps of at most 0.3 rad hold within
-      // 0.8% of 63 000 even steps (blast_echo.ts), the grain's place as its seen time
+      ].filter(({ slope }) => slope > 0 && slope < 1.2).filter(echoSteady),
+      // The grain's place as its direction round the blast, its offset across the line of sight over its distance:
+      // the picture is angles, and a grain near the axis behind the hole is a small offset of a far grain, which
+      // its steps miss by 0.07 r_s at the Einstein ring of the sheet 190 radii behind from 770 r_s, 0.09 of a
+      // pixel. The seen light-time to 2% (F11's bar) on a card; in doubles its 32 steps of at most 0.3 rad hold
+      // within 0.8% of 63 000 even steps (blast_echo.ts), the grain's place and distance as its seen time
       said: 0.008,
       tolerance: 0.02
     },
