@@ -16,8 +16,10 @@
 //                    leftAside (what left the field out of its side)
 //   step_kerr.ts     kerrPull, spunPull, kerrTurn, kerrClock, kerrLapse, kerrCircle, dragAt, orbitSpeed: Kerr's
 //                    law round a spinning hole, joined into step_laws.ts's text where it stands
-//   step_pair.ts     pairPull, pairPace, pairAt: the field of two holes that do not spin, still or moving, and
-//                    where a pair stands through the frame, joined into step_laws.ts's text after Kerr's
+//   step_pair.ts     pairPull, pairPace, pairAt, pairClosed, pairClock: the field of two holes, still or moving,
+//                    and where a pair stands through the frame, joined into step_laws.ts's text after Kerr's
+//   step_pair_kerr.ts pairSpun, pairSpunPace, pairKerr: the same field where a hole spins, each hole's own Kerr's,
+//                    joined into step_pair.ts's text before pairClosed, which picks it
 //   step_stream.ts   streamOf, streamKick, streamMove: Orbital Force's medium and the stream's turn a piece is
 //                    split about, joined into step_laws.ts's text after kickOver
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere

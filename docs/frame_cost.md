@@ -29,7 +29,11 @@ Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2); Spin 0.9, 44.9 to 47.8 
 (58.9 to 60.3 before F12's room near the horizon and 96 pieces a frame), the defaults beside it 62.1 to 65.5 (64.4 to
 69.1). A moving close pair (Companion Size 1, Distance 2.2) with its own field (E17 on `dc41dc5f`, five runs each,
 alternated): 71.6 to 111.0, master 58.3 to 75.1 (median 1.47 of it); at 200 000, 265.3 to 287.6 (225.7 to
-235.9); the defaults 52.5 to 84.9 (46.9 to 76.7), each run above master's, median 1.06.
+235.9); the defaults 52.5 to 84.9 (46.9 to 76.7), each run above master's, median 1.06. A spinning close pair (Spin
+0.9 and Own Spin 0.9) on its metric (E18, 11.12.2026, against master `f292879d`, two runs each, a busy card): 158.3
+and 159.8 (master 109.0 and 109.5), 1.46 of it; at 200 000, 838.1 and 841.5 (516.3 and 539.2), 1.59; the defaults
+and the close pair without spin within master's spread (254.0 and 274.0 against 256.2 and 356.4; 342.3 and 364.1
+against 309.1 and 417.0).
 A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
@@ -80,6 +84,10 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   a piece closes (`pairClosed`), and the pair placed where it stands at each round (`pairAt`), took 1.47 of the
   step round a moving close pair at 24 000 and 1.12 to 1.27 at 200 000. The default scene runs none of it and
   read 1.06: the longer text.
+- **A spinning pair's field** (E18): each hole's Kerr space, lapse and turn of space, the space a 3 x 3 solved by
+  cross products, worked twice where a piece closes and again for the clock, took 1.46 of the step round a spinning
+  close pair at 24 000 and 1.59 at 200 000, where the Kerr split it stands in for took less. A pair without spin
+  and one hole alone run none of it.
 - **The gas** (Collisions or Pressure above 0) draws the field again as points into its map (the census), makes a
   pass over the map (the means), and reads four cells for each particle in orbit, eight with Pressure: with all of
   200 000 in orbit the three took 2.2 times the step alone, 2.8 with Pressure (the integrated card, 06.12). With
@@ -118,7 +126,9 @@ s against master's text on the new record, 10.7 to 11.5, 1.06 to 1.11 of it. Wit
 on `dc41dc5f`, three rounds under load): the step 15.7 to 16.4 s (median 15.8) against master's 13.1 to 14.9
 (median 13.2), 1.20 of it; earlier rounds under heavier load read 30.7 to 33.8 against 20.8 to 24.5. With a piece
 turning with the stream (E23, 11.12.2026, `--together`, three rounds against master `c9b2bc77`): 20.0 to 21.5 s
-against 17.8 to 18.2, 1.12 to 1.19 of it (median 1.15): `streamKick` is written out at its three calls. `lab.mjs
+against 17.8 to 18.2, 1.12 to 1.19 of it (median 1.15): `streamKick` is written out at its three calls. With a spinning pair's
+field (E18, against master `f292879d`, three rounds `--together`): 24.9 to 27.1 s against 19.8 to 21.4, 1.24 to
+1.28 of it. `lab.mjs
 shaders`, every program at once, on the integrated card: the step
 11 to 32 s by its load. FXC counts 5 563 instruction slots in the step (09.12).
 
@@ -144,6 +154,10 @@ and a loop of a count it knows out again for each pass.
 - **The moving pair's pull written once.** `pairClosed` runs its two rounds to `holes`, a count the compiler is
   not told: run to `turn < 2`, the step compiled slower in every round (median 16.2 s against 15.8). The rest of
   E17's 1.20 is `pairPull`'s own arithmetic, the shift and the motion's terms.
+- **A spinning pair's terms written once.** `pairSpun` and `pairSpunPace` work each hole out in loops to `two`, a
+  count the compiler is not told: written out for each hole the step compiled at 1.41 to 1.43 of master's, in the
+  loops at 1.24 to 1.28. Left as written: `pairSpunHeld` carries the space twice (its own Gamma and its rate), and
+  the clock works each hole's Kerr terms out again.
 - **The step in parts.** A struct a loop returns doubled the compile (17 rounds of 18) and was dropped; a struct a
   loop is handed costs some 0.5 s, 7%.
 - **Matter on the sheet keeps nature's speed, and the flight's push is worked out once.** The push written in each

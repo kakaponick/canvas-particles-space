@@ -1,4 +1,4 @@
-// A model of the field's step in Node, for the flight's matter round one hole or two that do not spin: stepSpace
+// A model of the field's step in Node, for the flight's matter round one hole or two: stepSpace
 // (src/lib/step_space.ts) and the birth at the far end (rebirth, src/lib/step_birth.ts) written out again in
 // doubles, for a law that holds what the step makes of a field over many steps against what the main thread
 // makes of it at once (birth.mjs: the newborn's past carried by their fall, newborn_fall.ts).
@@ -11,15 +11,19 @@
 // that took it and a look of its own. A second hole pulls, slows clocks and takes as the main one does, from
 // its own place, its shadow its mass and its reach the main one's in the ratio of their shadows (E13b); where
 // both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their metric's geodesic, the pair
-// moving through the frame as the step's pairAt moves it (E17). Not
-// here, and refused: a spin for the flight's matter (below); matter in a shape or from a torn star, which a
+// moving through the frame as the step's pairAt moves it (E17), and where a hole spins, at Frame Drag 1 and Drag
+// Falloff 0, on the metric with each hole's own field Kerr's (pairSpun, E18). Not here, and refused: a spin for
+// the flight's matter elsewhere (below); matter in a shape or from a torn star, which a
 // field of the flight alone never holds; and the light a particle leaves, which moves nothing. Orbital Force is
 // here (E21): a medium moving with the flight and turning about the swirl's axis, which draws the flight's
 // matter toward its speed (kickOver), beside the pair's pull as pairClosed takes it, each piece split about the
 // stream's turn as the step splits it (streamKick, streamMove and streamShare of step_stream.ts, E23), so a circle
 // the stream holds stays and under a strong draw a cycle ends where the stream's own law ends it, at its own
 // pieces as at four times. At 0, 100, -300 and -1 000 and Inertia 1, 0.5 and 0 the model stepped two particles
-// ten frames as the card's step did (`node scripts/lab.mjs step --records`) within 2e-6 (10.12.2026).
+// ten frames as the card's step did (`node scripts/lab.mjs step --records`) within 2e-6 (10.12.2026). A particle a
+// law leaves behind is traced at `fine` 1, 4 and 16: a number that moves with the pieces is theirs, one that holds
+// at every fineness the law's, and the twin's geodesic followed by RK4 from the same state says whether the twin
+// keeps it (E18 found a clock's wrong root inside a spin's ergosphere so).
 //
 // Expansion is here (E13g): the flight's matter carried from the field's middle and its own speed dragged as
 // 1 / a (hubbleDrag), leaving and made anew as the step's expand has it. Its numbers are doubles, and a body on
@@ -43,7 +47,8 @@
 // spinning branch (stepOrbitKerr) and matter on the sheet by sheetFall's (stepSheetKerr), each from the step's
 // laws' twins in kerr_orbit.ts (kerrHeld, kerrPull, kerrTurn, kerrClock), with its piece's constants held from
 // where it opens to where it closes, and born at the speed the step's orbitSpeed gives. The flight's matter round
-// a spin is not here, and refused.
+// a spin is here only where both holes of a pair pull it at nature's knobs (above), and refused where a spinning
+// hole pulls it alone.
 //
 // Its pieces are the step's (FIELD_PIECE and FIELD_STEPS of step_laws.ts) cut `fine` times finer: at 1 the
 // model reads the step's own precision, and a law reads the step's law where finer pieces no longer move what
@@ -69,11 +74,14 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const { SHADOW_RADII } = m.units
   const { FIELD_PIECE, FIELD_STEPS } = m.step_laws
   const { RESPAWN_TRIES } = m.step_birth
-  // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e);
-  // the flight's matter and matter in orbit round a spin are not here
+  // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e),
+  // and the flight's matter where both holes of a pair at nature's knobs pull it (spunPair, E18); matter in orbit
+  // round a spin is not here
   const spinning = Math.hypot(step.spinRight, step.spinUp, step.spinToward, step.companionSpinRight, step.companionSpinUp, step.companionSpinToward) > 0
-  if (spinning && (step.ride + step.orbitShare < 1 || step.companionRadius > 0)) {
-    throw new Error('the step\'s model has a spin for a field all on the sheet or in orbit round one hole alone')
+  const spunPair = spinning && step.companionRadius > 0 && step.ride + step.orbitShare === 0 && step.gravityFalloff === 2 && step.relativity === 1 &&
+    step.gravityStrength === 1 && step.frameDrag === 1 && step.dragFalloff === 0
+  if (spinning && !spunPair && (step.ride + step.orbitShare < 1 || step.companionRadius > 0)) {
+    throw new Error('the step\'s model has a spin for a field all on the sheet or in orbit round one hole alone, or for the flight\'s matter of a pair at nature\'s knobs')
   }
   if (step.shape.held > 0) throw new Error('the step\'s model holds the flight\'s matter, matter in orbit and on the sheet alone')
   const sheets = step.ride > 0 && step.gravityStrength > 0 && step.holeRadius > 0
@@ -104,15 +112,17 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     })
   }
   const n = step.gravityFalloff
-  // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1 (none spins here): within both reaches a body moves
-  // on the geodesic of their metric (pairMotion of pair_metric.ts, the step's pairPull and pairPace)
-  const exactPair = holes.length === 2 && n === 2 && step.relativity === 1 && step.gravityStrength === 1 && light > 0
+  // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins Frame Drag 1 and Drag Falloff 0:
+  // within both reaches a body moves on the geodesic of their metric (pairMotion of pair_metric.ts, the step's
+  // pairPull and pairPace, or pairSpun and pairSpunPace), each hole's spin chi along its axis as the step has it
+  const exactPair = holes.length === 2 && n === 2 && step.relativity === 1 && step.gravityStrength === 1 && light > 0 && (!spinning || spunPair)
+  const spinsOf = [[step.spinRight, -step.spinUp, -step.spinToward], [step.companionSpinRight, -step.companionSpinUp, -step.companionSpinToward]]
   const pair = {
     first: holes[0].at, second: holes[holes.length - 1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)),
-    floors: holes.map(h => h.capture), speeds: [[0, 0, 0], [0, 0, 0]], falls: [[0, 0, 0], [0, 0, 0]], jerks: [[0, 0, 0], [0, 0, 0]]
+    floors: holes.map(h => h.capture), speeds: [[0, 0, 0], [0, 0, 0]], falls: [[0, 0, 0], [0, 0, 0]], jerks: [[0, 0, 0], [0, 0, 0]], spins: spinsOf
   }
-  // Each hole's floor: its capture radius, no nearer than LEAST_CAPTURE of its size (stepSpace's pairSizes)
-  pair.floors = pair.floors.map((floor, k) => Math.max(floor, m.units.LEAST_CAPTURE * pair.sizes[k]))
+  // Each hole's floor: its capture radius, no nearer than LEAST_CAPTURE of its horizon (stepSpace's pairSizes)
+  pair.floors = pair.floors.map((floor, k) => Math.max(floor, m.units.LEAST_CAPTURE * pair.sizes[k] * m.units.horizonRadius(Math.hypot(...spinsOf[k]))))
   // The row pairMotion reads, laid again whenever the pair moves
   pair.row = m.pair_metric.pairRow(pair, light)
   const pairOut = new Float64Array(4)
@@ -662,6 +672,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           az += (swirl[0] * oy - swirl[1] * ox) * turn
         }
         if (paired) continue
+        if (spunPair && spinsOf[k].some(c => c !== 0)) throw new Error('the step\'s model moves the flight\'s matter round a spin only where both holes of a pair pull it')
         fx -= ox * pull
         fy -= oy * pull
         fz -= oz * pull

@@ -491,11 +491,12 @@ export default function pair ({ law }, m) {
     }
   })
 
-  // The field of two holes (pair_metric.ts, the step's pairPull): a pair of masses 1 and 0.5 (G = 1) 10 apart about
-  // their centre at the origin, on Kepler's circle, at twice its rate, or standing still; its metric at a time and a
-  // place, as a 4 x 4 in (c t, x, y, z). Kepler's circle has (G M / c^2) / gap of 0.0015 at light 10, its holes at
-  // 2.6% and 5.2% of light's speed: first post-Newtonian is its order, and what it leaves out is of the next
-  const fieldOf = (light, turn) => {
+  // The field of two holes (pair_metric.ts, the step's pairPull and pairSpun): a pair of masses 1 and 0.5 (G = 1) 10
+  // apart about their centre at the origin, on Kepler's circle, at twice its rate, or standing still, each hole
+  // spinning at `spins` (chi along its axis) or not; its metric at a time and a place, as a 4 x 4 in (c t, x, y, z).
+  // Kepler's circle has (G M / c^2) / gap of 0.0015 at light 10, its holes at 2.6% and 5.2% of light's speed: first
+  // post-Newtonian is its order, and what it leaves out is of the next
+  const fieldOf = (light, turn, spins = [[0, 0, 0], [0, 0, 0]]) => {
     const masses = [1, 0.5]
     const total = masses[0] + masses[1]
     const gap = 10
@@ -508,7 +509,7 @@ export default function pair ({ law }, m) {
       const v = r => [-r * rate * sin, r * rate * cos, 0]
       const w = r => [-r * rate * rate * cos, -r * rate * rate * sin, 0]
       const j = r => [r * rate ** 3 * sin, -r * rate ** 3 * cos, 0]
-      return { first: [r1 * cos, r1 * sin, 0], second: [r2 * cos, r2 * sin, 0], sizes, floors: [0, 0], speeds: [v(r1), v(r2)], falls: [w(r1), w(r2)], jerks: [j(r1), j(r2)] }
+      return { first: [r1 * cos, r1 * sin, 0], second: [r2 * cos, r2 * sin, 0], sizes, floors: [0, 0], spins, speeds: [v(r1), v(r2)], falls: [w(r1), w(r2)], jerks: [j(r1), j(r2)] }
     }
     const out = new Float64Array(10)
     const metric = X => {
@@ -555,24 +556,43 @@ export default function pair ({ law }, m) {
       FOUR.reduce((inner, s) => inner + G[l][l][s] * G[s][mu][nu] - G[l][nu][s] * G[s][mu][l], 0), 0)))
   }
   const FIELD_POINTS = [[0, 6, 1], [4, -3, 2], [-8, 1, -1], [2, 2, 4]]
+  // Spins: none; the main hole's at 0.9 and the second's at 0.7 along the orbit's axis; and both tilted off it (E18)
+  const SPUN = [
+    ['no spin', [[0, 0, 0], [0, 0, 0]]], ['spins along the orbit\'s axis', [[0, 0, 0.9], [0, 0, 0.7]]],
+    ['spins tilted', [[0.27, -0.45, 0.731], [0, 0.56, 0.42]]]
+  ]
 
-  law('The field of two holes solves Einstein\'s equations at first post-Newtonian order away from them, still or moving: when light\'s speed doubles from 10, R_00 falls as c^-6 and R_0i as c^-5, more than 32 and within 5% of 32 times, where a term of first post-Newtonian order left out leaves 16 and 8 (a pair on Kepler\'s circle, at twice its rate, and standing still)', t => {
-    for (const [name, turn] of [['on Kepler\'s circle', 1], ['at twice its rate', 2], ['standing still', 0]]) {
-      for (const place of FIELD_POINTS) {
-        const [slow, fast] = [10, 20].map(light => ricci(fieldOf(light, turn).metric, [0.3 * light, ...place], 0.04))
-        t.above(`${name}, at ${place}: R_00 at light 10 over R_00 at light 20`, slow[0][0] / fast[0][0], 32)
-        if (turn > 0) t.within(`${name}, at ${place}: |R_0i| at light 10 over |R_0i| at light 20`, Math.hypot(slow[0][1], slow[0][2], slow[0][3]) / Math.hypot(fast[0][1], fast[0][2], fast[0][3]), 32, 0.05)
+  law('The field of two holes solves Einstein\'s equations at first post-Newtonian order away from them, still or moving, spinning or not: when light\'s speed doubles from 10, R_00 falls as c^-6 and R_0i as c^-5, more than 32 and within 5% of 32 times, where a term of first post-Newtonian order left out leaves 16 and 8 (a pair on Kepler\'s circle, at twice its rate, and standing still, whose R_0i a spin leaves falling as c^-6, more than 32 times)', t => {
+    for (const [spun, spins] of SPUN) {
+      for (const [name, turn] of [['on Kepler\'s circle', 1], ['at twice its rate', 2], ['standing still', 0]]) {
+        for (const place of FIELD_POINTS) {
+          const [slow, fast] = [10, 20].map(light => ricci(fieldOf(light, turn, spins).metric, [0.3 * light, ...place], 0.04))
+          const across = Math.hypot(slow[0][1], slow[0][2], slow[0][3]) / Math.hypot(fast[0][1], fast[0][2], fast[0][3])
+          t.above(`${spun}, ${name}, at ${place}: R_00 at light 10 over R_00 at light 20`, slow[0][0] / fast[0][0], 32)
+          if (turn > 0) t.within(`${spun}, ${name}, at ${place}: |R_0i| at light 10 over |R_0i| at light 20`, across, 32, 0.05)
+          else if (spun !== 'no spin') t.above(`${spun}, ${name}, at ${place}: |R_0i| at light 10 over |R_0i| at light 20`, across, 32)
+        }
       }
     }
   })
 
-  law('A body in the field of two holes moves on the metric\'s exact geodesic: pairMotion against -Gamma^i_(alpha beta) u^alpha u^beta of pairMetric worked out in differences, near holes at a tenth of light\'s speed and faster than Kepler\'s, for bodies at rest, slow and fast, within a ten millionth, and its clock\'s rate the four-velocity\'s', t => {
+  law('A body in the field of two holes moves on the metric\'s exact geodesic, spinning or not: pairMotion against -Gamma^i_(alpha beta) u^alpha u^beta of pairMetric worked out in differences, near holes at a tenth of light\'s speed and faster than Kepler\'s, for bodies at rest, slow and fast, within a ten millionth, and its clock\'s rate the four-velocity\'s', t => {
+    for (const [spun, spins] of SPUN) {
+      const { off, clockOff } = geodesicOff(spins)
+      t.below(`${spun}: the farthest pairMotion lay from the geodesic, as a share of it`, off, 1e-7)
+      t.below(`${spun}: the farthest its clock's rate lay from c / u^0, as a share`, clockOff, 1e-12)
+    }
+  })
+
+  // How far pairMotion lies from the geodesic of pairMetric worked out in differences, and its clock from c / u^0,
+  // round a pair turning at 1.3 times Kepler's rate at light 4, its holes spinning at `spins`
+  function geodesicOff (spins) {
     const light = 4
-    const { holesAt, metric } = fieldOf(light, 1.3)
+    const { holesAt, metric } = fieldOf(light, 1.3, spins)
     const out = [0, 0, 0, 0]
     let off = 0
     let clockOff = 0
-    for (const [x, y, z] of [[3, 1, 0], [-6, 2, 1], [8, -1, -2], [0.5, 4, 0.2]]) {
+    for (const [x, y, z] of [[3, 1, 0], [-6, 2, 1], [8, -1, -2], [0.5, 4, 0.2], [-6.4, 0.3, 0.4], [3.6, -0.1, 0.5]]) {
       for (const u of [[0, 0, 0], [1, 0.5, 0], [-2, 1, 1.5], [0.3, -3, 0.2]]) {
         const time = 7.1
         const X = [time * light, x, y, z]
@@ -589,8 +609,119 @@ export default function pair ({ law }, m) {
         clockOff = Math.max(clockOff, Math.abs(out[3] * u0 / light - 1))
       }
     }
-    t.below('the farthest pairMotion lay from the geodesic, as a share of it', off, 1e-7)
-    t.below('the farthest its clock\'s rate lay from c / u^0, as a share', clockOff, 1e-12)
+    return { off, clockOff }
+  }
+
+  // Kerr's metric in Boyer and Lindquist's coordinates on (c t, x, y, z), r = |x| and theta from the unit `axis`, of
+  // r_s `size` and Kerr's a `a`: g_tt, g_t phi, g_rr, g_theta theta and g_phi phi from their own form, carried by
+  // d r = n . dx, r d theta = theta-hat . dx and r sin(theta) d phi = phi-hat . dx; with `beta` the hole moving at
+  // that share of light's, the metric Lorentz-boosted to it, at the moment it stands at the origin
+  function kerrMetric (x, size, a, axis, beta = [0, 0, 0]) {
+    const speed = Math.hypot(...beta)
+    const gamma = 1 / Math.sqrt(1 - speed * speed)
+    const along = beta.map(c => (speed > 0 ? c / speed : 0))
+    // The hole's own coordinates of the frame's: X' = Lambda X
+    const boost = [[gamma, ...beta.map(c => -gamma * c)], ...[0, 1, 2].map(i => [-gamma * beta[i], ...[0, 1, 2].map(j => (i === j ? 1 : 0) + (gamma - 1) * along[i] * along[j])])]
+    const own = [0, 1, 2].map(i => boost[i + 1][1] * x[0] + boost[i + 1][2] * x[1] + boost[i + 1][3] * x[2])
+    const r = Math.hypot(...own)
+    const n = own.map(c => c / r)
+    const cos = n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2]
+    const sin = Math.sqrt(1 - cos * cos)
+    const phiHat = [axis[1] * n[2] - axis[2] * n[1], axis[2] * n[0] - axis[0] * n[2], axis[0] * n[1] - axis[1] * n[0]].map(c => c / sin)
+    const thetaHat = [0, 1, 2].map(c => (cos * n[c] - axis[c]) / sin)
+    const mass = size / 2
+    const sigma = r * r + a * a * cos * cos
+    const delta = r * r - 2 * mass * r + a * a
+    const big = (r * r + a * a) ** 2 - a * a * delta * sin * sin
+    const rest = [[-(1 - 2 * mass * r / sigma), 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+    for (let c = 0; c < 3; c++) rest[0][c + 1] = rest[c + 1][0] = -2 * mass * a * r * sin * sin / sigma * phiHat[c] / (r * sin)
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        rest[i + 1][j + 1] = sigma / delta * n[i] * n[j] + sigma / (r * r) * thetaHat[i] * thetaHat[j] + big / (sigma * r * r) * phiHat[i] * phiHat[j]
+      }
+    }
+    return FOUR.map(mu => FOUR.map(nu => FOUR.reduce((sum, a) => sum + FOUR.reduce((inner, b) => inner + boost[a][mu] * boost[b][nu] * rest[a][b], 0), 0)))
+  }
+
+  law('Near a spinning hole alone the field of two holes is Kerr\'s metric in Boyer and Lindquist\'s coordinates, r the distance and theta the angle from the hole\'s axis, as the step\'s Kerr law has it: every term within a billionth, at spins 0.5 and 0.998, near the horizon and off the equator', t => {
+    const light = 3
+    const size = 2
+    const out = new Float64Array(10)
+    let off = 0
+    for (const chi of [0.5, 0.998]) {
+      for (const axis of [[0, 0, 1], [0.48, -0.6, 0.64]]) {
+        // The second hole a billion away and a trillionth across
+        const holes = { first: [0, 0, 0], second: [1e9, 0, 0], sizes: [size, 1e-12], floors: [0, 0], spins: [axis.map(c => c * chi), [0, 0, 0]] }
+        for (const x of [[3, 0.2, 0.1], [0.1, 2.5, 1.5], [-2, -1.5, 2.7], [1, 1, 4], [0.05, -0.03, 2.4]]) {
+          m.pair_metric.pairMetric(m.pair_metric.pairRow(holes, light), x, out)
+          const want = kerrMetric(x, size, chi * size / 2, axis)
+          const terms = [want[0][0], want[0][1], want[0][2], want[0][3], want[1][1], want[1][2], want[1][3], want[2][2], want[2][3], want[3][3]]
+          for (let k = 0; k < 10; k++) off = Math.max(off, Math.abs(out[k] - terms[k]))
+        }
+      }
+    }
+    t.below('the most any term of the metric lay from Kerr\'s', off, 1e-9)
+  })
+
+  law('Inside a spinning hole\'s ergosphere, where -g_00 falls below 0 and only what the turn of space carries round moves, a body\'s clock is the root of g u u = -c^2 that runs on from outside it, and its acceleration the metric\'s geodesic: pairMotion against the four-velocity and -Gamma^i_(alpha beta) u^alpha u^beta of pairMetric worked out in differences round a hole of spin 0.998, within a ten millionth', t => {
+    const light = 3
+    const row = m.pair_metric.pairRow({ first: [0, 0, 0], second: [1e9, 0, 0], sizes: [2, 1e-12], floors: [0, 0], spins: [[0, 0, 0.998], [0, 0, 0]] }, light)
+    const terms = new Float64Array(10)
+    const metric = X => {
+      m.pair_metric.pairMetric(row, [X[1], X[2], X[3]], terms)
+      const g = terms
+      return [[g[0], g[1], g[2], g[3]], [g[1], g[4], g[5], g[6]], [g[2], g[5], g[7], g[8]], [g[3], g[6], g[8], g[9]]]
+    }
+    const out = [0, 0, 0, 0]
+    let inside = 0
+    let off = 0
+    let clockOff = 0
+    // Between the horizon (1.06) and the ergosphere's surface (2 in the equator), each moving round with the turn
+    // of space at speeds by its own clock of light's and more
+    for (const [x, y, z] of [[1.5, 0, 0], [0, 1.3, 0.2], [-1.2, 0.6, -0.3], [0.9, -1.4, 0.1]]) {
+      for (const [round, outward] of [[3, 0], [6, 0.5], [9, -1], [15, 0], [25, 2], [40, -3]]) {
+        const across = Math.hypot(x, y)
+        const u = [-y * round / across + x * outward / across, x * round / across + y * outward / across, 0]
+        const X = [0, x, y, z]
+        const g = metric(X)
+        const along = g[0][1] * u[0] + g[0][2] * u[1] + g[0][3] * u[2]
+        const stretched = [0, 1, 2].reduce((sum, i) => sum + [0, 1, 2].reduce((inner, j) => inner + g[i + 1][j + 1] * u[i] * u[j], 0), 0)
+        const room = along * along - g[0][0] * (light * light + stretched)
+        if (!(g[0][0] > 0) || !(room > 0)) continue
+        inside++
+        // The root that runs on from outside the ergosphere, where -g_00 is above 0
+        const u0 = (along + Math.sqrt(room)) / -g[0][0]
+        const G = christoffel(metric, X, 1e-4)
+        const U = [u0, ...u]
+        const geodesic = [1, 2, 3].map(i => -FOUR.reduce((sum, a) => sum + FOUR.reduce((inner, b) => inner + G[i][a][b] * U[a] * U[b], 0), 0))
+        m.pair_metric.pairMotion(row, [x, y, z, u[0], u[1], u[2]], out)
+        off = Math.max(off, Math.hypot(out[0] - geodesic[0], out[1] - geodesic[1], out[2] - geodesic[2]) / Math.hypot(...geodesic))
+        clockOff = Math.max(clockOff, Math.abs(out[3] * u0 / light - 1))
+      }
+    }
+    t.above('the bodies read inside the ergosphere, moving as one can there', inside, 12)
+    t.below('the farthest pairMotion lay from the geodesic there, as a share of it', off, 1e-7)
+    t.below('the farthest its clock\'s rate lay from c / u^0 there, as a share', clockOff, 1e-12)
+  })
+
+  law('A spinning hole that moves carries its turn of space boosted: the spin\'s part of g_00 (the field with the spin less without) is the Lorentz-boosted Kerr metric\'s to first order in the hole\'s speed, off by its square, 4 times less at half the speed, where the spin\'s part of a still hole\'s parts from it at first order, 2 times less', t => {
+    const size = 1
+    const chi = 0.9
+    const axis = [0.48, -0.6, 0.64]
+    const out = new Float64Array(10)
+    const ours = (x, beta, spin) => {
+      m.pair_metric.pairMetric(m.pair_metric.pairRow({ first: [0, 0, 0], second: [1e9, 0, 0], sizes: [size, 1e-12], floors: [0, 0], spins: [axis.map(c => c * chi * spin), [0, 0, 0]], speeds: [beta, [0, 0, 0]] }, 1), x, out)
+      return out[0]
+    }
+    for (const x of [[2.5, 0.4, 0.3], [-1, 2, 1.5]]) {
+      const gaps = [0.02, 0.01].map(speed => {
+        const beta = [0.6, 0.3, -0.2].map(c => c * speed / 0.7)
+        const boosted = kerrMetric(x, size, chi * size / 2, axis, beta)[0][0] - kerrMetric(x, size, 0, axis, beta)[0][0]
+        return [ours(x, beta, 1) - ours(x, beta, 0) - boosted, ours(x, [0, 0, 0], 1) - ours(x, [0, 0, 0], 0) - boosted]
+      })
+      t.within(`at ${x}: the moving hole's gap at 2% of light's speed over its gap at 1%`, gaps[0][0] / gaps[1][0], 4, 0.05)
+      t.within(`at ${x}: the still hole's gap over its gap, against the same boosts`, gaps[0][1] / gaps[1][1], 2, 0.05)
+    }
   })
 
   law('A still pair stands exactly where it stands through the frame, and its field is the still metric\'s: pairAt with neither hole moving puts each where it is, with no speed, acceleration or shift', t => {

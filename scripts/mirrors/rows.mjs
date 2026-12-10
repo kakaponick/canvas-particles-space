@@ -85,11 +85,16 @@ export function mirrorRows (m) {
   // at apart along x, each moving across the line by its share of w, and both along it by dx
   const pairHolesOf = ({ apart, s1, s2, w, dx, before }) => m.pair_metric.pairAt([0, 0, 0], [apart, 0, 0], [dx, -w * s2 / (s1 + s2), 0], [dx, w * s1 / (s1 + s2), 0], [s1, s2], 1, before)
   const pairOf = input => {
-    const { x, y, z, vx, vy, vz, s1, s2, f1, f2, light } = input
+    const { x, y, z, vx, vy, vz, s1, s2, f1, f2, light, chi1 = 0, chi2 = 0 } = input
     const out = [0, 0, 0, 0]
-    m.pair_metric.pairMotion(m.pair_metric.pairRow({ ...pairHolesOf(input), sizes: [s1, s2], floors: [f1, f2] }, light), [x, y, z, vx, vy, vz], out)
+    const spins = [PAIR_AXES[0].map(c => c * chi1), PAIR_AXES[1].map(c => c * chi2)]
+    m.pair_metric.pairMotion(m.pair_metric.pairRow({ ...pairHolesOf(input), sizes: [s1, s2], floors: [f1, f2], spins }, light), [x, y, z, vx, vy, vz], out)
     return out
   }
+  // Where either hole spins: the main one fastest, both, and the second alone, each about an axis of its own
+  const PAIR_AXES = [[0.48, -0.6, 0.64], [0, 0.8, 0.6]]
+  const SPUN_INPUTS = [[0.998, 0], [0.5, 0.9], [0, 0.7]].flatMap(([chi1, chi2]) => PAIR_INPUTS.map(input => ({ ...input, chi1, chi2 })))
+  const PAIR_SPINS = `vec3(${PAIR_AXES[0].map(c => c.toFixed(2)).join(', ')}) * chi1, vec3(${PAIR_AXES[1].map(c => c.toFixed(2)).join(', ')}) * chi2`
   // The same pair in GLSL, for a row's run
   const PAIR_RUN = 'vec4 turned = pairTurned(vec3(0.0), vec3(apart, 0.0, 0.0), vec3(dx, -w * s2 / (s1 + s2), 0.0), vec3(dx, w * s1 / (s1 + s2), 0.0), 1.0); ' +
     'vec3 v1; vec3 w1; vec3 j1; vec3 v2; vec3 w2; vec3 j2; ' +
@@ -917,6 +922,31 @@ export function mirrorRows (m) {
         ts('pair_metric.ts', 'pairMotion', input => [pairOf(input)[3]])
       ],
       inputs: PAIR_INPUTS,
+      // A share between 0 and 1
+      tolerance: 0.00001
+    },
+    {
+      name: 'pairSpun',
+      law: 'the acceleration by its own clock of a body on the geodesic of two holes\' metric where either spins, still or moving: each hole\'s own field Kerr\'s in Boyer and Lindquist\'s r, its space, its lapse and its turn of space, laid together as pairPull lays Schwarzschild\'s, with what the holes\' motion adds and the turn of space boosted',
+      sides: [
+        glsl('step', 'pairSpun', {
+          run: PAIR_RUN + ` vec3 a = pairSpun(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, j1, j2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2);`,
+          gives: ['a.x', 'a.y', 'a.z']
+        }),
+        ts('pair_metric.ts', 'pairMotion', input => pairOf(input).slice(0, 3))
+      ],
+      inputs: SPUN_INPUTS,
+      // pairPull's, through Kerr's terms besides
+      tolerance: 0.0001
+    },
+    {
+      name: 'pairSpunPace',
+      law: 'the rate of a far camera\'s clock at which a body\'s own runs between two holes where either spins, still or moving, 1 / (dt / dtau) of their metric with its turn of space',
+      sides: [
+        glsl('step', 'pairSpunPace', { run: PAIR_RUN, gives: [`pairSpunPace(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2)`] }),
+        ts('pair_metric.ts', 'pairMotion', input => [pairOf(input)[3]])
+      ],
+      inputs: SPUN_INPUTS,
       // A share between 0 and 1
       tolerance: 0.00001
     },

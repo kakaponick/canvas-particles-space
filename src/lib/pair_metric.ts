@@ -1,12 +1,14 @@
-// The field of two holes that do not spin, still or moving: pairPull, pairPace and pairAt of step_pair.ts written
+// The field of two holes, still or moving, either or both spinning: pairPull, pairPace and pairAt of step_pair.ts,
+// and where a hole spins pairSpun and pairSpunPace of step_pair_kerr.ts (below, "Where a hole spins"), written
 // again in TypeScript (pairClosed's round is the model's, scripts/laws/step_model.mjs), which the step moves a
 // body by where both pull (its header says what the metric is), the metric itself, for a law that it solves
 // Einstein's equations, and the energy and momentum a body has in it. The orbiting stars move by pairMotion
 // (orbiters.ts), the field by its twin, so one law moves both; scripts/laws/step_model.mjs steps its model by
 // it, and scripts/mirrors/rows.mjs holds it to the shader's text. Lengths and speeds in any one unit, with
 // light's speed `light`, and time in that unit's length over that speed; a hole is its place, its size
-// (2 G M / c^2) and its floor (the nearest a distance from it is taken), and when it moves its velocity,
-// acceleration and their rate of change, by the far camera's clock.
+// (2 G M / c^2), its floor (the nearest a distance from it is taken) and its spin (chi along its axis, as the
+// scene's spin is), and when it moves its velocity, acceleration and their rate of change, by the far camera's
+// clock.
 //
 // The main thread steps the stars by it every frame, so what it works with allocates nothing: a pair is one
 // row of numbers (PAIR_ROW), a body another, and what a point of the field is lives in this module's arrays.
@@ -18,6 +20,8 @@ export interface PairHoles {
   second: Vec3
   sizes: [number, number]
   floors: [number, number]
+  /** Each hole's spin, chi along its axis; none for holes that do not spin */
+  spins?: [Vec3, Vec3]
   /** Each hole's velocity, acceleration and its rate of change; none for a still pair */
   speeds?: [Vec3, Vec3]
   falls?: [Vec3, Vec3]
@@ -27,8 +31,9 @@ export interface PairHoles {
 // A pair as one row of numbers: each hole's place, velocity, acceleration and that one's rate, three numbers
 // each, the main hole's first; their sizes and floors; light's speed; and the velocity and acceleration of the
 // frame a body's place and velocity are counted from (none: the coordinates' own; the orbiting stars count
-// theirs from the main hole, which moves). pairRow lays one from PairHoles; the stars fill theirs in place
-export const PAIR_ROW = 35
+// theirs from the main hole, which moves); and each hole's spin, chi along its axis. pairRow lays one from
+// PairHoles; the stars fill theirs in place
+export const PAIR_ROW = 41
 export const PAIR_PLACES = 0
 export const PAIR_SPEEDS = 6
 export const PAIR_FALLS = 12
@@ -38,6 +43,7 @@ export const PAIR_FLOORS = 26
 export const PAIR_LIGHT = 28
 export const PAIR_FRAME_SPEED = 29
 export const PAIR_FRAME_FALL = 32
+export const PAIR_SPIN = 35
 
 /**
  * The row of `holes` with light's speed `light`, a body's place and velocity counted from a frame moving at
@@ -56,6 +62,7 @@ export function pairRow (holes: PairHoles, light: number, frameSpeed: ArrayLike<
   row[PAIR_LIGHT] = light
   row.set(Array.from(frameSpeed), PAIR_FRAME_SPEED)
   row.set(Array.from(frameFall), PAIR_FRAME_FALL)
+  lay(PAIR_SPIN, holes.spins ?? still)
   return row
 }
 
@@ -274,6 +281,10 @@ const solved = new Float64Array(6)
  * which its own runs, into `out[3]`.
  */
 export function pairMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {
+  if (spins(row)) {
+    spunMotion(row, body, out)
+    return
+  }
   pointOf(row, body)
   timeOf(row, body)
   const light = row[PAIR_LIGHT]
@@ -337,6 +348,10 @@ export function pairMotion (row: ArrayLike<number>, body: ArrayLike<number>, out
  * keeps beside it, E - Omega J.
  */
 export function pairMomenta (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {
+  if (spins(row)) {
+    spunMomenta(row, body, out)
+    return
+  }
   pointOf(row, body)
   timeOf(row, body)
   const light = row[PAIR_LIGHT]
@@ -368,6 +383,10 @@ export function pairEnergySq (row: ArrayLike<number>, body: ArrayLike<number>) {
  * g_yz, g_zz, into `out`.
  */
 export function pairMetric (row: ArrayLike<number>, place: ArrayLike<number>, out: Float64Array | number[]) {
+  if (spins(row)) {
+    spunMetric(row, place, out)
+    return
+  }
   pointOf(row, place)
   out[0] = -point[L]
   for (let c = 0; c < 3; c++) out[1 + c] = point[SHIFT + c] / row[PAIR_LIGHT]
@@ -376,6 +395,435 @@ export function pairMetric (row: ArrayLike<number>, place: ArrayLike<number>, ou
     for (let j = i; j < 3; j++) {
       out[o++] = (i === j ? 1 : 0) + point[A] * point[N + i] * point[N + j] + point[A + 1] * point[N + 3 + i] * point[N + 3 + j]
     }
+  }
+}
+
+// Where a hole spins (pairSpun and pairSpunPace of step_pair_kerr.ts): each hole's own field is Kerr's in Boyer and
+// Lindquist's coordinates, r the distance from the hole and theta the angle from its axis, as the step's Kerr law
+// has it: its space (Sigma / Delta) n n + (Sigma / r^2)(1 - n n) + (Sigma + r_s r) / (Sigma r^4) m m, m = J x r n with
+// J Kerr's a along the axis (chi r_s / 2), laid together as Schwarzschild's are above; its lapse squared F = 1 - r_s
+// r / Sigma in the product of the lapses; its turn of space, the shift -c phi m, phi = r_s / (Sigma r); and a hole
+// that moves carries its field and adds its turn of space boosted, 2 v . B / c^2, to the lapse squared. At no spin
+// these are Schwarzschild's, which the path above works out at less cost, so a row whose holes do not spin takes it.
+// Each hole's own field where the body stands, OWN numbers a hole: n, r, J, m, F and its gradient, the space's P
+// along n n, W everywhere and V along m m, and phi, each with its gradient; all are functions of r and j = J . x,
+// whose gradients are n and J
+const OWN = 30
+const O_N = 0
+const O_R = 3
+const O_J = 4
+const O_M = 7
+const O_F = 10
+const O_GF = 11
+const O_P = 14
+const O_GP = 15
+const O_W = 18
+const O_GW = 19
+const O_V = 22
+const O_GV = 23
+const O_PHI = 26
+const O_GPHI = 27
+const kerr = new Float64Array(2 * OWN)
+// The point of a spinning pair's field: the lapse squared, its gradient and rate, the shift and its rate, and the
+// space h by rows
+const spun = new Float64Array(20)
+const S_L = 0
+const S_GRAD = 1
+const S_RATE = 4
+const S_SHIFT = 5
+const S_SHIFT_RATE = 8
+const S_H = 11
+// (d . grad)(K u) of a hole's space and the gradient of u K u (carried, stretchSlope), and its rate, as rows of three
+const carriedRows = new Float64Array(9)
+
+const spins = (row: ArrayLike<number>) => row[PAIR_SPIN] !== 0 || row[PAIR_SPIN + 1] !== 0 || row[PAIR_SPIN + 2] !== 0 ||
+  row[PAIR_SPIN + 3] !== 0 || row[PAIR_SPIN + 4] !== 0 || row[PAIR_SPIN + 5] !== 0
+
+// Hole `a`'s own field at the body's place, into its OWN numbers of `kerr`
+function kerrOf (row: ArrayLike<number>, body: ArrayLike<number>, a: number) {
+  const o = a * OWN
+  const size = row[PAIR_SIZES + a]
+  const dx = body[0] - row[PAIR_PLACES + 3 * a]
+  const dy = body[1] - row[PAIR_PLACES + 3 * a + 1]
+  const dz = body[2] - row[PAIR_PLACES + 3 * a + 2]
+  const length = Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 0.000001)
+  const nx = dx / length
+  const ny = dy / length
+  const nz = dz / length
+  const r = Math.max(length, row[PAIR_FLOORS + a])
+  const jx = 0.5 * size * row[PAIR_SPIN + 3 * a]
+  const jy = 0.5 * size * row[PAIR_SPIN + 3 * a + 1]
+  const jz = 0.5 * size * row[PAIR_SPIN + 3 * a + 2]
+  const j = r * (nx * jx + ny * jy + nz * jz)
+  const a2 = jx * jx + jy * jy + jz * jz
+  const rr = r * r
+  const r4 = rr * rr
+  const sigma = rr + j * j / rr
+  const delta = rr - size * r + a2
+  const sigmaR = 2 * r - 2 * j * j / (rr * r)
+  const sigmaJ = 2 * j / rr
+  const h = size * r / sigma
+  const hR = size / sigma - h * sigmaR / sigma
+  const hJ = -h * sigmaJ / sigma
+  const g = (size * r - a2) / (delta * rr)
+  const gR = (size - g * ((2 * r - size) * rr + 2 * r * delta)) / (delta * rr)
+  const phi = size / (sigma * r)
+  kerr[o + O_N] = nx
+  kerr[o + O_N + 1] = ny
+  kerr[o + O_N + 2] = nz
+  kerr[o + O_R] = r
+  kerr[o + O_J] = jx
+  kerr[o + O_J + 1] = jy
+  kerr[o + O_J + 2] = jz
+  kerr[o + O_M] = (jy * nz - jz * ny) * r
+  kerr[o + O_M + 1] = (jz * nx - jx * nz) * r
+  kerr[o + O_M + 2] = (jx * ny - jy * nx) * r
+  kerr[o + O_F] = 1 - h
+  kerr[o + O_P] = sigma * g
+  kerr[o + O_W] = j * j / r4
+  kerr[o + O_V] = (1 + h) / r4
+  kerr[o + O_PHI] = phi
+  gradOf(o + O_GF, o, -hR, -hJ)
+  gradOf(o + O_GP, o, sigmaR * g + sigma * gR, sigmaJ * g)
+  gradOf(o + O_GW, o, -4 * j * j / (r4 * r), 2 * j / r4)
+  gradOf(o + O_GV, o, hR / r4 - 4 * (1 + h) / (r4 * r), hJ / r4)
+  gradOf(o + O_GPHI, o, -phi * (sigma + r * sigmaR) / (sigma * r), -phi * sigmaJ / sigma)
+}
+
+// A gradient into `kerr` at `at`: `byR` along the hole's n and `byJ` along its J
+function gradOf (at: number, o: number, byR: number, byJ: number) {
+  for (let c = 0; c < 3; c++) kerr[at + c] = byR * kerr[o + O_N + c] + byJ * kerr[o + O_J + c]
+}
+
+// (d . grad)(K u) of hole `a`'s space K = P n n + W + V m m, u held, `d` and `u` three numbers at `dAt` and `uAt`,
+// into carriedRows at `toAt`: with d = u the space's own Gamma_l(ij) u u beside half the gradient of u K u, with d
+// the hole's velocity less the rate its space falls at where the body stands as the hole carries it
+function carried (a: number, d: ArrayLike<number>, dAt: number, u: ArrayLike<number>, uAt: number, toAt: number) {
+  const o = a * OWN
+  const jx = kerr[o + O_J]
+  const jy = kerr[o + O_J + 1]
+  const jz = kerr[o + O_J + 2]
+  const dx = d[dAt]
+  const dy = d[dAt + 1]
+  const dz = d[dAt + 2]
+  const tx = jy * dz - jz * dy
+  const ty = jz * dx - jx * dz
+  const tz = jx * dy - jy * dx
+  let nu = 0
+  let mu = 0
+  let nd = 0
+  let du = 0
+  let dP = 0
+  let dW = 0
+  let dV = 0
+  for (let c = 0; c < 3; c++) {
+    const uc = u[uAt + c]
+    const dc = d[dAt + c]
+    nu += kerr[o + O_N + c] * uc
+    mu += kerr[o + O_M + c] * uc
+    nd += kerr[o + O_N + c] * dc
+    du += dc * uc
+    dP += kerr[o + O_GP + c] * dc
+    dW += kerr[o + O_GW + c] * dc
+    dV += kerr[o + O_GV + c] * dc
+  }
+  const tu = tx * u[uAt] + ty * u[uAt + 1] + tz * u[uAt + 2]
+  const r = kerr[o + O_R]
+  const P = kerr[o + O_P]
+  const V = kerr[o + O_V]
+  const towardN = dP * nu + P * (du - 2 * nd * nu) / r
+  const towardD = P * nu / r
+  const towardM = dV * mu + V * tu
+  const towardT = V * mu
+  carriedRows[toAt] = towardN * kerr[o + O_N] + towardD * dx + dW * u[uAt] + towardM * kerr[o + O_M] + towardT * tx
+  carriedRows[toAt + 1] = towardN * kerr[o + O_N + 1] + towardD * dy + dW * u[uAt + 1] + towardM * kerr[o + O_M + 1] + towardT * ty
+  carriedRows[toAt + 2] = towardN * kerr[o + O_N + 2] + towardD * dz + dW * u[uAt + 2] + towardM * kerr[o + O_M + 2] + towardT * tz
+}
+
+// The gradient of u K u of hole `a`'s space, u held (three numbers at `uAt`), into carriedRows at `toAt`
+function stretchSlope (a: number, u: ArrayLike<number>, uAt: number, toAt: number) {
+  const o = a * OWN
+  const ux = u[uAt]
+  const uy = u[uAt + 1]
+  const uz = u[uAt + 2]
+  let nu = 0
+  let mu = 0
+  for (let c = 0; c < 3; c++) {
+    nu += kerr[o + O_N + c] * u[uAt + c]
+    mu += kerr[o + O_M + c] * u[uAt + c]
+  }
+  const w = ux * ux + uy * uy + uz * uz
+  const r = kerr[o + O_R]
+  const P = kerr[o + O_P]
+  const V = kerr[o + O_V]
+  const jx = kerr[o + O_J]
+  const jy = kerr[o + O_J + 1]
+  const jz = kerr[o + O_J + 2]
+  // u x J
+  const cross0 = uy * jz - uz * jy
+  const cross1 = uz * jx - ux * jz
+  const cross2 = ux * jy - uy * jx
+  const ofU = 2 * P * nu / r
+  for (let c = 0; c < 3; c++) {
+    carriedRows[toAt + c] = nu * nu * kerr[o + O_GP + c] + ofU * (u[uAt + c] - nu * kerr[o + O_N + c]) + w * kerr[o + O_GW + c] + mu * mu * kerr[o + O_GV + c] +
+      2 * V * mu * (c === 0 ? cross0 : c === 1 ? cross1 : cross2)
+  }
+}
+
+// The point of a spinning pair's field the body stands at, into `spun`
+function spunPointOf (row: ArrayLike<number>, body: ArrayLike<number>) {
+  kerrOf(row, body, 0)
+  kerrOf(row, body, 1)
+  const light = row[PAIR_LIGHT]
+  const inLightSq = 1 / (light * light)
+  const s1 = row[PAIR_SIZES]
+  const s2 = row[PAIR_SIZES + 1]
+  const r1 = kerr[O_R]
+  const r2 = kerr[OWN + O_R]
+  const ax = row[PAIR_PLACES + 3] - row[PAIR_PLACES]
+  const ay = row[PAIR_PLACES + 4] - row[PAIR_PLACES + 1]
+  const az = row[PAIR_PLACES + 5] - row[PAIR_PLACES + 2]
+  const inGap = 1 / Math.max(Math.sqrt(ax * ax + ay * ay + az * az), 0.000001)
+  const ex = ax * inGap
+  const ey = ay * inGap
+  const ez = az * inGap
+  const rx = row[PAIR_SPEEDS + 3] - row[PAIR_SPEEDS]
+  const ry = row[PAIR_SPEEDS + 4] - row[PAIR_SPEEDS + 1]
+  const rz = row[PAIR_SPEEDS + 5] - row[PAIR_SPEEDS + 2]
+  const closing = ex * rx + ey * ry + ez * rz
+  const eRateX = (rx - ex * closing) * inGap
+  const eRateY = (ry - ey * closing) * inGap
+  const eRateZ = (rz - ez * closing) * inGap
+  const shared = 0.5 * s1 * s2 * inGap
+  const across = 0.5 * s1 * s2
+  let k = 0
+  for (let c = 0; c < 3; c++) k += kerr[O_N + c] * kerr[OWN + O_N + c]
+  const inverseSq = 1 / (r1 * r1) + 1 / (r2 * r2)
+  let lapse = kerr[O_F] * kerr[OWN + O_F] + shared * (1 / r1 + 1 / r2) - across * k * inverseSq
+  let rate = -shared * closing * inGap * (1 / r1 + 1 / r2)
+  for (let c = 0; c < 20; c++) spun[c] = 0
+  spun[S_H] = 1
+  spun[S_H + 4] = 1
+  spun[S_H + 8] = 1
+  for (let a = 0; a < 2; a++) {
+    const o = a * OWN
+    const other = OWN - o
+    const s = row[PAIR_SIZES + a]
+    const r = kerr[o + O_R]
+    const rr = r * r
+    const sign = a === 0 ? -1 : 1
+    const v = PAIR_SPEEDS + 3 * a
+    const w = PAIR_FALLS + 3 * a
+    const jerk = PAIR_JERKS + 3 * a
+    let en = 0
+    let nRate = 0
+    let q = 0
+    let vSq = 0
+    let nw = 0
+    let vw = 0
+    let nJerk = 0
+    let vm = 0
+    let wm = 0
+    let vPhi = 0
+    for (let c = 0; c < 3; c++) {
+      const n = kerr[o + O_N + c]
+      en += (c === 0 ? ex : c === 1 ? ey : ez) * n
+      nRate += n * (c === 0 ? eRateX : c === 1 ? eRateY : eRateZ)
+      q += n * row[v + c]
+      vSq += row[v + c] * row[v + c]
+      nw += n * row[w + c]
+      vw += row[v + c] * row[w + c]
+      nJerk += n * row[jerk + c]
+      vm += row[v + c] * kerr[o + O_M + c]
+      wm += row[w + c] * kerr[o + O_M + c]
+      vPhi += row[v + c] * kerr[o + O_GPHI + c]
+    }
+    const phi = kerr[o + O_PHI]
+    const toward = -shared / rr + across * 2 * k / (rr * r)
+    lapse += sign * across * en / rr - s / r * (vSq + 0.5 * q * q) * inLightSq - 0.5 * s * nw * inLightSq - 2 * phi * vm / light
+    rate += sign * across * nRate / rr
+    // v x J and J x v
+    const vjx = row[v + 1] * kerr[o + O_J + 2] - row[v + 2] * kerr[o + O_J + 1]
+    const vjy = row[v + 2] * kerr[o + O_J] - row[v] * kerr[o + O_J + 2]
+    const vjz = row[v] * kerr[o + O_J + 1] - row[v + 1] * kerr[o + O_J]
+    let carry = 0
+    for (let c = 0; c < 3; c++) {
+      const n = kerr[o + O_N + c]
+      const e = c === 0 ? ex : c === 1 ? ey : ez
+      const vj = c === 0 ? vjx : c === 1 ? vjy : vjz
+      // The still part's gradient through this hole: its lapse times the other's, the interaction and the shared
+      // cross term; then the motion's and the turn of space boosted
+      const grad = kerr[other + O_F] * kerr[o + O_GF + c] + toward * n - across * inverseSq * (kerr[other + O_N + c] - k * n) / r +
+        sign * across * (e - 3 * en * n) / (rr * r) + s * inLightSq / rr * (n * (vSq + 1.5 * q * q) - q * row[v + c]) -
+        0.5 * s * inLightSq / r * (row[w + c] - n * nw) - 2 * (vm * kerr[o + O_GPHI + c] + phi * vj) / light
+      spun[S_GRAD + c] += grad
+      carry += row[v + c] * grad
+      // The shift, -(s / r)(v + (n . v) n) - c phi m, and its rate, the turn of space carried with the hole
+      spun[S_SHIFT + c] -= s / r * (row[v + c] + q * n) + light * phi * kerr[o + O_M + c]
+      spun[S_SHIFT_RATE + c] += s / rr * n * (vSq - 3 * q * q) - s / r * (row[w + c] + nw * n) + light * (vPhi * kerr[o + O_M + c] - phi * vj)
+    }
+    // Its rate where the field stands still: the hole carries its part of the field with it, and the speed and
+    // acceleration the motion's part is taken with change
+    rate -= carry + s * inLightSq / r * (2 * vw + q * nw) + 0.5 * s * inLightSq * nJerk + 2 * phi * wm / light
+    // The space
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        spun[S_H + 3 * i + j] += kerr[o + O_P] * kerr[o + O_N + i] * kerr[o + O_N + j] + (i === j ? kerr[o + O_W] : 0) + kerr[o + O_V] * kerr[o + O_M + i] * kerr[o + O_M + j]
+      }
+    }
+  }
+  spun[S_L] = lapse
+  spun[S_RATE] = rate
+}
+
+// h y for three numbers at `at`, its row `i`
+function spunStretched (y: ArrayLike<number>, at: number, i: number) {
+  return spun[S_H + 3 * i] * y[at] + spun[S_H + 3 * i + 1] * y[at + 1] + spun[S_H + 3 * i + 2] * y[at + 2]
+}
+
+// The space solved for three numbers at `at`, h z = y, by the cross products of h's rows, into `to` at `toAt`
+function spunSolve (from: ArrayLike<number>, at: number, to: Float64Array, toAt: number) {
+  const h = S_H
+  const c0x = spun[h + 4] * spun[h + 8] - spun[h + 5] * spun[h + 7]
+  const c0y = spun[h + 5] * spun[h + 6] - spun[h + 3] * spun[h + 8]
+  const c0z = spun[h + 3] * spun[h + 7] - spun[h + 4] * spun[h + 6]
+  const c1x = spun[h + 7] * spun[h + 2] - spun[h + 8] * spun[h + 1]
+  const c1y = spun[h + 8] * spun[h] - spun[h + 6] * spun[h + 2]
+  const c1z = spun[h + 6] * spun[h + 1] - spun[h + 7] * spun[h]
+  const c2x = spun[h + 1] * spun[h + 5] - spun[h + 2] * spun[h + 4]
+  const c2y = spun[h + 2] * spun[h + 3] - spun[h] * spun[h + 5]
+  const c2z = spun[h] * spun[h + 4] - spun[h + 1] * spun[h + 3]
+  const inWhole = 1 / (spun[h] * c0x + spun[h + 1] * c0y + spun[h + 2] * c0z)
+  const y0 = from[at]
+  const y1 = from[at + 1]
+  const y2 = from[at + 2]
+  to[toAt] = (c0x * y0 + c1x * y1 + c2x * y2) * inWhole
+  to[toAt + 1] = (c0y * y0 + c1y * y1 + c2y * y2) * inWhole
+  to[toAt + 2] = (c0z * y0 + c1z * y1 + c2z * y2) * inWhole
+}
+
+// The body's velocity in the coordinates, U = u + F T, and T = dt / dtau into its fourth place, from g U U = -c^2:
+// (L c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0. Its root is (c^2 + u h u) / (sqrt(D) -
+// B . u - F h u), which holds inside a spin's ergosphere, where L is below 0 (pairTime of step_pair.ts says how it
+// is written and held)
+function spunTime (row: ArrayLike<number>, body: ArrayLike<number>) {
+  const lightSq = row[PAIR_LIGHT] * row[PAIR_LIGHT]
+  let uhu = 0
+  let fhf = 0
+  let fhu = 0
+  let bu = 0
+  let bf = 0
+  for (let i = 0; i < 3; i++) {
+    const hu = spunStretched(body, 3, i)
+    const hf = spunStretched(row, PAIR_FRAME_SPEED, i)
+    uhu += body[3 + i] * hu
+    fhf += row[PAIR_FRAME_SPEED + i] * hf
+    fhu += row[PAIR_FRAME_SPEED + i] * hu
+    bu += spun[S_SHIFT + i] * body[3 + i]
+    bf += spun[S_SHIFT + i] * row[PAIR_FRAME_SPEED + i]
+  }
+  const lead = spun[S_L] * lightSq - 2 * bf - fhf
+  const along = bu + fhu
+  const free = lightSq + uhu
+  let time
+  if (along > 0) {
+    const held = Math.max(lead, 0.000001 * lightSq)
+    time = (along + Math.sqrt(along * along + held * free)) / held
+  } else {
+    time = free / Math.max(Math.sqrt(Math.max(along * along + lead * free, 0)) - along, 0.000001 * lightSq)
+  }
+  for (let c = 0; c < 3; c++) moving[c] = body[3 + c] + row[PAIR_FRAME_SPEED + c] * time
+  moving[3] = time
+}
+
+// pairMotion where a hole spins
+function spunMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {
+  spunPointOf(row, body)
+  spunTime(row, body)
+  const light = row[PAIR_LIGHT]
+  const lightSq = light * light
+  const T = moving[3]
+  const ux = moving[0]
+  const uy = moving[1]
+  const uz = moving[2]
+  const uSq = ux * ux + uy * uy + uz * uz
+  let Q0 = -0.5 * lightSq * T * T * spun[S_RATE] - lightSq * T * (ux * spun[S_GRAD] + uy * spun[S_GRAD + 1] + uz * spun[S_GRAD + 2])
+  for (let c = 0; c < 3; c++) symbols[c] = T * T * (spun[S_SHIFT_RATE + c] + 0.5 * lightSq * spun[S_GRAD + c])
+  for (let a = 0; a < 2; a++) {
+    const o = a * OWN
+    const v = PAIR_SPEEDS + 3 * a
+    const s = row[PAIR_SIZES + a]
+    const r = kerr[o + O_R]
+    // The space's own Gamma on u u, half the gradient of u K u, and the rate of the space where it stands
+    carried(a, moving, 0, moving, 0, 0)
+    stretchSlope(a, moving, 0, 3)
+    carried(a, row, v, moving, 0, 6)
+    let nu = 0
+    let q = 0
+    let vu = 0
+    let mu = 0
+    let uPhi = 0
+    let ofRate = 0
+    for (let c = 0; c < 3; c++) {
+      const uc = moving[c]
+      nu += kerr[o + O_N + c] * uc
+      q += kerr[o + O_N + c] * row[v + c]
+      vu += row[v + c] * uc
+      mu += kerr[o + O_M + c] * uc
+      uPhi += kerr[o + O_GPHI + c] * uc
+      ofRate += uc * carriedRows[6 + c]
+    }
+    const phi = kerr[o + O_PHI]
+    // J x u
+    const tx = kerr[o + O_J + 1] * uz - kerr[o + O_J + 2] * uy
+    const ty = kerr[o + O_J + 2] * ux - kerr[o + O_J] * uz
+    const tz = kerr[o + O_J] * uy - kerr[o + O_J + 1] * ux
+    // The shift's curl on u, (d_j B_l - d_l B_j) u^j: the motion's, and the turn of space's, -c ((u . grad phi) m +
+    // 2 phi J x u - (m . u) grad phi)
+    const curl = -2 * s / (r * r)
+    for (let c = 0; c < 3; c++) {
+      symbols[c] += carriedRows[c] - 0.5 * carriedRows[3 + c] - T * carriedRows[6 + c] + T * curl * (kerr[o + O_N + c] * vu - row[v + c] * nu) -
+        T * light * (uPhi * kerr[o + O_M + c] + 2 * phi * (c === 0 ? tx : c === 1 ? ty : tz) - mu * kerr[o + O_GPHI + c])
+    }
+    // c Q_0's: u J u, J the shift's gradient, and -u (d h / dt) u / 2
+    Q0 += -s * q / (r * r) * (uSq - 3 * nu * nu) - light * uPhi * mu + 0.5 * ofRate
+  }
+  symbols[3] = Q0
+  spunSolve(symbols, 0, solved, 0)
+  spunSolve(spun, S_SHIFT, solved, 3)
+  let bB = 0
+  let bQ = 0
+  for (let c = 0; c < 3; c++) {
+    bB += solved[3 + c] * spun[S_SHIFT + c]
+    bQ += solved[3 + c] * symbols[c]
+  }
+  const lapseSq = Math.max(spun[S_L] + bB / lightSq, 0.000001)
+  const mixed = (symbols[3] - bQ) / (lightSq * lapseSq)
+  for (let c = 0; c < 3; c++) {
+    out[c] = -solved[c] - solved[3 + c] * mixed - row[PAIR_FRAME_FALL + c] * T * T - row[PAIR_FRAME_SPEED + c] * mixed
+  }
+  out[3] = 1 / T
+}
+
+// pairMomenta where a hole spins
+function spunMomenta (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {
+  spunPointOf(row, body)
+  spunTime(row, body)
+  const T = moving[3]
+  let bu = 0
+  for (let c = 0; c < 3; c++) bu += spun[S_SHIFT + c] * moving[c]
+  out[0] = spun[S_L] * T - bu / (row[PAIR_LIGHT] * row[PAIR_LIGHT])
+  for (let c = 0; c < 3; c++) out[c + 1] = spun[S_SHIFT + c] * T + spunStretched(moving, 0, c)
+}
+
+// pairMetric where a hole spins
+function spunMetric (row: ArrayLike<number>, place: ArrayLike<number>, out: Float64Array | number[]) {
+  spunPointOf(row, place)
+  out[0] = -spun[S_L]
+  for (let c = 0; c < 3; c++) out[1 + c] = spun[S_SHIFT + c] / row[PAIR_LIGHT]
+  let o = 4
+  for (let i = 0; i < 3; i++) {
+    for (let j = i; j < 3; j++) out[o++] = spun[S_H + 3 * i + j]
   }
 }
 

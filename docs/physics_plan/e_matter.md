@@ -132,25 +132,6 @@ Sources: E8's kick (`kickPair` in `companion.ts`) and its yes of 10.12.2026.
   (written once into a file of checks, as `v5_checks.json` holds pyseobnr's), within the fit's error
   estimate, and the blend past q 4 moves the kick by no more than the two disagree at q 4.
 
-### E18. A spinning hole in a pair
-
-Sources: E16 and E17 (10.12.2026, `docs/scene/companion.md`, "The field of two holes": a pair's metric, still or
-moving, and where the pair stands through the frame), and the decision on its measurements: off nature's knobs no
-stand-in.
-
-- **Now.** Where either hole of a pair spins, each hole pulls by its own law (Kerr's geodesic round a spin,
-  Schwarzschild's term round none), each taken with the body's constants or angular momentum about that hole,
-  which the other's pull turns: the step keeps no energy there, and a second hole keeps the newborn's falls.
-- **Law.** Two holes that stand still and spin make a stationary field, whose geodesic keeps the body's
-  energy, E = −p_t.
-- **Target.** A stationary metric of a pair in which a hole spins: each hole's Kerr space and turn of space
-  laid together as the static metric lays Schwarzschild's (`step_pair.ts`), exact near either hole alone,
-  where it is the step's Kerr law, and first post-Newtonian in what the two share; the step's pull from it,
-  gated on a pair with a spin; `flowSpeed` lifts its gate on the spins.
-- **Done when.** A law holds that a spinning pair keeps the energy on the step's model as the square of the
-  pieces, and its close pairs' first particles are made anew within the crossings' span; the step's pass and
-  cold compile against master's are in `docs/frame_cost.md`.
-
 ### E22. Orbital Force's past round a second hole and a spin, and where a circle holds matter
 
 Sources: E22's readings of 10.12.2026 (its commit); the waiting law of `scripts/laws/birth.mjs` under E22;
@@ -199,3 +180,20 @@ Sources: E7's change (`tear` in `orbiters.ts`, `tidal_debris.ts`).
 - **Done when.** Laws: a star of index 3 passing at r_p = r_t / 1.5 loses the fits' share of its mass within 5%
   and flies on, at r_t / 2 is torn whole; one of index 1.5 is torn whole at r_t / 0.95 and keeps all its mass at
   r_t / 0.45; and in `measure()` the debris of a partial pass has the half-width E7's law gives within 10%.
+
+### E26. The stars round a spinning pair on the pair's metric
+
+Sources: E18 and E24 (11.12.2026, `docs/scene/companion.md`, "The field of two holes";
+`docs/scene/orbiting_stars.md`, "Round a pair, the pair's own metric").
+
+- **Now.** The field moves on the pair's metric where a hole spins (E18); the stars do only where neither spins
+  (`onPair` in `orbiters.ts`), and round a spinning pair each hole pulls a star by its own law, Kerr's round the
+  spin, taken with the star's constants about that hole, which the other's pull turns: no energy is kept there, and
+  field and stars part.
+- **Law.** One law for field and stars: a still pair's stationary metric keeps a star's energy, E = -p_t.
+- **Target.** `onPair` lifted on a spin at Frame Drag 1 and Drag Falloff 0, each hole's spin laid into the stars'
+  row (`PAIR_SPIN` of `pair_metric.ts`); on the pair, each star's Kerr split (its turn, its constants, its s-pace
+  in the substeps and in `paceAt`) stands aside, as the step's does where `paired`.
+- **Done when.** A law holds that a star round a still spinning pair keeps E^2 as the square of its substeps, and
+  its pace is `pairSpunPace`'s; the stars' main-thread time round a spinning close pair against master's is in
+  `docs/frame_cost.md` ("The main thread's part").

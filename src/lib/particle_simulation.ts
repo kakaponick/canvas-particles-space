@@ -1046,8 +1046,9 @@ export const settleFalls = () => birth[FALLS]
  * A second hole adds its potential: each hole's least over the births, nearest it and with the most angular
  * momentum about it, and inside the sphere each hole's most, where the sphere lies farthest from it (E13b,
  * 09.12.2026). Round two holes the step keeps the energy where Newton's pull alone acts, at Relativity 0, and on
- * their static metric's geodesic at Pull Falloff 2, Relativity 1 and Gravity 1, neither hole spinning;
- * there, on the step's model, every first particle was made anew within the span (scripts/laws/birth.mjs).
+ * their still metric's geodesic at Pull Falloff 2, Relativity 1 and Gravity 1, where a hole spins at Frame Drag 1
+ * and Drag Falloff 0 too (E18); there, on the step's model, every first particle was made anew within the span
+ * (scripts/laws/birth.mjs).
  * Elsewhere the past is the falls
  */
 function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
@@ -1070,14 +1071,16 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   const second = hasSecond(step)
   // Round two holes the step keeps the energy by Newton's pull (Relativity 0), and on their static metric's
   // geodesic where it moves a body by that (Pull Falloff 2, Relativity 1, Gravity 1; docs/scene/companion.md,
-  // "The field of two holes"), the past's pair standing still. Elsewhere relativity's term and a spin's push, each taken with the angular momentum
+  // "The field of two holes"), the past's pair standing still, and where a hole spins at Frame Drag 1 and Drag
+  // Falloff 0 on that metric with each hole's own field Kerr's (E18). Elsewhere relativity's term and a spin's push, each taken with the angular momentum
   // about its own hole, which the other's pull turns, add to no potential, and on the step's model a close pair
   // (Companion Size 1, Companion Distance 2.2, Base Speed 0.148) held a first particle 2.7 crossings' spans:
   // there the past stays the falls (the decision of 10.12.2026: no stand-in where the knobs leave nature)
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0 ||
     step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0
   const exact = step.gravityFalloff === 2 && step.relativity === 1 && step.gravityStrength === 1
-  if (second && (spinning || (step.relativity > 0 && light > 0 && !exact))) return
+  const kerr = exact && light > 0 && step.frameDrag === 1 && step.dragFalloff === 0
+  if (second && (spinning ? !kerr : step.relativity > 0 && light > 0 && !exact)) return
   // The second hole's least potential over the births: nearest it, and with the most angular momentum about it
   const secondAside = second ? Math.sqrt(step.companionWorldX * step.companionWorldX + step.companionWorldY * step.companionWorldY) : 0
   if (second) {

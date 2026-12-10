@@ -1249,16 +1249,26 @@ export default function birth ({ law, waiting }, m) {
     return holes
   }
 
-  // The crossings round two holes at Relativity 0, from the numbers a step was handed: the slowest share's least
-  // energy over the births, each hole's potential nearest it with the most angular momentum about it, and inside
-  // the field's sphere about the main hole each hole's potential where the sphere lies farthest from it
+  // The crossings round two holes where the step keeps the energy, from the numbers a step was handed: the slowest
+  // share's least energy over the births, each hole's potential nearest it with the most angular momentum about it
+  // (and where it spins Lense and Thirring's turn of space omega = chi c r_s^2 / (2 r^3) for that angular momentum
+  // along the spin, against it, -omega L), and inside the field's sphere about the main hole each hole's potential
+  // where the sphere lies farthest from it
   function pairCrossings (step, spawnRadius, speedVariance) {
     const holes = holesOf(step)
+    const spins = spinsOf(step).map(spin => Math.hypot(...spin))
     const slowest = step.speed * (1 + 2 * speedVariance)
     let energy = slowest * slowest / 2
-    for (const { at, pull } of holes) {
+    for (const [k, { at, pull }] of holes.entries()) {
       const aside = Math.hypot(at[0], at[1])
-      energy += potential(Math.hypot(Math.max(aside - spawnRadius, 0), step.farZ - at[2]), ((aside + spawnRadius) * slowest) ** 2, pull)
+      const near = Math.hypot(Math.max(aside - spawnRadius, 0), step.farZ - at[2])
+      const most = (aside + spawnRadius) * slowest
+      energy += potential(near, most ** 2, pull)
+      if (spins[k] > 0) {
+        const schwarzschild = pull.shadow / SHADOW_RADII
+        const turn = r => spins[k] * pull.light * schwarzschild ** 2 / (2 * Math.max(r, schwarzschild) ** 3)
+        energy -= most * (turn(Math.min(near, pull.reach)) - turn(pull.reach))
+      }
     }
     if (!(energy >= 0)) return Infinity
     const [main, second] = holes
@@ -1318,9 +1328,17 @@ export default function birth ({ law, waiting }, m) {
     { companionSize: 1, companionDistance: 2.2, baseSpeed: 0.148, gravityFalloff: 2 }, { companionSize: 0.5, companionDistance: 2, baseSpeed: 0.148, gravityFalloff: 2 },
     { companionSize: 1, companionDistance: 4, baseSpeed: 0.5, gravityFalloff: 2 }
   ]
+  // The same where a hole spins, at Frame Drag 1 and Drag Falloff 0, on that metric with each hole's own field Kerr's
+  // (E18): the main hole fast, both of them with the second's axis tilted, and the second alone near its most
+  const SPUN_PAIRS = [
+    { ...METRIC_PAIRS[0], blackHoleSpin: 0.9 }, { ...METRIC_PAIRS[0], blackHoleSpin: 0.6, companionOwnSpin: 0.9, companionSpinTilt: 60 },
+    { ...METRIC_PAIRS[1], companionOwnSpin: 0.998 }
+  ]
+  // Each hole's spin as the step is handed it, chi along its axis (stepSpace's spinFirst and spinSecond)
+  const spinsOf = step => [[step.spinRight, -step.spinUp, -step.spinToward], [step.companionSpinRight, -step.companionSpinUp, -step.companionSpinToward]]
 
-  law('With a second hole, where the step keeps the energy (Relativity 0, or the two holes\' static metric at Pull Falloff 2 and Relativity 1, neither hole spinning), the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere under both holes\' potential, and never more than the falls; where it does not, the falls', t => {
-    for (const settings of [...PAIRS, ...METRIC_PAIRS]) {
+  law('With a second hole, where the step keeps the energy (Relativity 0, or the two holes\' metric at Pull Falloff 2 and Relativity 1, where a hole spins at Frame Drag 1 and Drag Falloff 0 too), the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere under both holes\' potential, and never more than the falls; where it does not, the falls', t => {
+    for (const settings of [...PAIRS, ...METRIC_PAIRS, ...SPUN_PAIRS]) {
       const { scene, input } = sceneOf(m, settings)
       scene.advance(0, 0, input, false)
       const step = scene.frame.step
@@ -1330,10 +1348,10 @@ export default function birth ({ law, waiting }, m) {
       t.near(`${JSON.stringify(settings)}: the steps of their past, ${across.toFixed(0)} by the crossings`, scene.frame.fieldSettle, across, 1)
     }
     // Relativity's term and a spin's push, each with the angular momentum about its own hole, add to no
-    // potential round two: off nature's knobs (Pull Falloff 4 at Relativity 1, Relativity 0.5 at Pull Falloff 2)
-    // and with a spin (E18) the past is the falls
+    // potential round two: off nature's knobs (Pull Falloff 4 at Relativity 1, Relativity 0.5 at Pull Falloff 2, a
+    // spin at Frame Drag 2 or Drag Falloff 1, or at Relativity 0) the past is the falls
     for (const [base, extra] of [[PAIRS[0], { gravityRelativity: 1 }], [METRIC_PAIRS[0], { gravityRelativity: 0.5 }],
-      [METRIC_PAIRS[0], { companionOwnSpin: 0.5 }], [METRIC_PAIRS[0], { blackHoleSpin: 0.5 }]]) {
+      [SPUN_PAIRS[0], { frameDrag: 2 }], [SPUN_PAIRS[1], { frameDragFalloff: 1 }], [PAIRS[4], { blackHoleSpin: 0.5 }]]) {
       const settings = { ...base, ...extra }
       const { scene, input } = sceneOf(m, settings)
       scene.advance(0, 0, input, false)
@@ -1341,8 +1359,8 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('With a second hole where the step keeps the energy, every first particle is made anew within the crossings\' span, on the step\'s model at its own pieces, 1 500 particles of each scene', t => {
-    for (const settings of [...PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize), ...METRIC_PAIRS]) {
+  law('With a second hole where the step keeps the energy, every first particle is made anew within the crossings\' span, on the step\'s model at its own pieces, 1 500 particles of each scene, a spinning pair\'s among them', t => {
+    for (const settings of [...PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize), ...METRIC_PAIRS, ...SPUN_PAIRS]) {
       const { last, left, span } = firstGone(settings, {}, 1500, 1)
       t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
       t.below('the share of the span at which the last was made anew', last / span, 1)
@@ -1370,7 +1388,21 @@ export default function birth ({ law, waiting }, m) {
   })
 
   law('Round two still holes at Pull Falloff 2 and Relativity 1 the step keeps a body\'s energy on their static metric: on the step\'s model, over 40 steps of a close pair\'s first particles, E^2 moves as the square of the pieces, 8 times less and more at pieces 4 times finer (16 for a scheme of the second order, 4 for the first)', t => {
-    const settings = { ...METRIC_PAIRS[0], numParticles: 1500 }
+    const medians = stillEnergy(METRIC_PAIRS[0])
+    t.above(`the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
+  })
+
+  law('Round two still holes where one spins, at Pull Falloff 2, Relativity 1, Frame Drag 1 and Drag Falloff 0, the step keeps a body\'s energy on their stationary metric, each hole\'s own field Kerr\'s: on the step\'s model, over 40 steps of a close pair\'s first particles, E^2 moves as the square of the pieces, 8 times less and more at pieces 4 times finer, the main hole spinning, both, and the second alone', t => {
+    for (const settings of SPUN_PAIRS) {
+      const medians = stillEnergy(settings)
+      t.above(`${JSON.stringify(settings)}: the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
+    }
+  })
+
+  // The median over a close still pair's first particles at `settings` of the most each one's E^2 moved over 40 steps
+  // on the step's model, at its own pieces and at pieces 4 times finer
+  function stillEnergy (pairSettings) {
+    const settings = { ...pairSettings, numParticles: 1500 }
     const { scene, input } = sceneOf(m, settings)
     scene.advance(0, 0, input, false)
     const frame = scene.frame
@@ -1380,7 +1412,7 @@ export default function birth ({ law, waiting }, m) {
     const [main, second] = holesOf(step)
     const pair = {
       first: main.at, second: second.at, sizes: [main, second].map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)),
-      floors: [step.captureRadius * unit, step.companionCapture * unit]
+      floors: [step.captureRadius * unit, step.companionCapture * unit], spins: spinsOf(step)
     }
     const speed = new Float32Array(3)
     const medians = []
@@ -1405,8 +1437,8 @@ export default function birth ({ law, waiting }, m) {
       }
       medians.push(Array.from(moved).sort((a, b) => a - b)[750])
     }
-    t.above(`the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
-  })
+    return medians
+  }
 
   // A hole's metric has no meaning inside r_s: the step reads it no nearer than LEAST_CAPTURE of a hole's size
   // where no horizon takes (Event Horizon 0, capture radius 0). Read at the capture radius alone it threw a body
