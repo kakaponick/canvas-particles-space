@@ -46,7 +46,7 @@ A particle the scene makes (`spawnParticle`) stands where a flight from the far 
 - No past is cut, however long (the operator, 09.12.2026: the whole of it, whatever it costs). The crossings take 1 223 to 1 225 steps at the defaults at Base Speed 1.5 from Pull Falloff 3 on, 373 to 375 at 5 from 2 on and 3 662 to 3 664 at 0.5 from 4 on (the falls, 2 360, at 3); and 1 738 or 1 739 steps in the corner of Black Hole Size 44 and Depth 0 at 1.5, 753 at 5, both from Pull Falloff 2 on, and 4 958 at 0.5 from 3 on (the falls, 4 488, at 2).
 - The falls, where the field's births are bound, grow with Pull Falloff: 4 488, 27 950 and 174 094 steps in that corner at 2, 3 and 4 with no flight, 6.75 million at 6 and 3.9 × 10^11 at 12, past 10^26 at the knobs' far ends (Size 10, Depth 0, Field Depth 50 000, Spawn Radius 10 000, Pull Falloff 12, Gravity 0.5, a planet of Planet Mass 0.01), each the engine's own `settleSteps`.
 - Where every newborn falls from rest toward one hole, the main thread carries it through those falls itself as it goes up, by the fall, and the card runs none of them (`newborn_fall.ts`; `fallCarries` says where, `frame.fieldPlaced` the steps it carries, `frame.fieldSettle` then 0): Base Speed 0 at Inertia 1 and Gravity above 0, none in a shape (matter in orbit and on the sheet has a past of its own, which the card carries after the fall's where it asks one), no Expansion, no second hole, no Orbital Force, a hole that does not spin, a capture outside the radius whose lapse is 0, and the field's births at least 2.5 capture radii from it.
--  Along the line from the hole a body falls from rest at r0 as v² = 2 (ψ(r0) − ψ(r)) by its own clock, ψ the
+- Along the line from the hole a body falls from rest at r0 as v² = 2 (ψ(r0) − ψ(r)) by its own clock, ψ the
   potential of the pull falling by Pull Falloff's power (`pullAt`), with no term of relativity for a body with
   no angular momentum (`wellPull`); its clock runs at Far Clock's pace against the far camera's (`ownClock`),
   so the far camera's time from r0 to r is the one-dimensional integral of dr / (v pace). The step takes that
@@ -64,7 +64,7 @@ A particle the scene makes (`spawnParticle`) stands where a flight from the far 
 - Past 2^53 steps (9 × 10^15, some 20 000 years of 24 000 particles on the integrated card) the count of what is left, a double, no longer falls by a draw's steps: the line's share stands still, and the draws take one step number.
 - Only the newborn are carried: the first field, a field that grows or is turned on, a field sent again to a restored context. What the field held stands in both buffers through them, so the censuses of a shape and of the gas read it.
 - A past is carried whole in the frame that finds the newborn (`advance`), or a slice a frame (`scene.settle`): the same steps with the same numbers and step numbers, so the field it ends in is the same. A slice holds what the card does in a frame or two, and the card holds two at most, so it has the next while it does one and the page's own frames come (`paceReady` in `field_feedback.ts`, by fences; no clock). A past begun goes on in the numbers of the frame that began it, which no frame moves meanwhile.
--  A past goes to the card in draws of many steps each, by a program of its own: the step's text round a loop
+- A past goes to the card in draws of many steps each, by a program of its own: the step's text round a loop
   (`steps` in `field_step.ts`), which takes the steps a draw is told (`u_steps`) one after another, each the
   step a draw of its own would take, numbered from `u_tick` on. So a particle's record is read and written
   once a draw, where a draw a step read and wrote it once a step, which was what a step of the past cost the
@@ -79,7 +79,7 @@ A particle the scene makes (`spawnParticle`) stands where a flight from the far 
   of a visitor's first load runs as before; at once from the browser's cache of compiled programs, which keeps
   it for the next load) the past takes the frame's step a step a draw, which writes the same bytes
   (`startPast`, `pastProgramReady`).
--  The page carries it a slice a frame, in frames with no time in them that show nothing (`renderFrame` in
+- The page carries it a slice a frame, in frames with no time in them that show nothing (`renderFrame` in
   `particle_canvas.tsx`, while `scene.past` is above 0), so it stays live through a past of minutes: the scene
   and the opening wait, the panels answer, and one line where the hints stand says what it is doing
   (`field_past.tsx`, the hints giving way to it): "Settling the field: 62% left, about 8 s", the share of its

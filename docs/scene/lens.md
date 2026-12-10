@@ -3,7 +3,7 @@
 The Ray Traced lens (`u_trace_camera`) is the one effect that works every pixel (`traceSweep`). It is the scene's one lens, and it sees through the scene's one camera (D2, 09.12.2026).
 
 - **The camera is the scene's.** The hole stands as far from it as the frame draws it: the field's r_s is the shadow's flat radius over `SHADOW_RADII`, so the hole is that many focal lengths of r_s away along the camera's axis, farther by the slant of its direction off the axis (`cameraAt` in `src/lib/lens_trace.ts`, in `advance`): 28.9 r_s round the default hole (Size 8%, a 1920 × 1080 frame, the focal length half the long side), 7.7 at Size 30%, nearer as the 3D camera moves in, never nearer than 2 (`CLOSEST_CAMERA`). Zoom is a longer lens of the frame and moves nothing.
--  **Its picture is the camera's perspective, the sky's** (`skyRay`, its centre and focal length `u_skyLens`).
+- **Its picture is the camera's perspective, the sky's** (`skyRay`, its centre and focal length `u_skyLens`).
   The composite measures a pixel from the hole on the plane square to the hole's direction (`seenFromHole`,
   the frame `u_holeAhead`, `u_holeRight`, `u_holeDown` the renderer works out once a frame): a direction theta
   from the hole lies F tan(theta) from it there, the picture itself for a hole in the frame's middle, and an

@@ -123,7 +123,7 @@ Changes with it:
 
 Checked:
 
--  `scripts/laws/field.mjs`: untwisted, the flux of Rezzolla's static dipole is one number along a loop of
+- `scripts/laws/field.mjs`: untwisted, the flux of Rezzolla's static dipole is one number along a loop of
   reach 6 round a star 3 r_s deep within 1.1e-7 of itself and the loop is the closed form's within 9.3e-8, a
   flat loop is r = L sin² θ within 1.5e-7, and the field along it is Wasserman and Shapiro's times the climb
   within 3.5e-7 in its logarithm; a closed-form loop's foot leaves at tan Θ = (G / F) tan θ / 2 within 1.3e-6

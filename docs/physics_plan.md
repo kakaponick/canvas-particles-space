@@ -12,7 +12,8 @@ This is what it found, cut into packages: each is one task for one agent in one 
    marked inferred is confirmed in numbers or on a still before anything is changed.
 4. Do it. `Done when` is the bar, beside the checks CLAUDE.md gives the change's kind.
 5. Land it: the same commit deletes the package's section and its row of **Order**, and writes the law it
-   settled where laws live (`docs/scene.md`, a setting's description, CLAUDE.md). A file left with no
+   settled where it lives, in place of the text it replaces: its part's file of `docs/scene/` (`docs/scene.md`
+   names it), a setting's description, CLAUDE.md. A file left with no
    package is deleted. A package that turns out done already, or untrue, is deleted the same way, with
    the reason in the commit.
 
@@ -22,13 +23,14 @@ CLAUDE.md holds the rules; these are the ones the packages meet most.
 
 - "Working here": a worktree of its own; the friction log.
 - "Checking a change": build and lint; the audit when a setting, a preset or a film's key changes;
-  `bench.mjs passes` before and after, with a row in `docs/frame_cost.md`, for the per-frame path.
+  `bench.mjs passes` before and after for the per-frame path, which replace the pass's "Now" in
+  `docs/frame_cost.md`.
 - "Render performance": the per-frame path allocates nothing, an effect is gated, and each loop of the
   step is called in one place.
 - "Driving the scene as an agent": a number that shapes the picture is a knob; where physics gives its
   value the knob is a multiple of it and 1 is the real thing.
 - "Earlier films": a package changes a law or a default outright, and names no film as its cost.
-- `docs/scene.md`: the section of the subsystem, read before the change and corrected by it.
+- `docs/scene/`: the file of the part, read before the change and corrected by it where it stands.
 
 Where a `Done when` gets its numbers: `pnpm test`, `window.space.measure()` (`node scripts/measure.mjs`
 reads it from a shell), a tracer still (the `space-scene` skill), or, for the field's step on the card,
@@ -313,6 +315,8 @@ The flight has one loop, `stepSpace` (G1 took `stepFlat` away): 3D off is its ca
 | G10 | The scene's state in one place | A4 | `scene.ts`, `space_grid.ts` |
 | G11 | What an agent reads is read in one call | a file no other worktree has changed | `CLAUDE.md`, `docs/`, the `space-scene` skill, `scripts/doc_sizes.mjs` |
 | G12 | The merger's tables come with the first merger | | `merger_fits.ts`, `scene.ts`, the page's chunks |
+| G13 | A habit stands beside its tool, not in the friction log | G11 | `references/friction/`, the scripts' headers, the knobs map |
+| G14 | A paragraph of the rules holds one rule | G11 | `docs/scene/`, `docs/film_rules/`, `scripts/doc_sizes.mjs` |
 
 ## Left as it is, with the reason
 

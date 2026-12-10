@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Frame time, measured the way CLAUDE.md's Measuring asks, and the bytes of the films for a change that wants
+// Frame time, measured the way docs/checks.md says, and the bytes of the films for a change that wants
 // them compared. Needs Node 22+ and Chrome, Chromium or Edge.
 //
 //   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set '<json>']

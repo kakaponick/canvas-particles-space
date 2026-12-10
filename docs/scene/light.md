@@ -14,7 +14,7 @@ A particle gives off its light whatever its speed, and the stamp lays it over th
 - A particle under a pixel wide is drawn a pixel wide, its light spread by its width squared, so a particle's light goes as its disc's area at any width.
 - A stroke cut at the camera's near plane (`kept` in `seenStroke`), at the sheet camera's (`rideCut`) or at the picture's margin lays only the share of the light of the part of its move left, so the picture gets the light of what stands in front of the camera and in its view.
 - The trails are half floats of linear light (`RGBA16F`), and both layers keep kept = e^(-rate frameScale) of their light over a frame, rate = -ln(1 - Trail Fade) (`trailRate`), Trail Fade 1 taken as 0.99. A stroke's light is weighted by the mean of that fade over its frame, (1 - kept) / rate, so a light given off steadily is held at Light Energy / rate at any frame rate.
--  A frame's strokes go into layers of their own, cleared for the frame (`freshTexture`, and
+- A frame's strokes go into layers of their own, cleared for the frame (`freshTexture`, and
   `freshFrontTexture` in front of the holes), and the fade's one draw over the screen adds them into the
   trails with the frame's fade, src + dst (1 - share) (`fadeFragmentShaderSource`), every frame. Stamped
   straight into the trails, a stroke had the card read back from the lit half floats every pixel it covered,

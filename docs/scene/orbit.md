@@ -38,7 +38,7 @@ Changes with it:
 A share of the field is born in orbit (Orbit Birth, `orbitBirth` in `step_birth.ts`): in its band round the main hole, at the speed of the circle through its place (`circularSpeed`) scattered by Orbit Scatter, lifted off the swirl's equator by Orbit Thickness. A stream gives birth all along, so what the camera finds of it has lived every age; born all at once it is not the stream, and its past is its own (`orbit_age.ts`, the decision of 10.12.2026 in docs/physics_plan.md: no past cut anywhere).
 
 - Born all at once at the first step of the past, every particle at a turning point of its orbit, it went round in step for good: at Viscosity 0, Orbit Spread 0 and Thickness 0.5 a ring of tilted circles that flattened and tilted again each turn, its counts by height 8 to 18 standard deviations apart between any two times on the step's model; at Orbit Scatter 0.5 and Thickness 0.5 the falls (the defaults' 459 steps, some 6.5 turns of the band's outer circle) left it 14 to 18 apart from where it was going, and at Viscosity 0.001 it took 2.5 to 5 times the falls to settle (10.12.2026, `scripts/laws/step_model.mjs`, which carries matter in orbit round one hole).
--  Where gravity alone moves it, round one hole that neither spins nor moves, with no gas, no jets' field and
+- Where gravity alone moves it, round one hole that neither spins nor moves, with no gas, no jets' field and
   Viscosity 0 (`orbitKind` gives `ORBIT_PLACED`), the main thread places each newborn of it at its age as it
   goes up (`placeOrbit`, in `send`), and the card carries none of its past. Its orbit, by the step's own law
   (the pull falling by Pull Falloff, relativity's term, Far Clock's pace), lies in a plane between two turning

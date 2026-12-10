@@ -19,7 +19,6 @@ const MOST = 40 * KB
 const LONGEST_LINE = 1000
 
 const WAITING = {
-  'CLAUDE.md': 'G11, last: its rules stay, their mechanics go behind pointers',
 }
 
 const markdown = dir => {
