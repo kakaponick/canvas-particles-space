@@ -55,8 +55,8 @@
 // frame before it counts and says so when none comes, and names the card its browser draws on, so a browser
 // that started on a software renderer, which has no clock to read, is told from a page that drew nothing.
 // A card's clock may answer no query: the integrated AMD Radeon under ANGLE on D3D11 does not, and passes
-// then stops at "every pass read 0.0" (it answered once, in frames a readback stalled: the friction log,
-// "The pass bench read 0.0 for every pass"). The RTX 3070's answers while the page draws freely only as long
+// then stops at "every pass read 0.0" (it answered once, in frames a
+// readback stalled). The RTX 3070's answers while the page draws freely only as long
 // as its frames are light: Sheet Line 140 read 1.8 ms at 427 frames a second, and 200 read 0.0 for every pass
 // at 246; stepped by --rate 60 it answered for a flow's 267 ms draw. A wide line on it is timed by --rate 60 or
 // --readback 8, which agreed with its clock within 0.2 ms at Sheet Line 140 (docs/frame_cost.md, "Where a

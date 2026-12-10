@@ -86,8 +86,8 @@ and a loop of a count it knows out again for each pass.
 - On 06.12 the time went on the loops' eight pieces and on `stroke` (one piece: 16.2 s of 36.6; no `stroke`:
   11.5), and a loop bounded by a uniform did not shorten it.
 - The machine's load moves one text's compile by a half from round to round, so a difference counts only when
-  every round shows it (the friction log, "A compile pair whose every round read a difference the next pair did
-  not"). Two texts linked at the same moment, each in a context of its own, tell 1 to 2% apart, which one after
+  every round shows it: before counting a difference of a few seconds, run the pair again with a third text
+  beside the two (a copy with one line added will do), and count it only where both runs show it. Two texts linked at the same moment, each in a context of its own, tell 1 to 2% apart, which one after
   the other cannot.
 
 ## The newborn's past

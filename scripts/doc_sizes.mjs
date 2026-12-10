@@ -20,7 +20,6 @@ const LONGEST_LINE = 1000
 
 const WAITING = {
   'CLAUDE.md': 'G11, last: its rules stay, their mechanics go behind pointers',
-  '.claude/skills/space-scene/references/friction.md': 'G11: an entry whose piece exists leaves, the rest by section'
 }
 
 const markdown = dir => {

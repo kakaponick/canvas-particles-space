@@ -1310,7 +1310,7 @@ const claimsHeld = { default: 0, real: 0, end: 0 }
   const blanked = text => text.replace(/\r\n/g, '\n').replace(/```[\s\S]*?```/g, block => block.replace(/[^\n]/g, ' '))
   const texts = [
     { name: 'SKILL.md', text: fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8') },
-    ...skillReferences(skillDir).filter(file => file !== 'references/friction.md')
+    ...skillReferences(skillDir).filter(file => file !== 'references/friction.md' && !file.startsWith('references/friction/'))
       .map(file => ({ name: file, text: fs.readFileSync(path.join(skillDir, file), 'utf8') })),
     { name: 'FILM_GUIDE', text: FILM_GUIDE, bare: true },
     { name: 'SCRIPT_GUIDE', text: SCRIPT_GUIDE, bare: true },
@@ -1414,8 +1414,8 @@ if (process.argv.includes('--keys')) {
 
 // What the Nature preset changes, and the looks it keeps: the stand-ins (real 'none') whose default still
 // draws. A knob draws while it is not 0 and every entry of its gate is open in Nature (readGate), in the mode
-// Nature is in; a gate says what the code needs as far as its spec says it (the friction log, "What a spec
-// says a knob needs was read off its description")
+// Nature is in; a gate says what the code needs as far as its spec says it, each held to the picture by
+// scripts/gates.mjs (C3)
 if (process.argv.includes('--nature')) {
   const isOn = value => value === true || (typeof value === 'number' && value !== 0) || (typeof value === 'string' && value !== '')
   const shown = (key, value) => SLIDERS[key] ? SLIDERS[key].format(value) : JSON.stringify(value)

@@ -73,7 +73,7 @@
 // disc makes the scene itself, as a film's render does, from the Traced Disc preset (--set over it) on a
 // view of 1280 x 720, steps it --frames frames of 60 Hz and reads the traced disc's map back off the unit the
 // composite pass reads it from (lab/disc.js): a texture no frame reads back, which from 08.12 to 09.12.2026
-// held every stroke on its middle while the disc drew nothing on the page and in films (friction.md). It
+// held every stroke on its middle while the disc drew nothing on the page and in films. It
 // tells the texels a stroke covers, the share of the light inside the horizon, where no matter of a disc
 // lies, the 2nd to the 98th hundredth of the light's radii against the map's reach (the far edge of the
 // flows it takes), and the light in each eighth of the turn round the hole, and fails a map that the scene
