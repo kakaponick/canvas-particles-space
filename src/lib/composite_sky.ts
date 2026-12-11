@@ -356,7 +356,8 @@ export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
       emitted += nebulaSphere(normalize(bentRay(cssPx)) * u_skyLens_radius + u_nebulaSpace) * u_nebula;
     }
     if (u_web > 0.0) {
-      // On the screen round the sky's centre, under the grid; nothing at these scales bends it
+      // On the screen round the sky's centre, under the grid, read where the bent ray lands, as the stars are:
+      // light from behind the holes passes them, and their lenses bend it
       emitted += cosmicWeb(cssPx - u_skyLens_centre) * u_web;
     }
     if (u_plasma > 0.0) {

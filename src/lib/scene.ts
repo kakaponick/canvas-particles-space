@@ -5,7 +5,7 @@
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
 // draws the same frames.
 import {
-  createParticleField, createPaletteSampler, createStepSettings, edgePull, setParticleCount, settleFalls, settleSteps, SETTLE_SCALE, type SpawnSettings
+  createParticleField, createPaletteSampler, createStepSettings, setParticleCount, settleFalls, settleSteps, SETTLE_SCALE, type SpawnSettings
 } from './particle_simulation'
 import { fallCarries } from './newborn_fall'
 import { swirlCarries } from './newborn_swirl'
@@ -39,7 +39,7 @@ import { createMarksView, createSheetMarks, layMarks, marksFieldShown } from './
 import { updateStarLean, type Magnetosphere } from './magnetosphere'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
-import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
+import { FLOW_KEYS, FLOW_METRES_OFF, PACE_FALL, PACE_FALLOFF, PACE_LIFE, PACE_SWIRL, createFlowSettings, gravityPace, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
 import { starTable } from './tidal_debris'
@@ -436,6 +436,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const field = createParticleField()
   const orbiters = createOrbiters(random)
   const orbitTuning = createOrbitTuning()
+  // Gravity Pace's numbers for a flow (gravityPace)
+  const flowPace = new Float64Array(4)
   const starSecond = createStarSecond()
   const pair = createPair()
   const shadowShape = createShadowShape()
@@ -2104,6 +2106,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // A frozen frame keeps the scene texture; only the composite (lens, flash, title) is redrawn
     frame.updateScene = frameScale > 0
     frame.present = present
+    // The orbiting stars move by the field's law of gravity, its knobs and all (bodyPull in orbiters.ts), and a
+    // flow's Gravity Pace reads it, frozen frame or not
+    orbitTuning.gravity = settings.gravityStrength
+    orbitTuning.falloff = state.gravityFalloff
+    orbitTuning.relativity = state.gravityRelativity
+    orbitTuning.drag = state.frameDrag
+    orbitTuning.dragFalloff = state.frameDragFalloff
     if (frame.updateScene) {
       // The renderer steps the field on the graphics card (field_step.ts) with the numbers gathered above;
       // what it leaves in the photon ring lands where the ring's pattern has turned to, and fades with it
@@ -2130,12 +2139,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.closest = state.orbitClosest
       orbitTuning.escape = state.orbitEscape
       orbitTuning.fadeIn = state.orbitFadeIn
-      // They move by the field's law of gravity, its knobs and all (bodyPull in orbiters.ts)
-      orbitTuning.gravity = settings.gravityStrength
-      orbitTuning.falloff = state.gravityFalloff
-      orbitTuning.relativity = state.gravityRelativity
-      orbitTuning.drag = state.frameDrag
-      orbitTuning.dragFalloff = state.frameDragFalloff
       orbitTuning.flare = state.ringStarFlare
       orbitTuning.flareSpread = state.ringStarSpread
       orbitTuning.flareSides = state.ringStarSides
@@ -2222,12 +2225,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     for (let slot = 0; slot < FLOW_KEYS.length; slot++) {
       const keys = FLOW_KEYS[slot]
       const flow = frame.flows[slot]
-      // Gravity Pace: the flow turns at Kepler's rate for the hole it turns round, with the pull the field
-      // feels: the step's pull at the edge of the main hole's shadow (edgePull), CSS pixels a 60 Hz frame squared,
-      // falling as the inverse square, and a hole's mass its size, so in the radii of a hole R across
-      // GM = that pull times the main hole's radius over R squared, per frame squared.
-      // Its turn falls as Kepler's r^-1.5, and a fall or an outflow takes the time a free fall from rest at
-      // infinity takes between its two radii, along the r^1.5 path a flow follows
+      // Gravity Pace: the flow turns and falls as the field's matter does round the body it turns round
+      // (gravityPace in flows.ts), by the law of gravity the stars and the step move by and the far camera's
+      // clock at Far Clock's share, in the main hole's Schwarzschild radii (its shadow over SHADOW_RADII) and
+      // the time light takes to cross one at the scene's speed of light (CSS pixels a 60 Hz frame)
       let swirl = state[keys.swirl]
       let life = state[keys.life]
       let fall = state[keys.fall]
@@ -2239,19 +2240,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const paceUnit = paceAround > 0 ? ownUnit + (companionRadius - ownUnit) * paceAround : ownUnit
       // A flow measured in metres keeps its own Swirl and Life: the hole's pull is in CSS pixels, and its radius in
       // them follows Frame Size, so a Kepler pace would change with the zoom
-      if (pace > 0 && !inMetres && settings.gravityStrength > 0 && paceUnit > 0 && (massShare > 0 || paceAround > 0)) {
-        // Round the main body it is that body's mass, a planet's own
-        const paceMass = paceAround > 0 ? massShare + (1 - massShare) * Math.min(paceAround, 1) : massShare
-        const pull = edgePull(settings) * paceMass * horizon / (paceUnit * paceUnit) * REFERENCE_FPS * REFERENCE_FPS
-        swirl += (Math.sign(swirl) * Math.sqrt(pull) / (2 * Math.PI) - swirl) * pace
-        fall += (1.5 - fall) * pace
-        falloff += (1.5 - falloff) * pace
-        const first = state[keys.from]
-        const last = state[keys.to]
-        if (Math.abs(first - last) > 1e-6) {
-          const fallen = 2 / 3 * Math.abs(Math.pow(Math.max(first, 0), 1.5) - Math.pow(Math.max(last, 0), 1.5)) / Math.sqrt(2 * pull)
-          life += (fallen - life) * pace
-        }
+      if (pace > 0 && !inMetres && settings.gravityStrength > 0 && settings.light > 0 && horizon > 0 && paceUnit > 0 && (massShare > 0 || paceAround > 0)) {
+        // Round the main body it is that body's mass, a planet's own; round the second hole its own, a hole's
+        // mass its size
+        const paceMass = paceAround > 0 ? massShare + (companionRadius / horizon - massShare) * Math.min(paceAround, 1) : massShare
+        const schwarzschild = horizon / SHADOW_RADII
+        gravityPace(
+          flowPace, state[keys.from], state[keys.to], paceUnit / schwarzschild, paceMass, schwarzschild / settings.light / REFERENCE_FPS,
+          orbitTuning, state.gravityFarClock
+        )
+        swirl += (Math.sign(swirl) * flowPace[PACE_SWIRL] - swirl) * pace
+        falloff += (flowPace[PACE_FALLOFF] - falloff) * pace
+        if (Number.isFinite(flowPace[PACE_FALL])) fall += (flowPace[PACE_FALL] - fall) * pace
+        if (Number.isFinite(flowPace[PACE_LIFE])) life += (flowPace[PACE_LIFE] - life) * pace
       }
       stepFlow(
         flow, frame.updateScene ? dt : 0, ownUnit > 0 ? state[keys.brightness] : 0, state[keys.count], state[keys.from], state[keys.to],

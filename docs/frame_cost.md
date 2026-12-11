@@ -246,6 +246,8 @@ On 11.12.2026 (F1 on `0911cd5c`, two runs each, alternated): the default scene 3
 541.6), 1.05 to 1.07 of it. F5 on `8248b81e` (the ring's base light a row's fourth number, two runs each,
 alternated): the default scene 370.2 and 332.1 (master 337.4 and 342.4), the Traced Disc preset 539.7 and 604.6
 (559.4 and 560.0), a second hole of Size 0.7, 381.5 and 327.6 (342.1 and 338.2), each within the card's noise.
+On 11.12.2026 (B6 on `8248b81e`, the traced disc's heat in the step's text), two runs each, alternated: the default
+scene 318 to 329 (master 318 to 336), the Traced Disc preset at Disc Heat 1 575 to 583 (571 to 575), within the noise.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'

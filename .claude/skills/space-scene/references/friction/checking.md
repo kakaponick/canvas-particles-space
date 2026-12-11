@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### `pnpm test` owed again by each rebase while master moved under it (2026-12-11)
+- Wanted / got: B6 landed after five rebases in an afternoon (D4, F1, E18, F5, E26); each owed the whole `pnpm test` again,
+  1 045 to 1 181 s of one process, and master moved during each run.
+- Missing: a run of the laws a rebase's incoming files can move (the subjects whose bundled modules changed), so a
+  rebase that brings files no law of the change reads owes minutes, not the whole suite.
+- Where: `SUBJECTS` and `MODULES` in `scripts/laws.mjs`, CLAUDE.md's "After a rebase on a master that moved"; the
+  habit in `docs/checks.md` ("`pnpm test` holds the laws of the main thread").
+
 ### A ring's two sides compared on a still (2026-12-11)
 - Wanted / got: F5's bar, the traced disc's ring brighter on its approaching side; at the Traced Disc preset the
   disc and the ring are white to the eye, so the still was redrawn at Grade Exposure -2 and its pixels scanned

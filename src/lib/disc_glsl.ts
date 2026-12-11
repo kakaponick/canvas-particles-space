@@ -9,6 +9,22 @@
 // Every loop has a fixed count: DISC_MEANS steps of the chain of means, DISC_CROSSINGS crossings.
 import { DISC_CLOSEST_ORBIT, DISC_CROSSINGS, DISC_MEANS } from './disc_trace'
 
+// A thin disc's heat (discHeat), one text for the traced disc here and for matter in orbit and on the sheet in
+// the field's step (LIGHT_GLSL of step_light.ts): each shader has SHADOW_RADII. The traced disc hands it a
+// distance in Schwarzschild radii, a shadow SHADOW_RADII of them and the last stable orbit, LAST_ORBIT
+export const DISC_HEAT_GLSL = `  // Disc Heat: how hot the gas of a thin disc is at "dist" from a hole whose shadow is "shadow" across, in
+  // doublings of the disc's hottest (0 there, below 0 everywhere else), for a disc whose inner edge, the last
+  // stable orbit of its gas, is "last" Schwarzschild radii out (3 round a hole that does not spin, nearer for
+  // a disc going round with a spin and farther for one against it: kerr_orbit.ts, lastOrbit). Gas that spirals
+  // in turns the energy of its fall into heat, and a disc whose inner edge passes none of it on stands at
+  // T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4), hottest at 49/36 of r_in (0.48787 there). Inside that ring the gas
+  // plunges faster than it cools and is taken to keep its heat. The law's powers are sums of logarithms here,
+  // since what reads it wants the logarithm (heated)
+  float discHeat (float dist, float shadow, float last) {
+    float x = max(dist * SHADOW_RADII / (last * shadow), 49.0 / 36.0);
+    return -0.75 * log2(x) + 0.25 * log2(1.0 - inversesqrt(x)) - log2(0.48787);
+  }`
+
 export const DISC_GLSL = `
   const int DISC_MEANS = ${DISC_MEANS};
   const int DISC_CROSSINGS = ${DISC_CROSSINGS};
@@ -130,13 +146,5 @@ export const DISC_GLSL = `
     return sqrt(1.0 - PHOTON_SPHERE / radius) / (1.0 - sqrt(0.5 / (radius * radius * radius)) * l);
   }
 
-  // The heat of a thin disc's gas "r" Schwarzschild radii from the hole, in doublings of the disc's hottest
-  // (0 there, below 0 elsewhere): T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4) with the inner edge r_in the last
-  // stable orbit, 3, hottest at 49/36 of it (0.48787 there) and held inside that ring, where the gas plunges
-  // faster than it cools. Its powers are sums of logarithms here, which a pixel of the disc takes one power
-  // of two of. The field's step holds the same law for matter in orbit (discHeat in field_step.ts)
-  float discHeat (float r) {
-    float x = max(r / LAST_ORBIT, 49.0 / 36.0);
-    return -0.75 * log2(x) + 0.25 * log2(1.0 - inversesqrt(x)) - log2(0.48787);
-  }
+${DISC_HEAT_GLSL}
 `

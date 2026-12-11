@@ -3,8 +3,9 @@
 // stretch of growing space. Each gives the share of the light kept and adds the doublings of its frequency
 // to the stroke's shift, or a disc's heat to its heat, which the loop hands them ("shifted", "heat": the
 // shift and the heat of what its loop hands on, Stepped in step_record.ts). A shift lights it by one law,
-// shiftLight of shift_light.ts, which the step joins as every program that draws shifted light does
-
+// shiftLight of shift_light.ts, which the step joins as every program that draws shifted light does. A disc's
+// heat is the traced disc's text (DISC_HEAT_GLSL of disc_glsl.ts)
+import { DISC_HEAT_GLSL } from './disc_glsl'
 import { SHIFT_GLSL } from './shift_light'
 
 export const LIGHT_GLSL = `${SHIFT_GLSL}
@@ -48,18 +49,7 @@ export const LIGHT_GLSL = `${SHIFT_GLSL}
     return climbedBy(max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0), shifted);
   }
 
-  // Disc Heat: how hot the gas of a thin disc is at "dist" from a hole whose shadow is "shadow" across, in
-  // doublings of the disc's hottest (0 there, below 0 everywhere else), for a disc whose inner edge, the last
-  // stable orbit of its gas, is "last" Schwarzschild radii out (3 round a hole that does not spin, nearer for
-  // a disc going round with a spin and farther for one against it: kerr_orbit.ts, lastOrbit). Gas that spirals
-  // in turns the energy of its fall into heat, and a disc whose inner edge passes none of it on stands at
-  // T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4), hottest at 49/36 of r_in (0.48787 there). Inside that ring the gas
-  // plunges faster than it cools and is taken to keep its heat. The law's powers are sums of logarithms here,
-  // since what reads it wants the logarithm (heated)
-  float discHeat (float dist, float shadow, float last) {
-    float x = max(dist * SHADOW_RADII / (last * shadow), 49.0 / 36.0);
-    return -0.75 * log2(x) + 0.25 * log2(1.0 - inversesqrt(x)) - log2(0.48787);
-  }
+${DISC_HEAT_GLSL}
 
   // What Disc Heat does to the light of matter in orbit whose heat is "doublings" of the disc's hottest: the
   // gas is a black body, its heat that many doublings of Disc Temperature to the power of Orbit Heat. Its

@@ -23,8 +23,11 @@
 // With Particles on Sheet a flow lies on the sheet (RIDE_GLSL in sheet_glsl.ts), a flow
 // that ends inside the horizon lights the photon ring, and Around sets a flow round the second black hole
 // or the centre the two turn about.
+import { circularSpeed } from './orbit_age'
+import { bodyPull, ownPace, type OrbitTuning } from './orbiters'
 import { createRandom, nextRandom } from './random'
 import { createSceneColor, type SceneColor } from './scene_color'
+import { PHOTON_SPHERE } from './units'
 
 export const FLOW_SLOTS = ['A', 'B', 'C'] as const
 export type FlowSlot = typeof FLOW_SLOTS[number]
@@ -232,6 +235,84 @@ export function createFlowSettings (): FlowSettings {
     turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), plane: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]),
     color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0
   }
+}
+
+// The places of Gravity Pace's numbers (gravityPace): the turns a second at one radius, the power the turn falls
+// by, the power whose r^power falls evenly, and the seconds the fall takes
+export const PACE_SWIRL = 0
+export const PACE_FALLOFF = 1
+export const PACE_FALL = 2
+export const PACE_LIFE = 3
+const paceBody = new Float64Array([0, 0, 0, 0, 0, 1])
+const paceHeld = new Float64Array(4)
+const pacePull = new Float64Array(3)
+
+// The field's pull at `r` from a body of `mass` that does not spin, on what stands still there (bodyPull, the
+// stars' law and the step's: Gravity and Pull Falloff; Relativity's term asks a speed across the radius)
+function paceNewton (r: number, mass: number, tuning: OrbitTuning) {
+  paceBody[0] = mass
+  paceBody[1] = mass
+  bodyPull(r, 0, 0, 0, 0, 0, paceBody, paceHeld, tuning, pacePull)
+  return -pacePull[0]
+}
+
+// The turn, radians in r_s / c of the far camera's time, of the field's matter on its circle at `r`: its own
+// speed there (circularSpeed, with Relativity's term), at Far Clock's share of the pace of its own clock
+function circleTurn (r: number, mass: number, tuning: OrbitTuning, farClock: number) {
+  const speed = circularSpeed(r, paceNewton(r, mass, tuning), 1, tuning.relativity)
+  return speed / r * (1 + farClock * (ownPace(1 - mass / r, 0, speed * speed) - 1))
+}
+
+// The far camera's speed along the radius of the field's matter falling from rest at infinity, at `r`: by its own
+// clock Newton's pull's potential, g r / (n - 1) at Pull Falloff n (Relativity's term asks a speed across the
+// radius, and it has none), at Far Clock's share of the pace of its own clock
+function fallSpeed (r: number, mass: number, tuning: OrbitTuning, farClock: number) {
+  const speedSq = 2 * paceNewton(r, mass, tuning) * r / (tuning.falloff - 1)
+  return Math.sqrt(speedSq) * (1 + farClock * (ownPace(1 - mass / r, speedSq, 0) - 1))
+}
+
+/**
+ * Gravity Pace's flow round a body that does not spin, into `out` (PACE_SWIRL on): the field's matter going round
+ * on its circles and falling from rest at infinity, by the field's law (bodyPull, circularSpeed and ownPace, the
+ * stars' and the step's: Gravity, Pull Falloff, Relativity) seen by Far Clock's share of a far camera's clock.
+ * `from` and `to` are the flow's radii and `unit` one of them in the main hole's Schwarzschild radii, `mass` the
+ * body's in the main hole's (its Schwarzschild radius in the same unit), `second` the seconds light takes to cross
+ * the main hole's Schwarzschild radius. A flow's path takes one power for its turn and one for its fall, so each
+ * is the power through the law's values at the flow's two radii, the law's own wherever it is a power: everywhere
+ * at Pull Falloff 2 with Relativity and Far Clock both 0 (Newton's, Kepler's r^-1.5 and the r^1.5 fall) or both 1
+ * for the turn (Kepler's r^-1.5 by a far camera's clock, Schwarzschild's), and at Relativity and Far Clock 0 for
+ * any Pull Falloff. Elsewhere a power between the two radii stands in for the law (the standing word,
+ * 09.12.2026, taken as recommended by B6, 11.12.2026): it leaves out how the law bends from a power between them,
+ * which grows as the inner radius nears the photon sphere: from 12 to 1 radii, up to 16% in the turn at
+ * Relativity 1 and Far Clock 0, 9% at Far Clock 1 alone, and 14% in the fall's speed and 7% in its time at Far
+ * Clock 1. Nature's law there, a turn and a fall solved for every radius, asks the flow vertex shader for a table
+ * of its path in place of its two powers (E10), a uniform's read per corner. Round a spinning hole it is the same
+ * Schwarzschild's law: Kerr's circle in the equator turns 8% slower going with a spin of 0.998 at one radius (2.6
+ * r_s) and 0.2% at twelve, a share E10's table takes too. A ring (`from` and
+ * `to` one radius) takes the power over the radius twice as far. The radii are held at the photon sphere, inside
+ * which no circle stands and outside which a far camera's fall ends. Under a pull that falls no faster than 1 / r
+ * (Pull Falloff 1 or less) nothing falls from rest at infinity: there PACE_FALL and PACE_LIFE are NaN, and the flow
+ * keeps its own.
+ */
+export function gravityPace (out: Float64Array, from: number, to: number, unit: number, mass: number, second: number, tuning: OrbitTuning, farClock: number) {
+  const least = PHOTON_SPHERE * mass
+  const first = Math.max(Math.max(from, FLOW_NEAREST) * unit, least)
+  const last = Math.max(Math.max(to, FLOW_NEAREST) * unit, least)
+  const apart = Math.abs(Math.log(last / first)) > 1e-6
+  const other = apart ? last : 2 * first
+  const span = Math.log(other / first)
+  const turnFirst = circleTurn(first, mass, tuning, farClock)
+  const turnPower = Math.log(turnFirst / circleTurn(other, mass, tuning, farClock)) / span
+  out[PACE_SWIRL] = turnFirst * Math.pow(unit / first, -turnPower) / (2 * Math.PI * second)
+  out[PACE_FALLOFF] = turnPower
+  out[PACE_FALL] = NaN
+  out[PACE_LIFE] = NaN
+  if (!(tuning.falloff > 1)) return
+  // r^power falls evenly: its speed goes as r^(1 - power)
+  const fallFirst = fallSpeed(first, mass, tuning, farClock)
+  const power = 1 - Math.log(fallSpeed(other, mass, tuning, farClock) / fallFirst) / span
+  out[PACE_FALL] = power
+  if (apart) out[PACE_LIFE] = Math.abs(Math.pow(first, power) - Math.pow(last, power)) / (power * Math.pow(first, power - 1) * fallFirst) * second
 }
 
 /**

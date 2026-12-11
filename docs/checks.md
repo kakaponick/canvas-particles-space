@@ -4,8 +4,9 @@ What each check of CLAUDE.md's "Checking a change" answers and what it cannot te
 says how to run it and read what it prints. `docs/frame_cost.md` holds what each pass costs now.
 
 - **`pnpm test` holds the laws of the main thread** (`scripts/laws.mjs`, whose header says how a law is
-  written): the scene's modules without the DOM, run against the numbers physics gives, in seconds, with no
-  browser or card. A number `advance` hands the renderer (a frame's `composite`, its `step`) is read on a
+  written): the scene's modules without the DOM, run against the numbers physics gives, with no browser or
+  card: a law in seconds, the whole run 18 to 20 minutes (11.12.2026). Start it right after the rebase and
+  fast-forward the moment it holds: master moves under a run that long. A number `advance` hands the renderer (a frame's `composite`, its `step`) is read on a
   stand-in for the graphics context, `scripts/laws/stand_in.mjs`; a law entered as `waiting` prints at
   every run. A law's points reach as far as its knob's slider does: the law of Ray Image's images sampled
   15.6 r_s, Image Reach's default, while the slider reached 52 r_s, where a point was drawn 6.7% off.

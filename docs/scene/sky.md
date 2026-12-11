@@ -10,7 +10,7 @@ The holes, the pair's centre, the blast and a swallowed star's flare are places 
 
 ## The cosmic web
 
-A block of the composite gated by `u_web`, before the Lensed Grid, drawn flat round the sky's centre (`cosmicWeb`).
+A block of the composite gated by `u_web`, before the Lensed Grid, drawn flat round the sky's centre and read where the bent ray lands, as the stars are, so the holes' lenses bend it (`cosmicWeb`).
 
 - Its voids are the cells of a Voronoi foam (`webFoam`, F1 to F3 of a 3×3 search) under a foam Supercluster Size times larger for the superclusters (`webDensity`, `u_webSuper`), mixed by `u_webMix` (places filled, the clusters' and voids' density, the superclusters' contrast).
 - Its galaxies are points at fixed places on two levels, each a share of the gap between places (`u_webShape_size`) drawn at least 0.7 px with its light kept, so a void ten times smaller draws the same light per area and a pull back through it keeps its brightness.

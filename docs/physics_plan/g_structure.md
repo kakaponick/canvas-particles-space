@@ -93,7 +93,7 @@ Sources: light 1.2, 1.3; bodies 1.4; registry 4.
     `weakDelta`; `sheetSpot` and `sheetDistance`; `spaceTurn` and `dragRate` (`sheet_marks.ts`);
     `circularSpeed`, `magnetise` and their twins; `lightIn` and `marksView.light`; `ownClock`, `wellPull` and
     the stars' loop.
-  - GLSL twice: the two rings, `discHeat`; and Kerr's leapfrog, a piece's closing turn and pull and the next
+  - GLSL twice: the two rings; and Kerr's leapfrog, a piece's closing turn and pull and the next
     one's opening, in `stepSpace` and again in `sheetFall`. The card's compiler writes each where it stands:
     332 instruction slots more, and the step of the newborn's past compiles a fifth to two fifths longer
     (medians 67.4 s against 55.3 and 48.0; 09.12.2026). One integrator for the sheet and space, the sheet's
@@ -150,14 +150,3 @@ into the page's first script; how a planet's map is handed to the scene (`setPla
   frame, never a stall). The laws read the tables as now.
 - **Done when.** The first script is smaller by the tables' size (the build's output, before and after),
   `pnpm test` holds, and a film with a merger renders the same bytes as before.
-
-### G15. The instruction files say each rule once, in the fewest words that keep an agent right
-
-Sources: G15's nine groups (`git log --grep 'G15 group'`), each held by the eval
-`C:\Users\kakaponick\Desktop\dev\g15-eval\` (kept outside the repository so no agent under test reads a
-rubric; its `README.md` says how to run it) and the `writing-for-agents` skill (mattpocock-skills 1.3.2).
-What is left is U1, a category's `off` line.
-
-- **Now.** `docs/ux.md` asks for one line of at most 35 characters naming what brings the category back;
-  answers on both sides quote the code's shared `SWITCHED` (`settings_categories.ts`) and miss the rule.
-- **Done when.** The rule and `SWITCHED` say one thing, and U1's item holds.

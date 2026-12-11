@@ -54,15 +54,13 @@ numbers or on a still.
   The clean form: the sky, the lens, the bodies and the film in parts of their own, as `KERR_GLSL` is.
 - **1.2 Laws written twice, held by a comment**: `kerr_glsl.ts` and `kerr_trace.ts`; `disc_glsl.ts` and
   `disc_trace.ts`; `traceSweep` and `lens_trace.ts`; `dent`, `sheetSlow`, `sheetSpace` and `space_grid.ts`;
-  `discHeat` in `disc_glsl.ts` and the step; `weakAdds` and `weakDelta`; `sheetSpot` and `sheetDistance`.
+  `weakAdds` and `weakDelta`; `sheetSpot` and `sheetDistance`.
 - **1.3 Copies.** The main and the second hole's rings; the wave in the composite and on the sheet
   (`waveReach` and `sheetReach`, the angles' signs turned by JavaScript in `space_grid.ts`); the ray's
   integrator in `photons.ts` and `sheet_marks.ts`; `carlsonRF` in three places, Gauss's nodes in five, a
   stroke's capsule in several vertex shaders.
 - **1.5 Sentinels in numbers.** The sign of `a_style.y` (in front of the holes); `u_sheetWell.w < 1` (a hole,
   else a star's radius); `u_turnX.w > 0` (3D); a photon's capture −1; `FRONT_UNREACHED = 10000`.
-- **1.8 A comment against its code.** The one over `cosmicWeb` says nothing at these scales bends it;
-  `cosmicWeb` reads `samplePx / u_pixelRatio`, the bent ray.
 - **2.3 Matter behind a hole is bent as sky infinitely far away.** The layer is a screen texture read along
   the bent ray, rays past its edge mirrored. `lensShare` = d / (D + d) reaches 1 by Front Depth 2; in the band
   a stroke is drawn into both layers, a particle whole into one (`ownShare`). Ray Image gives the primary
@@ -111,9 +109,8 @@ numbers or on a still.
   the copying a table of key to field beside the specs.
 - **1.4 Laws written twice, held by the comment "A change to that law in the shader changes it here"**:
   `dragRate` (`sheet_marks.ts`) and `spaceTurn`; `orbitRate` and `circularSpeed`, `magnetise`, with the floor
-  `Math.max(1 - share, 0.1)`; `marksView.light` and `lightIn`; the flow's pace (`scene.ts`, by `stepFlow`'s
-  call) and `pullAt`, without Pull Falloff and Relativity, so they part off Pull Falloff 2; `orbiters.ts` and
-  `ownClock`, `wellPull` and the reddening; Ω_H three times in `scene.ts`.
+  `Math.max(1 - share, 0.1)`; `marksView.light` and `lightIn`; `orbiters.ts` and `ownClock`, `wellPull` and the
+  reddening; Ω_H three times in `scene.ts`.
 - **1.6 A hidden channel through module variables.** `shapeWell` → `layFlatSheet` → `laySpaceSheet` →
   `placeSheet` talk through `flat`, `space`, `shapeShare`, `shapeRim` (`space_grid.ts`); the same in
   `beams.ts`, `sheet_marks.ts`, `lens_trace.ts`. Shared by every scene of the thread (a film's render has two)

@@ -1019,20 +1019,6 @@ export function mirrorRows (m) {
       tolerance: 0.00002
     },
     {
-      name: 'discHeat',
-      law: 'how hot a thin disc\'s gas is at a distance from the hole, in doublings of its hottest',
-      sides: [
-        // The composite's takes Schwarzschild radii; the step's a distance beside the shadow's radius, in
-        // any unit, which is SHADOW_RADII of them, and the disc's last stable orbit, 3 r_s round a hole that does
-        // not spin, which the composite's traced disc keeps (F7 gives it the spin's)
-        glsl('composite with the traced disc', 'discHeat', { gives: ['discHeat(r)'] }),
-        glsl('step', 'discHeat', { gives: [`discHeat(r * shadow, ${SHADOW_RADII} * shadow, 3.0)`] })
-      ],
-      inputs: each({ r: [1.2, 3, 4, 4.0833, 4.5, 6, 10, 30, 100, 1000], shadow: [1, 36] }),
-      // Doublings: two shaders on one card part by the last digit of a float alone
-      tolerance: 0.000001
-    },
-    {
       name: 'neutronSeen',
       law: 'where on a neutron star the ray through a pixel left its surface: the place whose image is seen there',
       // The composite halves the angle round the star, reading Ray Image's table between its points (sent as

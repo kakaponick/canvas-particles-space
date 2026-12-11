@@ -39,8 +39,6 @@ Packages that edit one file take turns; the rest run side by side.
 
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
-| **`b_errors.md`** | | | |
-| B6 | Small disagreements | | `field_step.ts`, `disc_glsl.ts`, `scene.ts` |
 | **`c_registry.md`** | | | |
 | C4 | One declaration for a setting | | `particle_store.ts`, `scene.ts`, `field_step.ts` |
 | C6 | The docs name the check behind each law written twice | G8 | `docs/scene/` |
@@ -57,7 +55,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
-| F7 | A disc's heat is Novikov and Thorne's | B6 | `disc_glsl.ts`, `disc_trace.ts` |
+| F7 | A disc's heat is Novikov and Thorne's | | `disc_glsl.ts`, `disc_trace.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F16 | A blast's light echo round a pair that moves or spins | | `blast_echo.ts`, `composite_show.ts` |
@@ -74,7 +72,6 @@ Packages that edit one file take turns; the rest run side by side.
 | G9 | Numbers that shape the picture have a name | | many |
 | G10 | The scene's state in one place | | `scene.ts`, `space_grid.ts` |
 | G12 | The merger's tables come with the first merger | | `merger_fits.ts`, `scene.ts`, the page's chunks |
-| G15 | The instruction files say each rule once, in the fewest words that keep an agent right | | `CLAUDE.md`, `docs/`, `.claude/skills/`, `films/README.md`, `public/index.md` |
 
 ## Left as it is, with the reason
 

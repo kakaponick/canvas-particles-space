@@ -822,7 +822,7 @@ function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
           const along = (fx * wx + fy * wy + fz * wz) / placed
           const alongSq = along * along
           const acrossSq = Math.max(wx * wx + wy * wy + wz * wz - alongSq, 0)
-          own = climb / Math.sqrt(climb * (1 + acrossSq) + alongSq)
+          own = ownPace(climb, alongSq, acrossSq)
         }
       }
       pace *= 1 + farClock * (own - 1)
@@ -835,6 +835,14 @@ function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
   clocks[0] = pace / clocks[1]
 }
 const paceHeld = new Float64Array(4)
+
+/**
+ * The pace of a body's own clock against a far camera's round a body that does not spin, d tau / dt = (1 - r_s /
+ * r) / E (ownClock in step_laws.ts): `climb` is 1 - r_s / r, above 0, and `alongSq` and `acrossSq` the squares of
+ * the body's own speed along the radius and across it, in light's. The stars' (paceAt) and a flow's Gravity Pace
+ * (gravityPace in flows.ts).
+ */
+export const ownPace = (climb: number, alongSq: number, acrossSq: number) => climb / Math.sqrt(climb * (1 + acrossSq) + alongSq)
 
 /**
  * Pushes the stars by the change of the flight since they last flew, to `flight` (scene units per 60 Hz

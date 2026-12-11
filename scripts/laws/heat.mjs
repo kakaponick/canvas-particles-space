@@ -3,6 +3,8 @@
 // curves are the multi-lobe fit of Wyman, Sloan and Shirley (2013, its table 1), within some 1% of the
 // tabulated ones, and sRGB's matrix carries them to the screen's linear primaries. And one shift of light
 // (src/lib/shift_light.ts): the brightness every program gives a shifted light, and a black body seen shifted.
+// A thin disc's heat (discHeat, DISC_HEAT_GLSL of src/lib/disc_glsl.ts), the one text the traced disc and the
+// field's step both run, is held against the law it is written for, cut out of each shader and run in Node.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
 import { frameOf } from './stand_in.mjs'
@@ -147,5 +149,25 @@ export default function heat ({ law }, m) {
       }
     }
     t.within('the luminance of gas at the hottest ring, unshifted', lightLuma(heatColor(hottest, scratch)) * scale, 1, 1e-12)
+  })
+
+  law('A thin disc\'s heat, one text for the traced disc and the field\'s step, is T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4) in doublings of its hottest, at 49/36 of the inner edge, and that hottest inside it', t => {
+    // The one text of discHeat (DISC_HEAT_GLSL), cut out of each shader that carries it and called as its caller
+    // calls it: the traced disc with a distance in Schwarzschild radii and its last stable orbit, the step with a
+    // distance beside a shadow's radius in pixels and the disc's inner edge, round a spin nearer than 3
+    const composite = readGlsl(cutFunction(m.webgl_shaders.compositeDiscFragmentShaderSource, 'discHeat', ['SHADOW_RADII', 'LAST_ORBIT']).text)
+    const step = readGlsl(cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'discHeat').text)
+    const { SHADOW_RADII, LAST_ORBIT } = m.units
+    const shape = x => Math.pow(x, -0.75) * Math.pow(1 - 1 / Math.sqrt(x), 0.25)
+    const doublings = (r, last) => Math.log2(shape(Math.max(r / last, 49 / 36)) / shape(49 / 36))
+    // The hottest is written to five figures, 0.48787 of the law's scale: what that rounding leaves, in doublings
+    const FIGURES = 2e-5
+    for (const r of [1.2, 3, 4.0833, 4.5, 6, 10, 30, 100, 1000]) {
+      t.near(`the traced disc's at ${r} r_s`, composite({ r }, '', ['discHeat(r, SHADOW_RADII, LAST_ORBIT)'])[0], doublings(r, LAST_ORBIT), FIGURES)
+      for (const last of [LAST_ORBIT, 1.2]) {
+        const shadow = 36
+        t.near(`the step's at ${r} r_s, the inner edge ${last} r_s out`, step({ dist: r * shadow / SHADOW_RADII, shadow, last }, '', ['discHeat(dist, shadow, last)'])[0], doublings(r, last), FIGURES)
+      }
+    }
   })
 }

@@ -281,7 +281,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
           // fourth power of its heat and g^Beaming, seen at its heat times g (heatColor): at the hottest ring,
           // unshifted, as bright to the eye as the flows' own light there. Worked out in light, then made the
           // screen's numbers
-          float heat = u_discLook_heat * discHeat(r);
+          float heat = u_discLook_heat * discHeat(r, SHADOW_RADII, LAST_ORBIT);
           vec3 hot = heatColor(u_discLook_kelvin * exp2(heat + shift)) * u_discLook_scale;
           float flows = dot(pow(matter.rgb, vec3(SCREEN_GAMMA)), LUMA);
           light += through * pow(hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_beam)), vec3(1.0 / SCREEN_GAMMA)) * u_disc_share;

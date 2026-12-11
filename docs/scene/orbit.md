@@ -24,7 +24,7 @@ With Orbit Heat above 0, matter born in orbit and a torn star's debris while the
 Changes with it:
 
 - A new thing that shifts a particle's light adds its doublings to the step's `did.shift`; one that heats it, to `did.heat`.
-- `discHeat` is written twice, the step's and `disc_glsl.ts`'s: the mirror row `discHeat` holds them (`pnpm test`).
+- `discHeat` is one text, `DISC_HEAT_GLSL` of `disc_glsl.ts`, which the step and the traced disc both run; a law of `scripts/laws/heat.mjs` holds it, as each calls it, to the thin disc's T (`pnpm test`).
 
 ## Matter in orbit is born at its age
 
