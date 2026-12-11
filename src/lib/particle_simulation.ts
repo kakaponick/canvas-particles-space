@@ -240,6 +240,13 @@ export interface StepSettings {
   // redshift of light from the far end of the field
   expansion: number
   farRedshift: number
+  // A still hole's well in that space, which its clocks and light take (holeWell of units.ts): how far its
+  // turnaround radius stands past the photon sphere (turnaroundLift), its horizon and the room the sphere it takes
+  // at leaves, in its Schwarzschild radii (grownHorizon, grownRoom): the main hole's while it is alone, all 0 with
+  // no growth, round a spin and beside a second hole (E38)
+  holeLift: number
+  holeGrownHorizon: number
+  holeGrownRoom: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
   // kind's at every spin, on two textures of its own; and the distance from the main hole, in its radii, past
   // which matter in orbit and in a jet is made anew (Jet Length)
@@ -1231,6 +1238,9 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     farClock: 0,
     heat: 0,
     expansion: 0,
+    holeLift: 0,
+    holeGrownHorizon: 0,
+    holeGrownRoom: 0,
     farRedshift: 0,
     jet: createJetStep(),
     jetField: null,

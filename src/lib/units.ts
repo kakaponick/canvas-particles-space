@@ -95,15 +95,104 @@ export function leastRoom (spin: number) {
     (Math.sqrt(Math.max(1 - kept * kept * chi * chi, 0)) / kept + Math.sqrt(1 - chi * chi)))
 }
 
+// ---- A hole that does not spin in a space that grows (E32) ----
+// Space growing at a steady rate H round a mass is Kottler's metric (1918; McVittie's at a steady H, Schwarzschild
+// and de Sitter's): a clock at rest r from the hole runs against a far camera's at the root of g_tt = 1 - r_s / r -
+// (H r / c)^2. A hole's growth is H r_s / c, the one number that shapes it (growthOf). The hole's pull and the
+// growth's push, H^2 r, balance at its turnaround radius, (G M / H^2)^(1/3), where a body at rest stays at rest: the
+// hole holds what lies within it, and beyond it space carries all away. g_tt is greatest there, and the camera's
+// clock is taken as a clock at rest there, the one that floats beside the hole and the growth alike (Bousso and
+// Hawking 1996 count Kottler's time so): the well a body at rest climbs out of is g_tt against its value at the
+// turnaround radius, and past that radius the hole holds nothing and its well is 1, what space stretches there being
+// Far Redshift's (stretched of step_light.ts). The well's horizon stands where g_tt is 0, outside r_s by (H r_s /
+// c)^2 of it while that is small: 1.001 r_s at Expansion 1.2 a second round the default hole, 1.084 at 10.
+// At H r_s / c = 2 / (3 sqrt(3)) (Nariai's) the horizon meets the growth's own at the photon sphere and past it no
+// place is at rest. A spinning hole's (Kerr and de Sitter's) waits (E38 of docs/physics_plan.md).
+
+// The most growth a hole's well is worked out at, H r_s / c: past it a hole keeps the well it has here. Precision
+// holds the number: toward Nariai's 2 / (3 sqrt(3)) (0.3849) the room between the horizon and the sphere a horizon
+// takes a body at (grownRoom) closes as the square of what is left, 9.2e-5 r_s here, a tenth of the room round a
+// still hole at no growth, and the step's pieces are a tenth of the room. Here the horizon stands at 4/3 r_s,
+// Expansion times Size 117 where Nariai's is 120. What it leaves out: past it, where nature holds no hole at all
+// (no place round it is at rest and every body is either carried away or falls), a hole that keeps its last
+// well, horizon and capture; nature's law would ask the step a law of its own for that space, Kantowski and
+// Sachs's. Taken by E32 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as
+// recommended), 11.12.2026
+export const GROWN_MOST = 0.375
+
+// A hole's growth, H r_s / c, held to GROWN_MOST (growthOf): space growing (or shrinking: the metric holds H^2) at `perSecond`
+// of its size a second round a hole whose Schwarzschild radius light crosses in `crossing` seconds. 0 at no growth
+export const growthOf = (perSecond: number, crossing: number) => Math.min(Math.abs(perSecond) * crossing, GROWN_MOST)
+
+// The turnaround radius of a hole of growth `growth`, in Schwarzschild radii: (G M / H^2)^(1/3), G M = 1 / 2
+export const turnaroundRadius = (growth: number) => Math.cbrt(0.5 / (growth * growth))
+
+// How far the turnaround radius of a hole of growth `growth` stands past the photon sphere, in Schwarzschild radii:
+// the measure its well is written in (holeWell), 0 at no growth. Worked out in doubles once a frame and handed to
+// the card, where the top of the well, 1 - 1.5 / that radius, would keep few digits near Nariai's growth
+export const turnaroundLift = (growth: number) => growth > 0 ? turnaroundRadius(growth) - PHOTON_SPHERE : 0
+
+/**
+ * The well of a hole that does not spin, `r` Schwarzschild radii from it, in a growing space whose turnaround radius
+ * stands `lift` past the photon sphere (turnaroundLift): the square of the rate a clock at rest there runs at
+ * against the camera's, g_tt = 1 - 1 / r - growth^2 r^2 over its value at the turnaround radius R, and 1 past it; 0
+ * at and inside the horizon. With x = r / R and growth^2 R^3 = 1 / 2, g_tt less its top is -(1 - x)^2 (x + 2) /
+ * (2 x R) and its top is lift / R, so the well is 1 - (1 - x)^2 (x + 2) / (2 x lift), written so with no difference
+ * of near numbers. Schwarzschild's 1 - r_s / r at no growth (lift 0). The step's holeWell is its twin.
+ */
+export function holeWell (r: number, lift: number) {
+  if (lift <= 0) return Math.max(1 - 1 / r, 0)
+  const turn = PHOTON_SPHERE + lift
+  if (r >= turn) return 1
+  const x = r / turn
+  return Math.max(1 - (1 - x) * (1 - x) * (x + 2) / (2 * x * lift), 0)
+}
+
+// The radius inside the turnaround radius where a hole's well, of growth `growth`, is `well`, in Schwarzschild
+// radii: g_tt rises from the horizon to the turnaround radius, so halving the span finds it to a double's last digit
+function wellAt (growth: number, well: number) {
+  const target = well * (1 - 1.5 / turnaroundRadius(growth))
+  let near = 1
+  let far = turnaroundRadius(growth)
+  for (let i = 0; i < 64; i++) {
+    const r = 0.5 * (near + far)
+    if (1 - 1 / r - growth * growth * r * r < target) near = r
+    else far = r
+  }
+  return 0.5 * (near + far)
+}
+
+/**
+ * The horizon of a hole that does not spin in a space of growth `growth`, in Schwarzschild radii: where its well
+ * is 0, 1 at no growth.
+ */
+export const grownHorizon = (growth: number) => growth > 0 ? wellAt(growth, 0) : 1
+
+/**
+ * The nearest that horizon takes what falls to it, in Schwarzschild radii: where the well leaves LEAST_CLIMB
+ * (leastCapture of a still hole at no growth, which says why).
+ */
+export const grownCapture = (growth: number) => growth > 0 ? wellAt(growth, LEAST_CLIMB) : leastCapture(0)
+
+/**
+ * How far that sphere stands outside the horizon, in Schwarzschild radii: the room the step's pieces have there
+ * (fieldRoom in step_laws.ts), worked out in doubles once a frame and handed to the card, which would keep four
+ * digits of the difference.
+ */
+export const grownRoom = (growth: number) => growth > 0 ? grownCapture(growth) - grownHorizon(growth) : leastRoom(0)
+
 /**
  * The surface of no return, in Schwarzschild radii: what reaches it is taken. Event Horizon (`eventHorizon`)
  * times the horizon of a hole spinning at `spin` (horizonRadius), never nearer than the sphere its light is
  * lost at (leastCapture) while Event Horizon is above 0; or the surface of a body standing in the hole's
- * stead, `surface` Schwarzschild radii from its middle, where that lies farther out. 0 with neither. The
- * field, the orbiting stars and the flows all take what reaches it, and no module works the surface out again.
+ * stead, `surface` Schwarzschild radii from its middle, where that lies farther out. 0 with neither. A hole that
+ * does not spin in a growing space (`growth`, growthOf) takes at its grown horizon and the sphere its light is
+ * lost at there (grownHorizon, grownCapture). The field, the orbiting stars and the flows all take what reaches
+ * it, and no module works the surface out again.
  */
-export function noReturn (eventHorizon: number, spin: number, surface = 0) {
-  const sphere = eventHorizon > 0 ? Math.max(eventHorizon * horizonRadius(spin), leastCapture(spin)) : 0
+export function noReturn (eventHorizon: number, spin: number, surface = 0, growth = 0) {
+  const grown = growth > 0 && spin === 0
+  const sphere = eventHorizon > 0 ? Math.max(eventHorizon * (grown ? grownHorizon(growth) : horizonRadius(spin)), grown ? grownCapture(growth) : leastCapture(spin)) : 0
   return Math.max(sphere, surface)
 }
 

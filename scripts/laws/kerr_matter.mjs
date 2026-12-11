@@ -111,7 +111,7 @@ export default function kerrMatter ({ law }, m) {
     // The levels of the screen's 255 a body lit white shows at, its light the share the climb leaves
     const levels = kept => 255 * kept ** (1 / SCREEN_GAMMA)
     // Round a hole that does not spin the step takes the climb from the distance and the shadow's radius
-    const keptStill = r => still({ dist: r, shadow: SHADOW_RADII }, 'float shifted = 0.0; float kept = climbed(dist, shadow, shifted);', ['kept'], { u_step: numbers })[0]
+    const keptStill = r => still({ dist: r, shadow: SHADOW_RADII, lift: 0 }, 'float shifted = 0.0; float kept = climbed(dist, shadow, lift, shifted);', ['kept'], { u_step: numbers })[0]
     const keptSpun = (r, cosTheta, spin) => spun({ r, cosTheta, spin }, 'float shifted = 0.0; float kept = climbedBy(kerrLapse(r, cosTheta, spin), shifted);', ['kept'], { u_step: numbers })[0]
     for (const spin of [0, 0.9, 0.998]) {
       // What the scene hands the step at the defaults round that spin, in r_s

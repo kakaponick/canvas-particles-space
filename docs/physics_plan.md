@@ -57,10 +57,12 @@ Packages that edit one file take turns; the rest run side by side.
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
 | E30 | Under Inertia below 1 a piece moves a body by the drag's own integral | | `step_space.ts`, `step_stream.ts` |
 | E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
-| E32 | Round a hole in a growing space the horizon is Schwarzschild and de Sitter's | | `step_laws.ts`, `step_light.ts`, `units.ts` |
 | E33 | Round a spin: a piece's bound on the sheet, a star's whirl by its geodesic, the past's draw by thread | | `step_sheet.ts`, `orbiters.ts`, `step_kerr.ts`, `field_feedback.ts` |
 | E35 | By the far camera's clock the last of a fall is stepped along the tortoise radius | | `step_laws.ts`, `step_space.ts`, `step_kerr.ts` |
 | E36 | Near a moving hole of a pair the field is the hole's own, boosted | E33 | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
+| E38 | Round a spinning hole and a pair in a growing space the metric takes the growth | E36 | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
+| E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
+| E40 | Near a hole in a growing space a body moves on Kottler's geodesic | E35 | `step_expansion.ts`, `step_space.ts`, `step_record.ts`, `orbiters.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

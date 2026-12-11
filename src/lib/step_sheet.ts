@@ -274,7 +274,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
             float spun = k == 0 ? spin : secondSpin;
             float mass = k == 0 ? s_holeMass : secondRadius;
             vec2 from = there - (k == 0 ? vec2(0.0) : second);
-            if (spun == 0.0) clocks *= ownClock(vec3(from, 0.0), max(length(from), k == 0 ? bottom : secondRadius), mass, vec3(moving, 0.0), light);
+            if (spun == 0.0) clocks *= ownClock(vec3(from, 0.0), max(length(from), k == 0 ? bottom : secondRadius), mass, vec3(moving, 0.0), light, k == 0 ? s_holeLift : 0.0);
             else clocks *= kerrClock(vec3(from, 0.0) / (mass / SHADOW_RADII), vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond).x;
           }
         }
@@ -369,10 +369,10 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     // as a clock that does not turn against space keeps time in its equator (kerrLapse)
     float light = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      light = spin != 0.0 ? climbedBy(kerrLapse(r * SHADOW_RADII / s_holeMass, 0.0, abs(spin)), did.shift) : climbed(r, s_holeMass, did.shift);
+      light = spin != 0.0 ? climbedBy(kerrLapse(r * SHADOW_RADII / s_holeMass, 0.0, abs(spin)), did.shift) : climbed(r, s_holeMass, s_holeLift, did.shift);
       if (secondRadius > 0.0) {
         float apart = length(at - second);
-        light *= secondSpin != 0.0 ? climbedBy(kerrLapse(apart * SHADOW_RADII / secondRadius, 0.0, abs(secondSpin)), did.shift) : climbed(apart, secondRadius, did.shift);
+        light *= secondSpin != 0.0 ? climbedBy(kerrLapse(apart * SHADOW_RADII / secondRadius, 0.0, abs(secondSpin)), did.shift) : climbed(apart, secondRadius, 0.0, did.shift);
       }
     }
     // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole, whose

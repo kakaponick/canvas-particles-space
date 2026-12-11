@@ -50,8 +50,12 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     float heavy = radius * s_holeMass;
     float secondRadius = s_companionRadius * worldPerPixel;
     // Space grows between the flight's matter (Expansion), which carries it, at the pace of light along each hole's radius there
-    // (Far Clock's share of it), and drags its speed before the loop (expand): what it left the field by is made anew, unless a horizon took it
-    float shells = mix(1.0, (hasHole ? shellPace(at - hole, heavy) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius) : 1.0), s_farClock);
+    // (Far Clock's share of it), and drags its speed before the loop (expand): what it left the field by is made anew, unless a horizon took it.
+    // A lone still hole's well in the growing space (holeWell, by how far its turnaround radius stands past the photon sphere; none
+    // round a spin or a pair, E38) stands in its clocks and its light, and its horizon and the room its sphere of capture leaves in its pieces' room
+    float lifts[2] = float[2](s_holeLift, 0.0);
+    vec2 grown[2] = vec2[2](vec2(s_holeGrownHorizon, s_holeGrownRoom), vec2(0.0));
+    float shells = mix(1.0, (hasHole ? shellPace(at - hole, heavy, lifts[0]) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius, lifts[1]) : 1.0), s_farClock);
     if (s_expansion != 0.0 && !orbiting) outside = expand(at, drift.xyz, s_speed * max(place.w, 0.0), shells);
     // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
@@ -245,7 +249,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         if (distSq >= reaches[k] * reaches[k]) continue;
         float away = sqrt(max(distSq, 1.0));
         by[k] = true;
-        float space = fieldRoom(away, paired ? (k == 0 ? pairSizes.z : pairSizes.w) : captures[k], shadows[k] / SHADOW_RADII, spins[k], s_farClock);
+        float space = fieldRoom(away, paired ? (k == 0 ? pairSizes.z : pairSizes.w) : captures[k], shadows[k] / SHADOW_RADII, spins[k], s_farClock, grown[k]);
         nearest = min(nearest, away); wide = min(wide, spins[k] > 0.0 ? space : away); if (space < room) { room = space; toward = from / away; }
         // Each hole's own term takes the angular momentum about it, which a second hole's pull turns, and keeps
         // no energy round two: the exact pair takes the metric's geodesic in its place (below), and with it a spin's

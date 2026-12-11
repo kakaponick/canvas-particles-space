@@ -64,7 +64,7 @@ Far Clock (`gravityFarClock`) runs a substep by the far camera's clock, at the p
 Event Horizon (`horizonScale`) of the horizon's radius from the centre by the true distance, never nearer than the sphere a body's light is lost at while above 0 (`leastCapture`: docs/scene/step.md, "A horizon takes a body where the picture has lost it"), or a planet's surface where that is larger; the second hole's own. Each substep's straight move is tested against each hole's sphere in the hole's own frame, and each hole's tides (Tidal Radius) outside its surface, as the field's step tests a move (`sphereMet`, the twin of `horizonMet`): what a move carries within one anywhere along it is taken, or torn, where it met it, moving at its substep's two ends' velocity in the share of the move it met it at, and a new star takes its place. Escape (Orbit Escape) is tested after each substep.
 
 - Checked (`pnpm test`): at Black Hole Size 1%, where a 60 Hz frame is 5.2 r_s / c, every star aimed at the hole from 3 to 30 r_s out is taken on its way in, by its own clock and by the far camera's; tested once a frame, 88 of 186 went through it by their own clock.
-- A star's light is dimmed by its climb out of each hole's well, (1 - r_s / r)^(2 Redshift), round a spinning hole by `kerrLapse`.
+- A star's light is dimmed by its climb out of each hole's well, (1 - r_s / r)^(2 Redshift), in a growing space a still hole's well (`holeWell`: docs/scene/flight.md, "Round a still hole space that grows is Kottler's"), which its clock takes too, round a spinning hole by `kerrLapse`.
 
 ## A star is torn where its size and mass say
 

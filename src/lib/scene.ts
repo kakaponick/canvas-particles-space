@@ -46,7 +46,7 @@ import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kic
 import { starTable } from './tidal_debris'
 import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, LAST_ORBIT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
+import { CRITICAL_IMPACT, LAST_ORBIT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, grownRoom, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
 import { lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
@@ -1624,9 +1624,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // its horizon's radius, which its spin draws in, never nearer than the sphere its light is lost at while there
     // is one (leastCapture), so what stands in front of the hole is seen against the shadow down to there, fading
     // out; or a planet's
-    // surface or a neutron star's, the sphere of its own radius, where that lies farther out
-    const mainTaken = noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII)
+    // surface or a neutron star's, the sphere of its own radius, where that lies farther out. In a growing space a
+    // lone hole that does not spin has its own horizon, farther out (growthOf, its H r_s / c, by the mass the step
+    // pulls with, stepMass), whose well its clocks, light and carry take in the step (holeWell). A spinning hole's and
+    // a pair's wait for E38 of docs/physics_plan.md: on the pair's metric the clock takes no growth, and a carry
+    // slowed by a grown well beside it outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle
+    const crossing = world.light > 0 ? world.rs / world.light : 0
+    const mainGrowth = spin > 0 || companionRadius > 0 ? 0 : growthOf(state.expansion, stepMass(massShare) * crossing)
+    const mainTaken = noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainGrowth)
     const secondTaken = noReturn(state.horizonScale, companionSpin)
+    settings.holeLift = turnaroundLift(mainGrowth)
+    settings.holeGrownHorizon = mainGrowth > 0 ? grownHorizon(mainGrowth) : 0
+    settings.holeGrownRoom = mainGrowth > 0 ? grownRoom(mainGrowth) : 0
     settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII
     settings.holeRadius = horizon
     settings.captureRadius = horizon * mainTaken / SHADOW_RADII
@@ -2276,7 +2285,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
         shadowRadius, mainTaken * holeGrowth, massShare * holeGrowth, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
-        state.gravityFarClock, state.gravityRedshift, starSecond
+        state.gravityFarClock, state.gravityRedshift, starSecond, settings.holeLift
       )
       // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
       if (orbiters.torn && state.orbitTidalShare > 0) {

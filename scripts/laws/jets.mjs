@@ -262,7 +262,7 @@ export default function jets ({ law }, m) {
     const at = (r, radial, around, light = 1, spin = 0, gravity = 1) => {
       const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
       numbers[STEP_SLOTS.gravityStrength] = gravity
-      const [held, energy] = read({ r, radial, around, shadow, light, spin }, 'vec3 from = vec3(r, 0.0, 0.0); vec3 velocity = vec3(radial, around, 0.0); float held = float(boundTo(from, velocity, shadow, light, vec3(0.0, 0.0, spin))); float energy = energySq(from, r, shadow, velocity, light);', ['held', 'energy'], { u_step: numbers })
+      const [held, energy] = read({ r, radial, around, shadow, light, spin }, 'vec3 from = vec3(r, 0.0, 0.0); vec3 velocity = vec3(radial, around, 0.0); float held = float(boundTo(from, velocity, shadow, light, vec3(0.0, 0.0, spin), 0.0)); float energy = energySq(from, r, shadow, velocity, light, 0.0);', ['held', 'energy'], { u_step: numbers })
       return { held: held > 0.5, energy }
     }
     // Round a spinning hole the energy is Kerr's (kerrHeld), alpha gamma and the turn of space times the

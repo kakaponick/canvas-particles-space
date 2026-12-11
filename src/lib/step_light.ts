@@ -43,10 +43,10 @@ export const LIGHT_GLSL = `${SHIFT_GLSL}
   }
 
   // The climb out of the well of a hole that does not spin, for a particle at "dist" from a hole whose shadow
-  // is "shadow" across (the same unit): 1 - r_s / r for a body at rest there, the shadow's radius being
-  // SHADOW_RADII Schwarzschild radii, nature's
-  float climbed (float dist, float shadow, inout float shifted) {
-    return climbedBy(max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0), shifted);
+  // is "shadow" across (the same unit), its well's "lift": the well a body at rest there climbs out of (wellOf),
+  // 1 - r_s / r at no growth, the shadow's radius being SHADOW_RADII Schwarzschild radii, nature's
+  float climbed (float dist, float shadow, float lift, inout float shifted) {
+    return climbedBy(wellOf(dist, shadow, lift), shifted);
   }
 
 ${DISC_HEAT_GLSL}

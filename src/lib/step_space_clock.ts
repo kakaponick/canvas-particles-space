@@ -48,7 +48,7 @@ export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera'
               middle[h] = (dragAt(away, shadows[h]) * turn.x + s_relativity * turn.y) * (light / (shadows[h] / SHADOW_RADII));
             }
           } else if (s_farClock > 0.0) {
-            clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light), s_farClock);
+            clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light, lifts[h]), s_farClock);
           }
         }
         if (s_farClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);

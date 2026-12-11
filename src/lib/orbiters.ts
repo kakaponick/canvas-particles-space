@@ -36,7 +36,7 @@ import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
-import { PAIR_FLOOR, SHADOW_RADII, horizonRadius, leastCapture } from './units'
+import { PAIR_FLOOR, SHADOW_RADII, holeWell, horizonRadius, leastCapture } from './units'
 import { tidalRadius } from './tidal_debris'
 import {
   PAIR_FALLS, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairMotion
@@ -482,6 +482,9 @@ const spawnMotion = new Float64Array(3)
 const BODIES = 2
 const bodyLaw = [new Float64Array(6), new Float64Array(6)]
 const bodyTaken = new Float64Array(BODIES)
+// Each body's well's lift in a growing space (holeWell of units.ts): the main hole's alone while it does not spin, 0
+// with no growth (a pair's waits for E38 of docs/physics_plan.md)
+const bodyLift = new Float64Array(BODIES)
 const bodyFrom = new Float64Array(3 * BODIES)
 const bodyMove = new Float64Array(3 * BODIES)
 const bodySpeed = new Float64Array(3 * BODIES)
@@ -787,7 +790,8 @@ function carryStar (orbiters: Orbiters, i: number, bodies: number, tuning: Orbit
 // places: its own clock's pace against a far camera's at Far Clock's share, over s's against its own (sPaceAt),
 // into clocks[0]. Round a body that does not spin the pace is d tau / dt = (1 - r_s / r) / E (ownClock in
 // step_laws.ts), E the star's energy per mass from its speed beside the body along the radius and across it,
-// the distance no nearer than the body's surface, so nothing moves at a horizon or inside it; round a spinning
+// the distance no nearer than the body's surface, so nothing moves at a horizon or inside it, and in a growing
+// space the body's well (holeWell) stands for 1 - r_s / r; round a spinning
 // one Kerr's (kerrClock). Each body's clock counts the slowing its speed alone gives, which with two is taken
 // once, as the step takes it; on the pair's own metric the pace is its own, 1 / (dt / d tau) (pairPace's)
 function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
@@ -815,7 +819,7 @@ function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
         own = Math.max(clocks[0], 0)
       } else {
         const placed = Math.sqrt(fx * fx + fy * fy + fz * fz)
-        const climb = 1 - law[1] / Math.max(placed, bodyTaken[k])
+        const climb = bodyLift[k] > 0 ? holeWell(Math.max(placed, bodyTaken[k]) / law[1], bodyLift[k]) : 1 - law[1] / Math.max(placed, bodyTaken[k])
         if (climb > 0 && placed > 0) {
           const wx = beside[3]
           const wy = beside[4]
@@ -909,7 +913,8 @@ export function stepOrbiters (
   turn: ArrayLike<number>,
   farClock: number,
   redshift: number,
-  second: StarSecond
+  second: StarSecond,
+  lift = 0
 ): number {
   const count = Math.min(Math.max(Math.floor(requested), 0), MAX_ORBITERS)
   orbiters.torn = false
@@ -983,6 +988,7 @@ export function stepOrbiters (
   main[4] = ay
   main[5] = az
   bodyTaken[0] = taken
+  bodyLift[0] = spun ? 0 : lift
   for (let c = 0; c < 3; c++) {
     bodyFrom[c] = 0
     bodyMove[c] = 0
@@ -1443,11 +1449,13 @@ export function stepOrbiters (
     row[o + 5] = py
     row[o + 6] = pz
     // Its light climbs out of each hole's well: (1 - rs / r)^2 of it by Redshift 1, none from inside the
-    // Schwarzschild radius, and round a spinning hole the square of the rate of a clock that does not turn
-    // against space there (kerrLapse), which its angle from the axis changes too
+    // Schwarzschild radius, in a growing space the hole's well (holeWell) squared, and round a spinning hole the
+    // square of the rate of a clock that does not turn against space there (kerrLapse), which its angle from the
+    // axis changes too
     let left = 1
     if (light > 0) {
       if (spun) left = Math.pow(kerrLapse(climb / mass, (px * ax + py * ay + pz * az) / climb, spin), light)
+      else if (bodyLift[0] > 0) left = Math.pow(holeWell(climb / mass, bodyLift[0]), light)
       else left = climb > mass ? Math.pow(1 - mass / climb, light) : 0
       if (secondSpun) {
         left *= Math.pow(kerrLapse(secondClimb / secondRadius, (secondX * bodyLaw[1][3] + secondY * bodyLaw[1][4] + secondZ * bodyLaw[1][5]) / secondClimb, secondSpin), light)

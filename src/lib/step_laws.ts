@@ -3,11 +3,13 @@
 // term, a circular orbit's speed, the rate of a body's own clock, Kerr's law
 // round a hole that spins (its constants and its turn of space here, its pull, its turn of a body and its
 // clocks in step_kerr.ts, whose text LAWS_GLSL joins where it stands), where a move meets a horizon, Inertia
-// and the push a change of the flight gives; then Expansion, space growing between the flight's matter.
+// and the push a change of the flight gives; then Expansion, space growing between the flight's matter, whose
+// text step_expansion.ts holds and LAWS_GLSL joins last.
 // Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { KERR_GLSL } from './step_kerr'
 import { PAIR_GLSL } from './step_pair'
+import { EXPANSION_GLSL } from './step_expansion'
 import { STREAM_GLSL } from './step_stream'
 import { LAST_ORBIT, LEAST_CLIMB, PAIR_FLOOR, PHOTON_SPHERE, SHADOW_RADII, horizonRadius, leastRoom } from './units'
 
@@ -23,10 +25,13 @@ export const FIELD_PIECE = 0.1
 
 /**
  * The room a piece of the field's step has round a hole `away` from it, of Schwarzschild radius `rs` and spin
- * `spin`, its field read no nearer than `held`, `slowed` above 0 where a far camera's clock slows its own
- * (fieldRoom of the step's text, which says why)
+ * `spin`, its field read no nearer than `held`, `slowed` above 0 where a far camera's clock slows its own; a
+ * still hole in a growing space has its horizon and the room the sphere it takes at leaves, in Schwarzschild radii,
+ * in `grownHorizon` and `grownRoom` (grownHorizon and grownRoom of units.ts; 0 with no growth). fieldRoom of the
+ * step's text, which says why
  */
-export function fieldRoom (away: number, held: number, rs: number, spin: number, slowed: number) {
+export function fieldRoom (away: number, held: number, rs: number, spin: number, slowed: number, grownHorizon = 0, grownRoom = 0) {
+  if (spin <= 0 && slowed > 0 && grownHorizon > 0) return Math.max(Math.max(away, held) - rs * grownHorizon, rs * grownRoom)
   return spin > 0 || slowed > 0 ? Math.max(Math.max(away, held) - rs * horizonRadius(spin), rs * leastRoom(spin)) : away
 }
 
@@ -44,13 +49,14 @@ export const EXPANSE_SIDE = 1
 export const EXPANSE_MIDDLE = 0.02
 
 // A hole's own measure, which the step and the gas's census both read: Schwarzschild radii in the radius of
-// the shadow and the least a climb leaves before the picture loses a body (units.ts), the speed of light and
-// the pull at the shadow's edge, a body's energy round a hole that does not spin and its constants round
-// one that does (Kerr's, kerrHeld), the turn of space round a spinning hole, and whether matter is bound to a
+// the shadow, the least a climb leaves before the picture loses a body and the photon sphere (units.ts), the speed of light and
+// the pull at the shadow's edge, the well of a hole that does not spin in a growing space, a body's energy
+// round such a hole and its constants round one that does (Kerr's, kerrHeld), the turn of space round a spinning hole, and whether matter is bound to a
 // hole
 export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   const float LEAST_CLIMB = ${LEAST_CLIMB};
   const float PAIR_FLOOR = ${PAIR_FLOOR};
+  const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
 
   // The speed of light per 60 Hz frame, in the unit "unitScale" turns CSS pixels into: the world's (s_light,
   // world.light in units.ts), the one the orbiting stars, the pair, the blast's fronts and the ringdowns keep
@@ -68,14 +74,35 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
     return s_gravityStrength * s_light * s_light / (2.0 * SHADOW_RADII * max(s_holeRadius, 1.0));
   }
 
-  // The energy per mass of a body "from" a hole whose shadow is "shadow" across, "dist" away, moving at
-  // "velocity" by its own clock beside space as it turns there, with light's speed "light", squared, as one
-  // who turns with space counts it: alpha gamma, the lapse times its Lorentz factor, which round a hole that
+  // The well of a hole that does not spin "r" Schwarzschild radii from it in a growing space, whose turnaround
+  // radius stands "lift" past the photon sphere: Kottler's g_tt = 1 - 1 / r - (H r / c)^2 over its value at the
+  // turnaround radius, and 1 past that radius, 0 at the horizon and inside it, written with no difference of near
+  // numbers; 1 - r_s / r at no growth, lift 0 (holeWell of units.ts, its twin, says why)
+  float holeWell (float r, float lift) {
+    if (lift <= 0.0) return max(1.0 - 1.0 / r, 0.0);
+    float turn = PHOTON_SPHERE + lift;
+    if (r >= turn) return 1.0;
+    float x = r / turn;
+    return max(1.0 - (1.0 - x) * (1.0 - x) * (x + 2.0) / (2.0 * x * lift), 0.0);
+  }
+
+  // That well "dist" from a hole whose shadow is "shadow" across: the square of the rate a clock at rest there
+  // runs at against a far camera's, 1 - r_s / r at no growth ("lift" 0, s_holeLift for the main hole
+  // alone, 0 while it spins and for a hole of a pair, whose growth waits for E38 of docs/physics_plan.md)
+  float wellOf (float dist, float shadow, float lift) {
+    float well = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
+    if (lift <= 0.0) return well;
+    return holeWell(SHADOW_RADII * max(dist, 0.000001) / shadow, lift);
+  }
+
+  // The energy per mass of a body "from" a hole whose shadow is "shadow" across, its well's "lift", "dist" away,
+  // moving at "velocity" by its own clock beside space as it turns there, with light's speed "light", squared, as
+  // one who turns with space counts it: alpha gamma, the lapse times its Lorentz factor, which round a hole that
   // does not spin is all of it. On a Schwarzschild hole's geodesic (alpha gamma)^2 = (1 - r_s / r)
-  // (1 + u_t^2) + u_r^2, u_t its speed round the hole and u_r along the radius, in the speed of light;
-  // 1 - r_s / r is held at 0 inside the horizon
-  float energySq (vec3 from, float dist, float shadow, vec3 velocity, float light) {
-    float lapse = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
+  // (1 + u_t^2) + u_r^2, u_t its speed round the hole and u_r along the radius, in the speed of light, and in a
+  // growing space the well (wellOf) stands for 1 - r_s / r; held at 0 inside the horizon
+  float energySq (vec3 from, float dist, float shadow, vec3 velocity, float light, float lift) {
+    float lapse = wellOf(dist, shadow, lift);
     float along = 0.0;
     float aroundSq = 0.0;
     if (light > 0.0) {
@@ -117,8 +144,10 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   // read no nearer than "held" (its capture radius, a pair's floor): its distance from the horizon round a spinning
   // hole, over which Kerr's field in Boyer and Lindquist's r changes (a body's turn about the axis grows as 1 / Delta),
   // and round a still one while a far camera's clock slows its own ("slowed"), no less than the nearest a horizon
-  // takes leaves; else its distance (step_laws.ts)
-  float fieldRoom (float away, float held, float rs, float spin, float slowed) {
+  // takes leaves; else its distance (step_laws.ts). A still hole in a growing space measures it from its own
+  // horizon, no less than the room its sphere of capture leaves, "grown" (in Schwarzschild radii, 0 with no growth)
+  float fieldRoom (float away, float held, float rs, float spin, float slowed, vec2 grown) {
+    if (spin <= 0.0 && slowed > 0.0 && grown.x > 0.0) return max(max(away, held) - rs * grown.x, rs * grown.y);
     return spin > 0.0 || slowed > 0.0 ? max(max(away, held) - rs * kerrHorizon(spin), rs * leastRoom(spin)) : away;
   }
 
@@ -163,12 +192,13 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   // spinning at "spin" (its axis times its chi) Kerr's E (kerrHeld), which is alpha gamma and the turn of
   // space times its angular momentum about the axis, omega L (Bardeen, Press and Teukolsky 1972). What is not
   // bound flies off for good. With no pull (Gravity at 0 or below) it is all taken as bound, as matter in orbit
-  // was before the jets' field could throw any out, and the turn of space is gated on the pull as Frame Drag is
-  bool boundTo (vec3 from, vec3 velocity, float shadow, float light, vec3 spin) {
+  // was before the jets' field could throw any out, and the turn of space is gated on the pull as Frame Drag is.
+  // In a growing space (its well's "lift", wellOf) nothing past the turnaround radius is bound
+  bool boundTo (vec3 from, vec3 velocity, float shadow, float light, vec3 spin, float lift) {
     if (s_gravityStrength <= 0.0 || light <= 0.0) return true;
     float size = length(spin);
     if (size > 0.0) return kerrHeld(from * (SHADOW_RADII / shadow), velocity / light, spin / size, size).x < 1.0;
-    return energySq(from, length(from), shadow, velocity, light) < 1.0;
+    return energySq(from, length(from), shadow, velocity, light, lift) < 1.0;
   }
 `
 
@@ -181,12 +211,11 @@ export const TURN_GLSL = `  // "v" turned by "angle" about the unit vector "axis
     return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0 - c));
   }`
 
-export const LAWS_GLSL = `  // Nature's constants (units.ts): the last stable orbit round a hole that does not spin and the photon
-  // sphere in Schwarzschild radii, and a hole's own measure (HOLE_GLSL), Schwarzschild radii in the radius of
+export const LAWS_GLSL = `  // Nature's constants (units.ts): the last stable orbit round a hole that does not spin in Schwarzschild
+  // radii, and a hole's own measure (HOLE_GLSL), Schwarzschild radii in the radius of
   // the shadow as the orbiting stars count them
 ${HOLE_GLSL}
   const float LAST_ORBIT = ${LAST_ORBIT.toFixed(1)};
-  const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
   // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
   // is long (a bound the shader's time holds: a frame of frameScale 6 takes 48), and the share of its
   // distance from the nearer hole a piece may carry it in its own time
@@ -235,11 +264,12 @@ ${HOLE_GLSL}
 
   // The rate of a far camera's clock at which a body's own clock runs (Far Clock): d tau / dt =
   // (1 - r_s / r) / E, with E its energy per mass (energySq). "from" runs from the hole to the body and is
-  // "dist" long, round a hole whose shadow is "shadow" across. At rest it is sqrt(1 - r_s / r); at the
-  // horizon it is 0, which is why a far camera never sees anything cross it
-  float ownClock (vec3 from, float dist, float shadow, vec3 velocity, float light) {
-    float lapse = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
-    return lapse / sqrt(max(energySq(from, dist, shadow, velocity, light), 0.000001));
+  // "dist" long, round a hole whose shadow is "shadow" across, its well's "lift", whose well (wellOf) stands for
+  // 1 - r_s / r. At rest it is the root of the well; at the horizon it is 0, which is why a far camera never sees
+  // anything cross it
+  float ownClock (vec3 from, float dist, float shadow, vec3 velocity, float light, float lift) {
+    float lapse = wellOf(dist, shadow, lift);
+    return lapse / sqrt(max(energySq(from, dist, shadow, velocity, light, lift), 0.000001));
   }
 
 ${KERR_GLSL}
@@ -340,61 +370,4 @@ ${STREAM_GLSL}
     return vec3(u.xy, light * across * sinhApart(u.z / (light * across), turn));
   }
 
-  // Expansion: space itself grows, by the same share of every distance a second, so the flight's matter
-  // moves apart and from any place the rest recedes at a speed that goes as its distance, Hubble's law.
-  // It is drawn from the point the camera circles, the middle of the field at the hole's depth: "p" is
-  // carried away from there by the share space grew this step (toward it while space shrinks), at "pace" of
-  // that: by a far camera's clock nothing moves along a hole's radius faster than light, (1 - r_s / R) c, so
-  // what space carries is slowed as light is (shellPace) and a horizon keeps its place, which a steady growth
-  // moves out by (H r_s / c)^2 of it (E32; E14, 11.12.2026). Matter in orbit, on the sheet or in a shape is bound
-  vec3 expanded (vec3 p, float pace) {
-    vec3 middle = vec3(0.0, 0.0, s_holeDepth);
-    return middle + (p - middle) * exp(s_expansion * s_frameScale * pace);
-  }
-
-  // That pace "from" a hole whose shadow is "shadow" across, 1 - r_s / r: 0 at r_s and inside it
-  float shellPace (vec3 from, float shadow) {
-    return max(1.0 - shadow / (SHADOW_RADII * max(length(from), 0.000001)), 0.0);
-  }
-
-  // Hubble's drag: as space grows a body's own momentum against it falls as 1 / a, a the share every distance
-  // grew by, e^(Expansion t). The speed the step keeps is by the body's own clock, u = gamma v, its momentum
-  // over its mass, so that speed beside its flight falls as e^-(Expansion t) whole, at any speed: taken into
-  // the frame its flight is at rest in (the boost flightKick gives, its flight to none), scaled by "fade", and
-  // taken back. While space shrinks it grows as much. "flight" is the body's own (Base Speed times its share);
-  // base_speed.ts's hubbleDrag is its twin
-  vec3 hubbleDrag (vec3 u, float flight, float fade, float light) {
-    return flightKick(flightKick(u, flight, 0.0, light) * fade, 0.0, flight, light);
-  }
-
-  // Expansion before the step's loop, for the flight's matter at "p" keeping the speed "u" (at Inertia above
-  // 0) with its own flight "flight": space carries the place from the middle (expanded) and drags the speed
-  // beside the flight (hubbleDrag), and whether that leaves it out of the field: past its far end or its side
-  // while space grows; while it shrinks, into the middle, or past the far end or the side with its own speed
-  // carrying it on away from the middle, which a shrinking space no longer brings back once its own speed
-  // grows as fast as space shrinks under it. It is then made anew anywhere in the field (rebirth): matter made
-  // evenly everywhere in a space that grows evenly keeps the field as full at every place
-  // Whether the flight's matter at "at", keeping "kept", has left the field out of its side: farther from the main
-  // hole than any place of the column and going on away from it, where what a hole flung aside leaves for good.
-  // Nothing brings it back, and kept, it left the stream ever thinner: past the column, 2 064 particles of the
-  // default field at its birth and 3 242 two minutes on (docs/scene/birth.md, "What leaves the field is made
-  // anew"). The column's farthest place from the hole: aside of it by the birth disc and the hole's own offset,
-  // along it to the farther of its two ends
-  bool leftAside (vec3 at, vec3 hole, vec3 kept) {
-    vec3 fromHole = at - hole;
-    vec2 farthest = vec2(length(hole.xy) + s_spawnRadius, max(hole.z, s_farZ - hole.z));
-    return dot(fromHole, fromHole) > dot(farthest, farthest) && dot(fromHole, kept) > 0.0;
-  }
-
-  bool expand (inout vec3 p, inout vec3 u, float flight, float pace) {
-    p = expanded(p, pace);
-    float light = lightIn(s_holeDepth / s_focal);
-    // Its speed beside the flight, in the frame the flight is at rest in
-    vec3 own = flightKick(u, flight, 0.0, light);
-    if (s_inertial > 0.5) u = hubbleDrag(u, flight, exp(-s_expansion * s_frameScale), light);
-    bool side = p.z > s_farZ || dot(p.xy, p.xy) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
-    vec3 from = p - vec3(0.0, 0.0, s_holeDepth);
-    if (s_expansion > 0.0) return side;
-    return dot(from, from) < EXPANSE_MIDDLE * EXPANSE_MIDDLE * s_farZ * s_farZ || (side && s_inertial > 0.5 && dot(from, own) > 0.0);
-  }
-`
+${EXPANSION_GLSL}`

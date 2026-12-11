@@ -134,11 +134,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The holes, the main one first: each one's place, the shadow of a hole as heavy as what stands there, its
   // reach and the sphere it takes what reaches (stepSpace's centres, shadows, reaches and captures)
   const second = [step.companionWorldX, step.companionWorldY, step.companionWorldZ]
-  const holes = [{ at: [...hole], shadow: heavy, reach, capture }]
+  // and a still hole's well in a growing space, by how far its turnaround radius stands past the photon sphere, its
+  // horizon and the room its sphere of capture leaves there, in its Schwarzschild radii (stepSpace's lifts and grown, E32)
+  const holes = [{ at: [...hole], shadow: heavy, reach, capture, lift: step.holeLift, grownHorizon: step.holeGrownHorizon, grownRoom: step.holeGrownRoom }]
   if (hasHole && step.companionRadius > 0 && second.every(Number.isFinite)) {
     holes.push({
       at: [...second], shadow: step.companionRadius * unit, reach: reach * step.companionRadius / Math.max(step.holeRadius, 1e-6),
-      capture: step.companionCapture * unit
+      capture: step.companionCapture * unit, lift: 0, grownHorizon: 0, grownRoom: 0
     })
   }
   const n = step.gravityFalloff
@@ -248,15 +250,17 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The column's farthest place from the hole, past which what goes away leaves
   const edgeSq = (Math.hypot(hole[0], hole[1]) + spawnRadius) ** 2 + Math.max(hole[2], farZ - hole[2]) ** 2
 
-  // pullAt, wellPull and ownClock of step_laws.ts, for a hole whose shadow is `shadow` across
+  // wellOf, pullAt, wellPull and ownClock of step_laws.ts, for a hole whose shadow is `shadow` across, its well's
+  // `lift` (holeWell of units.ts, 1 - r_s / r at no growth)
+  const wellOf = (dist, shadow, lift) => lift > 0 ? m.units.holeWell(SHADOW_RADII * Math.max(dist, 1e-6) / shadow, lift) : Math.max(1 - shadow / (SHADOW_RADII * Math.max(dist, 1e-6)), 0)
   const pullAt = (dist, shadow) => {
     const ratioSq = shadow * shadow / Math.max(dist * dist, 1e-6)
     // At Pull Falloff 2 the power is 1, and x to the power 1 is x itself, bit for bit (Math.pow's own rule)
     return edge * unit * (radius / shadow) * (n === 2 ? ratioSq : Math.pow(ratioSq, 0.5 * n))
   }
   const wellPull = (momentumSq, dist) => step.relativity <= 0 || light <= 0 ? 1 : 1 + 3 * step.relativity * momentumSq / Math.max(light * light * dist * dist, 1e-6)
-  function ownClock (ox, oy, oz, dist, vx, vy, vz, shadow) {
-    const lapse = Math.max(1 - shadow / (SHADOW_RADII * Math.max(dist, 1e-6)), 0)
+  function ownClock (ox, oy, oz, dist, vx, vy, vz, shadow, lift = 0) {
+    const lapse = wellOf(dist, shadow, lift)
     let along = 0
     let aroundSq = 0
     if (light > 0) {
@@ -286,7 +290,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const oy = y - holes[k].at[1]
       const oz = z - holes[k].at[2]
       const away = Math.max(Math.sqrt(Math.max(ox * ox + oy * oy + oz * oz, 1)), holes[k].takes)
-      pace *= 1 + (ownClock(ox, oy, oz, away, vx, vy, vz, holes[k].shadow) - 1) * step.farClock
+      pace *= 1 + (ownClock(ox, oy, oz, away, vx, vy, vz, holes[k].shadow, holes[k].lift) - 1) * step.farClock
     }
     const moving = light > 0 ? 1 + (1 / Math.sqrt(1 + (vx * vx + vy * vy + vz * vz) / (light * light)) - 1) * step.farClock : 1
     // Each hole's clock counts the slowing the speed alone gives: where both pull, it is taken once
@@ -712,7 +716,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let pace = 1
       for (const [k, h] of (hasHole ? holes : []).entries()) {
         const at = k === 0 ? hole : second
-        pace *= Math.max(1 - h.shadow / (SHADOW_RADII * Math.max(Math.hypot(x - at[0], y - at[1], z - at[2]), 1e-6)), 0)
+        pace *= wellOf(Math.hypot(x - at[0], y - at[1], z - at[2]), h.shadow, h.lift)
       }
       const grow = Math.exp(expansion * scale * (1 - step.farClock + pace * step.farClock))
       x *= grow
@@ -817,7 +821,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         // Its room round this hole, whose field is read no nearer than its capture radius or, in the pair's
         // metric, the pair's floor; across the radius the room round a spinning hole and the distance round a
         // still one (stepSpace's space, wide and toward)
-        const roomHere = fieldRoom(away, paired ? pair.floors[k] : holes[k].takes, holes[k].shadow / SHADOW_RADII, holes[k].spin, step.farClock)
+        const roomHere = fieldRoom(away, paired ? pair.floors[k] : holes[k].takes, holes[k].shadow / SHADOW_RADII, holes[k].spin, step.farClock, holes[k].grownHorizon, holes[k].grownRoom)
         wide = Math.min(wide, holes[k].spin > 0 ? roomHere : away)
         if (roomHere < room) {
           room = roomHere
@@ -1492,7 +1496,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const tx = x + ux * 0.5 * span
         const ty = y + uy * 0.5 * span
         const away = Math.hypot(tx, ty)
-        const pace = step.farClock > 0 ? 1 + (ownClock(tx, ty, 0, Math.max(away, bottom), ux * R * unit, uy * R * unit, 0, step.holeMass) - 1) * step.farClock : 1
+        const pace = step.farClock > 0 ? 1 + (ownClock(tx, ty, 0, Math.max(away, bottom), ux * R * unit, uy * R * unit, 0, step.holeMass, step.holeLift) - 1) * step.farClock : 1
         if (j === 0) {
           const fast = Math.max(Math.hypot(vx, vy), Math.sqrt(Math.hypot(fx, fy) * r))
           const bound = SHEET_PIECE * r / Math.max(fast * pace, 1e-6)

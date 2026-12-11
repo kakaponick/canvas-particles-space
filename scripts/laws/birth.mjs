@@ -14,7 +14,9 @@
 // the newborn get there and are carried on, in one call or a slice a frame (scene.settle) alike, in draws of
 // many steps each. That a draw of many steps writes the bytes as many draws of one do is the card's: `node
 // scripts/lab.mjs step --steps <n>` reads it (docs/scene.md, "The field is born as the stream").
-import { sceneOf } from './stand_in.mjs'
+import { cutFunction } from '../mirrors/cut.mjs'
+import { readGlsl } from '../mirrors/glsl_run.mjs'
+import { frameOf, sceneOf } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
 export default function birth ({ law, waiting }, m) {
@@ -853,6 +855,92 @@ export default function birth ({ law, waiting }, m) {
         t.below(`${what}: how far from the hole it stood a frame before that, r_s`, fall.last, 1.1)
       }
     }
+  })
+
+  // E32: round a still hole in a growing space the metric is Kottler's, g_tt = 1 - r_s / r - (H r / c)^2, its clocks
+  // against one at rest at the turnaround radius (holeWell of units.ts). The growth a frame's numbers give, H r_s / c,
+  // worked out from them alone: Expansion a 60 Hz frame, the main hole's r_s and the field's light a 60 Hz frame
+  const growthIn = step => Math.abs(step.expansion) * step.holeRadius * step.holeMass / SHADOW_RADII / fieldLight(step)
+  const kottler = (r, h) => 1 - 1 / r - h * h * r * r
+
+  law('In a growing space a still hole takes a body where its climb out of the well has left its light under half a level of the screen: round the default hole at Expansion 10 and -10 the sphere the step is handed stands where Kottler\'s g_tt over its top, at the turnaround radius, leaves LEAST_CLIMB, 1.084 r_s out, by the step\'s own text a body lit white shows there at under half a level and at a tenth more climb at over half; and at no growth the sphere is the still hole\'s own', t => {
+    const { SCREEN_GAMMA } = m.shift_light
+    const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
+    const { LEAST_CLIMB, noReturn, leastCapture } = m.units
+    const text = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const still = readGlsl(cutFunction(text, 'climbed').text)
+    const levels = kept => 255 * kept ** (1 / SCREEN_GAMMA)
+    for (const expansion of [10, -10]) {
+      const { scene, input } = sceneOf(m, { expansion })
+      scene.advance(0, input, false)
+      const step = scene.frame.step
+      const h = growthIn(step)
+      const taken = step.captureRadius / step.holeRadius * SHADOW_RADII
+      const turn = Math.cbrt(0.5 / (h * h))
+      t.near(`Expansion ${expansion}: H r_s / c from the frame's numbers`, h, 0.2568, 0.0005)
+      t.within(`Expansion ${expansion}: Kottler's g_tt where the step takes, over its top, over LEAST_CLIMB`, kottler(taken, h) / kottler(turn, h) / LEAST_CLIMB, 1, 1e-9)
+      t.near(`Expansion ${expansion}: where the step takes, r_s`, taken, 1.084, 0.001)
+      t.near(`Expansion ${expansion}: the horizon the step is handed against g_tt's root, r_s`, kottler(step.holeGrownHorizon, h), 0, 1e-12)
+      const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+      numbers[STEP_SLOTS.redshift] = step.redshift
+      numbers[STEP_SLOTS.beam] = step.beam
+      const kept = (dist, lift) => still({ dist, shadow: SHADOW_RADII, lift }, 'float shifted = 0.0; float kept = climbed(dist, shadow, lift, shifted);', ['kept'], { u_step: numbers })[0]
+      t.below(`Expansion ${expansion}: levels a body lit white shows at where the step takes`, levels(kept(taken, step.holeLift)), 0.5)
+      // A tenth more climb: the radius where the well leaves 1.1 LEAST_CLIMB, the well's slope there its own
+      const slope = (kottler(taken * 1.000001, h) - kottler(taken, h)) / (taken * 1e-6) / kottler(turn, h)
+      t.above(`Expansion ${expansion}: levels at a tenth more climb`, levels(kept(taken + 0.1 * LEAST_CLIMB / slope, step.holeLift)), 0.5)
+      // Where the still hole at no growth takes, inside the grown horizon: its light is gone
+      t.is(`Expansion ${expansion}: the light at the horizon of no growth, inside the grown one`, kept(leastCapture(0), step.holeLift), 0)
+    }
+    const handed = frameOf(m, {}).step
+    t.near('Expansion 0: the sphere the step is handed against the still hole\'s own, r_s', handed.captureRadius / handed.holeRadius * SHADOW_RADII, noReturn(1, 0), 1e-12)
+    t.is('Expansion 0: the well\'s lift', handed.holeLift, 0)
+  })
+
+  // A body let go with no speed of its own `out` Schwarzschild radii from the default hole at the field's middle,
+  // on the line of the camera, at `settings`: the frames the step's model takes to make it anew at the horizon, and
+  // the far camera's time of Kottler's geodesic from there to the sphere the step takes at, in frames. Space carries
+  // it from the middle at H r times the well (shellPace, at Far Clock 1), so the geodesic starts at that speed along
+  // the radius by the camera's clock, T_0, Kottler's static time counted at the turnaround radius: dR / dT_0 = w g /
+  // (E sqrt(g_0)), w = dR / dtau, E^2 = w^2 + g, g = g_tt, g_0 its top; then dw / dtau = -1 / (2 R^2) + h^2 R, dT_0 /
+  // dtau = E sqrt(g_0) / g, by Runge and Kutta's fourth order in steps a thousandth of what g's change allows
+  function kottlerFall (settings, out) {
+    const fall = fallToHorizon(settings, 0, out, 1)
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, input, false)
+    const step = scene.frame.step
+    const h = growthIn(step)
+    const top = kottler(Math.cbrt(0.5 / (h * h)), h)
+    const taken = step.captureRadius / step.holeRadius * SHADOW_RADII
+    const g0 = kottler(out, h)
+    const v = Math.sign(step.expansion) * h * out * g0 / top
+    let r = out
+    let w = v * Math.sqrt(top * g0 / (g0 * g0 - v * v * top))
+    const energy = Math.sqrt(w * w + g0)
+    let far = 0
+    const pull = rr => -0.5 / (rr * rr) + h * h * rr
+    const pace = rr => energy * Math.sqrt(top) / kottler(rr, h)
+    while (r > taken) {
+      const dtau = 1e-3 * Math.min(0.05, kottler(r, h) / Math.max(Math.abs(w), 1e-3))
+      const k1 = [w, pull(r), pace(r)]
+      const k2 = [w + 0.5 * dtau * k1[1], pull(r + 0.5 * dtau * k1[0]), pace(r + 0.5 * dtau * k1[0])]
+      const k3 = [w + 0.5 * dtau * k2[1], pull(r + 0.5 * dtau * k2[0]), pace(r + 0.5 * dtau * k2[0])]
+      const k4 = [w + dtau * k3[1], pull(r + dtau * k3[0]), pace(r + dtau * k3[0])]
+      const next = r + dtau * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]) / 6
+      const span = dtau * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]) / 6
+      if (next <= taken) { far += span * (r - taken) / (r - next); break }
+      w += dtau * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]) / 6
+      r = next
+      far += span
+    }
+    // A frame is 1 / REFERENCE_FPS of a second, and r_s / c is r_s over the light a frame
+    const frame = step.holeRadius * step.holeMass / SHADOW_RADII / fieldLight(step)
+    return { model: fall.frames, geodesic: far * frame, h }
+  }
+
+  waiting('E40', 'In a growing space a fall into a still hole takes the far camera\'s time of Kottler\'s geodesic: on the step\'s model a body let go with no speed of its own 2 r_s from the default hole, where space carries it, is made anew in the frame the geodesic from there ends in at the sphere the step takes at, within a frame, at Expansion 1.2, 3 and 5 (a shrinking space makes anew what stands within EXPANSE_MIDDLE of Field Depth of the middle, where the hole is)', [{ expansion: 1.2 }, { expansion: 3 }, { expansion: 5 }], (t, settings) => {
+    const { model, geodesic, h } = kottlerFall(settings, 2)
+    t.near(`${JSON.stringify(settings)} (H r_s / c ${h.toFixed(4)}): the frame the step's model makes it anew in, against the geodesic's far time in frames, ${geodesic.toFixed(2)}`, model, Math.ceil(geodesic), 1)
   })
 
   // The newborn's past at `settings` over the defaults as the scene works it out

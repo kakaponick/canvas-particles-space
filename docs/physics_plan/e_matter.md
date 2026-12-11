@@ -244,31 +244,6 @@ own frame.
   hole of a pair that spins takes a body where one alone does (`leastCapture`), in the step and for the stars;
   the step's time round a close pair against master's is in the commit.
 
-### E32. Round a hole in a growing space the horizon is Schwarzschild and de Sitter's
-
-Sources: E14's finding of 11.12.2026 (`expanded` and `shellPace` in `step_laws.ts`; `docs/scene/flight.md`,
-"Space grows between the flight's matter").
-
-- **Now.** Space's growth carries the flight's matter from the field's middle, H times its distance a second,
-  slowed near a hole as light is along the radius, (1 − r_s / R) (E14: carried at H R whole, a body the far
-  camera's clock had slowed near a horizon was carried out as fast as it fell and stood there for good). So
-  every fall ends at the hole's own horizon, r_s, with Schwarzschild's climb, far clock and shadow, whatever
-  Expansion. The hole stands wherever the scene puts it, and off the middle space streams past it, where
-  nature has no hole held against the growth.
-- **Law.** A mass in a space growing at a steady rate H (Kottler 1918; McVittie's metric at a steady H):
-  g_tt = 1 − r_s / R − (H R / c)². By the far camera's clock a fall ends where that is 0, outside r_s by
-  (H r_s / c)² of it while that is small: 0.1%, the margin a horizon takes a body at, at Expansion 1.2 a second
-  round the default hole (0.22 at Size 44), 8.4% at Expansion 10, and at H r_s / c = 2 / (3 sqrt(3)), Expansion
-  times Size 120, the hole's horizon meets the growth's own at 1.5 r_s and past it nothing falls in. Light
-  climbing from there arrives infinitely red.
-- **Target.** The climb, the far clock and the surface of no return take the growth's term, within a hole's
-  reach and gated on Expansion; the shadow a far camera sees is worked out with them. A few operations a
-  particle, no pass.
-- **Done when.** A law: round the default hole at Expansion 10 a body lit white is under half a level of the
-  screen where it is taken, 1.084 r_s out, and a fall from rest 2 r_s out takes the far time of Schwarzschild
-  and de Sitter's geodesic there, within a frame; "No body stands above a horizon in a space that grows or
-  shrinks" (`scripts/laws/birth.mjs`) still holds.
-
 ### E35. By the far camera's clock the last of a fall is stepped along the tortoise radius
 
 Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/birth.mjs`, "Near a lone
@@ -334,3 +309,80 @@ motion terms, `docs/scene/companion.md`, "The field of two holes").
   spinning pair's law in `scripts/laws/birth.mjs`); `node scripts/step_pair.mjs same` counts no float that is
   no number in those scenes, and `node scripts/measure.mjs` reads `unfinite` 0 over 600 steps; the step's time
   round a close moving pair against master's is in the commit.
+
+### E38. Round a spinning hole and a pair in a growing space the metric takes the growth
+
+Sources: E32 (11.12.2026): `growthOf`, `noReturn` and `turnaroundLift` in `units.ts`, where `scene.ts` hands a
+spinning hole no growth; `kerrLapse`, `kerrClock` and `kerrHeld` (`step_kerr.ts`, `step_laws.ts`); `pairClosed`
+and `pairClock` (`step_pair.ts`); `gravityPace` in `flows.ts`; `docs/scene/flight.md`, "Round a still hole space
+that grows is Kottler's".
+
+- **Now.** A still hole lone in a growing space has Kottler's well, horizon and capture (E32). A spinning hole
+  keeps Kerr's whatever Expansion, so round Spin 0.9 at Expansion 10 it takes a body at 1.0023 of Kerr's horizon
+  where the growth's horizon stands some 8% farther out; the holes of a pair keep Schwarzschild's and Kerr's
+  wells, horizons and clocks, on their metric (`paired`) and off it, since a carry slowed by a grown well beside
+  the pair's clock, which takes none, outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle at
+  Expansion 3 (`scripts/laws/birth.mjs`, "No body stands above a horizon"); and a flow's Gravity Pace is
+  Schwarzschild's, 0.08 where a flow ends at the default hole's grown sphere at Expansion 10, where it should be 0.
+- **Law.** Kerr and de Sitter's metric (Carter 1968): Delta_r = (r^2 + a^2)(1 - (H r / c)^2) - r_s r, Delta_theta
+  = 1 + (a H / c)^2 cos^2 theta, time counted by Xi = 1 + (a H / c)^2; the horizon where Delta_r is 0, and on the
+  axis a clock at rest runs at the root of Delta_r / (r^2 + a^2). Two holes in a growing space have no metric in
+  closed form; to the order the pair's own is taken, its lapse takes -(H R / c)^2 about the pair's centre.
+- **Target.** `kerrLapse`, `kerrClock`, `kerrHeld` and the sphere a spinning hole takes at take Delta_r's term,
+  gated on Expansion and normalized at the turnaround radius as a still hole's is; each hole of a pair its well,
+  horizon and capture, and the pair's clock and pull the growth's; a flow's pace the hole's well (`holeWell`).
+- **Done when.** A law: round Spin 0.9 at Expansion 10 the sphere the step takes at stands where the climb on
+  the axis leaves `LEAST_CLIMB` by Kerr and de Sitter's metric, and a body lit white is under half a level there
+  by the step's own text; round a still pair at Expansion 3 a fall into either hole ends at its grown sphere with
+  its light under half a level; a flow's pace is 0 at the grown horizon.
+
+### E39. A far camera sees a hole's shadow in a growing space as Kottler's metric draws it
+
+Sources: E32 (11.12.2026): `SHADOW_RADII` and `layHole` in `units.ts`; the composite's shadow and lens
+(`composite_shader.ts`, `kerr_trace.ts`); F4 of this plan.
+
+- **Now.** Black Hole Size is the shadow's radius and r_s that over `SHADOW_RADII`, light's critical impact
+  parameter round Schwarzschild's hole, whatever Expansion; so the growth H r_s / c grows without end with
+  Expansion times Size and is held at `GROWN_MOST` (0.375, Expansion times Size 117), short of Nariai's 0.385.
+- **Law.** In Kottler's metric light keeps Schwarzschild's orbit equation with 1 / b^2 + (H / c)^2 for 1 / b^2
+  (Islam 1983): the photon sphere stays at 1.5 r_s and the critical impact parameter is (3 sqrt(3) / 2) r_s /
+  sqrt(1 - 27 (H r_s / c)^2 / 4), endless at Nariai's growth. A camera at rest D from the hole sees the shadow's
+  angular radius b_c sqrt(g_tt(D)) / D; one moving with the growth b_c (1 / D + H / c) where D is many r_s
+  (Perlick, Tsupko and Bisnovatyi-Kogan 2018), which tends to (3 sqrt(3) / 2) r_s H / c far away.
+- **Target.** Black Hole Size stays the shadow a far camera at rest sees; r_s is worked out from it with the
+  growth, a closed form, (H r_s / c)^2 = k^2 / (1 + 27 k^2 / 4) with k = H R / (SHADOW_RADII c), R the shadow's
+  radius, which keeps every growth under Nariai's however large Expansion is; the lens bends a ray by the
+  impact parameter b / sqrt(1 + (H b / c)^2). The camera's own motion through the growth waits for F4.
+- **Done when.** A law: at Expansion 10 round the default hole the world's r_s against the closed form, and the
+  lens's bend at 3, 6 and 20 r_s against Kottler's null geodesic followed directly within 1%; at Expansion 128
+  the growth under Nariai's; `GROWN_MOST` holds only the step's precision, written so over it.
+
+### E40. Near a hole in a growing space a body moves on Kottler's geodesic
+
+Sources: E32 (11.12.2026): the law waiting for this in `scripts/laws/birth.mjs`, "In a growing space a fall into a
+still hole takes the far camera's time of Kottler's geodesic"; `expand`, `shellPace` and `hubbleDrag` in
+`step_expansion.ts`; the friction log's entry "A carry that dies at a horizon slower than the fall does"
+(`.claude/skills/space-scene/references/friction/scene.md`).
+
+- **Now.** Space's carry from the field's middle and Hubble's drag on a body's speed beside it are de Sitter's
+  push in flat space, Newton's law of it exactly. Within a hole's turnaround radius the carry is slowed by the
+  hole's well (`shellPace`) and the drag is not, while the body's clock and light are taken as those of a body at
+  rest beside the hole: on the step's model a body let go with no speed of its own 2 r_s from the default hole is
+  made anew in the frame Kottler's geodesic ends in at Expansion 1.2 (18 against 17.5) and 3 (19 against 18.6),
+  3 frames late at 5 (31 against 27.8). Matter in orbit, on the sheet, in a shape or a jet and the orbiting stars feel
+  no push at all: in nature nothing stays bound past the turnaround radius, 8.1 r_s round the default hole at
+  Expansion 1.2 and 3.1 at 5, where the scene's discs and stars orbit on.
+- **Law.** Within the turnaround radius the hole's static frame is Kottler's: a body's speed beside the hole w =
+  dR / dtau moves by Schwarzschild's pull and the growth's push H^2 R along the radius (their terms in the angular
+  momentum cancel), and its clock against one at rest at the turnaround radius is g / (E sqrt(g_0)), E^2 = w_r^2 +
+  g (1 + w_t^2), g = g_tt and g_0 its top: in the well's own share F = g / g_0, F / sqrt(w_r^2 / g_0 + F (1 +
+  w_t^2)). A scratch model of that law, stepped so, ends the falls above within 0.01 of a frame of the geodesic.
+  Kottler's static space parts from flat space along the radius by the root of g_0 at the turnaround radius, where
+  the hand-over to the carry stands.
+- **Target.** Within a lone still hole's turnaround radius the step keeps a body's speed beside the hole and
+  pushes it by H^2 R, by the clock above, bound matter and the stars too; across that radius its speed is handed
+  over by the carry there, a mark of the record saying which frame it is kept in, so a radius that moves with
+  Expansion, Size or the hole hands it over too. Estimated: a few operations a piece within the radius, and a mark.
+- **Done when.** The law waiting for this holds; a circle round the default hole beyond its turnaround radius at
+  Expansion 1.2 is not held, one within it is, on the step's model; "No body stands above a horizon in a space
+  that grows or shrinks" still holds.

@@ -56,7 +56,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
           float schwarzschild = shadows[k] / SHADOW_RADII;
           shown *= climbedBy(kerrLapse(dist / schwarzschild, dot(from, axes[k]) / max(dist, 0.000001), spins[k]), did.shift);
         } else {
-          shown *= climbed(dist, shadows[k], did.shift);
+          shown *= climbed(dist, shadows[k], lifts[k], did.shift);
         }
       }
     }
@@ -68,7 +68,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       vec3 off = at - (cooler ? second : hole);
       vec3 beside = kept - (cooler ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : holeSpeed);
       float holder = cooler ? secondRadius : heavy;
-      if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst)) {
+      if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst, cooler ? 0.0 : s_holeLift)) {
         shown *= heated(discHeat(length(off), holder, cooler ? s_companionLastOrbit : s_lastOrbit, cooler ? s_companionHeatPeak : s_heatPeak), did.heat);
         did.hot = true;
       }

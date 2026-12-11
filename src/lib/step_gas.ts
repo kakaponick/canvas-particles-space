@@ -63,7 +63,7 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   // gas is what the hole holds, and what flies off for good (a jet's gas the field let go, a torn star's that
   // escapes) is no disc's
   bool gasBound (vec3 from, vec3 velocity, float shadow) {
-    return boundTo(from, velocity, shadow * s_holeMass, lightIn(s_holeDepth / s_focal), vec3(s_spinRight, -s_spinUp, -s_spinToward));
+    return boundTo(from, velocity, shadow * s_holeMass, lightIn(s_holeDepth / s_focal), vec3(s_spinRight, -s_spinUp, -s_spinToward), s_holeLift);
   }
 
   // Where a particle of the record "at" stands off the main hole and how it moves beside it with the speed
